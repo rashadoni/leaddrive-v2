@@ -56,6 +56,7 @@ export async function listPhoneOrders(orgId: string, status?: string) {
     callStartedAt: order.callStartedAt.toISOString(), pharmacyName: order.company?.name ?? order.pharmacyName,
     pharmacyIdentification: order.pharmacyIdentification, total: money(order.totalAmount), currency: order.currency,
     lineCount: order.lines.length, notFoundCount: order.lines.filter(line => line.status === "not_found").length,
+    source: order.source,
   }))
 }
 
@@ -86,6 +87,8 @@ export async function getPhoneOrder(orgId: string, id: string) {
     id: order.id, label: phoneOrderLabel(order.number), status: order.status, revision: order.revision,
     createdAt: order.createdAt.toISOString(), updatedAt: order.updatedAt.toISOString(),
     callStartedAt: order.callStartedAt.toISOString(),
+    // Written in WhatsApp: the chat it was written in, where a call has its recording.
+    source: order.source, conversationId: order.conversationId,
     // `callerPhone` is masked for operators by withCustomerPhonePrivacy when the
     // organization hides customer phones; the masked twin is for display.
     callerPhone: phone, callerPhoneMasked: maskPhone(phone),

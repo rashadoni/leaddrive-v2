@@ -289,7 +289,7 @@ export async function notifyManagersOfPhoneOrder(db: PrismaClient, orgId: string
 export async function announceCallOrder(db: PrismaClient, orgId: string, providerCallId: string,
   deps: Parameters<typeof notifyManagersOfPhoneOrder>[3] = {}): Promise<{ manager: ManagerNotice | null; pharmacy: PharmacyReceipt | null } | null> {
   const order = await runWithTenant(orgId, () => db.pharmacyPhoneOrder.findFirst({
-    where: { organizationId: orgId, providerCallId }, select: { id: true, status: true, finishedOnCallAt: true } }))
+    where: { organizationId: orgId, providerCallId }, select: { id: true, status: true, finishedOnCallAt: true, source: true } }))
   // An order the pharmacy cancelled on the call (owner's call 2026-10-31) is
   // nobody's to process: neither the managers nor the pharmacy hear of it.
   if (!order || order.status !== "pending_review") return null
@@ -298,7 +298,8 @@ export async function announceCallOrder(db: PrismaClient, orgId: string, provide
   // call; a call that broke off leaves the list to the managers alone, marked
   // as not confirmed («Слать с пометкой»).
   const manager = await notifyManagersOfPhoneOrder(db, orgId, order.id, deps, { unfinished: !order.finishedOnCallAt })
-  const pharmacy = order.finishedOnCallAt ? await sendPharmacyReceipt(db, orgId, order.id, deps) : null
+  // An order written in WhatsApp already has its list in the chat (whatsapp-orders/agent.ts): no receipt on top.
+  const pharmacy = order.finishedOnCallAt && order.source !== "whatsapp" ? await sendPharmacyReceipt(db, orgId, order.id, deps) : null
   return { manager, pharmacy }
 }
 

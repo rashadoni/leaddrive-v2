@@ -146,6 +146,11 @@ awk -v begin="$BEGIN_MARKER" -v end="$END_MARKER" -v social_disabled="$SOCIAL_DI
   # Owner's queue task 10: the line's AI calls a pharmacy back about products it waited for.
   # A no-op unless the order organization switched it on; one call at most, inside voice hours.
   printf '%s\n' "1-59/5 * * * * $TRIGGER /api/cron/zeytun-waitlist-callback >> $LOG 2>&1"
+  # Orders written in WhatsApp (lib/pharmacy-orders/whatsapp-orders): the webhook pokes the jobs process for
+  # every message; this run answers a poke that did not arrive and tells the managers of orders the pharmacy
+  # left unconfirmed. A no-op until a number of the order organization takes orders. A quarter of an hour on
+  # minutes 8/23/38/53: every five-minute phase already starts fifteen jobs in some minute of the day.
+  printf '%s\n' "8-59/15 * * * * $TRIGGER /api/cron/zeytun-whatsapp-orders >> $LOG 2>&1"
   # What 1C sold each pharmacy, for the line's ear (zeytun-sales-history.ts): only 22:00-07:00 Baku,
   # one Get_Sales request every 2 s; a no-op by day and without its private connection file.
   printf '%s\n' "3-59/15 * * * * $TRIGGER /api/cron/zeytun-sales-history >> $LOG 2>&1"

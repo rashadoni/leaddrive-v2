@@ -4,6 +4,7 @@ import { sendChannelReply } from "@/lib/chatbot-autoreply"
 import { chatwootSourceStillUnanswered } from "@/lib/inbox/chatwoot-source-guard"
 import { maybeAiAutoReply, selectUncoveredAiInboundBatch } from "@/lib/social/ai-autoreply"
 import { holdsAutomaticReply } from "@/lib/inbox/whatsapp-reply-hold"
+import { chatOrdersSetting } from "@/lib/pharmacy-orders/whatsapp-orders/setting"
 
 const AI_FEATURE = "aiAutoReply"
 const PROVIDER_WINDOW_MS = 23 * 60 * 60 * 1000
@@ -168,6 +169,12 @@ export async function runAutonomousInboxAgent(
       // (lib/booking/whatsapp-deferred-turn).
       if (holdsAutomaticReply(config.settings)) {
         increment(result.skipped, "reply-held-channel")
+        continue
+      }
+      // A number that takes pharmacy orders is answered by the order agent (lib/pharmacy-orders/whatsapp-orders);
+      // what it leaves to a person ([[manager]]) waits for a person, not for this sweep.
+      if (chatOrdersSetting(config.settings).enabled) {
+        increment(result.skipped, "pharmacy-orders-channel")
         continue
       }
       aiChannels.push(config)

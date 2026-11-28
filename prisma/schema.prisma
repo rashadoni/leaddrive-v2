@@ -111,6 +111,7 @@ model Organization {
   dealLineItems            DealLineItem[]
   bookings              Booking[]
   pharmacyPhoneOrders   PharmacyPhoneOrder[]
+  pharmacyChatSessions  PharmacyChatSession[]
   voiceLineNumbers      VoiceLineNumber[]
   pharmacyPhoneOrderLines PharmacyPhoneOrderLine[]
   pharmacyWaitlistItems PharmacyWaitlistItem[]
@@ -24551,6 +24552,10 @@ model PharmacyPhoneOrder {
   erpResult              Json?
   /// Every change a manager made after the call: [{ action, at, by, position?, from?, to? }].
   managerEdits           Json?
+  /// phone | whatsapp: where the pharmacy gave the order (owner 2026-11-28: orders written in WhatsApp).
+  source                 String       @default("phone")
+  /// The inbox conversation a WhatsApp order was written in (SocialConversation id); null for a call.
+  conversationId         String?
   createdAt              DateTime     @default(now())
   updatedAt              DateTime     @updatedAt
 
@@ -24604,6 +24609,33 @@ model PharmacyPhoneOrderLine {
 /// catalog refresh stamps arrivedAt when 1C has it again; the next call of
 /// the same pharmacy hears of it first (zeytun-arrivals.ts). Whether the
 /// pharmacy has ordered it since is read from its orders, never stored.
+/// A pharmacy writing its order in WhatsApp (owner 2026-11-28: «Да, строй»): one row per inbox
+/// conversation on the number that takes orders. The webhook marks it pending; the order agent
+/// (src/lib/pharmacy-orders/whatsapp-orders/agent.ts) answers it and writes the order the same way
+/// as the phone line, as order `wa:<conversationId>:<orderSeq>`.
+model PharmacyChatSession {
+  id              String       @id @default(cuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  conversationId  String
+  channelConfigId String
+  /// Which of the conversation's orders the next message belongs to; a new one starts once the last is reviewed or settled.
+  orderSeq        Int          @default(1)
+  /// When the first message of the current order arrived.
+  orderStartedAt  DateTime?
+  /// The newest inbound message the webhook handed over, and the newest the agent has answered.
+  pendingAt       DateTime?
+  handledAt       DateTime?
+  /// The agent works on one conversation at a time: who holds it, until when.
+  leaseUntil      DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@unique([organizationId, conversationId])
+  @@index([organizationId, pendingAt])
+  @@map("pharmacy_chat_sessions")
+}
+
 model PharmacyWaitlistItem {
   id               String              @id @default(cuid())
   organizationId   String

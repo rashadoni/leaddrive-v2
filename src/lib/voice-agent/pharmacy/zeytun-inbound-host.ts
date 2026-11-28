@@ -9,7 +9,8 @@ import { ZeytunSnapshotStore } from "./zeytun-snapshot-store"
 import { inboundPilotConfigSchema, inboundPilotDigest, isLineGrant, phoneOrderCatalog, type InboundPilotCall, type InboundPilotConfig, type InboundPilotDependencies,
   type InboundPilotOrderCall } from "./zeytun-inbound-pilot"
 import type { ZeytunCallDatabase } from "./zeytun-call-loader"
-import { cancelPhoneOrderFromCall, confirmedPhoneOrderLines, orderedPhoneOrderProducts, savePhoneOrderFromCall } from "./phone-orders"
+import { cancelPhoneOrderFromCall, confirmedPhoneOrderLines, orderedPhoneOrderProducts, savePhoneOrderFromCall,
+  type PhoneOrderCatalog, type PhoneOrderLineInput } from "./phone-orders"
 import { requestAiHandoff } from "../../voip/inbound-handoff"
 import { ZeytunClientsDirectory } from "./zeytun-clients-directory"
 import { identifyPharmacy, matchPharmacyName, pharmacyHintWords, type PharmacyCandidate,
@@ -47,6 +48,17 @@ const LEARNED_SINCE_MS = 365 * 24 * 60 * 60_000, LEARNED_FOR_MS = 10 * 60_000, L
 const POPULAR_FOR_MS = 6 * 60 * 60_000
 /** A directory older than this is not used to name a caller: 1C stopped answering. */
 const PHARMACY_DIRECTORY_MAX_AGE_MS = 7 * 24 * 60 * 60_000
+
+/** A WhatsApp conversation standing for a call (saveChatOrder): its order key, the sender's number, when it began. */
+export type ChatOrderCall = { providerCallId: string; fromNumber: string; startedAt: string; conversationId: string }
+
+/** What the call-shaped writers read of a call (saveFromCall, loadAssortment): its id, its number, its start. */
+function chatCall(config: InboundPilotConfig, chat: ChatOrderCall): InboundPilotOrderCall {
+  return { id: chat.providerCallId, organizationId: config.organizationId, channelConfigId: config.channelConfigId,
+    providerCallId: chat.providerCallId, provider: "whatsapp", direction: "inbound", callMode: "ai", status: "completed",
+    wasAnswered: true, startedAt: chat.startedAt, endedAt: chat.startedAt, fromNumber: chat.fromNumber, targetPhoneE164: null,
+    handoffState: null } as unknown as InboundPilotOrderCall
+}
 
 export function createInboundPilotHost(options: {
   configFile: string; snapshotDirectory: string; runtimeOrganizationId: string; database: ZeytunCallDatabase
@@ -390,6 +402,28 @@ export function createInboundPilotHost(options: {
       },
     } satisfies Pick<InboundPilotDependencies, "saveOrder" | "cancelOrder"> : {}),
     ...(options.orders ? { learnedNames: learnedFor } satisfies Pick<InboundPilotDependencies, "learnedNames"> : {}),
+    ...(options.orders ? {
+      /**
+       * An order written in WhatsApp (whatsapp-orders/agent.ts): the same writer and the same pharmacy
+       * reading as a call's, the chat standing for the call — its order key, the sender's number, the
+       * first message's time. Always "after the call": a manager's change since wins over the chat.
+       */
+      saveChatOrder: async (config: InboundPilotConfig, chat: ChatOrderCall, catalog: PhoneOrderCatalog,
+        lines: PhoneOrderLineInput[], pharmacy: string | undefined, final: boolean) => {
+        if (!isLineGrant(config) || !config.orderOrganizationId || !(await allowedOrganization(config))) return null
+        const orderConfig = config as typeof config & { orderOrganizationId: string }
+        return saveFromCall(orderConfig, chatCall(config, chat), { organizationId: orderConfig.orderOrganizationId,
+          providerCallId: chat.providerCallId, callStartedAt: chat.startedAt, catalog, lines, afterCall: true, final,
+          source: "whatsapp", conversationId: chat.conversationId }, pharmacy)
+      },
+      cancelChatOrder: async (config: InboundPilotConfig, chat: ChatOrderCall) => {
+        if (!isLineGrant(config) || !config.orderOrganizationId || !(await allowedOrganization(config))) return "already_reviewed" as const
+        return (await cancelPhoneOrderFromCall(options.orders!, { organizationId: config.orderOrganizationId, providerCallId: chat.providerCallId })).status
+      },
+      /** The chat's pharmacy's own products, as a call's (zeytun-pharmacy-assortment.ts). */
+      chatAssortment: (config: InboundPilotConfig, chat: ChatOrderCall) =>
+        assortments.get(chat.providerCallId, () => loadAssortment(config, chatCall(config, chat))),
+    } : {}),
     ...(options.orders ? {
       pharmacyAssortment: (config, call) => assortments.get(call.providerCallId, () => loadAssortment(config, call)),
     } satisfies Pick<InboundPilotDependencies, "pharmacyAssortment"> : {}),

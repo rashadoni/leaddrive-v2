@@ -26,6 +26,8 @@ type Line = {
 type Order = {
   id: string; label: string; status: PhoneOrderStatusValue; revision: number; createdAt: string; callStartedAt: string
   callerPhone: string; callerPhoneMasked: string
+  /** phone | whatsapp; a WhatsApp order has the conversation it was written in. */
+  source?: string; conversationId?: string | null
   pharmacy: OrderPharmacyValue & { guid: string | null }
   catalog: { version: string; observedAt: string }
   total: string; currency: string
@@ -111,6 +113,8 @@ export function PhoneOrderCard({ orderId }: { orderId: string }) {
   }
 
   const pending = order.status === "pending_review"
+  // Written in WhatsApp (whatsapp-orders/agent.ts), not taken on a call.
+  const chat = order.source === "whatsapp"
   const found = order.lines.filter(line => line.status === "resolved").length
   const missing = order.lines.length - found
   const testCall = order.pharmacy.identification === "test_call"
@@ -136,13 +140,16 @@ export function PhoneOrderCard({ orderId }: { orderId: string }) {
             <h1 className="text-[22px] font-bold tracking-tight">{order.label}</h1>
             <PhoneOrderStatus status={order.status} label={t(`status.${order.status}`)} />
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">{t("meta", { date: formatOrderDate(order.callStartedAt, locale) })}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t(chat ? "metaWhatsApp" : "meta", { date: formatOrderDate(order.callStartedAt, locale) })}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:pt-4">
           <Button asChild variant="outline"><a href={`/api/v1/pharmacy-orders/${order.id}/export`}>{t("export")}</a></Button>
           <Hint text={t("pdfHint")}>
             <Button asChild variant="outline"><a href={`/api/v1/pharmacy-orders/${order.id}/export/pdf`}>{t("downloadPdf")}</a></Button>
           </Hint>
+          {chat && order.conversationId ? (
+            <Button asChild variant="outline"><Link href={`/inbox?conversation=${encodeURIComponent(order.conversationId)}`}>{t("openChat")}</Link></Button>
+          ) : null}
           <Button asChild variant="outline"><a href={`tel:${order.callerPhone}`}>{t("call")}</a></Button>
           {pending ? (
             <>
@@ -176,7 +183,7 @@ export function PhoneOrderCard({ orderId }: { orderId: string }) {
           <span className={cn("h-1.5 w-1.5 rounded-full", testCall ? "bg-zinc-400" : "bg-emerald-500")} />
           {t(`identification.${order.pharmacy.identification}`)}
         </span>}>{pharmacyName}</Kpi>
-        <Kpi title={t("kpiCall")} sub={order.callerPhoneMasked}>{formatOrderDate(order.callStartedAt, locale, "time")}</Kpi>
+        <Kpi title={t(chat ? "kpiWrote" : "kpiCall")} sub={order.callerPhoneMasked}>{formatOrderDate(order.callStartedAt, locale, "time")}</Kpi>
       </div>
 
       <section className={cn(CARD, "overflow-hidden")}>
@@ -275,7 +282,7 @@ export function PhoneOrderCard({ orderId }: { orderId: string }) {
             </div>
           ) : null}
           <ol className="mt-2 space-y-1 text-sm">
-            <HistoryRow at={order.callStartedAt} locale={locale}>{t("historyCalled")}</HistoryRow>
+            <HistoryRow at={order.callStartedAt} locale={locale}>{t(chat ? "historyWrote" : "historyCalled")}</HistoryRow>
             <HistoryRow at={order.createdAt} locale={locale}>{t("historySaved")}</HistoryRow>
             {noticeStatus === "sent" ? <HistoryRow at={order.managerNotice?.at} locale={locale}><span className="text-emerald-600">{t("historyNoticeSent")}</span></HistoryRow> : null}
             {noticeStatus === "failed" ? <HistoryRow at={order.managerNotice?.at} locale={locale}><span className="text-red-600">{t("historyNoticeFailed")}</span><FailureReason error={order.managerNotice?.error} /></HistoryRow> : null}

@@ -51,6 +51,9 @@ export type PhoneOrderSaveInput = {
   afterCall?: boolean
   /** The agent's last save, after the caller confirmed the whole order on the call. */
   final?: boolean
+  /** Written in WhatsApp (whatsapp-orders/agent.ts), with its inbox conversation; set when the order is created. */
+  source?: "whatsapp"
+  conversationId?: string
 }
 
 export type PhoneOrderSaveResult =
@@ -184,6 +187,7 @@ export async function savePhoneOrderFromCall(db: PrismaClient, input: PhoneOrder
         catalogSource: input.catalog.source, catalogScopeKey: input.catalog.scopeKey, catalogVersion: input.catalog.version,
         catalogObservedAt: new Date(input.catalog.observedAt), totalAmount: total,
         stationSeq: seq, stationRevision: 1, ...finished,
+        ...(input.source ? { source: input.source, conversationId: input.conversationId ?? null } : {}),
         lines: { create: lineRows },
       },
     })
