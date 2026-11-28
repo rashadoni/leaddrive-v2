@@ -90,8 +90,9 @@ type InboundPilotCatalogItem = { externalId: string; itemCode: string; name: str
   priceAsReported?: unknown; baseUnitAsReported?: unknown; quantityAsReported?: unknown; promotionAsReported?: unknown }
 export type InboundPilotCatalog = {
   organizationId: string; scopeKey: string; version: string; observedAt: string; source: "live" | "attachment"
-  /** `assortment`: the calling pharmacy's products (zeytun-assortment-ranking.ts), for a name search; the line only. */
-  search: (query: z.infer<typeof zeytunBalanceQuerySchema>, options?: { assortment?: { ordered: readonly string[] } | null }) => {
+  /** `assortment`: the calling pharmacy's products (zeytun-assortment-ranking.ts), for a name search; the line only.
+   * `typed`: written words (orders in WhatsApp), name-search.ts SearchOptions. */
+  search: (query: z.infer<typeof zeytunBalanceQuerySchema>, options?: { assortment?: { ordered: readonly string[] } | null; typed?: boolean }) => {
     status: string; candidateCount: number
     candidates: Array<InboundPilotCatalogItem>
     /** The pharmacy's products to show after the five, when the five lack them; absent when none. */

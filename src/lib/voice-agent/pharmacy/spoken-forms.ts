@@ -45,16 +45,18 @@ const family = (form: string) => FAMILY[form] ?? form
 
 // Every word is compared folded (name-search.ts foldSpelling: ş→s, ç→c, ə→e,
 // ı→i, ü→u, q→g, Cyrillic to Latin), with the Azerbaijani endings below.
+// The short forms at the end of a list ("tab", "kaps", "amp") are what a chat has and speech does not
+// (orders in WhatsApp, 2026-11-28; search-benchmark.ts --typed).
 const FORM_WORDS: Record<string, string[]> = {
-  tablet: ["həb", "tablet", "tabletka", "таблетка", "таблетки", "draje", "драже"],
+  tablet: ["həb", "tablet", "tabletka", "таблетка", "таблетки", "draje", "драже", "tab", "tabl", "таб", "табл"],
   effervescent: ["fışıldayan", "fışıldıyan", "шипучие", "шипучая"],
   chewable: ["çeynəmə", "жевательные", "жевательная"],
-  capsule: ["kapsul", "kapsula", "капсула", "капсулы"],
-  ampoule: ["ampula", "ampul", "ампула", "ампулы", "iynə", "inyeksiya", "ukol"],
-  suppository: ["şam", "свеча", "свечи", "suppozitoriya", "supozitoriya", "суппозитории"],
+  capsule: ["kapsul", "kapsula", "капсула", "капсулы", "kaps", "caps", "капс"],
+  ampoule: ["ampula", "ampul", "ампула", "ампулы", "iynə", "inyeksiya", "ukol", "amp", "амп"],
+  suppository: ["şam", "свеча", "свечи", "suppozitoriya", "supozitoriya", "суппозитории", "supp", "свеч"],
   drops: ["damcı", "damla", "капли"],
-  syrup: ["şərbət", "sirop", "şurup", "сироп"],
-  suspension: ["suspenziya", "суспензия"],
+  syrup: ["şərbət", "sirop", "şurup", "сироп", "sir"],
+  suspension: ["suspenziya", "суспензия", "susp"],
   powder: ["toz", "poroşok", "порошок"],
   granules: ["granula", "qranula", "гранулы"],
   sachet: ["saşe", "paket", "paketik", "саше", "пакет", "пакетик"],
@@ -63,7 +65,7 @@ const FORM_WORDS: Record<string, string[]> = {
   ointment: ["məlhəm", "мазь"],
   spray: ["sprey", "spray", "спрей", "aerozol", "aerazol", "аэрозоль"],
   solution: ["məhlul", "раствор"],
-  vial: ["flakon", "флакон"],
+  vial: ["flakon", "флакон", "flak"],
   infusion: ["infuziya", "инфузия"],
   lozenge: ["pastilka", "pastil", "пастилки", "леденцы"],
   patch: ["plastır", "plastr", "leykoplastr", "пластырь"],

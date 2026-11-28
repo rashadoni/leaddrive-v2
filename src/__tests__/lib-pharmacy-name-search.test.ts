@@ -119,6 +119,42 @@ describe("PharmacyNameSearch word ranking for spoken requests", () => {
 // --forms, 2026-11-05): the asked form first 69.7% → 97.4%; "tablet" 22.9% →
 // 99.5%, "paket" 17.4% → 100%, "şam" 58.8% → 100%. Labels copied in shape
 // from that snapshot.
+// Owner 2026-11-28 («если будут писать как попало — будет ли распознавать»): orders written in
+// WhatsApp, measured on the whole feed by scripts/zeytun-line/search-benchmark.ts --typed.
+describe("PharmacyNameSearch for written requests (typed)", () => {
+  const written = () => {
+    const index = search()
+    for (const [id, label] of [["bronxolitin", "Бронхолитин 125 мл (Сироп) (Sopharma) (Болгария)"],
+      ["citramon", "Цитрамон № 10 (Таблетки) (Дарница) (Украина)"], ["bandaj", "Бандаж послеоперационный (Medtextile)"]] as const) {
+      index.add(id, label)
+    }
+    return index
+  }
+
+  // Speech makes neither slip nor shortcut: without `typed` the search answers as before (the scan below checks both).
+  it("reads two neighbouring letters typed the other way round as one slip", () => {
+    expect(written().find("Nimseil", { typed: true })[0]).toBe("nimesil")
+    expect(written().find("Kteonal", { typed: true }).slice(0, 2).sort()).toEqual(["ketonal-amp", "ketonal-krem"])
+  })
+
+  it("finds a name from its typed beginning", () => {
+    expect(written().find("Diklo", { typed: true }).slice(0, 2).sort()).toEqual(["diklofenak-gel", "diklofenak-sam"])
+    expect(written().find("Ketonal", { typed: true }).slice(0, 2).sort()).toEqual(["ketonal-amp", "ketonal-krem"])
+  })
+
+  it("reads Russian-style Latin as the Cyrillic name", () => {
+    expect(written().find("bronkholitin", { typed: true })[0]).toBe("bronxolitin")
+    expect(written().find("tsitramon")[0]).toBe("citramon")
+    expect(written().find("bandazh")[0]).toBe("bandaj")
+  })
+
+  it("takes the form shortcuts a chat has: tab, kaps, amp, sir", () => {
+    expect(written().find("Noşpa amp", { typed: true })[0]).toBe("nospa-amp")
+    expect(written().find("Bronxolitin sir", { typed: true })[0]).toBe("bronxolitin")
+    expect(written().find("Citramon tab", { typed: true })[0]).toBe("citramon")
+  })
+})
+
 describe("PharmacyNameSearch: form and strength choose among the brand's own variants", () => {
   function catalog() {
     const index = new PharmacyNameSearch(true)
@@ -235,7 +271,7 @@ class ScanSearch {
     }
   }
 
-  find(rawName: string): string[] {
+  find(rawName: string, typed = false): string[] {
     const name = rawName.normalize("NFC").trim().replace(/\s+/gu, " ").toLowerCase()
     if (Array.from(name).length < 3) return [...(this.terms.get(name) ?? [])]
     const grams = scanTrigrams(name), counts = new Map<string, number>()
@@ -260,7 +296,7 @@ class ScanSearch {
     }
     const covered = new Map<string, number>(), brands = new Map<string, string>()
     for (const [position, word] of (named.length ? named : said.filter((each) => !SCAN_QUANTITY.has(each))).entries()) {
-      const matches = this.matchWord(word)
+      const matches = this.matchWord(word, typed)
       if (!matches.size) continue
       const [closest] = [...matches].sort(([a, left], [b, right]) => right - left || a.localeCompare(b))[0]
       const weight = Math.log(1 + this.ids.size / this.terms.get(closest)!.size)
@@ -294,7 +330,7 @@ class ScanSearch {
     return result
   }
 
-  private matchWord(word: string): Map<string, number> {
+  private matchWord(word: string, typed: boolean): Map<string, number> {
     const grams = scanTrigrams(word), letters = Array.from(word), folded = scanFold(word)
     const slack = scanSlack(folded.length), result = new Map<string, number>()
     for (const [label, entry] of this.words) {
@@ -303,8 +339,12 @@ class ScanSearch {
       let score = 2 * shared / (grams.size + entry.grams.size)
       const limit = Math.min(slack, scanSlack(entry.folded.length))
       if (score < 0.5) {
-        const distance = scanDistance(folded, entry.folded, limit)
+        const distance = scanDistance(folded, entry.folded, limit, typed)
         if (distance <= limit) score = Math.max(score, 1 - distance / (2 * Math.max(folded.length, entry.folded.length)))
+      }
+      // Written: a word of four letters or more may be the beginning of a longer name.
+      if (score < 0.5 && typed && folded.length >= 4 && entry.folded.length > folded.length && entry.folded.join("").startsWith(folded.join(""))) {
+        score = 0.5 + 0.3 * folded.length / entry.folded.length
       }
       if (score < 0.5) continue
       let prefix = 0
@@ -324,18 +364,23 @@ function scanTrigrams(text: string): Set<string> {
 // In half letters: a swap between sounds that sound alike costs 1, any other edit 2.
 const SCAN_ALIKE = ["kg", "dt", "bp", "vfxh", "sz", "cj", "lr", "mn", "ae", "ou", "iy"]
 const scanSound = (letter: string) => SCAN_ALIKE.find((group) => group.includes(letter)) ?? letter
-function scanDistance(left: string[], right: string[], limit: number): number {
+function scanDistance(left: string[], right: string[], limit: number, transpose = false): number {
   if (2 * Math.abs(left.length - right.length) > limit) return limit + 1
-  let previous = Array.from({ length: right.length + 1 }, (_, i) => 2 * i)
+  let before: number[] = [], previous = Array.from({ length: right.length + 1 }, (_, i) => 2 * i)
   for (let i = 1; i <= left.length; i++) {
     const current = [2 * i]
     let best = 2 * i
     for (let j = 1; j <= right.length; j++) {
       const swap = left[i - 1] === right[j - 1] ? 0 : scanSound(left[i - 1]) === scanSound(right[j - 1]) ? 1 : 2
       current[j] = Math.min(previous[j] + 2, current[j - 1] + 2, previous[j - 1] + swap)
+      // Written: two neighbouring letters the other way round are one edit.
+      if (transpose && i > 1 && j > 1 && left[i - 1] !== right[j - 1] && left[i - 1] === right[j - 2] && left[i - 2] === right[j - 1]) {
+        current[j] = Math.min(current[j], before[j - 2] + 2)
+      }
       best = Math.min(best, current[j])
     }
     if (best > limit) return limit + 1
+    before = previous
     previous = current
   }
   return previous[right.length]
@@ -346,8 +391,14 @@ const SCAN_CYRILLIC: Record<string, string> = {
   м: "m", н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "x", ц: "s", ч: "ç", ш: "ş",
   щ: "ş", ъ: "", ы: "i", ь: "", э: "e", ю: "yu", я: "ya",
 }
+const RUSSIAN_LATIN: Record<string, string> = {
+  а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ж: "zh", з: "z", и: "i", й: "y", к: "k", л: "l", м: "m", н: "n", о: "o",
+  п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "kh", ц: "ts", ч: "ch", ш: "sh", щ: "shch", ы: "y", э: "e", ю: "yu", я: "ya",
+}
 function scanFold(word: string): string[] {
-  const latin = word.replace(/дж/gu, "c").replace(/[а-яё]/gu, (ch) => SCAN_CYRILLIC[ch] ?? ch).replace(/dj/gu, "c")
+  // Russian-style Latin pairs are the one letter Cyrillic folds to: "dzhoint", "bandazh", "bronkh", "tsitramon".
+  const latin = word.replace(/дж/gu, "c").replace(/[а-яё]/gu, (ch) => SCAN_CYRILLIC[ch] ?? ch).replace(/dzh|dj/gu, "c")
+    .replace(/zh/gu, "j").replace(/kh/gu, "x").replace(/ts/gu, "s").replace(/sh?ch/gu, "ş")
   return Array.from(latin.replace(/sh/gu, "ş").replace(/ch/gu, "ç").replace(/gh/gu, "ğ")
     .replace(/[şç]/gu, (ch) => (ch === "ş" ? "s" : "c")).replace(/[ğq]/gu, "g").replace(/ı/gu, "i")
     .replace(/ö/gu, "o").replace(/ü/gu, "u").replace(/ə/gu, "e"))
@@ -379,6 +430,11 @@ describe("PharmacyNameSearch answers exactly as a scan of the whole index", () =
     const vocabulary = [...Array.from({ length: 150 }, () => spell(latin)), ...Array.from({ length: 150 }, () => spell(cyrillic)),
       "no-şpa", "ketonal", "ketanol", "retinol", "ampula", "таблетки", "qutu", "Адефа", "аджисепт", "şalfey",
       "şam", "damcı", "göz", "paket", "свечи", "gel"]
+    const swapped = (word: string) => {
+      const letters = Array.from(word), at = 1 + Math.floor(random() * Math.max(1, letters.length - 1))
+      if (at < letters.length) [letters[at - 1], letters[at]] = [letters[at], letters[at - 1]]
+      return letters.join("")
+    }
     const typo = (word: string) => {
       const letters = Array.from(word), at = Math.floor(random() * letters.length)
       if (random() < 0.5) letters[at] = pick(latin)
@@ -396,7 +452,10 @@ describe("PharmacyNameSearch answers exactly as a scan of the whole index", () =
       return [pick(words), typo(pick(words)), words.slice(0, 2).join(" ") + " beş qutu", words.map(typo).join(" "), label,
         pick(words).replace(/[а-я]/gu, (ch) => SCAN_CYRILLIC[ch] ?? ch), pick(words).slice(0, 2), pick(vocabulary),
         `${pick(words)} ${pick(formWords)}`, `${typo(pick(words))} ${pick(formWords)}`, `${pick(words)} ${pick(formWords)} ${amount}`,
-        `${pick(words)} ${amount} mq`, `${pick(words)} ${amount} qutu`, pick(formWords)]
+        `${pick(words)} ${amount} mq`, `${pick(words)} ${amount} qutu`, pick(formWords),
+        // Written (orders in WhatsApp): letters the other way round, a name's beginning, Russian-style Latin.
+        swapped(pick(words)), pick(words).slice(0, 4 + Math.floor(random() * 3)), `${swapped(pick(words))} ${pick(formWords)}`,
+        pick(words).replace(/[а-я]/gu, (ch) => RUSSIAN_LATIN[ch] ?? ch)]
     }
     for (let i = 0; i < 300; i++) {
       const name = Array.from({ length: 1 + Math.floor(random() * 4) }, () => pick(vocabulary)).join(" ")
@@ -406,7 +465,12 @@ describe("PharmacyNameSearch answers exactly as a scan of the whole index", () =
       if (random() < 0.05) add(`item-${Math.floor(random() * (i + 1))}`, name)
     }
     for (let round = 0; round < 2; round++) {
-      for (let i = 0; i < 150; i++) for (const query of queries()) expect(index.find(query), query).toEqual(scan.find(query))
+      for (let i = 0; i < 150; i++) {
+        for (const query of queries()) {
+          expect(index.find(query), query).toEqual(scan.find(query))
+          expect(index.find(query, { typed: true }), `typed ${query}`).toEqual(scan.find(query, true))
+        }
+      }
       // Items added after a search: the per-call buffers must grow with the index.
       for (let i = 0; i < 200; i++) add(`late-${round}-${i}`, `${pick(vocabulary)} ${pick(vocabulary)} ${spell(cyrillic)}`)
     }

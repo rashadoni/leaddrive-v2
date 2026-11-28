@@ -227,9 +227,10 @@ export class ZeytunAvailableBalances {
    * (zeytun-pharmacy-assortment.ts), for a name search only: those the five
    * lack and the words sound like come as `preferredExtra`
    * (zeytun-assortment-ranking.ts). The five are the same with it or without.
+   * `typed`: the text was written, not said (name-search.ts SearchOptions).
    */
   search(organizationId: string, query: unknown, now = Date.now(),
-    options: { assortment?: { ordered: readonly string[] } | null; within?: number; margin?: number } = {}) {
+    options: { assortment?: { ordered: readonly string[] } | null; within?: number; margin?: number; typed?: boolean } = {}) {
     this.assertScope(organizationId)
     const parsed = zeytunBalanceQuerySchema.safeParse(query)
     if (!parsed.success) throw new PharmacyOrderError("invalid_request")
@@ -242,10 +243,10 @@ export class ZeytunAvailableBalances {
     else if (PROMOTIONS_PREFIX.test(request.text!)) ids = this.promotions.find(request.text!, now, (filter) => this.closestLeads(filter))
     else {
       if (options.assortment?.ordered.length) {
-        const rows = this.names.rank(request.text!)
+        const rows = this.names.rank(request.text!, { typed: options.typed })
         ids = rows.map((row) => row.id)
         extra = assortmentExtras(request.text!, rows.slice(0, 5), options.assortment.ordered, (id) => this.soundOf(id), options.within, undefined, options.margin)
-      } else ids = this.names.find(request.text!)
+      } else ids = this.names.find(request.text!, { typed: options.typed })
     }
     return {
       catalogVersion: this.version, observedAt: this.context.observedAt, source: this.context.source,
