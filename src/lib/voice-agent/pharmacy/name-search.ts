@@ -8,18 +8,19 @@ function trigrams(text: string): Set<string> {
   return result
 }
 
-// Two rows of the distance table, reused: thousands of words are measured per spoken word.
-let rows = [new Int32Array(64), new Int32Array(64)]
+// Three rows of the distance table, reused: thousands of words are measured per spoken word.
+let rows = [new Int32Array(64), new Int32Array(64), new Int32Array(64)]
 
 /**
  * Edit distance in half letters, or limit + 1 as soon as it is certainly above
  * limit: a letter swapped for one that sounds alike (SOUND_CLASS) costs 1, any
- * other edit 2.
+ * other edit 2. `transpose`: two neighbouring letters the other way round
+ * ("ktonal", "aedfa") is one edit — a typing slip, which speech does not make.
  */
-function editDistance(left: Int32Array, right: Int32Array, limit: number): number {
+function editDistance(left: Int32Array, right: Int32Array, limit: number, transpose = false): number {
   if (2 * Math.abs(left.length - right.length) > limit) return limit + 1
-  if (rows[0].length <= right.length) rows = [new Int32Array(right.length + 1), new Int32Array(right.length + 1)]
-  let [previous, current] = rows
+  if (rows[0].length <= right.length) rows = [new Int32Array(right.length + 1), new Int32Array(right.length + 1), new Int32Array(right.length + 1)]
+  let [before, previous, current] = rows
   for (let j = 0; j <= right.length; j++) previous[j] = 2 * j
   for (let i = 1; i <= left.length; i++) {
     current[0] = 2 * i
@@ -27,11 +28,16 @@ function editDistance(left: Int32Array, right: Int32Array, limit: number): numbe
     for (let j = 1; j <= right.length; j++) {
       const a = left[i - 1], b = right[j - 1]
       const swap = a === b ? 0 : soundClass(a) === soundClass(b) ? 1 : 2
-      current[j] = Math.min(previous[j] + 2, current[j - 1] + 2, previous[j - 1] + swap)
-      if (current[j] < best) best = current[j]
+      let cell = Math.min(previous[j] + 2, current[j - 1] + 2, previous[j - 1] + swap)
+      if (transpose && i > 1 && j > 1 && a !== b && a === right[j - 2] && left[i - 2] === b) cell = Math.min(cell, before[j - 2] + 2)
+      current[j] = cell
+      if (cell < best) best = cell
     }
+    // A row's best never drops by more than one edit a row, and a swap reaches back two rows for one edit:
+    // past the limit here, every later cell is past it too.
     if (best > limit) return limit + 1
-    const done = previous
+    const done = before
+    before = previous
     previous = current
     current = done
   }
@@ -82,8 +88,11 @@ const CYRILLIC_LATIN: Record<string, string> = {
 // "Noşpa", "Ketenal", "Ushag" and "uşaq". Spelling slack is measured on this
 // folded form, where Azerbaijani letters and their digraphs are one letter.
 // Azerbaijani writes Russian «г» as "q" ("Aqemo" for Агемо): one letter here.
+// Typed in Latin the Russian way (2026-11-28, orders written in WhatsApp): "dzhoint" for Джоинт,
+// "bandazh", "bronkh", "tsitramon" — the letters Cyrillic folds to (ж j, х x, ц s, щ ş) spelled as pairs.
 function foldSpelling(word: string): string[] {
-  const latin = word.replace(/дж/gu, "c").replace(/[а-яё]/gu, (ch) => CYRILLIC_LATIN[ch] ?? ch).replace(/dj/gu, "c")
+  const latin = word.replace(/дж/gu, "c").replace(/[а-яё]/gu, (ch) => CYRILLIC_LATIN[ch] ?? ch).replace(/dzh|dj/gu, "c")
+    .replace(/zh/gu, "j").replace(/kh/gu, "x").replace(/ts/gu, "s").replace(/sh?ch/gu, "ş")
   return Array.from(latin.replace(/sh/gu, "ş").replace(/ch/gu, "ç").replace(/gh/gu, "ğ")
     .replace(/[şç]/gu, (ch) => (ch === "ş" ? "s" : "c")).replace(/[ğq]/gu, "g").replace(/ı/gu, "i")
     .replace(/ö/gu, "o").replace(/ü/gu, "u").replace(/ə/gu, "e"))
@@ -116,6 +125,14 @@ function spellingSlack(length: number): number {
 
 /** Words shorter than this, folded, are found by their spelling or sounds, not scanned by length. */
 const SLACK_FROM = 5
+/** A typed word this long or longer may be the beginning of a name (search option `typed`). */
+const PREFIX_FROM = 4
+
+/**
+ * `typed`: the words were written, not said (orders in WhatsApp, 2026-11-28): two letters the other way
+ * round are one slip, and a word may be a name's beginning. Speech makes neither, so the line leaves it off.
+ */
+export interface SearchOptions { typed?: boolean }
 /**
  * How much a caller's word counts when it matches only an item's maker or
  * country. 2026-11-03 owner's call: "Abdi İbrahim Adefa" — two maker words
@@ -155,6 +172,8 @@ export class PharmacyNameSearch {
   private readonly shortFolded = new Map<string, number[]>()
   /** Sounds (SOUND_CLASS) → short words: one alike sound away is the same key. */
   private readonly shortSounds = new Map<string, number[]>()
+  /** Words of at least PREFIX_FROM folded letters by their first PREFIX_FROM: what a typed shortcut ("bisak") starts. */
+  private readonly byPrefix = new Map<string, number[]>()
   /** Folded length → words with slack, and which letters each has: slack k reaches only lengths within k. */
   private readonly byFoldedLength: number[][] = []
   private readonly bitsByFoldedLength: number[][] = []
@@ -247,6 +266,11 @@ export class PharmacyNameSearch {
     const grams = trigrams(word), letters = foldSpelling(word)
     const folded = letterCodes(letters)
     this.wordList.push({ label: word, gramCount: grams.size, letters: Array.from(word), folded, foldedKey: letters.join("") })
+    if (letters.length > PREFIX_FROM) {
+      const key = letters.slice(0, PREFIX_FROM).join(""), same = this.byPrefix.get(key)
+      if (same) same.push(index)
+      else this.byPrefix.set(key, [index])
+    }
     for (const gram of grams) {
       const words = this.wordPostings.get(gram)
       if (words) words.push(index)
@@ -268,8 +292,8 @@ export class PharmacyNameSearch {
     }
   }
 
-  find(rawName: string): string[] {
-    return this.rank(rawName).map((row) => row.id)
+  find(rawName: string, options: SearchOptions = {}): string[] {
+    return this.rank(rawName, options).map((row) => row.id)
   }
 
   /**
@@ -278,7 +302,7 @@ export class PharmacyNameSearch {
    * heard (folded), of `words`. An item with every word exact is what the
    * caller clearly said (pharmacy-assortment.ts never lifts anything above it).
    */
-  rank(rawName: string): RankedItem[] {
+  rank(rawName: string, options: SearchOptions = {}): RankedItem[] {
     const name = normalizePharmacyLabel(rawName)
     if (Array.from(name).length < 3) {
       const term = this.terms.get(name)
@@ -314,7 +338,7 @@ export class PharmacyNameSearch {
     const bestLabels = this.bestLabels
     for (const [position, word] of productWords.entries()) {
       words++
-      const matches = this.matchWord(word)
+      const matches = this.matchWord(word, options.typed === true)
       if (!matches.size) continue
       const said = foldSpelling(word).join("")
       for (const label of matches.keys()) {
@@ -422,7 +446,7 @@ export class PharmacyNameSearch {
    * spelling slack k reaches folded lengths within k (none for short words,
    * which match only their exact folded spelling).
    */
-  private matchWord(word: string): Map<string, number> {
+  private matchWord(word: string, typed = false): Map<string, number> {
     const grams = trigrams(word), letters = Array.from(word), foldedLetters = foldSpelling(word)
     const folded = letterCodes(foldedLetters), foldedBits = letterBits(folded)
     const slack = spellingSlack(folded.length)
@@ -442,7 +466,7 @@ export class PharmacyNameSearch {
       let score = 2 * counts[index] / (grams.size + entry.gramCount)
       if (score < 0.5) {
         const limit = Math.min(slack, spellingSlack(entry.folded.length))
-        const distance = editDistance(folded, entry.folded, limit)
+        const distance = editDistance(folded, entry.folded, limit, typed)
         if (distance <= limit) score = Math.max(score, 1 - distance / (2 * Math.max(folded.length, entry.folded.length)))
       }
       if (score < 0.5) return
@@ -463,6 +487,16 @@ export class PharmacyNameSearch {
           if (2 * lettersApart(foldedBits, bits[k]) > limit) continue
           if (!scores[indices[k]]) consider(indices[k])
         }
+      }
+    }
+    // A typed shortcut is the beginning of a longer name ("bisak", "parasetam"): found below any word it is close to.
+    if (typed && foldedLetters.length >= PREFIX_FROM) {
+      const key = foldedLetters.join("")
+      for (const index of this.byPrefix.get(key.slice(0, PREFIX_FROM)) ?? []) {
+        const entry = this.wordList[index]
+        if (scores[index] || entry.foldedKey.length <= key.length || !entry.foldedKey.startsWith(key)) continue
+        scores[index] = 0.5 + 0.3 * key.length / entry.foldedKey.length
+        matched.push(index)
       }
     }
     for (const index of touched) counts[index] = 0

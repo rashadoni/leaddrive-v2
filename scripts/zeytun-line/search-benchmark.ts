@@ -343,6 +343,9 @@ const TYPED_FORMS: Record<string, string[]> = {
  * this is the floor. Names: a product of that name first / among the five candidates. Forms: a brand
  * sold in several forms, asked with a typed form word, against the spoken word of the same form.
  */
+/** `--typed` searches as the chat order agent does (typed: true); TYPED=0 measures the spoken search on the same words. */
+const TYPED = process.env.TYPED !== "0"
+
 function typedRun(feed: ZeytunAvailableBalances, org: string, names: Map<string, string>, goods: Goods, misses: boolean) {
   type Tally = { first: number; five: number; n: number; misses: string[] }
   const tally = new Map<string, Tally>()
@@ -356,7 +359,7 @@ function typedRun(feed: ZeytunAvailableBalances, org: string, names: Map<string,
   }
   for (const [word] of names) {
     for (const [kind, query] of Object.entries(typed(word))) {
-      const got = feed.search(org, { text: query }).candidates.map((candidate) => nameWord(candidate.name))
+      const got = feed.search(org, { text: query }, undefined, { typed: TYPED }).candidates.map((candidate) => nameWord(candidate.name))
       add(`name: ${kind}`, query, got[0] === word, got.includes(word), () => `(${word}) ${got.slice(0, 3).join(", ")}`)
     }
   }
@@ -367,7 +370,7 @@ function typedRun(feed: ZeytunAvailableBalances, org: string, names: Map<string,
       const of = (id: string) => { const item = items.get(id); return item?.brand === brand && item.form === form }
       const ask = (key: string, word: string) => {
         const query = `${latin(brand)} ${word}`
-        const ids = feed.search(org, { text: query }).candidates.map((candidate) => candidate.externalId)
+        const ids = feed.search(org, { text: query }, undefined, { typed: TYPED }).candidates.map((candidate) => candidate.externalId)
         add(key, query, ids[0] !== undefined && of(ids[0]), ids.some(of),
           () => ids.slice(0, 3).map((id) => { const item = items.get(id)!; return `${item.brand}/${item.form}` }).join(", "))
       }

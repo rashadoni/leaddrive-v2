@@ -312,7 +312,7 @@ export function createInboundPilotHost(options: {
         // the search already finds Adefa from Adexa, Adelfa or Adesa.
         return { organizationId: source.organizationId, scopeKey: source.scopeKey, version: snapshot.version,
           observedAt: snapshot.context.observedAt, source: snapshot.context.source,
-          search: (query: Parameters<ZeytunAvailableBalances["search"]>[1], options?: { assortment?: { ordered: readonly string[] } | null }) =>
+          search: (query: Parameters<ZeytunAvailableBalances["search"]>[1], options?: { assortment?: { ordered: readonly string[] } | null; typed?: boolean }) =>
             feed.search(source.organizationId, query, undefined, options),
           ...(departed?.size ? { departed } : {}), ...(arrived.length ? { arrived } : {}) }
       })()
