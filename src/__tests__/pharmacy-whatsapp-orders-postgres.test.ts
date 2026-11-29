@@ -21,6 +21,7 @@ import { Prisma, type PrismaClient } from "@prisma/client"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { ChatModel, ChatModelRequest, GeminiPart } from "@/lib/pharmacy-orders/whatsapp-orders/model"
+import { NO_ANSWER_TEXT } from "@/lib/pharmacy-orders/whatsapp-orders/prompt"
 import type { ChatOrderAgentDeps, ChatOrderHost } from "@/lib/pharmacy-orders/whatsapp-orders/agent"
 import type { InboundPilotCatalog, InboundPilotConfig } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
 
@@ -108,7 +109,8 @@ const GRANT = {
 }
 
 /** Gemini stood in for: each turn plays its rounds in order, after checking what the agent gave it. */
-type Round = (request: ChatModelRequest) => GeminiPart[]
+/** One round of the scripted model; null is a round Google gave no answer to (model.ts, asked twice). */
+type Round = (request: ChatModelRequest) => GeminiPart[] | null | Promise<GeminiPart[] | null>
 const call = (name: string, args: Record<string, unknown> = {}): GeminiPart[] => [{ functionCall: { name, args }, thoughtSignature: "sig" }]
 const said = (text: string): GeminiPart[] => [{ text }]
 const lastToolAnswer = (request: ChatModelRequest) => request.contents.at(-1)!.parts[0].functionResponse!.response as Record<string, unknown>
@@ -254,6 +256,24 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
     expect((await quietly()).turns).toEqual([])
   })
 
+  // Owner's first trial, 2026-11-29: his chat with the number had older messages (a booking, a manager's answer);
+  // the agent took an old answer for «a person already answered» and stayed silent.
+  it("answers the first message of a chat that has an older history, and reads only what was handed to it", async () => {
+    const before = new Date(clock - 2 * 24 * 60 * 60_000)
+    await admin.channelMessage.createMany({ data: [
+      { organizationId: ZEYTUN, channelConfigId: NUMBER, direction: "inbound", channelType: "whatsapp", from: WA_ID, to: "zeytun",
+        body: "Görüşə yazılmaq istəyirəm", conversationId: conversation, createdAt: before },
+      { organizationId: ZEYTUN, channelConfigId: NUMBER, direction: "outbound", channelType: "whatsapp", from: "zeytun", to: WA_ID,
+        body: "Sabah 11:00 uyğundur", status: "sent", conversationId: conversation, createdAt: new Date(before.getTime() + 60_000) },
+    ] })
+    await pharmacyWrites(conversation, "nospa 10 qutu")
+    rounds = draftRounds()
+    expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "answered" }])
+    expect(JSON.stringify(requests[0].contents)).not.toContain("Görüşə")
+    expect(JSON.stringify(requests[0].contents)).not.toContain("11:00")
+    expect((await admin.pharmacyChatSession.findFirstOrThrow()).lastTurn).toMatchObject({ status: "answered", rounds: 3, saved: true, final: false })
+  })
+
   it("finishes the order on the pharmacy's confirmation and tells the managers, without a receipt on top of the chat", async () => {
     await pharmacyWrites(conversation, "nospa 10 qutu")
     rounds = draftRounds()
@@ -288,9 +308,20 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
     await pharmacyWrites(conversation, "nospa 10 qutu")
     await admin.socialConversation.update({ where: { id: conversation }, data: { assignedTo: "user-1" } })
     expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "person" }])
+    // Why it stayed silent is kept on the session: a silence must be explainable without the process journal.
+    expect((await admin.pharmacyChatSession.findFirstOrThrow()).lastTurn).toMatchObject({ status: "person", person: "assigned", at: expect.any(String) })
     expect(requests).toEqual([])
     expect(replies).toEqual([])
     expect(await admin.pharmacyPhoneOrder.count()).toBe(0)
+  })
+
+  it("stays silent when a manager answered after the pharmacy's message", async () => {
+    await pharmacyWrites(conversation, "nospa 10 qutu")
+    await admin.channelMessage.create({ data: { organizationId: ZEYTUN, channelConfigId: NUMBER, direction: "outbound", channelType: "whatsapp",
+      from: "zeytun", to: WA_ID, body: "Salam, indi baxıram", status: "sent", conversationId: conversation, createdAt: new Date(clock + 1_000) } })
+    expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "person" }])
+    expect((await admin.pharmacyChatSession.findFirstOrThrow()).lastTurn).toMatchObject({ status: "person", person: "answered" })
+    expect(replies).toEqual([])
   })
 
   it("leaves what is not an order to a person: nothing is sent, the team is called", async () => {
@@ -299,6 +330,79 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
     expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "manager" }])
     expect(replies).toEqual([])
     expect(people).toEqual([conversation])
+  })
+
+  // Owner's trial, 2026-11-29: the round that writes out ten lines did not come back in time, the turn ended and
+  // the pharmacy heard nothing.
+  it("is not silent when the model gives no answer: the pharmacy is told a person will answer, once, and the team is called", async () => {
+    await pharmacyWrites(conversation, "nospa 10 qutu")
+    rounds = [() => call("search_products", { query: "nospa" }), () => null]
+    expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "no_answer" }])
+    expect(replies).toEqual([{ to: WA_ID, body: NO_ANSWER_TEXT.az }])
+    expect(people).toEqual([conversation])
+    expect((await admin.pharmacyChatSession.findFirstOrThrow()).lastTurn).toMatchObject({ status: "no_answer", model: "no_answer", rounds: 2, saved: false })
+    // Answered for the agent: the same message is not tried again at every pass.
+    expect(await quietly()).toMatchObject({ turns: [], waiting: 0 })
+    // Still no answer on the next message: the team is called again, the pharmacy is not told twice.
+    await pharmacyWrites(conversation, "?")
+    rounds = [() => null]
+    expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "no_answer" }])
+    expect(replies).toHaveLength(1)
+    expect(people).toEqual([conversation, conversation])
+  })
+
+  it("says it in Russian to a pharmacy that writes in Russian", async () => {
+    await pharmacyWrites(conversation, "но-шпа 10 коробок")
+    rounds = [() => null]
+    await quietly()
+    expect(replies).toEqual([{ to: WA_ID, body: NO_ANSWER_TEXT.ru }])
+  })
+
+  it("gives the confirmed order's number when the order is saved and the model's last words do not come", async () => {
+    await pharmacyWrites(conversation, "nospa 10 qutu")
+    rounds = draftRounds()
+    await quietly()
+    await pharmacyWrites(conversation, "bəli")
+    rounds = [() => call("save_order", { lines: [{ code: "o1", text: "nospa 10 qutu", quantity: 10, unit: "qutu" }], final: true }), () => null]
+    expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "answered" }])
+    expect(replies.at(-1)).toEqual({ to: WA_ID, body: "Sifarişiniz qəbul olundu, nömrə TS-1001. Menecerimiz yoxlayıb təsdiq edəcək." })
+    expect(announced).toEqual([`wa:${conversation}:1`])
+    expect(people).toEqual([])
+    expect((await admin.pharmacyPhoneOrder.findFirstOrThrow()).finishedOnCallAt).not.toBeNull()
+  })
+
+  // The same trial: three messages written while the agent was answering waited for the quarter-hour pass.
+  it("answers next a message that came while the chat was being answered, and keeps the chat its own while the model is slow", async () => {
+    await pharmacyWrites(conversation, "nospa 10 qutu")
+    const [search, save, list] = draftRounds()
+    rounds = [
+      search,
+      async (request) => {
+        // The model is slow — longer than one lease — and the pharmacy writes meanwhile.
+        clock += 100_000
+        await pharmacyWrites(conversation, "ketonal 2 qutu da")
+        return save(request)
+      },
+      async (request) => {
+        // The new message is quiet by now, and no other run takes the chat: its lease was renewed before this round.
+        clock += 5_000
+        expect((await admin.pharmacyChatSession.findFirstOrThrow()).leaseUntil!.getTime()).toBeGreaterThan(clock)
+        expect((await agent.runChatOrders(deps())).turns).toEqual([])
+        return list(request)
+      },
+    ]
+    const first = await quietly()
+    expect(first.turns).toEqual([{ conversationId: conversation, status: "answered" }])
+    // What it answered did not include the new message: the chat waits again, at once.
+    expect(JSON.stringify(requests.at(-1)!.contents)).not.toContain("ketonal")
+    expect(first).toMatchObject({ waiting: 1 })
+    rounds = [(request) => {
+      expect(JSON.stringify(request.contents)).toContain("ketonal 2 qutu da")
+      return said("Ketonal — hansı forma: ampula, yoxsa gel?")
+    }]
+    const second = await quietly()
+    expect(second).toMatchObject({ turns: [{ conversationId: conversation, status: "answered" }], waiting: 0 })
+    expect(replies.map((reply) => reply.body)).toEqual([expect.stringContaining("Təsdiq edirsiniz?"), "Ketonal — hansı forma: ampula, yoxsa gel?"])
   })
 
   it("starts a new order once a manager decided the last one", async () => {

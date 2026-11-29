@@ -33,7 +33,12 @@ jobs:
   social-regressions:
     name: Blocking Social Monitoring regression suite
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # 30, not 15 (owner, 2026-11-29). A social-monitoring pull request that also
+    # changes the schema misses the Prisma client cache, and one generate alone
+    # takes 12–15 min on GitHub's AWS-hosted runners. Before #1781 the client was
+    # generated twice here, and 8 of 30 runs from 13 to 26 November were
+    # cancelled at 15.
+    timeout-minutes: 30
     env:
       # See pr-checks.yml static-checks: the host is shared, 4 matches the
       # parallelism the hosted 4-vCPU runners had.

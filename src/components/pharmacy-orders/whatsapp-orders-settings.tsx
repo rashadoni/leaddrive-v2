@@ -6,7 +6,11 @@ import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
-type Data = { numbers: { id: string; name: string }[]; channelConfigId: string | null; onlyFrom: string[]; canEdit: boolean }
+type WhatsAppNumber = { id: string; name: string; number: string | null }
+type Data = { numbers: WhatsAppNumber[]; channelConfigId: string | null; onlyFrom: string[]; canEdit: boolean }
+
+/** The number as a person knows it: its name and the phone itself (owner 2026-11-29), or the name alone when Meta's id is all there is. */
+const numberLabel = (number: WhatsAppNumber) => (number.number ? `${number.name} (${number.number})` : number.name)
 
 /**
  * One line above the orders (owner 2026-11-28): which WhatsApp number takes orders written or spoken
@@ -53,7 +57,7 @@ export function WhatsAppOrdersSettings() {
         {draft === null ? (
           <>
             {on ? (
-              <span>{t("chatOn", { channel: on.name })} <span className="text-muted-foreground">
+              <span data-testid="whatsapp-orders-number">{t("chatOn", { channel: numberLabel(on) })} <span className="text-muted-foreground">
                 {data.onlyFrom.length ? t("chatOnlyFrom", { phones: data.onlyFrom.join(", ") }) : t("chatEveryone")}</span></span>
             ) : <span className="text-muted-foreground">{t("chatOff")}</span>}
             {data.canEdit ? (
@@ -68,7 +72,7 @@ export function WhatsAppOrdersSettings() {
             <select aria-label={t("chatNumber")} className="h-8 rounded-md border border-input bg-background px-2 text-sm"
               value={draft.channelConfigId} onChange={(event) => setDraft({ ...draft, channelConfigId: event.target.value })}>
               <option value="">{t("chatOffOption")}</option>
-              {data.numbers.map((number) => <option key={number.id} value={number.id}>{number.name}</option>)}
+              {data.numbers.map((number) => <option key={number.id} value={number.id}>{numberLabel(number)}</option>)}
             </select>
             {draft.channelConfigId ? (
               <Input className="h-8 w-full sm:w-[320px]" value={draft.onlyFrom} placeholder={t("chatOnlyFromPlaceholder")}

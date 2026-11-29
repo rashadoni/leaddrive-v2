@@ -44,9 +44,9 @@ function maskPhone(phone: string) {
   return phone.length > 4 ? `${phone.slice(0, Math.min(7, phone.length - 4))} ••• ${phone.slice(-2)}` : "•••"
 }
 
-export async function listPhoneOrders(orgId: string, status?: string) {
+export async function listPhoneOrders(orgId: string, status?: string, source?: string) {
   const orders = await prisma.pharmacyPhoneOrder.findMany({
-    where: { organizationId: orgId, ...(status ? { status } : {}) },
+    where: { organizationId: orgId, ...(status ? { status } : {}), ...(source ? { source } : {}) },
     orderBy: { createdAt: "desc" },
     take: 200,
     include: { lines: { select: { status: true } }, company: { select: { name: true } } },

@@ -4173,7 +4173,15 @@ export default function InboxV2Page() {
                           type="button"
                           title={t("aiSuggest")}
                           disabled={aiAssisting}
-                          onClick={() => { setShowAiAssist((s) => !s); setShowEmoji(false); setShowQuickReplies(false) }}
+                          data-testid="inbox-ai-assist"
+                          // Nothing typed: the only thing to do is suggest a reply, so the button does it
+                          // at once. The menu (rewrite/shorten/polite/translate) is for typed text
+                          // (owner 2026-11-29: «для чего другие оставил, которые не активные»).
+                          onClick={() => {
+                            setShowEmoji(false); setShowQuickReplies(false)
+                            if (!replyText.trim()) { setShowAiAssist(false); void assistCompose("suggest"); return }
+                            setShowAiAssist((s) => !s)
+                          }}
                           className={cn(
                             "p-1.5 rounded-md text-muted-foreground hover:bg-muted",
                             showAiAssist && "bg-muted text-foreground",
@@ -4184,28 +4192,18 @@ export default function InboxV2Page() {
                         </button>
                         {showAiAssist && (
                           <div className="absolute bottom-full left-0 mb-2 z-10 w-44 rounded-lg border bg-popover p-1 shadow-lg">
-                            {AI_ASSIST_ORDER.map((a) => {
-                              // Rewrite/shorten/polite/translate change the typed text: with nothing
-                              // typed they have nothing to work on (owner 2026-11-28: «AI köməyi alınmadı»).
-                              const needsDraft = a !== "suggest" && !replyText.trim()
-                              return (
+                            {AI_ASSIST_ORDER.map((a) => (
                               <button
                                 key={a}
                                 type="button"
                                 data-testid={`inbox-ai-assist-${a}`}
-                                disabled={needsDraft}
-                                title={needsDraft ? (locale === "ru" ? "Сначала напишите текст" : locale === "az" ? "Əvvəlcə mətn yazın" : "Type a message first") : undefined}
                                 onClick={() => assistCompose(a)}
-                                className={cn(
-                                  "w-full text-left rounded-md px-2.5 py-1.5 text-xs flex items-center gap-2",
-                                  needsDraft ? "opacity-40 cursor-not-allowed" : "hover:bg-muted",
-                                )}
+                                className="w-full text-left rounded-md px-2.5 py-1.5 text-xs hover:bg-muted flex items-center gap-2"
                               >
                                 <Sparkles className="h-3 w-3 text-muted-foreground shrink-0" />
                                 {AI_ASSIST_LABELS[a][(locale as "en" | "ru" | "az")] ?? AI_ASSIST_LABELS[a].en}
                               </button>
-                              )
-                            })}
+                            ))}
                           </div>
                         )}
                       </div>

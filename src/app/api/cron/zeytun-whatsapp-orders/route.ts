@@ -24,7 +24,11 @@ function deps(): ChatOrderAgentDeps {
     // The order organization's Gemini key — its own or the platform's — and its journal.
     model: async (organizationId) => {
       const access = await aiKeyOrRefusal(organizationId, "gemini", "whatsapp-orders")
-      return isAiUnavailable(access) ? null : geminiChatModel(access)
+      if (isAiUnavailable(access)) {
+        console.warn("[whatsapp-orders] no model", JSON.stringify({ reason: access.reason }))
+        return null
+      }
+      return geminiChatModel(access)
     },
     reply: (input) => runWithTenant(input.organizationId, async () => (await sendConversationReply({
       organizationId: input.organizationId, channel: "whatsapp", to: input.to, body: input.body,
@@ -41,8 +45,22 @@ async function run() {
     console.error("[whatsapp-orders] run failed", error instanceof Error ? error.name : typeof error)
     return { status: "failed" as const, turns: [] }
   })
-  if (result.turns.length) console.log("[whatsapp-orders]", JSON.stringify({ turns: result.turns.map((turn) => turn.status) }))
+  if (result.status !== "ran") console.warn("[whatsapp-orders] run", JSON.stringify({ status: result.status }))
   return result
+}
+
+const quiet = () => new Promise((resolve) => setTimeout(resolve, CHAT_ORDER_QUIET_MS + 500))
+const stillWaiting = (result: Awaited<ReturnType<typeof run>>) => result.status === "ran" && result.waiting > 0
+
+/**
+ * A message that came while its chat was being answered (owner's trial, 2026-11-29: three of them waited
+ * for the quarter-hour): the chat is answered again once it is quiet, a few passes at most.
+ */
+async function runTheRest() {
+  for (let pass = 0; pass < 3; pass++) {
+    await quiet()
+    if (!stillWaiting(await run())) return
+  }
 }
 
 /**
@@ -55,11 +73,12 @@ export async function POST(req: NextRequest) {
   if (cronError) return cronError
   if (req.nextUrl.searchParams.get("poke") === "1") {
     after(async () => {
-      await new Promise((resolve) => setTimeout(resolve, CHAT_ORDER_QUIET_MS + 500))
-      await run()
+      await quiet()
+      if (stillWaiting(await run())) await runTheRest()
     })
     return NextResponse.json({ status: "queued" }, { status: 202 })
   }
   const result = await run()
+  if (stillWaiting(result)) after(runTheRest)
   return NextResponse.json({ status: result.status, turns: result.turns.map((turn) => turn.status) })
 }
