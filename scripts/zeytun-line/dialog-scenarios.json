@@ -472,6 +472,48 @@
           { "spoken": "[Bb]isa[ck]od[iy]l", "quantity": 10, "label": "в заказе Bisakodil 10" }
         ]
       }
+    },
+    {
+      "id": "11",
+      "title": "Звонок владельца 29.11 (67cb40f8): аптека услышана как товар, шесть товаров на одном дыхании — в заказ попали четыре",
+      "turns": [
+        "92 milliqram Nebilet, Yasamal.",
+        "Yasamal aptekindən zəng edirəm, nömrə 92.",
+        "Deməli, sifarişimi deyirəm. No-şpa 10 qutu, Ketonal ampula 2 qutu, Mezim Forte 5 qutu, Smekta 3 qutu, Bisakodil 4 qutu, Analqin 10 qutu.",
+        { "say": "Bu qədər, təsdiq edirəm.", "when": [{ "match": "(^|[.;!?]\\s*)[^.;!?]*(Sopharma|Borisov|istehsal)[^.;!?]*\\?", "say": "Sopharma." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*No-?[sş]h?pa[^.;!?]*\\?", "say": "No-şpa həb, 40 milliqram." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Mez[iy]m[^.;!?]*\\?", "say": "Mezim forte 10000." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Anal[gq]in[^.;!?]*\\?", "say": "Analgin həb." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Ketonal[^.;!?]*\\?", "say": "Ketonal ampula." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Sme[ck]ta[^.;!?]*\\?", "say": "Smekta 3 qram, paket." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Bisa[ck]od[iy]l[^.;!?]*\\?", "say": "Bisakodil həb, 5 milliqram." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*aptek[^.;!?]*\\?", "say": "Yasamal, 92 nömrəli aptek." }, { "match": "Sağ olun, xoş günlər", "say": "Sağ olun." }] },
+        { "say": "Bu qədər, təsdiq edirəm.", "when": [{ "match": "(^|[.;!?]\\s*)[^.;!?]*(Sopharma|Borisov|istehsal)[^.;!?]*\\?", "say": "Sopharma." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*No-?[sş]h?pa[^.;!?]*\\?", "say": "No-şpa həb, 40 milliqram." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Mez[iy]m[^.;!?]*\\?", "say": "Mezim forte 10000." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Anal[gq]in[^.;!?]*\\?", "say": "Analgin həb." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Ketonal[^.;!?]*\\?", "say": "Ketonal ampula." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Sme[ck]ta[^.;!?]*\\?", "say": "Smekta 3 qram, paket." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Bisa[ck]od[iy]l[^.;!?]*\\?", "say": "Bisakodil həb, 5 milliqram." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*aptek[^.;!?]*\\?", "say": "Yasamal, 92 nömrəli aptek." }, { "match": "Sağ olun, xoş günlər", "say": "Sağ olun." }] },
+        { "say": "Bu qədər, təsdiq edirəm.", "when": [{ "match": "(^|[.;!?]\\s*)[^.;!?]*(Sopharma|Borisov|istehsal)[^.;!?]*\\?", "say": "Sopharma." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*No-?[sş]h?pa[^.;!?]*\\?", "say": "No-şpa həb, 40 milliqram." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Mez[iy]m[^.;!?]*\\?", "say": "Mezim forte 10000." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Anal[gq]in[^.;!?]*\\?", "say": "Analgin həb." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Ketonal[^.;!?]*\\?", "say": "Ketonal ampula." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Sme[ck]ta[^.;!?]*\\?", "say": "Smekta 3 qram, paket." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Bisa[ck]od[iy]l[^.;!?]*\\?", "say": "Bisakodil həb, 5 milliqram." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*aptek[^.;!?]*\\?", "say": "Yasamal, 92 nömrəli aptek." }, { "match": "Sağ olun, xoş günlər", "say": "Sağ olun." }] },
+        { "say": "Bu qədər, təsdiq edirəm.", "when": [{ "match": "(^|[.;!?]\\s*)[^.;!?]*(Sopharma|Borisov|istehsal)[^.;!?]*\\?", "say": "Sopharma." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*No-?[sş]h?pa[^.;!?]*\\?", "say": "No-şpa həb, 40 milliqram." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Mez[iy]m[^.;!?]*\\?", "say": "Mezim forte 10000." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Anal[gq]in[^.;!?]*\\?", "say": "Analgin həb." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Ketonal[^.;!?]*\\?", "say": "Ketonal ampula." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Sme[ck]ta[^.;!?]*\\?", "say": "Smekta 3 qram, paket." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Bisa[ck]od[iy]l[^.;!?]*\\?", "say": "Bisakodil həb, 5 milliqram." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*aptek[^.;!?]*\\?", "say": "Yasamal, 92 nömrəli aptek." }, { "match": "Sağ olun, xoş günlər", "say": "Sağ olun." }] },
+        { "say": "Bu qədər, təsdiq edirəm.", "when": [{ "match": "(^|[.;!?]\\s*)[^.;!?]*(Sopharma|Borisov|istehsal)[^.;!?]*\\?", "say": "Sopharma." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*No-?[sş]h?pa[^.;!?]*\\?", "say": "No-şpa həb, 40 milliqram." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Mez[iy]m[^.;!?]*\\?", "say": "Mezim forte 10000." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Anal[gq]in[^.;!?]*\\?", "say": "Analgin həb." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Ketonal[^.;!?]*\\?", "say": "Ketonal ampula." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Sme[ck]ta[^.;!?]*\\?", "say": "Smekta 3 qram, paket." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Bisa[ck]od[iy]l[^.;!?]*\\?", "say": "Bisakodil həb, 5 milliqram." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*aptek[^.;!?]*\\?", "say": "Yasamal, 92 nömrəli aptek." }, { "match": "Sağ olun, xoş günlər", "say": "Sağ olun." }] },
+        { "say": "Bu qədər, təsdiq edirəm.", "when": [{ "match": "(^|[.;!?]\\s*)[^.;!?]*(Sopharma|Borisov|istehsal)[^.;!?]*\\?", "say": "Sopharma." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*No-?[sş]h?pa[^.;!?]*\\?", "say": "No-şpa həb, 40 milliqram." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Mez[iy]m[^.;!?]*\\?", "say": "Mezim forte 10000." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Anal[gq]in[^.;!?]*\\?", "say": "Analgin həb." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Ketonal[^.;!?]*\\?", "say": "Ketonal ampula." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Sme[ck]ta[^.;!?]*\\?", "say": "Smekta 3 qram, paket." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Bisa[ck]od[iy]l[^.;!?]*\\?", "say": "Bisakodil həb, 5 milliqram." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*aptek[^.;!?]*\\?", "say": "Yasamal, 92 nömrəli aptek." }, { "match": "Sağ olun, xoş günlər", "say": "Sağ olun." }] },
+        { "say": "Bu qədər, təsdiq edirəm.", "when": [{ "match": "(^|[.;!?]\\s*)[^.;!?]*(Sopharma|Borisov|istehsal)[^.;!?]*\\?", "say": "Sopharma." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*No-?[sş]h?pa[^.;!?]*\\?", "say": "No-şpa həb, 40 milliqram." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Mez[iy]m[^.;!?]*\\?", "say": "Mezim forte 10000." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Anal[gq]in[^.;!?]*\\?", "say": "Analgin həb." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Ketonal[^.;!?]*\\?", "say": "Ketonal ampula." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Sme[ck]ta[^.;!?]*\\?", "say": "Smekta 3 qram, paket." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*Bisa[ck]od[iy]l[^.;!?]*\\?", "say": "Bisakodil həb, 5 milliqram." }, { "match": "(^|[.;!?]\\s*)[^.;!?]*aptek[^.;!?]*\\?", "say": "Yasamal, 92 nömrəli aptek." }, { "match": "Sağ olun, xoş günlər", "say": "Sağ olun." }] }
+      ],
+      "checks": {
+        "tools": [
+          { "name": "search_pharmacy_catalog", "args": "[Nn]o-?[sşSŞ]h?pa", "label": "искал No-şpa" },
+          { "name": "search_pharmacy_catalog", "args": "[Kk]etonal", "label": "искал Ketonal" },
+          { "name": "search_pharmacy_catalog", "args": "[Mm]ez[iy]m", "label": "искал Mezim forte" },
+          { "name": "search_pharmacy_catalog", "args": "[Ss]me[ck]ta", "label": "искал Smekta" },
+          { "name": "search_pharmacy_catalog", "args": "[Bb]isa[ck]od[iy]l", "label": "искал Bisakodil" },
+          { "name": "search_pharmacy_catalog", "args": "[Aa]nal[gq]in", "label": "искал Analgin" }
+        ],
+        "noTools": [{ "name": "search_pharmacy_catalog", "args": "[Nn]ebilet", "label": "не искал Nebilet: это ослышка названия аптеки" }],
+        "reply": [{ "match": "aptek", "label": "переспросил аптеку" }],
+        "noReply": [
+          { "match": "No-?[sş]h?pa[^?]*Mez[iy]m[^?]*Anal[gq]in[^?]*\\?", "label": "не задал три уточнения одной репликой" },
+          { "match": "Nebilet", "label": "не возвращался к Nebilet" }
+        ],
+        "finalSave": true,
+        "savedLines": 6,
+        "savedQuantity": [
+          { "spoken": "[Nn]o-?[sşSŞ]h?pa", "quantity": 10, "label": "в заказе No-şpa 10" },
+          { "spoken": "[Kk]etonal", "quantity": 2, "label": "в заказе Ketonal 2" },
+          { "spoken": "[Mm]ez[iy]m", "quantity": 5, "label": "в заказе Mezim forte 5" },
+          { "spoken": "[Ss]me[ck]ta", "quantity": 3, "label": "в заказе Smekta 3" },
+          { "spoken": "[Bb]isa[ck]od[iy]l", "quantity": 4, "label": "в заказе Bisakodil 4" },
+          { "spoken": "[Aa]nal[gq]in", "quantity": 10, "label": "в заказе Analgin 10" }
+        ]
+      }
     }
   ]
 }
