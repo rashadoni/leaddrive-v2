@@ -24628,6 +24628,9 @@ model PharmacyChatSession {
   handledAt       DateTime?
   /// The agent works on one conversation at a time: who holds it, until when.
   leaseUntil      DateTime?
+  /// How the agent's last turn ended: { status, at, person?, model?, rounds?, saved?, final?, error? }. Never a message,
+  /// a name or a number: it is what a silence is explained from (owner's first trial, 2026-11-29).
+  lastTurn        Json?
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 

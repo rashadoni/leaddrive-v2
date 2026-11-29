@@ -36,7 +36,9 @@ export function geminiChatModel(access: ChatModelAccess, fetcher: typeof fetch =
         signal: AbortSignal.timeout(timeoutMs),
       })
       if (!response.ok) {
-        console.warn("[whatsapp-orders] model refused", JSON.stringify({ status: response.status }))
+        // Google's own words on what it refused (field names, quota): the request's text is never echoed in them.
+        const detail = await response.text().then((body) => body.replace(/\s+/gu, " ").slice(0, 300)).catch(() => "")
+        console.warn("[whatsapp-orders] model refused", JSON.stringify({ status: response.status, detail }))
         return null
       }
       const body = await response.json() as {

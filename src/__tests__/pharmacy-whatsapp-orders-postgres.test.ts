@@ -254,6 +254,24 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
     expect((await quietly()).turns).toEqual([])
   })
 
+  // Owner's first trial, 2026-11-29: his chat with the number had older messages (a booking, a manager's answer);
+  // the agent took an old answer for «a person already answered» and stayed silent.
+  it("answers the first message of a chat that has an older history, and reads only what was handed to it", async () => {
+    const before = new Date(clock - 2 * 24 * 60 * 60_000)
+    await admin.channelMessage.createMany({ data: [
+      { organizationId: ZEYTUN, channelConfigId: NUMBER, direction: "inbound", channelType: "whatsapp", from: WA_ID, to: "zeytun",
+        body: "Görüşə yazılmaq istəyirəm", conversationId: conversation, createdAt: before },
+      { organizationId: ZEYTUN, channelConfigId: NUMBER, direction: "outbound", channelType: "whatsapp", from: "zeytun", to: WA_ID,
+        body: "Sabah 11:00 uyğundur", status: "sent", conversationId: conversation, createdAt: new Date(before.getTime() + 60_000) },
+    ] })
+    await pharmacyWrites(conversation, "nospa 10 qutu")
+    rounds = draftRounds()
+    expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "answered" }])
+    expect(JSON.stringify(requests[0].contents)).not.toContain("Görüşə")
+    expect(JSON.stringify(requests[0].contents)).not.toContain("11:00")
+    expect((await admin.pharmacyChatSession.findFirstOrThrow()).lastTurn).toMatchObject({ status: "answered", rounds: 3, saved: true, final: false })
+  })
+
   it("finishes the order on the pharmacy's confirmation and tells the managers, without a receipt on top of the chat", async () => {
     await pharmacyWrites(conversation, "nospa 10 qutu")
     rounds = draftRounds()
@@ -288,9 +306,20 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
     await pharmacyWrites(conversation, "nospa 10 qutu")
     await admin.socialConversation.update({ where: { id: conversation }, data: { assignedTo: "user-1" } })
     expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "person" }])
+    // Why it stayed silent is kept on the session: a silence must be explainable without the process journal.
+    expect((await admin.pharmacyChatSession.findFirstOrThrow()).lastTurn).toMatchObject({ status: "person", person: "assigned", at: expect.any(String) })
     expect(requests).toEqual([])
     expect(replies).toEqual([])
     expect(await admin.pharmacyPhoneOrder.count()).toBe(0)
+  })
+
+  it("stays silent when a manager answered after the pharmacy's message", async () => {
+    await pharmacyWrites(conversation, "nospa 10 qutu")
+    await admin.channelMessage.create({ data: { organizationId: ZEYTUN, channelConfigId: NUMBER, direction: "outbound", channelType: "whatsapp",
+      from: "zeytun", to: WA_ID, body: "Salam, indi baxıram", status: "sent", conversationId: conversation, createdAt: new Date(clock + 1_000) } })
+    expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "person" }])
+    expect((await admin.pharmacyChatSession.findFirstOrThrow()).lastTurn).toMatchObject({ status: "person", person: "answered" })
+    expect(replies).toEqual([])
   })
 
   it("leaves what is not an order to a person: nothing is sent, the team is called", async () => {

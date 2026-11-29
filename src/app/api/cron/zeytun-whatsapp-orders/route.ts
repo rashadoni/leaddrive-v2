@@ -24,7 +24,11 @@ function deps(): ChatOrderAgentDeps {
     // The order organization's Gemini key — its own or the platform's — and its journal.
     model: async (organizationId) => {
       const access = await aiKeyOrRefusal(organizationId, "gemini", "whatsapp-orders")
-      return isAiUnavailable(access) ? null : geminiChatModel(access)
+      if (isAiUnavailable(access)) {
+        console.warn("[whatsapp-orders] no model", JSON.stringify({ reason: access.reason }))
+        return null
+      }
+      return geminiChatModel(access)
     },
     reply: (input) => runWithTenant(input.organizationId, async () => (await sendConversationReply({
       organizationId: input.organizationId, channel: "whatsapp", to: input.to, body: input.body,
@@ -41,7 +45,7 @@ async function run() {
     console.error("[whatsapp-orders] run failed", error instanceof Error ? error.name : typeof error)
     return { status: "failed" as const, turns: [] }
   })
-  if (result.turns.length) console.log("[whatsapp-orders]", JSON.stringify({ turns: result.turns.map((turn) => turn.status) }))
+  if (result.status !== "ran") console.warn("[whatsapp-orders] run", JSON.stringify({ status: result.status }))
   return result
 }
 
