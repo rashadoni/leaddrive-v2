@@ -33258,7 +33258,7 @@
   },
   "pharmacyPhoneOrders": {
     "title": "Phone orders",
-    "subtitle": "Orders the AI operator took on the phone. Check them, enter them into 1C and confirm.",
+    "subtitle": "Orders the AI took by phone or in WhatsApp. Check them, enter them in 1C and confirm.",
     "filterAll": "All",
     "status": {
       "pending_review": "Awaiting review",
@@ -33281,7 +33281,7 @@
     "colTotal": "Total",
     "colStatus": "Status",
     "linesShort": "lines: {count}",
-    "empty": "No phone orders yet. They appear here once the AI operator saves a list on a call.",
+    "empty": "No orders yet. They appear here when the AI writes down an order on a call or in WhatsApp.",
     "open": "Open",
     "back": "Phone orders",
     "meta": "{date} · taken by the AI operator",
@@ -33379,6 +33379,9 @@
     "historyWrote": "The pharmacy wrote in WhatsApp, the AI answered",
     "openChat": "Open the chat",
     "sourceWhatsApp": "WhatsApp",
+    "sourcePhone": "Phone",
+    "sourceAll": "All",
+    "sourceFilter": "Where the order came from",
     "chatTitle": "Orders in WhatsApp:",
     "chatOff": "off",
     "chatOn": "the AI takes orders on {channel}",

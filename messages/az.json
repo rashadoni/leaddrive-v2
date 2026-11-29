@@ -33254,7 +33254,7 @@
   },
   "pharmacyPhoneOrders": {
     "title": "Telefon sifarişləri",
-    "subtitle": "AI operatorun telefonla qəbul etdiyi sifarişlər. Yoxlayın, 1C-yə daxil edin və təsdiqləyin.",
+    "subtitle": "AI-ın telefonla və ya WhatsApp-da qəbul etdiyi sifarişlər. Yoxlayın, 1C-yə daxil edin və təsdiqləyin.",
     "filterAll": "Hamısı",
     "status": {
       "pending_review": "Yoxlama gözləyir",
@@ -33277,7 +33277,7 @@
     "colTotal": "Cəmi",
     "colStatus": "Status",
     "linesShort": "{count} mövqe",
-    "empty": "Hələ telefon sifarişi yoxdur. AI operator zəngdə siyahını qeyd edəndə burada görünəcək.",
+    "empty": "Hələ sifariş yoxdur. AI zəngdə və ya WhatsApp-da sifarişi qeyd edəndə burada görünəcək.",
     "open": "Aç",
     "back": "Telefon sifarişləri",
     "meta": "{date} · AI operator qəbul edib",
@@ -33375,6 +33375,9 @@
     "historyWrote": "Aptek WhatsApp-da yazdı, AI cavab verdi",
     "openChat": "Yazışmanı aç",
     "sourceWhatsApp": "WhatsApp",
+    "sourcePhone": "Telefon",
+    "sourceAll": "Hamısı",
+    "sourceFilter": "Sifariş haradan gəlib",
     "chatTitle": "WhatsApp-da sifarişlər:",
     "chatOff": "söndürülüb",
     "chatOn": "AI {channel} nömrəsində sifariş qəbul edir",
