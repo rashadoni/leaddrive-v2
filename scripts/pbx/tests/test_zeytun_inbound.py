@@ -803,6 +803,63 @@ class TransportTests(unittest.TestCase):
             self.assertFalse(bridge.lean, extra)
             self.assertIsNone(bridge.language_note())
 
+    def test_the_planned_swap_waits_for_a_save_and_the_crm_threshold(self):
+        # Owner, 2026-11-29 («Да, встраивай»): a fresh session gets the call as text after a save.
+        def opened(extra):
+            def request(body):
+                if body.get("action") == "order":
+                    return {"status": "saved", "orderNumber": "TS-9001", "changed": True, "total": "90.80",
+                            "currency": "AZN", "notFound": [], "unpriced": []}
+                return {"enabled": True, "variant": "pharmacy_inbound_preview", "prompt": "Test rules",
+                        "opening": "Test greeting", "maxSeconds": 60, **extra}
+            bridge = bridge_module.ZeytunInboundBridge(URL, "t" * 48, CALL, request, lambda: self.now)
+            bridge.open()
+            return bridge
+        bridge = opened({"swapTokens": 10000})
+        self.assertEqual(bridge.swap_tokens, 10000)
+        bridge.add_usage({"promptTokenCount": 12000})
+        # No save of the list yet: nothing to carry, no swap — the station asks for one silent save, once.
+        self.assertFalse(bridge.swap_due())
+        self.assertTrue(bridge.swap_save_due())
+        request = bridge.swap_save_request()
+        self.assertTrue(request["clientContent"]["turnComplete"])
+        self.assertIn("Say nothing at all", request["clientContent"]["turns"][0]["parts"][0]["text"])
+        self.assertFalse(bridge.swap_save_due())
+        line = {"externalId": "8fa8a106-2080-11df-b70f-002163864387", "quantity": 10, "unit": "qutu", "spoken": "Ketonal on qutu"}
+        self.assertEqual(bridge.save_order({"lines": [line], "pharmacy": "Zəfər aptek"})["status"], "recorded")
+        bridge.add_usage({"promptTokenCount": 9000})
+        self.assertFalse(bridge.swap_due(), "below the threshold")
+        bridge.add_usage({"promptTokenCount": 12000})
+        self.assertTrue(bridge.swap_due())
+        # The last lookups with candidates go along (the variant still being chosen); promotions and empty ones do not.
+        cand = {"externalId": "5e54fb5f-207e-11df-b70f-002163864387", "name": "Parasetamol 500 mq № 20"}
+        for n in range(4):
+            bridge.remember_lookup({"text": "Parasetamol %d" % n}, {"status": "candidates", "candidates": [cand]})
+        bridge.remember_lookup({"text": "promotions:"}, {"status": "candidates", "candidates": [cand]})
+        bridge.remember_lookup({"text": "Adefa"}, {"status": "candidates", "candidates": []})
+        note = bridge.swap_note()
+        self.assertIn('"query":{"text":"Parasetamol 3"}', note)
+        self.assertNotIn("Parasetamol 0", note)  # only the last SWAP_LOOKUPS
+        self.assertNotIn("promotions:", note)
+        self.assertIn('"externalId":"8fa8a106-2080-11df-b70f-002163864387"', note)
+        self.assertIn('"Zəfər aptek"', note)
+        self.assertIn("Wait silently for the caller's next words", note)
+        self.assertEqual(bridge.swap_done(), 1)
+        # After a swap: a new save and a big pass again before the next one.
+        self.assertFalse(bridge.swap_due())
+        bridge.add_usage({"promptTokenCount": 12000})
+        self.assertFalse(bridge.swap_due())
+        # A final save never arms it: the call is ending.
+        bridge.save_order({"lines": [line], "final": True})
+        self.assertFalse(bridge.swap_due())
+        # Without the CRM's threshold, or one the station cannot bound: never.
+        for extra in ({}, {"swapTokens": 5999}, {"swapTokens": 100001}, {"swapTokens": 10000.0}, {"swapTokens": "10000"},
+                      {"swapTokens": True}):
+            self.assertIsNone(opened(extra).swap_tokens, extra)
+        # The station's own switch wins.
+        with patch.dict(os.environ, {"ZEYTUN_SWAP_ENABLED": "0"}):
+            self.assertIsNone(opened({"swapTokens": 10000}).swap_tokens)
+
     def test_a_phone_agent_session_is_never_lean(self):
         def request(body):
             return {"enabled": True, "variant": "agent_tools", "prompt": "Clinic rules", "opening": "Salam",
@@ -3153,6 +3210,135 @@ class ResumeTests(unittest.TestCase):
         self.assertTrue(obj.resume())
         self.assertFalse(failed.closed)
 
+    @unittest.skipUnless(os.environ.get("ZEYTUN_INSPECTED_CORE"), "private inspected core is not available in CI")
+    def test_the_patched_core_swaps_to_a_fresh_session_only_while_the_call_is_quiet(self):
+        # Owner, 2026-11-29 («Да, встраивай»): the planned swap, as the generated core runs it. The fresh
+        # session is set up ahead (a spare); the switch at a quiet moment is one send.
+        source = Path(os.environ["ZEYTUN_INSPECTED_CORE"]).read_bytes()
+        generated = builder.build(source, (ROOT / "fanum-zeytun-inbound.py").read_text())
+        session_class = next(node for node in ast.parse(generated).body
+                             if isinstance(node, ast.ClassDef) and node.name == "GeminiLiveSession")
+        names = ("_pharmacy_swap", "_pharmacy_swap_turns", "_pharmacy_turn_settled_locked", "_pharmacy_drop_spare",
+                 "_pharmacy_prepare_spare", "_pharmacy_swap_quiet_locked")
+        methods = [node for node in session_class.body if isinstance(node, ast.FunctionDef) and node.name in names]
+        logged = []
+        scope = {"time": time, "CONTEXT_RESTORE_CUTOFF_MARKER": "[cut off]", "ZEYTUN_SWAP_SETUP_SECONDS": 3.0,
+                 "latency": lambda event, call_id, **fields: logged.append((event, fields))}
+        exec(compile(ast.Module(body=methods, type_ignores=[]), "isolated-swap", "exec"), scope)
+
+        class Ws:
+            def __init__(self): self.closed, self.sent = False, []
+            def close(self): self.closed = True
+            def send_json(self, event): self.sent.append(event)
+
+        def session(on_seed=None, setup_fails=False):
+            old = Ws()
+            obj = SimpleNamespace(closed=False, hangup_started=False, ws=old, reconnecting=False, response_active=False,
+                                  provider_activity_open=False, local_speech_active=False, pending_gemini_input=bytearray(),
+                                  gemini_ws_epoch=4, resumption_handle="old", resumption_handle_version=2,
+                                  latest_customer_item_id="c-3", customer_turn_complete=True, discarding_response=False,
+                                  awaiting_post_interrupt_model_turn=False, interrupt_boundary_pending=False,
+                                  released_turn_complete_debt=0, pharmacy_swap_spare=None,
+                                  resumption_currently_available=True, call_id="c", opened=[], setups=[])
+            for lock in ("reconnect_lock", "gemini_event_lock", "control_send_lock", "state_lock"):
+                setattr(obj, lock, threading.RLock())
+            obj.pharmacy_bridge = SimpleNamespace(swap_note=lambda: "NOTE", swap_done=lambda: 1)
+            obj._dialog_restore_state = lambda: {"turns": [
+                {"role": "agent", "text": "Salam, hansı aptekdən?", "partial": False, "opaque": None},
+                {"role": "customer", "text": "Zəfər aptekindən.", "partial": False, "opaque": None},
+                {"role": "agent", "text": "Ketonal, 10 qutu. Daha?", "partial": False, "opaque": None}]}
+
+            def open_ws(deadline=None):
+                ws = Ws()
+                if on_seed:
+                    ws.send_json = lambda event, ws=ws: (ws.sent.append(event), on_seed(obj))
+                obj.opened.append(ws)
+                return ws
+
+            def await_setup(ws, resume_handle=None, deadline=None):
+                # What _setup_event would put in the rules, and what setup's resumption update does.
+                obj.setups.append((resume_handle, getattr(obj, "pharmacy_swap_context", "")))
+                if setup_fails:
+                    raise TimeoutError("setup")
+                obj.resumption_handle, obj.resumption_handle_version = "new", 3
+
+            obj._open_gemini_websocket = open_ws
+            obj._await_setup = await_setup
+            obj._normalise_restore_turns = lambda turns: [{"role": "user", "parts": [{"text": "(call)"}]}] + turns
+            for name in names:
+                setattr(obj, name, lambda *a, name=name: scope[name](obj, *a))
+            return obj, old
+
+        # The spare is set up with the note in its rules; the live session keeps its rules and its handle.
+        obj, old = session()
+        self.assertTrue(obj._pharmacy_prepare_spare())
+        spare = obj.pharmacy_swap_spare["ws"]
+        self.assertEqual(obj.setups, [(None, "\n\nNOTE")])
+        self.assertEqual(getattr(obj, "pharmacy_swap_context", ""), "")
+        self.assertEqual((obj.resumption_handle, obj.resumption_handle_version), ("old", 2))
+        self.assertIs(obj.ws, old)
+        self.assertEqual(spare.sent, [])  # nothing for it to answer yet
+        # Quiet: the call so far as turns ending on the agent, then the switch.
+        self.assertTrue(obj._pharmacy_swap())
+        self.assertIs(obj.ws, spare)
+        self.assertTrue(old.closed)
+        self.assertIsNone(obj.pharmacy_swap_spare)
+        self.assertEqual(obj.gemini_ws_epoch, 5)
+        self.assertEqual(obj.resumption_handle, "new")  # a later drop resumes the new session
+        self.assertEqual(obj.pharmacy_swap_context, "\n\nNOTE")  # and a later setup keeps the note
+        self.assertEqual(len(spare.sent), 1)
+        seed = spare.sent[0]["clientContent"]
+        self.assertIs(seed["turnComplete"], False)  # nothing for it to answer: it waits for the caller
+        self.assertEqual([turn["role"] for turn in seed["turns"]], ["user", "model", "user", "model"])
+        self.assertEqual(seed["turns"][2]["parts"], [{"text": "Zəfər aptekindən."}])
+        self.assertEqual(seed["turns"][-1]["parts"], [{"text": "Ketonal, 10 qutu. Daha?"}])
+        self.assertEqual(logged[-1][0], "zeytun_swap")
+        self.assertEqual(logged[-1][1]["status"], "ok")
+        # The caller is already talking: the spare is kept, unseeded, for the next quiet moment.
+        for start, value in (("provider_activity_open", True), ("local_speech_active", True), ("response_active", True),
+                             ("customer_turn_complete", False), ("interrupt_boundary_pending", True),
+                             ("released_turn_complete_debt", 1)):
+            obj, old = session()
+            obj._pharmacy_prepare_spare()
+            spare = obj.pharmacy_swap_spare["ws"]
+            setattr(obj, start, value)
+            self.assertFalse(obj._pharmacy_swap(), start)
+            self.assertIs(obj.ws, old)
+            self.assertFalse(old.closed)
+            self.assertIs(obj.pharmacy_swap_spare["ws"], spare)
+            self.assertEqual(spare.sent, [])
+            self.assertEqual((obj.resumption_handle, obj.resumption_handle_version), ("old", 2))
+            self.assertEqual(obj.gemini_ws_epoch, 4)
+            self.assertEqual(logged[-1][1]["status"], "kept")
+        # The caller began while the turns were sent: the spare holds them now and is dropped, never reseeded.
+        obj, old = session(on_seed=lambda o: setattr(o, "local_speech_active", True))
+        obj._pharmacy_prepare_spare()
+        spare = obj.pharmacy_swap_spare["ws"]
+        self.assertFalse(obj._pharmacy_swap())
+        self.assertIs(obj.ws, old)
+        self.assertTrue(spare.closed)
+        self.assertIsNone(obj.pharmacy_swap_spare)
+        self.assertEqual(getattr(obj, "pharmacy_swap_context", ""), "")
+        # A failed setup leaves no spare and the call as it was.
+        obj, old = session(setup_fails=True)
+        self.assertFalse(obj._pharmacy_prepare_spare())
+        self.assertIsNone(obj.pharmacy_swap_spare)
+        self.assertTrue(obj.opened[0].closed)
+        self.assertEqual((obj.resumption_handle, getattr(obj, "pharmacy_swap_context", "")), ("old", ""))
+        self.assertEqual(logged[-1][1]["status"], "spare_failed")
+        # A session in recovery is never given a spare; the record ending on the caller is no place to cut.
+        obj, old = session()
+        obj.reconnecting = True
+        self.assertFalse(obj._pharmacy_prepare_spare())
+        self.assertEqual(obj.opened, [])
+        obj, old = session()
+        obj._pharmacy_prepare_spare()
+        turns = obj._dialog_restore_state()["turns"][:2]
+        obj._dialog_restore_state = lambda: {"turns": turns}
+        self.assertFalse(obj._pharmacy_swap())
+        self.assertIs(obj.ws, old)
+        self.assertEqual(obj.pharmacy_swap_spare["ws"].sent, [])
+
 
 class ArtifactTests(unittest.TestCase):
     def test_unreviewed_source_is_rejected(self):
@@ -3277,7 +3463,15 @@ class ArtifactTests(unittest.TestCase):
             '                        and (bare_receive_eof or isinstance(error, (RealtimeWebSocketClosed, OSError)))\n'
             '                        and self._pharmacy_resume(type(error).__name__, active_ws)):\n'
             '                    continue\n'
-            '                if self._recover_gemini(\n', 1)
+            '                if self._recover_gemini(\n', 1).replace(
+            # The planned swap (2026-11-29): the old socket's error after the switch is no failure.
+            '            if self.closed or self.hangup_started:\n                break\n            # The raw RFC6455 adapter',
+            '            if self.closed or self.hangup_started:\n                break\n'
+            '            with self.state_lock:\n'
+            '                swapped_away = self.pharmacy_preview and self.ws is not None and self.ws is not active_ws\n'
+            '            if swapped_away:\n                continue\n'
+            '            # The raw RFC6455 adapter', 1)
+        self.assertIn("swapped_away", receive)
         self.assertIn("self._pharmacy_resume(type(error).__name__, active_ws)", receive)
         self.assertEqual(ast.dump(ast.parse(receive).body[0]), ast.dump(new_methods["receive_loop"]))
         differences.discard("receive_loop")
@@ -3331,7 +3525,9 @@ class ArtifactTests(unittest.TestCase):
         self.assertEqual(set(new_methods) - set(old_methods), {
             "_send_pharmacy_result", "_pharmacy_open_early", "_pharmacy_take_early", "_pharmacy_drop_early",
             "_pharmacy_kill_switch", "_pharmacy_await_kill_switch", "_pharmacy_speech_relay", "_pharmacy_tool_progress",
-            "_pharmacy_wait_filler", "_pharmacy_resume", "_pharmacy_live_token", "_pharmacy_live_token_refused"})
+            "_pharmacy_wait_filler", "_pharmacy_resume", "_pharmacy_live_token", "_pharmacy_live_token_refused",
+            "_pharmacy_swap_loop", "_pharmacy_swap_turns", "_pharmacy_swap", "_pharmacy_turn_settled_locked",
+            "_pharmacy_drop_spare", "_pharmacy_prepare_spare", "_pharmacy_swap_quiet_locked"})
         # A lookup or save the model calls after an interruption is progress,
         # not a wedged session; a pharmacy call gets the core's 5 s ceiling.
         # A pharmacy call's CRM record keeps what the caller heard; any other
