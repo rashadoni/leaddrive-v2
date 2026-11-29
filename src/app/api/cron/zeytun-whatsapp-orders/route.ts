@@ -49,6 +49,20 @@ async function run() {
   return result
 }
 
+const quiet = () => new Promise((resolve) => setTimeout(resolve, CHAT_ORDER_QUIET_MS + 500))
+const stillWaiting = (result: Awaited<ReturnType<typeof run>>) => result.status === "ran" && result.waiting > 0
+
+/**
+ * A message that came while its chat was being answered (owner's trial, 2026-11-29: three of them waited
+ * for the quarter-hour): the chat is answered again once it is quiet, a few passes at most.
+ */
+async function runTheRest() {
+  for (let pass = 0; pass < 3; pass++) {
+    await quiet()
+    if (!stillWaiting(await run())) return
+  }
+}
+
 /**
  * Orders written in WhatsApp (lib/pharmacy-orders/whatsapp-orders): the webhook pokes this route in
  * the jobs process for every message (`poke=1`, answered at once; the agent then waits for the chat
@@ -59,11 +73,12 @@ export async function POST(req: NextRequest) {
   if (cronError) return cronError
   if (req.nextUrl.searchParams.get("poke") === "1") {
     after(async () => {
-      await new Promise((resolve) => setTimeout(resolve, CHAT_ORDER_QUIET_MS + 500))
-      await run()
+      await quiet()
+      if (stillWaiting(await run())) await runTheRest()
     })
     return NextResponse.json({ status: "queued" }, { status: 202 })
   }
   const result = await run()
+  if (stillWaiting(result)) after(runTheRest)
   return NextResponse.json({ status: result.status, turns: result.turns.map((turn) => turn.status) })
 }

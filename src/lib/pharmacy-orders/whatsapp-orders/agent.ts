@@ -11,7 +11,7 @@ import type { PharmacyAssortment } from "@/lib/voice-agent/pharmacy/zeytun-pharm
 import type { PharmacyCandidate } from "@/lib/voice-agent/pharmacy/zeytun-pharmacy-identity"
 
 import { replyText, type ChatModel, type GeminiContent, type GeminiPart } from "./model"
-import { CHAT_ORDER_RULES, CHAT_ORDER_TOOLS, chatOrderContext, MANAGER_MARK, type ContextLine } from "./prompt"
+import { acceptedText, CHAT_ORDER_RULES, CHAT_ORDER_TOOLS, chatOrderContext, MANAGER_MARK, NO_ANSWER_TEXT, type ContextLine } from "./prompt"
 import { chatOrderKey, senderPhone } from "./setting"
 
 /**
@@ -29,10 +29,12 @@ export const CHAT_ORDER_QUIET_MS = 4_000
 export const CHAT_ORDER_SETTLED_MS = 2 * 60 * 60_000
 /** An order the pharmacy never confirmed goes to the managers, marked unfinished, after this long quiet. */
 export const CHAT_ORDER_UNFINISHED_NOTICE_MS = 30 * 60_000
-const LEASE_MS = 90_000
+/** One round of the model at its slowest (model.ts: a request and its one repeat); the lease is renewed before every round. */
+const LEASE_MS = 150_000
 const MAX_ROUNDS = 8
 const MAX_HISTORY = 30
-const MAX_REPLY_CHARS = 1500
+/** A list of thirty lines with prices fits; WhatsApp itself takes 4096. */
+const MAX_REPLY_CHARS = 3500
 const CANDIDATES = 6
 
 export type ChatOrderHost = {
@@ -61,7 +63,8 @@ export type ChatOrderAgentDeps = {
   now?: () => number
 }
 
-export type ChatOrderTurn = { conversationId: string; status: "answered" | "silent" | "person" | "manager" | "no_model" | "send_failed" | "nothing_new" }
+export type ChatOrderTurn = { conversationId: string
+  status: "answered" | "silent" | "person" | "manager" | "no_model" | "no_answer" | "send_failed" | "nothing_new" }
 
 type SessionRow = { id: string; conversationId: string; channelConfigId: string; orderSeq: number; orderStartedAt: Date | null; handledAt: Date | null }
 
@@ -104,7 +107,13 @@ export async function runChatOrders(deps: ChatOrderAgentDeps, options: { limit?:
     }
   }
   await announceUnfinished(deps, orgId).catch(() => undefined)
-  return { status: "ran" as const, turns }
+  // A message that came while its chat was being answered: the chat waits again, and the caller runs once more
+  // (the cron route) instead of leaving it to the quarter-hour. A chat another run holds is that run's.
+  const [left] = await runWithTenant(orgId, () => deps.db.$queryRaw<{ waiting: bigint }[]>`
+    SELECT count(*) AS waiting FROM pharmacy_chat_sessions
+    WHERE "organizationId" = ${orgId} AND "pendingAt" IS NOT NULL AND ("handledAt" IS NULL OR "handledAt" < "pendingAt")
+      AND ("leaseUntil" IS NULL OR "leaseUntil" < ${new Date(now())})`)
+  return { status: "ran" as const, turns, waiting: Number(left?.waiting ?? 0) }
 }
 
 /** Orders the pharmacy never confirmed, quiet long enough: the managers get them, marked unfinished (announceCallOrder). */
@@ -247,8 +256,11 @@ async function answerConversation(deps: ChatOrderAgentDeps, config: InboundPilot
   let text = ""
   for (let round = 0; round < MAX_ROUNDS; round++) {
     note.rounds = round + 1
+    // The chat stays this turn's while the model is slow: a lease that ran out mid-turn let a second run answer too.
+    await runWithTenant(orgId, () => db.pharmacyChatSession.updateMany({ where: { id: session.id, organizationId: orgId },
+      data: { leaseUntil: new Date((deps.now ?? Date.now)() + LEASE_MS) } }))
     const parts = await model({ system, contents, tools: CHAT_ORDER_TOOLS })
-    if (!parts) { note.model = "no_answer"; break }
+    if (!parts) break
     contents.push({ role: "model", parts })
     const calls = parts.filter((part): part is GeminiPart & { functionCall: NonNullable<GeminiPart["functionCall"]> } => Boolean(part.functionCall))
     if (!calls.length) { text = replyText(parts); break }
@@ -269,14 +281,29 @@ async function answerConversation(deps: ChatOrderAgentDeps, config: InboundPilot
     await deps.announce(orgId, chat.providerCallId).catch((error: unknown) =>
       console.warn("[whatsapp-orders] notice failed", error instanceof Error ? error.name : typeof error))
   }
-  if (!text) return done("silent", next)
+  const send = (body: string) => deps.reply({ organizationId: orgId, conversationId: conversation.id, channelConfigId: session.channelConfigId,
+    to: conversation.externalId, body: body.slice(0, MAX_REPLY_CHARS), contactId: conversation.contactId,
+    leadId: [...inbound].reverse().find((message) => message.leadId)?.leadId ?? null })
+  const russian = /[а-яё]/iu.test(fresh.at(-1)?.body ?? "")
+  // The order is confirmed and saved, the managers have it, and the model's own last words did not come:
+  // the pharmacy still hears its number.
+  if (!text && finalSaved && kept?.status === "saved") text = acceptedText(phoneOrderLabel(kept.number), russian)
+  if (!text) {
+    // No silence (owner's trial, 2026-11-29): the model gave nothing — the team is called and the pharmacy is
+    // told a person will answer. Said once: a chat whose last words are these is not told again.
+    note.model = "no_answer"
+    await deps.needsPerson?.(orgId, conversation.id).catch(() => undefined)
+    const sorry = NO_ANSWER_TEXT[russian ? "ru" : "az"]
+    const lastOut = [...messages].reverse().find((message) => message.direction === "outbound")
+    const told = lastOut && Object.values(NO_ANSWER_TEXT).includes(lastOut.body as typeof sorry)
+    if (!told) await send(sorry).catch(() => false)
+    return done("no_answer", next)
+  }
   if (text.includes(MANAGER_MARK)) {
     await deps.needsPerson?.(orgId, conversation.id).catch(() => undefined)
     return done("manager", next)
   }
-  const sent = await deps.reply({ organizationId: orgId, conversationId: conversation.id, channelConfigId: session.channelConfigId,
-    to: conversation.externalId, body: text.slice(0, MAX_REPLY_CHARS), contactId: conversation.contactId,
-    leadId: [...inbound].reverse().find((message) => message.leadId)?.leadId ?? null })
+  const sent = await send(text)
   return done(sent ? "answered" : "send_failed", next)
 }
 
