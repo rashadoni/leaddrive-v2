@@ -60,6 +60,8 @@ def build(source, bridge):
                                              name="voice-kill-switch", daemon=True)
             early["kill"].start()
             self.pharmacy_preview = True
+            # The planned swap's watch (_pharmacy_swap_loop): idle unless the CRM named swapTokens.
+            threading.Thread(target=self._pharmacy_swap_loop, name="zeytun-swap", daemon=True).start()
             # A WhatsApp call through LeadDrive's relay (marked by the dialplan, 2026-11-12).
             self.pharmacy_whatsapp = zeytun_whatsapp_call(self.call_id)
             if self.pharmacy_whatsapp:
@@ -89,6 +91,9 @@ def build(source, bridge):
         else:
 '''
     text = text[:start] + pilot + "".join("    " + line if line.strip() else line for line in normal.splitlines(True)) + text[end:]
+    # The planned swap's call so far (_pharmacy_swap_context), in the rules of every later session of the call.
+    replace('            "systemInstruction": {"parts": [{"text": self.instruction}]},\n',
+            '            "systemInstruction": {"parts": [{"text": self.instruction + getattr(self, "pharmacy_swap_context", "")}]},\n')
     replace('        return {"setup": setup}\n', '        if self.pharmacy_preview:\n            # A phone agent session may name no tool at all (2026-11-22): then none is declared.\n            pharmacy_tools = self.pharmacy_bridge.tools()\n            if pharmacy_tools:\n                setup["tools"] = pharmacy_tools\n            setup["inputAudioTranscription"] = self.pharmacy_bridge.transcription()\n            language, voice = self.pharmacy_bridge.speech_language(), self.pharmacy_bridge.speech_voice()\n            if language:\n                setup["generationConfig"]["speechConfig"]["languageCode"] = language\n            if voice:\n                setup["generationConfig"]["speechConfig"]["voiceConfig"]["prebuiltVoiceConfig"]["voiceName"] = voice\n            # The CRM\'s sliding window (2026-11-27): a long order reads a bounded context on every turn.\n            window = self.pharmacy_bridge.context_window()\n            if window:\n                setup["contextWindowCompression"] = window\n        return {"setup": setup}\n')
     method = '''    def _pharmacy_open_early(self, early):
         opened = time.monotonic()
@@ -586,6 +591,129 @@ def build(source, bridge):
                 return False
 
     def _setup_event(self, resume_handle=None):
+''')
+    # Owner, 2026-11-29 («Да, встраивай»): the planned swap (SWAP_* in the bridge). A watch thread
+    # waits for a quiet moment after a save of the list; then a fresh session is set up with the
+    # same setup, gets the call so far as text and the list (turnComplete false: it waits for the
+    # caller), and takes over. The caller starting to speak before the switch keeps the old one.
+    # The old socket is closed only after the switch; its receive loop then sees another current
+    # socket and goes on without recovery.
+    replace('    def _setup_event(self, resume_handle=None):\n', '''    def _pharmacy_swap_loop(self):
+        quiet_since = None
+        while True:
+            time.sleep(0.15)
+            with self.state_lock:
+                if self.closed or self.hangup_started:
+                    return
+                quiet = bool(self.ws is not None and not self.reconnecting and not self.response_active
+                             and not self.provider_activity_open and not self.local_speech_active
+                             and not self.playback_active and self.output_queue.empty()
+                             and not self.fresh_recovery_episode_active and not self.wrapup_sent
+                             and self.closing_response_seq is None)
+            swap = quiet and self.pharmacy_bridge.swap_due()
+            save = quiet and not swap and self.pharmacy_bridge.swap_save_due()
+            if not swap and not save:
+                quiet_since = None
+                continue
+            now = time.monotonic()
+            if quiet_since is None:
+                quiet_since = now
+            elif now - quiet_since >= ZEYTUN_SWAP_QUIET_SECONDS:
+                quiet_since = None
+                try:
+                    if swap:
+                        self._pharmacy_swap()
+                    else:
+                        # No save since the last swap: ask for one silent save; the swap follows it.
+                        with self.state_lock:
+                            current = self.ws
+                        if current is not None and self._send_gemini_event(current, self.pharmacy_bridge.swap_save_request()):
+                            latency("zeytun_swap", self.call_id, status="save_asked")
+                except Exception as error:
+                    latency("zeytun_swap", self.call_id, status="failed", error_type=type(error).__name__)
+
+    def _pharmacy_swap_context(self, state):
+        """The call so far and the bridge's note, appended to the fresh session's own rules. Not conversation
+        turns: on the line stand (2026-11-29) a session seeded with turns answered the last of them unasked,
+        the caller talked over it and the core lost the turn; with the call in its rules it waits."""
+        lines = []
+        for turn in state.get("turns") or []:
+            if turn.get("opaque"):
+                continue  # no words to give: the list and the note carry what matters
+            text = " ".join(str(turn.get("text") or "").split())
+            if turn["role"] == "agent":
+                lines.append("agent: " + text + (" " + CONTEXT_RESTORE_CUTOFF_MARKER if turn.get("partial") else ""))
+            else:
+                lines.append("caller: " + text)
+        return ("\\n\\n<call_so_far>\\n" + "\\n".join(lines) + "\\n</call_so_far>\\n" + self.pharmacy_bridge.swap_note())
+
+    def _pharmacy_swap(self):
+        """One planned swap; False keeps the call on its session."""
+        with self.reconnect_lock:
+            with self.state_lock:
+                old = self.ws
+                if old is None or self.closed or self.hangup_started or self.reconnecting:
+                    return False
+                handle = (self.resumption_handle, self.resumption_handle_version, self.resumption_currently_available)
+            state = self._dialog_restore_state()
+            previous_context = getattr(self, "pharmacy_swap_context", "")
+            # Every later setup of the call (a resume, a restore) keeps it too: the rules of the session.
+            self.pharmacy_swap_context = self._pharmacy_swap_context(state)
+            started = time.monotonic()
+            replacement = None
+            switched = False
+            try:
+                deadline = started + ZEYTUN_SWAP_SETUP_SECONDS
+                replacement = self._open_gemini_websocket(deadline=deadline)
+                # Setup takes the new session's resumption handle: a later drop resumes the new one.
+                self._await_setup(replacement, resume_handle=None, deadline=deadline)
+                with self.gemini_event_lock:
+                    with self.control_send_lock:
+                        with self.state_lock:
+                            if (self.closed or self.hangup_started or self.ws is not old or self.reconnecting
+                                    or self.response_active or self.provider_activity_open or self.local_speech_active
+                                    or self.pending_gemini_input):
+                                raise EOFError("caller turn began during the swap")
+                            self.gemini_ws_epoch += 1
+                            self.ws = replacement
+                            switched = True
+            except Exception as error:
+                if not switched:
+                    self.pharmacy_swap_context = previous_context
+                    with self.state_lock:
+                        self.resumption_handle, self.resumption_handle_version, self.resumption_currently_available = handle
+                    if replacement is not None:
+                        try:
+                            replacement.close()
+                        except Exception:
+                            pass
+                latency("zeytun_swap", self.call_id, status="kept", error_type=type(error).__name__,
+                        ms=round((time.monotonic() - started) * 1000))
+                return False
+        try:
+            old.close()
+        except Exception:
+            pass
+        swaps = self.pharmacy_bridge.swap_done()
+        latency("zeytun_swap", self.call_id, status="ok", n=swaps, turns=len(state.get("turns") or []),
+                ms=round((time.monotonic() - started) * 1000))
+        return True
+
+    def _setup_event(self, resume_handle=None):
+''')
+    # The old socket's receive loop, after a swap: another socket is current, so this is no failure.
+    replace('''            except Exception as error:
+                if self.closed or self.hangup_started:
+                    break
+                # The raw RFC6455 adapter raises an exact EOFError when TCP
+''', '''            except Exception as error:
+                if self.closed or self.hangup_started:
+                    break
+                with self.state_lock:
+                    swapped_away = self.pharmacy_preview and self.ws is not None and self.ws is not active_ws
+                if swapped_away:
+                    continue
+                # The raw RFC6455 adapter raises an exact EOFError when TCP
 ''')
     # Owner, 2026-11-04 (task 6 of docs/zeytun-line-recognition-plan.md):
     # a second ear. Each caller phrase, activityStart to activityEnd, goes to

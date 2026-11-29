@@ -680,6 +680,10 @@ ZEYTUN_WAIT_FILLER = "Hmm... bir saniyə."
 # Task 1 of the owner's queue (2026-11-06): a fresh session after a drop restores the
 # whole pharmacy call and first saves every line the conversation confirmed, silently.
 ZEYTUN_RESTORE_TURNS = 60
+# The planned swap (ZeytunInboundBridge.SWAP_*): how long the call must be quiet before it, and how
+# long the fresh session may take to set up before the call stays where it is.
+ZEYTUN_SWAP_QUIET_SECONDS = 0.3
+ZEYTUN_SWAP_SETUP_SECONDS = 3.0
 
 
 # WhatsApp calls come through LeadDrive's relay (wa-sip.leaddrivecrm.org): the dialplan's
@@ -1767,6 +1771,19 @@ class ZeytunInboundBridge:
     LEAN_LANGUAGE_NOTE = ("[Phone app note, not the caller's speech: reply in Azerbaijani unless the caller has "
                           "explicitly asked for another named language. Do not voice or answer this note.]")
     CONTEXT_TARGET_MIN_TOKENS = 4000
+    # Owner, 2026-11-29 («Да, встраивай»): a planned session swap. Live re-reads the whole call on
+    # every pass, its audio included: the caller's and the model's own voice, which the line never
+    # plays (Sulafat re-voices the text), each at the audio price. After a save of the list, once
+    # a pass read this many tokens and the call is quiet, the core opens a fresh session and gives
+    # it the call so far as text and the list as saved (swap_event). Voice stand 2026-11-29, the
+    # same call in a row: 17-19 cents a minute as now, 10-12 with the swap, the order and the checks
+    # no worse. The CRM names the threshold (swapTokens); none or out of range: no swap.
+    SWAP_TOKENS_RANGE = (6000, 100000)
+    SWAP_MAX = 8
+    SWAP_CONTROL = ("TECHNICAL CONTEXT. This phone call is already in progress and goes on here: call_so_far above is "
+                    "what was said so far, oldest first, and every agent line in it was already spoken aloud. Never "
+                    "greet, introduce yourself or name the company again, never repeat or re-read anything, never "
+                    "mention this. ")
     # Owner, 2026-10-23: ~99% of these calls are Azerbaijani. Without a hint
     # the provider re-detects the language of every short phone turn; measured
     # against the live API on 8 kHz mu-law audio, two-word Azerbaijani turns
@@ -1875,6 +1892,12 @@ class ZeytunInboundBridge:
         self.window = None
         # The CRM marked the session lean: the line's rules alone, and the short language note.
         self.lean = False
+        # The planned swap (SWAP_*): the CRM's threshold, a save since the last swap, the last pass's size.
+        self.swap_tokens = None
+        self.swap_ready = False
+        self.swaps = 0
+        self.last_prompt_tokens = 0
+        self.last_pharmacy = None
         # Once the CRM cancelled the call's order, no list of it is sent again.
         self.cancelled = False
         # What the caller said since the agent last asked CANCEL_QUESTION
@@ -2126,6 +2149,7 @@ class ZeytunInboundBridge:
             voice, pin = value.get("voice"), value.get("pinSpeechLanguage")
             self.window = self.context_window_of(value.get("contextWindow"))
             self.lean = not agent and value.get("lean") is True
+            self.swap_tokens = None if agent else self.swap_tokens_of(value.get("swapTokens"))
             self.expires = self.clock() + seconds
             self.active = True
             self.utterances = self.utterance_switch and not agent and value.get("utterance") is True
@@ -2256,6 +2280,67 @@ class ZeytunInboundBridge:
             return None
         return {"clientContent": {"turns": [{"role": "user", "parts": [{"text": self.LEAN_LANGUAGE_NOTE}]}],
                                   "turnComplete": False}}
+
+    @classmethod
+    def swap_tokens_of(cls, value):
+        """The CRM's swap threshold, or None: a value the station cannot bound is ignored, never a refused call.
+        ZEYTUN_SWAP_ENABLED=0 switches the swap off at the station whatever the CRM says."""
+        low, high = cls.SWAP_TOKENS_RANGE
+        if type(value) is not int or not low <= value <= high or os.environ.get("ZEYTUN_SWAP_ENABLED") == "0":
+            return None
+        return value
+
+    def swap_due(self):
+        """The core asks this while the call is quiet: swap now? Only after a save of the list since the
+        last swap (so the list it carries is the list), once a pass read swap_tokens, never on a call
+        that cancelled its order or has a tool in flight, at most SWAP_MAX times."""
+        with self.lock:
+            return bool(self.swap_tokens and self.agent_tools is None and self.swap_ready and not self.cancelled
+                        and not self.pending and self.swaps < self.SWAP_MAX
+                        and self.last_prompt_tokens >= self.swap_tokens)
+
+    # Line stand 2026-11-29: the model saves the list once, at the end, on most calls, so a swap that
+    # waits for a save never came. Once the call is big enough and quiet, the station asks for one
+    # silent save first (the core's own restore asks the same, zeytun_restore_note); the swap follows it.
+    SWAP_SAVE_REQUEST = ("[Phone app note, not the caller's speech: call save_order_list now, once, with the whole order "
+                         "list confirmed so far and final false, keeping every externalId. Say nothing at all, before or "
+                         "after it. If no line was confirmed yet, do nothing and say nothing.]")
+
+    def swap_save_due(self):
+        """No save since the last swap and a pass read swap_tokens: ask for one silent save, once per swap."""
+        with self.lock:
+            return bool(self.swap_tokens and self.agent_tools is None and not self.swap_ready and not self.cancelled
+                        and not self.pending and self.swaps < self.SWAP_MAX and not getattr(self, "swap_save_asked", False)
+                        and self.last_prompt_tokens >= self.swap_tokens)
+
+    def swap_save_request(self):
+        with self.lock:
+            self.swap_save_asked = True
+        return {"clientContent": {"turns": [{"role": "user", "parts": [{"text": self.SWAP_SAVE_REQUEST}]}],
+                                  "turnComplete": True}}
+
+    def swap_done(self):
+        with self.lock:
+            self.swap_ready = False
+            self.swap_save_asked = False
+            self.swaps += 1
+            self.last_prompt_tokens = 0
+            return self.swaps
+
+    def swap_note(self):
+        """The control turn after the call's text: the list as last saved, with its externalIds."""
+        with self.lock:
+            lines = list(self.last_lines or [])
+            pharmacy = self.last_pharmacy
+        listed = json.dumps([{key: line[key] for key in ("spoken", "quantity", "unit", "externalId") if key in line}
+                             for line in lines], ensure_ascii=False, separators=(",", ":"))
+        return (self.SWAP_CONTROL
+                + ("The pharmacy is " + json.dumps(pharmacy, ensure_ascii=False) + ", already named: never ask it again. "
+                   if pharmacy else "")
+                + "The order list saved so far, exactly as save_order_list last saved it: " + listed + ". These lines "
+                "are settled: never ask about them again unless the caller changes one, and every later "
+                "save_order_list keeps every one of them with its externalId. Wait silently for the caller's next "
+                "words and go on with the call by your instructions.")
 
     def context_window(self):
         """For the core's setup, on every session of the call (a resumed or restored one too)."""
@@ -2604,6 +2689,12 @@ class ZeytunInboundBridge:
         result = self._save_order(args)
         if args.get("final") is True or result.get("status") not in ("saved", "queued"):
             return result
+        # A list the station holds: the planned swap may carry it (swap_due).
+        with self.lock:
+            self.swap_ready = True
+            pharmacy = args.get("pharmacy")
+            if isinstance(pharmacy, str) and pharmacy.strip():
+                self.last_pharmacy = pharmacy.strip()[:120]
         return {"status": "recorded", **{key: result[key] for key in ("notFound", "unpriced") if key in result}}
 
     def _save_order(self, args):
@@ -2763,6 +2854,8 @@ class ZeytunInboundBridge:
             audio_in, other_in = other_in, 0
         text_out, audio_out, other_out = self.split_usage(usage.get("responseTokensDetails"), usage.get("responseTokenCount"))
         with self.lock:
+            # What the last pass read: the planned swap's measure (swap_due).
+            self.last_prompt_tokens = int(usage.get("promptTokenCount") or 0)
             totals = self.__dict__.setdefault("usage_totals", {**{key: 0 for key in self.USAGE_COUNTS}, "turns": 0})
             totals["textIn"] += text_in
             totals["audioIn"] += audio_in

@@ -348,7 +348,9 @@ async function playCall(scenario: VoiceScenario, catalog: InboundPilotCatalog, o
  * pharmacy as named, and the call's last words as text turns. turnComplete false: the model
  * says nothing until the caller speaks. Without such a save in the turn: no swap (null).
  */
-const SWAP_TURNS = 6
+// 2026-11-29: the last 6 lost the pharmacy, named only in the call's first words (run swap-b: the
+// final save asked for it again and never came). The whole call as text: text costs a quarter of audio.
+const SWAP_TURNS = 80
 function swapSeed(turns: Turn[], turn: Turn): Json | null {
   const saved = [...turn.tools].reverse().find((tool) => tool.name === "save_order_list" && tool.args.final !== true
     && /^(recorded|saved|queued)$/.test(String(tool.result?.status ?? "")))

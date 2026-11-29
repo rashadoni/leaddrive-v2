@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import { execFileSync } from "node:child_process"
-import { composeLinePrompt, LINE_NOTES_MAX_CHARS, LINE_PROMPT_MAX_CHARS, createInboundPilotHandler, ZEYTUN_CANCEL_PHRASE, ZEYTUN_INBOUND_CLOSING, ZEYTUN_INBOUND_OPENING, ZEYTUN_INBOUND_PROMPT, ZEYTUN_LINE_OPENING, ZEYTUN_LINE_PROMPT, ZEYTUN_LINE_RETURN_OPENING, ZEYTUN_TRANSFER_PHRASE, type InboundPilotConfig, type InboundPilotCall, type InboundPilotCatalog } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
+import { composeLinePrompt, LINE_NOTES_MAX_CHARS, LINE_PROMPT_MAX_CHARS, LINE_SWAP_TOKENS, createInboundPilotHandler, ZEYTUN_CANCEL_PHRASE, ZEYTUN_INBOUND_CLOSING, ZEYTUN_INBOUND_OPENING, ZEYTUN_INBOUND_PROMPT, ZEYTUN_LINE_OPENING, ZEYTUN_LINE_PROMPT, ZEYTUN_LINE_RETURN_OPENING, ZEYTUN_TRANSFER_PHRASE, type InboundPilotConfig, type InboundPilotCall, type InboundPilotCatalog } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
 import { isPharmacyInboundPreview } from "@/lib/voice-agent/pharmacy/zeytun-inbound-audit"
 import { EMPTY_LINE_SPEECH, readLineSpeech, type LineSpeech } from "@/lib/voice-agent/pharmacy/zeytun-line-speech"
 import { learnNames } from "@/lib/voice-agent/pharmacy/zeytun-learned-names"
@@ -440,12 +440,16 @@ answer = json.load(sys.stdin)
 bridge = module.ZeytunInboundBridge("https://app.leaddrivecrm.org/api/internal/voice-agent/runtime-config", "t" * 48,
     "bbbbbbbb-1111-4111-8111-111111111111", lambda body: answer, lambda: 100)
 bridge.open()
-print(json.dumps({"lean": bridge.lean, "note": bridge.language_note()}))
+print(json.dumps({"lean": bridge.lean, "note": bridge.language_note(), "swap": bridge.swap_tokens}))
 `
     const opened = JSON.parse(execFileSync("python3", ["-I", "-c", script], { input: JSON.stringify(body), encoding: "utf8" }))
     expect(opened.lean).toBe(true)
     expect(opened.note.clientContent.turnComplete).toBe(false)
     expect(opened.note.clientContent.turns[0].parts[0].text.length).toBeLessThan(200)
+    // Owner 2026-11-29: the planned session swap stays off until the line stand keeps the order with it.
+    expect(LINE_SWAP_TOKENS).toBeNull()
+    expect(body).not.toHaveProperty("swapTokens")
+    expect(opened.swap).toBeNull()
   })
 
   it("answers any caller with the line's opening and claims each call by itself", async () => {
