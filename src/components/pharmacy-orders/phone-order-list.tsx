@@ -76,7 +76,7 @@ export function PhoneOrderList() {
             <button key={value || "all"} type="button" data-testid={`orders-source-${value || "all"}`} aria-pressed={source === value}
               onClick={() => { if (value !== source) { setRows(null); setSource(value) } }}
               className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-medium",
-                source === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+                source === value ? "bg-muted text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
               {value === "phone" ? <Phone className="h-3.5 w-3.5" aria-hidden /> : value === "whatsapp" ? <MessageCircle className="h-3.5 w-3.5" aria-hidden /> : null}
               {value === "phone" ? t("sourcePhone") : value === "whatsapp" ? t("sourceWhatsApp") : t("sourceAll")}
             </button>
