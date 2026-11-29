@@ -1,0 +1,335 @@
+/**
+ * Orders written in WhatsApp (owner 2026-11-28: «Да, строй») on a real Postgres under the
+ * application's own role: the webhook's hand-over, the order agent's turn in the jobs process,
+ * the order it writes through the line's own writer, the pharmacy's confirmation that tells the
+ * managers (and sends no receipt on top of the chat), a person in the chat that stops the agent,
+ * and a manager's decision that starts the next order — with FORCE row-level security.
+ *
+ * Stood in for: Gemini (a scripted model that calls the same tools), the catalog snapshot (two
+ * items), the WhatsApp send and Meta. Everything else is real — the hand-over, the agent, the
+ * order writer, announceCallOrder, the policies and CHECKs.
+ *
+ * Same database gate as pharmacy-phone-orders-postgres.test.ts: PHARMACY_PHONE_ORDERS_TEST_DATABASE_URL
+ * (admin connection), PHARMACY_PHONE_ORDERS_DB_GATE=required in `static-checks` and in the deploy.
+ */
+import { spawnSync } from "node:child_process"
+import { createRequire } from "node:module"
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { Prisma, type PrismaClient } from "@prisma/client"
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+
+import type { ChatModel, ChatModelRequest, GeminiPart } from "@/lib/pharmacy-orders/whatsapp-orders/model"
+import type { ChatOrderAgentDeps, ChatOrderHost } from "@/lib/pharmacy-orders/whatsapp-orders/agent"
+import type { InboundPilotCatalog, InboundPilotConfig } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
+
+const adminUrl = process.env.PHARMACY_PHONE_ORDERS_TEST_DATABASE_URL
+if (!adminUrl && process.env.PHARMACY_PHONE_ORDERS_DB_GATE === "required") {
+  throw new Error("PHARMACY_PHONE_ORDERS_TEST_DATABASE_URL is required by the phone orders database gate")
+}
+
+const scratch = vi.hoisted(() => {
+  process.env.TENANT_PII_MASTER_KEY = "7".repeat(64)
+  const admin = process.env.PHARMACY_PHONE_ORDERS_TEST_DATABASE_URL
+  if (!admin) return null
+  const name = `chat_orders_${process.pid}`
+  const role = `chat_orders_app_${process.pid}`
+  const password = `pw${process.pid}x${Date.now()}`
+  const adminScratch = new URL(admin)
+  adminScratch.pathname = `/${name}`
+  const app = new URL(adminScratch)
+  app.username = role
+  app.password = password
+  process.env.DATABASE_URL = app.toString()
+  return { name, role, password, adminScratch: adminScratch.toString() }
+})
+
+const ROOT = process.cwd()
+const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
+const ORDERS_MIGRATION = "prisma/migrations/20261103090000_pharmacy_phone_orders/migration.sql"
+const CHAT_MIGRATION = "prisma/migrations/20270105090000_pharmacy_whatsapp_orders/migration.sql"
+const ZEYTUN = "org-zeytun"
+const OTHER = "org-other"
+const NUMBER = "ch-wa-zeytun"
+const NOSPA = "11111111-1111-4111-8111-111111111111"
+const KETONAL = "22222222-2222-4222-8222-222222222222"
+const WA_ID = "994501234567"
+const PHARMACY = { guid: "33333333-3333-4333-8333-333333333333", name: "92 Yasamal", address: "Bakı, Yasamal" }
+
+function prismaCli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
+  const result = spawnSync(process.execPath, [PRISMA_CLI, ...args], { input, encoding: "utf8", env })
+  if (result.status !== 0) throw new Error(`prisma ${args.join(" ")} failed\n${result.error ?? ""}\n${result.stdout}\n${result.stderr}`)
+}
+const sql = (url: string, statement: string) => prismaCli(["db", "execute", "--url", url, "--stdin"], process.env, statement)
+
+function schemaWithoutEmbeddings(): string {
+  const schema = readFileSync(path.join(ROOT, "prisma/schema.prisma"), "utf8")
+  const stripped = schema.split("\n").filter((line) => !/Unsupported\("vector/.test(line)).join("\n")
+  const directory = mkdtempSync(path.join(tmpdir(), "chat-orders-schema-"))
+  const file = path.join(directory, "schema.prisma")
+  writeFileSync(file, stripped)
+  return file
+}
+
+/** `db push` builds neither CHECKs nor policies: they come from the migrations themselves. */
+function guards(): string {
+  const orders = readFileSync(path.join(ROOT, ORDERS_MIGRATION), "utf8")
+  const orderPolicies = orders.slice(orders.indexOf(`ALTER TABLE "pharmacy_phone_orders" ENABLE ROW LEVEL SECURITY`))
+  const chat = readFileSync(path.join(ROOT, CHAT_MIGRATION), "utf8")
+  const sourceCheck = chat.match(/ALTER TABLE "pharmacy_phone_orders" ADD CONSTRAINT "pharmacy_phone_orders_source_check"[\s\S]*?;/)
+  const sessionPolicies = chat.slice(chat.indexOf(`ALTER TABLE "pharmacy_chat_sessions" ENABLE ROW LEVEL SECURITY`))
+  if (!orderPolicies.includes("FORCE ROW LEVEL SECURITY") || !sourceCheck || !sessionPolicies.includes("FORCE ROW LEVEL SECURITY")) {
+    throw new Error("phone order or chat session guards not found in their migrations")
+  }
+  return [orderPolicies, sourceCheck[0], sessionPolicies].join("\n")
+}
+
+/** Two items of Zeytun's feed, searched by any word of their names. */
+const ITEMS = [
+  { externalId: NOSPA, itemCode: "00000009322", name: "Но-шпа 2мл 40 мг № 25", nameAz: "No-şpa 2ml 40 mq № 25",
+    priceAsReported: "12.5", baseUnitAsReported: "шт", quantityAsReported: "100" },
+  { externalId: KETONAL, itemCode: "00000006612", name: "Кетонал 2 мл № 10", nameAz: "Ketonal 2 ml № 10",
+    priceAsReported: "8", baseUnitAsReported: "шт", quantityAsReported: "7" },
+]
+const CATALOG = {
+  organizationId: "inspection", scopeKey: "a".repeat(64), version: "b".repeat(64), observedAt: "2026-11-28T06:00:00.000Z", source: "attachment",
+  search(query: { text?: string; externalId?: string }) {
+    const items = query.externalId ? ITEMS.filter((item) => item.externalId === query.externalId)
+      : ITEMS.filter((item) => query.text!.toLowerCase().includes(item.externalId === NOSPA ? "nospa" : "ketonal"))
+    return { status: items.length ? "candidates_only" : "not_found_in_snapshot", candidateCount: items.length, candidates: items.map((item) => ({ ...item })) }
+  },
+} as unknown as InboundPilotCatalog
+
+const GRANT = {
+  version: 1, enabled: true, purpose: "zeytun_line", id: "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b", organizationId: ZEYTUN,
+  channelConfigId: "ch-voip", issuedAt: "2026-11-01T00:00:00.000Z", approvalReference: "test",
+  approvedSource: { organizationId: "inspection", scopeKey: "a".repeat(64) }, orderOrganizationId: ZEYTUN,
+}
+
+/** Gemini stood in for: each turn plays its rounds in order, after checking what the agent gave it. */
+type Round = (request: ChatModelRequest) => GeminiPart[]
+const call = (name: string, args: Record<string, unknown> = {}): GeminiPart[] => [{ functionCall: { name, args }, thoughtSignature: "sig" }]
+const said = (text: string): GeminiPart[] => [{ text }]
+const lastToolAnswer = (request: ChatModelRequest) => request.contents.at(-1)!.parts[0].functionResponse!.response as Record<string, unknown>
+
+describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under row-level security", () => {
+  let admin!: PrismaClient
+  let app!: PrismaClient
+  let agent!: typeof import("@/lib/pharmacy-orders/whatsapp-orders/agent")
+  let handOver!: typeof import("@/lib/pharmacy-orders/whatsapp-orders/hand-over").handOverChatOrderMessage
+  let orders!: typeof import("@/lib/voice-agent/pharmacy/phone-orders")
+  let notice!: typeof import("@/lib/pharmacy-orders/manager-notice")
+  let rls!: typeof import("@/lib/rls-context")
+  let rounds: Round[] = []
+  let requests: ChatModelRequest[] = []
+  let replies: Array<{ body: string; to: string }> = []
+  let announced: string[] = []
+  let people: string[] = []
+  let clock = Date.parse("2026-11-28T09:00:00.000Z")
+
+  const model: ChatModel = async (request) => {
+    requests.push(structuredClone(request))
+    const next = rounds.shift()
+    if (!next) throw new Error("the model was asked more rounds than the test scripted")
+    return next(request)
+  }
+
+  const host = (): ChatOrderHost => ({
+    loadConfig: async () => structuredClone(GRANT),
+    loadCatalog: async () => CATALOG,
+    findPharmacies: async (_config, phone) => (phone === `+${WA_ID}` ? [PHARMACY] : []),
+    // The line host's composition (zeytun-inbound-host.ts saveChatOrder): the number's one pharmacy, after the call.
+    saveChatOrder: (config: InboundPilotConfig, chat, catalog, lines, _pharmacy, final) => orders.savePhoneOrderFromCall(app, {
+      organizationId: config.orderOrganizationId!, providerCallId: chat.providerCallId, callStartedAt: chat.startedAt,
+      callerPhoneE164: chat.fromNumber, identification: "phone_unique", pharmacyName: PHARMACY.name, pharmacyGuid: PHARMACY.guid,
+      pharmacyAddress: PHARMACY.address, catalog, lines, afterCall: true, final, source: "whatsapp", conversationId: chat.conversationId }),
+    cancelChatOrder: async (config: InboundPilotConfig, chat) =>
+      (await orders.cancelPhoneOrderFromCall(app, { organizationId: config.orderOrganizationId!, providerCallId: chat.providerCallId })).status,
+  })
+
+  const deps = (): ChatOrderAgentDeps => ({
+    db: app, host: host(), model: async () => model,
+    reply: async (input) => {
+      replies.push({ body: input.body, to: input.to })
+      // As sendConversationReply records it.
+      await rls.runWithTenant(input.organizationId, () => app.channelMessage.create({ data: { organizationId: input.organizationId,
+        channelConfigId: input.channelConfigId, direction: "outbound", channelType: "whatsapp", from: "zeytun", to: input.to, body: input.body,
+        status: "sent", conversationId: input.conversationId, createdAt: new Date(clock), metadata: { aiAutoReply: true, pharmacyChatOrder: true } } }))
+      return true
+    },
+    announce: async (_orgId, providerCallId) => { announced.push(providerCallId) },
+    needsPerson: async (_orgId, conversationId) => { people.push(conversationId) },
+    now: () => clock,
+  })
+
+  /** The pharmacy writes: the message as the webhook saves it, then its hand-over. */
+  async function pharmacyWrites(conversationId: string, body: string) {
+    clock += 60_000
+    const message = await admin.channelMessage.create({ data: { organizationId: ZEYTUN, channelConfigId: NUMBER, direction: "inbound",
+      channelType: "whatsapp", from: WA_ID, to: "zeytun", body, conversationId, createdAt: new Date(clock) } })
+    await handOver(app, { organizationId: ZEYTUN, channelConfigId: NUMBER, conversationId, messageId: message.id, receivedAt: message.createdAt })
+    return message
+  }
+  const quietly = async () => { clock += 5_000; return agent.runChatOrders(deps()) }
+
+  beforeAll(async () => {
+    sql(adminUrl!, `DROP DATABASE IF EXISTS "${scratch!.name}" WITH (FORCE)`)
+    sql(adminUrl!, `CREATE DATABASE "${scratch!.name}"`)
+    prismaCli(["db", "push", "--schema", schemaWithoutEmbeddings(), "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminScratch })
+    sql(scratch!.adminScratch, guards())
+    sql(adminUrl!, `DROP ROLE IF EXISTS "${scratch!.role}"`)
+    sql(adminUrl!, `CREATE ROLE "${scratch!.role}" LOGIN PASSWORD '${scratch!.password}' NOSUPERUSER NOBYPASSRLS`)
+    sql(scratch!.adminScratch, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"`)
+    sql(scratch!.adminScratch, `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
+    sql(scratch!.adminScratch, `GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO "${scratch!.role}"`)
+    const { PrismaClient: Client } = await import("@prisma/client")
+    admin = new Client<Prisma.PrismaClientOptions>({ datasourceUrl: scratch!.adminScratch })
+    await admin.organization.createMany({ data: [
+      { id: ZEYTUN, name: "Zeytun Pharma", slug: "zeytun", features: ["pharmacy_phone_orders"] },
+      { id: OTHER, name: "Other", slug: "other", features: [] },
+    ] })
+    await admin.channelConfig.create({ data: { id: NUMBER, organizationId: ZEYTUN, channelType: "whatsapp", configName: "Zeytun",
+      settings: { pharmacyOrders: { enabled: true, onlyFrom: [] } } } })
+    app = (await import("@/lib/prisma")).prisma as unknown as PrismaClient
+    agent = await import("@/lib/pharmacy-orders/whatsapp-orders/agent")
+    handOver = (await import("@/lib/pharmacy-orders/whatsapp-orders/hand-over")).handOverChatOrderMessage
+    orders = await import("@/lib/voice-agent/pharmacy/phone-orders")
+    notice = await import("@/lib/pharmacy-orders/manager-notice")
+    rls = await import("@/lib/rls-context")
+  }, 300_000)
+
+  afterAll(async () => {
+    await app?.$disconnect()
+    await admin?.$disconnect()
+    if (scratch) {
+      sql(adminUrl!, `DROP DATABASE IF EXISTS "${scratch.name}" WITH (FORCE)`)
+      sql(adminUrl!, `DROP ROLE IF EXISTS "${scratch.role}"`)
+    }
+  }, 60_000)
+
+  let conversation = ""
+  beforeEach(async () => {
+    await admin.pharmacyChatSession.deleteMany({})
+    await admin.channelMessage.deleteMany({})
+    await admin.pharmacyPhoneOrder.deleteMany({})
+    await admin.socialConversation.deleteMany({})
+    conversation = (await admin.socialConversation.create({ data: { organizationId: ZEYTUN, platform: "whatsapp", externalId: WA_ID,
+      channelConfigId: NUMBER, contactName: "92 Yasamal" } })).id
+    rounds = []; requests = []; replies = []; announced = []; people = []
+  })
+
+  /** The first turn: a search, the draft saved, the list sent back for confirmation. */
+  const draftRounds = (): Round[] => [
+    (request) => {
+      expect(request.system).toContain("92 Yasamal, Bakı, Yasamal (by the sender's number)")
+      expect(JSON.stringify(request.contents)).toContain("nospa 10 qutu")
+      return call("search_products", { query: "nospa" })
+    },
+    (request) => {
+      expect(lastToolAnswer(request)).toMatchObject({ status: "found", candidates: [{ code: "p1", name: "No-şpa 2ml 40 mq № 25", price: "12.5 AZN per qutu", stock: "100+ qutu" }] })
+      return call("save_order", { lines: [{ code: "p1", text: "nospa 10 qutu", quantity: 10, unit: "qutu" }], final: false })
+    },
+    (request) => {
+      expect(lastToolAnswer(request)).toMatchObject({ status: "saved", number: "TS-1001", total: "125.00 AZN" })
+      return said("1. No-şpa 2ml 40 mq № 25 — 10 qutu — 125.00 AZN\nCəmi: 125.00 AZN. Təsdiq edirsiniz?")
+    },
+  ]
+
+  it("answers a burst of messages once, after the chat goes quiet, with the order drafted from 1C", async () => {
+    await pharmacyWrites(conversation, "Salam")
+    await pharmacyWrites(conversation, "nospa 10 qutu")
+    // Not quiet yet: the agent waits for the pharmacy to finish writing.
+    expect((await agent.runChatOrders(deps())).turns).toEqual([])
+    rounds = draftRounds()
+    expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "answered" }])
+    expect(replies).toEqual([{ to: WA_ID, body: expect.stringContaining("Təsdiq edirsiniz?") }])
+    const order = await admin.pharmacyPhoneOrder.findFirstOrThrow({ include: { lines: true } })
+    expect(order).toMatchObject({ providerCallId: `wa:${conversation}:1`, source: "whatsapp", conversationId: conversation, status: "pending_review",
+      finishedOnCallAt: null, pharmacyIdentification: "phone_unique", pharmacyName: "92 Yasamal", organizationId: ZEYTUN })
+    expect(order.lines.map((line) => [line.externalId, line.quantity, line.lineTotal?.toFixed(2)])).toEqual([[NOSPA, 10, "125.00"]])
+    // Nothing goes to the managers before the pharmacy confirms.
+    expect(announced).toEqual([])
+    // Answered once: nothing is due until the pharmacy writes again.
+    expect((await quietly()).turns).toEqual([])
+  })
+
+  it("finishes the order on the pharmacy's confirmation and tells the managers, without a receipt on top of the chat", async () => {
+    await pharmacyWrites(conversation, "nospa 10 qutu")
+    rounds = draftRounds()
+    await quietly()
+    await pharmacyWrites(conversation, "bəli")
+    rounds = [
+      (request) => {
+        expect(request.system).toContain("o1: No-şpa 2ml 40 mq № 25 — 10 qutu")
+        return call("save_order", { lines: [{ code: "o1", text: "nospa 10 qutu", quantity: 10, unit: "qutu" }], final: true })
+      },
+      () => said("Sifarişiniz qəbul olundu, nömrə TS-1001. Menecerimiz yoxlayıb təsdiq edəcək."),
+    ]
+    expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "answered" }])
+    const order = await admin.pharmacyPhoneOrder.findFirstOrThrow({ include: { lines: true } })
+    expect(order.finishedOnCallAt).not.toBeNull()
+    expect(order.lines.map((line) => line.externalId)).toEqual([NOSPA])
+    expect(announced).toEqual([`wa:${conversation}:1`])
+    // The real notice: the managers' template goes, the pharmacy's receipt does not (it has the list in the chat).
+    await admin.organization.update({ where: { id: ZEYTUN }, data: { settings: { pharmacyPhoneOrders: { managerWhatsApp: ["+994551112233"] } } } })
+    const sent: string[] = []
+    const fetcher = (async (_url: string, init: { body: string }) => {
+      sent.push((JSON.parse(init.body) as { template: { name: string } }).template.name)
+      return new Response(JSON.stringify({ messages: [{ id: `wamid.${sent.length}` }] }), { status: 200 })
+    }) as unknown as typeof fetch
+    const result = await notice.announceCallOrder(app, ZEYTUN, `wa:${conversation}:1`,
+      { fetch: fetcher, sender: async () => ({ phoneNumberId: "pn", accessToken: "token" }) as never })
+    expect(result?.pharmacy).toBeNull()
+    expect(sent).toEqual(["phone_order_new"])
+  })
+
+  it("stays silent once a person has the chat", async () => {
+    await pharmacyWrites(conversation, "nospa 10 qutu")
+    await admin.socialConversation.update({ where: { id: conversation }, data: { assignedTo: "user-1" } })
+    expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "person" }])
+    expect(requests).toEqual([])
+    expect(replies).toEqual([])
+    expect(await admin.pharmacyPhoneOrder.count()).toBe(0)
+  })
+
+  it("leaves what is not an order to a person: nothing is sent, the team is called", async () => {
+    await pharmacyWrites(conversation, "Fakturanı nə vaxt göndərəcəksiniz?")
+    rounds = [() => said("[[manager]]")]
+    expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "manager" }])
+    expect(replies).toEqual([])
+    expect(people).toEqual([conversation])
+  })
+
+  it("starts a new order once a manager decided the last one", async () => {
+    await pharmacyWrites(conversation, "nospa 10 qutu")
+    rounds = draftRounds()
+    await quietly()
+    await admin.pharmacyPhoneOrder.updateMany({ data: { status: "confirmed", confirmedAt: new Date(clock) } })
+    await pharmacyWrites(conversation, "ketonal 2 qutu")
+    rounds = [
+      (request) => {
+        // The decided order is not this chat's any more: no lines, only the new message.
+        expect(request.system).toContain("No order yet in this chat.")
+        expect(JSON.stringify(request.contents)).not.toContain("nospa")
+        return call("search_products", { query: "ketonal" })
+      },
+      () => call("save_order", { lines: [{ code: "p1", text: "ketonal 2 qutu", quantity: 2, unit: "qutu" }], final: false }),
+      (request) => {
+        expect(lastToolAnswer(request)).toMatchObject({ status: "saved", number: "TS-1002" })
+        return said("1. Ketonal — 2 qutu. Təsdiq edirsiniz?")
+      },
+    ]
+    await quietly()
+    const all = await admin.pharmacyPhoneOrder.findMany({ orderBy: { number: "asc" }, select: { providerCallId: true, status: true } })
+    expect(all).toEqual([{ providerCallId: `wa:${conversation}:1`, status: "confirmed" }, { providerCallId: `wa:${conversation}:2`, status: "pending_review" }])
+  })
+
+  it("keeps the sessions under the organization's policy", async () => {
+    await pharmacyWrites(conversation, "nospa 10 qutu")
+    expect(await rls.runWithTenant(OTHER, () => app.pharmacyChatSession.count())).toBe(0)
+    expect(await rls.runWithTenant(ZEYTUN, () => app.pharmacyChatSession.count())).toBe(1)
+    // The hand-over stamps the message: the booking agent's deferred turn does not take it.
+    expect(await admin.channelMessage.count({ where: { deferredTurnAt: null } })).toBe(0)
+  })
+})

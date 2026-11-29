@@ -521,6 +521,31 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
     expect(await allTickets()).toEqual([])
   })
 
+  // Orders written in WhatsApp (lib/pharmacy-orders/whatsapp-orders): on a number that takes pharmacy orders the
+  // order agent answers the sender, so the support number files no ticket for it; a sender outside a trial's
+  // «only from» list takes the ordinary path.
+  it("hands a pharmacy's message on an order number to the order agent instead of a ticket", async () => {
+    const pharmacy = "994551110009", other = "994551110010"
+    const before = await bypass(() => prisma.channelConfig.findUniqueOrThrow({ where: { id: SUPPORT_NUMBER.id }, select: { settings: true } }))
+    await bypass(() => prisma.channelConfig.update({ where: { id: SUPPORT_NUMBER.id },
+      data: { settings: { ...(before.settings as Record<string, unknown>), pharmacyOrders: { enabled: true, onlyFrom: [`+${pharmacy}`] } } } }))
+    try {
+      await metaDelivers(SUPPORT_NUMBER, pharmacy, "Nospa 10 qutu, Ketonal 2 qutu")
+      await metaDelivers(SUPPORT_NUMBER, other, "Printer işləmir")
+      expect(await storedInbound(pharmacy)).toEqual([{ channelConfigId: SUPPORT_NUMBER.id, body: "Nospa 10 qutu, Ketonal 2 qutu" }])
+      expect(await ticketsByPhone(pharmacy)).toEqual([])
+      expect(await ticketsByPhone(other)).toHaveLength(1)
+      const sessions = await bypass(() => prisma.pharmacyChatSession.findMany({ where: { organizationId: ORG }, select: { channelConfigId: true, pendingAt: true } }))
+      expect(sessions).toEqual([{ channelConfigId: SUPPORT_NUMBER.id, pendingAt: expect.any(Date) }])
+      // Stamped for the order agent: the booking agent's deferred turn does not take it.
+      const stamped = await bypass(() => prisma.channelMessage.findFirstOrThrow({ where: { organizationId: ORG, metadata: { path: ["waPhone"], equals: pharmacy } }, select: { deferredTurnAt: true } }))
+      expect(stamped.deferredTurnAt).not.toBeNull()
+    } finally {
+      await bypass(() => prisma.channelConfig.update({ where: { id: SUPPORT_NUMBER.id }, data: { settings: before.settings as Prisma.InputJsonValue } }))
+      await bypass(() => prisma.pharmacyChatSession.deleteMany({ where: { organizationId: ORG } }))
+    }
+  })
+
   it("files a ticket for a number that predates the choice, and the ticket remembers its number", async () => {
     const phone = "994551110002"
 

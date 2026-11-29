@@ -1,0 +1,65 @@
+import { after, NextRequest, NextResponse } from "next/server"
+import type { PrismaClient } from "@prisma/client"
+
+import { requireCronAuth } from "@/lib/cron-auth"
+import { prisma } from "@/lib/prisma"
+import { runWithTenant } from "@/lib/rls-context"
+import { aiKeyOrRefusal, isAiUnavailable } from "@/lib/ai/gateway"
+import { notifyConversationNeedsPerson } from "@/lib/inbox/escalation"
+import { sendConversationReply } from "@/lib/inbox/send-conversation-reply"
+import { announceCallOrder } from "@/lib/pharmacy-orders/manager-notice"
+import { CHAT_ORDER_QUIET_MS, runChatOrders, type ChatOrderAgentDeps, type ChatOrderHost } from "@/lib/pharmacy-orders/whatsapp-orders/agent"
+import { geminiChatModel } from "@/lib/pharmacy-orders/whatsapp-orders/model"
+import { zeytunLineHost } from "@/lib/voice-agent/pharmacy/zeytun-line-host"
+
+export const dynamic = "force-dynamic"
+export const runtime = "nodejs"
+
+const db = prisma as unknown as PrismaClient
+
+function deps(): ChatOrderAgentDeps {
+  return {
+    db,
+    host: zeytunLineHost() as unknown as ChatOrderHost,
+    // The order organization's Gemini key — its own or the platform's — and its journal.
+    model: async (organizationId) => {
+      const access = await aiKeyOrRefusal(organizationId, "gemini", "whatsapp-orders")
+      return isAiUnavailable(access) ? null : geminiChatModel(access)
+    },
+    reply: (input) => runWithTenant(input.organizationId, async () => (await sendConversationReply({
+      organizationId: input.organizationId, channel: "whatsapp", to: input.to, body: input.body,
+      conversationId: input.conversationId, channelConfigId: input.channelConfigId, contactId: input.contactId, leadId: input.leadId,
+      extraMetadata: { aiAutoReply: true, pharmacyChatOrder: true },
+    })).success),
+    announce: (organizationId, providerCallId) => announceCallOrder(db, organizationId, providerCallId),
+    needsPerson: (organizationId, conversationId) => notifyConversationNeedsPerson({ orgId: organizationId, conversationId, platform: "whatsapp" }),
+  }
+}
+
+async function run() {
+  const result = await runChatOrders(deps()).catch((error: unknown) => {
+    console.error("[whatsapp-orders] run failed", error instanceof Error ? error.name : typeof error)
+    return { status: "failed" as const, turns: [] }
+  })
+  if (result.turns.length) console.log("[whatsapp-orders]", JSON.stringify({ turns: result.turns.map((turn) => turn.status) }))
+  return result
+}
+
+/**
+ * Orders written in WhatsApp (lib/pharmacy-orders/whatsapp-orders): the webhook pokes this route in
+ * the jobs process for every message (`poke=1`, answered at once; the agent then waits for the chat
+ * to go quiet), and cron runs it every quarter of an hour for a poke that did not arrive.
+ */
+export async function POST(req: NextRequest) {
+  const cronError = requireCronAuth(req)
+  if (cronError) return cronError
+  if (req.nextUrl.searchParams.get("poke") === "1") {
+    after(async () => {
+      await new Promise((resolve) => setTimeout(resolve, CHAT_ORDER_QUIET_MS + 500))
+      await run()
+    })
+    return NextResponse.json({ status: "queued" }, { status: 202 })
+  }
+  const result = await run()
+  return NextResponse.json({ status: result.status, turns: result.turns.map((turn) => turn.status) })
+}

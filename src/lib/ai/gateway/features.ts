@@ -48,6 +48,7 @@ export const AI_FEATURES = {
   "inbox-audio": { ru: "Переписка — расшифровка голосовых", az: "Yazışma — səsli mesajların transkripsiyası", en: "Inbox — voice message transcription" },
   "phone-line": { ru: "Телефонная линия заказов", az: "Sifariş telefon xətti", en: "Phone order line" },
   "phone-agent": { ru: "Телефонный ИИ-агент", az: "Telefon AI agenti", en: "Phone AI agent" },
+  "whatsapp-orders": { ru: "Заказы аптек в WhatsApp", az: "Apteklərin WhatsApp sifarişləri", en: "Pharmacy orders in WhatsApp" },
 } as const satisfies Record<string, Label>
 
 export type AiFeature = keyof typeof AI_FEATURES

@@ -105,6 +105,9 @@ const SERVER_OWNED_SETTING_KEYS_BY_TYPE: Readonly<Record<string, readonly string
     // written by api/v1/channels/[id]/whatsapp-purpose). A number with nothing stored files a ticket for every
     // message, so a Save that erased it would quietly start opening tickets from a number set to «Переписка».
     "inboundPurpose",
+    // The number takes pharmacy orders (lib/pharmacy-orders/whatsapp-orders/setting, written by
+    // api/v1/pharmacy-orders/whatsapp). A Save that erased it would stop the order agent unasked.
+    "pharmacyOrders",
   ],
 }
 

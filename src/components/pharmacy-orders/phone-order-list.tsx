@@ -8,12 +8,13 @@ import { cn } from "@/lib/utils"
 
 import { PhoneOrderStatus, formatMoney, formatOrderDate, type PhoneOrderStatusValue } from "./phone-order-format"
 import { ManagerNoticeSettings } from "./manager-notice-settings"
+import { WhatsAppOrdersSettings } from "@/components/pharmacy-orders/whatsapp-orders-settings"
 import { PhoneOrdersViews } from "./phone-orders-views"
 
 type Row = {
   id: string; label: string; status: PhoneOrderStatusValue; createdAt: string; callStartedAt: string
   pharmacyName: string | null; pharmacyIdentification: string; total: string; currency: string
-  lineCount: number; notFoundCount: number
+  lineCount: number; notFoundCount: number; source?: string
 }
 const FILTERS = ["", "pending_review", "confirmed", "rejected"] as const
 
@@ -42,6 +43,7 @@ export function PhoneOrderList() {
       </div>
       <PhoneOrdersViews active="orders" />
       <ManagerNoticeSettings />
+      <WhatsAppOrdersSettings />
       <div className="flex gap-5 border-b border-border text-sm">
         {FILTERS.map(value => (
           <button key={value || "all"} type="button" onClick={() => { if (value !== filter) { setRows(null); setFilter(value) } }}
@@ -71,7 +73,8 @@ export function PhoneOrderList() {
                 <tbody className="tabular-nums">
                   {rows.map(row => (
                     <tr key={row.id} className="border-t border-border">
-                      <td className="py-2.5 pl-4 font-semibold"><Link href={`/orders/${row.id}`} className="hover:underline">{row.label}</Link></td>
+                      <td className="py-2.5 pl-4 font-semibold"><Link href={`/orders/${row.id}`} className="hover:underline">{row.label}</Link>
+                        {row.source === "whatsapp" ? <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">{t("sourceWhatsApp")}</span> : null}</td>
                       <td className="py-2.5 text-muted-foreground">{formatOrderDate(row.callStartedAt, locale)}</td>
                       <td className="py-2.5">{row.pharmacyName ?? <span className="text-muted-foreground">{t(`identification.${row.pharmacyIdentification}`)}</span>}</td>
                       <td className="py-2.5">

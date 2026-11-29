@@ -1,0 +1,302 @@
+import { Prisma, type PrismaClient } from "@prisma/client"
+import { z } from "zod"
+
+import { runWithTenant } from "@/lib/rls-context"
+import { phoneOrderLabel, type PhoneOrderCatalog, type PhoneOrderLineInput, type PhoneOrderSaveResult } from "@/lib/voice-agent/pharmacy/phone-orders"
+import { activePromotion, catalogStock, inboundPilotConfigSchema, isLineGrant, listPrice, phoneOrderCatalog,
+  type InboundPilotCatalog, type InboundPilotConfig } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
+import type { ChatOrderCall } from "@/lib/voice-agent/pharmacy/zeytun-inbound-host"
+import type { LearnedNames } from "@/lib/voice-agent/pharmacy/zeytun-learned-names"
+import type { PharmacyAssortment } from "@/lib/voice-agent/pharmacy/zeytun-pharmacy-assortment"
+import type { PharmacyCandidate } from "@/lib/voice-agent/pharmacy/zeytun-pharmacy-identity"
+
+import { replyText, type ChatModel, type GeminiContent, type GeminiPart } from "./model"
+import { CHAT_ORDER_RULES, CHAT_ORDER_TOOLS, chatOrderContext, MANAGER_MARK, type ContextLine } from "./prompt"
+import { chatOrderKey, senderPhone } from "./setting"
+
+/**
+ * Orders written in WhatsApp (owner 2026-11-28: «Да, строй»). The webhook hands a message on a number
+ * that takes orders to this agent (hand-over.ts); the jobs process answers it (cron route
+ * zeytun-whatsapp-orders). One conversation at a time, a burst of messages answered once: the model
+ * reads the chat since the order began, searches 1C's catalog the line's way (typed: written words),
+ * saves the order through the line's own writer and answers in the chat. The pharmacy's confirmation
+ * finishes the order and tells the managers, as the end of a call does.
+ */
+
+/** A burst of messages is answered once: the agent waits this long after the last one. */
+export const CHAT_ORDER_QUIET_MS = 4_000
+/** A finished order this long untouched takes no more lines: the next message starts a new order. */
+export const CHAT_ORDER_SETTLED_MS = 2 * 60 * 60_000
+/** An order the pharmacy never confirmed goes to the managers, marked unfinished, after this long quiet. */
+export const CHAT_ORDER_UNFINISHED_NOTICE_MS = 30 * 60_000
+const LEASE_MS = 90_000
+const MAX_ROUNDS = 8
+const MAX_HISTORY = 30
+const MAX_REPLY_CHARS = 1500
+const CANDIDATES = 6
+
+export type ChatOrderHost = {
+  loadConfig(): Promise<unknown>
+  loadCatalog(config: InboundPilotConfig): Promise<InboundPilotCatalog>
+  findPharmacies(config: InboundPilotConfig, phoneE164: string): Promise<PharmacyCandidate[]>
+  learnedNames?: (config: InboundPilotConfig) => LearnedNames | null
+  saveChatOrder?: (config: InboundPilotConfig, chat: ChatOrderCall, catalog: PhoneOrderCatalog, lines: PhoneOrderLineInput[],
+    pharmacy: string | undefined, final: boolean) => Promise<PhoneOrderSaveResult | null>
+  cancelChatOrder?: (config: InboundPilotConfig, chat: ChatOrderCall) => Promise<"cancelled" | "already_reviewed">
+  chatAssortment?: (config: InboundPilotConfig, chat: ChatOrderCall) => PharmacyAssortment | null
+}
+
+export type ChatOrderAgentDeps = {
+  db: PrismaClient
+  host: ChatOrderHost
+  /** The organization's model, or null when it may not use one now (no key, budget). */
+  model: (organizationId: string) => Promise<ChatModel | null>
+  /** Sends the agent's answer into the conversation; whether it went. */
+  reply: (input: { organizationId: string; conversationId: string; channelConfigId: string; to: string; body: string
+    contactId: string | null; leadId: string | null }) => Promise<boolean>
+  /** Managers hear of the order (manager-notice.ts announceCallOrder). */
+  announce: (organizationId: string, providerCallId: string) => Promise<unknown>
+  /** The inbox team is called: the message is for a person. */
+  needsPerson?: (organizationId: string, conversationId: string) => Promise<unknown>
+  now?: () => number
+}
+
+export type ChatOrderTurn = { conversationId: string; status: "answered" | "silent" | "person" | "manager" | "no_model" | "send_failed" | "nothing_new" }
+
+type SessionRow = { id: string; conversationId: string; channelConfigId: string; orderSeq: number; orderStartedAt: Date | null; handledAt: Date | null }
+
+/** Answers every conversation that waited quietly long enough; then tells managers of orders left unfinished. */
+export async function runChatOrders(deps: ChatOrderAgentDeps, options: { limit?: number } = {}) {
+  const now = deps.now ?? Date.now
+  const parsed = inboundPilotConfigSchema.safeParse(await deps.host.loadConfig().catch(() => null))
+  if (!parsed.success || !isLineGrant(parsed.data) || !parsed.data.orderOrganizationId) return { status: "not_configured" as const, turns: [] }
+  const config = parsed.data
+  const orgId = config.orderOrganizationId!
+  const quietSince = new Date(now() - CHAT_ORDER_QUIET_MS)
+  const due = await runWithTenant(orgId, () => deps.db.$queryRaw<SessionRow[]>`
+    SELECT id, "conversationId", "channelConfigId", "orderSeq", "orderStartedAt", "handledAt" FROM pharmacy_chat_sessions
+    WHERE "organizationId" = ${orgId} AND "pendingAt" IS NOT NULL AND "pendingAt" <= ${quietSince}
+      AND ("handledAt" IS NULL OR "handledAt" < "pendingAt") AND ("leaseUntil" IS NULL OR "leaseUntil" < ${new Date(now())})
+    ORDER BY "pendingAt" LIMIT ${options.limit ?? 20}`)
+  const turns: ChatOrderTurn[] = []
+  for (const session of due) {
+    const claimed = await runWithTenant(orgId, () => deps.db.pharmacyChatSession.updateMany({
+      where: { id: session.id, organizationId: orgId, OR: [{ leaseUntil: null }, { leaseUntil: { lt: new Date(now()) } }] },
+      data: { leaseUntil: new Date(now() + LEASE_MS) },
+    }))
+    if (claimed.count !== 1) continue
+    let next: Partial<Pick<SessionRow, "orderSeq" | "orderStartedAt" | "handledAt">> = {}
+    try {
+      const turn = await answerConversation(deps, config, orgId, session)
+      next = turn.session
+      turns.push(turn.result)
+    } catch (error) {
+      console.error("[whatsapp-orders] turn failed", error instanceof Error ? error.name : typeof error)
+    } finally {
+      await runWithTenant(orgId, () => deps.db.pharmacyChatSession.updateMany({
+        where: { id: session.id, organizationId: orgId }, data: { ...next, leaseUntil: null },
+      })).catch(() => undefined)
+    }
+  }
+  await announceUnfinished(deps, orgId).catch(() => undefined)
+  return { status: "ran" as const, turns }
+}
+
+/** Orders the pharmacy never confirmed, quiet long enough: the managers get them, marked unfinished (announceCallOrder). */
+async function announceUnfinished(deps: ChatOrderAgentDeps, orgId: string) {
+  const now = deps.now ?? Date.now
+  const left = await runWithTenant(orgId, () => deps.db.pharmacyPhoneOrder.findMany({
+    where: { organizationId: orgId, source: "whatsapp", status: "pending_review", finishedOnCallAt: null,
+      managerNotice: { equals: Prisma.DbNull }, updatedAt: { lt: new Date(now() - CHAT_ORDER_UNFINISHED_NOTICE_MS) } },
+    select: { providerCallId: true }, take: 20,
+  }))
+  for (const order of left) await deps.announce(orgId, order.providerCallId).catch(() => undefined)
+}
+
+type MessageRow = { id: string; direction: string; body: string; createdAt: Date; metadata: unknown; messageType: string }
+
+const fromAgent = (message: MessageRow) => {
+  const metadata = message.metadata && typeof message.metadata === "object" ? message.metadata as Record<string, unknown> : {}
+  return metadata.pharmacyChatOrder === true
+}
+
+async function answerConversation(deps: ChatOrderAgentDeps, config: InboundPilotConfig, orgId: string, session: SessionRow)
+  : Promise<{ result: ChatOrderTurn; session: Partial<Pick<SessionRow, "orderSeq" | "orderStartedAt" | "handledAt">> }> {
+  const db = deps.db
+  const done = (status: ChatOrderTurn["status"], next: Partial<Pick<SessionRow, "orderSeq" | "orderStartedAt" | "handledAt">> = {}) =>
+    ({ result: { conversationId: session.conversationId, status }, session: next })
+  const conversation = await runWithTenant(orgId, () => db.socialConversation.findFirst({
+    where: { id: session.conversationId, organizationId: orgId, deletedAt: null },
+    select: { id: true, externalId: true, contactId: true, assignedTo: true, autoReplyOffAt: true },
+  }))
+  const messages = (await runWithTenant(orgId, () => db.channelMessage.findMany({
+    where: { organizationId: orgId, conversationId: session.conversationId },
+    orderBy: { createdAt: "desc" }, take: 60,
+    select: { id: true, direction: true, body: true, createdAt: true, metadata: true, messageType: true, leadId: true },
+  }))).reverse()
+  const inbound = messages.filter((message) => message.direction === "inbound")
+  const newest = inbound.at(-1)
+  if (!conversation || !newest) return done("nothing_new")
+  const handled = { handledAt: newest.createdAt }
+  const fresh = inbound.filter((message) => !session.handledAt || message.createdAt > session.handledAt)
+  if (!fresh.length) return done("nothing_new", handled)
+  // A person has the conversation: they took it, switched its automatic replies off, or answered after the pharmacy wrote.
+  const answeredByPerson = messages.some((message) => message.direction === "outbound" && !fromAgent(message)
+    && message.createdAt > fresh[0].createdAt)
+  if (conversation.assignedTo || conversation.autoReplyOffAt || answeredByPerson) return done("person", handled)
+  const phone = senderPhone(conversation.externalId)
+  if (!phone) return done("silent", handled)
+
+  // Which order these messages belong to: the current one, unless a person has it or it settled.
+  let orderSeq = session.orderSeq, orderStartedAt = session.orderStartedAt
+  const orderOf = (seq: number) => runWithTenant(orgId, () => db.pharmacyPhoneOrder.findUnique({
+    where: { organizationId_providerCallId: { organizationId: orgId, providerCallId: chatOrderKey(conversation.id, seq) } },
+    select: { id: true, number: true, status: true, erpState: true, revision: true, stationRevision: true, finishedOnCallAt: true,
+      updatedAt: true, pharmacyName: true, pharmacyIdentification: true,
+      lines: { orderBy: { position: "asc" }, select: { externalId: true, productName: true, spokenText: true, quantity: true, unit: true, unitPrice: true } } },
+  }))
+  let order = await orderOf(orderSeq)
+  const closed = order && (order.status !== "pending_review" || order.erpState !== null || order.revision !== order.stationRevision
+    || (order.finishedOnCallAt && fresh[0].createdAt.getTime() - order.updatedAt.getTime() > CHAT_ORDER_SETTLED_MS))
+  if (closed) {
+    orderSeq += 1
+    orderStartedAt = fresh[0].createdAt
+    order = null
+  } else if (!order && !orderStartedAt) orderStartedAt = fresh[0].createdAt
+  const next = { orderSeq, orderStartedAt, ...handled }
+  const chat: ChatOrderCall = { providerCallId: chatOrderKey(conversation.id, orderSeq), fromNumber: phone,
+    startedAt: (orderStartedAt ?? fresh[0].createdAt).toISOString(), conversationId: conversation.id }
+
+  const model = await deps.model(orgId)
+  if (!model) return done("no_model", next)
+  const catalog = await deps.host.loadCatalog(config)
+  const orderCatalog = phoneOrderCatalog(catalog)
+  const learned = deps.host.learnedNames?.(config) ?? null
+  const assortment = deps.host.chatAssortment?.(config, chat) ?? null
+
+  // The order's lines as the model sees them: o1, o2 … with their 1C products.
+  const codes = new Map<string, string>()
+  const contextLines: ContextLine[] = (order?.lines ?? []).map((line, index) => {
+    const code = `o${index + 1}`
+    if (line.externalId) codes.set(code, line.externalId)
+    return { code, name: line.productName ?? line.spokenText, quantity: line.quantity, unit: line.unit,
+      price: line.unitPrice ? `${line.unitPrice.toFixed(2)} AZN` : null }
+  })
+  const pharmacy = await pharmacyContext(deps.host, config, phone, order)
+  const system = `${CHAT_ORDER_RULES}\n\n${chatOrderContext({ pharmacy,
+    order: order ? { number: phoneOrderLabel(order.number), finished: Boolean(order.finishedOnCallAt), lines: contextLines } : null,
+    today: new Date((deps.now ?? Date.now)()).toISOString().slice(0, 10) })}`
+
+  const since = orderStartedAt ?? fresh[0].createdAt
+  const contents = chatContents(messages.filter((message) => message.createdAt >= since).slice(-MAX_HISTORY))
+  let searched = 0, saved: PhoneOrderSaveResult | null = null, finalSaved = false
+  const tools = {
+    search_products: (args: Record<string, unknown>) => {
+      const query = typeof args.query === "string" ? args.query.trim().slice(0, 120) : ""
+      if (!query) return { status: "not_found", candidates: [] }
+      const found = catalog.search({ text: query }, { typed: true, ...(assortment ? { assortment } : {}) })
+      const known = learned?.productFor(query)
+      const first = known ? catalog.search({ externalId: known }).candidates : []
+      const seen = new Set<string>(), items = [...first, ...found.candidates, ...(("preferredExtra" in found ? found.preferredExtra : undefined) ?? [])]
+        .filter((item) => !seen.has(item.externalId) && seen.add(item.externalId)).slice(0, CANDIDATES)
+      return { status: items.length ? "found" : "not_found", candidates: items.map((item) => {
+        const code = `p${++searched}`
+        codes.set(code, item.externalId)
+        const price = listPrice(item, catalog.observedAt), stock = catalogStock(item), promotion = activePromotion(item, (deps.now ?? Date.now)())
+        return { code, name: item.nameAz ?? item.name, ...(price ? { price: `${price.amount} AZN per ${price.per}` } : {}),
+          ...(stock ? { stock: stock.quantity === 0 ? "none" : `${stock.quantity}${"orMore" in stock ? "+" : ""} ${stock.per}` } : {}),
+          ...(promotion ? { promotion: `buy ${promotion.buy}, get ${promotion.get} free` } : {}) }
+      }) }
+    },
+    save_order: async (args: Record<string, unknown>) => {
+      const parsedArgs = saveArgsSchema.safeParse(args)
+      if (!parsedArgs.success || !deps.host.saveChatOrder) return { status: "invalid", note: "1 to 30 lines, each with text, quantity 1..100000 and unit" }
+      const lines: PhoneOrderLineInput[] = parsedArgs.data.lines.map((line) => {
+        const externalId = line.code ? codes.get(line.code.trim()) : undefined
+        return { ...(externalId ? { externalId } : {}), quantity: line.quantity, unit: line.unit.trim().slice(0, 24) || "qutu", spoken: line.text.trim().slice(0, 160) || "—" }
+      })
+      const result = await deps.host.saveChatOrder(config, chat, orderCatalog, lines, parsedArgs.data.pharmacy?.trim() || order?.pharmacyName || undefined,
+        parsedArgs.data.final)
+      if (!result) return { status: "unavailable" }
+      if (result.status === "already_reviewed") return { status: "already_reviewed", note: "A manager already has this order: say a manager will contact them about changes." }
+      saved = result
+      finalSaved ||= parsedArgs.data.final
+      return { status: "saved", number: phoneOrderLabel(result.number), total: `${result.total} ${result.currency}`,
+        ...(result.notFound.length ? { notFound: result.notFound } : {}), ...(result.unpriced.length ? { noPrice: result.unpriced } : {}) }
+    },
+    cancel_order: async () => {
+      if (!deps.host.cancelChatOrder) return { status: "unavailable" }
+      return { status: await deps.host.cancelChatOrder(config, chat) }
+    },
+  } satisfies Record<string, (args: Record<string, unknown>) => unknown>
+
+  let text = ""
+  for (let round = 0; round < MAX_ROUNDS; round++) {
+    const parts = await model({ system, contents, tools: CHAT_ORDER_TOOLS })
+    if (!parts) break
+    contents.push({ role: "model", parts })
+    const calls = parts.filter((part): part is GeminiPart & { functionCall: NonNullable<GeminiPart["functionCall"]> } => Boolean(part.functionCall))
+    if (!calls.length) { text = replyText(parts); break }
+    const responses: GeminiPart[] = []
+    for (const call of calls) {
+      const tool = tools[call.functionCall.name as keyof typeof tools]
+      const response = tool ? await tool(call.functionCall.args ?? {}) : { status: "unknown_tool" }
+      responses.push({ functionResponse: { name: call.functionCall.name, response: response as Record<string, unknown> } })
+    }
+    contents.push({ role: "user", parts: responses })
+  }
+
+  // The pharmacy confirmed (or changed a confirmed order): the managers hear of it as at the end of a call.
+  const kept = saved as PhoneOrderSaveResult | null
+  if (finalSaved && kept?.status === "saved") {
+    await deps.announce(orgId, chat.providerCallId).catch((error: unknown) =>
+      console.warn("[whatsapp-orders] notice failed", error instanceof Error ? error.name : typeof error))
+  }
+  if (!text) return done("silent", next)
+  if (text.includes(MANAGER_MARK)) {
+    await deps.needsPerson?.(orgId, conversation.id).catch(() => undefined)
+    return done("manager", next)
+  }
+  const sent = await deps.reply({ organizationId: orgId, conversationId: conversation.id, channelConfigId: session.channelConfigId,
+    to: conversation.externalId, body: text.slice(0, MAX_REPLY_CHARS), contactId: conversation.contactId,
+    leadId: [...inbound].reverse().find((message) => message.leadId)?.leadId ?? null })
+  return done(sent ? "answered" : "send_failed", next)
+}
+
+const saveArgsSchema = z.object({
+  lines: z.array(z.object({ code: z.string().max(12).optional(), text: z.string().max(400), quantity: z.number().int().min(1).max(100_000),
+    unit: z.string().max(40) })).min(1).max(30),
+  final: z.boolean(),
+  pharmacy: z.string().max(160).optional(),
+})
+
+/** What the context tells the model about the pharmacy: the order's, the number's, or that it must ask. */
+async function pharmacyContext(host: ChatOrderHost, config: InboundPilotConfig, phone: string,
+  order: { pharmacyName: string | null; pharmacyIdentification: string } | null) {
+  if (order?.pharmacyName && order.pharmacyIdentification !== "unidentified") return `${order.pharmacyName} (already on the order).`
+  const candidates = await host.findPharmacies(config, phone).catch(() => [] as PharmacyCandidate[])
+  const named = (candidate: PharmacyCandidate) => `${candidate.name}${candidate.address ? `, ${candidate.address}` : ""}`
+  if (candidates.length === 1) return `${named(candidates[0])} (by the sender's number).`
+  if (candidates.length > 1) {
+    return `the sender's number belongs to several pharmacies: ${candidates.slice(0, 4).map(named).join("; ")}. Ask which one and pass it as pharmacy.`
+  }
+  return "unknown: the number is not in 1C's list. Ask which pharmacy writes (its name, or number and district) and pass it as pharmacy."
+}
+
+/** The chat as the model's turns: the pharmacy's messages as user, the agent's own answers as model, a person's as noted user text. */
+function chatContents(messages: Array<MessageRow & { leadId?: string | null }>): GeminiContent[] {
+  const contents: GeminiContent[] = []
+  for (const message of messages) {
+    const body = message.body.trim()
+    if (!body) continue
+    const role = message.direction === "inbound" ? "user" as const : fromAgent(message) ? "model" as const : "user" as const
+    const time = message.createdAt.toISOString().slice(11, 16)
+    const text = message.direction === "inbound" ? `[${time}] ${body}` : role === "model" ? body : `[${time}, Zeytun's staff wrote] ${body}`
+    const last = contents.at(-1)
+    if (last && last.role === role) last.parts.push({ text })
+    else contents.push({ role, parts: [{ text }] })
+  }
+  // The model answers the pharmacy: a chat ending in its own message has nothing new for it.
+  if (contents.length && contents[0].role === "model") contents.shift()
+  return contents
+}

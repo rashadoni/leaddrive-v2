@@ -9,6 +9,7 @@ import { fetchAndStoreWaMedia } from "@/lib/whatsapp-media"
 import { sanitizeForPrompt, sanitizeLog } from "@/lib/sanitize"
 import { describeWaMessage } from "@/lib/whatsapp-message-text"
 import { holdsAutomaticReply } from "@/lib/inbox/whatsapp-reply-hold"
+import { takesOrdersFrom } from "@/lib/pharmacy-orders/whatsapp-orders/setting"
 import { anthropicAvailable, anthropicFor } from "@/lib/ai/gateway"
 import { PiiMasker } from "@/lib/ai/pii-masker"
 import { scoreAiResponse, qualityMetadata } from "@/lib/ai/response-scorer"
@@ -1435,6 +1436,30 @@ async function processMessages(
 
     // Consent commands are stored and visible to operators, but never trigger customer automation.
     if (optedOut) continue
+
+    // Orders written in WhatsApp (src/lib/pharmacy-orders/whatsapp-orders): on a number that takes
+    // pharmacy orders, the order agent in the jobs process answers this sender, so no demo, booking,
+    // ticket, rule bot or support AI runs for the message. A failed hand-over leaves the ordinary path.
+    if (!flowTookOwnership && convId && takesOrdersFrom(channelConfig.settings, waId)) {
+      let handedOver: (() => Promise<void>) | null = null
+      try {
+        const { handOverChatOrderMessage, pokeChatOrderAgent } = await import("@/lib/pharmacy-orders/whatsapp-orders/hand-over")
+        await handOverChatOrderMessage(prisma as unknown as PrismaClient, { organizationId: orgId, channelConfigId: channelConfig.id,
+          conversationId: convId, messageId: savedMsg.id, receivedAt: savedMsg.createdAt })
+        handedOver = () => pokeChatOrderAgent()
+      } catch (e) {
+        console.error("[WA Webhook] pharmacy order hand-over failed:", e)
+      }
+      if (handedOver) {
+        try {
+          after(handedOver)
+        } catch {
+          // Outside a request scope (a direct call in a test or script): poke now; the cron answers otherwise.
+          void handedOver()
+        }
+        continue
+      }
+    }
 
     // A prospect's live WhatsApp in the demo (src/lib/demo-center/demo-whatsapp-agent.ts):
     // the demo's own agent answers it, so no ticket, no rule bot and no support
