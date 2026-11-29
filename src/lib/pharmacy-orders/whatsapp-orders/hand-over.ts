@@ -14,7 +14,10 @@ export async function handOverChatOrderMessage(db: PrismaClient, input: { organi
   await runWithTenant(orgId, async () => {
     await db.pharmacyChatSession.upsert({
       where: { organizationId_conversationId: { organizationId: orgId, conversationId: input.conversationId } },
-      create: { organizationId: orgId, conversationId: input.conversationId, channelConfigId: input.channelConfigId, pendingAt: input.receivedAt },
+      // The first message handed over starts the chat for the agent: what was written before it (a booking,
+      // a manager's answer days ago) is not this order's, and not «a person already answered» (2026-11-29).
+      create: { organizationId: orgId, conversationId: input.conversationId, channelConfigId: input.channelConfigId,
+        pendingAt: input.receivedAt, orderStartedAt: input.receivedAt },
       update: { channelConfigId: input.channelConfigId, pendingAt: input.receivedAt },
     })
     await db.channelMessage.updateMany({ where: { id: input.messageId, organizationId: orgId, deferredTurnAt: null }, data: { deferredTurnAt: new Date() } })
@@ -24,9 +27,13 @@ export async function handOverChatOrderMessage(db: PrismaClient, input: { organi
 /** The jobs process answers (pm2 leaddrive-v2-jobs, 127.0.0.1:3002); the minute's cron picks up a poke that did not arrive. */
 export async function pokeChatOrderAgent(fetcher: typeof fetch = fetch) {
   const secret = process.env.CRON_SECRET
-  if (!secret) return
+  if (!secret) {
+    console.warn("[whatsapp-orders] poke skipped: no CRON_SECRET")
+    return
+  }
   const port = process.env.JOBS_PORT?.trim() || "3002"
-  await fetcher(`http://127.0.0.1:${port}/api/cron/zeytun-whatsapp-orders?poke=1`, {
+  const answer = await fetcher(`http://127.0.0.1:${port}/api/cron/zeytun-whatsapp-orders?poke=1`, {
     method: "POST", headers: { "x-cron-secret": secret }, signal: AbortSignal.timeout(3_000),
-  }).catch(() => undefined)
+  }).catch((error: unknown) => error instanceof Error ? error.name : "failed")
+  console.log("[whatsapp-orders] handed over", JSON.stringify({ poke: typeof answer === "string" ? answer : answer.status }))
 }

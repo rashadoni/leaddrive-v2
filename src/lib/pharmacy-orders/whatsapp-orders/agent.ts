@@ -86,15 +86,20 @@ export async function runChatOrders(deps: ChatOrderAgentDeps, options: { limit?:
     }))
     if (claimed.count !== 1) continue
     let next: Partial<Pick<SessionRow, "orderSeq" | "orderStartedAt" | "handledAt">> = {}
+    // How the turn ended, kept on the session: the journal of the process is not always there to ask.
+    let lastTurn: Record<string, unknown> = { status: "failed" }
     try {
       const turn = await answerConversation(deps, config, orgId, session)
       next = turn.session
       turns.push(turn.result)
+      lastTurn = { status: turn.result.status, ...turn.note }
     } catch (error) {
-      console.error("[whatsapp-orders] turn failed", error instanceof Error ? error.name : typeof error)
+      lastTurn = { status: "failed", error: error instanceof Error ? error.name : typeof error }
     } finally {
+      console.log("[whatsapp-orders] turn", JSON.stringify(lastTurn))
       await runWithTenant(orgId, () => deps.db.pharmacyChatSession.updateMany({
-        where: { id: session.id, organizationId: orgId }, data: { ...next, leaseUntil: null },
+        where: { id: session.id, organizationId: orgId },
+        data: { ...next, leaseUntil: null, lastTurn: { ...lastTurn, at: new Date(now()).toISOString() } as Prisma.InputJsonObject },
       })).catch(() => undefined)
     }
   }
@@ -121,10 +126,12 @@ const fromAgent = (message: MessageRow) => {
 }
 
 async function answerConversation(deps: ChatOrderAgentDeps, config: InboundPilotConfig, orgId: string, session: SessionRow)
-  : Promise<{ result: ChatOrderTurn; session: Partial<Pick<SessionRow, "orderSeq" | "orderStartedAt" | "handledAt">> }> {
+  : Promise<{ result: ChatOrderTurn; session: Partial<Pick<SessionRow, "orderSeq" | "orderStartedAt" | "handledAt">>; note?: Record<string, unknown> }> {
   const db = deps.db
+  /** What the journal says of the turn besides its status: never a message, a name or a number. */
+  const note: Record<string, unknown> = {}
   const done = (status: ChatOrderTurn["status"], next: Partial<Pick<SessionRow, "orderSeq" | "orderStartedAt" | "handledAt">> = {}) =>
-    ({ result: { conversationId: session.conversationId, status }, session: next })
+    ({ result: { conversationId: session.conversationId, status }, session: next, note })
   const conversation = await runWithTenant(orgId, () => db.socialConversation.findFirst({
     where: { id: session.conversationId, organizationId: orgId, deletedAt: null },
     select: { id: true, externalId: true, contactId: true, assignedTo: true, autoReplyOffAt: true },
@@ -138,12 +145,19 @@ async function answerConversation(deps: ChatOrderAgentDeps, config: InboundPilot
   const newest = inbound.at(-1)
   if (!conversation || !newest) return done("nothing_new")
   const handled = { handledAt: newest.createdAt }
-  const fresh = inbound.filter((message) => !session.handledAt || message.createdAt > session.handledAt)
+  // What the agent has not answered: after its last turn, or — on the first — from the first message handed to
+  // it. Older messages of the chat (a booking, a manager's answer days ago) are not its to answer, and an old
+  // answer among them is no «person already answered» (owner's first trial, 2026-11-29: silence).
+  const handedFrom = session.handledAt ?? session.orderStartedAt ?? newest.createdAt
+  const fresh = inbound.filter((message) => session.handledAt ? message.createdAt > handedFrom : message.createdAt >= handedFrom)
   if (!fresh.length) return done("nothing_new", handled)
   // A person has the conversation: they took it, switched its automatic replies off, or answered after the pharmacy wrote.
   const answeredByPerson = messages.some((message) => message.direction === "outbound" && !fromAgent(message)
     && message.createdAt > fresh[0].createdAt)
-  if (conversation.assignedTo || conversation.autoReplyOffAt || answeredByPerson) return done("person", handled)
+  if (conversation.assignedTo || conversation.autoReplyOffAt || answeredByPerson) {
+    note.person = conversation.assignedTo ? "assigned" : conversation.autoReplyOffAt ? "ai_off" : "answered"
+    return done("person", handled)
+  }
   const phone = senderPhone(conversation.externalId)
   if (!phone) return done("silent", handled)
 
@@ -232,8 +246,9 @@ async function answerConversation(deps: ChatOrderAgentDeps, config: InboundPilot
 
   let text = ""
   for (let round = 0; round < MAX_ROUNDS; round++) {
+    note.rounds = round + 1
     const parts = await model({ system, contents, tools: CHAT_ORDER_TOOLS })
-    if (!parts) break
+    if (!parts) { note.model = "no_answer"; break }
     contents.push({ role: "model", parts })
     const calls = parts.filter((part): part is GeminiPart & { functionCall: NonNullable<GeminiPart["functionCall"]> } => Boolean(part.functionCall))
     if (!calls.length) { text = replyText(parts); break }
@@ -248,6 +263,8 @@ async function answerConversation(deps: ChatOrderAgentDeps, config: InboundPilot
 
   // The pharmacy confirmed (or changed a confirmed order): the managers hear of it as at the end of a call.
   const kept = saved as PhoneOrderSaveResult | null
+  note.saved = kept?.status === "saved"
+  note.final = finalSaved
   if (finalSaved && kept?.status === "saved") {
     await deps.announce(orgId, chat.providerCallId).catch((error: unknown) =>
       console.warn("[whatsapp-orders] notice failed", error instanceof Error ? error.name : typeof error))
