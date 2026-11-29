@@ -529,11 +529,14 @@ export const LINE_PROMPT_MAX_CHARS = 12000
  * Owner 2026-11-29 («Да, встраивай»): after a save of the list, once a Live pass read this many
  * tokens and the call is quiet, the station moves the call to a fresh session that gets it as
  * text (fanum-zeytun-inbound.py SWAP_*; the station takes 6000-100000, anything else is no swap).
- * OFF (null): on the voice stand 17-19 cents a minute became 10-12 with the order intact, but on the
- * line stand with the station's own core (2026-11-29, six calls) the order came out 0-5 of 6 against
- * 6 of 6 without it — docs/zeytun-line-recognition-plan.md, task 16. Not sent until that is fixed.
+ * Off unless ZEYTUN_LINE_SWAP_TOKENS names a threshold in that range: the line stand with the
+ * station's own core is still being measured (docs/zeytun-line-recognition-plan.md, task 16), and
+ * the variable switches it off on prod without a release.
  */
-export const LINE_SWAP_TOKENS: number | null = null
+export function lineSwapTokens(env: Record<string, string | undefined> = process.env): number | null {
+  const value = Number(env.ZEYTUN_LINE_SWAP_TOKENS)
+  return Number.isInteger(value) && value >= 6000 && value <= 100000 ? value : null
+}
 const LINE_CLOSING_QUOTED = `"${ZEYTUN_INBOUND_CLOSING}"`
 const LINE_UNKNOWN_DELIVERY = "Delivery, payment: say once that you cannot confirm them on this call and continue."
 const LINE_KNOWN_DELIVERY = "Delivery, payment, hours: answer only from the company notes at the end; else say once you cannot confirm it on this call and go on."
@@ -920,7 +923,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
           // The line's rules alone, and a one-line language note per caller turn (2026-11-28; the station's LEAN_LANGUAGE_NOTE).
           ...(line ? { lean: true } : {}),
           // The planned session swap (2026-11-29, the station's SWAP_*): ignored by a core without it.
-          ...(line && LINE_SWAP_TOKENS ? { swapTokens: LINE_SWAP_TOKENS } : {}),
+          ...(line && lineSwapTokens() ? { swapTokens: lineSwapTokens() } : {}),
           maxSeconds: seconds, expiresAt: config.expiresAt, vocabulary: line ? stationHints(catalog, dependencies.learnedNames?.(config) ?? null) : [] })
       }
       if (input.action === "order") {

@@ -3209,7 +3209,7 @@ class ResumeTests(unittest.TestCase):
         session_class = next(node for node in ast.parse(generated).body
                              if isinstance(node, ast.ClassDef) and node.name == "GeminiLiveSession")
         methods = [node for node in session_class.body if isinstance(node, ast.FunctionDef)
-                   and node.name in ("_pharmacy_swap", "_pharmacy_swap_context")]
+                   and node.name in ("_pharmacy_swap", "_pharmacy_swap_context", "_pharmacy_turn_settled_locked")]
         logged = []
         scope = {"time": time, "CONTEXT_RESTORE_CUTOFF_MARKER": "[cut off]", "ZEYTUN_SWAP_SETUP_SECONDS": 3.0,
                  "latency": lambda event, call_id, **fields: logged.append((event, fields))}
@@ -3225,6 +3225,9 @@ class ResumeTests(unittest.TestCase):
             obj = SimpleNamespace(closed=False, hangup_started=False, ws=old, reconnecting=False, response_active=False,
                                   provider_activity_open=False, local_speech_active=False, pending_gemini_input=bytearray(),
                                   gemini_ws_epoch=4, resumption_handle="old", resumption_handle_version=2,
+                                  latest_customer_item_id="c-3", customer_turn_complete=True, discarding_response=False,
+                                  awaiting_post_interrupt_model_turn=False, interrupt_boundary_pending=False,
+                                  released_turn_complete_debt=0,
                                   resumption_currently_available=True, call_id="c", opened=[])
             for lock in ("reconnect_lock", "gemini_event_lock", "control_send_lock", "state_lock"):
                 setattr(obj, lock, threading.RLock())
@@ -3246,6 +3249,7 @@ class ResumeTests(unittest.TestCase):
             obj._open_gemini_websocket = open_ws
             obj._await_setup = await_setup
             obj._pharmacy_swap_context = lambda state: scope["_pharmacy_swap_context"](obj, state)
+            obj._pharmacy_turn_settled_locked = lambda: scope["_pharmacy_turn_settled_locked"](obj)
             obj.swap = lambda: scope["_pharmacy_swap"](obj)
             return obj, old
 
@@ -3265,8 +3269,11 @@ class ResumeTests(unittest.TestCase):
         self.assertEqual(logged[-1][0], "zeytun_swap")
         self.assertEqual(logged[-1][1]["status"], "ok")
         # The caller began a turn while the fresh session was set up: the call stays where it was.
-        for start in ("provider_activity_open", "local_speech_active", "response_active"):
-            obj, old = session(on_setup=lambda o, start=start: setattr(o, start, True))
+        # So does a phrase the model has not answered yet, or an interrupted answer still owed its boundary.
+        for start, value in (("provider_activity_open", True), ("local_speech_active", True), ("response_active", True),
+                             ("customer_turn_complete", False), ("interrupt_boundary_pending", True),
+                             ("released_turn_complete_debt", 1)):
+            obj, old = session(on_setup=lambda o, start=start, value=value: setattr(o, start, value))
             self.assertFalse(obj.swap(), start)
             self.assertIs(obj.ws, old)
             self.assertFalse(old.closed)
@@ -3468,7 +3475,7 @@ class ArtifactTests(unittest.TestCase):
             "_send_pharmacy_result", "_pharmacy_open_early", "_pharmacy_take_early", "_pharmacy_drop_early",
             "_pharmacy_kill_switch", "_pharmacy_await_kill_switch", "_pharmacy_speech_relay", "_pharmacy_tool_progress",
             "_pharmacy_wait_filler", "_pharmacy_resume", "_pharmacy_live_token", "_pharmacy_live_token_refused",
-            "_pharmacy_swap_loop", "_pharmacy_swap_context", "_pharmacy_swap"})
+            "_pharmacy_swap_loop", "_pharmacy_swap_context", "_pharmacy_swap", "_pharmacy_turn_settled_locked"})
         # A lookup or save the model calls after an interruption is progress,
         # not a wedged session; a pharmacy call gets the core's 5 s ceiling.
         # A pharmacy call's CRM record keeps what the caller heard; any other

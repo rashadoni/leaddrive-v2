@@ -605,13 +605,15 @@ def build(source, bridge):
             with self.state_lock:
                 if self.closed or self.hangup_started:
                     return
-                quiet = bool(self.ws is not None and not self.reconnecting and not self.response_active
+                quiet = bool(self.ws is not None and not self.reconnecting and self._pharmacy_turn_settled_locked()
                              and not self.provider_activity_open and not self.local_speech_active
                              and not self.playback_active and self.output_queue.empty()
                              and not self.fresh_recovery_episode_active and not self.wrapup_sent
                              and self.closing_response_seq is None)
             swap = quiet and self.pharmacy_bridge.swap_due()
-            save = quiet and not swap and self.pharmacy_bridge.swap_save_due()
+            # The silent-save request (SWAP_SAVE_REQUEST) is not sent: on the line stand it was a model
+            # turn of its own, the caller talked over it and one call lost its whole order (2026-11-29).
+            save = False
             if not swap and not save:
                 quiet_since = None
                 continue
@@ -631,6 +633,15 @@ def build(source, bridge):
                             latency("zeytun_swap", self.call_id, status="save_asked")
                 except Exception as error:
                     latency("zeytun_swap", self.call_id, status="failed", error_type=type(error).__name__)
+
+    def _pharmacy_turn_settled_locked(self):
+        """The caller's last phrase is answered and no interrupted answer is still owed its boundary (state_lock held).
+        Line stand 2026-11-29: a swap in the 0.3 s between the caller's activityEnd and the model's answer
+        closed the session that was about to answer, and the call fell into recovery."""
+        return not (self.response_active
+                    or (self.latest_customer_item_id is not None and not self.customer_turn_complete)
+                    or self.discarding_response or self.awaiting_post_interrupt_model_turn
+                    or self.interrupt_boundary_pending or self.released_turn_complete_debt)
 
     def _pharmacy_swap_context(self, state):
         """The call so far and the bridge's note, appended to the fresh session's own rules. Not conversation
@@ -671,8 +682,8 @@ def build(source, bridge):
                     with self.control_send_lock:
                         with self.state_lock:
                             if (self.closed or self.hangup_started or self.ws is not old or self.reconnecting
-                                    or self.response_active or self.provider_activity_open or self.local_speech_active
-                                    or self.pending_gemini_input):
+                                    or not self._pharmacy_turn_settled_locked() or self.provider_activity_open
+                                    or self.local_speech_active or self.pending_gemini_input):
                                 raise EOFError("caller turn began during the swap")
                             self.gemini_ws_epoch += 1
                             self.ws = replacement
