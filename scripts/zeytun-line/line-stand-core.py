@@ -117,6 +117,32 @@ def relay_send(value):
         relay.stdin.flush()
 
 
+# STAND_TRACE=1: every Gemini message but the audio, both ways, in the core log (what a silent turn was).
+TRACE = os.environ.get("STAND_TRACE") == "1"
+
+
+def trace(way, n, msg):
+    if not TRACE or not isinstance(msg, dict):
+        return
+    if way == "in":
+        content = msg.get("serverContent") or {}
+        parts = [{k: v for k, v in p.items() if k != "inlineData"} for p in (content.get("modelTurn") or {}).get("parts") or []
+                 if isinstance(p, dict) and set(p) - {"inlineData"}]
+        short = {k: v for k, v in {
+            "text": parts or None, "said": (content.get("outputTranscription") or {}).get("text"),
+            "heard": (content.get("inputTranscription") or {}).get("text"),
+            "tool": msg.get("toolCall"), "cancel": msg.get("toolCallCancellation"),
+            "turnComplete": content.get("turnComplete"), "generationComplete": content.get("generationComplete"),
+            "interrupted": content.get("interrupted"), "waitingForInput": content.get("waitingForInput"),
+            "goAway": msg.get("goAway"), "setupComplete": "setupComplete" in msg or None}.items() if v}
+        if short:
+            stand({"trace": "in", "id": n, **short})
+    else:
+        if (msg.get("realtimeInput") or {}).get("audio"):
+            return
+        stand({"trace": "out", "id": n, "msg": json.dumps(msg, ensure_ascii=False)[:1500]})
+
+
 def relay_reader():
     for line in relay.stdout:
         event = json.loads(line)
@@ -129,6 +155,8 @@ def relay_reader():
             if event["ev"] == "failed":
                 stand({"relay": "connect_failed", "detail": event.get("detail")})
         elif n in relay_inbox:
+            if event["ev"] == "msg":
+                trace("in", n, event["msg"])
             if event["ev"] == "msg" and isinstance(event["msg"], dict) and event["msg"].get("usageMetadata"):
                 stand({"usage": event["msg"]["usageMetadata"]})
             if event["ev"] == "closed":
@@ -234,6 +262,7 @@ class RelayWebSocket:
             # Where the caller's phrase closed: what follows is timed from here (turn_timing).
             turn_clock.update(end=time.monotonic(), audio=None, text=None, tool=None, heard_at_end=heard["text"].strip(),
                               heard_at_tool=None, asked=None)
+        trace("out", self.n, event)
         relay_send({"op": "send", "id": self.n, "msg": event})
 
     def drop(self):
@@ -266,6 +295,10 @@ class RelayWebSocket:
         if self.closed:
             return
         self.closed = True
+        # The station's socket shuts down on close, and a receive blocked on it returns at once. Here the
+        # receive waits on the inbox: without this it waited for Google to close the socket, 6-11 s, and the
+        # core read nothing from the session after a planned swap (line stand 2026-11-29).
+        self.inbox.put({"ev": "closed", "code": None})
         relay_send({"op": "close", "id": self.n})
 
 

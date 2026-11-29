@@ -114,6 +114,10 @@ class Ws:
 
     def close(self):
         try:
+            self.sock.shutdown(socket.SHUT_RDWR)  # wakes this socket's reader, as the station's close does
+        except OSError:
+            pass
+        try:
             self.sock.close()
         except OSError:
             pass

@@ -684,6 +684,8 @@ ZEYTUN_RESTORE_TURNS = 60
 # long the fresh session may take to set up before the call stays where it is.
 ZEYTUN_SWAP_QUIET_SECONDS = 0.3
 ZEYTUN_SWAP_SETUP_SECONDS = 3.0
+ZEYTUN_SWAP_SPARE_SECONDS = 60.0  # a spare older than this is set up anew
+ZEYTUN_SWAP_PREPARE_GAP_SECONDS = 2.0  # at most one spare setup per this many seconds
 
 
 # WhatsApp calls come through LeadDrive's relay (wa-sip.leaddrivecrm.org): the dialplan's
@@ -1780,10 +1782,11 @@ class ZeytunInboundBridge:
     # no worse. The CRM names the threshold (swapTokens); none or out of range: no swap.
     SWAP_TOKENS_RANGE = (6000, 100000)
     SWAP_MAX = 8
-    SWAP_CONTROL = ("TECHNICAL CONTEXT. This phone call is already in progress and goes on here: call_so_far above is "
-                    "what was said so far, oldest first, and every agent line in it was already spoken aloud. Never "
-                    "greet, introduce yourself or name the company again, never repeat or re-read anything, never "
-                    "mention this. ")
+    SWAP_LOOKUPS = 3
+    SWAP_CONTROL = ("TECHNICAL CONTEXT. This phone call is already in progress and goes on in this session: the "
+                    "conversation so far is given to you as its turns, and every turn of yours was already spoken "
+                    "aloud. Never greet, introduce yourself or name the company again, never repeat or re-read "
+                    "anything, never mention this. ")
     # Owner, 2026-10-23: ~99% of these calls are Azerbaijani. Without a hint
     # the provider re-detects the language of every short phone turn; measured
     # against the live API on 8 kHz mu-law audio, two-word Azerbaijani turns
@@ -1898,6 +1901,9 @@ class ZeytunInboundBridge:
         self.swaps = 0
         self.last_prompt_tokens = 0
         self.last_pharmacy = None
+        # The last lookups with candidates, as the model saw them: a swap gives them to the fresh session
+        # (2026-11-29: a line whose variant was still being chosen was lost across a swap without them).
+        self.recent_lookups = collections.deque(maxlen=self.SWAP_LOOKUPS)
         # Once the CRM cancelled the call's order, no list of it is sent again.
         self.cancelled = False
         # What the caller said since the agent last asked CANCEL_QUESTION
@@ -2327,16 +2333,31 @@ class ZeytunInboundBridge:
             self.last_prompt_tokens = 0
             return self.swaps
 
+    def remember_lookup(self, args, result):
+        """A lookup that found candidates, kept for the swap note; a promotions list or an empty answer is not."""
+        candidates = result.get("candidates") if isinstance(result, dict) else None
+        text = args.get("text") if isinstance(args, dict) else None
+        if not candidates or result.get("mode") == "pharmacy_history" or (
+                isinstance(text, str) and text.lower().lstrip().startswith("promotions:")):
+            return
+        query = {key: args[key] for key in ("text", "itemCode", "barcode", "externalId") if key in args}
+        with self.lock:
+            self.recent_lookups.append({"query": query, "candidates": candidates})
+
     def swap_note(self):
-        """The control turn after the call's text: the list as last saved, with its externalIds."""
+        """The note after the call so far: the last lookups and the list as last saved, with their externalIds."""
         with self.lock:
             lines = list(self.last_lines or [])
             pharmacy = self.last_pharmacy
+            lookups = list(self.recent_lookups)
         listed = json.dumps([{key: line[key] for key in ("spoken", "quantity", "unit", "externalId") if key in line}
                              for line in lines], ensure_ascii=False, separators=(",", ":"))
         return (self.SWAP_CONTROL
                 + ("The pharmacy is " + json.dumps(pharmacy, ensure_ascii=False) + ", already named: never ask it again. "
                    if pharmacy else "")
+                + ("The last catalog lookups of this call, oldest first, as search_pharmacy_catalog returned them: "
+                   + json.dumps(lookups, ensure_ascii=False, separators=(",", ":"))
+                   + ". A product the conversation is still settling is chosen from these by its externalId. " if lookups else "")
                 + "The order list saved so far, exactly as save_order_list last saved it: " + listed + ". These lines "
                 "are settled: never ask about them again unless the caller changes one, and every later "
                 "save_order_list keeps every one of them with its externalId. Wait silently for the caller's next "
@@ -3090,6 +3111,7 @@ class ZeytunInboundBridge:
                     else:
                         result = self.safe_result(self.request({"action": "search", "callId": self.call_id, "query": args}),
                                                   with_code=bool(set(args) & {"itemCode", "barcode"}))
+                        self.remember_lookup(args, result)
                 except Exception:
                     result = ({"status": "unavailable"} if transferring else {"status": "not_cancelled"} if cancelling
                               else {"status": "not_saved"} if saving else self.unavailable())
