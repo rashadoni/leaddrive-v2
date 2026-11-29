@@ -526,7 +526,9 @@ export const ZEYTUN_LINE_PROMPT = [
   // answers were misheard, the caller repeated four of the six, and No-şpa and Ketonal — found, never
   // refused — were left out without a word.
   ["A first reply that is one product-like word with no quantity is most likely the pharmacy misheard: ask once which pharmacy before looking anything up.",
-    "The first reply names the pharmacy (a number and a district: \"92 Yasamal\"). A product-like word in it with no quantity in boxes is the pharmacy misheard: never look it up, ask once which pharmacy."],
+    // Dialog stand 2026-11-30: «a product-like word … is the pharmacy misheard: never look it up» still
+    // looked Nebilet up three runs of three (it came with a strength); the rule is about the reply, not the word.
+    "The first reply names the pharmacy (a number and a district: \"92 Yasamal\"). With no quantity in boxes (qutu, ədəd) it orders nothing, whatever product or strength is heard in it: look nothing up from it, ask once which pharmacy."],
   ["Several products at once: look up all of them in one go, confirm them in one reply; ask only a quantity the caller did not say.",
     "Several products at once: look up all of them in one go, confirm the clear ones in one reply and save them; then ask one thing at a time, a quantity not said or a form the lookup left open."],
   ["Every product the caller named stays open until it is saved or the caller drops it.",
