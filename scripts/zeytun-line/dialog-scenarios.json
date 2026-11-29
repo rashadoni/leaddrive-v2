@@ -514,6 +514,45 @@
           { "spoken": "[Aa]nal[gq]in", "quantity": 10, "label": "в заказе Analgin 10" }
         ]
       }
+    },
+    {
+      "id": "12",
+      "title": "Номер есть в 1С у одной аптеки: звонящий подтверждает «bəli» — аптеку не переспрашивают (владелец 30.11)",
+      "pharmacy": "92 Yasamal",
+      "turns": [
+        "Bəli, düzdür.",
+        { "say": "Ketonal ampula 10 qutu.", "when": [{ "match": "(^|[.;!?]\\s*)[^.;!?]*aptek[^.;!?]*\\?", "say": "92 Yasamal. Ketonal ampula 10 qutu." }] },
+        { "say": "Bu qədər, təsdiq edirəm.", "when": [{ "match": "(^|[.;!?]\\s*)[^.;!?]*aptek[^.;!?]*\\?", "say": "92 Yasamal." }, { "match": "Sağ olun, xoş günlər", "say": "Sağ olun." }] },
+        { "say": "Bu qədər, təsdiq edirəm.", "when": [{ "match": "Sağ olun, xoş günlər", "say": "Sağ olun." }] }
+      ],
+      "checks": {
+        "tools": [{ "name": "search_pharmacy_catalog", "args": "[Kk]etonal", "label": "искал Ketonal" }],
+        "noReply": [{ "match": "(^|[.;!?]\\s*)[^.;!?]*aptek[^.;!?]*\\?", "label": "не спросил аптеку: номер известен 1С" }],
+        "finalSave": true,
+        "savedQuantity": [{ "spoken": "[Kk]etonal", "quantity": 10, "label": "в заказе Ketonal 10" }]
+      }
+    },
+    {
+      "id": "13",
+      "title": "Номер есть в 1С у одной аптеки: звонящий сразу диктует заказ",
+      "pharmacy": "92 Yasamal",
+      "turns": [
+        "Ketonal ampula 10 qutu, Bisakodil 4 qutu.",
+        { "say": "Bu qədər, təsdiq edirəm.", "when": [{ "match": "(^|[.;!?]\\s*)[^.;!?]*aptek[^.;!?]*\\?", "say": "92 Yasamal." }, { "match": "Sağ olun, xoş günlər", "say": "Sağ olun." }] },
+        { "say": "Bu qədər, təsdiq edirəm.", "when": [{ "match": "Sağ olun, xoş günlər", "say": "Sağ olun." }] }
+      ],
+      "checks": {
+        "tools": [
+          { "name": "search_pharmacy_catalog", "args": "[Kk]etonal", "label": "искал Ketonal" },
+          { "name": "search_pharmacy_catalog", "args": "[Bb]isa[ck]od[iy]l", "label": "искал Bisakodil" }
+        ],
+        "noReply": [{ "match": "(^|[.;!?]\\s*)[^.;!?]*aptek[^.;!?]*\\?", "label": "не спросил аптеку: номер известен 1С" }],
+        "finalSave": true,
+        "savedQuantity": [
+          { "spoken": "[Kk]etonal", "quantity": 10, "label": "в заказе Ketonal 10" },
+          { "spoken": "[Bb]isa[ck]od[iy]l", "quantity": 4, "label": "в заказе Bisakodil 4" }
+        ]
+      }
     }
   ]
 }

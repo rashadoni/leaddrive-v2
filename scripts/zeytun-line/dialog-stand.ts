@@ -84,7 +84,8 @@ type Options = { model: string; thinking: string; declarations: Declarations; st
 
 async function playScenario(scenario: Scenario, catalog: InboundPilotCatalog, gemini: RemoteGemini, options: Options) {
   const saves: { lines: PhoneOrderLineInput[]; final: boolean }[] = []
-  const bridge = new StationBridge(crmFor(catalog, saves, scenario.history && historyFor(catalog, scenario.history)), options.station)
+  const bridge = new StationBridge(crmFor(catalog, saves, scenario.history && historyFor(catalog, scenario.history), undefined, undefined, undefined,
+    scenario.pharmacy), options.station)
   const events: Event[] = []
   try {
     const session = await bridge.op<{ prompt: string; opening: string; closing: string | null }>({ op: "open" })

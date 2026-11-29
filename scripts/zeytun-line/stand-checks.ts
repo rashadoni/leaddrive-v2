@@ -15,6 +15,8 @@ export type Scenario = {
   id: string; title: string
   /** What `history:` finds for this call's pharmacy; without it the stand's CRM has no pharmacyHistory (as before the feature). */
   history?: HistorySpec
+  /** The pharmacy 1C has for the caller's number: the opening names it instead of asking which one. */
+  pharmacy?: string
   /** Why this scenario is expected to fail on today's line (a tool it still lacks): reported, not counted. */
   expectedFail?: string
   turns: Turn[]

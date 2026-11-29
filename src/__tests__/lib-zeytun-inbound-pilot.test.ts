@@ -411,7 +411,9 @@ describe("the line: every inbound call on it is Zeytun's order desk", () => {
     // The same call: after six lookups in one go it asked three things in one reply and saved nothing.
     expect(ZEYTUN_LINE_PROMPT).toContain("look up all of them in one go, confirm the clear ones in one reply and save them; then ask one thing at a time, a quantity not said or a form the lookup left open.")
     // And «92 nömrəli aptek, Yasamal» reached it as «92 milliqram Nebilet, Yasamal»: it looked Nebilet up.
-    expect(ZEYTUN_LINE_PROMPT).toContain("The first reply names the pharmacy (a number and a district: \"92 Yasamal\"). With no quantity in boxes (qutu, ədəd) it orders nothing, whatever product or strength is heard in it: look nothing up from it, ask once which pharmacy.")
+    expect(ZEYTUN_LINE_PROMPT).toContain("If the opening asked which pharmacy, the first reply names it (a number and a district: \"92 Yasamal\"): with no quantity in boxes (qutu, ədəd) it orders nothing, whatever product or strength is heard in it — look nothing up from it, ask once which pharmacy.")
+    // Owner, 2026-11-30: a number 1C knows is not asked which pharmacy; the order starts at once.
+    expect(ZEYTUN_LINE_PROMPT).toContain("If the opening named the pharmacy, never ask which: go on with the order.")
     expect(ZEYTUN_LINE_PROMPT).not.toContain("look up two at a time")
     expect(ZEYTUN_LINE_PROMPT).toContain("take it without asking. If it only sounds close, read it back once")
     expect(ZEYTUN_LINE_PROMPT).toContain("and in that same reply the closing sentence below")

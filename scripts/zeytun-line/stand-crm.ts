@@ -124,7 +124,9 @@ export function historyFor(catalog: InboundPilotCatalog, spec: HistorySpec): Pha
  * learned: what confirmed orders taught the line (chain-stand.ts --hints ordered); without it the stand's line has learned nothing. */
 export function crmFor(catalog: InboundPilotCatalog, saves: Save[], history?: PharmacyHistory, secondEar?: ZeytunSecondEar, learned?: LearnedNames,
   /** The products the stand's pharmacy orders, most ordered first (line-stand.ts --usual): a known pharmacy. */
-  usual?: readonly string[]) {
+  usual?: readonly string[],
+  /** The one pharmacy 1C has for the caller's number: the opening names it and asks nothing (a scenario's `pharmacy`). */
+  numberPharmacy?: string) {
   const token = randomUUID().replaceAll("-", "")
   const now = Date.now()
   const config = {
@@ -142,7 +144,7 @@ export function crmFor(catalog: InboundPilotCatalog, saves: Save[], history?: Ph
     loadCatalog: async () => catalog,
     claim: async () => true,
     isClaimed: async () => true,
-    findPharmacies: async () => [],
+    findPharmacies: async () => (numberPharmacy ? [{ guid: "00000000-0000-4000-8000-000000000092", name: numberPharmacy, address: null }] : []),
     requestTransfer: async () => "unavailable",
     cancelOrder: async () => "cancelled",
     ...(history ? { pharmacyHistory: async () => history } : {}),
