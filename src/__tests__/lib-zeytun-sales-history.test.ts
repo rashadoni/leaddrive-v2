@@ -17,8 +17,8 @@ const ORG = "tenant-test"
 const PHARMACY = "3ed36d74-0000-11e9-80cb-0894ef5e9ba2"
 const A = "05bf4b43-5c22-11e9-80c5-0894ef5e9ba2", B = "15bf4b43-5c22-11e9-80c5-0894ef5e9ba2", C = "25bf4b43-5c22-11e9-80c5-0894ef5e9ba2"
 const D = "35bf4b43-5c22-11e9-80c5-0894ef5e9ba2"
-// 23:00 in Baku: the job reads 1C only at night.
-const NOW = Date.parse("2026-11-11T19:00:00Z")
+// Saturday 23:00 in Baku: the job reads 1C only on the Saturday night.
+const NOW = Date.parse("2026-11-14T19:00:00Z")
 
 const column = (name: string) => `<column><Name>${name}</Name><ValueType><Type>xs:string</Type><StringQualifiers><Length>0</Length></StringQualifiers></ValueType><Title>${name}</Title><Width>10</Width></column>`
 const table = (columns: string[], rows: string[], nested = false) =>
@@ -71,7 +71,7 @@ describe("a pharmacy's 1C sales history", () => {
   // Owner 2026-11-20: «сделай три месяца».
   it("keeps three months of a pharmacy's sales", () => {
     expect(HISTORY_DAYS).toBe(90)
-    const sales = new Map([["1", { date: "2026-08-14", products: [A] }], ["2", { date: "2026-08-12", products: [B] }]])
+    const sales = new Map([["1", { date: "2026-08-17", products: [A] }], ["2", { date: "2026-08-15", products: [B] }]])
     expect(rankSalesProducts(sales, NOW)).toEqual([A])
   })
 
@@ -196,19 +196,29 @@ describe("a pharmacy's 1C sales history", () => {
       expect(refused).toHaveBeenCalledTimes(1)
     })
 
-    // Owner 2026-11-18 «включай», after 2026-11-11: ~4 requests a second dropped Zeytun's integrations with 1C.
-    it("reads only at night in Baku", async () => {
+    // 2026-11-11: ~4 requests a second dropped Zeytun's integrations with 1C. 2026-11-30, 01:00: every
+    // night 22-07 loaded their database while they work; their programmer allowed only Saturday to Sunday.
+    it("reads only on the Saturday night in Baku", async () => {
       const env = { grantFile: grantFile(), cacheDir: root }
-      expect(bakuNight(Date.parse("2026-11-11T17:59:00Z"))).toBe(false) // 21:59 Baku
-      expect(bakuNight(Date.parse("2026-11-11T18:00:00Z"))).toBe(true) // 22:00
-      expect(bakuNight(Date.parse("2026-11-12T02:59:00Z"))).toBe(true) // 06:59
-      expect(bakuNight(Date.parse("2026-11-12T03:00:00Z"))).toBe(false) // 07:00
-      expect(new Date(nextNightStart(Date.parse("2026-11-12T03:00:00Z"))).toISOString()).toBe("2026-11-12T18:00:00.000Z")
-      expect(await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY]), env, now: () => Date.parse("2026-11-12T08:00:00Z"), download }))
-        .toEqual({ outcome: "outside_hours" })
+      expect(bakuNight(Date.parse("2026-11-14T17:59:00Z"))).toBe(false) // Saturday 21:59 Baku
+      expect(bakuNight(Date.parse("2026-11-14T18:00:00Z"))).toBe(true) // Saturday 22:00
+      expect(bakuNight(Date.parse("2026-11-15T02:59:00Z"))).toBe(true) // Sunday 06:59
+      expect(bakuNight(Date.parse("2026-11-15T03:00:00Z"))).toBe(false) // Sunday 07:00
+      expect(bakuNight(Date.parse("2026-11-15T18:00:00Z"))).toBe(false) // Sunday 22:00: Monday is a working day
+      expect(bakuNight(Date.parse("2026-11-29T21:00:00Z"))).toBe(false) // Monday 01:00, the night they saw us
+      expect(bakuNight(Date.parse("2026-11-11T19:00:00Z"))).toBe(false) // Wednesday 23:00
+      expect(bakuNight(Date.parse("2026-11-13T23:00:00Z"))).toBe(false) // Saturday 03:00: the night before is Friday's
+      expect(new Date(nextNightStart(Date.parse("2026-11-15T03:00:00Z"))).toISOString()).toBe("2026-11-21T18:00:00.000Z")
+      expect(new Date(nextNightStart(Date.parse("2026-11-29T21:00:00Z"))).toISOString()).toBe("2026-12-05T18:00:00.000Z")
+      expect(new Date(nextNightStart(Date.parse("2026-11-14T17:59:00Z"))).toISOString()).toBe("2026-11-14T18:00:00.000Z")
+      expect(new Date(nextNightStart(Date.parse("2026-11-14T18:00:00Z"))).toISOString()).toBe("2026-11-21T18:00:00.000Z")
+      for (const at of ["2026-11-15T08:00:00Z", "2026-11-17T19:00:00Z"]) {
+        expect(await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY]), env, now: () => Date.parse(at), download }))
+          .toEqual({ outcome: "outside_hours" })
+      }
       expect(download).not.toHaveBeenCalled()
       // The night ending mid-tick ends the tick.
-      let clock = Date.parse("2026-11-12T02:59:55Z")
+      let clock = Date.parse("2026-11-15T02:59:55Z")
       const late = vi.fn<SalesFetch>(async (url, options) => { clock += 1_000; return download(url, options) })
       const run = await refreshZeytunSalesHistory({ sleep: async ms => { clock += ms }, db: db([PHARMACY]), env, now: () => clock, download: late })
       // The list and one sale fit before 07:00; the next request would start after it.
@@ -221,7 +231,7 @@ describe("a pharmacy's 1C sales history", () => {
       expect(salesReadOpen(Date.parse("2026-11-21T08:00:00Z"))).toBe(false) // Saturday 12:00 Baku
       expect(salesReadOpen(Date.parse("2026-11-22T03:00:00Z"))).toBe(true) // Sunday 07:00
       expect(salesReadOpen(Date.parse("2026-11-22T17:59:00Z"))).toBe(true) // Sunday 21:59
-      expect(salesReadOpen(Date.parse("2026-11-23T02:59:00Z"))).toBe(true) // Monday 06:59, still night
+      expect(salesReadOpen(Date.parse("2026-11-22T20:00:00Z"))).toBe(false) // Monday 00:00: not the Saturday night
       expect(salesReadOpen(Date.parse("2026-11-23T03:00:00Z"))).toBe(false) // Monday 07:00
       expect(salesReadOpen(Date.parse("2026-11-29T08:00:00Z"))).toBe(false) // next Sunday: not named
 
@@ -230,14 +240,14 @@ describe("a pharmacy's 1C sales history", () => {
       expect(await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY]), env, now: () => noon, download }))
         .toMatchObject({ outcome: "done", sales: 2 })
 
-      // A slow 1C on that day stops the job until 22:00 of the same day.
+      // A slow 1C on that day stops the job until the next Saturday 22:00.
       let clock = noon + 6 * 3_600_000
       listed = [["ZN000000003", "2026-11-22T10:00:00"]]
       const sluggish = vi.fn<SalesFetch>(async (url, options) => { clock += 9_000; return download(url, options) })
       expect(await refreshZeytunSalesHistory({ sleep: async ms => { clock += ms }, db: db([PHARMACY]), env, now: () => clock, download: sluggish }))
         .toMatchObject({ outcome: "stopped", error: "slow" })
       expect(await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY]), env, now: () => clock + 60_000, download }))
-        .toMatchObject({ outcome: "paused", until: "2026-11-22T18:00:00.000Z" })
+        .toMatchObject({ outcome: "paused", until: "2026-11-28T18:00:00.000Z" })
     })
 
     it("waits two seconds between requests", async () => {
