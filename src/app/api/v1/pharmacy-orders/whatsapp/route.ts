@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { z } from "zod"
 
+import { channelNumber } from "@/lib/channels/channel-number-label"
 import { logAudit, prisma } from "@/lib/prisma"
 import { normalizeNoticePhone } from "@/lib/pharmacy-orders/manager-notice"
 import { phoneOrdersEnabled } from "@/lib/pharmacy-orders/orders"
@@ -16,8 +17,14 @@ async function numbers(orgId: string) {
   return prisma.channelConfig.findMany({
     where: { organizationId: orgId, channelType: "whatsapp", isActive: true },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { id: true, configName: true, settings: true },
+    select: { id: true, configName: true, settings: true, phoneNumber: true, channelType: true },
   })
+}
+
+/** The number a person dials (owner 2026-11-29: «показывай какой номер подключается»); none when only Meta's id is stored. */
+function dialledNumber(row: { channelType: string; phoneNumber: string | null; settings: unknown }) {
+  const number = channelNumber(row)
+  return number && !number.isMetaId ? number.value : null
 }
 
 export const GET = withRlsAuth("deals", "read", async (_req: NextRequest, auth) => {
@@ -25,7 +32,7 @@ export const GET = withRlsAuth("deals", "read", async (_req: NextRequest, auth) 
   const rows = await numbers(auth.orgId)
   const on = rows.find((row) => chatOrdersSetting(row.settings).enabled)
   return NextResponse.json({ data: {
-    numbers: rows.map((row) => ({ id: row.id, name: row.configName })),
+    numbers: rows.map((row) => ({ id: row.id, name: row.configName, number: dialledNumber(row) })),
     channelConfigId: on?.id ?? null,
     onlyFrom: on ? chatOrdersSetting(on.settings).onlyFrom : [],
     canEdit: auth.role === "admin",
