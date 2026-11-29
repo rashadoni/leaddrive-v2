@@ -16,13 +16,26 @@ export type GeminiPart = {
 export type GeminiContent = { role: "user" | "model"; parts: GeminiPart[] }
 export type FunctionDeclaration = { name: string; description: string; parameters?: Record<string, unknown> }
 export type ChatModelRequest = { system: string; contents: GeminiContent[]; tools: FunctionDeclaration[] }
-/** One round: the model's parts, or null when it gave no usable answer (the turn then says nothing). */
+/** One round: the model's parts, or null when it gave no usable answer, asked twice (the pharmacy is then told a person will answer). */
 export type ChatModel = (request: ChatModelRequest) => Promise<GeminiPart[] | null>
 
 export type ChatModelAccess = { apiKey: string; journal?: (entry: { model: string; inputTokens: number; outputTokens: number }) => void }
 
-export function geminiChatModel(access: ChatModelAccess, fetcher: typeof fetch = fetch, timeoutMs = 25_000): ChatModel {
-  return async (request) => {
+/**
+ * One request may take this long. Owner's trial, 2026-11-29: the round that writes out an order of ten
+ * lines did not come back in 25 s, the turn ended and the pharmacy heard nothing.
+ */
+export const CHAT_ORDER_REQUEST_MS = 45_000
+
+/** A round's outcome: the parts, «ask once more» (it may pass), «ask without the thinking level», or no answer. */
+type Outcome = GeminiPart[] | "again" | "plain" | null
+
+export function geminiChatModel(access: ChatModelAccess, fetcher: typeof fetch = fetch, timeoutMs = CHAT_ORDER_REQUEST_MS,
+  pauseMs = 1_000): ChatModel {
+  // Short thinking (Google: low | medium | high for this model, medium unless asked): the rounds are tool
+  // calls and a list, and the thought was most of the wait and more than half of the bill (2026-11-29).
+  let thinking = true
+  const once = async (request: ChatModelRequest): Promise<Outcome> => {
     try {
       const response = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${CHAT_ORDER_MODEL}:generateContent`, {
         method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": access.apiKey },
@@ -31,7 +44,7 @@ export function geminiChatModel(access: ChatModelAccess, fetcher: typeof fetch =
           contents: request.contents,
           tools: [{ functionDeclarations: request.tools }],
           toolConfig: { functionCallingConfig: { mode: "AUTO" } },
-          generationConfig: { temperature: 0.2 },
+          generationConfig: { temperature: 0.2, ...(thinking ? { thinkingConfig: { thinkingLevel: "low" } } : {}) },
         }),
         signal: AbortSignal.timeout(timeoutMs),
       })
@@ -39,10 +52,12 @@ export function geminiChatModel(access: ChatModelAccess, fetcher: typeof fetch =
         // Google's own words on what it refused (field names, quota): the request's text is never echoed in them.
         const detail = await response.text().then((body) => body.replace(/\s+/gu, " ").slice(0, 300)).catch(() => "")
         console.warn("[whatsapp-orders] model refused", JSON.stringify({ status: response.status, detail }))
-        return null
+        // A request it calls malformed may be the thinking level it stopped taking: asked without it, once.
+        if (response.status === 400 && thinking) return "plain"
+        return response.status === 429 || response.status >= 500 ? "again" : null
       }
       const body = await response.json() as {
-        candidates?: { content?: { parts?: GeminiPart[] } }[]
+        candidates?: { content?: { parts?: GeminiPart[] }; finishReason?: string }[]
         usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number }
       }
       access.journal?.({
@@ -52,10 +67,23 @@ export function geminiChatModel(access: ChatModelAccess, fetcher: typeof fetch =
         outputTokens: (body.usageMetadata?.candidatesTokenCount ?? 0) + (body.usageMetadata?.thoughtsTokenCount ?? 0),
       })
       const parts = body.candidates?.[0]?.content?.parts
-      return Array.isArray(parts) && parts.length ? parts : null
+      if (Array.isArray(parts) && parts.length) return parts
+      console.warn("[whatsapp-orders] model empty", JSON.stringify({ finish: body.candidates?.[0]?.finishReason ?? null }))
+      return "again"
     } catch (error) {
       console.warn("[whatsapp-orders] model failed", error instanceof Error ? error.name : typeof error)
-      return null
+      return "again"
+    }
+  }
+  return async (request) => {
+    let asked = 0
+    for (;;) {
+      const outcome = await once(request)
+      if (outcome === "plain") { thinking = false; continue }
+      if (outcome !== "again") return outcome
+      // What may pass — no answer in time, a busy or failing service, an empty answer — is asked once more.
+      if (++asked > 1) return null
+      if (pauseMs > 0) await new Promise((resolve) => setTimeout(resolve, pauseMs))
     }
   }
 }

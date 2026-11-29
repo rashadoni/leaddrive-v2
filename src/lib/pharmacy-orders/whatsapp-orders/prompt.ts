@@ -30,6 +30,20 @@ export const CHAT_ORDER_RULES = [
 /** The answer that means "this is for a person": nothing is sent, the inbox team is called. */
 export const MANAGER_MARK = "[[manager]]"
 
+/**
+ * What the pharmacy reads when the model gave no answer (owner 2026-11-29, after a turn that ended in
+ * silence: «чини»): the inbox team is called, and the pharmacy is told so, in the language it wrote in.
+ */
+export const NO_ANSWER_TEXT = {
+  az: "Bağışlayın, hazırda cavab verə bilmirəm. Menecerimiz sizinlə əlaqə saxlayacaq.",
+  ru: "Извините, сейчас не могу ответить. С вами свяжется наш менеджер.",
+} as const
+
+/** The confirmed order's number, when the order is saved and the model's own last words did not come. */
+export const acceptedText = (number: string, russian: boolean) => russian
+  ? `Ваш заказ принят, номер ${number}. Наш менеджер проверит и подтвердит.`
+  : `Sifarişiniz qəbul olundu, nömrə ${number}. Menecerimiz yoxlayıb təsdiq edəcək.`
+
 export const CHAT_ORDER_TOOLS: FunctionDeclaration[] = [
   {
     name: "search_products",
