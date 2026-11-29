@@ -386,7 +386,9 @@ describe("the line: every inbound call on it is Zeytun's order desk", () => {
     expect(ZEYTUN_INBOUND_PROMPT).toContain("never the nearest name")
     // Owner's call 2026-10-31: English replies, two of three products lost, a cancel taken for goodbye.
     expect(ZEYTUN_LINE_PROMPT).toContain("Always speak Azerbaijani, also right after a tool result")
-    expect(ZEYTUN_LINE_PROMPT).toContain("Every product the caller named stays open until it is saved or the caller drops it.")
+    // Owner's call 2026-11-29 (TS-1003): he repeated four of six products and the two others, found and never
+    // refused, were left out. Repeating part of the list drops nothing.
+    expect(ZEYTUN_LINE_PROMPT).toContain("Every product the caller named stays open until it is saved or the caller says to drop it; repeating part of the list drops none of the rest.")
     expect(ZEYTUN_LINE_PROMPT).toContain("if a named product is still unsaved, name it and ask once")
     // Owner's call 2026-11-03: "Tərtiblə" taken for a yes; the station checks the answer too.
     expect(ZEYTUN_LINE_PROMPT).toContain('ask "Sifarişi ləğv edək?"; call cancel_order only after a plain yes (bəli, hə), anything else keeps it.')
@@ -406,7 +408,10 @@ describe("the line: every inbound call on it is Zeytun's order desk", () => {
     expect(ZEYTUN_LINE_PROMPT).toContain("each reply is one short sentence with at most one question")
     expect(ZEYTUN_LINE_PROMPT).toContain("invite the next in the same reply")
     expect(ZEYTUN_LINE_PROMPT).not.toContain("Acknowledge a clear line briefly")
-    expect(ZEYTUN_LINE_PROMPT).toContain("look up all of them in one go, confirm them in one reply; ask only a quantity the caller did not say")
+    // The same call: after six lookups in one go it asked three things in one reply and saved nothing.
+    expect(ZEYTUN_LINE_PROMPT).toContain("look up all of them in one go, confirm the clear ones in one reply and save them; then ask one thing at a time, a quantity not said or a form the lookup left open.")
+    // And «92 nömrəli aptek, Yasamal» reached it as «92 milliqram Nebilet, Yasamal»: it looked Nebilet up.
+    expect(ZEYTUN_LINE_PROMPT).toContain("The first reply names the pharmacy (a number and a district: \"92 Yasamal\"). A product-like word in it with no quantity in boxes is the pharmacy misheard: never look it up, ask once which pharmacy.")
     expect(ZEYTUN_LINE_PROMPT).not.toContain("look up two at a time")
     expect(ZEYTUN_LINE_PROMPT).toContain("take it without asking. If it only sounds close, read it back once")
     expect(ZEYTUN_LINE_PROMPT).toContain("and in that same reply the closing sentence below")

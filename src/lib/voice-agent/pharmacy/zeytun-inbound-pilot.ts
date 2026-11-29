@@ -520,6 +520,17 @@ export const ZEYTUN_LINE_PROMPT = [
   // goes on the waiting list (zeytun-waitlist.ts), and its next call hears of it.
   ["write it only if the caller still wants it.",
     "if they still want it rather than a substitute, say \"qeyd etdim, gələn kimi xəbər verəcəyik\" and write it with its quantity."],
+  // Owner's call 2026-11-29 (67cb40f8, TS-1003): six products dictated, four written. «92 nömrəli aptek,
+  // Yasamal» reached the model as «92 milliqram Nebilet, Yasamal» and it looked Nebilet up; after the list it
+  // asked three things in one reply (No-şpa's form, Mezim's strength, Analgin's form) and saved nothing; the
+  // answers were misheard, the caller repeated four of the six, and No-şpa and Ketonal — found, never
+  // refused — were left out without a word.
+  ["A first reply that is one product-like word with no quantity is most likely the pharmacy misheard: ask once which pharmacy before looking anything up.",
+    "The first reply names the pharmacy (a number and a district: \"92 Yasamal\"). A product-like word in it with no quantity in boxes is the pharmacy misheard: never look it up, ask once which pharmacy."],
+  ["Several products at once: look up all of them in one go, confirm them in one reply; ask only a quantity the caller did not say.",
+    "Several products at once: look up all of them in one go, confirm the clear ones in one reply and save them; then ask one thing at a time, a quantity not said or a form the lookup left open."],
+  ["Every product the caller named stays open until it is saved or the caller drops it.",
+    "Every product the caller named stays open until it is saved or the caller says to drop it; repeating part of the list drops none of the rest."],
 ].reduce((prompt, [from, to]) => {
   if (!prompt.includes(from)) throw new Error("zeytun_line_prompt_drift")
   return prompt.replace(from, to)
