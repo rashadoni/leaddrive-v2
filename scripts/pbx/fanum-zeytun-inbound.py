@@ -1942,6 +1942,15 @@ class ZeytunInboundBridge:
     # the AI call before its greeting, so neither may be shorter than that.
     LOOKUP_TIMEOUT_SECONDS = 4
     FILLER_AFTER_SECONDS = 1.0
+    # A list dictated in one breath is that many lookups in one batch. Owner's call
+    # 2026-11-29 (ed7314bd): after a 12 s phrase the station ended the AI leg on the
+    # model's tool calls (more than four at once was "invalid") and the caller sat in
+    # silence. A batch this long is taken whole; what is beyond it is answered "busy".
+    MAX_TOOL_BATCH = 16
+    # Two requests at a time go to the CRM. The rest of a batch waits its turn this
+    # long instead of being refused at once: of four lookups in one go two came back
+    # "search_busy" and the agent told the pharmacy it could not find them.
+    WORKER_WAIT_SECONDS = 6.0
     ANSWER_ACK_TIMEOUT_SECONDS = 5
 
     def _request(self, body):
@@ -2939,17 +2948,42 @@ class ZeytunInboundBridge:
             return {"status": "unavailable"}
         return result if size <= self.AGENT_RESULT_MAX_CHARS else {"status": "unavailable"}
 
+    def _refuse_calls(self, calls, send, current, reason="busy"):
+        """Tool calls the station does not run — beyond a batch's length, a tool this call
+        does not have, a worker that would not start. Each one with a usable id is
+        answered, so the model is not left waiting for it and the call goes on."""
+        for call in calls:
+            key, name = (call.get("id"), call.get("name")) if isinstance(call, dict) else (None, None)
+            if not isinstance(key, str) or not 1 <= len(key) <= 128:
+                continue
+            name = name[:64] if isinstance(name, str) and name else "unknown"
+            if self.agent_tools is not None:
+                body = {"status": "unavailable", "reason": reason}
+            elif name == self.NAME:
+                body = self.unavailable("search_busy")
+            elif name == self.SAVE_NAME:
+                body = {"status": "not_saved", "reason": "search_busy"}
+            elif name == self.CANCEL_NAME:
+                body = {"status": "not_cancelled"}
+            else:
+                body = {"status": "unavailable"}
+            if current():
+                send({"toolResponse": {"functionResponses": [{"id": key, "name": name, "response": body}]}})
+
     def _agent_calls(self, calls, send, current):
         """A phone agent's tool calls (AGENT_VARIANT): each goes to the CRM, which runs it for
         the call's own organization; the station forwards the name and the arguments of a
         tool this session declared, bounded, and nothing else. Same fences as a lookup:
         one answer per call id, never after the call's ceiling, off the event thread."""
         for call in calls:
-            if not isinstance(call, dict):
-                raise ZeytunPilotUnavailable("invalid_tool_call")
-            key, name = call.get("id"), call.get("name")
-            if not isinstance(key, str) or not 1 <= len(key) <= 128 or name not in self.agent_tools:
-                raise ZeytunPilotUnavailable("invalid_tool_call")
+            key, name = (call.get("id"), call.get("name")) if isinstance(call, dict) else (None, None)
+            if not isinstance(key, str) or not 1 <= len(key) <= 128:
+                self.log_event("zeytun_tool", status="invalid_call")
+                continue
+            if name not in self.agent_tools:
+                self.log_event("zeytun_tool", status="unknown_tool")
+                self._refuse_calls([call], send, current, "unknown_tool")
+                continue
             args = {} if call.get("args") is None else call.get("args")
             try:
                 fits = isinstance(args, dict) and len(json.dumps(args, ensure_ascii=False, separators=(",", ":"))) <= self.AGENT_ARGS_MAX_CHARS
@@ -2966,8 +3000,6 @@ class ZeytunInboundBridge:
                     error = "expired"
                 elif not fits:
                     error = "invalid_request"
-                elif not self.workers.acquire(blocking=False):
-                    error = "busy"
                 if len(self.seen) < self.MAX_TOOL_CALLS:
                     self.seen.add(key)
                 if error is None:
@@ -2978,6 +3010,19 @@ class ZeytunInboundBridge:
                     send(response({"status": "unavailable", "reason": error}))
                 continue
             def work(key=key, name=name, marker=marker, args=args, response=response):
+                held = self.workers.acquire(timeout=self.WORKER_WAIT_SECONDS)
+                with self.lock:
+                    wanted = self.pending.get(key) is marker
+                if not held or not wanted:
+                    with self.lock:
+                        if self.pending.get(key) is marker:
+                            self.pending.pop(key, None)
+                    if held:
+                        self.workers.release()
+                    elif wanted and current():
+                        self.log_event("zeytun_tool", status="busy")
+                        send(response({"status": "unavailable", "reason": "busy"}))
+                    return
                 try:
                     result = self.agent_result(self.request({"action": "tool", "callId": self.call_id, "name": name,
                                                              "args": args, "id": key}))
@@ -3020,8 +3065,8 @@ class ZeytunInboundBridge:
             except Exception:
                 with self.lock:
                     self.pending.pop(key, None)
-                self.workers.release()
-                raise ZeytunPilotUnavailable("pilot_worker_unavailable") from None
+                self.log_event("zeytun_tool", status="worker_unavailable")
+                self._refuse_calls([call], send, current)
         return True
 
     def handle(self, event, send, current):
@@ -3047,19 +3092,28 @@ class ZeytunInboundBridge:
         if not isinstance(tool, dict):
             return False
         calls = tool.get("functionCalls")
-        if not isinstance(calls, list) or len(calls) > 4:
-            raise ZeytunPilotUnavailable("invalid_tool_batch")
+        # Nothing the model does with its tools ends the call: a call the station cannot
+        # run is answered "unavailable" and the conversation goes on.
+        if not isinstance(calls, list):
+            self.log_event("zeytun_tool", status="invalid_batch")
+            return True
+        if len(calls) > self.MAX_TOOL_BATCH:
+            self.log_event("zeytun_tool", status="batch_cut", count=len(calls))
+            self._refuse_calls(calls[self.MAX_TOOL_BATCH:], send, current)
+            calls = calls[:self.MAX_TOOL_BATCH]
         if self.agent_tools is not None:
             return self._agent_calls(calls, send, current)
         for call in calls:
-            if not isinstance(call, dict):
-                raise ZeytunPilotUnavailable("invalid_tool_call")
-            key, name = call.get("id"), call.get("name")
-            if (not isinstance(key, str) or not 1 <= len(key) <= 128
-                    or name not in (self.NAME, self.TOTAL_NAME, self.SAVE_NAME, self.TRANSFER_NAME, self.CANCEL_NAME)
+            key, name = (call.get("id"), call.get("name")) if isinstance(call, dict) else (None, None)
+            if not isinstance(key, str) or not 1 <= len(key) <= 128:
+                self.log_event("zeytun_tool", status="invalid_call")
+                continue
+            if (name not in (self.NAME, self.TOTAL_NAME, self.SAVE_NAME, self.TRANSFER_NAME, self.CANCEL_NAME)
                     or (name == self.TRANSFER_NAME and not self.transfer_phrase)
                     or (name == self.CANCEL_NAME and not self.cancel_phrase)):
-                raise ZeytunPilotUnavailable("invalid_tool_call")
+                self.log_event("zeytun_tool", status="unknown_tool")
+                self._refuse_calls([call], send, current, "unknown_tool")
+                continue
             if name == self.TOTAL_NAME:
                 with self.lock:
                     repeated = key in self.seen or key in self.pending
@@ -3087,8 +3141,6 @@ class ZeytunInboundBridge:
                     error = "pilot_expired"
                 elif args is None:
                     error = "invalid_request"
-                elif not self.workers.acquire(blocking=False):
-                    error = "search_busy"
                 if len(self.seen) < self.MAX_TOOL_CALLS:
                     self.seen.add(key)
                 if error is None:
@@ -3101,6 +3153,22 @@ class ZeytunInboundBridge:
                 continue
             def work(key=key, marker=marker, args=args, response=response, saving=saving, transferring=transferring,
                      cancelling=cancelling):
+                held = self.workers.acquire(timeout=self.WORKER_WAIT_SECONDS)
+                with self.lock:
+                    wanted = self.pending.get(key) is marker
+                if not held or not wanted:
+                    # No worker in time, or the caller spoke over the batch meanwhile: no request is made.
+                    with self.lock:
+                        if self.pending.get(key) is marker:
+                            self.pending.pop(key, None)
+                    if held:
+                        self.workers.release()
+                    elif wanted and current():
+                        self.log_event("zeytun_tool", status="search_busy")
+                        send(response({"status": "unavailable"} if transferring else {"status": "not_cancelled"} if cancelling
+                                      else {"status": "not_saved", "reason": "search_busy"} if saving
+                                      else self.unavailable("search_busy")))
+                    return
                 try:
                     if transferring:
                         result = self.safe_transfer(self.request({"action": "transfer", "callId": self.call_id}))
@@ -3158,6 +3226,6 @@ class ZeytunInboundBridge:
             except Exception:
                 with self.lock:
                     self.pending.pop(key, None)
-                self.workers.release()
-                raise ZeytunPilotUnavailable("pilot_worker_unavailable") from None
+                self.log_event("zeytun_tool", status="worker_unavailable")
+                self._refuse_calls([call], send, current)
         return True

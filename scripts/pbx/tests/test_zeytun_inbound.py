@@ -314,8 +314,12 @@ class TransportTests(unittest.TestCase):
         # Owner, 2026-10-27: «переводить на менеджеров Зейтуна в браузере CRM».
         names = [d["name"] for d in self.bridge.tools()[0]["functionDeclarations"]]
         self.assertNotIn("transfer_to_manager", names)
-        with self.assertRaises(bridge_module.ZeytunPilotUnavailable):
-            self.handle({"toolCall": {"functionCalls": [{"id": "t", "name": "transfer_to_manager"}]}})
+        # A tool this call does not have is answered and the call goes on (owner's call 2026-11-29:
+        # the station ended the AI leg on the model's tool calls).
+        self.handle({"toolCall": {"functionCalls": [{"id": "t", "name": "transfer_to_manager"}]}})
+        self.assertEqual(self.sent[-1]["toolResponse"]["functionResponses"],
+                         [{"id": "t", "name": "transfer_to_manager", "response": {"status": "unavailable"}}])
+        self.assertEqual([body["action"] for body in self.requests], ["session"])
         bridge, _requests, _handed, _phrase = self.transfer_bridge(lambda phrase: {"status": "unavailable"})
         names = [d["name"] for d in bridge.tools()[0]["functionDeclarations"]]
         self.assertEqual(names[-1], "transfer_to_manager")
@@ -374,8 +378,10 @@ class TransportTests(unittest.TestCase):
         # Owner's call 2026-10-31: asked to cancel, the agent said goodbye instead.
         names = [d["name"] for d in self.bridge.tools()[0]["functionDeclarations"]]
         self.assertNotIn("cancel_order", names)
-        with self.assertRaises(bridge_module.ZeytunPilotUnavailable):
-            self.handle({"toolCall": {"functionCalls": [{"id": "c", "name": "cancel_order"}]}})
+        self.handle({"toolCall": {"functionCalls": [{"id": "c", "name": "cancel_order"}]}})
+        self.assertEqual(self.sent[-1]["toolResponse"]["functionResponses"],
+                         [{"id": "c", "name": "cancel_order", "response": {"status": "not_cancelled"}}])
+        self.assertEqual([body["action"] for body in self.requests], ["session"])
         bridge, _requests = self.cancel_bridge(lambda body: {"status": "cancelled", "say": self.CANCEL_PHRASE})
         declarations = bridge.tools()[0]["functionDeclarations"]
         self.assertEqual(declarations[-1]["name"], "cancel_order")
@@ -876,19 +882,106 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(len(self.requests), 1)
         self.assertEqual(len(self.sent), 6)
 
+    def answers(self, count, seconds=2):
+        """Waits for this many tool answers; what was sent, as (id, response)."""
+        until = time.monotonic() + seconds
+        while len(self.sent) < count and time.monotonic() < until:
+            time.sleep(0.005)
+        return [(reply["id"], reply["response"]) for body in self.sent for reply in body["toolResponse"]["functionResponses"]]
+
+    def lookups(self, *keys):
+        return {"toolCall": {"functionCalls": [{"id": key, "name": "search_pharmacy_catalog", "args": {"text": "Medicine " + key}}
+                                               for key in keys]}}
+
+    def searches(self):
+        return [body for body in self.requests if body["action"] == "search"]
+
     def test_cancelled_result_is_dropped_and_cancel_does_not_free_worker_capacity(self):
         self.block = True
         self.handle(event("one")); self.handle(event("two"))
         self.handle({"toolCallCancellation": {"ids": ["one", "two"]}})
         self.handle(event("three"))
-        self.assertEqual(self.sent[0]["toolResponse"]["functionResponses"][0]["response"]["status"], "search_busy")
-        self.assertEqual(len(self.requests), 3)
+        # Cancelling did not free the two workers: the third waits for one, and is not refused meanwhile.
+        time.sleep(0.05)
+        self.assertEqual(self.sent, [])
+        self.assertEqual(len(self.searches()), 2)
         self.gate.set()
-        # Both work slots must return before asserting no late result.
+        # Only the third is answered: the cancelled results are dropped.
+        self.assertEqual([key for key, _ in self.answers(1)], ["three"])
         self.assertTrue(self.bridge.workers.acquire(timeout=2))
         self.assertTrue(self.bridge.workers.acquire(timeout=2))
         self.assertEqual(len(self.sent), 1)
+        self.assertEqual(len(self.searches()), 3)
         self.bridge.workers.release(); self.bridge.workers.release()
+
+    # Owner's call 2026-11-29 (ed7314bd): he dictated the list in one breath; after a 12 s phrase the model's
+    # tool calls ended the AI leg (ZeytunPilotUnavailable at "receive") and he sat in silence. More than four
+    # calls at once was «an invalid batch», and of four lookups in one go two came back "search_busy".
+    def test_a_list_dictated_in_one_breath_is_looked_up_whole(self):
+        keys = ["l%d" % index for index in range(7)]
+        self.handle(self.lookups(*keys))
+        got = dict(self.answers(7))
+        self.assertEqual(sorted(got), sorted(keys))
+        self.assertTrue(all(response.get("candidateCount") == 1 for response in got.values()), got)
+        self.assertEqual(len(self.searches()), 7)
+
+    def test_two_lookups_at_a_time_reach_the_crm_and_the_rest_wait_their_turn(self):
+        self.block = True
+        self.handle(self.lookups("a", "b", "c", "d"))
+        time.sleep(0.05)
+        self.assertEqual(len(self.searches()), 2)
+        self.assertEqual(self.sent, [])
+        self.gate.set()
+        got = dict(self.answers(4))
+        self.assertEqual(sorted(got), ["a", "b", "c", "d"])
+        self.assertNotIn("search_busy", [response.get("status") for response in got.values()])
+
+    def test_a_lookup_that_gets_no_worker_in_time_is_told_the_search_is_busy(self):
+        logged = []
+        self.bridge.log_event = lambda name, **fields: logged.append((name, fields))
+        self.bridge.WORKER_WAIT_SECONDS = 0.05
+        self.block = True
+        self.handle(self.lookups("a", "b", "c"))
+        self.assertEqual(self.answers(1), [("c", {"status": "search_busy", "candidates": []})])
+        self.assertEqual(len(self.searches()), 2)
+        self.assertIn(("zeytun_tool", {"status": "search_busy"}), logged)
+
+    def test_what_is_beyond_a_batchs_length_is_answered_and_the_rest_runs(self):
+        logged = []
+        self.bridge.log_event = lambda name, **fields: logged.append((name, fields))
+        self.bridge.MAX_TOOL_BATCH = 2
+        self.handle(self.lookups("a", "b", "c"))
+        got = dict(self.answers(3))
+        self.assertEqual(got["c"], {"status": "search_busy", "candidates": []})
+        self.assertEqual([got[key].get("candidateCount") for key in ("a", "b")], [1, 1])
+        self.assertEqual(logged, [("zeytun_tool", {"status": "batch_cut", "count": 3})])
+
+    def test_no_tool_call_of_the_model_ends_the_call(self):
+        logged = []
+        self.bridge.log_event = lambda name, **fields: logged.append((name, fields))
+        self.assertTrue(self.handle({"toolCall": {"functionCalls": "not a list"}}))
+        self.assertTrue(self.handle({"toolCall": {"functionCalls": [
+            {"id": "x", "name": "made_up_tool"}, {"name": "search_pharmacy_catalog"}, "junk", {"id": "", "name": "search_pharmacy_catalog"},
+            {"id": "ok", "name": "search_pharmacy_catalog", "args": {"text": "Medicine"}}]}}))
+        got = dict(self.answers(2))
+        self.assertEqual(got["x"], {"status": "unavailable"})
+        self.assertEqual(got["ok"].get("candidateCount"), 1)
+        self.assertEqual(sorted(got), ["ok", "x"])
+        self.assertEqual(sorted(fields["status"] for _, fields in logged),
+                         ["invalid_batch", "invalid_call", "invalid_call", "invalid_call", "unknown_tool"])
+
+    def test_lookups_still_waiting_when_the_caller_speaks_over_them_make_no_request(self):
+        self.block = True
+        self.handle(self.lookups("a", "b", "c", "d"))
+        time.sleep(0.05)
+        self.handle({"serverContent": {"interrupted": True}})
+        self.gate.set()
+        self.assertTrue(self.bridge.workers.acquire(timeout=2))
+        self.assertTrue(self.bridge.workers.acquire(timeout=2))
+        self.bridge.workers.release(); self.bridge.workers.release()
+        time.sleep(0.05)
+        self.assertEqual(len(self.searches()), 2)
+        self.assertEqual(self.sent, [])
 
     def test_socket_replacement_hangup_interruption_and_expiry_drop_inflight_result(self):
         for reason in ["socket-or-hangup", "interrupted", "expired"]:

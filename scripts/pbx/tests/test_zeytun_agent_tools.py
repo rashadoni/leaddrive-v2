@@ -132,9 +132,11 @@ class AgentSessionTests(AgentBridge):
         self.session = agent_session(tools=[])
         self.bridge.open()
         self.assertEqual(self.bridge.tools(), [])
-        # A tool call the session never declared is refused, not forwarded.
-        with self.assertRaises(bridge_module.ZeytunPilotUnavailable):
-            self.handle(tool_call("x-1", "book_appointment", {}))
+        # A tool call the session never declared is not forwarded. The model is told so and the call
+        # goes on: nothing the model does with its tools ends a call (owner's call 2026-11-29).
+        self.handle(tool_call("x-1", "book_appointment", {}))
+        self.assertEqual(self.answer(), {"id": "x-1", "name": "book_appointment",
+                                         "response": {"status": "unavailable", "reason": "unknown_tool"}})
         self.assertEqual(self.tool_requests(), [])
 
     def test_the_pharmacy_s_transfer_cancel_and_second_ear_are_not_the_agent_s(self):
@@ -196,10 +198,13 @@ class AgentToolCallTests(AgentBridge):
 
     def test_a_tool_of_the_pharmacy_line_is_not_this_call_s(self):
         for name in ("save_order_list", "search_pharmacy_catalog", "cancel_order", "transfer_to_manager"):
-            with self.assertRaises(bridge_module.ZeytunPilotUnavailable):
-                self.handle(tool_call("p-" + name, name, {"text": "Adefa"}))
+            self.handle(tool_call("p-" + name, name, {"text": "Adefa"}))
+            self.assertEqual(self.answer(), {"id": "p-" + name, "name": name,
+                                             "response": {"status": "unavailable", "reason": "unknown_tool"}})
         self.assertEqual(self.tool_requests(), [])
-        self.assertEqual(self.sent, [])
+        # Nothing but the session was asked of the CRM; the model got its four answers.
+        self.assertEqual([body["action"] for body in self.requests if body["action"] != "session"], [])
+        self.assertEqual(len(self.sent), 4)
 
     def test_a_crm_that_refuses_or_does_not_answer_is_unavailable_never_a_made_up_booking(self):
         failures = (urllib.error.HTTPError(URL, 403, "Forbidden", {}, io.BytesIO(b"{}")), TimeoutError(), ValueError("bad json"))
@@ -325,9 +330,12 @@ class PharmacySessionUnchangedTests(unittest.TestCase):
         self.assertEqual(pilot["transfer"], "Sizi menecerə qoşuram, xətdə qalın.")
         self.assertIn("qutu", bridge.transcription()["customVocabulary"])
         self.assertIn("save_order_list", bridge_module.zeytun_restore_note(bridge))
-        # A tool the CRM's line session happened to list is not the line's: the model is held to the five.
-        with self.assertRaises(bridge_module.ZeytunPilotUnavailable):
-            bridge.handle(tool_call("x", "find_free_times", {}), lambda payload: True, lambda: True)
+        # A tool the CRM's line session happened to list is not the line's: the model is held to the five,
+        # told the sixth is unavailable, and nothing is asked of the CRM for it.
+        answers = []
+        bridge.handle(tool_call("x", "find_free_times", {}), lambda payload: answers.append(payload) or True, lambda: True)
+        self.assertEqual(answers, [{"toolResponse": {"functionResponses": [
+            {"id": "x", "name": "find_free_times", "response": {"status": "unavailable"}}]}}])
 
     def test_an_unknown_variant_is_still_refused(self):
         with self.assertRaises(bridge_module.ZeytunPilotUnavailable):
