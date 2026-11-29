@@ -151,8 +151,8 @@ awk -v begin="$BEGIN_MARKER" -v end="$END_MARKER" -v social_disabled="$SOCIAL_DI
   # left unconfirmed. A no-op until a number of the order organization takes orders. A quarter of an hour on
   # minutes 8/23/38/53: every five-minute phase already starts fifteen jobs in some minute of the day.
   printf '%s\n' "8-59/15 * * * * $TRIGGER /api/cron/zeytun-whatsapp-orders >> $LOG 2>&1"
-  # What 1C sold each pharmacy, for the line's ear (zeytun-sales-history.ts): only 22:00-07:00 Baku,
-  # one Get_Sales request every 2 s; a no-op by day and without its private connection file.
+  # What 1C sold each pharmacy, for the line's ear (zeytun-sales-history.ts): only Saturday 22:00 to
+  # Sunday 07:00 Baku, one Get_Sales request every 2 s; a no-op otherwise and without its private connection file.
   printf '%s\n' "3-59/15 * * * * $TRIGGER /api/cron/zeytun-sales-history >> $LOG 2>&1"
   # Purchasing (docs/sales-procurement/README.md, task 3.6): purchase orders whose supplier
   # is late are marked and their people told, once per date. Hourly, leased, bounded to 200.

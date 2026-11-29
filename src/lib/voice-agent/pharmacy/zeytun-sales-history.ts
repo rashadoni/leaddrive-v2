@@ -31,8 +31,8 @@ import { ZeytunSnapshotStore } from "./zeytun-snapshot-store"
  *   products (`ГуидНоменклатуры` = the catalog's product GUID) and quantities.
  *
  * A background job (POST /api/cron/zeytun-sales-history, the jobs process)
- * reads the sales of the last HISTORY_DAYS per pharmacy, at night in Baku only,
- * one request every REQUEST_GAP_MS, standing down until the next night when 1C
+ * reads the sales of the last HISTORY_DAYS per pharmacy, Saturday night in Baku only,
+ * one request every REQUEST_GAP_MS, standing down until the next Saturday night when 1C
  * is slow or refuses, and keeps per pharmacy only which products each sale
  * held: no prices, no sums. The line reads that file when a call starts
  * (salesHistorySource) and never calls 1C itself.
@@ -412,22 +412,28 @@ const OTHER_EVERY_MS = 3 * DAY_MS
 const CALLERS_SINCE_MS = 90 * DAY_MS
 const TRUSTED_IDENTIFICATION = ["phone_unique", "phone_shared", "manager_selected"]
 
-// Night only, one request every two seconds, and it stops itself (owner 2026-11-18: «включай»).
+// One night a week, one request every two seconds, and it stops itself.
 // 2026-11-11 the job read ~4 requests a second in the working day, and within 40 minutes
 // Zeytun's own integrations lost 1C («Connection lost with 1C»); their API serves many clients.
+// 2026-11-18 (owner «включай») it read every night 22-07; on 2026-11-30 at 01:00 Zeytun's
+// programmer saw our session load their database — they work at night too — and allowed only
+// «с субботы на воскресенье, тогда ночью никто не работает». Another night needs his word first.
 export const NIGHT_FROM_HOUR = 22, NIGHT_TO_HOUR = 7
+/** The night starts on this Baku weekday (0 = Sunday): Saturday 22:00 to Sunday 07:00. */
+const NIGHT_WEEKDAY = 6
 const BAKU_OFFSET_MS = 4 * 3_600_000
 /** Between the end of one request to 1C and the start of the next. */
 export const REQUEST_GAP_MS = 2_000
-/** A request slower than this means 1C is busy: the job stops until the next night. */
+/** A request slower than this means 1C is busy: the job stops until the next Saturday night. */
 export const SLOW_REQUEST_MS = 8_000
 /** A tick runs every 15 minutes; it reads for at most this long. */
 const NIGHT_BUDGET_MS = 12 * 60_000
 
-/** 22:00-07:00 in Baku (UTC+4 all year). */
+/** Saturday 22:00 to Sunday 07:00 in Baku (UTC+4 all year). */
 export function bakuNight(now: number): boolean {
-  const hour = new Date(now + BAKU_OFFSET_MS).getUTCHours()
-  return hour >= NIGHT_FROM_HOUR || hour < NIGHT_TO_HOUR
+  const local = new Date(now + BAKU_OFFSET_MS)
+  const hour = local.getUTCHours(), day = local.getUTCDay()
+  return (day === NIGHT_WEEKDAY && hour >= NIGHT_FROM_HOUR) || (day === (NIGHT_WEEKDAY + 1) % 7 && hour < NIGHT_TO_HOUR)
 }
 
 /**
@@ -443,11 +449,11 @@ export function salesReadOpen(now: number): boolean {
   return bakuNight(now) || QUIET_DAYS.has(new Date(now + BAKU_OFFSET_MS).toISOString().slice(0, 10))
 }
 
-/** The next 22:00 in Baku strictly after `now`. */
+/** The next Saturday 22:00 in Baku strictly after `now`. */
 export function nextNightStart(now: number): number {
   const local = now + BAKU_OFFSET_MS
   let start = Math.floor(local / DAY_MS) * DAY_MS + NIGHT_FROM_HOUR * 3_600_000
-  if (start <= local) start += DAY_MS
+  while (start <= local || new Date(start).getUTCDay() !== NIGHT_WEEKDAY) start += DAY_MS
   return start - BAKU_OFFSET_MS
 }
 
@@ -463,10 +469,10 @@ let running = false
 /**
  * One tick: the due pharmacies, line callers first, then every other pharmacy
  * of 1C's directory, the longest unread first, until the budget or the night
- * runs out. Only at night in Baku or on a QUIET_DAYS date, one request at a time with REQUEST_GAP_MS
+ * runs out. Only on the Saturday night in Baku or on a QUIET_DAYS date, one request at a time with REQUEST_GAP_MS
  * between them: 1C is Zeytun's working system, shared with other clients. A
  * request slower than SLOW_REQUEST_MS, or 1C refusing or down, stands the job
- * down until the next night. A pharmacy cut off by the budget keeps what was
+ * down until the next Saturday night. A pharmacy cut off by the budget keeps what was
  * read and goes on next tick.
  */
 export async function refreshZeytunSalesHistory(input: {
