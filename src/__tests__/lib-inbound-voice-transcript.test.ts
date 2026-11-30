@@ -11,7 +11,7 @@ vi.mock("@/lib/transcription/transcribe", () => ({
 }))
 vi.mock("@/lib/prisma", () => ({ prisma: { channelMessage: { updateMany: vi.fn(async () => ({ count: 1 })) } } }))
 
-import { transcribeInboundVoice, voiceMessageBody } from "@/lib/inbox/inbound-voice-transcript"
+import { transcribeInboundVoice, transcriptionPrompt, voiceMessageBody, withoutPromptEcho } from "@/lib/inbox/inbound-voice-transcript"
 import { createOpenAIWhisperClient } from "@/lib/transcription/providers/openai-whisper"
 import { isAudioPreview } from "@/lib/media-preview"
 
@@ -52,6 +52,31 @@ describe("transcribeInboundVoice", () => {
     const started = Date.now()
     expect(await transcribeInboundVoice({ organizationId: "o", source: "Facebook", audioUrl: "https://x/v.mp4", waitMs: 50 })).toBeNull()
     expect(Date.now() - started).toBeLessThan(1_000)
+  })
+
+  // Prod 2026-11-29/30: a quiet voice note came back as our own prompt, and the order line answered it.
+  it("nothing when Whisper hands our prompt back instead of the customer's words", async () => {
+    const echo = "Müştəri WhatsApp vasitəsilə şirkətə Azərbaycan, rus və ya türk dilində müraciət edir."
+    transcribe.mockResolvedValueOnce({ transcript: echo, provider: "openai-whisper" })
+    expect(await transcribeInboundVoice({ organizationId: "o", source: "WhatsApp", audio: { bytes: BYTES } })).toBeNull()
+    transcribe.mockResolvedValueOnce({ transcript: "müştəri whatsapp vasitəsilə şirkətə Azərbaycan, rus və ya", provider: "openai-whisper" })
+    expect(await transcribeInboundVoice({ organizationId: "o", source: "WhatsApp", audio: { bytes: BYTES } })).toBeNull()
+    expect(transcribe.mock.calls[0][0].prompt).toBe(transcriptionPrompt("WhatsApp"))
+  })
+
+  it("keeps the customer's words when the echo comes with them", async () => {
+    transcribe.mockResolvedValueOnce({
+      transcript: "Müştəri WhatsApp vasitəsilə şirkətə Azərbaycan, rus və ya türk dilində müraciət edir. Sabah saat 5-ə saç kəsimi.",
+      provider: "openai-whisper",
+    })
+    expect(await transcribeInboundVoice({ organizationId: "o", source: "WhatsApp", audio: { bytes: BYTES } }))
+      .toMatchObject({ text: "Sabah saat 5-ə saç kəsimi." })
+  })
+
+  it("a customer using a few of the prompt's words is still the customer", () => {
+    const prompt = transcriptionPrompt("WhatsApp")
+    expect(withoutPromptEcho("Rus və ya Azərbaycan dilində danışa bilərsiz?", prompt)).toBe("Rus və ya Azərbaycan dilində danışa bilərsiz?")
+    expect(withoutPromptEcho("Salam, WhatsApp vasitəsilə yazıram", prompt)).toBe("Salam, WhatsApp vasitəsilə yazıram")
   })
 
   it("writes «[Səsli mesaj]» and the words as the body", () => {
