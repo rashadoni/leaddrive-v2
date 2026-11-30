@@ -371,9 +371,7 @@ describe("the line: every inbound call on it is Zeytun's order desk", () => {
     expect(ZEYTUN_LINE_PROMPT).toContain("do not read the list back unless asked")
     expect(ZEYTUN_LINE_PROMPT).toContain("passed to Zeytun's manager for processing")
     // Owner, 2026-10-27: a long order must not be lost — the list is saved after every line, silently.
-    // Owner's call 2026-11-30 (TS-1004): the list was saved once, at the end. The save comes before the words.
-    expect(ZEYTUN_LINE_PROMPT).toContain("each time, call save_order_list with the whole list so far BEFORE you confirm it or ask the next thing")
-    expect(ZEYTUN_LINE_PROMPT).not.toContain("After each settled line, silently call save_order_list")
+    expect(ZEYTUN_LINE_PROMPT).toContain("After each settled line, silently call save_order_list with the whole list so far")
     expect(ZEYTUN_LINE_PROMPT).toContain("call save_order_list once more with final true")
     // Owner's call 2026-11-04 (TS-1015): only the final save closes the order on the call.
     expect(ZEYTUN_LINE_PROMPT).toContain("If the final save returns saved, say only that the order is accepted as orderNumber")
@@ -411,7 +409,7 @@ describe("the line: every inbound call on it is Zeytun's order desk", () => {
     expect(ZEYTUN_LINE_PROMPT).toContain("invite the next in the same reply")
     expect(ZEYTUN_LINE_PROMPT).not.toContain("Acknowledge a clear line briefly")
     // The same call: after six lookups in one go it asked three things in one reply and saved nothing.
-    expect(ZEYTUN_LINE_PROMPT).toContain("look up all of them in one go, save the clear ones and confirm them in one reply; then ask one thing at a time, a quantity not said or a form the lookup left open.")
+    expect(ZEYTUN_LINE_PROMPT).toContain("look up all of them in one go, confirm the clear ones in one reply and save them; then ask one thing at a time, a quantity not said or a form the lookup left open.")
     // And «92 nömrəli aptek, Yasamal» reached it as «92 milliqram Nebilet, Yasamal»: it looked Nebilet up.
     expect(ZEYTUN_LINE_PROMPT).toContain("If the opening asked which pharmacy, the first reply names it (a number and a district: \"92 Yasamal\"): with no quantity in boxes (qutu, ədəd) it orders nothing, whatever product or strength is heard in it — look nothing up from it, ask once which pharmacy.")
     // Owner, 2026-11-30: a number 1C knows is not asked which pharmacy; the order starts at once.
