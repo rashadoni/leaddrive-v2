@@ -151,7 +151,7 @@ class TransportTests(unittest.TestCase):
         self.assertFalse(self.bridge.live_token_refused())
 
     def test_the_station_says_it_can_take_a_token_on_every_request(self):
-        self.assertEqual(bridge_module.ZEYTUN_STATION_CAPS, "tools-1, live-token-1")
+        self.assertEqual(bridge_module.ZEYTUN_STATION_CAPS, "tools-1, live-token-1, speech-token-1")
         seen = {}
 
         class Opened:
@@ -163,7 +163,58 @@ class TransportTests(unittest.TestCase):
 
         with patch.object(bridge_module.ZEYTUN_HTTP, "open", lambda req, timeout: Opened(req, timeout)):
             bridge_module.zeytun_post_json(URL, "t" * 48, {"action": "session", "callId": CALL}, 2)
-        self.assertEqual(seen["caps"], "tools-1, live-token-1")
+        self.assertEqual(seen["caps"], "tools-1, live-token-1, speech-token-1")
+
+    # Owner, 2026-11-30: an organization's own Google Cloud project for the call's voice.
+    SPEECH_TOKEN = {"project": "client-project-1", "token": "ya29.c." + "A1b2-C3_d4" * 40}
+
+    def test_a_session_with_the_crms_speech_token_keeps_it_and_reads_the_rest_as_before(self):
+        session = {"enabled": True, "variant": "pharmacy_inbound_preview", "prompt": "Test rules",
+                   "opening": "Test greeting", "maxSeconds": 60}
+        plain = self.opened_with(dict(session))
+        own = self.opened_with({**session, "speechToken": dict(self.SPEECH_TOKEN), "liveToken": self.LIVE_TOKEN})
+        # The same session either way: the token is taken out before the answer is read.
+        self.assertEqual(plain.open(), own.open())
+        self.assertIsNone(plain.speech_token())
+        self.assertEqual(own.speech_token(), (self.SPEECH_TOKEN["project"], self.SPEECH_TOKEN["token"]))
+        # The two tokens are independent: one does not stand in for the other.
+        self.assertEqual(own.live_token(), self.LIVE_TOKEN)
+        only_speech = self.opened_with({**session, "speechToken": dict(self.SPEECH_TOKEN)})
+        only_speech.open()
+        self.assertIsNone(only_speech.live_token())
+        self.assertIsNotNone(only_speech.speech_token())
+
+    def test_a_speech_token_that_is_not_one_is_dropped_and_the_call_is_voiced_on_the_stations_account(self):
+        session = {"enabled": True, "variant": "pharmacy_inbound_preview", "prompt": "Test rules",
+                   "opening": "Test greeting", "maxSeconds": 60}
+        good = self.SPEECH_TOKEN
+        for bad in (None, 7, "ya29.token-as-a-plain-string-is-not-the-pair", [], {},
+                    {"project": good["project"]}, {"token": good["token"]},
+                    {**good, "extra": 1},
+                    {**good, "project": "Bad_Project!"}, {**good, "project": "p/../../v1"}, {**good, "project": 7},
+                    {**good, "token": ""}, {**good, "token": "short"}, {**good, "token": "with space " + "a" * 40},
+                    {**good, "token": "line\nbreak" + "a" * 40}, {**good, "token": "a" * 4097}, {**good, "token": None}):
+            bridge = self.opened_with({**session, "speechToken": bad})
+            self.assertEqual(bridge.open()["prompt"], "Test rules", repr(bad))
+            self.assertIsNone(bridge.speech_token(), repr(bad))
+
+    def test_the_calls_voice_is_made_with_the_organizations_project_only_when_the_session_gave_one(self):
+        session = {"enabled": True, "variant": "pharmacy_inbound_preview", "prompt": "Test rules",
+                   "opening": "Test greeting", "maxSeconds": 60,
+                   "speech": {"engine": "tts", "model": "gemini-3.8-flash-tts", "voice": "Sulafat"}}
+        made = []
+
+        class Engine(bridge_module.ZeytunGeminiTts):
+            def __init__(self, key, model, voice, **options):
+                made.append(options.get("own"))
+                super().__init__(key, model, voice, opener=lambda req, timeout: None, **options)
+        with patch.object(bridge_module, "ZeytunGeminiTts", Engine):
+            for answer in ({**session, "speechToken": dict(self.SPEECH_TOKEN)}, dict(session)):
+                bridge = self.opened_with(answer)
+                bridge.open()
+                with patch.object(bridge_module.ZeytunSpeechRelay, "prefetch_filler", lambda *a, **k: None):
+                    bridge.speech_relay("k" * 39, lambda content: None, lambda text: text, lambda: True)
+        self.assertEqual(made, [(self.SPEECH_TOKEN["project"], self.SPEECH_TOKEN["token"]), None])
 
     def test_tools_and_result_are_narrow_and_bounded(self):
         declaration = self.bridge.tools()[0]["functionDeclarations"][0]
@@ -2124,6 +2175,115 @@ class SpeechRelayTests(unittest.TestCase):
         self.assertEqual(bridge.tts_vertex({"ZEYTUN_TTS_VERTEX_PROJECT": " gen-lang-client-0496964632 ",
                                             "ZEYTUN_TTS_VERTEX_KEY": "v" * 53 + "\n"}),
                          ("gen-lang-client-0496964632", "v" * 53))
+
+    OWN = ("client-project-1", "ya29.c." + "A1b2-C3_d4" * 40)
+    OWN_URL = ("https://aiplatform.googleapis.com/v1/projects/client-project-1/locations/global/"
+               "publishers/google/models/gemini-3.8-flash-tts:streamGenerateContent")
+
+    def own_tts(self, answers, seconds=1.0):
+        """A TTS with the organization's own project and the station's Vertex path behind it.
+        answers: per request, an HTTP code, 'ok', 'hang' or 'cut' (audio, then the stream breaks)."""
+        chunk = b"data: " + json.dumps({"candidates": [{"content": {"parts": [{"inlineData": {
+            "mimeType": "audio/pcm;rate=24000", "data": base64.b64encode(b"\0" * int(48000 * seconds)).decode()}}]}}]}).encode() + b"\n"
+        asked = []
+
+        class Response(list):
+            def __enter__(self): return self
+            def __exit__(self, *exc): return False
+
+        class Cut(Response):
+            def __iter__(self):
+                yield chunk
+                raise ConnectionResetError("reset")
+        def opener(req, timeout):
+            headers = {key.lower(): value for key, value in req.header_items()}
+            asked.append({"url": req.full_url, "auth": headers.get("authorization")})
+            answer = answers.pop(0)
+            if answer == "hang":
+                raise TimeoutError("timed out")
+            if answer == "cut":
+                return Cut()
+            if answer != "ok":
+                raise urllib.error.HTTPError("u", answer, "x", {}, None)
+            return Response([chunk])
+        tts = bridge_module.ZeytunGeminiTts("k" * 39, "gemini-3.8-flash-tts", "Sulafat", opener=opener,
+                                            vertex=("gen-lang-client-0496964632", "v" * 53), environ={},
+                                            clock=lambda: 0.0, own=self.OWN)
+        return tts, asked
+
+    def test_the_organizations_own_project_voices_the_call_with_its_token_in_a_header(self):
+        # Owner, 2026-11-30: «все расходы по звонку нужно на него поставить… каждый тенант отдельно».
+        tts, asked = self.own_tts(["ok", "ok"])
+        heard = []
+        tts.stream("Salam", heard.append, lambda: True)
+        tts.stream("Bəli", heard.append, lambda: True)
+        self.assertEqual((len(heard), tts.path, tts.own_note), (2, "vertex_own", None))
+        for request in asked:
+            # The organization's project, asked with its token; neither of the station's keys goes there.
+            self.assertEqual(request["url"], self.OWN_URL + "?alt=sse")
+            self.assertEqual(request["auth"], "Bearer " + self.OWN[1])
+            self.assertNotIn("key=", request["url"])
+            self.assertNotIn(self.OWN[1], request["url"])
+        # The whole of it is the organization's.
+        self.assertEqual(tts.billed(), {"requests": 2, "chars": len("Salam") + len("Bəli"), "audioSeconds": 2.0,
+                                        "own": {"requests": 2, "chars": len("Salam") + len("Bəli"), "audioSeconds": 2.0}})
+
+    def test_a_project_that_does_not_voice_a_reply_gives_way_to_the_stations_account_for_the_rest_of_the_call(self):
+        # No role, no API, a revoked key, a model the project cannot see, a slow answer: the reply is not lost.
+        for refusal, note in ((403, "tts_http_403"), (401, "tts_http_401"), (404, "tts_http_404"), (429, "tts_http_429"),
+                              (503, "tts_http_503"), ("hang", "tts_own_network")):
+            tts, asked = self.own_tts([refusal, "ok", "ok"])
+            heard = []
+            tts.stream("Salam", heard.append, lambda: True)
+            tts.stream("Bəli", heard.append, lambda: True)
+            self.assertEqual((len(heard), tts.path, tts.own_note), (2, "vertex_global", note), refusal)
+            urls = [request["url"].split("?")[0] for request in asked]
+            # Asked of the organization once; every reply after it goes straight to the station's own path.
+            self.assertEqual(urls, [self.OWN_URL, self.GLOBAL, self.GLOBAL], refusal)
+            # The station's requests carry the station's key and never the organization's token.
+            self.assertEqual([request["auth"] for request in asked], ["Bearer " + self.OWN[1], None, None], refusal)
+            self.assertIn("key=" + "v" * 53, asked[1]["url"])
+            # What the organization is billed for is what its project voiced: nothing.
+            self.assertEqual(tts.billed(), {"requests": 3, "chars": len("Salam") * 2 + len("Bəli"), "audioSeconds": 2.0,
+                                            "own": {"requests": 1, "chars": len("Salam"), "audioSeconds": 0.0}}, refusal)
+
+    def test_a_reply_the_organizations_project_already_began_is_not_voiced_twice(self):
+        tts, asked = self.own_tts(["cut", "ok"])
+        heard = []
+        with self.assertRaises(ConnectionResetError):
+            tts.stream("Salam", heard.append, lambda: True)
+        # Audio is on the line: asking the station's path for the same words would say them again.
+        self.assertEqual(([request["url"].split("?")[0] for request in asked], len(heard)), ([self.OWN_URL], 1))
+        # And the project is still the call's: the next reply is asked of it.
+        tts.stream("Bəli", heard.append, lambda: True)
+        self.assertEqual([request["url"].split("?")[0] for request in asked], [self.OWN_URL, self.OWN_URL])
+        self.assertEqual(tts.billed()["own"], {"requests": 2, "chars": len("Salam") + len("Bəli"), "audioSeconds": 2.0})
+
+    def test_a_reply_the_caller_spoke_over_is_not_asked_of_another_account(self):
+        tts, asked = self.own_tts([503, "ok"])
+        with self.assertRaises(bridge_module.ZeytunPilotUnavailable):
+            tts.stream("Salam", lambda pcm: None, lambda: False)
+        self.assertEqual(len(asked), 1)
+
+    def test_a_call_without_a_token_or_with_a_wrong_one_is_voiced_exactly_as_before(self):
+        good_project, good_token = self.OWN
+        for own in (None, (good_project,), (good_project, ""), ("Bad_Project!", good_token), (good_project, "tok en" + "a" * 40),
+                    (good_project, None), (None, good_token), "client-project-1"):
+            tts = bridge_module.ZeytunGeminiTts("k" * 39, "gemini-3.8-flash-tts", "Sulafat", opener=lambda r, t: None,
+                                                vertex=("gen-lang-client-0496964632", "v" * 53), environ={}, own=own)
+            self.assertIsNone(tts.own, repr(own))
+            self.assertEqual([path for path, _ in tts.urls], ["vertex_global", "studio"], repr(own))
+        # No field the CRM has not always been sent.
+        tts, _asked = self.vertex_tts(["ok"], environ={})
+        tts.stream("Salam", lambda pcm: None, lambda: True)
+        self.assertNotIn("own", tts.billed())
+
+    def test_the_connection_opened_while_the_call_greets_is_the_one_asked_first(self):
+        warmed = []
+        with patch.object(bridge_module.ZEYTUN_HTTP, "warm", lambda url, timeout: warmed.append(url.split("?")[0]) or True):
+            bridge_module.ZeytunGeminiTts("k" * 39, "gemini-3.8-flash-tts", "Sulafat", own=self.OWN).warm()
+            bridge_module.ZeytunGeminiTts("k" * 39, "gemini-3.8-flash-tts", "Sulafat").warm()
+        self.assertEqual(warmed, [self.OWN_URL, self.STUDIO])
 
     def test_the_phone_band_keeps_speech_and_drops_what_would_fold_into_it(self):
         import audioop, math

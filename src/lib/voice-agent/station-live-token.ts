@@ -12,9 +12,10 @@
  * `session` request. No own key — no token, and the call runs on the
  * station's key exactly as before: that is the default.
  *
- * What stays on the platform's credentials for every organization: the
- * line's speech (Vertex) and its second ear (Speech-to-Text). A token opens
- * Live sessions and nothing else.
+ * A Live token opens Live sessions and nothing else. The line's voice (Vertex)
+ * goes to the organization's account by a token of its own, made from its
+ * Google Cloud service-account file (station-speech-token.ts) and handed out
+ * here, in the same answer, to a station that names that capability too.
  *
  *  - Only a station that says it can use a token gets one (the capability
  *    below, in the caps header). A core installed before this compares the
@@ -34,6 +35,8 @@ import { isAiUnavailable, resolveAiKey } from "@/lib/ai/gateway/access"
 import { readJsonRequestWithinLimit } from "@/lib/request-body-limit"
 import { logOperationalFailure } from "@/lib/telemetry/operational-failure"
 import { callOrganization } from "@/lib/voip/line-numbers"
+
+import { createStationSpeechTokens, STATION_SPEECH_TOKEN_CAPABILITY, type StationSpeechToken } from "./station-speech-token"
 
 /** What a station says, among its capabilities, when it can open Live with a token of the CRM's. */
 export const STATION_LIVE_TOKEN_CAPABILITY = "live-token-1"
@@ -79,6 +82,8 @@ export type StationLiveTokenDependencies = {
   ownKey: (organizationId: string) => Promise<string | null>
   mint: (apiKey: string) => Promise<string>
   now: () => number
+  /** The organization's Google Cloud token for the call's voice, or null; absent — no station is given one. */
+  speech?: (organizationId: string) => Promise<StationSpeechToken | null>
 }
 
 const defaults: StationLiveTokenDependencies = {
@@ -95,10 +100,14 @@ const defaults: StationLiveTokenDependencies = {
   },
   mint: (apiKey) => mintStationLiveToken(apiKey),
   now: () => Date.now(),
+  speech: createStationSpeechTokens(),
 }
 
-/** A started token: whether the request is a session at all (null until its body is read), and the token when it is. */
-export type StationLiveTokenPending = { session: boolean | null; token: Promise<string | null> }
+/**
+ * A started token: whether the request is a session at all (null until its body is read), and the token when it is.
+ * `speech` — the voice's token, started only for a station that named its capability.
+ */
+export type StationLiveTokenPending = { session: boolean | null; token: Promise<string | null>; speech?: Promise<StationSpeechToken | null> }
 
 /** A call's token is kept this long: the station asks for the session twice when the call is not yet marked answered. */
 const KEEP_MS = 90_000
@@ -106,15 +115,17 @@ const KEEP_MAX = 200
 
 export function createStationLiveTokens(runtimeToken: string, dependencies: StationLiveTokenDependencies = defaults) {
   const expected = Buffer.from(runtimeToken)
-  const kept = new Map<string, { at: number; token: Promise<string | null> }>()
+  type Kept = { at: number; token: Promise<string | null>; speech: () => Promise<StationSpeechToken | null> }
+  const kept = new Map<string, Kept>()
 
-  function forCall(callId: string): Promise<string | null> {
+  function forCall(callId: string): Kept {
     const now = dependencies.now()
     for (const [id, entry] of kept) if (now - entry.at >= KEEP_MS) kept.delete(id)
     const known = kept.get(callId)
-    if (known) return known.token
+    if (known) return known
+    const organization = Promise.resolve().then(() => dependencies.organizationOf(callId))
     const token = (async () => {
-      const organizationId = await dependencies.organizationOf(callId)
+      const organizationId = await organization
       const key = organizationId ? await dependencies.ownKey(organizationId) : null
       return key ? await dependencies.mint(key) : null
     })().catch(() => {
@@ -122,9 +133,23 @@ export function createStationLiveTokens(runtimeToken: string, dependencies: Stat
       logOperationalFailure("voice-station-live-token", "warn")
       return null
     })
+    // Started only when a station asks for it, and then once for the call.
+    let speech: Promise<StationSpeechToken | null> | null = null
+    const entry: Kept = {
+      at: now,
+      token,
+      speech: () => speech ??= (async () => {
+        const organizationId = await organization
+        return organizationId && dependencies.speech ? await dependencies.speech(organizationId) : null
+      })().catch(() => {
+        // The call is voiced on the station's own account, as before.
+        logOperationalFailure("voice-station-speech-token", "warn")
+        return null
+      }),
+    }
     if (kept.size >= KEEP_MAX) kept.delete(kept.keys().next().value as string)
-    kept.set(callId, { at: now, token })
-    return token
+    kept.set(callId, entry)
+    return entry
   }
 
   return {
@@ -146,7 +171,7 @@ export function createStationLiveTokens(runtimeToken: string, dependencies: Stat
       if (!/^\d{1,3}$/.test(declared) || Number(declared) < 2 || Number(declared) > SESSION_BODY_MAX_BYTES) return null
       const copy = request.clone()
       const pending: StationLiveTokenPending = { session: null, token: Promise.resolve(null) }
-      pending.token = (async () => {
+      const call = (async () => {
         const body = await readJsonRequestWithinLimit(copy, SESSION_BODY_MAX_BYTES)
         const value = body.ok && body.value && typeof body.value === "object" ? body.value as Record<string, unknown> : null
         pending.session = Boolean(value && value.action === "session" && typeof value.callId === "string" && CALL_ID.test(value.callId))
@@ -155,6 +180,8 @@ export function createStationLiveTokens(runtimeToken: string, dependencies: Stat
         pending.session = false
         return null
       })
+      pending.token = call.then((entry) => entry ? entry.token : null)
+      if (caps.includes(STATION_SPEECH_TOKEN_CAPABILITY)) pending.speech = call.then((entry) => entry ? entry.speech() : null)
       return pending
     },
 
@@ -178,10 +205,14 @@ export function createStationLiveTokens(runtimeToken: string, dependencies: Stat
       const final = session.enabled === true || (session.enabled === false && session.status === undefined && session.error === undefined)
       if (!final) return response
       const token = await pending.token
-      if (!token) return response
+      // The voice's token goes only where a voice is: the line's or the agent's own session.
+      const speech = session.enabled === true && pending.speech ? await pending.speech : null
+      if (!token && !speech) return response
       const headers = new Headers(response.headers)
       headers.delete("content-length")
-      return new Response(JSON.stringify({ ...session, liveToken: token }), { status: 200, headers })
+      return new Response(JSON.stringify({
+        ...session, ...(token ? { liveToken: token } : {}), ...(speech ? { speechToken: speech } : {}),
+      }), { status: 200, headers })
     },
   }
 }

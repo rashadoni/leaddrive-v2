@@ -335,6 +335,8 @@ class ZeytunGeminiTts:
     eu_paused_until = 0.0
     MODELS = frozenset({"gemini-3.8-flash-tts"})
     VERTEX_PROJECT = re.compile(r"^[a-z][a-z0-9-]{4,28}[a-z0-9]$")
+    # An access token as Google writes one; it goes into a header, never into a URL.
+    OWN_TOKEN = re.compile(r"^[A-Za-z0-9._~+/=-]{20,4096}$")
     # Refusals after which the other path is worth one more request; a 400
     # is about the request itself and would be refused there too.
     FALLBACK_CODES = frozenset({401, 403, 408, 429, 500, 502, 503, 504})
@@ -342,12 +344,25 @@ class ZeytunGeminiTts:
     # back to the model's own voice rather than leave the line silent.
     TIMEOUT_SECONDS = 4
 
-    def __init__(self, key, model, voice, opener=None, style=None, vertex=None, environ=None, clock=time.monotonic):
+    def __init__(self, key, model, voice, opener=None, style=None, vertex=None, environ=None, clock=time.monotonic,
+                 own=None):
         if not key or model not in self.MODELS or voice not in ZeytunInboundBridge.VOICES:
             raise ZeytunPilotUnavailable("tts_unavailable")
         self.style = style
         query = ":streamGenerateContent?alt=sse&key="
         self.urls = []
+        # The organization's own Google Cloud project (owner, 2026-11-30), asked first with the
+        # CRM's token for this call. Anything it does not voice is asked of the station's own
+        # paths below, and after one such failure the rest of the call is: a project without
+        # the role or the API would otherwise cost every reply a refused request.
+        self.own = None
+        self.own_off = False
+        own_project, own_token = own if isinstance(own, tuple) and len(own) == 2 else (None, None)
+        if (isinstance(own_project, str) and self.VERTEX_PROJECT.match(own_project)
+                and isinstance(own_token, str) and self.OWN_TOKEN.match(own_token)):
+            self.own = ("vertex_own", "https://aiplatform.googleapis.com/v1/projects/" + own_project
+                        + "/locations/global/publishers/google/models/" + model + ":streamGenerateContent?alt=sse",
+                        own_token)
         project, vertex_key = vertex if isinstance(vertex, tuple) and len(vertex) == 2 else (None, None)
         if (isinstance(project, str) and self.VERTEX_PROJECT.match(project)
                 and isinstance(vertex_key, str) and 30 <= len(vertex_key.strip()) <= 256):
@@ -371,14 +386,18 @@ class ZeytunGeminiTts:
         # every request asked, its text and the audio it returned, for the CRM's spend report.
         self.billed_lock = threading.Lock()
         self.billed_counts = {"requests": 0, "chars": 0, "audioBytes": 0}
+        # The part of it asked of the organization's own project.
+        self.billed_own = {"requests": 0, "chars": 0, "audioBytes": 0}
         self.open = opener or ZEYTUN_HTTP.open
         self.kept = opener is None
         self.clock = clock
         self.eu_note = None  # why the last reply did not come from eu, for the journal
+        self.own_note = None  # why this call left the organization's own project, for the journal
 
     def warm(self):
-        """The first path's connection, opened while the call greets."""
-        return self.kept and ZEYTUN_HTTP.warm(self.urls[0][1], self.TIMEOUT_SECONDS)
+        """The connection of the path asked first, opened while the call greets."""
+        first = self.own[1] if self.own is not None else self.urls[0][1]
+        return self.kept and ZEYTUN_HTTP.warm(first, self.TIMEOUT_SECONDS)
 
     @classmethod
     def _eu_result(cls, ok, now):
@@ -402,6 +421,18 @@ class ZeytunGeminiTts:
             heard[0] += len(pcm)
             on_pcm(pcm)
         self.eu_note = None
+        if self.own is not None and not self.own_off:
+            path, url, token = self.own
+            self.path = path
+            try:
+                return self._styled(url, text, counted, keep_going, bearer=token)
+            except (ZeytunPilotUnavailable, urllib.error.URLError, http.client.HTTPException, OSError) as error:
+                # Audio already on the line cannot be asked again elsewhere; a caller who
+                # spoke over the reply needs no other path either.
+                if heard[0] or not keep_going():
+                    raise
+                self.own_off = True
+                self.own_note = str(error) if isinstance(error, ZeytunPilotUnavailable) else "tts_own_network"
         for index, (path, url) in enumerate(self.urls):
             last = index + 1 == len(self.urls)
             eu = "/locations/eu/" in url
@@ -424,30 +455,33 @@ class ZeytunGeminiTts:
                     raise
         raise ZeytunPilotUnavailable("tts_unavailable")
 
-    def _styled(self, url, text, on_pcm, keep_going, fast=False):
+    def _styled(self, url, text, on_pcm, keep_going, fast=False, bearer=None):
         try:
-            return self._stream(url, text, on_pcm, keep_going, self.style, fast)
+            return self._stream(url, text, on_pcm, keep_going, self.style, fast, bearer)
         except ZeytunPilotUnavailable as error:
             if not self.style or str(error) != "tts_http_400":
                 raise
             self.style = None
-        return self._stream(url, text, on_pcm, keep_going, None, fast)
+        return self._stream(url, text, on_pcm, keep_going, None, fast, bearer)
 
-    def _stream(self, url, text, on_pcm, keep_going, style, fast=False):
+    def _stream(self, url, text, on_pcm, keep_going, style, fast=False, bearer=None):
         part = {"text": text}
         if style:
             part["speechMetadata"] = {"style": style}
         body = {"contents": [{"role": "user", "parts": [part]}],
                 "generationConfig": {"responseModalities": ["AUDIO"],
                                      "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": self.voice}}}}}
+        headers = {"Content-Type": "application/json"}
+        if bearer:
+            headers["Authorization"] = "Bearer " + bearer
         req = urllib.request.Request(url, data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
-                                     headers={"Content-Type": "application/json"}, method="POST")
+                                     headers=headers, method="POST")
         # The audio this request returned, billed whether it ends in a return or a raise.
         returned = [0]
         try:
             return self._stream_counted(req, url, on_pcm, keep_going, fast, returned)
         finally:
-            self._bill(text, style, returned[0])
+            self._bill(text, style, returned[0], own=bool(bearer))
 
     def _stream_counted(self, req, url, on_pcm, keep_going, fast, returned):
         produced = 0
@@ -508,18 +542,27 @@ class ZeytunGeminiTts:
             raise ZeytunPilotUnavailable("tts_no_audio")
         return produced
 
-    def _bill(self, text, style, produced):
+    def _bill(self, text, style, produced, own=False):
         with self.billed_lock:
-            self.billed_counts["requests"] += 1
-            self.billed_counts["chars"] += len(text) + len(style or "")
-            self.billed_counts["audioBytes"] += produced
+            for counts in (self.billed_counts, self.billed_own) if own else (self.billed_counts,):
+                counts["requests"] += 1
+                counts["chars"] += len(text) + len(style or "")
+                counts["audioBytes"] += produced
 
     def billed(self):
         """This call's synthesis so far: requests, characters asked, seconds of audio returned."""
         with self.billed_lock:
             counts = dict(self.billed_counts)
-        return {"requests": counts["requests"], "chars": counts["chars"],
-                "audioSeconds": round(counts["audioBytes"] / 48000.0, 2)}
+            own = dict(self.billed_own)
+        billed = {"requests": counts["requests"], "chars": counts["chars"],
+                  "audioSeconds": round(counts["audioBytes"] / 48000.0, 2)}
+        # `own` — the part of it asked of the organization's own project. The CRM must already
+        # accept the field (voiceAgentLineUsageSchema is strict; it does since 2026-11-30), and a
+        # call that never had a token sends none, so an older CRM is sent what it always was.
+        if own["requests"]:
+            billed["own"] = {"requests": own["requests"], "chars": own["chars"],
+                             "audioSeconds": round(own["audioBytes"] / 48000.0, 2)}
+        return billed
 
 
 # The line's opening, voiced once per process: (voice, model, text) -> PCM
@@ -1287,7 +1330,8 @@ class ZeytunSpeechRelay:
                     heard[0] = True
                     if not turn["spoken"]:
                         self.log("tts_first_audio", ms=round((time.monotonic() - asked) * 1000),
-                                 path=getattr(self.tts, "path", None), eu=getattr(self.tts, "eu_note", None))
+                                 path=getattr(self.tts, "path", None), eu=getattr(self.tts, "eu_note", None),
+                                 own=getattr(self.tts, "own_note", None))
                 self._emit(content)
                 turn["spoken"] = True
 
@@ -1419,7 +1463,14 @@ ZEYTUN_AGENT_CAPABILITY = "tools-1"
 # the station's key. The CRM gives one only to a station that says so here — a core before
 # this compares the answer {"enabled": false} whole, and a field more would refuse the call.
 ZEYTUN_LIVE_TOKEN_CAPABILITY = "live-token-1"
-ZEYTUN_STATION_CAPS = ZEYTUN_AGENT_CAPABILITY + ", " + ZEYTUN_LIVE_TOKEN_CAPABILITY
+# Owner, 2026-11-30: «все расходы по звонку нужно на него поставить… каждый тенант отдельно».
+# An organization that entered its Google Cloud service-account file has the call's voice
+# synthesized in its own project. The file stays in the CRM: the session's answer carries an
+# hour's access token made from it and the project to ask (`speechToken`), and the voice is
+# asked of that project first, of the station's own account when that fails.
+ZEYTUN_SPEECH_TOKEN_CAPABILITY = "speech-token-1"
+ZEYTUN_STATION_CAPS = (ZEYTUN_AGENT_CAPABILITY + ", " + ZEYTUN_LIVE_TOKEN_CAPABILITY
+                       + ", " + ZEYTUN_SPEECH_TOKEN_CAPABILITY)
 
 
 def zeytun_post_json(url, token, body, timeout):
@@ -2142,6 +2193,25 @@ class ZeytunInboundBridge:
                 self.live = {"token": token, "refused": False}
         return {key: item for key, item in value.items() if key != "liveToken"}
 
+    def take_speech_token(self, value):
+        """A session answer without its `speechToken`; the token and its project are kept when
+        they are what they should be. The rest of the answer is read exactly as before."""
+        if not isinstance(value, dict) or "speechToken" not in value:
+            return value
+        speech = value["speechToken"]
+        if isinstance(speech, dict) and set(speech) == {"project", "token"}:
+            project, token = speech["project"], speech["token"]
+            if (isinstance(project, str) and ZeytunGeminiTts.VERTEX_PROJECT.match(project)
+                    and isinstance(token, str) and ZeytunGeminiTts.OWN_TOKEN.match(token)):
+                with self.lock:
+                    self.speech_own = (project, token)
+        return {key: item for key, item in value.items() if key != "speechToken"}
+
+    def speech_token(self):
+        """The organization's own project and the CRM's token for this call's voice; None —
+        the station's own account."""
+        return self.__dict__.get("speech_own")
+
     def live_token(self):
         """The CRM's token for this call's Live sessions; None — the station's own key."""
         live = self.__dict__.get("live")
@@ -2164,7 +2234,7 @@ class ZeytunInboundBridge:
 
     def open(self):
         try:
-            value = self.take_live_token(self.request({"action": "session", "callId": self.call_id}))
+            value = self.take_speech_token(self.take_live_token(self.request({"action": "session", "callId": self.call_id})))
             if value == {"enabled": False}:
                 return None
             if value == {"enabled": False, "status": "awaiting_answered"}:
@@ -2172,7 +2242,7 @@ class ZeytunInboundBridge:
                     raise ValueError()
                 # Exactly one new authorization after the lifecycle ACK. A
                 # closed/revoked/still-unanswered call stops; no AAC fallback.
-                value = self.take_live_token(self.request({"action": "session", "callId": self.call_id}))
+                value = self.take_speech_token(self.take_live_token(self.request({"action": "session", "callId": self.call_id})))
             if (not isinstance(value, dict) or value.get("enabled") is not True
                     or value.get("variant") not in ("pharmacy_inbound_preview", self.AGENT_VARIANT)):
                 raise ValueError()
@@ -2443,7 +2513,7 @@ class ZeytunInboundBridge:
             return None
         if self.relay is None:
             engine = tts or ZeytunGeminiTts(key, self.tts_model, self.tts_voice, style=self.tts_style,
-                                            vertex=self.tts_vertex())
+                                            vertex=self.tts_vertex(), own=self.speech_token())
             self.relay = ZeytunSpeechRelay(engine, inject, speakable, alive, room=room, log=log,
                                            progress=progress, recovering=recovering, ask=ask, quiet=quiet,
                                            playing=playing)
@@ -2966,7 +3036,7 @@ class ZeytunInboundBridge:
             if isinstance(model, str) and self.USAGE_MODEL.match(model):
                 speech["model"] = model
             usage["tts"] = speech
-        # Whose key the conversation ran on; the speech is the station's either way.
+        # Whose key the conversation ran on; whose project voiced it is in the speech's own count.
         usage.update(self.auth_usage() or {})
         return usage or None
 

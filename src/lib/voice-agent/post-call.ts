@@ -42,6 +42,12 @@ const stationModel = z.string().regex(/^[a-z0-9][a-z0-9.-]{0,63}$/)
  * leg that began on the token and fell back to the station's key says nothing,
  * and is journaled as the platform's. Sent for any call, also one with no
  * counters of its own.
+ *
+ * `tts.own` (2026-11-30): the part of the leg's synthesis the station asked
+ * of the organization's own Google Cloud project, with the token the CRM gave
+ * it (src/lib/voice-agent/station-speech-token.ts). It is a part of the
+ * totals beside it, not an addition. Accepted here before any core sends it,
+ * for the same reason as the fields above.
  */
 export const voiceAgentLineUsageSchema = z.object({
   auth: z.literal("token").optional(),
@@ -60,6 +66,11 @@ export const voiceAgentLineUsageSchema = z.object({
     requests: z.number().int().min(0).max(100_000),
     chars: z.number().int().min(0).max(10_000_000),
     audioSeconds: z.number().min(0).max(14_400),
+    own: z.object({
+      requests: z.number().int().min(0).max(100_000),
+      chars: z.number().int().min(0).max(10_000_000),
+      audioSeconds: z.number().min(0).max(14_400),
+    }).strict().optional(),
   }).strict().optional(),
 }).strict()
 
