@@ -79,23 +79,39 @@ describe("LeadDrive's own agent profile", () => {
     for (const text of instagramSays) expect(text, text.slice(0, 120)).toMatch(/Meta|yoxlama|təsdiq|asılıdır/i)
   })
 
-  it("does not promise a signature the product cannot make: DocuSign sends nothing, SİMA and ASAN İmza are not integrated", async () => {
+  it("names the signatures the owner stands behind — SİMA and the link signature — and never DocuSign or ASAN İmza", async () => {
     // What the product does today, asked of the product itself: the DocuSign
     // provider refuses to send. The day it stops refusing, this test goes red
     // and the profile is rewritten from what then works — not before.
     const { DocuSignProvider } = await import("@/lib/esign/providers")
     await expect(new DocuSignProvider().send({ id: "e1", subject: "s" }, [], {})).rejects.toThrow(/DocuSign/)
 
-    const named = /DocuSign|SİMA|ASAN İmza/
-    const refusal = /mümkün deyil|deməyin|yoxdur/
-    const sentences = everything.flatMap((text) => text.split(/(?<=[.!?])\s+|\n/)).filter((sentence) => named.test(sentence))
+    const sentences = everything.flatMap((text) => text.split(/(?<=[.!?])\s+|\n/))
+    const denied = sentences.filter((sentence) => /DocuSign|ASAN İmza/.test(sentence))
     // The prompt forbids the claim, the knowledge base and the article deny it.
-    expect(sentences.length).toBeGreaterThanOrEqual(3)
-    for (const sentence of sentences) expect(sentence, sentence).toMatch(refusal)
-    expect(P.systemPrompt).toMatch(/DocuSign, SİMA və ya ASAN İmza ilə imzalandığını deməyin/)
-    // The built-in link signature works, and the agent may say so.
-    expect(P.knowledgeBase).toMatch(/linklə elektron imza/)
-    expect(P.articles.find((article) => article.title === "Müqavilələr")?.body).toMatch(/sadə elektron imza/)
+    expect(denied.length).toBeGreaterThanOrEqual(3)
+    for (const sentence of denied) expect(sentence, sentence).toMatch(/mümkün deyil|deməyin|yoxdur/)
+    expect(P.systemPrompt).toMatch(/DocuSign və ya ASAN İmza ilə imzalandığını deməyin/)
+
+    // SİMA is the owner's word, not the code's: there is no SİMA provider to
+    // ask. 2026-11-30, on «replace "no" with "soon"?» — «без скоро, я уже
+    // контракт подписал, будет интеграция на днях, так что добавляй». The
+    // site's /live presentation has said the same since 2026-11-27. So the
+    // agent says it wherever a prospect's answer is drawn from — the prompt,
+    // the knowledge base, the article — as something that signs a contract,
+    // not as «soon» and not as «not possible». Turning this back into a denial
+    // is the owner's decision, not a cleanup.
+    const contracts = P.articles.find((article) => article.title === "Müqavilələr")?.body ?? ""
+    for (const text of [P.systemPrompt, P.knowledgeBase, contracts]) expect(text, text.slice(0, 80)).toMatch(/SİMA/)
+    const sima = sentences.filter((sentence) => /SİMA/.test(sentence) && !/DocuSign|ASAN İmza/.test(sentence))
+    expect(sima.length).toBeGreaterThanOrEqual(2)
+    for (const sentence of sima) expect(sentence, sentence).not.toMatch(/mümkün deyil|deməyin|yoxdur|tezliklə|hazırda/i)
+    expect(P.systemPrompt).toMatch(/SİMA elektron imzası ilə və ya şəxsi link vasitəsilə sadə elektron imza ilə imzalanır/)
+    expect(P.knowledgeBase).toMatch(/SİMA və linklə elektron imza; DocuSign yoxdur/)
+    // What the presentation says, in its words: both kinds of SİMA signature.
+    expect(contracts).toMatch(/SİMA elektron imzası ilə: vətəndaş imzası və şirkət \(hüquqi şəxs\) imzası var, VÖEN sertifikatla yoxlanılır/)
+    // The link signature stays, and the agent says which kind it is.
+    expect(contracts).toMatch(/sadə elektron imza/)
   })
 
   it("speaks to the prospect with «Siz» and as an AI, never as a person", () => {
