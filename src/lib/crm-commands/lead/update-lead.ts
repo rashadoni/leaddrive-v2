@@ -265,10 +265,14 @@ export async function updateLeadCommand(
     }).catch(() => {})
   }
   if (execution?.transaction) {
+    // The score is a write to this same lead and moves its `updatedAt`. The
+    // adapter's answer waits for it, as the REST arm below always has:
+    // otherwise the next change is prepared against a version the late score
+    // is about to replace, and is refused as stale.
     dispatchOrDeferCommandEffects(execution, async () => {
       await scoreLeadNow(orgId, leadId)
       dispatchEffects()
-    })
+    }, { answerWaits: true })
   } else {
     await scoreLeadNow(orgId, leadId)
     dispatchEffects()

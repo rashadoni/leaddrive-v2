@@ -123,6 +123,40 @@ describe("a lead update inside a transaction", () => {
     expect(effects.executeWorkflows).toHaveBeenCalled()
     expect(effects.fireWebhooks).toHaveBeenCalled()
   })
+
+  // 2026-11-30, PR checks run 46326448294. The score is a write to the lead
+  // itself and moves its `updatedAt` — the version the next change is checked
+  // against. The voice executor used to answer while that write was still on
+  // its way, so «сделай из него сделку» right after «он квалифицирован» was
+  // prepared against a version the late score then replaced, and the press on
+  // its receipt answered 409 «запись изменилась». The REST arm awaits the
+  // score before it responds; the flush gives the adapter the same moment.
+  it("holds the adapter's answer until the lead's score is written — and for nothing else", async () => {
+    let finishScoring!: () => void
+    effects.scoreLeadNow.mockImplementationOnce(() => new Promise<number>((resolve) => {
+      finishScoring = () => resolve(50)
+    }))
+    // A workflow that never ends: the answer must not wait for the outside world.
+    effects.executeWorkflows.mockImplementationOnce(() => new Promise<void>(() => {}))
+    const postCommitEffects: CrmCommandPostCommitEffect[] = []
+    await updateLeadCommand(actor, "lead-1", {
+      status: "qualified",
+      expectedUpdatedAt: VERSION.toISOString(),
+    }, { transaction: transaction(), postCommitEffects })
+
+    let answered = false
+    const flush = dispatchCollectedCommandEffects(postCommitEffects).then(() => { answered = true })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(effects.scoreLeadNow).toHaveBeenCalledTimes(1)
+    expect(answered, "the adapter answered while the lead's score was still being written").toBe(false)
+
+    finishScoring()
+    await flush
+
+    expect(effects.executeWorkflows).toHaveBeenCalled()
+    expect(effects.fireWebhooks).toHaveBeenCalled()
+  })
 })
 
 describe("the same update outside a transaction", () => {

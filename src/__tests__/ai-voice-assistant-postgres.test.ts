@@ -157,6 +157,24 @@ vi.mock("@/lib/whatsapp", async (importOriginal) => ({
   }),
 }))
 
+// Оценка лида настоящая: она читает и пишет ту же базу. Подменяется только то,
+// сколько она ДЛИТСЯ, и только в одном сценарии — том, что проверяет, что
+// квитанция не отвечает «записано» раньше, чем оценка дописала лид. В
+// остальных сценариях задержки нет.
+const leadScoring = vi.hoisted(() => ({ delayMs: 0 }))
+vi.mock("@/lib/ai/lead-scoring", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/ai/lead-scoring")>()
+  return {
+    ...actual,
+    scoreLeadNow: async (orgId: string, leadId: string) => {
+      if (leadScoring.delayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, leadScoring.delayMs))
+      }
+      return actual.scoreLeadNow(orgId, leadId)
+    },
+  }
+})
+
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 
@@ -900,6 +918,75 @@ pgDescribe("the voice assistant without a microphone, on a real Postgres", () =>
       expect(again.body.code).toBe("TARGET_ALREADY_CONVERTED")
       expect(await bypass(() => prisma.deal.count({ where: { organizationId: ORG, contactId: contact.id } })))
         .toBe(1)
+    })
+
+    /**
+     * Сценарий выше один раз упал в CI: нажатие на «сделай из него сделку»
+     * ответило 409 вместо 200 (прогон PR checks 46326448294, 2026-11-30),
+     * и перезапуск прошёл. Причина была не в тесте.
+     *
+     * После записи лида команда ещё пересчитывает его оценку — отдельной
+     * записью в ту же строку, которая сдвигает `updatedAt`. Квитанция отвечала
+     * «записано», не дожидаясь её. Следующая квитанция по тому же лиду
+     * считалась от версии, которую опоздавшая оценка тут же меняла, и нажатие
+     * слышало «запись изменилась» (STALE_TARGET), хотя лид никто не трогал.
+     * Обычно оценка успевала раньше следующей фразы; на занятом раннере — нет.
+     *
+     * Здесь оценка замедлена нарочно, чтобы исход не зависел от того, кто
+     * успел: квитанция обязана ответить ПОСЛЕ оценки, и тогда лид в покое.
+     */
+    it("квитанция отвечает, когда лид в покое: оценка уже записана, и следующая квитанция проходит", async () => {
+      const lead = () => bypass(() => prisma.lead.findFirstOrThrow({
+        where: { organizationId: ORG, contactName: "Fidan Həsənova" },
+      }))
+      leadScoring.delayMs = 200
+      try {
+        // Исполнитель назван: автоназначение — отдельная запись в лид, и к
+        // этой проверке оно отношения не имеет.
+        const created = await propose("propose_create_lead", {
+          contactName: "Fidan Həsənova",
+          phone: "+994552223344",
+          assigneeName: "Rəşad",
+        })
+        expect(created.status).toBe(201)
+        expect(await pressCreate(created.body.data!)).toMatchObject({ step: "commit", status: 200 })
+        const atCreateAnswer = await lead()
+        expect(
+          atCreateAnswer.lastScoredAt,
+          "квитанция ответила «создано» раньше, чем лид получил оценку",
+        ).not.toBeNull()
+
+        // «Она квалифицирована» — сразу, без паузы.
+        const qualified = await propose("propose_update_lead", {
+          leadName: "Fidan",
+          status: "qualified",
+          estimatedValue: 5000,
+        })
+        expect(qualified.status).toBe(201)
+        expect(await pressCreate(qualified.body.data!)).toMatchObject({ step: "commit", status: 200 })
+        const atUpdateAnswer = await lead()
+        expect(atUpdateAnswer.status).toBe("qualified")
+        expect(
+          atUpdateAnswer.lastScoredAt!.getTime(),
+          "квитанция ответила «записано» раньше, чем оценка пересчитана",
+        ).toBeGreaterThan(atCreateAnswer.lastScoredAt!.getTime())
+
+        // «Сделай из неё сделку» — квитанция считается от версии лида на
+        // этот момент.
+        const converted = await propose("propose_convert_lead_to_deal", { leadName: "Fidan" })
+        expect(converted.status).toBe(201)
+        // Дольше, чем длится оценка: всё, что команда ещё могла дописать в
+        // лид после своего ответа, дописалось бы сейчас.
+        await new Promise((resolve) => setTimeout(resolve, leadScoring.delayMs * 2))
+        expect(
+          (await lead()).updatedAt.getTime(),
+          "лид изменился после ответа квитанции, хотя его никто не трогал",
+        ).toBe(atUpdateAnswer.updatedAt.getTime())
+        expect(await pressCreate(converted.body.data!)).toMatchObject({ step: "commit", status: 200 })
+        expect((await lead()).status).toBe("converted")
+      } finally {
+        leadScoring.delayMs = 0
+      }
     })
   })
 
