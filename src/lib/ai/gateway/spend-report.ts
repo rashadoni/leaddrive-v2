@@ -100,20 +100,26 @@ const money = (value: number) => Math.round(value * 1e6) / 1e6
 
 export async function aiSpendReport(
   orgId: string,
-  options: { granularity: SpendGranularity; range: SpendRange; timeZone?: string },
+  options: { granularity: SpendGranularity; range: SpendRange; timeZone?: string
+    /** The instant the report is made at: the database's clock unless a test names one (the edge of a month). */
+    at?: Date },
 ): Promise<SpendReport> {
   const { granularity, range } = options
   if (!RANGES_FOR[granularity].includes(range)) throw new Error(`aiSpendReport: ${granularity} over ${range} is not offered`)
   const tz = spendTimeZone(options.timeZone)
   const lookback = LOOKBACK[range]
+  const at = options.at ? Prisma.sql`${options.at.toISOString()}::timestamptz` : Prisma.sql`now()`
 
   return runWithTenant(orgId, async () => {
-    // The window: from the start of the period that holds (now − lookback),
-    // in the viewer's zone, to now.
+    // The window: from the start of the period that holds (now − lookback) to now, all of it in the viewer's
+    // zone. The lookback is taken off the viewer's wall clock, not the server's: on 2026-11-30 at 20:02 UTC it
+    // was already 1 December in Baku, eleven months were counted back from November, the window ended in
+    // December, and «12 months» had thirteen bars for the first four hours of the month (and the deploy's own
+    // gate, run in that window, stopped every release until UTC caught up).
     const [bounds] = await prisma.$queryRaw<{ start: Date; first_day: string; last_day: string }[]>(Prisma.sql`
-      SELECT (date_trunc(${granularity}, (now() - ${lookback}::interval) AT TIME ZONE ${tz}) AT TIME ZONE ${tz}) AS start,
-             to_char(date_trunc(${granularity}, (now() - ${lookback}::interval) AT TIME ZONE ${tz}), 'YYYY-MM-DD') AS first_day,
-             to_char(now() AT TIME ZONE ${tz}, 'YYYY-MM-DD') AS last_day
+      SELECT (date_trunc(${granularity}, (${at} AT TIME ZONE ${tz}) - ${lookback}::interval) AT TIME ZONE ${tz}) AS start,
+             to_char(date_trunc(${granularity}, (${at} AT TIME ZONE ${tz}) - ${lookback}::interval), 'YYYY-MM-DD') AS first_day,
+             to_char(${at} AT TIME ZONE ${tz}, 'YYYY-MM-DD') AS last_day
     `)
     const start = new Date(bounds.start)
 
@@ -122,7 +128,7 @@ export async function aiSpendReport(
         WITH periods AS (
           SELECT generate_series(
             date_trunc(${granularity}, ${start.toISOString()}::timestamptz AT TIME ZONE ${tz}),
-            date_trunc(${granularity}, now() AT TIME ZONE ${tz}),
+            date_trunc(${granularity}, ${at} AT TIME ZONE ${tz}),
             ('1 ' || ${granularity})::interval
           ) AS period
         ), used AS (

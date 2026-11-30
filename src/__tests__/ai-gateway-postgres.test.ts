@@ -327,6 +327,27 @@ function schemaWithoutEmbeddings(): string {
     for (const p of months.periods) expect(p.period.endsWith("-01")).toBe(true)
     expect(months.totals.costUsd).toBeCloseTo(9.1, 9)
 
+    // The window is counted on the viewer's wall clock, not the server's. The deploy of 2026-11-30 ran this very
+    // test at 20:02 UTC: it was already 1 December in Baku, the eleven months were counted back from November,
+    // and «12 months» came out as thirteen. So the edges are named, not waited for.
+    for (const [at, first, last] of [
+      ["2026-11-30T20:02:00Z", "2026-01-01", "2026-12-01"], // 00:02 on 1 December in Baku, still November in UTC
+      ["2026-11-30T19:58:00Z", "2025-12-01", "2026-11-01"], // 23:58 on 30 November in Baku
+      ["2026-03-31T21:30:00Z", "2025-05-01", "2026-04-01"], // 01:30 on 1 April in Baku, still March in UTC
+      ["2026-07-15T08:00:00Z", "2025-08-01", "2026-07-01"], // an ordinary day
+    ] as const) {
+      const edge = await gateway.aiSpendReport(ORG, { granularity: "month", range: "12m", timeZone: "Asia/Baku", at: new Date(at) })
+      expect(edge.periods, at).toHaveLength(12)
+      expect([edge.periods[0].period, edge.periods.at(-1)!.period, edge.firstDay], at).toEqual([first, last, first])
+    }
+    // A viewer west of the server, at the other edge: 1 March in UTC, still February in New York.
+    const west = await gateway.aiSpendReport(ORG, { granularity: "month", range: "12m", timeZone: "America/New_York", at: new Date("2026-03-01T02:00:00Z") })
+    expect([west.periods.length, west.periods[0].period, west.periods.at(-1)!.period]).toEqual([12, "2025-03-01", "2026-02-01"])
+    // Days: seven of them, ending on the viewer's today.
+    const week = await gateway.aiSpendReport(ORG, { granularity: "day", range: "7d", timeZone: "Asia/Baku", at: new Date("2026-11-30T20:02:00Z") })
+    expect(week.periods.map((p) => p.period)).toEqual(["2026-11-25", "2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30", "2026-12-01"])
+    expect(week.lastDay).toBe("2026-12-01")
+
     // A zone the runtime does not know reads as UTC rather than failing.
     expect((await gateway.aiSpendReport(ORG, { granularity: "day", range: "7d", timeZone: "Mars/Olympus" })).timeZone).toBe("UTC")
   })
