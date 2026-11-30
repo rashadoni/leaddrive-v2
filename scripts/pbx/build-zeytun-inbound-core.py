@@ -430,8 +430,12 @@ def build(source, bridge):
             "                        self.pharmacy_farewell_spoke += CALL_DEADLINE_POLL_SECONDS\n")
     replace("        own_closing = self._closing_in_locked(text)\n",
             "        own_closing = self._closing_in_locked(text) and item_seq > self.pharmacy_closing_reopened_seq\n")
+    # Owner, 2026-11-30 («Да, 2 секунды»): 0.8 s after a closing nobody answered left a person no time to
+    # begin a phrase — on his trial call the product he meant to add after the goodbye was never heard, and the
+    # reopening of a closed call (_pharmacy_reopen_after_closing) could only catch speech over the closing itself.
+    # Two seconds: time to begin; the call that was simply over hangs up a second and a bit later than before.
     replace("                elif now - farewell_done_at >= CALL_FAREWELL_HANGUP_DELAY_SECONDS:\n",
-            "                elif now - farewell_done_at >= (0.8 if self.pharmacy_preview else CALL_FAREWELL_HANGUP_DELAY_SECONDS):\n")
+            "                elif now - farewell_done_at >= (2.0 if self.pharmacy_preview else CALL_FAREWELL_HANGUP_DELAY_SECONDS):\n")
     # Owner's call 2026-11-03 (85cb2f29): the speech gate (Silero) scored the
     # caller's loud words 0.0-0.02 while the agent was silent and dropped them:
     # "Mezim forte on min, on qutu" reached the model as "qutu", and the last
