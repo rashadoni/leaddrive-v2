@@ -215,18 +215,66 @@ export function salesFromSettlements(table: ValueTable): SaleRef[] {
   return [...sales.values()].sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number))
 }
 
-/** The product GUIDs one sale held (quantity above zero); null when 1C did not return that sale. */
-export function productsOfSale(table: ValueTable, number: string): string[] | null {
+/**
+ * What a sale line's «ХарактеристикаНоменклатуры» holds, read as the expiry date of the series it shipped
+ * (owner 2026-11-30: «проверь, 1С API должен выдавать срок годности… клиент хочет, чтоб ИИ говорил срок»; «Да,
+ * сохраняй»). The stock export has no such date; the sales have this column, and in the sample of 2026-11-11 it
+ * was a date. Whether it always is one is what the counts answer: "empty" — 1C gave nothing (or its empty date),
+ * "other" — something that is not a date. A date is YYYY-MM-DD; «10.2029» is the last day of that month.
+ */
+export function seriesExpiry(cell: Cell | undefined): string {
+  if (cell === null || cell === undefined) return "empty"
+  if (typeof cell !== "string") return "other"
+  const raw = cell.trim()
+  if (!raw) return "empty"
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:T[\d:.]{5,12}(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec(raw)
+  const dotted = iso ? null : /^(\d{2})\.(\d{2})\.(\d{4})(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?$/.exec(raw)
+  const monthly = iso || dotted ? null : /^(\d{2})[./-](\d{4})$/.exec(raw)
+  const year = Number(iso?.[1] ?? dotted?.[3] ?? monthly?.[2]), month = Number(iso?.[2] ?? dotted?.[2] ?? monthly?.[1])
+  if (!iso && !dotted && !monthly) return "other"
+  // 1C's empty date.
+  if (year === 1) return "empty"
+  if (year < 2000 || year > 2100 || month < 1 || month > 12) return "other"
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  const day = monthly ? last : Number(iso?.[3] ?? dotted?.[1])
+  if (day < 1 || day > last) return "other"
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`
+}
+const DAY = /^\d{4}-\d\d-\d\d$/
+
+export type SeriesSeen = { dated: number; empty: number; other: number }
+export type SaleLines = {
+  /** The product GUIDs the sale held (quantity above zero). */
+  products: string[]
+  /** Per product, the earliest expiry date among the sale's lines of it. */
+  shipped: Map<string, string>
+  /** The sale's lines by what their characteristic held. */
+  seen: SeriesSeen
+}
+
+/** One sale's lines; null when 1C did not return that sale. */
+export function saleLines(table: ValueTable, number: string): SaleLines | null {
   const doc = tableRows(table).find(row => row["НомерДокумента"] === number)
   const goods = doc?.["ТаблицаТоваров"]
   if (!doc || !goods || typeof goods !== "object") return null
-  const ids = new Set<string>()
+  const ids = new Set<string>(), shipped = new Map<string, string>(), seen: SeriesSeen = { dated: 0, empty: 0, other: 0 }
   for (const line of tableRows(goods)) {
     const id = typeof line["ГуидНоменклатуры"] === "string" ? line["ГуидНоменклатуры"].trim().toLowerCase() : ""
     const quantity = typeof line["Количество"] === "string" ? Number(line["Количество"]) : NaN
-    if (GUID.test(id) && id !== EMPTY_GUID && quantity > 0) ids.add(id)
+    if (!GUID.test(id) || id === EMPTY_GUID || !(quantity > 0)) continue
+    ids.add(id)
+    const expiry = seriesExpiry(line["ХарактеристикаНоменклатуры"])
+    if (!DAY.test(expiry)) { seen[expiry === "empty" ? "empty" : "other"]++; continue }
+    seen.dated++
+    const known = shipped.get(id)
+    if (!known || expiry < known) shipped.set(id, expiry)
   }
-  return [...ids]
+  return { products: [...ids], shipped, seen }
+}
+
+/** The product GUIDs one sale held (quantity above zero); null when 1C did not return that sale. */
+export function productsOfSale(table: ValueTable, number: string): string[] | null {
+  return saleLines(table, number)?.products ?? null
 }
 
 // ---- Requests ----
@@ -264,10 +312,15 @@ export function readSettlements(config: ZeytunSalesConfig, pharmacyGuid: string,
     ["CodeSales", ""], ["TypeOperation", "Взаиморасчеты"]], download).then(salesFromSettlements)
 }
 
-export function readSale(config: ZeytunSalesConfig, pharmacyGuid: string, number: string, download: SalesFetch = postOutboundResource) {
+/** One sale: its products and the expiry dates of the series it shipped. The same single request readSale makes. */
+export function readSaleLines(config: ZeytunSalesConfig, pharmacyGuid: string, number: string, download: SalesFetch = postOutboundResource) {
   if (!GUID.test(pharmacyGuid) || !DOC_NUMBER.test(number)) throw new ZeytunSalesReadError("invalid_configuration")
   return askSales(config, [["NodeCode", ""], ["GuidClient", pharmacyGuid], ["Date", "0001-01-01T00:00:00"],
-    ["CodeSales", number], ["TypeOperation", "Реализация"]], download).then(table => productsOfSale(table, number))
+    ["CodeSales", number], ["TypeOperation", "Реализация"]], download).then(table => saleLines(table, number))
+}
+
+export function readSale(config: ZeytunSalesConfig, pharmacyGuid: string, number: string, download: SalesFetch = postOutboundResource) {
+  return readSaleLines(config, pharmacyGuid, number, download).then(lines => lines?.products ?? null)
 }
 
 // ---- Storage: one private file per pharmacy ----
@@ -285,6 +338,21 @@ export type PharmacySales = Map<string, { date: string; products: string[] }>
 
 const indexSchema = z.record(z.string().regex(GUID), z.strictObject({ at: z.number().int().nonnegative(), complete: z.boolean() }))
 type HistoryIndex = z.infer<typeof indexSchema>
+
+/**
+ * What the read sales shipped, across every pharmacy: per product the expiry date of the series its latest read
+ * sale held (e) and that sale's day (s), and how many lines carried a date, nothing, or something else. No
+ * pharmacy, no price, no quantity. It is the batch last shipped, not the stock: nothing tells a caller this date
+ * until the owner decides how it may be said.
+ */
+const shippedSchema = z.strictObject({
+  format: z.literal(1),
+  products: z.record(z.string().regex(GUID), z.strictObject({ e: z.string().regex(DAY), s: z.string().regex(DAY) })),
+  seen: z.strictObject({ dated: z.number().int().nonnegative(), empty: z.number().int().nonnegative(), other: z.number().int().nonnegative() }),
+})
+export type ShippedExpiry = { products: Map<string, { expiry: string; soldAt: string }>; seen: SeriesSeen }
+const SHIPPED_FILE = "shipped-expiry.json"
+const SHIPPED_MAX_PRODUCTS = 30_000
 
 export class SalesHistoryStore {
   readonly root: string
@@ -331,6 +399,35 @@ export class SalesHistoryStore {
   }
 
   saveIndex(index: HistoryIndex): Promise<void> { return this.write("index.json", JSON.stringify(index)) }
+
+  /** The expiry dates the read sales shipped; empty until a sale with one was read. */
+  async loadShipped(): Promise<ShippedExpiry> {
+    try {
+      const stored = shippedSchema.parse(await readPrivate(join(this.root, SHIPPED_FILE), MAX_FILE_BYTES))
+      return { products: new Map(Object.entries(stored.products).map(([id, entry]) => [id, { expiry: entry.e, soldAt: entry.s }])), seen: stored.seen }
+    } catch { return { products: new Map(), seen: { dated: 0, empty: 0, other: 0 } } }
+  }
+
+  /**
+   * Adds one pharmacy's newly read sales. A product keeps the date of its latest sale; two sales of one day,
+   * the earlier expiry (the batch that leaves first).
+   */
+  async addShipped(sales: Array<{ soldAt: string; lines: SaleLines }>): Promise<void> {
+    if (!sales.some(sale => sale.lines.seen.dated + sale.lines.seen.empty + sale.lines.seen.other > 0)) return
+    const stored = await this.loadShipped()
+    for (const sale of sales) {
+      for (const key of ["dated", "empty", "other"] as const) stored.seen[key] += sale.lines.seen[key]
+      for (const [id, expiry] of sale.lines.shipped) {
+        const known = stored.products.get(id)
+        if (!known ? stored.products.size < SHIPPED_MAX_PRODUCTS
+          : sale.soldAt > known.soldAt || (sale.soldAt === known.soldAt && expiry < known.expiry)) {
+          stored.products.set(id, { expiry, soldAt: sale.soldAt })
+        }
+      }
+    }
+    await this.write(SHIPPED_FILE, JSON.stringify({ format: 1,
+      products: Object.fromEntries([...stored.products].map(([id, entry]) => [id, { e: entry.expiry, s: entry.soldAt }])), seen: stored.seen }))
+  }
 
   private async write(name: string, body: string): Promise<void> {
     await mkdir(dirname(join(this.root, name)), { recursive: true, mode: 0o700 })
@@ -462,6 +559,8 @@ export type SalesHistoryRun = {
   outcome: "not_configured" | "outside_hours" | "paused" | "busy" | "done" | "stopped" | "failed"
   error?: ZeytunSalesReadError["code"] | "slow"
   pharmacies?: number; sales?: number; due?: number; failures?: number; until?: string
+  /** The lines of the sales this run read, by what their characteristic held: a date, nothing, something else. */
+  shipped?: SeriesSeen
 }
 
 let running = false
@@ -519,11 +618,13 @@ export async function refreshZeytunSalesHistory(input: {
         .sort((a, b) => (index[a]?.at ?? 0) - (index[b]?.at ?? 0)),
     ])]
     let pharmacies = 0, sales = 0, failures = 0
+    const shipped: SeriesSeen = { dated: 0, empty: 0, other: 0 }
     for (const guid of queue) {
       if (!going()) break
       try {
         const read = await refreshPharmacy(config, store, guid, started, going, paced)
         sales += read.fetched
+        for (const key of ["dated", "empty", "other"] as const) shipped[key] += read.seen[key]
         index[guid] = { at: started, complete: read.complete }
         pharmacies++
       } catch (error) {
@@ -532,7 +633,7 @@ export async function refreshZeytunSalesHistory(input: {
         if (error instanceof ZeytunSalesReadError && error.code !== "invalid_response") {
           await store.saveIndex(index)
           await standDown()
-          return { outcome: "failed", error: error.code, pharmacies, sales, due: queue.length, failures }
+          return { outcome: "failed", error: error.code, pharmacies, sales, due: queue.length, failures, shipped }
         }
         index[guid] = { at: started, complete: true }
       }
@@ -540,29 +641,38 @@ export async function refreshZeytunSalesHistory(input: {
     await store.saveIndex(index)
     if (slow) {
       await standDown()
-      return { outcome: "stopped", error: "slow", pharmacies, sales, due: queue.length, failures }
+      return { outcome: "stopped", error: "slow", pharmacies, sales, due: queue.length, failures, shipped }
     }
-    return { outcome: "done", pharmacies, sales, due: queue.length, failures }
+    return { outcome: "done", pharmacies, sales, due: queue.length, failures, shipped }
   } finally { running = false }
 }
 
 async function refreshPharmacy(config: ZeytunSalesConfig, store: SalesHistoryStore, guid: string, now: number,
-  inBudget: () => boolean, download?: SalesFetch): Promise<{ fetched: number; complete: boolean }> {
+  inBudget: () => boolean, download?: SalesFetch): Promise<{ fetched: number; complete: boolean; seen: SeriesSeen }> {
   const since = new Date(now - HISTORY_DAYS * DAY_MS).toISOString().slice(0, 10)
   const listed = (await readSettlements(config, guid, download)).filter(sale => sale.date >= since).slice(0, MAX_DOCS)
   const known = await store.load(guid) ?? new Map()
   // 1C's list is the truth: a sale no longer in it (unposted, deleted) goes.
   const kept: PharmacySales = new Map(listed.filter(sale => known.has(sale.number)).map(sale => [sale.number, { ...known.get(sale.number)!, date: sale.date }]))
   let fetched = 0, complete = true
-  for (const sale of listed) {
-    if (kept.has(sale.number)) continue
-    if (!inBudget()) { complete = false; break }
-    const products = await readSale(config, guid, sale.number, download)
-    fetched++
-    if (products) kept.set(sale.number, { date: sale.date, products })
+  const read: Array<{ soldAt: string; lines: SaleLines }> = [], seen: SeriesSeen = { dated: 0, empty: 0, other: 0 }
+  try {
+    for (const sale of listed) {
+      if (kept.has(sale.number)) continue
+      if (!inBudget()) { complete = false; break }
+      const lines = await readSaleLines(config, guid, sale.number, download)
+      fetched++
+      if (!lines) continue
+      kept.set(sale.number, { date: sale.date, products: lines.products })
+      read.push({ soldAt: sale.date, lines })
+      for (const key of ["dated", "empty", "other"] as const) seen[key] += lines.seen[key]
+    }
+  } finally {
+    // What was read is kept even when a later request fails: its sales are not asked of 1C again.
+    if (read.length) await store.addShipped(read).catch(() => undefined)
   }
   await store.save(guid, kept)
-  return { fetched, complete }
+  return { fetched, complete, seen }
 }
 
 /** The 1C pharmacies of the line's recent trusted calls, the latest first. */

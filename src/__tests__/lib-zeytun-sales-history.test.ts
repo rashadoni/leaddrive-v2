@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   bakuNight, HISTORY_DAYS, nextNightStart, REQUEST_GAP_MS, salesReadOpen,
   decodeSalesSoap, parseValueTable, productsOfSale, rankSalesProducts, refreshZeytunSalesHistory, salesFromSettlements,
+  saleLines, seriesExpiry,
   popularSalesProducts, salesHistorySource, SalesHistoryStore, ZEYTUN_SALES_CONNECTION_FILE, type SalesFetch,
 } from "@/lib/voice-agent/pharmacy/zeytun-sales-history"
 
@@ -39,6 +40,14 @@ const sale = (number: string, goods: Array<[string, string]>) => table(
         + '<Value xmlns:d5p1="http://v8.1c.ru/8.1/data/enterprise/current-config" xsi:type="d5p1:EnumRef.УсловияСкидкиНаценки"/>'
         + '<Value xsi:nil="true"/>' + value("2029-10-01T00:00:00", "xs:dateTime")), true)
     + value("Реализация")])
+/** A sale whose lines carry what the test says in «ХарактеристикаНоменклатуры»: a date, another value, or nothing (null). */
+const saleOfSeries = (number: string, goods: Array<[string, string, string | null]>) => table(
+  ["ГУИДДОКУМЕНТА", "Комментарий", "НомерДокумента", "ТаблицаТоваров", "Тип"],
+  [value("4a00314c-dd95-11f1-9aa2-000c293cab90") + value(" ") + value(number) +
+    table(["ГуидНоменклатуры", "Количество", "Цена", "ХарактеристикаНоменклатуры"],
+      goods.map(([id, quantity, series]) => value(id) + value(quantity, "xs:decimal") + value("7.52", "xs:decimal")
+        + (series === null ? '<Value xsi:nil="true"/>' : value(series, /^\d{4}-\d\d-\d\dT/.test(series) ? "xs:dateTime" : "xs:string"))), true)
+    + value("Реализация")])
 const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 const soap = (inner: string) => Buffer.from('<?xml version="1.0" encoding="UTF-8"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>'
   + '<m:SalesResponse xmlns:m="GetSales"><m:return xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
@@ -54,6 +63,35 @@ describe("Get_Sales answers", () => {
     const parsed = parseValueTable(decodeSalesSoap(soap(sale("ZN000000002", [[A, "2"], [B, "0"], [C.toUpperCase(), "1"]]))))
     expect(productsOfSale(parsed, "ZN000000002")).toEqual([A, C])
     expect(productsOfSale(parsed, "ZN000000003")).toBeNull()
+  })
+
+  // Owner 2026-11-30: «проверь, 1С API должен выдавать срок годности… клиент хочет, чтоб ИИ говорил срок»; «Да,
+  // сохраняй». The stock export has no date; a sale's lines carry one in «ХарактеристикаНоменклатуры».
+  it("reads the expiry date of the series a sale shipped, in whatever way 1C wrote the date", () => {
+    for (const [written, date] of [["2029-10-01T00:00:00", "2029-10-01"], ["2029-10-01", "2029-10-01"], ["01.10.2029", "2029-10-01"],
+      ["01.10.2029 0:00:00", "2029-10-01"], ["10.2029", "2029-10-31"], ["02/2028", "2028-02-29"], [" 2027-03-31T00:00:00 ", "2027-03-31"]]) {
+      expect(seriesExpiry(written), written).toBe(date)
+    }
+    // Nothing: no cell, an empty one, 1C's empty date.
+    for (const none of [null, undefined, "", "  ", "0001-01-01T00:00:00"]) expect(seriesExpiry(none), String(none)).toBe("empty")
+    // Something that is not a date is said to be so, never read as one.
+    for (const odd of ["Серия 4417", "4a00314c-dd95-11f1-9aa2-000c293cab90", "2029-13-01", "32.10.2029", "13.2029", "1999-12-31", "2101-01-01",
+      "2029-02-30", "20291001"]) expect(seriesExpiry(odd), odd).toBe("other")
+    expect(seriesExpiry({ columns: [], rows: [] })).toBe("other")
+  })
+
+  it("keeps per product the earliest expiry among a sale's lines and counts what the lines held", () => {
+    const parsed = parseValueTable(decodeSalesSoap(soap(saleOfSeries("ZN000000002", [
+      [A, "2", "2029-10-01T00:00:00"], [A, "1", "2028-05-01T00:00:00"], [B, "3", null], [C, "1", "Серия 4417"],
+      // A line of nothing sold is not a line of the sale: neither a product nor a date.
+      [D, "0", "2027-01-01T00:00:00"]]))))
+    const lines = saleLines(parsed, "ZN000000002")!
+    expect(lines.products).toEqual([A, B, C])
+    expect([...lines.shipped]).toEqual([[A, "2028-05-01"]])
+    expect(lines.seen).toEqual({ dated: 2, empty: 1, other: 1 })
+    expect(saleLines(parsed, "ZN000000003")).toBeNull()
+    // The products are read as before, with or without the column.
+    expect(productsOfSale(parsed, "ZN000000002")).toEqual([A, B, C])
   })
 
   it("refuses anything but 1C's SalesResponse, and never echoes it", () => {
@@ -115,6 +153,35 @@ describe("a pharmacy's 1C sales history", () => {
     expect(await popularSalesProducts("relative/dir", ORG, NOW)).toEqual([])
   })
 
+  it("keeps, per product, the expiry of the series its latest read sale shipped — and no pharmacy, price or quantity", async () => {
+    const store = new SalesHistoryStore(root, ORG)
+    expect(await store.loadShipped()).toEqual({ products: new Map(), seen: { dated: 0, empty: 0, other: 0 } })
+    const lines = (shipped: Array<[string, string]>, seen = { dated: shipped.length, empty: 0, other: 0 }) =>
+      ({ products: shipped.map(([id]) => id), shipped: new Map(shipped), seen })
+    await store.addShipped([
+      { soldAt: "2026-11-10", lines: lines([[A, "2029-10-01"], [B, "2027-06-30"]]) },
+      // An older sale read later does not replace what a newer one shipped.
+      { soldAt: "2026-10-01", lines: lines([[A, "2028-01-31"]]) },
+    ])
+    // Another pharmacy's sale on a later day: the product's date moves to that batch; the counts add up.
+    await store.addShipped([{ soldAt: "2026-11-12", lines: lines([[B, "2028-12-31"]], { dated: 1, empty: 2, other: 1 }) }])
+    // Two sales of one day: the batch that leaves first.
+    await store.addShipped([{ soldAt: "2026-11-12", lines: lines([[B, "2028-03-31"]]) }, { soldAt: "2026-11-12", lines: lines([[B, "2028-09-30"]]) }])
+    const kept = await new SalesHistoryStore(root, ORG).loadShipped()
+    expect([...kept.products].sort()).toEqual([[A, { expiry: "2029-10-01", soldAt: "2026-11-10" }], [B, { expiry: "2028-03-31", soldAt: "2026-11-12" }]])
+    expect(kept.seen).toEqual({ dated: 6, empty: 2, other: 1 })
+    // Sales with no line at all write nothing.
+    const before = await readdir(store.root)
+    await store.addShipped([{ soldAt: "2026-11-13", lines: lines([]) }])
+    expect(await readdir(store.root)).toEqual(before)
+    // What is on disk: product, two days, three counters.
+    const { readFile } = await import("node:fs/promises")
+    const text = await readFile(join(store.root, "shipped-expiry.json"), "utf8")
+    expect(Object.keys(JSON.parse(text)).sort()).toEqual(["format", "products", "seen"])
+    expect(text).not.toContain(PHARMACY)
+    expect(text).not.toContain("7.52")
+  })
+
   describe("the job", () => {
     const instant = async () => {}
     const grantFile = () => join(root, "inbound-grant.json")
@@ -164,6 +231,35 @@ describe("a pharmacy's 1C sales history", () => {
       download.mockClear()
       expect(await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY]), env, now: () => later + 60_000, download })).toMatchObject({ pharmacies: 0, due: 0 })
       expect(download).not.toHaveBeenCalled()
+    })
+
+    // Owner 2026-11-30 («Да, сохраняй»): the same night reading keeps the shipped series' expiry. Not one request more.
+    it("keeps the expiry dates the read sales shipped, with the same requests as before, and says what the column held", async () => {
+      const env = { grantFile: grantFile(), cacheDir: root }
+      const series: Record<string, Array<[string, string, string | null]>> = {
+        ZN000000001: [[A, "1", "2028-01-31T00:00:00"], [C, "2", null]],
+        ZN000000002: [[A, "2", "2029-10-01T00:00:00"], [B, "1", "Серия 4417"]],
+      }
+      const dated = vi.fn<SalesFetch>(async (_url, options) => {
+        const code = /<g:CodeSales>([^<]*)</.exec(String(options.body))![1]
+        return { ok: true, status: 200, bodyBytes: soap(code ? saleOfSeries(code, series[code]) : settlements(listed)) } as unknown as Awaited<ReturnType<SalesFetch>>
+      })
+      const run = await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY]), env, now: () => NOW, download: dated })
+      expect(run).toMatchObject({ outcome: "done", pharmacies: 1, sales: 2, shipped: { dated: 2, empty: 1, other: 1 } })
+      // The list and the two sales: what the job asked of 1C before it kept any date.
+      expect(dated).toHaveBeenCalledTimes(3)
+      const kept = await new SalesHistoryStore(root, ORG).loadShipped()
+      // A's latest sale is ZN…2 of 10 November: its batch, not the older sale's.
+      expect([...kept.products]).toEqual([[A, { expiry: "2029-10-01", soldAt: "2026-11-10" }]])
+      expect(kept.seen).toEqual({ dated: 2, empty: 1, other: 1 })
+      // The pharmacy's products are stored exactly as before.
+      expect([...(await new SalesHistoryStore(root, ORG).load(PHARMACY))!.values()].map(sale => sale.products))
+        .toEqual([[A, B], [A, C]])
+      // Nothing new in 1C: the next run reads no sale again and adds nothing.
+      dated.mockClear()
+      const again = await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY]), env, now: () => NOW + 7 * 3_600_000, download: dated })
+      expect(again).toMatchObject({ sales: 0, shipped: { dated: 0, empty: 0, other: 0 } })
+      expect((await new SalesHistoryStore(root, ORG).loadShipped()).seen).toEqual({ dated: 2, empty: 1, other: 1 })
     })
 
     it("stops at its budget and finishes the pharmacy next tick", async () => {
