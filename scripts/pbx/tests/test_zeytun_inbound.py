@@ -1711,14 +1711,24 @@ class SpeechRelayTests(unittest.TestCase):
         state["playing"] = True
         state["now"] = 30.0
         self.assertFalse(relay.barge_ack_tick())
-        # Off: None.
+        # Owner 2026-11-30: «слишком много говорит aha». The next cut inside a minute of the last "Aha." gets none;
+        # one after that minute does.
         state["playing"] = False
+        relay.filter(self.content(turnComplete=True))  # the answer above is over
+        for now, said in ((45.0, False), (71.9, False), (73.0, True), (120.0, False), (133.4, True)):
+            relay.filter(self.content(interrupted=True))
+            relay.caller_done()
+            state["now"] = now
+            self.assertEqual(relay.barge_ack_tick(), said, now)
+        self.assertEqual([at for at, _, _ in played], [12.3, 73.0, 133.4])
+        self.assertEqual(relay.BARGE_ACK_EVERY_SECONDS, 60.0)
+        # Off: None.
         relay.BARGE_ACK_SECONDS = None
         relay.filter(self.content(interrupted=True))
         relay.caller_done()
-        state["now"] = 40.0
+        state["now"] = 300.0
         self.assertFalse(relay.barge_ack_tick())
-        self.assertEqual(len(played), 1)
+        self.assertEqual(len(played), 3)
 
     def test_an_unanswered_question_is_asked_again_once_after_six_quiet_seconds(self):
         # Owner's call 2026-11-05 (4c36453f): "krem" never reached the model; 23 s of silence.

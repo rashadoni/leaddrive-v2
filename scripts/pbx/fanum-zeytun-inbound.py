@@ -811,6 +811,10 @@ class ZeytunSpeechRelay:
     # within FILLER_EVERY_SECONDS of a filler. None turns it off.
     BARGE_ACK_SECONDS = 0.3
     BARGE_ACK_WINDOW_SECONDS = 20.0
+    # Owner, 2026-11-30: «слишком много говорит aha». It followed every phrase that cut the agent off: twice
+    # in his call of 2 min 20 s, and four times a minute to a stand caller who talks over every reply. The
+    # same clip again and again is no longer a sign of listening: at most one in BARGE_ACK_EVERY_SECONDS.
+    BARGE_ACK_EVERY_SECONDS = 60.0
     SILENCE_NUDGE_SECONDS = 6.0
     SILENCE_NUDGES_PER_CALL = 3
     SILENCE_NUDGE = ("Station note, never read it aloud: the caller has said nothing for six seconds since your "
@@ -828,6 +832,7 @@ class ZeytunSpeechRelay:
         # When the agent was last cut off by the caller (interrupted), and when "Aha." is due.
         self.barged_at = None
         self.ack_due_at = None
+        self.ack_at = None
         self.ack_key = None
         # When the caller last finished a phrase, whether one is open now, when the agent's audio last went out.
         self.caller_end_at = None
@@ -887,9 +892,14 @@ class ZeytunSpeechRelay:
             if due is None or self.clock() < due:
                 return False
             self.ack_due_at = None
+            if self.ack_at is not None and self.clock() - self.ack_at < self.BARGE_ACK_EVERY_SECONDS:
+                return False
         if self.playing():
             return False
         played = self.filler(ZEYTUN_BARGE_ACK, key=self.ack_key, kind="barge_ack")
+        if played:
+            with self.lock:
+                self.ack_at = self.clock()
         return played
 
     def turn_filler_tick(self):
