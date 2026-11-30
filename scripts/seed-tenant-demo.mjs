@@ -294,7 +294,7 @@ async function main() {
     {
       title: "Send Novartis contract for signing", status: "completed", priority: "high",
       dueDate: new Date(now - 2 * DAY), completedAt: new Date(now - 2 * DAY + 4 * 3600000),
-      description: "Finalize the procurement platform contract and send via DocuSign. Ensure all legal amendments from last review are incorporated.",
+      description: "Finalize the procurement platform contract and send it for e-signature. Ensure all legal amendments from last review are incorporated.",
       relatedType: "company", relatedId: createdCompanies[2]?.id,
     },
     {
@@ -429,7 +429,7 @@ async function main() {
     ]},
     { taskIdx: 2, comments: [
       { content: "Legal approved all amendments. Ready to send.", isSystem: false },
-      { content: "Contract sent via DocuSign. Awaiting signature from Novartis CFO.", isSystem: false },
+      { content: "Contract sent for e-signature. Awaiting signature from Novartis CFO.", isSystem: false },
       { content: "Status changed to completed", isSystem: true },
     ]},
     { taskIdx: 4, comments: [
