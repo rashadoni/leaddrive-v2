@@ -1180,6 +1180,29 @@ async function applyStart(
       { status: route.status },
     )
   }
+  if (
+    route.status === "IN_PROGRESS"
+    && route.startedAt
+    && input.command.payload.expectedVersion < route.version
+  ) {
+    // A second START of a route this phone already started asks for what is
+    // already true: a double tap sends two operations (Zeytun, 2026-11-24).
+    // Answering it with a conflict parked that command on the phone, and a
+    // parked conflict stops every later route command from leaving it — the
+    // agent's routes never reached the server for six days.
+    return applied(200, {
+      id: route.id,
+      status: route.status,
+      version: route.version,
+      publishedVersion: route.publishedVersion,
+      startedAt: route.startedAt.toISOString(),
+    }, {
+      action: "ROUTE_START",
+      routeId: route.id,
+      agentId: input.auth.agentId,
+      newData: { status: route.status, version: route.version, command: "START", alreadyStarted: true },
+    })
+  }
   if (route.status !== "PLANNED") {
     return conflict(
       "ROUTE_TRANSITION_INVALID",
