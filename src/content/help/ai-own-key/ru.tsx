@@ -19,7 +19,7 @@ export default function AiOwnKeyHelpRu() {
       <HelpSection title="Что изменится">
         <dl className="rounded-md border p-3">
           <HelpDef term="Пойдёт на вашем ключе">Разговор ИИ в телефонных звонках и голосовой помощник. Счёт за них выставит Google — вам.</HelpDef>
-          <HelpDef term="Останется на ключе LeadDrive">Озвучка голосом линии и распознавание речи в звонках.</HelpDef>
+          <HelpDef term="Останется на ключе LeadDrive">Озвучка голосом линии. Распознавание речи в звонках — тоже, пока вы не подключите свой проект Google Cloud (ниже).</HelpDef>
         </dl>
       </HelpSection>
 
@@ -46,6 +46,24 @@ export default function AiOwnKeyHelpRu() {
         <HelpStep n={6}>
           <p>Вставьте ключ и нажмите <HelpKey>Проверить и сохранить</HelpKey>.</p>
           <HelpCallout kind="see" label="Что вы увидите">В строке Gemini — «Ваш ключ» и его последние 4 знака. Если Google ключ не принял, CRM скажет об этом и ничего не сохранит.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Распознавание речи в звонках — на вашем проекте Google Cloud">
+        <p>Распознаванию нужен не ключ-строка, а файл сервисного аккаунта из вашего проекта Google Cloud. Это отдельное подключение, строка <HelpKey>Google Cloud</HelpKey> в том же блоке.</p>
+        <HelpStep n={1}>
+          <p>В <HelpKey>console.cloud.google.com</HelpKey> выберите проект компании (или создайте) и включите в нём оплату и <HelpKey>Cloud Speech-to-Text API</HelpKey>.</p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Откройте <HelpKey>IAM &amp; Admin</HelpKey> → <HelpKey>Service Accounts</HelpKey>, создайте аккаунт и дайте ему одну роль: <HelpKey>Cloud Speech Client</HelpKey>.</p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>В этом аккаунте: <HelpKey>Keys</HelpKey> → <HelpKey>Add key</HelpKey> → <HelpKey>Create new key</HelpKey> → <HelpKey>JSON</HelpKey>.</p>
+          <HelpCallout kind="see" label="Что вы увидите">Браузер скачает файл .json. Это и есть ключ: храните его как пароль.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>В CRM в строке <HelpKey>Google Cloud</HelpKey> нажмите <HelpKey>Ввести свой ключ</HelpKey>, откройте файл в текстовом редакторе, вставьте его содержимое целиком и сохраните.</p>
+          <HelpCallout kind="see" label="Что вы увидите">В строке — «Ваш ключ» и название проекта. Если Google файл не принял, CRM скажет об этом и ничего не сохранит.</HelpCallout>
         </HelpStep>
       </HelpSection>
 

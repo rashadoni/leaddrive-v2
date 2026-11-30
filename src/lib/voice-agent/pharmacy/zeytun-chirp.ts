@@ -1,5 +1,4 @@
-import { createSign } from "node:crypto"
-import { z } from "zod"
+import { requestServiceAccountToken, serviceAccountSchema, type GoogleServiceAccount } from "@/lib/ai/gateway/google-service-account"
 import { readPrivate } from "./zeytun-private-file"
 import { spokenNameKey, spokenWordsApart } from "./name-search"
 
@@ -47,13 +46,7 @@ const MAX_IN_FLIGHT = 8
 const KEY_RECHECK_MS = 60_000
 const REGION = "eu"
 
-const serviceAccountSchema = z.object({
-  type: z.literal("service_account"),
-  project_id: z.string().regex(/^[a-z][a-z0-9-]{4,61}[a-z0-9]$/),
-  client_email: z.string().email().max(320),
-  private_key: z.string().startsWith("-----BEGIN PRIVATE KEY-----").max(8192),
-})
-type ServiceAccount = z.infer<typeof serviceAccountSchema>
+type ServiceAccount = GoogleServiceAccount
 
 export type ChirpHeard = { text: string; ms: number } | { error: string; ms: number }
 
@@ -118,19 +111,8 @@ export function createChirpRecognizer(options: {
   }
 
   async function fetchToken(service: ServiceAccount, signal: AbortSignal): Promise<string> {
-    const now = Math.floor(clock() / 1000)
-    const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url")
-    const unsigned = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({ iss: service.client_email,
-      scope: "https://www.googleapis.com/auth/cloud-platform", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 })}`
-    const assertion = `${unsigned}.${createSign("RSA-SHA256").update(unsigned).sign(service.private_key, "base64url")}`
-    const response = await request("https://oauth2.googleapis.com/token", {
-      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }), signal,
-    })
-    const json = await response.json().catch(() => null) as { access_token?: unknown; expires_in?: unknown } | null
-    if (!response.ok || typeof json?.access_token !== "string") throw new Error(`token_http_${response.status}`)
-    const lifetime = typeof json.expires_in === "number" && json.expires_in > 0 ? json.expires_in : 3600
-    token = { account: service, value: json.access_token, expiresAt: clock() + lifetime * 1000 }
+    const granted = await requestServiceAccountToken(service, { fetch: request, signal, nowMs: clock() })
+    token = { account: service, value: granted.value, expiresAt: granted.expiresAt }
     return token.value
   }
 
@@ -334,10 +316,15 @@ export interface HeardForLookup {
 }
 
 export interface ZeytunSecondEar {
-  enabled(): Promise<boolean>
-  warm(): void
+  /**
+   * `organizationId`: whose call it is. An organization that entered its own Google Cloud key is heard on
+   * that key (owner, 2026-11-30: «все расходы по звонку нужно на него поставить»); any other, and a caller
+   * that names none, on the installation's.
+   */
+  enabled(organizationId?: string | null): Promise<boolean>
+  warm(organizationId?: string | null): void
   /** Takes a phrase and recognizes it in the background; false when it was not taken. */
-  hear(callId: string, seq: number, pcm: Buffer, hints: string[]): boolean
+  hear(callId: string, seq: number, pcm: Buffer, hints: string[], organizationId?: string | null): boolean
   /** The phrases of this lookup: those after the call's previous lookup, waiting up to UTTERANCE_WAIT_MS for their text. */
   heardFor(callId: string): Promise<HeardForLookup | null>
   /** What the call's phrases with the word "aptek" said, oldest first (at most three); never waits. */
@@ -348,6 +335,8 @@ export interface ZeytunSecondEar {
 
 export function createZeytunSecondEar(options: {
   recognizer: ChirpRecognizer
+  /** The recognizer of one organization's calls; `recognizer` when absent or when it names none. */
+  recognizerFor?: (organizationId: string) => ChirpRecognizer | null
   clock?: () => number
   sleep?: (ms: number) => Promise<void>
 }): ZeytunSecondEar {
@@ -364,10 +353,12 @@ export function createZeytunSecondEar(options: {
     while (calls.size > KEPT_CALLS) calls.delete(calls.keys().next().value!)
   }
 
+  const recognizerOf = (organizationId?: string | null) => (organizationId ? options.recognizerFor?.(organizationId) : null) ?? options.recognizer
+
   return {
-    enabled: () => options.recognizer.enabled(),
-    warm: () => options.recognizer.warm(),
-    hear(callId, seq, pcm, hints) {
+    enabled: (organizationId) => recognizerOf(organizationId).enabled(),
+    warm: (organizationId) => recognizerOf(organizationId).warm(),
+    hear(callId, seq, pcm, hints, organizationId) {
       const now = clock()
       prune(now)
       const memory = calls.get(callId) ?? { utterances: [], lastLookup: 0, batch: [], taken: new Set<string>(), touched: now, pharmacy: [] }
@@ -381,7 +372,7 @@ export function createZeytunSecondEar(options: {
       }
       inFlight++
       const utterance: Utterance = { seq, at: now, order: ++events, text: null, settled: false, done: Promise.resolve() }
-      utterance.done = options.recognizer.recognize(pcm, hints).then((heard) => {
+      utterance.done = recognizerOf(organizationId).recognize(pcm, hints).then((heard) => {
         if ("text" in heard) utterance.text = heard.text || null
         else console.warn("[zeytun-line] chirp failed", JSON.stringify({ call: callId, seq, ms: heard.ms, error: heard.error }))
         if (utterance.text && utterance.text.split(/\s+/u).some((word) => PHARMACY_WORD.test(word.replace(/^[^\p{L}]+/u, "")))) {

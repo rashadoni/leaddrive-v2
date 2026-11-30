@@ -33885,6 +33885,8 @@
     "whereToGet": "Где взять:",
     "startsWith": "Начинается с",
     "visionKeyNote": "Это ключ Google Cloud, а не AI Studio: включите в проекте Cloud Vision API.",
+    "cloudKeyNote": "Это не ключ-строка, а JSON-файл сервисного аккаунта в вашем собственном проекте Google Cloud: включите в проекте Cloud Speech-to-Text API и дайте аккаунту роль Cloud Speech Client. Второе распознавание вашей телефонной линии тогда работает в вашем проекте и идёт в ваш счёт Google.",
+    "cloudKeyPlaceholder": "Вставьте содержимое JSON-файла сервисного аккаунта целиком",
     "statusPlatform": "Ключ LeadDrive",
     "statusOff": "Не подключён",
     "statusOffHint": "LeadDrive выключил для вашей организации работу на своём ключе. Введите свой ключ, чтобы ИИ снова заработал.",

@@ -2,8 +2,8 @@ import { NextResponse } from "next/server"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsSessionAuth } from "@/lib/with-rls"
 import {
-  AI_PROVIDERS, deleteTenantAiCredential, isSelfKeyProvider, listTenantAiCredentials, saveTenantAiCredential,
-  verifyProviderKey, type AiProvider,
+  AI_PROVIDERS, deleteTenantAiCredential, isSelfKeyProvider, listTenantAiCredentials, parseServiceAccount, saveTenantAiCredential,
+  SERVICE_ACCOUNT_MAX_CHARS, serviceAccountSecret, verifyProviderKey, type AiProvider,
 } from "@/lib/ai/gateway"
 import { providerUses } from "@/lib/ai/gateway/provider-uses"
 import { holdsSettingsSectionForRequest } from "@/lib/settings-sections"
@@ -14,7 +14,10 @@ import { holdsSettingsSectionForRequest } from "@/lib/settings-sections"
  * GET    — each provider: the key's last four characters and state, never the key;
  *          which of the organization's modules call it, and its 30-day spend.
  * PUT    { provider, key } — checked at the provider with a free request, then
- *        sealed and saved; a key the provider refuses is not saved.
+ *        sealed and saved; a key the provider refuses is not saved. For
+ *        `google_speech` the key is the text of a Google Cloud service-account
+ *        file; only the four fields the calls need are kept, and the screen is
+ *        shown the project's id, never a character of the private key.
  * DELETE ?provider= — back to the platform's key (if the superadmin allows it).
  *
  * Admins only. Only providers whose every call goes through the gateway take a
@@ -46,15 +49,19 @@ export const PUT = withRlsSessionAuth(async (req, auth) => {
   if (!isProvider(provider) || !isSelfKeyProvider(provider)) {
     return NextResponse.json({ error: "This provider does not take an own key yet", code: "PROVIDER_NOT_OPEN" }, { status: 400 })
   }
-  if (key.length < 20 || key.length > 512 || /\s/.test(key)) {
+  const account = provider === "google_speech" && key.length <= SERVICE_ACCOUNT_MAX_CHARS ? parseServiceAccount(key) : null
+  if (provider === "google_speech" ? !account : key.length < 20 || key.length > 512 || /\s/.test(key)) {
     return NextResponse.json({ error: "That does not look like a key", code: "KEY_MALFORMED" }, { status: 400 })
   }
-  const check = await verifyProviderKey(provider, key)
+  const secret = account ? serviceAccountSecret(account) : key
+  const check = await verifyProviderKey(provider, secret)
   if (check === "invalid") return NextResponse.json({ error: "The provider refused this key", code: "KEY_REFUSED" }, { status: 400 })
   if (check === "unreachable") {
     return NextResponse.json({ error: "Could not reach the provider to check the key; try again", code: "PROVIDER_UNREACHABLE" }, { status: 502 })
   }
-  const saved = await saveTenantAiCredential({ orgId: auth.orgId, provider, secret: key, userId: auth.userId, status: "ok" })
+  const saved = await saveTenantAiCredential({
+    orgId: auth.orgId, provider, secret, userId: auth.userId, status: "ok", ...(account ? { hint: account.project_id } : {}),
+  })
   await logAudit(auth.orgId, "update", "ai_provider_key", provider, provider, {
     userId: auth.userId, newValue: { provider, keyHint: saved.keyHint },
   })

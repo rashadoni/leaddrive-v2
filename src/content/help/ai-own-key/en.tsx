@@ -18,7 +18,7 @@ export default function AiOwnKeyHelpEn() {
       <HelpSection title="What changes">
         <dl className="rounded-md border p-3">
           <HelpDef term="Runs on your key">The AI&apos;s conversation in phone calls and the voice assistant. Google bills you for them.</HelpDef>
-          <HelpDef term="Stays on the LeadDrive key">The line&apos;s voice and speech recognition in calls.</HelpDef>
+          <HelpDef term="Stays on the LeadDrive key">The line&apos;s voice. Speech recognition in calls too, until you connect your own Google Cloud project (below).</HelpDef>
         </dl>
       </HelpSection>
 
@@ -45,6 +45,24 @@ export default function AiOwnKeyHelpEn() {
         <HelpStep n={6}>
           <p>Paste the key and click <HelpKey>Check and save</HelpKey>.</p>
           <HelpCallout kind="see" label="What you'll see">In the Gemini row — «Your key» and its last 4 characters. If Google refuses the key, the CRM says so and saves nothing.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Speech recognition in calls — in your Google Cloud project">
+        <p>Recognition takes not a typed key but a service account&apos;s file from your Google Cloud project. It is a separate connection, the <HelpKey>Google Cloud</HelpKey> row in the same block.</p>
+        <HelpStep n={1}>
+          <p>In <HelpKey>console.cloud.google.com</HelpKey> pick the company&apos;s project (or create one), and enable billing and the <HelpKey>Cloud Speech-to-Text API</HelpKey> in it.</p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Open <HelpKey>IAM &amp; Admin</HelpKey> → <HelpKey>Service Accounts</HelpKey>, create an account and give it one role: <HelpKey>Cloud Speech Client</HelpKey>.</p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>In that account: <HelpKey>Keys</HelpKey> → <HelpKey>Add key</HelpKey> → <HelpKey>Create new key</HelpKey> → <HelpKey>JSON</HelpKey>.</p>
+          <HelpCallout kind="see" label="What you'll see">The browser downloads a .json file. That is the key: keep it like a password.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>In the CRM, in the <HelpKey>Google Cloud</HelpKey> row, press <HelpKey>Enter your own key</HelpKey>, open the file in a text editor, paste its whole content and save.</p>
+          <HelpCallout kind="see" label="What you'll see">The row says «Your key» and the project&apos;s name. If Google does not accept the file, the CRM says so and saves nothing.</HelpCallout>
         </HelpStep>
       </HelpSection>
 

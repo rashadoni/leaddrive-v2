@@ -25,8 +25,10 @@ import { operatorPharmacies, parseOperatorPhones, ZEYTUN_OPERATOR_PHONES_FILE } 
 import { combineAssortment, confirmedOrdersSource, createCallAssortments, type AssortmentSource,
   type LoadedAssortment } from "./zeytun-pharmacy-assortment"
 import { popularSalesProducts, salesHistorySource } from "./zeytun-sales-history"
-import { CHIRP_KEY_FILE, createChirpRecognizer, createZeytunSecondEar, type ZeytunSecondEar } from "./zeytun-chirp"
-import { journalPlatformAiCall } from "@/lib/ai/gateway/access"
+import { CHIRP_KEY_FILE, createChirpRecognizer, createZeytunSecondEar, type ChirpRecognizer, type ZeytunSecondEar } from "./zeytun-chirp"
+import { journalAiCallOnCurrentKey } from "@/lib/ai/gateway/access"
+import { tenantAiAccess } from "@/lib/ai/gateway/credentials"
+import { logOperationalFailure } from "@/lib/telemetry/operational-failure"
 import { perMinuteCostUsd, UNIT_PRICING } from "@/lib/ai/gateway/pricing"
 import type { PrismaClient } from "@prisma/client"
 
@@ -60,6 +62,58 @@ function chatCall(config: InboundPilotConfig, chat: ChatOrderCall): InboundPilot
     handoffState: null } as unknown as InboundPilotOrderCall
 }
 
+/** Organizations whose calls were heard lately: each keeps its own recognizer and its own token. */
+const KEPT_RECOGNIZERS = 50
+
+/**
+ * The second ear of one organization's calls. Owner, 2026-11-30: «все расходы по звонку нужно на него
+ * поставить… будем его API подключать, каждый тенант отдельно». An organization that entered its own Google
+ * Cloud service-account key in «Настройки → ИИ и расходы» is heard on that key, in its own project and on its
+ * own bill; any other on the installation's file, as before. An own key that cannot be used turns the ear off
+ * for that organization (the line then searches as it did without the ear) rather than send its phrases to
+ * the platform's bill unasked.
+ */
+export function organizationRecognizers(platformKeyFile: string, options: {
+  /** The organization's own key as it was saved, or null; the gateway's by default. */
+  ownKey?: (organizationId: string) => Promise<string | null>
+  /** Reads the installation's key file; readPrivate (an owner-only file in an owner-only directory) by default. */
+  readPlatformKey?: (path: string) => Promise<unknown>
+  fetch?: typeof fetch
+  clock?: () => number
+} = {}): (organizationId: string) => ChirpRecognizer {
+  const ownKey = options.ownKey ?? (async (organizationId: string) => (await tenantAiAccess(organizationId, "google_speech")).secret)
+  const readPlatformKey = options.readPlatformKey ?? ((path: string) => readPrivate(path, 16_384))
+  const kept = new Map<string, ChirpRecognizer>()
+  return (organizationId) => {
+    let recognizer = kept.get(organizationId)
+    if (!recognizer) {
+      recognizer = createChirpRecognizer({
+        keyFile: platformKeyFile,
+        ...(options.fetch ? { fetch: options.fetch } : {}),
+        ...(options.clock ? { clock: options.clock } : {}),
+        readKey: async (path) => {
+          let own: string | null = null
+          try {
+            own = await ownKey(organizationId)
+          } catch {
+            // The key settings could not be read: the platform's, as for every other provider.
+            logOperationalFailure("ai-gateway-access", "warn")
+          }
+          if (own === null) return readPlatformKey(path)
+          try {
+            return JSON.parse(own)
+          } catch {
+            return null
+          }
+        },
+      })
+      kept.set(organizationId, recognizer)
+      while (kept.size > KEPT_RECOGNIZERS) kept.delete(kept.keys().next().value!)
+    }
+    return recognizer
+  }
+}
+
 export function createInboundPilotHost(options: {
   configFile: string; snapshotDirectory: string; runtimeOrganizationId: string; database: ZeytunCallDatabase
   /** The application client the phone orders are written with (tenant RLS). */
@@ -80,8 +134,9 @@ export function createInboundPilotHost(options: {
 }): InboundPilotDependencies {
   // Owner 2026-11-04 («Да, встраивай»): Chirp next to the model. Its key is a
   // private file beside the grant; without it the ear is off.
-  const secondEar = options.secondEar ?? (options.configFile
-    ? createZeytunSecondEar({ recognizer: createChirpRecognizer({ keyFile: join(dirname(options.configFile), CHIRP_KEY_FILE) }) }) : undefined)
+  const speechKeyFile = options.configFile ? join(dirname(options.configFile), CHIRP_KEY_FILE) : null
+  const secondEar = options.secondEar ?? (speechKeyFile
+    ? createZeytunSecondEar({ recognizer: createChirpRecognizer({ keyFile: speechKeyFile }), recognizerFor: organizationRecognizers(speechKeyFile) }) : undefined)
   // The rehearsal belongs to the installation's default organization. The
   // line runs where its number is: owner, 2026-10-26 («переноси линию Зейтуна
   // в его организацию»), the number assigned to Zeytun with its own channel.
@@ -362,9 +417,11 @@ export function createInboundPilotHost(options: {
     findPharmacies,
     ...(secondEar ? {
       secondEar,
-      // Chirp runs on the platform's service account; the phrase is still the organization's spend.
-      journalHearing: (organizationId: string, seconds: number) => journalPlatformAiCall(organizationId, "google_speech", "phone-line",
-        { model: "chirp_3", costUsd: perMinuteCostUsd(UNIT_PRICING.chirpMinute, seconds) }),
+      // The phrase is the organization's spend: on its own Google Cloud key if it entered one, else on the platform's.
+      journalHearing: (organizationId: string, seconds: number) => {
+        void journalAiCallOnCurrentKey(organizationId, "google_speech", "phone-line",
+          { model: "chirp_3", costUsd: perMinuteCostUsd(UNIT_PRICING.chirpMinute, seconds) }).catch(() => undefined)
+      },
     } : {}),
     ...(options.organizationSettings ? {
       // Owner, 2026-10-31: the organization edits its line's greeting, goodbye and notes itself.

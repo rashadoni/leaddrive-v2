@@ -41,7 +41,12 @@ const PROVIDER_ROWS = [
   { id: "openai", name: "OpenAI", vendor: "", path: "API keys" },
   { id: "voyage", name: "Voyage", vendor: "", path: "API Keys" },
   { id: "google_vision", name: "Google Vision", vendor: "Google Cloud", path: "APIs & Services → Credentials" },
+  // Not a typed key: the JSON file of a service account in the organization's own Google Cloud project.
+  { id: "google_speech", name: "Google Cloud", vendor: "Speech-to-Text", path: "IAM & Admin → Service Accounts → Keys → JSON" },
 ] as const
+
+/** Providers whose "key" is a file's text pasted whole: a box of several lines, never a one-line field. */
+const FILE_KEY_PROVIDERS: readonly string[] = ["google_speech"]
 
 function intlLocale(locale: string) {
   return locale === "az" ? "az-Latn-AZ" : locale === "en" ? "en-US" : "ru-RU"
@@ -627,22 +632,36 @@ function KeysCard({ keys, onChange, t, nf, money, count }: {
                       <a href={source.url} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2">{new URL(source.url).host}</a>
                       {" → "}{p.path}. {t("startsWith")} <code className="rounded bg-muted px-1">{source.prefix}</code>.
                       {p.id === "google_vision" && <> {t("visionKeyNote")}</>}
+                      {p.id === "google_speech" && <> {t("cloudKeyNote")}</>}
                     </p>
                   )}
                 </div>
               </div>
               {editing === p.id && (
                 <div className="mt-3 space-y-2 md:ml-[calc(13rem+1.5rem)]">
-                  <input
-                    type="password"
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={value}
-                    onChange={(e) => setValue(e.target.value)}
-                    placeholder={t("keyPlaceholder", { provider: p.name })}
-                    className="h-9 w-full rounded-lg border border-border bg-background px-3 font-mono text-sm"
-                    aria-label={t("keyPlaceholder", { provider: p.name })}
-                  />
+                  {FILE_KEY_PROVIDERS.includes(p.id) ? (
+                    <textarea
+                      autoComplete="off"
+                      spellCheck={false}
+                      rows={6}
+                      value={value}
+                      onChange={(e) => setValue(e.target.value)}
+                      placeholder={t("cloudKeyPlaceholder")}
+                      className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs"
+                      aria-label={t("cloudKeyPlaceholder")}
+                    />
+                  ) : (
+                    <input
+                      type="password"
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={value}
+                      onChange={(e) => setValue(e.target.value)}
+                      placeholder={t("keyPlaceholder", { provider: p.name })}
+                      className="h-9 w-full rounded-lg border border-border bg-background px-3 font-mono text-sm"
+                      aria-label={t("keyPlaceholder", { provider: p.name })}
+                    />
+                  )}
                   {error && <p className="text-xs text-red-600 dark:text-red-400" role="alert">{error}</p>}
                   <div className="flex gap-2">
                     <Button type="button" onClick={() => save(p.id)} disabled={saving || value.trim().length === 0}>
