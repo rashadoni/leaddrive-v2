@@ -30,11 +30,30 @@ export default function ContractsHelpAz() {
         statusunu dəyişdikcə yuxarıdakı saylar dərhal yenilənir.
       </HelpScenario>
 
+      <HelpSection title="Sadə görünüş">
+        <p>
+          Administrator söndürməyənə qədər təşkilatda müqavilələrin <strong>sadə görünüşü</strong> yanılıdır. Bu
+          görünüşdə səhifədə yaratmaq üçün bir düymə var — <HelpKey>Yeni müqavilə</HelpKey>, o, ustanı açır.
+          Siyahının üstündə dörd rəqəm durur: <strong>Qüvvədədir</strong>, <strong>İmza gözləyir</strong>,{" "}
+          <strong>90 gün ərzində bitir</strong> və <strong>Müştərilərin borcu</strong> (hər valyuta ayrıca; onu
+          hesab-fakturaları görənlər görür). Saxlanmış görünüşlər, teqlər və ətraflı filtrlər sadə görünüşdə gizlidir.
+        </p>
+        <p>
+          Bölmənin menyusunda üç bənd var: <strong>Müqavilələr</strong>, <strong>Şablonlar və bəndlər</strong>,{" "}
+          <strong>Analitika</strong>. Qalan səhifələr tam görünüşdə açılır.
+        </p>
+        <HelpCallout kind="tip" label="Tam görünüşü necə yandırmalı">
+          Administrator siyahının altındakı <HelpKey>Bölmənin görünüşü</HelpKey> düyməsini basır və «Sadə görünüş»ü
+          söndürür. Kartın bütün blokları, doqquz menyu bəndi və mərhələli razılaşma zənciri qayıdır. Dəyişəndə heç
+          bir məlumat silinmir.
+        </HelpCallout>
+      </HelpSection>
+
       <HelpSection title="Səhifədə nə var">
         <p>
           Başlıqda <HelpKey>Müqavilələr</HelpKey> adı və altında «Müştəri müqavilələrini idarə et»
           izahı durur. Sağ yuxarıda dörd idarəetmə var: <HelpKey>XLSX İxrac</HelpKey>,{" "}
-          <HelpKey>Şablondan yeni</HelpKey> və <HelpKey>Yeni kontrakt</HelpKey> düymələri, üstəlik
+          <HelpKey>Şablondan yeni</HelpKey> və <HelpKey>Yeni müqavilə</HelpKey> düymələri, üstəlik
           yardım («?») düyməsi. Altda altı statistika kartı sıralanır: <strong>Cəmi</strong>,{" "}
           <strong>Aktiv</strong>, <strong>Ümumi məbləğ</strong>, <strong>MRR</strong>,{" "}
           <strong>Ort. dəyər</strong> və <strong>Tezliklə bitəcək</strong>.
@@ -57,7 +76,7 @@ export default function ContractsHelpAz() {
           <HelpDef term="Kənarlaşma">Müqavilə bəndinin standartdan fərqi — AI risk qiymətləndirməsi tərəfindən qaldırılan açıq işarə; siyahıda kiçik rəngli nişanla görünür.</HelpDef>
         </dl>
         <p>
-          Cədvəldə sütunlar: <strong>Kontrakt #</strong>, <strong>Ad</strong>, <strong>Şirkət</strong>,{" "}
+          Cədvəldə sütunlar: <strong>Müqavilə №</strong>, <strong>Ad</strong>, <strong>Şirkət</strong>,{" "}
           <strong>Növ</strong>, <strong>Məbləğ</strong>, <strong>Status</strong>, kənarlaşma nişanı,{" "}
           <strong>Bitmə tarixi</strong> və sağda əməliyyat düymələri. Bitməyə 90 gün və az qalmış sətirlər
           narıncı, vaxtı keçmişlər qırmızı rənglə işarələnir. Sətrə klikləməklə tam müqavilə səhifəsinə
@@ -184,7 +203,7 @@ export default function ContractsHelpAz() {
       <HelpSection title="Addım-addım: VÖEN ilə yeni müqavilə (usta)">
         <HelpStep n={1}>
           <p>
-            Sağ yuxarıdakı <HelpKey>Yeni kontrakt</HelpKey> düyməsini basın və ya sövdələşmənin «Satış → Müqavilələr»
+            Sağ yuxarıdakı <HelpKey>Yeni müqavilə</HelpKey> düyməsini basın və ya sövdələşmənin «Satış → Müqavilələr»
             bölməsində <HelpKey>Müqavilə hazırla</HelpKey> basın — onda şirkət, məbləğ və valyuta sövdələşmədən gəlir.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
@@ -292,7 +311,7 @@ export default function ContractsHelpAz() {
           <p>
             Panelin altındakı düymələrdən istifadə edin: status qaralamadırsa{" "}
             <HelpKey>Razılaşmaya göndər</HelpKey>, <HelpKey>PDF yüklə</HelpKey>,{" "}
-            <HelpKey>Kontraktı redaktə et</HelpKey> və ya <HelpKey>Kontraktı sil</HelpKey>.
+            <HelpKey>Müqaviləni redaktə et</HelpKey> və ya <HelpKey>Müqaviləni sil</HelpKey>.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             <HelpKey>Razılaşmaya göndər</HelpKey> mərhələ qurmaq üçün ayrıca pəncərə açır (hər mərhələnin

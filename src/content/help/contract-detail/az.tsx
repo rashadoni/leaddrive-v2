@@ -32,6 +32,34 @@ export default function ContractDetailHelpAz() {
         <strong> admin / superadmin / menecer</strong> rollarına görünür.
       </HelpScenario>
 
+      <HelpSection title="Kartın sadə görünüşü">
+        <p>
+          Sadə görünüşdə müqavilə kartı status zolağından (<strong>Qaralama → Razılaşdırılıb → İmzalanıb →
+          Qüvvədədir</strong>), dörd rəqəmdən (<strong>Məbləğ</strong>, <strong>Müddət</strong>,{" "}
+          <strong>İmzalar</strong>, <strong>Müştərinin borcu</strong>) və bir əsas düyməsi olan{" "}
+          <strong>İndi nə etmək lazımdır</strong> blokundan ibarətdir. Aşağıda kliklə açılan dörd bölmə var:{" "}
+          <strong>İmza</strong>, <strong>Sənədlər və pul</strong>, <strong>Mətn və versiyalar</strong>,{" "}
+          <strong>Təfərrüat</strong>.
+        </p>
+        <HelpStep n={1}>
+          <p>
+            <strong>Bir kliklə razılaşdırma.</strong> Administrator qaralamada birbaşa{" "}
+            <HelpKey>İmzaya göndər</HelpKey> basır: razılaşdırma onun adına yazılır və imzaya göndərmə pəncərəsi
+            dərhal açılır. Menecer <HelpKey>Direktorun razılığını istə</HelpKey> basır.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            Administrator bildiriş alır və kartda <HelpKey>Razılaşdır</HelpKey> və{" "}
+            <HelpKey>Qeydlə geri qaytar</HelpKey> düymələrini görür. Qaytarılmış müqaviləni müəllif qaralamaya
+            keçirir, düzəldir və yenidən göndərir.
+          </HelpCallout>
+        </HelpStep>
+        <HelpCallout kind="tip" label="Qalanı haradadır">
+          Kənarlaşmalar, gəlirin tanınması, AI analizi, risk qiymətləndirməsi, mərhələlər və səviyyəli razılaşma
+          zənciri sadə görünüşdə gizlidir. Tam görünüşü administrator müqavilələr siyahısındakı{" "}
+          <HelpKey>Bölmənin görünüşü</HelpKey> düyməsi ilə yandırır. Aşağıda yazılanların hamısı tam görünüşə aiddir.
+        </HelpCallout>
+      </HelpSection>
+
       <HelpSection title="Səhifədə nə var">
         <p>
           Yuxarıda sənəd ikonası, müqavilənin başlığı, altında müqavilə nömrəsi və rəngli{" "}
@@ -428,7 +456,7 @@ export default function ContractDetailHelpAz() {
 
       <HelpCallout kind="warning">
         <p>
-          ⋯ menyusundakı <HelpKey>Kontraktı sil</HelpKey> geri qaytarılmır və müqavilə ilə bağlı bütün
+          ⋯ menyusundakı <HelpKey>Müqaviləni sil</HelpKey> geri qaytarılmır və müqavilə ilə bağlı bütün
           məlumatı (versiyalar, konvertlər, mərhələlər) aparır. Müqaviləni sadəcə dayandırmaq
           istəyirsinizsə, silmək yerinə statusu redaktə edin və ya razılaşma/imza axınını ləğv edin.
         </p>

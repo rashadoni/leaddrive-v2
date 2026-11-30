@@ -18,6 +18,8 @@ import {
   type SupportNavSection,
 } from "@/lib/nav-items"
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react"
+import { withoutFullViewEntries } from "@/lib/clm/simple-view"
+import { useContractsSimpleView } from "@/lib/clm/use-contracts-simple-view"
 import { Logo } from "@/components/logo"
 import { useTranslations } from "next-intl"
 import { useTicketBadge } from "@/contexts/ticket-badge-context"
@@ -106,9 +108,18 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
   const [isNarrowViewport, setIsNarrowViewport] = useState(false)
   const t = useTranslations("nav")
   const { newTicketCount } = useTicketBadge()
-  const accessibleItems = useMemo(
+  const allAccessibleItems = useMemo(
     () => accessibleNavItems(org),
     [org],
+  )
+  // «Простой вид договоров» (src/lib/clm/simple-view.ts): with the organization's
+  // switch on, the contracts group lists three entries instead of nine. The six
+  // left out still open by address and from the menu search of the full view.
+  const hasContracts = allAccessibleItems.some((item) => item.href === "/contracts")
+  const { simple: contractsSimpleView } = useContractsSimpleView(hasContracts)
+  const accessibleItems = useMemo(
+    () => withoutFullViewEntries(allAccessibleItems, hasContracts && contractsSimpleView),
+    [allAccessibleItems, hasContracts, contractsSimpleView],
   )
   const webChatEnabled = accessibleItems.some((item) => item.href === "/inbox")
   const [webChatUnread, setWebChatUnread] = useState(0)

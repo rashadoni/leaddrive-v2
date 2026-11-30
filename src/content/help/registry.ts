@@ -362,7 +362,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
     subtitle: {
       en: "Configure, price, and quote — the offer document between deal and contract.",
-      ru: "Документ между сделкой и контрактом: что продаёте, по какой цене, как долго цена действительна.",
+      ru: "Документ между сделкой и договором: что продаёте, по какой цене, как долго цена действительна.",
       az: "Konfiqurasiya et, qiymət ver, təklif elə — satış və müqavilə arasındakı təklif sənədi.",
     },
     content: {
@@ -385,10 +385,10 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   contracts: {
-    title: { en: "Contracts", ru: "Контракты", az: "Müqavilələr" },
+    title: { en: "Contracts", ru: "Договоры", az: "Müqavilələr" },
     subtitle: {
       en: "The register of every agreement — create, filter, and open a contract.",
-      ru: "Реестр всех договоров — создание, фильтры и открытие контракта.",
+      ru: "Реестр всех договоров — создание, фильтры и открытие договора.",
       az: "Bütün müqavilələrin reyestri — yaradın, süzün və müqaviləni açın.",
     },
     content: {
@@ -398,7 +398,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "contracts-lifecycle": {
-    title: { en: "Contract lifecycle", ru: "Жизненный цикл контрактов", az: "Müqavilə həyat dövrü" },
+    title: { en: "Contract lifecycle", ru: "Жизненный цикл договоров", az: "Müqavilə həyat dövrü" },
     subtitle: {
       en: "The board for approvals and renewals — what's pending, at-risk, and due.",
       ru: "Доска согласований и продлений — что в ожидании, под риском и к продлению.",
@@ -411,10 +411,10 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "contracts-milestones": {
-    title: { en: "Contract milestones", ru: "Вехи контрактов", az: "Müqavilə mərhələləri" },
+    title: { en: "Contract milestones", ru: "Вехи договоров", az: "Müqavilə mərhələləri" },
     subtitle: {
       en: "Track deliverables and payment milestones across contracts.",
-      ru: "Отслеживайте поставки и платёжные вехи по контрактам.",
+      ru: "Отслеживайте поставки и платёжные вехи по договорам.",
       az: "Müqavilələr üzrə təhvil və ödəniş mərhələlərini izləyin.",
     },
     content: {
@@ -424,10 +424,10 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "contracts-analytics": {
-    title: { en: "Contract analytics", ru: "Аналитика контрактов", az: "Müqavilə analitikası" },
+    title: { en: "Contract analytics", ru: "Аналитика договоров", az: "Müqavilə analitikası" },
     subtitle: {
       en: "Value, status mix, renewals and expirations across your contract book.",
-      ru: "Стоимость, распределение статусов, продления и истечения по портфелю контрактов.",
+      ru: "Стоимость, распределение статусов, продления и истечения по портфелю договоров.",
       az: "Müqavilə portfeli üzrə dəyər, status payı, yenilənmələr və bitmələr.",
     },
     content: {
@@ -437,10 +437,10 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "contracts-request": {
-    title: { en: "Contract request", ru: "Запрос контракта", az: "Müqavilə sorğusu" },
+    title: { en: "Contract request", ru: "Запрос договора", az: "Müqavilə sorğusu" },
     subtitle: {
       en: "Submit a request for a new contract to be drafted and approved.",
-      ru: "Подайте запрос на создание и согласование нового контракта.",
+      ru: "Подайте запрос на создание и согласование нового договора.",
       az: "Yeni müqavilənin hazırlanması və təsdiqi üçün sorğu göndərin.",
     },
     content: {
@@ -2060,10 +2060,10 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "intake-forms": {
-    title: { en: "Contract Intake Forms", ru: "Формы запроса контрактов", az: "Müqavilə sorğu formaları" },
+    title: { en: "Contract Intake Forms", ru: "Формы запроса договоров", az: "Müqavilə sorğu formaları" },
     subtitle: {
       en: "Build intake forms with questions, contract-field mapping, and default approval stages.",
-      ru: "Создавайте формы запроса с вопросами, привязкой к полям контракта и этапами согласования.",
+      ru: "Создавайте формы запроса с вопросами, привязкой к полям договора и этапами согласования.",
       az: "Suallar, müqavilə sahəsinə bağlama və standart təsdiq mərhələləri olan sorğu formaları qurun.",
     },
     content: {
@@ -2736,10 +2736,10 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "contract-editor": {
-    title: { en: "Contract body editor", ru: "Редактор тела контракта", az: "Müqavilə mətn redaktoru" },
+    title: { en: "Contract body editor", ru: "Редактор тела договора", az: "Müqavilə mətn redaktoru" },
     subtitle: {
       en: "Write, format, fill in variables, and export the contract body to PDF — with autosave.",
-      ru: "Пишите, форматируйте, заполняйте переменные и экспортируйте тело контракта в PDF — с автосохранением.",
+      ru: "Пишите, форматируйте, заполняйте переменные и экспортируйте тело договора в PDF — с автосохранением.",
       az: "Müqavilə mətnini yazın, formatlayın, dəyişənləri doldurun və PDF ixrac edin — avtomatik saxlama ilə.",
     },
     content: {
@@ -2854,12 +2854,12 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
   "contract-templates": {
     title: {
       en: "Contract Templates & Clauses",
-      ru: "Шаблоны контрактов и пункты",
+      ru: "Шаблоны договоров и пункты",
       az: "Müqavilə şablonları və bəndlər",
     },
     subtitle: {
       en: "Build reusable contract blueprints with {{variables}}, manage the governed clause library, and generate versioned contracts in seconds.",
-      ru: "Создавайте переиспользуемые шаблоны договоров с {{переменными}}, управляйте библиотекой согласованных пунктов и генерируйте версионированные контракты за секунды.",
+      ru: "Создавайте переиспользуемые шаблоны договоров с {{переменными}}, управляйте библиотекой согласованных пунктов и генерируйте версионированные договоры за секунды.",
       az: "{{dəyişənlər}} ilə təkrar istifadəli müqavilə şablonları qurun, idarə olunan bənd kitabxanasını idarə edin və versiyalanmış müqavilələri saniyələr ərzində yaradın.",
     },
     content: {

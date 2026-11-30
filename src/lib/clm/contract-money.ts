@@ -92,6 +92,26 @@ function tally(currency: string, invoices: MoneyInvoice[], now: Date): { money: 
   }
 }
 
+/**
+ * What clients owe on the invoices of all contracts, a line per currency (there
+ * are no exchange rates: currencies are never added up) — the contracts list's
+ * «clients' debt» figure of the simple view. The same rule as one contract's
+ * debt: a cancelled, refunded or draft invoice owes nothing, a paid one neither.
+ */
+export function clientsDebtByCurrency(invoices: readonly Pick<MoneyInvoice, "status" | "balanceDue" | "currency">[]): Array<{ currency: string; debt: number }> {
+  const byCurrency = new Map<string, number>()
+  for (const inv of invoices) {
+    if ((NON_COUNTING_INVOICE_STATUSES as readonly string[]).includes(inv.status) || inv.status === "draft" || inv.status === "paid") continue
+    const due = Math.max(0, cents(inv.balanceDue))
+    if (due === 0) continue
+    const currency = inv.currency || "AZN"
+    byCurrency.set(currency, (byCurrency.get(currency) ?? 0) + due)
+  }
+  return [...byCurrency.entries()]
+    .sort((x, y) => y[1] - x[1])
+    .map(([currency, due]) => ({ currency, debt: amount(due) }))
+}
+
 export function contractMoney(
   contract: { valueAmount: number | null; currency: string | null },
   invoices: MoneyInvoice[],

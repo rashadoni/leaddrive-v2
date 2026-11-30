@@ -1,0 +1,228 @@
+/**
+ * The contract card of «Простой вид договоров» (src/lib/clm/simple-view.ts),
+ * decided here and drawn by src/components/contracts/contract-simple-view.tsx:
+ * where a contract stands on its way to being in force, who has signed, and the
+ * one thing to do now.
+ *
+ * Pure: the card loads the contract, its signing envelopes and its money; this
+ * says what they mean. «One fact in one place», as on the deal page: the figures
+ * are tiles, the next move is one block, the rest is sections that stay closed
+ * until asked for.
+ */
+
+/** Where the contract stands for a person, not for the database. */
+export type SimpleStage = "draft" | "pending" | "rejected" | "approved" | "signing" | "active" | "other"
+
+const OPEN_ENVELOPE = ["created", "sent", "in_progress"]
+
+export interface CardSigner {
+  fullName: string
+  role?: string | null
+  status: string
+  signedAt?: string | null
+  viewedAt?: string | null
+}
+export interface CardEnvelope {
+  status: string
+  completedAt?: string | null
+  signers: CardSigner[]
+}
+
+/** Signers proper: people who receive a copy do not sign. */
+function signersOf(envelope: CardEnvelope): CardSigner[] {
+  return envelope.signers.filter((signer) => !signer.role || signer.role === "signer")
+}
+
+export function openEnvelopeOf(envelopes: readonly CardEnvelope[]): CardEnvelope | null {
+  return envelopes.find((envelope) => OPEN_ENVELOPE.includes(envelope.status)) ?? null
+}
+
+/**
+ * `approved` splits in two for a person: nothing sent yet, or out for signing.
+ * `renewing` is a contract in force with its renewal being prepared. What has
+ * ended one way or another has its own banner on the card, not a step here.
+ */
+export function simpleStageOf(input: { status: string; envelopes: readonly CardEnvelope[] }): SimpleStage {
+  switch (input.status) {
+    case "draft":
+      return "draft"
+    case "pending_approval":
+      return "pending"
+    case "rejected":
+      return "rejected"
+    case "approved":
+      return openEnvelopeOf(input.envelopes) ? "signing" : "approved"
+    case "active":
+    case "renewing":
+      return "active"
+    default:
+      return "other"
+  }
+}
+
+export interface SigningSummary {
+  kind: "none" | "open" | "signed" | "paper"
+  signed: number
+  total: number
+  /** The first signer still to sign, and whether they opened the link. */
+  waitingFor: string | null
+  waitingOpened: boolean
+  /** The day the last signature landed, or the day on the paper. */
+  on: string | null
+}
+
+/**
+ * Who has signed. An envelope still out wins over a finished one (a contract
+ * re-sent after an amendment is waiting again); a paper signature is the
+ * contract's own `signedAt`.
+ */
+export function signingSummaryOf(input: {
+  envelopes: readonly CardEnvelope[]
+  paperSignedOn?: string | null
+}): SigningSummary {
+  const open = openEnvelopeOf(input.envelopes)
+  if (open) {
+    const signers = signersOf(open)
+    const waiting = signers.find((signer) => signer.status !== "signed") ?? null
+    return {
+      kind: "open",
+      signed: signers.filter((signer) => signer.status === "signed").length,
+      total: signers.length,
+      waitingFor: waiting?.fullName ?? null,
+      waitingOpened: Boolean(waiting?.viewedAt) || waiting?.status === "viewed",
+      on: null,
+    }
+  }
+  const done = input.envelopes.find((envelope) => envelope.status === "completed") ?? null
+  if (done) {
+    const signers = signersOf(done)
+    return { kind: "signed", signed: signers.length, total: signers.length, waitingFor: null, waitingOpened: false, on: done.completedAt ?? null }
+  }
+  if (input.paperSignedOn) return { kind: "paper", signed: 0, total: 0, waitingFor: null, waitingOpened: false, on: input.paperSignedOn }
+  return { kind: "none", signed: 0, total: 0, waitingFor: null, waitingOpened: false, on: null }
+}
+
+/** The four steps of the track, and which one the contract is on. */
+export const TRACK_STEPS = ["draft", "approved", "signed", "active"] as const
+export type TrackStep = (typeof TRACK_STEPS)[number]
+
+/** Index of the step the contract is on; null when it is off the track (ended, cancelled). */
+export function trackPosition(stage: SimpleStage): number | null {
+  switch (stage) {
+    case "draft":
+    case "pending":
+    case "rejected":
+      return 0
+    case "approved":
+      return 1
+    case "signing":
+      return 2
+    case "active":
+      return 3
+    default:
+      return null
+  }
+}
+
+export type NextAction =
+  /** Open the «send for signature» window; for a director's draft the approval is recorded as theirs first. */
+  | "send_for_signature"
+  /** One click: the draft goes to the director. */
+  | "ask_approval"
+  | "approve"
+  | "return"
+  /** A returned contract goes back to draft. */
+  | "reopen"
+  | "paper"
+  | "show_signing"
+  | "create_invoice"
+  | "show_documents"
+
+export interface NextStep {
+  /** Message key under `contracts.simple`. */
+  text: string
+  why: string
+  actions: NextAction[]
+}
+
+/**
+ * The one thing to do now. The director (an administrator) sends a draft for
+ * signature at once — the approval is recorded as theirs; anyone else who may
+ * change contracts asks the director with one click. A person who may only
+ * read is told where the contract stands and is offered nothing to press.
+ */
+export function nextStepOf(input: {
+  stage: SimpleStage
+  isAdmin: boolean
+  canWrite: boolean
+  canInvoice: boolean
+}): NextStep | null {
+  const { stage, isAdmin, canWrite, canInvoice } = input
+  switch (stage) {
+    case "draft":
+      if (isAdmin) return { text: "nextDraftDirector", why: "nextDraftDirectorWhy", actions: ["send_for_signature", "paper"] }
+      if (canWrite) return { text: "nextDraftManager", why: "nextDraftManagerWhy", actions: ["ask_approval"] }
+      return { text: "nextDraftReader", why: "nextReaderWhy", actions: [] }
+    case "pending":
+      if (isAdmin) return { text: "nextPendingDirector", why: "nextPendingDirectorWhy", actions: ["approve", "return"] }
+      return { text: "nextPendingWaiting", why: "nextPendingWaitingWhy", actions: [] }
+    case "rejected":
+      return canWrite
+        ? { text: "nextRejected", why: "nextRejectedWhy", actions: ["reopen"] }
+        : { text: "nextRejected", why: "nextReaderWhy", actions: [] }
+    case "approved":
+      return canWrite
+        ? { text: "nextApproved", why: "nextApprovedWhy", actions: ["send_for_signature", "paper"] }
+        : { text: "nextApproved", why: "nextReaderWhy", actions: [] }
+    case "signing":
+      return { text: "nextSigning", why: "nextSigningWhy", actions: ["show_signing"] }
+    case "active":
+      if (canInvoice) return { text: "nextActive", why: "nextActiveWhy", actions: ["create_invoice", "show_documents"] }
+      return { text: "nextActive", why: "nextActiveWhy", actions: ["show_documents"] }
+    default:
+      return null
+  }
+}
+
+/**
+ * A director's own draft goes for signature in one click: the approval is filed
+ * as a single stage and approved by them, in that order, and only then may the
+ * signing window open. A stage that was filed and not approved leaves the
+ * contract waiting for approval — the card then offers «approve», so nothing is
+ * lost and nothing is signed unapproved.
+ */
+export async function approveOwnDraft(calls: {
+  /** Files the director's stage; true when the contract is now waiting for approval. */
+  file: () => Promise<boolean>
+  /** Approves that stage; true when the contract is now approved. */
+  approve: () => Promise<boolean>
+}): Promise<"approved" | "not_filed" | "not_approved"> {
+  if (!(await calls.file())) return "not_filed"
+  return (await calls.approve()) ? "approved" : "not_approved"
+}
+
+/** `48000` → `48 000,00` in Azerbaijani and Russian, `48,000.00` in English. */
+export function cardAmount(amount: number, locale: string): string {
+  const [whole, cents] = amount.toFixed(2).split(".")
+  return locale === "en"
+    ? `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${cents}`
+    : `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ")},${cents}`
+}
+
+/** `2026-11-30T…` → `30.11.2026`; an empty or broken date is null. */
+export function cardDay(value: string | Date | null | undefined): string | null {
+  if (!value) return null
+  const day = value instanceof Date ? value : new Date(value)
+  if (!Number.isFinite(day.getTime())) return null
+  return day.toISOString().slice(0, 10).split("-").reverse().join(".")
+}
+
+/** Whole days from today to the contract's last day; negative once it has passed, null without one. */
+export function daysLeft(endDate: string | Date | null | undefined, now: Date = new Date()): number | null {
+  if (!endDate) return null
+  const end = endDate instanceof Date ? endDate : new Date(endDate)
+  if (!Number.isFinite(end.getTime())) return null
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+  const last = Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate())
+  return Math.round((last - today) / 86_400_000)
+}

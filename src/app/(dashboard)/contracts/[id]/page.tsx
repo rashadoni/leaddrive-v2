@@ -18,6 +18,10 @@ import { deleteRefusal } from "@/lib/clm/contract-safety-rules"
 import { ContractRenewButton, ContractRenewDialog, ContractRenewalBanner, canRenew, type RenewalContract } from "@/components/contracts/contract-renewal"
 import { ContractCancelDialog, ContractClosingBanner, ContractReopenButton, ContractTerminateDialog, canCancel, canTerminate, type ContractClosingInfo } from "@/components/contracts/contract-closing"
 import { ContractDocumentsChain } from "@/components/contracts/contract-documents-chain"
+import { ContractNextStep, ContractSimpleSection, ContractSimpleTiles, ContractStageTrack, openSimpleSection } from "@/components/contracts/contract-simple-view"
+import { approveOwnDraft, cardDay, nextStepOf, signingSummaryOf, simpleStageOf, type NextAction } from "@/lib/clm/simple-card"
+import { useContractsSimpleView } from "@/lib/clm/use-contracts-simple-view"
+import type { ContractMoney } from "@/lib/clm/contract-money"
 import { checkPermission, type Role } from "@/lib/permissions"
 import { ContractForm } from "@/components/contract-form"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
@@ -185,6 +189,11 @@ export default function ContractDetailPage() {
   const t = useTranslations("contracts")
   const tc = useTranslations("common")
   const tDocs = useTranslations("contractDocuments")
+  const ts = useTranslations("contracts.simple")
+  // «Простой вид договоров» (src/lib/clm/simple-view.ts): the organization's switch.
+  const { simple, ready: viewReady } = useContractsSimpleView()
+  const [money, setMoney] = useState<ContractMoney | null>(null)
+  const [nextBusy, setNextBusy] = useState<NextAction | null>(null)
   const locale = useLocale()
 
   // ── AI panel label helpers ────────────────────────────────────────────────
@@ -680,16 +689,17 @@ export default function ContractDetailPage() {
   // approval chain is chosen in this page's dialog, so it opens by itself once,
   // for a draft without unresolved {{fields}}, and the address forgets it.
   useEffect(() => {
-    if (!contract || typeof window === "undefined") return
+    if (!contract || !viewReady || typeof window === "undefined") return
     const url = new URL(window.location.href)
     if (url.searchParams.get("approve") !== "1") return
     url.searchParams.delete("approve")
     window.history.replaceState(null, "", url.pathname + (url.search ? url.search : "") + url.hash)
-    if (contract.status === "draft" && findResidualVars(contract.renderedBody).length === 0) {
+    // In the simple view the card itself says what to do now: no window of stages opens.
+    if (!simple && contract.status === "draft" && findResidualVars(contract.renderedBody).length === 0) {
       setApprovalOpen(true)
       setApprovalError(null)
     }
-  }, [contract])
+  }, [contract, viewReady, simple])
 
   useEffect(() => {
     if (params.id && orgId) fetchVersions()
@@ -1451,6 +1461,97 @@ export default function ContractDetailPage() {
     }
   }
 
+  // ── «Простой вид» (decided in src/lib/clm/simple-card.ts) ────────────────
+  const isAdminUser = userRole === "admin" || userRole === "superadmin"
+  const canWriteContracts = Boolean(userRole && checkPermission(userRole as Role, "contracts", "write"))
+  const signingSummary = signingSummaryOf({ envelopes, paperSignedOn: contract.paperSignature ? (contract.signedAt ?? null) : null })
+  const simpleStage = simpleStageOf({ status: contract.status, envelopes })
+  const nextStep = nextStepOf({ stage: simpleStage, isAdmin: isAdminUser, canWrite: canWriteContracts, canInvoice: isFinanceUser })
+  const signSummaryText =
+    signingSummary.kind === "open"
+      ? ts("sumSignOpen", { signed: signingSummary.signed, total: signingSummary.total })
+      : signingSummary.kind === "signed"
+        ? ts("sumSignDone", { date: cardDay(signingSummary.on) ?? "" })
+        : signingSummary.kind === "paper"
+          ? ts("sumSignPaper", { date: cardDay(signingSummary.on) ?? "" })
+          : ts("sumSignNone")
+  const stageRows: Array<{ status: string; comments?: string | null; createdAt?: string | null }> = Array.isArray(contract.approvalStages) ? contract.approvalStages : []
+  const pendingSince = cardDay(stageRows.find((stage) => stage.status === "pending")?.createdAt ?? null)
+  const returnRemark = simpleStage === "rejected" ? (stageRows.find((stage) => stage.status === "rejected")?.comments?.trim() || null) : null
+
+  /** One stage, the director's: what «ask the director» and a director's own «send for signature» both file. */
+  const fileDirectorApproval = async (): Promise<boolean> => {
+    const res = await fetch(`/api/v1/contracts/${contract.id}/submit-for-approval`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ stages: [{ label: ts("directorStage"), approvers: [{ assigneeRole: "admin" }], mode: "all" }] }),
+    })
+    const json = await res.json().catch(() => null)
+    return Boolean(res.ok && json?.success)
+  }
+  const decideApproval = async (decision: "approve" | "reject", reason?: string): Promise<boolean> => {
+    const order = Number(contract.currentApprovalStage) || 1
+    const res = await fetch(`/api/v1/contracts/${contract.id}/approvals/${order}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ decision, ...(reason ? { reason } : {}) }),
+    })
+    const json = await res.json().catch(() => null)
+    return Boolean(res.ok && json?.success)
+  }
+  /** A draft with a field still in braces goes nowhere: neither to the director nor to a signer. */
+  const blockedByUnresolved = (): boolean => {
+    const unresolved = findResidualVars(contract.renderedBody)
+    if (unresolved.length === 0) return false
+    toast.error(t("unresolvedVarsBlock", { vars: unresolved.slice(0, 5).join(", ") }))
+    return true
+  }
+  const handleNextAction = async (action: Exclude<NextAction, "paper" | "reopen" | "return">) => {
+    if (action === "show_signing") return openSimpleSection("simple-sign")
+    if (action === "show_documents") return openSimpleSection("simple-docs")
+    if (action === "create_invoice") return void handleCreateInvoice()
+    if (action === "send_for_signature" && contract.status !== "draft") return openEsignDialog()
+    if ((action === "send_for_signature" || action === "ask_approval") && blockedByUnresolved()) return
+    setNextBusy(action)
+    try {
+      if (action === "ask_approval") {
+        const asked = await fileDirectorApproval()
+        await fetchContract()
+        if (asked) toast.success(ts("askedToast"))
+        else toast.error(ts("errAsk"))
+      } else if (action === "approve") {
+        const approved = await decideApproval("approve")
+        await fetchContract()
+        if (approved) toast.success(ts("approvedToast"))
+        else toast.error(ts("errApprove"))
+      } else if (action === "send_for_signature") {
+        // The director's own draft: the approval is filed and recorded as theirs, then the signing window opens.
+        const outcome = await approveOwnDraft({ file: fileDirectorApproval, approve: () => decideApproval("approve") })
+        await fetchContract()
+        if (outcome === "not_filed") toast.error(ts("errAsk"))
+        else if (outcome === "not_approved") toast.error(ts("errApprove"))
+        else openEsignDialog()
+      }
+    } catch {
+      toast.error(ts("errAsk"))
+    } finally {
+      setNextBusy(null)
+    }
+  }
+  const handleReturnWithRemark = async (reason: string) => {
+    setNextBusy("return")
+    try {
+      const returned = await decideApproval("reject", reason)
+      await fetchContract()
+      if (returned) toast.success(ts("returnedToast"))
+      else toast.error(ts("errReturn"))
+    } catch {
+      toast.error(ts("errReturn"))
+    } finally {
+      setNextBusy(null)
+    }
+  }
+
   // "Submit for approval" button visible when status is draft
   const canSubmitForApproval = contract.status === "draft"
 
@@ -1474,7 +1575,8 @@ export default function ContractDetailPage() {
   }
 
   return (
-    <div className="space-y-6">
+    // The simple view places its blocks by `order`: a flex column, not margins between siblings.
+    <div className={simple ? "flex flex-col gap-4" : "space-y-6"} data-contract-view={simple ? "simple" : "full"}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
         <div className="flex min-w-0 flex-1 items-center gap-4">
         <Button variant="ghost" size="icon" className="shrink-0" onClick={() => router.push("/contracts")}>
@@ -1517,11 +1619,12 @@ export default function ContractDetailPage() {
             <ContractRenewButton onClick={() => setRenewOpen(true)} />
           )}
           {/* A rejected contract goes back to draft to be fixed and sent again. */}
-          {contract.status === "rejected" && (
+          {!simple && contract.status === "rejected" && (
             <ContractReopenButton contractId={contract.id} onDone={() => { void fetchContract() }} />
           )}
-          {/* Primary CTA — only "Submit for Approval" earns the filled slot */}
-          {canSubmitForApproval && (
+          {/* Primary CTA — only "Submit for Approval" earns the filled slot.
+              In the simple view the one thing to do is the «what to do now» block below. */}
+          {canSubmitForApproval && !simple && (
             <Button
               variant="default"
               onClick={() => {
@@ -1542,7 +1645,7 @@ export default function ContractDetailPage() {
           {/* Open editor — top-level for editable statuses (audit 2026-06-10:
               the core CLM action was buried in the ••• overflow while the
               read-only viewer owned a button). Stays in ••• too. */}
-          {["draft", "pending_approval", "approved", "active", "renewing"].includes(contract.status) && (
+          {!simple && ["draft", "pending_approval", "approved", "active", "renewing"].includes(contract.status) && (
             <Button variant="outline" onClick={() => router.push(`/contracts/${contract.id}/editor`)}>
               <PenLine className="h-4 w-4 mr-1.5" /> {t("openEditor")}
             </Button>
@@ -1693,7 +1796,45 @@ export default function ContractDetailPage() {
         onDone={() => { void fetchContract(); void fetchEnvelopes() }}
       />
 
-      {(() => {
+      {simple && (
+        <>
+          <div style={{ order: 1 }}>
+            <ContractStageTrack stage={simpleStage} signing={signingSummary} endDate={contract.endDate ?? null} />
+          </div>
+          <div style={{ order: 2 }}>
+            <ContractSimpleTiles
+              valueAmount={contract.valueAmount === null || contract.valueAmount === undefined ? null : Number(contract.valueAmount)}
+              currency={contract.currency ?? null}
+              startDate={contract.startDate ?? null}
+              endDate={contract.endDate ?? null}
+              signing={signingSummary}
+              money={money}
+              canSeeMoney={isFinanceUser}
+            />
+          </div>
+          <div style={{ order: 3 }}>
+            <ContractNextStep
+              step={nextStep}
+              values={{ name: signingSummary.waitingFor, date: pendingSince }}
+              busy={nextBusy}
+              onAction={(action) => { void handleNextAction(action) }}
+              onReturn={(reason) => { void handleReturnWithRemark(reason) }}
+              detail={returnRemark ? ts("returnRemark", { remark: returnRemark }) : null}
+              paperSlot={
+                <ContractPaperSignatureButton
+                  contractId={contract.id}
+                  status={contract.status}
+                  role={userRole}
+                  endDate={contract.endDate ?? null}
+                  onSigned={() => { void fetchContract(); void fetchEnvelopes() }}
+                />
+              }
+              reopenSlot={<ContractReopenButton contractId={contract.id} onDone={() => { void fetchContract() }} />}
+            />
+          </div>
+        </>
+      )}
+      {!simple && (() => {
         const daysActive = contract.startDate
           ? Math.floor((Date.now() - new Date(contract.startDate).getTime()) / 86400000)
           : null
@@ -1730,14 +1871,26 @@ export default function ContractDetailPage() {
       })()}
 
       {/* ── Document chain: contract → price protocol → invoices → acts ── */}
-      <ContractDocumentsChain
-        contractId={contract.id}
-        canWrite={Boolean(userRole && checkPermission(userRole as Role, "contracts", "write"))}
-        canInvoice={isFinanceUser}
-      />
+      <ContractSimpleSection
+        simple={simple}
+        id="simple-docs"
+        order={5}
+        title={ts("secDocs")}
+        hint={ts("hintSecDocs")}
+        summary={money && money.invoicedCount > 0 ? ts("sumDocsInvoices", { count: money.invoicedCount }) : ts("sumDocs")}
+        defaultOpen={simpleStage === "active"}
+      >
+        <ContractDocumentsChain
+          contractId={contract.id}
+          canWrite={canWriteContracts}
+          canInvoice={isFinanceUser}
+          onMoney={setMoney}
+        />
+      </ContractSimpleSection>
 
-      <AdvisorRecordWidget entityType="contract" entityId={contract.id} orgId={orgId ? String(orgId) : undefined} title="Advisor risk" />
+      {!simple && <AdvisorRecordWidget entityType="contract" entityId={contract.id} orgId={orgId ? String(orgId) : undefined} title="Advisor risk" />}
 
+      <ContractSimpleSection simple={simple} id="simple-details" order={7} title={ts("secDetails")} hint={ts("hintSecDetails")} summary={[contract.company?.name, contract.deal?.name].filter(Boolean).join(" · ") || ts("sumDetails")}>
       <Card>
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-1">{tc("details")} <InfoHint text={t("pageDescription")} size={12} /></CardTitle>
@@ -1769,9 +1922,10 @@ export default function ContractDetailPage() {
           )}
         </CardContent>
       </Card>
+      </ContractSimpleSection>
 
       {/* ── Approval Chain (parallel levels — Slice 3e-2) ───────────── */}
-      {Array.isArray(contract.approvalStages) && contract.approvalStages.length > 0 && (() => {
+      {!simple && Array.isArray(contract.approvalStages) && contract.approvalStages.length > 0 && (() => {
         // Group stages by order (= level)
         type StageRow = {
           id: string
@@ -2172,6 +2326,19 @@ export default function ContractDetailPage() {
       />
 
       {/* ── Version History ──────────────────────────────────────── */}
+      <ContractSimpleSection simple={simple} id="simple-text" order={6} title={ts("secText")} hint={ts("hintSecText")} summary={versions.length > 0 ? ts("sumText", { version: versions[0].versionNo }) : ts("sumTextNone")}>
+        {simple && (
+          <div className="flex flex-wrap gap-2 px-3 pb-1 pt-1">
+            {["draft", "pending_approval", "approved", "active", "renewing"].includes(contract.status) && (
+              <Button variant="outline" size="sm" onClick={() => router.push(`/contracts/${contract.id}/editor`)}>
+                <PenLine className="h-4 w-4 mr-1.5" /> {t("openEditor")}
+              </Button>
+            )}
+            <Button variant="outline" size="sm" onClick={() => setDocOpen(true)}>
+              <FileText className="h-4 w-4 mr-1.5" /> {t("viewDocument")}
+            </Button>
+          </div>
+        )}
       <Card>
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
@@ -2260,9 +2427,10 @@ export default function ContractDetailPage() {
           )}
         </CardContent>
       </Card>
+      </ContractSimpleSection>
 
       {/* ── AI Redline (Slice 6d) ─────────────────────────────────── */}
-      {versions.length >= 2 && (
+      {!simple && versions.length >= 2 && (
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
@@ -2392,6 +2560,7 @@ export default function ContractDetailPage() {
       )}
 
       {/* ── E-Signature Section ──────────────────────────────────── */}
+      <ContractSimpleSection simple={simple} id="simple-sign" order={4} title={ts("secSign")} hint={ts("hintSecSign")} summary={signSummaryText} defaultOpen={simpleStage === "signing"}>
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2507,6 +2676,7 @@ export default function ContractDetailPage() {
           )}
         </CardContent>
       </Card>
+      </ContractSimpleSection>
 
       {/* ── Send for Signature Dialog ─────────────────────────────── */}
       <Dialog open={esignDialogOpen} onOpenChange={(open) => { if (!esignLoading) setEsignDialogOpen(open) }} widthClassName="max-w-lg">
@@ -2665,7 +2835,7 @@ export default function ContractDetailPage() {
       </Dialog>
 
       {/* ── Deviations Section (Slice 4c) ────────────────────────── */}
-      {(() => {
+      {!simple && (() => {
         const criticalCount = deviations.filter(d => d.severity === "critical" && d.status === "flagged").length
         const warningCount  = deviations.filter(d => d.severity === "warning"  && d.status === "flagged").length
         const infoCount     = deviations.filter(d => d.severity === "info"     && d.status === "flagged").length
@@ -2805,7 +2975,7 @@ export default function ContractDetailPage() {
       })()}
 
       {/* ── Revenue Recognition Panel (Slice 5b-2) — admin/manager only ── */}
-      {isFinanceUser && (
+      {!simple && isFinanceUser && (
         <Card>
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3024,6 +3194,7 @@ export default function ContractDetailPage() {
       )}
 
       {/* ── AI Insights Panel (Slice 6a) ────────────────────────────── */}
+      {!simple && (
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3143,8 +3314,10 @@ export default function ContractDetailPage() {
           )}
         </CardContent>
       </Card>
+      )}
 
       {/* ── Risk Score Panel (Slice 6b) ──────────────────────────────────── */}
+      {!simple && (
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3281,9 +3454,10 @@ export default function ContractDetailPage() {
           )}
         </CardContent>
       </Card>
+      )}
 
       {/* ── Reindex for AI Search (Slice 6c) ─────────────────────────────── */}
-      {isFinanceUser && (
+      {!simple && isFinanceUser && (
         <Card>
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3446,6 +3620,7 @@ export default function ContractDetailPage() {
       </Dialog>
 
       {/* ── Milestones Panel (Slice 5a) ──────────────────────────── */}
+      {!simple && (
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3582,6 +3757,7 @@ export default function ContractDetailPage() {
           )}
         </CardContent>
       </Card>
+      )}
 
       {/* ── Add / Edit Milestone Dialog (Slice 5a) ───────────────── */}
       <Dialog
@@ -3707,6 +3883,12 @@ export default function ContractDetailPage() {
           </Button>
         </DialogFooter>
       </Dialog>
+
+      {simple && (
+        <p className="text-sm text-muted-foreground" style={{ order: 9 }} data-testid="contract-simple-hidden-note">
+          {ts("hiddenNote")}
+        </p>
+      )}
 
       {/* ── View Document Dialog ─────────────────────────────────── */}
       <Dialog open={docOpen} onOpenChange={setDocOpen}>
