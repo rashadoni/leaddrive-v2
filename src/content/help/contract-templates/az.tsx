@@ -62,6 +62,22 @@ export default function contracttemplatesHelpAz() {
         </dl>
       </HelpSection>
 
+      <HelpSection title="Hazır şablonlar">
+        <p>
+          Öz şablonlarınızın siyahısından aşağıda <strong>Hazır şablonlar</strong> bölməsi var: xidmət, alğı-satqı,
+          mal göndərmə, icarə, podrat, faizsiz borc və məxfilik haqqında saziş. Bunlar Azərbaycan dilində nümunə
+          mətnlərdir. Yeni müqavilə ustasında onlar hamıda var, heç nə qurmaq lazım deyil.
+        </p>
+        <p>
+          Mətni özünüzə uyğunlaşdırmaq üçün <HelpKey>Öz şablonlarıma əlavə et</HelpKey> basın: surət yuxarıdakı
+          siyahıda adi şablon kimi görünəcək və onu redaktə edə bilərsiniz. Hazır şablon olduğu kimi qalır.
+        </p>
+        <HelpCallout kind="tip" label="Vacib">
+          Hazır mətnlər nümunədir, hüquqi məsləhət deyil. İmzalamazdan əvvəl müqaviləni oxuyun və lazım gələrsə
+          hüquqşünasa göstərin.
+        </HelpCallout>
+      </HelpSection>
+
       <HelpSection title="Addım-addım: yeni şablon yarat">
         <HelpStep n={1}>
           <p>

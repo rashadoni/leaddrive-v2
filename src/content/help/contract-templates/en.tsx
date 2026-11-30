@@ -60,6 +60,22 @@ export default function contracttemplatesHelpEn() {
         </dl>
       </HelpSection>
 
+      <HelpSection title="Ready-made templates">
+        <p>
+          Below the list of your own templates is the section <strong>Ready-made templates</strong>: service, sale,
+          supply, lease, works, an interest-free loan and a non-disclosure agreement. They are sample texts in
+          Azerbaijani. Everyone has them in the new-contract wizard, with nothing to set up.
+        </p>
+        <p>
+          To change the wording, click <HelpKey>Add to my templates</HelpKey>: a copy appears in the list above as
+          an ordinary template, and you can edit it. The ready-made template stays as it was.
+        </p>
+        <HelpCallout kind="tip" label="Important">
+          The ready-made texts are samples, not legal advice. Read the contract before signing and show it to a
+          lawyer when in doubt.
+        </HelpCallout>
+      </HelpSection>
+
       <HelpSection title="Step by step: create a new template">
         <HelpStep n={1}>
           <p>

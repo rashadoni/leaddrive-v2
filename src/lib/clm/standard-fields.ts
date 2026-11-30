@@ -5,7 +5,9 @@
  *   our_*           — our side, from «Settings → Invoices» (settings.invoice);
  *   counterparty_*  — the other side, from the tax registry by VÖEN and the
  *                     company card's bank requisites;
- *   contract_*      — date, amount and currency (the deal, or today).
+ *   contract_*      — number, date, end date, amount and currency: what the
+ *                     wizard asks on its «Şərtlər» step (the deal's money when
+ *                     opened from one).
  *
  * A template uses them like any variable — `{{counterparty_voen}}` — and
  * declares them in its variables list. The wizard asks a person only for the
@@ -43,10 +45,23 @@ const PARTY_FIELDS = [
 export const STANDARD_FIELD_NAMES: readonly string[] = [
   ...PARTY_FIELDS.map(([key]) => `our_${key}`),
   ...PARTY_FIELDS.map(([key]) => `counterparty_${key}`),
+  "contract_number",
   "contract_date",
+  "contract_end_date",
   "contract_amount",
   "contract_currency",
 ]
+
+/**
+ * The contract's own terms — number, date, end date, amount, currency. The
+ * wizard asks for them in one block on step 3 (owner 2026-11-30: «три вопроса
+ * в мастере»), so they are never listed among a template's fields to type.
+ */
+export const TERM_FIELD_NAMES: readonly string[] = STANDARD_FIELD_NAMES.filter((name) => name.startsWith("contract_"))
+
+export function isTermField(name: string): boolean {
+  return TERM_FIELD_NAMES.includes(name)
+}
 
 export function isStandardField(name: string): boolean {
   return STANDARD_FIELD_NAMES.includes(name)
@@ -55,8 +70,12 @@ export function isStandardField(name: string): boolean {
 export interface StandardInput {
   our: ContractParty
   counterparty: ContractParty
-  /** The contract's date — the day it is made. */
+  /** The contract's date — the day it is made, and the day its term starts. */
   date: Date
+  /** The last day of the term; null for a contract without one. */
+  endDate?: Date | null
+  /** The contract's number as it will be saved. */
+  number?: string | null
   amount: number | null
   currency: string | null
 }
@@ -82,6 +101,8 @@ export function standardValues(input: StandardInput): Record<string, string> {
     if (theirs) values[`counterparty_${key}`] = theirs
   }
   values.contract_date = contractDateText(input.date)
+  if (input.endDate) values.contract_end_date = contractDateText(input.endDate)
+  if (input.number?.trim()) values.contract_number = input.number.trim()
   if (input.amount !== null && Number.isFinite(input.amount)) values.contract_amount = contractAmountText(input.amount)
   if (input.currency) values.contract_currency = input.currency
   return values
@@ -108,7 +129,7 @@ export function fillTemplate(
   variables: readonly TemplateVariable[],
   standard: Record<string, string>,
   typed: Record<string, string | number | boolean>,
-  input: Pick<StandardInput, "date" | "amount">,
+  input: Pick<StandardInput, "date" | "amount" | "endDate">,
 ): TemplateFill {
   const values: TemplateFill["values"] = {}
   const filled: TemplateFill["filled"] = []
@@ -140,12 +161,13 @@ export function fillTemplate(
 function typedStandard(
   variable: TemplateVariable,
   text: string | undefined,
-  input: Pick<StandardInput, "date" | "amount">,
+  input: Pick<StandardInput, "date" | "amount" | "endDate">,
 ): string | number | boolean | undefined {
   if (text === undefined) return undefined
   if (variable.type === "string") return text
   if (variable.type === "number" && variable.name === "contract_amount" && input.amount !== null) return input.amount
   if (variable.type === "date" && variable.name === "contract_date") return input.date.toISOString().slice(0, 10)
+  if (variable.type === "date" && variable.name === "contract_end_date" && input.endDate) return input.endDate.toISOString().slice(0, 10)
   return undefined
 }
 

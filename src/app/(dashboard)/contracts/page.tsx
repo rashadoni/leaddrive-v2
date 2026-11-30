@@ -440,6 +440,11 @@ export default function ContractsPage() {
 
   const typeLabels: Record<string, string> = {
     service_agreement: t("typeService"),
+    sale: t("typeSale"),
+    supply: t("typeSupply"),
+    lease: t("typeLease"),
+    works: t("typeWorks"),
+    loan: t("typeLoan"),
     nda: t("typeNda"),
     maintenance: t("typeMaintenance"),
     license: t("typeLicense"),
@@ -969,6 +974,11 @@ export default function ContractsPage() {
               <Select value={filterType} onChange={e => setFilterType(e.target.value)} className="w-full">
                 <option value="">{t("filterTypeAll")}</option>
                 <option value="service_agreement">{t("typeService")}</option>
+                <option value="sale">{t("typeSale")}</option>
+                <option value="supply">{t("typeSupply")}</option>
+                <option value="lease">{t("typeLease")}</option>
+                <option value="works">{t("typeWorks")}</option>
+                <option value="loan">{t("typeLoan")}</option>
                 <option value="nda">{t("typeNda")}</option>
                 <option value="maintenance">{t("typeMaintenance")}</option>
                 <option value="license">{t("typeLicense")}</option>

@@ -98,9 +98,9 @@ const WORDS: Record<SheetLang, Record<string, string>> = {
 }
 
 const TYPES: Record<SheetLang, Record<string, string>> = {
-  az: { service_agreement: "Xidmət müqaviləsi", nda: "NDA", maintenance: "Texniki xidmət", license: "Lisenziya", sla: "SLA", other: "Digər" },
-  ru: { service_agreement: "Договор услуг", nda: "NDA", maintenance: "Обслуживание", license: "Лицензия", sla: "SLA", other: "Другое" },
-  en: { service_agreement: "Service Agreement", nda: "NDA", maintenance: "Maintenance", license: "License", sla: "SLA", other: "Other" },
+  az: { service_agreement: "Xidmət müqaviləsi", sale: "Alğı-satqı", supply: "Mal göndərmə", lease: "İcarə", works: "Podrat", loan: "Borc", nda: "NDA", maintenance: "Texniki xidmət", license: "Lisenziya", sla: "SLA", other: "Digər" },
+  ru: { service_agreement: "Договор услуг", sale: "Купля-продажа", supply: "Поставка", lease: "Аренда", works: "Подряд", loan: "Заём", nda: "NDA", maintenance: "Обслуживание", license: "Лицензия", sla: "SLA", other: "Другое" },
+  en: { service_agreement: "Service Agreement", sale: "Sale", supply: "Supply", lease: "Lease", works: "Works contract", loan: "Loan", nda: "NDA", maintenance: "Maintenance", license: "License", sla: "SLA", other: "Other" },
 }
 
 const STATUSES: Record<SheetLang, Record<string, string>> = {

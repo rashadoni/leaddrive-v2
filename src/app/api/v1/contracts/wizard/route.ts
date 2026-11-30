@@ -1,9 +1,11 @@
 /**
  * The contract wizard (src/lib/clm/contract-wizard.ts).
  *
- * GET  ?deal=<id>  — what the wizard starts from: the active templates, our
- *                    side from «Settings → Invoices» with the banks it may
- *                    name, and the deal's money and company when opened from one.
+ * GET  ?deal=<id>  — what the wizard starts from: the organization's active
+ *                    templates and the ready-made ones (starter-templates.ts),
+ *                    our side from «Settings → Invoices» with the banks it may
+ *                    name, the number to offer, the organization's currency,
+ *                    and the deal's money and company when opened from one.
  * POST { preview: true }  — the document as it will be, nothing written.
  * POST { preview: false } — the company card gains what it lacked (and the bank
  *                    when asked), and the draft contract with its first version
@@ -25,19 +27,23 @@ import { normaliseVoen } from "@/lib/companies/az-taxpayer-registry"
 import { companyWithVoen } from "@/lib/companies/voen-duplicate"
 import { BANK_FIELDS, bankRequisitesSchema, emptyBank, readBank } from "@/lib/companies/bank-requisites"
 import type { TemplateClause, TemplateVariable } from "@/lib/contract-lifecycle/types"
-import { createContractDraft, generateContractNumber } from "@/lib/clm/create-contract-draft"
+import { createContractDraft } from "@/lib/clm/create-contract-draft"
 import { isContractNumberTaken } from "@/lib/clm/contract-safety"
+import { suggestContractNumber } from "@/lib/clm/contract-number"
 import {
   companyChanges,
   counterpartyParty,
   defaultEndDate,
   ourSide,
+  parseDay,
   wizardText,
   type CompanyRow,
   type CounterpartyInput,
   type WizardTemplate,
 } from "@/lib/clm/contract-wizard"
-import { isStandardField } from "@/lib/clm/standard-fields"
+import { isStandardField, type FieldLang } from "@/lib/clm/standard-fields"
+import { STARTER_TEMPLATES, requiredTermFields, starterAsWizardTemplate, starterByKey, starterCard } from "@/lib/clm/starter-templates"
+import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { normalizeContractRow } from "@/lib/prisma-decimal"
 
 const COMPANY_SELECT = {
@@ -81,35 +87,56 @@ function toNumber(value: unknown): number | null {
   return Number.isFinite(n) ? n : null
 }
 
+function today(): Date {
+  const day = new Date()
+  day.setUTCHours(0, 0, 0, 0)
+  return day
+}
+
+const langOf = (value: string | null): FieldLang => (value === "ru" || value === "en" ? value : "az")
+
 export const GET = withRlsAuth("contracts", "write", async (req, { orgId }) => {
-  const dealId = new URL(req.url).searchParams.get("deal")
+  const params = new URL(req.url).searchParams
+  const dealId = params.get("deal")
+  const lang = langOf(params.get("lang"))
   try {
-    const [our, templates, deal] = await Promise.all([
+    const now = today()
+    const [our, templates, deal, suggestedNumber, defaultCurrency] = await Promise.all([
       loadOurSide(orgId),
       prisma.contractTemplate.findMany({
         where: { organizationId: orgId, isActive: true },
         orderBy: { name: "asc" },
-        select: { id: true, name: true, description: true, defaultContractType: true, clauses: true, variables: true },
+        select: { id: true, name: true, description: true, defaultContractType: true, defaultDurationMonths: true, clauses: true, variables: true },
       }),
       dealId ? loadDeal(orgId, dealId) : Promise.resolve(null),
+      suggestContractNumber(prisma, orgId, now),
+      resolveOrgDefaultCurrency(orgId),
     ])
     return NextResponse.json({
       success: true,
       data: {
         our: our.party,
         ourBanks: our.banks,
-        templates: templates.map((t: { id: string; name: string; description: string | null; defaultContractType: string; clauses: unknown; variables: unknown }) => {
+        templates: templates.map((t: { id: string; name: string; description: string | null; defaultContractType: string; defaultDurationMonths: number | null; clauses: unknown; variables: unknown }) => {
           const variables = (Array.isArray(t.variables) ? t.variables : []) as unknown as TemplateVariable[]
           return {
             id: t.id,
             name: t.name,
             description: t.description,
             defaultContractType: t.defaultContractType,
+            defaultDurationMonths: t.defaultDurationMonths ?? null,
             clauseCount: Array.isArray(t.clauses) ? t.clauses.length : 0,
             // what a person may have to type: the template's own fields, not the standard ones
             ownFieldCount: variables.filter((v) => !isStandardField(v.name)).length,
+            // the contract's terms this template cannot be filled without
+            termFields: requiredTermFields(variables),
           }
         }),
+        // Ready-made templates every organization has (src/lib/clm/starter-templates.ts).
+        starters: STARTER_TEMPLATES.map((starter) => starterCard(starter, lang)),
+        suggestedNumber,
+        defaultCurrency,
+        today: now.toISOString().slice(0, 10),
         deal: deal
           ? {
               id: deal.id,
@@ -135,9 +162,28 @@ const optionalText = (max: number) =>
     .optional()
     .transform((v) => (v?.trim() ? v.trim().replace(/\s+/g, " ") : null))
 
+const dayText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+
+/**
+ * The contract's own terms, as step 3 asks them. A client that sends no
+ * `terms` at all (a tab opened before 2026-11-30) gets what the wizard did
+ * then: today, the template's default term, the deal's money, a number made up
+ * by the server.
+ */
+const termsSchema = z.object({
+  number: optionalText(100),
+  date: dayText.nullable().optional(),
+  endDate: dayText.nullable().optional(),
+  amount: z.number().finite().min(0).max(1_000_000_000_000).nullable().optional(),
+  currency: z.string().regex(/^[A-Z]{3}$/).nullable().optional(),
+})
+
 const bodySchema = z.object({
   preview: z.boolean().default(true),
-  templateId: z.string().max(64).nullable(),
+  templateId: z.string().max(64).nullable().optional(),
+  /** A ready-made template's key instead of `templateId` (starter-templates.ts). */
+  starter: z.string().max(40).nullable().optional(),
+  terms: termsSchema.optional(),
   dealId: z.string().max(64).nullable().optional(),
   /** An existing company the person picked; else found by VÖEN, else created. */
   companyId: z.string().max(64).nullable().optional(),
@@ -167,6 +213,11 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
 
   try {
     // ── What the text is made of ─────────────────────────────────────────
+    const starter = starterByKey(input.starter)
+    if (input.starter && !starter) return NextResponse.json({ error: "Template not found" }, { status: 404 })
+    if (starter && input.templateId) {
+      return NextResponse.json({ error: "Pick one template", code: "TWO_TEMPLATES" }, { status: 400 })
+    }
     const [our, templateRow, deal] = await Promise.all([
       loadOurSide(orgId),
       input.templateId
@@ -210,21 +261,43 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
           clauses: templateRow.clauses as unknown as TemplateClause[],
           variables: (Array.isArray(templateRow.variables) ? templateRow.variables : []) as unknown as TemplateVariable[],
         }
-      : null
-    const today = new Date()
-    today.setUTCHours(0, 0, 0, 0)
-    const amount = toNumber(deal?.valueAmount)
-    const currency = deal?.currency ?? null
+      : starter
+        ? starterAsWizardTemplate(starter, input.lang)
+        : null
+
+    // ── The contract's own terms ──────────────────────────────────────────
+    const terms = input.terms
+    const date = terms?.date ? parseDay(terms.date) : today()
+    if (!date) return NextResponse.json({ error: "Not a calendar day", code: "INVALID_DATE" }, { status: 400 })
+    // Step 3 sends the end date it shows, empty included; without `terms` the template's default term stands.
+    const endDate = terms ? (terms.endDate ? parseDay(terms.endDate) : null) : (defaultEndDate(date, template?.defaultDurationMonths ?? null) ?? null)
+    if (terms?.endDate && !endDate) return NextResponse.json({ error: "Not a calendar day", code: "INVALID_DATE" }, { status: 400 })
+    if (endDate && endDate.getTime() < date.getTime()) {
+      return NextResponse.json({ error: "The end date is before the contract's date", code: "END_BEFORE_START" }, { status: 400 })
+    }
+    const amount = terms ? (terms.amount ?? null) : toNumber(deal?.valueAmount)
+    const currency = terms?.currency ?? deal?.currency ?? (await resolveOrgDefaultCurrency(orgId))
+    // A number a person typed is theirs: taken means refused, never quietly changed.
+    // An empty one is made up here, so the text can name it.
+    const typedNumber = terms?.number ?? null
+    const number = typedNumber ?? (await suggestContractNumber(prisma, orgId, date))
+    const numberTaken = typedNumber
+      ? Boolean(await prisma.contract.findFirst({ where: { organizationId: orgId, contractNumber: typedNumber }, select: { id: true } }))
+      : false
+
     const ourParty = { ...our.party, bank: ourBank?.bank ?? emptyBank() }
     const text = wizardText({
       template,
       our: ourParty,
       counterparty: counterpartyParty(counterpartyInput),
-      date: today,
+      date,
+      endDate,
+      number,
       amount,
       currency,
       typed: input.typed,
-      lang: input.lang,
+      // A ready-made text closes with the requisites in its own language, whatever the interface speaks.
+      lang: starter ? starter.lang : input.lang,
       preview: input.preview,
     })
     if ("error" in text) {
@@ -238,13 +311,30 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
     if (input.preview) {
       return NextResponse.json({
         success: true,
-        data: { renderedBody: text.renderedBody, missing: text.missing, asked: text.asked, standard: text.standard, company: companyPlan },
+        data: {
+          renderedBody: text.renderedBody,
+          missing: text.missing,
+          asked: text.asked,
+          standard: text.standard,
+          company: companyPlan,
+          terms: {
+            number,
+            numberTaken,
+            date: date.toISOString().slice(0, 10),
+            endDate: endDate ? endDate.toISOString().slice(0, 10) : null,
+            amount,
+            currency,
+          },
+        },
       })
     }
 
     // ── Create ────────────────────────────────────────────────────────────
     if (text.missing.length > 0) {
       return NextResponse.json({ error: "Fill in the remaining fields", code: "MISSING_FIELDS", missing: text.missing }, { status: 400 })
+    }
+    if (numberTaken) {
+      return NextResponse.json({ error: "CONTRACT_NUMBER_TAKEN", code: "CONTRACT_NUMBER_TAKEN" }, { status: 409 })
     }
     const writesCompany = !company || Object.keys(changes).length > 0
     if (writesCompany && !checkPermission(role, "companies", "write")) {
@@ -253,8 +343,6 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
     const fieldPerms = writesCompany ? await getFieldPermissions(orgId, role, "company") : {}
 
     const title = input.title || (template ? `${template.name} — ${counterpartyInput.name}` : counterpartyInput.name)
-    const startDate = today
-    const endDate = defaultEndDate(startDate, template?.defaultDurationMonths ?? null)
 
     const outcome = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       let companyRef: { id: string; name: string; created: boolean }
@@ -283,25 +371,27 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
       const contract = await createContractDraft(tx, {
         organizationId: orgId,
         userId,
-        contractNumber: generateContractNumber(),
-        numberGenerated: true,
+        // The text may name this number, so it is saved as it is: a number someone
+        // took meanwhile is the unique index's refusal (409), not a silent `-2`.
+        contractNumber: number,
         title,
         type: template?.defaultContractType ?? "other",
-        templateId: template?.id ?? null,
-        templateVersion: template?.version ?? null,
+        // A ready-made template is not a row of `contract_templates`: the contract keeps its text, not a link.
+        templateId: templateRow?.id ?? null,
+        templateVersion: templateRow?.version ?? null,
         renderedBody: text.renderedBody,
         companyId: companyRef.id,
         dealId: deal?.id ?? null,
-        startDate,
-        endDate,
+        startDate: date,
+        endDate: endDate ?? undefined,
         valueAmount: amount ?? undefined,
-        currency: currency ?? undefined,
+        currency,
       })
       return { contract, company: companyRef }
     })
 
     logAudit(orgId, "create", "contract", outcome.contract.id, outcome.contract.title, {
-      newValue: { via: "wizard", templateId: template?.id ?? null, companyId: outcome.company.id, dealId: deal?.id ?? null },
+      newValue: { via: "wizard", templateId: templateRow?.id ?? null, starter: starter?.key ?? null, companyId: outcome.company.id, dealId: deal?.id ?? null },
       ...(userId ? { userId } : {}),
     })
     if (outcome.company.created) {
