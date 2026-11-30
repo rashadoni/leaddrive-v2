@@ -746,6 +746,12 @@ class ZeytunSpeechRelay:
     dropped rather than spoken as a new answer.
     """
     MARK = "zeytunTtsRelay"
+    # On the station's own clips ("Aha.", "Hmm... bir saniyə."): Google never
+    # produced them and sends no boundary for them. The core reads the mark to
+    # know that a reply holding nothing else needs none (call d989050b,
+    # 2026-11-30: the caller went on dictating over "Aha.", the core waited
+    # 2 s for a boundary that could not come, rebuilt the session and hung up).
+    FILLER = "zeytunFiller"
     # The first clip sets the reply's delay: it goes out at the first sentence
     # end from MIN_CHARS on, or, while no sentence has ended, at the first
     # clause break from CLAUSE_MIN_CHARS on. Owner, 2026-10-26, of slow
@@ -1003,11 +1009,30 @@ class ZeytunSpeechRelay:
                 "mimeType": "audio/pcm;rate=24000", "data": base64.b64encode(pcm).decode("ascii")}}]}}
             if index == 0:
                 content["outputTranscription"] = {"text": text + " "}
-            self._emit(content)
+            self._emit(content, filler=True)
         self._emit({"modelTurn": {"parts": [{"inlineData": {"mimeType": "audio/pcm;rate=24000",
-            "data": base64.b64encode(self._silence(self.TAIL_SILENCE_MS)).decode("ascii")}}]}})
+            "data": base64.b64encode(self._silence(self.TAIL_SILENCE_MS)).decode("ascii")}}]}}, filler=True)
         self.log(kind)
         return True
+
+    def cut(self):
+        """The caller spoke over the station's own clip (the core calls it): a whole answer not voiced yet is dropped.
+
+        It answers a phrase the caller has since gone on from, and the provider,
+        having finished it, will send nothing more to stop it. An answer still
+        being generated is left to the provider's own `interrupted`.
+        """
+        with self.lock:
+            dropped = 0
+            for queued in self.turns:
+                if queued["finished"] and not queued["cancelled"] and not queued["passthrough"]:
+                    queued["cancelled"] = True
+                    # Its boundaries would close a reply the core has closed already.
+                    queued["held"] = []
+                    dropped += 1
+            if dropped:
+                self.lock.notify_all()
+        return dropped
 
     def _split_locked(self, turn):
         # Only the first sentence goes out alone (it sets the reply's delay);
@@ -1149,10 +1174,13 @@ class ZeytunSpeechRelay:
             samples[i] = int(samples[i] * i / ramp)
         return samples.tobytes() + pcm[len(samples) * 2:]
 
-    def _emit(self, content):
+    def _emit(self, content, filler=False):
         if any(isinstance(part, dict) and part.get("inlineData") for part in (content.get("modelTurn") or {}).get("parts") or []):
             self.agent_audio_at = self.clock()
-        self.inject({"serverContent": content, self.MARK: True})
+        event = {"serverContent": content, self.MARK: True}
+        if filler:
+            event[self.FILLER] = True
+        self.inject(event)
 
     def caller_owed(self):
         """Whether the caller spoke after the agent's last audio: a restore owes them an answer.
