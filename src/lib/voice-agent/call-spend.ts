@@ -21,8 +21,12 @@
  * An organization with its own Gemini key (owner, 2026-11-23) has the
  * conversation on that key: the station says so (`usage.auth`), and the Live
  * row is journaled as the organization's own spend — outside the platform's
- * limit, «Ваш ключ» on the page — while it still holds a key. The speech
- * stays the platform's: a Live token opens nothing but Live.
+ * limit, «Ваш ключ» on the page — while it still holds a key.
+ *
+ * An organization with its own Google Cloud project (owner, 2026-11-30) has
+ * the voice there too: the station says how much of the leg's synthesis it
+ * asked of that project (`usage.tts.own`), and that part is journaled as the
+ * organization's own, the rest as the platform's.
  */
 import { journalAiCallOnCurrentKey, journalPlatformAiCall } from "@/lib/ai/gateway/access"
 import type { AiFeature } from "@/lib/ai/gateway/features"
@@ -58,7 +62,7 @@ function journalLegSpend(
   journalOwn: Journal,
 ): void {
   const live = call.usage?.live
-  // The conversation, on whichever key it ran; the speech below is always the platform's.
+  // The conversation, on whichever key it ran.
   const journalLive = call.usage?.auth === "token" ? journalOwn : journal
   if (live) {
     journalLive(organizationId, "gemini", feature, {
@@ -75,10 +79,16 @@ function journalLegSpend(
   }
   const speech = call.usage?.tts
   if (speech && speech.audioSeconds > 0) {
-    journal(organizationId, "gemini", feature, {
-      model: speech.model ?? STATION_SPEECH_MODEL,
-      costUsd: perMinuteCostUsd(geminiSpeechMinuteUsd(at), speech.audioSeconds),
-    })
+    const model = speech.model ?? STATION_SPEECH_MODEL
+    // The part voiced in the organization's own Google Cloud project is a part of the total, never more than it.
+    const own = Math.min(Math.max(speech.own?.audioSeconds ?? 0, 0), speech.audioSeconds)
+    const platform = speech.audioSeconds - own
+    if (own > 0) {
+      journalOwn(organizationId, "google_speech", feature, { model, costUsd: perMinuteCostUsd(geminiSpeechMinuteUsd(at), own) })
+    }
+    if (platform > 0) {
+      journal(organizationId, "gemini", feature, { model, costUsd: perMinuteCostUsd(geminiSpeechMinuteUsd(at), platform) })
+    }
   }
 }
 

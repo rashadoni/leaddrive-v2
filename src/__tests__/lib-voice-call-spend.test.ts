@@ -223,6 +223,44 @@ describe("a call whose conversation ran on the organization's own Gemini key", (
     }
   })
 
+  // Owner, 2026-11-30: «все расходы по звонку нужно на него поставить… каждый тенант отдельно». The station
+  // says how much of the leg's voice it asked of the organization's own Google Cloud project.
+  it("journals the part of the voice made in the organization's own project as its own, the rest as the platform's", () => {
+    const provider = (journal: ReturnType<typeof vi.fn>) => journal.mock.calls.map((row) => ({ provider: row[1], model: row[3].model, costUsd: row[3].costUsd }))
+    for (const spend of [journalLineCallSpend, journalPhoneAgentCallSpend]) {
+      const run = (own: { requests: number; chars: number; audioSeconds: number } | undefined) => {
+        const platform = vi.fn()
+        const mine = vi.fn()
+        spend("org-1", { durationSeconds: 62, usage: { tts: { ...tts, ...(own ? { own } : {}) } } }, platform, NOVEMBER, mine)
+        // The first platform row is the conversation's estimate; the voice follows it.
+        return { platform: provider(platform).slice(1), own: provider(mine) }
+      }
+      // All of it in the organization's project: one row, on its Google Cloud key, at the same price a minute.
+      expect(run({ requests: 6, chars: 410, audioSeconds: 60 })).toEqual({
+        own: [{ provider: "google_speech", model: STATION_SPEECH_MODEL, costUsd: expect.closeTo(0.0135, 12) }], platform: [] })
+      // A call that fell back part-way: each account is journaled what it voiced, and the two make the whole.
+      expect(run({ requests: 2, chars: 100, audioSeconds: 20 })).toEqual({
+        own: [{ provider: "google_speech", model: STATION_SPEECH_MODEL, costUsd: expect.closeTo(0.0045, 12) }],
+        platform: [{ provider: "gemini", model: STATION_SPEECH_MODEL, costUsd: expect.closeTo(0.009, 12) }] })
+      // The project refused every request: nothing is the organization's.
+      expect(run({ requests: 1, chars: 5, audioSeconds: 0 })).toEqual({
+        own: [], platform: [{ provider: "gemini", model: STATION_SPEECH_MODEL, costUsd: expect.closeTo(0.0135, 12) }] })
+      // A part is never more than the whole, whatever the station sends.
+      expect(run({ requests: 9, chars: 900, audioSeconds: 600 })).toEqual({
+        own: [{ provider: "google_speech", model: STATION_SPEECH_MODEL, costUsd: expect.closeTo(0.0135, 12) }], platform: [] })
+      expect(run(undefined)).toEqual({ own: [], platform: [{ provider: "gemini", model: STATION_SPEECH_MODEL, costUsd: expect.closeTo(0.0135, 12) }] })
+    }
+  })
+
+  it("takes the voice's own part from the station in one shape, before any core sends it", () => {
+    const part = { requests: 2, chars: 100, audioSeconds: 20 }
+    expect(voiceAgentLineUsageSchema.safeParse({ tts: { ...tts, own: part } }).success).toBe(true)
+    expect(voiceAgentLineUsageSchema.safeParse({ tts }).success).toBe(true)
+    for (const bad of [true, "all", 20, null, {}, { ...part, project: "client-project-1" }, { ...part, audioSeconds: -1 }, { requests: 2 }]) {
+      expect(voiceAgentLineUsageSchema.safeParse({ tts: { ...tts, own: bad } }).success, JSON.stringify(bad)).toBe(false)
+    }
+  })
+
   it("journals a call with no counters the same way: its estimate is the organization's own spend", () => {
     const rows = journaledBoth(journalAiCallSpend, { durationSeconds: 120, usage: { auth: "token" } })
     expect(rows.own).toEqual([{ feature: "ai-call", model: STATION_LIVE_MODEL, costUsd: expect.closeTo(0.08, 12), estimated: true }])

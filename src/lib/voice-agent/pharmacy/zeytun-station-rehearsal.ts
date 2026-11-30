@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 
 import { PHONE_AGENT_CAPABILITY, PHONE_AGENT_CAPS_HEADER } from "../phone-agent/handler"
 import { STATION_LIVE_TOKEN_CAPABILITY } from "../station-live-token"
+import { STATION_SPEECH_TOKEN_CAPABILITY } from "../station-speech-token"
 import type { SessionRehearsal } from "./zeytun-inbound-pilot"
 
 const STATION_ROUTE = "/api/internal/voice-agent/pharmacy-inbound"
@@ -10,7 +11,8 @@ const STATION_ROUTE = "/api/internal/voice-agent/pharmacy-inbound"
  *
  * rehearseInboundSession runs the line's handler; the route in front of it also
  * asks whose call it is twice more - the phone agent (phone-agent/handler.ts)
- * and the organization's own Gemini key (station-live-token.ts) - and a process
+ * and the organization's own Gemini key and Google Cloud project
+ * (station-live-token.ts, station-speech-token.ts) - and a process
  * that has just started loads the route itself on its first request. So the
  * same request the station sends, for a call nobody made, on loopback: the
  * answer is the line's refusal (403) or «not ours», and nothing is changed.
@@ -25,7 +27,7 @@ export async function rehearseStationRoute(fetchImpl: typeof fetch = fetch, env:
     const response = await fetchImpl(`http://127.0.0.1:${port}${STATION_ROUTE}`, {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json",
-        [PHONE_AGENT_CAPS_HEADER]: `${PHONE_AGENT_CAPABILITY}, ${STATION_LIVE_TOKEN_CAPABILITY}` },
+        [PHONE_AGENT_CAPS_HEADER]: `${PHONE_AGENT_CAPABILITY}, ${STATION_LIVE_TOKEN_CAPABILITY}, ${STATION_SPEECH_TOKEN_CAPABILITY}` },
       body: JSON.stringify({ action: "session", callId: randomUUID() }),
       signal: AbortSignal.timeout(timeoutMs),
     })
