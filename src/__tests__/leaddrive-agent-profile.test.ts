@@ -7,10 +7,14 @@
  */
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import path from "node:path"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { LEADDRIVE_AGENT_PROFILE as P, LEADDRIVE_AGENT_PROMPT_WITH_STYLE } from "@/lib/demo-center/journey/leaddrive-agent-profile"
 import { LEADDRIVE_AGENT_SOURCES } from "@/lib/demo-center/leaddrive-agent-sources"
 import { guardOmnichannelCommitments } from "@/lib/inbox/omnichannel-commitment-rules"
+
+// The e-sign provider module is asked what DocuSign does today; it reaches for
+// the database client at import, and nothing here needs a database.
+vi.mock("@/lib/prisma", () => ({ prisma: {} }))
 
 const everything = [P.greeting, P.systemPrompt, P.style, P.knowledgeBase, P.guardWording, ...P.articles.flatMap((article) => [article.title, article.body]), ...P.sampleReplies.map((reply) => reply.agent)]
 
@@ -73,6 +77,25 @@ describe("LeadDrive's own agent profile", () => {
     }
     const instagramSays = everything.filter((text) => /Instagram/i.test(text))
     for (const text of instagramSays) expect(text, text.slice(0, 120)).toMatch(/Meta|yoxlama|təsdiq|asılıdır/i)
+  })
+
+  it("does not promise a signature the product cannot make: DocuSign sends nothing, SİMA and ASAN İmza are not integrated", async () => {
+    // What the product does today, asked of the product itself: the DocuSign
+    // provider refuses to send. The day it stops refusing, this test goes red
+    // and the profile is rewritten from what then works — not before.
+    const { DocuSignProvider } = await import("@/lib/esign/providers")
+    await expect(new DocuSignProvider().send({ id: "e1", subject: "s" }, [], {})).rejects.toThrow(/DocuSign/)
+
+    const named = /DocuSign|SİMA|ASAN İmza/
+    const refusal = /mümkün deyil|deməyin|yoxdur/
+    const sentences = everything.flatMap((text) => text.split(/(?<=[.!?])\s+|\n/)).filter((sentence) => named.test(sentence))
+    // The prompt forbids the claim, the knowledge base and the article deny it.
+    expect(sentences.length).toBeGreaterThanOrEqual(3)
+    for (const sentence of sentences) expect(sentence, sentence).toMatch(refusal)
+    expect(P.systemPrompt).toMatch(/DocuSign, SİMA və ya ASAN İmza ilə imzalandığını deməyin/)
+    // The built-in link signature works, and the agent may say so.
+    expect(P.knowledgeBase).toMatch(/linklə elektron imza/)
+    expect(P.articles.find((article) => article.title === "Müqavilələr")?.body).toMatch(/sadə elektron imza/)
   })
 
   it("speaks to the prospect with «Siz» and as an AI, never as a person", () => {
