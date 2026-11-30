@@ -371,8 +371,8 @@ from current main before staging» (`booking_artifact_admission=BLOCKED`), не
   применённая миграция читалась как новая — каждый раз другая, всегда из
   старых (три деплоя подряд назвали `add_reset_token`, `whatsapp_multitenant`,
   `d8_promo_float_to_decimal`; из двенадцати журналов за 29–30 ноября — все
-  двенадцать). Окно ждал каждый деплой. Теперь поиск — `case`
-  по одной строке; `server-deploy-pending-migrations.test.ts` запускает саму
+  двенадцать). Окно ждал каждый деплой. Теперь имена лежат в таблице
+  самого шелла; `server-deploy-pending-migrations.test.ts` запускает саму
   функцию из скрипта. **В `server-deploy.sh` не искать через
   `… | grep -q`** — там `set -o pipefail`.
 - **Ожидание длиннее половины самого долгого срока аренды.** Брошенная аренда

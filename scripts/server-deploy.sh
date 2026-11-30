@@ -4278,7 +4278,7 @@ SQL
 # lease simply never drops to 0 within 60s. The window is still enforced in full
 # whenever there IS a migration to apply.
 #
-# The lookup is a `case` over one string, NOT `printf "$applied" | grep -q`.
+# The lookup is a table held in this shell, NOT `printf "$applied" | grep -q`.
 # grep -q leaves at its first match; printf, still writing the rest of a list
 # that outgrew one pipe write long ago (678 names, 28 KB), dies of SIGPIPE; and
 # under `set -o pipefail` that death is the pipeline's status. So a migration
@@ -4292,7 +4292,8 @@ SQL
 # Behaviour is pinned by src/__tests__/server-deploy-pending-migrations.test.ts,
 # which runs this function.
 new_build_has_pending_migrations() {
-  local build_migs applied known m
+  local build_migs applied m
+  local -A applied_names=()
   [ -f "$DEPLOY_TAR" ] || { log "migration precheck: $DEPLOY_TAR not found — will wait for quiet window"; return 0; }
   # Migration dir names shipped in the tarball (./prisma/migrations/<name>/migration.sql).
   # tar|sed|sort in a pipefail-off subshell (mirrors the tarball checks below).
@@ -4306,19 +4307,19 @@ new_build_has_pending_migrations() {
   applied=$(psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -c \
     "SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL" 2>/dev/null) \
     || { log "migration precheck: cannot read _prisma_migrations — will wait for quiet window"; return 0; }
-  # Newline on both sides of every name, so a match is a whole line and never a
-  # prefix of a longer one.
-  known=$'\n'"$applied"$'\n'
+  # Whole names as keys: a match is the name itself, never a prefix of a longer
+  # one, and no process is started per name.
+  while IFS= read -r m; do
+    [ -z "$m" ] && continue
+    applied_names["$m"]=1
+  done <<< "$applied"
   # here-string (no subshell) so `return` exits the function, not just a loop
   while IFS= read -r m; do
     [ -z "$m" ] && continue
-    case "$known" in
-      *$'\n'"$m"$'\n'*) ;;
-      *)
-        log "migration precheck: pending migration in new build: $m"
-        return 0
-        ;;
-    esac
+    if [ -z "${applied_names["$m"]:-}" ]; then
+      log "migration precheck: pending migration in new build: $m"
+      return 0
+    fi
   done <<< "$build_migs"
   log "migration precheck: all shipped migration(s) already applied — skipping quiet window"
   return 1
