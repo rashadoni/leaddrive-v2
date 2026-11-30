@@ -224,6 +224,44 @@ def build(source, bridge):
             elif self.active_agent_item_id is None or self.agent_turn_complete:
                 self.pharmacy_filler_only = True
 
+    def _pharmacy_release_unanswered_boundary(self, epoch):
+        # The caller cut an answer, finished speaking, and Google has marked no end of that answer. The core
+        # would discard everything for 2 s more, then take the live session for wedged and rebuild it. On 88
+        # line-stand calls Google marked the end within 0.02 s (median; 1.2 s at most) 132 times of 147, once
+        # later, and 14 times never: those 14 became 12 rebuilds, of which 5 spoke again and the rest ended
+        # the call. Meanwhile the session was alive: it answered the caller's phrase inside those 2 s (stand,
+        # 2026-11-29) and the answer was discarded with the rest. So a boundary still missing just after the
+        # caller stopped is not waited for: the same session goes on, and the watchdog of an owed answer
+        # (5 s, a tool call counts) rebuilds it only if it then says nothing.
+        released, timer, active_ws = False, None, None
+        with self.playback_write_lock:
+            with self.state_lock:
+                if (
+                    self.closed
+                    or self.hangup_started
+                    or not self.interrupt_boundary_pending
+                    or self.interrupt_boundary_waiting_for_speech
+                    or not self.discarding_response
+                    or self.interrupt_boundary_epoch != epoch
+                    or self.ws is None
+                    or self.reconnecting
+                ):
+                    return False
+                active_ws = self.ws
+                released, timer = self._release_boundary_locked("station_timeout")
+                if released:
+                    # No turnComplete of that answer is in flight to be told apart from the next one's.
+                    self.released_turn_complete_debt = max(0, self.released_turn_complete_debt - 1)
+        if not released:
+            return False
+        self._cancel_timer(timer)
+        relay = self._pharmacy_speech_relay()
+        if relay is not None:
+            relay.generation_over()
+        self._emit_boundary_release("station_timeout")
+        self._start_resume_progress_watchdog(active_ws, owed_response=True)
+        return True
+
     def _send_pharmacy_result(self, active_ws, expected_epoch, payload):
         with self.gemini_event_lock:
             with self.state_lock:
@@ -448,6 +486,30 @@ def build(source, bridge):
             '            dropped = relay.cut() if relay is not None else 0\n'
             '            latency("zeytun_tts", self.call_id, status="filler_cut", dropped=dropped)\n'
             '        if boundary_epoch is not None:\n')
+    # A boundary Google has not sent by the time the caller stopped speaking is not coming (see
+    # _pharmacy_release_unanswered_boundary): a pharmacy call waits 0.3 s for it, not 2 s, and then goes on
+    # in the same session instead of rebuilding it.
+    replace("""        delay = max(
+            0.1,
+            min(5.0, GEMINI_LIVE_INTERRUPT_BOUNDARY_TIMEOUT_SECONDS),
+        )
+
+        def expire():
+            claimed = False
+            failed_ws = None
+            fresh_epoch_before = None
+""", """        delay = max(
+            0.1,
+            min(5.0, 0.3 if self.pharmacy_preview else GEMINI_LIVE_INTERRUPT_BOUNDARY_TIMEOUT_SECONDS),
+        )
+
+        def expire():
+            if self.pharmacy_preview and self._pharmacy_release_unanswered_boundary(epoch):
+                return
+            claimed = False
+            failed_ws = None
+            fresh_epoch_before = None
+""")
     # A pharmacy answer is voiced by the TTS relay, ~1 s after the model's
     # text: the 2 s bound left one second for the model itself. The core
     # already caps the bound at 5 s.

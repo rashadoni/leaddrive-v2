@@ -1034,6 +1034,16 @@ class ZeytunSpeechRelay:
                 self.lock.notify_all()
         return dropped
 
+    def generation_over(self):
+        """The core released an interrupted answer the provider never ended (it calls this): nothing of it is owed.
+
+        Until a generation ends, its turn takes whatever the provider sends as its own late pieces — and a
+        cancelled turn drops them. The provider marks the end with `interrupted` or turnComplete; when it
+        sends neither, the caller's next answer would be dropped as a piece of the answer they cut off.
+        """
+        with self.lock:
+            self._cancel_all_locked(generation_over=True)
+
     def _split_locked(self, turn):
         # Only the first sentence goes out alone (it sets the reply's delay);
         # the rest of the turn is one request. Per-sentence requests hit the
