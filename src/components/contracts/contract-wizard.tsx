@@ -392,6 +392,18 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
   const currencies = currency && !CURRENCIES.includes(currency) ? [currency, ...CURRENCIES] : CURRENCIES
   const needs = (field: string) => picked.termFields.includes(field)
   const numberTaken = preview?.terms?.numberTaken === true
+  const blankCard = (
+    <button
+      type="button"
+      onClick={() => setTemplateId(BLANK_TEMPLATE)}
+      aria-pressed={templateId === BLANK_TEMPLATE}
+      className={`flex h-full flex-col gap-1 rounded-lg border p-3 text-left ${templateId === BLANK_TEMPLATE ? "border-primary bg-primary/5" : ""}`}
+      data-testid="wizard-template-blank"
+    >
+      <span className="block font-semibold">{t("blankTitle")}</span>
+      <span className="block text-sm text-muted-foreground">{t("blankHint")}</span>
+    </button>
+  )
 
   return (
     <div className="space-y-4" data-testid="contract-wizard">
@@ -425,7 +437,7 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
           {ctx.templates.length > 0 && (
             <div className="space-y-2" data-testid="wizard-own-templates">
               <h3 className="text-sm font-semibold">{t("ownTemplates")}</h3>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {ctx.templates.map((tpl) => (
                   <button
                     key={tpl.id}
@@ -446,7 +458,8 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
             <div className="space-y-2" data-testid="wizard-starters">
               <h3 className="text-sm font-semibold">{t("starterTemplates")}</h3>
               <p className="text-xs text-muted-foreground">{t("starterNote")}</p>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {/* Seven ready-made texts and the blank contract: eight cards fill rows of two and of four with none left alone. */}
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {starters.map((starter) => {
                   const id = `${STARTER_PREFIX}${starter.key}`
                   return (
@@ -464,21 +477,11 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
                     </button>
                   )
                 })}
+                {blankCard}
               </div>
             </div>
           )}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <button
-              type="button"
-              onClick={() => setTemplateId(BLANK_TEMPLATE)}
-              aria-pressed={templateId === BLANK_TEMPLATE}
-              className={`rounded-lg border p-3 text-left ${templateId === BLANK_TEMPLATE ? "border-primary bg-primary/5" : ""}`}
-              data-testid="wizard-template-blank"
-            >
-              <span className="block font-semibold">{t("blankTitle")}</span>
-              <span className="block text-xs text-muted-foreground">{t("blankHint")}</span>
-            </button>
-          </div>
+          {starters.length === 0 && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{blankCard}</div>}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-muted-foreground">
               {t("templatesFrom")}{" "}
