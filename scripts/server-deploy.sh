@@ -1168,7 +1168,20 @@ wait_for_migration_window() {
   # Five minutes of five-second polls instead. This waits for quiet, it does not
   # force it: a genuinely stuck lease still fails the deploy rather than letting
   # a migration run underneath live work.
-  local attempts=${MIGRATION_WINDOW_ATTEMPTS:-60}
+  #
+  # Eight minutes since 2026-11-30, and the number is not a guess. The previous
+  # deploy stops the jobs process without releasing what it held, and a lease
+  # nobody renews is disregarded only once its last heartbeat is older than
+  # half its TTL (below). The longest TTL withJobLease accepts is fifteen
+  # minutes (MAX_JOB_LEASE_TTL_MS, src/lib/cron/job-lease.ts), so an orphan
+  # can hold the window for up to 450 seconds after the process died — and five
+  # minutes is 300. A deploy queued right behind another one therefore depended
+  # on how long the first took to finish. Ninety-six polls sleep 480 seconds:
+  # whatever the previous deploy killed has become an orphan before this gives
+  # up, so only work that is really running can fail it.
+  # src/__tests__/server-deploy-migration-window.test.ts holds the two numbers
+  # together.
+  local attempts=${MIGRATION_WINDOW_ATTEMPTS:-96}
 
   for attempt in $(seq 1 "$attempts"); do
     active_transactions=$(psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -c \
@@ -1205,6 +1218,14 @@ wait_for_migration_window() {
       # orphan would otherwise claim. Measured against a real PostgreSQL on
       # 2026-11-02: a 15-minute lease killed eight minutes ago reads as
       # orphaned, one renewed a minute ago reads as live.
+      #
+      # All of it rests on the HOLDER being the only writer of "updatedAt" on
+      # a running lease. Until 2026-11-30 the tick that found a lease taken
+      # stamped it too (recordSkipped), so a five-minute schedule kept a dead
+      # fifteen-minute lease reading «renewed 12s ago, ttl 600s, live» and the
+      # deploy behind it lost its release (run 46452276158). The store no
+      # longer does that, and the test below runs the real store, not rows
+      # written by hand: src/__tests__/deploy-migration-window-postgres.test.ts.
       #
       # Nothing is deleted here: an orphan expires on its own and a later tick
       # recovers it. This only stops the deploy from waiting for a worker that
@@ -4256,8 +4277,22 @@ SQL
 # no-op anyway — instead of failing the whole deploy when a social collector
 # lease simply never drops to 0 within 60s. The window is still enforced in full
 # whenever there IS a migration to apply.
+#
+# The lookup is a `case` over one string, NOT `printf "$applied" | grep -q`.
+# grep -q leaves at its first match; printf, still writing the rest of a list
+# that outgrew one pipe write long ago (678 names, 28 KB), dies of SIGPIPE; and
+# under `set -o pipefail` that death is the pipeline's status. So a migration
+# that WAS applied read as pending — a different one each time, always an old
+# one near the top of the list, where grep leaves earliest. Twelve production
+# deploys out of the twelve read back for 29–30 November 2026 «found» one, and
+# eleven different names between them (20260319130000_add_reset_token,
+# 20260422020000_whatsapp_multitenant, 20260525210000_d8_promo_float_to_decimal
+# …). Every deploy therefore waited for the quiet window, and the release
+# behind run 46452276158 was lost to a window it had no migration for.
+# Behaviour is pinned by src/__tests__/server-deploy-pending-migrations.test.ts,
+# which runs this function.
 new_build_has_pending_migrations() {
-  local build_migs applied m
+  local build_migs applied known m
   [ -f "$DEPLOY_TAR" ] || { log "migration precheck: $DEPLOY_TAR not found — will wait for quiet window"; return 0; }
   # Migration dir names shipped in the tarball (./prisma/migrations/<name>/migration.sql).
   # tar|sed|sort in a pipefail-off subshell (mirrors the tarball checks below).
@@ -4271,13 +4306,19 @@ new_build_has_pending_migrations() {
   applied=$(psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -c \
     "SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL" 2>/dev/null) \
     || { log "migration precheck: cannot read _prisma_migrations — will wait for quiet window"; return 0; }
+  # Newline on both sides of every name, so a match is a whole line and never a
+  # prefix of a longer one.
+  known=$'\n'"$applied"$'\n'
   # here-string (no subshell) so `return` exits the function, not just a loop
   while IFS= read -r m; do
     [ -z "$m" ] && continue
-    printf '%s\n' "$applied" | grep -qxF -- "$m" || {
-      log "migration precheck: pending migration in new build: $m"
-      return 0
-    }
+    case "$known" in
+      *$'\n'"$m"$'\n'*) ;;
+      *)
+        log "migration precheck: pending migration in new build: $m"
+        return 0
+        ;;
+    esac
   done <<< "$build_migs"
   log "migration precheck: all shipped migration(s) already applied — skipping quiet window"
   return 1
