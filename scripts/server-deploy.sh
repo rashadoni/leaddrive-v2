@@ -270,6 +270,16 @@ export APP_ENV_FILE
 # Default health-probe vars so the Step 10 SUMMARY line is safe under
 # `set -u` if any future refactor reaches it before the health loop
 # populates these.
+#
+# Every status probe in this script is written
+#   X=$(curl … -w '%{http_code}' …) || X="${X:-000}+curl-exit-$?"
+# so X is the bare status ("200") only when curl finished the transfer. curl
+# prints the status it saw even when it then fails, and the old
+# `… || echo "000"` glued its fallback onto that: a 200 whose body stalled read
+# "200000", a refused connection "000000" (deploy run 46508918891, 2026-11-30,
+# the same form in deploy.yml). Those now read "200+curl-exit-28" and
+# "000+curl-exit-7". Neither ever equalled an expected status, so no probe
+# passes or fails differently — the log says which of the two happened.
 HTTP_CODE=000
 CSS_CODE=000
 DB_CODE=000
@@ -8424,12 +8434,12 @@ recover_application_handoff() {
   fi
   harden_pm2_reboot_dump || return 1
   sleep 5
-  rollback_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$HEALTH_URL/login" 2>/dev/null || echo "000")"
+  rollback_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$HEALTH_URL/login" 2>/dev/null)" || rollback_code="${rollback_code:-000}+curl-exit-$?"
   if [ "$rollback_code" != "200" ] && [ "$rollback_code" != "307" ]; then
     log "FATAL: rollback handoff page health check failed: $rollback_code"
     return 1
   fi
-  rollback_ping_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$HEALTH_URL/api/v1/ping" 2>/dev/null || echo "000")"
+  rollback_ping_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$HEALTH_URL/api/v1/ping" 2>/dev/null)" || rollback_ping_code="${rollback_ping_code:-000}+curl-exit-$?"
   if [ "$rollback_ping_code" != "200" ]; then
     log "FATAL: rollback handoff API health check failed: $rollback_ping_code"
     return 1
@@ -9634,7 +9644,7 @@ log "Warmed the phone station's routes and Da Vinci's chat on the new process"
 HEALTHY=false
 for i in 1 2 3 4 5; do
   log "Health check attempt $i/5..."
-  HTTP_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$HEALTH_URL/login" 2>/dev/null || echo "000")
+  HTTP_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$HEALTH_URL/login" 2>/dev/null) || HTTP_CODE="${HTTP_CODE:-000}+curl-exit-$?"
 
   if [ "$HTTP_CODE" = "200" ] || [ "$HTTP_CODE" = "307" ]; then
     # Page responds — now verify CSS actually loads.
@@ -9646,7 +9656,7 @@ for i in 1 2 3 4 5; do
     CSS_URL=$( set +o pipefail; curl -s --max-time 10 "$HEALTH_URL/login" 2>/dev/null | grep -o '/_next/static/[^"]*\.css' | head -1 )
 
     if [ -n "$CSS_URL" ]; then
-      CSS_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "${HEALTH_URL}${CSS_URL}" 2>/dev/null || echo "000")
+      CSS_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "${HEALTH_URL}${CSS_URL}" 2>/dev/null) || CSS_CODE="${CSS_CODE:-000}+curl-exit-$?"
       if [ "$CSS_CODE" = "200" ]; then
         # DB-path probe — hits /api/v1/ping which runs prisma.organization.count().
         # Routine releases retain the historical soft behavior because an old
@@ -9656,7 +9666,7 @@ for i in 1 2 3 4 5; do
         # the candidate's actual web-role Prisma client/engine/URL path works.
         # Five outer attempts provide the warm-up allowance before the already
         # proven-compatible previous artifact is restored.
-        DB_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$HEALTH_URL/api/v1/ping" 2>/dev/null || echo "000")
+        DB_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$HEALTH_URL/api/v1/ping" 2>/dev/null) || DB_CODE="${DB_CODE:-000}+curl-exit-$?"
         if [ "$DB_CODE" = "200" ]; then
           log "DB probe: 200 (Prisma engine loaded, DB reachable)"
           HEALTHY=true
@@ -9738,7 +9748,7 @@ JOBS_STATUS="down"
 JOBS_PING_CODE="000"
 JOBS_KEY_STATUS=""
 for i in 1 2 3 4 5 6; do
-  JOBS_PING_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$JOBS_HEALTH_URL/api/v1/ping" 2>/dev/null || echo "000")
+  JOBS_PING_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$JOBS_HEALTH_URL/api/v1/ping" 2>/dev/null) || JOBS_PING_CODE="${JOBS_PING_CODE:-000}+curl-exit-$?"
   if [ "$JOBS_PING_CODE" = "200" ]; then
     JOBS_KEY_STATUS="$(curl -s --max-time 10 -X POST -H "x-cron-secret: ${CRON_SECRET:-}" \
       "$JOBS_HEALTH_URL/api/cron/pii-key-check" 2>/dev/null || true)"
@@ -9773,7 +9783,7 @@ line_port_of() { case "$1" in "$LINE_SLOT_A_PROCESS") echo "$LINE_SLOT_A_PORT" ;
 line_ready() {
   local url="$1" ping key warm
   for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
-    ping=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$url/api/v1/ping" 2>/dev/null || echo "000")
+    ping=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$url/api/v1/ping" 2>/dev/null) || ping="${ping:-000}+curl-exit-$?"
     [ "$ping" = "200" ] && break
     sleep 5
   done
