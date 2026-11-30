@@ -769,6 +769,8 @@ def zeytun_restore_note(bridge):
 # Owner, 2026-11-06: «когда перебиваешь, он начинает сразу в тишину… например говорил «ага» или хмыкал».
 # Owner, 2026-11-07: «не Hə. — это не тактично; аха. Это уже не слово, а сигнал того, что слушаю».
 ZEYTUN_THINK_ACK = "Aha."
+# What the station says, in its own voice, when a rebuilt session gives no answer (ZeytunSpeechRelay.recovery_tick).
+ZEYTUN_REPEAT_ASK = "Bağışlayın, eşitmədim. Zəhmət olmasa, bir də deyin."
 ZEYTUN_FILLER_AUDIO = {}
 
 
@@ -855,6 +857,10 @@ class ZeytunSpeechRelay:
     # nothing plays. Once per phrase, never within FILLER_EVERY_SECONDS of a filler (a slow lookup has said
     # "Hmm... bir saniyə." by then). None turns it off.
     THINK_ACK_SECONDS = 5.0
+    # The core gives a rebuilt session five seconds for its first audio and hangs up without it. This long
+    # into that wait the station asks the caller to repeat, itself. On the line stand a healthy rebuilt
+    # session spoke within 3.3 s, so the ask comes after that and still a second before the core gives up.
+    RECOVERY_REPEAT_SECONDS = 3.8
     SILENCE_NUDGE_SECONDS = 6.0
     SILENCE_NUDGES_PER_CALL = 3
     SILENCE_NUDGE = ("Station note, never read it aloud: the caller has said nothing for six seconds since your "
@@ -862,8 +868,13 @@ class ZeytunSpeechRelay:
                      "words, whether they hear you, and repeat that question briefly.")
 
     def __init__(self, tts, inject, speakable, alive, room=None, log=None, clock=time.monotonic,
-                 progress=None, recovering=None, ask=None, quiet=None, playing=None):
+                 progress=None, recovering=None, ask=None, quiet=None, playing=None, rebuilt=None):
         self.tts, self.inject, self.speakable, self.alive = tts, inject, speakable, alive
+        # Set by the core: True while it waits for a rebuilt session's first audio, and hangs up without it.
+        self.rebuilt = rebuilt or (lambda: False)
+        self.rebuilt_since = None
+        self.repeat_asked = False
+        self.repeat_key = None
         # Set by the core: True while nobody speaks, nothing plays and no tool works.
         self.quiet = quiet
         # Set by the core: True while the line still plays the agent's audio.
@@ -968,9 +979,51 @@ class ZeytunSpeechRelay:
                                     "turnComplete": True}})
         return True
 
+    def recovery_tick(self):
+        """One check of a rebuilt session that has said nothing (the watch thread calls it).
+
+        Owner's call 2026-11-30 (d989050b) and the line stand: after a failure the core opens a new
+        session, waits five seconds for its first audio and hangs up without it. A session that is open
+        and silent is not a lost call: RECOVERY_REPEAT_SECONDS into the wait the station asks the caller,
+        in its own voice, to say it again. For the core that is the answer it waited for — the audio and
+        the end of the turn — so it stops waiting and the call goes on; the caller repeats, and the new
+        session, which has the conversation, answers. Once a call: a session silent a second time is the
+        core's to end, as before.
+        """
+        waiting = bool(self.rebuilt())
+        with self.lock:
+            now = self.clock()
+            if not waiting:
+                self.rebuilt_since = None
+                return False
+            if self.rebuilt_since is None:
+                self.rebuilt_since = now
+                return False
+            if self.repeat_asked or now - self.rebuilt_since < self.RECOVERY_REPEAT_SECONDS:
+                return False
+            chunks = ZEYTUN_FILLER_AUDIO.get(self.repeat_key)
+            # A reply of the session's own is on its way to the line: that is the audio the core waits for.
+            if not chunks or any(turn["pieces"] or turn["made"] for turn in self.turns if not turn["cancelled"]):
+                return False
+            self.repeat_asked = True
+        for index, pcm in enumerate(chunks):
+            if index == 0:
+                pcm = self._silence(self.LEAD_SILENCE_MS) + self._fade_in(pcm)
+            content = {"modelTurn": {"parts": [{"inlineData": {
+                "mimeType": "audio/pcm;rate=24000", "data": base64.b64encode(pcm).decode("ascii")}}]}}
+            if index == 0:
+                content["outputTranscription"] = {"text": ZEYTUN_REPEAT_ASK + " "}
+            self._emit(content)
+        # A whole turn, with its end: the core closes it like any reply, and the wait for the session with it.
+        self._emit({"generationComplete": True})
+        self._emit({"turnComplete": True})
+        self.log("recovery_repeat")
+        return True
+
     def _watch_silence(self):
         while self.alive():
             try:
+                self.recovery_tick()
                 self.think_ack_tick()
                 self.turn_filler_tick()
                 self.silence_tick()
@@ -1012,6 +1065,8 @@ class ZeytunSpeechRelay:
                getattr(self.tts, "style", None), text)
         if text == ZEYTUN_THINK_ACK:
             self.ack_key = key
+        elif text == ZEYTUN_REPEAT_ASK:
+            self.repeat_key = key
         else:
             self.filler_key = key
         if key in ZEYTUN_FILLER_AUDIO:
@@ -2507,7 +2562,7 @@ class ZeytunInboundBridge:
         return (project, key) if project and key else None
 
     def speech_relay(self, key, inject, speakable, alive, room=None, log=None, tts=None,
-                     progress=None, recovering=None, ask=None, quiet=None, playing=None):
+                     progress=None, recovering=None, ask=None, quiet=None, playing=None, rebuilt=None):
         """The call's TTS relay, created once; None while the model speaks itself."""
         if self.tts_model is None:
             return None
@@ -2516,13 +2571,15 @@ class ZeytunInboundBridge:
                                             vertex=self.tts_vertex(), own=self.speech_token())
             self.relay = ZeytunSpeechRelay(engine, inject, speakable, alive, room=room, log=log,
                                            progress=progress, recovering=recovering, ask=ask, quiet=quiet,
-                                           playing=playing)
+                                           playing=playing, rebuilt=rebuilt)
             warm = getattr(engine, "warm", None)
             if warm is not None:
                 warm()
             self.relay.prefetch_filler()
             if ZeytunSpeechRelay.THINK_ACK_SECONDS is not None:
                 self.relay.prefetch_filler(ZEYTUN_THINK_ACK)
+            if rebuilt is not None:
+                self.relay.prefetch_filler(ZEYTUN_REPEAT_ASK)
         return self.relay
 
     @staticmethod
@@ -2609,7 +2666,14 @@ class ZeytunInboundBridge:
         # Task 11 (2026-11-06): the one variant of its name the calling pharmacy orders; only a plain true.
         if item.get("usual") is True:
             projected["usual"] = True
+        # Owner's client, 2026-11-30: the AI answers a pharmacy that asks the expiry date. 1C's date for the
+        # stock as the CRM writes it (YYYY-MM-DD) or nothing: anything else is dropped, the candidate kept.
+        expiry = item.get("expiry")
+        if isinstance(expiry, str) and self.EXPIRY.match(expiry):
+            projected["expiry"] = expiry
         return projected
+
+    EXPIRY = re.compile(r"^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$")
 
     # The CRM's second ear (#1321): the word Google Chirp heard where the
     # model heard another, so the agent can ask "Adexa or Adefa?". A short
