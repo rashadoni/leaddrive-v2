@@ -33881,7 +33881,7 @@
     "whereToGet": "Haradan almaq:",
     "startsWith": "Başlanğıcı:",
     "visionKeyNote": "Bu, AI Studio deyil, Google Cloud açarıdır: layihədə Cloud Vision API-ni aktiv edin.",
-    "cloudKeyNote": "Bu, sətir şəklində açar deyil, öz Google Cloud layihənizdəki xidmət hesabının JSON faylıdır: layihədə Cloud Speech-to-Text API-ni aktiv edin və hesaba Cloud Speech Client rolunu verin. Onda telefon xəttinizin ikinci tanıması sizin layihənizdə işləyir və sizin Google hesabınıza yazılır.",
+    "cloudKeyNote": "Bu, sətir şəklində açar deyil, öz Google Cloud layihənizdəki xidmət hesabının JSON faylıdır: layihədə Cloud Speech-to-Text API-ni aktiv edin və hesaba Cloud Speech Client rolunu verin. Onda telefon xəttinizin ikinci tanıması sizin layihənizdə işləyir və sizin Google hesabınıza yazılır. Xəttin səsləndirilməsi üçün əlavə olaraq Agent Platform API və Agent Platform User rolu lazımdır — addımlar keçidlərlə köməkdədir.",
     "cloudKeyPlaceholder": "Xidmət hesabının JSON faylının məzmununu bütöv şəkildə yapışdırın",
     "statusPlatform": "LeadDrive açarı",
     "statusOff": "Qoşulmayıb",
