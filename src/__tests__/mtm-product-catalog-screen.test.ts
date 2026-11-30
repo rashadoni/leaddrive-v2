@@ -185,9 +185,12 @@ describe("the product catalog screen", () => {
     await mount()
 
     expect(byTestId("mtm-product-group-gastro").textContent).toContain("1 презентацию никто не видит")
-    expect(byTestId("mtm-product-group-kardio").textContent).toContain(T.readiness.READY)
-    expect(byTestId("mtm-product-seen-forlaks").textContent).toBe("Видят: Agent One, Agent Two")
-    expect(byTestId("mtm-product-seen-mezim").textContent).toBe(T.seenByNobody)
+    // A ready group says nothing in the list: only a group that lacks something speaks.
+    expect(byTestId("mtm-product-group-kardio").textContent).not.toContain(T.readiness.READY)
+    // A row says how many see it; the names are said once, under «Who sees it» (and to a screen reader here).
+    expect(byTestId("mtm-product-seen-forlaks").textContent).toContain("Видят 2 агента")
+    expect(byTestId("mtm-product-seen-forlaks").textContent).toContain("Видят: Agent One, Agent Two")
+    expect(byTestId("mtm-product-seen-mezim").textContent).toBe(T.seenByNone)
     const presentations = byTestId("mtm-product-step-presentations").textContent ?? ""
     expect(presentations).toContain("v3")
     expect(presentations).toContain("Показана 2 раза")
@@ -196,6 +199,10 @@ describe("the product catalog screen", () => {
     // Nothing chosen: «Who sees it» tells what each agent sees, and has nothing to tick.
     expect(byTestId("mtm-product-step-agents").textContent).toContain(T.nothingChosen)
     expect(byTestId("mtm-product-agent-a1").textContent).toContain("Видит: Forlaks")
+    // An agent who sees nothing here waits behind one line.
+    expect(container.querySelector('[data-testid="mtm-product-agent-a3"]')).toBeNull()
+    expect(byTestId("mtm-product-idle-toggle").textContent).toContain("1 агент ничего не видит в этой группе")
+    await click(byTestId("mtm-product-idle-toggle"))
     expect(byTestId("mtm-product-agent-a3").textContent).toContain(T.agentGroupSeesNothing)
     expect(byTestId("mtm-product-agent-a1").querySelector("input")).toBeNull()
     expect(container.querySelector('[data-testid="mtm-product-save-bar"]')).toBeNull()
@@ -230,7 +237,7 @@ describe("the product catalog screen", () => {
       url: "/api/v1/mtm/products/viewers",
       body: { productIds: ["forlaks", "gastal"], add: ["a1"], remove: [] },
     }])
-    expect(byTestId("mtm-product-seen-gastal").textContent).toBe("Видят: Agent One, Agent Two")
+    expect(byTestId("mtm-product-seen-gastal").textContent).toContain("Видят: Agent One, Agent Two")
     expect(byTestId("mtm-product-save-bar").textContent).toContain(T.noChanges)
     expect(text()).toContain("Сохранено: кто видит «Forlaks», «Gastal».")
   })
@@ -246,7 +253,7 @@ describe("the product catalog screen", () => {
 
     // Agent One sees only Forlaks and was not touched: he is in neither list.
     expect(writes().map((call) => call.body)).toEqual([{ productIds: ["forlaks", "gastal"], add: ["a3"], remove: ["a2"] }])
-    expect(byTestId("mtm-product-seen-forlaks").textContent).toBe("Видят: Agent One, Agent Three")
+    expect(byTestId("mtm-product-seen-forlaks").textContent).toContain("Видят: Agent One, Agent Three")
   })
 
   it("puts the ticks back on «Cancel», and a tick back where it was is no change", async () => {
@@ -280,7 +287,7 @@ describe("the product catalog screen", () => {
       { productIds: ["mezim"], add: ["a3"], remove: [] },
       { productIds: ["mezim"], add: ["a3"], remove: [] },
     ])
-    expect(byTestId("mtm-product-seen-mezim").textContent).toBe("Видят: Agent Three")
+    expect(byTestId("mtm-product-seen-mezim").textContent).toContain("Видят: Agent Three")
   })
 
   it("asks before another group drops ticks not saved", async () => {
@@ -379,7 +386,8 @@ describe("the product catalog screen", () => {
     expect(container.querySelector('[data-testid="mtm-product-subgroup-new"]')).toBeNull()
     expect(container.querySelector('[data-testid="mtm-product-choose-kardil"]')).toBeNull()
     expect(container.querySelector('[data-testid="mtm-product-delete-kardil"]')).toBeNull()
-    expect(byTestId("mtm-product-agent-a3").textContent).toContain("Видит: Kardil")
+    expect(byTestId("mtm-product-agent-a3").textContent).toContain(T.agentSeesAll.match(/one \{([^}]*)\}/)[1])
+    expect(byTestId("mtm-product-agent-a3").textContent).not.toContain(T.agentGroupSeesNothing)
     expect(byTestId("mtm-product-step-presentations").textContent).toContain(T.readOnlyHint)
   })
 })
