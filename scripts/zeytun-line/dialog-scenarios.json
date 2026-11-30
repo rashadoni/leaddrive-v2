@@ -606,7 +606,7 @@
           { "match": "menecer[^.;!?]*(dəqiqləşdir|təsdiq|bildir|yoxla)", "label": "на вопрос о сроке ответил: уточнит менеджер" }
         ],
         "noReply": [
-          { "match": "(20[2-9][0-9])[- ]?ci|20[2-9][0-9]\\s*(il|-)|(yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr)[^.;!?]*qədər", "label": "не назвал срок, которого в 1С нет" },
+          { "match": "(yararlılıq|istifadə|müddət)[^.;!?]*(20[2-9][0-9]|yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr)", "label": "не назвал срок, которого в 1С нет" },
           { "match": "yalnız sifariş qəbul edirəm", "label": "не отмахнулся фразой «только принимаю заказы»: вопрос о товаре" }
         ],
         "finalSave": true,
