@@ -2566,6 +2566,32 @@ class SpeechRelayTests(unittest.TestCase):
         with self.lock:
             self.assertEqual(self.injected, [])
 
+    def test_an_answer_the_provider_never_ended_does_not_swallow_the_next_one(self):
+        # A cancelled turn takes whatever the provider sends next as its own late pieces and drops them;
+        # the provider's `interrupted` or turnComplete ends it. When neither comes, the core says so.
+        for told in (False, True):
+            with self.subTest(core_says_the_generation_is_over=told):
+                tts = FakeTts(chunks=1)
+                relay = self.relay(tts)
+                relay.filter(self.content("Parasetamol beş yüz milliqram, on qutu qeyd etdim. ", audio=True))
+                self.assertTrue(self.wait_for(lambda events: len(events) >= 1))
+                self.speak = False  # the caller cut it: the core discards
+                relay.filter(self.content("Başqa nə əlavə edək, zəhmət olmasa deyin? ", audio=True))
+                time.sleep(0.3)
+                self.speak = True  # the core released the boundary the provider never sent
+                if told:
+                    relay.generation_over()
+                relay.filter(self.content("Ketonal ampula, iki qutu qeyd etdim. ", audio=True))
+                relay.filter(self.content(turnComplete=True))
+                time.sleep(0.4)
+                voiced = [text for text in tts.texts if "Ketonal" in text]
+                self.assertEqual(len(voiced), 1 if told else 0)
+                self.live = False
+                time.sleep(0.6)
+                self.live = True
+                with self.lock:
+                    self.injected.clear()
+
     def test_breath_and_hmm_are_voiced_not_read(self):
         # Owner, 2026-10-30: the «C» sample — Sulafat with a breath and a "Hmm…".
         self.assertEqual(bridge_module.zeytun_speakable_text("Salam! Zeytunun köməkçisiyəm."),
@@ -2909,6 +2935,83 @@ class StationClipCutTests(unittest.TestCase):
         self.assertEqual(stale, 0)  # the answer to the phrase they went on from stays unsaid
         heard = self.heard_after(lambda: self.answer("Nospa on qutu, Ketonal iki qutu. Daha?"))
         self.assertGreater(heard, 0)
+
+
+class UnansweredBoundaryTests(StationClipCutTests):
+    """88 line-stand calls, 2026-11: the caller cut an answer 147 times; Google marked its end within 0.02 s
+    (median) 132 times, and 14 times never. The core discarded everything for 2 s more, rebuilt the session,
+    and 7 of those 12 rebuilds ended the call. The session was alive all along."""
+
+    def cut_an_answer_the_provider_does_not_end(self):
+        session = self.session
+        # An answer still being generated: its audio is on the line, Google has not ended the turn.
+        self.provider(modelTurn={"parts": [dict(self.AUDIO)]}, outputTranscription={"text": "Nospa var, neçə qutu yazım? "})
+        until = time.monotonic() + 3
+        while not session.playback_active and time.monotonic() < until:
+            time.sleep(0.01)
+        session.local_speech_active = True  # the caller speaks over it
+        self.assertTrue(session._clear_gemini_playback("barge_in"))
+        self.assertTrue(session.discarding_response)
+        session.local_speech_active = False  # ... and stops; no `interrupted`, no turnComplete comes
+        session._resume_interrupt_boundary_after_speech()
+
+    def test_the_same_session_goes_on_and_the_next_answer_is_heard(self):
+        session = self.session
+        rebuilt = []
+        session._fresh_recover_gemini = lambda *args: rebuilt.append(args) or False
+        self.cut_an_answer_the_provider_does_not_end()
+        time.sleep(0.7)
+        self.assertFalse(session.discarding_response)
+        self.assertFalse(session.interrupt_boundary_pending)
+        self.assertIs(session.ws, self.ws)
+        self.assertEqual(rebuilt, [])
+        self.assertIn(("released", "station_timeout"), [(fields.get("status"), fields.get("reason"))
+                                                        for event, fields in self.events if event == "realtime_interrupt_boundary"])
+        self.assertNotIn("timeout", self.statuses("realtime_interrupt_boundary"))
+        self.provider(inputTranscription={"text": "on qutu, Ketonal da iki qutu"})
+        heard = self.heard_after(lambda: self.answer("Nospa on qutu, Ketonal iki qutu. Daha?"))
+        self.assertGreater(heard, 0)  # before: discarded, and the session rebuilt 2 s later
+        self.assertEqual(rebuilt, [])
+        self.assertFalse(session.hangup_started)
+
+    def test_a_session_that_then_says_nothing_is_rebuilt_as_before(self):
+        session = self.session
+        rebuilt = []
+        session._fresh_recover_gemini = lambda *args: rebuilt.append(args[0]) or False
+        self.cut_an_answer_the_provider_does_not_end()
+        time.sleep(0.7)
+        self.assertEqual(rebuilt, [])
+        self.assertIn("started", self.statuses("realtime_response_progress"))  # an answer is owed within 5 s
+        time.sleep(5.2)
+        self.assertEqual(rebuilt, ["ResumeProgressTimeout"])
+
+    def test_a_tool_call_after_the_release_is_the_answer_being_made(self):
+        session = self.session
+        rebuilt = []
+        session._fresh_recover_gemini = lambda *args: rebuilt.append(args[0]) or False
+        self.cut_an_answer_the_provider_does_not_end()
+        time.sleep(0.7)
+        session._handle_gemini_event({"toolCall": {"functionCalls": [
+            {"id": "1", "name": "search_pharmacy_catalog", "args": {"text": "Ketonal"}}]}}, self.ws)
+        self.assertIn("tool_call", self.statuses("realtime_response_progress"))
+        time.sleep(5.2)
+        self.assertEqual(rebuilt, [])  # the lookup is progress: nothing is torn down under it
+
+    def test_a_call_that_is_not_the_lines_keeps_the_cores_two_seconds(self):
+        session = self.session
+        rebuilt = []
+        session._fresh_recover_gemini = lambda *args: rebuilt.append(args[0]) or True
+        session.pharmacy_preview = False
+        self.provider(modelTurn={"parts": [dict(self.AUDIO)]})
+        session.local_speech_active = True
+        self.assertTrue(session._clear_gemini_playback("barge_in"))
+        session.local_speech_active = False
+        session._resume_interrupt_boundary_after_speech()
+        time.sleep(0.7)
+        self.assertTrue(session.discarding_response)  # still waiting, as the core always did
+        self.assertEqual(rebuilt, [])
+        time.sleep(1.6)
+        self.assertEqual(rebuilt, ["InterruptBoundaryTimeout"])
 
 
 class UtteranceTests(unittest.TestCase):
@@ -3837,6 +3940,21 @@ class ArtifactTests(unittest.TestCase):
         self.assertEqual(clear.count("pharmacy_filler_cut"), 3)
         self.assertEqual(ast.dump(ast.parse(clear).body[0]), ast.dump(new_methods["_clear_gemini_playback"]))
         differences.discard("_clear_gemini_playback")
+        # 88 line-stand calls, 2026-11: a boundary Google has not sent by the time the caller stopped is
+        # not coming. A pharmacy call waits 0.3 s for it and goes on in the same session; any other call
+        # keeps the core's 2 s and its rebuild.
+        watchdog = textwrap.dedent(ast.get_source_segment(text, old_methods["_arm_interrupt_boundary_watchdog"], padded=True)).replace(
+            "        min(5.0, GEMINI_LIVE_INTERRUPT_BOUNDARY_TIMEOUT_SECONDS),\n",
+            "        min(5.0, 0.3 if self.pharmacy_preview else GEMINI_LIVE_INTERRUPT_BOUNDARY_TIMEOUT_SECONDS),\n", 1).replace(
+            "    def expire():\n        claimed = False\n",
+            "    def expire():\n"
+            "        if self.pharmacy_preview and self._pharmacy_release_unanswered_boundary(epoch):\n"
+            "            return\n"
+            "        claimed = False\n", 1)
+        self.assertIn("self._pharmacy_release_unanswered_boundary(epoch)", watchdog)
+        self.assertIn("0.3 if self.pharmacy_preview else", watchdog)
+        self.assertEqual(ast.dump(ast.parse(watchdog).body[0]), ast.dump(new_methods["_arm_interrupt_boundary_watchdog"]))
+        differences.discard("_arm_interrupt_boundary_watchdog")
         for name in differences - allowed:
             original = ast.unparse(old_methods[name])
             expected = original.replace("self.is_demo_call", "(self.is_demo_call or self.pharmacy_preview)")
@@ -3847,7 +3965,7 @@ class ArtifactTests(unittest.TestCase):
             "_pharmacy_wait_filler", "_pharmacy_resume", "_pharmacy_live_token", "_pharmacy_live_token_refused",
             "_pharmacy_swap_loop", "_pharmacy_swap_turns", "_pharmacy_swap", "_pharmacy_turn_settled_locked",
             "_pharmacy_drop_spare", "_pharmacy_prepare_spare", "_pharmacy_swap_quiet_locked",
-            "_pharmacy_note_audio"})
+            "_pharmacy_note_audio", "_pharmacy_release_unanswered_boundary"})
         # A lookup or save the model calls after an interruption is progress,
         # not a wedged session; a pharmacy call gets the core's 5 s ceiling.
         # A pharmacy call's CRM record keeps what the caller heard; any other
@@ -3861,6 +3979,11 @@ class ArtifactTests(unittest.TestCase):
         self.assertIn("self._pharmacy_tool_progress()", handler)
         # Which audio is the station's own clip is read where the audio is queued, and nowhere else.
         self.assertEqual(handler.count("self._pharmacy_note_audio(event.get(ZeytunSpeechRelay.FILLER) is True)"), 1)
+        release = ast.unparse(new_methods["_pharmacy_release_unanswered_boundary"])
+        # The core's own release, on the same conditions its watchdog claims under; then the answer is owed.
+        self.assertIn("self._release_boundary_locked('station_timeout')", release)
+        self.assertIn("self._start_resume_progress_watchdog(active_ws, owed_response=True)", release)
+        self.assertIn("relay.generation_over()", release)
         note = ast.unparse(new_methods["_pharmacy_note_audio"])
         self.assertIn("self.pharmacy_filler_only = False", note)
         self.assertIn("elif self.active_agent_item_id is None or self.agent_turn_complete:", note)
