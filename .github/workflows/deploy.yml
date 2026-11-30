@@ -2779,9 +2779,19 @@ jobs:
           [ -n "$CSS_PATH" ] || { echo "::error::no CSS asset URL found in login HTML"; exit 1; }
           [ -n "$JS_PATH" ] || { echo "::error::no JS asset URL found in login HTML"; exit 1; }
 
+          # Deploy of 2026-11-30 (run 46508918891, da26144): the stylesheet answered 200 and its 545 KB did not
+          # reach the runner within 15 s. curl printed "200", exited 28, and `|| echo "000"` glued its own answer
+          # on: "200000" — a healthy release marked failed. A transfer that does not finish is not a status of
+          # its own: the code is taken only from a curl that succeeded, and a slow asset is asked again, like
+          # the page above.
           for ASSET in "$CSS_PATH" "$JS_PATH"; do
-            CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$BASE_URL$ASSET" || echo "000")
-            echo "asset $ASSET -> $CODE"
+            CODE="000"
+            for i in 1 2 3; do
+              CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$BASE_URL$ASSET") || CODE="000"
+              echo "attempt $i/3: asset $ASSET -> $CODE"
+              [ "$CODE" = "200" ] && break
+              [ "$i" -lt 3 ] && sleep 10
+            done
             if [ "$CODE" != "200" ]; then
               echo "::error::asset $ASSET returned $CODE — page HTML references assets the origin does not serve"
               exit 1
