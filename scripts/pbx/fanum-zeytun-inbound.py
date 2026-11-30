@@ -725,7 +725,7 @@ def zeytun_restore_note(bridge):
             if lines else "") + "with the lines and corrections the conversation confirmed after it. Never mention it. ")
 # Owner, 2026-11-06: «когда перебиваешь, он начинает сразу в тишину… например говорил «ага» или хмыкал».
 # Owner, 2026-11-07: «не Hə. — это не тактично; аха. Это уже не слово, а сигнал того, что слушаю».
-ZEYTUN_BARGE_ACK = "Aha."
+ZEYTUN_THINK_ACK = "Aha."
 ZEYTUN_FILLER_AUDIO = {}
 
 
@@ -803,18 +803,15 @@ class ZeytunSpeechRelay:
     # ("daha doğrusu...") got it too. None turns it off; a long lookup still
     # gets the filler (FILLER_AFTER).
     TURN_FILLER_SECONDS = None
-    # Owner, 2026-11-06: «когда перебиваешь, он начинает сразу в тишину». The
-    # caller who cut the agent off hears it stop at once, then ~2.5 s of
-    # nothing while the model and the TTS answer. Only after such a phrase:
-    # "Aha." in the line's voice, BARGE_ACK_SECONDS after the station closed
-    # it, if the answer has not begun and nothing plays. Once per phrase, never
-    # within FILLER_EVERY_SECONDS of a filler. None turns it off.
-    BARGE_ACK_SECONDS = 0.3
-    BARGE_ACK_WINDOW_SECONDS = 20.0
-    # Owner, 2026-11-30: «слишком много говорит aha». It followed every phrase that cut the agent off: twice
-    # in his call of 2 min 20 s, and four times a minute to a stand caller who talks over every reply. The
-    # same clip again and again is no longer a sign of listening: at most one in BARGE_ACK_EVERY_SECONDS.
-    BARGE_ACK_EVERY_SECONDS = 60.0
+    # Owner, 2026-11-06: «когда перебиваешь, он начинает сразу в тишину» — "Aha." in the line's voice,
+    # 0.3 s after a phrase that cut the agent off. Owner, 2026-11-30: «слишком много говорит aha… чаще, реже
+    # не надо: мы сделали это, когда ему приходится думать больше 5 секунд». It followed every interruption:
+    # twice in his call of 2 min 20 s, each time 1.3-1.5 s before the answer itself, and four times a minute
+    # to a stand caller who talks over every reply. It is the sound of a long think now: THINK_ACK_SECONDS
+    # after the station closed a caller phrase — any phrase, cut in or not — if the answer has not begun and
+    # nothing plays. Once per phrase, never within FILLER_EVERY_SECONDS of a filler (a slow lookup has said
+    # "Hmm... bir saniyə." by then). None turns it off.
+    THINK_ACK_SECONDS = 5.0
     SILENCE_NUDGE_SECONDS = 6.0
     SILENCE_NUDGES_PER_CALL = 3
     SILENCE_NUDGE = ("Station note, never read it aloud: the caller has said nothing for six seconds since your "
@@ -829,10 +826,8 @@ class ZeytunSpeechRelay:
         # Set by the core: True while the line still plays the agent's audio.
         self.playing = playing or (lambda: False)
         self.caller_done_at = None
-        # When the agent was last cut off by the caller (interrupted), and when "Aha." is due.
-        self.barged_at = None
+        # When "Aha." is due: THINK_ACK_SECONDS after the caller's last phrase, unless the answer begins.
         self.ack_due_at = None
-        self.ack_at = None
         self.ack_key = None
         # When the caller last finished a phrase, whether one is open now, when the agent's audio last went out.
         self.caller_end_at = None
@@ -874,32 +869,24 @@ class ZeytunSpeechRelay:
     def caller_done(self):
         """The core closed a caller phrase: the agent owes an answer (TURN_FILLER_SECONDS).
 
-        A phrase that cut the agent off also owes the caller "Aha." (BARGE_ACK_SECONDS)."""
+        An answer not begun THINK_ACK_SECONDS later owes the caller "Aha."."""
         with self.lock:
             now = self.clock()
             self.caller_done_at = now
             self.caller_end_at = now
             self.caller_speaking = False
-            if (self.BARGE_ACK_SECONDS is not None and self.barged_at is not None
-                    and now - self.barged_at < self.BARGE_ACK_WINDOW_SECONDS):
-                self.ack_due_at = now + self.BARGE_ACK_SECONDS
-            self.barged_at = None
+            self.ack_due_at = None if self.THINK_ACK_SECONDS is None else now + self.THINK_ACK_SECONDS
 
-    def barge_ack_tick(self):
-        """One check of the pause after a phrase that cut the agent off (the watch thread calls it)."""
+    def think_ack_tick(self):
+        """One check of a long pause after a caller phrase (the watch thread calls it)."""
         with self.lock:
             due = self.ack_due_at
             if due is None or self.clock() < due:
                 return False
             self.ack_due_at = None
-            if self.ack_at is not None and self.clock() - self.ack_at < self.BARGE_ACK_EVERY_SECONDS:
-                return False
         if self.playing():
             return False
-        played = self.filler(ZEYTUN_BARGE_ACK, key=self.ack_key, kind="barge_ack")
-        if played:
-            with self.lock:
-                self.ack_at = self.clock()
+        played = self.filler(ZEYTUN_THINK_ACK, key=self.ack_key, kind="think_ack")
         return played
 
     def turn_filler_tick(self):
@@ -941,7 +928,7 @@ class ZeytunSpeechRelay:
     def _watch_silence(self):
         while self.alive():
             try:
-                self.barge_ack_tick()
+                self.think_ack_tick()
                 self.turn_filler_tick()
                 self.silence_tick()
             except Exception as error:  # never the call's problem: the watch stops and says why
@@ -977,10 +964,10 @@ class ZeytunSpeechRelay:
         return True
 
     def prefetch_filler(self, text=ZEYTUN_WAIT_FILLER):
-        """Voice the wait filler (or "Aha.", ZEYTUN_BARGE_ACK) in the background, once per process and voice."""
+        """Voice the wait filler (or "Aha.", ZEYTUN_THINK_ACK) in the background, once per process and voice."""
         key = (getattr(self.tts, "voice", None), getattr(self.tts, "url", "").split("?")[0],
                getattr(self.tts, "style", None), text)
-        if text == ZEYTUN_BARGE_ACK:
+        if text == ZEYTUN_THINK_ACK:
             self.ack_key = key
         else:
             self.filler_key = key
@@ -1097,7 +1084,6 @@ class ZeytunSpeechRelay:
                 self._cancel_all_locked(generation_over=True)
                 self.epoch = epoch
             if content.get("interrupted") is True:
-                self.barged_at = self.clock()
                 self._cancel_all_locked(generation_over=True)
                 for queued in self.turns:
                     for key in queued["held"]:
@@ -2465,8 +2451,8 @@ class ZeytunInboundBridge:
             if warm is not None:
                 warm()
             self.relay.prefetch_filler()
-            if ZeytunSpeechRelay.BARGE_ACK_SECONDS is not None:
-                self.relay.prefetch_filler(ZEYTUN_BARGE_ACK)
+            if ZeytunSpeechRelay.THINK_ACK_SECONDS is not None:
+                self.relay.prefetch_filler(ZEYTUN_THINK_ACK)
         return self.relay
 
     @staticmethod
