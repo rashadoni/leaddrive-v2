@@ -837,14 +837,16 @@ export default function ContractsPage() {
       <PageDescription text={t("pageDescription")} />
       <DidYouKnow page="contracts" className="mb-4" />
 
-      {/* Stats — the simple view counts what a small company asks first: in force, waiting for a signature, ending soon, owed. */}
+      {/* Stats — the simple view counts what a small company asks first: in force, waiting for a signature, ending soon, owed.
+          Labels wrap: two to a row on a phone they read «Qüvvəd…», «İmza gö…». */}
       {simple && (
         <div className={cn("grid grid-cols-2 gap-3", clientsDebt ? "lg:grid-cols-4" : "lg:grid-cols-3")} data-tour-id="contracts-stats" data-testid="contracts-simple-stats">
-          <ColorStatCard label={ts("listActive")} value={activeCount} icon={<FileText className="h-4 w-4" />} hint={ts("hintListActive")} />
-          <ColorStatCard label={ts("listAwaiting")} value={statusCounts.approved ?? 0} icon={<Clock className="h-4 w-4" />} hint={ts("hintListAwaiting")} />
-          <ColorStatCard label={ts("listExpiring")} value={expiringSoon} icon={<AlertTriangle className="h-4 w-4" />} hint={ts("hintListExpiring")} />
+          <ColorStatCard wrapLabel label={ts("listActive")} value={activeCount} icon={<FileText className="h-4 w-4" />} hint={ts("hintListActive")} />
+          <ColorStatCard wrapLabel label={ts("listAwaiting")} value={statusCounts.approved ?? 0} icon={<Clock className="h-4 w-4" />} hint={ts("hintListAwaiting")} />
+          <ColorStatCard wrapLabel label={ts("listExpiring")} value={expiringSoon} icon={<AlertTriangle className="h-4 w-4" />} hint={ts("hintListExpiring")} />
           {clientsDebt && (
             <ColorStatCard
+              wrapLabel
               label={ts("listDebt")}
               value={clientsDebt.length > 0 ? clientsDebt.map((line) => `${cardAmount(line.debt, locale)} ${line.currency}`).join(" · ") : ts("listDebtNone")}
               icon={<TrendingUp className="h-4 w-4" />}

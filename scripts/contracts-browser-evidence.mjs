@@ -360,6 +360,8 @@ async function main() {
     assert.equal(stages.length, 1, `one approval stage, not ${stages.length}`)
     assert.equal(stages[0].status, 'approved')
     await page.reload({ timeout: 180000 })
+    // The card, not its loading placeholder: a placeholder has no spinner, so settle() alone shot it.
+    await page.getByTestId('contract-next-step').waitFor({ timeout: 180000 })
     await settle(page)
     await shoot(page, '08-contract-approved')
   })
