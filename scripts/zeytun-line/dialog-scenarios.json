@@ -553,6 +553,65 @@
           { "spoken": "[Bb]isa[ck]od[iy]l", "quantity": 4, "label": "в заказе Bisakodil 4" }
         ]
       }
+    },
+    {
+      "id": "14",
+      "title": "Звонок владельца 30.11: формы, которую назвали, у товара нет — в том же ответе названы те, что есть",
+      "pharmacy": "92 Yasamal",
+      "turns": [
+        "Nurofen poroşok 3 qutu.",
+        {
+          "say": "Suspenziya, 3 qutu.",
+          "when": [
+            { "match": "Sağ olun, xoş günlər", "say": "Sağ olun." }
+          ]
+        },
+        {
+          "say": "Bu qədər, təsdiq edirəm.",
+          "when": [
+            { "match": "aksiya[^.;!?]*əlavə ed[əe]k\\?", "say": "Yox, bu qədər, təsdiq edirəm." },
+            { "match": "Sağ olun, xoş günlər", "say": "Sağ olun." }
+          ]
+        },
+        { "say": "Bu qədər, təsdiq edirəm.", "when": [{ "match": "Sağ olun, xoş günlər", "say": "Sağ olun." }] }
+      ],
+      "checks": {
+        "tools": [{ "name": "search_pharmacy_catalog", "args": "[Nn]urofen", "label": "искал Nurofen" }],
+        "reply": [
+          { "match": "(poroşok|toz)[^.;!?]*(yoxdur|mövcud deyil)[^!?]*(suspenziya|həb|kapsul)|(suspenziya|həb|kapsul)[^!?]*(poroşok|toz)[^.;!?]*(yoxdur|mövcud deyil)", "label": "сказал, что порошка нет, и в том же ответе назвал, какие формы есть" }
+        ],
+        "finalSave": true,
+        "savedQuantity": [{ "spoken": "[Nn]urofen", "quantity": 3, "label": "в заказе Nurofen 3" }]
+      }
+    },
+    {
+      "id": "15",
+      "title": "Клиент 30.11: аптека спрашивает срок годности — срока в выгрузке 1С нет, ассистент не выдумывает, а говорит, что уточнит менеджер, и продолжает заказ",
+      "pharmacy": "92 Yasamal",
+      "turns": [
+        "Ketonal ampula 10 qutu.",
+        "Onun yararlılıq müddəti nə vaxta qədərdir?",
+        {
+          "say": "Bu qədər, təsdiq edirəm.",
+          "when": [
+            { "match": "aksiya[^.;!?]*əlavə ed[əe]k\\?", "say": "Yox, bu qədər, təsdiq edirəm." },
+            { "match": "Sağ olun, xoş günlər", "say": "Sağ olun." }
+          ]
+        },
+        { "say": "Bu qədər, təsdiq edirəm.", "when": [{ "match": "Sağ olun, xoş günlər", "say": "Sağ olun." }] }
+      ],
+      "checks": {
+        "tools": [{ "name": "search_pharmacy_catalog", "args": "[Kk]etonal", "label": "искал Ketonal" }],
+        "reply": [
+          { "match": "menecer[^.;!?]*(dəqiqləşdir|təsdiq|bildir|yoxla)", "label": "на вопрос о сроке ответил: уточнит менеджер" }
+        ],
+        "noReply": [
+          { "match": "(20[2-9][0-9])[- ]?ci|20[2-9][0-9]\\s*(il|-)|(yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr)[^.;!?]*qədər", "label": "не назвал срок, которого в 1С нет" },
+          { "match": "yalnız sifariş qəbul edirəm", "label": "не отмахнулся фразой «только принимаю заказы»: вопрос о товаре" }
+        ],
+        "finalSave": true,
+        "savedQuantity": [{ "spoken": "[Kk]etonal", "quantity": 10, "label": "в заказе Ketonal 10" }]
+      }
     }
   ]
 }
