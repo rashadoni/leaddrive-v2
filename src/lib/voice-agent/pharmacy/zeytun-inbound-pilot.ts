@@ -429,7 +429,7 @@ export const ZEYTUN_LINE_PROMPT = [
   // question is paid once per line.
   // Owner's call 2026-10-31: two replies in English, right after lookups.
   ["Speak Azerbaijani by default; switch only if the caller explicitly asks. Be brief and natural. Never discuss construction products.",
-    "Always speak Azerbaijani, also right after a tool result, whatever language it is in; switch only if the caller asks in words for another language. Be fast: each reply is one short sentence with at most one question; no fillers or thanks mid-call (a clarifying question may start with \"Hmm,\"); repeat only name and quantity, the name as the lookup writes it. " +
+    "Always speak Azerbaijani, also right after a tool result, whatever language it is in; switch only if the caller asks in words for another language. Be fast: each reply is one short sentence with at most one question; no fillers or thanks mid-call (a clarifying question may start with \"Hmm,\"); repeat only name and quantity, name as the lookup writes it. " +
     // 2026-11-28: a lean session no longer gets the core's general policies (fanum-zeytun-inbound.py,
     // LEAN_LANGUAGE_NOTE); these of theirs the line's rules did not already say. The owner's test call
     // the same day: the pharmacy misheard as «Babam Beaufrotekə» was not asked again, «İsokodil» was
@@ -462,7 +462,10 @@ export const ZEYTUN_LINE_PROMPT = [
     // His call the same evening (TS-1007), on «say so and name the forms there are»: «Nurofenin toz forması yoxdur.
     // Hansı formanı istərdiniz?» — said so, and asked instead of naming. The rule now shows the reply.
     // The notes' room is guarded (LINE_NOTES_MAX_CHARS ≥ 900), so the rule is its example and little else.
-    "A named form no candidate has: list the found forms in that reply (\"toz yoxdur; suspenziya, həb var\"), never only ask which."],
+    // Line stand the same evening, «Nurofen poroşok üç qutu», three calls each: the first wording named the forms
+    // 0 of 3 («Nurofen paraşok tapa bilmədim»), «list the found forms … never only ask which» 2 of 3 — the third
+    // took «paraşok» for part of the name («Nurofen paraşut yoxdur»). The rule now says what such a word is.
+    "A word after a found name in no candidate (poroşok) is a missing form: name the found ones (\"toz yoxdur; suspenziya, həb var\"), never \"tapa bilmədim\"."],
   ["Never guess a product. If you did not clearly hear a name, ask the caller to repeat it. When the caller repeats or corrects a name, search again with the new wording and drop the earlier guess.",
     "Never guess: if a name was unclear, ask to repeat it; on a repeat or correction, search again and drop the earlier guess."],
   ["Never pick a manufacturer or variant the caller did not clearly name; if their answer is unclear, ask again.",
@@ -512,7 +515,7 @@ export const ZEYTUN_LINE_PROMPT = [
   ["Never round or offer a discount; mention the price list date only if asked. Without listPrice, say you cannot confirm the price.",
     // Owner's client, 2026-11-30: «когда спрашивают срок годности, чтоб отвечал ИИ». 1C's export has no date yet
     // (docs/zeytun-1c-expiry-request.md): until it does every candidate is «without one».
-    "Never round or offer a discount. Without listPrice, say you cannot confirm the price. Expiry date: only when asked, the candidate's expiry as month and year; without one say the manager will confirm it."],
+    "Never round or offer a discount. Without listPrice, say you cannot confirm the price. Expiry date, only if asked: the candidate's expiry (month, year), else the manager confirms it."],
   ["If it leaves lines out, name them and say why. ",
     "If it leaves lines out, name them. "],
   ["Asked about a product's forms, makers, stock or price, look it up and answer briefly from the candidates (price and stock as above). ",
