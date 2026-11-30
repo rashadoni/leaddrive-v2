@@ -27,7 +27,7 @@ def build(source, bridge):
             "                             if self.pharmacy_preview and self.pharmacy_bridge is not None else None)\n"
             "                ws.send_json(lean_note or self._language_turn_event())\n")
     replace("        self.is_demo_call = False\n", "        self.is_demo_call = False\n        self.pharmacy_preview = False\n        self.pharmacy_bridge = None\n"
-            "        self.pharmacy_whatsapp = False\n")
+            "        self.pharmacy_whatsapp = False\n        self.pharmacy_filler_only = False\n")
     start = text.index("        # Started before the prompt fetch so the two CRM round-trips overlap;")
     end = text.index("        ws = None\n", start)
     normal = text[start:end]
@@ -212,6 +212,17 @@ def build(source, bridge):
             timer, self.resume_progress_timer = self.resume_progress_timer, None
         self._cancel_timer(timer)
         latency("realtime_response_progress", self.call_id, status="tool_call", engine="gemini_live")
+
+    def _pharmacy_note_audio(self, filler):
+        # "Aha." and "Hmm... bir saniyə." are the station's own clips: they open
+        # a reply in this core like any audio, but Google never produced them
+        # and sends no boundary for them. The open reply is "filler only" until
+        # audio of a provider turn joins it (see _clear_gemini_playback).
+        with self.state_lock:
+            if not filler:
+                self.pharmacy_filler_only = False
+            elif self.active_agent_item_id is None or self.agent_turn_complete:
+                self.pharmacy_filler_only = True
 
     def _send_pharmacy_result(self, active_ws, expected_epoch, payload):
         with self.gemini_event_lock:
@@ -401,6 +412,42 @@ def build(source, bridge):
     for phrase in ['"what they last said" if self.is_demo_call', '"question" if self.is_demo_call', '"" if self.is_demo_call',
                    'FRESH_RECOVERY_REPEAT_SENTENCES_NEUTRAL if self.is_demo_call']:
         replace(phrase, phrase.replace('self.is_demo_call', '(self.is_demo_call or self.pharmacy_preview)'))
+    # Call d989050b, 2026-11-30: the caller went on dictating over "Aha.". That
+    # clip is the station's own, yet in this core it opens a reply like any
+    # audio, and a caller who speaks over an open reply makes the core discard
+    # everything until Google marks the reply's end. Google never produced the
+    # clip and marked nothing: 2 s later the core took the live session for
+    # wedged, rebuilt it, the new one said nothing for 5 s and the call was
+    # hung up. A reply that holds only the station's own clip needs no boundary
+    # from Google: the caller cutting it is its end.
+    replace('                raise RuntimeError("unaligned Gemini Live audio")\n                self._queue_gemini_audio(pcm24)\n',
+            '                raise RuntimeError("unaligned Gemini Live audio")\n'
+            '                if self.pharmacy_preview:\n'
+            '                    self._pharmacy_note_audio(event.get(ZeytunSpeechRelay.FILLER) is True)\n'
+            '                self._queue_gemini_audio(pcm24)\n')
+    replace('    def _clear_gemini_playback(self, event="barge_in"):\n        boundary_epoch = None\n',
+            '    def _clear_gemini_playback(self, event="barge_in"):\n        boundary_epoch = None\n'
+            '        pharmacy_filler_cut = False\n')
+    replace('                boundary_already_complete = self.agent_turn_complete\n',
+            '                if (\n'
+            '                    self.pharmacy_preview\n'
+            '                    and self.pharmacy_filler_only\n'
+            '                    and not self.agent_turn_complete\n'
+            '                ):\n'
+            '                    self.agent_turn_complete = True\n'
+            '                    self.gemini_generation_complete = True\n'
+            '                    pharmacy_filler_cut = True\n'
+            '                self.pharmacy_filler_only = False\n'
+            '                boundary_already_complete = self.agent_turn_complete\n')
+    replace('        latency(event, self.call_id, turn=self.turns, generation=generation)\n        if boundary_epoch is not None:\n',
+            '        latency(event, self.call_id, turn=self.turns, generation=generation)\n'
+            '        if pharmacy_filler_cut:\n'
+            '            # An answer finished by Google but not voiced yet answers a phrase the\n'
+            '            # caller has since gone on from; nothing else would stop it now.\n'
+            '            relay = self._pharmacy_speech_relay()\n'
+            '            dropped = relay.cut() if relay is not None else 0\n'
+            '            latency("zeytun_tts", self.call_id, status="filler_cut", dropped=dropped)\n'
+            '        if boundary_epoch is not None:\n')
     # A pharmacy answer is voiced by the TTS relay, ~1 s after the model's
     # text: the 2 s bound left one second for the model itself. The core
     # already caps the bound at 5 s.

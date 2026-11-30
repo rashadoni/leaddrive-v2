@@ -2500,6 +2500,72 @@ class SpeechRelayTests(unittest.TestCase):
         time.sleep(0.05)
         self.assertEqual(second.texts, [])
 
+    def test_the_stations_own_clips_carry_the_filler_mark_and_an_answer_of_the_provider_does_not(self):
+        # Call d989050b, 2026-11-30: the core has to tell "Aha." from an answer Google produced.
+        bridge_module.ZEYTUN_FILLER_AUDIO.clear()
+        relay = self.relay(FakeTts())
+        relay.prefetch_filler()
+        relay.prefetch_filler(bridge_module.ZEYTUN_BARGE_ACK)
+        until = time.monotonic() + 2
+        while len(bridge_module.ZEYTUN_FILLER_AUDIO) < 2 and time.monotonic() < until:
+            time.sleep(0.01)
+        mark = bridge_module.ZeytunSpeechRelay.FILLER
+
+        def taken():
+            with self.lock:
+                events, self.injected[:] = list(self.injected), []
+            return events
+
+        self.assertTrue(relay.filler())
+        wait = taken()
+        self.assertGreaterEqual(len(wait), 2)  # the clip and its tail of silence
+        self.assertTrue(all(event.get(mark) is True for event in wait))
+        relay.filler_at = -100.0
+        self.assertTrue(relay.filler(bridge_module.ZEYTUN_BARGE_ACK, key=relay.ack_key, kind="barge_ack"))
+        ack = taken()
+        self.assertEqual(ack[0]["serverContent"]["outputTranscription"], {"text": "Aha. "})
+        self.assertTrue(all(event.get(mark) is True for event in ack))
+        relay.filter(self.content("Nospa, on qutu qeyd etdim. ", audio=True))
+        relay.filter(self.content(turnComplete=True))
+        self.assertTrue(self.wait_for(lambda events: any(e["serverContent"].get("turnComplete") for e in events)))
+        answer = taken()
+        self.assertTrue(any("modelTurn" in event["serverContent"] for event in answer))
+        self.assertFalse(any(mark in event for event in answer))
+
+    def test_cut_drops_a_whole_answer_not_voiced_yet_and_leaves_one_the_provider_still_generates(self):
+        # The caller spoke over "Aha.": an answer Google has finished would be voiced over them and
+        # nothing would stop it; one still being generated is stopped by Google's own `interrupted`.
+        release = threading.Event()
+
+        class Held(FakeTts):
+            def stream(self, text, on_pcm, keep_going):
+                self.texts.append(text)
+                release.wait(2)
+                if keep_going():
+                    on_pcm(b"\x01\x00" * 480)
+
+        tts = Held()
+        relay = self.relay(tts)
+        relay.filter(self.content("Nospa, on qutu qeyd etdim. ", audio=True))
+        relay.filter(self.content(generationComplete=True))
+        relay.filter(self.content(turnComplete=True))  # whole at the provider, its voice not here yet
+        self.assertTrue(self.wait_for(lambda events: bool(tts.texts), seconds=2))
+        self.assertEqual(relay.cut(), 1)
+        release.set()
+        time.sleep(0.3)
+        with self.lock:
+            self.assertEqual(self.injected, [])  # neither its audio nor its boundaries: the core closed that reply itself
+        # A generation the provider has not ended is not the relay's to end.
+        release.clear()
+        relay.filter(self.content("Ketonal ampula, iki qutu, ", audio=True))
+        self.assertEqual(relay.cut(), 0)
+        event = self.content(interrupted=True)
+        self.assertFalse(relay.filter(event))  # the provider's own boundary stops it
+        release.set()
+        time.sleep(0.3)
+        with self.lock:
+            self.assertEqual(self.injected, [])
+
     def test_breath_and_hmm_are_voiced_not_read(self):
         # Owner, 2026-10-30: the «C» sample — Sulafat with a breath and a "Hmm…".
         self.assertEqual(bridge_module.zeytun_speakable_text("Salam! Zeytunun köməkçisiyəm."),
@@ -2703,6 +2769,146 @@ class CallTranscriptTests(unittest.TestCase):
             {"role": "customer", "text": "on qutu yaz"},
             {"role": "agent", "text": "On qutu yazdım. Başqa nə lazımdır, zəhmət olmasa deyin? …"},
         ])
+
+
+@unittest.skipUnless(os.environ.get("ZEYTUN_INSPECTED_CORE"), "private inspected core is not available in CI")
+class StationClipCutTests(unittest.TestCase):
+    """Call d989050b, 2026-11-30, on the built core: the caller went on dictating over "Aha.".
+
+    The core opened a reply for the station's own clip, discarded everything until Google marked that
+    reply's end, got no mark (Google never produced the clip), rebuilt the session 2 s later and hung up.
+    """
+
+    def setUp(self):
+        import tempfile
+        generated = builder.build(Path(os.environ["ZEYTUN_INSPECTED_CORE"]).read_bytes(),
+                                  (ROOT / "fanum-zeytun-inbound.py").read_text())
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "core.py"
+            path.write_bytes(generated)
+            with patch.dict(os.environ, {"GEMINI_API_KEY": "test", "GOOGLE_SPEECH_API_KEY": "test",
+                                         "GEMINI_LIVE_ENABLED": "1", "GEMINI_LIVE_MODEL": "gemini-3.8-live",
+                                         "GEMINI_LIVE_VOICE": "Sulafat"}):
+                core = load("zeytun_built_core_clip", path)
+        self.core, self.events, self.sent = core, [], []
+        core.latency = lambda name, call_id=None, **fields: self.events.append((name, fields))
+        test = self
+
+        class Line:
+            def sendall(self, data): test.sent.append(len(data))
+            def shutdown(self, how): pass
+
+        class Socket:
+            def __getattr__(self, name):
+                return lambda *args, **kwargs: True
+
+        self.session = session = core.GeminiLiveSession(SimpleNamespace(request=Line()))
+        self.ws = Socket()
+        session.ws, session.setup_complete, session.pharmacy_preview, session.greeting_sent = self.ws, True, True, True
+        self.voice = threading.Event()
+        self.voice.set()
+
+        class Tts(FakeTts):
+            def stream(self, text, on_pcm, keep_going):
+                self.texts.append(text)
+                test.voice.wait(3)  # a test holds the voice back to keep an answer "not voiced yet"
+                for _ in range(3):
+                    if keep_going():
+                        on_pcm(b"\x01\x00" * 4800)
+
+        self.tts = Tts()
+        self.relay = relay = core.ZeytunSpeechRelay(
+            self.tts, inject=lambda value: session._handle_gemini_event(value, session.ws),
+            speakable=lambda: not (session.closed or session.hangup_started or session.discarding_response),
+            alive=lambda: not session.closed)
+        relay.TAIL_GRACE_SECONDS = 0.05
+        session.pharmacy_bridge = SimpleNamespace(handle=lambda event, send, current: "toolCall" in event,
+                                                  speech_relay=lambda *args, **kwargs: relay)
+        threading.Thread(target=session.playback_loop, daemon=True).start()
+        self.addCleanup(lambda: setattr(session, "closed", True))
+        relay.filler_key, relay.ack_key = "wait", "ack"
+        core.ZEYTUN_FILLER_AUDIO["wait"] = (b"\x03\x00" * 4800,)
+        core.ZEYTUN_FILLER_AUDIO["ack"] = (b"\x03\x00" * 2400,)
+        self.addCleanup(core.ZEYTUN_FILLER_AUDIO.clear)
+
+    AUDIO = {"inlineData": {"mimeType": "audio/pcm;rate=24000", "data": base64.b64encode(b"\x02\x00" * 480).decode()}}
+
+    def provider(self, **content):
+        self.session._handle_gemini_event({"serverContent": content}, self.ws)
+
+    def answer(self, text):
+        self.provider(modelTurn={"parts": [dict(self.AUDIO)]}, outputTranscription={"text": text})
+        self.provider(generationComplete=True)
+        self.provider(turnComplete=True)
+
+    def clip(self, kind):
+        relay, core = self.relay, self.core
+        relay.filler_at = None
+        if kind == "barge_ack":
+            return relay.filler(core.ZEYTUN_BARGE_ACK, key=relay.ack_key, kind="barge_ack")
+        return relay.filler()
+
+    def heard_after(self, act, seconds=1.0):
+        """Bytes of agent audio that reached the line because of `act`."""
+        time.sleep(0.3)  # what was playing has drained or been cut
+        before = sum(self.sent)
+        act()
+        time.sleep(seconds)
+        return sum(self.sent) - before
+
+    def statuses(self, name):
+        return [fields.get("status") for event, fields in self.events if event == name]
+
+    def test_the_caller_going_on_over_a_station_clip_waits_for_no_boundary_and_hears_the_answer(self):
+        session = self.session
+        for kind in ("barge_ack", "wait_filler"):
+            with self.subTest(clip=kind):
+                self.answer("Buyurun, hansı dərmanlar lazımdır?")
+                time.sleep(1.0)  # said to its end: nothing is open
+                self.assertTrue(self.clip(kind))
+                self.assertTrue(session.response_active)
+                self.assertFalse(session.agent_turn_complete)  # the clip opened a reply Google knows nothing of
+                self.assertTrue(session._clear_gemini_playback("barge_in"))  # the caller goes on dictating over it
+                self.assertFalse(session.discarding_response)
+                self.assertFalse(session.interrupt_boundary_pending)
+                self.assertIn("filler_cut", self.statuses("zeytun_tts"))
+                self.provider(inputTranscription={"text": "Ketonal ampula iki qutu, Mezim forte beş qutu"})
+                heard = self.heard_after(lambda: self.answer("Ketonal iki qutu, Mezim forte beş qutu. Daha?"))
+                self.assertGreater(heard, 0)  # on d989050b this answer was discarded and the session rebuilt
+                self.assertNotIn("timeout", self.statuses("realtime_interrupt_boundary"))
+                self.events.clear()
+
+    def test_a_reply_the_providers_audio_has_joined_still_waits_for_the_providers_boundary(self):
+        session = self.session
+        self.assertTrue(self.clip("wait_filler"))
+        # The answer follows the clip into the same reply; Google has not ended it yet.
+        self.provider(modelTurn={"parts": [dict(self.AUDIO)]}, outputTranscription={"text": "Nospa var, neçə qutu yazım? "})
+        until = time.monotonic() + 3
+        while session.pharmacy_filler_only and time.monotonic() < until:
+            time.sleep(0.01)
+        self.assertFalse(session.pharmacy_filler_only)
+        self.assertTrue(session._clear_gemini_playback("barge_in"))
+        self.assertTrue(session.discarding_response)  # as before: only Google can say where that answer ends
+        self.assertNotIn("filler_cut", self.statuses("zeytun_tts"))
+        self.provider(interrupted=True)
+        self.assertFalse(session.discarding_response)
+
+    def test_an_answer_whole_at_the_provider_but_not_voiced_yet_is_not_said_over_the_caller(self):
+        session = self.session
+        self.assertTrue(self.clip("barge_ack"))
+        self.voice.clear()  # the voice of the next answer is slow
+        self.answer("Nospa on qutu qeyd etdim.")  # whole at Google before the caller speaks on
+        until = time.monotonic() + 3
+        while not self.tts.texts and time.monotonic() < until:
+            time.sleep(0.01)
+        self.assertTrue(session._clear_gemini_playback("barge_in"))
+        self.assertFalse(session.discarding_response)
+        self.assertEqual([fields.get("dropped") for event, fields in self.events
+                          if event == "zeytun_tts" and fields.get("status") == "filler_cut"], [1])
+        stale = self.heard_after(self.voice.set)
+        self.assertEqual(stale, 0)  # the answer to the phrase they went on from stays unsaid
+        heard = self.heard_after(lambda: self.answer("Nospa on qutu, Ketonal iki qutu. Daha?"))
+        self.assertGreater(heard, 0)
 
 
 class UtteranceTests(unittest.TestCase):
@@ -3611,6 +3817,26 @@ class ArtifactTests(unittest.TestCase):
         self.assertIn("Constrained?access_token=", opened)
         self.assertEqual(ast.dump(ast.parse(opened).body[0]), ast.dump(new_methods["_open_gemini_websocket"]))
         differences.discard("_open_gemini_websocket")
+        # Call d989050b, 2026-11-30: a reply that holds only the station's own clip ("Aha.", the wait
+        # filler) ends where the caller cuts it; any other reply waits for the provider as before.
+        clear = textwrap.dedent(ast.get_source_segment(text, old_methods["_clear_gemini_playback"], padded=True)).replace(
+            "    boundary_epoch = None\n", "    boundary_epoch = None\n    pharmacy_filler_cut = False\n", 1).replace(
+            "            boundary_already_complete = self.agent_turn_complete\n",
+            "            if self.pharmacy_preview and self.pharmacy_filler_only and not self.agent_turn_complete:\n"
+            "                self.agent_turn_complete = True\n"
+            "                self.gemini_generation_complete = True\n"
+            "                pharmacy_filler_cut = True\n"
+            "            self.pharmacy_filler_only = False\n"
+            "            boundary_already_complete = self.agent_turn_complete\n", 1).replace(
+            "    latency(event, self.call_id, turn=self.turns, generation=generation)\n",
+            "    latency(event, self.call_id, turn=self.turns, generation=generation)\n"
+            "    if pharmacy_filler_cut:\n"
+            "        relay = self._pharmacy_speech_relay()\n"
+            "        dropped = relay.cut() if relay is not None else 0\n"
+            "        latency('zeytun_tts', self.call_id, status='filler_cut', dropped=dropped)\n", 1)
+        self.assertEqual(clear.count("pharmacy_filler_cut"), 3)
+        self.assertEqual(ast.dump(ast.parse(clear).body[0]), ast.dump(new_methods["_clear_gemini_playback"]))
+        differences.discard("_clear_gemini_playback")
         for name in differences - allowed:
             original = ast.unparse(old_methods[name])
             expected = original.replace("self.is_demo_call", "(self.is_demo_call or self.pharmacy_preview)")
@@ -3620,7 +3846,8 @@ class ArtifactTests(unittest.TestCase):
             "_pharmacy_kill_switch", "_pharmacy_await_kill_switch", "_pharmacy_speech_relay", "_pharmacy_tool_progress",
             "_pharmacy_wait_filler", "_pharmacy_resume", "_pharmacy_live_token", "_pharmacy_live_token_refused",
             "_pharmacy_swap_loop", "_pharmacy_swap_turns", "_pharmacy_swap", "_pharmacy_turn_settled_locked",
-            "_pharmacy_drop_spare", "_pharmacy_prepare_spare", "_pharmacy_swap_quiet_locked"})
+            "_pharmacy_drop_spare", "_pharmacy_prepare_spare", "_pharmacy_swap_quiet_locked",
+            "_pharmacy_note_audio"})
         # A lookup or save the model calls after an interruption is progress,
         # not a wedged session; a pharmacy call gets the core's 5 s ceiling.
         # A pharmacy call's CRM record keeps what the caller heard; any other
@@ -3632,6 +3859,11 @@ class ArtifactTests(unittest.TestCase):
             record[record.index("return [items[item_id]"):]))
         handler = ast.unparse(new_methods["_handle_current_gemini_event"])
         self.assertIn("self._pharmacy_tool_progress()", handler)
+        # Which audio is the station's own clip is read where the audio is queued, and nowhere else.
+        self.assertEqual(handler.count("self._pharmacy_note_audio(event.get(ZeytunSpeechRelay.FILLER) is True)"), 1)
+        note = ast.unparse(new_methods["_pharmacy_note_audio"])
+        self.assertIn("self.pharmacy_filler_only = False", note)
+        self.assertIn("elif self.active_agent_item_id is None or self.agent_turn_complete:", note)
         self.assertIn("5.0 if self.pharmacy_preview else GEMINI_LIVE_RESUME_PROGRESS_TIMEOUT_SECONDS",
                       ast.unparse(new_methods["_arm_resume_progress_watchdog"]))
         progress = ast.unparse(new_methods["_pharmacy_tool_progress"])
