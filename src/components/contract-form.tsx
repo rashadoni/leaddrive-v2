@@ -261,6 +261,11 @@ export function ContractForm({ open, onOpenChange, onSaved, initialData, orgId, 
                 <Label htmlFor="type">{tc("type")}</Label>
                 <Select value={form.type} onChange={(e) => update("type", e.target.value)}>
                   <option value="service_agreement">{tct("typeService")}</option>
+                  <option value="sale">{tct("typeSale")}</option>
+                  <option value="supply">{tct("typeSupply")}</option>
+                  <option value="lease">{tct("typeLease")}</option>
+                  <option value="works">{tct("typeWorks")}</option>
+                  <option value="loan">{tct("typeLoan")}</option>
                   <option value="nda">{tct("typeNda")}</option>
                   <option value="maintenance">{tct("typeMaintenance")}</option>
                   <option value="license">{tct("typeLicense")}</option>

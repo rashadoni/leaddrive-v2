@@ -2,9 +2,11 @@
  * The contract wizard (owner 2026-11-25, mock «Мастер договора по ВÖEN»):
  * template → parties → terms → check. Our side comes from «Settings →
  * Invoices», the other side from the tax registry by VÖEN plus its company
- * card's bank, the money from the deal. The text is the template with its
- * standard fields filled (src/lib/clm/standard-fields.ts) and the parties'
- * requisites as the closing section.
+ * card's bank. The contract's own terms — number, date, end date, amount and
+ * currency — are asked on step 3 (owner 2026-11-30); the deal's money is what
+ * that step starts from. The text is the template with its standard fields
+ * filled (src/lib/clm/standard-fields.ts) and the parties' requisites as the
+ * closing section.
  *
  * Pure: the route loads the rows and writes; this decides the text and what a
  * company card gains.
@@ -96,6 +98,10 @@ export function wizardText(input: {
   our: ContractParty
   counterparty: ContractParty
   date: Date
+  /** The last day of the term; absent or null for a contract without one. */
+  endDate?: Date | null
+  /** The number the contract is saved under. */
+  number?: string | null
   amount: number | null
   currency: string | null
   typed: Record<string, string | number | boolean>
@@ -105,8 +111,16 @@ export function wizardText(input: {
   const block = requisitesBlock(input.our, input.counterparty, input.lang)
   if (!input.template) return { renderedBody: block, missing: [], asked: [], standard: [] }
 
-  const standard = standardValues({ our: input.our, counterparty: input.counterparty, date: input.date, amount: input.amount, currency: input.currency })
-  const fill = fillTemplate(input.template.variables, standard, input.typed, { date: input.date, amount: input.amount })
+  const standard = standardValues({
+    our: input.our,
+    counterparty: input.counterparty,
+    date: input.date,
+    endDate: input.endDate ?? null,
+    number: input.number ?? null,
+    amount: input.amount,
+    currency: input.currency,
+  })
+  const fill = fillTemplate(input.template.variables, standard, input.typed, { date: input.date, amount: input.amount, endDate: input.endDate ?? null })
   const standardNames = fill.filled.filter((f) => f.source === "standard").map((f) => f.name)
   // An empty required field is the person's to fill, not a broken template:
   // for the contract itself, say which before the substituter would refuse.
@@ -179,6 +193,13 @@ export function companyChanges(company: CompanyRow, input: CounterpartyInput): R
 /** The party as the contract names it: what the person confirmed on step 2. */
 export function counterpartyParty(input: CounterpartyInput): ContractParty {
   return { name: input.name, voen: input.voen, address: input.address, director: input.director, bank: input.bank }
+}
+
+/** A calendar day sent as `YYYY-MM-DD`, at UTC midnight; null when it is not a real day. */
+export function parseDay(value: string | null | undefined): Date | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
+  const day = new Date(`${value}T00:00:00.000Z`)
+  return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value ? day : null
 }
 
 /** End date from the template's default duration, counted from the start. */

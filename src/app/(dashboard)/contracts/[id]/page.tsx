@@ -127,6 +127,11 @@ const APPROVAL_ROLE_KEYS: Record<string, string> = {
 }
 const CONTRACT_TYPE_KEYS: Record<string, string> = {
   service_agreement: "typeService",
+  sale: "typeSale",
+  supply: "typeSupply",
+  lease: "typeLease",
+  works: "typeWorks",
+  loan: "typeLoan",
   nda: "typeNda",
   maintenance: "typeMaintenance",
   license: "typeLicense",

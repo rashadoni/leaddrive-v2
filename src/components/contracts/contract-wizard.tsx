@@ -2,10 +2,14 @@
 
 /**
  * «Yeni müqavilə» as a wizard (owner 2026-11-25, mock «Мастер договора по ВÖEN»):
- *   1. Şablon   — a template from the library, or a blank contract;
+ *   1. Şablon   — one of the organization's templates, a ready-made one
+ *                 (owner 2026-11-30, src/lib/clm/starter-templates.ts), or a
+ *                 blank contract;
  *   2. Tərəflər — our side from «Settings → Invoices»; the other side by VÖEN
  *                 from the tax registry, its bank from the company card;
- *   3. Şərtlər  — only what neither the CRM nor the registry knows;
+ *   3. Şərtlər  — the contract's number, date, end date and amount (the same
+ *                 day: the wizard used to ask none of them), then only what
+ *                 neither the CRM nor the registry knows;
  *   4. Yoxlama  — the document as it will be, then a draft or approval.
  *
  * The server builds the text (POST /api/v1/contracts/wizard): the preview is
@@ -22,30 +26,63 @@ import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Hint } from "@/components/hint"
 import { BANK_FIELDS, type BankField } from "@/lib/companies/bank-requisites"
+import { isTermField } from "@/lib/clm/standard-fields"
 
 type Bank = Record<BankField, string>
 interface Party { name: string; voen: string | null; address: string | null; director: string | null }
 interface OurBank { id: string; label: string }
-interface TemplateCard { id: string; name: string; description: string | null; clauseCount: number; ownFieldCount: number }
+interface TemplateCard { id: string; name: string; description: string | null; clauseCount: number; ownFieldCount: number; defaultDurationMonths?: number | null; termFields?: string[] }
+/** A ready-made template every organization has; its text is in `textLang`. */
+interface StarterCard { key: string; name: string; description: string; textLang: string; clauseCount: number; ownFieldCount: number; defaultDurationMonths: number | null; termFields: string[] }
 interface DealCompany extends Party { id: string; externalSource: string | null; bank: Record<BankField, string | null> }
 interface Context {
   our: Party
   ourBanks: OurBank[]
   templates: TemplateCard[]
+  starters?: StarterCard[]
+  /** The number the wizard offers; a person may type their own. */
+  suggestedNumber?: string
+  defaultCurrency?: string
+  /** The server's day, `YYYY-MM-DD`. */
+  today?: string
   deal: { id: string; name: string; valueAmount: number | null; currency: string | null; company: DealCompany | null } | null
 }
 /** A template variable as the template editor stores it — `label` is what people read, when the author gave one. */
-interface AskedVariable { name: string; type: "string" | "number" | "date" | "boolean"; required: boolean; default?: string | number | boolean; label?: string }
+interface AskedVariable { name: string; type: "string" | "number" | "date" | "boolean"; required: boolean; default?: string | number | boolean; label?: string; placeholder?: string }
+/** The contract's own terms as the server resolved them for this preview. */
+interface PreviewTerms { number: string; numberTaken: boolean; date: string; endDate: string | null; amount: number | null; currency: string }
 interface Preview {
   renderedBody: string
   missing: string[]
   asked: AskedVariable[]
   standard: string[]
   company: { action: "update" | "create"; id: string | null; name: string; fields: string[] }
+  terms?: PreviewTerms
 }
 interface RegistryCard { name: string; legalForm: string | null; legalAddress: string | null; director: string | null; active: boolean | null; vatPayer: boolean | null }
 
 const BLANK_TEMPLATE = "blank"
+const STARTER_PREFIX = "starter:"
+const CURRENCIES = ["AZN", "USD", "EUR"]
+
+/** `2026-11-30` → `30.11.2026`, as the contract's text writes a date. */
+const dayText = (day: string) => day.split("-").reverse().join(".")
+
+/** The last day of a term of `months` counted from `start` (`YYYY-MM-DD`), as the server counts it. */
+function endOfTerm(start: string, months: number | null | undefined): string {
+  if (!months || months <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(start)) return ""
+  const end = new Date(`${start}T00:00:00.000Z`)
+  if (!Number.isFinite(end.getTime())) return ""
+  end.setUTCMonth(end.getUTCMonth() + months)
+  end.setUTCDate(end.getUTCDate() - 1)
+  return end.toISOString().slice(0, 10)
+}
+
+/** `48000` → `48 000,00`, as the contract's text writes a sum. */
+function amountText(amount: number): string {
+  const [whole, cents] = amount.toFixed(2).split(".")
+  return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ")},${cents}`
+}
 
 const emptyBank = (): Bank => Object.fromEntries(BANK_FIELDS.map((f) => [f, ""])) as Bank
 const bankFrom = (source: Partial<Record<BankField, string | null>> | null | undefined): Bank =>
@@ -67,7 +104,7 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
 
   const [step, setStep] = useState(1)
   const [ctx, setCtx] = useState<Context | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<null | "right" | "load">(null)
 
   const [templateId, setTemplateId] = useState<string>(BLANK_TEMPLATE)
   const [ourBank, setOurBank] = useState<string>("")
@@ -80,6 +117,15 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
   const [bank, setBank] = useState<Bank>(emptyBank())
   const [saveBank, setSaveBank] = useState(true)
   const [typed, setTyped] = useState<Record<string, string | number | boolean>>({})
+  // The contract's own terms (step 3). The number goes to the server only when a
+  // person typed one: an untouched offer is picked again there, still free.
+  const [number, setNumber] = useState("")
+  const [numberTouched, setNumberTouched] = useState(false)
+  const [date, setDate] = useState("")
+  const [endDate, setEndDate] = useState("")
+  const [endTouched, setEndTouched] = useState(false)
+  const [amount, setAmount] = useState("")
+  const [currency, setCurrency] = useState("")
 
   const [lookup, setLookup] = useState<{ state: "idle" | "busy" | "found" | "error"; card?: RegistryCard; message?: string; duplicate?: { id: string; name: string } | null }>({ state: "idle" })
   const [preview, setPreview] = useState<Preview | null>(null)
@@ -90,18 +136,24 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
   // ── What the wizard starts from ────────────────────────────────────────
   useEffect(() => {
     let cancelled = false
-    fetch(`/api/v1/contracts/wizard${dealId ? `?deal=${encodeURIComponent(dealId)}` : ""}`)
+    const query = new URLSearchParams({ ...(dealId ? { deal: dealId } : {}), lang })
+    fetch(`/api/v1/contracts/wizard?${query.toString()}`)
       .then(async (r) => ({ ok: r.ok, status: r.status, json: await r.json().catch(() => null) }))
       .then(({ ok, status, json }) => {
         if (cancelled) return
         if (!ok || !json?.success) {
-          setLoadError(status === 403 ? t("errNoRight") : t("errLoad"))
+          setLoadError(status === 403 ? "right" : "load")
           return
         }
         const data = json.data as Context
         setCtx(data)
-        setTemplateId(data.templates[0]?.id ?? BLANK_TEMPLATE)
+        // The organization's own template first; a new organization starts from a ready-made one.
+        setTemplateId(data.templates[0]?.id ?? (data.starters?.[0] ? `${STARTER_PREFIX}${data.starters[0].key}` : BLANK_TEMPLATE))
         setOurBank(data.ourBanks[0]?.id ?? "")
+        setNumber(data.suggestedNumber ?? "")
+        setDate(data.today ?? new Date().toISOString().slice(0, 10))
+        setCurrency(data.deal?.currency ?? data.defaultCurrency ?? "AZN")
+        if (data.deal?.valueAmount !== null && data.deal?.valueAmount !== undefined) setAmount(String(data.deal.valueAmount))
         const company = data.deal?.company
         if (company) {
           setCompanyId(company.id)
@@ -114,11 +166,26 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
           setCompanyHadBank(hasBank(cardBank))
         }
       })
-      .catch(() => !cancelled && setLoadError(t("errLoad")))
+      .catch(() => !cancelled && setLoadError("load"))
     return () => {
       cancelled = true
     }
-  }, [dealId, t])
+    // Loaded once for a deal and a language. Not on `t`: a new translator must not
+    // load the start again and put the number, the dates and the template back.
+  }, [dealId, lang])
+
+  // ── What was picked on step 1 ──────────────────────────────────────────
+  const starterKey = templateId.startsWith(STARTER_PREFIX) ? templateId.slice(STARTER_PREFIX.length) : null
+  const picked = useMemo(() => {
+    if (!ctx || templateId === BLANK_TEMPLATE) return { durationMonths: null as number | null, termFields: [] as string[] }
+    const card = starterKey ? ctx.starters?.find((x) => x.key === starterKey) : ctx.templates.find((x) => x.id === templateId)
+    return { durationMonths: card?.defaultDurationMonths ?? null, termFields: card?.termFields ?? [] }
+  }, [ctx, templateId, starterKey])
+
+  // The end date follows the template's usual term until a person sets their own.
+  useEffect(() => {
+    if (!endTouched) setEndDate(endOfTerm(date, picked.durationMonths))
+  }, [date, picked.durationMonths, endTouched])
 
   // ── VÖEN → registry, and the company card if the CRM has one ───────────
   const lookUp = useCallback(async () => {
@@ -174,7 +241,15 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
   const requestBody = useCallback(
     (previewOnly: boolean) => ({
       preview: previewOnly,
-      templateId: templateId === BLANK_TEMPLATE ? null : templateId,
+      templateId: templateId === BLANK_TEMPLATE || starterKey ? null : templateId,
+      starter: starterKey,
+      terms: {
+        number: numberTouched ? number.trim() || null : null,
+        date: date || null,
+        endDate: endDate || null,
+        amount: amount.trim() === "" || !Number.isFinite(Number(amount)) ? null : Number(amount),
+        currency: currency || null,
+      },
       dealId: ctx?.deal?.id ?? null,
       companyId,
       counterparty: {
@@ -189,7 +264,22 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
       typed,
       lang,
     }),
-    [templateId, ctx, companyId, voen, name, address, director, bank, saveBank, ourBank, typed, lang],
+    [templateId, starterKey, number, numberTouched, date, endDate, amount, currency, ctx, companyId, voen, name, address, director, bank, saveBank, ourBank, typed, lang],
+  )
+
+  /** A refusal of the server in the person's words. */
+  const refusalText = useCallback(
+    (code: unknown): string | null =>
+      code === "END_BEFORE_START"
+        ? t("errEndBeforeStart")
+        : code === "INVALID_DATE"
+          ? t("errDate")
+          : code === "CONTRACT_NUMBER_TAKEN"
+            ? t("errNumberTaken")
+            : code === "TEMPLATE_INVALID"
+              ? t("errTemplate")
+              : null,
+    [t],
   )
 
   const refreshPreview = useCallback(async () => {
@@ -203,7 +293,7 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
       })
       const json = await res.json().catch(() => null)
       if (!res.ok || !json?.success) {
-        setError(json?.code === "TEMPLATE_INVALID" ? t("errTemplate") : json?.error || t("errPreview"))
+        setError(refusalText(json?.code) ?? (json?.error || t("errPreview")))
         return
       }
       setPreview(json.data as Preview)
@@ -212,7 +302,7 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
     } finally {
       setPreviewBusy(false)
     }
-  }, [requestBody, t])
+  }, [requestBody, refusalText, t])
 
   useEffect(() => {
     if (step >= 3) void refreshPreview()
@@ -221,15 +311,35 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step])
 
-  // Fields on step 3 still empty, by the person's latest typing.
+  // The template's own questions: the contract's terms have their block above them.
+  const ownAsked = useMemo(() => (preview ? preview.asked.filter((v) => !isTermField(v.name)) : []), [preview])
+
+  // Fields on step 3 still empty, by the person's latest typing: the terms the
+  // template cannot do without, then its own required questions.
   const stillMissing = useMemo(() => {
-    if (!preview) return []
-    return preview.asked.filter((v) => v.required && v.default === undefined && (typed[v.name] === undefined || typed[v.name] === "")).map((v) => v.name)
-  }, [preview, typed])
+    const emptyTerm: Record<string, boolean> = {
+      contract_date: !date,
+      contract_end_date: !endDate,
+      contract_amount: amount.trim() === "",
+      contract_currency: !currency,
+    }
+    const terms = picked.termFields.filter((field) => emptyTerm[field])
+    const own = ownAsked.filter((v) => v.required && v.default === undefined && (typed[v.name] === undefined || typed[v.name] === "")).map((v) => v.name)
+    return [...terms, ...own]
+  }, [picked, ownAsked, typed, date, endDate, amount, currency])
 
   const labelOf = useCallback(
-    (name: string) => preview?.asked.find((v) => v.name === name)?.label?.trim() || fieldLabel(name),
-    [preview],
+    (name: string) => {
+      const term: Record<string, string> = {
+        contract_number: t("termNumber"),
+        contract_date: t("termDate"),
+        contract_end_date: t("termEndDate"),
+        contract_amount: t("termAmount"),
+        contract_currency: t("termCurrency"),
+      }
+      return term[name] ?? (preview?.asked.find((v) => v.name === name)?.label?.trim() || fieldLabel(name))
+    },
+    [preview, t],
   )
 
   const create = async (andApprove: boolean) => {
@@ -248,7 +358,7 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
             ? t("errMissing", { fields: (json.missing as string[]).map(labelOf).join(", ") })
             : json?.code === "COMPANY_WRITE_DENIED"
               ? t("errCompanyRight")
-              : json?.error || t("errCreate"),
+              : (refusalText(json?.code) ?? (json?.error || t("errCreate"))),
         )
         return
       }
@@ -262,7 +372,7 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
     }
   }
 
-  if (loadError) return <div className="rounded-lg border bg-card p-6 text-sm text-destructive">{loadError}</div>
+  if (loadError) return <div className="rounded-lg border bg-card p-6 text-sm text-destructive">{loadError === "right" ? t("errNoRight") : t("errLoad")}</div>
   if (!ctx) {
     return (
       <div className="flex items-center gap-2 rounded-lg border bg-card p-6 text-sm text-muted-foreground">
@@ -274,8 +384,14 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
   const ourIncomplete = !ctx.our.voen || !ctx.our.address || !ctx.our.director
   const canLeaveParties = name.trim().length > 0
   const steps = [t("stepTemplate"), t("stepParties"), t("stepTerms"), t("stepCheck")]
-  const filledCount = preview ? preview.standard.length + preview.asked.filter((v) => !stillMissing.includes(v.name)).length : 0
-  const totalCount = preview ? preview.standard.length + preview.asked.length : 0
+  // Counted without the contract's terms: those are the block above, not the template's fields.
+  const autoCount = preview ? preview.standard.filter((field) => !isTermField(field)).length : 0
+  const filledCount = autoCount + ownAsked.filter((v) => !stillMissing.includes(v.name)).length
+  const totalCount = autoCount + ownAsked.length
+  const starters = ctx.starters ?? []
+  const currencies = currency && !CURRENCIES.includes(currency) ? [currency, ...CURRENCIES] : CURRENCIES
+  const needs = (field: string) => picked.termFields.includes(field)
+  const numberTaken = preview?.terms?.numberTaken === true
 
   return (
     <div className="space-y-4" data-testid="contract-wizard">
@@ -306,22 +422,56 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
       {/* ── 1. Template ─────────────────────────────────────────────── */}
       {step === 1 && (
         <section className="space-y-4 rounded-xl border bg-card p-4" data-testid="wizard-step-template">
+          {ctx.templates.length > 0 && (
+            <div className="space-y-2" data-testid="wizard-own-templates">
+              <h3 className="text-sm font-semibold">{t("ownTemplates")}</h3>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {ctx.templates.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => setTemplateId(tpl.id)}
+                    aria-pressed={templateId === tpl.id}
+                    className={`rounded-lg border p-3 text-left ${templateId === tpl.id ? "border-primary bg-primary/5" : ""}`}
+                    data-testid={`wizard-template-${tpl.id}`}
+                  >
+                    <span className="block font-semibold">{tpl.name}</span>
+                    <span className="block text-xs text-muted-foreground">{t("templateMeta", { clauses: tpl.clauseCount, fields: tpl.ownFieldCount })}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {starters.length > 0 && (
+            <div className="space-y-2" data-testid="wizard-starters">
+              <h3 className="text-sm font-semibold">{t("starterTemplates")}</h3>
+              <p className="text-xs text-muted-foreground">{t("starterNote")}</p>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {starters.map((starter) => {
+                  const id = `${STARTER_PREFIX}${starter.key}`
+                  return (
+                    <button
+                      key={starter.key}
+                      type="button"
+                      onClick={() => setTemplateId(id)}
+                      aria-pressed={templateId === id}
+                      className={`flex h-full flex-col gap-1 rounded-lg border p-3 text-left ${templateId === id ? "border-primary bg-primary/5" : ""}`}
+                      data-testid={`wizard-starter-${starter.key}`}
+                    >
+                      <span className="block font-semibold">{starter.name}</span>
+                      <span className="block text-sm text-muted-foreground">{starter.description}</span>
+                      <span className="mt-auto block pt-1 text-xs text-muted-foreground">{t("templateMeta", { clauses: starter.clauseCount, fields: starter.ownFieldCount })}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {ctx.templates.map((tpl) => (
-              <button
-                key={tpl.id}
-                type="button"
-                onClick={() => setTemplateId(tpl.id)}
-                className={`rounded-lg border p-3 text-left ${templateId === tpl.id ? "border-primary bg-primary/5" : ""}`}
-                data-testid={`wizard-template-${tpl.id}`}
-              >
-                <span className="block font-semibold">{tpl.name}</span>
-                <span className="block text-xs text-muted-foreground">{t("templateMeta", { clauses: tpl.clauseCount, fields: tpl.ownFieldCount })}</span>
-              </button>
-            ))}
             <button
               type="button"
               onClick={() => setTemplateId(BLANK_TEMPLATE)}
+              aria-pressed={templateId === BLANK_TEMPLATE}
               className={`rounded-lg border p-3 text-left ${templateId === BLANK_TEMPLATE ? "border-primary bg-primary/5" : ""}`}
               data-testid="wizard-template-blank"
             >
@@ -479,6 +629,68 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
       {/* ── 3. Terms ────────────────────────────────────────────────── */}
       {step === 3 && (
         <section className="space-y-4 rounded-xl border bg-card p-4" data-testid="wizard-step-terms">
+          <fieldset className="space-y-3" data-testid="wizard-terms-block">
+            <legend className="text-sm font-semibold">{t("termsTitle")}</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="wizard-number">{t("termNumber")}</Label>
+                <Input
+                  id="wizard-number"
+                  value={number}
+                  maxLength={100}
+                  onChange={(e) => {
+                    setNumber(e.target.value)
+                    setNumberTouched(true)
+                  }}
+                />
+                <p className="mt-1 text-xs text-muted-foreground">{t("termNumberHint")}</p>
+              </div>
+              <div>
+                <Label htmlFor="wizard-date">{t("termDate")}</Label>
+                <Input id="wizard-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              </div>
+              <div>
+                <Label htmlFor="wizard-end-date">{`${t("termEndDate")}${needs("contract_end_date") ? " *" : ""}`}</Label>
+                <Input
+                  id="wizard-end-date"
+                  type="date"
+                  value={endDate}
+                  min={date || undefined}
+                  onChange={(e) => {
+                    setEndDate(e.target.value)
+                    setEndTouched(true)
+                  }}
+                />
+                <p className="mt-1 text-xs text-muted-foreground">{t("termEndDateHint")}</p>
+              </div>
+              <div>
+                <Label htmlFor="wizard-amount">{`${t("termAmount")}${needs("contract_amount") ? " *" : ""}`}</Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="wizard-amount"
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    step="0.01"
+                    className="min-w-0 flex-1"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                  />
+                  {/* Select wraps itself in a block: the width is the wrapper's, so the amount keeps the rest. */}
+                  <div className="w-28 shrink-0">
+                    <Select id="wizard-currency" aria-label={t("termCurrency")} value={currency} onChange={(e) => setCurrency(e.target.value)}>
+                      {currencies.map((code) => (
+                        <option key={code} value={code}>
+                          {code}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">{needs("contract_amount") ? t("termAmountNeeded") : t("termAmountHint")}</p>
+              </div>
+            </div>
+          </fieldset>
           {previewBusy && !preview ? (
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" /> {t("loading")}
@@ -493,29 +705,34 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-md bg-muted/40 p-3 text-sm">
                   <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">{t("auto")}</span>
-                  <p>{t("autoFields", { count: preview.standard.length })}</p>
+                  <p>{t("autoFields", { count: autoCount })}</p>
                 </div>
-                {preview.asked.map((v) => (
-                  <div key={v.name}>
-                    <Label htmlFor={`wizard-var-${v.name}`} className="flex flex-wrap items-center gap-2">
-                      {labelOf(v.name)}
-                      {v.required && v.default === undefined ? " *" : ""}
-                      <code className="text-[11px] text-muted-foreground">{`{{${v.name}}}`}</code>
-                      {v.default !== undefined && <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">{t("fromTemplate")}</span>}
-                    </Label>
-                    {v.type === "boolean" ? (
+                {ownAsked.map((v) =>
+                  v.type === "boolean" ? (
+                    // A yes/no question reads as one line; untouched, it shows the template's own answer.
+                    <label key={v.name} htmlFor={`wizard-var-${v.name}`} className="flex items-start gap-2 rounded-md border p-3 text-sm" title={`{{${v.name}}}`}>
                       <input
                         id={`wizard-var-${v.name}`}
                         type="checkbox"
-                        checked={typed[v.name] === true}
+                        className="mt-0.5 accent-[hsl(var(--primary))]"
+                        checked={(typed[v.name] ?? v.default) === true}
                         onChange={(e) => setTyped((x) => ({ ...x, [v.name]: e.target.checked }))}
                       />
-                    ) : (
+                      <span>{labelOf(v.name)}</span>
+                    </label>
+                  ) : (
+                    <div key={v.name}>
+                      {/* The field's technical name is for the template's author: a hover, not a line of the form. */}
+                      <Label htmlFor={`wizard-var-${v.name}`} className="flex flex-wrap items-center gap-2" title={`{{${v.name}}}`}>
+                        {labelOf(v.name)}
+                        {v.required && v.default === undefined ? " *" : ""}
+                        {v.default !== undefined && <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">{t("fromTemplate")}</span>}
+                      </Label>
                       <Input
                         id={`wizard-var-${v.name}`}
                         type={v.type === "number" ? "number" : v.type === "date" ? "date" : "text"}
                         value={typed[v.name] === undefined ? "" : String(typed[v.name])}
-                        placeholder={v.default !== undefined ? String(v.default) : undefined}
+                        placeholder={v.default !== undefined ? String(v.default) : v.placeholder}
                         onChange={(e) =>
                           setTyped((x) => {
                             const raw = e.target.value
@@ -526,17 +743,17 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
                           })
                         }
                       />
-                    )}
-                  </div>
-                ))}
+                    </div>
+                  ),
+                )}
               </div>
-              {stillMissing.length > 0 && (
-                <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200" data-testid="wizard-missing">
-                  {t("missingFields", { count: stillMissing.length, fields: stillMissing.map(labelOf).join(", ") })}
-                </p>
-              )}
             </>
           ) : null}
+          {stillMissing.length > 0 && (
+            <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200" data-testid="wizard-missing">
+              {t("missingFields", { count: stillMissing.length, fields: stillMissing.map(labelOf).join(", ") })}
+            </p>
+          )}
           {error && <p className="text-sm text-destructive">{error}</p>}
           <div className="flex justify-between gap-2">
             <Button variant="outline" onClick={() => setStep(2)}>
@@ -567,6 +784,20 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
                     ? t("planUpdate", { name: preview.company.name, fields: preview.company.fields.map((f) => (BANK_FIELDS.includes(f as BankField) ? tb(f as BankField) : t(`field_${f}` as "field_voen"))).join(", ") })
                     : t("planKeep", { name: preview.company.name })}
               </p>
+              {preview.terms && (
+                <p className="text-sm" data-testid="wizard-terms-summary">
+                  <span className="font-medium">{`№ ${preview.terms.number}`}</span>
+                  {" · "}
+                  {preview.terms.endDate ? `${dayText(preview.terms.date)} — ${dayText(preview.terms.endDate)}` : `${dayText(preview.terms.date)} · ${t("termsNoEnd")}`}
+                  {" · "}
+                  {preview.terms.amount !== null ? `${amountText(preview.terms.amount)} ${preview.terms.currency}` : t("termsNoAmount")}
+                </p>
+              )}
+              {numberTaken && (
+                <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200" data-testid="wizard-number-taken">
+                  {t("errNumberTaken")}
+                </p>
+              )}
               <div className="rounded-lg border bg-background p-4">
                 <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
                   <FileText className="h-4 w-4" /> {t("documentPreview")}
@@ -589,14 +820,14 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
             </Button>
             <div className="flex flex-wrap gap-2">
               <Hint text={t("saveDraftHint")} wrap>
-                <Button variant="outline" onClick={() => create(false)} disabled={saving !== null || previewBusy || (preview?.missing.length ?? 0) > 0} data-testid="wizard-save-draft">
+                <Button variant="outline" onClick={() => create(false)} disabled={saving !== null || previewBusy || numberTaken || (preview?.missing.length ?? 0) > 0} data-testid="wizard-save-draft">
                   {saving === "draft" && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
                   {templateId === BLANK_TEMPLATE ? t("saveAndWrite") : t("saveDraft")}
                 </Button>
               </Hint>
               {templateId !== BLANK_TEMPLATE && (
                 <Hint text={t("sendApprovalHint")} wrap>
-                  <Button onClick={() => create(true)} disabled={saving !== null || previewBusy || (preview?.missing.length ?? 0) > 0} data-testid="wizard-send-approval">
+                  <Button onClick={() => create(true)} disabled={saving !== null || previewBusy || numberTaken || (preview?.missing.length ?? 0) > 0} data-testid="wizard-send-approval">
                     {saving === "approve" && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
                     {t("sendApproval")}
                   </Button>

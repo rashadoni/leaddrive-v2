@@ -29,22 +29,45 @@ let container: HTMLDivElement
 let root: Root
 const sent: Array<{ url: string; body: Record<string, unknown> | null }> = []
 
+const starters = [
+  { key: "service", name: "Xidmət müqaviləsi", description: "Bir tərəf xidmət göstərir", textLang: "az", clauseCount: 10, ownFieldCount: 4, defaultDurationMonths: 12, termFields: ["contract_number", "contract_date", "contract_end_date", "contract_amount", "contract_currency"] },
+  { key: "nda", name: "Məxfilik haqqında saziş", description: "Danışıqlardan əvvəl", textLang: "az", clauseCount: 7, ownFieldCount: 3, defaultDurationMonths: 24, termFields: ["contract_number", "contract_date", "contract_end_date"] },
+]
+
 const context = {
   our: { name: "«Nümunə» MMC", voen: "1402578361", address: "Bakı", director: "Rəşad Rəhimov" },
   ourBanks: [{ id: "settings", label: "Kapital Bank · AZ21…1944" }],
-  templates: [{ id: "tpl-1", name: "Alğı-satqı müqaviləsi", description: null, clauseCount: 10, ownFieldCount: 3 }],
+  templates: [{ id: "tpl-1", name: "Alğı-satqı müqaviləsi", description: null, clauseCount: 10, ownFieldCount: 3, defaultDurationMonths: 12, termFields: ["contract_amount", "contract_currency"] }],
+  starters,
+  suggestedNumber: "2026-014",
+  defaultCurrency: "AZN",
+  today: "2026-11-30",
   deal: { id: "deal-1", name: "Kaspi — 400 palet", valueAmount: 48000, currency: "AZN", company: null },
 }
 
+/** What the wizard starts from; a test swaps it for an organization with no templates or no deal. */
+let served: Record<string, unknown> = context
+/** Set by a test to play a number another contract already has. */
+let numberTaken = false
+
+interface SentTerms { number: string | null; date: string | null; endDate: string | null; amount: number | null; currency: string | null }
+
 function previewFor(body: Record<string, unknown>) {
   const typed = (body.typed ?? {}) as Record<string, string>
+  const terms = body.terms as SentTerms
   const missing = typed.predmet ? [] : ["predmet"]
   return {
     renderedBody: `ALĞI-SATQI\n«Kaspi Logistika» MMC alır: ${typed.predmet ?? "________"}.\n\nTƏRƏFLƏRİN REKVİZİTLƏRİ`,
     missing,
-    asked: [{ name: "predmet", type: "string", required: true, label: "Müqavilənin predmeti" }],
-    standard: ["counterparty_name", "contract_amount", "contract_currency"],
+    asked: [
+      { name: "we_sell", type: "boolean", required: false, default: true, label: "Malı biz satırıq" },
+      { name: "predmet", type: "string", required: true, label: "Müqavilənin predmeti", placeholder: "məs.: ofis kreslosu" },
+      // a term the text needs and nobody filled comes back as «asked»: the wizard shows it in its own block, not here
+      ...(terms.amount === null ? [{ name: "contract_amount", type: "string", required: true }] : []),
+    ],
+    standard: ["counterparty_name", "contract_number", "contract_date", ...(terms.amount === null ? [] : ["contract_amount"]), "contract_currency"],
     company: { action: "update", id: "co-kaspi", name: "Kaspi", fields: ["director", "bankAccount"] },
+    terms: { number: terms.number ?? "2026-014", numberTaken, date: terms.date, endDate: terms.endDate, amount: terms.amount, currency: terms.currency },
   }
 }
 
@@ -54,6 +77,8 @@ beforeEach(() => {
   document.body.appendChild(container)
   root = createRoot(container)
   sent.length = 0
+  served = context
+  numberTaken = false
   push.mockReset()
   vi.stubGlobal(
     "fetch",
@@ -61,7 +86,7 @@ beforeEach(() => {
       const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null
       sent.push({ url, body })
       const json = (data: unknown, status = 200) => ({ ok: status < 400, status, json: async () => data }) as Response
-      if (url.startsWith("/api/v1/contracts/wizard") && !init) return json({ success: true, data: context })
+      if (url.startsWith("/api/v1/contracts/wizard") && !init) return json({ success: true, data: served })
       if (url === "/api/v1/companies/registry-lookup") {
         return json({
           success: true,
@@ -115,11 +140,37 @@ describe("the contract wizard", () => {
   it("starts from the deal and shows the library's templates with how many fields a person fills", async () => {
     await act(async () => root.render(createElement(ContractWizard, { dealId: "deal-1" })))
     await flush()
-    expect(sent[0].url).toBe("/api/v1/contracts/wizard?deal=deal-1")
+    expect(sent[0].url).toBe("/api/v1/contracts/wizard?deal=deal-1&lang=az")
     const card = container.querySelector('[data-testid="wizard-template-tpl-1"]')!
     expect(card.textContent).toContain('templateMeta{"clauses":10,"fields":3}')
+    // the organization's own template is what the wizard starts on; the ready-made ones stand below it
+    expect(card.getAttribute("aria-pressed")).toBe("true")
+    expect(container.querySelector('[data-testid="wizard-own-templates"]')?.textContent).toContain("ownTemplates")
+    expect(container.querySelector('[data-testid="wizard-starter-service"]')?.getAttribute("aria-pressed")).toBe("false")
     expect(container.querySelector('[data-testid="wizard-template-blank"]')).not.toBeNull()
     expect(container.textContent).toContain("Kaspi — 400 palet")
+  })
+
+  it("an organization with no templates of its own starts on a ready-made one, and the contract is made from it", async () => {
+    served = { ...context, templates: [], deal: null }
+    await act(async () => root.render(createElement(ContractWizard, { dealId: null })))
+    await flush()
+    expect(sent[0].url).toBe("/api/v1/contracts/wizard?lang=az")
+    expect(container.querySelector('[data-testid="wizard-own-templates"]')).toBeNull()
+    const starter = container.querySelector('[data-testid="wizard-starter-service"]')!
+    expect(starter.getAttribute("aria-pressed")).toBe("true")
+    expect(starter.textContent).toContain("Xidmət müqaviləsi")
+    expect(starter.textContent).toContain("Bir tərəf xidmət göstərir")
+    expect(container.querySelector('[data-testid="wizard-starters"]')?.textContent).toContain("starterNote")
+
+    await click(container.querySelector('[data-testid="wizard-starter-nda"]')!)
+    await click(button("next"))
+    await type("wizard-name", "«Kaspi Logistika» MMC")
+    await click(button("next"))
+    // the saziş's usual term is two years: the end date follows the template picked
+    expect(container.querySelector<HTMLInputElement>("#wizard-end-date")!.value).toBe("2028-11-29")
+    const preview = sent.find((s) => s.url === "/api/v1/contracts/wizard" && s.body?.preview === true)!
+    expect(preview.body).toMatchObject({ templateId: null, starter: "nda", dealId: null })
   })
 
   it("by VÖEN fills the counterparty from the registry and its bank from the card the CRM already has", async () => {
@@ -148,10 +199,77 @@ describe("the contract wizard", () => {
     await type("wizard-name", "«Kaspi Logistika» MMC")
     await click(button("next"))
     const terms = container.querySelector('[data-testid="wizard-step-terms"]')!
-    expect(terms.querySelectorAll("input")).toHaveLength(1)
+    // the contract's own terms, then the template's two questions — and no field of the text shown twice
+    expect([...terms.querySelectorAll("input")].map((i) => i.id)).toEqual(["wizard-number", "wizard-date", "wizard-end-date", "wizard-amount", "wizard-var-we_sell", "wizard-var-predmet"])
     expect(terms.textContent).toContain("Müqavilənin predmeti")
+    // the field's technical name is a hover for the template's author, not a line a manager reads
+    expect(terms.textContent).not.toContain("{{")
+    expect(container.querySelector('label[for="wizard-var-predmet"]')?.getAttribute("title")).toBe("{{predmet}}")
+    expect(container.querySelector<HTMLInputElement>("#wizard-var-predmet")!.placeholder).toBe("məs.: ofis kreslosu")
+    // a yes/no question shows the template's own answer until a person changes it
+    expect(container.querySelector<HTMLInputElement>("#wizard-var-we_sell")!.checked).toBe(true)
     expect(container.querySelector('[data-testid="wizard-missing"]')?.textContent).toContain("Müqavilənin predmeti")
-    expect(container.querySelector('[data-testid="wizard-filled-count"]')?.textContent).toBe('filledCount{"filled":3,"total":4}')
+    expect(container.querySelector('[data-testid="wizard-filled-count"]')?.textContent).toBe('filledCount{"filled":2,"total":3}')
+  })
+
+  it("step 3 asks the number, the date, the end and the amount, filled with what the CRM already knows", async () => {
+    await act(async () => root.render(createElement(ContractWizard, { dealId: "deal-1" })))
+    await flush()
+    await click(button("next"))
+    await type("wizard-name", "«Kaspi Logistika» MMC")
+    await click(button("next"))
+    const value = (id: string) => container.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)!.value
+    expect(value("wizard-number")).toBe("2026-014")
+    expect(value("wizard-date")).toBe("2026-11-30")
+    // a year from the contract's date, as the template's usual term has it
+    expect(value("wizard-end-date")).toBe("2027-11-29")
+    expect(value("wizard-amount")).toBe("48000")
+    expect(value("wizard-currency")).toBe("AZN")
+    // this template's text names the amount: the field says so
+    expect(container.querySelector('label[for="wizard-amount"]')?.textContent).toBe("termAmount *")
+    expect(container.querySelector('[data-testid="wizard-terms-block"]')?.textContent).toContain("termAmountNeeded")
+
+    // the offered number is not sent: the server picks the next free one again
+    const first = sent.find((s) => s.url === "/api/v1/contracts/wizard" && s.body?.preview === true)!
+    expect(first.body?.terms).toEqual({ number: null, date: "2026-11-30", endDate: "2027-11-29", amount: 48000, currency: "AZN" })
+
+    // a person's own number, date and amount are sent as typed; the end date they set no longer follows the date
+    await type("wizard-number", "İC-7")
+    await type("wizard-end-date", "2027-06-30")
+    await type("wizard-date", "2026-12-01")
+    await type("wizard-amount", "1250.5")
+    await type("wizard-var-predmet", "Taxta palet")
+    await click(button("check"))
+    const last = sent.filter((s) => s.url === "/api/v1/contracts/wizard" && s.body?.preview === true).at(-1)!
+    expect(last.body?.terms).toEqual({ number: "İC-7", date: "2026-12-01", endDate: "2027-06-30", amount: 1250.5, currency: "AZN" })
+    expect(container.querySelector('[data-testid="wizard-terms-summary"]')?.textContent).toBe("№ İC-7 · 01.12.2026 — 30.06.2027 · 1 250,50 AZN")
+  })
+
+  it("names the amount as missing while a template that needs it has none, by the person's latest typing", async () => {
+    served = { ...context, deal: null }
+    await act(async () => root.render(createElement(ContractWizard, { dealId: null })))
+    await flush()
+    await click(button("next"))
+    await type("wizard-name", "«Kaspi Logistika» MMC")
+    await click(button("next"))
+    expect(container.querySelector<HTMLInputElement>("#wizard-amount")!.value).toBe("")
+    // the empty amount came back from the server as a field to ask — it is not drawn as a second input
+    expect(container.querySelector("#wizard-var-contract_amount")).toBeNull()
+    expect(container.querySelector('[data-testid="wizard-missing"]')?.textContent).toContain("termAmount")
+    await type("wizard-amount", "900")
+    expect(container.querySelector('[data-testid="wizard-missing"]')?.textContent).not.toContain("termAmount")
+    await type("wizard-end-date", "")
+    await click(button("check"))
+    // an emptied end date is a contract without one
+    expect(container.querySelector('[data-testid="wizard-terms-summary"]')?.textContent).toBe("№ 2026-014 · 30.11.2026 · termsNoEnd · 900,00 AZN")
+  })
+
+  it("a number another contract already has stops the draft, with the reason", async () => {
+    numberTaken = true
+    await toStepFour()
+    expect(container.querySelector('[data-testid="wizard-number-taken"]')?.textContent).toBe("errNumberTaken")
+    expect(container.querySelector<HTMLButtonElement>('[data-testid="wizard-save-draft"]')!.disabled).toBe(true)
+    expect(container.querySelector<HTMLButtonElement>('[data-testid="wizard-send-approval"]')!.disabled).toBe(true)
   })
 
   it("step 4 shows the document and what the company card gains, then saves a draft", async () => {
@@ -165,6 +283,8 @@ describe("the contract wizard", () => {
     const create = sent.find((s) => s.url === "/api/v1/contracts/wizard" && s.body?.preview === false)!
     expect(create.body).toMatchObject({
       templateId: "tpl-1",
+      starter: null,
+      terms: { number: null, date: "2026-11-30", endDate: "2027-11-29", amount: 48000, currency: "AZN" },
       dealId: "deal-1",
       companyId: "co-kaspi",
       counterparty: { voen: "1307137771", name: "«Kaspi Logistika» MMC", bank: { bankAccount: "AZ77IBAZ3801", bankName: "ABB" }, saveBank: true },

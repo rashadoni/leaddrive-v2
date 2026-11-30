@@ -188,8 +188,11 @@ export default function ContractsHelpAz() {
             bölməsində <HelpKey>Müqavilə hazırla</HelpKey> basın — onda şirkət, məbləğ və valyuta sövdələşmədən gəlir.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Dörd addımlı usta açılır: <strong>Şablon → Tərəflər → Şərtlər → Yoxlama</strong>. Birinci addımda
-            «Şablonlar» kitabxanasından şablon və ya <strong>Boş müqavilə</strong> seçilir.
+            Dörd addımlı usta açılır: <strong>Şablon → Tərəflər → Şərtlər → Yoxlama</strong>. Birinci addımda öz
+            şablonlarınızdan biri, <strong>hazır şablon</strong> (xidmət, alğı-satqı, mal göndərmə, icarə, podrat,
+            borc, məxfilik) və ya <strong>Boş müqavilə</strong> seçilir. Hazır şablonlar Azərbaycan dilində nümunə
+            mətnlərdir: yaradıldıqdan sonra istənilən bəndi redaktorda dəyişə bilərsiniz, imzalamazdan əvvəl isə
+            mətni oxuyun.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -205,11 +208,16 @@ export default function ContractsHelpAz() {
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            <strong>Şərtlər</strong> addımında yalnız şablonun öz sahələrini doldurun (məsələn, predmet, təhvil
-            müddəti). Tərəflərin rekvizitləri, tarix, məbləğ və valyuta avtomatik dolur.
+            <strong>Şərtlər</strong> addımı «Müqavilə haqqında» bloku ilə başlayır: <strong>nömrə</strong> (sıra ilə
+            təklif olunur, öz nömrənizi yaza bilərsiniz), <strong>müqavilənin tarixi</strong>,{" "}
+            <strong>son tarix</strong> və <strong>məbləğ ilə valyuta</strong>. Məbləğ sövdələşmədən, müddət şablondan
+            gəlir; hamısını dəyişə bilərsiniz. Aşağıda yalnız şablonun öz sahələri qalır (məsələn, predmet, təhvil
+            müddəti). Tərəflərin rekvizitləri avtomatik dolur.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             «N sahədən M-i doldu» yazısı və boş qalan sahələrin siyahısı. Boş məcburi sahə ilə müqavilə yaradılmır.
+            Şablonun mətnində məbləğ göstərilirsə, məbləğ sahəsinin yanında ulduz durur. Qiymət protokolla müəyyən
+            edilirsə, məbləği boş saxlamaq olar; müddətsiz müqavilədə son tarix boş qalır.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>

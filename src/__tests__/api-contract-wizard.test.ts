@@ -6,8 +6,11 @@
  * nothing; a contract is never made with an empty required field; a company
  * card gains only what it lacked, in the same transaction as the contract; a
  * person without the right to change companies cannot make one through the
- * wizard; a company or deal of another tenant is not found. Prisma and the
- * session are stand-ins, the substituter and the wizard's logic are real.
+ * wizard; a company or deal of another tenant is not found. Since 2026-11-30
+ * also the contract's own terms — number, date, end date, amount — as the
+ * person set them, and the ready-made templates (starter-templates.ts), whose
+ * real texts are rendered here. Prisma and the session are stand-ins, the
+ * substituter and the wizard's logic are real.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { NextRequest, NextResponse } from "next/server"
@@ -19,8 +22,9 @@ vi.mock("@/lib/prisma", () => ({
     contractTemplate: { findFirst: vi.fn(), findMany: vi.fn() },
     deal: { findFirst: vi.fn() },
     company: { findFirst: vi.fn(), updateMany: vi.fn(), create: vi.fn() },
-    contract: { create: vi.fn() },
+    contract: { create: vi.fn(), findMany: vi.fn(), findFirst: vi.fn() },
     contractVersion: { create: vi.fn() },
+    currency: { findFirst: vi.fn() },
     $transaction: vi.fn(),
   },
   logAudit: vi.fn(),
@@ -58,6 +62,7 @@ const settings = {
     directorName: "Rəşad Rəhimov",
     bankName: "Kapital Bank",
     bankAccount: "AZ21AIIB38000000001944",
+    defaultCurrency: "AZN",
   },
 }
 
@@ -134,6 +139,10 @@ beforeEach(() => {
   db.company.findFirst.mockImplementation(async ({ where }: { where: { id?: string; voen?: string } }) =>
     where.voen === "1307137771" || where.id === "co-kaspi" ? existingCompany : null,
   )
+  // The numbers the organization already has (the offer continues them) and whether a typed one is taken.
+  db.contract.findMany.mockResolvedValue([])
+  db.contract.findFirst.mockResolvedValue(null)
+  db.currency.findFirst.mockResolvedValue(null)
   tx = {
     company: { updateMany: vi.fn(async () => ({ count: 1 })), create: vi.fn(async ({ data }: { data: { name: string } }) => ({ id: "co-new", name: data.name })) },
     // findMany: the wizard's made-up number is checked for being free (src/lib/clm/contract-safety.ts).
@@ -214,10 +223,10 @@ describe("POST /api/v1/contracts/wizard", () => {
     expect(tx.contract.create.mock.calls[0][0].data.companyId).toBe("co-new")
   })
 
-  it("without a deal the amount and currency are the person's to fill, and named as such", async () => {
+  it("without a deal the amount is the person's to fill, and named as such; the currency is the organization's", async () => {
     const res = await POST(req({ preview: false, templateId: "tpl-1", counterparty, typed: { predmet: "x" } }))
     expect(res.status).toBe(400)
-    expect(await res.json()).toMatchObject({ code: "MISSING_FIELDS", missing: ["contract_amount", "contract_currency"] })
+    expect(await res.json()).toMatchObject({ code: "MISSING_FIELDS", missing: ["contract_amount"] })
   })
 
   it("someone without the right to change companies cannot change one through the wizard", async () => {
@@ -270,16 +279,162 @@ describe("POST /api/v1/contracts/wizard", () => {
   })
 })
 
+describe("the contract's own terms (owner 2026-11-30)", () => {
+  const terms = { number: "İC-7", date: "2026-12-01", endDate: "2027-11-30", amount: 14400, currency: "AZN" }
+
+  it("saves the number, dates and amount a person set, and the text names them", async () => {
+    const res = await POST(req({ preview: false, templateId: "tpl-1", counterparty, typed: { predmet: "x" }, terms }))
+    expect(res.status).toBe(201)
+    const contract = tx.contract.create.mock.calls[0][0].data
+    expect(contract).toMatchObject({ contractNumber: "İC-7", valueAmount: 14400, currency: "AZN" })
+    expect(contract.startDate.toISOString().slice(0, 10)).toBe("2026-12-01")
+    expect(contract.endDate.toISOString().slice(0, 10)).toBe("2027-11-30")
+    expect(contract.renderedBody).toContain("14 400,00 AZN")
+  })
+
+  it("what a person typed wins over the deal's money, and an emptied amount stays empty", async () => {
+    let res = await POST(req({ preview: true, templateId: "tpl-1", dealId: "deal-1", counterparty, terms: { ...terms, amount: 500 } }))
+    expect((await res.json()).data.renderedBody).toContain("500,00 AZN")
+    res = await POST(req({ preview: true, templateId: "tpl-1", dealId: "deal-1", counterparty, terms: { ...terms, amount: null } }))
+    const { data } = await res.json()
+    expect(data.missing).toContain("contract_amount")
+    expect(data.terms).toMatchObject({ amount: null, currency: "AZN" })
+  })
+
+  it("with no number typed offers the next of the contract's year, saves it and names it in the text", async () => {
+    db.contract.findMany.mockResolvedValue([{ contractNumber: "2026-007" }, { contractNumber: "2026-012" }, { contractNumber: "2026-abc" }, { contractNumber: "2026-0123-x" }])
+    const res = await POST(req({ preview: false, starter: "nda", counterparty, typed: { purpose: "əməkdaşlıq" }, terms: { ...terms, number: null } }))
+    expect(res.status).toBe(201)
+    expect(db.contract.findMany.mock.calls.at(-1)[0].where).toEqual({ organizationId: ORG, contractNumber: { startsWith: "2026-" } })
+    const contract = tx.contract.create.mock.calls[0][0].data
+    expect(contract.contractNumber).toBe("2026-013")
+    expect(contract.renderedBody).toContain("№ 2026-013")
+  })
+
+  it("a number another contract has is refused: the preview says so, and nothing is written", async () => {
+    db.contract.findFirst.mockResolvedValue({ id: "ctr-old" })
+    let res = await POST(req({ preview: true, templateId: "tpl-1", counterparty, typed: { predmet: "x" }, terms }))
+    expect((await res.json()).data.terms).toMatchObject({ number: "İC-7", numberTaken: true })
+    expect(db.contract.findFirst.mock.calls.at(-1)[0].where).toEqual({ organizationId: ORG, contractNumber: "İC-7" })
+
+    res = await POST(req({ preview: false, templateId: "tpl-1", counterparty, typed: { predmet: "x" }, terms }))
+    expect(res.status).toBe(409)
+    expect(await res.json()).toMatchObject({ code: "CONTRACT_NUMBER_TAKEN" })
+    expect(db.$transaction).not.toHaveBeenCalled()
+  })
+
+  it("refuses an end date before the contract's date, and a day that is not in the calendar", async () => {
+    let res = await POST(req({ preview: true, templateId: "tpl-1", counterparty, terms: { ...terms, endDate: "2026-11-30" } }))
+    expect(res.status).toBe(400)
+    expect(await res.json()).toMatchObject({ code: "END_BEFORE_START" })
+    res = await POST(req({ preview: true, templateId: "tpl-1", counterparty, terms: { ...terms, date: "2026-02-30" } }))
+    expect(res.status).toBe(400)
+    expect(await res.json()).toMatchObject({ code: "INVALID_DATE" })
+  })
+
+  it("an emptied end date makes a contract without one — the template's default is not put back", async () => {
+    const res = await POST(req({ preview: false, templateId: "tpl-1", counterparty, typed: { predmet: "x" }, terms: { ...terms, endDate: null } }))
+    expect(res.status).toBe(201)
+    expect(tx.contract.create.mock.calls[0][0].data).not.toHaveProperty("endDate")
+  })
+})
+
+describe("ready-made templates in the wizard", () => {
+  const terms = { number: null, date: "2026-12-01", endDate: "2027-11-30", amount: null, currency: "AZN" }
+
+  it("a lease from the ready-made text: its own kind, no template row, the requisites in the text's language", async () => {
+    const res = await POST(
+      req({ preview: false, starter: "lease", counterparty, ourBank: "settings", lang: "ru", typed: { property: "Bakı ş., Nizami küç. 10, 85 kv.m ofis", monthly_rent: 1200 }, terms }),
+    )
+    expect(res.status).toBe(201)
+    const contract = tx.contract.create.mock.calls[0][0].data
+    expect(contract).toMatchObject({ type: "lease", title: "İcarə müqaviləsi — «Kaspi Logistika» MMC", currency: "AZN" })
+    // a ready-made template is not a row of contract_templates: no link to break
+    expect(contract).not.toHaveProperty("templateId")
+    expect(contract).not.toHaveProperty("valueAmount")
+    const body: string = contract.renderedBody
+    expect(body.startsWith("İCARƏ MÜQAVİLƏSİ")).toBe(true)
+    expect(body).toContain("«Nümunə» MMC (bundan sonra — «İcarəyə verən»), səlahiyyətli nümayəndəsi Rəşad Rəhimov şəxsində")
+    expect(body).toContain("«Kaspi Logistika» MMC (bundan sonra — «İcarəçi»), səlahiyyətli nümayəndəsi Fərid Qəhrəmanov şəxsində")
+    expect(body).toContain("Bakı şəhəri, 01.12.2026")
+    expect(body).toContain("Aylıq icarə haqqı 1200 AZN təşkil edir")
+    expect(body).toContain("30.11.2027 tarixinədək qüvvədədir")
+    // the interface speaks Russian; the Azerbaijani text closes with Azerbaijani requisites
+    expect(body).toContain("TƏRƏFLƏRİN REKVİZİTLƏRİ")
+    expect(body).not.toContain("РЕКВИЗИТЫ")
+    expect(body).not.toMatch(/\{\{|________/)
+    expect(vi.mocked(logAudit).mock.calls[0][5]).toMatchObject({ newValue: { via: "wizard", templateId: null, starter: "lease" } })
+  })
+
+  it("the role tick turns the parties around", async () => {
+    const res = await POST(req({ preview: true, starter: "lease", counterparty, typed: { we_let: false, property: "anbar", monthly_rent: 900 }, terms }))
+    const body: string = (await res.json()).data.renderedBody
+    expect(body).toContain("«Kaspi Logistika» MMC (bundan sonra — «İcarəyə verən»)")
+    expect(body).toContain("«Nümunə» MMC (bundan sonra — «İcarəçi»)")
+  })
+
+  it("asks its own questions in the interface's language and never the contract's terms as fields of the text", async () => {
+    const res = await POST(req({ preview: true, starter: "service", counterparty, lang: "ru", typed: {}, terms }))
+    const { data } = await res.json()
+    const asked = Object.fromEntries((data.asked as Array<{ name: string; label: string }>).map((v) => [v.name, v.label]))
+    expect(asked.service_subject).toBe("Какие услуги оказываются?")
+    expect(asked.we_provide).toBe("Услуги оказываем мы (мы — Исполнитель)")
+    // the amount is empty, so the text cannot be made — and it is named as missing
+    expect(data.missing).toEqual(["contract_amount", "service_subject"])
+  })
+
+  it("a text that names the amount is not made without one", async () => {
+    const res = await POST(req({ preview: false, starter: "service", counterparty, typed: { service_subject: "mühasibat uçotu" }, terms }))
+    expect(res.status).toBe(400)
+    expect(await res.json()).toMatchObject({ code: "MISSING_FIELDS", missing: ["contract_amount"] })
+    expect(db.$transaction).not.toHaveBeenCalled()
+  })
+
+  it("does not find a ready-made template that is not there, and takes one template, not two", async () => {
+    let res = await POST(req({ preview: true, starter: "employment", counterparty, terms }))
+    expect(res.status).toBe(404)
+    res = await POST(req({ preview: true, starter: "lease", templateId: "tpl-1", counterparty, terms }))
+    expect(res.status).toBe(400)
+    expect(await res.json()).toMatchObject({ code: "TWO_TEMPLATES" })
+  })
+})
+
 describe("GET /api/v1/contracts/wizard", () => {
   it("counts only a template's own fields — the standard ones fill themselves", async () => {
     db.contractTemplate.findMany.mockResolvedValue([template])
     const res = await GET(new NextRequest("http://localhost:3000/api/v1/contracts/wizard?deal=deal-1"))
     const { data } = await res.json()
     expect(data.templates).toEqual([
-      { id: "tpl-1", name: "Alğı-satqı müqaviləsi", description: undefined, defaultContractType: "service_agreement", clauseCount: 2, ownFieldCount: 1 },
+      {
+        id: "tpl-1",
+        name: "Alğı-satqı müqaviləsi",
+        description: undefined,
+        defaultContractType: "service_agreement",
+        defaultDurationMonths: 12,
+        clauseCount: 2,
+        ownFieldCount: 1,
+        termFields: ["contract_amount", "contract_currency"],
+      },
     ])
     expect(data.our).toEqual({ name: "«Nümunə» MMC", voen: "1402578361", address: "Bakı, Nəsimi r.", director: "Rəşad Rəhimov" })
     expect(data.ourBanks.map((b: { id: string }) => b.id)).toEqual(["settings"])
     expect(data.deal).toMatchObject({ id: "deal-1", valueAmount: 48000, currency: "AZN", company: null })
+  })
+
+  it("offers the ready-made templates in the person's language, the next number and the organization's currency", async () => {
+    db.contractTemplate.findMany.mockResolvedValue([])
+    db.contract.findMany.mockResolvedValue([{ contractNumber: `${new Date().getUTCFullYear()}-004` }])
+    const res = await GET(new NextRequest("http://localhost:3000/api/v1/contracts/wizard?lang=ru"))
+    const { data } = await res.json()
+    expect(data.templates).toEqual([])
+    expect(data.starters.map((s: { key: string }) => s.key)).toEqual(["service", "sale", "supply", "lease", "works", "loan", "nda"])
+    const lease = data.starters.find((s: { key: string }) => s.key === "lease")
+    expect(lease).toMatchObject({ name: "Договор аренды", textLang: "az", defaultContractType: "lease", defaultDurationMonths: 12 })
+    // the rent is the lease's own field; the contract's total is not what its text needs
+    expect(lease.termFields).not.toContain("contract_amount")
+    expect(data.starters.find((s: { key: string }) => s.key === "service").termFields).toContain("contract_amount")
+    expect(data.suggestedNumber).toBe(`${new Date().getUTCFullYear()}-005`)
+    expect(data.defaultCurrency).toBe("AZN")
+    expect(data.today).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   })
 })

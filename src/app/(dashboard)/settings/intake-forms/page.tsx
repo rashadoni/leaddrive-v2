@@ -52,6 +52,11 @@ const BLANK_STAGE: StageSpec = { label: "", assigneeRole: "manager", slaHours: "
 
 const CONTRACT_TYPES = [
   "service_agreement",
+  "sale",
+  "supply",
+  "lease",
+  "works",
+  "loan",
   "nda",
   "maintenance",
   "license",

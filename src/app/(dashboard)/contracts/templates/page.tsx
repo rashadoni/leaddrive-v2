@@ -31,6 +31,7 @@ import { HelpButton } from "@/components/help/help-button"
 import { DidYouKnow } from "@/components/did-you-know"
 import { Hint } from "@/components/hint"
 import { STANDARD_FIELD_NAMES } from "@/lib/clm/standard-fields"
+import { StarterTemplatesSection } from "@/components/contracts/starter-templates-section"
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -114,6 +115,11 @@ function standardFieldLabel(name: string, t: ReturnType<typeof useTranslations>)
 // unknown value (legacy/custom) falls back to the raw enum rather than crashing.
 const CONTRACT_TYPE_KEY: Record<string, string> = {
   service_agreement: "typeServiceAgreement",
+  sale: "typeSale",
+  supply: "typeSupply",
+  lease: "typeLease",
+  works: "typeWorks",
+  loan: "typeLoan",
   nda: "typeNda",
   maintenance: "typeMaintenance",
   license: "typeLicense",
@@ -238,6 +244,11 @@ function TemplateEditor({ open, onClose, initial, onSaved }: TemplateEditorProps
                 className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 <option value="service_agreement">{t("typeServiceAgreement")}</option>
+                <option value="sale">{t("typeSale")}</option>
+                <option value="supply">{t("typeSupply")}</option>
+                <option value="lease">{t("typeLease")}</option>
+                <option value="works">{t("typeWorks")}</option>
+                <option value="loan">{t("typeLoan")}</option>
                 <option value="nda">{t("typeNda")}</option>
                 <option value="maintenance">{t("typeMaintenance")}</option>
                 <option value="license">{t("typeLicense")}</option>
@@ -1150,6 +1161,8 @@ export default function ContractTemplatesPage() {
               ))}
             </div>
           )}
+          {/* Ready-made templates every organization has: a copy lands in the list above. */}
+          <StarterTemplatesSection onCopied={fetchTemplates} />
         </TabsContent>
 
         {/* ── Clauses tab ───────────────────────────────────────────── */}

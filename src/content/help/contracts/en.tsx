@@ -188,8 +188,11 @@ export default function ContractsHelpEn() {
             deal's «Sale → Contracts» section — then the company, amount and currency come from the deal.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            A four-step wizard opens: <strong>Template → Parties → Terms → Check</strong>. The first step picks a
-            template from the «Templates» library, or a <strong>Blank contract</strong>.
+            A four-step wizard opens: <strong>Template → Parties → Terms → Check</strong>. The first step picks one
+            of your own templates, a <strong>ready-made template</strong> (service, sale, supply, lease, works, loan,
+            non-disclosure) or a <strong>Blank contract</strong>. The ready-made templates are sample texts in
+            Azerbaijani: you can change any clause in the editor once the contract is made, and should read the text
+            before signing.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -205,11 +208,16 @@ export default function ContractsHelpEn() {
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            On <strong>Terms</strong>, fill only the template's own fields (for example the subject or the delivery
-            term). The parties' details, the date, the amount and the currency fill themselves.
+            <strong>Terms</strong> opens with the block «About the contract»: the <strong>number</strong> (offered
+            in order; you can type your own), the <strong>contract date</strong>, <strong>valid until</strong> and
+            the <strong>amount with its currency</strong>. The amount comes from the deal and the term from the
+            template; you can change all of them. Below are only the template's own fields (for example the subject
+            or the delivery term). The parties' details fill themselves.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            «Fields filled: M of N» and a list of the empty ones. A contract is not made while a required field is empty.
+            «Fields filled: M of N» and a list of the empty ones. A contract is not made while a required field is
+            empty. When the template names the amount in its text, the amount field carries an asterisk. The amount
+            may stay empty when the price is set by a price protocol, and the end date when the contract has none.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>

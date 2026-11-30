@@ -291,6 +291,11 @@ async function main() {
     await shoot(page, '03-wizard-parties')
     await page.getByRole('button', { name: say('contractWizard.next') }).last().click()
     await page.locator('#wizard-var-subject').fill('ofis avadanlığı')
+    // The contract's own terms are asked on this step (2026-11-30): the number is offered
+    // in order, the date is today, and the amount is the person's to type.
+    assert.match(await page.locator('#wizard-number').inputValue(), /^\d{4}-\d{3,}$/, 'the wizard offers a number a person would write')
+    assert.match(await page.locator('#wizard-date').inputValue(), /^\d{4}-\d{2}-\d{2}$/)
+    await page.locator('#wizard-amount').fill('1200')
     await shoot(page, '04-wizard-terms')
     await page.getByRole('button', { name: say('contractWizard.check') }).last().click()
     await page.getByTestId('wizard-document').waitFor({ timeout: 120000 })
@@ -309,6 +314,13 @@ async function main() {
   assert.ok(state.contractId, 'no contract: the rest of the path has nothing to work on')
   const C = `/api/v1/contracts/${state.contractId}`
   const contract = async () => (await api(C)).json?.data ?? (await api(C)).json
+  {
+    // What the wizard asked is what the contract has: no «—» for the amount, no made-up number.
+    const made = await contract()
+    assert.equal(Number(made.valueAmount), 1200, `the amount typed in the wizard is the contract's: ${made.valueAmount}`)
+    assert.match(String(made.contractNumber), /^\d{4}-\d{3,}$/, `the contract keeps the offered number: ${made.contractNumber}`)
+    assert.ok(made.startDate && made.endDate, 'the contract has its term')
+  }
 
   await step('approval: sent with one stage, approved', async () => {
     try {
