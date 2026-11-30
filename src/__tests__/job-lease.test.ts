@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { withJobLease, type JobLeaseStore } from "@/lib/cron/job-lease"
+import { MAX_JOB_LEASE_TTL_MS, withJobLease, type JobLeaseStore } from "@/lib/cron/job-lease"
 
 function store(acquired = true): JobLeaseStore {
   return {
@@ -68,5 +68,22 @@ describe("withJobLease", () => {
       "Error: boom",
     )
     expect(leaseStore.complete).not.toHaveBeenCalled()
+  })
+
+  it("refuses a lease longer than a deploy can outwait, before taking anything", async () => {
+    // The migration quiet window waits past half of MAX_JOB_LEASE_TTL_MS for
+    // the orphan a stopped jobs process leaves; a longer lease would outlast it.
+    const leaseStore = store()
+    const job = vi.fn()
+
+    await expect(
+      withJobLease({ name: "too-long", ttlMs: MAX_JOB_LEASE_TTL_MS + 1, heartbeatMs: 0 }, job, leaseStore),
+    ).rejects.toThrow(/MAX_JOB_LEASE_TTL_MS/)
+    expect(leaseStore.acquire).not.toHaveBeenCalled()
+    expect(job).not.toHaveBeenCalled()
+
+    await expect(
+      withJobLease({ name: "longest", ttlMs: MAX_JOB_LEASE_TTL_MS, heartbeatMs: 0 }, async () => "ran", leaseStore),
+    ).resolves.toEqual({ status: "completed", value: "ran" })
   })
 })

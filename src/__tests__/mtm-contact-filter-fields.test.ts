@@ -159,6 +159,9 @@ const CLIENTS = [
 let container: HTMLDivElement
 let root: Root
 
+/** How long the first list may take to appear; well inside the 30 s hook timeout. */
+const LIST_LOAD_DEADLINE_MS = 20_000
+
 async function settle(ms = 0) {
   for (let turn = 0; turn < 6; turn += 1) {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, turn === 0 ? ms : 0)) })
@@ -284,7 +287,26 @@ beforeEach(async () => {
   // Список грузится настоящими маршрутами: шести тактов на занятом раннере CI
   // не хватало (2026-11-09, пустой список в первом тесте). Ждём сам список —
   // счётчик «Tapıldı» появляется вместе с ним, — а не число тактов.
-  for (let attempt = 0; attempt < 200 && !container.textContent?.includes("Tapıldı"); attempt += 1) {
+  //
+  // И ждём по часам (2026-11-30). Двести тактов — это тоже число тактов, и их
+  // снова не хватило: стоило новому файлу тестов сдвинуть порядок запуска
+  // (PR #1832 — по журналам CI файлы шли в другом порядке, чем в зелёном
+  // прогоне соседнего PR), и первый тест дважды подряд увидел пустой список,
+  // хотя ни экран, ни маршрут не менялись. Отличает первый запрос файла одно:
+  // он впервые входит в контекст тенанта, а тот лениво подгружает модуль
+  // ключей данных (`rls-context.ts`, `await import`), который vitest собирает
+  // по требованию, — сколько это займёт, зависит от того, чем раннер занят в
+  // эту секунду. На dev-боксе причину воспроизвести не удалось (ни под
+  // нагрузкой, ни рядом с соседями по очереди), поэтому, не дождавшись,
+  // говорим это и показываем, что на экране, а не идём дальше сравнивать
+  // пустой список: следующий такой случай назовёт причину сам.
+  const deadline = Date.now() + LIST_LOAD_DEADLINE_MS
+  while (!container.textContent?.includes("Tapıldı")) {
+    if (Date.now() > deadline) {
+      throw new Error(
+        `the client list did not load in ${LIST_LOAD_DEADLINE_MS} ms; the screen shows: ${container.textContent?.slice(0, 400)}`,
+      )
+    }
     await settle(10)
   }
 })

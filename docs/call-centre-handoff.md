@@ -167,7 +167,9 @@ Each of these cost real production time. None is theoretical.
    pre-existing noise.
 5. **The deploy's migration quiet window used to be one minute** and periodic
    jobs are never all absent in one particular minute. Three deploys died there.
-   Now five minutes (`MIGRATION_WINDOW_ATTEMPTS`).
+   Five minutes after that, eight since 2026-11-30 (`MIGRATION_WINDOW_ATTEMPTS`):
+   longer than half of the longest job lease, so the orphan a previous deploy
+   left is told apart from live work before the wait ends.
 6. **The build ships only `.next/standalone`.** A file under `scripts/` that a
    pm2 app points at does not exist on the server unless the workflow copies it
    in. `/opt/leaddrive-v2` is a stale checkout; do not trust anything in it.
