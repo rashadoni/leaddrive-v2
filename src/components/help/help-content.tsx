@@ -90,6 +90,18 @@ export function HelpCallout({ kind, label, children }: CalloutProps) {
   )
 }
 
+/**
+ * A link out of the CRM, opened in a new tab so the instruction stays beside it
+ * (owner, 2026-11-30, on the Google Cloud steps: «нормально так объяснительно со ссылкой?»).
+ */
+export function HelpLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2">
+      {children}
+    </a>
+  )
+}
+
 /** Keyboard-shortcut / UI label inline pill. */
 export function HelpKey({ children }: { children: ReactNode }) {
   return (

@@ -5,7 +5,7 @@
  * «Parametrlər → AI və xərclər» ekranından açılır. Google addımları Google AI Studio
  * sənədlərinə əsasən (açar və ödəniş), 2026-11-23 tarixində oxunub.
  */
-import { HelpCallout, HelpDef, HelpKey, HelpScenario, HelpSection, HelpStep } from "@/components/help/help-content"
+import { HelpCallout, HelpDef, HelpKey, HelpLink, HelpScenario, HelpSection, HelpStep } from "@/components/help/help-content"
 
 export default function AiOwnKeyHelpAz() {
   return (
@@ -18,7 +18,7 @@ export default function AiOwnKeyHelpAz() {
       <HelpSection title="Nə dəyişəcək">
         <dl className="rounded-md border p-3">
           <HelpDef term="Sizin açarla işləyəcək">Telefon zənglərində AI-ın danışığı və səsli assistent. Onların hesabını Google sizə göndərəcək.</HelpDef>
-          <HelpDef term="LeadDrive açarında qalacaq">Xəttin səslə oxunuşu. Zənglərdə nitqin tanınması da — öz Google Cloud layihənizi qoşana qədər (aşağıda).</HelpDef>
+          <HelpDef term="LeadDrive açarında qalacaq">Xəttin səslə oxunuşu və zənglərdə nitqin tanınması — öz Google Cloud layihənizi qoşana qədər (aşağıda).</HelpDef>
         </dl>
       </HelpSection>
 
@@ -48,22 +48,26 @@ export default function AiOwnKeyHelpAz() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Zənglərdə nitqin tanınması — sizin Google Cloud layihənizdə">
-        <p>Tanıma üçün sətir şəklində açar yox, Google Cloud layihənizdəki xidmət hesabının faylı lazımdır. Bu, ayrıca qoşulmadır — həmin blokda <HelpKey>Google Cloud</HelpKey> sətri.</p>
+      <HelpSection title="Nitqin tanınması və xəttin səsi — sizin Google Cloud layihənizdə">
+        <p>Bunlar üçün sətir şəklində açar yox, Google Cloud layihənizdəki xidmət hesabının faylı lazımdır. Bu, ayrıca qoşulmadır — həmin blokda <HelpKey>Google Cloud</HelpKey> sətri.</p>
         <HelpStep n={1}>
-          <p><HelpKey>console.cloud.google.com</HelpKey> saytında şirkətin layihəsini seçin (və ya yaradın), orada ödənişi və <HelpKey>Cloud Speech-to-Text API</HelpKey>-ni aktiv edin.</p>
+          <p><HelpLink href="https://console.cloud.google.com/">console.cloud.google.com</HelpLink> saytını açın, yuxarıda şirkətin layihəsini seçin (və ya yenisini yaradın) və orada ödənişi aktiv edin.</p>
         </HelpStep>
         <HelpStep n={2}>
-          <p><HelpKey>IAM &amp; Admin</HelpKey> → <HelpKey>Service Accounts</HelpKey> açın, hesab yaradın və ona bir rol verin: <HelpKey>Cloud Speech Client</HelpKey>.</p>
+          <p>Layihədə iki API-ni aktiv edin — hər birinin səhifəsində <HelpKey>Enable</HelpKey> düyməsi var: <HelpLink href="https://console.cloud.google.com/apis/library/speech.googleapis.com">Cloud Speech-to-Text API</HelpLink> (nitqin tanınması) və <HelpLink href="https://console.cloud.google.com/apis/library/aiplatform.googleapis.com">Agent Platform API</HelpLink> (səsləndirmə; əvvəlki adı — Vertex AI API).</p>
         </HelpStep>
         <HelpStep n={3}>
-          <p>Həmin hesabda: <HelpKey>Keys</HelpKey> → <HelpKey>Add key</HelpKey> → <HelpKey>Create new key</HelpKey> → <HelpKey>JSON</HelpKey>.</p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">Brauzer .json faylı yükləyəcək. Açar elə budur: onu parol kimi saxlayın.</HelpCallout>
+          <p><HelpLink href="https://console.cloud.google.com/iam-admin/serviceaccounts">IAM &amp; Admin → Service Accounts</HelpLink> səhifəsini açın və <HelpKey>Create service account</HelpKey> düyməsini basın. Rollar addımında hesaba iki rol verin: <HelpKey>Cloud Speech Client</HelpKey> və <HelpKey>Agent Platform User</HelpKey> (əvvəlki adı — Vertex AI User). Başqa rol verməyin.</p>
         </HelpStep>
         <HelpStep n={4}>
-          <p>CRM-də <HelpKey>Google Cloud</HelpKey> sətrində <HelpKey>Öz açarını daxil et</HelpKey> düyməsini basın, faylı mətn redaktorunda açın, məzmununu bütöv yapışdırın və yadda saxlayın.</p>
+          <p>Yaradılmış hesabda: <HelpKey>Keys</HelpKey> → <HelpKey>Add key</HelpKey> → <HelpKey>Create new key</HelpKey> → <HelpKey>JSON</HelpKey>.</p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">Brauzer .json faylı yükləyəcək. Açar elə budur: onu parol kimi saxlayın.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={5}>
+          <p>CRM-də <HelpKey>Google Cloud</HelpKey> sətrində <HelpKey>Öz açarını daxil et</HelpKey> düyməsini basın, faylı mətn redaktorunda açın, məzmununu bütöv yapışdırın və <HelpKey>Yoxla və yadda saxla</HelpKey> düyməsini basın.</p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">Sətirdə «Sizin açar» və layihənin adı görünür. Google faylı qəbul etməsə, CRM bunu deyəcək və heç nə saxlamayacaq.</HelpCallout>
         </HelpStep>
+        <HelpCallout kind="warning" label="Vacibdir">Nitqin tanınması fayl saxlanan kimi sizin layihənizə keçir. Xəttin səsini sizin layihənizə LeadDrive keçirir — fayl saxlanandan sonra bizə yazın.</HelpCallout>
       </HelpSection>
 
       <HelpSection title="İşlədiyini necə yoxlamaq">

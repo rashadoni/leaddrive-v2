@@ -6,7 +6,7 @@
  * «лёгкая пошаговая инструкция без воды, как регистрировать ключ».
  * Шаги Google — по docs Google AI Studio (ключ и оплата), прочитаны 2026-11-23.
  */
-import { HelpCallout, HelpDef, HelpKey, HelpScenario, HelpSection, HelpStep } from "@/components/help/help-content"
+import { HelpCallout, HelpDef, HelpKey, HelpLink, HelpScenario, HelpSection, HelpStep } from "@/components/help/help-content"
 
 export default function AiOwnKeyHelpRu() {
   return (
@@ -19,7 +19,7 @@ export default function AiOwnKeyHelpRu() {
       <HelpSection title="Что изменится">
         <dl className="rounded-md border p-3">
           <HelpDef term="Пойдёт на вашем ключе">Разговор ИИ в телефонных звонках и голосовой помощник. Счёт за них выставит Google — вам.</HelpDef>
-          <HelpDef term="Останется на ключе LeadDrive">Озвучка голосом линии. Распознавание речи в звонках — тоже, пока вы не подключите свой проект Google Cloud (ниже).</HelpDef>
+          <HelpDef term="Останется на ключе LeadDrive">Озвучка голосом линии и распознавание речи в звонках — пока вы не подключите свой проект Google Cloud (ниже).</HelpDef>
         </dl>
       </HelpSection>
 
@@ -49,22 +49,26 @@ export default function AiOwnKeyHelpRu() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Распознавание речи в звонках — на вашем проекте Google Cloud">
-        <p>Распознаванию нужен не ключ-строка, а файл сервисного аккаунта из вашего проекта Google Cloud. Это отдельное подключение, строка <HelpKey>Google Cloud</HelpKey> в том же блоке.</p>
+      <HelpSection title="Распознавание речи и озвучка звонков — на вашем проекте Google Cloud">
+        <p>Им нужен не ключ-строка, а файл сервисного аккаунта из вашего проекта Google Cloud. Это отдельное подключение — строка <HelpKey>Google Cloud</HelpKey> в том же блоке.</p>
         <HelpStep n={1}>
-          <p>В <HelpKey>console.cloud.google.com</HelpKey> выберите проект компании (или создайте) и включите в нём оплату и <HelpKey>Cloud Speech-to-Text API</HelpKey>.</p>
+          <p>Откройте <HelpLink href="https://console.cloud.google.com/">console.cloud.google.com</HelpLink>, вверху выберите проект компании (или создайте новый) и включите в нём оплату.</p>
         </HelpStep>
         <HelpStep n={2}>
-          <p>Откройте <HelpKey>IAM &amp; Admin</HelpKey> → <HelpKey>Service Accounts</HelpKey>, создайте аккаунт и дайте ему одну роль: <HelpKey>Cloud Speech Client</HelpKey>.</p>
+          <p>Включите в проекте два API — на странице каждого кнопка <HelpKey>Enable</HelpKey>: <HelpLink href="https://console.cloud.google.com/apis/library/speech.googleapis.com">Cloud Speech-to-Text API</HelpLink> (распознавание речи) и <HelpLink href="https://console.cloud.google.com/apis/library/aiplatform.googleapis.com">Agent Platform API</HelpLink> (озвучка; прежнее название — Vertex AI API).</p>
         </HelpStep>
         <HelpStep n={3}>
-          <p>В этом аккаунте: <HelpKey>Keys</HelpKey> → <HelpKey>Add key</HelpKey> → <HelpKey>Create new key</HelpKey> → <HelpKey>JSON</HelpKey>.</p>
-          <HelpCallout kind="see" label="Что вы увидите">Браузер скачает файл .json. Это и есть ключ: храните его как пароль.</HelpCallout>
+          <p>Откройте <HelpLink href="https://console.cloud.google.com/iam-admin/serviceaccounts">IAM &amp; Admin → Service Accounts</HelpLink> и нажмите <HelpKey>Create service account</HelpKey>. На шаге с ролями дайте аккаунту две: <HelpKey>Cloud Speech Client</HelpKey> и <HelpKey>Agent Platform User</HelpKey> (прежнее название — Vertex AI User). Других ролей не давайте.</p>
         </HelpStep>
         <HelpStep n={4}>
-          <p>В CRM в строке <HelpKey>Google Cloud</HelpKey> нажмите <HelpKey>Ввести свой ключ</HelpKey>, откройте файл в текстовом редакторе, вставьте его содержимое целиком и сохраните.</p>
+          <p>В созданном аккаунте: <HelpKey>Keys</HelpKey> → <HelpKey>Add key</HelpKey> → <HelpKey>Create new key</HelpKey> → <HelpKey>JSON</HelpKey>.</p>
+          <HelpCallout kind="see" label="Что вы увидите">Браузер скачает файл .json. Это и есть ключ: храните его как пароль.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={5}>
+          <p>В CRM в строке <HelpKey>Google Cloud</HelpKey> нажмите <HelpKey>Ввести свой ключ</HelpKey>, откройте файл в текстовом редакторе, вставьте его содержимое целиком и нажмите <HelpKey>Проверить и сохранить</HelpKey>.</p>
           <HelpCallout kind="see" label="Что вы увидите">В строке — «Ваш ключ» и название проекта. Если Google файл не принял, CRM скажет об этом и ничего не сохранит.</HelpCallout>
         </HelpStep>
+        <HelpCallout kind="warning" label="Важно">Распознавание речи переходит на ваш проект сразу после сохранения. Озвучку голосом линии на ваш проект переключает LeadDrive — напишите нам, когда файл сохранён.</HelpCallout>
       </HelpSection>
 
       <HelpSection title="Как проверить, что работает">

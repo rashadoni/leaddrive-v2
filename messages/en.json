@@ -33885,7 +33885,7 @@
     "whereToGet": "Where to get it:",
     "startsWith": "Starts with",
     "visionKeyNote": "This is a Google Cloud key, not an AI Studio one: enable the Cloud Vision API in the project.",
-    "cloudKeyNote": "This is not a typed key but the JSON file of a service account in your own Google Cloud project: enable the Cloud Speech-to-Text API there and give the account the role Cloud Speech Client. The second recognizer of your phone line then runs in your project, on your Google bill.",
+    "cloudKeyNote": "This is not a typed key but the JSON file of a service account in your own Google Cloud project: enable the Cloud Speech-to-Text API there and give the account the role Cloud Speech Client. The second recognizer of your phone line then runs in your project, on your Google bill. The line's voice also needs the Agent Platform API and the role Agent Platform User — the steps, with links, are in the help.",
     "cloudKeyPlaceholder": "Paste the whole content of the service account's JSON file",
     "statusPlatform": "LeadDrive key",
     "statusOff": "Not connected",
