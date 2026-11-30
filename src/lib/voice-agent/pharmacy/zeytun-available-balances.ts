@@ -38,6 +38,11 @@ const rowSchema = z.object({
     МассивШтрихкодов: z.array(z.object({ ТипШтрихкода: text, Штрихкод: text })).max(100),
   }),
   Количество: decimal(6), Цена: decimal(4), РеферентЦена: decimal(4).optional(),
+  // Owner's client, 2026-11-30: «когда спрашивают срок годности, чтоб отвечал ИИ». The export does not carry
+  // one yet (docs/zeytun-1c-expiry-request.md asks 1C's programmer for it); a feed without the field, or with
+  // 1C's empty date, is read exactly as before. Taken as it comes: a date written another way than asked
+  // must cost the line the date, never the catalog (a row that fails this schema refuses the whole feed).
+  СрокГодности: z.unknown().optional(),
 })
 // The rows are checked one by one while the feed is built (rowSchema), so a
 // slice of the work can stop between them; the envelope is checked first.
@@ -67,6 +72,8 @@ function mapRow(row: WireRow) {
     baseUnitAsReported: item.БазоваяЕдиницаИзмерения,
     packQuantityAsReported: item.КолУпак,
     quantityAsReported: row.Количество,
+    // The nearest expiry among the batches in stock, as 1C wrote it (catalogExpiry reads it); null — not reported.
+    expiryAsReported: typeof row.СрокГодности === "string" && row.СрокГодности.length <= 40 ? row.СрокГодности : null,
     priceAsReported: row.Цена,
     referencePriceAsReported: row.РеферентЦена ?? null,
     currency: null,

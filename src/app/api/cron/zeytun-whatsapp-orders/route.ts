@@ -9,6 +9,7 @@ import { notifyConversationNeedsPerson } from "@/lib/inbox/escalation"
 import { sendConversationReply } from "@/lib/inbox/send-conversation-reply"
 import { announceCallOrder } from "@/lib/pharmacy-orders/manager-notice"
 import { CHAT_ORDER_QUIET_MS, runChatOrders, type ChatOrderAgentDeps, type ChatOrderHost } from "@/lib/pharmacy-orders/whatsapp-orders/agent"
+import { readChatOrderPhoto } from "@/lib/pharmacy-orders/whatsapp-orders/photo"
 import { geminiChatModel } from "@/lib/pharmacy-orders/whatsapp-orders/model"
 import { zeytunLineHost } from "@/lib/voice-agent/pharmacy/zeytun-line-host"
 
@@ -37,6 +38,7 @@ function deps(): ChatOrderAgentDeps {
     })).success),
     announce: (organizationId, providerCallId) => announceCallOrder(db, organizationId, providerCallId),
     needsPerson: (organizationId, conversationId) => notifyConversationNeedsPerson({ orgId: organizationId, conversationId, platform: "whatsapp" }),
+    photo: (organizationId, mediaUrl) => readChatOrderPhoto(organizationId, mediaUrl),
   }
 }
 

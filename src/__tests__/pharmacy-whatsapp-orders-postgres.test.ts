@@ -128,6 +128,8 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
   let replies: Array<{ body: string; to: string }> = []
   let announced: string[] = []
   let people: string[] = []
+  /** Pictures the agent can open, by the address the webhook stored them at (photo.ts). */
+  let pictures = new Map<string, { mimeType: string; data: string }>()
   let clock = Date.parse("2026-11-28T09:00:00.000Z")
 
   const model: ChatModel = async (request) => {
@@ -162,6 +164,7 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
     },
     announce: async (_orgId, providerCallId) => { announced.push(providerCallId) },
     needsPerson: async (_orgId, conversationId) => { people.push(conversationId) },
+    photo: async (_orgId, mediaUrl) => pictures.get(mediaUrl ?? "") ?? null,
     now: () => clock,
   })
 
@@ -170,6 +173,15 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
     clock += 60_000
     const message = await admin.channelMessage.create({ data: { organizationId: ZEYTUN, channelConfigId: NUMBER, direction: "inbound",
       channelType: "whatsapp", from: WA_ID, to: "zeytun", body, conversationId, createdAt: new Date(clock) } })
+    await handOver(app, { organizationId: ZEYTUN, channelConfigId: NUMBER, conversationId, messageId: message.id, receivedAt: message.createdAt })
+    return message
+  }
+  /** The pharmacy sends a picture: the row as the webhook saves it (lib/whatsapp-message-text.ts, lib/whatsapp-media.ts). */
+  async function pharmacySendsPhoto(conversationId: string, mediaUrl: string | null, caption?: string) {
+    clock += 60_000
+    const message = await admin.channelMessage.create({ data: { organizationId: ZEYTUN, channelConfigId: NUMBER, direction: "inbound",
+      channelType: "whatsapp", from: WA_ID, to: "zeytun", body: caption ?? "[Изображение]", messageType: "image", mediaUrl, conversationId,
+      createdAt: new Date(clock) } })
     await handOver(app, { organizationId: ZEYTUN, channelConfigId: NUMBER, conversationId, messageId: message.id, receivedAt: message.createdAt })
     return message
   }
@@ -218,7 +230,7 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
     await admin.socialConversation.deleteMany({})
     conversation = (await admin.socialConversation.create({ data: { organizationId: ZEYTUN, platform: "whatsapp", externalId: WA_ID,
       channelConfigId: NUMBER, contactName: "92 Yasamal" } })).id
-    rounds = []; requests = []; replies = []; announced = []; people = []
+    rounds = []; requests = []; replies = []; announced = []; people = []; pictures = new Map()
   })
 
   /** The first turn: a search, the draft saved, the list sent back for confirmation. */
@@ -313,6 +325,56 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
     expect(requests).toEqual([])
     expect(replies).toEqual([])
     expect(await admin.pharmacyPhoneOrder.count()).toBe(0)
+  })
+
+  // Owner, 2026-11-30 («закрывай открытые»): until then a photo of the list was answered with «напишите текстом».
+  it("reads a photo of the list as the order: the model is given the picture itself, and the order is drafted from it", async () => {
+    const stored = `/uploads/whatsapp/${ZEYTUN}/0123456789abcdef.jpg`
+    pictures.set(stored, { mimeType: "image/jpeg", data: "/9j/4AAQSkZJRg==" })
+    await pharmacySendsPhoto(conversation, stored)
+    const shown = (request: ChatModelRequest) => request.contents.at(-1)!.parts.map((part) => part.inlineData ? "<picture>" : part.text)
+    rounds = [
+      (request) => {
+        // The picture follows its mark, in the pharmacy's turn; the webhook's placeholder is not passed off as its words.
+        expect(shown(request)).toEqual([expect.stringMatching(/^\[\d\d:\d\d\] \[photo\]$/), "<picture>"])
+        expect(request.contents.at(-1)!.role).toBe("user")
+        expect(request.contents.at(-1)!.parts[1].inlineData).toEqual({ mimeType: "image/jpeg", data: "/9j/4AAQSkZJRg==" })
+        expect(JSON.stringify(request.contents)).not.toContain("Изображение")
+        expect(request.system).toContain("[photo]")
+        return call("search_products", { query: "nospa" })
+      },
+      (request) => {
+        // The picture stays in the chat the model reads on every round of the turn.
+        expect(JSON.stringify(request.contents)).toContain("/9j/4AAQSkZJRg==")
+        return call("save_order", { lines: [{ code: "p1", text: "No-spa 10", quantity: 10, unit: "qutu" }], final: false })
+      },
+      () => said("1. No-şpa 2ml 40 mq № 25 — 10 qutu — 125.00 AZN\nCəmi: 125.00 AZN. Təsdiq edirsiniz?"),
+    ]
+    expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "answered" }])
+    const order = await admin.pharmacyPhoneOrder.findFirstOrThrow({ include: { lines: true } })
+    expect(order.lines.map((line) => [line.externalId, line.quantity])).toEqual([[NOSPA, 10]])
+    expect((await admin.pharmacyChatSession.findFirstOrThrow()).lastTurn).toMatchObject({ status: "answered", photos: 1, saved: true })
+  })
+
+  it("keeps the words sent with a photo, and says so when a picture cannot be shown", async () => {
+    const stored = `/uploads/whatsapp/${ZEYTUN}/fedcba9876543210.png`
+    pictures.set(stored, { mimeType: "image/png", data: "iVBORw0KGgo=" })
+    await pharmacySendsPhoto(conversation, stored, "bu siyahıdan hərəsindən 5 qutu")
+    // A second picture the agent cannot open: too large, a kind the model does not read, or its file is gone.
+    await pharmacySendsPhoto(conversation, `/uploads/whatsapp/${ZEYTUN}/00000000000000aa.jpg`)
+    rounds = [
+      (request) => {
+        const parts = request.contents.at(-1)!.parts
+        expect(parts.map((part) => part.inlineData ? "<picture>" : part.text)).toEqual([
+          expect.stringMatching(/^\[\d\d:\d\d\] \[photo\] bu siyahıdan hərəsindən 5 qutu$/), "<picture>",
+          expect.stringMatching(/^\[\d\d:\d\d\] \[photo, not available\]$/),
+        ])
+        expect(request.system).toContain("[photo, not available]")
+        return said("İkinci şəkli aça bilmədim — siyahını yazın, zəhmət olmasa.")
+      },
+    ]
+    expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "answered" }])
+    expect((await admin.pharmacyChatSession.findFirstOrThrow()).lastTurn).toMatchObject({ photos: 1 })
   })
 
   it("stays silent when a manager answered after the pharmacy's message", async () => {

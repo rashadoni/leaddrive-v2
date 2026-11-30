@@ -87,7 +87,8 @@ export type InboundPilotOrderCall = InboundPilotCall | InboundPilotEndedCall
 export const LATE_ORDER_WINDOW_MS = 24 * 60 * 60_000
 const awaitingAnswerSchema = callSchema.extend({ status: z.literal("answering"), wasAnswered: z.literal(false) })
 type InboundPilotCatalogItem = { externalId: string; itemCode: string; name: string; nameAz: string | null
-  priceAsReported?: unknown; baseUnitAsReported?: unknown; quantityAsReported?: unknown; promotionAsReported?: unknown }
+  priceAsReported?: unknown; baseUnitAsReported?: unknown; quantityAsReported?: unknown; promotionAsReported?: unknown
+  expiryAsReported?: unknown }
 export type InboundPilotCatalog = {
   organizationId: string; scopeKey: string; version: string; observedAt: string; source: "live" | "attachment"
   /** `assortment`: the calling pharmacy's products (zeytun-assortment-ranking.ts), for a name search; the line only.
@@ -221,6 +222,22 @@ export function catalogStock(item: { quantityAsReported?: unknown; baseUnitAsRep
   if (typeof raw !== "string" || !/^\d{1,9}(?:\.\d+)?$/.test(raw) || !per) return null
   const quantity = Math.floor(Number(raw))
   return quantity >= STOCK_SHOWN_MAX ? { quantity: STOCK_SHOWN_MAX, per, orMore: true as const } : { quantity, per }
+}
+/**
+ * The expiry date 1C reports for an item's stock, as YYYY-MM-DD (owner's client, 2026-11-30: the AI answers
+ * a pharmacy that asks). 1C writes a date as YYYYMMDD in this export and an empty one as 00010101; its other
+ * usual spellings (2027-03-31, 2027-03-31T00:00:00, 31.03.2027) are read too. Anything that is not a
+ * plausible date is «not reported», and the pharmacy is then told a manager will confirm it.
+ */
+export function catalogExpiry(item: { expiryAsReported?: unknown }) {
+  const raw = typeof item.expiryAsReported === "string" ? item.expiryAsReported.trim() : ""
+  const found = /^(\d{4})(\d{2})(\d{2})$/.exec(raw) ?? /^(\d{4})-(\d{2})-(\d{2})(?:T[\d:.]{5,12}(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec(raw)
+  const dotted = found ? null : /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(raw)
+  const parts = found ? [found[1], found[2], found[3]] : dotted ? [dotted[3], dotted[2], dotted[1]] : null
+  if (!parts) return null
+  const year = Number(parts[0]), month = Number(parts[1]), day = Number(parts[2])
+  if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1 || day > new Date(Date.UTC(year, month, 0)).getUTCDate()) return null
+  return `${parts[0]}-${parts[1]}-${parts[2]}`
 }
 /**
  * A "buy N, get M" promotion 1C runs on the item today (Baku date, both ends
@@ -412,7 +429,7 @@ export const ZEYTUN_LINE_PROMPT = [
   // question is paid once per line.
   // Owner's call 2026-10-31: two replies in English, right after lookups.
   ["Speak Azerbaijani by default; switch only if the caller explicitly asks. Be brief and natural. Never discuss construction products.",
-    "Always speak Azerbaijani, also right after a tool result, whatever language it is in; switch only if the caller asks in words for another language. Be fast: each reply is one short sentence with at most one question; no fillers or thanks mid-call (a clarifying question may start with \"Hmm,\"); repeat only name and quantity. " +
+    "Always speak Azerbaijani, also right after a tool result, whatever language it is in; switch only if the caller asks in words for another language. Be fast: each reply is one short sentence with at most one question; no fillers or thanks mid-call (a clarifying question may start with \"Hmm,\"); repeat only name and quantity, the name as the lookup writes it. " +
     // 2026-11-28: a lean session no longer gets the core's general policies (fanum-zeytun-inbound.py,
     // LEAN_LANGUAGE_NOTE); these of theirs the line's rules did not already say. The owner's test call
     // the same day: the pharmacy misheard as «Babam Beaufrotekə» was not asked again, «İsokodil» was
@@ -440,7 +457,9 @@ export const ZEYTUN_LINE_PROMPT = [
     "Keep unresolved products for a person. Names reach you through speech recognition and are often misheard (Adexa or Adelfa for Adefa); the lookup matches by sound. If a returned name is what the caller said (spelling or alphabet aside), take it without asking. If it only sounds close, read it back once in Azerbaijani letters (even if Cyrillic) and ask if it is the one; take it only after a clear yes (unclear is not yes: ask again); on a no, offer the next close returned name, else ask its strength or to spell it. Say a product is not found only when no returned name sounds close. Join a spelled name's letters and search them. A candidate with alsoHeard comes from a second recognizer that heard the caller as alsoHeard: if it matches what you heard, treat it like any other candidate; if it differs from your word, ask once, naming both (\"Adexa or Adefa?\"), and take the one the caller confirms."],
   // Owner's call 2026-10-29: "ampoules" and "cream" for Ketonal, ampoules written without asking.
   ["If the caller gave no form and the lookup returns several forms (ampoule, cream, tablet, suppository...), ask which form.",
-    "If the caller gave no form and the lookup returns several forms (ampoule, cream, tablet, suppository...), ask which form; if they named two different forms, ask which one before writing it."],
+    "If the caller gave no form and the lookup returns several forms (ampoule, cream, tablet, suppository...), ask which form; if they named two different forms, ask which one before writing it. " +
+    // Owner's call 2026-11-30: «poroşok» for Nurofen got «belə forma yoxdur» and nothing more; he had to ask which there are.
+    "A named form no candidate has: say so and name the forms there are."],
   ["Never guess a product. If you did not clearly hear a name, ask the caller to repeat it. When the caller repeats or corrects a name, search again with the new wording and drop the earlier guess.",
     "Never guess: if a name was unclear, ask to repeat it; on a repeat or correction, search again and drop the earlier guess."],
   ["Never pick a manufacturer or variant the caller did not clearly name; if their answer is unclear, ask again.",
@@ -488,7 +507,9 @@ export const ZEYTUN_LINE_PROMPT = [
     // and the model told the pharmacy the catalog could not be checked. A cut-off lookup is not a failure.
     "If a lookup you asked for has no result because the caller spoke meanwhile, search again before you answer; never say the catalog is unavailable then. If lookup fails, say you cannot verify that item and keep their wording; the line stays unresolved."],
   ["Never round or offer a discount; mention the price list date only if asked. Without listPrice, say you cannot confirm the price.",
-    "Never round or offer a discount. Without listPrice, say you cannot confirm the price."],
+    // Owner's client, 2026-11-30: «когда спрашивают срок годности, чтоб отвечал ИИ». 1C's export has no date yet
+    // (docs/zeytun-1c-expiry-request.md): until it does every candidate is «without one».
+    "Never round or offer a discount. Without listPrice, say you cannot confirm the price. Expiry date: only when asked, the candidate's expiry as month and year; without one say the manager will confirm it."],
   ["If it leaves lines out, name them and say why. ",
     "If it leaves lines out, name them. "],
   ["Asked about a product's forms, makers, stock or price, look it up and answer briefly from the candidates (price and stock as above). ",
@@ -998,8 +1019,11 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         const price = listPrice(item, catalog.observedAt)
         const stock = isLineGrant(config) ? catalogStock(item) : null
         const promotion = isLineGrant(config) ? activePromotion(item, clock()) : null
+        // A core that does not know the field drops it (fanum-zeytun-inbound.py candidate()), so it may go before that core.
+        const expiry = isLineGrant(config) ? catalogExpiry(item) : null
         return { externalId: item.externalId, itemCode: item.itemCode, name: item.name, nameAz: item.nameAz,
-          identityVerified: false, ...(price ? { listPrice: price } : {}), ...(stock ? { stock } : {}), ...(promotion ? { promotion } : {}) }
+          identityVerified: false, ...(price ? { listPrice: price } : {}), ...(stock ? { stock } : {}), ...(promotion ? { promotion } : {}),
+          ...(expiry ? { expiry } : {}) }
       }
       // «Как обычно» (owner, 2026-11-04): the call's own pharmacy's last confirmed order, never one the model names.
       if (input.query.text && HISTORY_PREFIX.test(input.query.text)) {

@@ -3,7 +3,7 @@ import { z } from "zod"
 
 import { runWithTenant } from "@/lib/rls-context"
 import { phoneOrderLabel, type PhoneOrderCatalog, type PhoneOrderLineInput, type PhoneOrderSaveResult } from "@/lib/voice-agent/pharmacy/phone-orders"
-import { activePromotion, catalogStock, inboundPilotConfigSchema, isLineGrant, listPrice, phoneOrderCatalog,
+import { activePromotion, catalogExpiry, catalogStock, inboundPilotConfigSchema, isLineGrant, listPrice, phoneOrderCatalog,
   type InboundPilotCatalog, type InboundPilotConfig } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
 import type { ChatOrderCall } from "@/lib/voice-agent/pharmacy/zeytun-inbound-host"
 import type { LearnedNames } from "@/lib/voice-agent/pharmacy/zeytun-learned-names"
@@ -11,6 +11,7 @@ import type { PharmacyAssortment } from "@/lib/voice-agent/pharmacy/zeytun-pharm
 import type { PharmacyCandidate } from "@/lib/voice-agent/pharmacy/zeytun-pharmacy-identity"
 
 import { replyText, type ChatModel, type GeminiContent, type GeminiPart } from "./model"
+import { CHAT_ORDER_PHOTOS, type ChatOrderPhoto } from "./photo"
 import { acceptedText, CHAT_ORDER_RULES, CHAT_ORDER_TOOLS, chatOrderContext, MANAGER_MARK, NO_ANSWER_TEXT, type ContextLine } from "./prompt"
 import { chatOrderKey, senderPhone } from "./setting"
 
@@ -60,6 +61,8 @@ export type ChatOrderAgentDeps = {
   announce: (organizationId: string, providerCallId: string) => Promise<unknown>
   /** The inbox team is called: the message is for a person. */
   needsPerson?: (organizationId: string, conversationId: string) => Promise<unknown>
+  /** A photo the pharmacy sent, as the model takes it (photo.ts); null — it cannot be shown. Absent: no photo is. */
+  photo?: (organizationId: string, mediaUrl: string | null) => Promise<ChatOrderPhoto | null>
   now?: () => number
 }
 
@@ -127,7 +130,8 @@ async function announceUnfinished(deps: ChatOrderAgentDeps, orgId: string) {
   for (const order of left) await deps.announce(orgId, order.providerCallId).catch(() => undefined)
 }
 
-type MessageRow = { id: string; direction: string; body: string; createdAt: Date; metadata: unknown; messageType: string }
+type MessageRow = { id: string; direction: string; body: string; createdAt: Date; metadata: unknown; messageType: string
+  mediaUrl?: string | null }
 
 const fromAgent = (message: MessageRow) => {
   const metadata = message.metadata && typeof message.metadata === "object" ? message.metadata as Record<string, unknown> : {}
@@ -148,7 +152,7 @@ async function answerConversation(deps: ChatOrderAgentDeps, config: InboundPilot
   const messages = (await runWithTenant(orgId, () => db.channelMessage.findMany({
     where: { organizationId: orgId, conversationId: session.conversationId },
     orderBy: { createdAt: "desc" }, take: 60,
-    select: { id: true, direction: true, body: true, createdAt: true, metadata: true, messageType: true, leadId: true },
+    select: { id: true, direction: true, body: true, createdAt: true, metadata: true, messageType: true, leadId: true, mediaUrl: true },
   }))).reverse()
   const inbound = messages.filter((message) => message.direction === "inbound")
   const newest = inbound.at(-1)
@@ -211,7 +215,15 @@ async function answerConversation(deps: ChatOrderAgentDeps, config: InboundPilot
     today: new Date((deps.now ?? Date.now)()).toISOString().slice(0, 10) })}`
 
   const since = orderStartedAt ?? fresh[0].createdAt
-  const contents = chatContents(messages.filter((message) => message.createdAt >= since).slice(-MAX_HISTORY))
+  const history = messages.filter((message) => message.createdAt >= since).slice(-MAX_HISTORY)
+  // The pharmacy's newest photos, as pictures: a list on paper is read like a written one.
+  const photos = new Map<string, ChatOrderPhoto>()
+  for (const message of history.filter((row) => row.direction === "inbound" && row.messageType === "image").slice(-CHAT_ORDER_PHOTOS)) {
+    const photo = deps.photo ? await deps.photo(orgId, message.mediaUrl ?? null).catch(() => null) : null
+    if (photo) photos.set(message.id, photo)
+  }
+  if (history.some((row) => row.direction === "inbound" && row.messageType === "image")) note.photos = photos.size
+  const contents = chatContents(history, photos)
   let searched = 0, saved: PhoneOrderSaveResult | null = null, finalSaved = false
   const tools = {
     search_products: (args: Record<string, unknown>) => {
@@ -226,9 +238,11 @@ async function answerConversation(deps: ChatOrderAgentDeps, config: InboundPilot
         const code = `p${++searched}`
         codes.set(code, item.externalId)
         const price = listPrice(item, catalog.observedAt), stock = catalogStock(item), promotion = activePromotion(item, (deps.now ?? Date.now)())
+        const expiry = catalogExpiry(item)
         return { code, name: item.nameAz ?? item.name, ...(price ? { price: `${price.amount} AZN per ${price.per}` } : {}),
           ...(stock ? { stock: stock.quantity === 0 ? "none" : `${stock.quantity}${"orMore" in stock ? "+" : ""} ${stock.per}` } : {}),
-          ...(promotion ? { promotion: `buy ${promotion.buy}, get ${promotion.get} free` } : {}) }
+          ...(promotion ? { promotion: `buy ${promotion.buy}, get ${promotion.get} free` } : {}),
+          ...(expiry ? { expiry } : {}) }
       }) }
     },
     save_order: async (args: Record<string, unknown>) => {
@@ -327,18 +341,31 @@ async function pharmacyContext(host: ChatOrderHost, config: InboundPilotConfig, 
   return "unknown: the number is not in 1C's list. Ask which pharmacy writes (its name, or number and district) and pass it as pharmacy."
 }
 
-/** The chat as the model's turns: the pharmacy's messages as user, the agent's own answers as model, a person's as noted user text. */
-function chatContents(messages: Array<MessageRow & { leadId?: string | null }>): GeminiContent[] {
+/** What the webhook stores as the text of a picture sent with no words (lib/whatsapp-message-text.ts). */
+const PHOTO_PLACEHOLDER = "[Изображение]"
+
+/**
+ * The chat as the model's turns: the pharmacy's messages as user, the agent's own answers as model, a person's as
+ * noted user text. A pharmacy's photo is marked «[photo]» with the picture after it, or «[photo, not available]»
+ * when it cannot be shown (too large, not a picture the model reads, older than the newest few).
+ */
+function chatContents(messages: Array<MessageRow & { leadId?: string | null }>, photos: ReadonlyMap<string, ChatOrderPhoto> = new Map()): GeminiContent[] {
   const contents: GeminiContent[] = []
   for (const message of messages) {
     const body = message.body.trim()
     if (!body) continue
     const role = message.direction === "inbound" ? "user" as const : fromAgent(message) ? "model" as const : "user" as const
     const time = message.createdAt.toISOString().slice(11, 16)
-    const text = message.direction === "inbound" ? `[${time}] ${body}` : role === "model" ? body : `[${time}, Zeytun's staff wrote] ${body}`
+    const picture = message.direction === "inbound" && message.messageType === "image"
+    const photo = picture ? photos.get(message.id) : undefined
+    // The words sent with the picture, if any: the placeholder is the webhook's, not the pharmacy's.
+    const caption = picture && body !== PHOTO_PLACEHOLDER ? ` ${body}` : ""
+    const text = picture ? `[${time}] ${photo ? "[photo]" : "[photo, not available]"}${caption}`
+      : message.direction === "inbound" ? `[${time}] ${body}` : role === "model" ? body : `[${time}, Zeytun's staff wrote] ${body}`
+    const parts: GeminiPart[] = photo ? [{ text }, { inlineData: photo }] : [{ text }]
     const last = contents.at(-1)
-    if (last && last.role === role) last.parts.push({ text })
-    else contents.push({ role, parts: [{ text }] })
+    if (last && last.role === role) last.parts.push(...parts)
+    else contents.push({ role, parts })
   }
   // The model answers the pharmacy: a chat ending in its own message has nothing new for it.
   if (contents.length && contents[0].role === "model") contents.shift()

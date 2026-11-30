@@ -568,6 +568,16 @@ print(json.dumps({"lean": bridge.lean, "note": bridge.language_note(), "swap": b
     expect((await found(item({ quantityAsReported: "7.5" }))).stock).toEqual({ quantity: 7, per: "qutu" })
     // A unit we have no word for, or no number: no stock is said.
     expect(await found(item({ baseUnitAsReported: "тюб" }))).not.toHaveProperty("stock")
+    // Owner's client, 2026-11-30: «когда спрашивают срок годности, чтоб отвечал ИИ». The date 1C reports for the
+    // stock, in one shape whatever way 1C wrote it; 1C's empty date and anything that is no date are «not reported».
+    expect(await found(item({}))).not.toHaveProperty("expiry")
+    for (const [reported, expiry] of [["20270331", "2027-03-31"], ["2027-03-31", "2027-03-31"], ["2027-03-31T00:00:00", "2027-03-31"],
+      ["31.03.2027", "2027-03-31"], ["20280229", "2028-02-29"]] as const) {
+      expect((await found(item({ expiryAsReported: reported }))).expiry, reported).toBe(expiry)
+    }
+    for (const reported of ["00010101", "20270229", "20271301", "20270332", "19991231", "21010101", "", "скоро", "2027-3-31", 20270331, null]) {
+      expect(await found(item({ expiryAsReported: reported })), JSON.stringify(reported)).not.toHaveProperty("expiry")
+    }
     // Over, not started, switched off, or a flag without both numbers: no offer.
     for (const promotionAsReported of [
       { enabled: true, buy: 10, get: 1, validFromRaw: "20260901", validToRaw: "20260930" },

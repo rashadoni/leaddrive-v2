@@ -11,6 +11,8 @@ export type GeminiPart = {
   /** Gemini 3 signs its function calls: the part goes back to the model exactly as it came. */
   thoughtSignature?: string
   functionCall?: { name: string; args?: Record<string, unknown> }
+  /** A picture the pharmacy sent (photo.ts), as base64. */
+  inlineData?: { mimeType: string; data: string }
   functionResponse?: { name: string; response: Record<string, unknown> }
 }
 export type GeminiContent = { role: "user" | "model"; parts: GeminiPart[] }

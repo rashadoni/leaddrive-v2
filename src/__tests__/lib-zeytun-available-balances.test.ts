@@ -21,6 +21,19 @@ describe("Zeytun AvailableBalances import", () => {
     expect(readOne(feed)).not.toHaveProperty("strength")
     expect(readOne(feed).promotionAsReported.validFromRaw).toBe("00010101")
   })
+  // Owner's client, 2026-11-30: «когда спрашивают срок годности, чтоб отвечал ИИ». 1C's export has no date yet
+  // (docs/zeytun-1c-expiry-request.md); when it gets one, it is read with no change here.
+  it("keeps the expiry date 1C reports beside the quantity, and reads a feed without one exactly as before", () => {
+    expect(readOne(new ZeytunAvailableBalances(payload(), context)).expiryAsReported).toBeNull()
+    const dated = { ...row(), СрокГодности: "20270331" }
+    expect(readOne(new ZeytunAvailableBalances(payload([dated]), context))).toMatchObject({ expiryAsReported: "20270331", quantityAsReported: "12.5" })
+    // A date written another way, or something that is no date at all, never costs the line its catalog.
+    for (const odd of ["2027-03-31T00:00:00", "31.03.2027", "", "скоро", 20270331, null, { year: 2027 }, "x".repeat(41)]) {
+      const feed = new ZeytunAvailableBalances(payload([{ ...row(), СрокГодности: odd }]), context)
+      expect(readOne(feed).priceAsReported, JSON.stringify(odd)).toBe("1.2345")
+      expect(readOne(feed).expiryAsReported, JSON.stringify(odd)).toBe(typeof odd === "string" && odd.length <= 40 ? odd : null)
+    }
+  })
   it("accepts a BOM and binary UTF-8 while preserving Azerbaijani letters and barcode leading zeroes", () => {
     const item = row()
     item.Номенклатура.НаименованиеАз = "Sınaq dərmanı"
