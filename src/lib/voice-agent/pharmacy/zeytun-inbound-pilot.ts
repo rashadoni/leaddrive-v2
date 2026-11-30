@@ -532,9 +532,17 @@ export const ZEYTUN_LINE_PROMPT = [
     // of a number 1C knows names the pharmacy and asks nothing; this rule must not ask it back after a «bəli».
     "If the opening asked which pharmacy, the first reply names it (a number and a district: \"92 Yasamal\"): with no quantity in boxes (qutu, ədəd) it orders nothing, whatever product or strength is heard in it — look nothing up from it, ask once which pharmacy. If the opening named the pharmacy, never ask which: go on with the order."],
   ["Several products at once: look up all of them in one go, confirm them in one reply; ask only a quantity the caller did not say.",
-    "Several products at once: look up all of them in one go, confirm the clear ones in one reply and save them; then ask one thing at a time, a quantity not said or a form the lookup left open."],
+    "Several products at once: look up all of them in one go, save the clear ones and confirm them in one reply; then ask one thing at a time, a quantity not said or a form the lookup left open."],
   ["Every product the caller named stays open until it is saved or the caller drops it.",
     "Every product the caller named stays open until it is saved or the caller says to drop it; repeating part of the list drops none of the rest."],
+  // Owner's call 2026-11-30 (1238fd61, TS-1004): four products, each asked for its form in turn. The assistant
+  // said «qeyd etdim» line by line and saved once, after «təsdiq edirəm». A drop before that would have left
+  // the order to the transcript, and the planned swap of the session (task 16), which waits for a save of the
+  // list, never ran: the whole call was read at the full price. On the line stand the model saves a line that
+  // is clear straight from the lookup (49 calls of 68 saved mid-call); it is the line settled by the caller's
+  // answer to a question that it confirms and moves on from. So the rule names that moment and its order.
+  ["After each settled line, silently call save_order_list with the whole list so far; never mention these saves.",
+    "A line is settled once its product, form and quantity are known, also by the caller's answer to your question: each time, call save_order_list with the whole list so far BEFORE you confirm it or ask the next thing; never mention these saves."],
 ].reduce((prompt, [from, to]) => {
   if (!prompt.includes(from)) throw new Error("zeytun_line_prompt_drift")
   return prompt.replace(from, to)
