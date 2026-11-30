@@ -781,7 +781,7 @@ export default function ContractsPage() {
       <div className="space-y-6">
         <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
         <div className="animate-pulse space-y-4">
-          <div className="grid gap-4 md:grid-cols-6">{[1, 2, 3, 4, 5, 6].map(i => <div key={i} className="h-24 bg-muted rounded-lg" />)}</div>
+          <div className={cn("grid gap-4", simple ? "grid-cols-2 lg:grid-cols-4" : "md:grid-cols-6")}>{(simple ? [1, 2, 3, 4] : [1, 2, 3, 4, 5, 6]).map(i => <div key={i} className="h-24 bg-muted rounded-lg" />)}</div>
           <div className="h-96 bg-muted rounded-lg" />
         </div>
       </div>

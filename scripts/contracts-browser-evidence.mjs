@@ -267,7 +267,10 @@ async function main() {
 
   await step('the contracts list opens', async () => {
     await page.goto('/contracts', { timeout: 180000 })
+    // The simple view is what a new organization gets: four figures, and a menu without the corporate pages.
+    await page.getByTestId('contracts-simple-stats').waitFor({ timeout: 180000 })
     await settle(page)
+    assert.equal(await page.locator('a[href="/contracts/lifecycle"], a[href="/contracts/milestones"], a[href="/settings/approval-rules"]').count(), 0, 'the simple menu still lists corporate pages')
     await shoot(page, '01-contracts-list')
   })
 

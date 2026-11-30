@@ -263,6 +263,8 @@ export default function ContractDetailPage() {
   // Version history state
   const [versions, setVersions] = useState<ContractVersionRow[]>([])
   const [versionsLoading, setVersionsLoading] = useState(false)
+  // «No version yet» is said only once the list has been read: until then the section says nothing.
+  const [versionsRead, setVersionsRead] = useState(false)
   const [diffFrom, setDiffFrom] = useState<string>("")
   const [diffTo, setDiffTo] = useState<string>("")
   const [diffOpen, setDiffOpen] = useState(false)
@@ -649,6 +651,7 @@ export default function ContractDetailPage() {
       const json = await res.json()
       if (Array.isArray(json.versions)) {
         setVersions(json.versions)
+        setVersionsRead(true)
         // Auto-default AI Redline selectors to the two latest versions
         if (json.versions.length >= 2) {
           const sorted = [...json.versions].sort(
@@ -2326,7 +2329,7 @@ export default function ContractDetailPage() {
       />
 
       {/* ── Version History ──────────────────────────────────────── */}
-      <ContractSimpleSection simple={simple} id="simple-text" order={6} title={ts("secText")} hint={ts("hintSecText")} summary={versions.length > 0 ? ts("sumText", { version: versions[0].versionNo }) : ts("sumTextNone")}>
+      <ContractSimpleSection simple={simple} id="simple-text" order={6} title={ts("secText")} hint={ts("hintSecText")} summary={versions.length > 0 ? ts("sumText", { version: versions[0].versionNo }) : versionsRead ? ts("sumTextNone") : null}>
         {simple && (
           <div className="flex flex-wrap gap-2 px-3 pb-1 pt-1">
             {["draft", "pending_approval", "approved", "active", "renewing"].includes(contract.status) && (
@@ -2568,7 +2571,8 @@ export default function ContractDetailPage() {
               <PenLine className="h-4 w-4 text-muted-foreground" />
               {t("esignTitle")}
             </CardTitle>
-            <div className="flex items-center gap-2">
+            {/* Wraps: three buttons in one row ran ~100 px past a phone's right edge. */}
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 size="sm"
                 variant="ghost"

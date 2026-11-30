@@ -84,9 +84,10 @@ interface TileMoney {
 function Tile({ label, value, sub, hint, tone, testId }: { label: string; value: string; sub?: string | null; hint: string; tone?: "debt"; testId: string }) {
   return (
     <Hint text={hint} side="bottom">
-      <div tabIndex={0} className="min-w-0 rounded-xl border bg-card p-4 outline-none focus-visible:ring-2 focus-visible:ring-primary/30" data-testid={testId}>
+      <div tabIndex={0} className="min-w-0 rounded-xl border bg-card p-3 outline-none focus-visible:ring-2 focus-visible:ring-primary/30 sm:p-4" data-testid={testId}>
         <div className="text-xs font-medium text-muted-foreground">{label}</div>
-        <div className={`mt-1 break-words text-lg font-bold leading-tight tabular-nums ${tone === "debt" ? "text-destructive" : ""}`}>{value}</div>
+        {/* 15 px on a phone: two tiles to a row leave ~120 px, and «göndərilməyib» at 18 px broke mid-word. */}
+        <div className={`mt-1 break-words text-[15px] font-bold leading-tight tabular-nums sm:text-lg ${tone === "debt" ? "text-destructive" : ""}`}>{value}</div>
         {sub && <div className="mt-0.5 text-xs text-muted-foreground">{sub}</div>}
       </div>
     </Hint>
