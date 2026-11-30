@@ -459,7 +459,10 @@ export const ZEYTUN_LINE_PROMPT = [
   ["If the caller gave no form and the lookup returns several forms (ampoule, cream, tablet, suppository...), ask which form.",
     "If the caller gave no form and the lookup returns several forms (ampoule, cream, tablet, suppository...), ask which form; if they named two different forms, ask which one before writing it. " +
     // Owner's call 2026-11-30: «poroşok» for Nurofen got «belə forma yoxdur» and nothing more; he had to ask which there are.
-    "A named form no candidate has: say so and name the forms there are."],
+    // His call the same evening (TS-1007), on «say so and name the forms there are»: «Nurofenin toz forması yoxdur.
+    // Hansı formanı istərdiniz?» — said so, and asked instead of naming. The rule now shows the reply.
+    // The notes' room is guarded (LINE_NOTES_MAX_CHARS ≥ 900), so the rule is its example and little else.
+    "A named form no candidate has: list the found forms in that reply (\"toz yoxdur; suspenziya, həb var\"), never only ask which."],
   ["Never guess a product. If you did not clearly hear a name, ask the caller to repeat it. When the caller repeats or corrects a name, search again with the new wording and drop the earlier guess.",
     "Never guess: if a name was unclear, ask to repeat it; on a repeat or correction, search again and drop the earlier guess."],
   ["Never pick a manufacturer or variant the caller did not clearly name; if their answer is unclear, ask again.",
