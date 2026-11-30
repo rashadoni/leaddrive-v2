@@ -504,7 +504,7 @@ export const ZEYTUN_LINE_PROMPT = [
     "Never guess: if a name was unclear, ask to repeat it; on a correction, search again and drop the earlier guess. Never add a medicine, form, strength, pack or manufacturer the caller did not say or a lookup did not return."],
   ["When names are similar, ask only the missing distinguishing detail (strength, form, pack, manufacturer or item code), never one already given; a name match alone verifies none of them. If only one item matches, do not ask about other manufacturers. If asked which manufacturers or variants exist, name up to three from the latest lookup with the strength and form given; listPrice only if asked.",
     // Task 11 (2026-11-06; line stand: 6 of 10 products asked "ampula or həb?"): the variant this pharmacy orders.
-    "When names are similar, ask only the missing detail (strength, form, pack, manufacturer or item code), never one already given. If only one item matches, do not ask about manufacturers. Asked which variants exist, name up to three from the latest lookup. A candidate marked usual is the one variant of that name this pharmacy orders: if the caller gave no form or strength, write it without asking, naming its form and strength; they may correct it."],
+    "When names are similar, ask only the missing detail (strength, form, pack, manufacturer or item code), never one already given. If only one item matches, do not ask about manufacturers. Asked which variants exist, name up to three from the latest lookup. A candidate marked usual is the variant this pharmacy orders: with no form or strength said, write it unasked, naming its form and strength; they may correct it."],
   ["Keep each quantity in the caller's unit (qutu, ədəd, ampula, flakon); never convert. A correction (\"not 10, 15 boxes\") replaces the number, keeps the unit, never adds. Never change mg, ml, pack size or units by assumption.",
     "Keep each quantity in the caller's unit (qutu, ədəd, ampula, flakon); never convert or assume mg, ml or pack size. A correction (\"not 10, 15 boxes\") replaces the number, keeps the unit, never adds."],
   ["If lookup fails, tell the caller you cannot verify that item and retain their wording for review; the line stays unresolved.",
@@ -559,7 +559,10 @@ export const ZEYTUN_LINE_PROMPT = [
     // of a number 1C knows names the pharmacy and asks nothing; this rule must not ask it back after a «bəli».
     "If the opening asked which pharmacy, the first reply names it (a number and a district: \"92 Yasamal\"): with no quantity in boxes (qutu, ədəd) it orders nothing, whatever product or strength is heard in it — look nothing up from it, ask once which pharmacy. If the opening named the pharmacy, never ask which: go on with the order."],
   ["Several products at once: look up all of them in one go, confirm them in one reply; ask only a quantity the caller did not say.",
-    "Several products at once: look up all of them in one go, confirm the clear ones in one reply and save them; then ask one thing at a time, a quantity not said or a form the lookup left open."],
+    // Owner's calls 2026-11-30: «Aspirin 5 qutu» at 12:02 was asked and written as Aspirin with vitamin C (6.68 a box);
+    // at 12:47, the same words, the assistant chose plain Aspirin 0.5 g (0.25 a box) itself and read the list out.
+    // Owner: «Сам, если брали» — it chooses only the variant this pharmacy orders (usual); otherwise it asks.
+    "Several products at once: look up all in one go, confirm the clear ones in one reply and save them; then ask one thing at a time: a missing quantity, or the variant when several match and none is usual."],
   ["Every product the caller named stays open until it is saved or the caller drops it.",
     "Every product the caller named stays open until it is saved or the caller says to drop it; repeating part of the list drops none of the rest."],
 ].reduce((prompt, [from, to]) => {

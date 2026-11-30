@@ -409,7 +409,11 @@ describe("the line: every inbound call on it is Zeytun's order desk", () => {
     expect(ZEYTUN_LINE_PROMPT).toContain("invite the next in the same reply")
     expect(ZEYTUN_LINE_PROMPT).not.toContain("Acknowledge a clear line briefly")
     // The same call: after six lookups in one go it asked three things in one reply and saved nothing.
-    expect(ZEYTUN_LINE_PROMPT).toContain("look up all of them in one go, confirm the clear ones in one reply and save them; then ask one thing at a time, a quantity not said or a form the lookup left open.")
+    expect(ZEYTUN_LINE_PROMPT).toContain("look up all in one go, confirm the clear ones in one reply and save them; then ask one thing at a time")
+    // Owner's calls 2026-11-30: the same «Aspirin 5 qutu» was asked and written as Aspirin with vitamin C at 12:02,
+    // and chosen by the assistant as plain Aspirin 0.5 g at 12:47 — a box 27 times cheaper. Owner: «Сам, если брали».
+    expect(ZEYTUN_LINE_PROMPT).toContain("or the variant when several match and none is usual.")
+    expect(ZEYTUN_LINE_PROMPT).toContain("A candidate marked usual is the variant this pharmacy orders: with no form or strength said, write it unasked")
     // And «92 nömrəli aptek, Yasamal» reached it as «92 milliqram Nebilet, Yasamal»: it looked Nebilet up.
     expect(ZEYTUN_LINE_PROMPT).toContain("If the opening asked which pharmacy, the first reply names it (a number and a district: \"92 Yasamal\"): with no quantity in boxes (qutu, ədəd) it orders nothing, whatever product or strength is heard in it — look nothing up from it, ask once which pharmacy.")
     // Owner, 2026-11-30: a number 1C knows is not asked which pharmacy; the order starts at once.
