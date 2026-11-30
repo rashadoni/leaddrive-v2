@@ -219,10 +219,13 @@ export async function createLeadCommand(
 
   const automaticAssignment = !input.assignedTo && role !== "sales"
   if (execution?.transaction) {
+    // The first score is a write to the lead just created and moves its
+    // `updatedAt`; the adapter's answer waits for it, as the REST arm below
+    // does. See `answerWaits` in ../execution-context.
     dispatchOrDeferCommandEffects(execution, async () => {
       await scoreLeadNow(orgId, lead.id)
       dispatchCreatedLeadEffects(actor, lead, automaticAssignment)
-    })
+    }, { answerWaits: true })
   } else {
     await scoreLeadNow(orgId, lead.id)
     dispatchCreatedLeadEffects(actor, lead, automaticAssignment)

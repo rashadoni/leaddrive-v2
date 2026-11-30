@@ -443,6 +443,13 @@ export async function executeClaimedAiVoiceAction(
     }
   }, { maxWait: 5_000, timeout: 15_000, ...(serializable ? { isolationLevel: Prisma.TransactionIsolationLevel.Serializable } : {}) })
 
-  dispatchCollectedCommandEffects(completed.postCommitEffects)
+  // Квитанция отвечает «записано», когда запись в покое. Уведомления, вебхуки
+  // и сценарии уходят сами и ответа не держат; ждём только то, что команда ещё
+  // должна дописать в ту же запись (оценка лида двигает его `updatedAt`).
+  // Иначе следующая квитанция по этому лиду считается от версии, которую
+  // опоздавшая оценка вот-вот сменит, и нажатие на неё получает «запись
+  // изменилась» (STALE_TARGET), хотя её никто не трогал. Сброс не бросает:
+  // сбой оценки уходит в журнал, а уже записанное действие отвечает как записанное.
+  await dispatchCollectedCommandEffects(completed.postCommitEffects)
   return completed.response
 }
