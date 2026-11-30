@@ -27,7 +27,8 @@ def build(source, bridge):
             "                             if self.pharmacy_preview and self.pharmacy_bridge is not None else None)\n"
             "                ws.send_json(lean_note or self._language_turn_event())\n")
     replace("        self.is_demo_call = False\n", "        self.is_demo_call = False\n        self.pharmacy_preview = False\n        self.pharmacy_bridge = None\n"
-            "        self.pharmacy_whatsapp = False\n        self.pharmacy_filler_only = False\n")
+            "        self.pharmacy_whatsapp = False\n        self.pharmacy_filler_only = False\n"
+            "        self.pharmacy_farewell_spoke = 0.0\n        self.pharmacy_closing_reopened_seq = -1\n")
     start = text.index("        # Started before the prompt fetch so the two CRM round-trips overlap;")
     end = text.index("        ws = None\n", start)
     normal = text[start:end]
@@ -186,7 +187,10 @@ def build(source, bridge):
                                or self.local_speech_active or self.reconnecting or self.pharmacy_bridge.pending
                                or self.wrapup_sent or self.closing_response_seq is not None),
             # Owner 2026-11-05: a long pause after the caller gets the wait filler (TURN_FILLER_SECONDS).
-            playing=lambda: bool(self.playback_active or self.hangup_started or self.closed))
+            playing=lambda: bool(self.playback_active or self.hangup_started or self.closed),
+            # Owner's call 2026-11-30: a rebuilt session that says nothing is asked over by the station itself,
+            # before the core's five seconds for its first audio run out (ZeytunSpeechRelay.recovery_tick).
+            rebuilt=lambda: bool(self.fresh_recovery_waiting_for_audio and not (self.closed or self.hangup_started)))
 
     def _pharmacy_wait_filler(self):
         # The relay logs it (zeytun_tts status=wait_filler) when it plays.
@@ -212,6 +216,30 @@ def build(source, bridge):
             timer, self.resume_progress_timer = self.resume_progress_timer, None
         self._cancel_timer(timer)
         latency("realtime_response_progress", self.call_id, status="tool_call", engine="gemini_live")
+
+    def _pharmacy_farewell_wait(self):
+        # Owner's call 2026-11-30: «Salbutamol», named after the goodbye, never reached the order — the station
+        # hung up a second after he stopped, before the model could look the product up. A caller who answers
+        # the closing with more than a goodbye (this much speech) is given the time a lookup takes to begin;
+        # «sağ olun» is hung up on as before.
+        return 3.5 if self.pharmacy_farewell_spoke >= 1.2 else 1.0
+
+    def _pharmacy_reopen_after_closing(self, event):
+        # A product lookup after the closing: the caller ordered something more. The call is no longer
+        # closing: the model writes the line, and the closing it says when the caller is done ends the call.
+        calls = (event.get("toolCall") or {}).get("functionCalls") if isinstance(event.get("toolCall"), dict) else None
+        if not isinstance(calls, list) or not any(isinstance(call, dict) and call.get("name") == "search_pharmacy_catalog"
+                                                  for call in calls):
+            return
+        with self.state_lock:
+            if self.closed or self.hangup_started or self.closing_response_seq is None:
+                return
+            self.closing_response_seq = None
+            self.closing_said = False
+            self.pharmacy_farewell_spoke = 0.0
+            # The reply that carried the closing is still the open item: it is not read as a closing again.
+            self.pharmacy_closing_reopened_seq = self.gemini_response_seq
+        latency("zeytun_closing", self.call_id, status="reopened")
 
     def _pharmacy_note_audio(self, filler):
         # "Aha." and "Hmm... bir saniyə." are the station's own clips: they open
@@ -289,6 +317,7 @@ def build(source, bridge):
             if self.pharmacy_bridge.handle(event, send, current):
                 if "toolCall" in event:
                     self._pharmacy_tool_progress()
+                    self._pharmacy_reopen_after_closing(event)
                 return
             relay = self._pharmacy_speech_relay()
             if relay is not None and relay.filter(event, epoch):
@@ -391,7 +420,16 @@ def build(source, bridge):
     # closes only after the caller said goodbye, so it hangs up about a second
     # after the closing has played. Other calls keep the core's waits.
     replace("                elif now - caller_quiet_since >= CALL_FAREWELL_CALLER_WAIT_SECONDS:\n",
-            "                elif now - caller_quiet_since >= (1.0 if self.pharmacy_preview else CALL_FAREWELL_CALLER_WAIT_SECONDS):\n")
+            "                elif now - caller_quiet_since >= (self._pharmacy_farewell_wait() if self.pharmacy_preview else CALL_FAREWELL_CALLER_WAIT_SECONDS):\n")
+    # Owner's call 2026-11-30: a product named after the goodbye. How long the caller has spoken since the
+    # closing (_pharmacy_farewell_wait), and a closing the model reopened by looking a product up
+    # (_pharmacy_reopen_after_closing) is not read as a closing again.
+    replace("                if not caller_quiet:\n                    caller_quiet_since = None\n",
+            "                if not caller_quiet:\n                    caller_quiet_since = None\n"
+            "                    if self.pharmacy_preview and self.local_speech_active:\n"
+            "                        self.pharmacy_farewell_spoke += CALL_DEADLINE_POLL_SECONDS\n")
+    replace("        own_closing = self._closing_in_locked(text)\n",
+            "        own_closing = self._closing_in_locked(text) and item_seq > self.pharmacy_closing_reopened_seq\n")
     replace("                elif now - farewell_done_at >= CALL_FAREWELL_HANGUP_DELAY_SECONDS:\n",
             "                elif now - farewell_done_at >= (0.8 if self.pharmacy_preview else CALL_FAREWELL_HANGUP_DELAY_SECONDS):\n")
     # Owner's call 2026-11-03 (85cb2f29): the speech gate (Silero) scored the
