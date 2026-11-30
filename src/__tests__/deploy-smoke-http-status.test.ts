@@ -124,7 +124,7 @@ process.exit(answer.exit ?? 0)
 `
 
 interface Sandbox {
-  env: Record<string, string>
+  env: NodeJS.ProcessEnv
   script: (source: string) => string
   calls: () => string[]
   sleeps: () => string[]
@@ -156,6 +156,8 @@ function sandbox(plan?: Plan): Sandbox {
   const read = (file: string) => readFileSync(file, "utf8").split("\n").filter(Boolean)
   return {
     env: {
+      // Nothing of this machine's environment but PATH; NODE_ENV only because the type asks for it.
+      NODE_ENV: "test",
       PATH: `${bin}:${process.env.PATH ?? "/usr/bin:/bin"}`,
       // No ~/.curlrc and no proxy of the machine the test runs on.
       HOME: root,
@@ -174,7 +176,7 @@ function sandbox(plan?: Plan): Sandbox {
 }
 
 /** Run a step the way GitHub does: `bash -e <file>`. Not spawnSync — the local server has to answer meanwhile. */
-function runStep(file: string, env: Record<string, string>): Promise<{ status: number | null; out: string }> {
+function runStep(file: string, env: NodeJS.ProcessEnv): Promise<{ status: number | null; out: string }> {
   return new Promise((resolve, reject) => {
     const child = spawn("bash", ["-e", file], { env, stdio: ["ignore", "pipe", "pipe"] })
     let out = ""
@@ -433,7 +435,12 @@ describe("status probes outside the workflow", () => {
     ].join("\n")
     const run = spawnSync("bash", ["-c", script], {
       encoding: "utf8",
-      env: { PATH: `${root}:${process.env.PATH ?? "/usr/bin:/bin"}`, FAKE_STATUS: answer.status, FAKE_EXIT: String(answer.exit) },
+      env: {
+        NODE_ENV: "test",
+        PATH: `${root}:${process.env.PATH ?? "/usr/bin:/bin"}`,
+        FAKE_STATUS: answer.status,
+        FAKE_EXIT: String(answer.exit),
+      },
     })
     expect(run.stdout, run.stderr).toContain("DONE")
     return run.stdout.split("\n").filter((text) => text.startsWith("VALUE ")).map((text) => text.slice(6))
