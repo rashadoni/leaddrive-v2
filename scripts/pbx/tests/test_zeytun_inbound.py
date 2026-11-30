@@ -3264,9 +3264,33 @@ class ProductAfterFarewellTests(StationClipCutTests):
         self.session._handle_gemini_event({"toolCall": {"functionCalls": [
             {"id": "call-1", "name": name, "args": {"query": {"text": "Salbutamol"}}}]}}, self.ws)
 
-    def test_a_closing_nobody_answers_ends_the_call(self):
+    def test_a_closing_nobody_answers_ends_the_call_two_seconds_later(self):
+        # Owner, 2026-11-30 («Да, 2 секунды»): time for a person to begin a phrase; 0.8 s was none.
         self.the_closing_is_heard()
+        time.sleep(1.5)
+        self.assertEqual(self.hung, [])
         time.sleep(1.6)
+        self.assertEqual(self.hung, ["farewell"])
+
+    def test_a_product_named_a_second_after_the_closing_is_heard_and_added(self):
+        # His trial call (TS-1007): he began «Bisakodil da 4 qutu əlavə edin» after the goodbye had ended, and the
+        # line was already gone. A second and a half after the closing the call is still there.
+        session = self.session
+        self.the_closing_is_heard()
+        time.sleep(1.5)
+        self.assertEqual(self.hung, [])
+        self.the_caller_says(1.8)
+        time.sleep(1.2)
+        self.looked_up()
+        self.assertIn("reopened", self.statuses("zeytun_closing"))
+        time.sleep(3.2)
+        self.assertEqual(self.hung, [])
+        self.answer("Bisakodil, dörd qutu. Daha? ")
+        time.sleep(2.5)
+        self.assertEqual(self.hung, [])
+        self.the_caller_says(0.4)
+        self.the_closing_is_heard()
+        time.sleep(3.2)
         self.assertEqual(self.hung, ["farewell"])
 
     def test_a_goodbye_after_the_closing_is_hung_up_on_as_before(self):
@@ -3302,7 +3326,7 @@ class ProductAfterFarewellTests(StationClipCutTests):
         # The caller is done, the model says the closing again: that one ends the call.
         self.the_caller_says(0.4)
         self.the_closing_is_heard()
-        time.sleep(1.8)
+        time.sleep(3.2)
         self.assertEqual(self.hung, ["farewell"])
 
     def test_only_a_product_lookup_reopens_a_closed_call(self):
@@ -3322,7 +3346,7 @@ class ProductAfterFarewellTests(StationClipCutTests):
         self.assertEqual(session.pharmacy_closing_reopened_seq, -1)
         # And the closing said later is the closing.
         self.the_closing_is_heard()
-        time.sleep(1.6)
+        time.sleep(3.2)
         self.assertEqual(self.hung, ["farewell"])
 
 
@@ -4188,7 +4212,7 @@ class ArtifactTests(unittest.TestCase):
         # the caller has spoken since the closing (owner's call 2026-11-30: a product named after the goodbye).
         loop = ast.unparse(old_methods["_call_deadline_loop"])
         for wait, shorter in [("CALL_FAREWELL_CALLER_WAIT_SECONDS", "self._pharmacy_farewell_wait()"),
-                              ("CALL_FAREWELL_HANGUP_DELAY_SECONDS", "0.8")]:
+                              ("CALL_FAREWELL_HANGUP_DELAY_SECONDS", "2.0")]:
             self.assertEqual(loop.count(f">= {wait}:"), 1, wait)
             loop = loop.replace(f">= {wait}:", f">= ({shorter} if self.pharmacy_preview else {wait}):")
         # (ast.unparse writes the method from column 0.)
