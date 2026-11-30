@@ -895,7 +895,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
             ? dependencies.findPharmacies(config, internationalNumber(call.fromNumber) ?? "").catch(() => []) : [],
           line ? lineSpeechFor(config, dependencies.loadLineSpeech) : EMPTY_LINE_SPEECH,
           // The station sends the pharmacy's phrases only when told so here: a key in place and readable.
-          line && dependencies.secondEar ? dependencies.secondEar.enabled().catch(() => false) : false,
+          line && dependencies.secondEar ? dependencies.secondEar.enabled(config.orderOrganizationId).catch(() => false) : false,
           // Unread in time is no promise: the agent keeps the plain "we will let you know".
           line && dependencies.waitlistCallbackReaches
             ? withinMs(dependencies.waitlistCallbackReaches(config, call), ARRIVALS_WAIT_MS).catch(() => false) : false,
@@ -917,7 +917,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
             waited: offers.filter(offer => offer.waited).length }))
         }
         // The second ear's token is fetched now, not on the pharmacy's first phrase.
-        if (hearing) dependencies.secondEar?.warm()
+        if (hearing) dependencies.secondEar?.warm(config.orderOrganizationId)
         // The pharmacy's list is read now, in the background, for the call's first lookup and phrase.
         if (isLineGrant(config)) dependencies.pharmacyAssortment?.(config, call)
         if (line) {
@@ -976,14 +976,14 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         // Answered at once: the station never waits for the recognizer, and a
         // phrase it drops costs nothing but the second ear on that phrase.
         const ear = dependencies.secondEar
-        if (!isLineGrant(config) || !ear || finalCall.endedAt !== null || !(await ear.enabled())) return searchResponse({ status: "off" }, 202)
+        if (!isLineGrant(config) || !ear || finalCall.endedAt !== null || !(await ear.enabled(config.orderOrganizationId))) return searchResponse({ status: "off" }, 202)
         const hints = phraseHints(catalog, dependencies.learnedNames?.(config) ?? null, dependencies.pharmacyAssortment?.(config, finalCall) ?? null)
         // Before the call's first product lookup the caller is still answering "which pharmacy"
         // (owner's call 2026-11-04: "Zəfər aptekindən" heard as "Aspirin"): 1C's pharmacy words come first.
         const named = ear.lookedUp(input.callId) ? [] : dependencies.pharmacyHints?.(config) ?? []
         const taken = ear.hear(input.callId, input.seq, pcm!, named.length
-          ? [...named, ...hints.filter(name => !named.includes(name))].slice(0, CHIRP_PHRASE_LIMIT) : hints)
-        // Google bills the phrase sent; the line runs on the platform's speech credentials.
+          ? [...named, ...hints.filter(name => !named.includes(name))].slice(0, CHIRP_PHRASE_LIMIT) : hints, config.orderOrganizationId)
+        // Google bills the phrase sent: to the organization's own Google Cloud key if it entered one, else to the platform's.
         if (taken) dependencies.journalHearing?.(config.orderOrganizationId, pcm!.length / (UTTERANCE_SAMPLE_RATE * 2))
         return searchResponse({ status: taken ? "accepted" : "busy" }, 202)
       }

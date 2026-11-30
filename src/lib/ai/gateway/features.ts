@@ -59,10 +59,13 @@ export type AiProvider = (typeof AI_PROVIDERS)[number]
 
 /**
  * Providers whose own key the organization can enter: those whose every call
- * goes through the gateway (stage 3, 2026-11-10). Google Speech-to-Text is not
- * one: it runs on the platform's service-account file, only for the phone line.
+ * goes through the gateway (stage 3, 2026-11-10). `google_speech` is the
+ * organization's Google Cloud project (owner, 2026-11-30: «все расходы по
+ * звонку нужно на него поставить… каждый тенант отдельно»): not a typed key
+ * but a service-account file, which the phone line's Speech-to-Text takes
+ * (google-service-account.ts).
  */
-export const SELF_KEY_PROVIDERS = ["anthropic", "gemini", "openai", "voyage", "google_vision"] as const satisfies readonly AiProvider[]
+export const SELF_KEY_PROVIDERS = ["anthropic", "gemini", "openai", "voyage", "google_vision", "google_speech"] as const satisfies readonly AiProvider[]
 
 export function isSelfKeyProvider(provider: string): provider is (typeof SELF_KEY_PROVIDERS)[number] {
   return (SELF_KEY_PROVIDERS as readonly string[]).includes(provider)
@@ -127,6 +130,7 @@ export const PROVIDER_USES: Record<(typeof SELF_KEY_PROVIDERS)[number], readonly
   openai: ["voipCalls", "inbox", "social"],
   voyage: ["knowledgeBase", "inbox", "contracts"],
   google_vision: ["social"],
+  google_speech: ["phoneOrders"],
 }
 
 /** Where a client gets its own key, and how the key begins. */
@@ -136,4 +140,5 @@ export const PROVIDER_KEY_SOURCE: Record<(typeof SELF_KEY_PROVIDERS)[number], { 
   openai: { url: "https://platform.openai.com/api-keys", prefix: "sk-" },
   voyage: { url: "https://dashboard.voyageai.com/api-keys", prefix: "pa-" },
   google_vision: { url: "https://console.cloud.google.com/apis/credentials", prefix: "AIza" },
+  google_speech: { url: "https://console.cloud.google.com/iam-admin/serviceaccounts", prefix: "{" },
 }

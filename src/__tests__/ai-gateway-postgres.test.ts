@@ -463,6 +463,37 @@ function schemaWithoutEmbeddings(): string {
     expect(report.rows.filter((row) => row.keySource === "tenant").map((row) => row.feature).sort()).toEqual(["ai-call", "phone-line"])
   })
 
+  it("journals the line's second ear on the organization's own Google Cloud key once it has entered one", async () => {
+    // Owner, 2026-11-30: «все расходы по звонку нужно на него поставить… будем его API подключать, каждый
+    // тенант отдельно». The key is a service-account file; the screen is shown its project, never the key.
+    const marker = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSj"
+    const file = JSON.stringify({ type: "service_account", project_id: "client-project-1",
+      client_email: "line@client-project-1.iam.gserviceaccount.com",
+      private_key: `-----BEGIN PRIVATE KEY-----\n${marker}\n-----END PRIVATE KEY-----\n` }) // gitleaks:allow — not a key
+    const phrase = { model: "chirp_3", costUsd: 0.004 }
+
+    await gateway.journalAiCallOnCurrentKey(ORG, "google_speech", "phone-line", phrase)
+    const saved = await gateway.saveTenantAiCredential({ orgId: ORG, provider: "google_speech", secret: file, hint: "client-project-1", status: "ok" })
+    expect(saved).toEqual({ keyHint: "client-project-1", status: "ok" })
+    await gateway.journalAiCallOnCurrentKey(ORG, "google_speech", "phone-line", phrase)
+    await gateway.journalAiCallOnCurrentKey(OTHER, "google_speech", "phone-line", phrase)
+
+    expect((await usageRows(ORG)).map((row) => row.keySource).sort()).toEqual(["platform", "tenant"])
+    expect((await usageRows(OTHER)).map((row) => row.keySource)).toEqual(["platform"])
+    // The file is sealed like any key, read back whole only for a call, and listed by its project.
+    const [raw] = await rls.runWithRlsBypass(() => prisma.$queryRaw<Array<{ secret: string; keyHint: string }>>`
+      SELECT secret, "keyHint" FROM tenant_ai_credentials WHERE "organizationId" = ${ORG} AND provider = 'google_speech'`)
+    expect(raw.secret).not.toContain(marker)
+    expect(raw.secret).toMatch(/^v2:/)
+    expect(raw.keyHint).toBe("client-project-1")
+    expect((await gateway.tenantAiAccess(ORG, "google_speech")).secret).toBe(file)
+    expect(JSON.stringify(await gateway.listTenantAiCredentials(ORG))).not.toContain(marker)
+    expect((await gateway.tenantAiAccess(OTHER, "google_speech")).secret).toBeNull()
+    // And the report says whose key each phrase ran on.
+    const report = await gateway.aiSpendReport(ORG, { granularity: "day", range: "7d", timeZone: "Asia/Baku" })
+    expect(report.rows.filter((row) => row.provider === "google_speech").map((row) => row.keySource).sort()).toEqual(["platform", "tenant"])
+  })
+
   it("journals a phone call the station counted no tokens for as an estimate, in a report row of its own", async () => {
     const spend = await import("@/lib/voice-agent/call-spend")
     // An organization's own AI call of three minutes, and one the day the station counts its tokens.

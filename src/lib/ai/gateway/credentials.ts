@@ -64,11 +64,13 @@ export async function saveTenantAiCredential(input: {
   userId?: string | null
   status?: "ok" | "invalid" | "unchecked"
   lastError?: string | null
+  /** What a screen shows instead of the key's last four characters: a service-account file's project. */
+  hint?: string
 }): Promise<{ keyHint: string; status: string }> {
   const secret = input.secret.trim()
   if (!secret) throw new Error("saveTenantAiCredential: empty key")
   const status = input.status ?? "unchecked"
-  const hint = keyHint(secret)
+  const hint = input.hint?.trim().slice(0, 80) || keyHint(secret)
   // Sealed inside the tenant scope: entering it loads the organization's data
   // key, so the key is written under it (v2), not under the derived v1 key.
   await runWithTenant(input.orgId, () => {

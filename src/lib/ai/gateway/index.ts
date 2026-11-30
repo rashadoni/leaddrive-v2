@@ -16,6 +16,10 @@ export {
 } from "./access"
 export { verifyProviderKey, type KeyCheck } from "./verify-key"
 export {
+  parseServiceAccount, requestServiceAccountToken, serviceAccountKeyUsable, serviceAccountSecret, SERVICE_ACCOUNT_MAX_CHARS,
+  type GoogleServiceAccount,
+} from "./google-service-account"
+export {
   aiSpendReport, RANGES_FOR, SPEND_GRANULARITIES, SPEND_RANGES, isSpendGranularity, isSpendRange, spendTimeZone,
   type SpendGranularity, type SpendRange, type SpendReport, type SpendRow, type SpendPeriod,
 } from "./spend-report"

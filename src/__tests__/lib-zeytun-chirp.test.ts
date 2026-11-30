@@ -9,7 +9,7 @@ import {
 } from "@/lib/voice-agent/pharmacy/zeytun-chirp"
 import { createInboundPilotHandler, type InboundPilotCatalog, type InboundPilotDependencies } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
 import { combineAssortment } from "@/lib/voice-agent/pharmacy/zeytun-pharmacy-assortment"
-import { createInboundPilotHost } from "@/lib/voice-agent/pharmacy/zeytun-inbound-host"
+import { createInboundPilotHost, organizationRecognizers } from "@/lib/voice-agent/pharmacy/zeytun-inbound-host"
 import { learnNames } from "@/lib/voice-agent/pharmacy/zeytun-learned-names"
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 })
@@ -429,6 +429,101 @@ describe("the line takes the pharmacy's phrases and searches what Chirp heard", 
     expect((await f.send({ ...utterance(1), extra: true })).status).toBe(400)
     expect((await f.send(utterance(1, Buffer.alloc(15 * 16000).toString("base64")))).status).toBe(202)
     expect((await f.send({ action: "search", callId, query: { text: "x".repeat(20_000) } })).status).toBe(413)
+  })
+})
+
+describe("an organization's own Google Cloud key for the line's second ear", () => {
+  // Owner, 2026-11-30: «все расходы по звонку нужно на него поставить… будем его API подключать, каждый тенант
+  // отдельно». An organization that entered its service-account file is heard in its own project, on its bill.
+  afterEach(() => vi.restoreAllMocks())
+  const theirs = generateKeyPairSync("rsa", { modulusLength: 2048 })
+  const own = JSON.stringify({
+    type: "service_account", project_id: "client-project-1", client_email: "line@client-project-1.iam.gserviceaccount.com",
+    private_key: theirs.privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+  })
+
+  function google() {
+    // The token says whose assertion asked for it; Speech answers whatever project is in the address.
+    const fetch = vi.fn<typeof globalThis.fetch>(async (url, init) => {
+      if (String(url).includes("oauth2")) {
+        const issuer = decode(new URLSearchParams(String(init!.body)).get("assertion")!.split(".")[1]).iss as string
+        return json({ access_token: `tok:${issuer}`, expires_in: 3600 })
+      }
+      return json({ results: [{ alternatives: [{ transcript: "Adefa beş qutu" }] }] })
+    })
+    const speech = () => fetch.mock.calls.filter(([url]) => String(url).includes("speech.googleapis.com"))
+      .map(([url, init]) => ({ url: String(url), bearer: (init!.headers as Record<string, string>).Authorization }))
+    return { fetch: fetch as typeof globalThis.fetch, speech }
+  }
+
+  it("hears it in its own project with a token made from its own key, and never opens the platform's file", async () => {
+    const g = google()
+    const readPlatformKey = vi.fn(async () => account)
+    const recognizerFor = organizationRecognizers("/keys/zeytun-speech-key.json", { ownKey: async () => own, readPlatformKey, fetch: g.fetch })
+    expect(await recognizerFor("org-client").enabled()).toBe(true)
+    expect(await recognizerFor("org-client").recognize(pcm, [])).toMatchObject({ text: "Adefa beş qutu" })
+    expect(g.speech()).toEqual([{
+      url: "https://eu-speech.googleapis.com/v2/projects/client-project-1/locations/eu/recognizers/_:recognize",
+      bearer: "Bearer tok:line@client-project-1.iam.gserviceaccount.com",
+    }])
+    expect(readPlatformKey).not.toHaveBeenCalled()
+  })
+
+  it("hears every other organization on the platform's file, each organization with its own token", async () => {
+    const g = google()
+    const keys: Record<string, string | null> = { "org-client": own, "org-other": null }
+    const recognizerFor = organizationRecognizers("/keys/zeytun-speech-key.json", {
+      ownKey: async (organizationId) => keys[organizationId], readPlatformKey: async () => account, fetch: g.fetch })
+    await recognizerFor("org-other").recognize(pcm, [])
+    await recognizerFor("org-client").recognize(pcm, [])
+    await recognizerFor("org-other").recognize(pcm, [])
+    expect(g.speech().map((call) => call.url.split("/projects/")[1].split("/")[0])).toEqual(["zeytun-line-test", "client-project-1", "zeytun-line-test"])
+    expect(g.speech().map((call) => call.bearer)).toEqual([`Bearer tok:${account.client_email}`,
+      "Bearer tok:line@client-project-1.iam.gserviceaccount.com", `Bearer tok:${account.client_email}`])
+    // One recognizer an organization: the second phrase of "org-other" reused its token.
+    expect(recognizerFor("org-other")).toBe(recognizerFor("org-other"))
+  })
+
+  it("is off for an organization whose own key cannot be used, rather than hear it on the platform's bill", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined)
+    for (const broken of ["not json", "{}", JSON.stringify({ type: "service_account", project_id: "client-project-1" })]) {
+      const g = google()
+      const readPlatformKey = vi.fn(async () => account)
+      const recognizerFor = organizationRecognizers("/keys/zeytun-speech-key.json", { ownKey: async () => broken, readPlatformKey, fetch: g.fetch })
+      expect(await recognizerFor("org-client").enabled()).toBe(false)
+      expect(await recognizerFor("org-client").recognize(pcm, [])).toMatchObject({ error: "no_key" })
+      expect(g.speech()).toEqual([])
+      expect(readPlatformKey).not.toHaveBeenCalled()
+    }
+  })
+
+  it("uses the platform's file when the key settings cannot be read, as every other provider does", async () => {
+    const g = google()
+    const recognizerFor = organizationRecognizers("/keys/zeytun-speech-key.json", {
+      ownKey: async () => { throw new Error("database is away") }, readPlatformKey: async () => account, fetch: g.fetch })
+    expect(await recognizerFor("org-client").recognize(pcm, [])).toMatchObject({ text: "Adefa beş qutu" })
+    expect(g.speech()[0].url).toContain("/projects/zeytun-line-test/")
+  })
+
+  it("the line says whose call it is at the session, at the warm-up and with every phrase", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
+    const asked: string[] = []
+    const mine: ChirpRecognizer = {
+      enabled: async () => { asked.push("enabled"); return true },
+      warm: () => { asked.push("warm") },
+      recognize: async () => { asked.push("recognize"); return { text: "Adefa beş qutu", ms: 5 } },
+    }
+    const platform: ChirpRecognizer = { enabled: async () => { throw new Error("the platform's ear was asked") },
+      warm: () => { throw new Error("the platform's ear was warmed") }, recognize: async () => { throw new Error("the platform's ear heard it") } }
+    const forOrganizations: string[] = []
+    const f = routeFixture()
+    f.dependencies.secondEar = createZeytunSecondEar({ recognizer: platform, clock: () => f.state.now, sleep: f.sleep,
+      recognizerFor: (organizationId) => { forOrganizations.push(organizationId); return mine } })
+    expect(await (await f.send({ action: "session", callId })).json()).toMatchObject({ utterance: true })
+    expect((await f.send(utterance(1))).status).toBe(202)
+    await settle()
+    expect(asked).toEqual(["enabled", "warm", "enabled", "recognize"])
+    expect(new Set(forOrganizations)).toEqual(new Set([line.orderOrganizationId]))
   })
 })
 

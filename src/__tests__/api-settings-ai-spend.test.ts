@@ -44,7 +44,11 @@ vi.mock("@/lib/ai/budget", () => ({
 vi.mock("@/lib/ai/gateway", async () => {
   const features = await import("@/lib/ai/gateway/features")
   const report = await import("@/lib/ai/gateway/spend-report")
+  const account = await import("@/lib/ai/gateway/google-service-account")
   return {
+    parseServiceAccount: account.parseServiceAccount,
+    serviceAccountSecret: account.serviceAccountSecret,
+    SERVICE_ACCOUNT_MAX_CHARS: account.SERVICE_ACCOUNT_MAX_CHARS,
     AI_PROVIDERS: features.AI_PROVIDERS,
     isSelfKeyProvider: features.isSelfKeyProvider,
     aiFeatureLabel: features.aiFeatureLabel,
@@ -168,11 +172,36 @@ describe("AI spend report and provider keys", () => {
     expect(state.save).not.toHaveBeenCalled()
   })
 
-  it("takes no key for Speech-to-Text (the platform's service account) or an unknown provider, nor something that is not a key", async () => {
-    for (const provider of ["google_speech", "made-up"]) {
-      const res = await keys.PUT(req("/api/v1/settings/ai-keys", "PUT", { provider, key: KEY }))
+  it("takes a Google Cloud service-account file for the line's speech: only what the calls need is kept, and the screen sees the project", async () => {
+    // Owner, 2026-11-30: «все расходы по звонку нужно на него поставить… каждый тенант отдельно».
+    const pem = "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7\n-----END PRIVATE KEY-----\n" // gitleaks:allow — not a key
+    const file = JSON.stringify({
+      type: "service_account", project_id: "client-project-1", private_key_id: "0123abcd", private_key: pem,
+      client_email: "line@client-project-1.iam.gserviceaccount.com", client_id: "1", token_uri: "https://oauth2.googleapis.com/token",
+    }, null, 2)
+    const kept = JSON.stringify({ type: "service_account", project_id: "client-project-1",
+      client_email: "line@client-project-1.iam.gserviceaccount.com", private_key: pem })
+    state.verify.mockResolvedValue("ok")
+    state.save.mockResolvedValue({ keyHint: "client-project-1", status: "ok" })
+    state.list.mockResolvedValue([{ provider: "google_speech", keyHint: "client-project-1", status: "ok" }])
+    const res = await keys.PUT(req("/api/v1/settings/ai-keys", "PUT", { provider: "google_speech", key: `\n${file}\n` }))
+    expect(res.status).toBe(200)
+    expect(state.verify).toHaveBeenCalledWith("google_speech", kept)
+    expect(state.save).toHaveBeenCalledWith({ orgId: "org1", provider: "google_speech", secret: kept, userId: "u1", status: "ok", hint: "client-project-1" })
+    const answered = JSON.stringify(await res.json())
+    expect(answered).toContain("client-project-1")
+    expect(answered).not.toContain("MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7")
+    expect(JSON.stringify(state.audit.mock.calls)).not.toContain("MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7")
+  })
+
+  it("takes no key for an unknown provider, nor something that is not a key — a typed key is no service-account file", async () => {
+    const unknown = await keys.PUT(req("/api/v1/settings/ai-keys", "PUT", { provider: "made-up", key: KEY }))
+    expect(unknown.status).toBe(400)
+    expect((await unknown.json()).code).toBe("PROVIDER_NOT_OPEN")
+    for (const key of [KEY, "{}", JSON.stringify({ type: "service_account", project_id: "client-project-1" }), `{"type":"service_account","pad":"${"x".repeat(20_000)}"}`]) {
+      const res = await keys.PUT(req("/api/v1/settings/ai-keys", "PUT", { provider: "google_speech", key }))
       expect(res.status).toBe(400)
-      expect((await res.json()).code).toBe("PROVIDER_NOT_OPEN")
+      expect((await res.json()).code).toBe("KEY_MALFORMED")
     }
     expect((await keys.PUT(req("/api/v1/settings/ai-keys", "PUT", { provider: "anthropic", key: "short" }))).status).toBe(400)
     expect((await keys.PUT(req("/api/v1/settings/ai-keys", "PUT", { provider: "anthropic", key: "sk-ant with spaces inside the key" }))).status).toBe(400)

@@ -6,6 +6,7 @@
  * of one word, a millionth of a cent).
  */
 import type { AiProvider } from "./features"
+import { parseServiceAccount, requestServiceAccountToken, serviceAccountKeyUsable } from "./google-service-account"
 
 export type KeyCheck = "ok" | "invalid" | "unreachable"
 
@@ -40,11 +41,31 @@ function probe(provider: AiProvider, secret: string): Probe {
 /** Google answers a bad key with 400 and says so in the body; other 400s are about the request, not the key. */
 const GOOGLE_BAD_KEY = /API_KEY_INVALID|API key not valid|API key expired/i
 
+/**
+ * A Google Cloud service-account file is real when Google exchanges its signed
+ * assertion for a token: free, and it proves the key exists and is enabled.
+ * Which APIs its project has switched on, and which roles the account holds,
+ * the first call of each service says — a token is given regardless.
+ */
+async function verifyServiceAccount(secret: string, fetchImpl: typeof fetch): Promise<KeyCheck> {
+  const account = parseServiceAccount(secret)
+  if (!account || !serviceAccountKeyUsable(account)) return "invalid"
+  try {
+    await requestServiceAccountToken(account, { fetch: fetchImpl, signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) })
+    return "ok"
+  } catch (error) {
+    const status = /^token_http_(\d+)$/.exec(error instanceof Error ? error.message : "")?.[1]
+    // 400 `invalid_grant`, 401, 403: Google does not accept this key (deleted, disabled, not its own).
+    return status === "400" || status === "401" || status === "403" ? "invalid" : "unreachable"
+  }
+}
+
 export async function verifyProviderKey(
   provider: AiProvider,
   secret: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<KeyCheck> {
+  if (provider === "google_speech") return verifyServiceAccount(secret, fetchImpl)
   const { url, init } = probe(provider, secret)
   try {
     const res = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) })
