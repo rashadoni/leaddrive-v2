@@ -1675,50 +1675,61 @@ class SpeechRelayTests(unittest.TestCase):
         self.assertFalse(relay.caller_owed())  # answered aloud since
         self.assertTrue(bridge_module.zeytun_caller_owed(None))  # no relay: the core's own rule
 
-    def test_a_phrase_that_cut_the_agent_off_gets_a_short_ha_once(self):
+    def test_aha_is_the_sound_of_a_long_think_not_of_every_interruption(self):
         # Owner 2026-11-06: «когда перебиваешь, он начинает сразу в тишину… говорил «ага» или хмыкал».
+        # Owner 2026-11-30: «слишком много говорит aha… чаще, реже не надо: мы сделали это, когда ему
+        # приходится думать больше 5 секунд».
         relay, state = self.nudge_relay()
         played = []
         relay.filler = lambda text=None, key=None, kind=None: played.append((state["now"], text, kind)) or True
         relay.playing = lambda: state.get("playing", False)
-        # No interruption: no "Aha.".
-        relay.caller_spoke()
-        relay.caller_done()
-        state["now"] = 5.0
-        self.assertFalse(relay.barge_ack_tick())
-        # The caller cut the agent off: "Aha." 0.3 s after the station closed the phrase, once.
-        state["now"] = 10.0
-        relay.filter(self.content(interrupted=True))
-        relay.caller_spoke()
-        state["now"] = 12.0
-        relay.caller_done()
-        state["now"] = 12.2
-        self.assertFalse(relay.barge_ack_tick())
-        state["now"] = 12.3
-        self.assertTrue(relay.barge_ack_tick())
-        state["now"] = 13.0
-        self.assertFalse(relay.barge_ack_tick())
-        self.assertEqual(played, [(12.3, bridge_module.ZEYTUN_BARGE_ACK, "barge_ack")])
-        self.assertEqual(bridge_module.ZEYTUN_BARGE_ACK, "Aha.")  # owner, 2026-11-07: a listening sound, not «Hə»
-        # An answer that began first, or audio still playing: nothing.
-        relay.filter(self.content(interrupted=True))
-        relay.caller_done()
-        relay.filter(self.content("Bisakodil, on beş qutu. ", audio=True))
-        state["now"] = 20.0
-        self.assertFalse(relay.barge_ack_tick())
-        relay.filter(self.content(interrupted=True))
-        relay.caller_done()
+
+        def phrase(ended_at, cut_the_agent_off=False):
+            if cut_the_agent_off:
+                relay.filter(self.content(interrupted=True))
+            relay.caller_spoke()
+            state["now"] = ended_at
+            relay.caller_done()
+
+        def at(now):
+            state["now"] = now
+            return relay.think_ack_tick()
+
+        # A phrase that cut the agent off, answered 1.5 s later, as in his call: no "Aha." (it used to come at 0.3 s).
+        phrase(10.0, cut_the_agent_off=True)
+        self.assertFalse(at(10.3))
+        relay.filter(self.content("Analgin tablet, yeddi qutu. ", audio=True))
+        relay.filter(self.content(turnComplete=True))
+        self.assertFalse(at(15.5))
+        self.assertEqual(played, [])
+        # Any phrase the agent is still thinking over 5 s later: "Aha.", once.
+        phrase(20.0)
+        self.assertFalse(at(24.9))
+        self.assertTrue(at(25.0))
+        self.assertFalse(at(31.0))
+        self.assertEqual(played, [(25.0, bridge_module.ZEYTUN_THINK_ACK, "think_ack")])
+        self.assertEqual(bridge_module.ZEYTUN_THINK_ACK, "Aha.")  # owner, 2026-11-07: a listening sound, not «Hə»
+        self.assertEqual(relay.THINK_ACK_SECONDS, 5.0)
+        # The same after a phrase that cut the agent off, when the answer is slow.
+        phrase(40.0, cut_the_agent_off=True)
+        self.assertFalse(at(40.3))
+        self.assertTrue(at(45.0))
+        # The caller went on speaking before the 5 s were over: the count starts from the new phrase.
+        phrase(60.0)
+        self.assertFalse(at(63.0))
+        phrase(64.0)
+        self.assertFalse(at(65.5))
+        self.assertTrue(at(69.0))
+        # Audio still playing: nothing.
+        phrase(80.0)
         state["playing"] = True
-        state["now"] = 30.0
-        self.assertFalse(relay.barge_ack_tick())
-        # Off: None.
+        self.assertFalse(at(86.0))
         state["playing"] = False
-        relay.BARGE_ACK_SECONDS = None
-        relay.filter(self.content(interrupted=True))
-        relay.caller_done()
-        state["now"] = 40.0
-        self.assertFalse(relay.barge_ack_tick())
-        self.assertEqual(len(played), 1)
+        # Off: None.
+        relay.THINK_ACK_SECONDS = None
+        phrase(100.0, cut_the_agent_off=True)
+        self.assertFalse(at(110.0))
+        self.assertEqual([moment for moment, _, _ in played], [25.0, 45.0, 69.0])
 
     def test_an_unanswered_question_is_asked_again_once_after_six_quiet_seconds(self):
         # Owner's call 2026-11-05 (4c36453f): "krem" never reached the model; 23 s of silence.
@@ -2505,7 +2516,7 @@ class SpeechRelayTests(unittest.TestCase):
         bridge_module.ZEYTUN_FILLER_AUDIO.clear()
         relay = self.relay(FakeTts())
         relay.prefetch_filler()
-        relay.prefetch_filler(bridge_module.ZEYTUN_BARGE_ACK)
+        relay.prefetch_filler(bridge_module.ZEYTUN_THINK_ACK)
         until = time.monotonic() + 2
         while len(bridge_module.ZEYTUN_FILLER_AUDIO) < 2 and time.monotonic() < until:
             time.sleep(0.01)
@@ -2521,7 +2532,7 @@ class SpeechRelayTests(unittest.TestCase):
         self.assertGreaterEqual(len(wait), 2)  # the clip and its tail of silence
         self.assertTrue(all(event.get(mark) is True for event in wait))
         relay.filler_at = -100.0
-        self.assertTrue(relay.filler(bridge_module.ZEYTUN_BARGE_ACK, key=relay.ack_key, kind="barge_ack"))
+        self.assertTrue(relay.filler(bridge_module.ZEYTUN_THINK_ACK, key=relay.ack_key, kind="think_ack"))
         ack = taken()
         self.assertEqual(ack[0]["serverContent"]["outputTranscription"], {"text": "Aha. "})
         self.assertTrue(all(event.get(mark) is True for event in ack))
@@ -2870,8 +2881,8 @@ class StationClipCutTests(unittest.TestCase):
     def clip(self, kind):
         relay, core = self.relay, self.core
         relay.filler_at = None
-        if kind == "barge_ack":
-            return relay.filler(core.ZEYTUN_BARGE_ACK, key=relay.ack_key, kind="barge_ack")
+        if kind == "think_ack":
+            return relay.filler(core.ZEYTUN_THINK_ACK, key=relay.ack_key, kind="think_ack")
         return relay.filler()
 
     def heard_after(self, act, seconds=1.0):
@@ -2887,7 +2898,7 @@ class StationClipCutTests(unittest.TestCase):
 
     def test_the_caller_going_on_over_a_station_clip_waits_for_no_boundary_and_hears_the_answer(self):
         session = self.session
-        for kind in ("barge_ack", "wait_filler"):
+        for kind in ("think_ack", "wait_filler"):
             with self.subTest(clip=kind):
                 self.answer("Buyurun, hansı dərmanlar lazımdır?")
                 time.sleep(1.0)  # said to its end: nothing is open
@@ -2921,7 +2932,7 @@ class StationClipCutTests(unittest.TestCase):
 
     def test_an_answer_whole_at_the_provider_but_not_voiced_yet_is_not_said_over_the_caller(self):
         session = self.session
-        self.assertTrue(self.clip("barge_ack"))
+        self.assertTrue(self.clip("think_ack"))
         self.voice.clear()  # the voice of the next answer is slow
         self.answer("Nospa on qutu qeyd etdim.")  # whole at Google before the caller speaks on
         until = time.monotonic() + 3
