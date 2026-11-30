@@ -30,6 +30,25 @@ export default function ContractsHelpEn() {
         add a contract or change its status.
       </HelpScenario>
 
+      <HelpSection title="The simple view">
+        <p>
+          An organization has the <strong>simple view</strong> of contracts on until its administrator turns it off.
+          In it the page has one button to make a contract — <HelpKey>New Contract</HelpKey>, which opens the
+          wizard. Above the list are four figures: <strong>In force</strong>, <strong>Awaiting signature</strong>,{" "}
+          <strong>Expire within 90 days</strong> and <strong>Clients' debt</strong> (each currency on its own; shown
+          to those who see invoices). Saved views, tags and advanced filters are hidden in the simple view.
+        </p>
+        <p>
+          The section's menu has three entries: <strong>Contracts</strong>, <strong>Templates and clauses</strong>,{" "}
+          <strong>Analytics</strong>. The other pages open in the full view.
+        </p>
+        <HelpCallout kind="tip" label="How to turn the full view on">
+          An administrator clicks <HelpKey>View of the section</HelpKey> under the list and turns «Simple view» off.
+          Every block of the card, nine menu entries and the approval chain with stages come back. Nothing is
+          deleted either way.
+        </HelpCallout>
+      </HelpSection>
+
       <HelpSection title="What's on the page">
         <p>
           The heading shows <HelpKey>Contracts</HelpKey> with the subtitle "Manage client contracts".

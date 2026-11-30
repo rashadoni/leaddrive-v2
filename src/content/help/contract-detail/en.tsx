@@ -30,6 +30,33 @@ export default function ContractDetailHelpEn() {
         only visible to <strong>admin / superadmin / manager</strong> roles.
       </HelpScenario>
 
+      <HelpSection title="The simple view of the card">
+        <p>
+          In the simple view a contract's card is a track of statuses (<strong>Draft → Approved → Signed → In
+          force</strong>), four figures (<strong>Amount</strong>, <strong>Term</strong>,{" "}
+          <strong>Signatures</strong>, <strong>Client's debt</strong>) and the block <strong>What to do now</strong>{" "}
+          with its one main button. Below are four sections that open on a click: <strong>Signature</strong>,{" "}
+          <strong>Documents and money</strong>, <strong>Text and versions</strong>, <strong>Details</strong>.
+        </p>
+        <HelpStep n={1}>
+          <p>
+            <strong>Approval in one click.</strong> An administrator clicks <HelpKey>Send for signature</HelpKey>{" "}
+            right on a draft: the approval is recorded as theirs and the signing window opens at once. A manager
+            clicks <HelpKey>Ask the director to approve</HelpKey>.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            The administrator gets a notice and sees <HelpKey>Approve</HelpKey> and{" "}
+            <HelpKey>Return with a remark</HelpKey> on the card. A returned contract is put back to draft by its
+            author, fixed and sent again.
+          </HelpCallout>
+        </HelpStep>
+        <HelpCallout kind="tip" label="Where the rest is">
+          Deviations, revenue recognition, AI analysis, the risk score, milestones and the approval chain with
+          stages are hidden in the simple view. An administrator turns the full view on with{" "}
+          <HelpKey>View of the section</HelpKey> on the contracts list. Everything below describes the full view.
+        </HelpCallout>
+      </HelpSection>
+
       <HelpSection title="What's on the page">
         <p>
           At the top there's a document icon, the contract title, the contract number below it, and a

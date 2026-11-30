@@ -35,6 +35,9 @@ import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { HelpButton } from "@/components/help/help-button"
 import { SavedViewBar, type SavedView } from "@/components/saved-view-bar"
 import { PageHeader } from "@/components/page-header"
+import { Switch } from "@/components/ui/switch"
+import { useContractsSimpleView } from "@/lib/clm/use-contracts-simple-view"
+import { cardAmount } from "@/lib/clm/simple-card"
 
 interface AuditEntry {
   id: string
@@ -126,6 +129,26 @@ export default function ContractsPage() {
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
+  // «Простой вид договоров» (src/lib/clm/simple-view.ts): the organization's switch.
+  const ts = useTranslations("contracts.simple")
+  const { simple, canEdit: canEditView, save: saveView } = useContractsSimpleView()
+  const [viewOpen, setViewOpen] = useState(false)
+  const [viewSaving, setViewSaving] = useState(false)
+  /** What clients owe on all contracts' invoices; null for a person who does not see invoices, undefined until read. */
+  const [clientsDebt, setClientsDebt] = useState<Array<{ currency: string; debt: number }> | null | undefined>(undefined)
+  useEffect(() => {
+    if (!simple) return
+    let alive = true
+    fetch("/api/v1/contracts/debt")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (alive) setClientsDebt(Array.isArray(json?.data?.debt) ? json.data.debt : null)
+      })
+      .catch(() => alive && setClientsDebt(null))
+    return () => {
+      alive = false
+    }
+  }, [simple])
   const [editData, setEditData] = useState<Contract | undefined>()
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleteName, setDeleteName] = useState("")
@@ -758,7 +781,7 @@ export default function ContractsPage() {
       <div className="space-y-6">
         <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
         <div className="animate-pulse space-y-4">
-          <div className="grid gap-4 md:grid-cols-6">{[1, 2, 3, 4, 5, 6].map(i => <div key={i} className="h-24 bg-muted rounded-lg" />)}</div>
+          <div className={cn("grid gap-4", simple ? "grid-cols-2 lg:grid-cols-4" : "md:grid-cols-6")}>{(simple ? [1, 2, 3, 4] : [1, 2, 3, 4, 5, 6]).map(i => <div key={i} className="h-24 bg-muted rounded-lg" />)}</div>
           <div className="h-96 bg-muted rounded-lg" />
         </div>
       </div>
@@ -795,9 +818,12 @@ export default function ContractsPage() {
               <Download className="h-4 w-4" />
               {t("exportXlsx")}
             </a>
-            <Button variant="outline" onClick={openFromTemplate}>
-              <Layers className="h-4 w-4 mr-1" /> {t("newFromTemplate")}
-            </Button>
+            {/* One way to make a contract in the simple view: the wizard. */}
+            {!simple && (
+              <Button variant="outline" onClick={openFromTemplate}>
+                <Layers className="h-4 w-4 mr-1" /> {t("newFromTemplate")}
+              </Button>
+            )}
             {/* A new contract is made by the wizard (template → parties by VÖEN → terms → check); the form stays for editing. */}
             <Button asChild data-tour-id="contracts-new">
               <Link href="/contracts/new">
@@ -811,7 +837,25 @@ export default function ContractsPage() {
       <PageDescription text={t("pageDescription")} />
       <DidYouKnow page="contracts" className="mb-4" />
 
-      {/* Stats */}
+      {/* Stats — the simple view counts what a small company asks first: in force, waiting for a signature, ending soon, owed.
+          Labels wrap: two to a row on a phone they read «Qüvvəd…», «İmza gö…». */}
+      {simple && (
+        <div className={cn("grid grid-cols-2 gap-3", clientsDebt ? "lg:grid-cols-4" : "lg:grid-cols-3")} data-tour-id="contracts-stats" data-testid="contracts-simple-stats">
+          <ColorStatCard wrapLabel label={ts("listActive")} value={activeCount} icon={<FileText className="h-4 w-4" />} hint={ts("hintListActive")} />
+          <ColorStatCard wrapLabel label={ts("listAwaiting")} value={statusCounts.approved ?? 0} icon={<Clock className="h-4 w-4" />} hint={ts("hintListAwaiting")} />
+          <ColorStatCard wrapLabel label={ts("listExpiring")} value={expiringSoon} icon={<AlertTriangle className="h-4 w-4" />} hint={ts("hintListExpiring")} />
+          {clientsDebt && (
+            <ColorStatCard
+              wrapLabel
+              label={ts("listDebt")}
+              value={clientsDebt.length > 0 ? clientsDebt.map((line) => `${cardAmount(line.debt, locale)} ${line.currency}`).join(" · ") : ts("listDebtNone")}
+              icon={<TrendingUp className="h-4 w-4" />}
+              hint={ts("hintListDebt")}
+            />
+          )}
+        </div>
+      )}
+      {!simple && (
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3" data-tour-id="contracts-stats">
         <ColorStatCard label={t("statTotal")} value={total} icon={<FileText className="h-4 w-4" />} hint={t("hintTotalContracts")} />
         <ColorStatCard label={t("statActive")} value={activeCount} icon={<FileText className="h-4 w-4" />} hint={t("hintActiveContracts")} />
@@ -820,6 +864,7 @@ export default function ContractsPage() {
         <ColorStatCard label={t("statAvgValue")} value={currencyFiguresText(byCurrency, "avg")} icon={<TrendingUp className="h-4 w-4" />} />
         <ColorStatCard label={t("statExpiringSoon")} value={expiringSoon} icon={<AlertTriangle className="h-4 w-4" />} hint={t("hintExpiringSoon")} />
       </div>
+      )}
 
       {/* Filter tabs */}
       <div className="flex flex-wrap gap-2">
@@ -856,15 +901,17 @@ export default function ContractsPage() {
       </div>
 
       {/* Saved views bar (CLM Slice 4b-2) */}
-      <SavedViewBar
-        entityType="contracts"
-        currentFilters={currentFiltersSnapshot}
-        onApply={handleApplySavedView}
-        onDefaultLoad={applySavedView}
-      />
+      {!simple && (
+        <SavedViewBar
+          entityType="contracts"
+          currentFilters={currentFiltersSnapshot}
+          onApply={handleApplySavedView}
+          onDefaultLoad={applySavedView}
+        />
+      )}
 
       {/* Tag filter bar */}
-      {orgTags.length > 0 && (
+      {!simple && orgTags.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-muted-foreground">{t("tagFilterLabel")}:</span>
           {orgTags.map(tag => (
@@ -900,6 +947,7 @@ export default function ContractsPage() {
       )}
 
       {/* Advanced filter toggle + manage tags */}
+      {!simple && (
       <div className="flex items-center gap-2">
         <button
           onClick={() => setAdvancedOpen(prev => !prev)}
@@ -940,9 +988,10 @@ export default function ContractsPage() {
           </button>
         )}
       </div>
+      )}
 
       {/* Advanced filter panel */}
-      {advancedOpen && (
+      {!simple && advancedOpen && (
         <div className="p-4 border rounded-lg bg-muted/20 space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             <div className="space-y-1">
@@ -1017,7 +1066,7 @@ export default function ContractsPage() {
       )}
 
       {/* Tag management panel */}
-      {tagManageOpen && (
+      {!simple && tagManageOpen && (
         <div className="p-4 border rounded-lg bg-muted/20 space-y-3">
           <h3 className="text-sm font-semibold">{t("tagManageTitle")}</h3>
           <div className="flex flex-wrap gap-2">
@@ -1162,6 +1211,42 @@ export default function ContractsPage() {
       )}
 
       <DataTable columns={columns as any} data={filtered as any} searchPlaceholder={t("searchLabelExtended")} searchKey="title" onRowClick={(row: any) => router.push(`/contracts/${row.id}`)} />
+
+      {/* «Простой вид договоров»: the organization's one switch, the administrator's to change. */}
+      {canEditView && (
+        <div className="flex justify-end">
+          <Button variant="ghost" size="sm" onClick={() => setViewOpen(true)} data-testid="contracts-view-open">
+            <Layers className="h-4 w-4 mr-1.5" /> {ts("viewButton")}
+          </Button>
+        </div>
+      )}
+      <Dialog open={viewOpen} onOpenChange={setViewOpen} widthClassName="max-w-md">
+        <DialogHeader>
+          <DialogTitle>{ts("viewTitle")}</DialogTitle>
+        </DialogHeader>
+        <DialogContent className="space-y-3">
+          <label className="flex items-center justify-between gap-3 rounded-lg border p-3">
+            <span className="font-medium">{ts("viewSwitch")}</span>
+            <Switch
+              checked={simple}
+              disabled={viewSaving}
+              data-testid="contracts-view-switch"
+              onCheckedChange={async (checked) => {
+                setViewSaving(true)
+                const saved = await saveView(checked)
+                setViewSaving(false)
+                if (saved) toast.success(ts("viewSaved"))
+                else toast.error(ts("viewSaveError"))
+              }}
+            />
+          </label>
+          <p className="text-sm text-muted-foreground">{ts("viewSimpleText")}</p>
+          <p className="text-sm text-muted-foreground">{ts("viewFullText")}</p>
+        </DialogContent>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setViewOpen(false)}>{tc("close")}</Button>
+        </DialogFooter>
+      </Dialog>
 
       <ContractForm
         open={showForm}

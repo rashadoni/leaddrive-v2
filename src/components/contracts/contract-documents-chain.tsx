@@ -52,7 +52,18 @@ interface ChainData {
 
 const day = (iso: string | null) => (iso ? new Date(iso).toISOString().slice(0, 10).split("-").reverse().join(".") : "…")
 
-export function ContractDocumentsChain({ contractId, canWrite, canInvoice }: { contractId: string; canWrite: boolean; canInvoice: boolean }) {
+export function ContractDocumentsChain({
+  contractId,
+  canWrite,
+  canInvoice,
+  onMoney,
+}: {
+  contractId: string
+  canWrite: boolean
+  canInvoice: boolean
+  /** The contract's money as this block loaded it — the simple card's «debt» figure reads it instead of asking again. */
+  onMoney?: (money: ContractMoney | null) => void
+}) {
   const t = useTranslations("contractDocuments")
   const tInvoices = useTranslations("invoices")
   const router = useRouter()
@@ -63,8 +74,14 @@ export function ContractDocumentsChain({ contractId, canWrite, canInvoice }: { c
   const load = useCallback(() => {
     fetch(`/api/v1/contracts/${encodeURIComponent(contractId)}/documents`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((json) => setData(json?.success ? (json.data as ChainData) : null))
+      .then((json) => {
+        const loaded = json?.success ? (json.data as ChainData) : null
+        setData(loaded)
+        onMoney?.(loaded?.money ?? null)
+      })
       .catch(() => setData(null))
+    // `onMoney` is the page's state setter: stable, and a new identity must not load the chain again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contractId])
   useEffect(load, [load])
 

@@ -267,7 +267,10 @@ async function main() {
 
   await step('the contracts list opens', async () => {
     await page.goto('/contracts', { timeout: 180000 })
+    // The simple view is what a new organization gets: four figures, and a menu without the corporate pages.
+    await page.getByTestId('contracts-simple-stats').waitFor({ timeout: 180000 })
     await settle(page)
+    assert.equal(await page.locator('a[href="/contracts/lifecycle"], a[href="/contracts/milestones"], a[href="/settings/approval-rules"]').count(), 0, 'the simple menu still lists corporate pages')
     await shoot(page, '01-contracts-list')
   })
 
@@ -322,31 +325,43 @@ async function main() {
     assert.ok(made.startDate && made.endDate, 'the contract has its term')
   }
 
-  await step('approval: sent with one stage, approved', async () => {
+  // «Простой вид договоров» (2026-11-30) is what an organization has unless its administrator
+  // turned it off: the card says what to do now, and a director's own draft needs no window of
+  // stages — one click files the approval as theirs and opens the signing window.
+  await step('approval: the director sends the draft for signing in one click, approved as theirs', async () => {
     try {
-      await page.getByRole('button', { name: say('contracts.submitForApproval') }).first().click()
-      const dialog = page.getByRole('dialog')
-      await dialog.getByPlaceholder(say('contracts.approvalStagePlaceholder')).first().fill('Hüquqşünas')
-      await shoot(page, '07-approval-dialog')
-      await dialog.getByRole('button', { name: say('contracts.submitForApproval') }).click()
-      await page.getByRole('button', { name: say('contracts.approvalApproveAction') }).first().waitFor({ timeout: 120000 })
-      await page.getByRole('button', { name: say('contracts.approvalApproveAction') }).first().click()
-      // `next dev` compiles the route on its first call: give the click time to land before judging it.
-      for (let i = 0; i < 90 && (await contract()).status !== 'approved'; i++) await page.waitForTimeout(1000)
+      await page.getByTestId('contract-next-step').waitFor({ timeout: 120000 })
+      await page.getByTestId('contract-track').waitFor({ timeout: 60000 })
+      await page.getByTestId('contract-simple-tiles').waitFor({ timeout: 60000 })
+      assert.match(await page.getByTestId('tile-amount').innerText(), /1 200,00/, 'the amount typed in the wizard is on the card')
+      await shoot(page, '07-next-step-draft')
+      await page.getByTestId('next-send_for_signature').click()
+      // `next dev` compiles each route on its first call: give the two requests time to land before judging them.
+      for (let i = 0; i < 120 && (await contract()).status !== 'approved'; i++) await page.waitForTimeout(1000)
+      await page.getByRole('dialog').waitFor({ timeout: 120000 })
     } catch (error) {
       uiFallback('approval', error)
-      const submit = await api(`${C}/submit-for-approval`, { method: 'POST', body: { stages: [{ label: 'Hüquqşünas', approvers: [{}], mode: 'all' }] } })
-      assert.ok(submit.status < 300, `submit ${submit.status} ${JSON.stringify(submit.json)}`)
+      await page.keyboard.press('Escape').catch(() => {})
+      if ((await contract()).status === 'draft') {
+        const submit = await api(`${C}/submit-for-approval`, { method: 'POST', body: { stages: [{ label: 'Direktor', approvers: [{ assigneeRole: 'admin' }], mode: 'all' }] } })
+        assert.ok(submit.status < 300, `submit ${submit.status} ${JSON.stringify(submit.json)}`)
+      }
     }
     let c = await contract()
     if (c.status === 'pending_approval') {
-      if (!results.some((r) => r.name === 'approval (screen)')) uiFallback('approval', new Error('«Təsdiqlə» did not approve the contract'))
+      if (!results.some((r) => r.name === 'approval (screen)')) uiFallback('approval', new Error('the one click did not approve the contract'))
       const approved = await api(`${C}/approvals/1`, { method: 'POST', body: { decision: 'approve' } })
       assert.ok(approved.status < 300, `approve ${approved.status} ${JSON.stringify(approved.json)}`)
       c = await contract()
     }
     assert.equal(c.status, 'approved')
+    // the approval is on record as the director's own: one stage, theirs, approved
+    const stages = Array.isArray(c.approvalStages) ? c.approvalStages : []
+    assert.equal(stages.length, 1, `one approval stage, not ${stages.length}`)
+    assert.equal(stages[0].status, 'approved')
     await page.reload({ timeout: 180000 })
+    // The card, not its loading placeholder: a placeholder has no spinner, so settle() alone shot it.
+    await page.getByTestId('contract-next-step').waitFor({ timeout: 180000 })
     await settle(page)
     await shoot(page, '08-contract-approved')
   })
@@ -358,7 +373,8 @@ async function main() {
     ]
     const sent = page.waitForResponse((r) => /\/esign\/[^/]+\/send$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST', { timeout: 120000 }).catch(() => null)
     try {
-      await page.getByRole('button', { name: say('contracts.esignSendForSignature') }).first().click()
+      // An approved contract's one thing to do is «send for signature»: the block opens the same window.
+      await page.getByTestId('next-send_for_signature').click()
       const dialog = page.getByRole('dialog')
       await dialog.getByRole('button', { name: say('contracts.esignAddSigner') }).click()
       const names = dialog.getByPlaceholder(say('contracts.esignSignerFullName'))
@@ -421,6 +437,11 @@ async function main() {
 
   await step('the card shows the signature sheet; the signed PDF is a PDF', async () => {
     await page.goto(`/contracts/${state.contractId}`, { timeout: 180000 })
+    // A signed contract is in force: the track stands on its last step, and the signature
+    // block is a section of the simple card that opens on a click.
+    await page.getByTestId('contract-track').waitFor({ timeout: 120000 })
+    assert.equal(await page.locator('[data-testid="contract-track"] [data-state="now"]').getAttribute('data-step'), 'active')
+    await page.getByTestId('simple-sign').locator('summary').click()
     await page.getByTestId('esign-signature-sheet').waitFor({ timeout: 120000 })
     await shoot(page, '15-contract-signed')
     const pdf = await crm.request.get(`${C}/pdf?lang=az&signed=1&tz=Asia%2FBaku`, { timeout: 180000 })
