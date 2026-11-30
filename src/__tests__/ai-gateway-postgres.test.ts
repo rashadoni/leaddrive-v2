@@ -22,7 +22,10 @@
  *  - The spend report («Настройки → ИИ и расходы») buckets the journal by
  *    day, week or month in the viewer's time zone, returns every period of
  *    the window (an empty one as zero), names the agent, and shows nothing
- *    of another organization.
+ *    of another organization. Its window is counted on the viewer's calendar:
+ *    «12 months» are twelve and «7 days» are seven on every side of a month's
+ *    end and across a clock change, and the total carries no month more or
+ *    less. Those cases name their moment (`at`) instead of reading the clock.
  *
  * The one stand-in is Claude itself: `getAnthropicClient` returns a client
  * that records which key it was built with and answers with fixed usage.
@@ -351,6 +354,74 @@ function schemaWithoutEmbeddings(): string {
     // A zone the runtime does not know reads as UTC rather than failing.
     expect((await gateway.aiSpendReport(ORG, { granularity: "day", range: "7d", timeZone: "Mars/Olympus" })).timeZone).toBe("UTC")
   })
+  it("counts the window on the viewer's calendar on every side of a month's end and across a clock change, money and all", async () => {
+    // The mistake behind the thirteen months (the look-back taken off the instant on the database's calendar, UTC,
+    // and only then read in the viewer's zone) had other faces at other hours. Each moment below is one where the
+    // two calendars disagree, with what the report said then — measured on Postgres with the old expression.
+    // The journal grows as the moments pass, so a report is asked only about calls already made, and its total
+    // has to be the money of its own periods: a month too many or too few shows there, not only in the bars.
+    const journal: Array<[at: string, costUsd: number]> = [
+      ["2025-04-10T10:00:00Z", 2],
+      ["2025-12-15T10:00:00Z", 4],
+      ["2026-03-26T11:00:00Z", 5], // noon on 26 March in Berlin, winter time
+      ["2026-10-21T22:30:00Z", 3], // 00:30 on 22 October in Berlin, summer time
+      ["2026-11-30T19:59:00Z", 0.5], // 23:59 on 30 November in Baku
+      ["2026-11-30T20:01:00Z", 0.25], // 00:01 on 1 December in Baku
+    ]
+    const moments: Array<{
+      at: string; timeZone: string; granularity: "day" | "month"; range: "7d" | "12m"
+      count: number; first: string; last: string; spent: Record<string, number>
+    }> = [
+      // 01:00 on 31 March in Baku. It was ELEVEN months, from May 2025: 30 March less eleven months is 30 April
+      // in UTC and already 1 May in Baku, so April 2025 and its 2 were missing from «12 months».
+      { at: "2026-03-30T21:00:00Z", timeZone: "Asia/Baku", granularity: "month", range: "12m",
+        count: 12, first: "2025-04-01", last: "2026-03-01", spent: { "2025-04-01": 2, "2025-12-01": 4, "2026-03-01": 5 } },
+      // 00:30 in Berlin, four days after the clocks went forward. It was EIGHT days, from 26 March, with that
+      // day's 5 inside «7 days».
+      { at: "2026-04-01T22:30:00Z", timeZone: "Europe/Berlin", granularity: "day", range: "7d",
+        count: 7, first: "2026-03-27", last: "2026-04-02", spent: {} },
+      // 23:30 in Berlin, three days after the clocks went back. It was SIX days, from the 23rd, without the 3
+      // of the 22nd.
+      { at: "2026-10-28T22:30:00Z", timeZone: "Europe/Berlin", granularity: "day", range: "7d",
+        count: 7, first: "2026-10-22", last: "2026-10-28", spent: { "2026-10-22": 3 } },
+      // The last second of November in Baku: December 2025 is still one of the twelve.
+      { at: "2026-11-30T19:59:59Z", timeZone: "Asia/Baku", granularity: "month", range: "12m",
+        count: 12, first: "2025-12-01", last: "2026-11-01", spent: { "2025-12-01": 4, "2026-03-01": 5, "2026-10-01": 3, "2026-11-01": 0.5 } },
+      // Deploy run 46498226123, three minutes on: December in Baku. It was THIRTEEN months, from December 2025,
+      // and that month's 4 in the total.
+      { at: "2026-11-30T20:02:43Z", timeZone: "Asia/Baku", granularity: "month", range: "12m",
+        count: 12, first: "2026-01-01", last: "2026-12-01", spent: { "2026-03-01": 5, "2026-10-01": 3, "2026-11-01": 0.5, "2026-12-01": 0.25 } },
+      // The same instant on the UTC calendar: still November, with both calls of that evening in it.
+      { at: "2026-11-30T20:02:43Z", timeZone: "UTC", granularity: "month", range: "12m",
+        count: 12, first: "2025-12-01", last: "2026-11-01", spent: { "2025-12-01": 4, "2026-03-01": 5, "2026-10-01": 3, "2026-11-01": 0.75 } },
+    ]
+
+    let written = 0
+    for (const m of moments) {
+      await rls.runWithRlsBypass(async () => {
+        for (; written < journal.length && journal[written][0] <= m.at; written++) {
+          const [at, costUsd] = journal[written]
+          await prisma.aiUsage.create({ data: { organizationId: ORG, feature: "social", provider: "anthropic", keySource: "platform", costUsd, createdAt: new Date(at) } })
+        }
+      })
+      const report = await gateway.aiSpendReport(ORG, { granularity: m.granularity, range: m.range, timeZone: m.timeZone, at: new Date(m.at) })
+      const said = {
+        count: report.periods.length,
+        first: report.periods[0]?.period,
+        last: report.periods.at(-1)?.period,
+        firstDay: report.firstDay,
+        spent: Object.fromEntries(report.periods.filter((p) => p.costUsd !== 0).map((p) => [p.period, p.costUsd])),
+        total: report.totals.costUsd,
+      }
+      // Soft: a run that goes red names every moment it is wrong at, not the first.
+      expect.soft(said, `${m.at} in ${m.timeZone}`).toEqual({
+        count: m.count, first: m.first, last: m.last, firstDay: m.first, spent: m.spent,
+        total: Object.values(m.spent).reduce((sum, cost) => sum + cost, 0),
+      })
+    }
+    expect(written).toBe(journal.length)
+  })
+
   it("gives Gemini, OpenAI, Voyage and Vision the same key rules and the same journal", async () => {
     // Platform key (the first of Gemini's comma list), journaled as the platform's.
     const gemini = await gateway.aiKeyFor(ORG, "gemini", "phone-line")
