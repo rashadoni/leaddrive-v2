@@ -729,7 +729,7 @@ function GroupDetail(props: {
                     </Hint>
                   ) : null}
                   <span className={cn(
-                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-[11px] font-bold",
+                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-xs font-bold",
                     kind === "PPT" ? "text-orange-700 dark:text-orange-300" : "text-rose-700 dark:text-rose-300",
                   )}>{kind ?? <FileText className="h-4 w-4" aria-hidden="true" />}</span>
                   <span className="min-w-[12rem] flex-1">
