@@ -1841,6 +1841,18 @@ jobs:
             ServerAliveCountMax 4
           SSHCFG
           chmod 600 ~/.ssh/config
+          # That one connection is also one TCP flow, and it carries the whole
+          # artifact across an ocean. On 2026-11-30 the path started losing
+          # packets and the kernel's default sender (CUBIC) fell to 40-160 KB/s:
+          # staging took 61 and 39 minutes instead of 11-56 seconds, with the
+          # production lock held throughout. Ask for a sender that does not
+          # read loss as congestion — BEFORE the master is opened, because the
+          # choice binds to a socket when it is created. Best effort and never
+          # fatal; the file check covers a manually dispatched older target
+          # whose checkout predates the script.
+          if [ -f scripts/ci/prefer-loss-tolerant-tcp.sh ]; then
+            bash scripts/ci/prefer-loss-tolerant-tcp.sh || true
+          fi
           # Open the master with backoff. If every attempt fails we do NOT abort:
           # the later steps still dial on their own, which is exactly today's
           # behaviour, so this can only add resilience, never remove it.
@@ -2132,10 +2144,15 @@ jobs:
           artifact="/tmp/leaddrive-deploy-artifact/leaddrive-prod-${DEPLOY_TARGET_SHA}.tar.gz"
           staged=0
           for attempt in 1 2 3; do
+            started=$SECONDS
             if scp -o ConnectTimeout=30 -i ~/.ssh/deploy_key \
               "$artifact" \
               ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:"/tmp/leaddrive-deploy-${DEPLOY_TARGET_SHA}.tar.gz"; then
               staged=1
+              # A running job's log cannot be read, so a slow copy and a dead
+              # one look the same from outside (2026-11-30). The finished one
+              # at least states its own speed.
+              echo "artifact staged: $(stat -c %s "$artifact") bytes in $((SECONDS - started))s, tcp $(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo unknown), attempt $attempt"
               break
             fi
             echo "::warning::artifact staging attempt $attempt failed"
@@ -2979,6 +2996,11 @@ jobs:
       - name: Stage exact retained recovery artifact on production disk
         run: |
           artifact="/tmp/leaddrive-recovery-artifact/leaddrive-prod-${RECOVERY_SHA}.tar.gz"
+          # The same long-haul copy as the deploy job's, and a recovery is the
+          # worst time for it to crawl. Inline because this job's checkout is
+          # the recovered revision, which may predate
+          # scripts/ci/prefer-loss-tolerant-tcp.sh. Best effort, never fatal.
+          { sudo -n modprobe tcp_bbr && sudo -n sysctl -qw net.ipv4.tcp_congestion_control=bbr; } >/dev/null 2>&1 || true
           scp -o ConnectTimeout=30 -i ~/.ssh/deploy_key \
             "$artifact" \
             ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:"/tmp/leaddrive-deploy-${RECOVERY_SHA}.tar.gz"
