@@ -3959,7 +3959,7 @@
       "nextApproved": "Approved. Send the contract for signature.",
       "nextApprovedWhy": "The signers get the link by e-mail; you can copy it too.",
       "nextSigning": "Out for signature. Waiting for {name}.",
-      "nextSigningWhy": "A reminder goes out once a day by itself.",
+      "nextSigningWhy": "A reminder goes out by itself three days later, up to three times. You can also remind now in the Signature section.",
       "nextActive": "The contract is in force.",
       "nextActiveWhy": "Next come the price protocol, invoices and acts.",
       "btnSendForSignature": "Send for signature",

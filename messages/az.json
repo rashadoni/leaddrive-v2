@@ -3959,7 +3959,7 @@
       "nextApproved": "Razılaşdırılıb. Müqaviləni imzaya göndərin.",
       "nextApprovedWhy": "Link imzalayanlara e-poçtla gedir; onu kopyalamaq da olar.",
       "nextSigning": "İmzadadır. Gözlənilir: {name}.",
-      "nextSigningWhy": "Xatırlatma gündə bir dəfə özü gedir.",
+      "nextSigningWhy": "Xatırlatma üç gündən sonra özü gedir, üç dəfəyədək. «İmza» bölməsində indi də xatırlada bilərsiniz.",
       "nextActive": "Müqavilə qüvvədədir.",
       "nextActiveWhy": "Növbədə qiymət protokolu, hesab-fakturalar və aktlardır.",
       "btnSendForSignature": "İmzaya göndər",

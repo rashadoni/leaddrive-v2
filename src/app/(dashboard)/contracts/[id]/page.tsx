@@ -2645,7 +2645,11 @@ export default function ContractDetailPage() {
           </DialogTitle>
           {contract && (
             <p className="text-sm text-muted-foreground break-words">
-              {[`${contract.title} № ${contract.contractNumber}`, contract.company?.name].filter(Boolean).join(" · ")}
+              {/* What the signer will read as the document's name; the company only when the title does not already say it. */}
+              {[
+                String(contract.title).includes(contract.contractNumber) ? contract.title : `${contract.title} № ${contract.contractNumber}`,
+                contract.company?.name && !String(contract.title).includes(contract.company.name) ? contract.company.name : null,
+              ].filter(Boolean).join(" · ")}
             </p>
           )}
         </DialogHeader>
@@ -2699,7 +2703,7 @@ export default function ContractDetailPage() {
           </DialogTitle>
           {esignSent.expiresAt && (
             <p className="text-sm text-muted-foreground">
-              {t("esignSentUntil", { date: new Date(esignSent.expiresAt).toLocaleDateString(locale) })}
+              {t("esignSentUntil", { date: cardDay(esignSent.expiresAt) ?? "" })}
             </p>
           )}
         </DialogHeader>
