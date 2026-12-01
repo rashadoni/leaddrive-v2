@@ -2815,6 +2815,12 @@ Meta (её `request_id` или отказ) лежит в `settings.historyImport
   отметка `igComment.privateReplyAt`), потом — обычный Direct. Ответ «под постом» — `/<comment>/replies`.
   Свой ответ, пришедший эхом через вебхук, узнаётся по id (`externalId`); ответ, написанный в
   приложении Instagram, ложится исходящей строкой `source: business_app`.
+- **«AI cavab təklifi» на комментарии знает, куда уйдёт ответ** (владелец 2026-12-01: выбран «Direct-ə
+  yaz», а предложен текст «…direktə «GECƏ» yazın» — строка для ответа под постом). Экран шлёт
+  `commentMode` выбранного переключателя, `suggestConversationReply` добавляет правило места
+  (`commentVenueRule` в `ai-suggest-reply.ts`): в Direct — полное первое личное сообщение по базе
+  знаний, без «напишите в директ»; под постом — короткая строка. Без режима — Direct, как в поле ответа.
+  Новый способ ответа на комментарий — новое правило места там же.
 - Комментарии только из @отметок и смайлов в инбокс не попадают (`isNoiseComment`): на розыгрыше их сотни.
 - Стерегут `instagram-comments-inbox.test.ts` (вебхук и отправка) и `inbox-instagram-comments-ui.test.ts`.
 

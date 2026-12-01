@@ -15,6 +15,8 @@ const schema = z.object({
   lang: z.string().max(20).optional(),
   /** The open conversation: «suggest» then answers it the way the page's AI would (ai-suggest-reply). */
   conversationId: z.string().min(1).max(100).optional(),
+  /** The composer's switch on a comment: the answer goes to Direct or under the post. */
+  commentMode: z.enum(["direct", "public"]).optional(),
 })
 
 export const POST = withInboxSessionWrite(async (req, auth) => {
@@ -28,11 +30,11 @@ export const POST = withInboxSessionWrite(async (req, auth) => {
     return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
   }
 
-  const { conversationId, ...assist } = parsed.data
+  const { conversationId, commentMode, ...assist } = parsed.data
   if (assist.action === "suggest" && conversationId) {
     const denied = await conversationAccessDenial(auth, conversationId)
     if (denied) return denied
-    const suggested = await suggestConversationReply({ organizationId: auth.orgId, conversationId })
+    const suggested = await suggestConversationReply({ organizationId: auth.orgId, conversationId, commentMode })
     if (suggested) {
       if (!suggested.ok) {
         const status =

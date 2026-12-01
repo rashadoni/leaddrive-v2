@@ -1415,7 +1415,12 @@ export default function InboxV2Page() {
         headers: { ...headers, "Content-Type": "application/json" },
         // «Suggest» on a conversation answers it as the page's AI would: its character, its knowledge,
         // the whole thread (lib/inbox/ai-suggest-reply). The other actions work on the typed draft.
-        body: JSON.stringify({ action, draft: replyText, lastInbound, lang: locale, conversationId: selectedConvo?.socialConversationId || undefined }),
+        // On a comment the suggestion is written for where the answer goes — Direct or under the post.
+        body: JSON.stringify({
+          action, draft: replyText, lastInbound, lang: locale,
+          conversationId: selectedConvo?.socialConversationId || undefined,
+          ...(replyComment && commentReplyMode ? { commentMode: commentReplyMode } : {}),
+        }),
       })
       const j = await res.json().catch(() => ({}))
       if (res.ok && j.success && j.data?.suggestion) {

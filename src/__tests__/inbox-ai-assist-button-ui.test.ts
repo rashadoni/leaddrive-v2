@@ -130,7 +130,52 @@ const click = async (element: Element) => {
   await flush()
 }
 
+/** A conversation whose newest customer message is an Instagram comment under a post. */
+const COMMENT_CONVERSATION = {
+  ...conversation("sc-elvin", "elvin.gurbanov299", "+"),
+  lastIsComment: true,
+  hasComment: true,
+  messages: [{
+    id: "sc-elvin-m1", direction: "inbound", channelType: "instagram", from: "4621", to: "fanumsec", body: "+",
+    status: "delivered", createdAt: now, conversationId: "sc-elvin",
+    metadata: { igComment: { commentId: "c1", mediaId: "m1", caption: "Gecə 23:47. Direktə «GECƏ» yazın", permalink: "https://www.instagram.com/p/x/" } },
+  }],
+}
+
+describe("inbox AI button on a comment", () => {
+  beforeEach(() => {
+    CONVERSATIONS.push(COMMENT_CONVERSATION)
+    window.history.replaceState(null, "", "/inbox?conversation=sc-elvin")
+  })
+  afterEach(() => { CONVERSATIONS.pop() })
+
+  // Owner 2026-12-01: «тут указано директ, а он сделал ответ такой, как будто я в коммент отвечаю».
+  it("asks for a suggestion written for Direct while «Direct-ə yaz» is chosen", async () => {
+    await renderInbox()
+    await click(aiButton())
+
+    expect(posts).toHaveLength(1)
+    expect(posts[0].body).toMatchObject({ action: "suggest", conversationId: "sc-elvin", commentMode: "direct" })
+  })
+
+  it("asks for one written for under the post once «Şərhə cavab» is chosen", async () => {
+    await renderInbox()
+    await click(container.querySelector('[data-testid="inbox-comment-mode-public"]')!)
+    await click(aiButton())
+
+    expect(posts[0].body).toMatchObject({ action: "suggest", commentMode: "public" })
+  })
+})
+
 describe("inbox AI button", () => {
+  it("names no comment mode on an ordinary Direct conversation", async () => {
+    await renderInbox()
+    await click(aiButton())
+
+    expect(posts[0].body).not.toHaveProperty("commentMode")
+  })
+
+
   it("with nothing typed suggests a reply to the open conversation at once, with no menu of greyed items", async () => {
     await renderInbox()
     await click(aiButton())
