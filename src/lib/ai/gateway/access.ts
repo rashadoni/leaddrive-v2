@@ -8,7 +8,7 @@
  *  1. Key: the organization's own, if it entered one; else the platform's, if
  *     the platform superadmin allows this organization to use it
  *     (`organizations.aiPlatformKey`); else `AiUnavailableError("not_connected")`.
- *  2. Budget: only on the platform's key (its daily limit is the platform's).
+ *  2. Budget: only on the platform's key (its monthly limit is the platform's).
  *  3. Journal: `journal({...})` writes `ai_usage` with the feature, the agent,
  *     the provider and whose key paid.
  *
@@ -29,7 +29,7 @@ export class AiUnavailableError extends Error {
   constructor(readonly reason: "not_connected" | "budget_exceeded") {
     super(reason === "not_connected"
       ? "AI is not connected for this organization"
-      : "The organization's daily AI budget is used up")
+      : "The organization's monthly AI budget is used up")
     this.name = "AiUnavailableError"
   }
 }

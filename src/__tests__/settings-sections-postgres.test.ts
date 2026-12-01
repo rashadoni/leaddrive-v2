@@ -259,10 +259,10 @@ pgDescribe("sections of Settings ticked on a user card, on a real Postgres", () 
     await as("samir")
     expect((await call(aiSpend.GET(request("GET", "/api/v1/settings/ai-spend"), undefined))).status).toBe(200)
     expect((await call(aiKeys.GET(request("GET", "/api/v1/settings/ai-keys"), undefined))).status).toBe(200)
-    const limit = await call(aiBudget.PATCH(request("PATCH", "/api/v1/settings/ai-budget", { limit: 5 }), undefined))
+    const limit = await call(aiBudget.PATCH(request("PATCH", "/api/v1/settings/ai-budget", { monthlyLimit: 5 }), undefined))
     expect(limit.status, JSON.stringify(limit.body)).toBe(200)
     const settings = (await bypass(() => prisma.organization.findUniqueOrThrow({ where: { id: ORG } }))).settings as Record<string, unknown>
-    expect(settings.aiDailyBudgetUsd).toBe(5)
+    expect(settings.aiMonthlyBudgetUsd).toBe(5)
 
     expect((await call(aiDelivery.GET(request("GET", "/api/v1/settings/ai-delivery"), undefined))).status).toBe(403)
     expect((await call(channels.GET(request("GET", "/api/v1/channels")))).status).toBe(403)

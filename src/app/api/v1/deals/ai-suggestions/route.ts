@@ -62,7 +62,7 @@ export const GET = withRlsAuth("deals", "read", async (req, auth) => {
     // proved the caller may read this deal and its related context.
     const budget = await checkAiBudget(orgId)
     if (!budget.allowed) {
-      return NextResponse.json({ error: "Daily AI budget exceeded" }, { status: 429 })
+      return NextResponse.json({ error: "Monthly AI budget exceeded" }, { status: 429 })
     }
 
     // Get prediction (graceful degradation if fails)

@@ -30,7 +30,7 @@ const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
   if (url.pathname === "/api/v1/settings/ai-spend") {
     return json({ data: { granularity: "week", range: "90d", timeZone: "Asia/Baku", start: "2026-08-13T00:00:00.000Z",
       firstDay: "2026-08-13", lastDay: "2026-11-11", periods: [], rows: [], totals: { calls: 0, costUsd: 0 },
-      firstCallAt: null, today: { spent: 0, limit: null, remaining: null } } })
+      firstCallAt: null, budget: { spent: 0, limit: null, remaining: null, resetsAt: "2027-01-01T00:00:00.000Z" } } })
   }
   if (url.pathname === "/api/v1/settings/ai-keys") {
     if (init?.method === "PUT") {

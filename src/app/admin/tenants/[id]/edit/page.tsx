@@ -237,7 +237,7 @@ function TenantEditState({ tenantId }: { tenantId: string }) {
       const settingsPatch: Record<string, any> = {}
       if (form.orgLanguage) settingsPatch.language = form.orgLanguage
       else settingsPatch.language = null
-      // The daily AI limit is the organization's own (owner, 2026-11-11), set by
+      // The monthly AI limit is the organization's own (owner, 2026-11-11), set by
       // its admin in «ИИ и расходы»; this card does not touch it (settings merge).
       // Стартовая страница тенанта: пусто = автоподбор (первый доступный пункт
       // меню). Значение читает JWT и редирект с «/» (см. lib/tenant-landing).

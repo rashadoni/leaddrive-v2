@@ -41,7 +41,7 @@ export async function bookingAgentReplies(input: { organizationId: string; conve
 
 /**
  * Whether the agent has to leave this client to people. A counter that cannot
- * be read never silences the agent: the daily AI limits still guard the spend.
+ * be read never silences the agent: the general AI limits still guard the spend.
  */
 export async function replyLimitReached(input: { organizationId: string; conversationId: string; limit: number | null; now: Date }): Promise<boolean> {
   if (input.limit === null) return false

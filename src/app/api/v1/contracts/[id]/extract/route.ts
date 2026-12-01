@@ -96,7 +96,7 @@ export const POST = withRlsAuth("contracts", "write", async (req: NextRequest, a
   if (!budget.allowed) {
     return NextResponse.json(
       {
-        error: `Daily AI budget exceeded ($${budget.spent}/$${budget.limit}). Try again tomorrow.`,
+        error: `Monthly AI budget exceeded ($${budget.spent}/$${budget.limit}). An administrator can raise it in Settings → AI & spend.`,
       },
       { status: 429 },
     )

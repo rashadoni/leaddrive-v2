@@ -15,7 +15,7 @@ export const ADVISOR_SUITE_MODULE_IDS: ModuleId[] = [
 
 export const ADVISOR_SUITE_ADDONS = ["ai", "finance", "mtm"] as const
 
-// No daily AI limit here: it is the organization's own, none unless its admin
+// No AI spend limit here: it is the organization's own, none unless its admin
 // sets one in «ИИ и расходы» (owner, 2026-11-11).
 export const ADVISOR_SUITE_SETTINGS_DEFAULTS = {
   aiAdvisorDailyRequestLimit: 300,

@@ -1431,7 +1431,7 @@ export default function InboxV2Page() {
       } else if (j.error === "no_customer_message") {
         setSendError(locale === "ru" ? "В переписке нет сообщения клиента, на которое отвечать" : locale === "az" ? "Söhbətdə cavablanacaq müştəri mesajı yoxdur" : "There is no customer message to answer")
       } else if (res.status === 429) {
-        setSendError(locale === "ru" ? "Дневной лимит ИИ исчерпан" : locale === "az" ? "Günlük AI limiti bitib" : "Daily AI budget reached")
+        setSendError(locale === "ru" ? "Месячный лимит ИИ исчерпан" : locale === "az" ? "Aylıq AI limiti bitib" : "Monthly AI budget reached")
       } else {
         setSendError(fail)
       }

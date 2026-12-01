@@ -34,7 +34,7 @@ const fetchMock = vi.fn<typeof fetch>(async (input) => {
       firstDay: "2026-08-24", lastDay: "2026-11-22",
       periods: [{ period: "2026-11-16", costUsd: 1.591, calls: 15, byFeature: { "phone-line": 1.167, "ai-call": 0.42, "call-analysis": 0.004 } }],
       rows, totals: { calls: 15, costUsd: 1.591 }, firstCallAt: "2026-11-11T08:00:00.000Z",
-      today: { spent: 0.4, limit: null, remaining: null } } })
+      budget: { spent: 0.4, limit: null, remaining: null, resetsAt: "2027-01-01T00:00:00.000Z" } } })
   }
   if (url.pathname === "/api/v1/settings/ai-keys") return json({ data: { platformAllowed: true, keys: [], providers: [] } })
   return json({ error: "unexpected" }, 404)

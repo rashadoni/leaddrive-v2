@@ -193,7 +193,7 @@ export default function ContractsHelpAz() {
             Ağıllı axtarışı admin yandırır: <HelpKey>Parametrlər</HelpKey> → <HelpKey>AI avtomatlaşdırma</HelpKey>{" "}
             → <strong>Kopaylot</strong> bloku → «Müqavilələr: mənaya görə axtarış». Söndürülü olanda
             panelin altında harada yandırıldığı yazılır. Yeni və ya dəyişdirilmiş müqavilə növbəti
-            axtarışda və ya bir saat ərzində axtarışa düşür. Voyage açarı yoxdursa və ya günlük AI limiti
+            axtarışda və ya bir saat ərzində axtarışa düşür. Voyage açarı yoxdursa və ya aylıq AI limiti
             bitibsə, axtarış sözlərə görə gedir (adda, nömrədə, şirkətdə və mətndə) — nəticələrin
             üstündə bu yazılır və oxşarlıq faizi göstərilmir.
           </p>

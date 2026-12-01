@@ -3,9 +3,9 @@
 /**
  * «Настройки → ИИ и расходы» (owner, 2026-11-10, by the approved mockup):
  * what each service and each AI agent cost by day, week or month; whose key
- * each provider runs on; today's spend, and the organization's own daily
- * limit, which its admin sets or clears here (owner, 2026-11-11: none unless
- * the client wants one).
+ * each provider runs on; this month's spend, and the organization's own
+ * monthly limit, which its admin sets or clears here (owner, 2026-11-11: none
+ * unless the client wants one; 2026-12-01: a sum for the month, not the day).
  *
  * Reads /api/v1/settings/ai-spend (the gateway's journal `ai_usage`) and
  * /api/v1/settings/ai-keys. Admins only — the server refuses everyone else.
@@ -219,7 +219,7 @@ export default function AiSpendPage() {
         money={money}
         nf={nf}
         t={t}
-        onLimit={(today) => setReport((current) => current && { ...current, today })}
+        onLimit={(budget) => setReport((current) => current && { ...current, budget })}
       />
     </div>
   )
@@ -238,8 +238,8 @@ function Kpis({ report, money, count, nf, t, locale }: { report: SpendReport; mo
   const firstDay = report.firstCallAt && report.firstCallAt.slice(0, 10) > report.firstDay ? report.firstCallAt.slice(0, 10) : report.firstDay
   const days = report.firstCallAt ? Math.max(1, Math.round((Date.parse(report.lastDay) - Date.parse(firstDay)) / 86_400_000) + 1) : 0
   const average = days ? report.totals.costUsd / days : 0
-  const todayLimit = report.today.limit
-  const todayShare = todayLimit ? Math.min(100, (report.today.spent / todayLimit) * 100) : 0
+  const monthLimit = report.budget.limit
+  const monthShare = monthLimit ? Math.min(100, (report.budget.spent / monthLimit) * 100) : 0
   const tile = "rounded-xl border border-border bg-card p-4"
   return (
     <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
@@ -249,16 +249,16 @@ function Kpis({ report, money, count, nf, t, locale }: { report: SpendReport; mo
         <div className="mt-1 text-[11px] text-muted-foreground">{t("kpiPeriodSub", { from: day(report.firstDay), to: day(report.lastDay), calls: count(report.totals.calls) })}</div>
       </div>
       <div className={tile}>
-        <div className="text-xs font-medium text-muted-foreground">{t("kpiToday")}</div>
+        <div className="text-xs font-medium text-muted-foreground">{t("kpiMonth")}</div>
         <div className="mt-2 text-2xl font-bold tabular-nums">
-          {money(report.today.spent)}{" "}
+          {money(report.budget.spent)}{" "}
           <span className="text-sm font-medium text-muted-foreground">
-            {todayLimit ? t("kpiTodayOf", { limit: money(todayLimit) }) : t("kpiTodayNoLimit")}
+            {monthLimit ? t("kpiMonthOf", { limit: money(monthLimit) }) : t("kpiMonthNoLimit")}
           </span>
         </div>
-        {todayLimit ? (
+        {monthLimit ? (
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
-            <div className={`h-full rounded-full ${todayShare >= 100 ? "bg-red-500" : todayShare >= 80 ? "bg-amber-500" : "bg-emerald-500"}`} style={{ width: `${Math.max(todayShare, report.today.spent > 0 ? 2 : 0)}%` }} />
+            <div className={`h-full rounded-full ${monthShare >= 100 ? "bg-red-500" : monthShare >= 80 ? "bg-amber-500" : "bg-emerald-500"}`} style={{ width: `${Math.max(monthShare, report.budget.spent > 0 ? 2 : 0)}%` }} />
           </div>
         ) : null}
       </div>
@@ -690,30 +690,34 @@ function KeysCard({ keys, onChange, t, nf, money, count }: {
   )
 }
 
+/** What the server accepts for a month (api/v1/settings/ai-budget). */
+const MIN_MONTHLY_LIMIT_USD = 1
+const MAX_MONTHLY_LIMIT_USD = 300_000
+
 function LimitCard({ report, keys, money, nf, t, onLimit }: {
   report: SpendReport | null
   keys: KeysState | null
   money: (v: number) => string
   nf: string
   t: T
-  onLimit: (today: SpendReport["today"]) => void
+  onLimit: (budget: SpendReport["budget"]) => void
 }) {
-  const today = report?.today
-  const limit = today?.limit ?? null
-  const share = today && limit ? Math.min(100, (today.spent / limit) * 100) : 0
-  const over = Boolean(today && limit !== null && today.spent >= limit)
+  const budget = report?.budget
+  const limit = budget?.limit ?? null
+  const share = budget && limit ? Math.min(100, (budget.spent / limit) * 100) : 0
+  const over = Boolean(budget && limit !== null && budget.spent >= limit)
   const [draft, setDraft] = useState("")
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
   useEffect(() => { setDraft(limit !== null ? String(limit) : "") }, [limit])
-  // The day is counted in UTC; say when it turns over on the viewer's clock
-  // (the UTC midnight after the report's last local day).
-  const reset = report
-    ? new Intl.DateTimeFormat(nf, { hour: "2-digit", minute: "2-digit" }).format(new Date(Date.parse(`${report.lastDay}T00:00:00Z`) + 86_400_000))
+  // The month is counted in UTC; say when it turns over on the viewer's own
+  // calendar and clock (in Baku that is 04:00 on the 1st).
+  const reset = budget?.resetsAt
+    ? new Intl.DateTimeFormat(nf, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(budget.resetsAt))
     : ""
   const ownNames = PROVIDER_ROWS.filter((p) => keys?.keys.some((k) => k.provider === p.id)).map((p) => p.name)
   const value = Number(draft.replace(",", "."))
-  const valid = draft.trim() !== "" && Number.isFinite(value) && value >= 0.5 && value <= 10_000
+  const valid = draft.trim() !== "" && Number.isFinite(value) && value >= MIN_MONTHLY_LIMIT_USD && value <= MAX_MONTHLY_LIMIT_USD
   const save = async (next: number | null) => {
     setSaving(true)
     setFailed(false)
@@ -721,11 +725,11 @@ function LimitCard({ report, keys, money, nf, t, onLimit }: {
       const res = await fetch("/api/v1/settings/ai-budget", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ limit: next }),
+        body: JSON.stringify({ monthlyLimit: next }),
       })
       if (!res.ok) throw new Error(String(res.status))
       const { data } = await res.json()
-      onLimit({ spent: data.spent, limit: data.limit, remaining: data.remaining })
+      onLimit({ spent: data.spent, limit: data.limit, remaining: data.remaining, resetsAt: data.resetsAt })
     } catch {
       setFailed(true)
     } finally {
@@ -736,17 +740,17 @@ function LimitCard({ report, keys, money, nf, t, onLimit }: {
     <section className="rounded-xl border border-border bg-card p-6">
       <h2 className="text-base font-semibold">{t("limitTitle")}</h2>
       <p className="mt-1 text-xs text-muted-foreground">{t("limitSubtitle")}</p>
-      {/* One full-width card: today and the organization's own limit, what the limit does, what an own key changes. */}
+      {/* One full-width card: this month and the organization's own limit, what the limit does, what an own key changes. */}
       <div className="mt-4 grid items-stretch gap-6 md:grid-cols-3">
       <div>
       <div className="flex items-end justify-between">
-        <div><div className="text-xs text-muted-foreground">{t("limitSpent")}</div><div className="text-3xl font-bold tabular-nums">{today ? money(today.spent) : "—"}</div></div>
-        <div className="text-right"><div className="text-xs text-muted-foreground">{t("limitPerDay")}</div><div className="text-3xl font-bold tabular-nums">{!today ? "—" : limit !== null ? money(limit) : t("limitNone")}</div></div>
+        <div><div className="text-xs text-muted-foreground">{t("limitSpent")}</div><div className="text-3xl font-bold tabular-nums">{budget ? money(budget.spent) : "—"}</div></div>
+        <div className="text-right"><div className="text-xs text-muted-foreground">{t("limitPerMonth")}</div><div className="text-3xl font-bold tabular-nums">{!budget ? "—" : limit !== null ? money(limit) : t("limitNone")}</div></div>
       </div>
       {limit !== null && (
         <>
           <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-muted">
-            <div className={`h-full rounded-full ${over ? "bg-red-500" : share >= 80 ? "bg-amber-500" : "bg-emerald-500"}`} style={{ width: `${Math.max(share, today && today.spent > 0 ? 1.5 : 0)}%` }} />
+            <div className={`h-full rounded-full ${over ? "bg-red-500" : share >= 80 ? "bg-amber-500" : "bg-emerald-500"}`} style={{ width: `${Math.max(share, budget && budget.spent > 0 ? 1.5 : 0)}%` }} />
           </div>
           <div className="mt-2 flex justify-between gap-3 text-xs text-muted-foreground">
             <span>{t("limitShare", { share: new Intl.NumberFormat(nf, { maximumFractionDigits: 0 }).format(share) })}</span>

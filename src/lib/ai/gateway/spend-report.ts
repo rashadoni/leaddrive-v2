@@ -91,9 +91,12 @@ export type SpendReport = {
   totals: { calls: number; costUsd: number }
   /** First journaled call in the window (UTC ISO), or null when there is none. */
   firstCallAt: string | null
-  /** Today's spend on the platform key against the daily limit (UTC day). */
-  /** limit and remaining are null when the organization set no limit. */
-  today: { spent: number; limit: number | null; remaining: number | null }
+  /**
+   * This calendar month's spend on the platform key against the organization's
+   * monthly limit (UTC month); limit and remaining are null when it set none.
+   * `resetsAt` is the instant the month turns over.
+   */
+  budget: { spent: number; limit: number | null; remaining: number | null; resetsAt: string }
 }
 
 const money = (value: number) => Math.round(value * 1e6) / 1e6
@@ -123,7 +126,7 @@ export async function aiSpendReport(
     `)
     const start = new Date(bounds.start)
 
-    const [buckets, groups, firstCall, today] = await Promise.all([
+    const [buckets, groups, firstCall, budget] = await Promise.all([
       prisma.$queryRaw<{ period: string; feature: string | null; cost: number | null; calls: number | null }[]>(Prisma.sql`
         WITH periods AS (
           SELECT generate_series(
@@ -155,7 +158,7 @@ export async function aiSpendReport(
         where: { organizationId: orgId, createdAt: { gte: start } },
         _min: { createdAt: true },
       }),
-      import("@/lib/ai/budget").then(({ checkAiBudget }) => checkAiBudget(orgId)),
+      import("@/lib/ai/budget").then(({ checkAiBudget }) => checkAiBudget(orgId, options.at ?? new Date())),
     ])
 
     const periods: SpendPeriod[] = []
@@ -208,7 +211,7 @@ export async function aiSpendReport(
         costUsd: money(rows.reduce((sum, r) => sum + r.costUsd, 0)),
       },
       firstCallAt: firstCall._min.createdAt ? firstCall._min.createdAt.toISOString() : null,
-      today,
+      budget: { spent: budget.spent, limit: budget.limit, remaining: budget.remaining, resetsAt: budget.resetsAt },
     }
   })
 }

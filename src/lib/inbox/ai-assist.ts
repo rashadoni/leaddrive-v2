@@ -1,5 +1,5 @@
 // E3.2 — "AI Assist" for the inbox composer (respond.io-style inline compose helper).
-// Reuses the shared timeout-bounded Anthropic client + the daily AI budget guard, and
+// Reuses the shared timeout-bounded Anthropic client + the monthly AI budget guard, and
 // logs to AiInteractionLog so the spend is visible to checkAiBudget (same accounting as
 // the auto-reply bot). Returns PLAIN TEXT (one suggestion), not JSON — the composer just
 // drops it into the reply box for the agent to edit before sending.

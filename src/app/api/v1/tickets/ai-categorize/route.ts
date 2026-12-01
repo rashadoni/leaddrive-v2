@@ -19,7 +19,7 @@ export const POST = withRls(async (req, { orgId }) => {
 
   const budget = await checkAiBudget(orgId)
   if (!budget.allowed) {
-    return NextResponse.json({ error: "Daily AI budget exceeded" }, { status: 429 })
+    return NextResponse.json({ error: "Monthly AI budget exceeded" }, { status: 429 })
   }
 
   const body = await req.json()

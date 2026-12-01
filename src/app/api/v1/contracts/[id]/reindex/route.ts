@@ -7,7 +7,7 @@
  *   search and the hourly job use: src/lib/clm/contract-search-index.ts.
  *
  * Guards: requireAuth(contracts, write), org scope, the AI rate limit, the
- * switch (ai_semantic_search — Settings → AI automation), and the daily AI
+ * switch (ai_semantic_search — Settings → AI automation), and the monthly AI
  * limit through the gateway. No Voyage for the organization → 503
  * VOYAGE_UNAVAILABLE and nothing stored (until 2026-11-26 a «vector» made of
  * character codes was stored instead, and searched as if it meant something).
@@ -34,12 +34,12 @@ export const POST = withRlsAuth("contracts", "write", async (_req, auth, { param
     return NextResponse.json({ error: "Smart search is off for this organization.", code: "SEMANTIC_SEARCH_OFF", errorKey: "semanticSearchOff" }, { status: 403 })
   }
 
-  // Through the gateway: the organization's Voyage key or the platform's, under the daily limit.
+  // Through the gateway: the organization's Voyage key or the platform's, under the monthly limit.
   // Without one nothing is stored — a made-up vector would only look like an index.
   const outcome = await indexOneContract(orgId, contractId)
   if (outcome === "not_found") return NextResponse.json({ error: "Contract not found." }, { status: 404 })
   if (outcome === "unavailable") {
-    return NextResponse.json({ error: "Voyage is not available to this organization now (no key, or the daily limit is spent).", code: "VOYAGE_UNAVAILABLE", errorKey: "semanticVoyageUnavailable" }, { status: 503 })
+    return NextResponse.json({ error: "Voyage is not available to this organization now (no key, or the monthly limit is spent).", code: "VOYAGE_UNAVAILABLE", errorKey: "semanticVoyageUnavailable" }, { status: 503 })
   }
   return NextResponse.json({ success: true, contractId })
 })

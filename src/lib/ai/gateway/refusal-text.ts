@@ -1,5 +1,5 @@
 /**
- * The words for a gateway refusal — no key, or the daily budget used up.
+ * The words for a gateway refusal — no key, or the monthly budget used up.
  * Pure, so a browser component can recognise them and show them as they are.
  */
 export type AiRefusal = "not_connected" | "budget_exceeded"
@@ -11,9 +11,9 @@ const TEXT: Record<AiRefusal, Record<"ru" | "az" | "en", string>> = {
     en: "AI is not connected for your organization. An administrator can enter your own key in Settings → AI & spend.",
   },
   budget_exceeded: {
-    ru: "Дневной лимит расходов на ИИ исчерпан. Администратор может поднять его в настройках.",
-    az: "Süni intellekt üçün gündəlik xərc limiti bitib. Administrator onu ayarlarda artıra bilər.",
-    en: "The daily AI spend limit is used up. An administrator can raise it in settings.",
+    ru: "Месячный лимит расходов на ИИ исчерпан. Администратор может поднять его в «Настройки → ИИ и расходы».",
+    az: "Süni intellekt üçün aylıq xərc limiti bitib. Administrator onu «Ayarlar → Sİ və xərclər» bölməsində artıra bilər.",
+    en: "The monthly AI spend limit is used up. An administrator can raise it in Settings → AI & spend.",
   },
 }
 

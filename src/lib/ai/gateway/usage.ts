@@ -1,6 +1,6 @@
 /**
  * The journal of paid AI calls (`ai_usage`): one row per call, numbers only.
- * The organization's daily budget (`checkAiBudget`) and its spend report read
+ * The organization's monthly budget (`checkAiBudget`) and its spend report read
  * it. A failed write never fails the call that was already paid for.
  */
 import { prisma } from "@/lib/prisma"

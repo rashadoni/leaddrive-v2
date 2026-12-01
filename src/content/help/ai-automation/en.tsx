@@ -4,7 +4,7 @@
  * AI Automation — help article (English).
  *
  * Covers /settings/ai-automation: the three automation tiers
- * (Analytics / Review / Autopilot), per-scenario toggles, the daily
+ * (Analytics / Review / Autopilot), per-scenario toggles, the monthly
  * AI budget, delivery channels, per-user digest subscriptions, and the
  * shadow-action review queue.
  */
@@ -144,22 +144,33 @@ export default function AiAutomationHelpEn() {
         </HelpCallout>
       </HelpSection>
 
-      <HelpSection title="AI budget — a daily spending cap">
+      <HelpSection title="AI budget — a monthly spending cap">
         <p>
-          AI features call paid language models, so each organization runs against a{" "}
-          <strong>daily budget in USD</strong>. The budget card shows today&apos;s spend against the
-          limit with a progress bar that turns amber near the limit and red once it&apos;s reached.
+          AI features call paid language models. The budget card shows what has been spent this
+          calendar month on the LeadDrive key. If the organization set a{" "}
+          <strong>monthly limit in USD</strong>, a progress bar runs beside it: amber near the limit,
+          red once it&apos;s reached. There is no limit unless one is set.
         </p>
         <HelpStep n={1}>
           <p>
-            Set the <HelpKey>Daily limit</HelpKey> in dollars and press <HelpKey>Save</HelpKey>. The
-            default is <strong>$5/day</strong>; typical usage runs roughly $0.50–$5 per day.
+            An administrator sets the limit in <HelpKey>Settings → AI &amp; spend</HelpKey>, in the{" "}
+            <HelpKey>Monthly limit</HelpKey> block. The <HelpKey>Spend by service</HelpKey> link on
+            the budget card leads there.
           </p>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            When the day&apos;s spend reaches the limit, AI automations pause until the next day —
-            so a runaway job can never produce a surprise bill.
+            When the month&apos;s spend reaches the limit, AI features stop until the 1st of the next
+            month or until an administrator raises the limit. Administrators get a notification in
+            the bell and an e-mail at that moment.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            <HelpKey>Max AI replies / customer / 30 days</HelpKey> is how many AI replies one
+            customer gets in 30 days across all channels. A customer who has had that many is handed
+            to a person. The booking bot has a limit of its own:{" "}
+            <HelpKey>Meetings → WhatsApp</HelpKey>.
           </p>
         </HelpStep>
       </HelpSection>
@@ -209,7 +220,7 @@ export default function AiAutomationHelpEn() {
             read-only. Everything on this page is scoped to your organization: feature flags,
             budget, delivery secrets, and shadow actions all belong to your tenant alone. Autopilot
             runs as a scheduled background job and only acts on scenarios whose flag is on and while
-            you&apos;re within the daily budget.
+            you&apos;re within the monthly limit.
           </p>
         </HelpCallout>
       </HelpSection>

@@ -3,7 +3,7 @@
 /**
  * AI Automation — help article (Azerbaijani).
  * en.tsx-in güzgüsü: üç avtomatlaşdırma səviyyəsi, ssenari üzrə açarlar,
- * gündəlik AI büdcəsi, çatdırılma kanalları, xülasə abunələri və
+ * aylıq AI büdcəsi, çatdırılma kanalları, xülasə abunələri və
  * təsdiq üçün shadow-əməliyyat növbəsi.
  */
 import {
@@ -147,23 +147,31 @@ export default function AiAutomationHelpAz() {
         </HelpCallout>
       </HelpSection>
 
-      <HelpSection title="AI büdcəsi — gündəlik xərc limiti">
+      <HelpSection title="AI büdcəsi — aylıq xərc limiti">
         <p>
-          AI funksiyaları pullu dil modellərinə müraciət edir, ona görə hər təşkilatın{" "}
-          <strong>dollarla gündəlik büdcəsi</strong> var. Büdcə kartı bugünkü xərci limitə nisbətən
-          göstərir: irəliləyiş zolağı limitə yaxınlaşanda sarıya, limit dolanda isə qırmızıya çevrilir.
+          AI funksiyaları pullu dil modellərinə müraciət edir. Büdcə kartı bu təqvim ayında LeadDrive
+          açarında nə qədər xərcləndiyini göstərir. Təşkilat{" "}
+          <strong>dollarla aylıq limit</strong> qoyubsa, yanında irəliləyiş zolağı görünür: limitə
+          yaxınlaşanda sarıya, limit dolanda qırmızıya çevrilir. Standart olaraq limit yoxdur.
         </p>
         <HelpStep n={1}>
           <p>
-            <HelpKey>Gündəlik limit</HelpKey>-i dollarla təyin edin və <HelpKey>Saxla</HelpKey>{" "}
-            düyməsini basın. Standart <strong>gündə $5</strong>-dır; adi istifadə təxminən gündə
-            $0.50–$5 olur.
+            Limiti administrator <HelpKey>Parametrlər → AI və xərclər</HelpKey> bölməsində,{" "}
+            <HelpKey>Aylıq limit</HelpKey> blokunda qoyur. Büdcə kartındakı{" "}
+            <HelpKey>Xidmətlər üzrə xərclər</HelpKey> keçidi oraya aparır.
           </p>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Günün xərci limitə çatanda AI avtomatlaşdırmaları növbəti günə qədər dayanır — beləliklə,
-            «idarədən çıxan» proses heç vaxt gözlənilməz hesab yaratmır.
+            Ayın xərci limitə çatanda AI funksiyaları növbəti ayın 1-nə qədər və ya administrator
+            limiti artırana qədər dayanır. Administratorlar həmin an zəngdə bildiriş və e-poçt alır.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            <HelpKey>Müştəriyə 30 gündə maks. AI cavabı</HelpKey> — bir müştərinin bütün kanallarda
+            30 gündə aldığı AI cavablarının sayı. Bu qədər cavab almış müştəri əməkdaşa ötürülür.
+            Yazılış botunun öz ayrıca limiti var: <HelpKey>Görüşlər → WhatsApp ilə yazılış</HelpKey>.
           </p>
         </HelpStep>
       </HelpSection>
@@ -216,7 +224,7 @@ export default function AiAutomationHelpAz() {
             yalnız oxuma rejimində görür. Səhifədəki hər şey təşkilatınızla məhdudlaşır: funksiya
             bayraqları, büdcə, çatdırılma sirləri və shadow-əməliyyatlar yalnız sizin tenant-ınıza
             aiddir. Avtopilot cədvəl üzrə fon prosesi kimi işləyir və yalnız bayrağı açıq olan
-            ssenariləri, özü də siz gündəlik büdcə daxilində olduğunuz müddətcə icra edir.
+            ssenariləri, özü də siz aylıq limit daxilində olduğunuz müddətcə icra edir.
           </p>
         </HelpCallout>
       </HelpSection>
