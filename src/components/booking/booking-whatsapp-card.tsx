@@ -6,7 +6,7 @@
  * the number that answers. What the agent does is
  * src/lib/booking/whatsapp-agent.ts; this only turns it on.
  */
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
 import { MessageCircle } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
@@ -45,7 +45,8 @@ export function BookingWhatsAppCard({ services, hosts }: { services: RuleService
     return () => { alive = false }
   }, [])
 
-  async function save(next: WhatsAppBookingSetting) {
+  /** Resolves to whether the setting was stored: the box that asked says so beside itself. */
+  async function save(next: WhatsAppBookingSetting): Promise<boolean> {
     setSaving(true)
     setError("")
     try {
@@ -57,8 +58,10 @@ export function BookingWhatsAppCard({ services, hosts }: { services: RuleService
       const body = await response.json().catch(() => null)
       if (!response.ok || !body?.success) throw new Error(body?.code ?? "SAVE_FAILED")
       setSetting(body.data.setting)
+      return true
     } catch {
       setError(t("waBookingSaveError"))
+      return false
     } finally {
       setSaving(false)
     }
@@ -156,7 +159,7 @@ export function BookingWhatsAppCard({ services, hosts }: { services: RuleService
         {setting.mode === "book" ? <BookingReplyLimit
           limit={setting.replyLimit}
           disabled={saving}
-          onChange={(replyLimit) => void save({ ...setting, replyLimit })}
+          onSave={(replyLimit) => save({ ...setting, replyLimit })}
         /> : null}
         {setting.mode === "book" ? <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3 text-sm">
           <span className="text-muted-foreground">{t("waFlowTitle")}</span>
@@ -326,52 +329,83 @@ function BookingReminderHours({ setting, disabled, onChange }: {
  * is said under the box, because a limit nobody is told about is the bug this
  * replaced.
  */
-function BookingReplyLimit({ limit, disabled, onChange }: {
+function BookingReplyLimit({ limit, disabled, onSave }: {
   limit: number | null
   disabled: boolean
-  onChange: (limit: number | null) => void
+  onSave: (limit: number | null) => Promise<boolean>
 }) {
   const t = useTranslations("booking")
-  // Committed when the box is left, like the reminder hours: saving on every
-  // keystroke would store «2» on the way to «20».
+  // Saved by the button, by Enter, or when the box is left — never on a keystroke, which
+  // would store «2» on the way to «20». The button is there because a box that saves only
+  // when you click away from it, and says nothing when it has, is a guess: on 2026-12-01 the
+  // owner set a limit for a trial, reported it done, and nothing had reached the server.
   const [draft, setDraft] = useState(text(limit))
+  const [result, setResult] = useState<"saved" | "failed" | null>(null)
+  // The click on the button arrives after the box has already been left: one decision, one request.
+  const sending = useRef(false)
   useEffect(() => { setDraft(text(limit)) }, [limit])
+
+  /** What the box says: a limit, «no limit» for an empty box, or nothing a limit can be. */
+  function typed(): { limit: number | null } | null {
+    if (!draft.trim()) return { limit: null }
+    const number = Math.round(Number(draft))
+    if (!Number.isFinite(number) || number < REPLY_LIMIT_MIN) return null
+    return { limit: Math.min(number, REPLY_LIMIT_MAX) }
+  }
+  const answer = typed()
+  const changed = answer !== null && answer.limit !== limit
+
+  async function commit() {
+    if (sending.current) return
+    // Nonsense in the box, or the number already stored, changes nothing: the box shows what is stored.
+    if (!answer || answer.limit === limit) {
+      setDraft(text(limit))
+      return
+    }
+    sending.current = true
+    setResult(null)
+    try {
+      setResult(await onSave(answer.limit) ? "saved" : "failed")
+    } finally {
+      sending.current = false
+    }
+  }
 
   return (
     <div className="mt-3 border-t pt-3 text-sm" data-testid="booking-reply-limit">
-      <label className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{t("waReplyLimitTitle", { days: REPLY_LIMIT_DAYS })}</span>
-        <input
-          type="number"
-          inputMode="numeric"
-          min={REPLY_LIMIT_MIN}
-          max={REPLY_LIMIT_MAX}
-          placeholder={t("waReplyLimitNone")}
-          className="h-9 w-32 rounded-md border border-input bg-background px-2 text-sm disabled:opacity-50"
-          value={draft}
-          disabled={disabled}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={() => {
-            // An empty box is the answer «no limit», not a mistake.
-            if (!draft.trim()) {
-              if (limit !== null) onChange(null)
-              return
-            }
-            const typed = Math.round(Number(draft))
-            // Nonsense in the box changes nothing: the stored limit stays and the box shows it again.
-            if (!Number.isFinite(typed) || typed < REPLY_LIMIT_MIN) {
-              setDraft(text(limit))
-              return
-            }
-            const next = Math.min(typed, REPLY_LIMIT_MAX)
-            if (next !== limit) onChange(next)
-            else setDraft(text(limit))
-          }}
-        />
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex flex-wrap items-center gap-2">
+          <span className="font-medium">{t("waReplyLimitTitle", { days: REPLY_LIMIT_DAYS })}</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={REPLY_LIMIT_MIN}
+            max={REPLY_LIMIT_MAX}
+            placeholder={t("waReplyLimitNone")}
+            className="h-9 w-32 rounded-md border border-input bg-background px-2 text-sm disabled:opacity-50"
+            value={draft}
+            disabled={disabled}
+            onChange={(event) => { setResult(null); setDraft(event.target.value) }}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return
+              event.preventDefault()
+              void commit()
+            }}
+            onBlur={() => void commit()}
+          />
+        </label>
+        <button
+          type="button"
+          className="min-h-9 rounded-lg border px-3 text-sm font-medium disabled:opacity-50"
+          disabled={disabled || !changed}
+          onClick={() => void commit()}
+        >{t("waReplyLimitSave")}</button>
+        {result === "saved" ? <span role="status" className="font-medium text-emerald-700 dark:text-emerald-300">{t("waReplyLimitSaved")}</span> : null}
+        {result === "failed" ? <span role="alert" className="text-destructive">{t("waBookingSaveError")}</span> : null}
         <span className={limit === null ? "text-muted-foreground" : "font-medium"}>
           {limit === null ? t("waReplyLimitOff") : t("waReplyLimitOn", { limit })}
         </span>
-      </label>
+      </div>
       <p className="mt-1 text-xs text-muted-foreground">{t("waReplyLimitHint")}</p>
     </div>
   )

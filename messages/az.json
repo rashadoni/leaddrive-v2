@@ -33017,6 +33017,8 @@
     "waReplyLimitOff": "Limit yoxdur: bot həmişə cavab verir.",
     "waReplyLimitOn": "Bir müştəriyə {limit} cavabdan çox deyil.",
     "waReplyLimitHint": "Yalnız yazılış botunun cavabları sayılır. Müştəri limitə çatanda bot ona cavab verməyi dayandırır, «Görüşlər»də işləyən hər kəsə isə e-poçt və bildiriş gəlir: özünüz cavab verin və ya limiti artırın. Artıq təklif olunmuş vaxta toxunuş həmişə yazılışla bitir. Boş xana — limitsiz.",
+    "waReplyLimitSave": "Saxla",
+    "waReplyLimitSaved": "Yadda saxlanıldı",
     "waBookingSaveError": "Yadda saxlamaq olmadı. Yenidən cəhd edin.",
     "waFlowTitle": "WhatsApp-ın öz forması",
     "waFlowCheck": "Yoxla",
