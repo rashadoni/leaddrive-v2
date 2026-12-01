@@ -189,7 +189,15 @@ jobs:
     # two minutes from its end. 2026-10-18/19: 25 runs, median 24.6 min,
     # slowest 28.6 against the former 30 — every new database gate ate the
     # rest, so the cap follows static-checks to 45.
-    timeout-minutes: 45
+    # 2026-12-01: static-checks was split in two on 2026-11-27 and each half
+    # got 60, while this job still does the work of both under 45 and takes
+    # 42 with a warm Prisma client cache. A push that changes schema.prisma
+    # misses that cache (9–13 min to generate here), and the cache is saved
+    # only by a job that succeeds — so runs 46688439472 and 46692350877 were
+    # cancelled at 45:13 and 45:17 with the unit suite still running, the
+    # next push missed the cache again, and no merge reached production
+    # until the cap moved. It follows static-checks again, to 60.
+    timeout-minutes: 60
     services:
       event-platform-postgres:
         # The official `postgres:16`, from Google's mirror of Docker Hub — the
