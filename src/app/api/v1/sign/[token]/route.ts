@@ -22,12 +22,18 @@
  *
  * NEVER return: tokenHash, other signers' data, org data, signaturePayload
  * from other signers.
+ *
+ * The confirmation code (owner 2026-12-01, «Подпись с кодом в WhatsApp»): a
+ * signer whose envelope was sent with a number signs only with the six digits
+ * sent to that number by POST …/sign/[token]/code. The check, the count of
+ * wrong tries and the signature are one transaction on the locked signer row;
+ * the database itself refuses `signed` without a confirmed code.
  */
-import { createHash, timingSafeEqual } from "crypto"
+import { createHash } from "crypto"
 import { NextRequest, NextResponse } from "next/server"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
-import { verifyToken } from "@/lib/esign/token-issuer"
+import { verifyAndLoad } from "@/lib/esign/signing-session"
 import { canEnvelopeTransition, deriveEnvelopeStatus } from "@/lib/esign/state-machine"
 import { validateSignaturePayload } from "@/lib/esign/signature-validator"
 import { buildAuditEvent } from "@/lib/esign/audit-event-builder"
@@ -38,270 +44,9 @@ import { getContractSignatureEligibilityError } from "@/lib/clm/signature-eligib
 import { completeRenewalSource } from "@/lib/clm/contract-renewal"
 import { upsertRenewalAlerts } from "@/lib/contract-lifecycle/upsert-renewal-alerts"
 import type { EnvelopeStatus, SignerStatus } from "@/lib/esign/types"
-
-// ─── Token verify + DB constant-time check ───────────────────────────────────
-
-/**
- * Verify the raw token AND constant-time compare against the stored tokenHash.
- * Returns the signer + envelope + contract rows on success; 401/403/410
- * NextResponse on any failure.
- *
- * Expiry: returns 410 (Gone — the link expired, not 401/403 which imply wrong
- * creds). Tampered/malformed/missing token → 401 (generic, no info leak).
- * tokenHash mismatch → 401.
- */
-async function verifyAndLoad(rawToken: string): Promise<
-  | {
-      ok: true
-      signer: {
-        id: string
-        organizationId: string
-        envelopeId: string
-        fullName: string
-        email: string
-        order: number
-        role: string
-        status: string
-        tokenHash: string | null
-        viewedAt: Date | null
-        signedAt: Date | null
-        declinedAt: Date | null
-        declineReason: string | null
-        signatureMethod: string | null
-        createdAt: Date
-        updatedAt: Date
-      }
-      envelope: {
-        id: string
-        organizationId: string
-        contractId: string
-        subject: string
-        message: string | null
-        status: string
-        expiresAt: Date | null
-        sentAt: Date | null
-        completedAt: Date | null
-        createdAt: Date
-        updatedAt: Date
-        signers: Array<{ id: string; role: string; status: string }>
-        // Bound version fields (FIX C)
-        contractVersionId: string | null
-        boundContentHash: string | null
-      }
-      contract: {
-        id: string
-        organizationId: string
-        title: string
-        contractNumber: string
-        renderedBody: string | null
-        status: string
-        createdBy: string | null
-      }
-      /** The body the signer should see — from the bound version, or live contract (legacy). */
-      signingBody: string
-      /** The price protocol / acceptance act a document envelope signs; null for the contract's own. */
-      document: { id: string; kind: string; number: number } | null
-    }
-  | NextResponse
-> {
-  const esignSecret = process.env.ESIGN_SECRET
-  if (!esignSecret) {
-    // Misconfigured environment — don't leak any info
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-
-  // Step 1: HMAC signature + expiry check (pure, no DB)
-  const verification = verifyToken({ token: rawToken, secret: esignSecret })
-  if (!verification.ok) {
-    if (verification.reason === "expired") {
-      return NextResponse.json({ error: "This signing link has expired" }, { status: 410 })
-    }
-    // malformed / bad_signature / invalid_payload → generic 401
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-
-  const { claims, tokenHash: sigPortion } = verification
-
-  // Step 2: Load signer + envelope + contract from DB
-  // The claims.eid + claims.sid are untrusted values from the token payload,
-  // but HMAC has already verified they were issued by us.
-  let signer: Awaited<ReturnType<typeof prisma.esignSigner.findFirst>>
-  let envelope: (Awaited<ReturnType<typeof prisma.esignEnvelope.findFirst>> & {
-    signers?: Array<{ id: string; role: string; status: string }>
-    contract?: { id: string; organizationId: string; title: string; contractNumber: string; renderedBody: string | null; status: string; createdBy: string | null } | null
-    contractVersionId?: string | null
-    boundContentHash?: string | null
-    documentId?: string | null
-    document?: { id: string; kind: string; number: number; status: string; signedBody: string | null; contentHash: string | null } | null
-  }) | null
-
-  try {
-    signer = await prisma.esignSigner.findFirst({
-      where: { id: claims.sid, envelopeId: claims.eid },
-    })
-
-    if (!signer) {
-      // Signer not found — return 401 (generic, no info leak about which)
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-
-    // Step 3: Constant-time compare tokenHash
-    // The stored tokenHash is the HMAC sig portion.
-    if (!signer.tokenHash) {
-      // Token never issued / envelope not sent yet
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-    const storedBuf = Buffer.from(signer.tokenHash, "utf8")
-    const claimedBuf = Buffer.from(sigPortion, "utf8")
-    if (storedBuf.length !== claimedBuf.length || !timingSafeEqual(storedBuf, claimedBuf)) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-
-    // Step 4: Load envelope with all signers + contract + bound-version fields
-    envelope = await prisma.esignEnvelope.findFirst({
-      where: { id: claims.eid },
-      include: {
-        signers: {
-          select: { id: true, role: true, status: true },
-        },
-        contract: {
-          select: {
-            id: true,
-            organizationId: true,
-            title: true,
-            contractNumber: true,
-            renderedBody: true,
-            status: true,
-            createdBy: true,
-          },
-        },
-        // A price protocol or acceptance act this envelope signs (contract-documents.ts).
-        document: {
-          select: { id: true, kind: true, number: true, status: true, signedBody: true, contentHash: true },
-        },
-      },
-    }) as typeof envelope
-
-    if (!envelope || !envelope.contract) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-  } catch {
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
-  }
-
-  // FIX C (Codex residual): resolve the body the signer should see.
-  //
-  // BOUND envelope (contractVersionId IS set):
-  //   The pinned ContractVersion MUST load and its contentHash MUST match
-  //   boundContentHash. If either check fails → FAIL CLOSED (500). We NEVER
-  //   fall back to the live Contract.renderedBody for a bound envelope — that
-  //   would re-open the integrity hole that /amend-after-send is designed to
-  //   prevent (signer could see/sign a body different from the pinned snapshot).
-  //
-  // UNBOUND envelope (contractVersionId IS NULL):
-  //   Legacy / pre-bound-version envelopes. Fall back to Contract.renderedBody
-  //   (existing behaviour, preserved for backward-compat).
-  let signingBody: string
-
-  if (envelope.documentId) {
-    // ── DOCUMENT path: the document's text frozen at send, strict fail-closed ──
-    // Never the contract's body: a document envelope signs only the document.
-    // The frozen text must be there, hash to its stored contentHash, and that
-    // hash must be the one the envelope was bound to at send.
-    const doc = envelope.document
-    const frozen = doc?.signedBody ?? null
-    if (
-      !doc ||
-      frozen === null ||
-      !doc.contentHash ||
-      !envelope.boundContentHash ||
-      doc.contentHash !== envelope.boundContentHash ||
-      createHash("sha256").update(frozen).digest("hex") !== doc.contentHash
-    ) {
-      console.error(`[sign] Document envelope ${envelope.id} has no intact frozen text — failing closed`)
-      return NextResponse.json({ error: "Internal server error" }, { status: 500 })
-    }
-    signingBody = frozen
-  } else if (envelope.contractVersionId) {
-    // ── BOUND path: strict fail-closed ──────────────────────────────────────
-    let boundVersion: { renderedBody: string | null; contentHash: string } | null = null
-    try {
-      boundVersion = await prisma.contractVersion.findUnique({
-        where: { id: envelope.contractVersionId },
-        select: { renderedBody: true, contentHash: true },
-      })
-    } catch (err) {
-      // DB error while loading bound version — fail closed
-      console.error(
-        `[sign GET] DB error loading bound version ${envelope.contractVersionId} for envelope ${envelope.id}:`,
-        err
-      )
-      return NextResponse.json({ error: "Internal server error" }, { status: 500 })
-    }
-
-    if (!boundVersion) {
-      // Bound version referenced by envelope is missing — fail closed.
-      // A bound envelope must only ever display/sign its pinned snapshot.
-      console.error(
-        `[sign GET] Bound version ${envelope.contractVersionId} not found for envelope ${envelope.id} — failing closed`
-      )
-      return NextResponse.json({ error: "Internal server error" }, { status: 500 })
-    }
-
-    // Integrity cross-check: boundContentHash must match (versions are immutable).
-    if (
-      envelope.boundContentHash &&
-      boundVersion.contentHash !== envelope.boundContentHash
-    ) {
-      // Should be impossible — versions are immutable. Fail safe.
-      console.error(
-        `[sign GET] Bound version contentHash mismatch for envelope ${envelope.id}: ` +
-        `stored=${envelope.boundContentHash} actual=${boundVersion.contentHash}`
-      )
-      return NextResponse.json({ error: "Internal server error" }, { status: 500 })
-    }
-
-    signingBody = boundVersion.renderedBody ?? ""
-  } else {
-    // ── UNBOUND path: legacy fallback to live renderedBody ───────────────────
-    signingBody = (envelope as any).contract?.renderedBody ?? ""
-  }
-
-  return {
-    ok: true,
-    signer: signer!,
-    envelope: {
-      id: envelope.id,
-      organizationId: envelope.organizationId,
-      contractId: envelope.contractId,
-      subject: envelope.subject,
-      message: envelope.message,
-      status: envelope.status,
-      expiresAt: envelope.expiresAt,
-      sentAt: envelope.sentAt,
-      completedAt: envelope.completedAt,
-      createdAt: envelope.createdAt,
-      updatedAt: envelope.updatedAt,
-      signers: (envelope as any).signers as Array<{ id: string; role: string; status: string }>,
-      contractVersionId: (envelope as any).contractVersionId ?? null,
-      boundContentHash: (envelope as any).boundContentHash ?? null,
-    },
-    document:
-      envelope.documentId && envelope.document
-        ? { id: envelope.document.id, kind: envelope.document.kind, number: envelope.document.number }
-        : null,
-    contract: (envelope as any).contract as {
-      id: string
-      organizationId: string
-      title: string
-      contractNumber: string
-      renderedBody: string | null
-      status: string
-      createdBy: string | null
-    },
-    signingBody,
-  }
-}
+import { maskSignerPhone } from "@/lib/esign/signer-contact"
+import { checkSigningCode, readSigningCode, signingCodeHash, type CodeCheck, type CodeState } from "@/lib/esign/signing-code"
+import { issueCopyToken, sendSignedCopies } from "@/lib/esign/signed-copy"
 
 class SignConflictError extends Error {
   constructor(message: string) {
@@ -455,6 +200,9 @@ export async function GET(
         email: signer.email,
         status: signer.status === "sent" || signer.status === "pending" ? "viewed" : signer.status,
       },
+      // The signature is confirmed by a code sent to this number; masked — the
+      // page shows it to whoever holds the link.
+      code: { required: signer.codeRequired, phoneMasked: signer.codeRequired ? maskSignerPhone(signer.phone) : null },
       envelope: {
         subject: envelope.subject,
         message: envelope.message,
@@ -552,7 +300,7 @@ export async function POST(
     return NextResponse.json({ error: "Request body must be an object" }, { status: 400 })
   }
 
-  const { method, payload } = body as Record<string, unknown>
+  const { method, payload, code: typedCode } = body as Record<string, unknown>
 
   if (typeof method !== "string") {
     return NextResponse.json({ error: "method is required" }, { status: 400 })
@@ -561,6 +309,19 @@ export async function POST(
   const sigValidation = validateSignaturePayload({ method: method as "drawn" | "typed" | "uploaded", payload })
   if (!sigValidation.ok) {
     return NextResponse.json({ error: sigValidation.errors.join("; ") }, { status: 400 })
+  }
+
+  // A signer with a number signs only with the code sent to it. The typed
+  // digits are hashed here; whether they are the live code is decided inside
+  // the transaction, on the locked row.
+  let typedCodeHash: string | null = null
+  if (signer.codeRequired) {
+    const digits = readSigningCode(typedCode)
+    const secret = process.env.ESIGN_SECRET
+    if (!digits || !secret) {
+      return NextResponse.json({ error: "A confirmation code is required", code: "CODE_REQUIRED" }, { status: 428 })
+    }
+    typedCodeHash = signingCodeHash(secret, signer.id, digits)
   }
 
   const now = new Date()
@@ -577,7 +338,7 @@ export async function POST(
     actorId: signer.id,
     ipAddress: ip,
     userAgent: ua,
-    metadata: { method, email: signer.email },
+    metadata: { method, email: signer.email, confirmedBy: signer.codeRequired ? "whatsapp_code" : "link" },
     at: now,
   })
   if (!signerAuditBuild.ok) {
@@ -605,6 +366,55 @@ export async function POST(
   for (let attempt = 0; attempt <= 3; attempt++) {
     try {
       const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        // ── The confirmation code, on the locked row ─────────────────────────
+        let confirmedPhone: string | null = null
+        if (typedCodeHash) {
+          // Locked for the check: two submissions cannot both spend one try,
+          // and a code cannot be replaced between the check and the signature.
+          const locked = await tx.$queryRaw<Array<CodeState & { phone: string | null; tokenHash: string | null }>>`
+            SELECT "codeHash", "codeExpiresAt", "codeSentAt", "codeAttempts", "codeSendCount", "codeWindowStartedAt", "phone", "tokenHash"
+            FROM "esign_signers" WHERE id = ${signer.id} FOR UPDATE
+          `
+          const row = locked[0]
+          if (!row || row.tokenHash !== signer.tokenHash) return { conflict: true } as const
+          const check = checkSigningCode(row, typedCodeHash, now)
+          if (!check.ok) {
+            if (check.reason === "wrong") {
+              await tx.esignSigner.updateMany({ where: { id: signer.id }, data: { codeAttempts: { increment: 1 } } })
+              const failed = buildAuditEvent({
+                organizationId: signer.organizationId,
+                envelopeId: signer.envelopeId,
+                signerId: signer.id,
+                eventType: "signer_code_failed",
+                actorType: "signer",
+                actorId: signer.id,
+                ipAddress: ip,
+                userAgent: ua,
+                metadata: { attemptsLeft: check.attemptsLeft },
+                at: now,
+              })
+              if (failed.ok) await tx.esignAuditEvent.create({ data: failed.record as never })
+            }
+            // Commits the spent try and signs nothing.
+            return { conflict: false, completed: false, code: check } as const
+          }
+          confirmedPhone = row.phone
+          const verified = buildAuditEvent({
+            organizationId: signer.organizationId,
+            envelopeId: signer.envelopeId,
+            signerId: signer.id,
+            eventType: "signer_code_verified",
+            actorType: "signer",
+            actorId: signer.id,
+            ipAddress: ip,
+            userAgent: ua,
+            metadata: { channel: "whatsapp", phone: maskSignerPhone(row.phone) },
+            at: now,
+          })
+          if (!verified.ok) throw new Error("buildAuditEvent signer_code_verified failed: " + verified.error)
+          await tx.esignAuditEvent.create({ data: verified.record as never })
+        }
+
         // ── Re-read state inside the transaction (FIX 5: fresh on each retry)
         const freshSigner = await tx.esignSigner.findFirst({
           where: { id: signer.id },
@@ -639,6 +449,10 @@ export async function POST(
             signedUserAgent: ua,
             // FIX 2: Clear tokenHash on terminal transition → link is single-use
             tokenHash: null,
+            // The code is spent with the signature it confirmed.
+            ...(typedCodeHash
+              ? { codeVerifiedAt: now, codeChannel: "whatsapp", codePhone: confirmedPhone, codeHash: null, codeExpiresAt: null }
+              : {}),
           },
         })
 
@@ -850,6 +664,18 @@ export async function POST(
       if (result.conflict) {
         return NextResponse.json({ error: "Already processed" }, { status: 409 })
       }
+      if ("code" in result && result.code) {
+        const refused = result.code as Exclude<CodeCheck, { ok: true }>
+        const codes = { wrong: "CODE_WRONG", expired: "CODE_EXPIRED", locked: "CODE_LOCKED", none: "CODE_NONE" } as const
+        return NextResponse.json(
+          {
+            error: "The confirmation code is not valid",
+            code: codes[refused.reason],
+            ...(refused.reason === "wrong" ? { attemptsLeft: refused.attemptsLeft } : {}),
+          },
+          { status: 422 },
+        )
+      }
 
       envelopeCompleted = result.completed
       break // success — exit retry loop
@@ -925,6 +751,19 @@ export async function POST(
     })()
   }
 
+  // Everybody on a completed envelope gets the final PDF. After the response
+  // is decided: a copy that does not go never undoes a signature.
+  if (envelopeCompleted) {
+    void sendSignedCopies(contract.organizationId, envelope.id).catch((error: unknown) => {
+      console.error("[sign POST] signed copies not sent:", error instanceof Error ? error.name : typeof error)
+    })
+  }
+
+  // «Download my copy»: the signing token died with the signature, so the page
+  // gets a token that only reads.
+  const copySecret = process.env.ESIGN_SECRET
+  const copyToken = copySecret ? issueCopyToken(copySecret, { eid: envelope.id, sid: signer.id }, now) : null
+
   return NextResponse.json({
     success: true,
     data: {
@@ -935,6 +774,9 @@ export async function POST(
         signedAt: now,
       },
       envelopeCompleted,
+      copyToken,
+      // Where the final copy will come once everybody has signed.
+      finalCopy: { whatsapp: Boolean(signer.phone), email: Boolean(signer.email) },
     },
   })
   })

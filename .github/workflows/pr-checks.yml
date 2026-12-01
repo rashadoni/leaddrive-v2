@@ -670,6 +670,19 @@ jobs:
           CONTRACT_PAPER_SIGNATURE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           CONTRACT_PAPER_SIGNATURE_DB_GATE: required
 
+      - name: Contract signing code database gate
+        # «Подпись с кодом в WhatsApp»: a signer given a mobile number signs
+        # only with the code sent to it — refused by the route and by the
+        # database's own CHECK without one; a wrong code costs a try, five
+        # spend it; whoever signed reads their copy with a token that cannot
+        # sign; reminders and a corrected number stay inside the signer's
+        # organization — the real routes on a real Postgres under the tenant
+        # policy and the migration's constraints, Meta read back from `fetch`.
+        run: npx vitest run src/__tests__/contract-signing-code-postgres.test.ts
+        env:
+          CONTRACT_SIGNING_CODE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_SIGNING_CODE_DB_GATE: required
+
       - name: Contract closing database gate
         # Termination (at once or from a later day, withdrawable until then,
         # moved by the scheduled pass on that day), cancellation of a contract

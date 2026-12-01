@@ -75,22 +75,77 @@ async function render(status: "draft" | "in_signing" | "signed", over: { unsaved
 }
 
 describe("sending a document for signing", () => {
-  it("offers the contract's signers, sends the saved document, and shows the links", async () => {
+  it("offers the contract's signers with their numbers, sends the saved document, and shows who was sent what", async () => {
     responses[`GET ${BASE}/esign`] = { success: true, data: { envelopes: [] } }
     responses["GET /api/v1/contracts/ctr-1/esign"] = {
       success: true,
-      data: [{ id: "env-c", status: "completed", signers: [{ id: "a", fullName: "Rəşad", email: "r@x.az", role: "signer" }, { id: "b", fullName: "Mühasib", email: "acc@x.az", role: "cc" }, { id: "c", fullName: "Fərid", email: "f@kaspi.az", role: "signer" }] }],
+      data: [{ id: "env-c", status: "completed", signers: [{ id: "a", fullName: "Rəşad", email: "r@x.az", phone: "+994505550147", role: "signer" }, { id: "b", fullName: "Mühasib", email: "acc@x.az", role: "cc" }, { id: "c", fullName: "Fərid", email: "f@kaspi.az", role: "signer" }] }],
     }
-    responses[`POST ${BASE}/esign`] = { success: true, data: { signingLinks: [{ signerId: "s1", fullName: "Rəşad", email: "r@x.az", signingLink: "https://app/sign/t1" }] } }
+    responses[`POST ${BASE}/esign`] = {
+      success: true,
+      data: {
+        signingLinks: [{ signerId: "s1", fullName: "Rəşad", email: "r@x.az", phone: "+994505550147", signingLink: "https://app/sign/t1" }],
+        signers: [
+          {
+            id: "s1", fullName: "Rəşad", email: "r@x.az", phone: "+994505550147", order: 1, role: "signer", status: "sent", signedAt: null,
+            codeRequired: true, whatsapp: { status: "sent", at: "2026-12-01T10:01:00Z", error: null }, emailSentAt: "2026-12-01T10:01:00Z",
+          },
+        ],
+      },
+    }
     const onChanged = await render("draft")
     await click(q("document-send-open"))
     expect((container.querySelector("#signer-name-0") as HTMLInputElement).value).toBe("Rəşad")
+    // the number the contract was signed with comes along, written the way a person reads it
+    expect((container.querySelector("#signer-phone-0") as HTMLInputElement).value).toBe("+994 50 555 01 47")
     expect((container.querySelector("#signer-email-1") as HTMLInputElement).value).toBe("f@kaspi.az")
     expect(container.querySelector("#signer-name-2")).toBeNull() // a copy recipient of the contract does not sign the protocol
     await click(q("document-send"))
-    expect(sent.find((s) => s.method === "POST")?.body).toEqual({ signers: [{ fullName: "Rəşad", email: "r@x.az" }, { fullName: "Fərid", email: "f@kaspi.az" }], lang: "az" })
-    expect(q("document-signing-links")?.textContent).toContain("Rəşad · r@x.az")
+    expect(sent.find((s) => s.method === "POST")?.body).toEqual({
+      signers: [
+        { fullName: "Rəşad", phone: "+994 50 555 01 47", email: "r@x.az" },
+        { fullName: "Fərid", phone: null, email: "f@kaspi.az" },
+      ],
+      lang: "az",
+    })
+    // not a list of long links: who was sent what, and the link only behind «copy»
+    const sentBlock = q("document-signing-links")!
+    expect(sentBlock.textContent).toContain("Rəşad")
+    expect(sentBlock.textContent).toContain("+994 50 555 01 47 · r@x.az")
+    expect(sentBlock.textContent).toContain("esignWaSent")
+    expect(sentBlock.textContent).toContain("esignEmailSent")
+    expect(sentBlock.textContent).not.toContain("https://app/sign/t1")
     expect(onChanged).toHaveBeenCalled()
+  })
+
+  it("does not send a signer who has neither a number nor an address, and shows the server's word on a number it cannot read", async () => {
+    responses[`GET ${BASE}/esign`] = { success: true, data: { envelopes: [] } }
+    responses["GET /api/v1/contracts/ctr-1/esign"] = { success: true, data: [] }
+    const onChanged = await render("draft")
+    await click(q("document-send-open"))
+    const type = async (selector: string, value: string) => {
+      const input = container.querySelector(selector) as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value)
+        input.dispatchEvent(new Event("input", { bubbles: true }))
+      })
+    }
+    await type("#signer-name-0", "Elçin")
+    expect((q("document-send") as HTMLButtonElement).disabled).toBe(true) // a name alone reaches nobody
+    await type("#signer-phone-0", "05O 555")
+    expect((q("document-send") as HTMLButtonElement).disabled).toBe(false) // the format is the server's to judge
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) =>
+        init?.method === "POST"
+          ? ({ ok: false, status: 400, json: async () => ({ code: "SIGNER_CONTACT", problem: "bad_phone", index: 0 }) } as Response)
+          : ({ ok: true, status: 200, json: async () => ({ success: true, data: { envelopes: [] } }) } as Response),
+      ),
+    )
+    await click(q("document-send"))
+    expect(q("document-signing-error")?.textContent).toBe("esignSignerBadPhone")
+    expect(q("document-signing-links")).toBeNull()
+    expect(onChanged).not.toHaveBeenCalled()
   })
 
   it("asks to save first while there are unsaved edits", async () => {
@@ -106,6 +161,81 @@ describe("while it is out for signing, and once it is signed", () => {
   const envelope = (status: string, signerStatus: string) => ({
     id: "env-d", status, sentAt: "2026-11-25T10:00:00Z", completedAt: status === "completed" ? "2026-11-26T10:00:00Z" : null, boundContentHash: "ab".repeat(32),
     signers: [{ id: "s1", fullName: "Fərid", email: "f@kaspi.az", order: 1, role: "signer", status: signerStatus, signedAt: signerStatus === "signed" ? "2026-11-26T10:00:00Z" : null, signatureMethod: "typed", signedIpAddress: "5.191.10.4" }],
+  })
+
+  it("shows how each signer was reached, reminds one who has not signed, and says when it may be done again", async () => {
+    const waiting = {
+      ...envelope("in_progress", "viewed"),
+      signers: [
+        {
+          id: "s1", fullName: "Fərid", email: null, phone: "+994505550147", order: 1, role: "signer", status: "viewed", signedAt: null,
+          viewedAt: "2026-12-01T10:05:00Z", codeRequired: true, whatsapp: { status: "delivered", at: "2026-12-01T10:01:00Z", error: null },
+        },
+      ],
+    }
+    responses[`GET ${BASE}/esign`] = { success: true, data: { envelopes: [waiting] } }
+    responses["POST /api/v1/contracts/ctr-1/esign/env-d/signers/s1"] = { success: true, data: { signer: null, delivery: { whatsapp: "sent" } } }
+    await render("in_signing")
+    const line = q("signer-line-s1")!
+    expect(line.textContent).toContain("+994 50 555 01 47")
+    expect(line.textContent).toContain("esignWaDelivered")
+    expect(line.textContent).toContain("esignWillAskCode")
+    await click(q("signer-remind-s1"))
+    expect(sent.find((s) => s.method === "POST")?.url).toBe("/api/v1/contracts/ctr-1/esign/env-d/signers/s1")
+    expect(q("signer-line-s1")?.textContent).toContain("esignRemindedNow")
+  })
+
+  it("a corrected number is saved and the link goes to it; a signer left with nothing is not saved", async () => {
+    const waiting = {
+      ...envelope("in_progress", "sent"),
+      signers: [
+        {
+          id: "s1", fullName: "Fərid", email: null, phone: "+994505550147", order: 1, role: "signer", status: "sent", signedAt: null,
+          codeRequired: true, whatsapp: { status: "failed", at: "2026-12-01T10:01:00Z", error: "meta_131026" },
+        },
+      ],
+    }
+    responses[`GET ${BASE}/esign`] = { success: true, data: { envelopes: [waiting] } }
+    responses["PATCH /api/v1/contracts/ctr-1/esign/env-d/signers/s1"] = { success: true, data: { signer: null, delivery: { whatsapp: "sent" } } }
+    await render("in_signing")
+    expect(q("signer-line-s1")?.textContent).toContain("esignWaFailed") // the number WhatsApp refused is said so
+    await click(q("signer-fix-s1"))
+    const field = (id: string) => document.querySelector(`#${id}`) as HTMLInputElement
+    const type = async (id: string, value: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field(id), value)
+        field(id).dispatchEvent(new Event("input", { bubbles: true }))
+      })
+    }
+    expect(field("fix-signer-phone").value).toBe("+994 50 555 01 47")
+    const save = () => document.querySelector('[data-testid="signer-fix-save"]')
+    await type("fix-signer-phone", "")
+    await click(save())
+    expect(sent.some((s) => s.method === "PATCH")).toBe(false) // neither a number nor an address: nothing is sent
+    expect(document.body.textContent).toContain("esignSignerContactRequired")
+    await type("fix-signer-phone", "055 555 02 19")
+    await click(save())
+    expect(sent.find((s) => s.method === "PATCH")).toMatchObject({
+      url: "/api/v1/contracts/ctr-1/esign/env-d/signers/s1",
+      body: { phone: "055 555 02 19", email: null },
+    })
+    expect(q("signer-line-s1")?.textContent).toContain("esignFixed")
+  })
+
+  it("does not offer a second reminder until the gap has passed", async () => {
+    const reminded = {
+      ...envelope("in_progress", "sent"),
+      signers: [
+        {
+          id: "s1", fullName: "Fərid", email: "f@kaspi.az", phone: null, order: 1, role: "signer", status: "sent", signedAt: null,
+          emailSentAt: "2026-12-01T10:01:00Z", nextReminderAt: new Date(Date.now() + 60 * 60_000).toISOString(),
+        },
+      ],
+    }
+    responses[`GET ${BASE}/esign`] = { success: true, data: { envelopes: [reminded] } }
+    await render("in_signing")
+    expect((q("signer-remind-s1") as HTMLButtonElement).disabled).toBe(true)
+    expect(q("signer-line-s1")?.textContent).not.toContain("esignWillAskCode") // no number — no code
   })
 
   it("shows who has not signed yet and recalls the document", async () => {

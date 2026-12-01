@@ -148,21 +148,20 @@ export default function ContractDetailHelpAz() {
             düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            «İmza üçün göndər» pəncərəsi açılır. <strong>Mövzu</strong> sahəsi müqavilə başlığı ilə
-            əvvəlcədən doldurulur, altında istəyə bağlı <strong>Mesaj</strong> və{" "}
-            <strong>İmzalayanlar</strong> siyahısı var.
+            İmzalayanların siyahısı ilə «İmza üçün göndər» pəncərəsi açılır. Müqavilədə qarşı tərəfin kontaktı
+            göstərilibsə, onun adı, nömrəsi və e-poçtu artıq yazılıb — yoxlayın.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Hər imzalayan üçün <strong>ad</strong>, <strong>e-poçt</strong> yazın və rol seçin:{" "}
-            <HelpKey>İmzalayan</HelpKey> və ya <HelpKey>Surət</HelpKey>. Daha çox şəxs üçün{" "}
-            <HelpKey>İmzalayan əlavə et</HelpKey> ilə sətir əlavə edin (10-a qədər).
+            Hər imzalayan üçün <strong>ad</strong> və ikisindən ən azı birini yazın:{" "}
+            <strong>mobil nömrə (WhatsApp)</strong> və ya <strong>e-poçt</strong>. Daha çox şəxs üçün{" "}
+            <HelpKey>İmzalayan əlavə et</HelpKey> ilə sətir əlavə edin (10-a qədər). Öz mesajınızı istəsəniz əlavə edin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Pəncərənin altında «İmza linkləri növbəti addımda göstəriləcək — birbaşa kopyalaya
-            bilərsiniz. E-poçt çatdırılması zəmanətsizdir» qeydi durur. Ad və ya e-poçt boş qalsa,
-            qırmızı xəta mesajı göstərilir.
+            Nömrəsi olan imzalayan keçidi WhatsApp-da alır və imzanı həmin nömrəyə gələn altı rəqəmli kodla
+            təsdiqləyir. Nömrəsi olmayan imzalayan e-poçtdakı keçidlə, kodsuz imzalayır. Nömrəni ölkə kodu ilə
+            yazın: +994 50 …
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
@@ -170,22 +169,34 @@ export default function ContractDetailHelpAz() {
             Alt sağdakı <HelpKey>İmza üçün göndər</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            «İmza üçün göndərildi» bildirişi çıxır, ardınca <strong>İmza Linkləri</strong> pəncərəsi
-            açılır — hər imzalayan üçün <HelpKey>Linki kopyala</HelpKey> düyməsi ilə. Bağladıqdan sonra
-            yeni konvert <strong>Elektron İmza</strong> kartında status və imzalayan siyahısı ilə görünür.
-            Konvertləri <HelpKey>↻</HelpKey> (yenilə) düyməsi ilə təzələyə bilərsiniz.
+            <strong>İmza üçün göndərildi</strong> pəncərəsi açılır: hər imzalayana nəyin getdiyi görünür —
+            «WhatsApp: göndərildi», «Məktub: göndərildi». <HelpKey>Linki kopyala</HelpKey> düyməsi keçidi özünüz
+            çatdırmaq üçün ehtiyat yoldur.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
           <p>
+            İmzalayan imzalamayana qədər onun sətrində mesajın çatdırılıb-çatdırılmadığı və keçidi açıb-açmadığı
+            görünür. <HelpKey>Xatırlat</HelpKey> keçidi yenidən göndərir (üç saatda bir dəfədən çox olmayaraq),{" "}
+            <HelpKey>Nömrəni düzəlt</HelpKey> nömrəni və ya e-poçtu dəyişir və keçidi dərhal yeni ünvana göndərir.
+          </p>
+          <HelpCallout kind="tip" label="Vacibdir">
+            Xatırlatmadan və ya nömrə düzəlişindən sonra əvvəlki keçid işləmir. Sistem özü də xatırladır: üç
+            gündən sonra, üç dəfəyədək. WhatsApp «çatdırılmadı» yazırsa — nömrəni yoxlayın.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={5}>
+          <p>
             Hamı imzalayandan sonra konvertin altında <strong>İmza vərəqi</strong> görünür: kim, hansı üsulla,
-            nə vaxt və hansı IP ünvanından imzalayıb, həmçinin imzalanmış mətnin izi (SHA-256).{" "}
-            <HelpKey>İmzalanmış PDF</HelpKey> düyməsi imzalanmış mətni yükləyir, son səhifəsi imza vərəqidir.
+            nə vaxt və hansı IP ünvanından imzalayıb, imza kodla təsdiqlənibmi və hansı nömrəyə, həmçinin
+            imzalanmış mətnin izi (SHA-256). <HelpKey>İmzalanmış PDF</HelpKey> düyməsi imzalanmış mətni yükləyir,
+            son səhifəsi imza vərəqidir.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Hər imzalayanın yanında <strong>Sadə imza</strong> nişanı durur: bu, çəkilmiş və ya yazılmış
-            elektron imzadır. Qanunla əl imzasına bərabər olan yalnız gücləndirilmiş elektron imzadır —
-            ASAN İmza və ya SİMA. PDF imzalanmış versiyanın mətnini göstərir, sonradan edilən düzəlişləri yox.
+            Hər imzalayan öz nüsxəsini imza səhifəsində dərhal yükləyə bilər, hamı imzalayanda isə yekun PDF ona
+            WhatsApp-da və e-poçtda gəlir. Hər imzalayanın yanında <strong>Sadə imza</strong> nişanı durur: kod
+            sübutu gücləndirir, amma qanunla əl imzasına bərabər olan yalnız gücləndirilmiş elektron imzadır —
+            ASAN İmza və ya SİMA.
           </HelpCallout>
         </HelpStep>
       </HelpSection>

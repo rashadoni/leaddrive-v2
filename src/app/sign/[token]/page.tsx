@@ -25,8 +25,25 @@ import { useTranslations } from "next-intl"
 
 interface SignerData {
   fullName: string
-  email: string
+  email: string | null
   status: string
+}
+
+/**
+ * The code that confirms the signature (owner 2026-12-01, «Подпись с кодом в
+ * WhatsApp»): required when the sender put a mobile number on the envelope.
+ */
+interface CodeData {
+  required: boolean
+  phoneMasked: string | null
+}
+
+/** What the page knows once the signature is taken. */
+interface SignedData {
+  copyToken: string | null
+  completed: boolean
+  withCode: boolean
+  finalCopy: { whatsapp: boolean; email: boolean }
 }
 
 interface EnvelopeData {
@@ -45,11 +62,20 @@ interface ContractData {
 type PortalState =
   | { phase: "loading" }
   | { phase: "error"; code: number; message: string }
-  | { phase: "ready"; signer: SignerData; envelope: EnvelopeData; contract: ContractData; canSignNow: boolean }
-  | { phase: "signed" }
+  | { phase: "ready"; signer: SignerData; envelope: EnvelopeData; contract: ContractData; canSignNow: boolean; code: CodeData }
+  | { phase: "signed"; signed: SignedData }
   | { phase: "declined" }
 
 type SignMode = "typed" | "drawn"
+
+/** The browser's zone, for the times on the signature sheet of the downloaded copy. */
+function browserZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+  } catch {
+    return "UTC"
+  }
+}
 
 // ─── Canvas signature component ───────────────────────────────────────────────
 
@@ -227,6 +253,19 @@ export default function SignPortalPage() {
   const [decliningOpen, setDecliningOpen] = useState(false)
   const [declining, setDeclining] = useState(false)
   const [signError, setSignError] = useState<string | null>(null)
+  // The confirmation code: asked for by «sign», typed here, sent with the signature.
+  const [codeStep, setCodeStep] = useState<"idle" | "sending" | "entry">("idle")
+  const [code, setCode] = useState("")
+  const [codePhone, setCodePhone] = useState<string | null>(null)
+  const [resendAt, setResendAt] = useState(0)
+  const [clock, setClock] = useState(() => Date.now())
+
+  // The countdown to «send again» ticks only while it is on screen.
+  useEffect(() => {
+    if (codeStep !== "entry" || resendAt <= Date.now()) return
+    const timer = setInterval(() => setClock(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [codeStep, resendAt, clock])
 
   // Load on mount
   useEffect(() => {
@@ -240,8 +279,15 @@ export default function SignPortalPage() {
           setState({ phase: "error", code: res.status, message: json.error ?? "Error" })
           return
         }
-        const { signer, envelope, contract, canSignNow } = json.data
-        setState({ phase: "ready", signer, envelope, contract, canSignNow: canSignNow !== false })
+        const { signer, envelope, contract, canSignNow, code: codeData } = json.data
+        setState({
+          phase: "ready",
+          signer,
+          envelope,
+          contract,
+          canSignNow: canSignNow !== false,
+          code: { required: codeData?.required === true, phoneMasked: codeData?.phoneMasked ?? null },
+        })
         setTypedName(signer.fullName ?? "")
       })
       .catch(() => {
@@ -257,27 +303,67 @@ export default function SignPortalPage() {
     []
   )
 
-  const handleSign = async () => {
-    if (signing) return
-    setSignError(null)
-
-    let method: string
-    let payload: Record<string, unknown>
-
+  /** The signature as it will be submitted, or null with the reason shown. */
+  const signaturePayload = (): { method: string; payload: Record<string, unknown> } | null => {
     if (signMode === "typed") {
       if (!typedName.trim()) {
-        setSignError("Please type your full name to sign.")
+        setSignError(t("errNameRequired"))
+        return null
+      }
+      return { method: "typed", payload: { typedName: typedName.trim(), font: "dancing-script" } }
+    }
+    if (!drawnPath) {
+      setSignError(t("errDrawRequired"))
+      return null
+    }
+    return { method: "drawn", payload: { svgPath: drawnPath, widthPx: drawnSize.width, heightPx: drawnSize.height } }
+  }
+
+  /** Asks for a code to the signer's number, and opens the field to type it into. */
+  const requestCode = async () => {
+    setSignError(null)
+    setCodeStep((step) => (step === "entry" ? "entry" : "sending"))
+    try {
+      const res = await fetch(`/api/v1/sign/${encodeURIComponent(rawToken)}/code`, { method: "POST" })
+      const json = await res.json().catch(() => null)
+      if (res.ok && json?.success) {
+        setCodePhone(json.data.phoneMasked ?? null)
+        setCode("")
+        setResendAt(Date.now() + (json.data.resendAfterSeconds ?? 60) * 1000)
+        setClock(Date.now())
+        setCodeStep("entry")
         return
       }
-      method = "typed"
-      payload = { typedName: typedName.trim(), font: "dancing-script" }
-    } else {
-      if (!drawnPath) {
-        setSignError("Please draw your signature.")
+      // A code went out a moment ago (a second tap, a reloaded page): it is still good.
+      if (json?.code === "CODE_TOO_SOON") {
+        setResendAt(Date.now() + (json.retryAfterSeconds ?? 60) * 1000)
+        setClock(Date.now())
+        setCodeStep("entry")
         return
       }
-      method = "drawn"
-      payload = { svgPath: drawnPath, widthPx: drawnSize.width, heightPx: drawnSize.height }
+      setSignError(json?.code === "CODE_TOO_MANY" ? t("codeTooMany") : json?.code === "CODE_NOT_SENT" ? t("codeNotSent") : (json?.error ?? t("errSign")))
+      setCodeStep((step) => (step === "sending" ? "idle" : step))
+    } catch {
+      setSignError(t("errNetwork"))
+      setCodeStep((step) => (step === "sending" ? "idle" : step))
+    }
+  }
+
+  const handleSign = async () => {
+    if (signing || codeStep === "sending" || state.phase !== "ready") return
+    setSignError(null)
+    const signature = signaturePayload()
+    if (!signature) return
+
+    const needsCode = state.code.required
+    if (needsCode && codeStep !== "entry") {
+      await requestCode()
+      return
+    }
+    const digits = code.replace(/\D/g, "")
+    if (needsCode && digits.length !== 6) {
+      setSignError(t("codeNeedsDigits"))
+      return
     }
 
     setSigning(true)
@@ -285,16 +371,32 @@ export default function SignPortalPage() {
       const res = await fetch(`/api/v1/sign/${encodeURIComponent(rawToken)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ method, payload }),
+        body: JSON.stringify(needsCode ? { ...signature, code: digits } : signature),
       })
       const json = await res.json()
       if (!res.ok) {
-        setSignError(json.error ?? "Failed to sign. Please try again.")
+        const refusal: Record<string, string> = {
+          CODE_WRONG: t("codeWrong", { left: json.attemptsLeft ?? 0 }),
+          CODE_EXPIRED: t("codeExpired"),
+          CODE_LOCKED: t("codeLocked"),
+          CODE_NONE: t("codeExpired"),
+          CODE_REQUIRED: t("codeNeedsDigits"),
+        }
+        setSignError(refusal[json.code as string] ?? json.error ?? t("errSign"))
+        if (json.code === "CODE_WRONG") setCode("")
         return
       }
-      setState({ phase: "signed" })
+      setState({
+        phase: "signed",
+        signed: {
+          copyToken: json.data?.copyToken ?? null,
+          completed: json.data?.envelopeCompleted === true,
+          withCode: needsCode,
+          finalCopy: { whatsapp: json.data?.finalCopy?.whatsapp === true, email: json.data?.finalCopy?.email === true },
+        },
+      })
     } catch {
-      setSignError("Network error. Please try again.")
+      setSignError(t("errNetwork"))
     } finally {
       setSigning(false)
     }
@@ -312,12 +414,12 @@ export default function SignPortalPage() {
       const json = await res.json()
       if (!res.ok) {
         setDecliningOpen(false)
-        setSignError(json.error ?? "Failed to decline. Please try again.")
+        setSignError(json.error ?? t("errSign"))
         return
       }
       setState({ phase: "declined" })
     } catch {
-      setSignError("Network error. Please try again.")
+      setSignError(t("errNetwork"))
     } finally {
       setDeclining(false)
       setDecliningOpen(false)
@@ -371,7 +473,32 @@ export default function SignPortalPage() {
             </svg>
           </div>
           <h2 className="text-xl font-semibold text-zinc-900">{t("successTitle")}</h2>
-          <p className="text-zinc-600 text-sm">{t("successMessage")}</p>
+          <p className="text-zinc-600 text-sm" data-testid="sign-success-note">
+            {state.signed.withCode ? t("successWithCode") : t("successMessage")}
+          </p>
+          {/* The signer's own copy: the text they signed, with the signature sheet as it stands. */}
+          {state.signed.copyToken && (
+            <a
+              href={`/api/v1/sign/copy/${encodeURIComponent(state.signed.copyToken)}?${new URLSearchParams({ tz: browserZone() }).toString()}`}
+              className="block w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 rounded-lg text-sm transition-colors"
+              data-testid="sign-download-copy"
+            >
+              {t("downloadCopy")}
+            </a>
+          )}
+          {(state.signed.finalCopy.whatsapp || state.signed.finalCopy.email) && (
+            <p className="text-zinc-500 text-sm" data-testid="sign-final-copy-note">
+              {t(
+                state.signed.completed
+                  ? "finalCopySent"
+                  : state.signed.finalCopy.whatsapp && state.signed.finalCopy.email
+                    ? "finalCopyBoth"
+                    : state.signed.finalCopy.whatsapp
+                      ? "finalCopyWhatsapp"
+                      : "finalCopyEmail",
+              )}
+            </p>
+          )}
         </div>
       </div>
     )
@@ -524,15 +651,46 @@ export default function SignPortalPage() {
             </p>
           )}
 
+          {/* The confirmation code: sent to the signer's own number when they press «sign» */}
+          {codeStep === "entry" && (
+            <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-3" data-testid="sign-code">
+              <p className="font-semibold text-zinc-900 text-sm">{t("codeTitle")}</p>
+              <p className="text-sm text-zinc-600">{t("codeSentTo", { phone: codePhone ?? state.code.phoneMasked ?? "" })}</p>
+              <label htmlFor="sign-code-input" className="block text-xs font-medium text-zinc-600">
+                {t("codeLabel")}
+              </label>
+              <input
+                id="sign-code-input"
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                placeholder="••••••"
+                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-center text-2xl font-semibold tracking-[0.4em] text-zinc-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+              {resendAt > clock ? (
+                <p className="text-xs text-zinc-500" data-testid="sign-code-wait">
+                  {t("codeResendIn", { seconds: Math.max(1, Math.ceil((resendAt - clock) / 1000)) })}
+                </p>
+              ) : (
+                <button type="button" onClick={requestCode} className="text-sm font-medium text-indigo-700 underline" data-testid="sign-code-resend">
+                  {t("codeResend")}
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Actions */}
-          <div className="flex gap-3 pt-2">
+          <div className="flex flex-wrap gap-3 pt-2">
             <button
               type="button"
               onClick={handleSign}
-              disabled={signing}
+              disabled={signing || codeStep === "sending"}
               className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 rounded-lg text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              data-testid="sign-submit"
             >
-              {signing ? t("signingInProgress") : t("signButton")}
+              {signing ? t("signingInProgress") : codeStep === "sending" ? t("codeSending") : codeStep === "entry" ? t("codeConfirm") : t("signButton")}
             </button>
             <button
               type="button"

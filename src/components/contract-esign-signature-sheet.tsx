@@ -13,13 +13,17 @@ import { useTranslations } from "next-intl"
 import { Download } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Hint, HintValue } from "@/components/hint"
+import { maskSignerPhone } from "@/lib/esign/signer-contact"
 
 export interface SheetSigner {
   id: string
   fullName: string
-  email: string
+  email: string | null
+  phone?: string | null
   role: string
   signedAt: string | null
+  /** The code that confirmed the signature; absent when it was taken by the link alone. */
+  code?: { verifiedAt: string; channel: string; phoneMasked: string } | null
   /** drawn | typed | uploaded */
   signatureMethod?: string | null
   signedIpAddress?: string | null
@@ -71,10 +75,21 @@ export function EsignSignatureSheet({
                 </span>
               </Hint>
             </div>
-            <div className="text-muted-foreground break-words">{signer.email}</div>
+            <div className="text-muted-foreground break-words">
+              {[signer.email, maskSignerPhone(signer.phone)].filter(Boolean).join(" · ")}
+            </div>
             {signer.signedAt ? (
               <>
                 <div>{methodLabel(signer.signatureMethod)}</div>
+                <div data-testid={`sheet-confirmation-${signer.id}`}>
+                  {signer.code ? (
+                    <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-medium text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">
+                      {t("esignSheetByCode", { phone: signer.code.phoneMasked })}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">{t("esignSheetNoCode")}</span>
+                  )}
+                </div>
                 <div>
                   {t("esignSignedAt")}: {new Date(signer.signedAt).toLocaleString()}
                 </div>

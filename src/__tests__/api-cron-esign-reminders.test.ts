@@ -175,8 +175,12 @@ describe("POST /api/cron/esign-reminders — reminder logic", () => {
     expect(json.data.remindersSent).toBe(1)
     expect(json.data.errors).toBe(0)
 
-    // FIX 7: tokenHash update now uses conditional updateMany
-    expect(mockSignerUpdateMany).toHaveBeenCalledOnce()
+    // FIX 7: tokenHash update now uses conditional updateMany. A second
+    // write follows it since 2026-12-01: how the reminder went is kept on the
+    // signer (here — the e-mail), for the contract card to show.
+    expect(mockSignerUpdateMany).toHaveBeenCalledTimes(2)
+    expect(mockSignerUpdateMany.mock.calls[1][0].data.emailSentAt).toBeInstanceOf(Date)
+    expect(mockSignerUpdateMany.mock.calls[1][0].data.tokenHash).toBeUndefined()
     const updateCall = mockSignerUpdateMany.mock.calls[0][0]
     expect(updateCall.data.tokenHash).toBeDefined()
     // New tokenHash must differ from the old one
@@ -317,8 +321,9 @@ describe("POST /api/cron/esign-reminders — reminder logic", () => {
 
     await POST(makeReq(CRON_SECRET))
 
-    // FIX 7: updateMany (conditional write) replaces the old unconditional update
-    expect(mockSignerUpdateMany).toHaveBeenCalledOnce()
+    // FIX 7: updateMany (conditional write) replaces the old unconditional update.
+    // The first call rotates the token; the second only records the delivery.
+    expect(mockSignerUpdateMany).toHaveBeenCalledTimes(2)
     const updateData = mockSignerUpdateMany.mock.calls[0][0].data
     expect(updateData.tokenHash).toBeDefined()
     expect(updateData.tokenHash).not.toBe("original-hash-abc123")
