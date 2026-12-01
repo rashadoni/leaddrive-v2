@@ -81,7 +81,7 @@ beforeEach(() => {
     ...where,
     OR: [{ assignedTo: "visible-user" }],
   }))
-  vi.mocked(checkAiBudget).mockResolvedValue({ allowed: true, spent: 0, limit: 5, remaining: 5 })
+  vi.mocked(checkAiBudget).mockResolvedValue({ allowed: true, spent: 0, limit: 5, remaining: 5, resetsAt: "2027-01-01T00:00:00.000Z" })
 })
 
 describe("org-wide predictive analytics access", () => {
