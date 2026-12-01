@@ -205,6 +205,12 @@ pgDescribe("board teams on a real Postgres", () => {
     await bypass(() => prisma.user.update({ where: { id: "turkan" }, data: { isActive: false } }))
     const members = (await readTeams()).body.data.teams.find((t: { id: string }) => t.id === traditional).members
     expect(members.map((m: { userId: string }) => m.userId)).toEqual(["elvira"])
+    // «Komandadan çıxar» on a team's page names that team: moved meanwhile, the person stays where they went.
+    expect((await place({ userId: "xayala", teamId: null, fromTeamId: traditional })).status).toBe(200)
+    expect(await bypass(() => prisma.boardTeamMember.findFirst({ where: { userId: "xayala" }, select: { teamId: true } }))).toEqual({ teamId: digital })
+    expect((await place({ userId: "xayala", teamId: null, fromTeamId: digital })).status).toBe(200)
+    expect(await bypass(() => prisma.boardTeamMember.count({ where: { userId: "xayala" } }))).toBe(0)
+    expect((await place({ userId: "xayala", teamId: digital })).status).toBe(200)
     expect((await place({ userId: "xayala", teamId: null })).body.data).toEqual({ userId: "xayala", teamId: null, role: null })
     expect(await bypass(() => prisma.boardTeamMember.count({ where: { userId: "xayala" } }))).toBe(0)
 

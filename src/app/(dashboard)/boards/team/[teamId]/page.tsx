@@ -12,8 +12,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
-import { Loader2 } from "lucide-react"
+import { Check, Loader2, Pencil, X } from "lucide-react"
 import { TaskPanel } from "@/components/tasks/task-panel/task-panel"
+import { TeamMembersEditor, type TeamPerson } from "@/components/boards/team-members-editor"
 import { InlineTasksTable, type InlineTask, type InlineUser } from "@/components/tasks/inline-tasks-table"
 import { BOARD_TASKS_PAGE } from "@/lib/tasks/fetch-board-tasks"
 import { boardListOrder } from "@/lib/tasks/board-list-order"
@@ -36,7 +37,6 @@ interface TeamTask {
   _count?: { comments?: number; checklist?: number }
 }
 type View = "tasks" | "members"
-const initials = (name: string) => name.split(/\s+/u).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("")
 const OPEN_GROUP = [{ key: "open", label: "" }]
 
 export default function TeamPage() {
@@ -47,6 +47,11 @@ export default function TeamPage() {
   const locale = useLocale()
   const [team, setTeam] = useState<TeamDTO | null | undefined>(undefined) // undefined = reading, null = no such team
   const [canManage, setCanManage] = useState(false)
+  const [teams, setTeams] = useState<TeamDTO[]>([])
+  const [people, setPeople] = useState<TeamPerson[]>([])
+  // The admin renames the team here too (Nazrin, 2026-12-01); null = not renaming.
+  const [teamName, setTeamName] = useState<string | null>(null)
+  const [nameError, setNameError] = useState<"name" | "save" | null>(null)
   const [tasks, setTasks] = useState<TeamTask[]>([])
   const [loading, setLoading] = useState(true)
   const [view, setView] = useState<View>("tasks")
@@ -56,16 +61,38 @@ export default function TeamPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [sort, setSort] = useState("")
 
+  const loadTeams = useCallback(async () => {
+    const json = await fetch("/api/v1/tasks/teams", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    const list = (json?.data?.teams ?? []) as TeamDTO[]
+    setTeams(list)
+    setTeam(list.find((x) => x.id === teamId) ?? null)
+    const manage = json?.data?.canManage === true
+    setCanManage(manage)
+    // The admin's «add to the team» list: every person of the organization.
+    if (manage) {
+      const usersJson = await fetch("/api/v1/users", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      setPeople(Array.isArray(usersJson?.data) ? (usersJson.data as TeamPerson[]) : [])
+    }
+  }, [teamId])
+  useEffect(() => { void loadTeams() }, [loadTeams])
+  const saveTeamName = async () => {
+    const name = (teamName ?? "").trim()
+    if (!team || !name || name === team.name) { setTeamName(null); return }
+    setNameError(null)
+    const res = await fetch(`/api/v1/tasks/teams/${encodeURIComponent(team.id)}`, {
+      method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }),
+    }).catch(() => null)
+    if (!res?.ok) {
+      const json = await res?.json().catch(() => null)
+      setNameError(json?.code === "TEAM_NAME_TAKEN" ? "name" : "save")
+      return
+    }
+    setTeamName(null)
+    await loadTeams()
+  }
+
   useEffect(() => {
     let alive = true
-    fetch("/api/v1/tasks/teams", { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json) => {
-        if (!alive) return
-        setTeam(((json?.data?.teams ?? []) as TeamDTO[]).find((x) => x.id === teamId) ?? null)
-        setCanManage(json?.data?.canManage === true)
-      })
-      .catch(() => { if (alive) setTeam(null) })
     fetch("/api/v1/users/assignable", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => { if (alive) setUsers(((j?.data ?? []) as { id: string; name: string }[]).map((u) => ({ id: u.id, name: u.name }))) })
@@ -138,10 +165,35 @@ export default function TeamPage() {
   return (
     <div className="space-y-3 px-5 pb-8 pt-3" data-testid="team-page">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">{team.name}</h1>
+        {teamName !== null ? (
+          <span className="flex items-center gap-1.5">
+            <input
+              autoFocus
+              aria-label={t("teamName")}
+              data-testid="team-name-input"
+              value={teamName}
+              maxLength={80}
+              onChange={(e) => setTeamName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") void saveTeamName(); if (e.key === "Escape") { setTeamName(null); setNameError(null) } }}
+              className="h-9 w-72 max-w-full rounded-md border border-input bg-background px-2.5 text-lg font-semibold"
+            />
+            <button type="button" aria-label={t("save")} data-testid="team-name-save" onClick={() => void saveTeamName()} className="flex h-9 w-9 items-center justify-center rounded-md hover:bg-muted"><Check className="h-4 w-4" /></button>
+            <button type="button" aria-label={t("cancel")} onClick={() => { setTeamName(null); setNameError(null) }} className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
+          </span>
+        ) : (
+          <span className="flex items-center gap-1.5">
+            <h1 className="text-xl font-semibold tracking-tight">{team.name}</h1>
+            {canManage && (
+              <button type="button" title={t("rename")} aria-label={`${t("rename")}: ${team.name}`} data-testid="team-rename" onClick={() => setTeamName(team.name)} className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
+                <Pencil className="h-4 w-4" />
+              </button>
+            )}
+          </span>
+        )}
         <span className="text-sm text-muted-foreground">{t("peopleCount", { count: team.members.length })}</span>
         {canManage && <Link href="/boards/teams" className="ml-auto text-sm text-muted-foreground underline hover:text-foreground">{t("manage")}</Link>}
       </div>
+      {nameError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2 text-sm text-destructive">{t(nameError === "name" ? "nameTaken" : "saveFailed")}</p>}
       <div data-crm-tabs="" className="flex items-center gap-1">
         {(["tasks", "members"] as const).map((v) => (
           <button key={v} type="button" data-crm-tab="" data-state={view === v ? "active" : "inactive"} data-testid={`team-tab-${v}`} onClick={() => setView(v)} className="rounded-t px-3 py-1.5 text-sm font-medium">
@@ -179,30 +231,13 @@ export default function TeamPage() {
       )}
 
       {view === "members" && (
-        <div className="overflow-hidden rounded-xl border border-border bg-card" data-testid="team-members">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="h-11 border-b border-border text-left text-muted-foreground">
-                <th className="px-3.5 font-normal">{t("colName")}</th>
-                <th className="px-3.5 font-normal">{t("colTeamRole")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {team.members.map((member) => (
-                <tr key={member.userId} className="h-[49px] border-b border-border last:border-0">
-                  <td className="px-3.5">
-                    <span className="flex items-center gap-2.5">
-                      <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-muted text-[11px] text-muted-foreground" aria-hidden="true">{initials(member.name)}</span>
-                      {member.name}
-                    </span>
-                  </td>
-                  <td className="border-l border-border px-3.5">{member.role === "leader" ? t("roleLeader") : t("roleMember")}</td>
-                </tr>
-              ))}
-              {team.members.length === 0 && <tr><td colSpan={2} className="px-3.5 py-8 text-center text-muted-foreground">{t("noMembers")}</td></tr>}
-            </tbody>
-          </table>
-        </div>
+        <TeamMembersEditor
+          team={team}
+          teams={teams}
+          people={people}
+          canManage={canManage}
+          onChanged={async () => { await loadTeams(); void loadTasks(true) }}
+        />
       )}
 
       {openTaskId && (
