@@ -48,10 +48,10 @@ describe("«Деньги по договору»", () => {
       inv("paid", 40_000, 40_000), inv("partially_paid", 25_000, 20_000),
       inv("overdue", 15_000), inv("draft", 10_000), inv("cancelled", 99_000),
     ], now))
-    expect(q("money-value")?.textContent).toBe("moneyValue120 000,00 AZN")
-    expect(q("money-invoiced")?.textContent).toBe('moneyInvoiced80 000,00 AZNmoneyInvoicedCount{"count":3} · moneyDrafts{"amount":"10 000,00 AZN"}')
-    expect(q("money-paid")?.textContent).toBe("moneyPaid60 000,00 AZN")
-    expect(q("money-debt")?.textContent).toBe('moneyDebt20 000,00 AZNmoneyOverdue{"amount":"15 000,00 AZN"}')
+    expect(q("money-value")?.textContent).toBe("moneyValue120\u00a0000,00\u00a0AZN")
+    expect(q("money-invoiced")?.textContent).toBe('moneyInvoiced80\u00a0000,00\u00a0AZNmoneyInvoicedCount{"count":3} · moneyDrafts{"amount":"10 000,00 AZN"}')
+    expect(q("money-paid")?.textContent).toBe("moneyPaid60\u00a0000,00\u00a0AZN")
+    expect(q("money-debt")?.textContent).toBe('moneyDebt20\u00a0000,00\u00a0AZNmoneyOverdue{"amount":"15 000,00 AZN"}')
     expect(q("money-remaining")?.textContent).toBe('moneyRemaining{"amount":"30 000,00 AZN"}')
     expect(q("money-over")).toBeNull()
     expect(await readHint(q("money-invoiced"))).toBe("moneyInvoicedHint")

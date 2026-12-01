@@ -620,6 +620,77 @@ async function main() {
     return { months: c.autoRenewMonths, noticeDays: c.autoRenewNoticeDays }
   })
 
+  // «Договоры на телефоне» (2026-12-01): at 390 px the list is cards with the first contract on the
+  // first screen, the card opens with «what to do now», a figure is one line, protocol lines are cards.
+  await step('on a phone: contracts as cards, «what to do now» first, figures in one line, protocol lines as cards', async () => {
+    await page.setViewportSize(PHONE)
+    try {
+      // Every visible figure in these tiles is one line: a value broken in two is what the mock removed.
+      const oneLine = (selector) => page.evaluate((sel) => {
+        const broken = []
+        for (const tile of document.querySelectorAll(sel)) {
+          for (const value of tile.querySelectorAll('div.tabular-nums')) {
+            if (getComputedStyle(value).display === 'none' || !value.getBoundingClientRect().height) continue
+            const line = parseFloat(getComputedStyle(value).lineHeight) || 20
+            if (value.getBoundingClientRect().height > line * 1.45) broken.push(`${tile.getAttribute('data-testid')}: «${value.textContent}»`)
+          }
+        }
+        return broken
+      }, selector)
+
+      await page.goto('/contracts', { timeout: 180000 })
+      const card = page.getByTestId('contract-phone-card').first()
+      await card.waitFor({ timeout: 180000 })
+      await settle(page)
+      const box = await card.boundingBox()
+      assert.ok(box && box.y + box.height <= PHONE.height, `the first contract is not on the first screen: ${JSON.stringify(box)}`)
+      assert.ok(await page.getByTestId('contracts-phone-toolbar').isVisible(), 'no search and status line on a phone')
+      assert.equal(await page.locator('table').first().isVisible(), false, 'the table is still drawn on a phone')
+      assert.ok((await card.innerText()).includes(say('contracts.autoRenew.listAuto')), 'the card does not say the contract renews by itself')
+      await page.screenshot({ path: `${OUT}/29-phone-list-first-screen.png` })
+
+      await card.click()
+      await page.waitForURL((url) => url.pathname === `/contracts/${state.contractId}`, { timeout: 180000 })
+      await page.getByTestId('contract-next-step').waitFor({ timeout: 180000 })
+      await settle(page)
+      const next = await page.getByTestId('contract-next-step').boundingBox()
+      const tiles = await page.getByTestId('contract-simple-tiles').boundingBox()
+      assert.ok(next && tiles && next.y < tiles.y, '«what to do now» is not above the figures on a phone')
+      assert.ok(next.y < PHONE.height, '«what to do now» is not on the first screen')
+      assert.ok(await page.getByTestId('contract-track-phone').isVisible(), 'no phone track')
+      // The debt is the document chain's to report: wait for it rather than shoot a «…».
+      await page.waitForFunction(() => /\d/.test(document.querySelector('[data-testid=tile-debt]')?.textContent ?? ''), null, { timeout: 120000 })
+      assert.deepEqual(await oneLine('[data-testid=contract-simple-tiles] [data-testid^=tile-]'), [], 'a figure of the card breaks in two')
+      await page.screenshot({ path: `${OUT}/30-phone-card-first-screen.png` })
+
+      // The money of the contract: its section is open on a contract in force.
+      await page.getByTestId('contract-money').scrollIntoViewIfNeeded()
+      assert.deepEqual(await oneLine('[data-testid=contract-money] [data-testid^=money-]'), [], 'a money figure breaks in two')
+      await page.getByTestId('contract-documents-chain').screenshot({ path: `${OUT}/31-phone-money-and-chain.png` })
+
+      await page.goto(`/contracts/${state.contractId}/documents/${state.protocolId}`, { timeout: 180000 })
+      await page.getByTestId('document-lines').waitFor({ timeout: 180000 })
+      await settle(page)
+      const lines = await page.evaluate(() => {
+        const row = document.querySelector('[data-testid=document-lines] tbody tr')
+        const name = row?.querySelector('input')
+        return {
+          sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          table: document.querySelector('[data-testid=document-lines]').scrollWidth - document.querySelector('[data-testid=document-lines]').clientWidth,
+          rowDisplay: row ? getComputedStyle(row).display : null,
+          nameWidth: name ? Math.round(name.getBoundingClientRect().width) : 0,
+        }
+      })
+      assert.equal(lines.rowDisplay, 'grid', `a protocol line is not a card on a phone: ${JSON.stringify(lines)}`)
+      assert.ok(lines.sideways <= 0 && lines.table <= 1, `the protocol lines are wider than the phone: ${JSON.stringify(lines)}`)
+      assert.ok(lines.nameWidth >= 200, `the line's name field is narrow: ${lines.nameWidth}px`)
+      await page.getByTestId('document-lines').screenshot({ path: `${OUT}/32-phone-protocol-lines.png` })
+      return lines
+    } finally {
+      await page.setViewportSize(DESKTOP)
+    }
+  })
+
   await browser.close()
   report()
   process.exit(failed ? 1 : 0)

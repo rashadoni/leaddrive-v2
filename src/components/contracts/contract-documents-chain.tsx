@@ -157,8 +157,12 @@ export function ContractDocumentsChain({
   const actsDone = invoices ? invoices.filter((i) => i.act && i.act.status !== "cancelled").length : 0
   const contractSigned = Boolean(data.contract.signedAt)
   const needs = !latestProtocol ? 2 : invoices && invoices.length === 0 ? 3 : invoices && actsDone < invoices.length ? 4 : 0
+  // A link of the chain: a card of its own from `sm` up; on a phone one row — number, name and
+  // state, the button on the right — so the four links and the money fit one screen (mock «Договоры на телефоне»).
+  // (On a phone the button goes under the name, in the same column: beside it a 300 px row left
+  // «Hesab-fakturalar» 60 px and broke it mid-word — CI screenshot 31, 2026-12-01.)
   const linkClass = (n: number, done: boolean) =>
-    `flex min-w-0 flex-col gap-1.5 rounded-lg border p-3 ${needs === n ? "border-primary bg-primary/5" : done ? "border-emerald-300 dark:border-emerald-800" : ""}`
+    `grid min-w-0 grid-cols-[1.25rem_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5 rounded-lg border px-3 py-2 [&>:nth-child(3)]:col-start-2 [&>:nth-child(3)]:justify-self-start sm:flex sm:flex-col sm:items-stretch sm:p-3 ${needs === n ? "border-primary bg-primary/5" : done ? "border-emerald-300 dark:border-emerald-800" : ""}`
 
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4" data-testid="contract-documents-chain">
@@ -170,24 +174,28 @@ export function ContractDocumentsChain({
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <div className={linkClass(1, contractSigned)} data-testid="chain-contract">
           <span className="text-[11px] font-bold text-muted-foreground">1</span>
-          <b className="text-sm">{t("linkContract")}</b>
-          <span className={`w-fit rounded-full px-2 py-0.5 text-[11px] ${contractSigned ? statusClass("signed") : statusClass("draft")}`}>
-            {contractSigned ? t("status_signed") : t("contractNotSigned")}
-          </span>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <b className="text-sm">{t("linkContract")}</b>
+            <span className={`w-fit rounded-full px-2 py-0.5 text-[11px] ${contractSigned ? statusClass("signed") : statusClass("draft")}`}>
+              {contractSigned ? t("status_signed") : t("contractNotSigned")}
+            </span>
+          </div>
         </div>
 
         <div className={linkClass(2, latestProtocol?.status === "signed")} data-testid="chain-protocol">
           <span className="text-[11px] font-bold text-muted-foreground">2</span>
-          <b className="text-sm">{t("linkProtocol")}</b>
-          {latestProtocol ? (
-            <Link href={`/contracts/${contractId}/documents/${latestProtocol.id}`} className="w-fit">
-              <span className={`rounded-full px-2 py-0.5 text-[11px] ${statusClass(latestProtocol.status)}`}>
-                {t("annex", { n: latestProtocol.number })} · {statusLabel(latestProtocol.status)}
-              </span>
-            </Link>
-          ) : (
-            <span className="w-fit rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">{t("none")}</span>
-          )}
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <b className="text-sm">{t("linkProtocol")}</b>
+            {latestProtocol ? (
+              <Link href={`/contracts/${contractId}/documents/${latestProtocol.id}`} className="w-fit">
+                <span className={`rounded-full px-2 py-0.5 text-[11px] ${statusClass(latestProtocol.status)}`}>
+                  {t("annex", { n: latestProtocol.number })} · {statusLabel(latestProtocol.status)}
+                </span>
+              </Link>
+            ) : (
+              <span className="w-fit rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">{t("none")}</span>
+            )}
+          </div>
           {canWrite && (
             <Hint text={latestProtocol ? t("newProtocolHint") : t("makeProtocolHint")} wrap>
               <Button size="sm" variant={latestProtocol ? "outline" : "default"} disabled={busy !== null} onClick={() => create("protocol", { kind: "price_protocol" })} data-testid="chain-make-protocol">
@@ -200,8 +208,10 @@ export function ContractDocumentsChain({
 
         <div className={linkClass(3, Boolean(invoices && invoices.length > 0))} data-testid="chain-invoices">
           <span className="text-[11px] font-bold text-muted-foreground">3</span>
-          <b className="text-sm">{t("linkInvoices")}</b>
-          <span className="text-xs text-muted-foreground">{invoices ? t("invoiceCount", { count: invoices.length }) : t("invoicesHidden")}</span>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <b className="text-sm">{t("linkInvoices")}</b>
+            <span className="text-xs text-muted-foreground">{invoices ? t("invoiceCount", { count: invoices.length }) : t("invoicesHidden")}</span>
+          </div>
           {canWrite && canInvoice && (
             <Hint text={data.activeProtocol ? t("makeInvoiceFromProtocolHint", { n: data.activeProtocol.number }) : t("makeInvoiceHint")} wrap>
               <Button size="sm" variant="outline" disabled={busy !== null} onClick={createInvoice} data-testid="chain-make-invoice">
@@ -214,8 +224,10 @@ export function ContractDocumentsChain({
 
         <div className={linkClass(4, Boolean(invoices && invoices.length > 0 && actsDone === invoices.length))} data-testid="chain-acts">
           <span className="text-[11px] font-bold text-muted-foreground">4</span>
-          <b className="text-sm">{t("linkActs")}</b>
-          <span className="text-xs text-muted-foreground">{invoices ? t("actCount", { done: actsDone, total: invoices.length }) : t("invoicesHidden")}</span>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <b className="text-sm">{t("linkActs")}</b>
+            <span className="text-xs text-muted-foreground">{invoices ? t("actCount", { done: actsDone, total: invoices.length }) : t("invoicesHidden")}</span>
+          </div>
         </div>
       </div>
 

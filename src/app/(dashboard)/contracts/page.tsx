@@ -16,7 +16,7 @@ import { Select } from "@/components/ui/select"
 import { InfoHint } from "@/components/info-hint"
 import { PageDescription } from "@/components/page-description"
 import { DidYouKnow } from "@/components/did-you-know"
-import { FileText, Plus, Pencil, Trash2, AlertTriangle, Clock, TrendingUp, Building2, History, X, Upload, Download, File, Loader2, Handshake, User, Receipt, CheckSquare, FileDown, Layers, Sparkles, Search, Eye, Lock } from "lucide-react"
+import { FileText, Plus, Pencil, Trash2, AlertTriangle, Clock, TrendingUp, Building2, History, X, Upload, Download, File, Loader2, Handshake, User, Receipt, CheckSquare, FileDown, Layers, Sparkles, Search, Eye, Lock, MoreHorizontal, ArrowUpDown } from "lucide-react"
 import { Hint } from "@/components/hint"
 import {
   Dialog,
@@ -36,6 +36,7 @@ import { HelpButton } from "@/components/help/help-button"
 import { SavedViewBar, type SavedView } from "@/components/saved-view-bar"
 import { PageHeader } from "@/components/page-header"
 import { Switch } from "@/components/ui/switch"
+import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useContractsSimpleView } from "@/lib/clm/use-contracts-simple-view"
 import { cardAmount } from "@/lib/clm/simple-card"
 
@@ -133,6 +134,8 @@ export default function ContractsPage() {
   const ts = useTranslations("contracts.simple")
   const { simple, canEdit: canEditView, save: saveView } = useContractsSimpleView()
   const [viewOpen, setViewOpen] = useState(false)
+  /** One search for the table and for the phone's own search box (DataTable `searchValue`). */
+  const [listSearch, setListSearch] = useState("")
   const [viewSaving, setViewSaving] = useState(false)
   /** What clients owe on all contracts' invoices; null for a person who does not see invoices, undefined until read. */
   const [clientsDebt, setClientsDebt] = useState<Array<{ currency: string; debt: number }> | null | undefined>(undefined)
@@ -789,6 +792,112 @@ export default function ContractsPage() {
     },
   ]
 
+  // The XLSX export with the list's filters — the same link on a desktop and in a phone's «More».
+  const exportHref = `/api/v1/contracts/export${(() => {
+                const p = new URLSearchParams()
+                if (selectedTagIds.length > 0) p.set("tagIds", selectedTagIds.join(","))
+                if (filterValueMin) p.set("valueMin", filterValueMin)
+                if (filterValueMax) p.set("valueMax", filterValueMax)
+                if (filterStartFrom) p.set("startFrom", filterStartFrom)
+                if (filterStartTo) p.set("startTo", filterStartTo)
+                if (filterEndFrom) p.set("endFrom", filterEndFrom)
+                if (filterEndTo) p.set("endTo", filterEndTo)
+                if (filterType) p.set("type", filterType)
+                if (filterHasDeviations) p.set("hasDeviations", "true")
+                if (activeFilter !== "all" && activeFilter !== "expiring_soon") p.set("status", activeFilter)
+                return p.toString() ? `?${p.toString()}` : ""
+              })()}`
+
+  // A phone's one line above the cards: search, the status filter and the order, instead of the
+  // rows of buttons and the sort box a desktop has (owner 2026-12-01, mock «Договоры на телефоне»).
+  const phoneStatuses = (["draft", "pending_approval", "approved", "active", "renewing", "renewed", "expired", "terminated", "rejected", "cancelled"] as const)
+    .filter((key) => statusCounts[key])
+  const phoneToolbar = (
+    <div className="flex items-center gap-1.5" data-testid="contracts-phone-toolbar">
+      <div className="relative min-w-0 flex-1">
+        <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          aria-label={ts("phoneSearch")}
+          placeholder={ts("phoneSearch")}
+          value={listSearch}
+          onChange={(e) => setListSearch(e.target.value)}
+          className="pl-8"
+          data-testid="contracts-phone-search"
+        />
+      </div>
+      {/* The shared Select draws a full-width box inside a plain div: the width is given by this wrapper. */}
+      <div className="w-[8.5rem] shrink-0">
+      <Select
+        aria-label={ts("phoneStatus")}
+        value={activeFilter}
+        onChange={(e) => setActiveFilter(e.target.value)}
+        className="truncate pr-7"
+        data-testid="contracts-phone-status"
+      >
+        <option value="all">{t("filterAll")} · {total}</option>
+        {phoneStatuses.map((key) => (
+          <option key={key} value={key}>{statusLabels[key]} · {statusCounts[key]}</option>
+        ))}
+        <option value="expiring_soon">{t("filterExpiring90d")} · {expiringSoon}</option>
+      </Select>
+      </div>
+      <div className="relative w-10 shrink-0">
+        <ArrowUpDown className="pointer-events-none absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <Select
+          aria-label={ts("phoneSort")}
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value)}
+          className="px-0 text-transparent [&>option]:text-foreground"
+          data-testid="contracts-phone-sort"
+        >
+          <option value="date_desc">{t("sortNewest")}</option>
+          <option value="date_asc">{t("sortOldest")}</option>
+          <option value="value_desc">{t("sortAmountDesc")}</option>
+          <option value="value_asc">{t("sortAmountAsc")}</option>
+          <option value="expiry">{t("sortByExpiry")}</option>
+          <option value="company">{t("sortByCompany")}</option>
+        </Select>
+      </div>
+    </div>
+  )
+
+  /** One contract as a card on a phone: what the table's columns say, read top to bottom. */
+  function phoneCard(item: Contract) {
+    const days = daysUntilExpiry(item.endDate)
+    const mark = contractRenewalMark(item)
+    const expiring = days !== null && days > 0 && days <= 90 && mark !== "auto"
+    return (
+      <Link
+        href={`/contracts/${item.id}`}
+        className="block rounded-xl border bg-card px-3 py-2.5 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        data-testid="contract-phone-card"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <span className="min-w-0 text-sm font-semibold leading-snug [overflow-wrap:anywhere]">{item.title}</span>
+          <span className={cn("shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-medium", statusColors[item.status] || "bg-muted")}>
+            {statusLabels[item.status] || item.status}
+          </span>
+        </div>
+        <div className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+          {[item.company?.name, item.contractNumber ? `№ ${item.contractNumber}` : null].filter(Boolean).join(" · ")}
+        </div>
+        <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+          <span className="text-sm font-bold tabular-nums">
+            {item.valueAmount ? `${cardAmount(Number(item.valueAmount), locale)}\u00a0${item.currency ?? ""}`.trim() : ts("amountNone")}
+          </span>
+          {item.endDate && (
+            <span className="text-xs text-muted-foreground">
+              {ts("termUntil", { date: formatDate(item.endDate, locale) })}
+              {mark === "auto" && <span className="font-semibold text-emerald-700 dark:text-emerald-400" data-testid="contract-phone-mark-auto"> · {t("autoRenew.listAuto")}</span>}
+              {mark === "stopped" && <span> · {t("autoRenew.listStopped")}</span>}
+              {expiring && <span className="font-semibold text-orange-600 dark:text-orange-400"> · {ts("termLeft", { days })}</span>}
+            </span>
+          )}
+        </div>
+      </Link>
+    )
+  }
+
   if (loading) {
     return (
       <div className="space-y-6">
@@ -805,25 +914,62 @@ export default function ContractsPage() {
     <div className="space-y-6">
       <PageHeader
         title={<>{t("title")} <TourReplayButton tourId="contracts" /></>}
-        description={<p className="text-sm text-muted-foreground">{t("subtitle")}</p>}
+        description={<p className="hidden text-sm text-muted-foreground md:block">{t("subtitle")}</p>}
         actions={
           <>
+            {/* A phone (below md): «New contract», help and «More» on one line; the rest of the buttons are in «More». */}
+            <span className="contents md:hidden">
+              <Button asChild data-testid="contracts-new-phone">
+                <Link href="/contracts/new">
+                  <Plus className="h-4 w-4 mr-1" /> {t("newContract")}
+                </Link>
+              </Button>
+              <HelpButton slug="contracts" variant="icon" />
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" data-testid="contracts-more">
+                    <MoreHorizontal className="h-4 w-4 mr-1" /> {ts("phoneMore")}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-60 p-1.5" data-testid="contracts-more-menu">
+                  <PopoverClose asChild>
+                    <a href={exportHref} download className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent">
+                      <Download className="h-4 w-4 text-muted-foreground" /> {t("exportXlsx")}
+                    </a>
+                  </PopoverClose>
+                  {!simple && (
+                    <PopoverClose asChild>
+                      <button type="button" onClick={openFromTemplate} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent">
+                        <Layers className="h-4 w-4 text-muted-foreground" /> {t("newFromTemplate")}
+                      </button>
+                    </PopoverClose>
+                  )}
+                  <PopoverClose asChild>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSemanticMode((prev) => !prev)
+                        if (semanticMode) { setSemanticResults(null); setSemanticQuery(""); setSemanticError(null) }
+                      }}
+                      className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent"
+                    >
+                      <Sparkles className="h-4 w-4 text-muted-foreground" /> {t("semanticSearchToggle")}
+                    </button>
+                  </PopoverClose>
+                  {canEditView && (
+                    <PopoverClose asChild>
+                      <button type="button" onClick={() => setViewOpen(true)} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent">
+                        <Layers className="h-4 w-4 text-muted-foreground" /> {ts("viewButton")}
+                      </button>
+                    </PopoverClose>
+                  )}
+                </PopoverContent>
+              </Popover>
+            </span>
+            <span className="hidden md:contents">
             <HelpButton slug="contracts" variant="label" />
             <a
-              href={`/api/v1/contracts/export${(() => {
-                const p = new URLSearchParams()
-                if (selectedTagIds.length > 0) p.set("tagIds", selectedTagIds.join(","))
-                if (filterValueMin) p.set("valueMin", filterValueMin)
-                if (filterValueMax) p.set("valueMax", filterValueMax)
-                if (filterStartFrom) p.set("startFrom", filterStartFrom)
-                if (filterStartTo) p.set("startTo", filterStartTo)
-                if (filterEndFrom) p.set("endFrom", filterEndFrom)
-                if (filterEndTo) p.set("endTo", filterEndTo)
-                if (filterType) p.set("type", filterType)
-                if (filterHasDeviations) p.set("hasDeviations", "true")
-                if (activeFilter !== "all" && activeFilter !== "expiring_soon") p.set("status", activeFilter)
-                return p.toString() ? `?${p.toString()}` : ""
-              })()}`}
+              href={exportHref}
               download
               className="inline-flex items-center gap-1.5 text-sm h-9 px-3 rounded-md border border-input bg-background hover:bg-accent hover:text-accent-foreground transition-colors font-medium"
               title={t("exportXlsx")}
@@ -843,17 +989,42 @@ export default function ContractsPage() {
                 <Plus className="h-4 w-4 mr-1" /> {t("newContract")}
               </Link>
             </Button>
+            </span>
           </>
         }
       />
 
-      <PageDescription text={t("pageDescription")} />
-      <DidYouKnow page="contracts" className="mb-4" />
+      {/* On a phone the contracts themselves come first: the page's explanations stay for wider screens. */}
+      <div className="hidden md:block">
+        <PageDescription text={t("pageDescription")} />
+        <DidYouKnow page="contracts" className="mb-4" />
+      </div>
 
       {/* Stats — the simple view counts what a small company asks first: in force, waiting for a signature, ending soon, owed.
           Labels wrap: two to a row on a phone they read «Qüvvəd…», «İmza gö…». */}
       {simple && (
-        <div className={cn("grid grid-cols-2 gap-3", clientsDebt ? "lg:grid-cols-4" : "lg:grid-cols-3")} data-tour-id="contracts-stats" data-testid="contracts-simple-stats">
+        <div className="grid grid-cols-2 gap-1.5 md:hidden" data-testid="contracts-phone-stats">
+          {[
+            { label: ts("listActive"), value: String(activeCount), tone: "" },
+            { label: ts("listAwaiting"), value: String(statusCounts.approved ?? 0), tone: "" },
+            { label: ts("listExpiring"), value: String(expiringSoon), tone: "" },
+            ...(clientsDebt
+              ? [{
+                  label: ts("listDebt"),
+                  value: clientsDebt.length > 0 ? clientsDebt.map((line) => `${cardAmount(line.debt, locale)}\u00a0${line.currency}`).join(" · ") : ts("listDebtNone"),
+                  tone: clientsDebt.length > 0 ? "text-destructive" : "",
+                }]
+              : []),
+          ].map((figure) => (
+            <div key={figure.label} className="min-w-0 rounded-lg border bg-card px-2.5 py-1.5">
+              <div className="text-[11px] font-medium leading-tight text-muted-foreground">{figure.label}</div>
+              <div className={cn("text-[15px] font-bold leading-snug tabular-nums [overflow-wrap:anywhere]", figure.tone)}>{figure.value}</div>
+            </div>
+          ))}
+        </div>
+      )}
+      {simple && (
+        <div className={cn("hidden grid-cols-2 gap-3 md:grid", clientsDebt ? "lg:grid-cols-4" : "lg:grid-cols-3")} data-tour-id="contracts-stats" data-testid="contracts-simple-stats">
           <ColorStatCard wrapLabel label={ts("listActive")} value={activeCount} icon={<FileText className="h-4 w-4" />} hint={ts("hintListActive")} />
           <ColorStatCard wrapLabel label={ts("listAwaiting")} value={statusCounts.approved ?? 0} icon={<Clock className="h-4 w-4" />} hint={ts("hintListAwaiting")} />
           <ColorStatCard wrapLabel label={ts("listExpiring")} value={expiringSoon} icon={<AlertTriangle className="h-4 w-4" />} hint={ts("hintListExpiring")} />
@@ -879,8 +1050,8 @@ export default function ContractsPage() {
       </div>
       )}
 
-      {/* Filter tabs */}
-      <div className="flex flex-wrap gap-2">
+      {/* Filter tabs — on a phone the same choice is a list beside the search (phoneToolbar). */}
+      <div className="hidden flex-wrap gap-2 md:flex">
         <Button variant={activeFilter === "all" ? "selected" : "outline"} size="sm" onClick={() => setActiveFilter("all")}>
           {t("filterAll")} ({total})
         </Button>
@@ -901,8 +1072,8 @@ export default function ContractsPage() {
         </Button>
       </div>
 
-      {/* Sort */}
-      <div className="flex justify-end">
+      {/* Sort — on a phone it sits beside the search (phoneToolbar). */}
+      <div className="hidden justify-end md:flex">
         <Select value={sortBy} onChange={e => setSortBy(e.target.value)} className="w-[200px]">
           <option value="date_desc">{t("sortNewest")}</option>
           <option value="date_asc">{t("sortOldest")}</option>
@@ -1126,8 +1297,8 @@ export default function ContractsPage() {
         </div>
       )}
 
-      {/* CLM Slice 6c: AI Semantic Search */}
-      <div className="flex items-center gap-2">
+      {/* CLM Slice 6c: AI Semantic Search — on a phone the toggle is in «More». */}
+      <div className="hidden items-center gap-2 md:flex">
         <button
           onClick={() => {
             setSemanticMode(prev => !prev)
@@ -1223,11 +1394,16 @@ export default function ContractsPage() {
         </div>
       )}
 
-      <DataTable columns={columns as any} data={filtered as any} searchPlaceholder={t("searchLabelExtended")} searchKey="title" onRowClick={(row: any) => router.push(`/contracts/${row.id}`)} />
+      <DataTable columns={columns as any} data={filtered as any} searchPlaceholder={t("searchLabelExtended")} searchKey="title" onRowClick={(row: any) => router.push(`/contracts/${row.id}`)}
+        searchValue={listSearch}
+        onSearchChange={setListSearch}
+        mobileToolbar={phoneToolbar}
+        mobileCardRender={(item) => phoneCard(item as unknown as Contract)}
+      />
 
       {/* «Простой вид договоров»: the organization's one switch, the administrator's to change. */}
       {canEditView && (
-        <div className="flex justify-end">
+        <div className="hidden justify-end md:flex">
           <Button variant="ghost" size="sm" onClick={() => setViewOpen(true)} data-testid="contracts-view-open">
             <Layers className="h-4 w-4 mr-1.5" /> {ts("viewButton")}
           </Button>

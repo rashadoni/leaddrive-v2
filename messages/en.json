@@ -4068,6 +4068,11 @@
       "nextAutoRenewWhy": "If it should not renew, tell the counterparty by that day.",
       "termAuto": "renews by itself for {months} months",
       "termNoAuto": "not renewing",
+      "phoneMore": "More",
+      "phoneSearch": "Search contracts",
+      "phoneStatus": "Contract status",
+      "phoneSort": "List order",
+      "debtPaidSub": "paid {paid}",
       "amountTerms": "{terms} terms of {amount}",
       "hintTermAuto": "The contract renews by itself. You can object until {date}; reminders come 30, 14 and 7 days before that day."
     }

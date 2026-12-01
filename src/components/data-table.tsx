@@ -35,6 +35,12 @@ interface DataTableProps<T> {
   compact?: boolean
   /** Optional compact card renderer used below the desktop breakpoint. */
   mobileCardRender?: (item: T, index: number) => React.ReactNode
+  /**
+   * Below `md`, drawn in place of the built-in search row — a page that puts
+   * its own search and filters in one line on a phone. Pass `searchValue` and
+   * `onSearchChange` with it, so both search boxes are one search.
+   */
+  mobileToolbar?: ReactNode
   /** Optional controlled search for pages that own a unified filter toolbar. */
   searchValue?: string
   onSearchChange?: (value: string) => void
@@ -58,6 +64,7 @@ export function DataTable<T extends Record<string, unknown>>({
   dense = false,
   compact = false,
   mobileCardRender,
+  mobileToolbar,
   searchValue,
   onSearchChange,
   hideSearch = false,
@@ -122,7 +129,8 @@ export function DataTable<T extends Record<string, unknown>>({
 
   return (
     <div className={cn("space-y-4 pb-20", compact && "space-y-3 pb-6")}>
-      {(!hideSearch || !hideResultCount) && <div className={cn("flex items-center gap-3", hideSearch && "justify-end")}>
+      {mobileToolbar && <div className="md:hidden">{mobileToolbar}</div>}
+      {(!hideSearch || !hideResultCount) && <div className={cn("flex items-center gap-3", hideSearch && "justify-end", mobileToolbar && "hidden md:flex")}>
         {!hideSearch && (
           <div className={cn("relative flex-1 max-w-sm", compact && "min-w-0")}>
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
