@@ -1180,14 +1180,17 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
   const BALANCES = { organizationId: ZEYTUN, endpoint: "https://1c.zeytun.test/hs/AvailableBalances", username: "crm", password: "catalog-pw",
     request: { GUID: "44444444-5555-4666-8777-888888888888", METRO: false, Warehouse: WAREHOUSE } }
   /** The private directory beside the line's grant, as on the host: 0700, files 0600. */
-  async function withErp(orders: Record<string, unknown> | null, run: (scopeKey: string) => Promise<void>) {
+  async function withErp(orders: Record<string, unknown> | null, run: (scopeKey: string) => Promise<void>,
+    host: { balances?: typeof BALANCES; grant?: (scopeKey: string) => Record<string, unknown> } = {}) {
     const { zeytunBalanceScopeKey } = await import("@/lib/voice-agent/pharmacy/zeytun-balance-client")
+    const balances = host.balances ?? BALANCES
     const directory = mkdtempSync(path.join(tmpdir(), "zeytun-erp-"))
-    writeFileSync(path.join(directory, "zeytun-1c-connection.json"), JSON.stringify(BALANCES), { mode: 0o600 })
+    writeFileSync(path.join(directory, "zeytun-1c-connection.json"), JSON.stringify(balances), { mode: 0o600 })
     if (orders) writeFileSync(path.join(directory, "zeytun-1c-orders.json"), JSON.stringify(orders), { mode: 0o600 })
     process.env.ZEYTUN_INBOUND_PILOT_FILE = path.join(directory, "inbound-grant.json")
+    if (host.grant) writeFileSync(process.env.ZEYTUN_INBOUND_PILOT_FILE, JSON.stringify(host.grant(zeytunBalanceScopeKey(balances))), { mode: 0o600 })
     erp.calls.length = 0
-    try { await run(zeytunBalanceScopeKey(BALANCES)) } finally {
+    try { await run(zeytunBalanceScopeKey(balances)) } finally {
       delete process.env.ZEYTUN_INBOUND_PILOT_FILE
       erp.answer = () => "no_answer"
       rmSync(directory, { recursive: true, force: true })
@@ -1345,6 +1348,42 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
         erp: { connection: "off", state: null } })
       expect(erp.calls).toHaveLength(0)
     })
+  })
+
+  // Prod, 2026-12-01 (PR #1847): the line's 1C source is an organization of its own (zeytun-api-inspection), the orders
+  // are Zeytun's. The warehouse is the line's because the grant takes Zeytun's orders from that very catalog.
+  it("sends the warehouse of the line's own 1C source when the line's grant takes the orders from it, and nothing on any other", async () => {
+    const SOURCE = "zeytun-1c-source"
+    const balances = { ...BALANCES, organizationId: SOURCE }
+    const lineGrant = (scopeKey: string) => ({ version: 1, enabled: true, purpose: "zeytun_line", id: "8b2f0c4e-0d7e-4c55-9d1e-6a1f3f0b2a11",
+      organizationId: ZEYTUN, channelConfigId: "channel-line", issuedAt: "2026-10-27T00:00:00.000Z", approvalReference: "owner-2026-10-27",
+      approvedSource: { organizationId: SOURCE, scopeKey }, orderOrganizationId: ZEYTUN })
+    await withErp(ORDERS, async scopeKey => {
+      await saveForErp(80, scopeKey, [LIST[0]])
+      const order = await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { providerCallId: callId(80) } })
+      expect((await opened(order.id)).erp.connection).toBe("on")
+      erp.answer = () => ({ status: 200, json: { code: 0 } })
+      expect((await (await patch(order.id, { action: "confirm", revision: 1 })).json()).data).toMatchObject({ status: "confirmed",
+        erp: { state: "created" } })
+      expect(erp.calls).toHaveLength(1)
+      expect(erp.calls[0].body).toMatchObject({ GUID: PHARMACY, METRO: false, Warehouse: WAREHOUSE })
+    }, { balances, grant: lineGrant })
+    // No grant; a grant that approves another catalog; one whose orders are another organization's: not the
+    // line's warehouse. The connection is broken and 1C hears nothing — never «confirmed in CRM alone».
+    const others: Array<((scopeKey: string) => Record<string, unknown>) | undefined> = [undefined,
+      scopeKey => ({ ...lineGrant(scopeKey), approvedSource: { organizationId: SOURCE, scopeKey: "0".repeat(64) } }),
+      scopeKey => ({ ...lineGrant(scopeKey), orderOrganizationId: "org-other" })]
+    for (const [index, grant] of others.entries()) {
+      await withErp(ORDERS, async scopeKey => {
+        await saveForErp(81 + index, scopeKey, [LIST[0]])
+        const order = await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { providerCallId: callId(81 + index) } })
+        expect((await opened(order.id)).erp.connection).toBe("broken")
+        const response = await patch(order.id, { action: "confirm", revision: 1 })
+        expect([response.status, (await response.json()).error]).toEqual([503, "erp_unavailable"])
+        expect(erp.calls).toHaveLength(0)
+        expect(await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { id: order.id } })).toMatchObject({ status: "pending_review", erpState: null })
+      }, { balances, grant })
+    }
   })
 
   // Owner, 2026-11-11 (разбор «гардрейлов»): «я из 92 Yasamal» с чужого номера — это слова, а не аптека заказа.
