@@ -1457,6 +1457,163 @@ pgDescribe("online booking on a real Postgres", () => {
     expect(whatsapp.buttons).toHaveLength(0)
   })
 
+  // The agent's own reply limit («Встречи → WhatsApp», lib/booking/whatsapp-reply-limit). Owner,
+  // 2026-12-01: the limit that used to stop this agent was a lifetime cap on another page, and it
+  // stopped the agent in silence — his own voice notes went unanswered and nobody was told.
+  it("WhatsApp: at its reply limit the agent leaves the client to people, and tells everyone who works in Meetings — once", async () => {
+    const suffix = randomUUID().slice(0, 8)
+    const hidden = `user-hidden-${suffix}`
+    const viewer = `user-viewer-${suffix}`
+    await bypass(() => prisma.user.createMany({ data: [
+      // Works in the CRM, but an administrator hid Meetings from them.
+      { id: hidden, organizationId: ORG, email: `hidden-${suffix}@example.test`, name: "Hidden", passwordHash: "-", role: "manager", hiddenModules: ["booking"] },
+      // A role that never works in Meetings.
+      { id: viewer, organizationId: ORG, email: `viewer-${suffix}@example.test`, name: "Viewer", passwordHash: "-", role: "viewer" },
+    ] }))
+    const botReply = (conversationId: string, daysAgo = 0, metadata: Record<string, unknown> = { aiAutoReply: true, bookingAgent: true }) =>
+      bypass(() => prisma.channelMessage.create({ data: {
+        organizationId: ORG, channelType: "whatsapp", direction: "outbound", from: "system", to: "994551234567",
+        body: "Hansı vaxt sizə uyğundur?", status: "sent", conversationId, metadata,
+        createdAt: new Date(Date.now() - daysAgo * 24 * 3600_000),
+      } }))
+    const noticesOf = (conversationId: string) => bypass(() => prisma.notification.findMany({
+      where: { entityType: "booking_reply_limit", entityId: conversationId }, orderBy: { userId: "asc" },
+    }))
+    const mailsAbout = () => mail.sent.filter((item) => /limit/i.test(item.subject) || /лимит/i.test(item.subject))
+
+    try {
+      await withWhatsAppBooking(async () => {
+        const slug = await newPage({ title: "Saç kəsimi", durationMinutes: 45, price: 25 })
+        const page = await bypass(() => prisma.bookingPage.findFirstOrThrow({ where: { slug } }))
+        const conversation = await conversationWith("994551234567", "Nigar", "Sabah saç kəsiminə yazılmaq olar?")
+        const model = decides({ action: "offer", language: "az", serviceId: page.id })
+
+        // Two replies this month. The third row is older than the window, and the fourth is the
+        // salon's own reminder, not an answer of the agent: neither is counted.
+        await botReply(conversation)
+        await botReply(conversation)
+        await botReply(conversation, 31)
+        await botReply(conversation, 0, { bookingReminder: "first" })
+        expect(await turnIn(conversation, { client: model })).toEqual({ handled: true })
+        expect(model.messages.create).toHaveBeenCalledTimes(1)
+        const offered = whatsapp.lists.at(-1)!
+        expect(await noticesOf(conversation)).toHaveLength(0)
+
+        // The third reply of the month: the limit. The agent does not think and does not answer;
+        // the message goes on to the ordinary path, as with the switch off.
+        await botReply(conversation)
+        expect(await turnIn(conversation, { client: model })).toEqual({ handled: false })
+        expect(model.messages.create).toHaveBeenCalledTimes(1)
+        expect(whatsapp.lists.at(-1)).toBe(offered)
+        expect(whatsapp.texts).toHaveLength(0)
+
+        // Everyone who works in Meetings is told, in the bell and by e-mail — the administrator
+        // and both masters; not the person Meetings is hidden from, not a role outside it, and
+        // nobody in another organization.
+        const told = await noticesOf(conversation)
+        const toldIds = told.map((row) => row.userId)
+        expect(toldIds).toEqual(expect.arrayContaining([HOST_A, HOST_B, `user-admin-${ORG}`]))
+        expect(toldIds).not.toContain(hidden)
+        expect(toldIds).not.toContain(viewer)
+        expect(new Set(toldIds).size, "one row per person").toBe(toldIds.length)
+        // Whoever else this suite left working in the organization is told too — and only them.
+        const people = await bypass(() => prisma.user.findMany({ where: { id: { in: toldIds } }, select: { organizationId: true, isActive: true, role: true, email: true } }))
+        expect(people).toHaveLength(toldIds.length)
+        for (const person of people) {
+          expect(person).toMatchObject({ organizationId: ORG, isActive: true })
+          expect(["admin", "superadmin", "manager", "sales", "support", "ticketing"]).toContain(person.role)
+        }
+        for (const row of told) {
+          expect(row.organizationId).toBe(ORG)
+          expect(row.message).toContain("Nigar")
+          expect(row.message).toContain("3")
+        }
+        await vi.waitFor(() => expect(mailsAbout().map((item) => item.to).sort()).toEqual(people.map((person) => person.email).sort()))
+        expect(mailsAbout().map((item) => item.to)).toEqual(expect.arrayContaining(["a@example.test", "admin@example.test", "b@example.test"]))
+
+        // The client writes again the same day: still left to people, and nobody is rung twice.
+        expect(await turnIn(conversation, { client: model, text: "Alo?" })).toEqual({ handled: false })
+        expect(await noticesOf(conversation)).toHaveLength(told.length)
+        await new Promise((resolve) => setTimeout(resolve, 200))
+        expect(mailsAbout()).toHaveLength(told.length)
+
+        // A tap on a time the agent offered before the limit is still booked: silence after a
+        // tap is the worst outcome, and a tap costs no model call.
+        const row = offered.rows[0]
+        expect(await turnIn(conversation, { replyId: row.id, text: row.title, client: model })).toEqual({ handled: true })
+        expect(model.messages.create).toHaveBeenCalledTimes(1)
+        const meetings = await bypass(() => prisma.booking.findMany({ where: { organizationId: ORG, bookingPageId: page.id, status: "confirmed" } }))
+        expect(meetings).toHaveLength(1)
+
+        // Another client of the same salon is not touched by this one's count.
+        const other = await conversationWith("994557654321", "Aysel", "Salam")
+        expect(await turnIn(other, { client: model, waPhone: "994557654321", senderName: "Aysel" })).toEqual({ handled: true })
+        expect(await noticesOf(other)).toHaveLength(0)
+      }, { bookingWhatsApp: { replyLimit: 3 } })
+
+      // No limit set — what every organization has until an administrator types a number: a
+      // client with sixty answers this month is answered. (Spread over the month: thirty in one
+      // day is the general flood guard's business, lib/ai/budget, not this limit's.)
+      await withWhatsAppBooking(async () => {
+        const slug = await newPage({ title: "Manikür", durationMinutes: 30 })
+        const page = await bypass(() => prisma.bookingPage.findFirstOrThrow({ where: { slug } }))
+        const conversation = await conversationWith("994551112233", "Leyla", "Manikürə yazılmaq istəyirəm")
+        await bypass(() => prisma.channelMessage.createMany({ data: Array.from({ length: 60 }, (_, index) => ({
+          organizationId: ORG, channelType: "whatsapp", direction: "outbound", from: "system", to: "994551112233",
+          body: "Hansı vaxt sizə uyğundur?", status: "sent", conversationId: conversation, metadata: { aiAutoReply: true, bookingAgent: true },
+          createdAt: new Date(Date.now() - (2 + (index % 25)) * 24 * 3600_000),
+        })) }))
+        expect(await turnIn(conversation, { client: decides({ action: "offer", language: "az", serviceId: page.id }), waPhone: "994551112233", senderName: "Leyla" }))
+          .toEqual({ handled: true })
+        expect(await noticesOf(conversation)).toHaveLength(0)
+      })
+    } finally {
+      await bypass(() => prisma.notification.deleteMany({ where: { userId: { in: [hidden, viewer] } } }))
+      await bypass(() => prisma.user.deleteMany({ where: { id: { in: [hidden, viewer] } } }))
+    }
+  })
+
+  it("WhatsApp: the reply limit is one number of the booking setting, written by an administrator and kept by a screen that does not know it", async () => {
+    const route = await import("@/app/api/v1/booking-pages/whatsapp/route")
+    const put = (body: Record<string, unknown>) => route.PUT(json("PUT", "/api/v1/booking-pages/whatsapp", { mode: "off", channelConfigId: null, ...body }), {} as never)
+    const storedLimit = async () => {
+      const res = await route.GET(json("GET", "/api/v1/booking-pages/whatsapp"), {} as never)
+      expect(res.status).toBe(200)
+      return (await res.json()).data.setting.replyLimit
+    }
+    const before = await bypass(() => prisma.organization.findUniqueOrThrow({ where: { id: ORG }, select: { settings: true } }))
+    try {
+      // Nothing set is no limit — what every organization has after the release.
+      expect(await storedLimit()).toBeNull()
+
+      expect((await put({ replyLimit: 25 })).status).toBe(200)
+      expect(await storedLimit()).toBe(25)
+      // A tab opened before the field existed saves the card without it: the limit stays.
+      expect((await put({})).status).toBe(200)
+      expect(await storedLimit()).toBe(25)
+      // The rest of settings is other screens' — the key is set in place.
+      const after = await bypass(() => prisma.organization.findUniqueOrThrow({ where: { id: ORG }, select: { settings: true } }))
+      expect((after.settings as Record<string, unknown>).timezone).toBe("Asia/Baku")
+
+      // Not a number of replies: refused, nothing changed.
+      for (const replyLimit of [0, -3, 1.5, 10_001, "20"]) expect((await put({ replyLimit })).status, String(replyLimit)).toBe(400)
+      expect(await storedLimit()).toBe(25)
+
+      // Only an administrator.
+      signIn("manager")
+      expect((await put({ replyLimit: 1 })).status).toBe(403)
+      signIn("admin")
+      expect(await storedLimit()).toBe(25)
+
+      // An emptied box removes it.
+      expect((await put({ replyLimit: null })).status).toBe(200)
+      expect(await storedLimit()).toBeNull()
+    } finally {
+      signIn("admin")
+      await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { settings: before.settings as GeneratedPrisma.InputJsonValue } }))
+    }
+  })
+
   it("WhatsApp: the client's words become a menu of held times, and one tap books exactly one of them", async () => {
     // The salon works in manats, so the service is created inside the block
     // that sets the currency — the page stamps it when it is saved.

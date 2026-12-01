@@ -12,7 +12,7 @@ import { MessageCircle } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Hint } from "@/components/hint"
 import { cn } from "@/lib/utils"
-import { DEFAULT_REMINDERS, OFFER_HOLD_MINUTES, REMINDER_MAX_HOURS, REMINDER_MIN_HOURS, type WhatsAppBookingMode, type WhatsAppBookingSetting } from "@/lib/booking/whatsapp-setting"
+import { DEFAULT_REMINDERS, OFFER_HOLD_MINUTES, REMINDER_MAX_HOURS, REMINDER_MIN_HOURS, REPLY_LIMIT_DAYS, REPLY_LIMIT_MAX, REPLY_LIMIT_MIN, type WhatsAppBookingMode, type WhatsAppBookingSetting } from "@/lib/booking/whatsapp-setting"
 import { BookingWhatsAppRules, type RuleService } from "./booking-whatsapp-rules"
 
 interface Channel {
@@ -152,6 +152,11 @@ export function BookingWhatsAppCard({ services, hosts }: { services: RuleService
           setting={setting}
           disabled={saving}
           onChange={(reminders) => void save({ ...setting, reminders })}
+        /> : null}
+        {setting.mode === "book" ? <BookingReplyLimit
+          limit={setting.replyLimit}
+          disabled={saving}
+          onChange={(replyLimit) => void save({ ...setting, replyLimit })}
         /> : null}
         {setting.mode === "book" ? <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3 text-sm">
           <span className="text-muted-foreground">{t("waFlowTitle")}</span>
@@ -306,6 +311,68 @@ function BookingReminderHours({ setting, disabled, onChange }: {
           </div>
         ))}
       </div>
+    </div>
+  )
+}
+
+/**
+ * How many times the agent may answer one client in a month — one number, and
+ * an empty box means no limit, which is what every organization starts with.
+ *
+ * On this card and not in the general AI settings: the module is sold on its
+ * own, and until 2026-12-01 the limit that stopped this agent sat on another
+ * page under a name that never mentioned bookings (owner: «в настройках будет
+ * указано, что это именно лимит раздела встреч?»). What happens at the limit
+ * is said under the box, because a limit nobody is told about is the bug this
+ * replaced.
+ */
+function BookingReplyLimit({ limit, disabled, onChange }: {
+  limit: number | null
+  disabled: boolean
+  onChange: (limit: number | null) => void
+}) {
+  const t = useTranslations("booking")
+  // Committed when the box is left, like the reminder hours: saving on every
+  // keystroke would store «2» on the way to «20».
+  const [draft, setDraft] = useState(text(limit))
+  useEffect(() => { setDraft(text(limit)) }, [limit])
+
+  return (
+    <div className="mt-3 border-t pt-3 text-sm" data-testid="booking-reply-limit">
+      <label className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{t("waReplyLimitTitle", { days: REPLY_LIMIT_DAYS })}</span>
+        <input
+          type="number"
+          inputMode="numeric"
+          min={REPLY_LIMIT_MIN}
+          max={REPLY_LIMIT_MAX}
+          placeholder={t("waReplyLimitNone")}
+          className="h-9 w-32 rounded-md border border-input bg-background px-2 text-sm disabled:opacity-50"
+          value={draft}
+          disabled={disabled}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={() => {
+            // An empty box is the answer «no limit», not a mistake.
+            if (!draft.trim()) {
+              if (limit !== null) onChange(null)
+              return
+            }
+            const typed = Math.round(Number(draft))
+            // Nonsense in the box changes nothing: the stored limit stays and the box shows it again.
+            if (!Number.isFinite(typed) || typed < REPLY_LIMIT_MIN) {
+              setDraft(text(limit))
+              return
+            }
+            const next = Math.min(typed, REPLY_LIMIT_MAX)
+            if (next !== limit) onChange(next)
+            else setDraft(text(limit))
+          }}
+        />
+        <span className={limit === null ? "text-muted-foreground" : "font-medium"}>
+          {limit === null ? t("waReplyLimitOff") : t("waReplyLimitOn", { limit })}
+        </span>
+      </label>
+      <p className="mt-1 text-xs text-muted-foreground">{t("waReplyLimitHint")}</p>
     </div>
   )
 }

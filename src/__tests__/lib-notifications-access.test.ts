@@ -39,6 +39,22 @@ describe("canNotifyEntityType", () => {
     expect(canNotifyEntityType(adminOrg, "campaign")).toBe(true)
   })
 
+  // Meetings are their own module since 2026-11-10. Until 2026-12-01 this gate still asked for
+  // Sales, so a salon that bought Meetings alone never saw a meeting in its bell.
+  it("meetings follow the Meetings module, not Sales", () => {
+    const of = (role: "admin" | "manager" | "support", modules: Record<string, boolean>) => ({ role, plan: "", modules })
+    for (const entity of ["booking", "booking_reply_limit"]) {
+      // A salon: Meetings without Sales.
+      expect(canNotifyEntityType(of("admin", { booking: true }), entity), entity).toBe(true)
+      expect(canNotifyEntityType(of("manager", { booking: true, crm: true }), entity), entity).toBe(true)
+      // Meetings switched off, Sales on: no meetings in the bell.
+      expect(canNotifyEntityType(of("admin", { booking: false, sales: true }), entity), entity).toBe(false)
+      // A record written before the split has no tick of its own and follows Sales, as the section did.
+      expect(canNotifyEntityType(of("manager", { crm: true, sales: true }), entity), entity).toBe(true)
+      expect(canNotifyEntityType(of("manager", { crm: true }), entity), entity).toBe(false)
+    }
+  })
+
   it("returns false for unknown entityType (fail-closed)", () => {
     const adminOrg = { ...supportOrgAllModules, role: "admin" as const }
     expect(canNotifyEntityType(adminOrg, "unknown_entity_type")).toBe(false)

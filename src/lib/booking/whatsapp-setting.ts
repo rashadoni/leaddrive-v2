@@ -41,6 +41,30 @@ export interface WhatsAppBookingSetting {
    * what any number falls back to.
    */
   flowId: string | null
+  /**
+   * How many times the agent may answer one client in `REPLY_LIMIT_DAYS`; null
+   * = no limit, which is what every organization has until an administrator
+   * types a number. Past it the agent leaves that client to people and tells
+   * them so (whatsapp-reply-limit.ts) — it never goes quiet unannounced.
+   */
+  replyLimit: number | null
+}
+
+/**
+ * The window the limit is counted over. A rolling month, not «for ever»: until
+ * 2026-12-01 the general AI limits carried a lifetime cap of 50 replies per
+ * conversation, and a regular client reached it in a few months and was then
+ * skipped in silence for good.
+ */
+export const REPLY_LIMIT_DAYS = 30
+export const REPLY_LIMIT_MIN = 1
+export const REPLY_LIMIT_MAX = 10_000
+
+export function readReplyLimit(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null
+  const whole = Math.round(value)
+  if (whole < REPLY_LIMIT_MIN) return null
+  return Math.min(whole, REPLY_LIMIT_MAX)
 }
 
 /**
@@ -68,6 +92,7 @@ export function readWhatsAppBookingSetting(settings: unknown): WhatsAppBookingSe
     // this screen existed: a day before, and two hours before.
     reminders: "reminders" in value ? readReminderSchedule(value.reminders) : DEFAULT_REMINDERS,
     flowId: template(value.flowId),
+    replyLimit: readReplyLimit(value.replyLimit),
   }
 }
 

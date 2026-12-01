@@ -8,6 +8,12 @@
 import { describe, expect, it } from "vitest"
 import { dayLabel, offerButtonTitle, offerRowTitle, pickOfferTimes, readDecision, PART_OF_DAY } from "@/lib/booking/whatsapp-agent"
 import { readWhatsAppBookingSetting } from "@/lib/booking/whatsapp-setting"
+import {
+  BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, BOOKING_REPLY_LIMIT_NOTIFICATION_KIND,
+  bookingReplyLimitNotificationText, bookingReplyLimitNotificationUrl,
+} from "@/lib/booking/whatsapp-reply-limit-notification"
+import { ENTITY_TO_MODULE, NOTIFICATION_KINDS } from "@/lib/notifications/taxonomy"
+import { entityTypeHiddenFromUser } from "@/lib/notifications/access"
 import type { Slot } from "@/lib/booking/availability"
 
 const TZ = "Asia/Baku"
@@ -150,5 +156,40 @@ describe("the organization's switch", () => {
     expect(readWhatsAppBookingSetting({ bookingWhatsApp: { mode: "yes" } })).toMatchObject({ mode: "off", channelConfigId: null })
     expect(readWhatsAppBookingSetting({ bookingWhatsApp: { mode: "book", channelConfigId: "" } })).toMatchObject({ mode: "book", channelConfigId: null })
     expect(readWhatsAppBookingSetting({ bookingWhatsApp: { mode: "book", channelConfigId: "wa-1" }, other: 1 })).toMatchObject({ mode: "book", channelConfigId: "wa-1" })
+  })
+
+  // Owner, 2026-12-01: the agent's own limit, set by an administrator; nothing set is no limit.
+  it("carries no reply limit unless an administrator typed one", () => {
+    expect(readWhatsAppBookingSetting(null).replyLimit).toBeNull()
+    expect(readWhatsAppBookingSetting({ bookingWhatsApp: { mode: "book" } }).replyLimit).toBeNull()
+    expect(readWhatsAppBookingSetting({ bookingWhatsApp: { mode: "book", replyLimit: 40 } }).replyLimit).toBe(40)
+    // Junk is no limit rather than a limit nobody chose; a huge number is the ceiling.
+    for (const replyLimit of [0, -5, "40", NaN, null, {}]) {
+      expect(readWhatsAppBookingSetting({ bookingWhatsApp: { mode: "book", replyLimit } }).replyLimit).toBeNull()
+    }
+    expect(readWhatsAppBookingSetting({ bookingWhatsApp: { mode: "book", replyLimit: 5_000_000 } }).replyLimit).toBe(10_000)
+  })
+})
+
+describe("what the people of Meetings are told at the reply limit", () => {
+  it("names the client, the limit and where to raise it, in the reader's language", () => {
+    const ru = bookingReplyLimitNotificationText("ru", { clientName: "Nigar", limit: 20, days: 30 })
+    expect(ru.title).toBe("Бот записи остановлен: лимит ответов клиенту")
+    expect(ru.message).toContain("Клиент Nigar получил 20 ответов бота записи в WhatsApp за 30 дней")
+    expect(ru.message).toContain("«Встречи → WhatsApp»")
+    expect(bookingReplyLimitNotificationText("az", { clientName: "Nigar", limit: 20, days: 30 }).message).toContain("«Görüşlər → WhatsApp»")
+    expect(bookingReplyLimitNotificationText("en", { clientName: "", limit: 20, days: 30 }).message).toMatch(/^— has had 20 replies/)
+    // No language on the user row is the product's default, not a crash.
+    expect(bookingReplyLimitNotificationText(null, { clientName: "Nigar", limit: 20, days: 30 })).toEqual(ru)
+  })
+
+  it("opens the conversation the client is waiting in, and belongs to the Meetings module", () => {
+    expect(bookingReplyLimitNotificationUrl("conv 1")).toBe("/inbox?conversation=conv%201")
+    expect(bookingReplyLimitNotificationUrl(null)).toBe("/inbox")
+    expect(ENTITY_TO_MODULE[BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY]).toBe("bookings")
+    expect(NOTIFICATION_KINDS.some((item) => item.kind === BOOKING_REPLY_LIMIT_NOTIFICATION_KIND && item.entityType === BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY)).toBe(true)
+    // An administrator hid Meetings from this person: they are not told.
+    expect(entityTypeHiddenFromUser(BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, ["booking"])).toBe(true)
+    expect(entityTypeHiddenFromUser(BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, ["sales"])).toBe(false)
   })
 })
