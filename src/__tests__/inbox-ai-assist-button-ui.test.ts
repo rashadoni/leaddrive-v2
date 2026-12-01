@@ -70,6 +70,8 @@ const CONVERSATIONS = [
 let container: HTMLDivElement
 let root: Root
 let posts: { url: string; body: Record<string, unknown> }[]
+/** What /ai-assist answers; a case sets its own. */
+let assistReply: Record<string, unknown>
 
 const json = (data: unknown) => new Response(JSON.stringify({ success: true, data }), { headers: { "content-type": "application/json" } })
 
@@ -78,11 +80,12 @@ beforeEach(() => {
   // The thread opens the way a link from analytics opens it.
   window.history.replaceState(null, "", "/inbox?conversation=sc-mirvari")
   posts = []
+  assistReply = { suggestion: "Salam! Dekor 150 AZN-dən başlayır." }
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
     const url = String(input)
     if (init?.method === "POST" && (url === "/api/v1/inbox" || url === "/api/v1/inbox/ai-assist")) {
       posts.push({ url, body: JSON.parse(String(init.body)) as Record<string, unknown> })
-      return url.endsWith("/ai-assist") ? json({ suggestion: "Salam! Dekor 150 AZN-dən başlayır." }) : json({ id: "sent-1" })
+      return url.endsWith("/ai-assist") ? json(assistReply) : json({ id: "sent-1" })
     }
     if (url === "/api/v1/inbox" || url.startsWith("/api/v1/inbox?")) {
       return json({ conversations: CONVERSATIONS, channels: [], stats: { totalMessages: 2, inbound: 2, outbound: 0, conversations: 2 } })
@@ -164,6 +167,24 @@ describe("inbox AI button on a comment", () => {
     await click(aiButton())
 
     expect(posts[0].body).toMatchObject({ action: "suggest", commentMode: "public" })
+  })
+
+  // Owner 2026-12-01: the suggestion had no price, and the line under it said «a price or discount
+  // that is not in the knowledge». The rule had found a promise of a time; the line now says so.
+  it("the warning under a flagged suggestion names the rule it broke and the sentence", async () => {
+    const sentence = "Bütün yazışma səhər sizə danışır."
+    assistReply = {
+      suggestion: `Salam! ${sentence}`,
+      unverifiedOffer: true,
+      unverified: { reasons: ["unconfirmed_time"], sentence },
+    }
+    await renderInbox()
+    await click(aiButton())
+
+    expect(box().value).toBe(`Salam! ${sentence}`)
+    const text = container.textContent ?? ""
+    expect(text).toContain(`Göndərməzdən əvvəl yoxlayın — AI cavabında vaxt vədi var: «${sentence}»`)
+    expect(text).not.toContain("biliklərdə olmayan qiymət")
   })
 })
 

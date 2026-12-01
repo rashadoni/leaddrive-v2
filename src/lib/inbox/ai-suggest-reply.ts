@@ -11,7 +11,9 @@
  * page learned, the KB, the price rule — on the conversation as it stands, a comment framed as a comment
  * under its post. Silent: nothing is sent, nothing joins the AI chat session, nothing is scored. The
  * operator reads it before sending, so the reviewed-by-person rules apply: no «передаю менеджеру»,
- * «___» where a fact is missing, and a price the facts do not hold is kept but flagged.
+ * «___» where a fact is missing, and a sentence the final rule would stop (a price the facts do not
+ * hold, a promise of a time, a claim that something is done) is kept but flagged — with its reason and
+ * the sentence, which the screen names (lib/inbox/ai-suggest-warning).
  *
  * Owner 2026-12-01, on a «+» under the «GECƏ» post with «Direct-ə yaz» chosen: the suggestion read
  * «…ətraflı məlumat üçün direktə «GECƏ» yazın» — a public reply inviting the person to Direct, offered
@@ -23,6 +25,7 @@
 import { prisma } from "@/lib/prisma"
 import { generateChannelAiReply } from "@/lib/social/ai-autoreply"
 import { storedInstagramComment } from "@/lib/social/instagram-comments"
+import type { UnverifiedReply } from "@/lib/inbox/ai-suggest-warning"
 
 /** Platforms whose conversations the live AI reply engine answers. Others keep the plain helper. */
 export const SUGGEST_REPLY_CHANNELS: ReadonlySet<string> = new Set([
@@ -57,7 +60,7 @@ export function commentVenueRule(mode: CommentReplyMode | null | undefined): str
 type Turn = { role: "user" | "assistant"; content: string }
 
 export type SuggestReplyOutcome =
-  | { ok: true; suggestion: string; unverifiedOffer: boolean }
+  | { ok: true; suggestion: string; unverifiedOffer: boolean; unverified: UnverifiedReply | null }
   | { ok: false; error: "not_found" | "no_customer_message" | "budget" | "prompt_attack" | "ai_failed" }
 
 /** What the model reads for one stored message: a comment says it is a comment, and under which post. */
@@ -146,7 +149,14 @@ export async function suggestConversationReply(input: {
       ...(answersComment ? { venueRule: commentVenueRule(input.commentMode) } : {}),
     },
   })
-  if (ai.reply) return { ok: true, suggestion: ai.reply.slice(0, 4000), unverifiedOffer: ai.unverifiedOffer === true }
+  if (ai.reply) {
+    return {
+      ok: true,
+      suggestion: ai.reply.slice(0, 4000),
+      unverifiedOffer: ai.unverifiedOffer === true,
+      unverified: ai.unverifiedOffer === true ? ai.unverified ?? null : null,
+    }
+  }
   if (ai.skipped === "budget" || ai.skipped === "budget_unavailable") return { ok: false, error: "budget" }
   if (ai.skipped === "prompt_attack") return { ok: false, error: "prompt_attack" }
   return { ok: false, error: "ai_failed" }

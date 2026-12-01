@@ -32,6 +32,11 @@ export type OmnichannelCommitmentGuardResult = {
   text: string
   violations: OmnichannelCommitmentViolation[]
   forceHandoff: boolean
+  /**
+   * The sentences of the reply that broke a rule, as the model wrote them. A person who reads the
+   * reply before it goes (lib/inbox/ai-suggest-warning) is told which sentence to check.
+   */
+  flagged?: string[]
 }
 
 const SAFE_FALLBACKS: Record<
@@ -452,6 +457,7 @@ export function guardOmnichannelCommitments(
   // Removing the offending sentence keeps the promise out of the customer's
   // hands, which is the whole point, without throwing away the answer.
   const kept: string[] = []
+  const flagged: string[] = []
   for (const sentence of reply.split(SENTENCE_BOUNDARY_RE)) {
     if (!sentence.trim()) continue
     let offends = false
@@ -471,7 +477,8 @@ export function guardOmnichannelCommitments(
         if (!violations.includes("unsupported_completion")) violations.push("unsupported_completion")
       }
     }
-    if (!offends) kept.push(sentence.trim())
+    if (offends) flagged.push(sentence.trim())
+    else kept.push(sentence.trim())
   }
 
   if (violations.length === 0) {
@@ -495,9 +502,9 @@ export function guardOmnichannelCommitments(
     if (violations.includes("ungrounded_offer")) {
       const witness = hasLetters(opts.customerText ?? "") ? (opts.customerText as string) : reply
       const offerLocale = detectOmnichannelReplyLocale(witness, opts.locale)
-      return { text: `${body} ${SAFE_FALLBACKS[offerLocale].ungrounded_offer}`, violations, forceHandoff: true }
+      return { text: `${body} ${SAFE_FALLBACKS[offerLocale].ungrounded_offer}`, violations, forceHandoff: true, flagged }
     }
-    return { text: body, violations, forceHandoff: true }
+    return { text: body, violations, forceHandoff: true, flagged }
   }
 
   // Nothing survived — the reply WAS the promise, so the fallback is the whole
@@ -518,6 +525,7 @@ export function guardOmnichannelCommitments(
     text: SAFE_FALLBACKS[locale][primary],
     violations,
     forceHandoff: true,
+    flagged,
   }
 }
 
@@ -533,17 +541,17 @@ export function guardOmnichannelOffers(
 ): OmnichannelCommitmentGuardResult {
   const offerFacts = offerFactsFrom(opts.facts)
   const kept: string[] = []
-  let removed = false
+  const flagged: string[] = []
   for (const sentence of reply.split(SENTENCE_BOUNDARY_RE)) {
     if (!sentence.trim()) continue
-    if (isUngroundedOffer(sentence, offerFacts)) removed = true
+    if (isUngroundedOffer(sentence, offerFacts)) flagged.push(sentence.trim())
     else kept.push(sentence.trim())
   }
-  if (!removed) return { text: reply, violations: [], forceHandoff: false }
+  if (flagged.length === 0) return { text: reply, violations: [], forceHandoff: false }
   const witness = hasLetters(opts.customerText ?? "") ? (opts.customerText as string) : reply
   const locale = detectOmnichannelReplyLocale(witness, opts.locale)
   const text = [kept.join(" ").replace(/\s+/g, " ").trim(), SAFE_FALLBACKS[locale].ungrounded_offer]
     .filter(Boolean)
     .join(" ")
-  return { text, violations: ["ungrounded_offer"], forceHandoff: true }
+  return { text, violations: ["ungrounded_offer"], forceHandoff: true, flagged }
 }

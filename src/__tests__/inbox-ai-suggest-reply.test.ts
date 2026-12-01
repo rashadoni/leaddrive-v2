@@ -238,6 +238,39 @@ describe("a suggestion for a comment is written for where the answer goes", () =
   })
 })
 
+/**
+ * Owner 2026-12-01: both suggestions on the «+» carried «a price or discount that is not in the
+ * knowledge», with no price in them. The rule that fired was a promise of a time — the very sentence
+ * the model wrote on prod is used here — and the answer now says which rule and which sentence.
+ */
+describe("a flagged suggestion says what the rule found", () => {
+  const MORNING = "LeadDrive AI köməkçisi 24/7 işləyir: müştəriyə telefonda cavab verir, qiyməti deyir və bütün yazışma səhər sizə danışır — heç bir zəng itmir."
+
+  it("a promise of a time: kept for the operator, named as a time, with its sentence", async () => {
+    const reply = `Salam! Maraq üçün təşəkkür edirik. ${MORNING} Gündə neçə zəng gəlir?`
+    anthropicCreate.mockResolvedValue({ content: [{ type: "text", text: reply }], usage: { input_tokens: 10, output_tokens: 5 } })
+    const json = await (await post({ action: "suggest", conversationId: "conv_1", commentMode: "direct" })).json()
+
+    expect(json.data.suggestion).toBe(reply)
+    expect(json.data.unverifiedOffer).toBe(true)
+    expect(json.data.unverified).toEqual({ reasons: ["unconfirmed_time"], sentence: MORNING })
+  })
+
+  it("a price the knowledge does not hold is named as a price", async () => {
+    anthropicCreate.mockResolvedValue({ content: [{ type: "text", text: "Salam! Kurs 150 AZN-dir." }], usage: { input_tokens: 10, output_tokens: 5 } })
+    const json = await (await post({ action: "suggest", conversationId: "conv_1" })).json()
+
+    expect(json.data.unverified).toEqual({ reasons: ["ungrounded_offer"], sentence: "Kurs 150 AZN-dir." })
+  })
+
+  it("a clean suggestion carries no warning", async () => {
+    const json = await (await post({ action: "suggest", conversationId: "conv_1" })).json()
+
+    expect(json.data.unverifiedOffer).toBe(false)
+    expect(json.data.unverified).toBeNull()
+  })
+})
+
 describe("historyForSuggestion", () => {
   it("ends at the customer's latest message: an operator reply after it is not what is answered", () => {
     expect(historyForSuggestion([
