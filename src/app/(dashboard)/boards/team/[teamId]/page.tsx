@@ -211,6 +211,7 @@ export default function TeamPage() {
           canEdit
           onClose={() => { setOpenTaskId(null); void loadTasks(true) }}
           onMutated={() => { void loadTasks(true) }}
+          onOpenTask={(id) => setOpenTaskId(id)}
         />
       )}
     </div>

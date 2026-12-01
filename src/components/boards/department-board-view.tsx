@@ -375,6 +375,7 @@ export function DepartmentBoardView({ division }: { division: DeptDivision }) {
           canEdit
           onClose={() => { setOpenTaskId(null); loadTasks(true) }}
           onMutated={() => loadTasks(true)}
+          onOpenTask={(id) => setOpenTaskId(id)}
         />
       )}
     </div>

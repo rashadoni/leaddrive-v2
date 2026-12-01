@@ -33807,6 +33807,12 @@
     "nothingToFill": "Hər şey artıq doldurulub — heç nə dəyişmədi."
   },
   "taskPanel": {
+    "moveToBoard": "Başqa lövhəyə köçür",
+    "currentBoard": "buradadır",
+    "duplicate": "Dublikat yarat",
+    "duplicateFailed": "Surət yaradılmadı. Yenidən cəhd edin.",
+    "duplicateNotAllowed": "Bu lövhədə tapşırıq yaratmaq icazəniz yoxdur.",
+    "copiedFrom": "{from} tapşırığının surəti — adını dəyişin",
     "confirmRemoveMessageWithFiles": "Mesaj faylları ilə birlikdə silinsin?",
     "fileDeleted": "Fayl silinib",
     "fileUnavailable": "Fayl yoxdur",
