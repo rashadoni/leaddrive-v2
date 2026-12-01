@@ -1175,8 +1175,8 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
 
   const WAREHOUSE = "33333333-4444-4555-8666-777777777777"
   const PHARMACY = "55555555-6666-4777-8888-999999999999"
-  const CREATE = "https://1c.zeytun.test/hs/orders/CreateOrder"
-  const STATUS = "https://1c.zeytun.test/hs/orders/OrderStatus"
+  // Zeytun's own method (its programmer, 2026-12-01), on the plain-HTTP service the balances come from.
+  const CREATE = "http://1c.zeytun.test:6540/ztn_mobile/hs/zeytun_pharm/AcceptOrderPharmstore"
   const BALANCES = { organizationId: ZEYTUN, endpoint: "https://1c.zeytun.test/hs/AvailableBalances", username: "crm", password: "catalog-pw",
     request: { GUID: "44444444-5555-4666-8777-888888888888", METRO: false, Warehouse: WAREHOUSE } }
   /** The private directory beside the line's grant, as on the host: 0700, files 0600. */
@@ -1193,7 +1193,7 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
       rmSync(directory, { recursive: true, force: true })
     }
   }
-  const ORDERS = { organizationId: ZEYTUN, createEndpoint: CREATE, statusEndpoint: STATUS, username: "crm-orders", password: "orders-pw" }
+  const ORDERS = { organizationId: ZEYTUN, createEndpoint: CREATE, username: "crm-orders", password: "orders-pw", allowPlainHttp: true }
   const saveForErp = (n: number, scopeKey: string, lines: Parameters<typeof save>[1]["lines"]) => save(app as unknown as PrismaClient, {
     organizationId: ZEYTUN, providerCallId: callId(n), callStartedAt: "2026-10-24T06:42:00.000Z", callerPhoneE164: PHONE,
     identification: "phone_unique", pharmacyName: "Nur Aptek", pharmacyGuid: PHARMACY, pharmacyAddress: "Bakı, Yasamal",
@@ -1215,27 +1215,26 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
       expect((await patch(order.id, { action: "remove_line", revision: 1, lineId: order.lines[1].id })).status).toBe(200)
       expect((await patch(order.id, { action: "set_quantity", revision: 2, lineId: order.lines[0].id, quantity: 12 })).status).toBe(200)
 
-      // 1C refuses and writes nothing: the order waits, with each line's reason.
-      erp.answer = () => ({ status: 200, json: { code: 1, Ошибки: [{ Код: "нет_остатка", Номенклатура: NOSPA.toUpperCase(), Текст: "Qalıq 8" }] } })
+      // 1C refuses and writes nothing: the order waits, with 1C's own reason.
+      erp.answer = () => ({ status: 200, json: { code: 2, Текст: "Qalıq çatmır: 8" } })
       const refused = (await (await patch(order.id, { action: "confirm", revision: 3 })).json()).data
       expect(refused).toMatchObject({ status: "pending_review", confirmedAt: null,
-        erp: { state: "refused", errors: [{ code: "нет_остатка", position: 1, text: "Qalıq 8" }] } })
+        erp: { state: "refused", errors: [{ code: "1c_2", position: null, text: "Qalıq çatmır: 8" }] } })
       expect(erp.calls).toHaveLength(1)
+      // The body key for key as Zeytun's programmer gave it: METRO always false, the sum of exactly these lines.
       expect(erp.calls[0]).toEqual({ url: CREATE, authorization: `Basic ${Buffer.from("crm-orders:orders-pw").toString("base64")}`, body: {
-        ВнешнийИД: order.id, ВнешнийНомер: "TS-1001", GUID: PHARMACY, METRO: false, Warehouse: WAREHOUSE, Дата: "20261024104200",
-        Комментарий: "Телефонный заказ TS-1001. Подтвердил: Nigar", Товары: [{ Номенклатура: NOSPA, Количество: 12, Цена: 12.5 }] } })
+        GUID: PHARMACY, METRO: false, Goods: [{ GUID: NOSPA, Количество: 12 }], Amount: 150, Warehouse: WAREHOUSE } })
+      expect(Object.keys(erp.calls[0].body)).toEqual(["GUID", "METRO", "Goods", "Amount", "Warehouse"])
       expect((await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { id: order.id } })).pharmacyNotice).toBeNull()
 
-      // The manager fixes the line and confirms again; 1C writes its own price.
+      // The manager fixes the line and confirms again. All 1C is known to answer is `code` 0: that is a written order.
       expect((await patch(order.id, { action: "set_quantity", revision: refused.revision, lineId: order.lines[0].id, quantity: 8 })).status).toBe(200)
-      erp.answer = () => ({ status: 200, json: { code: 0, data: { Создан: true,
-        Документ: { Guid: "doc-1", Номер: "ЗК-000123", Дата: "20261030120000", Сумма: 98.4 },
-        Товары: [{ Номенклатура: NOSPA, Количество: 8, Цена: 12.3, Сумма: 98.4 }] } } })
+      erp.answer = () => ({ status: 200, json: { code: 0 } })
       const confirmed = (await (await patch(order.id, { action: "confirm", revision: refused.revision + 1 })).json()).data
       expect(confirmed).toMatchObject({ status: "confirmed", confirmedBy: "Nigar", edits: 3, erp: { state: "created",
-        document: { guid: "doc-1", number: "ЗК-000123", total: "98.40", existing: false },
-        differences: [{ position: 1, sentQuantity: 8, quantity: 8, sentPrice: "12.5000", price: "12.30" }] } })
+        document: { guid: null, number: null, existing: false }, differences: [] } })
       expect(erp.calls).toHaveLength(2)
+      expect(erp.calls[1].body).toMatchObject({ Goods: [{ GUID: NOSPA, Количество: 8 }], Amount: 100 })
       const row = await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { id: order.id } })
       expect((row.managerEdits as Array<Record<string, unknown>>).map(edit => [edit.action, edit.position, edit.from, edit.to, edit.by])).toEqual([
         ["remove_line", 2, KETONAL, undefined, "user-zeytun"], ["set_quantity", 1, 10, 12, "user-zeytun"], ["set_quantity", 1, 12, 8, "user-zeytun"]])
@@ -1244,61 +1243,91 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
     })
   })
 
-  it("never writes an order twice: after no clear answer it freezes the order and asks 1C before anything else", async () => {
+  // Zeytun, 2026-12-01: 1C has no key of ours and cannot be asked; it drops a second order of the same sum within five minutes.
+  it("never sends an order again by itself: after no clear answer the order is frozen until the manager says what 1C holds", async () => {
     await withErp(ORDERS, async scopeKey => {
       await saveForErp(61, scopeKey, [LIST[0]])
       const order = await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { providerCallId: callId(61) }, include: { lines: true } })
-      // The create times out and 1C does not have it yet: maybe still on its way.
-      erp.answer = url => url === CREATE ? "no_answer" : { status: 200, json: { code: 0, data: { Найден: false } } }
+      // The send times out: maybe written, maybe not. Nothing is sent a second time.
+      erp.answer = () => "no_answer"
       const unknown = (await (await patch(order.id, { action: "confirm", revision: 1 })).json()).data
       expect(unknown).toMatchObject({ status: "pending_review", erp: { state: "unknown", error: "no_answer" } })
-      expect(erp.calls.map(call => call.url)).toEqual([CREATE, STATUS])
-      expect(erp.calls[1].body).toEqual({ ВнешнийИД: order.id })
-      // Frozen: the lines 1C may hold are not changed, and the order is not rejected behind 1C's back.
-      for (const action of [{ action: "set_quantity", lineId: order.lines[0].id, quantity: 3 }, { action: "reject", reason: "Dublikat" }]) {
+      expect(erp.calls.map(call => call.url)).toEqual([CREATE])
+      // Frozen: the lines 1C may hold are not changed, the order is not rejected behind 1C's back,
+      // and a plain «Подтвердить» (an old card, the voice) does not send it again.
+      for (const action of [{ action: "set_quantity", lineId: order.lines[0].id, quantity: 3 }, { action: "reject", reason: "Dublikat" }, { action: "confirm" }]) {
         const response = await patch(order.id, { ...action, revision: unknown.revision })
         expect([response.status, (await response.json()).error]).toEqual([409, "erp_pending"])
       }
+      await expect(byVoice("confirm_phone_order", { orderId: order.id, revision: unknown.revision }))
+        .rejects.toMatchObject({ code: "CONFLICT", safeDetails: { reason: "erp_pending" } })
+      expect(erp.calls).toHaveLength(1)
       // A late save from the call does not change the lines under 1C either.
       expect(await saveForErp(61, scopeKey, [{ ...LIST[0], quantity: 99 }])).toMatchObject({ status: "already_reviewed" })
       expect((await admin.pharmacyPhoneOrderLine.findFirstOrThrow({ where: { orderId: order.id } })).quantity).toBe(10)
-      // Without the connection nobody can ask 1C, so the order is not confirmed in CRM alone.
+      // Without the connection nothing can go, so the order is not confirmed in CRM alone.
       const file = path.join(path.dirname(process.env.ZEYTUN_INBOUND_PILOT_FILE!), "zeytun-1c-orders.json")
       const connection = readFileSync(file)
       rmSync(file)
-      const offline = await patch(order.id, { action: "confirm", revision: unknown.revision })
+      const offline = await patch(order.id, { action: "confirm", revision: unknown.revision, erp: "resend" })
       expect([offline.status, (await offline.json()).error]).toEqual([503, "erp_unavailable"])
       writeFileSync(file, connection, { mode: 0o600 })
-      // The next click asks first: 1C has it, so nothing is created again.
-      erp.answer = url => url === STATUS ? { status: 200, json: { code: 0, data: { Найден: true, Документ: { Guid: "doc-2", Номер: "ЗК-000124" } } } }
-        : { status: 500 }
-      const settled = (await (await patch(order.id, { action: "confirm", revision: unknown.revision })).json()).data
-      expect(settled).toMatchObject({ status: "confirmed", erp: { state: "created", document: { number: "ЗК-000124", existing: true }, differences: [] } })
-      expect(erp.calls.map(call => call.url)).toEqual([CREATE, STATUS, STATUS])
 
-      // A send in flight is not doubled by a second click; one its process left behind is asked about.
+      // While that order may be in 1C, the same pharmacy's next order for the same sum does not go:
+      // 1C would take it for the repeat and write nothing.
       await saveForErp(62, scopeKey, [LIST[0]])
-      const other = await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { providerCallId: callId(62) } })
-      await admin.pharmacyPhoneOrder.update({ where: { id: other.id }, data: { erpState: "sending", erpAttemptAt: new Date() } })
-      expect((await (await patch(other.id, { action: "confirm", revision: 1 })).json()).error).toBe("erp_pending")
-      await admin.pharmacyPhoneOrder.update({ where: { id: other.id }, data: { erpAttemptAt: new Date(Date.now() - 5 * 60_000) } })
-      erp.answer = url => url === STATUS ? { status: 200, json: { code: 0, data: { Найден: false } } }
-        : { status: 200, json: { code: 0, data: { Создан: true, Документ: { Guid: "doc-3", Номер: "ЗК-000125" } } } }
-      expect((await (await patch(other.id, { action: "confirm", revision: 1 })).json()).data).toMatchObject({ status: "confirmed",
-        erp: { document: { number: "ЗК-000125" } } })
-      expect(erp.calls.slice(3).map(call => call.url)).toEqual([STATUS, CREATE])
+      const twin = await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { providerCallId: callId(62) } })
+      const held = await patch(twin.id, { action: "confirm", revision: 1 })
+      expect([held.status, (await held.json()).error]).toEqual([409, "erp_same_sum"])
+      expect(await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { id: twin.id } })).toMatchObject({ erpState: null, revision: 1 })
+      expect(erp.calls).toHaveLength(1)
+
+      // «Отправить в 1С ещё раз»: the manager's word sends the same order once more.
+      erp.answer = () => ({ status: 200, json: { code: "0", data: { Документ: { Номер: "ЗК-000124" } } } })
+      const settled = (await (await patch(order.id, { action: "confirm", revision: unknown.revision, erp: "resend" })).json()).data
+      expect(settled).toMatchObject({ status: "confirmed", erp: { state: "created", document: { number: "ЗК-000124", existing: false }, differences: [] } })
+      expect(erp.calls).toHaveLength(2)
+      expect(erp.calls[1].body).toEqual(erp.calls[0].body)
+
+      // Five minutes on, the twin goes as an order of its own.
+      await admin.pharmacyPhoneOrder.update({ where: { id: order.id }, data: { erpAttemptAt: new Date(Date.now() - 7 * 60_000) } })
+      // Its own send is left behind by a process that died: in flight it is not doubled, …
+      await admin.pharmacyPhoneOrder.update({ where: { id: twin.id }, data: { erpState: "sending", erpAttemptAt: new Date() } })
+      expect((await (await patch(twin.id, { action: "confirm", revision: 1, erp: "resend" })).json()).error).toBe("erp_pending")
+      // … and once it is old, the card reads it as "no clear answer" and takes the manager's word.
+      await admin.pharmacyPhoneOrder.update({ where: { id: twin.id }, data: { erpAttemptAt: new Date(Date.now() - 5 * 60_000) } })
+      expect((await opened(twin.id)).erp.state).toBe("unknown")
+      expect((await (await patch(twin.id, { action: "confirm", revision: 1 })).json()).error).toBe("erp_pending")
+      // «Заказ уже в 1С»: the manager found it there. Confirmed as it was sent; 1C hears nothing.
+      const found = (await (await patch(twin.id, { action: "confirm", revision: 1, erp: "exists" })).json()).data
+      expect(found).toMatchObject({ status: "confirmed", confirmedBy: "Nigar",
+        erp: { state: "created", document: { number: null, existing: true, manual: true } } })
+      expect(erp.calls).toHaveLength(2)
+      // The word is for an order that may be in 1C, not a way around sending one.
+      await saveForErp(69, scopeKey, [{ ...LIST[0], quantity: 3 }])
+      const fresh = await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { providerCallId: callId(69) } })
+      expect((await patch(fresh.id, { action: "confirm", revision: 1, erp: "exists" })).status).toBe(409)
+      expect(await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { id: fresh.id } })).toMatchObject({ status: "pending_review", erpState: null })
     })
   })
 
   it("does not quietly skip 1C when its connection is set up wrongly, and works as before without one", async () => {
-    // Plain HTTP: the document is posted on arrival, so the method is called over HTTPS only.
-    await withErp({ ...ORDERS, createEndpoint: "http://1c.zeytun.test/hs/orders/CreateOrder" }, async scopeKey => {
-      await saveForErp(63, scopeKey, [LIST[0]])
-      const order = await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { providerCallId: callId(63) } })
-      expect((await opened(order.id)).erp.connection).toBe("broken")
-      const response = await patch(order.id, { action: "confirm", revision: 1 })
-      expect([response.status, (await response.json()).error]).toEqual([503, "erp_unavailable"])
-      expect(erp.calls).toHaveLength(0)
+    // Plain HTTP only when the file says so; and a file of the earlier contract (a status method) is not read as this one.
+    for (const wrong of [{ ...ORDERS, allowPlainHttp: false }, { ...ORDERS, statusEndpoint: "https://1c.zeytun.test/hs/orders/OrderStatus" }]) {
+      await withErp(wrong, async scopeKey => {
+        await admin.pharmacyPhoneOrder.deleteMany({})
+        await saveForErp(63, scopeKey, [LIST[0]])
+        const order = await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { providerCallId: callId(63) } })
+        expect((await opened(order.id)).erp.connection).toBe("broken")
+        const response = await patch(order.id, { action: "confirm", revision: 1 })
+        expect([response.status, (await response.json()).error]).toEqual([503, "erp_unavailable"])
+        expect(erp.calls).toHaveLength(0)
+      })
+    }
+    await withErp({ ...ORDERS, allowPlainHttp: false, createEndpoint: CREATE.replace("http:", "https:") }, async scopeKey => {
+      await saveForErp(68, scopeKey, [LIST[0]])
+      const order = await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { providerCallId: callId(68) } })
+      expect((await opened(order.id)).erp.connection).toBe("on")
     })
     // A wrong login is a refusal that wrote nothing, not a "maybe".
     await withErp(ORDERS, async scopeKey => {
@@ -1466,18 +1495,17 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
       expect(erp.calls).toHaveLength(0)
       expect((await (await patch(order.id, { action: "confirm", revision: 2 })).json()).error).toBe("erp_pending")
 
-      // After the commit: 1C is asked first, then writes the document; the order is confirmed by the voice user.
-      erp.answer = url => url === STATUS ? { status: 200, json: { code: 0, data: { Найден: false } } }
-        : { status: 200, json: { code: 0, data: { Создан: true, Документ: { Guid: "doc-v", Номер: "ЗК-000200" } } } }
+      // After the commit: 1C writes the document; the order is confirmed by the voice user.
+      erp.answer = () => ({ status: 200, json: { code: 0, Номер: "ЗК-000200" } })
       expect(await runWithTenant(ZEYTUN, () => finishVoicePhoneOrderConfirm(ZEYTUN, "user-zeytun", order.id)))
         .toEqual({ erp: "created", document: expect.objectContaining({ number: "ЗК-000200" }) })
-      expect(erp.calls.map(call => call.url)).toEqual([STATUS, CREATE])
+      expect(erp.calls.map(call => call.url)).toEqual([CREATE])
       expect(await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { id: order.id } })).toMatchObject({
         status: "confirmed", erpState: "created", confirmedById: "user-zeytun" })
       // A second finish (a replayed receipt) sends nothing more.
       expect(await runWithTenant(ZEYTUN, () => finishVoicePhoneOrderConfirm(ZEYTUN, "user-zeytun", order.id)))
         .toMatchObject({ erp: "created" })
-      expect(erp.calls).toHaveLength(2)
+      expect(erp.calls).toHaveLength(1)
     })
   })
 
