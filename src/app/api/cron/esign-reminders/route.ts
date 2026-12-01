@@ -25,9 +25,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requireCronAuth } from "@/lib/cron-auth"
 import { issueToken } from "@/lib/esign/token-issuer"
-import { sendEmail } from "@/lib/email"
 import { runWithRlsBypass } from "@/lib/rls-context"
-import { signingEmail } from "@/lib/contract-lifecycle/notification-text"
+import { deliverSigningInvitations } from "@/lib/esign/invitation-delivery"
 import { organizationLocale } from "@/lib/ticketing/customer-locale"
 
 export const dynamic = "force-dynamic"
@@ -66,15 +65,16 @@ export async function POST(req: NextRequest) {
   const intervalCutoff = new Date(now.getTime() - intervalMs)
 
   const results = { remindersSent: 0, skipped: 0, errors: 0 }
-  // A signer is outside the CRM: the reminder speaks the organization's language.
-  const localeByOrg = new Map<string, ReturnType<typeof organizationLocale>>()
-  const localeOf = async (organizationId: string) => {
-    const known = localeByOrg.get(organizationId)
+  // A signer is outside the CRM: the reminder speaks the organization's
+  // language and names the organization, as the invitation did.
+  const organizations = new Map<string, { name: string; locale: ReturnType<typeof organizationLocale> }>()
+  const organizationOf = async (organizationId: string) => {
+    const known = organizations.get(organizationId)
     if (known) return known
-    const organization = await prisma.organization.findUnique({ where: { id: organizationId }, select: { settings: true } })
-    const locale = organizationLocale(organization?.settings)
-    localeByOrg.set(organizationId, locale)
-    return locale
+    const organization = await prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true, settings: true } })
+    const found = { name: organization?.name ?? "", locale: organizationLocale(organization?.settings) }
+    organizations.set(organizationId, found)
+    return found
   }
 
   try {
@@ -203,27 +203,25 @@ export async function POST(req: NextRequest) {
         continue
       }
 
-      // Best-effort email the new signing link
-      const signingUrl = `${baseUrl}/sign/${rawToken}`
+      // The new link goes the same road as the invitation: WhatsApp where a
+      // number is known, e-mail where an address is (owner 2026-12-01).
+      // Best effort — the token is already rotated, which is the critical
+      // part; a failed message does not count as an error of the batch.
       try {
-        const email = signingEmail(await localeOf(signer.organizationId), {
-          kind: "reminder",
-          fullName: signer.fullName,
-          subject: envelope.subject,
-          signingLink: signingUrl,
-        })
-        await sendEmail({
-          to: signer.email,
-          subject: email.subject,
-          html: email.html,
+        const organization = await organizationOf(signer.organizationId)
+        await deliverSigningInvitations({
           organizationId: signer.organizationId,
-          transactional: true,
+          organizationName: organization.name,
+          locale: organization.locale,
+          subject: envelope.subject,
+          message: null,
+          expiresAt: envelope.expiresAt,
+          baseUrl,
+          kind: "reminder",
+          signers: [{ id: signer.id, fullName: signer.fullName, email: signer.email, phone: signer.phone, token: rawToken }],
         })
       } catch (err) {
-        // Best-effort: token is already rotated; log but don't fail the batch entry
-        console.error(`[esign-reminders] email send failed for signer ${signer.id}:`, err)
-        // Do NOT increment errors here — the token was successfully rotated
-        // which is the critical part. The old link is dead; re-run will send again.
+        console.error(`[esign-reminders] delivery failed for signer ${signer.id}:`, err instanceof Error ? err.name : typeof err)
       }
 
       // Audit: only append if "token_issued" is a valid AUDIT_EVENT_TYPES member.

@@ -21,7 +21,30 @@ export interface PdfOptions {
   signed?: boolean
   /** For a contract: the envelope whose signed version to print; else the canonical one. */
   envelopeId?: string | null
+  /**
+   * The copy a signer downloads right after signing, while others have not
+   * signed yet (owner 2026-12-01): the text that envelope bound, with the
+   * sheet as it stands — who has signed, and «not signed» for the rest.
+   */
+  progressEnvelopeId?: string | null
 }
+
+/** What the sheet prints about each signer — one select for every sheet. */
+const SHEET_SIGNER_SELECT = {
+  order: true,
+  fullName: true,
+  email: true,
+  phone: true,
+  role: true,
+  status: true,
+  signatureMethod: true,
+  signaturePayload: true,
+  viewedAt: true,
+  signedAt: true,
+  signedIpAddress: true,
+  codeVerifiedAt: true,
+  codePhone: true,
+} as const
 
 /** 300 000 chars ≈ ~200 A4 pages; real contracts rarely exceed 50. Guards shared memory. */
 const PDF_BODY_CHAR_LIMIT = 300_000
@@ -36,7 +59,12 @@ export async function buildContractPdfFile(orgId: string, contractId: string, op
 
   let renderedBody = contract.renderedBody
   let signatureSheet: SignatureSheet | null = null
-  if (opts.signed) {
+  if (opts.progressEnvelopeId) {
+    const progress = await loadProgressCopy(orgId, contract.id, opts.progressEnvelopeId)
+    if (!progress) return { ok: false, status: 404, error: "This envelope has no copy to print" }
+    renderedBody = progress.body
+    signatureSheet = progress.sheet
+  } else if (opts.signed) {
     const signed = await loadSignedCopy(orgId, contract.id, opts.envelopeId ?? null)
     if (!signed) return { ok: false, status: 404, error: "This contract has no signed copy" }
     renderedBody = signed.body
@@ -53,7 +81,45 @@ export async function buildContractPdfFile(orgId: string, contractId: string, op
     signatureSheet,
   })
   const safeNumber = contract.contractNumber.replace(/[^\w.\-]/g, "_").slice(0, 50)
-  return { ok: true, bytes, filename: signatureSheet ? `${safeNumber}-signed.pdf` : `${safeNumber}.pdf` }
+  return { ok: true, bytes, filename: signatureSheet && !opts.progressEnvelopeId ? `${safeNumber}-signed.pdf` : `${safeNumber}.pdf` }
+}
+
+/**
+ * An envelope still out for signature: the immutable version it was bound to
+ * when it was sent, and its signers as they stand now.
+ */
+export async function loadProgressCopy(
+  orgId: string,
+  contractId: string,
+  envelopeId: string,
+): Promise<{ body: string | null; sheet: SignatureSheet } | null> {
+  const envelope = await prisma.esignEnvelope.findFirst({
+    where: { id: envelopeId, organizationId: orgId, contractId, documentId: null, status: { in: ["sent", "in_progress"] } },
+    select: {
+      sentAt: true,
+      completedAt: true,
+      contractVersionId: true,
+      boundContentHash: true,
+      signers: { orderBy: { order: "asc" }, select: SHEET_SIGNER_SELECT },
+    },
+  })
+  if (!envelope?.contractVersionId || !envelope.boundContentHash) return null
+  const version = await prisma.contractVersion.findFirst({
+    where: { id: envelope.contractVersionId, organizationId: orgId, contractId },
+    select: { versionNo: true, contentHash: true, renderedBody: true },
+  })
+  // The bound text must still be the text that was sent: fail closed otherwise.
+  if (!version || version.contentHash !== envelope.boundContentHash) return null
+  return {
+    body: version.renderedBody,
+    sheet: {
+      sentAt: envelope.sentAt,
+      completedAt: envelope.completedAt,
+      versionNo: version.versionNo,
+      contentHash: version.contentHash,
+      signers: envelope.signers,
+    },
+  }
 }
 
 /**
@@ -82,21 +148,7 @@ export async function loadSignedCopy(
     select: {
       sentAt: true,
       completedAt: true,
-      signers: {
-        orderBy: { order: "asc" },
-        select: {
-          order: true,
-          fullName: true,
-          email: true,
-          role: true,
-          status: true,
-          signatureMethod: true,
-          signaturePayload: true,
-          viewedAt: true,
-          signedAt: true,
-          signedIpAddress: true,
-        },
-      },
+      signers: { orderBy: { order: "asc" }, select: SHEET_SIGNER_SELECT },
     },
   })
   if (!envelope) return null
@@ -136,7 +188,16 @@ export async function buildDocumentPdfFile(
 
   // The signed copy: the sheet of the envelope that signed this document.
   let signatureSheet: SignatureSheet | null = null
-  if (opts.signed) {
+  if (opts.progressEnvelopeId) {
+    // A signer's copy while the document is still being signed: the frozen
+    // text is the document itself, and the sheet shows who has signed so far.
+    const envelope = await prisma.esignEnvelope.findFirst({
+      where: { id: opts.progressEnvelopeId, organizationId: orgId, contractId, documentId: docId, status: { in: ["sent", "in_progress"] } },
+      select: { sentAt: true, completedAt: true, boundContentHash: true, signers: { orderBy: { order: "asc" }, select: SHEET_SIGNER_SELECT } },
+    })
+    if (!envelope || doc.status !== "in_signing") return { ok: false, status: 404, error: "This document has no copy to print" }
+    signatureSheet = { sentAt: envelope.sentAt, completedAt: envelope.completedAt, versionNo: null, contentHash: envelope.boundContentHash ?? "", signers: envelope.signers }
+  } else if (opts.signed) {
     const envelope = await prisma.esignEnvelope.findFirst({
       where: { organizationId: orgId, contractId, documentId: docId, status: "completed" },
       orderBy: { completedAt: "desc" },
@@ -144,10 +205,7 @@ export async function buildDocumentPdfFile(
         sentAt: true,
         completedAt: true,
         boundContentHash: true,
-        signers: {
-          orderBy: { order: "asc" },
-          select: { order: true, fullName: true, email: true, role: true, status: true, signatureMethod: true, signaturePayload: true, viewedAt: true, signedAt: true, signedIpAddress: true },
-        },
+        signers: { orderBy: { order: "asc" }, select: SHEET_SIGNER_SELECT },
       },
     })
     if (!envelope || doc.status !== "signed") return { ok: false, status: 404, error: "This document has no signed copy" }
@@ -161,7 +219,7 @@ export async function buildDocumentPdfFile(
     signatureSheet,
     timeZone: opts.tz,
   })
-  const base = `${contract.contractNumber}-${doc.kind === "price_protocol" ? "protocol" : "act"}-${doc.number}${signatureSheet ? "-signed" : ""}`
+  const base = `${contract.contractNumber}-${doc.kind === "price_protocol" ? "protocol" : "act"}-${doc.number}${signatureSheet && !opts.progressEnvelopeId ? "-signed" : ""}`
     .replace(/[^\w.\-]/g, "_")
     .slice(0, 80)
   return { ok: true, bytes, filename: `${base}.pdf` }

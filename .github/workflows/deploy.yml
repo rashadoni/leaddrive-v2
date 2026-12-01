@@ -705,6 +705,14 @@ jobs:
           CONTRACT_PAPER_SIGNATURE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           CONTRACT_PAPER_SIGNATURE_DB_GATE: required
 
+      - name: Contract signing code database gate
+        # Same gate as in pr-checks: a signature that needs a code is not
+        # taken without it (see the test's header).
+        run: npx vitest run src/__tests__/contract-signing-code-postgres.test.ts
+        env:
+          CONTRACT_SIGNING_CODE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CONTRACT_SIGNING_CODE_DB_GATE: required
+
       - name: Contract closing database gate
         # Same gate as in pr-checks: a contract ends only by its rules (see the
         # test's header).

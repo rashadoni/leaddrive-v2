@@ -144,21 +144,20 @@ export default function ContractDetailHelpEn() {
             the top-right.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            A "Send for Signature" dialog opens. The <strong>Subject</strong> is pre-filled from the
-            contract title; below it sit an optional <strong>Message</strong> and the{" "}
-            <strong>Signers</strong> list.
+            A "Send for Signature" dialog opens with the list of signers. If the contract names the
+            counterparty's contact, their name, number and email are already filled in — check them.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            For each signer enter a <strong>name</strong>, <strong>email</strong>, and pick a role:{" "}
-            <HelpKey>Signer</HelpKey> or <HelpKey>CC</HelpKey>. Add more people (up to 10) with{" "}
-            <HelpKey>Add signer</HelpKey>.
+            For each signer enter a <strong>name</strong> and at least one of the two: a{" "}
+            <strong>mobile number (WhatsApp)</strong> or an <strong>email</strong>. Add more people (up to 10)
+            with <HelpKey>Add signer</HelpKey>. A message of your own is optional.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            A note at the bottom reads: "Signing links are returned in the next step so you can copy
-            them directly — email delivery is best-effort." If a name or email is empty, a red error
-            message appears.
+            A signer with a number gets the link in WhatsApp and confirms the signature with a six-digit code
+            sent to that same number. A signer without a number signs by the link from the email, without a
+            code. Write the number with the country code: +994 50 …
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
@@ -166,22 +165,35 @@ export default function ContractDetailHelpEn() {
             Click <HelpKey>Send for Signature</HelpKey> at the bottom-right.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            A "Sent for signature" toast appears, followed by a <strong>Signing Links</strong> dialog —
-            each signer with a <HelpKey>Copy link</HelpKey> button. After you close it, the new envelope
-            shows in the <strong>E-Signature</strong> card with its status and signer list. Refresh
-            envelopes with the <HelpKey>↻</HelpKey> button.
+            A <strong>Sent for signature</strong> dialog opens: for each signer it shows what went out —
+            "WhatsApp: sent", "Email: sent". <HelpKey>Copy link</HelpKey> stays as a spare way to pass the
+            link on yourself.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
           <p>
+            Until a signer has signed, their row shows whether the message was delivered and whether they
+            opened the link. <HelpKey>Remind</HelpKey> sends the link again (no more than once in three hours);{" "}
+            <HelpKey>Correct the number</HelpKey> changes the number or email and sends the link to the new
+            address at once.
+          </p>
+          <HelpCallout kind="tip" label="Important">
+            After a reminder or a corrected number the earlier link stops working. The system also reminds by
+            itself: three days later, up to three times. If WhatsApp says "not delivered", check the number.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={5}>
+          <p>
             Once everyone has signed, a <strong>Signature sheet</strong> appears under the envelope: who
-            signed, how, when and from which IP address, and the fingerprint (SHA-256) of the signed text.{" "}
-            <HelpKey>Signed PDF</HelpKey> downloads the signed text with the signature sheet as its last page.
+            signed, how, when and from which IP address, whether the signature was confirmed by a code and to
+            which number, and the fingerprint (SHA-256) of the signed text. <HelpKey>Signed PDF</HelpKey>{" "}
+            downloads the signed text with the signature sheet as its last page.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            Each signer carries a <strong>Simple signature</strong> tag: a drawn or typed electronic
-            signature. By law only a qualified signature — ASAN İmza or SİMA — equals a handwritten one.
-            The PDF shows the text of the signed version, not edits made after signing.
+            Everyone who signs can download their copy on the signing page at once, and when all have signed
+            the final PDF comes to them in WhatsApp and by email. Each signer carries a{" "}
+            <strong>Simple signature</strong> tag: the code strengthens the proof, but by law only a qualified
+            signature — ASAN İmza or SİMA — equals a handwritten one.
           </HelpCallout>
         </HelpStep>
       </HelpSection>

@@ -2366,6 +2366,19 @@ async function handleStatusUpdate(
     organizationId, waMessageId, mappedStatus, asStringOrNull(status.biz_opaque_callback_data) ?? undefined,
   ))
 
+  // A signing invitation (owner 2026-12-01) goes from LeadDrive's own number for
+  // every organization and is in nobody's inbox, so its status has no message
+  // row to land on: it lands on the signer the invitation was sent to. Only a
+  // status that arrived for the signing sender's own verified channel is read
+  // this way — the message id alone is not authority over another tenant's row.
+  const { loginCodeSenderOrganizationId } = await import("@/lib/mtm/whatsapp-login-code")
+  if (organizationId === loginCodeSenderOrganizationId()) {
+    const { recordSigningMessageStatus } = await import("@/lib/esign/invitation-delivery")
+    await runWithRlsBypass(() =>
+      recordSigningMessageStatus(prisma, waMessageId, mappedStatus as "sent" | "delivered" | "read" | "failed", asStringOrNull(status.errors?.[0]?.code == null ? null : String(status.errors[0].code))),
+    ).catch((error: unknown) => console.warn("[WA Webhook] signing invitation status failed", error instanceof Error ? error.name : typeof error))
+  }
+
   // Resolve only inside the tenant whose webhook/channel signature was verified.
   // A provider message id alone is not enough for auth on a shared legacy callback.
   const owner = await runWithRlsBypass(() =>

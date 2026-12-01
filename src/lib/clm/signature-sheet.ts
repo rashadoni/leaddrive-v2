@@ -14,6 +14,7 @@
  *   drawSignatureSheet     — puts the content on jsPDF pages.
  */
 import type jsPDF from "jspdf"
+import { maskSignerPhone } from "@/lib/esign/signer-contact"
 
 export type SheetLang = "az" | "ru" | "en"
 
@@ -35,7 +36,16 @@ export function sheetTimeZone(raw: string | null | undefined): string {
 export interface SignatureSheetSigner {
   order: number
   fullName: string
-  email: string
+  /** A signer is reached by an e-mail, a mobile number, or both. */
+  email: string | null
+  phone?: string | null
+  /**
+   * The code that confirmed the signature (owner 2026-12-01): when it was
+   * confirmed and the number it was sent to. Absent on a signature taken by
+   * the link alone — and the sheet says that too.
+   */
+  codeVerifiedAt?: Date | null
+  codePhone?: string | null
   /** signer | cc | copy */
   role: string
   status: string
@@ -68,6 +78,10 @@ const WORDS: Record<SheetLang, Record<string, string>> = {
     sent: "Göndərildi",
     completed: "Tamamlandı",
     email: "E-poçt",
+    phone: "Mobil nömrə",
+    confirmation: "Təsdiq",
+    byCode: "WhatsApp-a göndərilən kodla — {phone}, {at}",
+    noCode: "Kodsuz — yalnız keçid ilə",
     method: "İmza üsulu",
     viewed: "Baxıldı",
     signed: "İmzalandı",
@@ -90,6 +104,10 @@ const WORDS: Record<SheetLang, Record<string, string>> = {
     sent: "Отправлен",
     completed: "Завершён",
     email: "E-mail",
+    phone: "Мобильный номер",
+    confirmation: "Подтверждение",
+    byCode: "Кодом, отправленным в WhatsApp на {phone}, {at}",
+    noCode: "Без кода — только по ссылке",
     method: "Способ подписи",
     viewed: "Открыл",
     signed: "Подписал",
@@ -112,6 +130,10 @@ const WORDS: Record<SheetLang, Record<string, string>> = {
     sent: "Sent",
     completed: "Completed",
     email: "Email",
+    phone: "Mobile number",
+    confirmation: "Confirmation",
+    byCode: "By a code sent to WhatsApp at {phone}, {at}",
+    noCode: "No code — by the link alone",
     method: "Signature method",
     viewed: "Opened",
     signed: "Signed",
@@ -237,9 +259,19 @@ export function signatureSheetContent(
         s.signatureMethod === "drawn" || s.signatureMethod === "typed" || s.signatureMethod === "uploaded"
           ? w[s.signatureMethod]
           : w.unknown
-      const rows: Array<[string, string]> = [[w.email, s.email]]
+      const rows: Array<[string, string]> = []
+      if (s.email) rows.push([w.email, s.email])
+      // Masked: both parties receive this sheet, and neither needs the other's number.
+      if (s.phone) rows.push([w.phone, maskSignerPhone(s.phone)])
       if (s.status === "signed" && s.signedAt) {
-        rows.push([w.method, method], [w.viewed, time(s.viewedAt)], [w.signed, time(s.signedAt)])
+        rows.push([w.method, method])
+        rows.push([
+          w.confirmation,
+          s.codeVerifiedAt
+            ? w.byCode.replace("{phone}", maskSignerPhone(s.codePhone ?? s.phone)).replace("{at}", time(s.codeVerifiedAt))
+            : w.noCode,
+        ])
+        rows.push([w.viewed, time(s.viewedAt)], [w.signed, time(s.signedAt)])
         if (s.signedIpAddress) rows.push([w.ip, s.signedIpAddress])
       } else {
         rows.push([w.signed, w.notSigned])
@@ -250,7 +282,7 @@ export function signatureSheetContent(
         mark: s.status === "signed" ? signatureMark(s) : ({ kind: "none" } as SignatureMark),
       }
     })
-  const copyList = ordered.filter((s) => s.role !== "signer").map((s) => `${s.fullName} (${s.email})`)
+  const copyList = ordered.filter((s) => s.role !== "signer").map((s) => `${s.fullName} (${s.email ?? maskSignerPhone(s.phone)})`)
   return {
     title: w.title,
     facts,

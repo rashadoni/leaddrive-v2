@@ -26,9 +26,11 @@ import { withRlsAuth } from "@/lib/with-rls"
 import { issueToken } from "@/lib/esign/token-issuer"
 import { buildAuditEvent } from "@/lib/esign/audit-event-builder"
 import { canEnvelopeTransition } from "@/lib/esign/state-machine"
-import { sendEmail } from "@/lib/email"
-import { signingEmail } from "@/lib/contract-lifecycle/notification-text"
-import { loadOrganizationLocale } from "@/lib/ticketing/customer-locale"
+import { organizationLocale, organizationTimezone } from "@/lib/ticketing/customer-locale"
+import { deliverSigningInvitations } from "@/lib/esign/invitation-delivery"
+import { readSignerContact, signerCountryCode } from "@/lib/esign/signer-contact"
+import { SIGNER_VIEW_SELECT, signerView, type SignerRow } from "@/lib/esign/signer-view"
+import { signingCodeAvailable, signingSender } from "@/lib/esign/whatsapp-delivery"
 import { documentSigningText, documentWords } from "@/lib/clm/contract-documents"
 import { DOCUMENT_SELECT, LINE_SELECT, documentFacts, lineRow, loadContractForDocuments, loadInvoiceSettings } from "@/lib/clm/contract-documents-server"
 import type { EnvelopeStatus } from "@/lib/esign/types"
@@ -44,19 +46,7 @@ function baseUrl(req: NextRequest): string {
 
 class Conflict extends Error {}
 
-const SIGNER_SELECT = {
-  id: true,
-  fullName: true,
-  email: true,
-  order: true,
-  role: true,
-  status: true,
-  viewedAt: true,
-  signedAt: true,
-  declinedAt: true,
-  signatureMethod: true,
-  signedIpAddress: true,
-} as const
+const SIGNER_SELECT = SIGNER_VIEW_SELECT
 
 export const GET = withRlsAuth("contracts", "read", async (_req, { orgId }, { params }: Params) => {
   const { id: contractId, docId } = await params
@@ -78,16 +68,23 @@ export const GET = withRlsAuth("contracts", "read", async (_req, { orgId }, { pa
         signers: { orderBy: { order: "asc" }, select: SIGNER_SELECT },
       },
     })
-    return NextResponse.json({ success: true, data: { envelopes } })
+    return NextResponse.json({
+      success: true,
+      data: {
+        envelopes: envelopes.map((envelope: { signers: SignerRow[] }) => ({ ...envelope, signers: envelope.signers.map((s) => signerView(s)) })),
+      },
+    })
   } catch (e) {
     console.error("[documents/:docId/esign GET]", e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 })
 
+// A mobile number (WhatsApp), an e-mail, or both — `readSignerContact` decides.
 const signerSchema = z.object({
   fullName: z.string().trim().min(1).max(255),
-  email: z.string().trim().email(),
+  email: z.string().max(254).nullish(),
+  phone: z.string().max(40).nullish(),
   order: z.number().int().positive().optional(),
   role: z.enum(["signer", "cc", "copy"]).optional().default("signer"),
 })
@@ -112,15 +109,30 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
   if (!secret) return NextResponse.json({ error: "E-sign is not configured (missing secret)", errorKey: "esignNotConfigured" }, { status: 500 })
 
   try {
-    const [doc, contract, settings] = await Promise.all([
+    const [doc, contract, settings, organization] = await Promise.all([
       prisma.contractDocument.findFirst({
         where: { id: docId, contractId, organizationId: orgId },
         select: { ...DOCUMENT_SELECT, lines: { orderBy: { position: "asc" }, select: LINE_SELECT } },
       }),
       loadContractForDocuments(orgId, contractId),
       loadInvoiceSettings(orgId),
+      prisma.organization.findUnique({ where: { id: orgId }, select: { name: true, settings: true } }),
     ])
     if (!doc || !contract) return NextResponse.json({ error: "Not found" }, { status: 404 })
+
+    const countryCode = signerCountryCode(organizationTimezone(organization?.settings))
+    const signerInputs: Array<{ fullName: string; email: string | null; phone: string | null; order?: number; role: "signer" | "cc" | "copy" }> = []
+    for (const [index, raw] of input.signers.entries()) {
+      const contact = readSignerContact(raw, countryCode)
+      if (!contact.ok) {
+        return NextResponse.json({ error: "A signer needs a mobile number or an e-mail", code: "SIGNER_CONTACT", problem: contact.problem, index }, { status: 400 })
+      }
+      signerInputs.push({ fullName: raw.fullName, email: contact.email, phone: contact.phone, order: raw.order, role: raw.role })
+    }
+    // A signer with a number confirms by a code — where a code can be sent.
+    const sender = signerInputs.some((s) => s.phone) ? await signingSender().catch(() => null) : null
+    const codeAvailable = signingCodeAvailable(sender)
+
     if (doc.status !== "draft") return NextResponse.json({ error: "Only a draft goes for signing", code: "NOT_DRAFT", status: doc.status }, { status: 409 })
     if (doc.lines.length === 0) return NextResponse.json({ error: "The document has no lines", code: "NO_LINES" }, { status: 400 })
 
@@ -142,10 +154,20 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
         data: { organizationId: orgId, contractId, documentId: docId, subject, message: input.message ?? null, status: "created", expiresAt, createdBy: userId },
       })
       const signers = []
-      for (const [index, s] of input.signers.entries()) {
+      for (const [index, s] of signerInputs.entries()) {
         signers.push(
           await tx.esignSigner.create({
-            data: { organizationId: orgId, envelopeId: envelope.id, fullName: s.fullName, email: s.email, order: s.order ?? index + 1, role: s.role, status: "pending" },
+            data: {
+              organizationId: orgId,
+              envelopeId: envelope.id,
+              fullName: s.fullName,
+              email: s.email,
+              phone: s.phone,
+              order: s.order ?? index + 1,
+              role: s.role,
+              status: "pending",
+              codeRequired: s.role === "signer" && Boolean(s.phone) && codeAvailable,
+            },
           }),
         )
       }
@@ -191,23 +213,49 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
       return { envelope: { id: envelope.id, subject, status: "sent", sentAt: now, expiresAt }, signers }
     })
 
-    const links = result.signers.map((s: { id: string; fullName: string; email: string }) => ({
+    const sent = result.signers as Array<{ id: string; fullName: string; email: string | null; phone: string | null }>
+    const links = sent.map((s) => ({
       signerId: s.id,
       fullName: s.fullName,
       email: s.email,
+      phone: s.phone,
       signingLink: `${baseUrl(req)}/sign/${tokens.get(s.id)}`,
     }))
+    let delivery: Awaited<ReturnType<typeof deliverSigningInvitations>> = []
     try {
-      const locale = await loadOrganizationLocale(orgId)
-      for (const link of links) {
-        const email = signingEmail(locale, { kind: "invitation", fullName: link.fullName, subject, message: input.message ?? null, signingLink: link.signingLink })
-        await sendEmail({ to: link.email, subject: email.subject, html: email.html, organizationId: orgId, transactional: true })
-      }
+      delivery = await deliverSigningInvitations(
+        {
+          organizationId: orgId,
+          organizationName: organization?.name ?? "",
+          locale: organizationLocale(organization?.settings),
+          subject,
+          message: input.message ?? null,
+          expiresAt,
+          baseUrl: baseUrl(req),
+          kind: "invitation",
+          signers: sent.map((s) => ({ ...s, token: tokens.get(s.id) ?? "" })),
+        },
+        { sender },
+      )
     } catch (err) {
-      console.error("[documents/:docId/esign POST] best-effort email failed (non-fatal):", err)
+      console.error("[documents/:docId/esign POST] best-effort delivery failed (non-fatal):", err instanceof Error ? err.name : typeof err)
+    }
+    let signerRows = result.signers as SignerRow[]
+    try {
+      const fresh = await prisma.esignSigner.findMany({
+        where: { envelopeId: result.envelope.id, organizationId: orgId },
+        orderBy: { order: "asc" },
+        select: SIGNER_VIEW_SELECT,
+      })
+      if (Array.isArray(fresh)) signerRows = fresh as SignerRow[]
+    } catch {
+      // the rows of the transaction stand in
     }
     logAudit(orgId, "send_for_signature", "contract_document", docId, subject, { newValue: { envelopeId: result.envelope.id, contentHash }, ...(userId ? { userId } : {}) })
-    return NextResponse.json({ success: true, data: { envelope: result.envelope, signingLinks: links } }, { status: 201 })
+    return NextResponse.json(
+      { success: true, data: { envelope: result.envelope, signers: signerRows.map((row) => signerView(row)), signingLinks: links, delivery } },
+      { status: 201 },
+    )
   } catch (e) {
     if (e instanceof Conflict) return NextResponse.json({ error: e.message, code: "CONFLICT" }, { status: 409 })
     console.error("[documents/:docId/esign POST]", e)

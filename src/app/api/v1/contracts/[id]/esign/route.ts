@@ -17,12 +17,19 @@ import { prisma } from "@/lib/prisma"
 import { orgHasModule, moduleDisabledResponse } from "@/lib/api-auth"
 import { withRls } from "@/lib/with-rls"
 import { getContractSignatureEligibilityError } from "@/lib/clm/signature-eligibility"
+import { organizationTimezone } from "@/lib/ticketing/customer-locale"
+import { readSignerContact, signerCountryCode } from "@/lib/esign/signer-contact"
+import { SIGNER_VIEW_SELECT, signerView, type SignerRow } from "@/lib/esign/signer-view"
 
 // ─── Request schema ───────────────────────────────────────────────────────────
 
+// A signer is reached by a mobile number (WhatsApp), an e-mail, or both — at
+// least one. What the two fields resolve to is decided by `readSignerContact`,
+// under the organization's country, not by the schema.
 const signerSchema = z.object({
-  fullName: z.string().min(1).max(255),
-  email: z.string().email(),
+  fullName: z.string().trim().min(1).max(255),
+  email: z.string().max(254).nullish(),
+  phone: z.string().max(40).nullish(),
   order: z.number().int().positive().optional(),
   role: z.enum(["signer", "cc", "copy"]).optional().default("signer"),
 })
@@ -59,10 +66,13 @@ export const POST = withRls(async (req, { orgId, session }, { params }: { params
 
   try {
     // Verify contract belongs to this org (cross-tenant guard).
-    const contract = await prisma.contract.findFirst({
-      where: { id: contractId, organizationId: orgId },
-      select: { id: true, title: true, status: true, signedAt: true },
-    })
+    const [contract, organization] = await Promise.all([
+      prisma.contract.findFirst({
+        where: { id: contractId, organizationId: orgId },
+        select: { id: true, title: true, contractNumber: true, status: true, signedAt: true },
+      }),
+      prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } }),
+    ])
     if (!contract) {
       return NextResponse.json({ error: "Contract not found" }, { status: 404 })
     }
@@ -72,7 +82,26 @@ export const POST = withRls(async (req, { orgId, session }, { params }: { params
       return NextResponse.json({ error: eligibilityError }, { status: 409 })
     }
 
-    const { subject, message, signers, expiresInDays } = parsed.data
+    const { subject, message, expiresInDays } = parsed.data
+    // A number or an address that is written and cannot be read stops the
+    // envelope here: dropped silently, it would send the contract another way
+    // than the sender chose.
+    const countryCode = signerCountryCode(organizationTimezone(organization?.settings))
+    const signers: Array<{ fullName: string; email: string | null; phone: string | null; order?: number; role: "signer" | "cc" | "copy" }> = []
+    for (const [index, raw] of parsed.data.signers.entries()) {
+      const contact = readSignerContact(raw, countryCode)
+      if (!contact.ok) {
+        return NextResponse.json(
+          { error: "A signer needs a mobile number or an e-mail", code: "SIGNER_CONTACT", problem: contact.problem, index },
+          { status: 400 },
+        )
+      }
+      signers.push({ fullName: raw.fullName, email: contact.email, phone: contact.phone, order: raw.order, role: raw.role })
+    }
+    // The signer reads this as the name of what they sign — in the e-mail, in
+    // WhatsApp and on the signing page.
+    const defaultSubject =
+      !contract.contractNumber || contract.title.includes(contract.contractNumber) ? contract.title : `${contract.title} № ${contract.contractNumber}`
     const now = new Date()
     const expiresAt = new Date(now.getTime() + expiresInDays * 24 * 60 * 60 * 1000)
     const userId = session?.userId ?? null
@@ -99,7 +128,7 @@ export const POST = withRls(async (req, { orgId, session }, { params }: { params
           organizationId: orgId,
           contractId,
           // The contract's own name: the e-mail wraps it in the signer's words.
-          subject: subject ?? contract.title,
+          subject: subject ?? defaultSubject,
           message: message ?? null,
           status: "created",
           expiresAt,
@@ -115,10 +144,12 @@ export const POST = withRls(async (req, { orgId, session }, { params }: { params
               envelopeId: env.id,
               fullName: s.fullName,
               email: s.email,
+              phone: s.phone,
               order: s.order ?? idx + 1,
               role: s.role,
               status: "pending",
             },
+            select: SIGNER_VIEW_SELECT,
           })
         )
       )
@@ -143,19 +174,7 @@ export const POST = withRls(async (req, { orgId, session }, { params }: { params
             createdAt: envelope.createdAt,
             updatedAt: envelope.updatedAt,
           },
-          signers: createdSigners.map((s: { id: string; fullName: string; email: string; order: number; role: string; status: string; signedAt: Date | null; declinedAt: Date | null; viewedAt: Date | null; createdAt: Date }) => ({
-            id: s.id,
-            fullName: s.fullName,
-            email: s.email,
-            order: s.order,
-            role: s.role,
-            status: s.status,
-            signedAt: s.signedAt,
-            declinedAt: s.declinedAt,
-            viewedAt: s.viewedAt,
-            createdAt: s.createdAt,
-            // tokenHash and signaturePayload intentionally omitted
-          })),
+          signers: (createdSigners as SignerRow[]).map((s) => signerView(s)),
         },
       },
       { status: 201 }
@@ -198,22 +217,8 @@ export const GET = withRls(async (_req, { orgId, session }, { params }: { params
       include: {
         signers: {
           orderBy: { order: "asc" },
-          select: {
-            id: true,
-            fullName: true,
-            email: true,
-            order: true,
-            role: true,
-            status: true,
-            signedAt: true,
-            declinedAt: true,
-            viewedAt: true,
-            createdAt: true,
-            // The signature sheet in the contract card: how and from where.
-            signatureMethod: true,
-            signedIpAddress: true,
-            // tokenHash and signaturePayload explicitly excluded
-          },
+          // tokenHash, codeHash and signaturePayload are not in this select.
+          select: SIGNER_VIEW_SELECT,
         },
       },
     })
@@ -253,20 +258,7 @@ export const GET = withRls(async (_req, { orgId, session }, { params }: { params
         updatedAt: env.updatedAt,
         signedVersion: signedVersionByEnvelope.get(`esign:${env.id}`) ?? null,
         // Explicitly whitelist signer fields — tokenHash and signaturePayload never exposed
-        signers: env.signers.map((s: { id: string; fullName: string; email: string; order: number; role: string; status: string; signedAt: Date | null; declinedAt: Date | null; viewedAt: Date | null; createdAt: Date; signatureMethod?: string | null; signedIpAddress?: string | null }) => ({
-          id: s.id,
-          fullName: s.fullName,
-          email: s.email,
-          order: s.order,
-          role: s.role,
-          status: s.status,
-          signedAt: s.signedAt,
-          declinedAt: s.declinedAt,
-          viewedAt: s.viewedAt,
-          createdAt: s.createdAt,
-          signatureMethod: s.signatureMethod ?? null,
-          signedIpAddress: s.signedIpAddress ?? null,
-        })),
+        signers: (env.signers as SignerRow[]).map((s) => signerView(s)),
       })),
     })
   } catch (e) {

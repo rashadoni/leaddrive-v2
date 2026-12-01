@@ -49,6 +49,8 @@ vi.mock("@/lib/prisma", () => ({
       findMany: vi.fn(),
     },
     esignAuditEvent: { create: vi.fn() },
+    // The organization's country reads a signer's number; its name and language go into the invitation.
+    organization: { findUnique: vi.fn() },
     // FIX B: send route uses contractVersion.findFirst + create + $queryRaw for version binding
     contractVersion: {
       findFirst: vi.fn().mockResolvedValue(null),

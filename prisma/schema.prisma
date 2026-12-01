@@ -15525,7 +15525,16 @@ model EsignSigner {
   envelope         EsignEnvelope @relation(fields: [envelopeId], references: [id], onDelete: Cascade)
   order            Int
   fullName         String
-  email            String
+  /**
+   * Where the invitation goes: a mobile number (WhatsApp), an e-mail, or
+   * both — at least one (DB CHECK). Owner 2026-12-01, «подпись с кодом».
+   */
+  email            String?
+  /**
+   * E.164. The signing link goes here by WhatsApp, and so does the code that
+   * confirms the signature.
+   */
+  phone            String?
   /**
    * signer | cc | copy — DB CHECK enforced.
    */
@@ -15569,6 +15578,40 @@ model EsignSigner {
    */
   lastRemindedAt   DateTime?
   remindersSent    Int           @default(0)
+  /**
+   * The signature must be confirmed by a code sent to `phone`. Decided when
+   * the envelope is sent; a DB CHECK refuses `signed` without `codeVerifiedAt`
+   * while this is set, so no code path can sign around the code.
+   */
+  codeRequired        Boolean   @default(false)
+  /**
+   * HMAC of the six digits (src/lib/esign/signing-code.ts) — the code itself
+   * is never stored. One live code per signer.
+   */
+  codeHash            String?
+  codeExpiresAt       DateTime?
+  codeSentAt          DateTime?
+  /** Wrong tries against the live code. */
+  codeAttempts        Int       @default(0)
+  /** Codes sent since `codeWindowStartedAt` — the hourly cap. */
+  codeSendCount       Int       @default(0)
+  codeWindowStartedAt DateTime?
+  codeVerifiedAt      DateTime?
+  /** whatsapp — DB CHECK enforced. */
+  codeChannel         String?
+  /** The number the confirmed code was sent to: what the signature sheet prints. */
+  codePhone           String?
+  /**
+   * The invitation as WhatsApp reported it: sent | delivered | read | failed
+   * | unavailable (no approved template yet) — DB CHECK enforced.
+   */
+  whatsappMessageId   String?
+  whatsappStatus      String?
+  whatsappStatusAt    DateTime?
+  whatsappError       String?
+  emailSentAt         DateTime?
+  /** «Напомнить» from the contract card; the cron keeps its own pair above. */
+  manualRemindedAt    DateTime?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 
@@ -15577,6 +15620,7 @@ model EsignSigner {
   @@unique([envelopeId, order])
   @@index([organizationId, envelopeId])
   @@index([email])
+  @@index([whatsappMessageId])
   @@map("esign_signers")
 }
 
@@ -15599,7 +15643,9 @@ model EsignAuditEvent {
    * envelope_created | envelope_sent | envelope_voided | envelope_expired
    * | envelope_completed
    * signer_invited | signer_viewed | signer_signed | signer_declined
-   * | signer_expired
+   * | signer_expired | signer_code_sent | signer_code_verified
+   * | signer_code_failed | signer_reminded | signer_contact_changed
+   * | signer_copy_sent
    * token_issued | token_verified_ok | token_verified_failed
    */
   eventType      String

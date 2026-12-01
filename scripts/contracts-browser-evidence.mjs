@@ -246,6 +246,13 @@ async function main() {
     await page.getByRole('button', { name: say('signPortal.signButton') }).click()
     await page.getByText(say('signPortal.successTitle')).waitFor({ timeout: 120000 })
     if (name) await shoot(page, `${name}-done`)
+    // «Download my copy»: the person who signed is not left with a thank-you alone. The link
+    // opens the text they signed with the signature sheet as it stands, and it is a PDF.
+    const copy = await page.getByTestId('sign-download-copy').getAttribute('href')
+    assert.ok(copy && copy.startsWith('/api/v1/sign/copy/'), `no copy link on the signed page: ${copy}`)
+    const pdf = await context.request.get(copy, { timeout: 180000 })
+    assert.equal(pdf.status(), 200, `the signer's copy answered ${pdf.status()}`)
+    assert.equal((await pdf.body()).subarray(0, 4).toString(), '%PDF')
     await context.close()
   }
   const state = {}
@@ -378,9 +385,13 @@ async function main() {
       const dialog = page.getByRole('dialog')
       await dialog.getByRole('button', { name: say('contracts.esignAddSigner') }).click()
       const names = dialog.getByPlaceholder(say('contracts.esignSignerFullName'))
+      const phones = dialog.getByPlaceholder(say('contracts.esignSignerPhonePlaceholder'))
       const emails = dialog.getByPlaceholder(say('contracts.esignSignerEmail'))
       for (let i = 0; i < signers.length; i++) {
         await names.nth(i).fill(signers[i].fullName)
+        // The window opens with the counterparty's contact filled in. This run has no WhatsApp
+        // to send from, so both sign by the e-mail link: no number, no code.
+        await phones.nth(i).fill('')
         await emails.nth(i).fill(signers[i].email)
       }
       await shoot(page, '09-esign-dialog')
@@ -388,8 +399,14 @@ async function main() {
       const response = await sent
       assert.ok(response, 'no send request left the page')
       state.contractLinks = (await response.json()).data.signingLinks
-      await page.waitForTimeout(800)
+      // Not a window of long links any more: who was sent what, the link behind «copy» only.
+      const sentWindow = page.getByTestId('esign-sent')
+      await sentWindow.waitFor({ timeout: 60000 })
       await shoot(page, '10-esign-links')
+      const sentText = await sentWindow.innerText()
+      for (const signer of signers) assert.ok(sentText.includes(signer.fullName), `the «sent» window does not name ${signer.fullName}`)
+      assert.ok(!sentText.includes('/sign/'), 'the «sent» window prints a signing link')
+      await page.getByTestId('esign-sent-done').click()
     } catch (error) {
       uiFallback('send for signing', error)
       await page.keyboard.press('Escape').catch(() => {})

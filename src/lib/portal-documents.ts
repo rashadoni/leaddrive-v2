@@ -63,7 +63,7 @@ export interface EnvelopeForWaiting {
   documentId: string | null
   contract: { id: string; contractNumber: string; title: string }
   document: { kind: string; number: number } | null
-  signers: Array<{ id: string; email: string; role: string; status: string; order: number }>
+  signers: Array<{ id: string; email: string | null; role: string; status: string; order: number }>
 }
 
 export interface WaitingItem {
@@ -79,7 +79,8 @@ export interface WaitingItem {
   canSignNow: boolean
 }
 
-const sameEmail = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+// A signer may be reached by a number alone (owner 2026-12-01): no address, no match.
+const sameEmail = (a: string | null, b: string) => Boolean(a) && a!.trim().toLowerCase() === b.trim().toLowerCase()
 
 /**
  * What waits for this person's signature: a live envelope where they are a

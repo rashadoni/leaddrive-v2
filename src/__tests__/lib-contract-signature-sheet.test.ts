@@ -127,12 +127,36 @@ describe("signatureSheetContent", () => {
     expect(farid.facts).toEqual([
       ["E-poçt", "farid@kaspi.az"],
       ["İmza üsulu", "Sadə elektron imza — əl ilə çəkilib"],
+      // signed by the link alone: the sheet says so, it does not stay silent
+      ["Təsdiq", "Kodsuz — yalnız keçid ilə"],
       ["Baxıldı", "25.11.2026 13:58:00 (UTC+4)"],
       ["İmzalandı", "25.11.2026 14:05:09 (UTC+4)"],
       ["IP ünvanı", "185.81.80.12"],
     ])
     expect(farid.mark.kind).toBe("drawn")
     expect(content.signers[0].mark).toEqual({ kind: "typed", text: "Rəşad Rəhimov" })
+  })
+
+  it("says which number the confirming code was sent to, masked, and when — and prints no full number", () => {
+    const base = sheet()
+    const confirmed = sheet({
+      signers: base.signers.map((signer) =>
+        signer.fullName === "Fərid Qəhrəmanov"
+          ? { ...signer, email: null, phone: "+994505550147", codeVerifiedAt: new Date("2026-11-25T10:05:02Z"), codePhone: "+994505550147" }
+          : signer,
+      ),
+    })
+    const farid = signatureSheetContent(confirmed, doc, "ru", "Asia/Baku").signers[1]
+    expect(farid.heading).toBe("2. Fərid Qəhrəmanov")
+    expect(farid.facts).toEqual([
+      ["Мобильный номер", "+994 50 ••• •• 47"],
+      ["Способ подписи", "Простая электронная подпись — нарисована от руки"],
+      ["Подтверждение", "Кодом, отправленным в WhatsApp на +994 50 ••• •• 47, 25.11.2026 14:05:02 (UTC+4)"],
+      ["Открыл", "25.11.2026 13:58:00 (UTC+4)"],
+      ["Подписал", "25.11.2026 14:05:09 (UTC+4)"],
+      ["IP-адрес", "185.81.80.12"],
+    ])
+    expect(JSON.stringify(farid.facts)).not.toContain("5550147")
   })
 
   it("names copy recipients apart from signers, and says plainly the signatures are not qualified", () => {

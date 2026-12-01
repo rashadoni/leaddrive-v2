@@ -48,7 +48,9 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth, { params }
       include: {
         company: { select: { id: true, name: true } },
         deal: { select: { id: true, name: true } },
-        contact: { select: { id: true, fullName: true } },
+        // The number and the address fill in the «send for signature» window:
+        // the counterparty's contact is who usually signs.
+        contact: { select: { id: true, fullName: true, phone: true, email: true } },
         // FIX 2: org-filter tag reads — defense-in-depth vs implicit m2m
         tags: { where: { organizationId: orgId }, select: { id: true, name: true, color: true } },
         // «Продление» (src/lib/clm/contract-renewal.ts): the contract this one renews, and its renewals.

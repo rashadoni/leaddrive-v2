@@ -33,7 +33,10 @@ vi.mock("@/lib/prisma", () => ({ prisma: db, logAudit: vi.fn() }))
 vi.mock("@/lib/notifications", () => ({ createNotification: vi.fn(async () => ({})) }))
 vi.mock("@/lib/integrations/contract-alerts", () => ({ sendContractAlert: vi.fn(async () => undefined) }))
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn(async () => undefined) }))
-vi.mock("@/lib/ticketing/customer-locale", () => ({ loadOrganizationLocale: vi.fn(async () => "az") }))
+vi.mock("@/lib/ticketing/customer-locale", async (original) => ({
+  ...(await original<typeof import("@/lib/ticketing/customer-locale")>()),
+  loadOrganizationLocale: vi.fn(async () => "az"),
+}))
 vi.mock("@/lib/api-auth", () => ({
   requireAuth: vi.fn(async () => ({ orgId: "org-1", userId: "user-1", role: "manager", email: "m@x.az", name: "M" })),
   isAuthError: vi.fn((v: unknown) => v instanceof NextResponse),
@@ -108,8 +111,12 @@ describe("sending a protocol for signing", () => {
     expect(frozen.data.signedBody).toContain("Taxta palet")
     expect(frozen.data.contentHash).toBe(createHash("sha256").update(frozen.data.signedBody).digest("hex"))
     expect(sent.data.boundContentHash).toBe(frozen.data.contentHash)
-    // every signer got a token, and a link went out
-    expect(db.esignSigner.updateMany).toHaveBeenCalledTimes(2)
+    // every signer got a token, and a link went out — and how it went is
+    // written on each signer's row (the second pair of writes, since 2026-12-01)
+    expect(db.esignSigner.updateMany).toHaveBeenCalledTimes(4)
+    const writes = db.esignSigner.updateMany.mock.calls.map(([arg]: [{ data: Record<string, unknown> }]) => arg.data)
+    expect(writes.filter((data: Record<string, unknown>) => "tokenHash" in data)).toHaveLength(2)
+    expect(writes.filter((data: Record<string, unknown>) => data.emailSentAt instanceof Date)).toHaveLength(2)
     const json = await res.json()
     expect(json.data.signingLinks.map((l: { signingLink: string }) => l.signingLink.startsWith("https://app.example.com/sign/"))).toEqual([true, true])
     expect(sendEmail).toHaveBeenCalledTimes(2)

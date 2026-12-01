@@ -38,6 +38,14 @@ const TEXT: Record<Locale, {
   signCopyLink: string
   signReplacesLink: string
   signPersonal: string
+  /** The signed copy every signer gets once all have signed (owner 2026-12-01). */
+  copySubject: (subject: string) => string
+  copyHeading: string
+  copyBody: (subject: string, organization: string) => string
+  copyAttached: string
+  /** The bell, when a signer's code could not be delivered. */
+  codeNotSentTitle: (signer: string) => string
+  codeNotSentBody: (signer: string, subject: string) => string
 }> = {
   az: {
     renewalTitle: (contract) => `Müqavilənin müddəti bitir: ${contract}`,
@@ -61,6 +69,12 @@ const TEXT: Record<Locale, {
     signCopyLink: "Düymə işləmirsə, bu linki brauzerə köçürün:",
     signReplacesLink: "Bu link əvvəl göndərilən imza linkini əvəz edir — yalnız bu link işləyir.",
     signPersonal: "Bu link yalnız sizin üçündür, başqasına göndərməyin.",
+    copySubject: (subject) => `İmzalanmış nüsxəniz: ${subject}`,
+    copyHeading: "Sənəd bütün tərəflər tərəfindən imzalanıb",
+    copyBody: (subject, organization) => `«${subject}» sənədini ${organization} ilə bütün tərəflər imzalayıb.`,
+    copyAttached: "İmzalanmış nüsxəniz bu məktuba əlavə olunub: mətn və son səhifədə imza vərəqi.",
+    codeNotSentTitle: (signer) => `Təsdiq kodu çatdırılmadı: ${signer}`,
+    codeNotSentBody: (signer, subject) => `${signer} «${subject}» sənədini imzalamaq istədi, amma kod onun WhatsApp nömrəsinə getmədi. Müqavilə kartında nömrəni yoxlayın.`,
   },
   ru: {
     renewalTitle: (contract) => `Срок договора истекает: ${contract}`,
@@ -84,6 +98,12 @@ const TEXT: Record<Locale, {
     signCopyLink: "Если кнопка не работает, скопируйте ссылку в браузер:",
     signReplacesLink: "Эта ссылка заменяет присланную раньше — работает только она.",
     signPersonal: "Ссылка личная, не пересылайте её.",
+    copySubject: (subject) => `Ваш подписанный экземпляр: ${subject}`,
+    copyHeading: "Документ подписан всеми сторонами",
+    copyBody: (subject, organization) => `Документ «${subject}» с ${organization} подписали все стороны.`,
+    copyAttached: "Ваш подписанный экземпляр приложен к письму: текст и лист подписей последней страницей.",
+    codeNotSentTitle: (signer) => `Код подтверждения не доставлен: ${signer}`,
+    codeNotSentBody: (signer, subject) => `${signer} хотел подписать «${subject}», но код не ушёл на его номер в WhatsApp. Проверьте номер в карточке договора.`,
   },
   en: {
     renewalTitle: (contract) => `Contract ending: ${contract}`,
@@ -107,6 +127,12 @@ const TEXT: Record<Locale, {
     signCopyLink: "If the button doesn't work, copy this link into your browser:",
     signReplacesLink: "This link replaces any signing link sent before — only this one works.",
     signPersonal: "This link is personal to you; please don't forward it.",
+    copySubject: (subject) => `Your signed copy: ${subject}`,
+    copyHeading: "The document is signed by all parties",
+    copyBody: (subject, organization) => `All parties have signed «${subject}» with ${organization}.`,
+    copyAttached: "Your signed copy is attached: the text, and the signature sheet as its last page.",
+    codeNotSentTitle: (signer) => `Confirmation code not delivered: ${signer}`,
+    codeNotSentBody: (signer, subject) => `${signer} tried to sign «${subject}», but the code did not reach their WhatsApp number. Check the number on the contract card.`,
   },
 }
 
@@ -217,4 +243,28 @@ export function signingEmail(locale: Locale, input: { kind: "invitation" | "remi
 </body>
 </html>`,
   }
+}
+
+/** The e-mail that carries a signer's copy of the fully signed document as a PDF. */
+export function signedCopyEmail(locale: Locale, input: { fullName: string; subject: string; organizationName: string }) {
+  const text = TEXT[locale]
+  return {
+    subject: text.copySubject(input.subject),
+    html: `<!DOCTYPE html>
+<html lang="${locale}">
+<head><meta charset="utf-8"><title>${htmlEscape(text.copyHeading)}</title></head>
+<body style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px">
+  <h2 style="color:#1a1a2e">${htmlEscape(text.copyHeading)}</h2>
+  <p>${htmlEscape(text.signHello(input.fullName))}</p>
+  <p>${htmlEscape(text.copyBody(input.subject, input.organizationName))}</p>
+  <p>${htmlEscape(text.copyAttached)}</p>
+</body>
+</html>`,
+  }
+}
+
+/** The bell for the contract's author when a signer's confirmation code did not go. */
+export function codeNotSentNotice(locale: Locale, input: { signer: string; subject: string }) {
+  const text = TEXT[locale]
+  return { title: text.codeNotSentTitle(input.signer), message: text.codeNotSentBody(input.signer, input.subject) }
 }

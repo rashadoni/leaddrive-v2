@@ -837,10 +837,13 @@ describe("M6 — registry drift guards", () => {
     expect(SIGNATURE_METHODS).toEqual(["drawn", "typed", "uploaded"])
   })
 
-  it("AUDIT_EVENT_TYPES exactly 14 (added envelope_declined in Slice 2 hardening)", () => {
+  it("AUDIT_EVENT_TYPES exactly 20 (the signing code, reminders and copies joined on 2026-12-01)", () => {
     // FIX 6: envelope_declined added alongside envelope_voided so that
     // signer-triggered declines are audited with the correct semantic event.
-    expect(AUDIT_EVENT_TYPES).toHaveLength(14)
+    // 2026-12-01: signer_code_sent / _verified / _failed, signer_reminded,
+    // signer_contact_changed, signer_copy_sent — the database's CHECK lists
+    // the same twenty (prisma/migrations/20270107090000_esign_signer_phone_code).
+    expect(AUDIT_EVENT_TYPES).toHaveLength(20)
     expect(AUDIT_EVENT_TYPES).toContain("envelope_declined")
     expect(AUDIT_EVENT_TYPES).toContain("envelope_voided")
   })

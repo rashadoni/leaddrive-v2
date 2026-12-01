@@ -8,7 +8,7 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { ArrowLeft, Pencil, Trash2, FileText, Calendar, DollarSign, Hash, Clock, AlertTriangle, CheckSquare, Plus, X, Sparkles, GitBranch, PenLine, Send, RefreshCw, Copy, Check, Users, ThumbsUp, ThumbsDown, FilePen, ShieldAlert, ListChecks, Flag, TrendingUp, ChevronDown, ChevronRight, MoreHorizontal, FileX, Ban, Lock } from "lucide-react"
+import { ArrowLeft, Pencil, Trash2, FileText, Calendar, DollarSign, Hash, Clock, AlertTriangle, CheckSquare, Plus, X, Sparkles, GitBranch, PenLine, Send, RefreshCw, Check, Users, ThumbsUp, ThumbsDown, FilePen, ShieldAlert, ListChecks, Flag, TrendingUp, ChevronDown, ChevronRight, MoreHorizontal, FileX, Ban, Lock } from "lucide-react"
 import { ColorStatCard } from "@/components/color-stat-card"
 import { InfoHint } from "@/components/info-hint"
 import { Hint } from "@/components/hint"
@@ -36,6 +36,18 @@ import { Popover, PopoverTrigger, PopoverContent, PopoverClose } from "@/compone
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import {
+  SignerDraftFields,
+  SignerLine,
+  SignersSentList,
+  emptySignerDraft,
+  signerContactErrorKey,
+  signerDraftsProblem,
+  type SignerDraft,
+  type SignerView,
+  type SigningLink,
+} from "@/components/contracts/contract-signers"
+import { formatSignerPhone } from "@/lib/esign/signer-contact"
 import { Select } from "@/components/ui/select"
 import { computeLineDiff, type LineDiffChunk } from "@/lib/clm/line-diff"
 import { findResidualVars } from "@/lib/clm/residual-vars"
@@ -51,20 +63,8 @@ const statusColors: Record<string, "default" | "secondary" | "destructive"> = {
 
 // ─── E-sign types ─────────────────────────────────────────────────────────────
 
-interface EsignSigner {
-  id: string
-  fullName: string
-  email: string
-  order: number
-  role: string
-  status: string
-  signedAt: string | null
-  declinedAt: string | null
-  viewedAt: string | null
-  /** drawn | typed | uploaded — set once the signer has signed. */
-  signatureMethod?: string | null
-  signedIpAddress?: string | null
-}
+/** A signer as every e-sign route returns one (src/lib/esign/signer-view.ts). */
+type EsignSigner = SignerView
 
 interface EsignEnvelope {
   id: string
@@ -99,19 +99,6 @@ function contractPdfUrl(contractId: string, locale: string, envelopeId?: string)
   return `/api/v1/contracts/${encodeURIComponent(contractId)}/pdf?${q.toString()}`
 }
 
-interface SigningLink {
-  signerId: string
-  fullName: string
-  email: string
-  signingLink: string
-}
-
-interface SignerInput {
-  fullName: string
-  email: string
-  role: "signer" | "cc" | "copy"
-}
-
 // The approval chain's statuses and roles are stored as English words; these
 // name them in the reader's language (they were printed as stored).
 const APPROVAL_STATUS_KEYS: Record<string, string> = {
@@ -142,8 +129,6 @@ const CONTRACT_TYPE_KEYS: Record<string, string> = {
   sla: "typeSla",
   other: "typeOther",
 }
-
-const defaultSignerInput = (): SignerInput => ({ fullName: "", email: "", role: "signer" })
 
 // ─── Approval types (parallel levels — Slice 3e-2) ────────────────────────────
 
@@ -302,16 +287,17 @@ export default function ContractDetailPage() {
   const [envelopes, setEnvelopes] = useState<EsignEnvelope[]>([])
   const [envelopesLoading, setEnvelopesLoading] = useState(false)
   const [esignDialogOpen, setEsignDialogOpen] = useState(false)
-  const [esignSubject, setEsignSubject] = useState("")
   const [esignMessage, setEsignMessage] = useState("")
-  const [esignSigners, setEsignSigners] = useState<SignerInput[]>([defaultSignerInput()])
+  const [esignMessageOpen, setEsignMessageOpen] = useState(false)
+  const [esignSigners, setEsignSigners] = useState<SignerDraft[]>([emptySignerDraft()])
+  /** What «send» answered: who was sent what, shown instead of a window of links. */
+  const [esignSent, setEsignSent] = useState<{ signers: SignerView[]; expiresAt: string | null }>({ signers: [], expiresAt: null })
   const [esignLoading, setEsignLoading] = useState(false)
   const [esignError, setEsignError] = useState<string | null>(null)
   // Signing links are only returned at send time; stored per-send session only
   const [esignLinks, setEsignLinks] = useState<SigningLink[]>([])
   const [esignLinksDialogOpen, setEsignLinksDialogOpen] = useState(false)
   // Per-link copy-confirmation state (signerId → boolean)
-  const [copiedLinks, setCopiedLinks] = useState<Record<string, boolean>>({})
 
   // "View Document" dialog state
   const [docOpen, setDocOpen] = useState(false)
@@ -1215,33 +1201,25 @@ export default function ContractDetailPage() {
 
   // ── E-sign signer input helpers ────────────────────────────────────────────
 
-  const addSigner = () => {
-    if (esignSigners.length < 10) setEsignSigners((s) => [...s, defaultSignerInput()])
-  }
-  const removeSigner = (idx: number) => {
-    setEsignSigners((s) => s.filter((_, i) => i !== idx))
-  }
-  const updateSigner = (idx: number, field: keyof SignerInput, value: string) => {
-    setEsignSigners((s) => s.map((row, i) => i === idx ? { ...row, [field]: value } : row))
-  }
-
+  // The counterparty's contact is who usually signs: the window opens with
+  // their name, number and address from the contact card, ready to correct.
   const openEsignDialog = () => {
-    setEsignSubject(contract ? `${t("esignDefaultSubject")}: ${contract.title}` : "")
+    const contact = contract?.contact as { fullName?: string | null; phone?: string | null; email?: string | null } | null | undefined
+    const prefilled: SignerDraft | null =
+      contact?.fullName && (contact.phone || contact.email)
+        ? { fullName: contact.fullName, phone: formatSignerPhone(contact.phone) || contact.phone || "", email: contact.email ?? "", role: "signer", fromContact: true }
+        : null
     setEsignMessage("")
-    setEsignSigners([defaultSignerInput()])
+    setEsignMessageOpen(false)
+    setEsignSigners([prefilled ?? emptySignerDraft()])
     setEsignError(null)
     setEsignDialogOpen(true)
   }
 
   const handleSendForSignature = async () => {
-    // Basic validation
-    const invalidSigner = esignSigners.some((s) => !s.fullName.trim() || !s.email.trim())
-    if (invalidSigner) {
-      setEsignError(t("esignSignerRequired"))
-      return
-    }
-    if (!esignSubject.trim()) {
-      setEsignError(t("esignSubjectRequired"))
+    const problem = signerDraftsProblem(esignSigners)
+    if (problem) {
+      setEsignError(t(problem === "name" ? "esignSignerNameRequired" : problem === "bad_email" ? "esignSignerBadEmail" : "esignSignerContactRequired"))
       return
     }
     setEsignLoading(true)
@@ -1250,16 +1228,17 @@ export default function ContractDetailPage() {
       const headers: Record<string, string> = { "Content-Type": "application/json" }
       if (orgId) headers["x-organization-id"] = String(orgId)
 
-      // Step 1: create envelope
+      // Step 1: create envelope. No subject: the signer reads the contract's
+      // own title and number, which the server puts there.
       const createRes = await fetch(`/api/v1/contracts/${params.id}/esign`, {
         method: "POST",
         headers,
         body: JSON.stringify({
-          subject: esignSubject.trim(),
           message: esignMessage.trim() || undefined,
           signers: esignSigners.map((s, idx) => ({
             fullName: s.fullName.trim(),
-            email: s.email.trim(),
+            phone: s.phone.trim() || null,
+            email: s.email.trim() || null,
             role: s.role,
             order: idx + 1,
           })),
@@ -1267,7 +1246,7 @@ export default function ContractDetailPage() {
       })
       const createJson = await createRes.json()
       if (!createJson.success) {
-        setEsignError(createJson.error || t("esignCreateError"))
+        setEsignError(createJson.code === "SIGNER_CONTACT" ? t(signerContactErrorKey(createJson.problem)) : (createJson.error || t("esignCreateError")))
         return
       }
       const envelopeId = createJson.data.envelope.id
@@ -1283,9 +1262,10 @@ export default function ContractDetailPage() {
         return
       }
 
-      // Success: capture links (only returned at send time)
+      // Success: the links are returned only now, with what was sent to whom.
       const links: SigningLink[] = sendJson.data.signingLinks ?? []
       setEsignLinks(links)
+      setEsignSent({ signers: (sendJson.data.signers ?? []) as SignerView[], expiresAt: sendJson.data.envelope?.expiresAt ?? null })
       setEsignDialogOpen(false)
       await fetchEnvelopes()
       toast.success(t("esignSentSuccess"))
@@ -1348,16 +1328,6 @@ export default function ContractDetailPage() {
     }
   }
 
-  const handleCopyLink = async (signerId: string, link: string) => {
-    try {
-      await navigator.clipboard.writeText(link)
-      setCopiedLinks((prev) => ({ ...prev, [signerId]: true }))
-      setTimeout(() => setCopiedLinks((prev) => ({ ...prev, [signerId]: false })), 2000)
-    } catch {
-      toast.error(t("esignCopyError"))
-    }
-  }
-
   // ── E-sign display helpers ──────────────────────────────────────────────────
 
   const envelopeStatusBadge = (status: string) => {
@@ -1373,15 +1343,11 @@ export default function ContractDetailPage() {
     return map[status] ?? "secondary"
   }
 
-  const signerStatusBadge = (status: string) => {
-    const map: Record<string, "default" | "secondary" | "destructive"> = {
-      pending: "secondary",
-      sent: "secondary",
-      viewed: "secondary",
-      signed: "default",
-      declined: "destructive",
-    }
-    return map[status] ?? "secondary"
+  const signerStatusClass = (status: string) => {
+    const base = "rounded-full px-2 py-0.5 text-[11px] font-medium"
+    if (status === "signed") return `${base} bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200`
+    if (status === "declined") return `${base} bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200`
+    return `${base} bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200`
   }
 
   const envelopeStatusLabel = (status: string) => {
@@ -2636,33 +2602,22 @@ export default function ContractDetailPage() {
                       <span>{t("esignExpiresAt")}: {new Date(env.expiresAt).toLocaleDateString()}</span>
                     )}
                   </div>
-                  {/* Signer sub-list */}
+                  {/* Signers: where each stands, how each was reached, and what to do about one who has not signed */}
                   {env.signers.length > 0 && (
                     <div className="divide-y divide-border/50 pl-1 border-l-2 border-border/30 ml-1">
                       {env.signers.map((signer) => (
-                        <div key={signer.id} className="flex flex-wrap items-center gap-2 py-1.5 text-xs">
-                          <Badge
-                            variant={signerStatusBadge(signer.status)}
-                            className="text-[10px] capitalize shrink-0"
-                          >
-                            {signerStatusLabel(signer.status)}
-                          </Badge>
-                          <span className="font-medium">{signer.fullName}</span>
-                          <span className="text-muted-foreground">{signer.email}</span>
-                          {signer.role !== "signer" && (
-                            <span className="text-muted-foreground capitalize">({signer.role})</span>
-                          )}
-                          {signer.signedAt && (
-                            <span className="text-muted-foreground">
-                              {t("esignSignedAt")}: {new Date(signer.signedAt).toLocaleString()}
-                            </span>
-                          )}
-                          {signer.declinedAt && (
-                            <span className="text-destructive">
-                              {t("esignDeclinedAt")}: {new Date(signer.declinedAt).toLocaleString()}
-                            </span>
-                          )}
-                        </div>
+                        <SignerLine
+                          key={signer.id}
+                          signer={signer}
+                          statusLabel={signerStatusLabel(signer.status)}
+                          statusClassName={signerStatusClass(signer.status)}
+                          actionsUrl={
+                            canWriteContracts && (env.status === "sent" || env.status === "in_progress")
+                              ? `/api/v1/contracts/${params.id}/esign/${env.id}/signers`
+                              : null
+                          }
+                          onChanged={fetchEnvelopes}
+                        />
                       ))}
                     </div>
                   )}
@@ -2683,106 +2638,46 @@ export default function ContractDetailPage() {
       </ContractSimpleSection>
 
       {/* ── Send for Signature Dialog ─────────────────────────────── */}
-      <Dialog open={esignDialogOpen} onOpenChange={(open) => { if (!esignLoading) setEsignDialogOpen(open) }} widthClassName="max-w-lg">
+      <Dialog open={esignDialogOpen} onOpenChange={(open) => { if (!esignLoading) setEsignDialogOpen(open) }} widthClassName="max-w-xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <PenLine className="h-5 w-5" /> {t("esignSendDialogTitle")}
           </DialogTitle>
+          {contract && (
+            <p className="text-sm text-muted-foreground break-words">
+              {[`${contract.title} № ${contract.contractNumber}`, contract.company?.name].filter(Boolean).join(" · ")}
+            </p>
+          )}
         </DialogHeader>
         <DialogContent>
-          <div className="space-y-4">
-            {/* Subject */}
-            <div className="space-y-1">
-              <Label className="text-xs">{t("esignSubjectLabel")} *</Label>
-              <Input
-                value={esignSubject}
-                onChange={(e) => setEsignSubject(e.target.value)}
-                placeholder={t("esignSubjectPlaceholder")}
-                className="h-8 text-sm"
-              />
-            </div>
+          <div className="space-y-4" data-testid="esign-send-form">
+            <SignerDraftFields rows={esignSigners} onChange={setEsignSigners} idPrefix="esign-signer" withRole />
 
-            {/* Message (optional) */}
-            <div className="space-y-1">
-              <Label className="text-xs">{t("esignMessageLabel")}</Label>
-              <Textarea
-                value={esignMessage}
-                onChange={(e) => setEsignMessage(e.target.value)}
-                placeholder={t("esignMessagePlaceholder")}
-                rows={3}
-                className="text-sm resize-none"
-              />
-            </div>
+            <p className="rounded-lg bg-primary/5 p-3 text-sm">{t("esignSendExplain")}</p>
+            {esignSigners.some((s) => !s.phone.trim()) && (
+              <p className="text-xs text-muted-foreground">{t("esignNoPhoneNote")}</p>
+            )}
 
-            {/* Signers */}
-            <div className="space-y-2">
-              <Label className="text-xs">{t("esignSignersLabel")} *</Label>
-              {esignSigners.map((signer, idx) => (
-                <div key={idx} className="grid grid-cols-[1fr_auto_auto] gap-1.5 items-start sm:grid-cols-[1fr_1fr_auto_auto]">
-                  {/* On a phone the name takes the whole row: four fields in 300 px left nothing readable. */}
-                  <div className="col-span-3 min-w-0 sm:col-span-1">
-                    <Input
-                      value={signer.fullName}
-                      onChange={(e) => updateSigner(idx, "fullName", e.target.value)}
-                      placeholder={t("esignSignerFullName")}
-                      aria-label={t("esignSignerFullName")}
-                      className="h-8 text-sm"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <Input
-                      value={signer.email}
-                      onChange={(e) => updateSigner(idx, "email", e.target.value)}
-                      placeholder={t("esignSignerEmail")}
-                      aria-label={t("esignSignerEmail")}
-                      type="email"
-                      className="h-8 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <select
-                      value={signer.role}
-                      onChange={(e) => updateSigner(idx, "role", e.target.value)}
-                      className="h-8 rounded border border-input bg-card px-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20"
-                    >
-                      <option value="signer">{t("esignRoleSigner")}</option>
-                      <option value="cc">{t("esignRoleCc")}</option>
-                      <option value="copy">{t("esignRoleCopy")}</option>
-                    </select>
-                  </div>
-                  <div>
-                    {esignSigners.length > 1 && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                        aria-label={tc("delete")}
-                        onClick={() => removeSigner(idx)}
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              ))}
-              {esignSigners.length < 10 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="text-xs text-muted-foreground"
-                  onClick={addSigner}
-                >
-                  <Plus className="h-3 w-3 mr-1" /> {t("esignAddSigner")}
-                </Button>
-              )}
-            </div>
-
-            <p className="text-xs text-muted-foreground">{t("esignEmailBestEffort")}</p>
+            {esignMessageOpen ? (
+              <div className="space-y-1">
+                <Label htmlFor="esign-message" className="text-xs">{t("esignMessageLabel")}</Label>
+                <Textarea
+                  id="esign-message"
+                  value={esignMessage}
+                  onChange={(e) => setEsignMessage(e.target.value)}
+                  placeholder={t("esignMessagePlaceholder")}
+                  rows={3}
+                  className="text-sm resize-none"
+                />
+              </div>
+            ) : (
+              <Button type="button" variant="ghost" size="sm" className="text-xs text-muted-foreground" onClick={() => setEsignMessageOpen(true)}>
+                <Plus className="h-3 w-3 mr-1" /> {t("esignAddMessage")}
+              </Button>
+            )}
 
             {esignError && (
-              <p className="text-sm text-destructive">{esignError}</p>
+              <p className="text-sm text-destructive" data-testid="esign-send-error">{esignError}</p>
             )}
           </div>
         </DialogContent>
@@ -2790,50 +2685,33 @@ export default function ContractDetailPage() {
           <Button variant="outline" onClick={() => setEsignDialogOpen(false)} disabled={esignLoading}>
             {tc("cancel")}
           </Button>
-          <Button onClick={handleSendForSignature} disabled={esignLoading}>
+          <Button onClick={handleSendForSignature} disabled={esignLoading} data-testid="esign-send-submit">
             {esignLoading ? t("esignSending") : t("esignSendForSignature")}
           </Button>
         </DialogFooter>
       </Dialog>
 
-      {/* ── Signing Links Dialog (shown after successful send) ────── */}
-      <Dialog open={esignLinksDialogOpen} onOpenChange={setEsignLinksDialogOpen} widthClassName="max-w-md">
+      {/* ── «Sent»: who was sent what (shown after a successful send) ─ */}
+      <Dialog open={esignLinksDialogOpen} onOpenChange={setEsignLinksDialogOpen} widthClassName="max-w-xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Check className="h-5 w-5 text-green-600" /> {t("esignLinksTitle")}
+            <Check className="h-5 w-5 text-green-600" /> {t("esignSentTitle")}
           </DialogTitle>
+          {esignSent.expiresAt && (
+            <p className="text-sm text-muted-foreground">
+              {t("esignSentUntil", { date: new Date(esignSent.expiresAt).toLocaleDateString(locale) })}
+            </p>
+          )}
         </DialogHeader>
         <DialogContent>
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">{t("esignLinksDesc")}</p>
-            {esignLinks.map((link) => (
-              <div key={link.signerId} className="border rounded-lg p-3 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium truncate">{link.fullName}</p>
-                    <p className="text-xs text-muted-foreground truncate">{link.email}</p>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-7 text-xs shrink-0"
-                    onClick={() => handleCopyLink(link.signerId, link.signingLink)}
-                  >
-                    {copiedLinks[link.signerId] ? (
-                      <><Check className="h-3 w-3 mr-1 text-green-600" />{t("esignCopied")}</>
-                    ) : (
-                      <><Copy className="h-3 w-3 mr-1" />{t("esignCopyLink")}</>
-                    )}
-                  </Button>
-                </div>
-                <p className="text-xs font-mono text-muted-foreground break-all">{link.signingLink}</p>
-              </div>
-            ))}
+          <div className="space-y-3" data-testid="esign-sent">
+            <SignersSentList signers={esignSent.signers} links={esignLinks} />
+            <p className="text-xs text-muted-foreground">{t("esignSentReminders")}</p>
           </div>
         </DialogContent>
         <DialogFooter>
-          <Button variant="outline" onClick={() => setEsignLinksDialogOpen(false)}>
-            {tc("close")}
+          <Button onClick={() => setEsignLinksDialogOpen(false)} data-testid="esign-sent-done">
+            {t("esignDone")}
           </Button>
         </DialogFooter>
       </Dialog>

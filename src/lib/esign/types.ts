@@ -231,6 +231,13 @@ export const AUDIT_EVENT_TYPES = [
   "signer_signed",
   "signer_declined",
   "signer_expired",
+  // Signing by WhatsApp link and code (owner 2026-12-01).
+  "signer_code_sent",
+  "signer_code_verified",
+  "signer_code_failed",
+  "signer_reminded",
+  "signer_contact_changed",
+  "signer_copy_sent",
   "token_issued",
   "token_verified_ok",
   "token_verified_failed",
