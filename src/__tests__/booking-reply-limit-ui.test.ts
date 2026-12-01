@@ -129,6 +129,24 @@ describe("the reply limit on the WhatsApp booking card", () => {
     expect(block()!.textContent).not.toContain("Лимита нет")
   })
 
+  // After «не больше» Russian takes the genitive: «одного ответа», «двух ответов», «двадцати одного ответа».
+  it("says the limit in words that agree with the number", async () => {
+    await render(stored(1))
+    expect(block()!.textContent).toContain("Не больше 1 ответа одному клиенту.")
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    await render(stored(21))
+    expect(block()!.textContent).toContain("Не больше 21 ответа одному клиенту.")
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    await render(stored(2))
+    expect(block()!.textContent).toContain("Не больше 2 ответов одному клиенту.")
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    await render(stored(1), "en")
+    expect(block()!.textContent).toContain("No more than 1 reply to one client.")
+  })
+
   it("saves a typed limit when the box is left — and carries the rest of the setting with it", async () => {
     await render(stored(null))
 

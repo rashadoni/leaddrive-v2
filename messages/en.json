@@ -33019,7 +33019,7 @@
     "waReplyLimitTitle": "Bot replies to one client in {days} days",
     "waReplyLimitNone": "no limit",
     "waReplyLimitOff": "No limit: the bot always answers.",
-    "waReplyLimitOn": "No more than {limit} replies to one client.",
+    "waReplyLimitOn": "No more than {limit, plural, one {# reply} other {# replies}} to one client.",
     "waReplyLimitHint": "Only the booking bot's replies are counted. When a client reaches the limit the bot stops answering them, and everyone who works in Meetings gets an e-mail and a notification: answer yourself or raise the limit. A tap on a time already offered is always booked. An empty box means no limit.",
     "waReplyLimitSave": "Save",
     "waReplyLimitSaved": "Saved",
