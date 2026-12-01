@@ -34120,6 +34120,14 @@
     }
   },
   "boardTeams": {
+    "addToTeam": "Komandaya əlavə et",
+    "pickPerson": "Əməkdaş seçin",
+    "everyoneInTeam": "Hamı artıq bu komandadadır",
+    "nowIn": "indi: {team}",
+    "removeFromTeam": "Komandadan çıxar",
+    "removeFromTeamAsk": "Çıxarılsın? Hesabı qalır.",
+    "removeFromTeamYes": "Çıxar",
+    "save": "Yadda saxla",
     "taskWatcher": "Bütün tapşırıqları izləyir",
     "taskWatcherHint": "Lövhələrdəki bütün açıq və yeni tapşırıqların izləyicisi olur: tapşırıq yaradılanda, orada yazılanda və bağlananda bildiriş alır. Hər tapşırığın «Tapşırığı verən»i onu verən şəxs olaraq qalır.",
     "taskWatcherNone": "Heç kim",
