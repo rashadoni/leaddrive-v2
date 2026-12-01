@@ -46,7 +46,7 @@ vi.mock("@/lib/notifications", () => ({ createNotification: vi.fn() }))
 vi.mock("@/lib/ai/budget", () => ({
   checkAiBudget: vi.fn(async () => ({ allowed: true })),
   calculateAiCost: () => 0,
-  getAiLimits: vi.fn(async () => ({ maxRepliesPerConversation: 50, maxRepliesPerContactPerDay: 30, maxOutputTokens: 1024 })),
+  getAiLimits: vi.fn(async () => ({ maxRepliesPerContactPerDay: 30, maxOutputTokens: 1024 })),
   checkConversationAiLimits: vi.fn(async () => ({ allowed: true, limits: {} })),
 }))
 vi.mock("@/lib/sanitize", () => ({ sanitizeForPrompt: (s: string) => s }))

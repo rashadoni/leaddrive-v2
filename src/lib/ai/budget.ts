@@ -146,20 +146,23 @@ export async function checkAiBudget(orgId: string): Promise<{
 /**
  * A6 (Creatio 10X roadmap) — granular AI limits, one level below the daily USD budget.
  * Stored in Organization.settings.aiLimits (JSON, merged over defaults). Protects
- * against a single flooding customer burning the whole budget: caps replies per
- * conversation (lifetime), per contact per day, and output tokens per reply.
+ * against a single flooding customer burning the whole budget: caps replies to one
+ * customer per rolling day, and output tokens per reply.
+ *
+ * There is no lifetime cap per conversation any more (owner, 2026-12-01: «убрать лимит»).
+ * It was 50 AI replies per conversation for ever: a salon's regular client who books,
+ * moves and confirms by WhatsApp reached it in a few months, and from then on the
+ * booking agent and every other AI path skipped them in silence — no reply, no error,
+ * nobody told. A stored `maxRepliesPerConversation` is ignored.
  */
 export interface AiGranularLimits {
-  /** Lifetime cap of AI replies in one conversation (roadmap default 50). */
-  maxRepliesPerConversation: number
-  /** AI replies to one CONTACT per rolling day (flooder guard). */
+  /** AI replies to one customer per rolling day (flooder guard). */
   maxRepliesPerContactPerDay: number
   /** Hard clamp on max_tokens per generated reply. */
   maxOutputTokens: number
 }
 
 export const DEFAULT_AI_LIMITS: AiGranularLimits = {
-  maxRepliesPerConversation: 50,
   maxRepliesPerContactPerDay: 30,
   maxOutputTokens: 1024,
 }
@@ -176,8 +179,6 @@ export async function getAiLimits(orgId: string): Promise<AiGranularLimits> {
   const raw = ((org?.settings as Record<string, unknown>) || {}).aiLimits
   const l = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>
   return {
-    maxRepliesPerConversation:
-      intInRange(l.maxRepliesPerConversation, 1, 1000) ?? DEFAULT_AI_LIMITS.maxRepliesPerConversation,
     maxRepliesPerContactPerDay:
       intInRange(l.maxRepliesPerContactPerDay, 1, 1000) ?? DEFAULT_AI_LIMITS.maxRepliesPerContactPerDay,
     maxOutputTokens: intInRange(l.maxOutputTokens, 64, 4096) ?? DEFAULT_AI_LIMITS.maxOutputTokens,
@@ -186,12 +187,14 @@ export async function getAiLimits(orgId: string): Promise<AiGranularLimits> {
 
 export type AiLimitVerdict =
   | { allowed: true; limits: AiGranularLimits }
-  | { allowed: false; limits: AiGranularLimits; reason: "conversation_cap" | "contact_daily_cap" }
+  | { allowed: false; limits: AiGranularLimits; reason: "contact_daily_cap" }
 
 /**
- * Counter checks BEFORE generation (an over-cap conversation must not burn tokens).
- * Counts existing AI-marked outbound rows; fail-open on counter errors — the daily
- * USD budget above remains the hard backstop.
+ * Counter check BEFORE generation (a flooding customer must not burn tokens): AI
+ * replies to this customer in the last 24 hours. The customer is the contact when
+ * there is one; otherwise the conversation or the web chat session stands for them,
+ * so an anonymous sender is capped too. Fail-open on counter errors — the daily USD
+ * budget above remains the hard backstop.
  */
 export async function checkConversationAiLimits(opts: {
   orgId: string
@@ -200,17 +203,19 @@ export async function checkConversationAiLimits(opts: {
   webChatSessionId?: string | null
 }): Promise<AiLimitVerdict> {
   const limits = await getAiLimits(opts.orgId)
+  const dayStart = new Date(Date.now() - 24 * 60 * 60 * 1000)
   try {
-    if (opts.conversationId) {
-      const inConv = await prisma.channelMessage.count({
+    if (opts.contactId || opts.conversationId) {
+      const toCustomer = await prisma.channelMessage.count({
         where: {
           organizationId: opts.orgId,
-          conversationId: opts.conversationId,
+          ...(opts.contactId ? { contactId: opts.contactId } : { conversationId: opts.conversationId }),
           direction: "outbound",
           metadata: { path: ["aiAutoReply"], equals: true },
+          createdAt: { gte: dayStart },
         },
       })
-      if (inConv >= limits.maxRepliesPerConversation) return { allowed: false, limits, reason: "conversation_cap" }
+      if (toCustomer >= limits.maxRepliesPerContactPerDay) return { allowed: false, limits, reason: "contact_daily_cap" }
     }
     if (opts.webChatSessionId) {
       // aiGenerated filter: the session-open GREETING is also fromRole "bot" but costs
@@ -221,22 +226,10 @@ export async function checkConversationAiLimits(opts: {
           sessionId: opts.webChatSessionId,
           fromRole: "bot",
           metadata: { path: ["aiGenerated"], equals: true },
-        },
-      })
-      if (inSession >= limits.maxRepliesPerConversation) return { allowed: false, limits, reason: "conversation_cap" }
-    }
-    if (opts.contactId) {
-      const dayStart = new Date(Date.now() - 24 * 60 * 60 * 1000)
-      const toContact = await prisma.channelMessage.count({
-        where: {
-          organizationId: opts.orgId,
-          contactId: opts.contactId,
-          direction: "outbound",
-          metadata: { path: ["aiAutoReply"], equals: true },
           createdAt: { gte: dayStart },
         },
       })
-      if (toContact >= limits.maxRepliesPerContactPerDay) return { allowed: false, limits, reason: "contact_daily_cap" }
+      if (inSession >= limits.maxRepliesPerContactPerDay) return { allowed: false, limits, reason: "contact_daily_cap" }
     }
   } catch {
     /* counter failure must not block replies — the USD budget still guards */

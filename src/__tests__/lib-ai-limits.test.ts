@@ -103,45 +103,64 @@ describe("getAiLimits", () => {
   })
   it("merges valid overrides, ignores junk per-field", async () => {
     vi.mocked(prisma.organization.findUnique).mockResolvedValue({
-      settings: { aiLimits: { maxRepliesPerConversation: 5, maxOutputTokens: "lots", maxRepliesPerContactPerDay: -3 } },
+      settings: { aiLimits: { maxOutputTokens: "lots", maxRepliesPerContactPerDay: 7 } },
     } as never)
     expect(await getAiLimits("o1")).toEqual({
-      maxRepliesPerConversation: 5,
-      maxRepliesPerContactPerDay: DEFAULT_AI_LIMITS.maxRepliesPerContactPerDay,
+      maxRepliesPerContactPerDay: 7,
       maxOutputTokens: DEFAULT_AI_LIMITS.maxOutputTokens,
     })
   })
 })
 
 describe("checkConversationAiLimits", () => {
-  it("blocks at the per-conversation cap (count >= max)", async () => {
+  // Prod 2026-12-01: the owner's own booking conversation had 53 AI replies since August, and the
+  // old lifetime cap of 50 made the booking agent skip his voice notes in silence.
+  it("a long conversation is never cut off: a stored per-conversation cap means nothing", async () => {
     vi.mocked(prisma.organization.findUnique).mockResolvedValue({
-      settings: { aiLimits: { maxRepliesPerConversation: 3 } },
+      settings: { aiLimits: { maxRepliesPerConversation: 50 } },
     } as never)
-    vi.mocked(prisma.channelMessage.count).mockResolvedValue(3 as never)
-    const v = await checkConversationAiLimits({ orgId: "o1", conversationId: "cv1" })
-    expect(v.allowed).toBe(false)
-    if (!v.allowed) expect(v.reason).toBe("conversation_cap")
+    vi.mocked(prisma.channelMessage.count).mockResolvedValue(0 as never)
+    const v = await checkConversationAiLimits({ orgId: "o1", conversationId: "cv1", contactId: "ct1" })
+    expect(v.allowed).toBe(true)
+    expect(v.limits).not.toHaveProperty("maxRepliesPerConversation")
+    // Only the last 24 hours are counted, and only once — for the customer.
+    expect(prisma.channelMessage.count).toHaveBeenCalledTimes(1)
+    const where = vi.mocked(prisma.channelMessage.count).mock.calls[0][0]!.where as Record<string, unknown>
+    expect(where.contactId).toBe("ct1")
+    expect((where.createdAt as { gte: Date }).gte.getTime()).toBeGreaterThan(Date.now() - 24 * 3600_000 - 5_000)
   })
 
   it("blocks a flooding contact at the daily cap", async () => {
     vi.mocked(prisma.organization.findUnique).mockResolvedValue({
       settings: { aiLimits: { maxRepliesPerContactPerDay: 2 } },
     } as never)
-    // 1st count = conversation (under), 2nd = contact/day (at cap)
-    vi.mocked(prisma.channelMessage.count).mockResolvedValueOnce(0 as never).mockResolvedValueOnce(2 as never)
+    vi.mocked(prisma.channelMessage.count).mockResolvedValue(2 as never)
     const v = await checkConversationAiLimits({ orgId: "o1", conversationId: "cv1", contactId: "ct1" })
     expect(v.allowed).toBe(false)
     if (!v.allowed) expect(v.reason).toBe("contact_daily_cap")
   })
 
-  it("web-chat sessions count bot messages against the conversation cap", async () => {
+  it("a sender with no contact is capped by the day in their conversation", async () => {
     vi.mocked(prisma.organization.findUnique).mockResolvedValue({
-      settings: { aiLimits: { maxRepliesPerConversation: 1 } },
+      settings: { aiLimits: { maxRepliesPerContactPerDay: 2 } },
+    } as never)
+    vi.mocked(prisma.channelMessage.count).mockResolvedValue(2 as never)
+    const v = await checkConversationAiLimits({ orgId: "o1", conversationId: "cv1" })
+    expect(v.allowed).toBe(false)
+    const where = vi.mocked(prisma.channelMessage.count).mock.calls[0][0]!.where as Record<string, unknown>
+    expect(where.conversationId).toBe("cv1")
+    expect(where.createdAt).toBeDefined()
+  })
+
+  it("web-chat sessions count the day's bot replies against the daily cap", async () => {
+    vi.mocked(prisma.organization.findUnique).mockResolvedValue({
+      settings: { aiLimits: { maxRepliesPerContactPerDay: 1 } },
     } as never)
     vi.mocked(prisma.webChatMessage.count).mockResolvedValue(1 as never)
     const v = await checkConversationAiLimits({ orgId: "o1", webChatSessionId: "ws1" })
     expect(v.allowed).toBe(false)
+    const where = vi.mocked(prisma.webChatMessage.count).mock.calls[0][0]!.where as Record<string, unknown>
+    expect(where.createdAt).toBeDefined()
   })
 
   it("fails OPEN when a counter query throws (USD budget is the backstop)", async () => {

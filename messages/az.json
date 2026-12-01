@@ -6755,10 +6755,9 @@
     "advisorCandidateStats": "{approved} təsdiq · {rejected} rədd · {executed} icra",
     "advisorPromote": "Promote et",
     "shadowFollowupTitle": "Xatırlatma: {name}",
-    "limitPerConversation": "Dialoq üzrə maks. AI cavabı",
-    "limitPerContactDay": "Kontakt/gün üzrə maks. AI cavabı",
+    "limitPerContactDay": "Müştəriyə gündə maks. AI cavabı",
     "limitOutputTokens": "Cavab üzrə maks. token",
-    "limitsHint": "Gündəlik büdcədən aşağı sayğaclar: limiti aşan dialoq və ya daşqın kontakt token xərclənmədən insana ötürülür."
+    "limitsHint": "Gündəlik büdcədən aşağı sayğaclar: 24 saatda bu qədər AI cavabı almış müştəri token xərclənmədən insana ötürülür. Dialoq üzrə limit yoxdur."
   },
   "aiActions": {
     "title": "AI Hərəkətlər",

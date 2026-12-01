@@ -355,9 +355,9 @@ describe("ai_reply", () => {
   })
 
   it("enforces conversation and contact reply caps before generation and releases the claim", async () => {
-    checkAiCaps.mockResolvedValue({ allowed: false, reason: "conversation_cap" })
+    checkAiCaps.mockResolvedValue({ allowed: false, reason: "contact_daily_cap" })
     const r = await executeConversationAction({ type: "ai_reply" }, baseCtx())
-    expect(r).toEqual({ ok: false, action: "ai_reply", error: "conversation_cap" })
+    expect(r).toEqual({ ok: false, action: "ai_reply", error: "contact_daily_cap" })
     expect(checkAiCaps).toHaveBeenCalledWith({ orgId: "org_1", conversationId: "c_1", contactId: "ct_1" })
     expect(generateAiReply).not.toHaveBeenCalled()
     expect(sendReply).not.toHaveBeenCalled()

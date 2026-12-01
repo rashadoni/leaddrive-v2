@@ -38,8 +38,8 @@ vi.mock("@/lib/prisma", () => ({
 }))
 vi.mock("@/lib/ai/budget", () => ({
   checkAiBudget: vi.fn(async () => ({ allowed: true, spent: 0.05, limit: 5, remaining: 4.95 })),
-  getAiLimits: vi.fn(async () => ({ maxRepliesPerConversation: 50, maxRepliesPerContactPerDay: 30, maxOutputTokens: 1024 })),
-  DEFAULT_AI_LIMITS: { maxRepliesPerConversation: 50, maxRepliesPerContactPerDay: 30, maxOutputTokens: 1024 },
+  getAiLimits: vi.fn(async () => ({ maxRepliesPerContactPerDay: 30, maxOutputTokens: 1024 })),
+  DEFAULT_AI_LIMITS: { maxRepliesPerContactPerDay: 30, maxOutputTokens: 1024 },
 }))
 vi.mock("@/lib/ai/gateway", async () => {
   const features = await import("@/lib/ai/gateway/features")
@@ -241,9 +241,16 @@ describe("the daily AI limit", () => {
   })
 
   it("leaves the reply limits to the organization's admin", async () => {
-    const aiLimits = { maxRepliesPerConversation: 10 }
+    const aiLimits = { maxRepliesPerContactPerDay: 10 }
     expect((await budget.PATCH(req("/api/v1/settings/ai-budget", "PATCH", { aiLimits }))).status).toBe(200)
     state.role = "manager"
     expect((await budget.PATCH(req("/api/v1/settings/ai-budget", "PATCH", { aiLimits }))).status).toBe(403)
+  })
+
+  it("forgets the removed per-conversation cap, even from a tab that still sends it", async () => {
+    state.findOrg.mockResolvedValue({ settings: { aiLimits: { maxRepliesPerConversation: 50, maxRepliesPerContactPerDay: 30, maxOutputTokens: 1024 } } })
+    const aiLimits = { maxRepliesPerConversation: 50, maxRepliesPerContactPerDay: 12, maxOutputTokens: 1024 }
+    expect((await budget.PATCH(req("/api/v1/settings/ai-budget", "PATCH", { aiLimits }))).status).toBe(200)
+    expect(state.updateOrg).toHaveBeenLastCalledWith({ where: { id: "org1" }, data: { settings: { aiLimits: { maxRepliesPerContactPerDay: 12, maxOutputTokens: 1024 } } } })
   })
 })
