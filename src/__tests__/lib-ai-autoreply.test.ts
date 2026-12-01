@@ -207,6 +207,7 @@ describe("generateChannelAiReply", () => {
     expect(anthropicCreate.mock.calls[0][0].system).toContain("ПРОВЕРКА СОТРУДНИКОМ")
     expect(r.reply).toBe("5 nəfər üçün ayda 120 AZN-dir.")
     expect(r.unverifiedOffer).toBe(true)
+    expect(r.unverified).toEqual({ reasons: ["ungrounded_offer"], sentence: "5 nəfər üçün ayda 120 AZN-dir." })
     expect(r.escalate).toBe(true)
 
     anthropicCreate.mockClear()
@@ -214,6 +215,7 @@ describe("generateChannelAiReply", () => {
     expect(anthropicCreate.mock.calls[0][0].system).not.toContain("ПРОВЕРКА СОТРУДНИКОМ")
     expect(live.reply).not.toContain("120 AZN")
     expect(live.unverifiedOffer).toBeUndefined()
+    expect(live.unverified).toBeUndefined()
   })
 
   it("PERSONA: uses the inbox agent's custom prompt/model/temperature when configured", async () => {

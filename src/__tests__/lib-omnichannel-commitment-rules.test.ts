@@ -16,6 +16,7 @@ describe("guardOmnichannelCommitments", () => {
       text: "Точное время связи не подтверждено. Для уточнения нужен менеджер.",
       violations: ["unconfirmed_time"],
       forceHandoff: true,
+      flagged: [original],
     })
     expect(result.text).not.toContain("15:00")
     expect(result.text).not.toContain("перезвонит")
@@ -233,6 +234,7 @@ describe("guardOmnichannelCommitments", () => {
       text: "I cannot confirm that this action has been completed. A manager needs to verify it.",
       violations: ["unsupported_completion"],
       forceHandoff: true,
+      flagged: ["I have created your ticket and forwarded it to our manager."],
     })
     expect(result.text).not.toContain("created")
     expect(result.text).not.toContain("forwarded")
@@ -390,6 +392,8 @@ describe("the guard keeps the answer and removes only the promise", () => {
     // as a malfunction; the hand-off below is what actually protects anyone.
     expect(result.text).not.toContain("təsdiqləyə bilmirəm")
     expect(result.forceHandoff).toBe(true)
+    // The sentence it removed is named, as written — a person checking a kept reply is told which one.
+    expect(result.flagged).toEqual(["Sorğunuz menecerə yönləndirilib."])
   })
 
   it("falls back to the bare sentence when the reply WAS the promise", () => {
@@ -403,6 +407,12 @@ describe("the guard keeps the answer and removes only the promise", () => {
     expect(result.text).toBe(clean)
     expect(result.violations).toEqual([])
     expect(result.forceHandoff).toBe(false)
+    expect(result.flagged ?? []).toEqual([])
+  })
+
+  it("names the sentence of a reply that WAS the promise too", () => {
+    const result = guardOmnichannelCommitments("Sorğunuz menecerə yönləndirilib.", { locale: "az", facts: "" })
+    expect(result.flagged).toEqual(["Sorğunuz menecerə yönləndirilib."])
   })
 })
 

@@ -46,7 +46,7 @@ export const POST = withInboxSessionWrite(async (req, auth) => {
       }
       return NextResponse.json({
         success: true,
-        data: { suggestion: suggested.suggestion, unverifiedOffer: suggested.unverifiedOffer },
+        data: { suggestion: suggested.suggestion, unverifiedOffer: suggested.unverifiedOffer, unverified: suggested.unverified },
       })
     }
   }

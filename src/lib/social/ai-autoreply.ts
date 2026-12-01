@@ -48,6 +48,7 @@ import {
   detectOmnichannelReplyLocale,
   guardOmnichannelCommitments,
 } from "@/lib/inbox/omnichannel-commitment-rules"
+import type { UnverifiedReply } from "@/lib/inbox/ai-suggest-warning"
 
 const MODEL = "claude-haiku-4-5-20251001"
 // Loop guards — NOT a conversation rate-limit (5 min was far too aggressive: a menu-flow
@@ -302,10 +303,14 @@ export type AiReplyResult = {
   /** The price rule (lib/ai/offer-grounding) removed a promise the facts do not back and handed off. */
   guardForcedHandoff?: boolean
   /**
-   * «Черновики в Telegram»: the price rule found a price or benefit the facts do not back, and the
-   * reply was kept as the model wrote it for the employee to check (the card warns about it).
+   * A person reads this reply before it goes («Черновики в Telegram», «Предложить ответ»), and the
+   * final rule (lib/inbox/omnichannel-commitment-rules) found something in it — a price the facts do
+   * not back, a promise of a time, a claim that something is done. The reply was kept as the model
+   * wrote it for the person to check; the name is older than the other two reasons.
    */
   unverifiedOffer?: boolean
+  /** With `unverifiedOffer`: which rules the kept reply broke and the first sentence that did (lib/inbox/ai-suggest-warning). */
+  unverified?: UnverifiedReply
 }
 export type AiReplyClaimResult =
   | { claimed: true; token: string; claimedUntil: Date }
@@ -843,6 +848,9 @@ export async function generateChannelAiReply(opts: {
     // Reviewed by a person: the employee sees the model's own words with a warning and decides —
     // the replacement «цену подтвердит менеджер» is exactly the hand-off the channel avoids.
     const unverifiedOffer = reviewedByPerson && commitmentGuard.forceHandoff
+    const unverified: UnverifiedReply | null = unverifiedOffer
+      ? { reasons: commitmentGuard.violations, sentence: commitmentGuard.flagged?.[0] ?? null }
+      : null
     if (commitmentGuard.forceHandoff) {
       if (!unverifiedOffer) raw = commitmentGuard.text
       escalate = true
@@ -940,7 +948,7 @@ export async function generateChannelAiReply(opts: {
     if (escalate && session) {
       await prisma.aiChatSession.update({ where: { id: session.id }, data: { status: "escalated" } }).catch(() => {})
     }
-    return { reply: raw, escalate, sessionId: session?.id, quality, logId: logRow?.id, guardForcedHandoff, ...(unverifiedOffer ? { unverifiedOffer } : {}) }
+    return { reply: raw, escalate, sessionId: session?.id, quality, logId: logRow?.id, guardForcedHandoff, ...(unverifiedOffer && unverified ? { unverifiedOffer, unverified } : {}) }
   } catch (e) {
     console.error(`[ai-autoreply ${channel}]`, e instanceof Error ? e.message : e)
     return { reply: null, escalate: false, skipped: "error" }

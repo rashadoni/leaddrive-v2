@@ -95,6 +95,7 @@ import { inboxListBesideThread, inboxPanelBesideThread, inboxRailFolded } from "
 import { importChipLabel, WhatsAppImportBanner, WhatsAppImportPanel } from "@/components/inbox/whatsapp-import-screen"
 import { convMatchesAssignee, inboxAssigneeOptions, inboxTransferTargets, type InboxAssigneeHolder, type InboxAssigneeOption } from "@/lib/inbox/assignee-filter"
 import { pastedImage } from "@/lib/inbox/pasted-image"
+import { aiSuggestionWarning } from "@/lib/inbox/ai-suggest-warning"
 import {
   CHANNELS, ChannelIcon, channelColor, channelLabel,
   avatarTint, initials, extractQuickReplies, appendTag, dropTag, convStatusTab, convMatchesView, extractAttachments,
@@ -1426,13 +1427,8 @@ export default function InboxV2Page() {
       if (res.ok && j.success && j.data?.suggestion) {
         setReplyText(j.data.suggestion)
         replyInputRef.current?.focus()
-        if (j.data.unverifiedOffer) {
-          setSendError(locale === "ru"
-            ? "В ответе ИИ цена или скидка, которой нет в знаниях, — проверьте перед отправкой"
-            : locale === "az"
-              ? "AI cavabında biliklərdə olmayan qiymət və ya endirim var — göndərməzdən əvvəl yoxlayın"
-              : "The AI reply names a price or discount that is not in the knowledge — check it before sending")
-        }
+        // Names the rule the reply broke and the sentence — not «price» for every reason (lib/inbox/ai-suggest-warning).
+        if (j.data.unverifiedOffer) setSendError(aiSuggestionWarning(locale, j.data.unverified))
       } else if (j.error === "no_customer_message") {
         setSendError(locale === "ru" ? "В переписке нет сообщения клиента, на которое отвечать" : locale === "az" ? "Söhbətdə cavablanacaq müştəri mesajı yoxdur" : "There is no customer message to answer")
       } else if (res.status === 429) {
