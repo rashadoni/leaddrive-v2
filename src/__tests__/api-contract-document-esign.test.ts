@@ -114,9 +114,9 @@ describe("sending a protocol for signing", () => {
     // every signer got a token, and a link went out — and how it went is
     // written on each signer's row (the second pair of writes, since 2026-12-01)
     expect(db.esignSigner.updateMany).toHaveBeenCalledTimes(4)
-    const writes = db.esignSigner.updateMany.mock.calls.map(([arg]: [{ data: Record<string, unknown> }]) => arg.data)
-    expect(writes.filter((data: Record<string, unknown>) => "tokenHash" in data)).toHaveLength(2)
-    expect(writes.filter((data: Record<string, unknown>) => data.emailSentAt instanceof Date)).toHaveLength(2)
+    const writes = (db.esignSigner.updateMany.mock.calls as Array<[{ data: Record<string, unknown> }]>).map(([arg]) => arg.data)
+    expect(writes.filter((data) => "tokenHash" in data)).toHaveLength(2)
+    expect(writes.filter((data) => data.emailSentAt instanceof Date)).toHaveLength(2)
     const json = await res.json()
     expect(json.data.signingLinks.map((l: { signingLink: string }) => l.signingLink.startsWith("https://app.example.com/sign/"))).toEqual([true, true])
     expect(sendEmail).toHaveBeenCalledTimes(2)
