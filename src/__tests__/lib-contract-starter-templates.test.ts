@@ -14,6 +14,7 @@ import { formatContractNumber, nextContractNumber, suggestContractNumber } from 
 import { STANDARD_FIELD_NAMES, TERM_FIELD_NAMES, isStandardField, isTermField, standardValues, type ContractParty } from "@/lib/clm/standard-fields"
 import {
   STARTER_TEMPLATES,
+  hasAutoRenewClause,
   requiredTermFields,
   starterAsLibraryTemplate,
   starterAsWizardTemplate,
@@ -100,7 +101,8 @@ describe("ready-made contract templates", () => {
       it("numbers its clauses in order, and each clause numbers its own points", () => {
         const out = render(starter, answers(starter))
         if ("error" in out) throw new Error("did not render")
-        const numbered = starter.clauses.filter((c) => /^\d+\. /.test(c.title))
+        // a clause written twice for a yes/no answer (the term with and without auto-renewal) is one clause to a reader
+        const numbered = starter.clauses.filter((c) => /^\d+\. /.test(c.title) && c.conditional?.equals !== false)
         expect(numbered.map((c) => Number(c.title.split(".")[0]))).toEqual(numbered.map((_, i) => i + 1))
         for (const clause of numbered) {
           const n = clause.title.split(".")[0]
@@ -149,8 +151,10 @@ describe("ready-made contract templates", () => {
         const out = render(starter, answers(starter), null)
         if ("error" in out) throw new Error("did not render")
         expect(out.missing).toEqual(namesAmount ? ["contract_amount"] : [])
-        // the two openings are one clause to a reader
-        expect(card.clauseCount).toBe(starter.clauses.length - (flag ? 1 : 0))
+        // the two openings are one clause to a reader, and so are the two wordings of the term
+        const autoRenew = hasAutoRenewClause(starter.variables)
+        expect(card.clauseCount).toBe(starter.clauses.length - (flag ? 1 : 0) - (autoRenew ? 1 : 0))
+        expect(card.autoRenewClause).toBe(autoRenew)
         expect(card.ownFieldCount).toBe(starter.variables.filter((v) => !STANDARD_FIELD_NAMES.includes(v.name)).length)
         expect(card).toMatchObject({ key: starter.key, name: starter.titles.ru, textLang: "az" })
       })
@@ -190,7 +194,17 @@ describe("the contract's own terms as standard fields", () => {
     const open = standardValues({ our, counterparty: kaspi, date: DATE, amount: null, currency: null })
     expect(open).not.toHaveProperty("contract_end_date")
     expect(open).not.toHaveProperty("contract_number")
-    expect(TERM_FIELD_NAMES).toEqual(["contract_number", "contract_date", "contract_end_date", "contract_amount", "contract_currency"])
+    expect(TERM_FIELD_NAMES).toEqual([
+      "contract_number",
+      "contract_date",
+      "contract_end_date",
+      "contract_amount",
+      "contract_currency",
+      // the wizard's own tick «renews by itself» — never a question of the template
+      "contract_auto_renew",
+      "contract_auto_renew_months",
+      "contract_auto_renew_notice_days",
+    ])
     expect(isTermField("contract_end_date")).toBe(true)
     expect(isTermField("counterparty_voen")).toBe(false)
   })

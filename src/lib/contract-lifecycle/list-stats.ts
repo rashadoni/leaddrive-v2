@@ -15,6 +15,9 @@ export type ContractListRow = {
   currency?: string | null
   startDate?: string | null
   endDate?: string | null
+  /** The contract renews by itself; `autoRenewStoppedAt` — it did, and was told not to. */
+  autoRenew?: boolean | null
+  autoRenewStoppedAt?: string | null
 }
 
 /** One currency's figures of the live contracts — currencies are never added together (no rates). */
@@ -33,7 +36,19 @@ export function isContractLive(contract: Pick<ContractListRow, "status">): boole
 
 export function isContractExpiringSoon(contract: ContractListRow, now: number = Date.now()): boolean {
   const days = daysUntilContractEnd(contract.endDate, now)
-  return days !== null && days > 0 && days <= 90 && isContractLive(contract)
+  // A contract that renews by itself is not running out (owner 2026-12-01,
+  // src/lib/clm/contract-auto-renewal.ts): it is not «пора продлевать».
+  return days !== null && days > 0 && days <= 90 && isContractLive(contract) && !contract.autoRenew
+}
+
+/**
+ * How the list marks a live contract's end date: it renews by itself, it was
+ * told not to, or nothing to say (the plain «N days left» stands).
+ */
+export function contractRenewalMark(contract: ContractListRow): "auto" | "stopped" | null {
+  if (!isContractLive(contract) || !contract.endDate) return null
+  if (contract.autoRenew) return "auto"
+  return contract.autoRenewStoppedAt ? "stopped" : null
 }
 
 export function contractListStats(contracts: readonly ContractListRow[], now: number = Date.now()) {

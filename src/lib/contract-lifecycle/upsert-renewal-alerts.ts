@@ -18,6 +18,7 @@
 import { prisma } from "@/lib/prisma"
 import { scheduleRenewalAlerts } from "./renewal-alert-scheduler"
 import { RENEWAL_ALERT_WINDOWS } from "./types"
+import { AUTO_RENEW_ALERT_WINDOWS, noticeDeadline } from "@/lib/clm/contract-auto-renewal"
 
 export async function upsertRenewalAlerts(
   orgId: string,
@@ -25,10 +26,23 @@ export async function upsertRenewalAlerts(
   endDate: Date | null | undefined,
   asOf: Date = new Date(),
 ): Promise<{ upserted: number; superseded: number; skippedPastDue: number }> {
+  // A contract that renews by itself is reminded of the last day to object,
+  // not of its end (owner 2026-12-01, src/lib/clm/contract-auto-renewal.ts):
+  // 30, 14 and 7 days before that day. Read here, so every caller — create,
+  // edit, signing, paper, a withdrawn termination, the renewal itself — gets
+  // the right dates without knowing about it. A read that fails falls back to
+  // the plain schedule: a reminder too many is better than none.
+  const auto = endDate
+    ? await prisma.contract
+        .findFirst({ where: { id: contractId, organizationId: orgId }, select: { autoRenew: true, autoRenewNoticeDays: true } })
+        .catch(() => null)
+    : null
+  const renewsByItself = Boolean(auto?.autoRenew)
   const { alerts, skippedPastDue } = scheduleRenewalAlerts({
     contractId,
-    endDate,
+    endDate: renewsByItself ? noticeDeadline(endDate, auto?.autoRenewNoticeDays) : endDate,
     asOf,
+    ...(renewsByItself ? { windows: [...AUTO_RENEW_ALERT_WINDOWS] } : {}),
   })
 
   const futureWindows = new Set(alerts.map((a) => a.daysBeforeExpiry))

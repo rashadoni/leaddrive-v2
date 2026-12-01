@@ -28,7 +28,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
-import { contractListStats, currencyFiguresText, daysUntilContractEnd, isContractExpiringSoon } from "@/lib/contract-lifecycle/list-stats"
+import { contractRenewalMark, contractListStats, currencyFiguresText, daysUntilContractEnd, isContractExpiringSoon } from "@/lib/contract-lifecycle/list-stats"
 import { toast } from "sonner"
 import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
@@ -739,17 +739,30 @@ export default function ContractsPage() {
       key: "endDate", label: t("endDate"), sortable: true, hint: t("hintColDates"),
       render: (item: any) => {
         const days = daysUntilExpiry(item.endDate)
-        const isExpiring = days !== null && days > 0 && days <= 90
+        // A contract that renews by itself is not running out: no warning, a mark instead.
+        const mark = contractRenewalMark(item)
+        const isExpiring = days !== null && days > 0 && days <= 90 && mark !== "auto"
         const isExpired = days !== null && days <= 0
         return (
           <div className={cn(
-            "flex items-center gap-1 text-sm",
+            "flex flex-wrap items-center gap-1 text-sm",
             isExpired && item.status !== "renewed" && "text-red-500 font-medium",
             isExpiring && "text-orange-500 font-medium"
           )}>
             {isExpiring && <AlertTriangle className="h-3 w-3" />}
             {formatDate(item.endDate, locale)}
             {isExpiring && <span className="text-[10px]">({days}d)</span>}
+            {mark && (
+              <span
+                className={cn(
+                  "rounded-full px-2 py-0.5 text-[11px] font-medium",
+                  mark === "auto" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200" : "bg-muted text-foreground",
+                )}
+                data-testid={`contract-renewal-mark-${mark}`}
+              >
+                {t(mark === "auto" ? "autoRenew.listAuto" : "autoRenew.listStopped")}
+              </span>
+            )}
           </div>
         )
       },

@@ -51,6 +51,8 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
           id: true, contractNumber: true, title: true, type: true, status: true, currency: true, valueAmount: true,
           companyId: true, dealId: true, contactId: true, templateId: true, templateVersion: true,
           renderedBody: true, bodyHtml: true,
+          // The clause «renews by itself» is in the text the renewal copies (contract-auto-renewal.ts).
+          autoRenewMonths: true, autoRenewNoticeDays: true, autoRenewTermAmount: true,
         },
       })
       if (!source) throw new Refused("NOT_FOUND", 404)
@@ -76,8 +78,16 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
         contactId: source.contactId,
         startDate: start.date,
         endDate: end.date,
-        valueAmount: parsed.data.valueAmount ?? (source.valueAmount === null ? undefined : Number(source.valueAmount)),
+        // One term's amount: a contract that has renewed by itself carries the total of all its terms.
+        valueAmount:
+          parsed.data.valueAmount ??
+          (source.autoRenewTermAmount !== null ? Number(source.autoRenewTermAmount) : source.valueAmount === null ? undefined : Number(source.valueAmount)),
         currency: source.currency ?? undefined,
+        // The same text carries the same clause — also when somebody said «не продлевать» for the old term.
+        autoRenew:
+          source.autoRenewMonths !== null && source.autoRenewNoticeDays !== null
+            ? { months: source.autoRenewMonths, noticeDays: source.autoRenewNoticeDays }
+            : null,
       })
       await tx.contract.update({
         where: { id: renewal.id },

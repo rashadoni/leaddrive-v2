@@ -50,7 +50,7 @@ let served: Record<string, unknown> = context
 /** Set by a test to play a number another contract already has. */
 let numberTaken = false
 
-interface SentTerms { number: string | null; date: string | null; endDate: string | null; amount: number | null; currency: string | null }
+interface SentTerms { number: string | null; date: string | null; endDate: string | null; amount: number | null; currency: string | null; autoRenew?: { months: number; noticeDays: number } | null }
 
 function previewFor(body: Record<string, unknown>) {
   const typed = (body.typed ?? {}) as Record<string, string>
@@ -67,7 +67,7 @@ function previewFor(body: Record<string, unknown>) {
     ],
     standard: ["counterparty_name", "contract_number", "contract_date", ...(terms.amount === null ? [] : ["contract_amount"]), "contract_currency"],
     company: { action: "update", id: "co-kaspi", name: "Kaspi", fields: ["director", "bankAccount"] },
-    terms: { number: terms.number ?? "2026-014", numberTaken, date: terms.date, endDate: terms.endDate, amount: terms.amount, currency: terms.currency },
+    terms: { number: terms.number ?? "2026-014", numberTaken, date: terms.date, endDate: terms.endDate, amount: terms.amount, currency: terms.currency, autoRenew: terms.autoRenew ?? null },
   }
 }
 
@@ -121,6 +121,15 @@ async function type(id: string, value: string) {
   await act(async () => {
     setter.call(input, value)
     input.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+}
+
+async function choose(id: string, value: string) {
+  const select = container.querySelector<HTMLSelectElement>(`#${id}`)!
+  const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!
+  await act(async () => {
+    setter.call(select, value)
+    select.dispatchEvent(new Event("change", { bubbles: true }))
   })
 }
 
@@ -200,7 +209,7 @@ describe("the contract wizard", () => {
     await click(button("next"))
     const terms = container.querySelector('[data-testid="wizard-step-terms"]')!
     // the contract's own terms, then the template's two questions — and no field of the text shown twice
-    expect([...terms.querySelectorAll("input")].map((i) => i.id)).toEqual(["wizard-number", "wizard-date", "wizard-end-date", "wizard-amount", "wizard-var-we_sell", "wizard-var-predmet"])
+    expect([...terms.querySelectorAll("input")].map((i) => i.id)).toEqual(["wizard-number", "wizard-date", "wizard-end-date", "wizard-amount", "wizard-auto-renew", "wizard-var-we_sell", "wizard-var-predmet"])
     expect(terms.textContent).toContain("Müqavilənin predmeti")
     // the field's technical name is a hover for the template's author, not a line a manager reads
     expect(terms.textContent).not.toContain("{{")
@@ -231,7 +240,7 @@ describe("the contract wizard", () => {
 
     // the offered number is not sent: the server picks the next free one again
     const first = sent.find((s) => s.url === "/api/v1/contracts/wizard" && s.body?.preview === true)!
-    expect(first.body?.terms).toEqual({ number: null, date: "2026-11-30", endDate: "2027-11-29", amount: 48000, currency: "AZN" })
+    expect(first.body?.terms).toEqual({ number: null, date: "2026-11-30", endDate: "2027-11-29", amount: 48000, currency: "AZN", autoRenew: null })
 
     // a person's own number, date and amount are sent as typed; the end date they set no longer follows the date
     await type("wizard-number", "İC-7")
@@ -241,7 +250,7 @@ describe("the contract wizard", () => {
     await type("wizard-var-predmet", "Taxta palet")
     await click(button("check"))
     const last = sent.filter((s) => s.url === "/api/v1/contracts/wizard" && s.body?.preview === true).at(-1)!
-    expect(last.body?.terms).toEqual({ number: "İC-7", date: "2026-12-01", endDate: "2027-06-30", amount: 1250.5, currency: "AZN" })
+    expect(last.body?.terms).toEqual({ number: "İC-7", date: "2026-12-01", endDate: "2027-06-30", amount: 1250.5, currency: "AZN", autoRenew: null })
     expect(container.querySelector('[data-testid="wizard-terms-summary"]')?.textContent).toBe("№ İC-7 · 01.12.2026 — 30.06.2027 · 1 250,50 AZN")
   })
 
@@ -299,6 +308,72 @@ describe("the contract wizard", () => {
     await toStepFour()
     await click(container.querySelector('[data-testid="wizard-send-approval"]')!)
     expect(push).toHaveBeenCalledWith("/contracts/ctr-1?approve=1")
+  })
+})
+
+describe("the wizard's «renews by itself»", () => {
+  const previews = () => sent.filter((s) => s.url === "/api/v1/contracts/wizard" && s.body?.preview === true)
+  const box = () => container.querySelector<HTMLInputElement>("#wizard-auto-renew")!
+  const block = () => container.querySelector('[data-testid="wizard-auto-renew"]')!
+  /** An organization with no templates of its own: the wizard starts on the ready-made service contract, whose text has the clause. */
+  async function toTerms(starter?: string) {
+    served = { ...context, templates: [], deal: null, starters: starters.map((s) => (s.key === "service" ? { ...s, autoRenewClause: true } : s)) }
+    await act(async () => root.render(createElement(ContractWizard, { dealId: null })))
+    await flush()
+    if (starter) await click(container.querySelector(`[data-testid="wizard-starter-${starter}"]`)!)
+    await click(button("next"))
+    await type("wizard-name", "«Kaspi Logistika» MMC")
+    await click(button("next"))
+  }
+
+  it("is off until ticked; ticked, it asks for how long and until when a party may object, and sends both", async () => {
+    await toTerms()
+    expect(box().checked).toBe(false)
+    expect(block().textContent).toContain("autoRenewHint")
+    expect(container.querySelector("#wizard-auto-months")).toBeNull()
+    expect((previews().at(-1)!.body?.terms as SentTerms).autoRenew).toBeNull()
+
+    await click(box())
+    expect(box().checked).toBe(true)
+    // the contract's own term is offered first: a year, 30.11.2026 – 29.11.2027
+    const months = container.querySelector<HTMLSelectElement>("#wizard-auto-months")!
+    expect(months.value).toBe("12")
+    expect(months.options[0].textContent).toBe('autoRenewSameTerm{"months":12}')
+    expect([...months.options].map((o) => o.value)).toEqual(["12", "1", "3", "6", "24", "36"])
+    expect(container.querySelector<HTMLSelectElement>("#wizard-auto-notice")!.value).toBe("30")
+    // this ready-made text has the clause: the wizard says the text will carry it
+    expect(container.querySelector('[data-testid="wizard-auto-renew-note"]')?.textContent).toBe("autoRenewClauseAdded")
+
+    await choose("wizard-auto-months", "6")
+    await choose("wizard-auto-notice", "14")
+    await type("wizard-var-predmet", "Daşıma xidməti")
+    await click(button("check"))
+    expect((previews().at(-1)!.body?.terms as SentTerms).autoRenew).toEqual({ months: 6, noticeDays: 14 })
+    expect(container.querySelector('[data-testid="wizard-terms-summary"]')?.textContent).toContain('autoRenewSummary{"months":6}')
+
+    // the draft is made with the same terms the preview showed
+    await click(container.querySelector('[data-testid="wizard-save-draft"]')!)
+    const create = sent.find((s) => s.url === "/api/v1/contracts/wizard" && s.body?.preview === false)!
+    expect((create.body?.terms as SentTerms).autoRenew).toEqual({ months: 6, noticeDays: 14 })
+  })
+
+  it("a text without the clause says so — the tick alone does not put the condition into the contract", async () => {
+    await toTerms("nda")
+    await click(box())
+    expect(container.querySelector('[data-testid="wizard-auto-renew-note"]')?.textContent).toBe("autoRenewNoClause")
+  })
+
+  it("a contract with no end date cannot renew: the tick goes off, and nothing is sent", async () => {
+    await toTerms()
+    await click(box())
+    expect(box().checked).toBe(true)
+    await type("wizard-end-date", "")
+    expect(box().checked).toBe(false)
+    expect(box().disabled).toBe(true)
+    expect(block().textContent).toContain("autoRenewNoEnd")
+    expect(container.querySelector("#wizard-auto-months")).toBeNull()
+    await click(button("check"))
+    expect((previews().at(-1)!.body?.terms as SentTerms).autoRenew).toBeNull()
   })
 })
 

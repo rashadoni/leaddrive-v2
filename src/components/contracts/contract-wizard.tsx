@@ -27,13 +27,20 @@ import { Select } from "@/components/ui/select"
 import { Hint } from "@/components/hint"
 import { BANK_FIELDS, type BankField } from "@/lib/companies/bank-requisites"
 import { isTermField } from "@/lib/clm/standard-fields"
+import {
+  AUTO_RENEW_DEFAULT_MONTHS,
+  AUTO_RENEW_DEFAULT_NOTICE_DAYS,
+  AUTO_RENEW_MONTH_CHOICES,
+  AUTO_RENEW_NOTICE_CHOICES,
+  termMonths,
+} from "@/lib/clm/contract-auto-renewal"
 
 type Bank = Record<BankField, string>
 interface Party { name: string; voen: string | null; address: string | null; director: string | null }
 interface OurBank { id: string; label: string }
-interface TemplateCard { id: string; name: string; description: string | null; clauseCount: number; ownFieldCount: number; defaultDurationMonths?: number | null; termFields?: string[] }
+interface TemplateCard { id: string; name: string; description: string | null; clauseCount: number; ownFieldCount: number; defaultDurationMonths?: number | null; termFields?: string[]; autoRenewClause?: boolean }
 /** A ready-made template every organization has; its text is in `textLang`. */
-interface StarterCard { key: string; name: string; description: string; textLang: string; clauseCount: number; ownFieldCount: number; defaultDurationMonths: number | null; termFields: string[] }
+interface StarterCard { key: string; name: string; description: string; textLang: string; clauseCount: number; ownFieldCount: number; defaultDurationMonths: number | null; termFields: string[]; autoRenewClause?: boolean }
 interface DealCompany extends Party { id: string; externalSource: string | null; bank: Record<BankField, string | null> }
 interface Context {
   our: Party
@@ -50,7 +57,7 @@ interface Context {
 /** A template variable as the template editor stores it — `label` is what people read, when the author gave one. */
 interface AskedVariable { name: string; type: "string" | "number" | "date" | "boolean"; required: boolean; default?: string | number | boolean; label?: string; placeholder?: string }
 /** The contract's own terms as the server resolved them for this preview. */
-interface PreviewTerms { number: string; numberTaken: boolean; date: string; endDate: string | null; amount: number | null; currency: string }
+interface PreviewTerms { number: string; numberTaken: boolean; date: string; endDate: string | null; amount: number | null; currency: string; autoRenew?: { months: number; noticeDays: number } | null }
 interface Preview {
   renderedBody: string
   missing: string[]
@@ -126,6 +133,11 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
   const [endTouched, setEndTouched] = useState(false)
   const [amount, setAmount] = useState("")
   const [currency, setCurrency] = useState("")
+  // «The contract renews by itself» (owner 2026-12-01): off unless ticked; the
+  // months follow the contract's own term until a person picks another.
+  const [autoRenew, setAutoRenew] = useState(false)
+  const [autoMonths, setAutoMonths] = useState<number | null>(null)
+  const [autoNotice, setAutoNotice] = useState<number>(AUTO_RENEW_DEFAULT_NOTICE_DAYS)
 
   const [lookup, setLookup] = useState<{ state: "idle" | "busy" | "found" | "error"; card?: RegistryCard; message?: string; duplicate?: { id: string; name: string } | null }>({ state: "idle" })
   const [preview, setPreview] = useState<Preview | null>(null)
@@ -177,10 +189,14 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
   // ── What was picked on step 1 ──────────────────────────────────────────
   const starterKey = templateId.startsWith(STARTER_PREFIX) ? templateId.slice(STARTER_PREFIX.length) : null
   const picked = useMemo(() => {
-    if (!ctx || templateId === BLANK_TEMPLATE) return { durationMonths: null as number | null, termFields: [] as string[] }
+    if (!ctx || templateId === BLANK_TEMPLATE) return { durationMonths: null as number | null, termFields: [] as string[], autoRenewClause: false }
     const card = starterKey ? ctx.starters?.find((x) => x.key === starterKey) : ctx.templates.find((x) => x.id === templateId)
-    return { durationMonths: card?.defaultDurationMonths ?? null, termFields: card?.termFields ?? [] }
+    return { durationMonths: card?.defaultDurationMonths ?? null, termFields: card?.termFields ?? [], autoRenewClause: card?.autoRenewClause === true }
   }, [ctx, templateId, starterKey])
+  // «For the same term»: the contract's own length in whole months, else a year.
+  const ownTermMonths = termMonths(date || null, endDate || null)
+  const renewMonths = autoMonths ?? ownTermMonths ?? AUTO_RENEW_DEFAULT_MONTHS
+  const renewsByItself = autoRenew && Boolean(endDate)
 
   // The end date follows the template's usual term until a person sets their own.
   useEffect(() => {
@@ -249,6 +265,7 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
         endDate: endDate || null,
         amount: amount.trim() === "" || !Number.isFinite(Number(amount)) ? null : Number(amount),
         currency: currency || null,
+        autoRenew: renewsByItself ? { months: renewMonths, noticeDays: autoNotice } : null,
       },
       dealId: ctx?.deal?.id ?? null,
       companyId,
@@ -264,7 +281,7 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
       typed,
       lang,
     }),
-    [templateId, starterKey, number, numberTouched, date, endDate, amount, currency, ctx, companyId, voen, name, address, director, bank, saveBank, ourBank, typed, lang],
+    [templateId, starterKey, number, numberTouched, date, endDate, amount, currency, renewsByItself, renewMonths, autoNotice, ctx, companyId, voen, name, address, director, bank, saveBank, ourBank, typed, lang],
   )
 
   /** A refusal of the server in the person's words. */
@@ -693,6 +710,53 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
                 <p className="mt-1 text-xs text-muted-foreground">{needs("contract_amount") ? t("termAmountNeeded") : t("termAmountHint")}</p>
               </div>
             </div>
+            {/* Auto-renewal: the contract's own clause, written down (src/lib/clm/contract-auto-renewal.ts). */}
+            <div className="space-y-3 rounded-lg border p-3" data-testid="wizard-auto-renew">
+              <label htmlFor="wizard-auto-renew" className="flex cursor-pointer items-start gap-2 text-sm font-medium">
+                <input
+                  id="wizard-auto-renew"
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 accent-primary"
+                  checked={renewsByItself}
+                  disabled={!endDate}
+                  onChange={(e) => setAutoRenew(e.target.checked)}
+                />
+                <span>{t("autoRenew")}</span>
+              </label>
+              {!endDate ? (
+                <p className="text-xs text-muted-foreground">{t("autoRenewNoEnd")}</p>
+              ) : renewsByItself ? (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <Label htmlFor="wizard-auto-months">{t("autoRenewMonths")}</Label>
+                      <Select id="wizard-auto-months" value={String(renewMonths)} onChange={(e) => setAutoMonths(Number(e.target.value))}>
+                        {[...new Set([...(ownTermMonths ? [ownTermMonths] : []), ...AUTO_RENEW_MONTH_CHOICES])].map((months) => (
+                          <option key={months} value={months}>
+                            {months === ownTermMonths ? t("autoRenewSameTerm", { months }) : t("autoRenewMonthsOption", { months })}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                    <div>
+                      <Label htmlFor="wizard-auto-notice">{t("autoRenewNotice")}</Label>
+                      <Select id="wizard-auto-notice" value={String(autoNotice)} onChange={(e) => setAutoNotice(Number(e.target.value))}>
+                        {AUTO_RENEW_NOTICE_CHOICES.map((days) => (
+                          <option key={days} value={days}>
+                            {days === 0 ? t("autoRenewNoticeLastDay") : t("autoRenewNoticeOption", { days })}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground" data-testid="wizard-auto-renew-note">
+                    {templateId === BLANK_TEMPLATE || !picked.autoRenewClause ? t("autoRenewNoClause") : t("autoRenewClauseAdded")}
+                  </p>
+                </>
+              ) : (
+                <p className="text-xs text-muted-foreground">{t("autoRenewHint")}</p>
+              )}
+            </div>
           </fieldset>
           {previewBusy && !preview ? (
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -794,6 +858,7 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
                   {preview.terms.endDate ? `${dayText(preview.terms.date)} — ${dayText(preview.terms.endDate)}` : `${dayText(preview.terms.date)} · ${t("termsNoEnd")}`}
                   {" · "}
                   {preview.terms.amount !== null ? `${amountText(preview.terms.amount)} ${preview.terms.currency}` : t("termsNoAmount")}
+                  {preview.terms.autoRenew ? ` · ${t("autoRenewSummary", { months: preview.terms.autoRenew.months })}` : ""}
                 </p>
               )}
               {numberTaken && (

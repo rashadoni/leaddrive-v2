@@ -7,7 +7,9 @@
  *                     company card's bank requisites;
  *   contract_*      — number, date, end date, amount and currency: what the
  *                     wizard asks on its «Şərtlər» step (the deal's money when
- *                     opened from one).
+ *                     opened from one); and whether the contract renews by
+ *                     itself, for how many months and with how many days to
+ *                     object (contract_auto_renew*, owner 2026-12-01).
  *
  * A template uses them like any variable — `{{counterparty_voen}}` — and
  * declares them in its variables list. The wizard asks a person only for the
@@ -50,6 +52,11 @@ export const STANDARD_FIELD_NAMES: readonly string[] = [
   "contract_end_date",
   "contract_amount",
   "contract_currency",
+  // Auto-renewal (src/lib/clm/contract-auto-renewal.ts): a template's clause
+  // renders under `contract_auto_renew` and names the other two.
+  "contract_auto_renew",
+  "contract_auto_renew_months",
+  "contract_auto_renew_notice_days",
 ]
 
 /**
@@ -78,6 +85,8 @@ export interface StandardInput {
   number?: string | null
   amount: number | null
   currency: string | null
+  /** The contract renews by itself: for how many months, and how many days before the end a party may object. */
+  autoRenew?: { months: number; noticeDays: number } | null
 }
 
 /** `25.11.2026` — how a date reads in an Azerbaijani, Russian or English contract alike. */
@@ -105,6 +114,11 @@ export function standardValues(input: StandardInput): Record<string, string> {
   if (input.number?.trim()) values.contract_number = input.number.trim()
   if (input.amount !== null && Number.isFinite(input.amount)) values.contract_amount = contractAmountText(input.amount)
   if (input.currency) values.contract_currency = input.currency
+  // Always present, so a template's clause «if it renews by itself» has an
+  // answer either way; the numbers matter only when the answer is yes.
+  values.contract_auto_renew = input.autoRenew ? "true" : "false"
+  values.contract_auto_renew_months = String(input.autoRenew?.months ?? 12)
+  values.contract_auto_renew_notice_days = String(input.autoRenew?.noticeDays ?? 30)
   return values
 }
 
@@ -168,6 +182,7 @@ function typedStandard(
   if (variable.type === "number" && variable.name === "contract_amount" && input.amount !== null) return input.amount
   if (variable.type === "date" && variable.name === "contract_date") return input.date.toISOString().slice(0, 10)
   if (variable.type === "date" && variable.name === "contract_end_date" && input.endDate) return input.endDate.toISOString().slice(0, 10)
+  if (variable.type === "boolean" && variable.name === "contract_auto_renew") return text === "true"
   return undefined
 }
 

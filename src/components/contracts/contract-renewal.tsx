@@ -27,9 +27,19 @@ export interface RenewalContract {
   startDate: string | null
   endDate: string | null
   valueAmount: number | string | null
+  /** One term's amount of a contract that has renewed by itself — its `valueAmount` is then the total of all its terms. */
+  autoRenewTermAmount?: number | string | null
+  /** The contract renews by itself: it is not «ending», and the card says so elsewhere (contract-auto-renewal.tsx). */
+  autoRenew?: boolean | null
   currency: string | null
   renewalSource?: RenewalLink | null
   renewedAs?: RenewalLink[] | null
+}
+
+/** The amount the window offers: one term's, never the total a contract gathered over its automatic renewals. */
+function offeredAmount(contract: RenewalContract): string {
+  const amount = contract.autoRenewTermAmount ?? contract.valueAmount
+  return amount === null || amount === undefined ? "" : String(Number(amount))
 }
 
 const dayLabel = (iso: string, locale: string) =>
@@ -73,7 +83,9 @@ export function ContractRenewalBanner({ contract, onRenew }: { contract: Renewal
         <span>{t("renewal.inProgress")} <Link href={`/contracts/${open.id}`} className="text-primary hover:underline">{open.contractNumber}</Link></span>
       </div>,
     )
-  } else if (contract.status === "active" && contract.endDate) {
+  } else if (contract.status === "active" && contract.endDate && !contract.autoRenew) {
+    // A contract that renews by itself is not running out: «ends in N days — renew» would say the
+    // opposite of its own clause. Its card asks instead whether to let it renew.
     const days = daysUntilEnd(contract.endDate)
     if (days !== null && days >= 0 && days <= RENEWAL_BANNER_DAYS) {
       lines.push(
@@ -113,7 +125,7 @@ export function ContractRenewDialog({
   const defaults = renewalDefaults(contract)
   const [startDate, setStartDate] = useState(defaults.startDate)
   const [endDate, setEndDate] = useState(defaults.endDate)
-  const [value, setValue] = useState(contract.valueAmount === null ? "" : String(Number(contract.valueAmount)))
+  const [value, setValue] = useState(offeredAmount(contract))
   const [error, setError] = useState<React.ReactNode>(null)
   const [saving, setSaving] = useState(false)
 
@@ -122,7 +134,7 @@ export function ContractRenewDialog({
     if (next) {
       const d = renewalDefaults(contract)
       setStartDate(d.startDate); setEndDate(d.endDate)
-      setValue(contract.valueAmount === null ? "" : String(Number(contract.valueAmount)))
+      setValue(offeredAmount(contract))
       setError(null)
     }
     onOpenChange(next)

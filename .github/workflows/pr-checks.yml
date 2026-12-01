@@ -725,6 +725,19 @@ jobs:
           CONTRACT_RENEWAL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           CONTRACT_RENEWAL_DB_GATE: required
 
+      - name: Contract auto-renewal database gate
+        # «Автопродление»: the day after its last day a contract that renews
+        # by itself gets its next term — the end moved, one term's amount
+        # added, written as the system's — while a plain one, one told «не
+        # продлевать» and one terminated end as before; the reminders count
+        # from the last day to object; the card's buttons and the migration's
+        # CHECKs — the real job, routes and reminder cron on a real Postgres
+        # under the tenant policy.
+        run: npx vitest run src/__tests__/contract-auto-renewal-postgres.test.ts
+        env:
+          CONTRACT_AUTO_RENEWAL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_AUTO_RENEWAL_DB_GATE: required
+
       - name: Procurement database gate
         # Purchasing for a customer order (docs/sales-procurement/README.md):
         # the module and the role decide who reads and adds suppliers, nothing

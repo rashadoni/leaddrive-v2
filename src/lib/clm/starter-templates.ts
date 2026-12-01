@@ -21,6 +21,13 @@
  * two opening clauses, one per answer (a clause's `conditional`). Everything
  * after the opening names the roles, never «we».
  *
+ * Auto-renewal (owner 2026-12-01, src/lib/clm/contract-auto-renewal.ts). The
+ * contracts that run term after term — services, supply, lease — have the
+ * clause «renews for N months unless a party objects M days before the end»:
+ * two «term» clauses, one per answer to the wizard's tick, as with the role.
+ * A one-off contract (sale, works, loan) and the NDA have no such clause; the
+ * wizard then says the tick only records what the person wrote into the text.
+ *
  * Fields. Standard ones (src/lib/clm/standard-fields.ts) fill themselves: the
  * parties from settings and the tax registry, number, dates and amount from
  * the wizard's «Şərtlər» step. A template's own fields carry the question in
@@ -109,7 +116,42 @@ const penalty = (payer: string, what: string) =>
 
 const liabilityByLaw = "Tərəflər bu müqavilə üzrə öhdəliklərini yerinə yetirmədikdə və ya lazımınca yerinə yetirmədikdə Azərbaycan Respublikasının qanunvericiliyinə uyğun olaraq məsuliyyət daşıyırlar."
 
-function closing(key: string, from: number, term: string): TemplateClause[] {
+/** The clause the «it renews by itself» tick adds to a term: the contract's own words for the setting. */
+const AUTO_RENEW_LINE =
+  "Müqavilənin müddəti bitməzdən azı {{contract_auto_renew_notice_days}} təqvim günü əvvəl Tərəflərdən heç biri müqaviləni uzatmaq istəmədiyini digər Tərəfə yazılı bildirməzsə, müqavilə eyni şərtlərlə növbəti {{contract_auto_renew_months}} ay müddətinə uzadılmış sayılır. Bu qayda hər növbəti müddətə də tətbiq olunur."
+
+/** The standard fields of the auto-renewal clause; a template that declares them has the clause. */
+const AUTO_RENEW_FIELDS: StarterVariable[] = [
+  {
+    name: "contract_auto_renew",
+    type: "boolean",
+    required: false,
+    default: false,
+    labels: { az: "Müqavilə özü uzadılır", ru: "Договор продлевается сам", en: "The contract renews by itself" },
+  },
+  text("contract_auto_renew_months", { az: "Neçə ay müddətinə uzadılır", ru: "На сколько месяцев продлевается", en: "Months of each renewal" }, { required: false, default: "12" }),
+  text(
+    "contract_auto_renew_notice_days",
+    { az: "İmtina üçün müddət (gün)", ru: "За сколько дней можно отказаться", en: "Days of notice to object" },
+    { required: false, default: "30" },
+  ),
+]
+
+function closing(key: string, from: number, term: string, options: { autoRenew?: boolean } = {}): TemplateClause[] {
+  const title = `${from + 2}. Müqavilənin müddəti və xitamı`
+  const plain = term.replace(/\{n\}/g, String(from + 2))
+  // One «term» clause per answer to the wizard's tick; the second adds the renewal as the next numbered line.
+  const termClauses: TemplateClause[] = options.autoRenew
+    ? [
+        { id: `${key}-term`, title, body: plain, conditional: { var: "contract_auto_renew", equals: false } },
+        {
+          id: `${key}-term-auto`,
+          title,
+          body: `${plain}\n${from + 2}.${plain.split("\n").length + 1}. ${AUTO_RENEW_LINE}`,
+          conditional: { var: "contract_auto_renew", equals: true },
+        },
+      ]
+    : [{ id: `${key}-term`, title, body: plain }]
   return [
     {
       id: `${key}-force-majeure`,
@@ -124,11 +166,7 @@ function closing(key: string, from: number, term: string): TemplateClause[] {
       title: `${from + 1}. Mübahisələrin həlli`,
       body: `${from + 1}.1. Bu müqavilədən irəli gələn mübahisələr Tərəflər arasında danışıqlar yolu ilə həll edilir. Razılıq əldə olunmadıqda mübahisə Azərbaycan Respublikasının qanunvericiliyinə uyğun olaraq məhkəmə qaydasında həll edilir.`,
     },
-    {
-      id: `${key}-term`,
-      title: `${from + 2}. Müqavilənin müddəti və xitamı`,
-      body: term.replace(/\{n\}/g, String(from + 2)),
-    },
+    ...termClauses,
     {
       id: `${key}-final`,
       title: `${from + 3}. Yekun müddəalar`,
@@ -166,6 +204,7 @@ const SERVICE: StarterTemplate = {
     NUMBER,
     DATE,
     END_DATE,
+    ...AUTO_RENEW_FIELDS,
     AMOUNT,
     CURRENCY,
     text(
@@ -214,7 +253,7 @@ const SERVICE: StarterTemplate = {
       title: "5. Məxfilik",
       body: "5.1. Tərəflər bu müqavilənin icrası ilə əlaqədar əldə etdikləri kommersiya və digər məxfi məlumatları digər Tərəfin yazılı razılığı olmadan üçüncü şəxslərə açıqlamamağı öhdələrinə götürürlər.",
     },
-    ...closing("service", 6, TERM_WITH_NOTICE),
+    ...closing("service", 6, TERM_WITH_NOTICE, { autoRenew: true }),
   ],
 }
 
@@ -310,6 +349,7 @@ const SUPPLY: StarterTemplate = {
     NUMBER,
     DATE,
     END_DATE,
+    ...AUTO_RENEW_FIELDS,
     text(
       "goods_kind",
       { az: "Hansı mallar göndərilir?", ru: "Какие товары поставляются?", en: "Which goods are supplied?" },
@@ -356,7 +396,7 @@ const SUPPLY: StarterTemplate = {
       title: "5. Tərəflərin məsuliyyəti",
       body: [`5.1. ${liabilityByLaw}`, `5.2. Ödəniş gecikdirildikdə ${penalty("Alıcı", "vaxtında ödənilməmiş məbləğin")}`].join("\n"),
     },
-    ...closing("supply", 6, TERM_WITH_NOTICE),
+    ...closing("supply", 6, TERM_WITH_NOTICE, { autoRenew: true }),
   ],
 }
 
@@ -378,6 +418,7 @@ const LEASE: StarterTemplate = {
     NUMBER,
     DATE,
     END_DATE,
+    ...AUTO_RENEW_FIELDS,
     CURRENCY,
     text(
       "property",
@@ -428,7 +469,7 @@ const LEASE: StarterTemplate = {
         "4.3. İcarəçi əmlaka öz təqsiri üzündən vurduğu zərəri tam həcmdə ödəyir.",
       ].join("\n"),
     },
-    ...closing("lease", 5, TERM_WITH_NOTICE),
+    ...closing("lease", 5, TERM_WITH_NOTICE, { autoRenew: true }),
   ],
 }
 
@@ -707,7 +748,13 @@ export function starterCard(starter: StarterTemplate, lang: FieldLang) {
     clauseCount: starter.clauses.filter((clause) => clause.conditional?.equals !== false).length,
     ownFieldCount: starter.variables.filter((variable) => !isStandardField(variable.name)).length,
     termFields: requiredTermFields(starter.variables),
+    autoRenewClause: hasAutoRenewClause(starter.variables),
   }
+}
+
+/** Does the template's text carry the auto-renewal clause? Then the wizard's tick writes it into the contract. */
+export function hasAutoRenewClause(variables: readonly Pick<TemplateVariable, "name">[]): boolean {
+  return variables.some((variable) => variable.name === "contract_auto_renew")
 }
 
 /** The contract's terms a template cannot be filled without: `contract_amount`, `contract_end_date`… */

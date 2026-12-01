@@ -71,6 +71,16 @@ describe("the line under the header", () => {
     await act(async () => q("renewal-banner-renew")!.click())
     expect(onRenew).toHaveBeenCalledTimes(1)
   })
+  it("a contract that renews by itself is not «ending»: no such line, though it can still be renewed by hand", async () => {
+    const c = contract({ endDate: inDays(40), autoRenew: true })
+    await banner(c)
+    expect(q("renewal-ending")).toBeNull()
+    expect(container.textContent).toBe("")
+    expect(canRenew(c)).toBe(true)
+    // told not to renew, it ends on its date like any other
+    await banner(contract({ endDate: inDays(40), autoRenew: false }))
+    expect(q("renewal-ending")).not.toBeNull()
+  })
   it("earlier than that, nothing", async () => {
     await banner(contract({ endDate: inDays(120) }))
     expect(container.textContent).toBe("")
@@ -112,6 +122,11 @@ describe("the window", () => {
     await act(async () => (q("renew-form") as HTMLFormElement).requestSubmit())
     await flush()
   }
+
+  it("offers one term's amount for a contract that has renewed by itself — not the total of its terms", async () => {
+    await open(contract({ valueAmount: "36000.0000", autoRenewTermAmount: "12000.0000" }))
+    expect(input("renewal-value").value).toBe("12000")
+  })
 
   it("is filled in — the next year, the same amount — and makes the draft, then opens it", async () => {
     await open(contract())

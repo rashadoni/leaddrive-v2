@@ -5,6 +5,7 @@ import { APP_URL } from "@/lib/domains"
 import { financeTelegramTarget, readFinanceNotifSettings } from "@/lib/finance/notification-settings"
 import { sendFinanceTelegram } from "@/lib/finance/telegram-send"
 import { expireEndedContracts } from "@/lib/contract-lifecycle/expire-ended"
+import { autoRenewEndedContracts } from "@/lib/contract-lifecycle/auto-renew-ended"
 import { terminateScheduledContracts } from "@/lib/contract-lifecycle/terminate-scheduled"
 
 export interface FinanceDeadlineSummary {
@@ -13,6 +14,8 @@ export interface FinanceDeadlineSummary {
   expiredContracts: number
   expiringContracts: number
   terminatedContracts: number
+  /** Contracts given their next term by their own clause (auto-renew-ended.ts). */
+  autoRenewedContracts: number
 }
 
 async function executeFinanceDeadlineJob(): Promise<FinanceDeadlineSummary> {
@@ -24,6 +27,7 @@ async function executeFinanceDeadlineJob(): Promise<FinanceDeadlineSummary> {
     expiredContracts: 0,
     expiringContracts: 0,
     terminatedContracts: 0,
+    autoRenewedContracts: 0,
   }
 
   for (const org of orgs) {
@@ -54,6 +58,10 @@ async function executeFinanceDeadlineJob(): Promise<FinanceDeadlineSummary> {
     // (src/lib/contract-lifecycle/terminate-scheduled.ts) — before the expiry pass.
     summary.terminatedContracts += await terminateScheduledContracts(org.id, now)
 
+    // A contract whose own clause renews it gets its next term instead of «Истёк»
+    // (src/lib/contract-lifecycle/auto-renew-ended.ts) — before the expiry pass.
+    summary.autoRenewedContracts += await autoRenewEndedContracts(org.id, now)
+
     // A contract is over once its last day has passed, not when that day begins
     // (src/lib/contract-lifecycle/expire-ended.ts).
     const expiredContracts = { count: await expireEndedContracts(org.id, now) }
@@ -65,6 +73,8 @@ async function executeFinanceDeadlineJob(): Promise<FinanceDeadlineSummary> {
         organizationId: org.id,
         endDate: { gt: now, lte: thirtyDaysFromNow },
         status: { in: ["active", "renewing"] },
+        // one that renews by itself is not running out
+        autoRenew: false,
       },
     })
 
@@ -93,7 +103,7 @@ async function executeFinanceDeadlineJob(): Promise<FinanceDeadlineSummary> {
   }
 
   console.log(
-    `[Finance Cron] overdue bills=${summary.overdueBills}, overdue invoices=${summary.overdueInvoices}, expired contracts=${summary.expiredContracts}, expiring contracts=${summary.expiringContracts}`,
+    `[Finance Cron] overdue bills=${summary.overdueBills}, overdue invoices=${summary.overdueInvoices}, expired contracts=${summary.expiredContracts}, auto-renewed contracts=${summary.autoRenewedContracts}, expiring contracts=${summary.expiringContracts}`,
   )
   return summary
 }

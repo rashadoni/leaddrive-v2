@@ -20,6 +20,10 @@ const TEXT: Record<Locale, {
   renewalBody: (days: number, endDate: string) => string
   /** The link in the renewal e-mail (owner 2026-11-26, «Продление»). */
   renewalAction: string
+  /** A contract that renews by itself: the reminder of the last day to object (owner 2026-12-01). */
+  autoRenewTitle: (contract: string) => string
+  autoRenewBody: (input: { renewsOn: string; months: number; deadline: string; days: number }) => string
+  autoRenewAction: string
   approvalTitle: (contract: string, stage: string) => string
   approvalBody: (stage: string, contract: string, level: number) => string
   approvalAssigneeTitle: (stage: string) => string
@@ -51,6 +55,10 @@ const TEXT: Record<Locale, {
     renewalTitle: (contract) => `Müqavilənin müddəti bitir: ${contract}`,
     renewalBody: (days, endDate) => `${endDate} tarixində bitir — ${days} gün qalıb.`,
     renewalAction: "Yenilə",
+    autoRenewTitle: (contract) => `Müqavilə özü uzadılacaq: ${contract}`,
+    autoRenewBody: ({ renewsOn, months, deadline, days }) =>
+      `${renewsOn} tarixində ${months} ay müddətinə uzadılacaq. İmtina üçün son gün — ${deadline}, ${days} gün qalıb.`,
+    autoRenewAction: "Müqaviləni aç",
     approvalTitle: (contract, stage) => `Təsdiq gecikir: ${contract} — «${stage}» mərhələsi`,
     approvalBody: (stage, contract, level) => `«${contract}» müqaviləsində «${stage}» mərhələsinin təsdiq vaxtı keçib (eskalasiya səviyyəsi ${level}). Qərar verin.`,
     approvalAssigneeTitle: (stage) => `Qərarınız gözlənilir: «${stage}»`,
@@ -80,6 +88,10 @@ const TEXT: Record<Locale, {
     renewalTitle: (contract) => `Срок договора истекает: ${contract}`,
     renewalBody: (days, endDate) => `Заканчивается ${endDate} — осталось ${days} дн.`,
     renewalAction: "Продлить",
+    autoRenewTitle: (contract) => `Договор продлится сам: ${contract}`,
+    autoRenewBody: ({ renewsOn, months, deadline, days }) =>
+      `${renewsOn} продлится на ${months} мес. Отказаться можно до ${deadline} — осталось ${days} дн.`,
+    autoRenewAction: "Открыть договор",
     approvalTitle: (contract, stage) => `Согласование просрочено: ${contract} — этап «${stage}»`,
     approvalBody: (stage, contract, level) => `Этап «${stage}» по договору «${contract}» просрочен (уровень эскалации ${level}). Примите решение.`,
     approvalAssigneeTitle: (stage) => `Ждёт вашего решения: «${stage}»`,
@@ -109,6 +121,10 @@ const TEXT: Record<Locale, {
     renewalTitle: (contract) => `Contract ending: ${contract}`,
     renewalBody: (days, endDate) => `Ends on ${endDate} — ${days} days left.`,
     renewalAction: "Renew",
+    autoRenewTitle: (contract) => `Contract will renew by itself: ${contract}`,
+    autoRenewBody: ({ renewsOn, months, deadline, days }) =>
+      `It renews on ${renewsOn} for ${months} months. The last day to object is ${deadline} — ${days} days left.`,
+    autoRenewAction: "Open the contract",
     approvalTitle: (contract, stage) => `Approval overdue: ${contract} — stage «${stage}»`,
     approvalBody: (stage, contract, level) => `Approval stage «${stage}» on contract «${contract}» is overdue (escalation level ${level}). Please decide.`,
     approvalAssigneeTitle: (stage) => `Your decision is needed: «${stage}»`,
@@ -178,14 +194,37 @@ export function renewalAlertText(locale: Locale, input: { contractNumber: string
 }
 
 /**
- * The renewal reminder as an e-mail: the bell's own words and one link, «Продлить», that opens the
- * contract's renewal window. Values are escaped — a contract title is a person's text.
+ * The reminder for a contract that renews by itself (src/lib/clm/contract-auto-renewal.ts): when it
+ * renews and for how long, and the last day a party may still object — `days` is counted to that
+ * day, not to the end of the term.
  */
-export function renewalAlertEmail(locale: Locale, alert: { title: string; message: string }, link: string): { subject: string; html: string } {
+export function autoRenewAlertText(
+  locale: Locale,
+  input: { contractNumber: string; title: string | null; company: string | null; renewsOn: Date; months: number; deadline: Date; days: number },
+) {
+  const text = TEXT[locale]
+  const named = [input.title, input.company ? `(${input.company})` : null].filter(Boolean).join(" ")
+  return {
+    title: text.autoRenewTitle(input.contractNumber),
+    message: [
+      named,
+      text.autoRenewBody({ renewsOn: contractDate(input.renewsOn, locale), months: input.months, deadline: contractDate(input.deadline, locale), days: input.days }),
+    ]
+      .filter(Boolean)
+      .join(" — "),
+  }
+}
+
+/**
+ * The renewal reminder as an e-mail: the bell's own words and one link — «Продлить», which opens the
+ * contract's renewal window, or «Открыть договор» for one that renews by itself (`auto`), where the
+ * decision is to keep or to object. Values are escaped — a contract title is a person's text.
+ */
+export function renewalAlertEmail(locale: Locale, alert: { title: string; message: string }, link: string, auto = false): { subject: string; html: string } {
   const esc = (value: string) => value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!)
   return {
     subject: alert.title,
-    html: `<p>${esc(alert.message)}</p><p><a href="${esc(link)}">${esc(TEXT[locale].renewalAction)}</a></p>`,
+    html: `<p>${esc(alert.message)}</p><p><a href="${esc(link)}">${esc(auto ? TEXT[locale].autoRenewAction : TEXT[locale].renewalAction)}</a></p>`,
   }
 }
 

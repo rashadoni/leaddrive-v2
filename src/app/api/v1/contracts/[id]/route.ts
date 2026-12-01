@@ -120,7 +120,13 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth, { params }
       })()
       : null
 
-    return NextResponse.json({ success: true, data: { ...normalizeContractRow(contract), history, paperSignature, closing } })
+    // «Не продлевать»: who turned the auto-renewal off (src/lib/clm/contract-auto-renewal.ts).
+    const autoRenewStopper = contract.autoRenewStoppedBy
+      ? await prisma.user.findFirst({ where: { id: contract.autoRenewStoppedBy, organizationId: orgId }, select: { name: true, email: true } })
+      : null
+    const autoRenewStoppedByName = autoRenewStopper?.name || autoRenewStopper?.email || null
+
+    return NextResponse.json({ success: true, data: { ...normalizeContractRow(contract), history, paperSignature, closing, autoRenewStoppedByName } })
   } catch (e) {
     console.error(e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
@@ -214,6 +220,9 @@ export const PUT = withRlsAuth("contracts", "write", async (req, auth, { params 
         : scalarData.endDate
         ? new Date(scalarData.endDate)
         : undefined,
+      // A contract without an end has no term to renew: clearing the date takes
+      // the auto-renewal with it (the database refuses the pair otherwise).
+      ...(scalarData.endDate === null ? { autoRenew: false, autoRenewKeptFor: null } : {}),
     }
 
     let returnedToDraft = false

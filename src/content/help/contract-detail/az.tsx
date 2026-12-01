@@ -283,6 +283,43 @@ export default function ContractDetailHelpAz() {
           </p>
         </HelpStep>
       </HelpSection>
+      <HelpSection title="Avtomatik uzadılma: müqavilə özü uzadılır">
+        <HelpStep n={1}>
+          <p>
+            Müqavilədə «tərəflərdən heç biri bitməsinə filan gün qalmış etiraz etməsə, filan müddətə uzadılır» yazılıbsa,
+            bunu qeyd edin: ustada «Şərtlər» addımında <HelpKey>Heç kim etiraz etməsə, müqavilə özü uzadılır</HelpKey>{" "}
+            qeydi ilə, hazır müqavilədə isə <strong>Təfərrüat</strong> bölməsində{" "}
+            <HelpKey>Avtomatik uzadılmanı aktiv et</HelpKey> düyməsi ilə. Neçə aya uzadıldığını və bitməsinə neçə gün
+            qalmış imtina etmək mümkün olduğunu göstərin.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Xidmət, təchizat və icarə üzrə hazır şablonlar belə bəndi mətnə özləri əlavə edir; qalan şablonlarda və öz
+            mətninizdə onu özünüz yazmalısınız — qeyd yalnız şərti göstərir. Hazır şablonlardakı bənd nümunədir,
+            imzalamazdan əvvəl oxuyun. İmzalanmış müqavilədə avtomatik uzadılmanı yalnız administrator aktiv edə və ya
+            dəyişə bilər; razılaşdırılmış müqavilə bu zaman qaralamaya qayıdır.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Bitmə tarixindən sonrakı gün belə müqavilə «Müddəti bitib» olmur: müddət özü irəli çəkilir, nömrə, mətn və
+            imzalar olduğu kimi qalır, müqavilənin məbləğinə isə bir müddətin məbləği əlavə olunur — onu hesaba yazmaq
+            olar. Kartda bir ay «… tarixində avtomatik uzadılıb» sətri görünür, siyahıda bitmə tarixinin yanında «özü
+            uzadılacaq» yazılır.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Xatırlatmalar müqavilənin sonuna yox, <strong>imtina üçün son günə</strong> 30, 14 və 7 gün qalmış gəlir. Ona
+            30 gün qalmış kart «İndi nə etmək lazımdır» blokunda soruşur: <HelpKey>Qoy uzadılsın</HelpKey> və ya{" "}
+            <HelpKey>Uzadılmasın</HelpKey>.
+          </p>
+          <HelpCallout kind="tip" label="Vacib">
+            <HelpKey>Uzadılmasın</HelpKey> yalnız CRM-də uzadılmanı söndürür — müqavilə öz tarixində bitəcək. CRM qarşı
+            tərəfə heç nə göndərmir: imtina barədə müqavilədə yazılan müddətdə ona özünüz bildirməlisiniz. Fikrinizi
+            dəyişsəniz — müqavilə qüvvədə olarkən <HelpKey>Yenidən aktiv et</HelpKey>.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
       <HelpSection title="Müqavilə üzrə pul">
         <HelpStep n={1}>
           <p>

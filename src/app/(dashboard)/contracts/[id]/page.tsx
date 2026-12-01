@@ -48,6 +48,13 @@ import {
   type SigningLink,
 } from "@/components/contracts/contract-signers"
 import { formatSignerPhone } from "@/lib/esign/signer-contact"
+import {
+  ContractAutoRenewalBlock,
+  ContractAutoRenewalDialogs,
+  ContractAutoRenewedBanner,
+  type AutoRenewDialog,
+} from "@/components/contracts/contract-auto-renewal"
+import { autoRenewView, termsOfAmount } from "@/lib/clm/contract-auto-renewal"
 import { Select } from "@/components/ui/select"
 import { computeLineDiff, type LineDiffChunk } from "@/lib/clm/line-diff"
 import { findResidualVars } from "@/lib/clm/residual-vars"
@@ -297,6 +304,9 @@ export default function ContractDetailPage() {
   // Signing links are only returned at send time; stored per-send session only
   const [esignLinks, setEsignLinks] = useState<SigningLink[]>([])
   const [esignLinksDialogOpen, setEsignLinksDialogOpen] = useState(false)
+  // Auto-renewal: which of its two windows is open, and a request in flight.
+  const [autoRenewDialog, setAutoRenewDialog] = useState<AutoRenewDialog>(null)
+  const [autoRenewBusy, setAutoRenewBusy] = useState(false)
   // Per-link copy-confirmation state (signerId → boolean)
 
   // "View Document" dialog state
@@ -1435,7 +1445,20 @@ export default function ContractDetailPage() {
   const canWriteContracts = Boolean(userRole && checkPermission(userRole as Role, "contracts", "write"))
   const signingSummary = signingSummaryOf({ envelopes, paperSignedOn: contract.paperSignature ? (contract.signedAt ?? null) : null })
   const simpleStage = simpleStageOf({ status: contract.status, envelopes })
-  const nextStep = nextStepOf({ stage: simpleStage, isAdmin: isAdminUser, canWrite: canWriteContracts, canInvoice: isFinanceUser })
+  // Auto-renewal (src/lib/clm/contract-auto-renewal.ts): what the tiles say, and whether today's one thing is to decide.
+  const autoRenewal = autoRenewView(contract)
+  const amountTerms = termsOfAmount(
+    contract.valueAmount === null || contract.valueAmount === undefined ? null : Number(contract.valueAmount),
+    contract.autoRenewTermAmount === null || contract.autoRenewTermAmount === undefined ? null : Number(contract.autoRenewTermAmount),
+    contract.autoRenewCount,
+  )
+  const nextStep = nextStepOf({
+    stage: simpleStage,
+    isAdmin: isAdminUser,
+    canWrite: canWriteContracts,
+    canInvoice: isFinanceUser,
+    autoRenewDecide: autoRenewal.state === "on" && autoRenewal.decide,
+  })
   const signSummaryText =
     signingSummary.kind === "open"
       ? ts("sumSignOpen", { signed: signingSummary.signed, total: signingSummary.total })
@@ -1475,7 +1498,31 @@ export default function ContractDetailPage() {
     toast.error(t("unresolvedVarsBlock", { vars: unresolved.slice(0, 5).join(", ") }))
     return true
   }
+  /** «Пусть продлевается» and «Включить снова»: one request each, no window. */
+  const sendAutoRenewal = async (action: "keep" | "resume") => {
+    setAutoRenewBusy(true)
+    try {
+      const res = await fetch(`/api/v1/contracts/${params.id}/auto-renewal`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      })
+      const json = await res.json().catch(() => null)
+      if (res.ok && json?.success) {
+        await fetchContract()
+        toast.success(t(action === "keep" ? "autoRenew.keptToast" : "autoRenew.resumedToast"))
+      } else {
+        toast.error(t("autoRenew.errFailed"))
+      }
+    } catch {
+      toast.error(t("autoRenew.errFailed"))
+    } finally {
+      setAutoRenewBusy(false)
+    }
+  }
   const handleNextAction = async (action: Exclude<NextAction, "paper" | "reopen" | "return">) => {
+    if (action === "stop_auto_renewal") return setAutoRenewDialog("stop")
+    if (action === "keep_auto_renewal") return void sendAutoRenewal("keep")
     if (action === "show_signing") return openSimpleSection("simple-sign")
     if (action === "show_documents") return openSimpleSection("simple-docs")
     if (action === "create_invoice") return void handleCreateInvoice()
@@ -1765,6 +1812,22 @@ export default function ContractDetailPage() {
         onDone={() => { void fetchContract(); void fetchEnvelopes() }}
       />
 
+      {/* «Продлён автоматически» — for a month after the term moved by itself; in both views. */}
+      <div style={{ order: 1 }} className="empty:hidden">
+        <ContractAutoRenewedBanner contract={contract} />
+      </div>
+      <ContractAutoRenewalDialogs
+        contract={contract}
+        dialog={autoRenewDialog}
+        onClose={() => setAutoRenewDialog(null)}
+        onDone={(outcome) => {
+          setAutoRenewDialog(null)
+          void fetchContract()
+          if (outcome.returnedToDraft) toast.info(t("safety.returnedToDraft"))
+          else toast.success(t(outcome.action === "stop" ? "autoRenew.stoppedToast" : "autoRenew.savedToast"))
+        }}
+      />
+
       {simple && (
         <>
           <div style={{ order: 1 }}>
@@ -1779,13 +1842,21 @@ export default function ContractDetailPage() {
               signing={signingSummary}
               money={money}
               canSeeMoney={isFinanceUser}
+              autoRenew={autoRenewal}
+              amountTerms={amountTerms}
             />
           </div>
           <div style={{ order: 3 }}>
             <ContractNextStep
               step={nextStep}
-              values={{ name: signingSummary.waitingFor, date: pendingSince }}
-              busy={nextBusy}
+              values={{
+                name: signingSummary.waitingFor,
+                // a contract that renews by itself: the last day to object, days to it, and the end it will get
+                date: autoRenewal.state === "on" && autoRenewal.decide ? cardDay(autoRenewal.deadline) : pendingSince,
+                days: autoRenewal.state === "on" ? autoRenewal.daysToDeadline : null,
+                until: autoRenewal.state === "on" ? cardDay(autoRenewal.nextEnd) : null,
+              }}
+              busy={nextBusy ?? (autoRenewBusy ? "keep_auto_renewal" : null)}
               onAction={(action) => { void handleNextAction(action) }}
               onReturn={(reason) => { void handleReturnWithRemark(reason) }}
               detail={returnRemark ? ts("returnRemark", { remark: returnRemark }) : null}
@@ -1865,6 +1936,14 @@ export default function ContractDetailPage() {
           <CardTitle className="text-base flex items-center gap-1">{tc("details")} <InfoHint text={t("pageDescription")} size={12} /></CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
+          <ContractAutoRenewalBlock
+            contract={contract}
+            canWrite={canWriteContracts}
+            isAdmin={isAdminUser}
+            busy={autoRenewBusy}
+            onOpen={setAutoRenewDialog}
+            onResume={() => { void sendAutoRenewal("resume") }}
+          />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="min-w-0">
               <span className="text-muted-foreground">{t("number")}:</span>

@@ -15,7 +15,8 @@ import { prisma } from "@/lib/prisma"
 import { requireCronAuth } from "@/lib/cron-auth"
 import { createNotification } from "@/lib/notifications"
 import { runWithRlsBypass } from "@/lib/rls-context"
-import { contractRecipientLocale, renewalAlertEmail, renewalAlertText, renewalAlertType } from "@/lib/contract-lifecycle/notification-text"
+import { autoRenewAlertText, contractRecipientLocale, renewalAlertEmail, renewalAlertText, renewalAlertType } from "@/lib/contract-lifecycle/notification-text"
+import { autoRenewView } from "@/lib/clm/contract-auto-renewal"
 import { sendEmail } from "@/lib/email"
 import { APP_URL } from "@/lib/domains"
 
@@ -52,6 +53,11 @@ export async function POST(req: NextRequest) {
             title: true,
             endDate: true,
             createdBy: true,
+            // A contract that renews by itself is reminded of the last day to object.
+            status: true,
+            autoRenew: true,
+            autoRenewMonths: true,
+            autoRenewNoticeDays: true,
             company: { select: { name: true } },
           },
         },
@@ -102,16 +108,21 @@ export async function POST(req: NextRequest) {
       for (const alert of alerts) {
         try {
           const contract = alert.contract
-          const textFor = (preferredLanguage: string | null) => renewalAlertText(
-            contractRecipientLocale(preferredLanguage, organization?.settings),
-            {
+          // For a contract that renews by itself the alert's window counts to the
+          // last day to object (upsert-renewal-alerts.ts), and the words say so:
+          // «it renews on …, object by …», not «it ends in N days».
+          const auto = contract ? autoRenewView(contract, now) : { state: "off" as const }
+          const textFor = (preferredLanguage: string | null) => {
+            const locale = contractRecipientLocale(preferredLanguage, organization?.settings)
+            const named = {
               contractNumber: contract?.contractNumber ?? alert.contractId,
               title: contract?.title ?? null,
               company: contract?.company?.name ?? null,
-              endDate: contract?.endDate ?? null,
-              daysBeforeExpiry: alert.daysBeforeExpiry,
-            },
-          )
+            }
+            return auto.state === "on"
+              ? autoRenewAlertText(locale, { ...named, renewsOn: auto.renewsOn, months: auto.months, deadline: auto.deadline, days: Math.max(0, auto.daysToDeadline) })
+              : renewalAlertText(locale, { ...named, endDate: contract?.endDate ?? null, daysBeforeExpiry: alert.daysBeforeExpiry })
+          }
 
           // Send in-app notification to each recipient.
           // createNotification swallows errors and returns null on failure —
@@ -138,7 +149,10 @@ export async function POST(req: NextRequest) {
           for (const r of told) {
             if (!r.email) continue
             const locale = contractRecipientLocale(r.preferredLanguage, organization?.settings)
-            const mail = renewalAlertEmail(locale, textFor(r.preferredLanguage), `${APP_URL}/contracts/${alert.contractId}?renew=1`)
+            // «Продлить» opens the renewal window; a contract that renews by itself opens as it is.
+            const mail = auto.state === "on"
+              ? renewalAlertEmail(locale, textFor(r.preferredLanguage), `${APP_URL}/contracts/${alert.contractId}`, true)
+              : renewalAlertEmail(locale, textFor(r.preferredLanguage), `${APP_URL}/contracts/${alert.contractId}?renew=1`)
             const sent = await sendEmail({ to: r.email, subject: mail.subject, html: mail.html, organizationId: orgId, transactional: true })
               .then((r: { success?: boolean } | undefined) => Boolean(r?.success))
               .catch((err: unknown) => { console.error(`[renewal-alerts] e-mail for alert ${alert.id} failed:`, err); return false })

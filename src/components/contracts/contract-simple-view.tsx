@@ -24,6 +24,7 @@ import {
   type SigningSummary,
   type SimpleStage,
 } from "@/lib/clm/simple-card"
+import type { AutoRenewView } from "@/lib/clm/contract-auto-renewal"
 
 // ── Track ────────────────────────────────────────────────────────────────
 
@@ -102,6 +103,8 @@ export function ContractSimpleTiles({
   signing,
   money,
   canSeeMoney,
+  autoRenew,
+  amountTerms,
 }: {
   valueAmount: number | null
   currency: string | null
@@ -111,15 +114,28 @@ export function ContractSimpleTiles({
   /** Null while it loads, and for a person who does not see invoices. */
   money: TileMoney | null
   canSeeMoney: boolean
+  /** The contract renews by itself, or did and was told not to (src/lib/clm/contract-auto-renewal.ts). */
+  autoRenew?: AutoRenewView | null
+  /** The total is so many terms of one amount — after a renewal added a term to it. */
+  amountTerms?: { terms: number; termAmount: number } | null
 }) {
   const t = useTranslations("contracts.simple")
   const locale = useLocale()
   const start = cardDay(startDate)
   const end = cardDay(endDate)
   const left = daysLeft(endDate)
-  const termSub = [start ? t("termFrom", { date: start }) : null, left === null ? null : left < 0 ? t("termEnded") : t("termLeft", { days: left })]
-    .filter(Boolean)
-    .join(" · ")
+  // A contract that renews by itself is not counting down to an end: the line
+  // says what happens on that day instead of how many days are left.
+  const termSub =
+    autoRenew?.state === "on"
+      ? t("termAuto", { months: autoRenew.months })
+      : [
+          start ? t("termFrom", { date: start }) : null,
+          left === null ? null : left < 0 ? t("termEnded") : t("termLeft", { days: left }),
+          autoRenew?.state === "stopped" ? t("termNoAuto") : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")
   const signedOn = cardDay(signing.on)
   const signed =
     signing.kind === "open"
@@ -136,9 +152,16 @@ export function ContractSimpleTiles({
         testId="tile-amount"
         label={t("tileAmount")}
         value={valueAmount !== null && Number.isFinite(valueAmount) ? `${cardAmount(valueAmount, locale)} ${currency ?? ""}`.trim() : t("amountNone")}
+        sub={amountTerms ? t("amountTerms", { terms: amountTerms.terms, amount: cardAmount(amountTerms.termAmount, locale) }) : null}
         hint={t("hintAmount")}
       />
-      <Tile testId="tile-term" label={t("tileTerm")} value={end ? t("termUntil", { date: end }) : t("termOpen")} sub={termSub || null} hint={t("hintTerm")} />
+      <Tile
+        testId="tile-term"
+        label={t("tileTerm")}
+        value={end ? t("termUntil", { date: end }) : t("termOpen")}
+        sub={termSub || null}
+        hint={autoRenew?.state === "on" ? t("hintTermAuto", { date: cardDay(autoRenew.deadline) ?? "" }) : t("hintTerm")}
+      />
       <Tile testId="tile-signed" label={t("tileSigned")} value={signed.value} sub={signed.sub} hint={t("hintSigned")} />
       {canSeeMoney && (
         <Tile
@@ -164,6 +187,8 @@ const BUTTON_KEY: Record<Exclude<NextAction, "paper" | "reopen">, string> = {
   show_signing: "btnShowSigning",
   create_invoice: "btnCreateInvoice",
   show_documents: "btnShowDocuments",
+  keep_auto_renewal: "btnKeepAutoRenewal",
+  stop_auto_renewal: "btnStopAutoRenewal",
 }
 
 export function ContractNextStep({
@@ -177,8 +202,8 @@ export function ContractNextStep({
   detail,
 }: {
   step: NextStep | null
-  /** What the sentences name: the signer still awaited, the day it was sent. */
-  values: { name?: string | null; date?: string | null }
+  /** What the sentences name: the signer still awaited, the day it was sent; for a contract that renews by itself — days to the last day to object, that day, and the new end. */
+  values: { name?: string | null; date?: string | null; days?: number | null; until?: string | null }
   /** The action being carried out; every button waits while there is one. */
   busy: NextAction | null
   onAction: (action: Exclude<NextAction, "paper" | "reopen" | "return">) => void
@@ -194,7 +219,7 @@ export function ContractNextStep({
   const [returning, setReturning] = useState(false)
   const [reason, setReason] = useState("")
   if (!step) return null
-  const sentence = (key: string) => t(key, { name: values.name ?? "", date: values.date ?? "" })
+  const sentence = (key: string) => t(key, { name: values.name ?? "", date: values.date ?? "", days: values.days ?? 0, until: values.until ?? "" })
   return (
     <section className="rounded-xl border border-primary/60 bg-card p-4" data-testid="contract-next-step" aria-label={t("nextTitle")}>
       <div className="flex flex-wrap items-center justify-between gap-3">
