@@ -2520,9 +2520,9 @@ class ZeytunInboundBridge:
     # line, and the line in between was gone (u3 even said «qeyd etdim» about it). The restore note
     # (zeytun_restore_note) already says the same thing: the list last saved, with what the
     # conversation confirmed after it. Not one of the calls without a swap lost a line this way.
-    # Voice stand 2026-12-01 with this sentence: 5 calls with a swap (8 swaps), no line lost. The
-    # saved lines keep the words they had ("settled"): one call of that stand, on a first wording
-    # without them, read a settled line back with the next line's quantity.
+    # Voice stand 2026-12-01 with this sentence: 9 calls with a swap (13 swaps), no line lost. The
+    # saved lines keep the words they had ("settled"): one call, on a first wording without them,
+    # read a settled line back with the next line's quantity; on this wording 0 of 8.
     SWAP_UNSAVED = ("That save can be older than the conversation: a product read back with its quantity in this call "
                     "and missing from this list is in the order too, only not saved yet, and the next save_order_list "
                     "adds it")
