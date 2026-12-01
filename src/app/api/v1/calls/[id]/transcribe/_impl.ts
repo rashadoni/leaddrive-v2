@@ -100,7 +100,7 @@ export async function postWithClient(
   const client = injectedClient !== undefined ? injectedClient : await resolveTranscriptionClient(auth.orgId, "call-transcription")
   if (!client) {
     return NextResponse.json(
-      { error: "Transcription is not available for this organization (no OpenAI key it may use, or the daily AI limit is spent)" },
+      { error: "Transcription is not available for this organization (no OpenAI key it may use, or the monthly AI limit is spent)" },
       { status: 503 },
     )
   }

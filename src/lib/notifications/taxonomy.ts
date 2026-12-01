@@ -43,6 +43,15 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // The WhatsApp booking agent reached its reply limit for a client
   // (BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, src/lib/booking/whatsapp-reply-limit-notification.ts).
   booking_reply_limit: "bookings",
+  // The organization's monthly AI limit is used up (AI_BUDGET_NOTIFICATION_ENTITY,
+  // src/lib/ai/budget-exhausted-notification.ts). "settings" — the always-on module where the
+  // limit is raised — not "ai": the limit stops the booking agent and the inbox AI of an
+  // organization that never bought the Da Vinci module, and a module it may not have ("core"
+  // included: a Meetings-only record has no CRM) would hide the row from its administrators,
+  // the only people told. It has no entry in NOTIFICATION_KINDS on purpose: a bell row and an
+  // e-mail, with nothing to switch off — and no «Settings» section of one switch on everyone's
+  // notification preferences.
+  ai_budget: "settings",
   task:           "tasks",
   deal:           "deals",       // → sales group (LEGACY_MODULE_MAP deals→sales)
   lead:           "leads",       // → sales group (LEGACY_MODULE_MAP leads→sales)

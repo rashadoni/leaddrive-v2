@@ -15,7 +15,7 @@
  * and for no other call yet.
  *
  * The platform's keys by default, so the spend counts toward the
- * organization's daily AI limit when it set one, like Chirp; the station
+ * organization's monthly AI limit when it set one, like Chirp; the station
  * itself is never stopped by the limit.
  *
  * An organization with its own Gemini key (owner, 2026-11-23) has the

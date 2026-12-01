@@ -4,7 +4,7 @@
  *  1. Key: the organization's own, if it entered one; else the platform's, if
  *     the platform superadmin allows this organization to use it
  *     (`organizations.aiPlatformKey`); else `AiUnavailableError("not_connected")`.
- *  2. Budget: on the platform's key, the organization's daily AI budget
+ *  2. Budget: on the platform's key, the organization's monthly AI budget
  *     (`checkAiBudget`, the organization's own, none unless its admin set one) is checked before the
  *     call; over it — `AiUnavailableError("budget_exceeded")`. On its own key
  *     the organization sets its ceiling at the provider.
@@ -79,7 +79,7 @@ export async function anthropicAccess(
   options: Omit<AnthropicForOptions, "agentId"> = {},
 ): Promise<(agentId?: string | null) => Anthropic> {
   const { apiKey, keySource } = await resolveAiKey(orgId, "anthropic")
-  // The daily limit is the platform's: on its own key the organization sets
+  // The monthly limit is the platform's: on its own key the organization sets
   // its ceiling at the provider.
   if (!options.skipBudget && keySource === "platform") await assertAiBudget(orgId)
   return (agentId) => metered(getAnthropicClient({

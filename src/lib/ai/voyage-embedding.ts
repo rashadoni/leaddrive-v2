@@ -1,6 +1,6 @@
 /**
  * One Voyage embedding through the gateway: the organization's own Voyage key
- * or the platform's, the daily limit on the platform's, and a journal line with
+ * or the platform's, the monthly limit on the platform's, and a journal line with
  * the tokens Voyage counted. Three routes used to carry their own copy of this
  * call, each reading the platform key from the environment.
  *

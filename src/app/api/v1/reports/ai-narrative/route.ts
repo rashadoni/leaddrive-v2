@@ -16,7 +16,7 @@ import { orgStageVocabulary } from "@/lib/deal-stage-vocabulary"
 export const GET = withRls(async (_req, { orgId }) => {
   const budget = await checkAiBudget(orgId)
   if (!budget.allowed) {
-    return NextResponse.json({ error: "Daily AI budget exceeded" }, { status: 429 })
+    return NextResponse.json({ error: "Monthly AI budget exceeded" }, { status: 429 })
   }
 
   try {

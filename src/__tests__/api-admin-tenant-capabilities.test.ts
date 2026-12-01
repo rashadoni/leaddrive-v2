@@ -385,7 +385,8 @@ describe("PATCH /api/v1/admin/tenants/[id]/capabilities", () => {
     expect(res.status).toBe(200)
     const updateCall = vi.mocked(prisma.organization.update).mock.calls[0]?.[0] as any
     expect(updateCall.data.addons).toEqual(["ai", "finance", "mtm"])
-    // The daily AI limit is the organization's own (owner, 2026-11-11): the suite leaves it alone.
+    // The AI spend limit is the organization's own (owner, 2026-11-11): the suite leaves it alone,
+    // here a per-day number stored before the limit became monthly.
     expect(updateCall.data.settings.aiDailyBudgetUsd).toBe(0)
     expect(updateCall.data.settings).toEqual(expect.objectContaining({
       aiAdvisorDailyRequestLimit: 300,

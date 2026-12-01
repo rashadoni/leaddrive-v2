@@ -13,7 +13,7 @@
  *   org-scope (organizationId = orgId hardcoded in SQL — BOTH sides of the JOIN)
  *   rate-limit (ai bucket)
  *   feature flag (ai_semantic_search — Settings → AI automation, copilot group)
- *   the daily AI limit — through the gateway (voyageEmbedding); without a
+ *   the monthly AI limit — through the gateway (voyageEmbedding); without a
  *   Voyage vector the search goes by words, never by a made-up vector
  *   (src/lib/clm/contract-search-index.ts)
  *
@@ -71,7 +71,7 @@ export const POST = withRlsAuth("contracts", "read", async (req, auth) => {
   }
   const { query, limit = 10, threshold = 0.3 } = parsed.data
 
-  // Voyage through the gateway: the organization's key or the platform's, under the daily limit.
+  // Voyage through the gateway: the organization's key or the platform's, under the monthly limit.
   // No vector for the query — no key, limit spent, no answer — the search goes by words and says so.
   const queryVector = await voyageEmbedding(orgId, new PiiMasker().mask(query), "contracts")
   if (!queryVector) {

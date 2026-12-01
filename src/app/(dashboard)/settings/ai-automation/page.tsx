@@ -243,9 +243,11 @@ export default function AiAutomationPage() {
   const orgId = (session?.user as { organizationId?: string } | undefined)?.organizationId
   const [features, setFeatures] = useState<AiFeature[]>([])
   const [budget, setBudget] = useState<{ spent: number; limit: number | null; remaining: number | null } | null>(null)
-  // A6 — granular AI limits (per customer per day, output tokens).
-  const [aiLimits, setAiLimits] = useState<{ maxRepliesPerContactPerDay: string; maxOutputTokens: string }>({ maxRepliesPerContactPerDay: "", maxOutputTokens: "" })
+  // A6 — granular AI limits (per customer per thirty days, output tokens).
+  const [aiLimits, setAiLimits] = useState<{ maxRepliesPerContactPerMonth: string; maxOutputTokens: string }>({ maxRepliesPerContactPerMonth: "", maxOutputTokens: "" })
   const [savingLimits, setSavingLimits] = useState(false)
+  // The server refuses a number out of range; say so instead of looking saved.
+  const [limitsResult, setLimitsResult] = useState<"saved" | "failed" | null>(null)
   const [stats, setStats] = useState<{ approvedThisMonth: number; rejectedThisMonth: number; pending: number; minutesSaved: number; byFeature: Record<string, number> } | null>(null)
   const [advisorSettings, setAdvisorSettings] = useState<AdvisorSettingsPayload | null>(null)
   const [advisorSettingsError, setAdvisorSettingsError] = useState<AdvisorSettingsError | null>(null)
@@ -322,7 +324,7 @@ export default function AiAutomationPage() {
       if (budgetRes?.data) {
         if (budgetRes.data.limits) {
           setAiLimits({
-            maxRepliesPerContactPerDay: String(budgetRes.data.limits.maxRepliesPerContactPerDay),
+            maxRepliesPerContactPerMonth: String(budgetRes.data.limits.maxRepliesPerContactPerMonth),
             maxOutputTokens: String(budgetRes.data.limits.maxOutputTokens),
           })
         }
@@ -362,18 +364,22 @@ export default function AiAutomationPage() {
 
   const saveAiLimits = async () => {
     const ints = {
-      maxRepliesPerContactPerDay: parseInt(aiLimits.maxRepliesPerContactPerDay),
+      maxRepliesPerContactPerMonth: parseInt(aiLimits.maxRepliesPerContactPerMonth),
       maxOutputTokens: parseInt(aiLimits.maxOutputTokens),
     }
-    if (Object.values(ints).some((v) => !Number.isInteger(v) || v <= 0)) return
+    if (Object.values(ints).some((v) => !Number.isInteger(v) || v <= 0)) { setLimitsResult("failed"); return }
     setSavingLimits(true)
+    setLimitsResult(null)
     try {
-      await fetch("/api/v1/settings/ai-budget", {
+      const res = await fetch("/api/v1/settings/ai-budget", {
         method: "PATCH",
         headers,
         body: JSON.stringify({ aiLimits: ints }),
       })
-    } catch {}
+      setLimitsResult(res.ok ? "saved" : "failed")
+    } catch {
+      setLimitsResult("failed")
+    }
     setSavingLimits(false)
   }
 
@@ -634,16 +640,16 @@ export default function AiAutomationPage() {
             )}
             <div className="flex flex-wrap items-center gap-2">
               {/* The organization's own limit (owner, 2026-11-11), set in «ИИ и расходы». */}
-              <span className="text-xs text-muted-foreground">{t("dailyLimit")}: {budget.limit !== null ? `$${budget.limit.toFixed(2)}` : t("noDailyLimit")}</span>
+              <span className="text-xs text-muted-foreground">{t("monthlyLimit")}: {budget.limit !== null ? `$${budget.limit.toFixed(2)}` : t("noMonthlyLimit")}</span>
               <Link href="/settings/ai-spend" className="text-xs font-medium text-primary hover:underline">{t("spendLink")}</Link>
               {budget.remaining !== null && (
                 <span className="text-[10px] text-muted-foreground sm:ml-auto">{t("budgetRemaining")}: ${budget.remaining.toFixed(3)}</span>
               )}
             </div>
-            {/* A6 — granular limits: one level below the daily USD cap. */}
+            {/* A6 — granular limits: one level below the monthly USD cap. */}
             <div className="mt-3 flex flex-wrap items-end gap-3 border-t border-border/60 pt-3">
               {([
-                ["maxRepliesPerContactPerDay", t("limitPerContactDay")],
+                ["maxRepliesPerContactPerMonth", t("limitPerContactMonth")],
                 ["maxOutputTokens", t("limitOutputTokens")],
               ] as const).map(([key, label]) => (
                 <label key={key} className="flex flex-col gap-1 text-[10px] text-muted-foreground">
@@ -652,7 +658,7 @@ export default function AiAutomationPage() {
                     type="number"
                     min="1"
                     value={aiLimits[key]}
-                    onChange={(e) => setAiLimits((prev) => ({ ...prev, [key]: e.target.value }))}
+                    onChange={(e) => { setLimitsResult(null); setAiLimits((prev) => ({ ...prev, [key]: e.target.value })) }}
                     className="h-7 w-24 rounded border border-input bg-background px-2 text-xs"
                   />
                 </label>
@@ -660,6 +666,8 @@ export default function AiAutomationPage() {
               <Button size="sm" variant="outline" className="h-7 text-xs" onClick={saveAiLimits} disabled={savingLimits}>
                 {savingLimits ? "..." : t("save")}
               </Button>
+              {limitsResult === "saved" && <span role="status" className="text-xs text-green-600">{t("saved")}</span>}
+              {limitsResult === "failed" && <span role="alert" className="text-xs text-red-600">{t("limitsSaveFailed")}</span>}
               <span className="basis-full text-[10px] text-muted-foreground">{t("limitsHint")}</span>
             </div>
           </CardContent>

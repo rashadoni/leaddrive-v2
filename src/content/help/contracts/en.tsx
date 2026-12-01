@@ -193,7 +193,7 @@ export default function ContractsHelpEn() {
             An admin turns smart search on: <HelpKey>Settings</HelpKey> → <HelpKey>AI automation</HelpKey>{" "}
             → the <strong>Copilot</strong> group → «Contracts: search by meaning». While it is off, the
             panel says where to turn it on. A new or changed contract is searchable from the next search
-            or within the hour. Without a Voyage key, or with the daily AI limit spent, the search goes
+            or within the hour. Without a Voyage key, or with the monthly AI limit spent, the search goes
             by words (in the title, number, company and text) — the results say so and show no
             similarity percentage.
           </p>

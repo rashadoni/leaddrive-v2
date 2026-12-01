@@ -2841,9 +2841,9 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       az: "AI Avtomatlaşdırma",
     },
     subtitle: {
-      en: "Delegate CRM work in three tiers — Analytics watches, Review drafts for your approval, Autopilot acts. Plus the daily AI budget, delivery channels, briefing subscriptions, and the shadow-action review queue.",
-      ru: "Передавайте рутину CRM на трёх уровнях: Аналитика наблюдает, Проверка готовит черновик на ваше подтверждение, Автопилот действует. А также дневной бюджет ИИ, каналы доставки, подписки на сводки и очередь shadow-действий на согласование.",
-      az: "CRM işini üç səviyyədə ötürün: Analitika izləyir, Baxış sizin təsdiqiniz üçün qaralama hazırlayır, Avtopilot icra edir. Həmçinin gündəlik AI büdcəsi, çatdırılma kanalları, xülasə abunələri və shadow-əməliyyat təsdiq növbəsi.",
+      en: "Delegate CRM work in three tiers — Analytics watches, Review drafts for your approval, Autopilot acts. Plus the monthly AI budget, delivery channels, briefing subscriptions, and the shadow-action review queue.",
+      ru: "Передавайте рутину CRM на трёх уровнях: Аналитика наблюдает, Проверка готовит черновик на ваше подтверждение, Автопилот действует. А также месячный бюджет ИИ, каналы доставки, подписки на сводки и очередь shadow-действий на согласование.",
+      az: "CRM işini üç səviyyədə ötürün: Analitika izləyir, Baxış sizin təsdiqiniz üçün qaralama hazırlayır, Avtopilot icra edir. Həmçinin aylıq AI büdcəsi, çatdırılma kanalları, xülasə abunələri və shadow-əməliyyat təsdiq növbəsi.",
     },
     content: {
       en: lazy(() => import("./ai-automation/en")),

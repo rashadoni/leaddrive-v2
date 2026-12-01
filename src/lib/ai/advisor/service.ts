@@ -246,7 +246,7 @@ export async function checkAdvisorQueryGovernance(organizationId: string): Promi
   if (!budget.allowed) {
     return {
       allowed: false,
-      reason: `Daily AI budget exceeded: $${budget.spent}/$${budget.limit}`,
+      reason: `Monthly AI budget exceeded: $${budget.spent}/$${budget.limit}`,
       limit: budget.limit ?? undefined,
       used: budget.spent,
     }

@@ -11,9 +11,13 @@
  *    off for it ("решаю по каждому клиенту", owner 2026-11-09).
  *  - Every finished call is one `ai_usage` row: feature, agent, tokens,
  *    price with the cache priced in, and whose key paid.
- *  - The daily budget reads that journal and refuses the next call — only
+ *  - The monthly budget reads that journal and refuses the next call — only
  *    for spend on the platform's key: on its own key the organization is
- *    neither counted nor stopped.
+ *    neither counted nor stopped. It is the calendar month's (owner,
+ *    2026-12-01: «там нужно не дневной а ежемесячный»): the days before today
+ *    count, the months on either side do not, a limit stored per day reads as
+ *    thirty of those days — and the first refused call tells the
+ *    organization's administrators, once per month per limit.
  *  - Gemini, OpenAI, Voyage and Google Vision (stage 3) take the same key
  *    rules, and their calls land in the same journal — the voice assistant's
  *    by its billed length, on the key the organization holds when it ends.
@@ -27,8 +31,9 @@
  *    end and across a clock change, and the total carries no month more or
  *    less. Those cases name their moment (`at`) instead of reading the clock.
  *
- * The one stand-in is Claude itself: `getAnthropicClient` returns a client
- * that records which key it was built with and answers with fixed usage.
+ * The stand-ins are Claude itself — `getAnthropicClient` returns a client
+ * that records which key it was built with and answers with fixed usage — and
+ * outgoing e-mail.
  *
  * Set AI_GATEWAY_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55497:5432 postgres:16
@@ -83,6 +88,16 @@ vi.mock("@/lib/ai/anthropic-client", () => ({
       },
     }
   },
+}))
+
+/** Every e-mail the code under test sent. */
+const mail = vi.hoisted(() => ({ sent: [] as { to: string; subject: string }[] }))
+vi.mock("@/lib/email", async (original) => ({
+  ...(await original<typeof import("@/lib/email")>()),
+  sendEmail: vi.fn(async (input: { to: string; subject: string }) => {
+    mail.sent.push({ to: input.to, subject: input.subject })
+    return { success: true }
+  }),
 }))
 
 const ROOT = process.cwd()
@@ -150,8 +165,12 @@ function schemaWithoutEmbeddings(): string {
 
   beforeEach(async () => {
     built.keys = []
+    mail.sent = []
     gateway.forgetTenantAiAccess()
+    ;(await import("@/lib/ai/budget-exhausted-notify")).forgetAiBudgetNotices()
     await rls.runWithRlsBypass(async () => {
+      await prisma.notification.deleteMany({})
+      await prisma.user.deleteMany({})
       await prisma.aiUsage.deleteMany({})
       await prisma.tenantAiCredential.deleteMany({})
       await prisma.organization.update({ where: { id: ORG }, data: { settings: {} } })
@@ -236,8 +255,8 @@ function schemaWithoutEmbeddings(): string {
     expect(await gateway.anthropicAvailable(OFF)).toBe(true)
   })
 
-  it("counts the journal against the daily budget and refuses the call that would go over it", async () => {
-    await rls.runWithRlsBypass(() => prisma.organization.update({ where: { id: ORG }, data: { settings: { aiDailyBudgetUsd: 0.01 } } }))
+  it("counts the journal against the monthly budget and refuses the call that would go over it", async () => {
+    await rls.runWithRlsBypass(() => prisma.organization.update({ where: { id: ORG }, data: { settings: { aiMonthlyBudgetUsd: 0.01 } } }))
     const checkBudget = () => rls.runWithTenant(ORG, () => budget.checkAiBudget(ORG))
     expect((await checkBudget()).allowed).toBe(true)
     await gateway.recordAiUsage({ orgId: ORG, feature: "social", provider: "anthropic", keySource: "platform", costUsd: 0.02 })
@@ -249,8 +268,113 @@ function schemaWithoutEmbeddings(): string {
     await expect(gateway.anthropicFor(ORG, "davinci-chat")).rejects.toMatchObject({ reason: "budget_exceeded" })
     expect(built.keys).toEqual([])
   })
+  // Owner, 2026-12-01: «там нужно не дневной а ежемесячный». The cases name their moment.
+  it("the limit is the calendar month's: earlier days of the month count, the months on either side do not", async () => {
+    const row = (createdAt: string, costUsd: number, keySource = "platform") =>
+      prisma.aiUsage.create({ data: { organizationId: ORG, feature: "social", provider: "anthropic", keySource, costUsd, createdAt: new Date(createdAt) } })
+    await rls.runWithRlsBypass(async () => {
+      await prisma.organization.update({ where: { id: ORG }, data: { settings: { aiMonthlyBudgetUsd: 10 } } })
+      await row("2026-02-28T23:59:59.999Z", 100) // the last instant of February
+      await row("2026-03-01T00:00:00.000Z", 4) // the first instant of March
+      await row("2026-03-10T12:00:00.000Z", 3)
+      await row("2026-03-10T12:00:00.000Z", 50, "tenant") // the organization's own key: its own business
+      await row("2026-03-20T12:00:00.000Z", 2.5)
+      await row("2026-04-01T00:00:00.000Z", 1) // the first instant of April
+      await prisma.aiUsage.create({ data: { organizationId: OTHER, feature: "social", provider: "anthropic", keySource: "platform", costUsd: 9, createdAt: new Date("2026-03-10T12:00:00.000Z") } })
+    })
+    const at = (iso: string) => rls.runWithTenant(ORG, () => budget.checkAiBudget(ORG, new Date(iso)))
+
+    // A daily limit of 10 would have seen 2.5 on the 20th. The month has 9.5 behind it.
+    expect(await at("2026-03-20T18:00:00Z")).toEqual({ allowed: true, spent: 9.5, limit: 10, remaining: 0.5, resetsAt: "2026-04-01T00:00:00.000Z" })
+    await rls.runWithRlsBypass(() => row("2026-03-21T09:00:00.000Z", 0.5))
+    // Reached on the 21st — and still reached on every later day of the month.
+    for (const day of ["2026-03-21T09:00:01Z", "2026-03-22T00:00:00Z", "2026-03-31T23:59:59Z"]) {
+      expect(await at(day), day).toMatchObject({ allowed: false, spent: 10, remaining: 0 })
+    }
+    // The 1st is a fresh month; February's hundred never counted against March.
+    expect(await at("2026-04-01T00:00:00Z")).toEqual({ allowed: true, spent: 1, limit: 10, remaining: 9, resetsAt: "2026-05-01T00:00:00.000Z" })
+    expect(await at("2026-02-28T12:00:00Z")).toMatchObject({ allowed: false, spent: 100 })
+  })
+
+  it("a limit stored per day before the change is thirty of those days, until a monthly one is saved", async () => {
+    await rls.runWithRlsBypass(async () => {
+      await prisma.organization.update({ where: { id: ORG }, data: { settings: { aiDailyBudgetUsd: 2 } } })
+      await prisma.aiUsage.create({ data: { organizationId: ORG, feature: "social", provider: "anthropic", keySource: "platform", costUsd: 5, createdAt: new Date("2026-03-10T12:00:00.000Z") } })
+    })
+    const at = () => rls.runWithTenant(ORG, () => budget.checkAiBudget(ORG, new Date("2026-03-10T13:00:00Z")))
+    // $5 in one day was over a daily $2; it is inside the $60 the same number means for a month.
+    expect(await at()).toMatchObject({ allowed: true, spent: 5, limit: 60, remaining: 55 })
+    await rls.runWithRlsBypass(() => prisma.organization.update({ where: { id: ORG }, data: { settings: { aiDailyBudgetUsd: 2, aiMonthlyBudgetUsd: 4 } } }))
+    expect(await at()).toMatchObject({ allowed: false, spent: 5, limit: 4 })
+  })
+
+  it("the first refused call of the month tells the organization's administrators — in the bell and by e-mail, once", async () => {
+    const notify = await import("@/lib/ai/budget-exhausted-notify")
+    await rls.runWithRlsBypass(async () => {
+      await prisma.organization.update({ where: { id: ORG }, data: { settings: { aiMonthlyBudgetUsd: 10 } } })
+      await prisma.user.createMany({ data: [
+        { id: "admin-ru", organizationId: ORG, email: "admin-ru@example.test", name: "Админ", passwordHash: "-", role: "admin", preferredLanguage: "ru" },
+        { id: "admin-az", organizationId: ORG, email: "admin-az@example.test", name: "Admin", passwordHash: "-", role: "admin", preferredLanguage: "az" },
+        // Not told: cannot raise the limit, left the company, or belongs to another organization.
+        { id: "manager", organizationId: ORG, email: "manager@example.test", name: "Manager", passwordHash: "-", role: "manager" },
+        { id: "admin-gone", organizationId: ORG, email: "gone@example.test", name: "Gone", passwordHash: "-", role: "admin", isActive: false },
+        { id: "admin-other", organizationId: OTHER, email: "other@example.test", name: "Other", passwordHash: "-", role: "admin" },
+      ] })
+      await prisma.aiUsage.create({ data: { organizationId: ORG, feature: "social", provider: "anthropic", keySource: "platform", costUsd: 9.99 } })
+    })
+    type Notice = { userId: string | null; organizationId: string; entityId: string | null; type: string; title: string; message: string }
+    const notices = (): Promise<Notice[]> => rls.runWithRlsBypass(() => prisma.notification.findMany({ where: { entityType: "ai_budget" }, orderBy: [{ createdAt: "asc" }, { userId: "asc" }] }))
+    /** The notice is not awaited by the call that fires it. */
+    const told = async (count: number) => {
+      for (let i = 0; i < 100 && (await notices()).length < count; i++) await settle()
+      await settle()
+      return notices()
+    }
+
+    // One cent left: the call goes through and nobody is told.
+    await gateway.anthropicFor(ORG, "davinci-chat")
+    expect(await told(0)).toEqual([])
+    expect(mail.sent).toEqual([])
+
+    // The limit is reached: the next call is refused — and that is the moment people learn of it.
+    await rls.runWithRlsBypass(() => prisma.aiUsage.create({ data: { organizationId: ORG, feature: "social", provider: "anthropic", keySource: "platform", costUsd: 0.01 } }))
+    await expect(gateway.anthropicFor(ORG, "davinci-chat")).rejects.toMatchObject({ reason: "budget_exceeded" })
+    const first = await told(2)
+    expect(first.map((row) => row.userId)).toEqual(["admin-az", "admin-ru"])
+    expect(first.every((row) => row.organizationId === ORG && row.entityId === ORG && row.type === "warning")).toBe(true)
+    const byUser = new Map<string | null, Notice>(first.map((row) => [row.userId, row]))
+    expect(byUser.get("admin-ru")!.title).toBe("Месячный лимит ИИ исчерпан")
+    expect(byUser.get("admin-ru")!.message).toContain("$10.00")
+    expect(byUser.get("admin-ru")!.message).toContain("Настройки → ИИ и расходы")
+    expect(byUser.get("admin-az")!.title).toBe("Aylıq AI limiti bitib")
+    expect(mail.sent.map((item) => item.to).sort()).toEqual(["admin-az@example.test", "admin-ru@example.test"])
+
+    // Every further refused call of the month — in this process or another — tells nobody again.
+    await expect(gateway.anthropicFor(ORG, "davinci-chat")).rejects.toMatchObject({ reason: "budget_exceeded" })
+    notify.forgetAiBudgetNotices() // another process: only the database remembers
+    await expect(gateway.anthropicFor(ORG, "inbox-reply")).rejects.toMatchObject({ reason: "budget_exceeded" })
+    await rls.runWithTenant(ORG, () => budget.checkAiBudget(ORG))
+    for (let i = 0; i < 6; i++) await settle()
+    expect(await notices()).toHaveLength(2)
+    expect(mail.sent).toHaveLength(2)
+
+    // The administrator raises the limit; when that runs out too, it is a new notice.
+    await rls.runWithRlsBypass(() => prisma.organization.update({ where: { id: ORG }, data: { settings: { aiMonthlyBudgetUsd: 20 } } }))
+    await gateway.anthropicFor(ORG, "davinci-chat")
+    for (let i = 0; i < 4; i++) await settle()
+    expect(await notices()).toHaveLength(2)
+    await rls.runWithRlsBypass(() => prisma.aiUsage.create({ data: { organizationId: ORG, feature: "social", provider: "anthropic", keySource: "platform", costUsd: 15 } }))
+    await expect(gateway.anthropicFor(ORG, "davinci-chat")).rejects.toMatchObject({ reason: "budget_exceeded" })
+    const second = await told(4)
+    expect(second).toHaveLength(4)
+    expect(second.slice(2).every((row) => row.message.includes("$20.00"))).toBe(true)
+    expect(mail.sent).toHaveLength(4)
+    // The other organization heard nothing of it.
+    expect(second.some((row) => row.userId === "admin-other" || row.organizationId !== ORG)).toBe(false)
+  })
+
   it("limits only spend on the platform key: the organization's own key is neither counted nor stopped", async () => {
-    await rls.runWithRlsBypass(() => prisma.organization.update({ where: { id: ORG }, data: { settings: { aiDailyBudgetUsd: 0.01 } } }))
+    await rls.runWithRlsBypass(() => prisma.organization.update({ where: { id: ORG }, data: { settings: { aiMonthlyBudgetUsd: 0.01 } } }))
     const checkBudget = () => rls.runWithTenant(ORG, () => budget.checkAiBudget(ORG))
     await gateway.recordAiUsage({ orgId: ORG, feature: "social", provider: "anthropic", keySource: "tenant", costUsd: 5 })
     expect(await checkBudget()).toMatchObject({ allowed: true, spent: 0 })
@@ -316,9 +440,12 @@ function schemaWithoutEmbeddings(): string {
       { feature: "davinci-chat", agentId: agent.id, agentName: "Support Pro", provider: "anthropic", model: "claude-haiku-4-5-20251001", keySource: "platform", calls: 2, inputTokens: 2020, outputTokens: 200, costUsd: 0.6, estimated: false },
       { feature: "inbox-reply", agentId: null, agentName: null, provider: "anthropic", model: "claude-haiku-4-5-20251001", keySource: "tenant", calls: 1, inputTokens: 1010, outputTokens: 100, costUsd: 0.25, estimated: false },
     ])
-    // Today's limit counts the platform key only, by the UTC day.
-    const utcToday = rows.filter((r) => r.keySource === "platform" && localDay(r.at, "UTC") === localDay(now, "UTC")).reduce((s, r) => s + r.costUsd, 0)
-    expect(report.today.spent).toBeCloseTo(utcToday, 9)
+    // The limit counts the platform key only, by the UTC calendar month — whichever of these rows
+    // fall in it on the day the suite runs (on the 2nd, «three days ago» is last month).
+    const utcMonth = rows.filter((r) => r.keySource === "platform" && localDay(r.at, "UTC").slice(0, 7) === localDay(now, "UTC").slice(0, 7)).reduce((s, r) => s + r.costUsd, 0)
+    expect(report.budget.spent).toBeCloseTo(utcMonth, 3)
+    expect(report.budget).toMatchObject({ limit: null, remaining: null })
+    expect(new Date(report.budget.resetsAt).getUTCDate()).toBe(1)
 
     // Weeks start on Monday and add up to the window's total; months likewise.
     const weeks = await gateway.aiSpendReport(ORG, { granularity: "week", range: "30d", timeZone: "Asia/Baku" })
@@ -520,7 +647,7 @@ function schemaWithoutEmbeddings(): string {
     const live = { textIn: 48_434, audioIn: 5_156, otherIn: 4_484, textOut: 1_140, audioOut: 596, otherOut: 267, turns: 4 }
     const tts = { requests: 6, chars: 410, audioSeconds: 60 }
     const at = new Date("2026-11-22T12:00:00Z")
-    await rls.runWithRlsBypass(() => prisma.organization.update({ where: { id: ORG }, data: { settings: { aiDailyBudgetUsd: 0.05 } } }))
+    await rls.runWithRlsBypass(() => prisma.organization.update({ where: { id: ORG }, data: { settings: { aiMonthlyBudgetUsd: 0.05 } } }))
 
     // The station says the conversation ran on the CRM's token, but the organization holds no key:
     // a station's word alone makes nothing «own».
@@ -547,7 +674,7 @@ function schemaWithoutEmbeddings(): string {
       { feature: "phone-line", model: "gemini-3.8-flash-tts", keySource: "platform", costUsd: 0.0135, estimated: false },
       { feature: "phone-line", model: "gemini-3.8-live", keySource: "tenant", costUsd: 0.06864, estimated: false },
     ])
-    // The platform's daily limit counts the platform's rows alone: $0.06864 + $0.0135, not the $0.14864 on the own key.
+    // The platform's monthly limit counts the platform's rows alone: $0.06864 + $0.0135, not the $0.14864 on the own key.
     const budget_ = await rls.runWithTenant(ORG, () => budget.checkAiBudget(ORG))
     expect(budget_.spent).toBeCloseTo(0.082, 3)
     // And the report says whose key each row ran on.

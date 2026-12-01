@@ -18,6 +18,7 @@ import {
 } from "@/lib/mtm/customer-location-request-notification"
 import { MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY, MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_URL } from "@/lib/mtm/contact-create-request-notification"
 import { BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, bookingReplyLimitNotificationUrl } from "@/lib/booking/whatsapp-reply-limit-notification"
+import { AI_BUDGET_NOTIFICATION_ENTITY, AI_BUDGET_NOTIFICATION_URL } from "@/lib/ai/budget-exhausted-notification"
 import { readAttendanceFeature } from "@/lib/mtm/attendance-feature"
 
 /**
@@ -76,6 +77,7 @@ const notificationListUrls: Record<string, string> = {
 function getNotificationUrl(notification: NotificationTarget) {
   if (!notification.entityType) return null
   if (notification.entityType === BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY) return bookingReplyLimitNotificationUrl(notification.entityId)
+  if (notification.entityType === AI_BUDGET_NOTIFICATION_ENTITY) return AI_BUDGET_NOTIFICATION_URL
   const list = notificationListUrls[notification.entityType]
   if (list) return list
   const base = notificationEntityUrls[notification.entityType]

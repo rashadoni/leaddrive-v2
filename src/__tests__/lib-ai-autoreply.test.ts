@@ -23,10 +23,10 @@ vi.mock("@/lib/ai/budget", () => ({
   checkAiBudget: vi.fn(),
   calculateAiCost: (_model: string, inTok: number, outTok: number) => (inTok * 1 + outTok * 5) / 1_000_000,
   // A6 — default: all caps open, default token clamp.
-  getAiLimits: vi.fn(async () => ({ maxRepliesPerContactPerDay: 30, maxOutputTokens: 1024 })),
+  getAiLimits: vi.fn(async () => ({ maxRepliesPerContactPerMonth: 900, maxOutputTokens: 1024 })),
   checkConversationAiLimits: vi.fn(async () => ({
     allowed: true,
-    limits: { maxRepliesPerContactPerDay: 30, maxOutputTokens: 1024 },
+    limits: { maxRepliesPerContactPerMonth: 900, maxOutputTokens: 1024 },
   })),
 }))
 vi.mock("@/lib/ai/pii-masker", async () => {

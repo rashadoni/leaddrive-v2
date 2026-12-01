@@ -61,7 +61,7 @@ export const POST = withRlsAuth("ai", "read", async (req, auth) => {
   }
 
   // The organization's own Gemini key or the platform's (src/lib/ai/gateway);
-  // on the platform's, its daily AI limit must not be spent.
+  // on the platform's, its monthly AI limit must not be spent.
   const access = await aiKeyOrRefusal(auth.orgId, "gemini", "voice-assistant")
   if (isAiUnavailable(access)) return NextResponse.json({ error: "Voice provider unavailable", reason: access.reason }, { status: 503 })
   const apiKey = access.apiKey

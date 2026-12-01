@@ -355,7 +355,7 @@ async function generateAiReply(
       ? await scoreAiResponse({ organizationId: orgId, question: userText, response: text, sessionId })
       : null
     // Budget accounting — this generation was invisible to checkAiBudget before A1;
-    // without the log the org's daily AI cap never sees web-chat spend.
+    // without the log the org's monthly AI cap never sees web-chat spend.
     const usage = res.usage
     const logRow = await prisma.aiInteractionLog
       .create({

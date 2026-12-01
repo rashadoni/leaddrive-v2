@@ -133,7 +133,7 @@ export async function scoreAiResponse(opts: {
       .join("")
     const axes = parseJudgeOutput(rawText)
 
-    // Meter the judge call so the daily budget sees it (regardless of parse outcome).
+    // Meter the judge call so the monthly budget sees it (regardless of parse outcome).
     const usage = res.usage
     await prisma.aiInteractionLog
       .create({
