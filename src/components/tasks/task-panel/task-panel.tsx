@@ -3,9 +3,10 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import {
-  Calendar, CalendarClock, Check, ChevronsUp, Clock, Download, FolderUp, Hourglass, Link2, ListChecks, MoreHorizontal, Paperclip, Play, Repeat, Square, Tag, Trash2, Upload, X,
+  Calendar, CalendarClock, Check, ChevronsUp, Clock, Copy, Download, FolderInput, FolderUp, Hourglass, Link2, ListChecks, MoreHorizontal, Paperclip, Play, Repeat, Square, Tag, Trash2, Upload, X,
 } from "lucide-react"
 import { useTaskTypes } from "@/components/tasks/use-task-types"
+import { TaskMoveDialog, type BoardChoice } from "@/components/tasks/task-panel/task-move-dialog"
 import { ConfirmDialog } from "@/components/delete-confirm-dialog"
 import { formatDate } from "@/lib/format-date"
 import { TaskPanelFeed } from "@/components/tasks/task-panel/task-panel-feed"
@@ -78,7 +79,7 @@ const dayInput = (iso: string | null | undefined) => {
 /** «1:30» — hours and minutes, the same in every language. */
 const hoursText = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`
 
-export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canEdit: canEditBoard, onClose, onMutated }: {
+export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canEdit: canEditBoard, onClose, onMutated, onOpenTask }: {
   taskId: string
   /** The board's stages; without them (department view) the panel reads the task's own board. */
   columns?: readonly PanelColumn[]
@@ -87,6 +88,8 @@ export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canE
   canEdit: boolean
   onClose: () => void
   onMutated: () => void
+  /** Opens another task in this panel — the copy «Dublikat yarat» has just made. */
+  onOpenTask?: (taskId: string) => void
 }) {
   const t = useTranslations("taskPanel")
   const locale = useLocale()
@@ -111,6 +114,12 @@ export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canE
   const [logDraft, setLogDraft] = useState<string | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [moveOpen, setMoveOpen] = useState(false)
+  const [duplicating, setDuplicating] = useState(false)
+  // The copy «Dublikat yarat» made: it opens with its name ready to change (Sabina, 2026-12-01).
+  const [copiedFrom, setCopiedFrom] = useState<{ copyId: string; from: string } | null>(null)
+  const titleRef = useRef<HTMLTextAreaElement>(null)
+  const focusTitleOf = useRef<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const fileRef = useRef<HTMLInputElement>(null)
   const folderRef = useRef<HTMLInputElement>(null)
@@ -152,7 +161,7 @@ export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canE
   )
   const path = (!moved && givenPath) || boardInfo?.path
   // The boards a task can move to: every board (not a folder) the reader sees.
-  const [boardChoices, setBoardChoices] = useState<{ id: string; label: string }[]>([])
+  const [boardChoices, setBoardChoices] = useState<BoardChoice[]>([])
   useEffect(() => {
     if (!canEditBoard || !taskBoard) return
     let alive = true
@@ -162,9 +171,10 @@ export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canE
         if (!alive) return
         const list = (json?.data?.divisions ?? []) as { id: string; name: string; isDepartment?: boolean; parentDivisionId?: string | null }[]
         if (!Array.isArray(list)) return
-        setBoardChoices(list.filter((d) => !d.isDepartment).map((d) => ({
-          id: d.id, label: [list.find((p) => p.id === d.parentDivisionId)?.name, d.name].filter(Boolean).join(" · "),
-        })))
+        setBoardChoices(list.filter((d) => !d.isDepartment).map((d) => {
+          const group = list.find((p) => p.id === d.parentDivisionId)?.name ?? ""
+          return { id: d.id, name: d.name, group, label: [group, d.name].filter(Boolean).join(" · ") }
+        }))
       })
       .catch(() => {})
     return () => { alive = false }
@@ -183,6 +193,10 @@ export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canE
       setDescription(loaded.description ?? "")
       setTime(timeJson?.data ?? null)
       setFailed(false)
+      if (focusTitleOf.current === loaded.id) {
+        focusTitleOf.current = null
+        window.requestAnimationFrame(() => { titleRef.current?.focus(); titleRef.current?.select() })
+      }
     }).catch((error: unknown) => {
       if (!alive) return
       setNoAccess(error instanceof Error && error.message === "404")
@@ -249,6 +263,24 @@ export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canE
       onMutated()
     }
   }, [taskId, people, reload, onMutated, t])
+
+  const duplicate = async () => {
+    setMenuOpen(false)
+    setError(null)
+    setDuplicating(true)
+    const res = await fetch(`/api/v1/tasks/${encodeURIComponent(taskId)}/duplicate`, { method: "POST", credentials: "include" }).catch(() => null)
+    const json = await res?.json().catch(() => null)
+    setDuplicating(false)
+    const copyId = json?.data?.id as string | undefined
+    if (!res?.ok || !copyId) {
+      setError(t(res?.status === 403 ? "duplicateNotAllowed" : "duplicateFailed"))
+      return
+    }
+    onMutated()
+    setCopiedFrom({ copyId, from: taskRef.current?.taskKey || taskRef.current?.title || "" })
+    focusTitleOf.current = copyId
+    onOpenTask?.(copyId)
+  }
 
   const timeAction = async (body: Record<string, unknown>) => {
     const res = await fetch(`/api/v1/tasks/${encodeURIComponent(taskId)}/time`, {
@@ -406,8 +438,18 @@ export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canE
                 <div className="relative ml-auto flex items-center gap-1">
                   <button type="button" aria-label={t("more")} onClick={() => setMenuOpen((v) => !v)} className="rounded p-1.5 hover:bg-muted"><MoreHorizontal className="h-4 w-4" /></button>
                   {menuOpen && (
-                    <div className="absolute right-0 top-8 z-10 min-w-40 rounded-md border bg-background py-1 shadow-lg">
+                    <div className="absolute right-0 top-8 z-10 min-w-56 whitespace-nowrap rounded-md border bg-background py-1 shadow-lg">
                       <a href={`/tasks/${task.id}`} className="block px-3 py-1.5 text-sm hover:bg-muted">{t("openFull")}</a>
+                      {canEdit && task.divisionId && boardChoices.length > 1 && (
+                        <button type="button" data-testid="task-panel-move" onClick={() => { setMenuOpen(false); setMoveOpen(true) }} className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-muted">
+                          <FolderInput className="h-4 w-4" /> {t("moveToBoard")}
+                        </button>
+                      )}
+                      {canEditBoard && onOpenTask && (
+                        <button type="button" data-testid="task-panel-duplicate" disabled={duplicating} onClick={() => void duplicate()} className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-muted disabled:opacity-60">
+                          <Copy className="h-4 w-4" /> {t("duplicate")}
+                        </button>
+                      )}
                       {canDelete && (
                         <button type="button" data-testid="task-panel-delete" onClick={() => { setMenuOpen(false); setConfirmDelete(true) }} className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-destructive hover:bg-muted">
                           <Trash2 className="h-4 w-4" /> {t("delete")}
@@ -433,7 +475,11 @@ export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canE
                 </div>
               </div>
 
+              {copiedFrom?.copyId === task.id && (
+                <p data-testid="task-panel-copied-from" className="mb-1 px-1 text-xs text-muted-foreground">{t("copiedFrom", { from: copiedFrom.from })}</p>
+              )}
               <textarea
+                ref={titleRef}
                 value={title}
                 readOnly={!canEdit}
                 onChange={(e) => setTitle(e.target.value)}
@@ -777,6 +823,15 @@ export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canE
           onClose()
         }}
       />
+      {task?.divisionId && (
+        <TaskMoveDialog
+          open={moveOpen}
+          onOpenChange={setMoveOpen}
+          boards={boardChoices}
+          currentId={task.divisionId}
+          onPick={(boardId) => { setMoveOpen(false); setMoved(true); void patch({ divisionId: boardId }) }}
+        />
+      )}
     </div>
   )
 }

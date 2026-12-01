@@ -953,6 +953,7 @@ function BoardInner() {
           canEdit={myRole !== "viewer"}
           onClose={() => { setOpenTaskId(null); loadTasks().catch(() => {}); setReportsReloadKey((k) => k + 1) }}
           onMutated={() => loadTasks().catch(() => {})}
+          onOpenTask={(id) => setOpenTaskId(id)}
         />
       )}
     </div>

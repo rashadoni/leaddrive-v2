@@ -556,6 +556,7 @@ export default function MyWorkPage() {
           canEdit
           onClose={() => { setOpenTaskId(null); load(); loadDoneToday(); loadDoneCount(); if (showDone) setDoneTasks(null) }}
           onMutated={() => {}}
+          onOpenTask={(id) => setOpenTaskId(id)}
         />
       )}
     </div>

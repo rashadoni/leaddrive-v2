@@ -33811,6 +33811,12 @@
     "nothingToFill": "Всё уже заполнено — ничего не изменено."
   },
   "taskPanel": {
+    "moveToBoard": "Перенести на другую доску",
+    "currentBoard": "здесь",
+    "duplicate": "Создать дубликат",
+    "duplicateFailed": "Копия не создана. Попробуйте ещё раз.",
+    "duplicateNotAllowed": "У вас нет права создавать задачи на этой доске.",
+    "copiedFrom": "Копия задачи {from} — поменяйте название",
     "confirmRemoveMessageWithFiles": "Удалить сообщение вместе с файлами?",
     "fileDeleted": "Файл удалён",
     "fileUnavailable": "Файла нет",
