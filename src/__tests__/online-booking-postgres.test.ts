@@ -1470,7 +1470,7 @@ pgDescribe("online booking on a real Postgres", () => {
       // A role that never works in Meetings.
       { id: viewer, organizationId: ORG, email: `viewer-${suffix}@example.test`, name: "Viewer", passwordHash: "-", role: "viewer" },
     ] }))
-    const botReply = (conversationId: string, daysAgo = 0, metadata: Record<string, unknown> = { aiAutoReply: true, bookingAgent: true }) =>
+    const botReply = (conversationId: string, daysAgo = 0, metadata: GeneratedPrisma.InputJsonObject = { aiAutoReply: true, bookingAgent: true }) =>
       bypass(() => prisma.channelMessage.create({ data: {
         organizationId: ORG, channelType: "whatsapp", direction: "outbound", from: "system", to: "994551234567",
         body: "Hansı vaxt sizə uyğundur?", status: "sent", conversationId, metadata,
