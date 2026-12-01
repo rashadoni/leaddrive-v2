@@ -40,6 +40,9 @@ import { navItems, NAV_GROUP_ORDER } from "@/lib/nav-items"
 // legacy vocabulary; see the moduleToSection comment below).
 export const ENTITY_TO_MODULE: Record<string, string> = {
   booking: "bookings",
+  // The WhatsApp booking agent reached its reply limit for a client
+  // (BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, src/lib/booking/whatsapp-reply-limit-notification.ts).
+  booking_reply_limit: "bookings",
   task:           "tasks",
   deal:           "deals",       // → sales group (LEGACY_MODULE_MAP deals→sales)
   lead:           "leads",       // → sales group (LEGACY_MODULE_MAP leads→sales)
@@ -158,6 +161,7 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
   [
     { kind: "booking.created", entityType: "booking" },
     { kind: "booking.cancelled", entityType: "booking" },
+    { kind: "booking.replyLimitReached", entityType: "booking_reply_limit" },
     { kind: "task.created",     entityType: "task" },
     { kind: "task.completed",   entityType: "task" },
     // «Напомнить» from the inbox panel (lib/tasks/task-reminders): the person asked for it himself.

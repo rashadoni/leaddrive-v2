@@ -36,6 +36,7 @@ const stored = (reminders: WhatsAppBookingSetting["reminders"]): WhatsAppBooking
   cancelTemplate: null,
   reminders,
   flowId: null,
+  replyLimit: null,
 })
 
 describe("reminder hours on the WhatsApp booking card", () => {

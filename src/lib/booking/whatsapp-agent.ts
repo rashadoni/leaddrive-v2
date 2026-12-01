@@ -43,6 +43,7 @@ import { clock, dayLabel, shortDayLabel, type ReplyLanguage } from "./whatsapp-f
 export { clock, dayLabel, type ReplyLanguage } from "./whatsapp-format"
 import path from "node:path"
 import { OFFER_HOLD_MINUTES, readWhatsAppBookingSetting } from "./whatsapp-setting"
+import { notifyReplyLimitReached, replyLimitReached } from "./whatsapp-reply-limit"
 import { readBookingVocabulary } from "./vocabulary"
 import { BOOKING_PHOTO_DIRECTORY, bookingPhotoPath } from "./service-photo"
 import { ANY_HOST, BOOKING_FLOW_DAY_IDS, BOOKING_FLOW_SCREEN, FLOW_DAY_PREFIX, PLACEHOLDER_PHOTO } from "./whatsapp-flow"
@@ -1436,6 +1437,18 @@ export async function handleWhatsAppBookingTurn(input: BookingTurnInput): Promis
   }
   if (input.replyId?.startsWith(DAYS_PREFIX)) {
     return { handled: await sendDayMenu(input, input.replyId.slice(DAYS_PREFIX.length), now) }
+  }
+  // The administrator's limit on the agent's replies to one client («Встречи → WhatsApp»,
+  // whatsapp-reply-limit.ts). Checked here, after the taps: a tap on a time the agent already
+  // offered is finished whatever the count says — silence after a tap is the worst outcome —
+  // and it costs no model call. Words are what the limit stops: past it the agent is off for
+  // this client, the message takes the ordinary path, and the people of «Встречи» are told.
+  if (await replyLimitReached({ organizationId: input.organizationId, conversationId: input.conversationId, limit: setting.replyLimit, now })) {
+    await notifyReplyLimitReached({
+      organizationId: input.organizationId, conversationId: input.conversationId,
+      clientName: input.senderName, limit: setting.replyLimit!, now,
+    })
+    return { handled: false }
   }
   const context = await loadContext(input, now)
   if (!context) return { handled: false }

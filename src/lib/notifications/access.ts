@@ -7,7 +7,7 @@
  * check must pass.
  */
 import { type Role, checkPermission, PERMISSION_MODULE_TO_MODULE_ID } from "@/lib/permissions"
-import { hasModule, LEGACY_MODULE_MAP } from "@/lib/modules"
+import { BOOKING_MODULE_ID, hasModule, LEGACY_MODULE_MAP } from "@/lib/modules"
 import { isNavItemEnabled, navItems, NAV_GROUP_ORDER } from "@/lib/nav-items"
 import type { Module } from "@/lib/permissions"
 import { ENTITY_TO_MODULE } from "@/lib/notifications/taxonomy"
@@ -170,7 +170,13 @@ export function canNotifyEntityType(ctx: NotificationAccessCtx, entityType: stri
   // would silently deny delivery. Translate legacy → group for the ORG gate only;
   // identity/group ids and addon flags (ai/voip) fall through unchanged. Legacy-
   // shaped records keep working: 3b expansion grants the group from legacy flags.
-  const orgModuleId = LEGACY_MODULE_MAP[moduleId] ?? moduleId
+  //
+  // Meetings are a module of their own since 2026-11-10 (modules.ts BOOKING_MODULE_ID), and the
+  // API gate already asks for it (PERMISSION_MODULE_TO_MODULE_ID.bookings). This gate kept
+  // asking for `sales` through LEGACY_MODULE_MAP until 2026-12-01: a salon that bought Meetings
+  // without Sales never saw a meeting in its bell, and an organization with Meetings switched
+  // off still did. hasModule reads a record written before the split as following `sales`.
+  const orgModuleId = moduleId === "bookings" ? BOOKING_MODULE_ID : LEGACY_MODULE_MAP[moduleId] ?? moduleId
   // superadmin bypasses the org-feature gate — mirrors accessibleNavItems' `showAll`
   // in nav-items.ts (superadmin manages the whole platform, sees every module).
   // Non-superadmin must have the org module enabled.

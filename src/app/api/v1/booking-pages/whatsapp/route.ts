@@ -10,7 +10,7 @@ import { z } from "zod"
 import { bookingDb as prisma } from "@/lib/booking/db"
 import { withRlsAuth } from "@/lib/with-rls"
 import { bookingAccess } from "@/lib/booking/access"
-import { readReminderSchedule, readWhatsAppBookingSetting, REMINDER_MAX_HOURS, WHATSAPP_BOOKING_SETTING } from "@/lib/booking/whatsapp-setting"
+import { readReminderSchedule, readReplyLimit, readWhatsAppBookingSetting, REMINDER_MAX_HOURS, REPLY_LIMIT_MAX, REPLY_LIMIT_MIN, WHATSAPP_BOOKING_SETTING } from "@/lib/booking/whatsapp-setting"
 import { readAutonomyRules } from "@/lib/booking/whatsapp-rules"
 
 async function whatsappChannels(orgId: string) {
@@ -57,6 +57,9 @@ const body = z.object({
     firstHours: z.number().min(0).max(REMINDER_MAX_HOURS).nullable(),
     secondHours: z.number().min(0).max(REMINDER_MAX_HOURS).nullable(),
   }).optional(),
+  // The agent's replies to one client in 30 days; null = no limit. A screen
+  // opened before the field existed leaves it out and keeps what is stored.
+  replyLimit: z.number().int().min(REPLY_LIMIT_MIN).max(REPLY_LIMIT_MAX).nullable().optional(),
 })
 
 export const PUT = withRlsAuth("bookings", "write", async (req, auth) => {
@@ -96,6 +99,7 @@ export const PUT = withRlsAuth("bookings", "write", async (req, auth) => {
     // Written by the form's own route, never by this screen: carrying it over
     // is the whole reason this object is built by hand.
     flowId: stored.flowId,
+    replyLimit: parsed.data.replyLimit === undefined ? stored.replyLimit : readReplyLimit(parsed.data.replyLimit),
   }
   // One key, set in place: the rest of settings belongs to other screens and
   // must not be read and written back around it.
