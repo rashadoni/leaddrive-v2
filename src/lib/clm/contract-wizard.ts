@@ -104,6 +104,8 @@ export function wizardText(input: {
   number?: string | null
   amount: number | null
   currency: string | null
+  /** The contract renews by itself (src/lib/clm/contract-auto-renewal.ts); a template with the clause prints it. */
+  autoRenew?: { months: number; noticeDays: number } | null
   typed: Record<string, string | number | boolean>
   lang: FieldLang
   preview: boolean
@@ -119,6 +121,7 @@ export function wizardText(input: {
     number: input.number ?? null,
     amount: input.amount,
     currency: input.currency,
+    autoRenew: input.autoRenew ?? null,
   })
   const fill = fillTemplate(input.template.variables, standard, input.typed, { date: input.date, amount: input.amount, endDate: input.endDate ?? null })
   const standardNames = fill.filled.filter((f) => f.source === "standard").map((f) => f.name)

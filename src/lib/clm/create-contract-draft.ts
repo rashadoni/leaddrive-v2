@@ -46,6 +46,8 @@ export interface ContractDraftInput {
   endDate?: Date
   valueAmount?: number
   currency?: string
+  /** The contract's own clause: it renews by itself (src/lib/clm/contract-auto-renewal.ts). Needs an end date. */
+  autoRenew?: { months: number; noticeDays: number } | null
 }
 
 export async function createContractDraft(tx: Prisma.TransactionClient, input: ContractDraftInput) {
@@ -68,6 +70,9 @@ export async function createContractDraft(tx: Prisma.TransactionClient, input: C
       ...(input.endDate ? { endDate: input.endDate } : {}),
       ...(input.valueAmount !== undefined ? { valueAmount: input.valueAmount } : {}),
       ...(input.currency ? { currency: input.currency } : {}),
+      ...(input.autoRenew && input.endDate
+        ? { autoRenew: true, autoRenewMonths: input.autoRenew.months, autoRenewNoticeDays: input.autoRenew.noticeDays }
+        : {}),
       ...(input.userId ? { createdBy: input.userId } : {}),
     },
     include: {

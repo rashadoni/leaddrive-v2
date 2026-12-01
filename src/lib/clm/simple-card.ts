@@ -137,6 +137,9 @@ export type NextAction =
   | "show_signing"
   | "create_invoice"
   | "show_documents"
+  /** A contract that renews by itself, near its last day to object: leave it, or say no. */
+  | "keep_auto_renewal"
+  | "stop_auto_renewal"
 
 export interface NextStep {
   /** Message key under `contracts.simple`. */
@@ -156,6 +159,12 @@ export function nextStepOf(input: {
   isAdmin: boolean
   canWrite: boolean
   canInvoice: boolean
+  /**
+   * The contract renews by itself and its last day to object is near, with
+   * nothing decided for this term yet (src/lib/clm/contract-auto-renewal.ts).
+   * Then the one thing to do is to decide — before invoices and acts.
+   */
+  autoRenewDecide?: boolean
 }): NextStep | null {
   const { stage, isAdmin, canWrite, canInvoice } = input
   switch (stage) {
@@ -177,6 +186,9 @@ export function nextStepOf(input: {
     case "signing":
       return { text: "nextSigning", why: "nextSigningWhy", actions: ["show_signing"] }
     case "active":
+      if (input.autoRenewDecide && canWrite) {
+        return { text: "nextAutoRenew", why: "nextAutoRenewWhy", actions: ["keep_auto_renewal", "stop_auto_renewal"] }
+      }
       if (canInvoice) return { text: "nextActive", why: "nextActiveWhy", actions: ["create_invoice", "show_documents"] }
       return { text: "nextActive", why: "nextActiveWhy", actions: ["show_documents"] }
     default:

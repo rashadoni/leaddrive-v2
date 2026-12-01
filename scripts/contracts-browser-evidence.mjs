@@ -563,6 +563,63 @@ async function main() {
     return { pdfs: hrefs.length }
   })
 
+  // «Автопродление» (2026-12-01): «renews by itself unless a party objects» is the contract's own
+  // clause, written on its card. Last, so the chain above is read off a plain contract.
+  await step('auto-renewal on the card: turned on, the term says so, «do not renew» and back on; the list marks it', async () => {
+    const until = async (want, what) => {
+      for (let i = 0; i < 120; i++) {
+        const c = await contract()
+        if (want(c)) return c
+        await page.waitForTimeout(1000)
+      }
+      throw new Error(`the contract never became: ${what}`)
+    }
+    await page.goto(`/contracts/${state.contractId}`, { timeout: 180000 })
+    await page.getByTestId('contract-track').waitFor({ timeout: 120000 })
+    await page.getByTestId('simple-details').locator('summary').click()
+    const block = page.getByTestId('contract-auto-renewal')
+    await block.waitFor({ timeout: 120000 })
+    assert.ok((await block.innerText()).includes(say('contracts.autoRenew.off')), 'a contract made without the tick does not renew by itself')
+
+    // «Aktiv et»: for how long and until when a party may object — the contract's own term is offered.
+    await page.getByTestId('auto-renew-enable').click()
+    await page.getByTestId('auto-renew-edit-window').waitFor({ timeout: 60000 })
+    await shoot(page, '24-auto-renewal-window')
+    await page.getByTestId('auto-renew-edit-confirm').click()
+    let c = await until((x) => x.autoRenew === true, 'renewing by itself')
+    assert.equal(c.autoRenewNoticeDays, 30)
+    assert.ok(Number.isInteger(c.autoRenewMonths) && c.autoRenewMonths >= 1, `months: ${c.autoRenewMonths}`)
+    await page.getByTestId('auto-renew-stop').waitFor({ timeout: 120000 })
+    assert.ok((await block.innerText()).includes(say('contracts.autoRenew.on')), 'the card does not say the renewal is on')
+    // The term tile no longer counts down to an end: it says what happens on that day.
+    assert.match(await page.getByTestId('tile-term').innerText(), /özü/, 'the term tile does not say the contract renews by itself')
+    await shoot(page, '25-auto-renewal-on')
+
+    // «Uzadılmasın»: the window says the CRM tells the counterparty nothing.
+    await page.getByTestId('auto-renew-stop').click()
+    await page.getByTestId('auto-renew-stop-window').waitFor({ timeout: 60000 })
+    assert.ok((await page.getByTestId('auto-renew-stop-window').innerText()).includes('CRM'), 'the stop window does not say who tells the counterparty')
+    await shoot(page, '26-auto-renewal-stop')
+    await page.getByTestId('auto-renew-stop-confirm').click()
+    c = await until((x) => x.autoRenew === false, 'told not to renew')
+    assert.ok(c.autoRenewStoppedAt, 'who said «do not renew» is not on record')
+    assert.equal(c.autoRenewStoppedByName, f.admin.name)
+    await page.getByTestId('auto-renew-resume').waitFor({ timeout: 120000 })
+    assert.ok((await block.innerText()).includes(f.admin.name), 'the card does not name who turned the renewal off')
+    await shoot(page, '27-auto-renewal-stopped')
+
+    // …and back on, as it was.
+    await page.getByTestId('auto-renew-resume').click()
+    c = await until((x) => x.autoRenew === true, 'renewing by itself again')
+    assert.equal(c.autoRenewStoppedAt, null)
+
+    await page.goto('/contracts', { timeout: 180000 })
+    await page.getByTestId('contract-renewal-mark-auto').first().waitFor({ timeout: 180000 })
+    await settle(page)
+    await shoot(page, '28-contracts-list-auto-renewal')
+    return { months: c.autoRenewMonths, noticeDays: c.autoRenewNoticeDays }
+  })
+
   await browser.close()
   report()
   process.exit(failed ? 1 : 0)

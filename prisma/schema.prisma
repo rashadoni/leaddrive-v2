@@ -2536,6 +2536,28 @@ model Contract {
   closedBy          String?
   closedAt          DateTime?
 
+  /// Auto-renewal (owner 2026-12-01, mock «Автопродление»;
+  /// src/lib/clm/contract-auto-renewal.ts): the contract's own clause «renews
+  /// for N months unless a party objects M days before the end». While
+  /// `autoRenew` is on, the finance deadline job moves `endDate` forward the
+  /// day after it passes — same contract, same text, no new signature — instead
+  /// of marking it «Истёк». `autoRenewNoticeDays` before the end is the last
+  /// day to object; reminders count from that day, not from the end.
+  /// `autoRenewTermAmount` is one term's amount, taken at the first renewal:
+  /// each renewal adds it to `valueAmount`, so the new term can be invoiced.
+  /// «Не продлевать» turns `autoRenew` off and says who and when
+  /// (`autoRenewStoppedAt/By`); «Пусть продлевается» is `autoRenewKeptFor` —
+  /// the end date the person has already decided about.
+  autoRenew           Boolean   @default(false)
+  autoRenewMonths     Int?
+  autoRenewNoticeDays Int?
+  autoRenewTermAmount Decimal?  @db.Decimal(18, 4)
+  autoRenewCount      Int       @default(0)
+  autoRenewedAt       DateTime?
+  autoRenewStoppedAt  DateTime?
+  autoRenewStoppedBy  String?
+  autoRenewKeptFor    DateTime?
+
   /// S6 CPQ slice-3 piece-4: provenance pointer for contracts that
   /// were auto-spawned when a Quote transitioned to `accepted`. The
   /// `@unique` constraint guarantees one-to-one — a given Quote can

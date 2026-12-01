@@ -399,6 +399,65 @@ describe("ready-made templates in the wizard", () => {
   })
 })
 
+describe("«renews by itself» in the wizard", () => {
+  const terms = { number: "İC-9", date: "2026-12-01", endDate: "2027-11-30", amount: 12000, currency: "AZN" }
+  const service = { starter: "service", counterparty, ourBank: "settings", typed: { service_subject: "mühasibat uçotunun aparılması" } }
+
+  it("ticked: the contract carries the setting, and the ready-made text says it in the contract's own words", async () => {
+    const res = await POST(req({ preview: false, ...service, terms: { ...terms, autoRenew: { months: 12, noticeDays: 30 } } }))
+    expect(res.status).toBe(201)
+    const contract = tx.contract.create.mock.calls[0][0].data
+    expect(contract).toMatchObject({ autoRenew: true, autoRenewMonths: 12, autoRenewNoticeDays: 30 })
+    const body: string = contract.renderedBody
+    expect(body).toContain("30.11.2027 tarixinədək qüvvədədir")
+    expect(body).toContain("azı 30 təqvim günü əvvəl Tərəflərdən heç biri müqaviləni uzatmaq istəmədiyini")
+    expect(body).toContain("növbəti 12 ay müddətinə uzadılmış sayılır")
+    // the term is written once, not in both wordings
+    expect(body.split("tarixinədək qüvvədədir").length - 1).toBe(1)
+    expect(body).not.toMatch(/\{\{|________/)
+  })
+
+  it("not ticked: no setting and no such clause — the contract ends on its date", async () => {
+    const res = await POST(req({ preview: false, ...service, terms }))
+    expect(res.status).toBe(201)
+    const contract = tx.contract.create.mock.calls[0][0].data
+    expect(contract.autoRenew ?? false).toBe(false)
+    expect(contract).not.toHaveProperty("autoRenewMonths")
+    expect(contract.renderedBody).not.toContain("uzadılmış sayılır")
+    expect(contract.renderedBody.split("tarixinədək qüvvədədir").length - 1).toBe(1)
+  })
+
+  it("the preview shows the same text and names the setting back", async () => {
+    const res = await POST(req({ preview: true, ...service, terms: { ...terms, autoRenew: { months: 6, noticeDays: 14 } } }))
+    const { data } = await res.json()
+    expect(data.terms.autoRenew).toEqual({ months: 6, noticeDays: 14 })
+    expect(data.renderedBody).toContain("azı 14 təqvim günü əvvəl")
+    expect(data.renderedBody).toContain("növbəti 6 ay müddətinə")
+    // the tick's fields are the wizard's own: never questions of the text
+    expect(data.asked.map((f: { name: string }) => f.name).filter((n: string) => n.startsWith("contract_auto_renew"))).toEqual([])
+    expect(db.$transaction).not.toHaveBeenCalled()
+  })
+
+  it("a template whose text has no such clause still keeps the setting — the text is the person's to complete", async () => {
+    const res = await POST(req({ preview: false, templateId: "tpl-1", counterparty, typed: { predmet: "x" }, terms: { ...terms, autoRenew: { months: 3, noticeDays: 0 } } }))
+    expect(res.status).toBe(201)
+    const contract = tx.contract.create.mock.calls[0][0].data
+    expect(contract).toMatchObject({ autoRenew: true, autoRenewMonths: 3, autoRenewNoticeDays: 0 })
+    expect(contract.renderedBody).not.toContain("uzadılmış sayılır")
+  })
+
+  it("a contract with no end date cannot renew, and terms out of range are refused", async () => {
+    let res = await POST(req({ preview: false, ...service, terms: { ...terms, endDate: null, autoRenew: { months: 12, noticeDays: 30 } } }))
+    expect(res.status).toBe(400)
+    expect(await res.json()).toMatchObject({ code: "AUTO_RENEW_NEEDS_END_DATE" })
+    for (const autoRenew of [{ months: 0, noticeDays: 30 }, { months: 121, noticeDays: 30 }, { months: 12, noticeDays: 366 }, { months: 1.5, noticeDays: 30 }]) {
+      res = await POST(req({ preview: false, ...service, terms: { ...terms, autoRenew } }))
+      expect(res.status).toBe(400)
+    }
+    expect(db.$transaction).not.toHaveBeenCalled()
+  })
+})
+
 describe("GET /api/v1/contracts/wizard", () => {
   it("counts only a template's own fields — the standard ones fill themselves", async () => {
     db.contractTemplate.findMany.mockResolvedValue([template])
@@ -414,6 +473,7 @@ describe("GET /api/v1/contracts/wizard", () => {
         clauseCount: 2,
         ownFieldCount: 1,
         termFields: ["contract_amount", "contract_currency"],
+        autoRenewClause: false,
       },
     ])
     expect(data.our).toEqual({ name: "«Nümunə» MMC", voen: "1402578361", address: "Bakı, Nəsimi r.", director: "Rəşad Rəhimov" })

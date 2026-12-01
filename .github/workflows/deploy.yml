@@ -745,6 +745,15 @@ jobs:
           CONTRACT_RENEWAL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           CONTRACT_RENEWAL_DB_GATE: required
 
+      - name: Contract auto-renewal database gate
+        # Same gate as in pr-checks: a contract that renews by itself gets its
+        # next term the day after its last day, and nothing else does (see the
+        # test's header).
+        run: npx vitest run src/__tests__/contract-auto-renewal-postgres.test.ts
+        env:
+          CONTRACT_AUTO_RENEWAL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CONTRACT_AUTO_RENEWAL_DB_GATE: required
+
       - name: Procurement database gate
         # Same gate as in pr-checks: suppliers are read and added only with the
         # module and the right role, and stay out of the customer list (see the

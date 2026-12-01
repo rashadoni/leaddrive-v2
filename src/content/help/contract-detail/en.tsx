@@ -280,6 +280,43 @@ export default function ContractDetailHelpEn() {
           </p>
         </HelpStep>
       </HelpSection>
+      <HelpSection title="Auto-renewal: the contract renews by itself">
+        <HelpStep n={1}>
+          <p>
+            If the contract says «it renews for such a term unless a party objects so many days before the end», record
+            it: in the wizard, on the «Terms» step, with the tick{" "}
+            <HelpKey>The contract renews by itself unless a party objects</HelpKey>; in an existing contract, in the{" "}
+            <strong>Details</strong> section with <HelpKey>Turn on auto-renewal</HelpKey>. Say for how many months it
+            renews and how many days before the end a party may still object.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            The ready-made service, supply and lease templates add such a clause to the text themselves; in other
+            templates and in your own text you write it yourself — the tick only records the term. The clause in the
+            ready-made templates is a sample: read it before signing. On a signed contract only an administrator turns
+            auto-renewal on or changes it; an approved contract goes back to draft with the change.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            The day after its end date such a contract does not become «Expired»: the term moves forward by itself, the
+            number, text and signatures stay as they are, and the amount of one term is added to the contract amount — it
+            can be invoiced. For a month the card shows «Renewed automatically …», and the list marks the end date
+            «renews by itself».
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Reminders come 30, 14 and 7 days before <strong>the last day to object</strong>, not before the end of the
+            contract. From 30 days before it the card asks in «What to do now»: <HelpKey>Let it renew</HelpKey> or{" "}
+            <HelpKey>Do not renew</HelpKey>.
+          </p>
+          <HelpCallout kind="tip" label="Important">
+            <HelpKey>Do not renew</HelpKey> only turns the renewal off in the CRM — the contract then ends on its date.
+            The CRM sends the counterparty nothing: telling them in time, as the contract says, is yours to do. Changed
+            your mind — <HelpKey>Turn on again</HelpKey> while the contract is in force.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
       <HelpSection title="Money on the contract">
         <HelpStep n={1}>
           <p>

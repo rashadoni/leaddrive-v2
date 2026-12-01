@@ -42,7 +42,7 @@ import {
   type WizardTemplate,
 } from "@/lib/clm/contract-wizard"
 import { isStandardField, type FieldLang } from "@/lib/clm/standard-fields"
-import { STARTER_TEMPLATES, requiredTermFields, starterAsWizardTemplate, starterByKey, starterCard } from "@/lib/clm/starter-templates"
+import { STARTER_TEMPLATES, hasAutoRenewClause, requiredTermFields, starterAsWizardTemplate, starterByKey, starterCard } from "@/lib/clm/starter-templates"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { normalizeContractRow } from "@/lib/prisma-decimal"
 
@@ -130,6 +130,8 @@ export const GET = withRlsAuth("contracts", "write", async (req, { orgId }) => {
             ownFieldCount: variables.filter((v) => !isStandardField(v.name)).length,
             // the contract's terms this template cannot be filled without
             termFields: requiredTermFields(variables),
+            // the text has the auto-renewal clause: the tick on step 3 writes it into the contract
+            autoRenewClause: hasAutoRenewClause(variables),
           }
         }),
         // Ready-made templates every organization has (src/lib/clm/starter-templates.ts).
@@ -176,6 +178,11 @@ const termsSchema = z.object({
   endDate: dayText.nullable().optional(),
   amount: z.number().finite().min(0).max(1_000_000_000_000).nullable().optional(),
   currency: z.string().regex(/^[A-Z]{3}$/).nullable().optional(),
+  /** «The contract renews by itself»: for how many months, and how many days before the end a party may object. */
+  autoRenew: z
+    .object({ months: z.number().int().min(1).max(120), noticeDays: z.number().int().min(0).max(365) })
+    .nullable()
+    .optional(),
 })
 
 const bodySchema = z.object({
@@ -275,6 +282,9 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
     if (endDate && endDate.getTime() < date.getTime()) {
       return NextResponse.json({ error: "The end date is before the contract's date", code: "END_BEFORE_START" }, { status: 400 })
     }
+    // A contract without an end has no term to renew.
+    const autoRenew = terms?.autoRenew ?? null
+    if (autoRenew && !endDate) return NextResponse.json({ error: "Auto-renewal needs an end date", code: "AUTO_RENEW_NEEDS_END_DATE" }, { status: 400 })
     const amount = terms ? (terms.amount ?? null) : toNumber(deal?.valueAmount)
     const currency = terms?.currency ?? deal?.currency ?? (await resolveOrgDefaultCurrency(orgId))
     // A number a person typed is theirs: taken means refused, never quietly changed.
@@ -295,6 +305,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
       number,
       amount,
       currency,
+      autoRenew,
       typed: input.typed,
       // A ready-made text closes with the requisites in its own language, whatever the interface speaks.
       lang: starter ? starter.lang : input.lang,
@@ -324,6 +335,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
             endDate: endDate ? endDate.toISOString().slice(0, 10) : null,
             amount,
             currency,
+            autoRenew,
           },
         },
       })
@@ -386,6 +398,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
         endDate: endDate ?? undefined,
         valueAmount: amount ?? undefined,
         currency,
+        autoRenew,
       })
       return { contract, company: companyRef }
     })
