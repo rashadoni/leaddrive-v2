@@ -22,14 +22,24 @@ export function bookingReplyLimitNotificationUrl(conversationId: string | null |
   return conversationId ? `/inbox?conversation=${encodeURIComponent(conversationId)}` : "/inbox"
 }
 
+/**
+ * The word after a number, as the language wants it. Russian has three forms («1 ответ», «2 ответа»,
+ * «5 ответов», «21 ответ»), English two; on 2026-12-01 the first live notice read «получил 2 ответов».
+ */
+function counted(locale: "ru" | "en", n: number, forms: { one: string; few?: string; many?: string; other: string }): string {
+  const category = new Intl.PluralRules(locale).select(n)
+  const word = category === "one" ? forms.one : category === "few" ? forms.few ?? forms.other : category === "many" ? forms.many ?? forms.other : forms.other
+  return `${n} ${word}`
+}
+
 const TEXT: Record<Locale, { title: string; message: (client: string, limit: number, days: number) => string }> = {
   ru: {
     title: "Бот записи остановлен: лимит ответов клиенту",
-    message: (client, limit, days) => `Клиент ${client} получил ${limit} ответов бота записи в WhatsApp за ${days} дней — это лимит. Бот ему больше не отвечает. Ответьте клиенту сами или поднимите лимит: «Встречи → WhatsApp».`,
+    message: (client, limit, days) => `Клиент ${client} получил ${counted("ru", limit, { one: "ответ", few: "ответа", many: "ответов", other: "ответа" })} бота записи в WhatsApp за ${counted("ru", days, { one: "день", few: "дня", many: "дней", other: "дня" })} — это лимит. Бот ему больше не отвечает. Ответьте клиенту сами или поднимите лимит: «Встречи → WhatsApp».`,
   },
   en: {
     title: "Booking bot stopped: reply limit for a client",
-    message: (client, limit, days) => `${client} has had ${limit} replies from the WhatsApp booking bot in ${days} days — that is the limit. The bot no longer answers them. Answer the client yourself or raise the limit: “Meetings → WhatsApp”.`,
+    message: (client, limit, days) => `${client} has had ${counted("en", limit, { one: "reply", other: "replies" })} from the WhatsApp booking bot in ${counted("en", days, { one: "day", other: "days" })} — that is the limit. The bot no longer answers them. Answer the client yourself or raise the limit: “Meetings → WhatsApp”.`,
   },
   az: {
     title: "Yazılış botu dayandı: müştəri üçün cavab limiti",

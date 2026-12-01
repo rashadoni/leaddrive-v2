@@ -183,6 +183,28 @@ describe("what the people of Meetings are told at the reply limit", () => {
     expect(bookingReplyLimitNotificationText(null, { clientName: "Nigar", limit: 20, days: 30 })).toEqual(ru)
   })
 
+  // 2026-12-01, the first live notice: «Клиент Lead Drive получил 2 ответов».
+  it("says the number the way the language does — «1 ответ», «2 ответа», «5 ответов», «21 ответ»; «1 reply»", () => {
+    const ru = (limit: number) => bookingReplyLimitNotificationText("ru", { clientName: "Nigar", limit, days: 30 }).message
+    expect(ru(1)).toContain("получил 1 ответ бота записи")
+    expect(ru(2)).toContain("получил 2 ответа бота записи")
+    expect(ru(4)).toContain("получил 4 ответа бота записи")
+    expect(ru(5)).toContain("получил 5 ответов бота записи")
+    expect(ru(11)).toContain("получил 11 ответов бота записи")
+    expect(ru(21)).toContain("получил 21 ответ бота записи")
+    expect(ru(22)).toContain("получил 22 ответа бота записи")
+    expect(ru(2)).toContain("за 30 дней")
+    expect(bookingReplyLimitNotificationText("ru", { clientName: "Nigar", limit: 2, days: 1 }).message).toContain("за 1 день")
+    expect(bookingReplyLimitNotificationText("ru", { clientName: "Nigar", limit: 2, days: 3 }).message).toContain("за 3 дня")
+
+    const en = (limit: number, days = 30) => bookingReplyLimitNotificationText("en", { clientName: "Nigar", limit, days }).message
+    expect(en(1)).toContain("has had 1 reply from")
+    expect(en(2)).toContain("has had 2 replies from")
+    expect(en(2, 1)).toContain("in 1 day —")
+    // Azerbaijani does not change the word after a number.
+    expect(bookingReplyLimitNotificationText("az", { clientName: "Nigar", limit: 2, days: 30 }).message).toContain("2 cavab alıb")
+  })
+
   it("opens the conversation the client is waiting in, and belongs to the Meetings module", () => {
     expect(bookingReplyLimitNotificationUrl("conv 1")).toBe("/inbox?conversation=conv%201")
     expect(bookingReplyLimitNotificationUrl(null)).toBe("/inbox")
