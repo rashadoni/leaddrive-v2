@@ -2,8 +2,9 @@ import { dirname, join } from "node:path"
 import { z } from "zod"
 
 import { postOutboundResource } from "@/lib/integrations/webhook-url-guard"
-import { parseZeytunBalanceConfig } from "@/lib/voice-agent/pharmacy/zeytun-balance-client"
+import { parseZeytunBalanceConfig, zeytunBalanceScopeKey } from "@/lib/voice-agent/pharmacy/zeytun-balance-client"
 import { ZEYTUN_CONNECTION_FILE } from "@/lib/voice-agent/pharmacy/zeytun-catalog-refresh"
+import { inboundPilotConfigSchema, isLineGrant } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
 import { readPrivate } from "@/lib/voice-agent/pharmacy/zeytun-private-file"
 
 /**
@@ -52,6 +53,22 @@ async function readOptional(path: string): Promise<unknown | null> {
 }
 
 /**
+ * Is the catalog connection the warehouse this organization's orders are
+ * priced from? Either it is the organization's own, or the line's grant takes
+ * this organization's orders from exactly this catalog. On prod the second:
+ * the 1C source is its own organization (zeytun-api-inspection) and the orders
+ * are Zeytun's — before 2026-12-01 every confirm through 1C would have been
+ * refused as a broken connection.
+ */
+async function sellsFrom(orgId: string, grantFile: string, balance: ReturnType<typeof parseZeytunBalanceConfig>) {
+  if (balance.organizationId === orgId) return true
+  const grant = inboundPilotConfigSchema.safeParse(await readOptional(grantFile))
+  return grant.success && isLineGrant(grant.data) && grant.data.orderOrganizationId === orgId
+    && grant.data.approvedSource.organizationId === balance.organizationId
+    && grant.data.approvedSource.scopeKey === zeytunBalanceScopeKey(balance)
+}
+
+/**
  * The 1C order connection of this organization: null when there is none (the
  * file is absent, or names another organization), ErpConnectionError when the
  * file is there but cannot be used — then a confirm must not quietly skip 1C.
@@ -67,7 +84,7 @@ export async function erpConnection(orgId: string, grantFile = process.env.ZEYTU
   if (catalog === null) throw new ErpConnectionError()
   let balance
   try { balance = parseZeytunBalanceConfig(catalog) } catch { throw new ErpConnectionError() }
-  if (balance.organizationId !== orgId) throw new ErpConnectionError()
+  if (!(await sellsFrom(orgId, grantFile, balance))) throw new ErpConnectionError()
   const { username, password } = parsed.data
   return {
     createEndpoint: httpsOnly(parsed.data.createEndpoint), statusEndpoint: httpsOnly(parsed.data.statusEndpoint),
