@@ -155,6 +155,7 @@ export function ContractSimpleTiles({
   autoRenew,
   amountTerms,
   signingKnown = true,
+  moneyKnown = true,
 }: {
   valueAmount: number | null
   currency: string | null
@@ -170,6 +171,8 @@ export function ContractSimpleTiles({
   amountTerms?: { terms: number; termAmount: number } | null
   /** False until the signing envelopes have been read: until then the tile says nothing rather than «not sent». */
   signingKnown?: boolean
+  /** False until the document chain has reported the money: until then the debt says nothing rather than «no invoices yet». */
+  moneyKnown?: boolean
 }) {
   const t = useTranslations("contracts.simple")
   const ta = useTranslations("contracts.autoRenew")
@@ -228,11 +231,11 @@ export function ContractSimpleTiles({
         <Tile
           testId="tile-debt"
           label={t("tileDebt")}
-          value={money && hasInvoices ? `${cardAmount(money.debt, locale)} ${money.currency}` : "—"}
-          sub={money && hasInvoices ? t("debtSub", { invoiced: cardAmount(money.invoiced, locale), paid: cardAmount(money.paid, locale) }) : t("debtNone")}
+          value={!moneyKnown ? "…" : money && hasInvoices ? `${cardAmount(money.debt, locale)} ${money.currency}` : "—"}
+          sub={!moneyKnown ? null : money && hasInvoices ? t("debtSub", { invoiced: cardAmount(money.invoiced, locale), paid: cardAmount(money.paid, locale) }) : t("debtNone")}
           tone={money && money.debt > 0 ? "debt" : undefined}
           hint={t("hintDebt")}
-          phone={{ sub: money && hasInvoices ? t("debtPaidSub", { paid: cardAmount(money.paid, locale) }) : t("debtNone") }}
+          phone={{ sub: !moneyKnown ? null : money && hasInvoices ? t("debtPaidSub", { paid: cardAmount(money.paid, locale) }) : t("debtNone") }}
         />
       )}
     </div>

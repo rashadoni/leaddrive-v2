@@ -186,6 +186,8 @@ export default function ContractDetailPage() {
   // «Простой вид договоров» (src/lib/clm/simple-view.ts): the organization's switch.
   const { simple, ready: viewReady } = useContractsSimpleView()
   const [money, setMoney] = useState<ContractMoney | null>(null)
+  /** The document chain has reported the money once: before that the debt tile must not say «no invoices yet». */
+  const [moneyRead, setMoneyRead] = useState(false)
   const [nextBusy, setNextBusy] = useState<NextAction | null>(null)
   const locale = useLocale()
 
@@ -1855,6 +1857,7 @@ export default function ContractDetailPage() {
               autoRenew={autoRenewal}
               amountTerms={amountTerms}
               signingKnown={envelopesRead || Boolean(contract.paperSignature)}
+              moneyKnown={moneyRead}
             />
           </div>
           <div className="order-1 sm:order-3">
@@ -1935,7 +1938,7 @@ export default function ContractDetailPage() {
           contractId={contract.id}
           canWrite={canWriteContracts}
           canInvoice={isFinanceUser}
-          onMoney={setMoney}
+          onMoney={(next) => { setMoney(next); setMoneyRead(true) }}
         />
       </ContractSimpleSection>
 

@@ -658,6 +658,8 @@ async function main() {
       assert.ok(next && tiles && next.y < tiles.y, '«what to do now» is not above the figures on a phone')
       assert.ok(next.y < PHONE.height, '«what to do now» is not on the first screen')
       assert.ok(await page.getByTestId('contract-track-phone').isVisible(), 'no phone track')
+      // The debt is the document chain's to report: wait for it rather than shoot a «…».
+      await page.waitForFunction(() => /\d/.test(document.querySelector('[data-testid=tile-debt]')?.textContent ?? ''), null, { timeout: 120000 })
       assert.deepEqual(await oneLine('[data-testid=contract-simple-tiles] [data-testid^=tile-]'), [], 'a figure of the card breaks in two')
       await page.screenshot({ path: `${OUT}/30-phone-card-first-screen.png` })
 

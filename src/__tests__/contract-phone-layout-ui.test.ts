@@ -101,6 +101,14 @@ describe("the figures on a phone", () => {
     expect(q("tile-signed")!.textContent).toBe("tileSignedsignedDone01.01.2026")
   })
 
+  it("until the document chain reports the money the debt says nothing — never «no invoices yet» when there are some", async () => {
+    await render(createElement(ContractSimpleTiles, { ...base, money: null, moneyKnown: false }))
+    expect(q("tile-debt")!.textContent).toBe("tileDebt……")
+    expect(q("tile-debt")!.textContent).not.toContain("debtNone")
+    await render(createElement(ContractSimpleTiles, { ...base, money: null, moneyKnown: true }))
+    expect(q("tile-debt")!.textContent).toBe("tileDebt——debtNonedebtNone")
+  })
+
   it("until the envelopes are read the signatures say nothing — never «not sent» about a signed contract", async () => {
     const unread = signingSummaryOf({ envelopes: [] })
     await render(createElement(ContractSimpleTiles, { ...base, signing: unread, signingKnown: false }))
