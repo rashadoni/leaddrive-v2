@@ -159,8 +159,10 @@ export function ContractDocumentsChain({
   const needs = !latestProtocol ? 2 : invoices && invoices.length === 0 ? 3 : invoices && actsDone < invoices.length ? 4 : 0
   // A link of the chain: a card of its own from `sm` up; on a phone one row — number, name and
   // state, the button on the right — so the four links and the money fit one screen (mock «Договоры на телефоне»).
+  // (On a phone the button goes under the name, in the same column: beside it a 300 px row left
+  // «Hesab-fakturalar» 60 px and broke it mid-word — CI screenshot 31, 2026-12-01.)
   const linkClass = (n: number, done: boolean) =>
-    `grid min-w-0 grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 rounded-lg border px-3 py-2 sm:flex sm:flex-col sm:items-stretch sm:p-3 ${needs === n ? "border-primary bg-primary/5" : done ? "border-emerald-300 dark:border-emerald-800" : ""}`
+    `grid min-w-0 grid-cols-[1.25rem_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5 rounded-lg border px-3 py-2 [&>:nth-child(3)]:col-start-2 [&>:nth-child(3)]:justify-self-start sm:flex sm:flex-col sm:items-stretch sm:p-3 ${needs === n ? "border-primary bg-primary/5" : done ? "border-emerald-300 dark:border-emerald-800" : ""}`
 
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4" data-testid="contract-documents-chain">

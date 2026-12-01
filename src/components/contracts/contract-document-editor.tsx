@@ -249,15 +249,16 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
                     <span className="mb-1 block text-xs text-muted-foreground md:hidden" aria-hidden>{t("colName")}</span>
                     <Input aria-label={t("colName")} value={l.name} disabled={!editable} onChange={(e) => change(l.key, "name", e.target.value)} />
                   </td>
-                  <td className="px-2 py-1.5 max-md:p-0">
+                  {/* Unit, quantity and price: a label that wraps («Miqdar (istəyə bağlı)») keeps the three fields on one line at the bottom. */}
+                  <td className="px-2 py-1.5 max-md:flex max-md:flex-col max-md:justify-end max-md:p-0">
                     <span className="mb-1 block text-xs text-muted-foreground md:hidden" aria-hidden>{t("colUnit")}</span>
                     <Input aria-label={t("colUnit")} value={l.unit} disabled={!editable} onChange={(e) => change(l.key, "unit", e.target.value)} />
                   </td>
-                  <td className="px-2 py-1.5 max-md:p-0">
-                    <span className="mb-1 block truncate text-xs text-muted-foreground md:hidden" aria-hidden>{protocol ? t("colQuantityOptional") : t("colQuantity")}</span>
+                  <td className="px-2 py-1.5 max-md:flex max-md:flex-col max-md:justify-end max-md:p-0">
+                    <span className="mb-1 block text-xs leading-tight text-muted-foreground md:hidden" aria-hidden>{protocol ? t("colQuantityOptional") : t("colQuantity")}</span>
                     <Input aria-label={t("colQuantity")} inputMode="decimal" className="text-right" value={l.quantity} disabled={!editable} onChange={(e) => change(l.key, "quantity", e.target.value)} />
                   </td>
-                  <td className="px-2 py-1.5 max-md:p-0">
+                  <td className="px-2 py-1.5 max-md:flex max-md:flex-col max-md:justify-end max-md:p-0">
                     <span className="mb-1 block text-xs text-muted-foreground md:hidden" aria-hidden>{t("colPrice")}</span>
                     <Input aria-label={t("colPrice")} inputMode="decimal" className="text-right" value={l.unitPrice} disabled={!editable} onChange={(e) => change(l.key, "unitPrice", e.target.value)} />
                   </td>

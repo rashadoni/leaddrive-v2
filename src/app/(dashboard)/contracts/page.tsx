@@ -825,11 +825,13 @@ export default function ContractsPage() {
           data-testid="contracts-phone-search"
         />
       </div>
+      {/* The shared Select draws a full-width box inside a plain div: the width is given by this wrapper. */}
+      <div className="w-[8.5rem] shrink-0">
       <Select
         aria-label={ts("phoneStatus")}
         value={activeFilter}
         onChange={(e) => setActiveFilter(e.target.value)}
-        className="w-auto max-w-[9.5rem] shrink-0"
+        className="truncate pr-7"
         data-testid="contracts-phone-status"
       >
         <option value="all">{t("filterAll")} · {total}</option>
@@ -838,13 +840,14 @@ export default function ContractsPage() {
         ))}
         <option value="expiring_soon">{t("filterExpiring90d")} · {expiringSoon}</option>
       </Select>
-      <div className="relative shrink-0">
+      </div>
+      <div className="relative w-10 shrink-0">
         <ArrowUpDown className="pointer-events-none absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <Select
           aria-label={ts("phoneSort")}
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value)}
-          className="w-10 px-0 text-transparent [&>option]:text-foreground"
+          className="px-0 text-transparent [&>option]:text-foreground"
           data-testid="contracts-phone-sort"
         >
           <option value="date_desc">{t("sortNewest")}</option>

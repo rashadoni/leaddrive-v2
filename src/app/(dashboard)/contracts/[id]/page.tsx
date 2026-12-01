@@ -1636,7 +1636,8 @@ export default function ContractDetailPage() {
         </div>
         </div>
         {/* ── Header actions: 1 primary CTA + View Doc + ••• overflow ── */}
-        <div className={cn("flex flex-wrap items-center gap-2 sm:shrink-0", simple && "max-sm:order-3")} data-testid="contract-header-actions">
+        {/* Narrower buttons on a phone: «Yenilə», «Sənədə bax» and «…» fit one line of 302 px. */}
+        <div className={cn("flex flex-wrap items-center gap-2 sm:shrink-0", simple && "max-sm:order-3 max-sm:[&_button]:px-3")} data-testid="contract-header-actions">
           {/* A contract in force or ended, with no renewal open, can be renewed. */}
           {canRenew(contract as RenewalContract) && (
             <ContractRenewButton onClick={() => setRenewOpen(true)} />
