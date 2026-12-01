@@ -2520,6 +2520,9 @@ class ZeytunInboundBridge:
     # line, and the line in between was gone (u3 even said «qeyd etdim» about it). The restore note
     # (zeytun_restore_note) already says the same thing: the list last saved, with what the
     # conversation confirmed after it. Not one of the calls without a swap lost a line this way.
+    # Voice stand 2026-12-01 with this sentence: 5 calls with a swap (8 swaps), no line lost. The
+    # saved lines keep the words they had ("settled"): one call of that stand, on a first wording
+    # without them, read a settled line back with the next line's quantity.
     SWAP_UNSAVED = ("That save can be older than the conversation: a product read back with its quantity in this call "
                     "and missing from this list is in the order too, only not saved yet, and the next save_order_list "
                     "adds it")
@@ -2539,9 +2542,10 @@ class ZeytunInboundBridge:
                 + ("The last catalog lookups of this call, oldest first, as search_pharmacy_catalog returned them: "
                    + json.dumps(lookups, ensure_ascii=False, separators=(",", ":"))
                    + ". A product the conversation is still settling is chosen from these by its externalId. " if lookups else "")
-                + "The order list as save_order_list last saved it: " + listed + ". Every later save_order_list "
-                "keeps every one of these lines with its externalId; never ask about them again unless the caller "
-                "changes one. " + self.SWAP_UNSAVED + (", its externalId from the lookups above. " if lookups else ". ")
+                + "The order list saved so far, exactly as save_order_list last saved it: " + listed + ". These lines "
+                "are settled: never ask about them again unless the caller changes one, and every later "
+                "save_order_list keeps every one of them with its externalId. "
+                + self.SWAP_UNSAVED + (", its externalId from the lookups above. " if lookups else ". ")
                 + "Wait silently for the caller's next words and go on with the call by your instructions.")
 
     def context_window(self):

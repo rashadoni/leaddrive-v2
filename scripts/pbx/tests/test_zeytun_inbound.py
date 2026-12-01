@@ -931,10 +931,11 @@ class TransportTests(unittest.TestCase):
         self.assertIn('"Zəfər aptek"', note)
         self.assertIn("Wait silently for the caller's next words", note)
         # The saved list is not the whole order (voice stand u3, b1): a line read back after the save is
-        # in the order and the next save adds it — never "these lines are settled" as the whole list.
+        # in the order and the next save adds it. The saved lines themselves stay settled, as before.
+        self.assertIn("These lines are settled: never ask about them again unless the caller changes one", note)
         self.assertIn(bridge_module.ZeytunInboundBridge.SWAP_UNSAVED + ", its externalId from the lookups above.", note)
-        self.assertNotIn("are settled", note)
-        self.assertLess(note.index("8fa8a106"), note.index("older than the conversation"))
+        self.assertLess(note.index("8fa8a106"), note.index("are settled"))
+        self.assertLess(note.index("are settled"), note.index("older than the conversation"))
         bare = opened({"swapTokens": 10000})
         bare.save_order({"lines": [line]})
         self.assertIn(bridge_module.ZeytunInboundBridge.SWAP_UNSAVED + ". Wait silently", bare.swap_note())
