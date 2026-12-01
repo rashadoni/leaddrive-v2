@@ -38,6 +38,7 @@ import {
 import { CSS } from "@dnd-kit/utilities"
 import { TaskPanel } from "@/components/tasks/task-panel/task-panel"
 import { knownBoardName, rememberBoardNames } from "@/lib/tasks/board-names-cache"
+import { TaskSelectionBar } from "@/components/boards/task-selection-bar"
 import { InlineTasksTable, type InlineTask, type InlineUser } from "@/components/tasks/inline-tasks-table"
 import { applyTaskPatch, revertTaskPatch } from "@/lib/client/optimistic-task-patch"
 import { quietReloader } from "@/lib/client/quiet-reload"
@@ -867,6 +868,12 @@ function BoardInner() {
               <PenLine className="h-3.5 w-3.5" /> {t("createdByMe")}
             </button>
           </div>
+          <TaskSelectionBar
+            selectedIds={listSelected}
+            currentBoardId={divisionId}
+            onMoved={() => { setListSelected(new Set()); loadTasks().catch(() => {}) }}
+            onClear={() => setListSelected(new Set())}
+          />
           <InlineTasksTable
             tasks={listTasks}
             loading={loading}

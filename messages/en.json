@@ -33811,6 +33811,10 @@
     "nothingToFill": "Everything is already filled in — nothing was changed."
   },
   "taskPanel": {
+    "selectedCount": "{count, plural, one {# task selected} other {# tasks selected}}",
+    "clearSelection": "Clear selection",
+    "movedTo": "{count, plural, one {# task moved} other {# tasks moved}} to «{board}».",
+    "moveFailed": "{count, plural, one {# task was not moved} other {# tasks were not moved}}.",
     "moveToBoard": "Move to another board",
     "currentBoard": "here",
     "duplicate": "Duplicate",

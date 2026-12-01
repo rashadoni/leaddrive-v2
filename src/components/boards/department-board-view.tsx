@@ -28,6 +28,7 @@ import { CANONICAL_STAGES, STAGE_LABELS, resolveLaneKey, type LaneColumn } from 
 import { BoardReports } from "@/components/boards/board-reports"
 import { BoardProjectTabs } from "@/components/boards/board-project-tabs"
 import { TaskPanel } from "@/components/tasks/task-panel/task-panel"
+import { TaskSelectionBar } from "@/components/boards/task-selection-bar"
 import { InlineTasksTable, type InlineTask, type InlineUser } from "@/components/tasks/inline-tasks-table"
 import { fetchAllFolderTasks } from "@/lib/tasks/fetch-board-tasks"
 import { boardListOrder } from "@/lib/tasks/board-list-order"
@@ -284,6 +285,11 @@ export function DepartmentBoardView({ division }: { division: DeptDivision }) {
         </div>
       ) : view === "list" && sections.length > 0 ? (
         <div className="-mx-1">
+          <TaskSelectionBar
+            selectedIds={listSelected}
+            onMoved={() => { setListSelected(new Set()); void loadTasks(true) }}
+            onClear={() => setListSelected(new Set())}
+          />
           <InlineTasksTable
             tasks={listTasks}
             loading={loading || sectionsLoading}
