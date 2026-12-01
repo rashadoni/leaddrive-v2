@@ -496,6 +496,12 @@ export async function generateChannelAiReply(opts: {
     /** "assist": an operator pressed «Предложить ответ» — the reply goes into their box, not to the
      *  customer. Spent and logged as inbox assist; the reviewed-by-person rules apply. Default: training. */
     purpose?: "learning" | "assist"
+    /**
+     * Where this answer goes when it is not an ordinary reply in the same thread — an Instagram
+     * comment answered privately in Direct or publicly under the post (lib/inbox/ai-suggest-reply).
+     * Joins the rules after the page's character, so it outranks «на комментарий отвечают коротко».
+     */
+    venueRule?: string
   }
   /**
    * The channel sends unsure replies to an employee's Telegram (ChannelConfig.settings.telegramDrafts):
@@ -623,7 +629,8 @@ export async function generateChannelAiReply(opts: {
     configuredRules +
     learned.character +
     (agent?.autoLeadEnabled ? AUTONOMOUS_SALES_RULES : "") +
-    (reviewedByPerson ? REVIEWED_BY_PERSON_RULE : "")
+    (reviewedByPerson ? REVIEWED_BY_PERSON_RULE : "") +
+    (shadow?.venueRule ?? "")
   const basePrompt =
     composeInboxAgentInstruction({
       prompt: effectiveRules,

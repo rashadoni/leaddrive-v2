@@ -179,6 +179,65 @@ describe("«Предложить ответ» on a conversation answers as the p
   })
 })
 
+/**
+ * Owner 2026-12-01, a «+» under the «GECƏ» post with «Direct-ə yaz» chosen: the suggestion was the
+ * line that belongs under the post — «ətraflı məlumat üçün direktə «GECƏ» yazın» — because the model
+ * was never told where the answer goes. What is checked is what the model is told.
+ */
+describe("a suggestion for a comment is written for where the answer goes", () => {
+  const DIRECT = "сотрудник отвечает ему ЛИЧНО — сообщением в Direct"
+  const PUBLIC = "он будет опубликован ПОД ПОСТОМ"
+
+  it("«Direct-ə yaz»: a private first message from the knowledge, not an invitation to Direct", async () => {
+    await post({ action: "suggest", conversationId: "conv_1", commentMode: "direct" })
+
+    const system = call().system
+    expect(system).toContain(DIRECT)
+    expect(system).not.toContain(PUBLIC)
+    // The knowledge comes first; only without it a short question — and never «write to us in Direct».
+    expect(system).toContain("Сначала База знаний")
+    expect(system).toContain("человек уже в директе")
+    // The venue outranks the page's learned «a comment is answered briefly»: it follows the rules, before the facts.
+    expect(system.indexOf(DIRECT)).toBeGreaterThan(system.indexOf("ПРОВЕРКА СОТРУДНИКОМ"))
+    expect(system.indexOf(DIRECT)).toBeLessThan(system.indexOf("Kurs mağazada 95 AZN-dir"))
+  })
+
+  it("«Şərhə cavab»: a short line everyone reads under the post", async () => {
+    await post({ action: "suggest", conversationId: "conv_1", commentMode: "public" })
+
+    expect(call().system).toContain(PUBLIC)
+    expect(call().system).not.toContain(DIRECT)
+  })
+
+  it("with no mode named it is Direct — the composer's default", async () => {
+    await post({ action: "suggest", conversationId: "conv_1" })
+    expect(call().system).toContain(DIRECT)
+  })
+
+  it("a Direct message is answered as before, whatever mode the request carries", async () => {
+    db.messages = [{ conversationId: "conv_1", direction: "inbound", body: "Qiyməti?", status: "delivered", metadata: {} }]
+    await post({ action: "suggest", conversationId: "conv_1", commentMode: "public" })
+
+    expect(call().system).not.toContain("КУДА УЙДЁТ ЭТОТ ОТВЕТ")
+  })
+
+  it("the person wrote in Direct after an older comment: the Direct message is what is answered", async () => {
+    db.messages = [
+      comment("+"),
+      { conversationId: "conv_1", direction: "inbound", body: "Salam, ətraflı yazın", status: "delivered", metadata: {} },
+    ]
+    await post({ action: "suggest", conversationId: "conv_1", commentMode: "direct" })
+
+    expect(call().system).not.toContain("КУДА УЙДЁТ ЭТОТ ОТВЕТ")
+  })
+
+  it("refuses a mode that is neither", async () => {
+    const res = await post({ action: "suggest", conversationId: "conv_1", commentMode: "story" })
+    expect(res.status).toBe(400)
+    expect(anthropicCreate).not.toHaveBeenCalled()
+  })
+})
+
 describe("historyForSuggestion", () => {
   it("ends at the customer's latest message: an operator reply after it is not what is answered", () => {
     expect(historyForSuggestion([
