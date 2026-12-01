@@ -28,7 +28,8 @@ export const PATCH = withRlsSessionAuth(async (req, auth) => {
   const body = await req.json()
   const { limit, aiLimits } = body as {
     limit?: number | null
-    aiLimits?: { maxRepliesPerConversation?: number; maxRepliesPerContactPerDay?: number; maxOutputTokens?: number }
+    // maxRepliesPerConversation: sent by a tab opened before the lifetime cap was removed; ignored.
+    aiLimits?: { maxRepliesPerConversation?: unknown; maxRepliesPerContactPerDay?: number; maxOutputTokens?: number }
   }
 
   if (limit !== undefined && limit !== null
@@ -42,7 +43,6 @@ export const PATCH = withRlsSessionAuth(async (req, auth) => {
     aiLimits !== undefined &&
     !(
       typeof aiLimits === "object" && aiLimits !== null &&
-      intOk(aiLimits.maxRepliesPerConversation, 1, 1000) &&
       intOk(aiLimits.maxRepliesPerContactPerDay, 1, 1000) &&
       intOk(aiLimits.maxOutputTokens, 64, 4096)
     )
@@ -59,7 +59,14 @@ export const PATCH = withRlsSessionAuth(async (req, auth) => {
   if (limit === null) delete settings.aiDailyBudgetUsd
   else if (limit !== undefined) settings.aiDailyBudgetUsd = Math.round(limit * 100) / 100
   if (aiLimits !== undefined) {
-    settings.aiLimits = { ...DEFAULT_AI_LIMITS, ...(settings.aiLimits ?? {}), ...aiLimits }
+    const { maxRepliesPerContactPerDay, maxOutputTokens } = aiLimits
+    const { maxRepliesPerConversation: _gone, ...kept } = (settings.aiLimits ?? {}) as Record<string, unknown>
+    settings.aiLimits = {
+      ...DEFAULT_AI_LIMITS,
+      ...kept,
+      ...(maxRepliesPerContactPerDay !== undefined ? { maxRepliesPerContactPerDay } : {}),
+      ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
+    }
   }
 
   await prisma.organization.update({

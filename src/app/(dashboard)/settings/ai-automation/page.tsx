@@ -243,8 +243,8 @@ export default function AiAutomationPage() {
   const orgId = (session?.user as { organizationId?: string } | undefined)?.organizationId
   const [features, setFeatures] = useState<AiFeature[]>([])
   const [budget, setBudget] = useState<{ spent: number; limit: number | null; remaining: number | null } | null>(null)
-  // A6 — granular AI limits (per-conversation, per-contact/day, output tokens).
-  const [aiLimits, setAiLimits] = useState<{ maxRepliesPerConversation: string; maxRepliesPerContactPerDay: string; maxOutputTokens: string }>({ maxRepliesPerConversation: "", maxRepliesPerContactPerDay: "", maxOutputTokens: "" })
+  // A6 — granular AI limits (per customer per day, output tokens).
+  const [aiLimits, setAiLimits] = useState<{ maxRepliesPerContactPerDay: string; maxOutputTokens: string }>({ maxRepliesPerContactPerDay: "", maxOutputTokens: "" })
   const [savingLimits, setSavingLimits] = useState(false)
   const [stats, setStats] = useState<{ approvedThisMonth: number; rejectedThisMonth: number; pending: number; minutesSaved: number; byFeature: Record<string, number> } | null>(null)
   const [advisorSettings, setAdvisorSettings] = useState<AdvisorSettingsPayload | null>(null)
@@ -322,7 +322,6 @@ export default function AiAutomationPage() {
       if (budgetRes?.data) {
         if (budgetRes.data.limits) {
           setAiLimits({
-            maxRepliesPerConversation: String(budgetRes.data.limits.maxRepliesPerConversation),
             maxRepliesPerContactPerDay: String(budgetRes.data.limits.maxRepliesPerContactPerDay),
             maxOutputTokens: String(budgetRes.data.limits.maxOutputTokens),
           })
@@ -363,7 +362,6 @@ export default function AiAutomationPage() {
 
   const saveAiLimits = async () => {
     const ints = {
-      maxRepliesPerConversation: parseInt(aiLimits.maxRepliesPerConversation),
       maxRepliesPerContactPerDay: parseInt(aiLimits.maxRepliesPerContactPerDay),
       maxOutputTokens: parseInt(aiLimits.maxOutputTokens),
     }
@@ -645,7 +643,6 @@ export default function AiAutomationPage() {
             {/* A6 — granular limits: one level below the daily USD cap. */}
             <div className="mt-3 flex flex-wrap items-end gap-3 border-t border-border/60 pt-3">
               {([
-                ["maxRepliesPerConversation", t("limitPerConversation")],
                 ["maxRepliesPerContactPerDay", t("limitPerContactDay")],
                 ["maxOutputTokens", t("limitOutputTokens")],
               ] as const).map(([key, label]) => (

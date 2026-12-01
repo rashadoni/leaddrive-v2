@@ -6755,10 +6755,9 @@
     "advisorCandidateStats": "{approved} approved · {rejected} rejected · {executed} executed",
     "advisorPromote": "Promote",
     "shadowFollowupTitle": "Follow-up: {name}",
-    "limitPerConversation": "Max AI replies / conversation",
-    "limitPerContactDay": "Max AI replies / contact / day",
+    "limitPerContactDay": "Max AI replies / customer / day",
     "limitOutputTokens": "Max tokens / reply",
-    "limitsHint": "Counters below the daily budget: an over-cap conversation or a flooding contact is handed to a human before any tokens are spent."
+    "limitsHint": "Counters below the daily budget: a customer who has had this many AI replies in 24 hours is handed to a human before any tokens are spent. There is no limit per conversation."
   },
   "aiActions": {
     "title": "AI Actions",
