@@ -2512,8 +2512,24 @@ class ZeytunInboundBridge:
         with self.lock:
             self.recent_lookups.append({"query": query, "candidates": candidates})
 
+    # Voice stand 2026-11-30 (b1) and 2026-12-01 (u3): the list a swap carries is the last save, and
+    # that save is often older than the conversation — the model saves the lines settled so far and
+    # then reads back the next one in the same breath (u3: saved Analgin, then «No-şpa ampula 10
+    # qutu»), or reads one back on the fresh session before its next save (b1: Aspirin). Told only
+    # that the saved lines "are settled", the fresh session's next save was that list plus the newest
+    # line, and the line in between was gone (u3 even said «qeyd etdim» about it). The restore note
+    # (zeytun_restore_note) already says the same thing: the list last saved, with what the
+    # conversation confirmed after it. Not one of the calls without a swap lost a line this way.
+    # Voice stand 2026-12-01 with this sentence: 9 calls with a swap (13 swaps), no line lost. The
+    # saved lines keep the words they had ("settled"): one call, on a first wording without them,
+    # read a settled line back with the next line's quantity; on this wording 0 of 8.
+    SWAP_UNSAVED = ("That save can be older than the conversation: a product read back with its quantity in this call "
+                    "and missing from this list is in the order too, only not saved yet, and the next save_order_list "
+                    "adds it")
+
     def swap_note(self):
-        """The note after the call so far: the last lookups and the list as last saved, with their externalIds."""
+        """The note after the call so far: the last lookups and the list as last saved, with their externalIds,
+        and what a line read back after that save is (SWAP_UNSAVED)."""
         with self.lock:
             lines = list(self.last_lines or [])
             pharmacy = self.last_pharmacy
@@ -2528,8 +2544,9 @@ class ZeytunInboundBridge:
                    + ". A product the conversation is still settling is chosen from these by its externalId. " if lookups else "")
                 + "The order list saved so far, exactly as save_order_list last saved it: " + listed + ". These lines "
                 "are settled: never ask about them again unless the caller changes one, and every later "
-                "save_order_list keeps every one of them with its externalId. Wait silently for the caller's next "
-                "words and go on with the call by your instructions.")
+                "save_order_list keeps every one of them with its externalId. "
+                + self.SWAP_UNSAVED + (", its externalId from the lookups above. " if lookups else ". ")
+                + "Wait silently for the caller's next words and go on with the call by your instructions.")
 
     def context_window(self):
         """For the core's setup, on every session of the call (a resumed or restored one too)."""
