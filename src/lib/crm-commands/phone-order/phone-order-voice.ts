@@ -49,7 +49,8 @@ const PHONE_ORDER_MESSAGES: Record<PhoneOrderError["code"], [CrmCommandError["co
   stale_revision: ["STALE_WRITE", "The order changed after the draft was prepared; prepare it again", 409],
   not_pending: ["CONFLICT", "The order is no longer waiting for review", 409],
   call_in_progress: ["CONFLICT", "The pharmacy is still on the call; the order can change only after it ends", 409],
-  erp_pending: ["CONFLICT", "1C has not answered about this order yet; open the order and press Confirm there", 409],
+  erp_pending: ["CONFLICT", "1C has not answered clearly about this order; open the order card and choose there", 409],
+  erp_same_sum: ["CONFLICT", "This pharmacy's order for the same sum went to 1C less than five minutes ago; wait five minutes", 409],
   erp_unavailable: ["CONFLICT", "The 1C connection is not available right now", 409],
   invalid: ["VALIDATION_FAILED", "Every line needs a catalog product before the order can go", 400],
   erp_unit: ["VALIDATION_FAILED", "A line has no 1C price; pick the product again", 400],
@@ -220,7 +221,6 @@ export async function finishVoicePhoneOrderConfirm(
   // Подключение пропало между коммитом и отправкой: заказ остаётся `sending`
   // и через две минуты считается «ответа нет» — экран спросит 1С сам.
   if (!connection) return { erp: "unknown", document: null }
-  // Спросить 1С сначала: дешевле лишнего запроса, чем документ дважды.
-  return finishPhoneOrderErpSend(orgId, userId, orderId, order.erpAttemptAt, connection, true)
+  return finishPhoneOrderErpSend(orgId, userId, orderId, order.erpAttemptAt, connection)
     .then((result) => ({ erp: result.state, document: result.document }))
 }

@@ -5,7 +5,8 @@ import { decryptForTenantBound } from "@/lib/crypto/tenant-pii-encryption"
 import type { SheetSpec } from "@/lib/export/tabular"
 import { featureFlagsToArray } from "@/lib/modules"
 import {
-  erpConnection, erpDifferences, erpOrderPayload, sendErpOrder, type ErpConnection, type ErpDocument, type ErpError, type ErpOutcome,
+  ERP_REPEAT_WINDOW_MS, erpConnection, erpDifferences, erpOrderPayload, sendErpOrder,
+  type ErpConnection, type ErpDocument, type ErpError, type ErpOutcome,
 } from "@/lib/pharmacy-orders/erp-order"
 import { notifyPharmacyOfDecision } from "@/lib/pharmacy-orders/manager-notice"
 import { readableProductName } from "@/lib/pharmacy-orders/product-label"
@@ -30,7 +31,7 @@ type OrderDb = Pick<PrismaClient, "pharmacyPhoneOrder">
 export class PhoneOrderError extends Error {
   constructor(readonly code: "not_found" | "stale_revision" | "not_pending" | "invalid" | "catalog_unavailable" | "call_in_progress"
     // 1C: a send is under way or got no clear answer; a line not in 1C's base unit; no 1C pharmacy; no usable connection.
-    | "erp_pending" | "erp_unit" | "erp_pharmacy" | "erp_unavailable"
+    | "erp_pending" | "erp_unit" | "erp_pharmacy" | "erp_unavailable" | "erp_same_sum"
     // The pharmacy was only named on the call: a manager confirms it first (pharmacy-identity-trust.ts).
     | "pharmacy_unconfirmed", readonly status: number) {
     super(code)
@@ -99,7 +100,8 @@ export async function getPhoneOrder(orgId: string, id: string) {
     confirmedAt: order.confirmedAt?.toISOString() ?? null, confirmedBy: nameOf(order.confirmedById),
     rejectedAt: order.rejectedAt?.toISOString() ?? null, rejectedBy: nameOf(order.rejectedById), rejectReason: order.rejectReason,
     managerNotice: order.managerNotice, pharmacyReceipt: order.pharmacyReceipt, pharmacyNotice: order.pharmacyNotice,
-    erp: { connection, state: order.erpState, attemptAt: order.erpAttemptAt?.toISOString() ?? null, document: order.erpDocument,
+    erp: { connection, state: erpSendLeftBehind(order, new Date()) ? "unknown" : order.erpState,
+      attemptAt: order.erpAttemptAt?.toISOString() ?? null, document: order.erpDocument,
       errors: (result.errors ?? []).map(error => ({ ...error, position: positionOf(error.externalId) })),
       differences: result.differences ?? [], error: result.error ?? null },
     edits: Array.isArray(order.managerEdits) ? order.managerEdits.length : 0,
@@ -173,7 +175,8 @@ export async function phoneOrderCatalogItem(db: OrderDb | Prisma.TransactionClie
 
 const unit = z.string().trim().toLowerCase().min(1).max(24)
 export const phoneOrderActionSchema = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("confirm"), revision: z.number().int().positive() }),
+  // `erp`: the manager's word after 1C gave no clear answer — send the order again, or it is in 1C already.
+  z.strictObject({ action: z.literal("confirm"), revision: z.number().int().positive(), erp: z.enum(["resend", "exists"]).optional() }),
   z.strictObject({ action: z.literal("reject"), revision: z.number().int().positive(), reason: z.string().trim().min(1).max(500) }),
   z.strictObject({ action: z.literal("set_quantity"), revision: z.number().int().positive(), lineId: z.string().min(1).max(64),
     quantity: z.number().int().min(1).max(100_000) }),
@@ -230,35 +233,48 @@ export async function refusal(db: Pick<PrismaClient, "pharmacyPhoneOrder">, orgI
     : new PhoneOrderError("stale_revision", 409)
 }
 
-/** A send this old died with its process: it counts as "no clear answer". Two 20 s calls fit well inside. */
+/** A send this old died with its process: it counts as "no clear answer". One 20 s call fits well inside. */
 const ERP_SENDING_STALE_MS = 2 * 60_000
+const erpSendLeftBehind = (order: { erpState: string | null; erpAttemptAt: Date | null }, now: Date) =>
+  order.erpState === "sending" && (!order.erpAttemptAt || now.getTime() - order.erpAttemptAt.getTime() > ERP_SENDING_STALE_MS)
 
 /**
  * The first half of «Подтвердить» through 1C: check the order may go and
  * claim the send (`sending`, a new revision). Nothing is sent yet. The voice
  * receipt runs this inside its own transaction, so the claim and the receipt's
  * result commit together; the screen runs it on its own.
+ *
+ * 1C cannot be asked whether it holds an order (erp-order.ts). So an order
+ * whose last send got no clear answer goes again only on the manager's word
+ * (`resend`): inside five minutes 1C itself drops the repeat by its sum, later
+ * the manager has looked into 1C first. And two orders of one pharmacy for one
+ * sum are not sent inside that window: 1C would take the second for a repeat
+ * and write nothing.
  */
-export async function claimPhoneOrderErpSend(db: OrderDb, orgId: string, id: string, revision: number) {
+export async function claimPhoneOrderErpSend(db: OrderDb, orgId: string, id: string, revision: number, resend = false) {
   const order = await db.pharmacyPhoneOrder.findFirst({ where: { id, organizationId: orgId },
     include: { lines: { orderBy: { position: "asc" } } } })
   if (!order) throw new PhoneOrderError("not_found", 404)
   if (order.status !== "pending_review") throw new PhoneOrderError("not_pending", 409)
   if (order.revision !== revision) throw new PhoneOrderError("stale_revision", 409)
   const startedAt = new Date()
-  const stale = order.erpState === "sending" && (!order.erpAttemptAt || startedAt.getTime() - order.erpAttemptAt.getTime() > ERP_SENDING_STALE_MS)
-  if (order.erpState === "sending" && !stale) throw new PhoneOrderError("erp_pending", 409)
+  const maybeWritten = order.erpState === "unknown" || erpSendLeftBehind(order, startedAt)
+  if ((order.erpState === "sending" && !maybeWritten) || (maybeWritten && !resend)) throw new PhoneOrderError("erp_pending", 409)
   if (order.lines.length === 0 || order.lines.some(line => line.status !== "resolved" || !line.externalId)) throw new PhoneOrderError("invalid", 400)
   if (order.lines.some(line => line.unitPrice === null)) throw new PhoneOrderError("erp_unit", 400)
   if (!order.pharmacyGuid) throw new PhoneOrderError("erp_pharmacy", 400)
   if (pharmacyNeedsManagerCheck(order.pharmacyIdentification)) throw new PhoneOrderError("pharmacy_unconfirmed", 409)
+  const twin = await db.pharmacyPhoneOrder.findFirst({
+    where: { organizationId: orgId, id: { not: id }, pharmacyGuid: order.pharmacyGuid, totalAmount: order.totalAmount,
+      erpState: { in: ["sending", "unknown", "created"] }, erpAttemptAt: { gt: new Date(startedAt.getTime() - ERP_REPEAT_WINDOW_MS - 60_000) } },
+    select: { id: true } })
+  if (twin) throw new PhoneOrderError("erp_same_sum", 409)
   const claimed = await db.pharmacyPhoneOrder.updateMany({
     where: { id, organizationId: orgId, revision, status: "pending_review" },
     data: { erpState: "sending", erpAttemptAt: startedAt, revision: { increment: 1 } },
   })
   if (claimed.count !== 1) throw await refusal(db, orgId, id)
-  // 1C may already hold it: ask before writing again.
-  return { startedAt, askFirst: order.erpState === "unknown" || stale }
+  return { startedAt }
 }
 
 export type PhoneOrderErpResult = Readonly<{ state: "created" | "refused" | "unknown"; document: ErpDocument | null }>
@@ -268,18 +284,16 @@ export type PhoneOrderErpResult = Readonly<{ state: "created" | "refused" | "unk
  * order only if that claim still holds it.
  */
 export async function finishPhoneOrderErpSend(orgId: string, userId: string, id: string, startedAt: Date,
-  connection: ErpConnection, askFirst: boolean): Promise<PhoneOrderErpResult> {
+  connection: ErpConnection): Promise<PhoneOrderErpResult> {
   const order = await prisma.pharmacyPhoneOrder.findFirst({ where: { id, organizationId: orgId },
     include: { lines: { orderBy: { position: "asc" } } } })
   if (!order || order.erpState !== "sending" || order.erpAttemptAt?.getTime() !== startedAt.getTime()) {
     return { state: "unknown", document: null }
   }
-  const confirmer = await prisma.user.findFirst({ where: { id: userId, organizationId: orgId }, select: { name: true } })
   const sent = order.lines.map(line => ({ position: line.position, externalId: line.externalId!, quantity: line.quantity,
     unitPrice: line.unitPrice!.toFixed(4) }))
-  const payload = erpOrderPayload({ id: order.id, label: phoneOrderLabel(order.number), callStartedAt: order.callStartedAt,
-    pharmacyGuid: order.pharmacyGuid!, confirmedBy: confirmer?.name ?? userId, lines: sent }, connection)
-  const outcome: ErpOutcome = await sendErpOrder(connection, payload, askFirst)
+  const payload = erpOrderPayload({ pharmacyGuid: order.pharmacyGuid!, lines: sent }, connection)
+  const outcome: ErpOutcome = await sendErpOrder(connection, payload)
     .catch(() => ({ kind: "unknown" as const, error: "send_failed" }))
 
   const finishedAt = new Date()
@@ -307,16 +321,41 @@ export async function finishPhoneOrderErpSend(orgId: string, userId: string, id:
 }
 
 /**
+ * «Заказ уже в 1С»: after an answer that was not clear the manager looked into
+ * 1C and found the order there. It is confirmed as it was sent, and the
+ * pharmacy hears it now. Nothing goes to 1C.
+ */
+async function settlePhoneOrderAsWritten(orgId: string, userId: string, id: string, revision: number) {
+  const now = new Date()
+  const settled = await prisma.pharmacyPhoneOrder.updateMany({
+    where: { id, organizationId: orgId, revision, status: "pending_review",
+      OR: [{ erpState: "unknown" }, { erpState: "sending", erpAttemptAt: { lt: new Date(now.getTime() - ERP_SENDING_STALE_MS) } }] },
+    data: { erpState: "created", status: "confirmed", confirmedAt: now, confirmedById: userId, revision: { increment: 1 },
+      erpDocument: { guid: null, number: null, date: null, total: null, existing: true, manual: true } satisfies ErpDocument,
+      erpResult: { differences: [] } },
+  })
+  if (settled.count !== 1) throw await refusal(prisma, orgId, id)
+  void notifyPharmacyOfDecision(prisma as unknown as PrismaClient, orgId, id)
+    .catch((error: unknown) => console.warn("[phone-orders] pharmacy notice failed", error instanceof Error ? error.name : typeof error))
+}
+
+/**
  * «Подтвердить» while the organization's 1C takes orders: the order is
  * confirmed only once 1C has the document, and the pharmacy hears it only
  * then. 1C posts the document on arrival (Zeytun, 2026-10-28), so only an
  * order whose every line is a 1C product in its base unit, for a 1C pharmacy,
- * goes. Refused — the manager sees each line's reason and may fix it. No
- * clear answer — the order is frozen until the next click asks 1C first.
+ * goes. Refused — the manager sees 1C's reason and may fix the order. No
+ * clear answer — the order is frozen until the manager says what 1C holds:
+ * «send again» or «it is there already».
  */
-async function confirmThroughErp(orgId: string, userId: string, id: string, revision: number, connection: ErpConnection) {
-  const claim = await claimPhoneOrderErpSend(prisma, orgId, id, revision)
-  await finishPhoneOrderErpSend(orgId, userId, id, claim.startedAt, connection, claim.askFirst)
+async function confirmThroughErp(orgId: string, userId: string, id: string, revision: number, connection: ErpConnection,
+  word: "resend" | "exists" | undefined) {
+  if (word === "exists") {
+    await settlePhoneOrderAsWritten(orgId, userId, id, revision)
+    return getPhoneOrder(orgId, id)
+  }
+  const claim = await claimPhoneOrderErpSend(prisma, orgId, id, revision, word === "resend")
+  await finishPhoneOrderErpSend(orgId, userId, id, claim.startedAt, connection)
   return getPhoneOrder(orgId, id)
 }
 
@@ -400,7 +439,7 @@ export async function applyPhoneOrderAction(orgId: string, userId: string, id: s
   if (action.action === "confirm") {
     let connection: ErpConnection | null
     try { connection = await erpConnection(orgId) } catch { throw new PhoneOrderError("erp_unavailable", 503) }
-    if (connection) return confirmThroughErp(orgId, userId, id, action.revision, connection)
+    if (connection) return confirmThroughErp(orgId, userId, id, action.revision, connection, action.erp)
     // 1C may hold this order: without its connection nobody can ask, so nothing settles it here.
     if (head.erpState === "sending" || head.erpState === "unknown") throw new PhoneOrderError("erp_unavailable", 503)
   }

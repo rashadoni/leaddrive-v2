@@ -8,38 +8,48 @@ import { readPrivate } from "@/lib/voice-agent/pharmacy/zeytun-private-file"
 
 /**
  * A confirmed phone order as Zeytun's 1C «Заказ покупателя» (owner,
- * 2026-10-30: «давай с нашей стороны сделаем»). The contract is
- * docs/zeytun-1c-create-order-request.md: CreateOrder writes and posts the
- * document at once, 1C answers a repeat of the same ВнешнийИД with the
- * document it already has, and OrderStatus says whether an order is there.
+ * 2026-10-30: «давай с нашей стороны сделаем»). The contract is the one
+ * Zeytun's 1C programmer built and named on 2026-12-01
+ * (docs/zeytun-1c-create-order-request.md): one HTTP method beside
+ * AvailableBalances, `…/hs/zeytun_pharm/AcceptOrderPharmstore`, the same
+ * login, a body of the pharmacy, the warehouse, the goods and the order's
+ * sum; `code` 0 in the answer is a written order.
+ *
+ * 1C has no key of ours and no status method. What it has instead: a second
+ * order of the same sum within five minutes is taken for a repeat and not
+ * written. So after an answer that was not clear the CRM never sends again by
+ * itself — a person decides on the card (orders.ts), and two orders of one
+ * pharmacy for one sum are kept five minutes apart (ERP_REPEAT_WINDOW_MS).
  *
  * The connection is one more private file beside the line's grant. Without it
- * nothing here runs and «Подтвердить» works as before. The warehouse and METRO
- * are the catalog connection's: the line sells from that warehouse, and 1C
- * prices the document itself. Only HTTPS: the document is posted on arrival.
+ * nothing here runs and «Подтвердить» works as before. The warehouse is the
+ * catalog connection's: the line sells from that warehouse. Plain HTTP only
+ * when the file says so, as the catalog's own connection does: Zeytun's
+ * service has no TLS.
  */
 export const ZEYTUN_ORDERS_CONNECTION_FILE = "zeytun-1c-orders.json"
+
+/** 1C takes a second order of the same sum inside this for a repeat and writes nothing (Zeytun, 2026-12-01). */
+export const ERP_REPEAT_WINDOW_MS = 5 * 60_000
 
 const connectionSchema = z.strictObject({
   organizationId: z.string().trim().min(1).max(128),
   createEndpoint: z.url(),
-  statusEndpoint: z.url(),
   username: z.string().min(1).max(256).regex(/^[^:\r\n]+$/),
   password: z.string().min(1).max(1024).regex(/^[^\r\n]+$/),
+  allowPlainHttp: z.boolean().default(false),
 })
 
-export type ErpConnection = {
-  createEndpoint: string; statusEndpoint: string; authorization: string
-  warehouse: string; metro: boolean
-}
+export type ErpConnection = { createEndpoint: string; authorization: string; warehouse: string; allowHttp: boolean }
 
 export class ErpConnectionError extends Error {
   constructor() { super("erp_connection_invalid"); this.name = "ErpConnectionError" }
 }
 
-function httpsOnly(raw: string) {
+function endpointOf(raw: string, allowPlainHttp: boolean) {
   const url = new URL(raw)
-  if (url.protocol !== "https:" || url.username || url.password || url.hash) throw new ErpConnectionError()
+  const scheme = url.protocol === "https:" || (url.protocol === "http:" && allowPlainHttp)
+  if (!scheme || url.username || url.password || url.hash) throw new ErpConnectionError()
   return url.toString()
 }
 
@@ -68,64 +78,52 @@ export async function erpConnection(orgId: string, grantFile = process.env.ZEYTU
   let balance
   try { balance = parseZeytunBalanceConfig(catalog) } catch { throw new ErpConnectionError() }
   if (balance.organizationId !== orgId) throw new ErpConnectionError()
-  const { username, password } = parsed.data
+  const { username, password, allowPlainHttp } = parsed.data
   return {
-    createEndpoint: httpsOnly(parsed.data.createEndpoint), statusEndpoint: httpsOnly(parsed.data.statusEndpoint),
+    createEndpoint: endpointOf(parsed.data.createEndpoint, allowPlainHttp),
     authorization: `Basic ${Buffer.from(`${username}:${password}`, "utf8").toString("base64")}`,
-    warehouse: balance.request.Warehouse, metro: balance.request.METRO,
+    warehouse: balance.request.Warehouse, allowHttp: allowPlainHttp,
   }
 }
 
 /* ─── Request ─────────────────────────────────────────────────────── */
 
 export type ErpOrderInput = {
-  id: string; label: string; callStartedAt: Date; pharmacyGuid: string; confirmedBy: string
+  pharmacyGuid: string
   lines: Array<{ externalId: string; quantity: number; unitPrice: string }>
 }
 
-/** 1C's own stamp: ГГГГММДДччммсс, Baku time. */
-export function bakuStamp(at: Date) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Baku", year: "numeric", month: "2-digit",
-    day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(at).map(part => [part.type, part.value]))
-  return `${parts.year}${parts.month}${parts.day}${parts.hour}${parts.minute}${parts.second}`
+/** The order's sum as 1C gets it: whole ten-thousandths added up, then two decimals. */
+export function erpOrderAmount(lines: ErpOrderInput["lines"]) {
+  const tenThousandths = lines.reduce((sum, line) => sum + Math.round(Number(line.unitPrice) * 10_000) * line.quantity, 0)
+  return Math.round(tenThousandths / 100) / 100
 }
 
-export function erpOrderPayload(order: ErpOrderInput, connection: Pick<ErpConnection, "warehouse" | "metro">) {
+/**
+ * The body as Zeytun's programmer gave it (2026-12-01), key for key. METRO is
+ * always false: «ты всегда false отправляй». `Amount` is what 1C tells a
+ * repeat by, so it is the sum of exactly these lines.
+ */
+export function erpOrderPayload(order: ErpOrderInput, connection: Pick<ErpConnection, "warehouse">) {
   return {
-    ВнешнийИД: order.id,
-    ВнешнийНомер: order.label,
     GUID: order.pharmacyGuid,
-    METRO: connection.metro,
+    METRO: false,
+    Goods: order.lines.map(line => ({ GUID: line.externalId, Количество: line.quantity })),
+    Amount: erpOrderAmount(order.lines),
     Warehouse: connection.warehouse,
-    Дата: bakuStamp(order.callStartedAt),
-    Комментарий: `Телефонный заказ ${order.label}. Подтвердил: ${order.confirmedBy}`.slice(0, 500),
-    Товары: order.lines.map(line => ({ Номенклатура: line.externalId, Количество: line.quantity, Цена: Number(line.unitPrice) })),
   }
 }
 
-/* ─── Answers ─────────────────────────────────────────────────────── */
+/* ─── Answer ──────────────────────────────────────────────────────── */
 
-const number = z.union([z.number().finite(), z.string().trim().regex(/^-?\d+(?:[.,]\d+)?$/).transform(value => Number(value.replace(",", ".")))])
-const code = (value: number) => z.union([z.literal(value), z.literal(String(value))])
-const documentSchema = z.object({
-  Guid: z.string().trim().min(1).max(64), Номер: z.string().trim().min(1).max(64),
-  Дата: z.string().trim().max(32).optional(), Сумма: number.optional(),
-})
-const goodsSchema = z.array(z.object({
-  Номенклатура: z.string().trim().min(1).max(64), Количество: number, Цена: number.optional(), Сумма: number.optional(),
-})).max(500)
-const createAnswer = z.union([
-  z.object({ code: code(0), data: z.object({ Создан: z.boolean(), Документ: documentSchema, Товары: goodsSchema.optional() }) }),
-  z.object({ code: code(1), Ошибки: z.array(z.object({
-    Код: z.string().trim().min(1).max(64), Номенклатура: z.string().trim().max(64).nullish(), Текст: z.string().max(2000).nullish(),
-  })).min(1).max(500) }),
-])
-const statusAnswer = z.object({ code: code(0), data: z.union([
-  z.object({ Найден: z.literal(true), Документ: documentSchema, Товары: goodsSchema.optional() }),
-  z.object({ Найден: z.literal(false) }),
-]) })
-
-export type ErpDocument = { guid: string; number: string; date: string | null; total: string | null; existing: boolean }
+/**
+ * What a document 1C wrote is known by. 1C's answer beyond `code` was not
+ * shown to us before the first order (2026-12-01): a number or a GUID is kept
+ * when the answer carries one under a name we know, and an order is written
+ * without them all the same. `manual`: a manager said the order is in 1C
+ * after an answer that was not clear.
+ */
+export type ErpDocument = { guid: string | null; number: string | null; date: string | null; total: string | null; existing: boolean; manual?: boolean }
 export type ErpGoods = Array<{ externalId: string; quantity: number; price: number | null }>
 export type ErpError = { code: string; externalId: string | null; text: string | null }
 export type ErpOutcome =
@@ -136,78 +134,80 @@ export type ErpOutcome =
 
 type Post = typeof postOutboundResource
 
-async function call(connection: ErpConnection, endpoint: string, body: unknown, post: Post) {
-  try {
-    const response = await post(endpoint, {
-      allowedHosts: [new URL(endpoint).hostname],
-      maxRedirects: 0,
-      // A posted document is quick next to the 29 s catalog read. Two calls at
-      // most per click keep the manager's request under the proxy's minute.
-      timeoutMs: 20_000,
-      maxBodyBytes: 256 * 1024,
-      maxResponseBytes: 1024 * 1024,
-      body: JSON.stringify(body),
-      headers: { Accept: "application/json", "Content-Type": "application/json", "Accept-Encoding": "identity",
-        Authorization: connection.authorization },
-    })
-    // Refused at the door: the request never reached the method.
-    if (response.status === 401 || response.status === 403) return { ok: false as const, definite: true, error: `http_${response.status}` }
-    if (response.status !== 200) return { ok: false as const, definite: false, error: `http_${response.status}` }
-    try { return { ok: true as const, json: JSON.parse(Buffer.from(response.bodyBytes).toString("utf8")) as unknown } }
-    catch { return { ok: false as const, definite: false, error: "invalid_response" } }
-  } catch {
-    return { ok: false as const, definite: false, error: "no_answer" }
+const record = (value: unknown): Record<string, unknown> | null =>
+  value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null
+
+/** The first short text or number under one of these names, in the answer or in its `data` / `Документ`. */
+function named(answer: Record<string, unknown>, names: string[]) {
+  const data = record(answer.data)
+  for (const place of [answer, data, record(answer.Документ), data ? record(data.Документ) : null]) {
+    if (!place) continue
+    for (const name of names) {
+      const value = place[name]
+      if (typeof value === "string" && value.trim() && value.trim().length <= 64) return value.trim()
+      if (typeof value === "number" && Number.isFinite(value)) return String(value)
+    }
   }
+  return null
 }
 
-const created = (document: z.infer<typeof documentSchema>, goods: z.infer<typeof goodsSchema> | undefined, existing: boolean): ErpOutcome => ({
-  kind: "created",
-  document: { guid: document.Guid, number: document.Номер, date: document.Дата ?? null,
-    total: document.Сумма === undefined ? null : document.Сумма.toFixed(2), existing },
-  goods: (goods ?? []).map(row => ({ externalId: row.Номенклатура.toLowerCase(), quantity: row.Количество, price: row.Цена ?? null })),
-})
-
-export async function createErpOrder(connection: ErpConnection, payload: ReturnType<typeof erpOrderPayload>,
-  post: Post = postOutboundResource): Promise<ErpOutcome> {
-  const answer = await call(connection, connection.createEndpoint, payload, post)
-  if (!answer.ok) {
-    // 401/403 wrote nothing; refuse with it so the manager is not told "maybe".
-    return answer.definite ? { kind: "refused", errors: [{ code: answer.error, externalId: null, text: null }] } : { kind: "unknown", error: answer.error }
+/** Why 1C refused, in its own words, wherever its answer keeps them. */
+function refusalText(answer: Record<string, unknown>) {
+  for (const name of ["Текст", "Описание", "Сообщение", "message", "Message", "error", "Error", "description", "data"]) {
+    const value = answer[name]
+    if (typeof value === "string" && value.trim()) return value.trim().slice(0, 300)
   }
-  const parsed = createAnswer.safeParse(answer.json)
-  if (!parsed.success) return { kind: "unknown", error: "invalid_response" }
-  if ("data" in parsed.data) return created(parsed.data.data.Документ, parsed.data.data.Товары, !parsed.data.data.Создан)
-  return { kind: "refused", errors: parsed.data.Ошибки.map(error => ({ code: error.Код, externalId: error.Номенклатура?.toLowerCase() || null,
-    text: error.Текст?.trim().slice(0, 300) || null })) }
+  return null
 }
 
-export type ErpStatus = ErpOutcome | { kind: "absent" }
-
-export async function erpOrderStatus(connection: ErpConnection, orderId: string, post: Post = postOutboundResource): Promise<ErpStatus> {
-  const answer = await call(connection, connection.statusEndpoint, { ВнешнийИД: orderId }, post)
-  if (!answer.ok) return { kind: "unknown", error: answer.error }
-  const parsed = statusAnswer.safeParse(answer.json)
-  if (!parsed.success) return { kind: "unknown", error: "invalid_response" }
-  return parsed.data.data.Найден ? created(parsed.data.data.Документ, parsed.data.data.Товары, true) : { kind: "absent" }
+function outcomeOf(json: unknown): ErpOutcome {
+  const answer = record(json)
+  const code = answer ? answer.code : undefined
+  if (!answer || (typeof code !== "number" && typeof code !== "string")) return { kind: "unknown", error: "invalid_response" }
+  if (code === 0 || code === "0") {
+    const total = named(answer, ["Сумма", "Amount"])
+    return { kind: "created", goods: [], document: { guid: named(answer, ["Guid", "GUID", "Ссылка"]),
+      number: named(answer, ["Номер", "НомерДокумента", "Number", "number"]), date: named(answer, ["Дата", "Date"]),
+      total: total !== null && Number.isFinite(Number(total)) ? Number(total).toFixed(2) : null, existing: false } }
+  }
+  const listed = Array.isArray(answer.Ошибки) ? answer.Ошибки.map(record).filter((row): row is Record<string, unknown> => row !== null).slice(0, 500) : []
+  const text = (value: unknown) => typeof value === "string" && value.trim() ? value.trim() : null
+  if (listed.length) {
+    return { kind: "refused", errors: listed.map(row => ({ code: (text(row.Код) ?? `1c_${String(code)}`).slice(0, 64),
+      externalId: text(row.Номенклатура)?.toLowerCase().slice(0, 64) ?? null, text: text(row.Текст)?.slice(0, 300) ?? null })) }
+  }
+  return { kind: "refused", errors: [{ code: `1c_${String(code).slice(0, 32)}`, externalId: null, text: refusalText(answer) }] }
 }
 
 /**
- * Sends a confirmed order once, in two calls at most. After an earlier attempt
- * that got no clear answer, 1C is asked first; a first create that gets no
- * clear answer is followed by one question. A document can never be doubled: 1C keys it by
- * ВнешнийИД, and CRM never resends lines a manager changed after "maybe".
+ * One POST of the order. A wrong login wrote nothing (refused); any other
+ * failure to get 1C's own answer is "maybe": the document is posted on
+ * arrival, so a lost answer may be a written order.
  */
 export async function sendErpOrder(connection: ErpConnection, payload: ReturnType<typeof erpOrderPayload>,
-  askFirst: boolean, post: Post = postOutboundResource): Promise<ErpOutcome> {
-  if (askFirst) {
-    const status = await erpOrderStatus(connection, payload.ВнешнийИД, post)
-    if (status.kind !== "absent") return status
-    return createErpOrder(connection, payload, post)
+  post: Post = postOutboundResource): Promise<ErpOutcome> {
+  let response
+  try {
+    response = await post(connection.createEndpoint, {
+      allowHttp: connection.allowHttp,
+      allowedHosts: [new URL(connection.createEndpoint).hostname],
+      maxRedirects: 0,
+      // A posted document is quick next to the 29 s catalog read, and the manager's click waits for it.
+      timeoutMs: 20_000,
+      maxBodyBytes: 256 * 1024,
+      maxResponseBytes: 1024 * 1024,
+      body: JSON.stringify(payload),
+      headers: { Accept: "application/json", "Content-Type": "application/json", "Accept-Encoding": "identity",
+        Authorization: connection.authorization },
+    })
+  } catch {
+    return { kind: "unknown", error: "no_answer" }
   }
-  const outcome = await createErpOrder(connection, payload, post)
-  if (outcome.kind !== "unknown") return outcome
-  const status = await erpOrderStatus(connection, payload.ВнешнийИД, post)
-  return status.kind === "created" ? status : outcome
+  // Refused at the door: the request never reached the method.
+  if (response.status === 401 || response.status === 403) return { kind: "refused", errors: [{ code: `http_${response.status}`, externalId: null, text: null }] }
+  if (response.status !== 200) return { kind: "unknown", error: `http_${response.status}` }
+  try { return outcomeOf(JSON.parse(Buffer.from(response.bodyBytes).toString("utf8"))) }
+  catch { return { kind: "unknown", error: "invalid_response" } }
 }
 
 /**

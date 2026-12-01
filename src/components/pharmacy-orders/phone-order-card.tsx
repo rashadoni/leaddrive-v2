@@ -42,18 +42,18 @@ type Order = {
 }
 type Erp = {
   connection: "on" | "off" | "broken"; state: "sending" | "created" | "refused" | "unknown" | null; attemptAt: string | null
-  document: { number: string; total: string | null; existing: boolean } | null
+  document: { number: string | null; total: string | null; existing: boolean; manual?: boolean } | null
   errors: Array<{ code: string; position: number | null; text: string | null }>
   differences: Array<{ position: number; sentQuantity: number; quantity: number; sentPrice: string; price: string | null }>
 }
 type ErrorKey = "errorGeneric" | "errorStale" | "errorCatalog" | "errorCallInProgress"
-  | "errorErpPending" | "errorErpUnit" | "errorErpPharmacy" | "errorErpUnavailable" | "errorPharmacyUnconfirmed"
+  | "errorErpPending" | "errorErpUnit" | "errorErpPharmacy" | "errorErpUnavailable" | "errorErpSameSum" | "errorPharmacyUnconfirmed"
 const ERROR_KEYS: Record<string, ErrorKey> = {
   stale_revision: "errorStale", not_pending: "errorStale", catalog_unavailable: "errorCatalog", call_in_progress: "errorCallInProgress",
   erp_pending: "errorErpPending", erp_unit: "errorErpUnit", erp_pharmacy: "errorErpPharmacy", erp_unavailable: "errorErpUnavailable",
-  pharmacy_unconfirmed: "errorPharmacyUnconfirmed",
+  pharmacy_unconfirmed: "errorPharmacyUnconfirmed", erp_same_sum: "errorErpSameSum",
 }
-/** 1C's refusal codes the card names in words (docs/zeytun-1c-create-order-request.md); any other shows as 1C sent it. */
+/** Refusal codes the card names in words; any other shows 1C's own text (docs/zeytun-1c-create-order-request.md). */
 const ERP_REASONS: Record<string, string> = {
   аптека_не_найдена: "pharmacy", товар_не_найден: "product", нет_остатка: "stock", неверное_количество: "quantity",
   нет_договора: "contract", склад_не_найден: "warehouse", прочее: "other", http_401: "access", http_403: "access",
@@ -158,7 +158,8 @@ export function PhoneOrderCard({ orderId }: { orderId: string }) {
                 wrap={Boolean(confirmBlock) || erpOn}>
                 <Button disabled={busy || Boolean(confirmBlock)} onClick={async () => {
                   setConfirming(true)
-                  try { await act({ action: "confirm" }) } finally { setConfirming(false) }
+                  // After an answer that was not clear the click is the manager's word: send it again (orders.ts).
+                  try { await act(order.erp.state === "unknown" ? { action: "confirm", erp: "resend" } : { action: "confirm" }) } finally { setConfirming(false) }
                 }}>
                   {confirming && erpOn ? t("confirmSending") : erpWaiting ? t("confirmRetry") : t("confirm")}
                 </Button>
@@ -169,7 +170,7 @@ export function PhoneOrderCard({ orderId }: { orderId: string }) {
       </div>
 
       {error ? <p role="alert" className="rounded-xl border border-border bg-card px-4 py-2 text-sm text-red-600 shadow-[inset_3px_0_0_#dc2626]">{t(error)}</p> : null}
-      {pending ? <ErpBanner erp={order.erp} /> : null}
+      {pending ? <ErpBanner erp={order.erp} busy={busy} onExists={() => void act({ action: "confirm", erp: "exists" })} /> : null}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Kpi title={t("kpiTotal")} sub={t("kpiTotalSub", { date: formatOrderDate(order.catalog.observedAt, locale, false) })}>
@@ -292,7 +293,9 @@ export function PhoneOrderCard({ orderId }: { orderId: string }) {
             {order.edits ? <HistoryRow at={undefined} locale={locale}>{t("historyEdits", { count: order.edits })}</HistoryRow> : null}
             {order.confirmedAt ? <HistoryRow at={order.confirmedAt} locale={locale}>{t("historyConfirmed", { name: order.confirmedBy ?? t("someone") })}</HistoryRow> : null}
             {order.erp.state === "created" && order.erp.document ? <HistoryRow at={order.confirmedAt ?? undefined} locale={locale}>
-              <span className="text-emerald-600">{t(order.erp.document.existing ? "historyErpExisting" : "historyErpCreated", { number: order.erp.document.number })}</span>
+              <span className="text-emerald-600">{order.erp.document.manual ? t("historyErpManual")
+                : order.erp.document.number === null ? t("historyErpCreatedNoNumber")
+                : t(order.erp.document.existing ? "historyErpExisting" : "historyErpCreated", { number: order.erp.document.number })}</span>
               {order.erp.differences.map(diff => <span key={diff.position} className="block text-xs text-amber-700 dark:text-amber-500">
                 {t("historyErpDifference", { position: diff.position, sentQuantity: diff.sentQuantity, quantity: diff.quantity,
                   sentPrice: formatMoney(diff.sentPrice, locale), price: diff.price === null ? "—" : formatMoney(diff.price, locale) })}</span>)}
@@ -321,14 +324,21 @@ export function PhoneOrderCard({ orderId }: { orderId: string }) {
 }
 
 /** Where the order stands with 1C before it is confirmed: refused (each line's reason), or sent with no clear answer. */
-function ErpBanner({ erp }: { erp: Erp }) {
+function ErpBanner({ erp, busy, onExists }: { erp: Erp; busy: boolean; onExists: () => void }) {
   const t = useTranslations("pharmacyPhoneOrders")
   if (erp.connection === "broken") {
     return <p role="status" className="rounded-xl border border-border bg-card px-4 py-2 text-sm text-red-600 shadow-[inset_3px_0_0_#dc2626]">{t("erpBroken")}</p>
   }
-  if (erp.state === "sending" || erp.state === "unknown") {
+  if (erp.state === "sending") {
     return <p role="status" className="rounded-xl border border-border bg-card px-4 py-2 text-sm text-amber-700 shadow-[inset_3px_0_0_#f59e0b] dark:text-amber-500">
-      {t(erp.state === "sending" ? "erpSending" : "erpUnknown")}</p>
+      {t("erpSending")}</p>
+  }
+  if (erp.state === "unknown") {
+    // 1C cannot be asked what it holds: the manager looks there and says which it is.
+    return <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-2 text-sm shadow-[inset_3px_0_0_#f59e0b]">
+      <p className="min-w-0 flex-1 text-amber-700 dark:text-amber-500">{t("erpUnknown")}</p>
+      <Button size="sm" variant="outline" disabled={busy} onClick={onExists}>{t("erpExists")}</Button>
+    </div>
   }
   if (erp.state !== "refused") return null
   return (
@@ -336,10 +346,12 @@ function ErpBanner({ erp }: { erp: Erp }) {
       <p className="font-semibold text-red-600">{t("erpRefused")}</p>
       <ul className="mt-1 space-y-0.5">
         {erp.errors.map((error, index) => {
-          const reason = ERP_REASONS[error.code] ? t(`erpReason.${ERP_REASONS[error.code]}`) : error.code
+          // A code the card does not name is 1C's own: its words say more than the code does.
+          const known = ERP_REASONS[error.code] ? t(`erpReason.${ERP_REASONS[error.code]}`) : null
+          const reason = known ?? error.text ?? error.code
           return <li key={index}>
             {error.position === null ? reason : t("erpRefusedLine", { position: error.position, reason })}
-            {error.text ? <span className="text-muted-foreground"> — {error.text}</span> : null}
+            {known && error.text ? <span className="text-muted-foreground"> — {error.text}</span> : null}
           </li>
         })}
       </ul>
