@@ -18,27 +18,31 @@ export function ContractMoneySummary({ money }: { money: ContractMoney }) {
   const t = useTranslations("contractDocuments")
   const cur = money.currency
   const m = (n: number) => `${moneyText(n)} ${cur}`
+  // A tile's figure is one word: no-break spaces inside the number and before the currency, so a
+  // phone never leaves «USD» or «000,00» on a line of its own (mock «Договоры на телефоне»).
+  const f = (n: number) => `${moneyText(n).replace(/ /g, "\u00a0")}\u00a0${cur}`
   // The bar's whole is the value, or — without one, or when invoiced beyond it — all that is invoiced.
   const whole = Math.max(money.value ?? 0, money.invoiced + money.drafts)
   const tile = (testId: string, label: string, hint: string, value: string, tone = "", sub?: string, subTone = "text-muted-foreground") => (
     <Hint text={hint} wrap>
-      <div className="min-w-0 rounded-lg bg-muted/60 p-3" data-testid={testId} tabIndex={0}>
+      <div className="min-w-0 rounded-lg bg-muted/60 p-2 sm:p-3" data-testid={testId} tabIndex={0}>
         <div className="text-xs text-muted-foreground">{label}</div>
-        <div className={`text-lg font-semibold tabular-nums ${tone}`}>{value}</div>
+        {/* 14 px on a phone: at 18 px two tiles to a row of ~100 px broke «1 200,00 USD» in two. */}
+        <div className={`text-sm font-semibold leading-snug tabular-nums [overflow-wrap:anywhere] sm:text-lg ${tone}`}>{value}</div>
         {sub && <div className={`text-xs ${subTone}`}>{sub}</div>}
       </div>
     </Hint>
   )
 
   return (
-    <div className="space-y-3 rounded-lg border p-3" data-testid="contract-money">
+    <div className="space-y-3 rounded-lg border p-2.5 sm:p-3" data-testid="contract-money">
       <h3 className="text-sm font-semibold">{t("moneyTitle")}</h3>
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        {tile("money-value", t("moneyValue"), t("moneyValueHint"), money.value === null ? "—" : m(money.value))}
-        {tile("money-invoiced", t("moneyInvoiced"), t("moneyInvoicedHint"), m(money.invoiced), "",
+        {tile("money-value", t("moneyValue"), t("moneyValueHint"), money.value === null ? "—" : f(money.value))}
+        {tile("money-invoiced", t("moneyInvoiced"), t("moneyInvoicedHint"), f(money.invoiced), "",
           [t("moneyInvoicedCount", { count: money.invoicedCount }), money.drafts > 0 ? t("moneyDrafts", { amount: m(money.drafts) }) : null].filter(Boolean).join(" · "))}
-        {tile("money-paid", t("moneyPaid"), t("moneyPaidHint"), m(money.paid), money.paid > 0 ? "text-emerald-700 dark:text-emerald-400" : "")}
-        {tile("money-debt", t("moneyDebt"), t("moneyDebtHint"), m(money.debt), money.debt > 0 ? "text-red-700 dark:text-red-400" : "",
+        {tile("money-paid", t("moneyPaid"), t("moneyPaidHint"), f(money.paid), money.paid > 0 ? "text-emerald-700 dark:text-emerald-400" : "")}
+        {tile("money-debt", t("moneyDebt"), t("moneyDebtHint"), f(money.debt), money.debt > 0 ? "text-red-700 dark:text-red-400" : "",
           money.overdue > 0 ? t("moneyOverdue", { amount: m(money.overdue) }) : undefined, "text-red-700 dark:text-red-400")}
       </div>
       <div className="flex h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true">

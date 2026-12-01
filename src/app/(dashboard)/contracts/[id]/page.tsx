@@ -60,6 +60,7 @@ import { computeLineDiff, type LineDiffChunk } from "@/lib/clm/line-diff"
 import { findResidualVars } from "@/lib/clm/residual-vars"
 import { toast } from "sonner"
 import { HelpButton } from "@/components/help/help-button"
+import { cn } from "@/lib/utils"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 
 const statusColors: Record<string, "default" | "secondary" | "destructive"> = {
@@ -293,6 +294,8 @@ export default function ContractDetailPage() {
   // E-signature state
   const [envelopes, setEnvelopes] = useState<EsignEnvelope[]>([])
   const [envelopesLoading, setEnvelopesLoading] = useState(false)
+  /** The envelopes have been read once: before that the signing tile must not say «not sent» about a signed contract. */
+  const [envelopesRead, setEnvelopesRead] = useState(false)
   const [esignDialogOpen, setEsignDialogOpen] = useState(false)
   const [esignMessage, setEsignMessage] = useState("")
   const [esignMessageOpen, setEsignMessageOpen] = useState(false)
@@ -677,6 +680,7 @@ export default function ContractDetailPage() {
       console.error(err)
     } finally {
       setEnvelopesLoading(false)
+      setEnvelopesRead(true)
     }
   }
 
@@ -1593,7 +1597,10 @@ export default function ContractDetailPage() {
   return (
     // The simple view places its blocks by `order`: a flex column, not margins between siblings.
     <div className={simple ? "flex flex-col gap-4" : "space-y-6"} data-contract-view={simple ? "simple" : "full"}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+      {/* In the simple view on a phone the header's two halves are blocks of the page (`contents`), so its
+          buttons can stand under the figures and «what to do now» comes right after the title
+          (owner 2026-12-01, mock «Договоры на телефоне»). From `sm` up it is one row, as before. */}
+      <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4", simple && "max-sm:contents")}>
         <div className="flex min-w-0 flex-1 items-center gap-4">
         <Button variant="ghost" size="icon" className="shrink-0" onClick={() => router.push("/contracts")}>
           <ArrowLeft className="h-4 w-4" />
@@ -1629,7 +1636,7 @@ export default function ContractDetailPage() {
         </div>
         </div>
         {/* ── Header actions: 1 primary CTA + View Doc + ••• overflow ── */}
-        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+        <div className={cn("flex flex-wrap items-center gap-2 sm:shrink-0", simple && "max-sm:order-3")} data-testid="contract-header-actions">
           {/* A contract in force or ended, with no renewal open, can be renewed. */}
           {canRenew(contract as RenewalContract) && (
             <ContractRenewButton onClick={() => setRenewOpen(true)} />
@@ -1830,10 +1837,12 @@ export default function ContractDetailPage() {
 
       {simple && (
         <>
-          <div style={{ order: 1 }}>
+          {/* Order of the simple card. A desktop: track 1, figures 2, «what to do now» 3. A phone:
+              «what to do now» 1, track and figures 2, the header's buttons 3 — the sections stay 4–7. */}
+          <div className="order-2 sm:order-1">
             <ContractStageTrack stage={simpleStage} signing={signingSummary} endDate={contract.endDate ?? null} />
           </div>
-          <div style={{ order: 2 }}>
+          <div className="order-2">
             <ContractSimpleTiles
               valueAmount={contract.valueAmount === null || contract.valueAmount === undefined ? null : Number(contract.valueAmount)}
               currency={contract.currency ?? null}
@@ -1844,9 +1853,10 @@ export default function ContractDetailPage() {
               canSeeMoney={isFinanceUser}
               autoRenew={autoRenewal}
               amountTerms={amountTerms}
+              signingKnown={envelopesRead || Boolean(contract.paperSignature)}
             />
           </div>
-          <div style={{ order: 3 }}>
+          <div className="order-1 sm:order-3">
             <ContractNextStep
               step={nextStep}
               values={{

@@ -4068,6 +4068,11 @@
       "nextAutoRenewWhy": "Uzatmaq lazım deyilsə, qarşı tərəfə həmin günədək bildirin.",
       "termAuto": "özü {months} ay müddətinə uzadılacaq",
       "termNoAuto": "uzadılmır",
+      "phoneMore": "Daha çox",
+      "phoneSearch": "Müqavilələrdə axtarış",
+      "phoneStatus": "Müqavilənin statusu",
+      "phoneSort": "Siyahının sırası",
+      "debtPaidSub": "ödənilib {paid}",
       "amountTerms": "{terms} müddət, hər biri {amount}",
       "hintTermAuto": "Müqavilə özü uzadılır. İmtina üçün son gün {date}; xatırlatmalar həmin gündən 30, 14 və 7 gün əvvəl gələcək."
     }

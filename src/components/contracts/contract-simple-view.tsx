@@ -41,8 +41,26 @@ export function ContractStageTrack({ stage, signing, endDate }: { stage: SimpleS
     if (stage === "active" && until) return t("noteActiveUntil", { date: until })
     return null
   }
+  const nowNote = note(at)
   return (
-    <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="contract-track" aria-label={t("trackLabel")}>
+    <>
+    {/* A phone: one bar of four and one line of words, instead of four boxes in two rows (mock «Договоры на телефоне»). */}
+    <div className="space-y-1.5 sm:hidden" data-testid="contract-track-phone" aria-label={t("trackLabel")}>
+      <div className="grid grid-cols-4 gap-1" aria-hidden>
+        {TRACK_STEPS.map((step, index) => (
+          <span key={step} className={`h-1.5 rounded-full ${index < at ? "bg-emerald-500" : index === at ? "bg-primary" : "bg-muted"}`} />
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {TRACK_STEPS.map((step, index) => (
+          <span key={step}>
+            {index > 0 && " · "}
+            {index === at ? <b className="font-semibold text-foreground">{t(`step_${step}`)}{nowNote ? ` ${nowNote}` : ""}</b> : t(`step_${step}`)}
+          </span>
+        ))}
+      </p>
+    </div>
+    <ol className="hidden grid-cols-2 gap-2 sm:grid sm:grid-cols-4" data-testid="contract-track" aria-label={t("trackLabel")}>
       {TRACK_STEPS.map((step, index) => {
         const state = index < at ? "done" : index === at ? "now" : "ahead"
         const sub = note(index)
@@ -69,6 +87,7 @@ export function ContractStageTrack({ stage, signing, endDate }: { stage: SimpleS
         )
       })}
     </ol>
+    </>
   )
 }
 
@@ -82,14 +101,44 @@ interface TileMoney {
   debt: number
 }
 
-function Tile({ label, value, sub, hint, tone, testId }: { label: string; value: string; sub?: string | null; hint: string; tone?: "debt"; testId: string }) {
+/**
+ * One figure. `phone` is what a phone shows instead — a value and a line that fit two tiles to a
+ * row of 302 px without wrapping («30.11.2027 tarixinədək» and «01.12.2026 tarixindən · 364 gün
+ * qalıb» took five lines there). Both are in the page; the screen width picks one.
+ */
+function Tile({ label, value, sub, hint, tone, testId, phone }: {
+  label: string
+  value: string
+  sub?: string | null
+  hint: string
+  tone?: "debt"
+  testId: string
+  /** `auto` — the phone's line says the contract renews by itself, in green. */
+  phone?: { value?: string; sub?: string | null; tone?: "auto" }
+}) {
+  const valueClass = `mt-1 break-words text-[15px] font-bold leading-tight tabular-nums sm:text-lg ${tone === "debt" ? "text-destructive" : ""}`
+  const subClass = "mt-0.5 text-xs text-muted-foreground"
+  const phoneSubClass = phone?.tone === "auto" ? "mt-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400" : subClass
+  const phoneValue = phone?.value ?? value
+  const phoneSub = phone && "sub" in phone ? phone.sub : sub
   return (
     <Hint text={hint} side="bottom">
       <div tabIndex={0} className="min-w-0 rounded-xl border bg-card p-3 outline-none focus-visible:ring-2 focus-visible:ring-primary/30 sm:p-4" data-testid={testId}>
         <div className="text-xs font-medium text-muted-foreground">{label}</div>
         {/* 15 px on a phone: two tiles to a row leave ~120 px, and «göndərilməyib» at 18 px broke mid-word. */}
-        <div className={`mt-1 break-words text-[15px] font-bold leading-tight tabular-nums sm:text-lg ${tone === "debt" ? "text-destructive" : ""}`}>{value}</div>
-        {sub && <div className="mt-0.5 text-xs text-muted-foreground">{sub}</div>}
+        {phone ? (
+          <>
+            <div className={`${valueClass} sm:hidden`}>{phoneValue}</div>
+            <div className={`${valueClass} hidden sm:block`}>{value}</div>
+            {phoneSub && <div className={`${phoneSubClass} sm:hidden`}>{phoneSub}</div>}
+            {sub && <div className={`${subClass} hidden sm:block`}>{sub}</div>}
+          </>
+        ) : (
+          <>
+            <div className={valueClass}>{value}</div>
+            {sub && <div className={subClass}>{sub}</div>}
+          </>
+        )}
       </div>
     </Hint>
   )
@@ -105,6 +154,7 @@ export function ContractSimpleTiles({
   canSeeMoney,
   autoRenew,
   amountTerms,
+  signingKnown = true,
 }: {
   valueAmount: number | null
   currency: string | null
@@ -118,8 +168,11 @@ export function ContractSimpleTiles({
   autoRenew?: AutoRenewView | null
   /** The total is so many terms of one amount — after a renewal added a term to it. */
   amountTerms?: { terms: number; termAmount: number } | null
+  /** False until the signing envelopes have been read: until then the tile says nothing rather than «not sent». */
+  signingKnown?: boolean
 }) {
   const t = useTranslations("contracts.simple")
+  const ta = useTranslations("contracts.autoRenew")
   const locale = useLocale()
   const start = cardDay(startDate)
   const end = cardDay(endDate)
@@ -137,8 +190,9 @@ export function ContractSimpleTiles({
           .filter(Boolean)
           .join(" · ")
   const signedOn = cardDay(signing.on)
-  const signed =
-    signing.kind === "open"
+  const signed = !signingKnown
+    ? { value: "…", sub: null }
+    : signing.kind === "open"
       ? { value: t("signedOpen", { signed: signing.signed, total: signing.total }), sub: signing.waitingFor ? t("signedWaiting", { name: signing.waitingFor }) : null }
       : signing.kind === "signed"
         ? { value: t("signedDone"), sub: signedOn }
@@ -161,6 +215,13 @@ export function ContractSimpleTiles({
         value={end ? t("termUntil", { date: end }) : t("termOpen")}
         sub={termSub || null}
         hint={autoRenew?.state === "on" ? t("hintTermAuto", { date: cardDay(autoRenew.deadline) ?? "" }) : t("hintTerm")}
+        phone={{
+          value: end ?? t("termOpen"),
+          sub: autoRenew?.state === "on"
+            ? ta("listAuto")
+            : left === null ? (autoRenew?.state === "stopped" ? t("termNoAuto") : null) : left < 0 ? t("termEnded") : t("termLeft", { days: left }),
+          tone: autoRenew?.state === "on" ? "auto" : undefined,
+        }}
       />
       <Tile testId="tile-signed" label={t("tileSigned")} value={signed.value} sub={signed.sub} hint={t("hintSigned")} />
       {canSeeMoney && (
@@ -171,6 +232,7 @@ export function ContractSimpleTiles({
           sub={money && hasInvoices ? t("debtSub", { invoiced: cardAmount(money.invoiced, locale), paid: cardAmount(money.paid, locale) }) : t("debtNone")}
           tone={money && money.debt > 0 ? "debt" : undefined}
           hint={t("hintDebt")}
+          phone={{ sub: money && hasInvoices ? t("debtPaidSub", { paid: cardAmount(money.paid, locale) }) : t("debtNone") }}
         />
       )}
     </div>
@@ -230,7 +292,7 @@ export function ContractNextStep({
           {detail && <p className="mt-2 rounded-md bg-muted/60 p-2 text-sm" data-testid="contract-next-detail">{detail}</p>}
         </div>
         {step.actions.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:flex-col max-sm:items-stretch max-sm:[&_button]:w-full">
             {step.actions.map((action, index) => {
               if (action === "paper") return <span key={action}>{paperSlot}</span>
               if (action === "reopen") return <span key={action}>{reopenSlot}</span>
@@ -310,7 +372,9 @@ export function ContractSimpleSection({
         </span>
       </summary>
       {/* The block inside keeps its own card frame in the full view; here the section is the frame. */}
-      <div className="border-t p-3 [&>div]:border-0 [&>div]:shadow-none">{children}</div>
+      {/* On a phone a block that is a <section> (the document chain) loses its own frame and padding too:
+          three frames inside each other left a money tile 80 px wide, and «1 200,00 USD» broke in two. */}
+      <div className="border-t p-3 [&>div]:border-0 [&>div]:shadow-none max-sm:[&>section]:border-0 max-sm:[&>section]:p-0 max-sm:[&>section]:shadow-none">{children}</div>
     </details>
   )
 }

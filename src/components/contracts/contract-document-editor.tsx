@@ -223,9 +223,12 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-md border">
-          <table className="w-full min-w-[640px] text-sm" data-testid="document-lines">
-            <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+        {/* From `md` up a table. On a phone the same rows are cards — the name across the card, unit,
+            quantity and price in one row, the amount under them — so nothing is moved sideways to be
+            filled in (owner 2026-12-01, mock «Договоры на телефоне»). One set of inputs for both. */}
+        <div className="overflow-x-auto rounded-md border max-md:overflow-visible max-md:border-0">
+          <table className="w-full min-w-[640px] text-sm max-md:block max-md:min-w-0" data-testid="document-lines">
+            <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground max-md:hidden">
               <tr>
                 <th className="w-8 px-2 py-2">№</th>
                 <th className="px-2 py-2">{t("colName")}</th>
@@ -236,27 +239,34 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
                 {editable && <th className="w-10" />}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="max-md:block max-md:space-y-2">
               {lines.map((l, i) => (
-                <tr key={l.key} className="border-t align-top">
-                  <td className="px-2 py-2 text-muted-foreground">{i + 1}</td>
-                  <td className="px-2 py-1.5">
+                <tr key={l.key} className="border-t align-top max-md:grid max-md:grid-cols-3 max-md:gap-x-2 max-md:gap-y-1.5 max-md:rounded-lg max-md:border max-md:p-3">
+                  <td className="px-2 py-2 text-muted-foreground max-md:col-span-2 max-md:self-center max-md:p-0 max-md:text-xs max-md:font-bold max-md:uppercase">
+                    <span className="md:hidden">№ </span>{i + 1}
+                  </td>
+                  <td className="px-2 py-1.5 max-md:col-span-3 max-md:p-0">
+                    <span className="mb-1 block text-xs text-muted-foreground md:hidden" aria-hidden>{t("colName")}</span>
                     <Input aria-label={t("colName")} value={l.name} disabled={!editable} onChange={(e) => change(l.key, "name", e.target.value)} />
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td className="px-2 py-1.5 max-md:p-0">
+                    <span className="mb-1 block text-xs text-muted-foreground md:hidden" aria-hidden>{t("colUnit")}</span>
                     <Input aria-label={t("colUnit")} value={l.unit} disabled={!editable} onChange={(e) => change(l.key, "unit", e.target.value)} />
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td className="px-2 py-1.5 max-md:p-0">
+                    <span className="mb-1 block truncate text-xs text-muted-foreground md:hidden" aria-hidden>{protocol ? t("colQuantityOptional") : t("colQuantity")}</span>
                     <Input aria-label={t("colQuantity")} inputMode="decimal" className="text-right" value={l.quantity} disabled={!editable} onChange={(e) => change(l.key, "quantity", e.target.value)} />
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td className="px-2 py-1.5 max-md:p-0">
+                    <span className="mb-1 block text-xs text-muted-foreground md:hidden" aria-hidden>{t("colPrice")}</span>
                     <Input aria-label={t("colPrice")} inputMode="decimal" className="text-right" value={l.unitPrice} disabled={!editable} onChange={(e) => change(l.key, "unitPrice", e.target.value)} />
                   </td>
-                  <td className="px-2 py-2 text-right tabular-nums">
+                  <td className="px-2 py-2 text-right tabular-nums max-md:col-span-3 max-md:flex max-md:items-baseline max-md:justify-between max-md:p-0 max-md:font-semibold">
+                    <span className="text-xs font-normal text-muted-foreground md:hidden" aria-hidden>{t("colAmount")}</span>
                     {num(l.quantity) === null ? "—" : moneyText(lineAmount({ quantity: num(l.quantity), unitPrice: num(l.unitPrice) ?? 0 }))}
                   </td>
                   {editable && (
-                    <td className="px-1 py-1.5">
+                    <td className="px-1 py-1.5 max-md:col-start-3 max-md:row-start-1 max-md:justify-self-end max-md:p-0">
                       <Hint text={t("removeLine")}>
                         <Button variant="ghost" size="icon" className="h-9 w-9" aria-label={t("removeLine")} onClick={() => { setLines((ls) => ls.filter((x) => x.key !== l.key)); setDirty(true) }}>
                           <Trash2 className="h-4 w-4" />
@@ -267,8 +277,8 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
                 </tr>
               ))}
               {lines.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="px-3 py-6 text-center text-sm text-muted-foreground">
+                <tr className="max-md:block">
+                  <td colSpan={7} className="px-3 py-6 text-center text-sm text-muted-foreground max-md:block max-md:rounded-lg max-md:border">
                     {t("noLines")}
                   </td>
                 </tr>
