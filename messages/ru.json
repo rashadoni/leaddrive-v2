@@ -33811,6 +33811,10 @@
     "nothingToFill": "Всё уже заполнено — ничего не изменено."
   },
   "taskPanel": {
+    "selectedCount": "{count, plural, one {Выбрана # задача} few {Выбраны # задачи} many {Выбрано # задач} other {Выбрано # задачи}}",
+    "clearSelection": "Снять выбор",
+    "movedTo": "{count, plural, one {# задача перенесена} few {# задачи перенесены} many {# задач перенесено} other {# задачи перенесено}} на доску «{board}».",
+    "moveFailed": "{count, plural, one {# задача не перенесена} few {# задачи не перенесены} many {# задач не перенесено} other {# задачи не перенесено}}.",
     "moveToBoard": "Перенести на другую доску",
     "currentBoard": "здесь",
     "duplicate": "Создать дубликат",

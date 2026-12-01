@@ -33807,6 +33807,10 @@
     "nothingToFill": "Hər şey artıq doldurulub — heç nə dəyişmədi."
   },
   "taskPanel": {
+    "selectedCount": "{count} tapşırıq seçilib",
+    "clearSelection": "Seçimi ləğv et",
+    "movedTo": "{count} tapşırıq «{board}» lövhəsinə köçürüldü.",
+    "moveFailed": "{count} tapşırıq köçürülmədi.",
     "moveToBoard": "Başqa lövhəyə köçür",
     "currentBoard": "buradadır",
     "duplicate": "Dublikat yarat",
