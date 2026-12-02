@@ -131,6 +131,30 @@ export function deadlineGroup(row: DeadlineRow, now: Date): DeadlineGroup | null
   return sameMonth ? "month" : "later"
 }
 
+export interface UrgentDeadline<T> {
+  row: T
+  state: "overdue" | "soon"
+  /** Whole days to the day; negative — that many days late. */
+  days: number
+}
+
+/**
+ * The one deadline a contract's card names in «Что сделать сейчас»: the longest overdue, else the nearest
+ * inside its reminder window. Null when nothing is overdue or near — then the card offers its usual step.
+ */
+export function urgentDeadline<T extends DeadlineRow>(rows: readonly T[], now: Date): UrgentDeadline<T> | null {
+  let best: UrgentDeadline<T> | null = null
+  for (const row of rows) {
+    if (!isOpen(row)) continue
+    const state = deadlineState(row, now)
+    if (state !== "overdue" && state !== "soon") continue
+    const days = daysLeft(row, now)!
+    // overdue before soon; among either, the earliest day
+    if (!best || (state === "overdue" && best.state === "soon") || (state === best.state && days < best.days)) best = { row, state, days }
+  }
+  return best
+}
+
 /** Open deadlines first by their day (waiting ones last), then the closed ones, the latest closed first. */
 export function sortDeadlines<T extends DeadlineRow & { completedAt?: Date | string | null }>(rows: readonly T[]): T[] {
   const rank = (row: T) => (isOpen(row) ? (row.dueAt === null ? 1 : 0) : 2)

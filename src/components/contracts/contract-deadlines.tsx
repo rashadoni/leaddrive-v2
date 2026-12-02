@@ -27,6 +27,7 @@ import {
   isOpen,
   isWaitingForEvent,
   sortDeadlines,
+  urgentDeadline,
   type DeadlineInput,
   type FoundObligation,
 } from "@/lib/clm/contract-deadlines"
@@ -60,6 +61,8 @@ export interface DeadlinesSummary {
   open: number
   overdue: number
   next: string | null
+  /** The deadline «Что сделать сейчас» names (src/lib/clm/contract-deadlines.ts `urgentDeadline`). */
+  urgent: { id: string; label: string; party: string; dueAt: string; due: string; state: "overdue" | "soon"; days: number } | null
 }
 
 const REMIND_CHOICES = [0, 1, 2, 3, 7, 14, 30, 60, 90]
@@ -84,6 +87,7 @@ export function ContractDeadlines({
   canDelete,
   currentUserId = null,
   onSummary,
+  onRemind,
 }: {
   contractId: string
   canWrite: boolean
@@ -91,6 +95,8 @@ export function ContractDeadlines({
   /** The person may mark their own deadline done even without the right to edit contracts. */
   currentUserId?: string | null
   onSummary?: (summary: DeadlinesSummary) => void
+  /** «Напомнить клиенту» on a deadline the other side missed: the card opens a claim letter about it. */
+  onRemind?: (row: DeadlineRecord) => void
 }) {
   const t = useTranslations("contractDeadlines") as unknown as Translate
   const tc = useTranslations("common") as unknown as Translate
@@ -153,7 +159,15 @@ export function ContractDeadlines({
     if (!rows || !onSummary) return
     const overdue = open.filter((row) => deadlineState(row, now) === "overdue").length
     const firstDated = open.find((row) => row.dueAt !== null)
-    onSummary({ open: open.length, overdue, next: firstDated?.dueAt ? day(firstDated.dueAt) : null })
+    const urgent = urgentDeadline(open, now)
+    onSummary({
+      open: open.length,
+      overdue,
+      next: firstDated?.dueAt ? day(firstDated.dueAt) : null,
+      urgent: urgent && urgent.row.dueAt
+        ? { id: urgent.row.id, label: urgent.row.label, party: urgent.row.party, dueAt: urgent.row.dueAt, due: day(urgent.row.dueAt), state: urgent.state, days: urgent.days }
+        : null,
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows])
 
@@ -348,6 +362,11 @@ export function ContractDeadlines({
                 {busy === row.id && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}{t("done")}
               </Button>
             ))}
+            {canWrite && onRemind && theirs && state === "overdue" && (
+              <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={() => onRemind(row)} data-testid={`deadline-remind-${row.id}`}>
+                {t("remindClient")}
+              </Button>
+            )}
             {canWrite && <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => editRow(row)}>{t("edit")}</Button>}
           </div>
         )}

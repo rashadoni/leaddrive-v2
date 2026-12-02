@@ -109,7 +109,7 @@ describe("how the card reads a contract", () => {
 
   it("«what to do now» puts the decision before invoices — for those who may change contracts", () => {
     const who = { stage: "active" as const, isAdmin: false, canWrite: true, canInvoice: true }
-    expect(nextStepOf({ ...who, autoRenewDecide: true })).toEqual({ text: "nextAutoRenew", why: "nextAutoRenewWhy", actions: ["keep_auto_renewal", "stop_auto_renewal"] })
+    expect(nextStepOf({ ...who, autoRenewDecide: true })).toEqual({ text: "nextAutoRenew", why: "nextAutoRenewWhy", actions: ["keep_auto_renewal", "stop_auto_renewal", "letter_non_renewal"] })
     expect(nextStepOf({ ...who, autoRenewDecide: false })?.actions).toEqual(["create_invoice", "show_documents"])
     // a reader is not offered buttons that would be refused
     expect(nextStepOf({ ...who, canWrite: false, autoRenewDecide: true })?.actions).toEqual(["create_invoice", "show_documents"])

@@ -779,6 +779,18 @@ jobs:
           CONTRACT_AMENDMENT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           CONTRACT_AMENDMENT_DB_GATE: required
 
+      - name: Contract letters database gate
+        # «Письмо клиенту»: a letter only about a contract in force; numbered
+        # under the contract's lock; its PDF filed with the contract, sealed;
+        # a refusal to renew stops the auto-renewal and moves the reminders;
+        # an e-mail that did not go is on record as not delivered; the
+        # migration's CHECKs — the real routes on a real Postgres under the
+        # tenant policy.
+        run: npx vitest run src/__tests__/contract-letters-postgres.test.ts
+        env:
+          CONTRACT_LETTERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_LETTERS_DB_GATE: required
+
       - name: Procurement database gate
         # Purchasing for a customer order (docs/sales-procurement/README.md):
         # the module and the role decide who reads and adds suppliers, nothing

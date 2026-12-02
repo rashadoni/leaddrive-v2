@@ -179,6 +179,13 @@ export function timelineText(t: Translate, event: DatedEvent, day: (iso: string)
     case "cancelled": return t("cancelled", { who })
     case "auto_renewed": return t("autoRenewed", { date: event.until ? day(event.until) : "—" })
     case "renewal_created": return t("renewalCreated", { number: event.number ?? "—" })
+    case "letter_sent":
+      return t(event.via === "paper" ? "letterPaper" : event.emailFailed ? "letterEmailFailed" : "letterEmailed", {
+        letter: t(`letterKind_${event.letter}`),
+        number: event.number,
+        to: event.to ?? "—",
+        who,
+      })
   }
 }
 

@@ -186,6 +186,12 @@ export default function ContractDeadlinesPage() {
                       </div>
                     </div>
                     <div className="col-span-2 flex flex-wrap items-start gap-1.5 sm:col-span-1 sm:justify-end">
+                      {/* the other side missed it: a claim letter from the contract's card, about this deadline */}
+                      {canWrite && theirs && group === "overdue" && (
+                        <Button asChild size="sm" variant="outline" className="h-7 px-2.5 text-xs">
+                          <Link href={`/contracts/${row.contractId}?letter=claim&milestone=${encodeURIComponent(row.id)}`} data-testid={`deadline-remind-${row.id}`}>{t("remindClient")}</Link>
+                        </Button>
+                      )}
                       {(canWrite || (userId !== null && row.ownerUserId === userId)) && <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" disabled={busy === row.id} onClick={() => void progress(row, waiting ? "event" : "done")}>
                         {busy === row.id && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
                         {waiting ? t("happened") : t("done")}

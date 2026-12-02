@@ -254,6 +254,9 @@ const BUTTON_KEY: Record<Exclude<NextAction, "paper" | "reopen">, string> = {
   show_documents: "btnShowDocuments",
   keep_auto_renewal: "btnKeepAutoRenewal",
   stop_auto_renewal: "btnStopAutoRenewal",
+  letter_non_renewal: "btnLetterNonRenewal",
+  remind_client: "btnRemindClient",
+  show_deadlines: "btnShowDeadlines",
 }
 
 export function ContractNextStep({

@@ -9,7 +9,7 @@ import { contractTypeLabel } from "@/lib/clm/contract-type-label"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { ArrowLeft, Pencil, Trash2, FileText, Calendar, DollarSign, Hash, Clock, AlertTriangle, CheckSquare, Plus, X, Sparkles, GitBranch, PenLine, Send, RefreshCw, Check, Users, ThumbsUp, ThumbsDown, FilePen, ShieldAlert, ListChecks, Flag, TrendingUp, ChevronDown, ChevronRight, MoreHorizontal, FileX, Ban, Lock } from "lucide-react"
+import { ArrowLeft, Pencil, Trash2, FileText, Calendar, DollarSign, Hash, Clock, AlertTriangle, CheckSquare, Plus, X, Sparkles, GitBranch, PenLine, Send, RefreshCw, Check, Users, ThumbsUp, ThumbsDown, FilePen, ShieldAlert, ListChecks, Flag, TrendingUp, ChevronDown, ChevronRight, MoreHorizontal, FileX, Ban, Lock, Mail } from "lucide-react"
 import { ColorStatCard } from "@/components/color-stat-card"
 import { InfoHint } from "@/components/info-hint"
 import { Hint } from "@/components/hint"
@@ -21,6 +21,7 @@ import { ContractCancelDialog, ContractClosingBanner, ContractReopenButton, Cont
 import { ContractDocumentsChain } from "@/components/contracts/contract-documents-chain"
 import { ContractDeadlines, type DeadlinesSummary } from "@/components/contracts/contract-deadlines"
 import { ContractFiles, ContractHistory } from "@/components/contracts/contract-files-history"
+import { ContractLetterDialog, type LetterSeed } from "@/components/contracts/contract-letter-dialog"
 import { ContractNextStep, ContractSimpleSection, ContractSimpleTiles, ContractStageTrack, openSimpleSection } from "@/components/contracts/contract-simple-view"
 import { approveOwnDraft, cardDay, nextStepOf, signingSummaryOf, simpleStageOf, type NextAction } from "@/lib/clm/simple-card"
 import { useContractsSimpleView } from "@/lib/clm/use-contracts-simple-view"
@@ -238,6 +239,10 @@ export default function ContractDetailPage() {
   const renewAsked = searchParams?.get("renew") === "1"
   const [renewDismissed, setRenewDismissed] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
+  // «Письмо клиенту» (src/components/contracts/contract-letter-dialog.tsx): open while there is a seed; after a
+  // letter the files and the history are read again. The deadlines page links here with ?letter=claim&milestone=.
+  const [letterSeed, setLetterSeed] = useState<LetterSeed | null>(null)
+  const [lettersSent, setLettersSent] = useState(0)
   const orgId = session?.user?.organizationId
 
   // ── Create Invoice state (Slice 7c) ─────────────────────────────────────
@@ -672,6 +677,27 @@ export default function ContractDetailPage() {
       setApprovalError(null)
     }
   }, [contract, viewReady, simple])
+
+  // The deadlines page's «Напомнить» lands here with ?letter=claim&milestone=<id>: the letter dialog opens once,
+  // with that deadline in the claim, and the address forgets it.
+  useEffect(() => {
+    if (!contract || typeof window === "undefined") return
+    const url = new URL(window.location.href)
+    const asked = url.searchParams.get("letter")
+    if (asked !== "claim" && asked !== "non_renewal") return
+    const milestone = url.searchParams.get("milestone")
+    url.searchParams.delete("letter")
+    url.searchParams.delete("milestone")
+    window.history.replaceState(null, "", url.pathname + (url.search ? url.search : "") + url.hash)
+    if (asked !== "claim" || !milestone) return setLetterSeed({ kind: asked })
+    fetch(`/api/v1/contracts/${encodeURIComponent(contract.id)}/milestones`)
+      .then((res) => res.json())
+      .then((json) => {
+        const row = Array.isArray(json?.data) ? json.data.find((r: { id: string }) => r.id === milestone) : null
+        setLetterSeed({ kind: "claim", deadline: row?.dueAt ? { label: row.label, dueAt: row.dueAt } : null })
+      })
+      .catch(() => setLetterSeed({ kind: "claim" }))
+  }, [contract?.id])
 
   useEffect(() => {
     if (params.id && orgId) fetchVersions()
@@ -1318,7 +1344,12 @@ export default function ContractDetailPage() {
     canWrite: canWriteContracts,
     canInvoice: isFinanceUser,
     autoRenewDecide: autoRenewal.state === "on" && autoRenewal.decide,
+    deadline: deadlines?.urgent ?? null,
   })
+  const letterInForce = contract.status === "active" || contract.status === "renewing"
+  /** A claim about a deadline the other side missed — from the card's step or the deadline's own row. */
+  const remindAbout = (deadline: { label: string; dueAt: string | null }) =>
+    setLetterSeed({ kind: "claim", deadline: deadline.dueAt ? { label: deadline.label, dueAt: deadline.dueAt } : null })
   const signSummaryText =
     signingSummary.kind === "open"
       ? ts("sumSignOpen", { signed: signingSummary.signed, total: signingSummary.total })
@@ -1383,6 +1414,9 @@ export default function ContractDetailPage() {
   const handleNextAction = async (action: Exclude<NextAction, "paper" | "reopen" | "return">) => {
     if (action === "stop_auto_renewal") return setAutoRenewDialog("stop")
     if (action === "keep_auto_renewal") return void sendAutoRenewal("keep")
+    if (action === "letter_non_renewal") return setLetterSeed({ kind: "non_renewal" })
+    if (action === "remind_client") return deadlines?.urgent ? remindAbout(deadlines.urgent) : setLetterSeed({ kind: "claim" })
+    if (action === "show_deadlines") return openSimpleSection("simple-deadlines")
     if (action === "show_signing") return openSimpleSection("simple-sign")
     if (action === "show_documents") return openSimpleSection("simple-docs")
     if (action === "create_invoice") return void handleCreateInvoice()
@@ -1542,6 +1576,13 @@ export default function ContractDetailPage() {
             <FileText className="h-4 w-4 mr-1.5" /> {t("viewDocument")}
           </Button>
 
+          {/* «Письмо клиенту»: refusal to renew, termination, claim — only about a contract in force. */}
+          {canWriteContracts && letterInForce && (
+            <Button variant="outline" onClick={() => setLetterSeed({ kind: contract.endDate ? "non_renewal" : "claim" })} data-testid="contract-letter-open">
+              <Mail className="h-4 w-4 mr-1.5" /> {t("letterToClient")}
+            </Button>
+          )}
+
           {/* ••• overflow: Edit, Amend, Invoice, Delete */}
           <Popover>
             <PopoverTrigger asChild>
@@ -1668,6 +1709,13 @@ export default function ContractDetailPage() {
         onOpenChange={(next) => { setRenewOpen(next); if (!next) setRenewDismissed(true) }}
         contract={contract as RenewalContract}
       />
+      <ContractLetterDialog
+        open={letterSeed !== null}
+        onOpenChange={(next) => { if (!next) setLetterSeed(null) }}
+        contractId={contract.id}
+        seed={letterSeed}
+        onSent={() => { setLettersSent((n) => n + 1); void fetchContract() }}
+      />
       <ContractTerminateDialog
         open={terminateOpen}
         onOpenChange={setTerminateOpen}
@@ -1723,13 +1771,18 @@ export default function ContractDetailPage() {
           <div className="order-1 sm:order-3">
             <ContractNextStep
               step={nextStep}
-              values={{
-                name: signingSummary.waitingFor,
-                // a contract that renews by itself: the last day to object, days to it, and the end it will get
-                date: autoRenewal.state === "on" && autoRenewal.decide ? cardDay(autoRenewal.deadline) : pendingSince,
-                days: autoRenewal.state === "on" ? autoRenewal.daysToDeadline : null,
-                until: autoRenewal.state === "on" ? cardDay(autoRenewal.nextEnd) : null,
-              }}
+              values={
+                // a deadline the step names: what, its day, and days late or left
+                nextStep && deadlines?.urgent && ["nextTheirOverdue", "nextOurOverdue", "nextDeadlineSoon"].includes(nextStep.text)
+                  ? { name: deadlines.urgent.label, date: deadlines.urgent.due, days: Math.abs(deadlines.urgent.days) }
+                  : {
+                    name: signingSummary.waitingFor,
+                    // a contract that renews by itself: the last day to object, days to it, and the end it will get
+                    date: autoRenewal.state === "on" && autoRenewal.decide ? cardDay(autoRenewal.deadline) : pendingSince,
+                    days: autoRenewal.state === "on" ? autoRenewal.daysToDeadline : null,
+                    until: autoRenewal.state === "on" ? cardDay(autoRenewal.nextEnd) : null,
+                  }
+              }
               busy={nextBusy ?? (autoRenewBusy ? "keep_auto_renewal" : null)}
               onAction={(action) => { void handleNextAction(action) }}
               onReturn={(reason) => { void handleReturnWithRemark(reason) }}
@@ -1818,14 +1871,14 @@ export default function ContractDetailPage() {
         defaultOpen={simpleStage === "active" && (deadlines?.overdue ?? 0) > 0}
       >
         {simple ? (
-          <ContractDeadlines contractId={contract.id} canWrite={canWriteContracts} canDelete={canDeleteContracts} currentUserId={session?.user?.id ?? null} onSummary={setDeadlines} />
+          <ContractDeadlines contractId={contract.id} canWrite={canWriteContracts} canDelete={canDeleteContracts} currentUserId={session?.user?.id ?? null} onSummary={setDeadlines} onRemind={letterInForce ? remindAbout : undefined} />
         ) : (
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{td("sectionTitle")}</CardTitle>
             </CardHeader>
             <CardContent>
-              <ContractDeadlines contractId={contract.id} canWrite={canWriteContracts} canDelete={canDeleteContracts} currentUserId={session?.user?.id ?? null} onSummary={setDeadlines} />
+              <ContractDeadlines contractId={contract.id} canWrite={canWriteContracts} canDelete={canDeleteContracts} currentUserId={session?.user?.id ?? null} onSummary={setDeadlines} onRemind={letterInForce ? remindAbout : undefined} />
             </CardContent>
           </Card>
         )}
@@ -1884,11 +1937,11 @@ export default function ContractDetailPage() {
         summary={latestEvent === undefined ? null : latestEvent ?? th("sumNone")}
       >
         {simple ? (
-          <ContractHistory contractId={contract.id} onLatest={setLatestEvent} />
+          <ContractHistory key={`history-${lettersSent}`} contractId={contract.id} onLatest={setLatestEvent} />
         ) : (
           <Card>
             <CardHeader><CardTitle className="text-base">{th("sectionTitle")}</CardTitle></CardHeader>
-            <CardContent><ContractHistory contractId={contract.id} onLatest={setLatestEvent} /></CardContent>
+            <CardContent><ContractHistory key={`history-${lettersSent}`} contractId={contract.id} onLatest={setLatestEvent} /></CardContent>
           </Card>
         )}
       </ContractSimpleSection>
@@ -2408,11 +2461,11 @@ export default function ContractDetailPage() {
         summary={fileCount === null ? null : fileCount > 0 ? tf("sumCount", { count: fileCount }) : tf("sumNone")}
       >
         {simple ? (
-          <ContractFiles contractId={contract.id} canWrite={canWriteContracts} canDelete={canDeleteContracts} onCount={setFileCount} />
+          <ContractFiles key={`files-${lettersSent}`} contractId={contract.id} canWrite={canWriteContracts} canDelete={canDeleteContracts} onCount={setFileCount} />
         ) : (
           <Card>
             <CardHeader><CardTitle className="text-base">{tf("sectionTitle")}</CardTitle></CardHeader>
-            <CardContent><ContractFiles contractId={contract.id} canWrite={canWriteContracts} canDelete={canDeleteContracts} onCount={setFileCount} /></CardContent>
+            <CardContent><ContractFiles key={`files-${lettersSent}`} contractId={contract.id} canWrite={canWriteContracts} canDelete={canDeleteContracts} onCount={setFileCount} /></CardContent>
           </Card>
         )}
       </ContractSimpleSection>

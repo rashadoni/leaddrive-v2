@@ -10,6 +10,7 @@ const db = vi.hoisted(() => ({
   esignEnvelope: { findMany: vi.fn() },
   contractDocument: { findMany: vi.fn() },
   contractFile: { findMany: vi.fn() },
+  contractLetter: { findMany: vi.fn() },
   auditLog: { findMany: vi.fn() },
   invoice: { findMany: vi.fn() },
   user: { findMany: vi.fn() },
@@ -23,7 +24,7 @@ const d = (text: string) => new Date(`${text}T09:00:00.000Z`)
 beforeEach(() => {
   for (const model of Object.values(db)) for (const fn of Object.values(model)) (fn as ReturnType<typeof vi.fn>).mockReset()
   db.contract.findFirst.mockResolvedValue({
-    createdAt: d("2026-09-20"), createdBy: "u-leyla", status: "active", signedAt: d("2026-10-03"), signedBy: null,
+    contractNumber: "XS/2026-0042", createdAt: d("2026-09-20"), createdBy: "u-leyla", status: "active", signedAt: d("2026-10-03"), signedBy: null,
     closedAt: null, closedBy: null, autoRenewedAt: null, endDate: d("2029-10-03"),
   })
   db.contractApprovalStage.findMany.mockResolvedValue([{ label: "Direktor", status: "approved", decidedAt: d("2026-09-25"), decidedBy: "u-admin" }])
@@ -35,7 +36,14 @@ beforeEach(() => {
     { id: "doc-1", kind: "price_protocol", number: 1, createdAt: d("2026-09-30"), signedAt: d("2026-10-03") },
     { id: "doc-2", kind: "acceptance_act", number: 3, createdAt: d("2026-11-01"), signedAt: d("2026-11-04") },
   ])
-  db.contractFile.findMany.mockResolvedValue([{ originalName: "Məktub.pdf", purpose: "letter", createdAt: d("2026-10-08"), uploadedBy: "u-leyla" }])
+  db.contractFile.findMany.mockResolvedValue([
+    { id: "f-in", originalName: "Məktub.pdf", purpose: "letter", createdAt: d("2026-10-08"), uploadedBy: "u-leyla" },
+    // the PDF of a letter the CRM sent: the letter's own line says it, not «file added»
+    { id: "f-out", originalName: "XS-2026-0042-B1.pdf", purpose: "letter", createdAt: d("2026-12-02"), uploadedBy: "u-admin" },
+  ])
+  db.contractLetter.findMany.mockResolvedValue([
+    { kind: "non_renewal", number: 1, via: "email", sentTo: "office@kaspi.example", emailStatus: "failed", sentAt: d("2026-12-02"), sentBy: "u-admin", fileId: "f-out" },
+  ])
   db.contract.findMany.mockResolvedValue([])
   db.auditLog.findMany.mockResolvedValue([
     { newValue: { deadline: "Ay üzrə akt", step: "done", repeat: "monthly", next: "2027-01-05T00:00:00.000Z" }, userId: "u-leyla", createdAt: d("2026-12-03") },
@@ -52,6 +60,7 @@ describe("the history of a contract", () => {
     const events = await contractTimeline("org-1", "c-1", { invoices: true })
     expect(events.map((e) => `${e.at.slice(0, 10)} ${e.kind}`)).toEqual([
       "2026-12-03 deadline_done",
+      "2026-12-02 letter_sent",
       "2026-11-04 document_signed", // the act, signed with no envelope
       "2026-11-01 document_created",
       "2026-10-08 invoice_paid",
@@ -72,6 +81,9 @@ describe("the history of a contract", () => {
     expect(events.filter((e) => e.kind === "signed_all").map((e) => ("document" in e ? e.document : null))).toEqual(expect.arrayContaining([null, { kind: "price_protocol", number: 1 }]))
     expect(events.filter((e) => e.kind === "document_signed")).toHaveLength(1)
     expect(events.find((e) => e.kind === "file_added")).toMatchObject({ name: "Məktub.pdf", purpose: "letter", who: "Leyla" })
+    expect(events.find((e) => e.kind === "letter_sent")).toEqual({
+      kind: "letter_sent", at: "2026-12-02T09:00:00.000Z", letter: "non_renewal", number: "XS/2026-0042-B1", via: "email", to: "office@kaspi.example", emailFailed: true, who: "Admin",
+    })
   })
 
   it("invoices and payments only for someone who reads invoices — not even read otherwise", async () => {
@@ -85,7 +97,7 @@ describe("the history of a contract", () => {
     expect(await contractTimeline("org-1", "c-x", { invoices: true })).toEqual([])
     db.contract.findFirst.mockResolvedValue({ createdAt: d("2026-09-20"), createdBy: null, status: "draft", signedAt: null, signedBy: null, closedAt: null, closedBy: null, autoRenewedAt: null, endDate: null })
     await contractTimeline("org-1", "c-1", { invoices: true })
-    for (const fn of [db.contractApprovalStage.findMany, db.esignEnvelope.findMany, db.contractDocument.findMany, db.contractFile.findMany, db.auditLog.findMany, db.invoice.findMany]) {
+    for (const fn of [db.contractApprovalStage.findMany, db.esignEnvelope.findMany, db.contractDocument.findMany, db.contractFile.findMany, db.contractLetter.findMany, db.auditLog.findMany, db.invoice.findMany]) {
       expect((fn.mock.calls.at(-1)![0] as { where: { organizationId: string } }).where.organizationId).toBe("org-1")
     }
   })
