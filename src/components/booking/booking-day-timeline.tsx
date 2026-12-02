@@ -180,6 +180,27 @@ export function spansClashing<T extends TimelineSpan>(span: TimelineSpan | null,
   return items.filter((item) => item.start < span.end && span.start < item.end)
 }
 
+/** One line of a free window's label with the window's own top padding around it. */
+const WINDOW_LABEL_PX = 32
+
+/**
+ * Where in a free window its label can be read: minutes from the window's
+ * start to the first stretch no block is drawn over, or null when every
+ * stretch is too short for a line.
+ *
+ * A window is drawn the full width under the meetings, and its label stood on
+ * its first line whatever was drawn there. With «anyone free» one person's
+ * free hour is another's booked one: on 2026-12-02 the haircut's window
+ * 10:00–11:40 put «1 saat 40 dəq» across Aysel Quliyeva's name at 10:00.
+ */
+export function windowLabelAt(window: TimelineSpan, blocks: TimelineSpan[]): number | null {
+  const open = subtractSpans(window, blocks)
+  const whole = open.length === 1 && open[0].start === window.start && open[0].end === window.end
+  if (whole) return 0
+  const room = open.find((part) => ((part.end - part.start) / 60) * PIXELS_PER_HOUR >= WINDOW_LABEL_PX)
+  return room ? room.start - window.start : null
+}
+
 /**
  * The meetings a time being booked really runs into: those of the person who
  * would take it. Booked with someone named, that person's own. Booked with
@@ -420,9 +441,16 @@ export function BookingDayTimeline({ meetings, windows, busy, nowMinutes, select
         // is drawn over it and carries the times; two labels in one place read
         // as one garbled line.
         const covered = pendingStart !== null && pendingStart >= window.start && pendingStart < window.end
+        // The line goes where nothing is drawn over the window; with no such
+        // room it stays for screen readers only, so the button keeps its name.
+        const labelAt = windowLabelAt(window, [...meetings, ...busy])
         // A native button centres its content; a tall window would then put
         // its one line in the middle, behind whatever block sits there.
-        const inside = <span className="flex w-full min-w-0 items-center justify-between gap-x-3">
+        const inside = <span
+          data-testid="timeline-window-label"
+          className={labelAt === null ? "sr-only" : "flex w-full min-w-0 items-center justify-between gap-x-3"}
+          style={labelAt ? { marginTop: (labelAt / 60) * PIXELS_PER_HOUR } : undefined}
+        >
           {covered ? null : <span className="min-w-0 truncate text-xs font-semibold text-primary">
             {t("freeWindow")}
             <span className="ml-2 font-medium tabular-nums text-muted-foreground">{time(window.start)}–{time(window.end)}</span>
