@@ -44,6 +44,8 @@ export interface PublicBookingPage {
   hosts?: { id: string; name: string; price: string | null; durationMinutes: number }[]
   /** The master already chosen; null = whoever is free. */
   chosenHostId?: string | null
+  /** The organisation's own word for who takes the client — «Həkim» for a clinic. Null = the default. */
+  hostWord?: string | null
   /** The lowest price, when the masters differ and none is chosen yet. */
   priceFrom?: string | null
   /** More than one: a class, and each free time says how many seats are left. */
@@ -210,7 +212,8 @@ export function BookingScheduler({
           its own fields; repeating them here was the same four lines twice. */}
       {staff ? null : <BookingSummary page={page} />}
       <section className="min-w-0 space-y-5" aria-label={t("chooseTime")}>
-        {/* Asked only where the answer changes the price or the length. */}
+        {/* Asked where the organisation lets the client choose, and always where
+            the answer changes the price or the length (book.ts, `offersHostChoice`). */}
         {!staff && onHostChange && page.hosts && page.hosts.length > 0 && !startsAt ? (
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.07em] text-muted-foreground">{t("pickHost")}</p>
@@ -228,7 +231,7 @@ export function BookingScheduler({
                       ? "border-primary bg-primary font-bold text-primary-foreground shadow-[0_8px_18px_-12px_hsl(var(--primary))]"
                       : "bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"}`}
                   >
-                    {host === null ? t("anyHost") : (
+                    {host === null ? (page.hostWord ? t("anyHostNamed", { host: page.hostWord.toLocaleLowerCase(locale) }) : t("anyHost")) : (
                       <span className="inline-flex items-center gap-1.5">
                         {host.name}
                         {host.price ? <span className={`text-xs ${active ? "text-primary-foreground/80" : "text-muted-foreground"}`}>· {servicePriceLabel({ price: host.price, priceCurrency: page.priceCurrency ?? null }, locale)}</span> : null}

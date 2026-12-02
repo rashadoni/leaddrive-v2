@@ -597,7 +597,10 @@ async function serviceChoices(organizationId: string, service: ServiceContext, h
   // (src/lib/booking/book.ts, `bookableChairs`). A coworking's client
   // chooses between rooms and never meets the master who owns them.
   const chairs = new Set(service.resourceIds.length ? service.resourceIds : service.hostIds)
-  const masters = vocabulary.noHost ? [] : hosts.filter((host) => chairs.has(host.id)).slice(0, 19)
+  // An organisation that lets the client choose only a time (vocabulary.ts,
+  // `clientPicksHost`) has no second dropdown either: «anyone free» is the
+  // only answer the form could take.
+  const masters = vocabulary.noHost || !vocabulary.clientPicksHost ? [] : hosts.filter((host) => chairs.has(host.id)).slice(0, 19)
   return {
     has_services: services.length > 1,
     services: services.length > 1 ? services.map((item) => ({ id: item.id, title: item.title.slice(0, 30) })) : [{ id: service.id, title: service.title.slice(0, 30) }],

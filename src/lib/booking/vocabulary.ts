@@ -33,9 +33,19 @@ export interface BookingVocabulary {
    * row disappears: on the screens, in the WhatsApp message and in the form.
    */
   noHost: boolean
+  /**
+   * Whether the client chooses who takes them, right after the service: the
+   * salon's «own» master, the clinic's «own» doctor (owner, 2026-12-02: «для
+   * салона красоты или для клиник… выбрать после услуги мастера или врача»).
+   * On by default — the WhatsApp form has always offered the choice, with
+   * «anyone free» picked; off, the client chooses only a time and the
+   * server gives it to whoever is free. A master who charges differently is
+   * still offered either way: the price depends on the answer.
+   */
+  clientPicksHost: boolean
 }
 
-export const OPEN_VOCABULARY: BookingVocabulary = { item: null, host: null, noHost: false }
+export const OPEN_VOCABULARY: BookingVocabulary = { item: null, host: null, noHost: false, clientPicksHost: true }
 
 /** A word as the setting may hold it: trimmed, bounded, never empty. */
 function word(value: unknown): string | null {
@@ -56,7 +66,20 @@ export function readBookingVocabulary(settings: unknown): BookingVocabulary {
     // for whoever reads the setting next.
     host: noHost ? null : word(value.host),
     noHost,
+    // Only an explicit «no» turns it off: every organisation that never saw
+    // the question keeps what the WhatsApp form always did.
+    clientPicksHost: value.clientPicksHost !== false,
   }
+}
+
+/**
+ * Whether the public page asks who takes the client. A price that depends on
+ * the answer always asks; otherwise the organisation decides, and «nobody on
+ * the other side» or a single chair has nothing to ask about.
+ */
+export function offersHostChoice(vocabulary: Pick<BookingVocabulary, "noHost" | "clientPicksHost">, chairs: number, variants: boolean): boolean {
+  if (variants) return true
+  return vocabulary.clientPicksHost && !vocabulary.noHost && chairs > 1
 }
 
 /**
@@ -120,7 +143,7 @@ export const BOOKING_VOCABULARY_PRESETS: {
 ]
 
 /** The preset an organisation's own words match, if any — for the screen. */
-export function matchingPreset(vocabulary: BookingVocabulary, locale: "az" | "ru" | "en"): string | null {
+export function matchingPreset(vocabulary: Pick<BookingVocabulary, "item" | "host" | "noHost">, locale: "az" | "ru" | "en"): string | null {
   return BOOKING_VOCABULARY_PRESETS.find((preset) => {
     const words = preset.words[locale]
     return words.item === vocabulary.item && (words.host ?? null) === vocabulary.host && Boolean(preset.noHost) === vocabulary.noHost
