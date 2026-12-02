@@ -21,6 +21,10 @@
  * learned character says a comment is answered briefly and continued in Direct. So the answer to a
  * comment now knows where it goes (`commentMode`, the composer's switch): privately — the full first
  * Direct message, from the knowledge; publicly — the short line under the post.
+ *
+ * Inbox training drafts comments the same way (lib/inbox/learning/run): the comment under its post,
+ * the rule for where the person answered it. So the venue rules say nothing of «___» — that is the
+ * reviewed-by-person rule's, which a training draft (measured as a live reply) does not get.
  */
 import { prisma } from "@/lib/prisma"
 import { generateChannelAiReply } from "@/lib/social/ai-autoreply"
@@ -45,7 +49,7 @@ export type CommentReplyMode = "direct" | "public"
  */
 export const COMMENT_DIRECT_RULE = `\n\nКУДА УЙДЁТ ЭТОТ ОТВЕТ (главнее правил выше о комментариях): клиент оставил комментарий под постом, а сотрудник отвечает ему ЛИЧНО — сообщением в Direct, которое увидит только этот человек. Под постом этот текст НЕ появится. Это и есть «продолжение в директе»: напиши полноценное первое личное сообщение по теме поста.
 - Короткий знак в комментарии («+», кодовое слово из поста, смайл) значит «мне интересно то, о чём пост, расскажите». Не переспрашивай, чем он интересуется.
-- Сначала База знаний: возьми за основу то, что компания уже отвечает в директе про продукт или услугу из поста (выученные ответы сотрудников, знания страницы) — что это и что оно даёт клиенту, затем уточняющие вопросы, если у компании так принято. Только если в Базе знаний по теме поста ничего нет, напиши короткое приветствие с вопросом, что именно интересует; фактов не выдумывай — на месте неизвестного «___».
+- Сначала База знаний: возьми за основу то, что компания уже отвечает в директе про продукт или услугу из поста (выученные ответы сотрудников, знания страницы) — что это и что оно даёт клиенту, затем уточняющие вопросы, если у компании так принято. Только если в Базе знаний по теме поста ничего нет, напиши короткое приветствие с вопросом, что именно интересует; фактов не выдумывай.
 - НЕ пиши «напишите нам в директ», «ətraflı məlumatı direktə göndərdik», не проси написать кодовое слово и не повторяй призыв из поста (написать в директ, позвонить) — человек уже в директе.
 - Не пересказывай пост дословно: он его видел.`
 

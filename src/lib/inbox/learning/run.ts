@@ -7,6 +7,8 @@
  *     given, gets one sample. Every second question (owner 2026-11-15, «через один») the AI answers it
  *     silently — the live reply code with a `shadow` history (lib/social/ai-autoreply) — and the cheap
  *     model compares that draft with what the person said. Nothing is ever sent to the customer.
+ *     An Instagram comment is drafted as «Предложить ответ» drafts it — under its post, for the place
+ *     the person answered it (privately or under the post) — and compared with that part of the answer.
  *  2. A conversation quiet for a while is read for knowledge — after its answers were compared, so a
  *     draft is never helped by the answer it is judged against.
  *  3. Every few answers the channel's character is re-read from its people's latest answers.
@@ -21,9 +23,11 @@ import { checkAiBudget } from "@/lib/ai/budget"
 import { generateChannelAiReply } from "@/lib/social/ai-autoreply"
 import { LEARNING_REPLY_MODE } from "@/lib/inbox/reply-mode"
 import {
-  LEARNING_BACKFILL_DAYS, TRAIT_TYPES, answerText, answerTurn, isPersonAnswer, shouldDraft,
+  LEARNING_BACKFILL_DAYS, TRAIT_TYPES, answerText, answerTurn, commentAnswer, isPersonAnswer, shouldDraft,
   type SampleVerdict, type ThreadMessage,
 } from "@/lib/inbox/learning/model"
+import { commentVenueRule, messageForModel } from "@/lib/inbox/ai-suggest-reply"
+import { storedInstagramComment } from "@/lib/social/instagram-comments"
 import { compareAnswers, extractCharacter, extractKnowledge, measuredCharacter } from "@/lib/inbox/learning/judge"
 import { planMerge } from "@/lib/inbox/learning/merge"
 import { readLearningStart } from "@/lib/inbox/learning/settings"
@@ -118,6 +122,12 @@ function threadOf(rows: Array<ThreadMessage>): ThreadMessage[] {
   return [...rows].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
 }
 
+/**
+ * A message as the models read it — the draft, the comparison and the knowledge reader alike. A
+ * comment says it is a comment, under which post, as in «Предложить ответ»: a bare «+» is no question.
+ */
+const forModel = (m: ThreadMessage) => messageForModel(m.body ?? "", m.metadata)
+
 async function learnChannel(channel: Channel, now: Date, summary: LearningRunSummary, draftsToday: Map<string, number>) {
   const organizationId = channel.organizationId
   const started = readLearningStart(channel.settings) ?? now
@@ -162,7 +172,7 @@ async function learnChannel(channel: Channel, now: Date, summary: LearningRunSum
       take: THREAD_MESSAGES,
       select: { id: true, direction: true, body: true, metadata: true, createdAt: true },
     }))
-    const turn = answerTurn(thread, answer.id)
+    const turn = answerTurn(thread, answer.id, forModel)
     const base = { organizationId, channelConfigId: channel.id, conversationId, answerMessageId: answer.id, createdAt: answer.createdAt }
     if (!turn) {
       await saveSample({ ...base, verdict: "no_question" })
@@ -189,6 +199,11 @@ async function learnChannel(channel: Channel, now: Date, summary: LearningRunSum
       select: { id: true, platform: true, externalId: true, contactName: true, contactId: true },
     })
     if (!conversation) continue
+    // The customer's newest message decides what was answered, as in the composer. A comment's draft
+    // is written for where the person's answer went — privately or under the post — and compared
+    // with that part of the answer (owner 2026-12-01).
+    const asked = thread.find((m) => m.id === turn.questionMessageId)
+    const answered = asked && storedInstagramComment(asked.metadata) ? commentAnswer(thread, answer.id) : null
     const ai = await generateChannelAiReply({
       orgId: organizationId,
       channel: conversation.platform,
@@ -198,7 +213,11 @@ async function learnChannel(channel: Channel, now: Date, summary: LearningRunSum
       contactId: conversation.contactId,
       conversationId,
       channelConfigId: channel.id,
-      shadow: { history: turn.history, asOf: answer.createdAt },
+      shadow: {
+        history: turn.history,
+        asOf: answer.createdAt,
+        ...(answered ? { venueRule: commentVenueRule(answered.venue) } : {}),
+      },
     })
     draftsThisRun++
     draftsToday.set(organizationId, (draftsToday.get(organizationId) ?? 0) + 1)
@@ -212,7 +231,11 @@ async function learnChannel(channel: Channel, now: Date, summary: LearningRunSum
       continue
     }
     const comparison = await compareAnswers({
-      organizationId, question: turn.question, personAnswer: answerText(thread, answer.id), aiAnswer: ai.reply, aiHandedOff: ai.escalate,
+      organizationId,
+      question: turn.question,
+      personAnswer: answered ? answered.text : answerText(thread, answer.id),
+      aiAnswer: ai.reply,
+      aiHandedOff: ai.escalate,
     })
     let reason = comparison?.reason ?? null
     if (comparison && ai.guardForcedHandoff && comparison.verdict !== "same" && comparison.verdict !== "almost") {
@@ -263,7 +286,7 @@ async function learnChannel(channel: Channel, now: Date, summary: LearningRunSum
     }))
     const lines = thread
       .filter((m) => (m.body ?? "").trim())
-      .map((m) => ({ id: m.id, who: m.direction === "inbound" ? "customer" as const : isPersonAnswer(m) ? "person" as const : "other" as const, text: m.body ?? "" }))
+      .map((m) => ({ id: m.id, who: m.direction === "inbound" ? "customer" as const : isPersonAnswer(m) ? "person" as const : "other" as const, text: forModel(m) }))
     const existing = await prisma.inboxLearnedItem.findMany({
       where: { organizationId, channelConfigId: channel.id, kind: "knowledge" },
       orderBy: { lastSeenAt: "desc" },

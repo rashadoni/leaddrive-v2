@@ -81,10 +81,18 @@ export type AnswerTurn = {
 const HISTORY_TURNS = 20
 
 /**
+ * How a stored message reads to a model. Its text by default; the run frames an Instagram comment as a
+ * comment under its post (lib/inbox/ai-suggest-reply messageForModel) — this module stays free of the
+ * server code that knows the stored comment.
+ */
+export type RenderMessage = (message: ThreadMessage) => string
+const plainText: RenderMessage = (m) => (m.body ?? "").trim()
+
+/**
  * The question a person's answer replied to: the customer's messages after the last reply (anyone's)
  * and before the answer. Null when the person wrote first — nothing to compare there.
  */
-export function answerTurn(thread: readonly ThreadMessage[], answerId: string): AnswerTurn | null {
+export function answerTurn(thread: readonly ThreadMessage[], answerId: string, render: RenderMessage = plainText): AnswerTurn | null {
   const ordered = [...thread].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
   const at = ordered.findIndex((m) => m.id === answerId)
   if (at <= 0) return null
@@ -93,12 +101,12 @@ export function answerTurn(thread: readonly ThreadMessage[], answerId: string): 
   while (start > 0 && before[start - 1].direction === "inbound") start--
   const asked = before.slice(start).filter((m) => (m.body ?? "").trim())
   if (asked.length === 0) return null
-  const question = asked.map((m) => (m.body ?? "").trim()).join("\n\n")
+  const question = asked.map(render).join("\n\n")
 
   const turns: Array<{ role: "user" | "assistant"; content: string }> = []
   for (const m of before.slice(0, start)) {
-    const content = (m.body ?? "").trim()
-    if (!content) continue
+    if (!(m.body ?? "").trim()) continue
+    const content = render(m)
     const role = m.direction === "inbound" ? "user" : "assistant"
     const last = turns.at(-1)
     if (last?.role === role) last.content = `${last.content}\n\n${content}`
@@ -114,17 +122,43 @@ export function answerTurn(thread: readonly ThreadMessage[], answerId: string): 
  * customer wrote again — people often answer in two or three messages.
  */
 export function answerText(thread: readonly ThreadMessage[], answerId: string): string {
+  return answerMessages(thread, answerId).map(plainText).join("\n")
+}
+
+function answerMessages(thread: readonly ThreadMessage[], answerId: string): ThreadMessage[] {
   const ordered = [...thread].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
   const at = ordered.findIndex((m) => m.id === answerId)
-  if (at < 0) return ""
-  const parts: string[] = []
+  if (at < 0) return []
+  const parts: ThreadMessage[] = []
   for (const m of ordered.slice(at)) {
     if (m.direction !== "outbound") break
     if (m.id !== answerId && !isPersonAnswer(m)) break
-    const text = (m.body ?? "").trim()
-    if (text) parts.push(text)
+    if (plainText(m)) parts.push(m)
   }
-  return parts.join("\n")
+  return parts
+}
+
+/** Where an answer to an Instagram comment went: published under the post, or privately to the person. */
+export type CommentVenue = "direct" | "public"
+
+/** A reply sent under the post carries `igCommentReply.mode: "public"`; a private reply or a Direct message does not. */
+function replyVenue(message: ThreadMessage): CommentVenue {
+  const meta = (message.metadata && typeof message.metadata === "object" ? message.metadata : {}) as Record<string, unknown>
+  const reply = (meta.igCommentReply && typeof meta.igCommentReply === "object" ? meta.igCommentReply : {}) as Record<string, unknown>
+  return reply.mode === "public" ? "public" : "direct"
+}
+
+/**
+ * A person's answer to a comment, as an AI draft written for the same place is compared with it
+ * (owner 2026-12-01: a draft for a «+» under a post was a bare «+», with no post and no place).
+ * Answered only under the post — the public line is the answer. Answered privately — a reply to the
+ * comment or a Direct message, with or without a public «we wrote to you» — the private part is: it
+ * holds what the person told the customer, and the AI's Direct draft is the full first message.
+ */
+export function commentAnswer(thread: readonly ThreadMessage[], answerId: string): { venue: CommentVenue; text: string } {
+  const parts = answerMessages(thread, answerId)
+  const venue: CommentVenue = parts.some((m) => replyVenue(m) === "direct") ? "direct" : "public"
+  return { venue, text: parts.filter((m) => replyVenue(m) === venue).map(plainText).join("\n") }
 }
 
 /**

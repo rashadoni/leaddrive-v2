@@ -6,13 +6,14 @@
  */
 import { describe, expect, it } from "vitest"
 import {
-  READINESS_MIN_QUESTIONS, READINESS_WINDOW, answerText, answerTurn, computeReadiness, effectiveVerdict,
+  READINESS_MIN_QUESTIONS, READINESS_WINDOW, answerText, answerTurn, commentAnswer, computeReadiness, effectiveVerdict,
   isPersonAnswer, shouldDraft, type ReadinessSample, type ThreadMessage,
 } from "@/lib/inbox/learning/model"
 import { needsConfirmation, namesMoney, planMerge, type ExistingItem } from "@/lib/inbox/learning/merge"
 import { composeLearnedCharacter, composeLearnedKnowledge, type LearnedRow } from "@/lib/inbox/learning/compose"
 import { measuredCharacter, parseCharacter, parseComparison, parseExtraction } from "@/lib/inbox/learning/judge"
 import { aiReplyEnabled } from "@/lib/inbox/reply-mode"
+import { messageForModel } from "@/lib/inbox/ai-suggest-reply"
 import { channelMode } from "@/lib/inbox/learning/service"
 
 const at = (minute: number) => new Date(Date.UTC(2026, 10, 15, 9, minute))
@@ -79,6 +80,46 @@ describe("what counts as a person's answer", () => {
 
   it("has no question when the person wrote first", () => {
     expect(answerTurn([msg("a1", "outbound", "Endirim başladı!", 0, person)], "a1")).toBeNull()
+  })
+})
+
+// Owner 2026-12-01: a training draft for a «+» under a post read a bare «+» — no post, no place.
+describe("a comment is drafted under its post, for the place the person answered it", () => {
+  const comment = (caption: string) => ({ igComment: { commentId: `c-${caption.length}`, mediaId: "m1", caption } })
+  const render = (m: ThreadMessage) => messageForModel(m.body ?? "", m.metadata)
+
+  it("reads the comment with its post, in the question and in the history before it", () => {
+    const thread = [
+      msg("c1", "inbound", "+", 0, comment("Gecə 23:47. Direktə «GECƏ» yazın")),
+      msg("a1", "outbound", "Salam! Gecə zəngləri üçün AI köməkçimiz var", 1, { ...person, igCommentReply: { commentId: "c-32", mode: "private" } }),
+      msg("c2", "inbound", "qiymət?", 2, comment("Satış komandası üçün CRM")),
+      msg("a2", "outbound", "Direktə yazdıq", 3, { ...person, igCommentReply: { commentId: "c-25", mode: "public" } }),
+    ]
+    const turn = answerTurn(thread, "a2", render)!
+    expect(turn.question).toBe("[Комментарий клиента под постом Instagram (текст поста: «Satış komandası üçün CRM»)]\nqiymət?")
+    expect(turn.history[0].content).toBe("[Комментарий клиента под постом Instagram (текст поста: «Gecə 23:47. Direktə «GECƏ» yazın»)]\n+")
+    // without a renderer the question is the text alone, as before
+    expect(answerTurn(thread, "a2")!.question).toBe("qiymət?")
+  })
+
+  it("answered only under the post: the public line, for under the post", () => {
+    const thread = [
+      msg("c1", "inbound", "qiymət?", 0, comment("CRM")),
+      msg("a1", "outbound", "Direktə yazdıq 🙌", 1, { ...person, igCommentReply: { commentId: "c-3", mode: "public" } }),
+    ]
+    expect(commentAnswer(thread, "a1")).toEqual({ venue: "public", text: "Direktə yazdıq 🙌" })
+  })
+
+  it("answered privately — a reply to the comment or a Direct message — the private part, for Direct", () => {
+    const thread = [
+      msg("c1", "inbound", "+", 0, comment("CRM")),
+      msg("a1", "outbound", "Direktə yazdıq 🙌", 1, { ...person, igCommentReply: { commentId: "c-3", mode: "public" } }),
+      msg("a2", "outbound", "Salam! CRM ayda 120 AZN-dir.", 2, { ...person, igCommentReply: { commentId: "c-3", mode: "private" } }),
+      msg("a3", "outbound", "Neçə menecer işləyir?", 3, { source: "business_app" }),
+    ]
+    expect(commentAnswer(thread, "a1")).toEqual({ venue: "direct", text: "Salam! CRM ayda 120 AZN-dir.\nNeçə menecer işləyir?" })
+    // the whole answer is still what the screen shows beside the draft
+    expect(answerText(thread, "a1")).toBe("Direktə yazdıq 🙌\nSalam! CRM ayda 120 AZN-dir.\nNeçə menecer işləyir?")
   })
 })
 
