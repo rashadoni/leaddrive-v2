@@ -896,7 +896,9 @@ type Evidence={id:string;agentId:string;eventId:string;installationId:string;act
    expect((away as {distanceMeters:number}).distanceMeters).toBeGreaterThan(3000)
    expect((await tenant(ORG,()=>screens.readAttendanceBranchScreens(admin))).branches.find(row=>row.id===created.branch.id)?.screens[0].place).toMatchObject({state:"AWAY",distanceMeters:(away as {distanceMeters:number}).distanceMeters})
    const stored=await tenant(ORG,()=>prisma.$queryRaw<Record<string,unknown>[]>`SELECT * FROM mtm_attendance_branch_screens WHERE id=${rows[0].id}`)
-   expect(JSON.stringify(stored)).not.toContain("40.48")
+   // Read as values, not as text: «40.48» in the text also matches a timestamp «…:40.48…Z» (2026-12-02).
+   const storedValues=(value:unknown):unknown[]=>value instanceof Date?[]:Array.isArray(value)?value.flatMap(storedValues):value&&typeof value==="object"?Object.values(value).flatMap(storedValues):[value]
+   expect(storedValues(stored).filter(value=>value===40.48||(typeof value==="string"&&value.includes("40.48")))).toEqual([])
    // No position, a stale one, or one too coarse to tell: no code either.
    for(const fix of [null,{...atScreenBranch,ageMs:3*60_000},{...atScreenBranch,accuracy:900}])
     expect(await screens.issueAttendanceScreenQr(secret,fix)).toMatchObject({state:"NOT_AT_BRANCH",reason:"NO_FIX",distanceMeters:null})
