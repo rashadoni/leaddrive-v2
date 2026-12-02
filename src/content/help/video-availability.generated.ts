@@ -6,7 +6,10 @@ import type { HelpVideoLocale } from "./video-assets"
 
 export const HELP_VIDEO_AVAILABILITY: Readonly<Record<string, readonly HelpVideoLocale[]>> = {
   "ai-actions": ["az", "en", "ru"],
+  "board-view": ["az", "en", "ru"],
   "boards": ["az", "en", "ru"],
+  "boards-mine": ["az", "en", "ru"],
+  "boards-teams": ["az", "en", "ru"],
   "deal-detail": ["az", "en", "ru"],
   "deals": ["az", "en", "ru"],
   "demo-boards": ["az"],

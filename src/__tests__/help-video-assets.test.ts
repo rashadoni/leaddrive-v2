@@ -39,6 +39,12 @@ describe("help video availability", () => {
       expect(getHelpVideoForPath("/settings/territories", locale)?.slug).toBe("territories")
       expect(getHelpVideoForPath("/settings/web-to-lead", locale)?.slug).toBe("web-to-lead")
       expect(getHelpVideoForPath("/boards", locale)?.slug).toBe("boards")
+      // Boards since 2026-12-03: the list, one board (and its configuration), «Mənim işlərim», the teams.
+      expect(getHelpVideoForPath("/boards/cmubq9n8t002hkprvdiia2a8i", locale)?.slug).toBe("board-view")
+      expect(getHelpVideoForPath("/boards/cmubq9n8t002hkprvdiia2a8i/settings", locale)?.slug).toBe("board-view")
+      expect(getHelpVideoForPath("/boards/mine", locale)?.slug).toBe("boards-mine")
+      expect(getHelpVideoForPath("/boards/teams", locale)?.slug).toBe("boards-teams")
+      expect(getHelpVideoForPath("/boards/team/cmx6msa81002nkpn6mqkeyuev", locale)?.slug).toBe("boards-teams")
       expect(getHelpVideoForPath("/settings/sales-forecast", locale)?.slug).toBe("sales-forecast-settings")
       expect(getHelpVideoForPath("/settings/lead-rules", locale)?.slug).toBe("lead-rules")
     }
@@ -108,10 +114,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261202-meetings-first-steps",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261203-boards",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261202-meetings-first-steps",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261203-boards",
     )
   })
 
