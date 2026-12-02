@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type ComponentProps } from "react"
+import { useEffect, useState, type ComponentProps } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { useBookingWords } from "./booking-words"
 import { useQuery } from "@tanstack/react-query"
@@ -15,6 +15,7 @@ import { dateInputValueInTimezone } from "@/lib/timezone"
 import { groupByCategory, servicePriceLabel } from "@/lib/booking/service"
 import { cn } from "@/lib/utils"
 import type { DaySlots } from "@/lib/booking/availability"
+import type { DayBookingChoice } from "@/lib/booking/day-booking-focus"
 
 const FIELD = "min-h-11 w-full rounded-[10px] border border-input bg-card px-3.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 const FIELD_LABEL = "text-xs font-semibold text-muted-foreground"
@@ -26,6 +27,9 @@ export interface BookingAlternative {
   meta: string
 }
 
+/** What the form has chosen, for the day around it — see `dayBookingFocus`. */
+export type BookingCreateChoice = DayBookingChoice
+
 /** One line of «before you book» — a fact the screen already knows. */
 export interface BookingReadiness {
   key: string
@@ -34,7 +38,7 @@ export interface BookingReadiness {
   waiting?: boolean
 }
 
-export function BookingCreatePanel({ pages, hosts, timezone, onSaved, initial, onStartChange, clash, alternatives, onPickAlternative, checks, initialClient }: {
+export function BookingCreatePanel({ pages, hosts, timezone, onSaved, initial, onStartChange, onChoiceChange, clash, alternatives, onPickAlternative, checks, initialClient }: {
   pages: { id: string; title: string; hostIds: string[]; category?: string | null }[]
   hosts: { id: string; name: string }[]
   timezone: string
@@ -43,6 +47,8 @@ export function BookingCreatePanel({ pages, hosts, timezone, onSaved, initial, o
   initial?: { pageId?: string; hostId?: string; day?: string; startsAt?: string }
   /** Lets the day's rail draw the time being taken while the form is filled. */
   onStartChange?: (startsAt: string | null) => void
+  /** Tells the day which service and person the form is booking, and for how long. */
+  onChoiceChange?: (choice: BookingCreateChoice) => void
   /** The meeting the chosen time lands on, when it lands on one. */
   clash?: { name: string; from: string; to: string; minutes: number } | null
   alternatives?: BookingAlternative[]
@@ -73,6 +79,10 @@ export function BookingCreatePanel({ pages, hosts, timezone, onSaved, initial, o
   const chosen = available.data?.page
   const price = servicePriceLabel(chosen, locale)
   const serviceMeta = chosen ? [t("minutes", { count: chosen.durationMinutes }), price].filter(Boolean).join(" · ") : ""
+  const chosenMinutes = chosen?.durationMinutes ?? null
+  useEffect(() => {
+    if (pageId) onChoiceChange?.({ pageId, hostId, durationMinutes: chosenMinutes })
+  }, [onChoiceChange, pageId, hostId, chosenMinutes])
   async function book(request: BookingRequest): Promise<BookResult> {
     setError("")
     try {

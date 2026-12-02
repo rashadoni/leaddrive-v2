@@ -181,6 +181,24 @@ export function spansClashing<T extends TimelineSpan>(span: TimelineSpan | null,
 }
 
 /**
+ * The meetings a time being booked really runs into: those of the person who
+ * would take it. Booked with someone named, that person's own. Booked with
+ * «anyone free», only when every person who gives the service is taken then —
+ * one free colleague is where the meeting goes. With nobody known, every
+ * meeting counts, as before.
+ *
+ * A 13:10 haircut with «anyone free» was flagged against a colleague's client
+ * while the master who takes haircuts was free at 13:10 (2026-12-02, filming
+ * the help video).
+ */
+export function clashesForHosts<T extends TimelineSpan & { hostId: string | null }>(span: TimelineSpan | null, meetings: T[], hostIds: string[]): T[] {
+  const hits = spansClashing(span, meetings)
+  if (!hostIds.length) return hits
+  if (hostIds.some((hostId) => !hits.some((meeting) => meeting.hostId === hostId))) return []
+  return hits.filter((meeting) => meeting.hostId !== null && hostIds.includes(meeting.hostId))
+}
+
+/**
  * The hours the rail draws: exactly the ones the day uses, rounded out to the
  * hour. It hugs the content rather than filling a fixed 09:00–19:00 working
  * day — a day that ends at 15:30 drew three and a half empty hours under
@@ -336,7 +354,7 @@ export function minuteAtOffset(offsetPx: number, rail: { from: number; to: numbe
   return Math.min(Math.max(Math.round(minutes / 15) * 15, rail.from * 60), rail.to * 60 - 15)
 }
 
-export function BookingDayTimeline({ meetings, windows, busy, nowMinutes, selectedId, pendingStart, pendingEnd, onSelect, onBook, onBookAt, time, statusLabel, duration }: {
+export function BookingDayTimeline({ meetings, windows, busy, nowMinutes, selectedId, pendingStart, pendingEnd, pendingClashes, onSelect, onBook, onBookAt, time, statusLabel, duration }: {
   meetings: TimelineMeeting[]
   windows: TimelineWindow[]
   /** Already stripped of the spans the meetings above cover. */
@@ -346,6 +364,12 @@ export function BookingDayTimeline({ meetings, windows, busy, nowMinutes, select
   selectedId: string | null
   pendingStart: number | null
   pendingEnd: number | null
+  /**
+   * What the time being taken really runs into, when the screen knows who
+   * would take it (see `clashesForHosts`). Without it, every meeting under the
+   * block is a clash.
+   */
+  pendingClashes?: TimelineMeeting[]
   onSelect: (id: string) => void
   onBook: ((startsAt: string) => void) | null
   /**
@@ -361,7 +385,10 @@ export function BookingDayTimeline({ meetings, windows, busy, nowMinutes, select
 }) {
   const t = useTranslations("booking")
   const pending = pendingStart !== null && pendingEnd !== null ? { start: pendingStart, end: pendingEnd } : null
-  const clashes = spansClashing(pending, meetings.filter((meeting) => meeting.status !== "cancelled"))
+  // Under the block and in the way are two questions: a colleague's client at
+  // the same hour is under it, but in the way only of the person who takes it.
+  const underneath = spansClashing(pending, meetings.filter((meeting) => meeting.status !== "cancelled"))
+  const clashes = pendingClashes ?? underneath
   const rail = railRange([...meetings, ...(pending ? [pending] : []), ...windows, ...busy])
   const marks = Array.from({ length: (rail.to - rail.from) * 2 + 1 }, (_, index) => rail.from * 60 + index * 30)
   const placed = packSpans(meetings)
@@ -479,9 +506,10 @@ export function BookingDayTimeline({ meetings, windows, busy, nowMinutes, select
       })}
       {pending ? (() => {
         const height = Math.max(((pending.end - pending.start) / 60) * PIXELS_PER_HOUR - 4, 26)
-        // Offset only when it clashes: there it is drawn over the meeting, and
-        // the left third keeps that meeting's avatar and name in sight.
-        const frame = { top: offsetStyle(pending.start, rail.from), height, minHeight: height, minWidth: 0, left: clashes.length ? CLASH_OFFSET : "0%", right: "0.25rem", zIndex: 4 }
+        // Offset whenever it is drawn over a meeting, clash or not: the left
+        // third keeps that meeting's avatar and name in sight. Red is only for
+        // a real clash.
+        const frame = { top: offsetStyle(pending.start, rail.from), height, minHeight: height, minWidth: 0, left: underneath.length || clashes.length ? CLASH_OFFSET : "0%", right: "0.25rem", zIndex: 4 }
         return <div
           key="pending"
           role="status"
