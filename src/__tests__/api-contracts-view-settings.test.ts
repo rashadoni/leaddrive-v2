@@ -113,6 +113,16 @@ describe("GET /api/v1/contracts/debt", () => {
     expect(where.status.notIn).toEqual(expect.arrayContaining(["cancelled", "refunded", "draft", "paid"]))
   })
 
+  it("?companyId= — one client's debt only, through contracts of this organization", async () => {
+    db.invoice.findMany.mockResolvedValue([{ status: "overdue", balanceDue: 300, currency: "AZN" }])
+    const res = await DEBT(get("/api/v1/contracts/debt?companyId=co-7"))
+    expect((await res.json()).data.debt).toEqual([{ currency: "AZN", debt: 300 }])
+    expect(db.invoice.findMany.mock.calls[0][0].where).toMatchObject({
+      organizationId: ORG,
+      contract: { companyId: "co-7", organizationId: ORG },
+    })
+  })
+
   it("a person who does not see invoices gets no debt at all — and no invoice is read for them", async () => {
     // procurement reads contracts and has no right to invoices
     as("procurement")

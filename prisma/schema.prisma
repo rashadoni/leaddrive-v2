@@ -2692,7 +2692,8 @@ model ContractFile {
   /// contract signed on paper, the evidence behind «Подписан на бумаге»
   /// (POST /api/v1/contracts/[id]/paper-signature); "termination_copy" — the
   /// signed termination agreement (POST /api/v1/contracts/[id]/terminate).
-  /// Neither is deleted from the files list. DB CHECK keeps the three values.
+  /// Neither is deleted from the files list. "letter" — a letter to or from the other side
+  /// (migration 20270110090000_contract_file_letter). DB CHECK keeps the four values.
   purpose        String   @default("attachment")
   createdAt      DateTime @default(now())
 

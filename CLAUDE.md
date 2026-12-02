@@ -1176,6 +1176,24 @@ Fund). Восемь машин, два сторожа и собственные 
 - Стерегут `lib-contract-deadlines.test.ts`, `contract-deadlines-ui.test.ts`, `contract-deadlines-postgres.test.ts`
   (гейт в `static-checks` и в деплое), `api-cron-milestone-reminders.test.ts`.
 
+## Файлы, история и договоры компании — `src/lib/clm/contract-timeline.ts` (2026-12-02)
+
+Владелец по макету «Договор после подписи» («Давай»). Файлы и история были только в быстром просмотре списка.
+
+- **Файл договора говорит, что он такое** (`ContractFile.purpose`): `attachment`, `letter` (письмо — выбирает человек при
+  загрузке, CHECK миграции `20270110090000_contract_file_letter`), `signed_copy` и `termination_copy` — только из своих
+  маршрутов (бумажная подпись, расторжение) и не удаляются. Загрузка пишет `uploadedBy`.
+- **История — из фактов, а не из журнала полей** (`contractTimeline`, `GET /contracts/[id]/timeline`): создан,
+  согласован, отправлен на подпись, кто подписал, документы цепочки, счета и оплаты (только тому, кто видит счета),
+  файлы, отмеченные сроки (журнал `progress` пишет `deadline` и `step`), расторжение, автопродление, продление. Новое
+  событие договора — новый вид здесь и фраза в `contractTimeline` сообщений, а не строка журнала на экран.
+- **Вкладка «Договоры» у компании** (`company-contracts.tsx`, `?tab=contracts`; номер компании в шапке договора ведёт
+  сюда): число действующих, долг клиента (`/contracts/debt?companyId=`), в месяц — по валютам, без сложения. «Новый
+  договор» открывает мастер с этой компанией (`/contracts/new?company=` → `GET /contracts/wizard?company=`; компания
+  сделки главнее).
+- Стерегут `lib-contract-timeline.test.ts`, `contract-files-history-ui.test.ts`, `api-contract-wizard.test.ts`,
+  `contract-wizard-ui.test.ts`, `api-contracts-view-settings.test.ts`.
+
 ## Готовые шаблоны договоров и три вопроса мастера — `src/lib/clm/starter-templates.ts`
 
 Владелец 2026-11-30 («Да, начни» на «готовые шаблоны и три вопроса в мастере»). У новой организации библиотека
