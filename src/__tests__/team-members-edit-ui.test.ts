@@ -6,6 +6,10 @@
  * Azerbaijani copy against a fake API: add a person (named where they are
  * now), change a role, take someone out of THIS team (the account stays), fix
  * a person's name and the team's; whoever is not an admin only reads.
+ *
+ * 2026-12-02: wanting a new employee, Nazrin typed the newcomer's e-mail into a
+ * colleague's name with the pencil, and the colleague's account got renamed.
+ * «Yeni işçi əlavə et» makes the new person right here; an e-mail is no name.
  */
 import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -23,6 +27,9 @@ vi.mock("next-intl", async (importOriginal) => {
   }
 })
 vi.mock("next/navigation", () => ({ useParams: () => ({ teamId: "trad" }) }))
+vi.mock("next-auth/react", () => ({
+  useSession: () => ({ data: { user: { id: "nazrin", organizationId: "org-1", role: "admin", plan: "enterprise", addons: [], hiddenModules: [], modules: { crm: true, boards: true, settings: true } } }, status: "authenticated" }),
+}))
 vi.mock("next/link", () => ({ default: ({ href, children }: { href: string; children: unknown }) => createElement("a", { href }, children as never) }))
 vi.mock("@/components/tasks/task-panel/task-panel", () => ({ TaskPanel: () => null }))
 
@@ -70,13 +77,17 @@ beforeEach(() => {
     if (method !== "GET") calls.push(`${method} ${url} ${JSON.stringify(body)}`)
     const json = (data: unknown, status = 200) => new Response(JSON.stringify({ success: true, data }), { status })
     if (url === "/api/v1/tasks/teams") return json({ teams, canManage })
-    if (url === "/api/v1/users") return json(people)
+    if (url === "/api/v1/users" && method === "GET") return json(people)
     if (url === "/api/v1/tasks/teams/members" && method === "PUT") {
       for (const team of teams) team.members = team.members.filter((m) => !(m.userId === body.userId && (body.teamId !== null || !body.fromTeamId || body.fromTeamId === team.id)))
       if (body.teamId) teams.find((x) => x.id === body.teamId)!.members.push({ userId: body.userId, name: nameOf(body.userId), avatar: null, role: body.role ?? "member" })
       return json({})
     }
     if (url.startsWith("/api/v1/users/") && method === "PUT") return json({})
+    if (url === "/api/v1/users" && method === "POST") {
+      people.push({ id: "new-1", name: body.name, isActive: true })
+      return json({ id: "new-1" }, 201)
+    }
     if (url === "/api/v1/tasks/teams/trad" && method === "PATCH") {
       if (renameAnswer.status === 200) teams[0].name = body.name
       return new Response(JSON.stringify(renameAnswer.body), { status: renameAnswer.status })
@@ -170,11 +181,47 @@ describe("a team's «Üzvlər» tab", () => {
     expect(q("h1").textContent).toBe("Traditional TEAM")
   })
 
+  it("«Yeni işçi əlavə et» makes a new person with a login of their own, straight into this team", async () => {
+    await openMembers()
+    await click(q('[data-testid="team-member-new"]'))
+    expect(q('[data-testid="teams-new-user-team"]')).toBeTruthy()
+    expect((q('[data-testid="teams-new-user-team"]') as HTMLSelectElement).value).toBe("trad")
+    await type(q('[data-testid="teams-new-user-name"]') as HTMLInputElement, "Sabina F. Hasanova")
+    await type(q('[data-testid="teams-new-user-email"]') as HTMLInputElement, "sabina.f.hasanova@zeytunpharma.az")
+    await type(q('[data-testid="teams-new-user-password"]') as HTMLInputElement, "S3cret-pass!")
+    await click(q('[data-testid="teams-new-user-save"]'))
+    // Made, then put in the team, then the team read again — three answers in a row.
+    for (let i = 0; i < 4; i += 1) await flush()
+    const made = calls.find((c) => c.startsWith("POST /api/v1/users "))!
+    expect(JSON.parse(made.slice("POST /api/v1/users ".length))).toMatchObject({ name: "Sabina F. Hasanova", email: "sabina.f.hasanova@zeytunpharma.az", role: "sales" })
+    expect(calls).toContain('PUT /api/v1/tasks/teams/members {"userId":"new-1","teamId":"trad"}')
+    expect(names()).toContain("new-1")
+    expect(q('[data-testid="teams-new-user-name"]')).toBeNull()
+  })
+
+  it("an e-mail is no name: not in the new person's name, not with the pencil", async () => {
+    await openMembers()
+    await click(q('[data-testid="team-member-new"]'))
+    await type(q('[data-testid="teams-new-user-name"]') as HTMLInputElement, "sabina.f.hasanova@zeytunpharma.az")
+    await type(q('[data-testid="teams-new-user-email"]') as HTMLInputElement, "sabina.f.hasanova@zeytunpharma.az")
+    await type(q('[data-testid="teams-new-user-password"]') as HTMLInputElement, "S3cret-pass!")
+    expect((q('[data-testid="teams-new-user-save"]') as HTMLButtonElement).disabled).toBe(true)
+    expect(container.textContent).toContain("Bura adı yazın, e-poçtu aşağıdakı sahəyə.")
+    await click(container.querySelector('[aria-label="Bağla"]'))
+
+    // The pencil, as on 2 December: the colleague keeps her name, nothing is sent.
+    await click(row("elvira").querySelector('[data-testid="team-member-rename"]'))
+    await type(q('[data-testid="team-member-name-input"]') as HTMLInputElement, "sabina.f.hasanova@zeytunpharma.az")
+    await click(q('[data-testid="team-member-name-save"]'))
+    expect(calls).toEqual([])
+    expect(container.textContent).toContain("Ada e-poçt yazmaq olmaz. Yeni işçini «Yeni işçi əlavə et» ilə yaradın")
+  })
+
   it("whoever is not an admin only reads", async () => {
     canManage = false
     await openMembers()
     expect(names()).toEqual(["nazrin", "dinara", "elvira", "turkan"])
-    for (const id of ["team-member-add", "team-member-role", "team-member-remove", "team-member-rename", "team-rename"]) {
+    for (const id of ["team-member-add", "team-member-new", "team-member-role", "team-member-remove", "team-member-rename", "team-rename"]) {
       expect(container.querySelector(`[data-testid="${id}"]`), id).toBeNull()
     }
     expect(row("nazrin").textContent).toContain("Rəhbər")

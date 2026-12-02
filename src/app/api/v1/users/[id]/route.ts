@@ -9,6 +9,7 @@ import { IdentityRegistryError } from "@/lib/identity/contract"
 import { attendanceIdentityConflictResponse } from "@/lib/mtm/attendance-identity-error"
 import { withRlsSessionAuth } from "@/lib/with-rls"
 import { getAssignableRoleIds } from "@/lib/org-roles"
+import { NAME_IS_EMAIL, nameLooksLikeEmail } from "@/lib/user-name"
 import { checkPermission, isAdmin } from "@/lib/permissions"
 import { USER_ADMIN_SELECT, USER_ROSTER_SELECT } from "@/lib/user-directory-projection"
 import { buildUserAnonymizationData } from "@/lib/user-anonymization"
@@ -127,6 +128,11 @@ export const PUT = withRlsSessionAuth(async (req: NextRequest, authResult, { par
       where: { id, organizationId: orgId },
     })
     if (!existing) return NextResponse.json({ error: "User not found" }, { status: 404 })
+    // A name is not an e-mail address (src/lib/user-name.ts). Only a CHANGED name is refused: a card whose
+    // name already is one can still be saved for its other fields — and given its real name back.
+    if (parsed.data.name !== undefined && parsed.data.name !== existing.name && nameLooksLikeEmail(parsed.data.name)) {
+      return NextResponse.json({ error: "A name cannot be an e-mail address", code: NAME_IS_EMAIL }, { status: 400 })
+    }
 
     // An outside reviewer's login is governed by its grant (end date, sections,
     // journal) in /api/v1/reviewer-access. Editing it here could turn a 30-day

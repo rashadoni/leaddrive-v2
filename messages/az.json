@@ -34473,6 +34473,9 @@
     }
   },
   "boardTeams": {
+    "newEmployee": "Yeni işçi əlavə et",
+    "nameIsEmail": "Ada e-poçt yazmaq olmaz. Yeni işçini «Yeni işçi əlavə et» ilə yaradın — qələm yalnız adı düzəltmək üçündür.",
+    "nameIsEmailInDialog": "Bura adı yazın, e-poçtu aşağıdakı sahəyə.",
     "addToTeam": "Komandaya əlavə et",
     "pickPerson": "Əməkdaş seçin",
     "everyoneInTeam": "Hamı artıq bu komandadadır",
