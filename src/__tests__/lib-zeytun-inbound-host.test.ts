@@ -173,6 +173,22 @@ describe("private inbound pilot host", () => {
     // A file that is not the expected shape binds nothing.
     await writeFile(join(f.root, "zeytun-operator-phones.json"), JSON.stringify({ phones: { "+994500000007": ["not-a-guid"] } }), { mode: 0o600 })
     expect(await createInboundPilotHost(f.options).findPharmacies!(line, "+994500000007")).toEqual([])
+
+    // Zeytun's «Aptek Metro» shops are not in 1C's list (2026-12-02): the private list beside the grant
+    // adds them, so an operator's number bound to one names it.
+    await writeFile(join(f.root, "zeytun-operator-phones.json"), JSON.stringify({ phones: {
+      "+994500000008": ["aaaaaaaa-2222-4333-8444-555555555555"] } }), { mode: 0o600 })
+    expect(await createInboundPilotHost(f.options).findPharmacies!(line, "+994500000008")).toEqual([])
+    await writeFile(join(f.root, "zeytun-metro-shops.json"), JSON.stringify({ shops: [
+      { guid: "AAAAAAAA-2222-4333-8444-555555555555", name: "Aptek Metro 28 May" }] }), { mode: 0o600 })
+    const withMetro = createInboundPilotHost(f.options)
+    expect(await withMetro.findPharmacies!(line, "+994500000008")).toEqual([
+      { guid: "aaaaaaaa-2222-4333-8444-555555555555", name: "Aptek Metro 28 May", address: null }])
+    expect((await withMetro.findPharmacies!(line, "+994500000002")).map((p) => p.name).sort()).toEqual(["Nur Aptek", "Səfa"])
+    // An unreadable list leaves the line on 1C's own list.
+    await writeFile(join(f.root, "zeytun-metro-shops.json"), "{not json", { mode: 0o600 })
+    expect(await createInboundPilotHost(f.options).findPharmacies!(line, "+994500000008")).toEqual([])
+    expect((await createInboundPilotHost(f.options).findPharmacies!(line, "+994500000001")).map((p) => p.name)).toEqual(["Sınaq aptek"])
   })
   it("reads only the snapshot header to learn whether it changed", async () => {
     const f = await fixture()

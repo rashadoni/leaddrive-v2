@@ -8,7 +8,8 @@ import { erpOrderAmount, erpOrderPayload, sendErpOrder, type ErpConnection } fro
  * a written order, and nothing else promised about the answer.
  */
 const CONNECTION: ErpConnection = { createEndpoint: "http://1c.zeytun.test:6540/ztn_mobile/hs/zeytun_pharm/AcceptOrderPharmstore",
-  authorization: "Basic eA==", warehouse: "319ab1ef-0bd9-11e7-b07b-74d435fc9d37", allowHttp: true }
+  authorization: "Basic eA==", warehouse: "319ab1ef-0bd9-11e7-b07b-74d435fc9d37", allowHttp: true,
+  metroShops: new Set(["c296a4c4-b977-11f0-9926-000c293cab90"]) }
 const ORDER = { pharmacyGuid: "67b70e82-e260-11f0-9955-000c293cab90",
   lines: [{ externalId: "328fcf02-207f-11df-b70f-002163864387", quantity: 1, unitPrice: "4.9000" }] }
 
@@ -28,7 +29,7 @@ const send = async (answer: Parameters<typeof answering>[0]) => {
 }
 
 describe("Zeytun's 1C order", () => {
-  it("is the programmer's own example, key for key, with METRO always false", async () => {
+  it("is the programmer's own example, key for key, with METRO false for a pharmacy of 1C's list", async () => {
     const { sent } = await send({ status: 200, text: '{"code":0}' })
     expect(sent).toEqual([{ url: CONNECTION.createEndpoint, allowHttp: true, body: {
       GUID: "67b70e82-e260-11f0-9955-000c293cab90", METRO: false,
@@ -36,6 +37,14 @@ describe("Zeytun's 1C order", () => {
       Amount: 4.9, Warehouse: "319ab1ef-0bd9-11e7-b07b-74d435fc9d37" } }])
     expect(JSON.stringify(sent[0].body)).toBe('{"GUID":"67b70e82-e260-11f0-9955-000c293cab90","METRO":false,'
       + '"Goods":[{"GUID":"328fcf02-207f-11df-b70f-002163864387","Количество":1}],"Amount":4.9,"Warehouse":"319ab1ef-0bd9-11e7-b07b-74d435fc9d37"}')
+  })
+
+  it("says METRO true for an «Aptek Metro» shop, and only for one", () => {
+    // Samir, 2026-12-02: «для аптек метро true а для других false». The shop is its own GUID, not 1C's «Metro».
+    const shop = erpOrderPayload({ ...ORDER, pharmacyGuid: "C296A4C4-B977-11F0-9926-000C293CAB90" }, CONNECTION)
+    expect(shop).toMatchObject({ GUID: "C296A4C4-B977-11F0-9926-000C293CAB90", METRO: true })
+    expect(erpOrderPayload(ORDER, CONNECTION).METRO).toBe(false)
+    expect(erpOrderPayload({ ...ORDER, pharmacyGuid: "c296a4c4-b977-11f0-9926-000c293cab90" }, { ...CONNECTION, metroShops: new Set() }).METRO).toBe(false)
   })
 
   it("sends the sum of exactly these lines, in whole qəpik", () => {

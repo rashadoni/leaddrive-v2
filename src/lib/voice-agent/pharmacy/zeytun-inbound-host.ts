@@ -22,6 +22,7 @@ import { markWaitlistArrivals, pharmacyArrivals, recordCallWaitlist } from "./ze
 import { recoveredOrderLines } from "./zeytun-transcript-recovery"
 import { CALLBACK_MARKER, callbackMarker, callbackReaches, waitlistCallbackSettings } from "./zeytun-waitlist-callback"
 import { operatorPharmacies, parseOperatorPhones, ZEYTUN_OPERATOR_PHONES_FILE } from "./zeytun-operator-phones"
+import { readMetroShops, withMetroShops, type MetroShop } from "./zeytun-metro-shops"
 import { combineAssortment, confirmedOrdersSource, createCallAssortments, type AssortmentSource,
   type LoadedAssortment } from "./zeytun-pharmacy-assortment"
 import { popularSalesProducts, salesHistorySource } from "./zeytun-sales-history"
@@ -196,8 +197,17 @@ export function createInboundPilotHost(options: {
   // The pharmacy list is small (~1 200 rows, ~0.1 s to parse): re-read when
   // its header changes, looked at no more than once a minute.
   let pharmacies: { key: string; version: string; at: number; directory: ZeytunClientsDirectory
-    /** The whole list for matching a name said on the call, and its words for the second ear: worked out once per version. */
-    all?: PharmacyCandidate[]; hints?: string[] } | null = null
+    /** The whole list for matching a name said on the call, and its words for the second ear: worked out once per
+     * version of 1C's list and of the Metro shops (metroKey). */
+    all?: PharmacyCandidate[]; hints?: string[]; metroKey?: string } | null = null
+  // Zeytun's «Aptek Metro» shops, which 1C's list does not name (zeytun-metro-shops.ts): read at most once a
+  // minute beside the operators' numbers; none when absent or unreadable — the line goes on with 1C's list.
+  let metroShops: { at: number; key: string; shops: MetroShop[] } = { at: 0, key: "", shops: [] }
+  async function loadMetroShops() {
+    if (!options.configFile || Date.now() - metroShops.at < 60_000) return
+    const shops = await readMetroShops(options.configFile).catch((): MetroShop[] => [])
+    metroShops = { at: Date.now(), key: shops.map((shop) => `${shop.guid}=${shop.name}`).join("\n"), shops }
+  }
   /** The pharmacy list as read last (findPharmacies keeps it fresh): never read here, so never waits. */
   function knownPharmacies(config: InboundPilotConfig): { all: PharmacyCandidate[]; hints: string[] } | null {
     if (!isLineGrant(config) || !config.pharmacySource || !pharmacies) return null
@@ -205,10 +215,12 @@ export function createInboundPilotHost(options: {
     if (pharmacies.key !== `${source.organizationId}:${source.scopeKey}`) return null
     const summary = pharmacies.directory.summary(source.organizationId)
     if (summary.source !== "live" || Date.now() - Date.parse(summary.observedAt) > PHARMACY_DIRECTORY_MAX_AGE_MS) return null
-    pharmacies.all ??= pharmacies.directory.all(source.organizationId)
-      .map((client) => ({ guid: client.counterpartyGuid, name: client.name, address: client.address || null }))
-    pharmacies.hints ??= pharmacyHintWords(pharmacies.all.map((pharmacy) => pharmacy.name))
-    return { all: pharmacies.all, hints: pharmacies.hints }
+    if (pharmacies.metroKey !== metroShops.key) { pharmacies.all = undefined; pharmacies.hints = undefined; pharmacies.metroKey = metroShops.key }
+    const all: PharmacyCandidate[] = pharmacies.all ??= withMetroShops(pharmacies.directory.all(source.organizationId)
+      .map((client) => ({ guid: client.counterpartyGuid, name: client.name, address: client.address || null })), metroShops.shops,
+      (shop): PharmacyCandidate => ({ guid: shop.guid, name: shop.name, address: null }))
+    const hints = pharmacies.hints ??= pharmacyHintWords(all.map((pharmacy) => pharmacy.name))
+    return { all, hints }
   }
   // Operators' numbers: a private file beside the grant, read at most once a minute; none when absent or malformed.
   let operatorPhones: { at: number; phones: Map<string, string[]> } | null = null
@@ -237,7 +249,8 @@ export function createInboundPilotHost(options: {
     }
     const summary = pharmacies.directory.summary(source.organizationId)
     if (summary.source !== "live" || Date.now() - Date.parse(summary.observedAt) > PHARMACY_DIRECTORY_MAX_AGE_MS) return []
-    // An operator's number stands for the pharmacies it orders for (zeytun-operator-phones.ts).
+    // An operator's number stands for the pharmacies it orders for (zeytun-operator-phones.ts), a Metro shop among them.
+    await loadMetroShops()
     const operator = operatorPharmacies(await loadOperatorPhones(), phoneE164, knownPharmacies(config)?.all ?? [])
     if (operator) return operator
     return pharmacies.directory.findByPhone(source.organizationId, phoneE164).candidates

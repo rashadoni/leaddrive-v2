@@ -1181,7 +1181,7 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
     request: { GUID: "44444444-5555-4666-8777-888888888888", METRO: false, Warehouse: WAREHOUSE } }
   /** The private directory beside the line's grant, as on the host: 0700, files 0600. */
   async function withErp(orders: Record<string, unknown> | null, run: (scopeKey: string) => Promise<void>,
-    host: { balances?: typeof BALANCES; grant?: (scopeKey: string) => Record<string, unknown> } = {}) {
+    host: { balances?: typeof BALANCES; grant?: (scopeKey: string) => Record<string, unknown>; metroShops?: string } = {}) {
     const { zeytunBalanceScopeKey } = await import("@/lib/voice-agent/pharmacy/zeytun-balance-client")
     const balances = host.balances ?? BALANCES
     const directory = mkdtempSync(path.join(tmpdir(), "zeytun-erp-"))
@@ -1189,6 +1189,7 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
     if (orders) writeFileSync(path.join(directory, "zeytun-1c-orders.json"), JSON.stringify(orders), { mode: 0o600 })
     process.env.ZEYTUN_INBOUND_PILOT_FILE = path.join(directory, "inbound-grant.json")
     if (host.grant) writeFileSync(process.env.ZEYTUN_INBOUND_PILOT_FILE, JSON.stringify(host.grant(zeytunBalanceScopeKey(balances))), { mode: 0o600 })
+    if (host.metroShops !== undefined) writeFileSync(path.join(directory, "zeytun-metro-shops.json"), host.metroShops, { mode: 0o600 })
     erp.calls.length = 0
     try { await run(zeytunBalanceScopeKey(balances)) } finally {
       delete process.env.ZEYTUN_INBOUND_PILOT_FILE
@@ -1384,6 +1385,38 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
         expect(await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { id: order.id } })).toMatchObject({ status: "pending_review", erpState: null })
       }, { balances, grant })
     }
+  })
+
+  // Samir (1C), 2026-12-02: the «Aptek Metro» shops are one 1C counterparty with a contract each — «для аптек
+  // метро true а для других false». Their list is the private file beside the grant.
+  it("sends METRO true for an «Aptek Metro» shop's order, false for any other pharmacy, and nothing on an unreadable shop list", async () => {
+    const SHOP = "aaaaaaaa-2222-4333-8444-555555555555"
+    const metroShops = JSON.stringify({ shops: [{ guid: SHOP.toUpperCase(), name: "Aptek Metro 28 May" }] })
+    const saveFor = (n: number, scopeKey: string, pharmacyGuid: string, pharmacyName: string) => save(app as unknown as PrismaClient, {
+      organizationId: ZEYTUN, providerCallId: callId(n), callStartedAt: "2026-10-24T06:42:00.000Z", callerPhoneE164: PHONE,
+      identification: "phone_unique", pharmacyName, pharmacyGuid, pharmacyAddress: null, catalog: { ...CATALOG, scopeKey }, lines: [LIST[0]],
+    })
+    const confirmed = async (n: number) => {
+      const order = await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { providerCallId: callId(n) } })
+      erp.answer = () => ({ status: 200, json: { code: 0 } })
+      expect((await (await patch(order.id, { action: "confirm", revision: 1 })).json()).data).toMatchObject({ status: "confirmed", erp: { state: "created" } })
+    }
+    await withErp(ORDERS, async scopeKey => {
+      await saveFor(86, scopeKey, SHOP, "Aptek Metro 28 May")
+      await confirmed(86)
+      await saveFor(87, scopeKey, PHARMACY, "Nur Aptek")
+      await confirmed(87)
+      expect(erp.calls.map(call => call.body)).toMatchObject([{ GUID: SHOP, METRO: true }, { GUID: PHARMACY, METRO: false }])
+    }, { metroShops })
+    // A shop list that is there but not the list: the send would have to guess METRO, so 1C hears nothing.
+    await withErp(ORDERS, async scopeKey => {
+      await saveFor(88, scopeKey, SHOP, "Aptek Metro 28 May")
+      const order = await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { providerCallId: callId(88) } })
+      expect((await opened(order.id)).erp.connection).toBe("broken")
+      const response = await patch(order.id, { action: "confirm", revision: 1 })
+      expect([response.status, (await response.json()).error]).toEqual([503, "erp_unavailable"])
+      expect(erp.calls).toHaveLength(0)
+    }, { metroShops: "{not json" })
   })
 
   // Owner, 2026-11-11 (разбор «гардрейлов»): «я из 92 Yasamal» с чужого номера — это слова, а не аптека заказа.
