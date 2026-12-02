@@ -21,6 +21,8 @@
 
 export const PAPER_SIGNED_BY_PREFIX = "paper:"
 export const SIGNED_COPY_PURPOSE = "signed_copy"
+/** The scan of a protocol, act or amendment signed on paper (…/documents/[docId]/paper-signature). */
+export const DOCUMENT_COPY_PURPOSE = "document_copy"
 export const SIGNED_COPY_MAX_BYTES = 10 * 1024 * 1024
 
 /** mime → extensions the stored name may carry. */

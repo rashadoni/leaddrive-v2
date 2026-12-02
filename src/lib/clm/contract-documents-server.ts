@@ -28,12 +28,22 @@ export const DOCUMENT_SELECT = {
   billingDay: true,
   paymentDays: true,
   billedMonth: true,
+  // An amendment (src/lib/clm/contract-amendment.ts) and the protocol a signed one made.
+  signedBy: true,
+  changeKind: true,
+  baseDocumentId: true,
+  amendmentId: true,
+  newEndDate: true,
+  clauseText: true,
+  baseDocument: { select: { id: true, number: true } },
+  amendment: { select: { id: true, number: true } },
+  resultProtocol: { select: { id: true, number: true } },
   createdAt: true,
   updatedAt: true,
   invoice: { select: { id: true, invoiceNumber: true } },
 } as const
 
-export const LINE_SELECT = { id: true, position: true, productId: true, name: true, unit: true, quantity: true, unitPrice: true, amount: true, section: true } as const
+export const LINE_SELECT = { id: true, position: true, productId: true, name: true, unit: true, quantity: true, unitPrice: true, amount: true, section: true, baseLineId: true } as const
 
 /** A protocol's payment schedule (src/lib/clm/payment-schedule.ts). */
 export const STAGE_SELECT = {

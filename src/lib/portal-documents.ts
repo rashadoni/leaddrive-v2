@@ -72,7 +72,7 @@ export interface WaitingItem {
   contractId: string
   contractNumber: string
   title: string
-  kind: "contract" | "price_protocol" | "acceptance_act"
+  kind: "contract" | "price_protocol" | "acceptance_act" | "amendment"
   number: number | null
   sentAt: Date | null
   /** False while an earlier signer has not signed: the sign page would refuse. */

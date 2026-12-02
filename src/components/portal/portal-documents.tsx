@@ -20,7 +20,7 @@ interface Waiting {
   contractId: string
   contractNumber: string
   title: string
-  kind: "contract" | "price_protocol" | "acceptance_act"
+  kind: "contract" | "price_protocol" | "acceptance_act" | "amendment"
   number: number | null
   sentAt: string | null
   canSignNow: boolean
@@ -146,7 +146,7 @@ export function PortalDocumentsHome() {
 
 interface ContractData {
   contract: { id: string; contractNumber: string; title: string; status: string; startDate: string | null; endDate: string | null; signedAt: string | null; currency: string; hasSignedCopy: boolean }
-  documents: Array<{ id: string; kind: "price_protocol" | "acceptance_act"; number: number; status: "in_signing" | "signed"; documentDate: string; validFrom: string | null; validTo: string | null; totalAmount: number; currency: string; invoice: { invoiceNumber: string } | null }>
+  documents: Array<{ id: string; kind: "price_protocol" | "acceptance_act" | "amendment"; number: number; status: "in_signing" | "signed"; documentDate: string; validFrom: string | null; validTo: string | null; totalAmount: number; currency: string; invoice: { invoiceNumber: string } | null }>
   invoices: Array<{ id: string; invoiceNumber: string; status: string; totalAmount: number; currency: string; issueDate: string; url: string | null }>
   waiting: Waiting[]
 }
@@ -179,6 +179,7 @@ export function PortalContractView({ contractId }: { contractId: string }) {
   if (!data) return <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label={t("loading")} />
   const protocols = data.documents.filter((d) => d.kind === "price_protocol")
   const acts = data.documents.filter((d) => d.kind === "acceptance_act")
+  const amendments = data.documents.filter((d) => d.kind === "amendment")
   const docStatus = (s: "in_signing" | "signed") => (s === "signed" ? t("status_signed") : t("status_in_signing"))
   const PdfLink = ({ href, label, testId }: { href: string; label: string; testId?: string }) => (
     <a href={href} className="inline-flex items-center gap-1 text-xs underline" data-testid={testId}>
@@ -244,6 +245,17 @@ export function PortalContractView({ contractId }: { contractId: string }) {
           ))}
         </section>
       </div>
+      {amendments.length > 0 && (
+        <section className="space-y-1.5 rounded-lg border p-3 text-sm" data-testid="portal-amendments">
+          <b className="block">{t("amendments")}</b>
+          {amendments.map((a) => (
+            <div key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+              <span className="text-xs">{`${t("amendmentN", { n: a.number })} · ${docStatus(a.status)}`}</span>
+              <PdfLink href={pdf({ doc: a.id, signed: a.status === "signed" })} label={a.status === "signed" ? t("signedPdf") : "PDF"} />
+            </div>
+          ))}
+        </section>
+      )}
       <p className="text-xs text-muted-foreground">{t("invoiceNote")}</p>
     </div>
   )

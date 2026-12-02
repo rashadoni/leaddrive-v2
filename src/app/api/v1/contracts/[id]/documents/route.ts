@@ -9,6 +9,11 @@
  * POST { kind: "acceptance_act", invoiceId }
  *        — a draft act from that invoice of this contract; the invoice's
  *        open act is returned instead of a second one.
+ * POST { kind: "amendment", changeKind? }
+ *        — a draft amendment of a contract in force (src/lib/clm/contract-amendment.ts).
+ *        Without a kind: of lines when a signed protocol holds today — its
+ *        lines copied, each pointing at the line it may change — else of a
+ *        clause. From the first day of next month.
  */
 import { NextResponse } from "next/server"
 import { z } from "zod"
@@ -35,6 +40,8 @@ import {
 } from "@/lib/clm/contract-documents-server"
 import { toNumber } from "@/lib/clm/contract-documents"
 import { contractMoney } from "@/lib/clm/contract-money"
+import { CHANGE_KINDS, type ChangeKind } from "@/lib/clm/contract-amendment"
+import { amendableProtocol } from "@/lib/clm/contract-amendment-server"
 
 type Params = { params: Promise<{ id: string }> }
 
@@ -108,6 +115,7 @@ export const GET = withRlsAuth("contracts", "read", async (_req, { orgId, role }
 const bodySchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("price_protocol"), source: z.enum(["auto", "deal", "previous", "empty"]).default("auto") }),
   z.object({ kind: z.literal("acceptance_act"), invoiceId: z.string().min(1).max(64) }),
+  z.object({ kind: z.literal("amendment"), changeKind: z.enum(CHANGE_KINDS).optional() }),
 ])
 
 export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userId, role }, { params }: Params) => {
@@ -132,8 +140,28 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
     let invoiceId: string | null = null
     let currency = contract.currency
     let billing: { billingDay: number | null; paymentDays: number } | null = null
+    let amendment: { changeKind: ChangeKind; baseDocumentId: string | null; validFrom: Date; baseLineIds: Array<string | null> } | null = null
 
-    if (input.kind === "price_protocol") {
+    if (input.kind === "amendment") {
+      // An amendment changes a contract in force: a draft is still edited as itself, an ended one is over.
+      if (contract.status !== "active" && contract.status !== "renewing") {
+        return NextResponse.json({ error: "The contract is not in force", code: "CONTRACT_NOT_IN_FORCE", status: contract.status }, { status: 409 })
+      }
+      const protocol = input.changeKind === undefined || input.changeKind === "lines" ? await amendableProtocol(prisma, orgId, contractId, today) : null
+      const changeKind: ChangeKind = input.changeKind ?? (protocol ? "lines" : "text")
+      const nextMonth = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1))
+      if (changeKind === "lines" && protocol) {
+        lines = protocol.lines.map(lineRow)
+        vatRate = toNumber(protocol.vatRate) ?? vatRate
+        currency = protocol.currency
+      }
+      amendment = {
+        changeKind,
+        baseDocumentId: changeKind === "lines" ? protocol?.id ?? null : null,
+        validFrom: nextMonth,
+        baseLineIds: changeKind === "lines" && protocol ? protocol.lines.map((l: { id: string }) => l.id) : [],
+      }
+    } else if (input.kind === "price_protocol") {
       const previous =
         input.source === "auto" || input.source === "previous"
           ? await prisma.contractDocument.findFirst({
@@ -205,8 +233,9 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
           number: nextNumber(taken.map((t: { number: number }) => t.number)),
           status: "draft",
           documentDate: today,
-          validFrom: input.kind === "price_protocol" ? today : null,
+          validFrom: input.kind === "price_protocol" ? today : amendment?.validFrom ?? null,
           validTo: input.kind === "price_protocol" ? contract.endDate : null,
+          ...(amendment ? { changeKind: amendment.changeKind, baseDocumentId: amendment.baseDocumentId } : {}),
           invoiceId,
           currency,
           vatRate,
@@ -224,6 +253,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
               unitPrice: line.unitPrice,
               amount: lineAmount(line),
               section: line.section ?? null,
+              ...(amendment ? { baseLineId: amendment.baseLineIds[position] ?? null } : {}),
             })),
           },
         },
@@ -231,7 +261,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
       })
     })
     logAudit(orgId, "create", "contract_document", created.id, `${input.kind} ${created.number}`, {
-      newValue: { contractId, kind: input.kind, number: created.number, invoiceId, lines: lines.length },
+      newValue: { contractId, kind: input.kind, number: created.number, invoiceId, lines: lines.length, ...(amendment ? { changeKind: amendment.changeKind } : {}) },
       ...(userId ? { userId } : {}),
     })
     return NextResponse.json({ success: true, data: documentRow(created) }, { status: 201 })

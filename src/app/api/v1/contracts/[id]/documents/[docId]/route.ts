@@ -3,7 +3,8 @@
  *
  * GET    — the document, its lines and the facts its text names.
  * PUT    — a draft's date, period, VAT rate, note and lines (all lines at once); a protocol's
- *          sections, payment schedule and monthly invoice day (src/lib/clm/payment-schedule.ts).
+ *          sections, payment schedule and monthly invoice day (src/lib/clm/payment-schedule.ts);
+ *          an amendment's kind of change, its day, new last day or clause (src/lib/clm/contract-amendment.ts).
  *          Anything but a draft is refused: what went to signing is what is signed.
  * DELETE — cancels a draft. The row stays: its number is not reused, and
  *          the chain shows it was cancelled.
@@ -38,17 +39,50 @@ import {
   stageAmounts,
   stageState,
 } from "@/lib/clm/payment-schedule"
+import { CHANGE_KINDS, MAX_CLAUSE_CHARS } from "@/lib/clm/contract-amendment"
+import { DOCUMENT_COPY_PURPOSE, paperSignerUserId } from "@/lib/clm/paper-signature"
+import { amendableProtocol, amendmentBase, amendmentReadiness } from "@/lib/clm/contract-amendment-server"
 
 type Params = { params: Promise<{ id: string; docId: string }> }
 
 async function loadDocument(orgId: string, contractId: string, docId: string) {
   return prisma.contractDocument.findFirst({
     where: { id: docId, contractId, organizationId: orgId },
-    select: { ...DOCUMENT_SELECT, lines: { orderBy: { position: "asc" }, select: LINE_SELECT }, paymentStages: { orderBy: { position: "asc" }, select: STAGE_SELECT } },
+    select: {
+      ...DOCUMENT_SELECT,
+      lines: { orderBy: { position: "asc" }, select: LINE_SELECT },
+      paymentStages: { orderBy: { position: "asc" }, select: STAGE_SELECT },
+      // Signed on paper: its scan (…/paper-signature).
+      files: { where: { purpose: DOCUMENT_COPY_PURPOSE }, orderBy: { createdAt: "desc" }, take: 1, select: { fileName: true, originalName: true } },
+    },
   })
 }
 
 type LoadedDocument = NonNullable<Awaited<ReturnType<typeof loadDocument>>>
+type LineRead = Parameters<typeof lineRow>[0] & { id: string; position: number; baseLineId?: string | null }
+
+/** A line as the editor reads it; an amendment's line names the protocol line it changes. */
+const lineView = (kind: string) => (l: LineRead) => ({
+  id: l.id,
+  position: l.position,
+  ...lineRow(l),
+  ...(kind === "amendment" ? { baseLineId: l.baseLineId ?? null } : {}),
+})
+
+/** An amendment as its editor shows it: the protocol it changes, the contract's dates, what still keeps it from signing. */
+async function amendmentView(orgId: string, contractId: string, doc: LoadedDocument) {
+  const [base, contract, problem] = await Promise.all([
+    amendmentBase(prisma, orgId, doc.baseDocumentId),
+    prisma.contract.findFirst({ where: { id: contractId, organizationId: orgId }, select: { startDate: true, endDate: true } }),
+    amendmentReadiness(prisma, orgId, contractId, doc),
+  ])
+  return {
+    base,
+    contractStart: contract?.startDate ?? null,
+    contractEnd: contract?.endDate ?? null,
+    problem,
+  }
+}
 
 /**
  * The payment schedule as the protocol page shows it: each share's sum and where it stands
@@ -98,10 +132,14 @@ export const GET = withRlsAuth("contracts", "read", async (_req, { orgId, role }
       success: true,
       data: {
         ...documentRow(doc),
-        lines: doc.lines.map((l: Parameters<typeof lineRow>[0] & { id: string; position: number }) => ({ id: l.id, position: l.position, ...lineRow(l) })),
+        lines: doc.lines.map(lineView(doc.kind)),
         facts: documentFacts(doc, contract, settings),
         contract: { id: contract.id, contractNumber: contract.contractNumber, title: contract.title, status: contract.status },
         schedule: await scheduleView(orgId, contractId, doc, role),
+        // `amendment` is the relation (the amendment a protocol came from); the editor's view is its own key.
+        amendmentView: doc.kind === "amendment" ? await amendmentView(orgId, contractId, doc) : null,
+        paperSigned:
+          doc.signedAt && paperSignerUserId(doc.signedBy) ? { signedAt: doc.signedAt, scan: (doc.files as Array<{ fileName: string; originalName: string }> | undefined)?.[0] ?? null } : null,
       },
     })
   } catch (e) {
@@ -122,6 +160,8 @@ const lineSchema = z.object({
   quantity: z.number().finite().min(0).max(1e9).nullable(),
   unitPrice: z.number().finite().min(0).max(1e12),
   section: z.enum(LINE_SECTIONS).nullable().optional(),
+  /** An amendment's line: the protocol line it changes. */
+  baseLineId: z.string().max(64).nullable().optional(),
 })
 
 const stageSchema = z.object({
@@ -141,6 +181,10 @@ const putSchema = z
     stages: z.array(stageSchema).max(MAX_STAGES).optional(),
     billingDay: z.number().int().min(1).max(MAX_BILLING_DAY).nullable().optional(),
     paymentDays: z.number().int().min(0).max(MAX_PAYMENT_DAYS).optional(),
+    // An amendment (src/lib/clm/contract-amendment.ts).
+    changeKind: z.enum(CHANGE_KINDS).optional(),
+    newEndDate: day.nullable().optional(),
+    clauseText: z.string().max(MAX_CLAUSE_CHARS).nullable().optional(),
   })
   .strict()
 
@@ -159,8 +203,27 @@ export const PUT = withRlsAuth("contracts", "write", async (req, { orgId, userId
     if (current.status !== "draft") {
       return NextResponse.json({ error: "Only a draft is edited", code: "NOT_DRAFT", status: current.status }, { status: 409 })
     }
-    // Lines are checked against this organisation's products: a foreign id is dropped, not linked.
+    const amendmentFields = input.changeKind !== undefined || input.newEndDate !== undefined || input.clauseText !== undefined
+    if (amendmentFields && current.kind !== "amendment") {
+      return NextResponse.json({ error: "Only an amendment says what it changes", code: "NOT_AMENDMENT" }, { status: 400 })
+    }
+    // An amendment turned to lines changes the protocol whose prices hold today, starting from its lines.
+    let baseDocumentId = current.baseDocumentId
     let lines = input.lines
+    if (current.kind === "amendment" && input.changeKind === "lines" && !baseDocumentId) {
+      const protocol = await amendableProtocol(prisma, orgId, contractId, new Date())
+      if (protocol) {
+        baseDocumentId = protocol.id
+        if (!lines) lines = protocol.lines.map((l: LineRead) => ({ ...lineRow(l), baseLineId: l.id }))
+      }
+    }
+    if (current.kind === "amendment" && lines) {
+      // A line points only at a line of its own base protocol.
+      const base = await amendmentBase(prisma, orgId, baseDocumentId)
+      const known = new Set((base?.lines ?? []).map((l) => l.id))
+      lines = lines.map((l) => ({ ...l, baseLineId: l.baseLineId && known.has(l.baseLineId) ? l.baseLineId : null }))
+    }
+    // Lines are checked against this organisation's products: a foreign id is dropped, not linked.
     if (lines) {
       const ids = [...new Set(lines.map((l) => l.productId).filter((id): id is string => Boolean(id)))]
       const known = ids.length
@@ -200,6 +263,10 @@ export const PUT = withRlsAuth("contracts", "write", async (req, { orgId, userId
           ...(input.note !== undefined ? { note: input.note?.trim() || null } : {}),
           ...(input.billingDay !== undefined ? { billingDay: input.billingDay } : {}),
           ...(input.paymentDays !== undefined ? { paymentDays: input.paymentDays } : {}),
+          ...(input.changeKind !== undefined ? { changeKind: input.changeKind } : {}),
+          ...(baseDocumentId !== current.baseDocumentId ? { baseDocumentId } : {}),
+          ...(input.newEndDate !== undefined ? { newEndDate: input.newEndDate } : {}),
+          ...(input.clauseText !== undefined ? { clauseText: input.clauseText?.trim() || null } : {}),
           vatRate,
           ...totals,
         },
@@ -228,6 +295,7 @@ export const PUT = withRlsAuth("contracts", "write", async (req, { orgId, userId
               unitPrice: l.unitPrice,
               amount: lineAmount({ quantity: l.quantity, unitPrice: l.unitPrice }),
               section: l.section ?? null,
+              ...(current.kind === "amendment" ? { baseLineId: l.baseLineId ?? null } : {}),
             })),
           })
         }
@@ -242,7 +310,11 @@ export const PUT = withRlsAuth("contracts", "write", async (req, { orgId, userId
     const fresh = await loadDocument(orgId, contractId, docId)
     return NextResponse.json({
       success: true,
-      data: { ...documentRow(fresh!), lines: fresh!.lines.map((l: Parameters<typeof lineRow>[0] & { id: string; position: number }) => ({ id: l.id, position: l.position, ...lineRow(l) })) },
+      data: {
+        ...documentRow(fresh!),
+        lines: fresh!.lines.map(lineView(fresh!.kind)),
+        ...(fresh!.kind === "amendment" ? { amendmentView: await amendmentView(orgId, contractId, fresh!) } : {}),
+      },
     })
   } catch (e) {
     console.error("[contracts/:id/documents/:docId PUT]", e)

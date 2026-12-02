@@ -780,6 +780,15 @@ jobs:
           CONTRACT_SCHEDULE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           CONTRACT_SCHEDULE_DB_GATE: required
 
+      - name: Contract amendment database gate
+        # Same gate as in pr-checks: a signed amendment makes the next
+        # protocol or moves the last day, and the monthly invoice reads the
+        # new prices from its day, once (see the test's header).
+        run: npx vitest run src/__tests__/contract-amendment-postgres.test.ts
+        env:
+          CONTRACT_AMENDMENT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CONTRACT_AMENDMENT_DB_GATE: required
+
       - name: Procurement database gate
         # Same gate as in pr-checks: suppliers are read and added only with the
         # module and the right role, and stay out of the customer list (see the

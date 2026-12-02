@@ -28,6 +28,7 @@ import { LINE_SELECT, STAGE_SELECT, lineRow, protocolTerms, type StageRead } fro
 import { invoiceRefusal } from "@/lib/clm/contract-money"
 import { monthDue, monthLabel, sectionOf, sectionTotals, stageAmounts, stageInvoiceable, stageState, type StageTrigger } from "@/lib/clm/payment-schedule"
 import { contractRecipientLocale, monthlyInvoiceNotice } from "@/lib/contract-lifecycle/notification-text"
+import { contractBilledMonth } from "@/lib/clm/contract-amendment-server"
 
 /** Days to pay as an invoice's terms: «due on receipt» for 0, else so many days. */
 function paymentTermsOf(days: number): { paymentTerms: string; paymentTermsDays: number | null } {
@@ -179,7 +180,10 @@ export async function issueMonthlyContractInvoices(orgId: string, now: Date): Pr
     if (!active?.signed) continue
     const protocol = active.protocol
     if (!protocol.billingDay) continue
-    const month = monthDue(now, protocol.billingDay, protocol.billedMonth)
+    // One monthly invoice per contract and month: a protocol an amendment made from the middle of a month does
+    // not invoice the month its predecessor already did (src/lib/clm/contract-amendment-server.ts).
+    const billed = list.reduce<string | null>((max, p) => (p.billedMonth && (!max || p.billedMonth > max) ? p.billedMonth : max), null)
+    const month = monthDue(now, protocol.billingDay, billed)
     if (!month) continue
     try {
       const done = await runWithTenant(orgId, () => issueMonth(orgId, protocol.id, protocol.contractId, month, now))
@@ -223,6 +227,9 @@ async function issueMonth(orgId: string, documentId: string, contractId: string,
 
   const invoice = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     await tx.$queryRaw`SELECT id FROM "contracts" WHERE id = ${contractId} AND "organizationId" = ${orgId} FOR UPDATE`
+    // Any protocol of the contract that invoiced this month already — the old one before an amendment — wins.
+    const billed = await contractBilledMonth(tx, orgId, contractId)
+    if (billed && billed >= month) return null
     // The month is taken first: a second pass that waited here finds it taken and makes nothing.
     const taken = await tx.contractDocument.updateMany({
       where: { id: documentId, organizationId: orgId, status: "signed", OR: [{ billedMonth: null }, { billedMonth: { lt: month } }] },

@@ -8,6 +8,8 @@
  * A protocol may be split into one-time and monthly services and carry a payment schedule
  * (owner 2026-12-02, «Протокол и оплаты»; src/lib/clm/payment-schedule.ts): edited with the
  * draft, and once signed each share is invoiced from here (contract-payment-schedule.tsx).
+ *
+ * An amendment (Əlavə razılaşma №N) has its own page (contract-amendment-editor.tsx).
  */
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
@@ -31,6 +33,7 @@ import {
   type EditStage,
   type ScheduleView,
 } from "@/components/contracts/contract-payment-schedule"
+import { ContractAmendmentEditor, type AmendmentDocData } from "@/components/contracts/contract-amendment-editor"
 
 interface EditLine {
   key: string
@@ -44,7 +47,7 @@ interface EditLine {
 }
 interface Doc {
   id: string
-  kind: "price_protocol" | "acceptance_act"
+  kind: "price_protocol" | "acceptance_act" | "amendment"
   number: number
   status: "draft" | "in_signing" | "signed" | "cancelled"
   documentDate: string
@@ -59,6 +62,9 @@ interface Doc {
   billingDay?: number | null
   paymentDays?: number
   schedule?: ScheduleView | null
+  /** A protocol a signed amendment made. */
+  amendment?: { id: string; number: number } | null
+  paperSigned?: { signedAt: string; scan: { fileName: string; originalName: string } | null } | null
 }
 interface Product { id: string; name: string; unit: string | null; price: number }
 
@@ -225,6 +231,8 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
     )
   }
 
+  if (doc.kind === "amendment") return <ContractAmendmentEditor contractId={contractId} doc={doc as unknown as AmendmentDocData} onReload={load} />
+
   const title = protocol ? `${t("annex", { n: doc.number })} · ${t("protocolTitle")}` : `${t("actTitle", { n: doc.number })}`
   const pdfUrl = `/api/v1/contracts/${encodeURIComponent(contractId)}/documents/${encodeURIComponent(docId)}/pdf?lang=${locale === "ru" || locale === "en" ? locale : "az"}`
 
@@ -250,6 +258,14 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
         </p>
       )}
       {protocol && <p className="text-sm text-muted-foreground">{t("protocolExplain")}</p>}
+      {protocol && doc.amendment && (
+        <p className="text-sm" data-testid="protocol-from-amendment">
+          {t("fromAmendmentLine")}{" "}
+          <Link href={`/contracts/${contractId}/documents/${doc.amendment.id}`} className="font-medium underline">
+            {t("amendmentN", { n: doc.amendment.number })}
+          </Link>
+        </p>
+      )}
 
       <section className="space-y-4 rounded-xl border bg-card p-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -517,6 +533,7 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
           status={doc.status}
           hasLines={doc.lines.length > 0}
           unsaved={dirty}
+          paperSigned={doc.paperSigned ?? null}
           onChanged={() => void load()}
         />
       )}

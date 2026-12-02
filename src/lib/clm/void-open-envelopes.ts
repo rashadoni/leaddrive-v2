@@ -8,7 +8,9 @@
  *    a paper signature makes an invitation to sign the contract moot;
  *  - scope "all": the contract's and its documents' — a contract terminated or
  *    cancelled is signed no more; a protocol or act that was out for signing
- *    goes back to draft, as after a recall.
+ *    goes back to draft, as after a recall;
+ *  - scope "document" with `documentId`: that document's — signed on paper, its
+ *    invitation to e-sign is moot (…/documents/[docId]/paper-signature).
  */
 import type { Prisma } from "@prisma/client"
 import { buildAuditEvent } from "@/lib/esign/audit-event-builder"
@@ -22,7 +24,9 @@ export async function voidOpenEnvelopes(
   input: {
     orgId: string
     contractId: string
-    scope: "contract" | "all"
+    scope: "contract" | "all" | "document"
+    /** scope "document": the protocol, act or amendment. */
+    documentId?: string
     reason: string
     /** null — the system (a scheduled termination). */
     actorUserId: string | null
@@ -37,6 +41,7 @@ export async function voidOpenEnvelopes(
       contractId: input.contractId,
       status: { in: ["created", "sent", "in_progress"] },
       ...(input.scope === "contract" ? { documentId: null } : {}),
+      ...(input.scope === "document" ? { documentId: input.documentId ?? "" } : {}),
     },
     select: { id: true, status: true, documentId: true },
   })

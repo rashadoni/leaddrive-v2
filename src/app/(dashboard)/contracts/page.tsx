@@ -1839,8 +1839,8 @@ export default function ContractsPage() {
                           >
                             <Download className="h-3.5 w-3.5 text-muted-foreground" />
                           </a>
-                          {f.purpose === "signed_copy" || f.purpose === "termination_copy" ? (
-                            <Hint text={f.purpose === "signed_copy" ? t("paperSignScanLocked") : t("closing.agreementLocked")}>
+                          {f.purpose === "signed_copy" || f.purpose === "termination_copy" || f.purpose === "document_copy" ? (
+                            <Hint text={f.purpose === "signed_copy" ? t("paperSignScanLocked") : f.purpose === "document_copy" ? t("documentScanLocked") : t("closing.agreementLocked")}>
                               <span tabIndex={0} className="p-1" data-testid="signed-copy-lock">
                                 <Lock className="h-3.5 w-3.5 text-muted-foreground" />
                               </span>

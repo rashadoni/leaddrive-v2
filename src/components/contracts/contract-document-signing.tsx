@@ -10,6 +10,8 @@
  *                number for one who has not, and «İmzadan geri çağır»
  *                (the document becomes a draft again, the links die);
  *   signed     — the signature sheet and the signed PDF.
+ * In draft and in signing, «Подписан на бумаге» records a paper signature instead
+ * (contract-document-paper-signature.tsx); a document signed so shows the day and the scan.
  */
 import { useCallback, useEffect, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
@@ -30,6 +32,7 @@ import {
 import { formatSignerPhone } from "@/lib/esign/signer-contact"
 import { ConfirmDialog } from "@/components/delete-confirm-dialog"
 import { EsignSignatureSheet } from "@/components/contract-esign-signature-sheet"
+import { DocumentPaperSignatureButton, DocumentPaperSignedRow } from "@/components/contracts/contract-document-paper-signature"
 
 type DocStatus = "draft" | "in_signing" | "signed" | "cancelled"
 type Signer = SignerView
@@ -41,6 +44,9 @@ export function ContractDocumentSigning({
   status,
   hasLines,
   unsaved,
+  blockedReason = null,
+  paperConsequence,
+  paperSigned = null,
   onChanged,
 }: {
   contractId: string
@@ -50,6 +56,12 @@ export function ContractDocumentSigning({
   hasLines: boolean
   /** Edits not saved yet: what goes for signing is the saved document. */
   unsaved: boolean
+  /** Why it may not be signed yet, beside the two above (an incomplete amendment); null — it may. */
+  blockedReason?: string | null
+  /** What a signature on paper leads to, in words; the default says the document becomes signed. */
+  paperConsequence?: string
+  /** Signed on paper: the day and the scan. */
+  paperSigned?: { signedAt: string; scan: { fileName: string; originalName: string } | null } | null
   onChanged: () => void
 }) {
   const t = useTranslations("contractDocuments")
@@ -117,6 +129,17 @@ export function ContractDocumentSigning({
     }
   }
 
+  const blocked = unsaved ? t("saveFirst") : !hasLines ? t("errNoLines") : blockedReason
+  const paperButton = (
+    <DocumentPaperSignatureButton
+      contractId={contractId}
+      docId={docId}
+      inSigning={status === "in_signing"}
+      blockedReason={blocked}
+      consequence={paperConsequence ?? t("paperConsequence")}
+      onSigned={onChanged}
+    />
+  )
   const live = envelopes.find((e) => e.status === "sent" || e.status === "in_progress")
   const completed = envelopes.find((e) => e.status === "completed")
   const rowsValid = rows.length > 0 && signerDraftsProblem(rows) === null
@@ -135,11 +158,14 @@ export function ContractDocumentSigning({
       {status === "draft" && !open && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">{t("signingDraft")}</p>
-          <Hint text={unsaved ? t("saveFirst") : hasLines ? t("sendHint") : t("errNoLines")} wrap>
-            <Button onClick={openDialog} disabled={!hasLines || unsaved} data-testid="document-send-open">
-              <Send className="mr-1 h-4 w-4" /> {t("send")}
-            </Button>
-          </Hint>
+          <div className="flex flex-wrap gap-2">
+            {paperButton}
+            <Hint text={blocked ?? t("sendHint")} wrap>
+              <Button onClick={openDialog} disabled={Boolean(blocked)} data-testid="document-send-open">
+                <Send className="mr-1 h-4 w-4" /> {t("send")}
+              </Button>
+            </Hint>
+          </div>
         </div>
       )}
 
@@ -182,13 +208,18 @@ export function ContractDocumentSigning({
               />
             ))}
           </div>
-          <Hint text={t("recallHint")}>
-            <Button variant="outline" onClick={() => setConfirmRecall(true)} data-testid="document-recall">
-              {t("recall")}
-            </Button>
-          </Hint>
+          <div className="flex flex-wrap gap-2">
+            <Hint text={t("recallHint")}>
+              <Button variant="outline" onClick={() => setConfirmRecall(true)} data-testid="document-recall">
+                {t("recall")}
+              </Button>
+            </Hint>
+            {paperButton}
+          </div>
         </div>
       )}
+
+      {status === "signed" && paperSigned && <DocumentPaperSignedRow signedAt={paperSigned.signedAt} scan={paperSigned.scan} />}
 
       {status === "signed" && completed && completed.boundContentHash && (
         <EsignSignatureSheet

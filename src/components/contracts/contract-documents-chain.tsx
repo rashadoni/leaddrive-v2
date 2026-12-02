@@ -4,7 +4,8 @@
  * «Sənəd zənciri» in the contract card (owner 2026-11-25, mock «Протокол цены
  * и акт»): contract → price protocol → invoices → acceptance acts, each link
  * with its state, and the missing one lit with the button that makes it.
- * Below, the protocols and the invoices with their acts.
+ * Below, the protocols and the invoices with their acts, and the supplementary
+ * agreements (src/lib/clm/contract-amendment.ts) with «Новое соглашение».
  */
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
@@ -19,7 +20,7 @@ import { ContractMoneySummary } from "@/components/contracts/contract-money-summ
 
 interface DocRow {
   id: string
-  kind: "price_protocol" | "acceptance_act"
+  kind: "price_protocol" | "acceptance_act" | "amendment"
   number: number
   status: "draft" | "in_signing" | "signed" | "cancelled"
   documentDate: string
@@ -29,6 +30,10 @@ interface DocRow {
   currency: string
   totalAmount: number
   invoice: { id: string; invoiceNumber: string } | null
+  /** An amendment: what it changes. */
+  changeKind?: "lines" | "term" | "text" | null
+  /** A protocol a signed amendment made: that amendment. */
+  amendment?: { id: string; number: number } | null
 }
 interface InvoiceRow {
   id: string
@@ -157,6 +162,9 @@ export function ContractDocumentsChain({
             : "bg-muted text-foreground"
 
   const protocols = data.documents.filter((d) => d.kind === "price_protocol")
+  const amendments = data.documents.filter((d) => d.kind === "amendment")
+  // An amendment changes a contract in force.
+  const canAmend = canWrite && (data.contract.status === "active" || data.contract.status === "renewing")
   const latestProtocol = protocols.find((p) => p.status !== "cancelled") ?? null
   const invoices = data.invoices
   const actsDone = invoices ? invoices.filter((i) => i.act && i.act.status !== "cancelled").length : 0
@@ -249,7 +257,10 @@ export function ContractDocumentsChain({
                     <Link href={`/contracts/${contractId}/documents/${p.id}`} className="font-medium hover:underline">
                       {t("annex", { n: p.number })}
                     </Link>
-                    <span className="text-xs text-muted-foreground">{`${day(p.validFrom)} — ${day(p.validTo)}`}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {`${day(p.validFrom)} — ${day(p.validTo)}`}
+                      {p.amendment ? ` · ${t("fromAmendment", { n: p.amendment.number })}` : ""}
+                    </span>
                     <span className={`rounded-full px-2 py-0.5 text-[11px] ${statusClass(p.status)}`}>{statusLabel(p.status)}</span>
                     {data.activeProtocol?.id === p.id && (
                       <Hint text={data.activeProtocol.signed ? t("activeHint") : t("activeDraftHint")}>
@@ -305,6 +316,37 @@ export function ContractDocumentsChain({
                 ))}
               </ul>
             </div>
+          )}
+        </div>
+      )}
+
+      {(amendments.length > 0 || canAmend) && (
+        <div className="space-y-1.5" data-testid="chain-amendments">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("amendments")}</h3>
+            {canAmend && (
+              <Hint text={t("newAmendmentHint")} wrap>
+                <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => create("amendment", { kind: "amendment" })} data-testid="chain-make-amendment">
+                  {busy === "amendment" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <FilePlus2 className="mr-1 h-3.5 w-3.5" />}
+                  {t("newAmendment")}
+                </Button>
+              </Hint>
+            )}
+          </div>
+          {amendments.length > 0 ? (
+            <ul className="divide-y rounded-md border text-sm">
+              {amendments.map((a) => (
+                <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                  <Link href={`/contracts/${contractId}/documents/${a.id}`} className="font-medium hover:underline">
+                    {t("amendmentN", { n: a.number })}
+                  </Link>
+                  <span className="text-xs text-muted-foreground">{t(`amendmentKind_${a.changeKind ?? "text"}`)}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] ${statusClass(a.status)}`}>{statusLabel(a.status)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-xs text-muted-foreground">{t("amendmentsNone")}</p>
           )}
         </div>
       )}

@@ -26,9 +26,10 @@ interface FileRow {
   createdAt: string
 }
 
-const LOCKED = new Set(["signed_copy", "termination_copy"])
+const LOCKED = new Set(["signed_copy", "termination_copy", "document_copy"])
 const KIND_TONE: Record<string, string> = {
   signed_copy: "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
+  document_copy: "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
   termination_copy: "bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300",
   letter: "bg-blue-50 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300",
   attachment: "bg-muted text-foreground",
@@ -149,7 +150,8 @@ export function ContractFiles({ contractId, canWrite, canDelete, onCount }: { co
 
 function documentName(t: Translate, document: { kind: string; number: number } | null): string {
   if (!document) return t("theContract")
-  return t(document.kind === "acceptance_act" ? "docAct" : document.kind === "price_protocol" ? "docProtocol" : "docOther", { number: document.number })
+  const key = { acceptance_act: "docAct", price_protocol: "docProtocol", amendment: "docAmendment" }[document.kind] ?? "docOther"
+  return t(key, { number: document.number })
 }
 
 /** One event in words. */
@@ -166,6 +168,8 @@ export function timelineText(t: Translate, event: DatedEvent, day: (iso: string)
     case "signed_on_paper": return t("signedOnPaper", { who })
     case "document_created": return t("documentCreated", { document: documentName(t, event.document) })
     case "document_signed": return t("documentSigned", { document: documentName(t, event.document) })
+    case "document_signed_on_paper": return t("documentSignedOnPaper", { document: documentName(t, event.document), who })
+    case "protocol_from_amendment": return t("protocolFromAmendment", { document: documentName(t, event.document), number: event.amendment })
     case "invoice_issued": return t("invoiceIssued", { number: event.number, amount: `${event.amount} ${event.currency}` })
     case "invoice_paid": return t("invoicePaid", { number: event.number, amount: `${event.amount} ${event.currency}` })
     case "file_added": return t(event.purpose === "letter" ? "letterAdded" : "fileAdded", { name: event.name, who })
