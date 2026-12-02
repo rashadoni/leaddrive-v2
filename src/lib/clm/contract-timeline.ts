@@ -4,12 +4,13 @@
  * The contract's audit log is written by a dozen routes in a dozen shapes («update» with whatever
  * they changed), so a history read from it would be a list of field names. The history here is built
  * from the facts themselves — when the contract was made, who approved it, who signed what, which
- * documents, invoices and payments it has, files, deadlines marked, how it ended — and each event
+ * documents, invoices and payments it has, files, deadlines marked, letters sent, how it ended — and each event
  * is said in words by the card (`contractTimeline` messages). Invoices and payments only for someone
  * who may read invoices.
  */
 import { prisma } from "@/lib/prisma"
 import { paperSignerUserId } from "@/lib/clm/paper-signature"
+import { letterNumber } from "@/lib/clm/contract-letters"
 
 export type TimelineEvent =
   | { kind: "created"; who: string | null }
@@ -28,6 +29,7 @@ export type TimelineEvent =
   | { kind: "terminated" | "cancelled"; who: string | null }
   | { kind: "auto_renewed"; until: string | null }
   | { kind: "renewal_created"; number: string | null }
+  | { kind: "letter_sent"; letter: string; number: string; via: string; to: string | null; emailFailed: boolean; who: string | null }
 
 export interface DocumentRef {
   kind: string
@@ -54,12 +56,12 @@ export async function contractTimeline(orgId: string, contractId: string, option
     where: { id: contractId, organizationId: orgId },
     select: {
       createdAt: true, createdBy: true, status: true, signedAt: true, signedBy: true,
-      closedAt: true, closedBy: true, autoRenewedAt: true, endDate: true,
+      closedAt: true, closedBy: true, autoRenewedAt: true, endDate: true, contractNumber: true,
     },
   })
   if (!contract) return []
 
-  const [stages, envelopes, documents, files, renewals, journal, invoices] = await Promise.all([
+  const [stages, envelopes, documents, files, renewals, journal, invoices, letters] = await Promise.all([
     prisma.contractApprovalStage.findMany({
       where: { organizationId: orgId, contractId, decidedAt: { not: null }, status: { in: ["approved", "rejected"] } },
       select: { label: true, status: true, decidedAt: true, decidedBy: true },
@@ -77,7 +79,7 @@ export async function contractTimeline(orgId: string, contractId: string, option
     }),
     prisma.contractFile.findMany({
       where: { organizationId: orgId, contractId },
-      select: { originalName: true, purpose: true, createdAt: true, uploadedBy: true },
+      select: { id: true, originalName: true, purpose: true, createdAt: true, uploadedBy: true },
     }),
     prisma.contract.findMany({
       where: { organizationId: orgId, renewalSourceContractId: contractId },
@@ -98,6 +100,10 @@ export async function contractTimeline(orgId: string, contractId: string, option
           },
         })
       : Promise.resolve([]),
+    prisma.contractLetter.findMany({
+      where: { organizationId: orgId, contractId },
+      select: { kind: true, number: true, via: true, sentTo: true, emailStatus: true, sentAt: true, sentBy: true, fileId: true },
+    }),
   ])
 
   const docRef = new Map<string, DocumentRef>(documents.map((d: { id: string; kind: string; number: number }) => [d.id, { kind: d.kind, number: d.number }]))
@@ -115,6 +121,7 @@ export async function contractTimeline(orgId: string, contractId: string, option
   for (const f of files) add(f.uploadedBy)
   for (const d of documents) add(paperSignerUserId(d.signedBy))
   for (const j of journalDeadlines) add(j.userId)
+  for (const l of letters) add(l.sentBy)
   const users: Array<{ id: string; name: string | null; email: string }> = userIds.size > 0
     ? await prisma.user.findMany({ where: { organizationId: orgId, id: { in: [...userIds] } }, select: { id: true, name: true, email: true } })
     : []
@@ -159,7 +166,23 @@ export async function contractTimeline(orgId: string, contractId: string, option
       push(payment.paymentDate, { kind: "invoice_paid", number: invoice.invoiceNumber, amount: money(payment.amount), currency: payment.currency })
     }
   }
-  for (const f of files) push(f.createdAt, { kind: "file_added", name: f.originalName, purpose: f.purpose, who: nameOf(f.uploadedBy) })
+  // A letter's PDF is said by the letter, not again as a file.
+  const letterFiles = new Set(letters.map((l: { fileId: string | null }) => l.fileId).filter(Boolean))
+  for (const f of files) {
+    if (letterFiles.has(f.id)) continue
+    push(f.createdAt, { kind: "file_added", name: f.originalName, purpose: f.purpose, who: nameOf(f.uploadedBy) })
+  }
+  for (const l of letters) {
+    push(l.sentAt, {
+      kind: "letter_sent",
+      letter: l.kind,
+      number: letterNumber(contract.contractNumber, l.number),
+      via: l.via,
+      to: l.sentTo,
+      emailFailed: l.emailStatus === "failed",
+      who: nameOf(l.sentBy),
+    })
+  }
   for (const j of journalDeadlines) {
     const value = j.value!
     push(j.at, {

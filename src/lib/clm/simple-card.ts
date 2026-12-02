@@ -140,6 +140,12 @@ export type NextAction =
   /** A contract that renews by itself, near its last day to object: leave it, or say no. */
   | "keep_auto_renewal"
   | "stop_auto_renewal"
+  /** The letter refusing to renew — it also stops the auto-renewal (src/lib/clm/contract-letters.ts). */
+  | "letter_non_renewal"
+  /** The other side missed its deadline: a claim letter, starting from that deadline. */
+  | "remind_client"
+  /** Open «Сроки и обязательства». */
+  | "show_deadlines"
 
 export interface NextStep {
   /** Message key under `contracts.simple`. */
@@ -165,6 +171,11 @@ export function nextStepOf(input: {
    * Then the one thing to do is to decide — before invoices and acts.
    */
   autoRenewDecide?: boolean
+  /**
+   * The contract's most urgent open deadline (src/lib/clm/contract-deadlines.ts `urgentDeadline`): whose it is
+   * and whether its day has passed or is near. A contract in force names it instead of «Выставить счёт».
+   */
+  deadline?: { party: string; state: "overdue" | "soon" } | null
 }): NextStep | null {
   const { stage, isAdmin, canWrite, canInvoice } = input
   switch (stage) {
@@ -187,7 +198,16 @@ export function nextStepOf(input: {
       return { text: "nextSigning", why: "nextSigningWhy", actions: ["show_signing"] }
     case "active":
       if (input.autoRenewDecide && canWrite) {
-        return { text: "nextAutoRenew", why: "nextAutoRenewWhy", actions: ["keep_auto_renewal", "stop_auto_renewal"] }
+        return { text: "nextAutoRenew", why: "nextAutoRenewWhy", actions: ["keep_auto_renewal", "stop_auto_renewal", "letter_non_renewal"] }
+      }
+      if (input.deadline) {
+        const theirs = input.deadline.party === "counterparty"
+        if (input.deadline.state === "overdue") {
+          return theirs
+            ? { text: "nextTheirOverdue", why: canWrite ? "nextTheirOverdueWhy" : "nextReaderWhy", actions: canWrite ? ["remind_client", "show_deadlines"] : ["show_deadlines"] }
+            : { text: "nextOurOverdue", why: "nextOurOverdueWhy", actions: ["show_deadlines"] }
+        }
+        return { text: "nextDeadlineSoon", why: theirs ? "nextTheirSoonWhy" : "nextOurSoonWhy", actions: ["show_deadlines"] }
       }
       if (canInvoice) return { text: "nextActive", why: "nextActiveWhy", actions: ["create_invoice", "show_documents"] }
       return { text: "nextActive", why: "nextActiveWhy", actions: ["show_documents"] }

@@ -128,6 +128,7 @@ model Organization {
   contractDocuments          ContractDocument[]
   contractDocumentLines      ContractDocumentLine[]
   contractPaymentStages      ContractPaymentStage[]
+  contractLetters            ContractLetter[]
   invoicePayments            InvoicePayment[]
   recurringInvoices          RecurringInvoice[]
   budgetPlans                BudgetPlan[]
@@ -2599,6 +2600,8 @@ model Contract {
   documents              ContractDocument[]
   // The payment schedule of its protocols (src/lib/clm/payment-schedule.ts).
   paymentStages          ContractPaymentStage[]
+  // Letters to the other side sent from the contract (src/lib/clm/contract-letters.ts).
+  letters                ContractLetter[]
 
   @@index([organizationId])
   @@index([templateId])
@@ -2766,6 +2769,8 @@ model ContractFile {
   /// The document of the chain a "document_copy" is the scan of.
   documentId     String?
   document       ContractDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  /// The letter a "letter" file is the PDF of, when the CRM wrote and sent it.
+  letters        ContractLetter[]
   createdAt      DateTime @default(now())
 
   // F-41 cross-tenant guard hot path
@@ -2778,6 +2783,50 @@ model ContractFile {
   @@index([contractId])
   @@index([documentId])
   @@map("contract_files")
+}
+
+/// A letter to the other side of a contract, written and sent from the contract
+/// (owner 2026-12-02, mock «Договор после подписи», screen «Письмо контрагенту», «Давай»;
+/// src/lib/clm/contract-letters.ts). The text is frozen as sent; its PDF is a contract file of
+/// purpose "letter". Migration 20270113090000_contract_letters; DB CHECKs on kind, language,
+/// how it went and the e-mail outcome.
+model ContractLetter {
+  id             String        @id @default(cuid())
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  contractId     String
+  contract       Contract      @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  /// non_renewal | termination_agreement | termination_notice | claim — DB CHECK.
+  kind           String
+  /// 1, 2, … within the contract: the letter's number is "<contract number>-B<n>".
+  number         Int
+  letterDate     DateTime
+  /// az | ru | en — DB CHECK.
+  lang           String
+  /// The day the letter names: the contract's last day (non_renewal), the day it ends
+  /// (termination_*), the day to put things right by (claim).
+  effectiveDate  DateTime?
+  /// termination_notice: working days of notice; claim: days to put things right.
+  days           Int?
+  /// claim: what is wrong, in the person's words.
+  claimText      String?
+  /// The letter as sent: what the PDF says.
+  body           String
+  /// email | paper — DB CHECK. "paper": the person sent it themselves.
+  via            String
+  sentTo         String?
+  /// email: sent | failed — the mailer's answer (DB CHECK: only with via = email).
+  emailStatus    String?
+  sentAt         DateTime      @default(now())
+  sentBy         String?
+  fileId         String?
+  file           ContractFile? @relation(fields: [fileId], references: [id], onDelete: SetNull)
+  createdAt      DateTime      @default(now())
+
+  @@unique([contractId, number])
+  @@index([organizationId, contractId])
+  @@index([fileId])
+  @@map("contract_letters")
 }
 
 // Task file attachments — mirrors ContractFile exactly (same upload/serve
