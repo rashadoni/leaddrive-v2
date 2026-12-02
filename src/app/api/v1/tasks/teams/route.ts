@@ -17,13 +17,16 @@ export const GET = withRlsAuth("tasks", "read", async (_req, auth) => {
     where: { organizationId: auth.orgId },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     select: {
-      id: true, name: true,
+      id: true, name: true, taskTypes: true,
+      boards: { where: { organizationId: auth.orgId, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } },
       members: { where: { user: { isActive: true } }, select: { userId: true, role: true, user: { select: { name: true, avatar: true } } } },
     },
   })
   const teams: TeamDTO[] = rows.map((team: (typeof rows)[number]) => ({
     id: team.id,
     name: team.name,
+    taskTypes: team.taskTypes,
+    boards: team.boards,
     members: sortTeamMembers(team.members.map((m: (typeof team.members)[number]) => ({
       userId: m.userId, name: m.user.name, avatar: m.user.avatar, role: m.role as TeamRole,
     }))),
@@ -42,7 +45,7 @@ export const POST = withRlsAuth("tasks", "write", async (req, auth) => {
       select: { id: true, name: true },
     })
     logAudit(auth.orgId, "create", "board_team", team.id, team.name)
-    return NextResponse.json({ success: true, data: { ...team, members: [] } }, { status: 201 })
+    return NextResponse.json({ success: true, data: { ...team, taskTypes: [], boards: [], members: [] } }, { status: 201 })
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
       return NextResponse.json({ error: "A team of that name already exists", code: "TEAM_NAME_TAKEN" }, { status: 409 })

@@ -12,6 +12,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react"
 import { MoreHorizontal, Check, Loader2 } from "lucide-react"
 import type { TaskTypeDTO } from "@/components/tasks/use-task-types"
+import { offeredTaskTypes } from "@/lib/tasks/team-task-types"
 
 export interface QuickCol { key: string; label: string; mapsToStatus: string; accent: string }
 export interface QuickUser { id: string; name: string }
@@ -19,6 +20,8 @@ export interface QuickUser { id: string; name: string }
 export interface BoardActions {
   columns: QuickCol[]
   types: TaskTypeDTO[]
+  /** The board's team's ticked types: the menu offers them, plus the card's own (lib/tasks/team-task-types.ts). */
+  teamTypes?: readonly string[]
   eventTypes: TaskTypeDTO[]
   moveToColumn: (taskId: string, col: QuickCol) => void
   patchTask: (taskId: string, patch: Record<string, unknown>) => void | Promise<void>
@@ -113,7 +116,7 @@ export function CardQuickMenu({
           {actions.types.length > 0 && (
             <>
               <Section label="Type" />
-              {actions.types.map((tt) => (
+              {offeredTaskTypes(actions.types, actions.teamTypes, currentType).map((tt) => (
                 <Item key={tt.id} active={tt.name === currentType} onClick={pick(() => actions.patchTask(taskId, { type: tt.name }))}>
                   <span className="h-2.5 w-2.5 rounded-full" style={{ background: tt.color }} />
                   {tt.displayName}

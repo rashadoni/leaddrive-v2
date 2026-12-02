@@ -208,7 +208,8 @@ function BoardInner() {
   const locale = useLocale()
   // Org task types (active only) for the type filter, the create dialog, and the
   // card color dots. Falls back to the legacy TYPE_ICON glyphs if none load.
-  const { types: taskTypes, typeMap: taskTypeMap } = useTaskTypes(true)
+  // `typeTeam`: the board's team — choosing a type offers its ticked ones (lib/tasks/team-task-types.ts).
+  const { types: taskTypes, typeMap: taskTypeMap, team: typeTeam } = useTaskTypes(true, divisionId)
   const { types: eventTypes, typeMap: eventTypeMap } = useEventTypes(true)
 
   const [division, setDivision] = useState<Division | null>(null)
@@ -589,6 +590,7 @@ function BoardInner() {
   const boardActions: BoardActions = {
     columns: visibleColumns,
     types: taskTypes,
+    teamTypes: typeTeam?.taskTypes,
     eventTypes,
     moveToColumn: move,
     patchTask,

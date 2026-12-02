@@ -13,7 +13,15 @@ export const TEAM_ROLES = ["leader", "member"] as const
 export type TeamRole = (typeof TEAM_ROLES)[number]
 
 export interface TeamMemberDTO { userId: string; name: string; avatar: string | null; role: TeamRole }
-export interface TeamDTO { id: string; name: string; members: TeamMemberDTO[] }
+export interface TeamDTO {
+  id: string
+  name: string
+  members: TeamMemberDTO[]
+  /** The task types the team ticked; empty = every type (lib/tasks/team-task-types.ts). */
+  taskTypes?: string[]
+  /** The top-level boards whose tasks offer them. */
+  boards?: { id: string; name: string }[]
+}
 
 export function isTeamAdmin(role: string): boolean {
   return role === "admin" || role === "superadmin"
