@@ -479,9 +479,9 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
         <span className="text-xs font-medium">{t("qType")}</span>
         <div className="flex flex-wrap gap-1" role="group" aria-label={t("qType")}>
           {TYPES.map((type) => (
-            <button key={type} type="button" aria-pressed={draft.type === type} onClick={() => setDraft({ ...draft, type })} className={cn("rounded-md border px-2.5 py-1 text-xs font-semibold", draft.type === type ? "border-foreground bg-foreground text-background" : "bg-card")}>
+            <Button key={type} type="button" size="sm" variant={draft.type === type ? "selected" : "outline"} aria-pressed={draft.type === type} onClick={() => setDraft({ ...draft, type })} className="h-7 px-2.5 text-xs">
               {tt(type === "string" ? "varTypeString" : type === "number" ? "varTypeNumber" : type === "date" ? "varTypeDate" : "varTypeBoolean")}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
