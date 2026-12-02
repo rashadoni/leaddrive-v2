@@ -1,0 +1,304 @@
+/**
+ * The invoices a price protocol's payment terms make (owner 2026-12-02, mock «Договор после
+ * подписи», «Протокол и оплаты»; rules — src/lib/clm/payment-schedule.ts):
+ *
+ *   a share of the schedule — one line «<contract>: 50 %» for that share of the one-time part,
+ *     made by a person's press (`invoiceStage`): after the protocol is signed, after the event
+ *     (the press says it happened), after an acceptance act is signed;
+ *   the monthly part — the protocol's monthly lines, one invoice a month on its day, made by the
+ *     finance job (`issueMonthlyContractInvoices`) for the protocol whose prices hold today.
+ *
+ * Both are DRAFTS: nothing is sent to the client by itself. The monthly one tells the contract's
+ * author (else the admins and managers) in the bell that it is ready to check and send.
+ *
+ * Both write under the contract's row lock, as «Выставить счёт» does
+ * (src/app/api/v1/contracts/[id]/create-invoice), so two presses — or a press and the job — do
+ * not make two invoices for one share or one month.
+ */
+import crypto from "crypto"
+import { Prisma } from "@prisma/client"
+import { prisma, logAudit } from "@/lib/prisma"
+import { runWithTenant } from "@/lib/rls-context"
+import { generateInvoiceNumber } from "@/lib/invoice-number"
+import { calculateDueDate, calculateInvoiceTotals, calculateItemTotal } from "@/lib/invoice-calculations"
+import { createNotification } from "@/lib/notifications"
+import { checkPermission } from "@/lib/permissions"
+import { activeProtocol, toNumber, type DocumentLine, type ProtocolRow } from "@/lib/clm/contract-documents"
+import { LINE_SELECT, STAGE_SELECT, lineRow, protocolTerms, type StageRead } from "@/lib/clm/contract-documents-server"
+import { invoiceRefusal } from "@/lib/clm/contract-money"
+import { monthDue, monthLabel, sectionOf, sectionTotals, stageAmounts, stageInvoiceable, stageState, type StageTrigger } from "@/lib/clm/payment-schedule"
+import { contractRecipientLocale, monthlyInvoiceNotice } from "@/lib/contract-lifecycle/notification-text"
+
+/** Days to pay as an invoice's terms: «due on receipt» for 0, else so many days. */
+function paymentTermsOf(days: number): { paymentTerms: string; paymentTermsDays: number | null } {
+  if (days === 0) return { paymentTerms: "due_on_receipt", paymentTermsDays: null }
+  if (days === 15 || days === 30 || days === 45 || days === 60) return { paymentTerms: `net${days}`, paymentTermsDays: null }
+  return { paymentTerms: "custom", paymentTermsDays: days }
+}
+
+const CONTRACT_SELECT = { id: true, title: true, contractNumber: true, companyId: true, dealId: true, contactId: true, currency: true, status: true, createdBy: true } as const
+type ContractRow = { id: string; title: string; contractNumber: string; companyId: string | null; dealId: string | null; contactId: string | null; currency: string; status: string; createdBy: string | null }
+
+export type StageInvoiceRefusal =
+  | "NOT_FOUND"
+  | "CONTRACT_NOT_IN_FORCE"
+  | "PROTOCOL_NOT_SIGNED"
+  | "STAGE_INVOICED"
+  | "NEEDS_ACT"
+  | "NOTHING_TO_INVOICE"
+
+/**
+ * An invoice for one share of the schedule. For an `event` share the press also records that the
+ * event happened (when, by whom). Runs inside the organization's tenant scope.
+ */
+export async function invoiceStage(
+  orgId: string,
+  input: { contractId: string; documentId: string; stageId: string; userId: string | null },
+): Promise<{ ok: true; invoice: { id: string; invoiceNumber: string }; amount: number } | { ok: false; code: StageInvoiceRefusal }> {
+  const contract: ContractRow | null = await prisma.contract.findFirst({ where: { id: input.contractId, organizationId: orgId }, select: CONTRACT_SELECT })
+  if (!contract) return { ok: false, code: "NOT_FOUND" }
+  if (invoiceRefusal(contract.status)) return { ok: false, code: "CONTRACT_NOT_IN_FORCE" }
+  const doc = await prisma.contractDocument.findFirst({
+    where: { id: input.documentId, contractId: contract.id, organizationId: orgId, kind: "price_protocol" },
+    select: {
+      id: true, number: true, status: true, vatRate: true, paymentDays: true, billingDay: true,
+      lines: { orderBy: { position: "asc" }, select: LINE_SELECT },
+      paymentStages: { orderBy: { position: "asc" }, select: STAGE_SELECT },
+    },
+  })
+  const stages = (doc?.paymentStages ?? []) as StageRead[]
+  const index = stages.findIndex((s) => s.id === input.stageId)
+  if (!doc || index < 0) return { ok: false, code: "NOT_FOUND" }
+  if (doc.status !== "signed") return { ok: false, code: "PROTOCOL_NOT_SIGNED" }
+  const stage = stages[index]
+  const signedAct = stage.trigger === "act"
+    ? (await prisma.contractDocument.count({ where: { organizationId: orgId, contractId: contract.id, kind: "acceptance_act", status: "signed" } })) > 0
+    : false
+  const state = stageState({ trigger: stage.trigger as StageTrigger, invoice: stage.invoice }, { protocolSigned: true, signedAct })
+  if (state === "invoiced" || state === "paid") return { ok: false, code: "STAGE_INVOICED" }
+  if (state === "needs_act") return { ok: false, code: "NEEDS_ACT" }
+  if (!stageInvoiceable(state)) return { ok: false, code: "PROTOCOL_NOT_SIGNED" }
+
+  const lines: DocumentLine[] = doc.lines.map(lineRow)
+  const vatRate = toNumber(doc.vatRate) ?? 0
+  const terms = protocolTerms(doc)
+  const share = stageAmounts(sectionTotals(lines, vatRate).one_time, terms.stages.map((s) => s.percent))[index]
+  if (share.totalAmount <= 0) return { ok: false, code: "NOTHING_TO_INVOICE" }
+  const percent = terms.stages[index].percent
+  const services = lines.filter((l) => sectionOf(l) === "one_time").map((l) => l.name).join("; ").slice(0, 500)
+  const issueDate = new Date()
+  const due = paymentTermsOf(doc.paymentDays)
+
+  const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    await tx.$queryRaw`SELECT id FROM "contracts" WHERE id = ${contract.id} AND "organizationId" = ${orgId} FOR UPDATE`
+    // Read again under the lock: a second press waited here and finds the first one's invoice.
+    const fresh: { invoiceId: string | null; invoice: { status: string } | null } | null = await tx.contractPaymentStage.findFirst({
+      where: { id: stage.id, organizationId: orgId },
+      select: { invoiceId: true, invoice: { select: { status: true } } },
+    })
+    if (!fresh) return { refused: "NOT_FOUND" as const }
+    if (fresh.invoice && !["cancelled", "refunded"].includes(fresh.invoice.status)) return { refused: "STAGE_INVOICED" as const }
+    const invoiceNumber = await generateInvoiceNumber(orgId, tx)
+    const invoice = await tx.invoice.create({
+      data: {
+        organizationId: orgId,
+        invoiceNumber,
+        title: `${contract.title} — ${percent} %`,
+        status: "draft",
+        contractId: contract.id,
+        companyId: contract.companyId ?? undefined,
+        dealId: contract.dealId ?? undefined,
+        contactId: contract.contactId ?? undefined,
+        currency: contract.currency,
+        subtotal: new Prisma.Decimal(share.subtotal),
+        discountType: "percentage",
+        discountValue: new Prisma.Decimal(0),
+        discountAmount: new Prisma.Decimal(0),
+        taxRate: vatRate,
+        includeVat: vatRate > 0,
+        taxAmount: new Prisma.Decimal(share.vatAmount),
+        totalAmount: new Prisma.Decimal(share.totalAmount),
+        paidAmount: new Prisma.Decimal(0),
+        balanceDue: new Prisma.Decimal(share.totalAmount),
+        ...due,
+        issueDate,
+        dueDate: calculateDueDate(issueDate, due.paymentTerms, due.paymentTermsDays),
+        contractNumber: contract.contractNumber,
+        viewToken: crypto.randomUUID(),
+        items: {
+          create: [{
+            name: `${contract.contractNumber}: ${percent} %`,
+            description: services || undefined,
+            quantity: 1,
+            unitPrice: new Prisma.Decimal(share.subtotal),
+            discount: 0,
+            taxRate: null,
+            total: new Prisma.Decimal(share.subtotal),
+            sortOrder: 0,
+          }],
+        },
+      },
+      select: { id: true, invoiceNumber: true },
+    })
+    const event = stage.trigger === "event" && !stage.eventAt ? { eventAt: issueDate, eventBy: input.userId } : {}
+    await tx.contractPaymentStage.updateMany({ where: { id: stage.id, organizationId: orgId }, data: { invoiceId: invoice.id, ...event } })
+    return { invoice }
+  })
+  if ("refused" in result) return { ok: false, code: result.refused as StageInvoiceRefusal }
+  logAudit(orgId, "update", "contract", contract.id, contract.contractNumber, {
+    newValue: { paymentStage: { protocol: doc.number, percent, trigger: stage.trigger, event: stage.eventText }, invoice: result.invoice.invoiceNumber },
+    ...(input.userId ? { userId: input.userId } : {}),
+  })
+  return { ok: true, invoice: result.invoice, amount: share.totalAmount }
+}
+
+/** Contracts whose monthly invoice is made: in force. */
+const BILLED_CONTRACT_STATUSES = ["active", "renewing"]
+
+/**
+ * The finance job's pass: for each contract in force whose protocol in force has monthly lines and
+ * a billing day, the month's invoice once that day came — a draft of the monthly lines. Returns how
+ * many were made. Runs with RLS bypass, as the finance job does; each write in its tenant's scope.
+ */
+export async function issueMonthlyContractInvoices(orgId: string, now: Date): Promise<number> {
+  const protocols: Array<ProtocolRow & { contractId: string; billingDay: number | null; billedMonth: string | null; paymentDays: number }> = await prisma.contractDocument.findMany({
+    where: {
+      organizationId: orgId,
+      kind: "price_protocol",
+      status: { not: "cancelled" },
+      contract: { status: { in: BILLED_CONTRACT_STATUSES } },
+    },
+    select: { id: true, contractId: true, number: true, status: true, validFrom: true, validTo: true, documentDate: true, billingDay: true, billedMonth: true, paymentDays: true },
+  })
+  // The protocol whose prices hold today, per contract — an older one stops billing when a newer one is signed.
+  const byContract = new Map<string, typeof protocols>()
+  for (const p of protocols) byContract.set(p.contractId, [...(byContract.get(p.contractId) ?? []), p])
+  let made = 0
+  for (const list of byContract.values()) {
+    const active = activeProtocol(list, now)
+    if (!active?.signed) continue
+    const protocol = active.protocol
+    if (!protocol.billingDay) continue
+    const month = monthDue(now, protocol.billingDay, protocol.billedMonth)
+    if (!month) continue
+    try {
+      const done = await runWithTenant(orgId, () => issueMonth(orgId, protocol.id, protocol.contractId, month, now))
+      if (done) made++
+    } catch (e) {
+      console.error(`[contract-billing] monthly invoice for protocol ${protocol.id} failed:`, e)
+    }
+  }
+  return made
+}
+
+async function issueMonth(orgId: string, documentId: string, contractId: string, month: string, now: Date): Promise<boolean> {
+  const contract: ContractRow | null = await prisma.contract.findFirst({ where: { id: contractId, organizationId: orgId }, select: CONTRACT_SELECT })
+  if (!contract || !BILLED_CONTRACT_STATUSES.includes(contract.status)) return false
+  const doc = await prisma.contractDocument.findFirst({
+    where: { id: documentId, organizationId: orgId },
+    select: { vatRate: true, paymentDays: true, lines: { orderBy: { position: "asc" }, select: LINE_SELECT } },
+  })
+  const read: DocumentLine[] = (doc?.lines ?? []).map(lineRow)
+  const monthly = read.filter((l) => sectionOf(l) === "monthly")
+  if (!doc || monthly.length === 0) return false
+  const vatRate = toNumber(doc.vatRate) ?? 0
+  const items = monthly.map((line, index) => {
+    const quantity = line.quantity ?? 1
+    const total = calculateItemTotal({ quantity, unitPrice: line.unitPrice, discount: 0 })
+    return {
+      productId: line.productId ?? undefined,
+      name: line.name,
+      description: line.unit ?? undefined,
+      quantity,
+      unitPrice: new Prisma.Decimal(line.unitPrice),
+      discount: 0,
+      taxRate: null,
+      total: new Prisma.Decimal(total),
+      sortOrder: index,
+    }
+  })
+  const totals = calculateInvoiceTotals(items.map((i) => ({ quantity: i.quantity, unitPrice: Number(i.unitPrice), discount: 0 })), "percentage", 0, vatRate, vatRate > 0)
+  if (totals.totalAmount <= 0) return false
+  const due = paymentTermsOf(doc.paymentDays)
+
+  const invoice = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    await tx.$queryRaw`SELECT id FROM "contracts" WHERE id = ${contractId} AND "organizationId" = ${orgId} FOR UPDATE`
+    // The month is taken first: a second pass that waited here finds it taken and makes nothing.
+    const taken = await tx.contractDocument.updateMany({
+      where: { id: documentId, organizationId: orgId, status: "signed", OR: [{ billedMonth: null }, { billedMonth: { lt: month } }] },
+      data: { billedMonth: month },
+    })
+    if (taken.count !== 1) return null
+    const invoiceNumber = await generateInvoiceNumber(orgId, tx)
+    return tx.invoice.create({
+      data: {
+        organizationId: orgId,
+        invoiceNumber,
+        title: `${contract.title} — ${monthLabel(month)}`,
+        status: "draft",
+        contractId,
+        companyId: contract.companyId ?? undefined,
+        dealId: contract.dealId ?? undefined,
+        contactId: contract.contactId ?? undefined,
+        currency: contract.currency,
+        subtotal: new Prisma.Decimal(totals.subtotal),
+        discountType: "percentage",
+        discountValue: new Prisma.Decimal(0),
+        discountAmount: new Prisma.Decimal(0),
+        taxRate: vatRate,
+        includeVat: vatRate > 0,
+        taxAmount: new Prisma.Decimal(totals.taxAmount),
+        totalAmount: new Prisma.Decimal(totals.totalAmount),
+        paidAmount: new Prisma.Decimal(0),
+        balanceDue: new Prisma.Decimal(totals.totalAmount),
+        ...due,
+        issueDate: now,
+        dueDate: calculateDueDate(now, due.paymentTerms, due.paymentTermsDays),
+        contractNumber: contract.contractNumber,
+        viewToken: crypto.randomUUID(),
+        items: { create: items },
+      },
+      select: { id: true, invoiceNumber: true, totalAmount: true },
+    })
+  })
+  if (!invoice) return false
+  logAudit(orgId, "update", "contract", contractId, contract.contractNumber, {
+    newValue: { monthlyInvoice: { month, invoice: invoice.invoiceNumber } },
+  })
+  await tellMonthlyInvoice(orgId, contract, { id: invoice.id, invoiceNumber: invoice.invoiceNumber, total: Number(invoice.totalAmount), month })
+  return true
+}
+
+/** The bell: the contract's author, if they still work here and read invoices; else admins and managers. */
+async function tellMonthlyInvoice(orgId: string, contract: ContractRow, invoice: { id: string; invoiceNumber: string; total: number; month: string }) {
+  const [organization, people] = await Promise.all([
+    prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } }),
+    prisma.user.findMany({
+      where: { organizationId: orgId, isActive: true, role: { in: ["admin", "manager"] } },
+      select: { id: true, role: true, preferredLanguage: true },
+    }),
+  ])
+  const author = contract.createdBy
+    ? await prisma.user.findFirst({ where: { id: contract.createdBy, organizationId: orgId, isActive: true }, select: { id: true, role: true, preferredLanguage: true } })
+    : null
+  const recipients = author && checkPermission(author.role, "invoices", "read") ? [author] : people
+  await Promise.allSettled(
+    recipients.map((user: { id: string; preferredLanguage: string | null }) =>
+      createNotification({
+        organizationId: orgId,
+        userId: user.id,
+        type: "info",
+        ...monthlyInvoiceNotice(contractRecipientLocale(user.preferredLanguage, organization?.settings), {
+          contract: contract.contractNumber,
+          month: monthLabel(invoice.month),
+          invoiceNumber: invoice.invoiceNumber,
+          amount: `${invoice.total.toFixed(2)} ${contract.currency}`,
+        }),
+        entityType: "invoice",
+        entityId: invoice.id,
+        kind: "contract.monthly_invoice",
+        idempotencyKey: `contract-monthly-invoice:${invoice.id}:${user.id}`,
+      }),
+    ),
+  )
+}

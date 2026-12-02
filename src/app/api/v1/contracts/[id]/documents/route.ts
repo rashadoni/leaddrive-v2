@@ -131,6 +131,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
     let vatRate = settings.defaultVatRate
     let invoiceId: string | null = null
     let currency = contract.currency
+    let billing: { billingDay: number | null; paymentDays: number } | null = null
 
     if (input.kind === "price_protocol") {
       const previous =
@@ -138,12 +139,14 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
           ? await prisma.contractDocument.findFirst({
               where: { organizationId: orgId, contractId, kind: "price_protocol", status: { not: "cancelled" } },
               orderBy: { number: "desc" },
-              select: { vatRate: true, lines: { orderBy: { position: "asc" }, select: LINE_SELECT } },
+              select: { vatRate: true, billingDay: true, paymentDays: true, lines: { orderBy: { position: "asc" }, select: LINE_SELECT } },
             })
           : null
       if (previous) {
+        // Its sections and monthly day too; not its schedule — the one-time part was the previous one's.
         lines = previous.lines.map(lineRow)
         vatRate = toNumber(previous.vatRate) ?? vatRate
+        billing = { billingDay: previous.billingDay, paymentDays: previous.paymentDays }
       } else if ((input.source === "auto" || input.source === "deal") && contract.dealId) {
         const items = await prisma.dealLineItem.findMany({
           where: { organizationId: orgId, dealId: contract.dealId },
@@ -208,6 +211,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
           currency,
           vatRate,
           ...totals,
+          ...(billing ?? {}),
           createdBy: userId,
           lines: {
             create: lines.map((line, position) => ({
@@ -219,6 +223,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
               quantity: line.quantity,
               unitPrice: line.unitPrice,
               amount: lineAmount(line),
+              section: line.section ?? null,
             })),
           },
         },

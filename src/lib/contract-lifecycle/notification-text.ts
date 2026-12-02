@@ -390,3 +390,26 @@ export function contractEventNotice(locale: Locale, event: ContractEvent, input:
       return { title: text.rejectedTitle(input.contract), message: text.rejectedBody(input.contract) }
   }
 }
+
+/**
+ * The bell when a contract's monthly invoice was made as a draft (owner 2026-12-02, «Протокол и
+ * оплаты»; src/lib/clm/contract-billing.ts): nothing went to the client, a person checks and sends it.
+ */
+const MONTHLY_INVOICE: Record<Locale, (input: { contract: string; month: string; invoiceNumber: string; amount: string }) => { title: string; message: string }> = {
+  az: (i) => ({
+    title: `Aylıq hesab hazırdır: ${i.contract}`,
+    message: `${i.month} üçün ${i.invoiceNumber} nömrəli hesab qaralama kimi yaradıldı — ${i.amount}. Yoxlayın və müştəriyə göndərin.`,
+  }),
+  ru: (i) => ({
+    title: `Счёт за месяц готов: ${i.contract}`,
+    message: `Счёт № ${i.invoiceNumber} за ${i.month} создан черновиком — ${i.amount}. Проверьте и отправьте клиенту.`,
+  }),
+  en: (i) => ({
+    title: `Monthly invoice ready: ${i.contract}`,
+    message: `Invoice ${i.invoiceNumber} for ${i.month} was made as a draft — ${i.amount}. Check it and send it to the client.`,
+  }),
+}
+
+export function monthlyInvoiceNotice(locale: Locale, input: { contract: string; month: string; invoiceNumber: string; amount: string }) {
+  return (MONTHLY_INVOICE[locale] ?? MONTHLY_INVOICE[defaultLocale])(input)
+}

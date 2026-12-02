@@ -15,6 +15,7 @@ import {
   quantityText,
   type DocLang,
   type DocumentFacts,
+  type DocumentLayout,
   type DocumentLine,
 } from "@/lib/clm/contract-documents"
 
@@ -27,12 +28,14 @@ export interface DocumentPdfInput {
   signatureSheet?: SignatureSheet | null
   /** IANA zone for the sheet's times; UTC when absent or unknown. */
   timeZone?: string | null
+  /** A protocol in sections and its payment order (src/lib/clm/payment-schedule.ts `protocolLayout`). */
+  layout?: DocumentLayout | null
 }
 
 export function generateContractDocumentPdf(input: DocumentPdfInput): Uint8Array {
   const { facts, lines, currency, lang } = input
   const w = documentWords(facts, lang)
-  const totals = documentTotals(lines, facts.vatRate)
+  const groups = input.layout && input.layout.groups.length > 0 ? input.layout.groups : [{ title: "", lines, totalLabel: w.total }]
   const doc = new jsPDF({ unit: "mm", format: "a4" })
   const FONT = registerUnicodeFont(doc)
   const pageWidth = doc.internal.pageSize.getWidth()
@@ -91,7 +94,43 @@ export function generateContractDocumentPdf(input: DocumentPdfInput): Uint8Array
     doc.setFontSize(9)
   }
   header()
-  lines.forEach((line, index) => {
+  // A protocol in sections: a title row before each section, its totals after it, numbered on.
+  let numbered = 0
+  const totalsOf = (group: DocumentLine[], totalLabel: string) => {
+    if (!group.some((l) => l.quantity !== null)) return
+    const totals = documentTotals(group, facts.vatRate)
+    if (y + 20 > bottom) {
+      doc.addPage()
+      y = 20
+    }
+    y += 2
+    const rows: Array<[string, string, boolean]> = [
+      [w.subtotal, `${moneyText(totals.subtotal)} ${currency}`, false],
+      [w.vat, `${moneyText(totals.vatAmount)} ${currency}`, false],
+      [totalLabel, `${moneyText(totals.totalAmount)} ${currency}`, true],
+    ]
+    for (const [label, value, bold] of rows) {
+      doc.setFont(FONT, bold ? "bold" : "normal")
+      doc.text(label, pageWidth - margin - 60, y)
+      doc.text(value, pageWidth - margin - 1.5, y, { align: "right" })
+      y += 5.5
+    }
+    doc.setFont(FONT, "normal")
+  }
+  for (const group of groups) {
+  if (group.title) {
+    if (y + 12 > bottom) {
+      doc.addPage()
+      y = 20
+      header()
+    }
+    doc.setFont(FONT, "bold")
+    doc.text(group.title, margin + 1.5, y)
+    doc.setFont(FONT, "normal")
+    y += 6
+  }
+  group.lines.forEach((line) => {
+    const index = numbered++
     const nameLines = doc.splitTextToSize(line.name, cols[1].width - 3) as string[]
     const rowHeight = Math.max(1, nameLines.length) * 4.4 + 2
     if (y + rowHeight > bottom) {
@@ -117,25 +156,23 @@ export function generateContractDocumentPdf(input: DocumentPdfInput): Uint8Array
     doc.setLineWidth(0.2)
     doc.line(margin, y - 3, margin + width, y - 3)
   })
-
   // ── Totals (when there are quantities to add up) ──────────────────────
-  if (lines.some((l) => l.quantity !== null)) {
-    if (y + 20 > bottom) {
+  totalsOf(group.lines, group.totalLabel)
+  if (group.title) y += 3
+  }
+
+  // ── The payment order of a protocol in sections ───────────────────────
+  doc.setFont(FONT, "normal")
+  doc.setFontSize(9.5)
+  for (const paragraph of input.layout?.terms ?? []) {
+    const text = doc.splitTextToSize(paragraph, width) as string[]
+    if (y + text.length * 4.6 + 4 > bottom) {
       doc.addPage()
       y = 20
     }
-    y += 2
-    const rows: Array<[string, string, boolean]> = [
-      [w.subtotal, `${moneyText(totals.subtotal)} ${currency}`, false],
-      [w.vat, `${moneyText(totals.vatAmount)} ${currency}`, false],
-      [w.total, `${moneyText(totals.totalAmount)} ${currency}`, true],
-    ]
-    for (const [label, value, bold] of rows) {
-      doc.setFont(FONT, bold ? "bold" : "normal")
-      doc.text(label, pageWidth - margin - 60, y)
-      doc.text(value, pageWidth - margin - 1.5, y, { align: "right" })
-      y += 5.5
-    }
+    y += 3
+    doc.text(text, margin, y)
+    y += text.length * 4.6
   }
 
   // ── Closing and signatures ────────────────────────────────────────────

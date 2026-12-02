@@ -99,7 +99,7 @@ describe("POST /api/v1/contracts/:id/documents — a price protocol", () => {
     expect(data).toMatchObject({ organizationId: ORG, contractId: C, kind: "price_protocol", number: 3, status: "draft", vatRate: 0.18, currency: "AZN", subtotal: 38400, totalAmount: 45312 })
     expect(data.validTo).toEqual(contract.endDate)
     expect(data.lines.create).toEqual([
-      { organizationId: ORG, position: 0, productId: "p-palet", name: "Taxta palet", unit: "ədəd", quantity: 400, unitPrice: 96, amount: 38400 },
+      { organizationId: ORG, position: 0, productId: "p-palet", name: "Taxta palet", unit: "ədəd", quantity: 400, unitPrice: 96, amount: 38400, section: null },
     ])
   })
 

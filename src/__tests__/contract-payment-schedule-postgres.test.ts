@@ -1,0 +1,413 @@
+/**
+ * «Протокол и оплаты» on a real Postgres, connected as an application role without BYPASSRLS, the
+ * tables under the standard tenant policy and the CHECKs of the migration — the real routes and the
+ * real finance job; only the browser session, the bell and the clock are stood in (owner 2026-12-02,
+ * mock «Договор после подписи», «Давай»).
+ *
+ *  - A draft protocol is saved in sections with a 50/30/20 schedule and a monthly day; a schedule that
+ *    does not add up to 100 % is refused and changes nothing.
+ *  - Nothing is invoiced before the protocol is signed. Then a share is a DRAFT invoice for exactly its
+ *    part of the one-time services; two presses at once make one invoice (the contract's row lock).
+ *  - The event share's press records that the event happened; the act share waits for a signed
+ *    acceptance act; a cancelled invoice frees its share.
+ *  - «Выставить счёт» no longer bills the one-time part in full: it takes only the monthly lines.
+ *  - The finance job makes the monthly invoice once a month on the protocol's day, as a draft, and
+ *    tells the contract's author in the bell; two passes at once make one.
+ *  - Another organization's protocol is not there.
+ *
+ * Parties and sums are invented. Set CONTRACT_SCHEDULE_TEST_DATABASE_URL to an admin connection, e.g.
+ *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55499:5432 postgres:16
+ *   CONTRACT_SCHEDULE_TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55499/postgres
+ * Without it the suite is skipped. CI runs it in `static-checks` and in the deploy («Contract payment
+ * schedule database gate»), where `CONTRACT_SCHEDULE_DB_GATE=required` turns a missing URL into a failure.
+ */
+import { spawnSync } from "node:child_process"
+import { createRequire } from "node:module"
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { NextRequest, NextResponse } from "next/server"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+
+const adminUrl = process.env.CONTRACT_SCHEDULE_TEST_DATABASE_URL
+if (!adminUrl && process.env.CONTRACT_SCHEDULE_DB_GATE === "required") {
+  throw new Error("CONTRACT_SCHEDULE_TEST_DATABASE_URL is required by the contract payment schedule database gate")
+}
+
+const scratch = vi.hoisted(() => {
+  const admin = process.env.CONTRACT_SCHEDULE_TEST_DATABASE_URL
+  if (!admin) return null
+  const name = `contract_schedule_${process.pid}_${Date.now()}`
+  const role = `${name}_app`
+  const db = new URL(admin)
+  db.pathname = `/${name}`
+  const app = new URL(db)
+  app.username = role
+  app.password = "contract-schedule-fixture-only"
+  process.env.DATABASE_URL = app.toString()
+  process.env.TENANT_PII_MASTER_KEY = "0123456789abcdef".repeat(4) // gitleaks:allow — synthetic test key
+  return { name, role, adminDb: db.toString() }
+})
+
+const outbox = vi.hoisted(() => ({
+  bell: [] as Array<{ userId: string; entityId?: string; kind?: string; title?: string; message?: string }>,
+}))
+vi.mock("@/lib/notifications", () => ({
+  createNotification: vi.fn(async (n: { userId: string }) => { outbox.bell.push(n); return { id: `n-${outbox.bell.length}` } }),
+}))
+
+const browser = vi.hoisted(() => ({
+  current: null as null | { orgId: string; userId: string; role: string; email: string; name: string; principalType: "session" },
+}))
+vi.mock("@/lib/api-auth", () => {
+  const unauthorized = () => new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 })
+  return {
+    getOrgId: vi.fn(async () => browser.current?.orgId ?? null),
+    getSession: vi.fn(async () => browser.current),
+    requireAuth: vi.fn(async () => browser.current ?? unauthorized()),
+    requireSessionAuth: vi.fn(async () => browser.current ?? unauthorized()),
+    isAuthError: (value: unknown) => value instanceof Response,
+    orgHasModule: vi.fn(async () => true),
+    moduleDisabledResponse: vi.fn(() => NextResponse.json({ error: "Forbidden" }, { status: 403 })),
+  }
+})
+vi.mock("@/lib/mobile-auth", () => ({ getMobileAuth: vi.fn(() => null) }))
+// The ERP push is best-effort and leaves the process; nothing here is configured for it.
+vi.mock("@/lib/integrations/erp/provider", () => ({ pushInvoiceToErp: vi.fn(async () => ({ skipped: true })) }))
+
+const ROOT = process.cwd()
+const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
+const MIGRATION = "20270111090000_contract_payment_schedule"
+const RLS_TABLES = ["contracts", "invoices", "contract_documents", "contract_document_lines", "contract_payment_stages", "audit_logs"]
+
+const ORG = "org-schedule"
+const OTHER = "org-schedule-other"
+const ADMIN = "user-schedule-admin"
+const AUTHOR = "user-schedule-author"
+const CONTRACT = "ctr-schedule-main"
+const RACE = "ctr-schedule-race"
+const DRAFT_CONTRACT = "ctr-schedule-draft"
+const FOREIGN = "ctr-schedule-foreign"
+const FOREIGN_PROTOCOL = "pp-schedule-foreign"
+const FOREIGN_STAGE = "st-schedule-foreign"
+
+function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
+  const result = spawnSync(process.execPath, [PRISMA_CLI, ...args], { input, encoding: "utf8", env, timeout: 240_000, maxBuffer: 16 * 1024 * 1024 })
+  if (result.status !== 0) {
+    throw new Error(`prisma ${args[0]} failed: ${String(result.stderr || result.stdout || result.error).replace(/postgres(?:ql)?:\/\/[^\s]+/g, "[test database]")}`)
+  }
+}
+const sql = (url: string, statement: string) => cli(["db", "execute", "--url", url, "--stdin"], process.env, statement)
+/** A statement that must be refused by the database. */
+const refused = (url: string, statement: string) => {
+  expect(() => sql(url, statement)).toThrow(/check constraint|violates/i)
+}
+function schemaWithoutEmbeddings(): string {
+  const schema = readFileSync(path.join(ROOT, "prisma/schema.prisma"), "utf8")
+  const file = path.join(mkdtempSync(path.join(tmpdir(), "contract-schedule-schema-")), "schema.prisma")
+  writeFileSync(file, schema.split("\n").filter((line) => !/Unsupported\("vector/.test(line)).join("\n"))
+  return file
+}
+function tenantPolicy(table: string): string {
+  return `ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "${table}"
+  USING ("organizationId" = current_setting('app.org_id', true) OR current_setting('app.rls_bypass', true) = 'on')
+  WITH CHECK ("organizationId" = current_setting('app.org_id', true) OR current_setting('app.rls_bypass', true) = 'on');`
+}
+/**
+ * The migration's CHECKs on top of `db push`: the ALTERs as they are, and the new table's own CHECKs
+ * (written inside its CREATE TABLE) as ALTERs of the table `db push` made.
+ */
+function migrationChecks(): string[] {
+  const text = readFileSync(path.join(ROOT, "prisma/migrations", MIGRATION, "migration.sql"), "utf8")
+    .split("\n")
+    .filter((line) => !line.trim().startsWith("--"))
+    .join("\n")
+  const alters = text.split(/;\s*(?:\n|$)/).map((s) => s.trim()).filter((s) => /^ALTER TABLE[\s\S]*ADD CONSTRAINT[\s\S]*\bCHECK\b/.test(s))
+  const inline = [...text.matchAll(/CONSTRAINT "(contract_payment_stages_\w+_check)" (CHECK \(.*\)),?\s*$/gm)].map(
+    ([, name, check]) => `ALTER TABLE "contract_payment_stages" ADD CONSTRAINT "${name}" ${check}`,
+  )
+  return [...alters, ...inline]
+}
+
+;(scratch ? describe : describe.skip)("«Протокол и оплаты» on a real Postgres", () => {
+  type Prisma = typeof import("@/lib/prisma").prisma
+  let prisma!: Prisma
+  let rls!: typeof import("@/lib/rls-context")
+  let documents!: typeof import("@/app/api/v1/contracts/[id]/documents/route")
+  let document!: typeof import("@/app/api/v1/contracts/[id]/documents/[docId]/route")
+  let stageInvoice!: typeof import("@/app/api/v1/contracts/[id]/documents/[docId]/stages/[stageId]/invoice/route")
+  let createInvoice!: typeof import("@/app/api/v1/contracts/[id]/create-invoice/route")
+  let billing!: typeof import("@/lib/clm/contract-billing")
+  let runDeadlineJob!: typeof import("@/lib/cron/finance-deadline-job").runFinanceDeadlineJob
+  let createdDb = false
+  let createdRole = false
+  let protocolId = ""
+  let stageIds: string[] = []
+
+  const as = (userId: string, role: string, orgId = ORG) => {
+    browser.current = { orgId, userId, role, email: `${userId}@example.test`, name: userId, principalType: "session" }
+  }
+  // The exported prisma is untyped (CLAUDE.md, «Память тайпчека»), so are the rows it reads.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const bypass = (fn: () => Promise<unknown>): Promise<any> => rls.runWithRlsBypass(fn) as Promise<any>
+  const req = (url: string, method: string, payload?: unknown) => new NextRequest(`http://localhost:3000${url}`, {
+    method,
+    ...(payload === undefined ? {} : { body: JSON.stringify(payload), headers: { "content-type": "application/json" } }),
+  })
+  const call = async (res: Promise<Response>) => { const r = await res; return { status: r.status, body: await r.json() } }
+  const put = (payload: Record<string, unknown>) =>
+    call(document.PUT(req(`/api/v1/contracts/${CONTRACT}/documents/${protocolId}`, "PUT", payload), { params: Promise.resolve({ id: CONTRACT, docId: protocolId }) }))
+  const read = () =>
+    call(document.GET(req(`/api/v1/contracts/${CONTRACT}/documents/${protocolId}`, "GET"), { params: Promise.resolve({ id: CONTRACT, docId: protocolId }) }))
+  const press = (stageId: string, contractId = CONTRACT, docId = protocolId) =>
+    call(stageInvoice.POST(req(`/api/v1/contracts/${contractId}/documents/${docId}/stages/${stageId}/invoice`, "POST"), { params: Promise.resolve({ id: contractId, docId, stageId }) }))
+  const invoicesOf = (contractId: string) =>
+    bypass(() => prisma.invoice.findMany({
+      where: { contractId },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, title: true, status: true, subtotal: true, taxAmount: true, totalAmount: true, paymentTerms: true, paymentTermsDays: true, issueDate: true, dueDate: true, items: { select: { name: true, description: true } } },
+    }))
+  const clock = (iso: string) => vi.setSystemTime(new Date(iso))
+  const runJob = async () => {
+    const run = await runDeadlineJob()
+    expect(run).toMatchObject({ status: "completed" })
+    return (run as unknown as { value: { monthlyContractInvoices: number } }).value
+  }
+
+  const LINES = [
+    { name: "Sistemin quraşdırılması", unit: "xidmət", quantity: 1, unitPrice: 4800, section: "one_time" },
+    { name: "İnteqrasiya", unit: "xidmət", quantity: 1, unitPrice: 2200, section: "one_time" },
+    { name: "Texniki dəstək", unit: "ay", quantity: 1, unitPrice: 970, section: "monthly" },
+  ]
+  const STAGES = [
+    { percent: 50, trigger: "signed", eventText: null },
+    { percent: 30, trigger: "event", eventText: "İnteqrasiya başa çatdıqda" },
+    { percent: 20, trigger: "act", eventText: null },
+  ]
+
+  beforeAll(async () => {
+    sql(adminUrl!, `CREATE ROLE "${scratch!.role}" LOGIN PASSWORD 'contract-schedule-fixture-only' NOSUPERUSER NOBYPASSRLS`)
+    createdRole = true
+    sql(adminUrl!, `CREATE DATABASE "${scratch!.name}"`)
+    createdDb = true
+    cli(["db", "push", "--schema", schemaWithoutEmbeddings(), "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb })
+    const checks = migrationChecks()
+    expect(checks).toHaveLength(7) // section, billing day, payment days, billed month; percent, trigger, event
+    sql(scratch!.adminDb, checks.join(";\n"))
+    sql(scratch!.adminDb, RLS_TABLES.map(tenantPolicy).join("\n"))
+    sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
+
+    // Nothing may leave the process: no organisation here set up Telegram or e-mail.
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      throw new Error(`unexpected outbound request to ${String(input)}`)
+    })
+    vi.useFakeTimers({ toFake: ["Date"] })
+    clock("2026-12-02T09:00:00Z")
+
+    prisma = (await import("@/lib/prisma")).prisma
+    rls = await import("@/lib/rls-context")
+    documents = await import("@/app/api/v1/contracts/[id]/documents/route")
+    document = await import("@/app/api/v1/contracts/[id]/documents/[docId]/route")
+    stageInvoice = await import("@/app/api/v1/contracts/[id]/documents/[docId]/stages/[stageId]/invoice/route")
+    createInvoice = await import("@/app/api/v1/contracts/[id]/create-invoice/route")
+    billing = await import("@/lib/clm/contract-billing")
+    runDeadlineJob = (await import("@/lib/cron/finance-deadline-job")).runFinanceDeadlineJob
+
+    await bypass(async () => {
+      for (const id of [ORG, OTHER]) {
+        await prisma.organization.create({ data: { id, name: `Tenant ${id}`, slug: id, modules: { crm: true, contracts: true, invoices: true } } })
+      }
+      await prisma.user.create({ data: { id: ADMIN, organizationId: ORG, email: "admin@schedule.test", name: "Admin", passwordHash: "x", role: "admin" } })
+      await prisma.user.create({ data: { id: AUTHOR, organizationId: ORG, email: "author@schedule.test", name: "Leyla", passwordHash: "x", role: "manager" } })
+      await prisma.company.create({ data: { id: "co-schedule", organizationId: ORG, name: "Xəzər Logistika MMC" } })
+      for (const [id, org, status, number] of [
+        [CONTRACT, ORG, "active", "XS/2026-0042"],
+        [RACE, ORG, "active", "XS/2026-0043"],
+        [DRAFT_CONTRACT, ORG, "draft", "XS/2026-0044"],
+        [FOREIGN, OTHER, "active", "X-1"],
+      ] as const) {
+        await prisma.contract.create({
+          data: { id, organizationId: org, contractNumber: number, title: "Xidmət müqaviləsi", status, currency: "AZN", companyId: org === ORG ? "co-schedule" : undefined, createdBy: org === ORG ? AUTHOR : undefined, startDate: new Date("2026-10-03"), endDate: new Date("2029-10-03") },
+        })
+      }
+      // Two contracts with a signed protocol billed monthly on the 1st: one for the race, one not in force.
+      for (const id of [RACE, DRAFT_CONTRACT]) {
+        await prisma.contractDocument.create({
+          data: {
+            id: `pp-${id}`, organizationId: ORG, contractId: id, kind: "price_protocol", number: 1, status: "signed", signedAt: new Date("2026-11-01"),
+            documentDate: new Date("2026-11-01"), validFrom: new Date("2026-11-01"), currency: "AZN", vatRate: 0.18, billingDay: 1, paymentDays: 10,
+            subtotal: 500, vatAmount: 90, totalAmount: 590,
+            lines: { create: [{ organizationId: ORG, position: 0, name: "Hostinq", unit: "ay", quantity: 1, unitPrice: 500, amount: 500, section: "monthly" }] },
+          },
+        })
+      }
+      await prisma.contractDocument.create({
+        data: {
+          id: FOREIGN_PROTOCOL, organizationId: OTHER, contractId: FOREIGN, kind: "price_protocol", number: 1, status: "signed", signedAt: new Date("2026-11-01"),
+          documentDate: new Date("2026-11-01"), currency: "AZN", vatRate: 0, subtotal: 100, vatAmount: 0, totalAmount: 100,
+          lines: { create: [{ organizationId: OTHER, position: 0, name: "Özgə", quantity: 1, unitPrice: 100, amount: 100, section: "one_time" }] },
+          paymentStages: { create: [{ id: FOREIGN_STAGE, organizationId: OTHER, contractId: FOREIGN, position: 0, percent: 100, trigger: "signed" }] },
+        },
+      })
+    })
+  }, 300_000)
+
+  afterAll(async () => {
+    browser.current = null
+    vi.useRealTimers()
+    await prisma?.$disconnect()
+    if (createdDb) sql(adminUrl!, `DROP DATABASE IF EXISTS "${scratch!.name}" WITH (FORCE)`)
+    if (createdRole) sql(adminUrl!, `DROP ROLE IF EXISTS "${scratch!.role}"`)
+  }, 120_000)
+
+  it("the migration's CHECKs refuse a schedule the screens would never send", () => {
+    const db = scratch!.adminDb
+    const stage = (values: string) =>
+      `INSERT INTO "contract_payment_stages" ("id","organizationId","contractId","documentId","position","percent","trigger","eventText","updatedAt") VALUES (${values}, now())`
+    refused(db, stage(`'x1','${OTHER}','${FOREIGN}','${FOREIGN_PROTOCOL}',1,0,'signed',NULL`))
+    refused(db, stage(`'x2','${OTHER}','${FOREIGN}','${FOREIGN_PROTOCOL}',1,100.5,'signed',NULL`))
+    refused(db, stage(`'x3','${OTHER}','${FOREIGN}','${FOREIGN_PROTOCOL}',1,50,'later',NULL`))
+    refused(db, stage(`'x4','${OTHER}','${FOREIGN}','${FOREIGN_PROTOCOL}',1,50,'event','  '`))
+    refused(db, `UPDATE "contract_documents" SET "billingDay" = 29 WHERE id = '${FOREIGN_PROTOCOL}'`)
+    refused(db, `UPDATE "contract_documents" SET "paymentDays" = 91 WHERE id = '${FOREIGN_PROTOCOL}'`)
+    refused(db, `UPDATE "contract_documents" SET "billedMonth" = '2026-13' WHERE id = '${FOREIGN_PROTOCOL}'`)
+    refused(db, `UPDATE "contract_document_lines" SET "section" = 'weekly' WHERE "organizationId" = '${OTHER}'`)
+  })
+
+  it("a draft protocol is saved in sections with its schedule; a schedule that does not add up changes nothing", async () => {
+    as(AUTHOR, "manager")
+    const made = await call(documents.POST(req(`/api/v1/contracts/${CONTRACT}/documents`, "POST", { kind: "price_protocol", source: "empty" }), { params: Promise.resolve({ id: CONTRACT }) }))
+    expect(made.status).toBe(201)
+    protocolId = made.body.data.id
+
+    const saved = await put({ validFrom: "2026-12-01", vatRate: 0.18, lines: LINES, stages: STAGES, billingDay: 5, paymentDays: 10 })
+    expect(saved.status).toBe(200)
+    const stored = await bypass(() => prisma.contractPaymentStage.findMany({ where: { documentId: protocolId }, orderBy: { position: "asc" } }))
+    expect(stored.map((s: { position: number; percent: unknown; trigger: string; eventText: string | null }) => [s.position, Number(s.percent), s.trigger, s.eventText])).toEqual([
+      [0, 50, "signed", null], [1, 30, "event", "İnteqrasiya başa çatdıqda"], [2, 20, "act", null],
+    ])
+    stageIds = stored.map((s: { id: string }) => s.id)
+
+    expect(await put({ stages: [{ percent: 50, trigger: "signed" }, { percent: 30, trigger: "act" }] })).toMatchObject({ status: 400, body: { code: "STAGES_SUM" } })
+    expect(await put({ lines: LINES.filter((l) => l.section === "monthly") })).toMatchObject({ status: 400, body: { code: "NO_ONE_TIME_LINES" } })
+    expect(await bypass(() => prisma.contractPaymentStage.count({ where: { documentId: protocolId } }))).toBe(3)
+    expect(await bypass(() => prisma.contractDocumentLine.count({ where: { documentId: protocolId } }))).toBe(3)
+
+    const view = (await read()).body.data.schedule
+    expect(view).toMatchObject({ billingDay: 5, paymentDays: 10, billedMonth: null, canInvoice: true })
+    expect(view.sections.one_time.totalAmount).toBe(8260)
+    expect(view.sections.monthly.totalAmount).toBe(1144.6)
+    expect(view.stages.map((s: { state: string; amount: { totalAmount: number } }) => [s.state, s.amount.totalAmount])).toEqual([
+      ["needs_signature", 4130], ["needs_signature", 2478], ["needs_signature", 1652],
+    ])
+  })
+
+  it("nothing is invoiced before signing; then the advance is a draft for its share, and two presses at once make one invoice", async () => {
+    as(AUTHOR, "manager")
+    expect(await press(stageIds[0])).toMatchObject({ status: 409, body: { code: "PROTOCOL_NOT_SIGNED" } })
+    expect(await invoicesOf(CONTRACT)).toHaveLength(0)
+
+    await bypass(() => prisma.contractDocument.update({ where: { id: protocolId }, data: { status: "signed", signedAt: new Date() } }))
+    const both = await Promise.all([press(stageIds[0]), press(stageIds[0])])
+    expect(both.map((r) => r.status).sort()).toEqual([201, 409])
+    expect(both.find((r) => r.status === 409)?.body.code).toBe("STAGE_INVOICED")
+
+    const [advance] = await invoicesOf(CONTRACT)
+    expect(await invoicesOf(CONTRACT)).toHaveLength(1)
+    expect(advance).toMatchObject({ title: "Xidmət müqaviləsi — 50 %", status: "draft", paymentTerms: "custom", paymentTermsDays: 10 })
+    expect([Number(advance.subtotal), Number(advance.taxAmount), Number(advance.totalAmount)]).toEqual([3500, 630, 4130])
+    expect(advance.items).toEqual([{ name: "XS/2026-0042: 50 %", description: "Sistemin quraşdırılması; İnteqrasiya" }])
+    expect((advance.dueDate.getTime() - advance.issueDate.getTime()) / 86_400_000).toBe(10)
+
+    const stages = (await read()).body.data.schedule.stages
+    expect(stages[0]).toMatchObject({ state: "invoiced", invoice: { id: advance.id, status: "draft" } })
+  })
+
+  it("the event share's press says the event happened; the act share waits for a signed act; a cancelled invoice frees its share", async () => {
+    as(AUTHOR, "manager")
+    expect(await press(stageIds[2])).toMatchObject({ status: 409, body: { code: "NEEDS_ACT" } })
+
+    expect((await press(stageIds[1])).status).toBe(201)
+    const event = await bypass(() => prisma.contractPaymentStage.findUniqueOrThrow({ where: { id: stageIds[1] } }))
+    expect(event.eventBy).toBe(AUTHOR)
+    expect(event.eventAt).not.toBeNull()
+
+    await bypass(() => prisma.contractDocument.create({
+      data: { organizationId: ORG, contractId: CONTRACT, kind: "acceptance_act", number: 1, status: "signed", signedAt: new Date(), documentDate: new Date(), currency: "AZN", vatRate: 0.18, subtotal: 0, vatAmount: 0, totalAmount: 0 },
+    }))
+    expect((await press(stageIds[2])).status).toBe(201)
+    const three = await invoicesOf(CONTRACT)
+    expect(three.map((i: { totalAmount: unknown }) => Number(i.totalAmount))).toEqual([4130, 2478, 1652])
+    expect(three.reduce((sum: number, i: { totalAmount: unknown }) => sum + Number(i.totalAmount), 0)).toBe(8260) // the one-time part, to the cent
+
+    await bypass(() => prisma.invoice.update({ where: { id: three[0].id }, data: { status: "cancelled" } }))
+    expect((await read()).body.data.schedule.stages[0].state).toBe("ready")
+    expect((await press(stageIds[0])).status).toBe(201)
+    expect(await invoicesOf(CONTRACT)).toHaveLength(4)
+  })
+
+  it("«Выставить счёт» no longer bills the one-time part: it takes only the monthly lines", async () => {
+    as(AUTHOR, "manager")
+    const res = await call(createInvoice.POST(req(`/api/v1/contracts/${CONTRACT}/create-invoice`, "POST"), { params: Promise.resolve({ id: CONTRACT }) }))
+    expect(res.status).toBe(201)
+    const general = (await invoicesOf(CONTRACT)).at(-1)
+    expect(general.items.map((i: { name: string }) => i.name)).toEqual(["Texniki dəstək"])
+    expect(Number(general.totalAmount)).toBe(1144.6)
+    await bypass(() => prisma.invoice.delete({ where: { id: general.id } }))
+  })
+
+  it("the finance job makes the monthly invoice once a month on the protocol's day — a draft — and tells the author", async () => {
+    outbox.bell.length = 0
+    const monthly = async () => (await invoicesOf(CONTRACT)).filter((i: { title: string }) => /— \d{2}\.\d{4}$/.test(i.title))
+
+    clock("2026-12-04T09:00:00Z")
+    await runJob()
+    expect(await monthly()).toHaveLength(0)
+
+    clock("2026-12-05T03:00:00Z")
+    await runJob()
+    const [december] = await monthly()
+    expect(await monthly()).toHaveLength(1)
+    expect(december).toMatchObject({ title: "Xidmət müqaviləsi — 12.2026", status: "draft" })
+    expect(Number(december.totalAmount)).toBe(1144.6)
+    expect(december.items.map((i: { name: string }) => i.name)).toEqual(["Texniki dəstək"])
+    const protocol = await bypass(() => prisma.contractDocument.findUniqueOrThrow({ where: { id: protocolId }, select: { billedMonth: true } }))
+    expect(protocol.billedMonth).toBe("2026-12")
+    const told = outbox.bell.filter((n) => n.kind === "contract.monthly_invoice" && n.entityId === december.id)
+    expect(told.map((n) => n.userId)).toEqual([AUTHOR])
+
+    clock("2026-12-20T03:00:00Z")
+    await runJob()
+    expect(await monthly()).toHaveLength(1)
+
+    clock("2027-01-05T03:00:00Z")
+    await runJob()
+    expect((await monthly()).map((i: { title: string }) => i.title)).toEqual(["Xidmət müqaviləsi — 12.2026", "Xidmət müqaviləsi — 01.2027"])
+
+    // A contract that is not in force is not billed, whatever its protocol says.
+    expect(await invoicesOf(DRAFT_CONTRACT)).toHaveLength(0)
+  })
+
+  it("two passes at once make one monthly invoice", async () => {
+    clock("2027-02-01T03:00:00Z")
+    await bypass(() => prisma.contractDocument.update({ where: { id: `pp-${RACE}` }, data: { billedMonth: "2027-01" } }))
+    const before = (await invoicesOf(RACE)).length
+    const made = await Promise.all([
+      bypass(() => billing.issueMonthlyContractInvoices(ORG, new Date())),
+      bypass(() => billing.issueMonthlyContractInvoices(ORG, new Date())),
+    ])
+    const after = await invoicesOf(RACE)
+    expect(after.length - before).toBe(1)
+    expect(after.at(-1)).toMatchObject({ title: "Xidmət müqaviləsi — 02.2027", status: "draft" })
+    expect(made.reduce((a: number, b: number) => a + b, 0)).toBe(1)
+  })
+
+  it("another organization's share is not there", async () => {
+    as(AUTHOR, "manager")
+    expect((await press(FOREIGN_STAGE, FOREIGN, FOREIGN_PROTOCOL)).status).toBe(404)
+    expect((await press(FOREIGN_STAGE, CONTRACT, protocolId)).status).toBe(404)
+    expect(await bypass(() => prisma.invoice.count({ where: { organizationId: OTHER } }))).toBe(0)
+  })
+})
