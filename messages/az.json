@@ -12166,6 +12166,8 @@
     "domainHint": "Alt domen istifadə edin, məsələn landing.sirketiniz.com və ya pages.sirketiniz.com"
   },
   "mtmAccess": {
+    "withoutAccessLink": "Girişi «Ayarlar → İstifadəçilər»də verin",
+    "withoutAccess": "{count, plural, other {«Marşrut & Sahə»yə girişi olmayan daha # əməkdaş burada göstərilmir.}}",
     "perm_customerHoursRequest": "Qəbul saatlarının başqa olduğunu yerindən bildirmək",
     "perm_customerHoursRequest_hint": "Agent yerində həqiqi iş saatlarını göndərir. Saatlar rəhbər təsdiqlədikdən sonra dəyişir.",
     "matrixNote": "Agentin telefonda nə edə biləcəyi — «Agent nə edə bilər» vərəqində.",
@@ -34473,6 +34475,7 @@
     }
   },
   "boardTeams": {
+    "withoutAccess": "{count, plural, other {Lövhələrə girişi olmayan daha # əməkdaş burada göstərilmir: giriş istifadəçi kartında açılır.}}",
     "addToTeam": "Komandaya əlavə et",
     "pickPerson": "Əməkdaş seçin",
     "everyoneInTeam": "Hamı artıq bu komandadadır",

@@ -12,6 +12,8 @@
  * команда, чтоб был виден и в разделе пользователи») — a person added here is
  * made through the same API and is there at once; the rest of the card
  * (password, modules, 2FA) stays there. The section is the admin's alone.
+ * Only the people the boards are open to are listed (lib/tasks/board-teams-roster);
+ * the rest are counted under the table, with where their access is given.
  *
  * The look (owner, 2026-11-13, on the first cut: «как будто 2008-й год»): the
  * team list is a plain list of equal rows, not `data-crm-filter` pills — that
@@ -28,6 +30,7 @@ import { PasswordActions, PasswordInput, PasswordRules, generateTemporaryPasswor
 import { orgFromSession } from "@/lib/nav-items"
 import { tenantHideableModules } from "@/lib/user-module-access"
 import type { TeamDTO, TeamRole } from "@/lib/tasks/board-teams"
+import { boardTeamsRoster } from "@/lib/tasks/board-teams-roster"
 
 interface Person {
   id: string
@@ -36,6 +39,8 @@ interface Person {
   role: string
   isActive?: boolean
   boardReportsHidden?: boolean
+  /** The sections hidden in the person's user card: who the boards are open to. */
+  hiddenModules?: string[] | null
 }
 
 const initials = (name: string) => name.split(/\s+/u).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("")
@@ -77,7 +82,9 @@ export default function TeamsAndUsersPage() {
     for (const team of teams ?? []) for (const member of team.members) map.set(member.userId, { teamId: team.id, role: member.role })
     return map
   }, [teams])
-  const active = people.filter((p) => p.isActive !== false)
+  // The people the boards are open to, and anyone already placed here (a team, the watcher) whatever their card says.
+  const roster = boardTeamsRoster(people, new Set([...membership.keys(), ...(watcher ? [watcher] : [])]))
+  const active = roster.people
   const shown = selected ? active.filter((p) => membership.get(p.id)?.teamId === selected) : active
 
   const send = async (url: string, method: string, body?: unknown): Promise<boolean> => {
@@ -344,6 +351,9 @@ export default function TeamsAndUsersPage() {
               </table>
             </div>
             <p className={cn("border-t bg-muted/30 px-4 py-3 text-xs leading-5 text-muted-foreground", line)}>
+              {selected === "" && roster.withoutAccess > 0 && (
+                <span className="block" data-testid="teams-without-access">{t("withoutAccess", { count: roster.withoutAccess })}</span>
+              )}
               {t("fullCardHint")} <Link href="/settings/users" className={cn("rounded font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground", ring)}>{t("fullCardLink")}</Link>
             </p>
           </div>

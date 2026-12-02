@@ -121,6 +121,17 @@ export function effectiveHiddenModules(role: string | null | undefined, value: u
 }
 
 /**
+ * Whether this person can open the module: an administrator always, anyone
+ * else unless the module is hidden in their user card. A section's own list of
+ * people (the boards' teams, Route & Field's access) shows only them (owner,
+ * 2026-12-02: «показаны другие пользователи, которые не имеют отношение к
+ * модулю доски… такое же в Route and Field — надо их ограничить»).
+ */
+export function userOpensModule(person: { role?: string | null; hiddenModules?: unknown }, id: UserHideableId): boolean {
+  return !effectiveHiddenModules(person.role, person.hiddenModules).includes(id)
+}
+
+/**
  * The inbox numbers and pages hidden from this person (`User.hiddenChannelConfigIds`, enforced by
  * lib/inbox/channel-access). Same rule as the module mask: never for an admin.
  */

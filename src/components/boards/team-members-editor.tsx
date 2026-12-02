@@ -4,8 +4,9 @@ import { useState } from "react"
 import { useTranslations } from "next-intl"
 import { Check, Pencil, UserMinus, X } from "lucide-react"
 import type { TeamDTO, TeamRole } from "@/lib/tasks/board-teams"
+import { userOpensModule } from "@/lib/user-module-access"
 
-export interface TeamPerson { id: string; name: string; isActive?: boolean }
+export interface TeamPerson { id: string; name: string; isActive?: boolean; role?: string; hiddenModules?: string[] | null }
 
 const initials = (name: string) => name.split(/\s+/u).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("")
 
@@ -21,7 +22,7 @@ export function TeamMembersEditor({ team, teams, people, canManage, onChanged }:
   team: TeamDTO
   /** Every team — to say where a person to be added is now. */
   teams: readonly TeamDTO[]
-  /** The organization's people, for the admin's «add» list. */
+  /** The organization's people; the admin's «add» list offers those the boards are open to. */
   people: readonly TeamPerson[]
   canManage: boolean
   onChanged: () => Promise<void> | void
@@ -44,7 +45,7 @@ export function TeamMembersEditor({ team, teams, people, canManage, onChanged }:
   const teamOf = new Map<string, string>()
   for (const other of teams) for (const member of other.members) teamOf.set(member.userId, other.name)
   const inTeam = new Set(team.members.map((member) => member.userId))
-  const candidates = people.filter((person) => person.isActive !== false && !inTeam.has(person.id))
+  const candidates = people.filter((person) => person.isActive !== false && !inTeam.has(person.id) && userOpensModule(person, "boards"))
 
   const saveName = async () => {
     if (!naming) return

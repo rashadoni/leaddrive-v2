@@ -34,6 +34,8 @@ let container: HTMLDivElement
 let root: Root
 let calls: string[] = []
 let canManage = true
+let users: ReturnType<typeof USERS> = []
+let watcherId: string | null = null
 const TEAMS = () => [
   { id: "t-trad", name: "Traditional Marketing", members: [{ userId: "nazrin", name: "Nazrin Şirinova", avatar: null, role: "leader" }, { userId: "elvira", name: "Elvira Həsənova", avatar: null, role: "member" }] },
   { id: "t-dig", name: "Digital Marketing", members: [{ userId: "xayala", name: "Xəyalə Xankişiyeva", avatar: null, role: "member" }] },
@@ -44,11 +46,18 @@ const USERS = () => [
   { id: "elvira", name: "Elvira Həsənova", email: "elvira@z.az", role: "sales", isActive: true, boardReportsHidden: true },
   { id: "xayala", name: "Xəyalə Xankişiyeva", email: "xayala@z.az", role: "sales", isActive: true, boardReportsHidden: false },
   { id: "gone", name: "Faxir", email: "faxir@z.az", role: "sales", isActive: false, boardReportsHidden: false },
+  // The boards hidden in their user cards (owner, 2026-12-02: «не имеют отношение к модулю доски… надо их ограничить»).
+  { id: "field", name: "Rauf", email: "rauf@z.az", role: "sales", isActive: true, boardReportsHidden: false, hiddenModules: ["boards", "crm"] },
+  { id: "office", name: "Aynur", email: "aynur@z.az", role: "viewer", isActive: true, boardReportsHidden: false, hiddenModules: ["boards"] },
+  // An admin's card can hide nothing from them: listed.
+  { id: "admin2", name: "Leyla", email: "leyla@z.az", role: "admin", isActive: true, boardReportsHidden: false, hiddenModules: ["boards"] },
 ]
 
 beforeEach(() => {
   calls = []
   canManage = true
+  users = USERS()
+  watcherId = null
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
@@ -57,7 +66,8 @@ beforeEach(() => {
     if (method !== "GET") calls.push(`${method} ${url} ${typeof init?.body === "string" ? init.body : ""}`.trim())
     const json = (data: unknown, status = 200) => new Response(JSON.stringify({ success: true, data }), { status })
     if (url === "/api/v1/tasks/teams" && method === "GET") return json({ teams: TEAMS(), canManage })
-    if (url === "/api/v1/users" && method === "GET") return canManage ? json(USERS()) : new Response("{}", { status: 403 })
+    if (url === "/api/v1/users" && method === "GET") return canManage ? json(users) : new Response("{}", { status: 403 })
+    if (url === "/api/v1/tasks/watcher" && method === "GET") return json({ watcher: watcherId ? { id: watcherId } : null })
     if (url === "/api/v1/users" && method === "POST") return json({ id: "new-1" }, 201)
     return json({})
   }))
@@ -87,8 +97,13 @@ describe("Komandalar və istifadəçilər", () => {
     await render()
     expect(container.querySelector("h1")?.textContent).toBe("Komandalar və istifadəçilər")
     expect([...container.querySelectorAll('[data-testid="teams-team"]')].map((el) => el.textContent)).toEqual(["Traditional Marketing2", "Digital Marketing1"])
-    // The switched-off person is not listed.
-    expect([...container.querySelectorAll('[data-testid="teams-person"]')].map((el) => el.getAttribute("data-user"))).toEqual(["boss", "nazrin", "elvira", "xayala"])
+    // The switched-off person is not listed, nor anyone the boards are not open to — they are counted under the table.
+    expect([...container.querySelectorAll('[data-testid="teams-person"]')].map((el) => el.getAttribute("data-user"))).toEqual(["boss", "nazrin", "elvira", "xayala", "admin2"])
+    expect(container.querySelector("#teams-people-title")?.nextElementSibling?.textContent).toBe("5")
+    expect(container.querySelector('[data-testid="teams-without-access"]')?.textContent)
+      .toBe("Lövhələrə girişi olmayan daha 2 əməkdaş burada göstərilmir: giriş istifadəçi kartında açılır.")
+    expect([...container.querySelectorAll("#teams-task-watcher-select option")].map((el) => el.getAttribute("value")))
+      .toEqual(["", "boss", "nazrin", "elvira", "xayala", "admin2"])
     expect((person("nazrin").querySelector('[data-testid="teams-person-team"]') as HTMLSelectElement).value).toBe("t-trad")
     expect((person("nazrin").querySelector('[data-testid="teams-person-role"]') as HTMLSelectElement).value).toBe("leader")
     // Nobody's team: no role to pick. The admin always sees the reports: no switch.
@@ -96,6 +111,20 @@ describe("Komandalar və istifadəçilər", () => {
     expect(person("boss").querySelector('[data-testid="teams-person-reports"]')).toBeNull()
     expect(person("elvira").querySelector('[data-testid="teams-person-reports"]')?.getAttribute("aria-pressed")).toBe("false")
     expect(person("xayala").querySelector('[data-testid="teams-person-reports"]')?.getAttribute("aria-pressed")).toBe("true")
+  })
+
+  it("whoever is on a team or follows every task stays listed after the boards were hidden from them", async () => {
+    users = users.map((u) => (u.id === "nazrin" ? { ...u, hiddenModules: ["boards"] } : u))
+    watcherId = "office"
+    await render()
+    expect([...container.querySelectorAll('[data-testid="teams-person"]')].map((el) => el.getAttribute("data-user")))
+      .toEqual(["boss", "nazrin", "elvira", "xayala", "office", "admin2"])
+    expect((container.querySelector("#teams-task-watcher-select") as HTMLSelectElement).value).toBe("office")
+    expect(container.querySelector('[data-testid="teams-without-access"]')?.textContent)
+      .toBe("Lövhələrə girişi olmayan daha 1 əməkdaş burada göstərilmir: giriş istifadəçi kartında açılır.")
+    // A team picked: the line about the rest of the organization is not this team's.
+    await click(container.querySelector('[data-testid="teams-team"][data-team="t-dig"] button'))
+    expect(container.querySelector('[data-testid="teams-without-access"]')).toBeNull()
   })
 
   it("a team picked on the left narrows the people; team, role and reports are changed in the row", async () => {

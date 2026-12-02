@@ -43,6 +43,8 @@ const people = [
   { id: "sabina", name: "Sabina Hasanova", isActive: true },
   { id: "aytan", name: "Aytan Musayeva", isActive: true },
   { id: "gone", name: "Old Employee", isActive: false },
+  // The boards are hidden in her user card: not a person to add to a board team (owner, 2026-12-02).
+  { id: "field", name: "Field Agent", isActive: true, role: "sales", hiddenModules: ["boards", "crm"] },
 ]
 const nameOf = (id: string) => people.find((p) => p.id === id)!.name
 
@@ -119,7 +121,7 @@ async function openMembers() {
 }
 
 describe("a team's «Üzvlər» tab", () => {
-  it("the admin adds a person — the list says where they are now, and who left is not offered", async () => {
+  it("the admin adds a person — the list says where they are now; who left or has no boards is not offered", async () => {
     await openMembers()
     const add = q('[data-testid="team-member-add"]') as HTMLSelectElement
     expect(q('[data-testid="team-members-tab"]').textContent).toContain("Komandaya əlavə et")
