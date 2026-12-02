@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
+import { formatWeekday } from "@/lib/format-date"
 import { Check, Copy, ExternalLink } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { CrmSection } from "@/components/ui/crm-section"
@@ -215,8 +216,9 @@ function StepSummary({ step, data }: { step: StepId; data: FirstStepsData }) {
 function useShortDay() {
   const locale = useLocale()
   return useMemo(() => {
-    const format = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" })
-    return (day: Weekday) => format.format(new Date(WEEKDAY_ANCHOR + Number(day) * DAY_MS)).replace(/\.$/, "")
+    // Through format-date, not Intl: Chrome ships no Azerbaijani day names and
+    // printed «Mon», «Tue» on an Azerbaijani screen.
+    return (day: Weekday) => formatWeekday(WEEKDAY_ANCHOR + Number(day) * DAY_MS, locale, "short", "UTC").replace(/\.$/, "")
   }, [locale])
 }
 
