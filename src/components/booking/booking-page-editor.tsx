@@ -27,6 +27,7 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { useLocale, useTranslations } from "next-intl"
+import { formatWeekday } from "@/lib/format-date"
 import { ArrowLeft, Building2, CalendarRange, Check, ChevronRight, CircleAlert, Clock3, Copy, ImagePlus, Link2, Loader2, Phone, Plus, PlusCircle, Settings2, Sparkles, Tag, Trash2, Undo2, Users, Video, Wallet, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -331,8 +332,9 @@ export function BookingPageEditor({
   // The short day names the week strip already shows, from the same source:
   // seven more translation keys would be seven more spellings to keep in step.
   const shortDay = useMemo(() => {
-    const format = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" })
-    return (day: Weekday) => format.format(new Date(WEEKDAY_ANCHOR + Number(day) * DAY_MS)).replace(/\.$/, "")
+    // Through format-date, not Intl: Chrome ships no Azerbaijani day names and
+    // printed «Mon», «Tue» on an Azerbaijani screen.
+    return (day: Weekday) => formatWeekday(WEEKDAY_ANCHOR + Number(day) * DAY_MS, locale, "short", "UTC").replace(/\.$/, "")
   }, [locale])
   // A published link is never rewritten behind the owner's back, so an existing
   // page starts with the link free-standing and the name no longer feeding it.

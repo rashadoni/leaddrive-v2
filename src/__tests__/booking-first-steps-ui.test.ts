@@ -178,6 +178,8 @@ describe("first steps of a new organisation", () => {
     expect(step("hours").dataset.state).toBe("open")
     const days = [...container.querySelectorAll<HTMLButtonElement>("[aria-labelledby=fs-hours-days] button")]
     expect(days.map((day) => day.getAttribute("aria-pressed"))).toEqual(["true", "true", "true", "true", "true", "false", "false"])
+    // Azerbaijani names from format-date, not the browser: Chrome printed «Mon».
+    expect(days.map((day) => day.textContent)).toEqual(["b.e", "ç.a", "ç", "c.a", "c", "ş", "baz"])
     await act(async () => days[5].click())
     await act(async () => type(input("fs-hours-from"), "10:00"))
     await act(async () => type(input("fs-hours-to"), "20:00"))
@@ -188,7 +190,7 @@ describe("first steps of a new organisation", () => {
     expect(posted[0].step).toBe("hours")
     expect(weekly["6"]).toEqual([{ start: "10:00", end: "13:00" }, { start: "14:00", end: "20:00" }])
     expect(weekly["0"]).toEqual([])
-    expect(step("hours").textContent).toContain("10:00–20:00, fasilə 13:00–14:00")
+    expect(step("hours").textContent).toContain("b.e–ş, 10:00–20:00, fasilə 13:00–14:00")
     expect(step("shared").dataset.state).toBe("open")
   })
 
