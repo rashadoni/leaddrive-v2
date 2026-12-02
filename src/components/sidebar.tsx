@@ -215,19 +215,21 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
     setWebChatUnread(0)
   }, [webChatEnabled])
 
-  // Inbox notification badge — unread inbox_message notifications for this user (the assignee + the
-  // collaborators fan-out); read with the bell's notifications event, or every 20 s without the stream.
+  // Inbox badge — conversations with an unread customer message that are this person's, they take
+  // part in, or nobody's (lib/inbox/unread-conversations). It used to count inbox notifications,
+  // which go to the assignee and participants only, so an unassigned conversation — most of them —
+  // never showed here (owner 2026-12-02). Read when a customer writes, or every 20 s without the stream.
   const readInboxBadge = useCallback(async () => {
     try {
-      const res = await fetch("/api/v1/notifications?entityType=inbox_message")
+      const res = await fetch("/api/v1/inbox/unread-count")
       if (!res.ok) return
       const data = await res.json()
-      if (mounted.current && data?.success) setInboxNotifCount(data.data.unreadCount || 0)
+      if (mounted.current && data?.success) setInboxNotifCount(data.data.count || 0)
     } catch {}
   }, [])
-  useShellRefresh("notifications", () => void readInboxBadge(), 20000, true, { readOnReturnAfterMs: 30_000 })
+  useShellRefresh("inbox", () => void readInboxBadge(), 20000, true, { readOnReturnAfterMs: 30_000 })
   useEffect(() => {
-    // Immediate refresh when the inbox marks its notifications read (don't wait for the next read).
+    // Immediate refresh when the inbox marks a conversation read (don't wait for the next read).
     const onInboxRead = () => { void readInboxBadge() }
     window.addEventListener("inbox-notifs-read", onInboxRead)
     return () => window.removeEventListener("inbox-notifs-read", onInboxRead)

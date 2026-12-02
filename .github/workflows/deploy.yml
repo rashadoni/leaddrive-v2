@@ -1014,6 +1014,15 @@ jobs:
           USER_HANDOVER_INBOX_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           USER_HANDOVER_INBOX_DB_GATE: required
 
+      - name: Inbox unread badge database gate
+        # Same gate as in pr-checks: the menu's inbox number counts unread conversations
+        # that are this person's, they take part in, or nobody's — within the list's
+        # window and the person's visible pages. Real routes, FORCE RLS, no BYPASSRLS.
+        run: npx vitest run src/__tests__/inbox-unread-badge-postgres.test.ts
+        env:
+          INBOX_UNREAD_BADGE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          INBOX_UNREAD_BADGE_DB_GATE: required
+
       - name: Inbox comments board database gate
         # «Комментарии» of Omni-Channel (src/lib/inbox/comments-board,
         # src/lib/inbox/comment-keyword-rules): a comment one organization received is
