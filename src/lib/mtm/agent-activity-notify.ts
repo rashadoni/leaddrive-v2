@@ -17,7 +17,7 @@ import { enqueueMtmRouteNotification } from "@/lib/mtm/route-notification-enqueu
  */
 type ActivityTx = Pick<
   Prisma.TransactionClient,
-  "mtmAgent" | "mtmContact" | "mtmCustomer" | "mtmRoutePoint" | "mtmRouteNotificationOutbox"
+  "mtmAgent" | "mtmContact" | "mtmCustomer" | "mtmRoutePoint" | "mtmRouteNotificationOutbox" | "mtmDeviceToken"
 >
 
 const CHAIN_LIMIT = 8
@@ -31,22 +31,44 @@ const CARD_SELECT = {
   role: true,
   status: true,
   managerId: true,
-  phone: true,
-  passwordHash: true,
-  userId: true,
   fieldDeletedAt: true,
   ...AGENT_LANGUAGE_SELECT,
 } as const
 
 type Recipient = { id: string; language: string | null }
 
+/** Admins who hear an agent's day when nobody above him has the app. */
+const FALLBACK_ADMIN_LIMIT = 3
+
 /**
- * Who hears about this agent: his manager. A manager whose card has no way in
- * (no phone, password or CRM login) would never read it, so the nearest manager
- * above him who can sign in hears too. Nobody further up gets every agent's day.
+ * The cards whose phone has the app: it registered for notices and Firebase
+ * has not told us the address is gone. A phone number alone is not this —
+ * prod 2026-12-02: 48 of 53 notices in a week went to managers with a number
+ * on the card and no app on any phone, and nobody read them.
+ */
+async function cardsWithApp(
+  tx: Pick<ActivityTx, "mtmDeviceToken">,
+  organizationId: string,
+  agentIds: readonly string[],
+): Promise<Set<string>> {
+  if (agentIds.length === 0) return new Set()
+  const rows = await tx.mtmDeviceToken.findMany({
+    where: { organizationId, agentId: { in: [...agentIds] }, disabledAt: null },
+    select: { agentId: true },
+    distinct: ["agentId"],
+  })
+  return new Set(rows.map((row) => row.agentId))
+}
+
+/**
+ * Who hears about this agent: his manager, always. If that manager has no app
+ * on a phone, the managers above him hear too, up to the first one who has
+ * it. If nobody up the line has the app, the organization's admins who have
+ * it hear instead (owner 2026-12-02: «чтоб менеджеру приходило»). Nobody else
+ * gets every agent's day.
  */
 export async function agentActivityAudience(
-  tx: Pick<ActivityTx, "mtmAgent">,
+  tx: Pick<ActivityTx, "mtmAgent" | "mtmDeviceToken">,
   organizationId: string,
   agentId: string,
 ): Promise<{ agentName: string; recipients: Recipient[] } | null> {
@@ -59,6 +81,7 @@ export async function agentActivityAudience(
   const recipients: Recipient[] = []
   const seen = new Set([agent.id])
   let nextId = agent.managerId
+  let reached = false
   for (let depth = 0; nextId && depth < CHAIN_LIMIT && !seen.has(nextId); depth += 1) {
     seen.add(nextId)
     const card = await tx.mtmAgent.findFirst({
@@ -69,7 +92,22 @@ export async function agentActivityAudience(
     nextId = card.managerId
     if (card.status !== "ACTIVE" || card.fieldDeletedAt || !MANAGING_ROLES.has(card.role)) continue
     recipients.push({ id: card.id, language: agentLanguage(card) })
-    if (card.phone?.trim() || card.passwordHash || card.userId) break
+    if ((await cardsWithApp(tx, organizationId, [card.id])).has(card.id)) {
+      reached = true
+      break
+    }
+  }
+
+  if (!reached) {
+    const admins = await tx.mtmAgent.findMany({
+      where: { organizationId, role: "ADMIN", status: "ACTIVE", fieldDeletedAt: null, id: { notIn: [...seen] } },
+      select: CARD_SELECT,
+      orderBy: { createdAt: "asc" },
+    })
+    const withApp = await cardsWithApp(tx, organizationId, admins.map((card) => card.id))
+    for (const card of admins.filter((row) => withApp.has(row.id)).slice(0, FALLBACK_ADMIN_LIMIT)) {
+      recipients.push({ id: card.id, language: agentLanguage(card) })
+    }
   }
   return recipients.length > 0 ? { agentName: agent.name, recipients } : null
 }
