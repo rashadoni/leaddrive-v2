@@ -51,8 +51,8 @@ export default function contracttemplatesHelpEn() {
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Template">A named contract blueprint — it bundles a contract type, an optional default duration (months), a list of clause blocks and a set of variables.</HelpDef>
-          <HelpDef term="Clause block (inside a template)">One section of a template: a block with a title and body. The body references variables as <code>{"{{variableName}}"}</code>; a block can be conditional.</HelpDef>
-          <HelpDef term="Variable">A named placeholder — of type Text, Number, Date or Yes/No. It can be marked Required and carry a label and hint.</HelpDef>
+          <HelpDef term="Clause (inside a template)">One section of the contract text: a title and its text. Where each contract will have its own words, a field is inserted into the text and shows as a chip. A clause can be shown only on a «yes» or «no» answer to a question.</HelpDef>
+          <HelpDef term="Field">A gap in the text. A green field is filled by the CRM — both parties' requisites from settings and the tax registry by VÖEN, the contract's number, date, amount and term from the wizard. A blue field is the template's question: the wizard asks the manager (text, number, date or «yes / no»).</HelpDef>
           <HelpDef term="Version">Every save bumps the version (v1, v2, …). The list always shows the latest version.</HelpDef>
           <HelpDef term="Library clause">A single, governed legal paragraph — with a risk level, status, category, governing law, owner and a link to a primary clause.</HelpDef>
           <HelpDef term="Risk level">"Standard" (green), "Fallback" (yellow) or "High Risk" (red) — signals how standard the clause is.</HelpDef>
@@ -79,72 +79,64 @@ export default function contracttemplatesHelpEn() {
       <HelpSection title="Step by step: create a new template">
         <HelpStep n={1}>
           <p>
-            On the <HelpKey>Templates</HelpKey> tab, click <HelpKey>New Template</HelpKey> on the
-            right. (If you have no templates yet, the <HelpKey>Create first template</HelpKey> button
-            in the centre of the empty state opens the same dialog.)
+            On the <HelpKey>Templates</HelpKey> tab click <HelpKey>New template</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            A wide "New Template" dialog opens. At the top, <strong>Template name</strong> and{" "}
-            <strong>Contract type</strong> sit side by side, with <strong>Description</strong> and{" "}
-            <strong>Default duration (months)</strong> below. Further down are the "Variables" and
-            "Clause blocks" sections.
+            A page of its own, «New template», opens: the name, contract type, usual term and description on top, the
+            contract text clause by clause on the left, the template's fields and the «As the manager sees it» tab on
+            the right.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Type a <strong>Template name</strong> and pick a <strong>Contract type</strong>{" "}
-            (Service Agreement, Sale, Supply, Lease, Works contract, Loan, Non-disclosure agreement (NDA), Maintenance, License, Service level agreement (SLA) or Other). Optionally add a short{" "}
-            <strong>Description</strong> and a <strong>Default duration</strong>.
+            Write the text clause by clause: a clause title and its text. <HelpKey>+ Clause</HelpKey> adds an empty
+            clause, <HelpKey>From the clause library</HelpKey> an approved clause from the library. The arrows change
+            the order.
           </p>
-          <HelpCallout kind="see" label="What you'll see">
-            The Contract type dropdown lists eleven options. The duration field accepts numbers only
-            (minimum 1). If you try to save with an empty name, a "Template name is required" toast
-            appears.
-          </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            In the "Variables" section, use <HelpKey>Add variable</HelpKey> to add the placeholders
-            your clause text will reference. Each variable has a name, a type (Text/Number/Date/Yes-No)
-            and a <strong>required</strong> checkbox, with a label and hint on a second row.
+            Where each contract will have its own words, put the cursor there and press <HelpKey>+ Field</HelpKey>{" "}
+            under the clause. Pick a ready field — the contract, our company or the counterparty — or a question of this
+            template.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            With no variables yet, the hint "No variables defined — use {"{{variableName}}"} in clause
-            bodies to reference them" shows. Each variable you add appears on its own row; the × on
-            the right removes it.
+            The field goes into the text as a chip with a clear name. The CRM fills the green chips, the wizard asks the
+            manager for the blue ones.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
           <p>
-            In the "Clause blocks" section, use <HelpKey>Add clause</HelpKey> to create one block per
-            section. Each block has a <strong>title</strong> and a <strong>body</strong>; write
-            variables in the body as <code>{"{{variableName}}"}</code>. Optionally use{" "}
-            <HelpKey>add condition</HelpKey> so the block only appears when a chosen variable equals a
-            value.
+            Need a question of your own — in the same menu, <HelpKey>+ New question…</HelpKey>: write it the way the
+            manager will read it, choose the type of answer and mark it if no contract can be made without the answer.
+            The CRM names the field for the text in Latin letters by itself.
           </p>
-          <HelpCallout kind="see" label="What you'll see">
-            The form opens with one empty clause block already present. Clicking "+ add condition"
-            reveals a "Show if" row: a variable name, the <code>==</code> sign, and a value. When only
-            one block is left, its trash button is disabled — a template must keep at least one block.
-          </HelpCallout>
         </HelpStep>
         <HelpStep n={5}>
           <p>
-            Click <HelpKey>Save</HelpKey> at the bottom (or <HelpKey>Cancel</HelpKey> if you change
-            your mind).
+            Show a clause that is not always needed on a condition: <strong>Show</strong> — «only if «…» — yes» or
+            «— no». Add a question with a «yes / no» answer first.
+          </p>
+        </HelpStep>
+        <HelpStep n={6}>
+          <p>
+            Check the fields on the right. The <strong>Check</strong> block shows a question that is not in the text
+            and a gap the wizard does not know about — with buttons that fix it. On the{" "}
+            <HelpKey>As the manager sees it</HelpKey> tab type sample answers and read the contract they make.
+          </p>
+        </HelpStep>
+        <HelpStep n={7}>
+          <p>
+            Click <HelpKey>Save template</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            If a clause block has no title, a "Clause title is required" toast appears. Otherwise a
-            "Template created" toast shows, the dialog closes, and the new template appears in the
-            list with a <strong>v1</strong> badge and its clause count; the tab's count badge ticks
-            up too.
+            «Template created». If something in the template would keep a contract from being made, the save does not go
+            through and the CRM says in words which clause and what to fix.
           </HelpCallout>
         </HelpStep>
         <HelpCallout kind="tip">
           <p>
-            Variable names are case-sensitive: <code>clientName</code> and <code>ClientName</code>{" "}
-            are different. Keep the spelling identical across the template so the{" "}
-            <code>{"{{...}}"}</code> markers in the body match correctly.
+            You do not write the parties' requisites: the wizard adds them at the end of the contract by itself.
           </p>
         </HelpCallout>
       </HelpSection>
@@ -155,8 +147,8 @@ export default function contracttemplatesHelpEn() {
             Click the pencil icon on a template row.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The same form opens as "Edit Template", pre-filled with the existing name, type,
-            duration, variables and clauses.
+            The same template page opens with its text, fields and questions. Templates made earlier open as they are —
+            their fields become chips.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>

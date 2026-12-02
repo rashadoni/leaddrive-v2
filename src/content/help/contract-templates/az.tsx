@@ -53,8 +53,8 @@ export default function contracttemplatesHelpAz() {
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Şablon">Adlı müqavilə planı — müqavilə növü, isteğe bağlı standart müddət (ay), bənd bloklarının siyahısı və dəyişənlər toplusunu birləşdirir.</HelpDef>
-          <HelpDef term="Bənd bloku (şablon daxilində)">Şablonun bir bölməsi: başlığı və mətni olan blok. Mətndə dəyişənlərə <code>{"{{dəyişənAdı}}"}</code> kimi istinad olunur; blok şərti də ola bilər.</HelpDef>
-          <HelpDef term="Dəyişən">Adlı yer tutucu — Mətn, Rəqəm, Tarix və ya Bəli/Xeyr tipində. «Məcburi» işarələnə, etiket və ipucu daşıya bilər.</HelpDef>
+          <HelpDef term="Bənd (şablon daxilində)">Müqavilə mətninin bir bölməsi: başlıq və mətn. Hər müqavilədə fərqli olacaq yerə mətnə sahə qoyulur — o, lövhəcik kimi görünür. Bənd yalnız suala «bəli» və ya «xeyr» cavabında göstərilə bilər.</HelpDef>
+          <HelpDef term="Sahə">Mətndə boşluq. Yaşıl sahəni CRM özü doldurur — ayarlardan və VÖEN üzrə reyestrdən tərəflərin rekvizitləri, ustadan müqavilənin nömrəsi, tarixi, məbləği və müddəti. Göy sahə şablonun sualıdır: usta onu menecerdən soruşacaq (mətn, rəqəm, tarix və ya «bəli / xeyr»).</HelpDef>
           <HelpDef term="Versiya">Hər yadda saxlama versiyanı artırır (v1, v2, …). Siyahıda sonuncu versiya göstərilir.</HelpDef>
           <HelpDef term="Kitabxana bəndi">Ayrı-ayrı, idarə olunan hüquqi paraqraf — risk səviyyəsi, status, kateqoriya, tətbiq olunan hüquq, sahib və əsas bəndlə əlaqəsi ilə.</HelpDef>
           <HelpDef term="Risk səviyyəsi">«Standart» (yaşıl), «Ehtiyat» (sarı) və ya «Yüksək risk» (qırmızı) — bəndin nə qədər standart olduğunu bildirir.</HelpDef>
@@ -81,72 +81,61 @@ export default function contracttemplatesHelpAz() {
       <HelpSection title="Addım-addım: yeni şablon yarat">
         <HelpStep n={1}>
           <p>
-            <HelpKey>Şablonlar</HelpKey> sekmesində sağdakı <HelpKey>Yeni şablon</HelpKey> düyməsini
-            basın. (Hələ heç bir şablon yoxdursa, boş vəziyyətin ortasındakı{" "}
-            <HelpKey>İlk şablonu yarat</HelpKey> düyməsi də eyni pəncərəni açır.)
+            <HelpKey>Şablonlar</HelpKey> nişanında <HelpKey>Yeni şablon</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            «Yeni şablon» başlıqlı geniş pəncərə açılır. Yuxarıda <strong>Şablon adı</strong> və{" "}
-            <strong>Müqavilə növü</strong> sahələri yan-yana, altında <strong>Təsvir</strong> və{" "}
-            <strong>Standart müddət (ay)</strong> durur. Daha aşağıda «Dəyişənlər» və «Bənd blokları»
-            bölmələri var.
+            Ayrıca «Yeni şablon» səhifəsi açılır: yuxarıda ad, müqavilə növü, adi müddət və təsvir, solda — bəndlər üzrə
+            müqavilənin mətni, sağda — şablonun sahələri və «Menecer necə görəcək» nişanı.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            <strong>Şablon adı</strong> yazın və <strong>Müqavilə növü</strong> seçin
-            (Xidmət müqaviləsi, Alğı-satqı, Mal göndərmə, İcarə, Podrat, Borc, Məxfilik sazişi (NDA), Texniki xidmət, Lisenziya, Xidmət səviyyəsi sazişi (SLA) və ya Digər). İstəsəniz qısa{" "}
-            <strong>Təsvir</strong> və <strong>Standart müddət</strong> əlavə edin.
+            Mətni bəndlər üzrə yazın: bəndin başlığı və mətni. <HelpKey>+ Bənd</HelpKey> boş bənd əlavə edir,{" "}
+            <HelpKey>Bəndlər kitabxanasından</HelpKey> — kitabxanadan təsdiqlənmiş bənd. Oxlar ardıcıllığı dəyişir.
           </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Müqavilə növü açılan siyahıda on bir seçim göstərir. Standart müddət sahəsi yalnız rəqəm
-            qəbul edir (minimum 1). Adı boş buraxıb yadda saxlamağa çalışsanız, «Şablon adı
-            mütləqdir» bildirişi çıxır.
-          </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            «Dəyişənlər» bölməsində <HelpKey>Dəyişən əlavə et</HelpKey> ilə bənd mətninizin istinad
-            edəcəyi yer tutucuları əlavə edin. Hər dəyişən üçün ad, tip (Mətn/Rəqəm/Tarix/Bəli-Xeyr)
-            və <strong>məcburi</strong> qutusu, ikinci sətirdə isə etiket və ipucu var.
+            Hər müqavilədə fərqli olacaq yerə kursoru qoyub bəndin altındakı <HelpKey>+ Sahə</HelpKey> düyməsini basın.
+            Hazır sahəni — müqavilə, bizim şirkət və ya qarşı tərəf — ya da bu şablonun sualını seçin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Heç dəyişən yoxkən «Dəyişən yoxdur — bənd mətninə {"{{dəyişənAdı}}"} ilə istinad edin»
-            ipucusu görünür. Dəyişən əlavə etdikcə hər biri ayrıca sətirdə peyda olur; sağdakı × ilə
-            silinir.
+            Sahə mətnə aydın adlı lövhəcik kimi düşür. Yaşıl lövhəcikləri CRM özü dolduracaq, göyləri usta menecerdən
+            soruşacaq.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
           <p>
-            «Bənd blokları» bölməsində <HelpKey>Bənd əlavə et</HelpKey> ilə hər bölmə üçün blok
-            yaradın. Hər blokda <strong>başlıq</strong> və <strong>mətn</strong> sahəsi var; mətndə
-            dəyişənləri <code>{"{{dəyişənAdı}}"}</code> kimi yazın. İstəyə bağlı olaraq{" "}
-            <HelpKey>şərt əlavə et</HelpKey> ilə blokun yalnız müəyyən dəyişən bir dəyərə bərabər
-            olanda görünməsini təyin edin.
+            Öz sualınız lazımdırsa, həmin menyuda <HelpKey>+ Yeni sual…</HelpKey>: sualı menecerin oxuyacağı kimi yazın,
+            cavabın növünü seçin və cavabsız müqavilə yaradılmırsa, bunu qeyd edin. Mətn üçün sahənin adını CRM özü
+            latın hərfləri ilə verəcək.
           </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Forma açılanda artıq bir boş bənd bloku gəlir. «+ şərt əlavə et» basanda «Göstər əgər»
-            sətri açılır: dəyişən adı, <code>==</code> işarəsi və dəyər. Yalnız bir blok qalıbsa,
-            onun zibil qutusu düyməsi söndürülmüş olur — şablonda ən azı bir blok qalmalıdır.
-          </HelpCallout>
         </HelpStep>
         <HelpStep n={5}>
           <p>
-            Aşağıdakı <HelpKey>Saxla</HelpKey> düyməsini basın (fikrinizi dəyişsəniz —{" "}
-            <HelpKey>Ləğv et</HelpKey>).
+            Həmişə lazım olmayan bəndi şərtlə göstərin: <strong>Göstər</strong> — «yalnız «…» — bəli olduqda» və ya
+            «— xeyr olduqda». Bunun üçün əvvəlcə «bəli / xeyr» cavablı sual əlavə edin.
+          </p>
+        </HelpStep>
+        <HelpStep n={6}>
+          <p>
+            Sağda sahələri yoxlayın. <strong>Yoxlayın</strong> bloku mətndə olmayan sualı və ustanın bilmədiyi boşluğu
+            göstərir — düzəldən düymələrlə. <HelpKey>Menecer necə görəcək</HelpKey> nişanında nümunə cavablar yazın və
+            müqavilənin necə çıxacağını oxuyun.
+          </p>
+        </HelpStep>
+        <HelpStep n={7}>
+          <p>
+            <HelpKey>Şablonu yadda saxla</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Başlıqsız bənd blokunuz varsa, «Bəndin başlığı mütləqdir» bildirişi çıxır. Hər şey
-            qaydasındadırsa, «Şablon yaradıldı» bildirişi görünür, pəncərə bağlanır və yeni şablon
-            siyahıda <strong>v1</strong> nişanı və bənd sayı ilə peyda olur; sekme başlığındakı say
-            da artır.
+            «Şablon yaradıldı». Şablonda müqaviləni yığmağa mane olan bir şey varsa, yadda saxlama keçməyəcək və CRM
+            hansı bənddə nəyi düzəltmək lazım olduğunu sözlə deyəcək.
           </HelpCallout>
         </HelpStep>
         <HelpCallout kind="tip">
           <p>
-            Dəyişən adları böyük-kiçik hərflərə həssasdır: <code>clientName</code> ilə{" "}
-            <code>ClientName</code> fərqli sayılır. Bütün şablon boyu eyni yazılışı saxlayın ki,
-            mətndəki <code>{"{{...}}"}</code> markerləri düzgün uyğunlaşsın.
+            Hər iki tərəfin rekvizitlərini yazmaq lazım deyil: usta onları müqavilənin sonunda özü əlavə edəcək.
           </p>
         </HelpCallout>
       </HelpSection>
@@ -157,8 +146,8 @@ export default function contracttemplatesHelpAz() {
             Şablon sətrindəki qələm ikonalı düyməni basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            «Şablonu redaktə et» başlıqlı eyni forma açılır, mövcud ad, növ, müddət, dəyişənlər və
-            bəndlərlə əvvəlcədən doldurulmuş şəkildə.
+            Şablonun mətni, sahələri və sualları ilə həmin səhifə açılır. Əvvəl yaradılmış şablonlar olduğu kimi açılır —
+            onların sahələri lövhəciyə çevrilir.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>

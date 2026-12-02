@@ -121,14 +121,22 @@ function evaluateConditional(
   values: Readonly<Record<string, string | number | boolean | Date>>
 ): boolean {
   if (!clause.conditional) return true // render
-  const v = values[clause.conditional.var]
+  return conditionHolds(clause.conditional, values)
+}
+
+/** Whether a clause with this condition is printed — also what the template page's preview asks. */
+export function conditionHolds(
+  conditional: NonNullable<TemplateClause["conditional"]>,
+  values: Readonly<Record<string, string | number | boolean | Date>>
+): boolean {
+  const v = values[conditional.var]
   // Missing/null variable means the conditional fails — don't render.
   if (v === undefined || v === null) return false
   // === comparison post-coercion. Dates collapse to ms; the typed
   // `equals` is string | number | boolean only (Date conditionals are
   // not supported — slice-2 may extend if a real use-case appears).
   const lhs = v instanceof Date ? v.getTime() : v
-  return sameConditionValue(lhs, clause.conditional.equals)
+  return sameConditionValue(lhs, conditional.equals)
 }
 
 /**
