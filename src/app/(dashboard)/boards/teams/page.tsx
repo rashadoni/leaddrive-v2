@@ -85,6 +85,8 @@ export default function TeamsAndUsersPage() {
   const roster = boardTeamsRoster(people, new Set([...membership.keys(), ...(watcher ? [watcher] : [])]))
   const active = roster.people
   const shown = selected ? active.filter((p) => membership.get(p.id)?.some((m) => m.teamId === selected)) : active
+  // Who can still go into the picked team: the people the boards are open to, not in it yet.
+  const addable = selected ? active.filter((p) => !membership.get(p.id)?.some((m) => m.teamId === selected)) : []
 
   const send = async (url: string, method: string, body?: unknown): Promise<boolean> => {
     setError(null)
@@ -266,9 +268,27 @@ export default function TeamsAndUsersPage() {
         </div>
 
         <section className="min-w-0" data-testid="teams-people" aria-labelledby="teams-people-title">
-          <div className="mb-3 flex items-baseline gap-2 px-1">
+          <div className="mb-3 flex min-h-9 flex-wrap items-center gap-2 px-1">
             <h2 id="teams-people-title" className="truncate text-sm font-semibold">{selectedTeam?.name ?? t("allPeople")}</h2>
             <span className="text-sm tabular-nums text-muted-foreground">{shown.length}</span>
+            {/* A team picked: an existing person goes into it right here (owner, 2026-12-02: «и как добавлять? тут опять
+                создать» — the only button on this page makes a NEW person). Their other teams stay. */}
+            {selectedTeam && (
+              <span className="relative ml-auto">
+                <select
+                  data-testid="teams-add-existing"
+                  aria-label={`${t("addToTeam")}: ${selectedTeam.name}`}
+                  value=""
+                  disabled={addable.length === 0}
+                  onChange={(e) => void joinTeam(e.target.value, selectedTeam.id)}
+                  className={cn("h-9 max-w-[18rem] cursor-pointer appearance-none truncate rounded-lg border border-input bg-background pl-3 pr-9 text-sm font-medium disabled:cursor-default disabled:text-muted-foreground", ring)}
+                >
+                  <option value="">{addable.length ? `+ ${t("addToTeam")}` : t("everyoneInTeam")}</option>
+                  {addable.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              </span>
+            )}
           </div>
           <div className={cn("overflow-hidden rounded-xl border bg-card", line)}>
             <div className="overflow-x-auto">

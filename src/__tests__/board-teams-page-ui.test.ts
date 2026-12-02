@@ -97,6 +97,8 @@ describe("Komandalar və istifadəçilər", () => {
   it("lists the teams with their head-counts and every active person with team, role and reports", async () => {
     await render()
     expect(container.querySelector("h1")?.textContent).toBe("Komandalar və istifadəçilər")
+    // Making a new person is «yarat»; putting someone in a team is «əlavə et» (owner, 2026-12-02: «раздели создать и добавить»).
+    expect(container.querySelector('[data-testid="teams-add-user"]')?.textContent?.trim()).toBe("Yeni istifadəçi yarat")
     expect([...container.querySelectorAll('[data-testid="teams-team"]')].map((el) => el.textContent)).toEqual(["Traditional Marketing2", "Digital Marketing2"])
     // The switched-off person is not listed, nor anyone the boards are not open to — they are counted under the table.
     expect([...container.querySelectorAll('[data-testid="teams-person"]')].map((el) => el.getAttribute("data-user"))).toEqual(["boss", "nazrin", "elvira", "xayala", "admin2"])
@@ -148,6 +150,15 @@ describe("Komandalar və istifadəçilər", () => {
     // The role is the role in that one team.
     await pick(person("nazrin").querySelector('[data-testid="teams-person-role"][data-team="t-dig"]') as HTMLSelectElement, "leader")
     expect(calls).toContain('PUT /api/v1/tasks/teams/members {"userId":"nazrin","teamId":"t-dig","role":"leader"}')
+    // A team picked: an existing person goes into it from the header, without making a new one (owner, 2026-12-02).
+    await click(container.querySelector('[data-testid="teams-team"][data-team="t-trad"] button'))
+    const intoTeam = container.querySelector('[data-testid="teams-add-existing"]') as HTMLSelectElement
+    expect([...intoTeam.options].map((o) => o.textContent)).toEqual(["+ Komandaya əlavə et", "Toğrul", "Xəyalə Xankişiyeva", "Leyla"])
+    await pick(intoTeam, "boss")
+    expect(calls).toContain('PUT /api/v1/tasks/teams/members {"userId":"boss","teamId":"t-trad"}')
+    await click(container.querySelector('[data-testid="teams-list"] button'))
+    // Everyone: no team to add into.
+    expect(container.querySelector('[data-testid="teams-add-existing"]')).toBeNull()
     // × takes the person out of that team only.
     await click(person("nazrin").querySelector('[data-testid="teams-person-membership"][data-team="t-dig"] [data-testid="teams-person-leave"]'))
     expect(calls).toContain('PUT /api/v1/tasks/teams/members {"userId":"nazrin","teamId":null,"fromTeamId":"t-dig"}')

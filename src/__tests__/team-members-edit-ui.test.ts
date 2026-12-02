@@ -9,7 +9,9 @@
  *
  * 2026-12-02: wanting a new employee, Nazrin typed the newcomer's e-mail into a
  * colleague's name with the pencil, and the colleague's account got renamed.
- * «Yeni işçi əlavə et» makes the new person right here; an e-mail is no name.
+ * «Yeni istifadəçi yarat» makes the new person right here; an e-mail is no name.
+ * Making a new person is «yarat», putting one in a team is «əlavə et» (owner,
+ * 2026-12-02: «тебе надо разделить создать и добавить, это путает»).
  */
 import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -194,14 +196,18 @@ describe("a team's «Üzvlər» tab", () => {
     expect(q("h1").textContent).toBe("Traditional TEAM")
   })
 
-  it("«Yeni işçi əlavə et» makes a new person with a login of their own, straight into this team", async () => {
+  it("«Yeni istifadəçi yarat» makes a new person with a login of their own, straight into this team", async () => {
     await openMembers()
+    // Two words for two things: make a new person — «yarat»; put one in the team — «əlavə et».
+    expect(q('[data-testid="team-member-new"]').textContent).toBe(" Yeni istifadəçi yarat")
+    expect(q('label[for="team-member-add"]').textContent).toBe("Komandaya əlavə et")
     await click(q('[data-testid="team-member-new"]'))
     expect(q('[data-testid="teams-new-user-team"]')).toBeTruthy()
     expect((q('[data-testid="teams-new-user-team"]') as HTMLSelectElement).value).toBe("trad")
     await type(q('[data-testid="teams-new-user-name"]') as HTMLInputElement, "Sabina F. Hasanova")
     await type(q('[data-testid="teams-new-user-email"]') as HTMLInputElement, "sabina.f.hasanova@zeytunpharma.az")
     await type(q('[data-testid="teams-new-user-password"]') as HTMLInputElement, "S3cret-pass!")
+    expect(q('[data-testid="teams-new-user-save"]').textContent?.trim()).toBe("Yarat")
     await click(q('[data-testid="teams-new-user-save"]'))
     // Made, then put in the team, then the team read again — three answers in a row.
     for (let i = 0; i < 4; i += 1) await flush()
@@ -227,7 +233,7 @@ describe("a team's «Üzvlər» tab", () => {
     await type(q('[data-testid="team-member-name-input"]') as HTMLInputElement, "sabina.f.hasanova@zeytunpharma.az")
     await click(q('[data-testid="team-member-name-save"]'))
     expect(calls).toEqual([])
-    expect(container.textContent).toContain("Ada e-poçt yazmaq olmaz. Yeni işçini «Yeni işçi əlavə et» ilə yaradın")
+    expect(container.textContent).toContain("Ada e-poçt yazmaq olmaz. Yeni işçini «Yeni istifadəçi yarat» ilə yaradın")
   })
 
   it("whoever is not an admin only reads", async () => {
