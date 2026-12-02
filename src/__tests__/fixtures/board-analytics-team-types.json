@@ -1,0 +1,996 @@
+{
+"range": {
+"days": 30,
+"start": "2026-11-02T21:28:23.416Z",
+"end": "2026-12-02T21:28:23.416Z"
+},
+"totals": {
+"totalTasks": 8,
+"wip": 7,
+"done": 1,
+"overdue": 0,
+"dueSoon": 6,
+"throughputThisWeek": 0
+},
+"wip": [
+{
+"key": "backlog",
+"label": "BACKLOG",
+"mapsToStatus": "backlog",
+"count": 1,
+"color": null
+},
+{
+"key": "todo",
+"label": "TO DO",
+"mapsToStatus": "todo",
+"count": 3,
+"color": null
+},
+{
+"key": "in_progress",
+"label": "IN PROGRESS",
+"mapsToStatus": "in_progress",
+"count": 2,
+"color": null
+},
+{
+"key": "testing",
+"label": "TESTING",
+"mapsToStatus": "testing",
+"count": 0,
+"color": null
+},
+{
+"key": "review",
+"label": "REVIEW",
+"mapsToStatus": "review",
+"count": 1,
+"color": null
+},
+{
+"key": "done",
+"label": "DONE",
+"mapsToStatus": "done",
+"count": 0,
+"color": null
+}
+],
+"throughput": [
+{
+"weekStart": "2026-11-02T00:00:00.000Z",
+"count": 0
+},
+{
+"weekStart": "2026-11-09T00:00:00.000Z",
+"count": 0
+},
+{
+"weekStart": "2026-11-16T00:00:00.000Z",
+"count": 0
+},
+{
+"weekStart": "2026-11-23T00:00:00.000Z",
+"count": 0
+},
+{
+"weekStart": "2026-11-30T00:00:00.000Z",
+"count": 0
+}
+],
+"units": {
+"thisWeek": 2,
+"tasksThisWeek": 0,
+"subtasksThisWeek": 2,
+"byAssignee": [
+{
+"userId": "cmwadsy2m002tkpwaa2gej103",
+"name": "Ülviyyə Əliyeva",
+"count": 2
+}
+]
+},
+"assigneeThroughput": [],
+"createdVsResolved": [
+{
+"weekStart": "2026-11-02T00:00:00.000Z",
+"created": 0,
+"resolved": 0
+},
+{
+"weekStart": "2026-11-09T00:00:00.000Z",
+"created": 0,
+"resolved": 0
+},
+{
+"weekStart": "2026-11-16T00:00:00.000Z",
+"created": 0,
+"resolved": 0
+},
+{
+"weekStart": "2026-11-23T00:00:00.000Z",
+"created": 0,
+"resolved": 0
+},
+{
+"weekStart": "2026-11-30T00:00:00.000Z",
+"created": 3,
+"resolved": 0
+}
+],
+"workload": [
+{
+"userId": "cmwadsy2m002tkpwaa2gej103",
+"name": "Ülviyyə Əliyeva",
+"total": 4,
+"hours": 0,
+"byStage": {
+"backlog": 0,
+"todo": 1,
+"in_progress": 2,
+"testing": 0,
+"review": 1,
+"done": 0
+},
+"completed": 0,
+"open": 4,
+"inProgress": 3,
+"notStarted": 1,
+"overdue": 0,
+"completionRate": 0
+},
+{
+"userId": "cmwadsysy0031kpwa2ndcedcz",
+"name": "Lalə Quliyeva",
+"total": 3,
+"hours": 0,
+"byStage": {
+"backlog": 0,
+"todo": 2,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 1
+},
+"completed": 1,
+"open": 2,
+"inProgress": 0,
+"notStarted": 2,
+"overdue": 0,
+"completionRate": 33
+},
+{
+"userId": "cmub8hbyy03mekpwvea199lhs",
+"name": "Nərgiz Məmmədova",
+"total": 1,
+"hours": 0,
+"byStage": {
+"backlog": 0,
+"todo": 1,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+"completed": 0,
+"open": 1,
+"inProgress": 0,
+"notStarted": 1,
+"overdue": 0,
+"completionRate": 0
+}
+],
+"due": {
+"overdue": [],
+"dueSoon": [
+{
+"id": "cmubq9n9m0030kprvose8bqpk",
+"taskKey": "MRK-5",
+"title": "SMS aksiyası: linkə keçənləri seqmentə yığmaq",
+"dueDate": "2026-12-03T19:59:00.000Z",
+"assignedTo": "cmwadsy2m002tkpwaa2gej103",
+"assigneeName": "Ülviyyə Əliyeva"
+},
+{
+"id": "cmubq9n9g002ykprvw6goflv4",
+"taskKey": "MRK-4",
+"title": "Yeni il kampaniyası: büdcə planı",
+"dueDate": "2026-12-04T19:59:00.000Z",
+"assignedTo": "cmub8hbyy03mekpwvea199lhs",
+"assigneeName": "Nərgiz Məmmədova"
+},
+{
+"id": "cmx6msfdb007gkpn6m4o7nsax",
+"taskKey": "MRK-8",
+"title": "Dekabr kontent planı — 12 post",
+"dueDate": "2026-12-05T19:59:00.000Z",
+"assignedTo": "cmwadsy2m002tkpwaa2gej103",
+"assigneeName": "Ülviyyə Əliyeva"
+},
+{
+"id": "cmubq9n95002rkprv7n6upxtr",
+"taskKey": "MRK-2",
+"title": "Telegram kataloqu üçün 24 məhsul şəkli",
+"dueDate": "2026-12-06T19:59:00.000Z",
+"assignedTo": "cmwadsy2m002tkpwaa2gej103",
+"assigneeName": "Ülviyyə Əliyeva"
+},
+{
+"id": "cmx6msf8j0077kpn65iar7oik",
+"taskKey": "MRK-7",
+"title": "Vitrin və sayt üçün Yeni il banneri",
+"dueDate": "2026-12-08T19:59:00.000Z",
+"assignedTo": "cmwadsysy0031kpwa2ndcedcz",
+"assigneeName": "Lalə Quliyeva"
+},
+{
+"id": "cmubq9n9d002wkprv7cbfcha2",
+"taskKey": "MRK-3",
+"title": "Yataq otağı dəstləri — WhatsApp mesaj şablonu",
+"dueDate": "2026-12-09T19:59:00.000Z",
+"assignedTo": "cmwadsysy0031kpwa2ndcedcz",
+"assigneeName": "Lalə Quliyeva"
+}
+]
+},
+"workMix": [
+{
+"type": "e_poct_kampaniyasi",
+"count": 3
+},
+{
+"type": "instagram_post",
+"count": 2
+},
+{
+"type": "task",
+"count": 1
+},
+{
+"type": "reels",
+"count": 1
+},
+{
+"type": "banner",
+"count": 1
+}
+],
+"valueRollup": {
+"byLane": [
+{
+"key": "backlog",
+"label": "BACKLOG",
+"mapsToStatus": "backlog",
+"color": null,
+"value": 0,
+"hours": 0,
+"count": 1
+},
+{
+"key": "todo",
+"label": "TO DO",
+"mapsToStatus": "todo",
+"color": null,
+"value": 0,
+"hours": 0,
+"count": 3
+},
+{
+"key": "in_progress",
+"label": "IN PROGRESS",
+"mapsToStatus": "in_progress",
+"color": null,
+"value": 0,
+"hours": 0,
+"count": 2
+},
+{
+"key": "testing",
+"label": "TESTING",
+"mapsToStatus": "testing",
+"color": null,
+"value": 0,
+"hours": 0,
+"count": 0
+},
+{
+"key": "review",
+"label": "REVIEW",
+"mapsToStatus": "review",
+"color": null,
+"value": 0,
+"hours": 0,
+"count": 1
+},
+{
+"key": "done",
+"label": "DONE",
+"mapsToStatus": "done",
+"color": null,
+"value": 0,
+"hours": 0,
+"count": 0
+}
+],
+"totalValue": 0,
+"totalHours": 0,
+"openCount": 7,
+"withValue": 0,
+"withHours": 0
+},
+"burnup": {
+"points": [
+{
+"date": "2026-11-03",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-04",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-05",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-06",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-07",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-08",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-09",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-10",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-11",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-12",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-13",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-14",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-15",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-16",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-17",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-18",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-19",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-20",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-21",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-22",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-23",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-24",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-25",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-26",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-27",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-28",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-29",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-11-30",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-12-01",
+"scope": 5,
+"done": 1
+},
+{
+"date": "2026-12-02",
+"scope": 8,
+"done": 1
+}
+],
+"total": 8
+},
+"monteCarlo": {
+"remaining": 7,
+"throughputDays": 30,
+"throughputTotal": 0,
+"trials": 1000,
+"sufficient": false,
+"forecast": []
+},
+"flow": {
+"leadTime": {
+"count": 0,
+"coveredOf": 0,
+"medianDays": 0,
+"p85Days": 0,
+"p95Days": 0,
+"histogram": [
+{
+"label": "≤1d",
+"count": 0
+},
+{
+"label": "1–2d",
+"count": 0
+},
+{
+"label": "2–3d",
+"count": 0
+},
+{
+"label": "3–5d",
+"count": 0
+},
+{
+"label": "5–7d",
+"count": 0
+},
+{
+"label": "1–2wk",
+"count": 0
+},
+{
+"label": "2–4wk",
+"count": 0
+},
+{
+"label": ">1mo",
+"count": 0
+}
+]
+},
+"cycleTime": {
+"count": 0,
+"coveredOf": 0,
+"medianDays": 0,
+"p85Days": 0,
+"p95Days": 0,
+"histogram": [
+{
+"label": "≤1d",
+"count": 0
+},
+{
+"label": "1–2d",
+"count": 0
+},
+{
+"label": "2–3d",
+"count": 0
+},
+{
+"label": "3–5d",
+"count": 0
+},
+{
+"label": "5–7d",
+"count": 0
+},
+{
+"label": "1–2wk",
+"count": 0
+},
+{
+"label": "2–4wk",
+"count": 0
+},
+{
+"label": ">1mo",
+"count": 0
+}
+]
+},
+"aging": {
+"p85CycleDays": 0,
+"atRiskCount": 0,
+"tasks": [
+{
+"id": "cmubq9n95002rkprv7n6upxtr",
+"taskKey": "MRK-2",
+"title": "Telegram kataloqu üçün 24 məhsul şəkli",
+"status": "in_progress",
+"ageDays": 80,
+"atRisk": false,
+"ageFromFallback": true
+},
+{
+"id": "cmubq9n9d002wkprv7cbfcha2",
+"taskKey": "MRK-3",
+"title": "Yataq otağı dəstləri — WhatsApp mesaj şablonu",
+"status": "todo",
+"ageDays": 79,
+"atRisk": false,
+"ageFromFallback": true
+},
+{
+"id": "cmubq9n9m0030kprvose8bqpk",
+"taskKey": "MRK-5",
+"title": "SMS aksiyası: linkə keçənləri seqmentə yığmaq",
+"status": "review",
+"ageDays": 77,
+"atRisk": false,
+"ageFromFallback": true
+},
+{
+"id": "cmubq9n9g002ykprvw6goflv4",
+"taskKey": "MRK-4",
+"title": "Yeni il kampaniyası: büdcə planı",
+"status": "todo",
+"ageDays": 0,
+"atRisk": false,
+"ageFromFallback": false
+},
+{
+"id": "cmx6mse800067kpn6qodzn6ov",
+"taskKey": "MRK-6",
+"title": "Yeni il kampaniyası: Instagram üçün 5 reels",
+"status": "in_progress",
+"ageDays": 0,
+"atRisk": false,
+"ageFromFallback": true
+},
+{
+"id": "cmx6msf8j0077kpn65iar7oik",
+"taskKey": "MRK-7",
+"title": "Vitrin və sayt üçün Yeni il banneri",
+"status": "todo",
+"ageDays": 0,
+"atRisk": false,
+"ageFromFallback": true
+},
+{
+"id": "cmx6msfdb007gkpn6m4o7nsax",
+"taskKey": "MRK-8",
+"title": "Dekabr kontent planı — 12 post",
+"status": "todo",
+"ageDays": 0,
+"atRisk": false,
+"ageFromFallback": true
+}
+]
+},
+"timeInStatus": {
+"coveredOf": 1,
+"total": 8,
+"stages": [
+{
+"stage": "backlog",
+"avgDays": 30,
+"count": 1
+},
+{
+"stage": "todo",
+"avgDays": 0,
+"count": 1
+},
+{
+"stage": "in_progress",
+"avgDays": 0,
+"count": 0
+},
+{
+"stage": "testing",
+"avgDays": 0,
+"count": 0
+},
+{
+"stage": "review",
+"avgDays": 0,
+"count": 0
+},
+{
+"stage": "done",
+"avgDays": 0,
+"count": 0
+}
+]
+}
+},
+"cfd": {
+"coveredOf": 1,
+"total": 8,
+"points": [
+{
+"date": "2026-11-03",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-04",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-05",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-06",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-07",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-08",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-09",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-10",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-11",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-12",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-13",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-14",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-15",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-16",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-17",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-18",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-19",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-20",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-21",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-22",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-23",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-24",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-25",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-26",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-27",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-28",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-29",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-11-30",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-12-01",
+"unknown": 4,
+"backlog": 1,
+"todo": 0,
+"in_progress": 0,
+"testing": 0,
+"review": 0,
+"done": 0
+},
+{
+"date": "2026-12-02",
+"unknown": 0,
+"backlog": 0,
+"todo": 4,
+"in_progress": 2,
+"testing": 0,
+"review": 1,
+"done": 1
+}
+]
+},
+"reopened": {
+"reopenEvents": 0,
+"reopenedTasks": 0,
+"completedCount": 0,
+"reworkRatePct": 0,
+"coveredOf": 1,
+"total": 8,
+"topReopened": []
+},
+"sla": {
+"targetDays": 5,
+"measuredCount": 0,
+"metCount": 0,
+"pct": 0,
+"coveredOf": 0,
+"isBoardDefault": true
+}
+}
