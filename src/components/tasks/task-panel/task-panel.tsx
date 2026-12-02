@@ -6,6 +6,7 @@ import {
   Calendar, CalendarClock, Check, ChevronsUp, Clock, Copy, Download, FolderInput, FolderUp, Hourglass, Link2, ListChecks, MoreHorizontal, Paperclip, Play, Repeat, Square, Tag, Trash2, Upload, X,
 } from "lucide-react"
 import { useTaskTypes } from "@/components/tasks/use-task-types"
+import { offeredTaskTypes } from "@/lib/tasks/team-task-types"
 import { TaskMoveDialog, type BoardChoice } from "@/components/tasks/task-panel/task-move-dialog"
 import { ConfirmDialog } from "@/components/delete-confirm-dialog"
 import { formatDate } from "@/lib/format-date"
@@ -93,8 +94,9 @@ export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canE
 }) {
   const t = useTranslations("taskPanel")
   const locale = useLocale()
-  const { types } = useTaskTypes(true)
   const [task, setTask] = useState<PanelTask | null>(null)
+  // The board's team offers its own types (lib/tasks/team-task-types.ts); the task's own type stays.
+  const { types, team: typeTeam } = useTaskTypes(true, task?.divisionId ?? null)
   // The card's own files: those sent in a message live in it, as in Bordio (Ulviyyə, 2026-11-25).
   const cardFiles = useMemo(() => (task?.attachments ?? []).filter((file) => !file.inMessage), [task])
   const [failed, setFailed] = useState(false)
@@ -554,8 +556,8 @@ export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canE
                   </select>
                 ))}
                 {field(t("type"), (
-                  <select disabled={!canEdit} value={task.type ?? ""} onChange={(e) => void patch({ type: e.target.value })} className={selectClass}>
-                    {types.map((type) => <option key={type.name} value={type.name}>{type.displayName}</option>)}
+                  <select disabled={!canEdit} value={task.type ?? ""} onChange={(e) => void patch({ type: e.target.value })} className={selectClass} data-testid="task-panel-type">
+                    {offeredTaskTypes(types, typeTeam?.taskTypes, task.type).map((type) => <option key={type.name} value={type.name}>{type.displayName}</option>)}
                     {task.type && !types.some((type) => type.name === task.type) && <option value={task.type}>{task.type}</option>}
                   </select>
                 ))}

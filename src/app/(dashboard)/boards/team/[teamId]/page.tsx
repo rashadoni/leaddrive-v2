@@ -15,6 +15,7 @@ import { useLocale, useTranslations } from "next-intl"
 import { Check, Loader2, Pencil, X } from "lucide-react"
 import { TaskPanel } from "@/components/tasks/task-panel/task-panel"
 import { TeamMembersEditor, type TeamPerson } from "@/components/boards/team-members-editor"
+import { TeamTaskTypesEditor } from "@/components/boards/team-task-types-editor"
 import { InlineTasksTable, type InlineTask, type InlineUser } from "@/components/tasks/inline-tasks-table"
 import { BOARD_TASKS_PAGE } from "@/lib/tasks/fetch-board-tasks"
 import { boardListOrder } from "@/lib/tasks/board-list-order"
@@ -36,7 +37,8 @@ interface TeamTask {
   collaborators?: { user: { id: string; name: string } }[]
   _count?: { comments?: number; checklist?: number }
 }
-type View = "tasks" | "members"
+// «types» — the admin's: the team's boards and its task types (lib/tasks/team-task-types.ts).
+type View = "tasks" | "members" | "types"
 const OPEN_GROUP = [{ key: "open", label: "" }]
 
 export default function TeamPage() {
@@ -195,9 +197,9 @@ export default function TeamPage() {
       </div>
       {nameError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2 text-sm text-destructive">{t(nameError === "name" ? "nameTaken" : "saveFailed")}</p>}
       <div data-crm-tabs="" className="flex items-center gap-1">
-        {(["tasks", "members"] as const).map((v) => (
+        {(canManage ? (["tasks", "members", "types"] as const) : (["tasks", "members"] as const)).map((v) => (
           <button key={v} type="button" data-crm-tab="" data-state={view === v ? "active" : "inactive"} data-testid={`team-tab-${v}`} onClick={() => setView(v)} className="rounded-t px-3 py-1.5 text-sm font-medium">
-            {v === "tasks" ? t("tabTasks") : t("tabMembers")}
+            {v === "tasks" ? t("tabTasks") : v === "members" ? t("tabMembers") : t("tabTypes")}
           </button>
         ))}
       </div>
@@ -238,6 +240,10 @@ export default function TeamPage() {
           canManage={canManage}
           onChanged={async () => { await loadTeams(); void loadTasks(true) }}
         />
+      )}
+
+      {view === "types" && canManage && (
+        <TeamTaskTypesEditor key={team.id} team={team} teams={teams} onChanged={loadTeams} />
       )}
 
       {openTaskId && (

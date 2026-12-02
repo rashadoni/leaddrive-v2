@@ -2198,6 +2198,11 @@ model Division {
   parentDivisionId String?
   parent           Division?    @relation("DivisionTree", fields: [parentDivisionId], references: [id], onDelete: SetNull)
   children         Division[]   @relation("DivisionTree")
+  // boardTeamId: the board team this top-level board belongs to — its tasks offer the team's task
+  // types (BoardTeam.taskTypes). A section follows its department. Same-org is enforced by the
+  // divisions_board_team_coherence trigger (migration 20270115120000_board_team_task_types).
+  boardTeamId      String?
+  boardTeam        BoardTeam?   @relation(fields: [boardTeamId], references: [id], onDelete: SetNull)
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @updatedAt
 
@@ -2209,6 +2214,7 @@ model Division {
   @@unique([organizationId, key])
   @@index([organizationId])
   @@index([organizationId, parentDivisionId])
+  @@index([boardTeamId])
   @@map("divisions")
 }
 
@@ -2327,8 +2333,12 @@ model BoardTeam {
   organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   name           String
   sortOrder      Int               @default(0)
+  // TaskType.name values the team ticked; its boards offer them, in the catalogue's order. Empty =
+  // every type (lib/tasks/team-task-types.ts).
+  taskTypes      String[]          @default([])
   createdAt      DateTime          @default(now())
   members        BoardTeamMember[]
+  boards         Division[]
 
   @@unique([organizationId, name])
   @@map("board_teams")

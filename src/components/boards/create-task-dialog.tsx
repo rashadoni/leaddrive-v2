@@ -5,7 +5,8 @@ import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
 import { Loader2, X } from "lucide-react"
 import { endOfDayIso } from "@/components/tasks/task-panel/task-panel-subtasks"
-import type { TaskTypeDTO } from "@/components/tasks/use-task-types"
+import { useTaskTypes, type TaskTypeDTO } from "@/components/tasks/use-task-types"
+import { offeredTaskTypes } from "@/lib/tasks/team-task-types"
 import { boardTaskFromTemplate, type BoardTaskTemplate } from "@/lib/task-templates/board-task-from-template"
 
 /**
@@ -67,7 +68,14 @@ export function CreateTaskDialog({
   }, [divisionId])
   const tCommon = useTranslations("common")
   const [title, setTitle] = useState("")
+  // The picked board's team offers its own types (lib/tasks/team-task-types.ts): read again when
+  // another board is picked; a type the new board does not offer gives way to its first.
+  const { team: typeTeam } = useTaskTypes(true, divisionId || null)
+  const typeChoices = offeredTaskTypes(taskTypes, typeTeam?.taskTypes)
   const [type, setType] = useState<string>(taskTypes[0]?.name ?? "task")
+  const firstChoice = typeChoices[0]?.name
+  const typeOffered = typeChoices.some((choice) => choice.name === type)
+  useEffect(() => { if (!typeOffered && firstChoice) setType(firstChoice) }, [typeOffered, firstChoice])
   const [priority, setPriority] = useState<string>("medium")
   const [category, setCategory] = useState<string>("")
   const [assignedTo, setAssignedTo] = useState<string>(defaultAssignee)
@@ -223,7 +231,7 @@ export function CreateTaskDialog({
           <div>
             <label className="mb-1 block text-sm font-medium">{t("type")}</label>
             <select value={type} onChange={(e) => setType(e.target.value)} className="w-full rounded-md border px-2 py-2 text-sm" style={{ borderColor: C.input, background: C.card }}>
-              {taskTypes.map((tt) => <option key={tt.id} value={tt.name}>{tt.displayName}</option>)}
+              {typeChoices.map((tt) => <option key={tt.id} value={tt.name}>{tt.displayName}</option>)}
             </select>
           </div>
           <div>

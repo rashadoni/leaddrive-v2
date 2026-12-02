@@ -9,7 +9,11 @@
  *    organization reads none and cannot be put into one;
  *  - a team's page lists its people's OPEN BOARD tasks (assignee or
  *    co-assignee) — and only those the viewer may see anyway;
- *  - both tables ship under FORCE ROW LEVEL SECURITY with the tenant policy.
+ *  - both tables ship under FORCE ROW LEVEL SECURITY with the tenant policy;
+ *  - a team ticks its task types and links its boards (2026-12-02): a task on
+ *    those boards and their sections reads the team's list, a board belongs
+ *    to one team, another company's type or board is refused, and the
+ *    database refuses a board linked to another company's team.
  *
  * Runs in the same database gate as the task import (TASK_EXTERNAL_IMPORT_*).
  */
@@ -85,6 +89,8 @@ pgDescribe("board teams on a real Postgres", () => {
   let oneTeam!: typeof import("@/app/api/v1/tasks/teams/[teamId]/route")
   let members!: typeof import("@/app/api/v1/tasks/teams/members/route")
   let tasks!: typeof import("@/app/api/v1/tasks/route")
+  let taskTypes!: typeof import("@/app/api/v1/task-types/route")
+  let usedTypes!: typeof import("@/app/api/v1/tasks/teams/[teamId]/used-types/route")
 
   const as = (id: string, role: string, organizationId = ORG) => {
     session.current = { user: { id, organizationId, role, email: `${id}@teams.test`, name: id } }
@@ -110,6 +116,11 @@ pgDescribe("board teams on a real Postgres", () => {
     oneTeam = await import("@/app/api/v1/tasks/teams/[teamId]/route")
     members = await import("@/app/api/v1/tasks/teams/members/route")
     tasks = await import("@/app/api/v1/tasks/route")
+    taskTypes = await import("@/app/api/v1/task-types/route")
+    usedTypes = await import("@/app/api/v1/tasks/teams/[teamId]/used-types/route")
+    // db push makes the tables, not the migration's trigger: install it as the migration does.
+    const migration = readFileSync(path.join(ROOT, "prisma/migrations/20270115120000_board_team_task_types/migration.sql"), "utf8")
+    prismaCli(["db", "execute", "--url", scratch!.url, "--stdin"], process.env, migration.slice(migration.indexOf("CREATE OR REPLACE FUNCTION")))
     await bypass(async () => {
       for (const [id, slug] of [[ORG, "teams"], [OTHER_ORG, "teams-other"]]) {
         await prisma.organization.create({ data: { id, name: slug, slug, modules: { crm: true, tasks: true } } })
@@ -207,6 +218,79 @@ pgDescribe("board teams on a real Postgres", () => {
     expect(await teamTasks(traditional)).toEqual(["t-elvira", "t-shared"])
   })
 
+  it("a team ticks its task types and links its boards; a task there reads the team's list", async () => {
+    await bypass(async () => {
+      await prisma.taskType.createMany({ data: [
+        { organizationId: ORG, name: "marketing", displayName: "Marketing", sortOrder: 0 },
+        { organizationId: ORG, name: "customer_service", displayName: "Customer Service", sortOrder: 1 },
+        { organizationId: ORG, name: "it", displayName: "IT Departamenti", sortOrder: 2 },
+        { organizationId: OTHER_ORG, name: "legal", displayName: "Hüquq", sortOrder: 0 },
+      ] })
+      await prisma.division.create({ data: { id: "div-teams-a-dec", organizationId: ORG, key: "TAD", name: "12. DEKABR", parentDivisionId: BOARD_A } })
+      await prisma.division.create({ data: { id: "div-teams-other", organizationId: OTHER_ORG, key: "TO", name: "Other" } })
+    })
+    const patchTeam = (teamId: string, body: unknown) => call(oneTeam.PATCH(request("PATCH", `/api/v1/tasks/teams/${teamId}`, body), onTeam(teamId)))
+    const boardTypes = (divisionId: string) => call(taskTypes.GET(request("GET", `/api/v1/task-types?activeOnly=true&divisionId=${divisionId}`)))
+    const teamOf = (id: string) => bypass(() => prisma.division.findUnique({ where: { id }, select: { boardTeamId: true } })).then((row) => row?.boardTeamId ?? null)
+
+    const saved = await patchTeam(traditional, { taskTypes: ["customer_service", "marketing", "marketing"], boardIds: [BOARD_A] })
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200)
+    expect(await teamOf(BOARD_A)).toBe(traditional)
+    const team = (await readTeams()).body.data.teams.find((x: { id: string }) => x.id === traditional)
+    expect(team.taskTypes).toEqual(["customer_service", "marketing"])
+    expect(team.boards).toEqual([{ id: BOARD_A, name: "Zeytun" }])
+
+    // A task on the board, and on its month: the whole catalogue plus the team's ticks. Another board: no team.
+    for (const board of [BOARD_A, "div-teams-a-dec"]) {
+      const read = await boardTypes(board)
+      expect(read.body.data.map((x: { name: string }) => x.name)).toEqual(["marketing", "customer_service", "it"])
+      expect(read.body.team).toEqual({ id: traditional, name: "Traditional Marketing", taskTypes: ["customer_service", "marketing"] })
+    }
+    expect((await boardTypes(BOARD_B)).body.team).toBeNull()
+    as("elvira", "sales")
+    expect((await boardTypes(BOARD_A)).body.team.taskTypes).toEqual(["customer_service", "marketing"])
+    as("outsider", "admin", OTHER_ORG)
+    expect((await boardTypes(BOARD_A)).body.team).toBeNull()
+
+    // Refused, and nothing changes: not an admin, another company's type, a month board, another company's board.
+    as("nazrin", "manager")
+    expect((await patchTeam(traditional, { taskTypes: ["it"] })).status).toBe(403)
+    as("admin", "admin")
+    const foreignType = await patchTeam(traditional, { taskTypes: ["it", "legal"] })
+    expect([foreignType.status, foreignType.body.code, foreignType.body.types]).toEqual([400, "UNKNOWN_TASK_TYPE", ["legal"]])
+    expect((await patchTeam(traditional, { boardIds: ["div-teams-a-dec"] })).body.code).toBe("NOT_A_TOP_BOARD")
+    expect((await patchTeam(traditional, { boardIds: ["div-teams-other"] })).status).toBe(404)
+    expect((await patchTeam(traditional, {})).status).toBe(400)
+    expect(await bypass(() => prisma.boardTeam.findUnique({ where: { id: traditional }, select: { taskTypes: true } }))).toEqual({ taskTypes: ["customer_service", "marketing"] })
+    expect(await teamOf(BOARD_A)).toBe(traditional)
+    as("outsider", "admin", OTHER_ORG)
+    expect((await patchTeam(traditional, { taskTypes: [] })).status).toBe(404)
+    as("admin", "admin")
+
+    // «Отметить типы, которые уже стоят в задачах команды»: the board and its months; another company's board counts nothing.
+    await bypass(async () => {
+      await prisma.task.update({ where: { id: "t-elvira" }, data: { type: "marketing" } })
+      await prisma.task.create({ data: { id: "t-dec", organizationId: ORG, taskKey: "T-DEC", title: "t-dec", status: "todo", type: "customer_service", divisionId: "div-teams-a-dec" } })
+      await prisma.task.create({ data: { id: "t-gone", organizationId: ORG, taskKey: "T-GONE", title: "t-gone", status: "todo", type: "it", divisionId: BOARD_A, deletedAt: new Date() } })
+      await prisma.task.create({ data: { id: "t-other", organizationId: OTHER_ORG, taskKey: "T-OTHER", title: "t-other", status: "todo", type: "legal", divisionId: "div-teams-other" } })
+    })
+    const used = await call(usedTypes.GET(request("GET", `/api/v1/tasks/teams/${traditional}/used-types?boards=${BOARD_A},div-teams-other`), onTeam(traditional)))
+    expect(used.status).toBe(200)
+    expect([...used.body.data.types].sort()).toEqual(["customer_service", "marketing", "task"])
+    as("elvira", "sales")
+    expect((await call(usedTypes.GET(request("GET", `/api/v1/tasks/teams/${traditional}/used-types?boards=${BOARD_A}`), onTeam(traditional)))).status).toBe(403)
+    as("admin", "admin")
+
+    // A board belongs to one team: Digital takes Zeytun; Traditional keeps Pharmastore.
+    expect((await patchTeam(digital, { boardIds: [BOARD_A] })).status).toBe(200)
+    expect((await patchTeam(traditional, { boardIds: [BOARD_B] })).status).toBe(200)
+    expect([await teamOf(BOARD_A), await teamOf(BOARD_B)]).toEqual([digital, traditional])
+    expect((await boardTypes("div-teams-a-dec")).body.team).toMatchObject({ id: digital, taskTypes: [] })
+
+    // The database itself refuses a board linked to another company's team.
+    await expect(bypass(() => prisma.division.update({ where: { id: "div-teams-other" }, data: { boardTeamId: traditional } }))).rejects.toThrow(/belongs to org/u)
+  })
+
   it("a person switched off leaves the lists; out of a team — by null; a removed team takes only the grouping", async () => {
     await bypass(() => prisma.user.update({ where: { id: "turkan" }, data: { isActive: false } }))
     const members = (await readTeams()).body.data.teams.find((t: { id: string }) => t.id === traditional).members
@@ -228,6 +312,8 @@ pgDescribe("board teams on a real Postgres", () => {
     as("admin", "admin")
     expect((await call(oneTeam.DELETE(request("DELETE", `/api/v1/tasks/teams/${traditional}`), onTeam(traditional)))).status).toBe(200)
     expect(await bypass(() => prisma.boardTeamMember.count({ where: { teamId: traditional } }))).toBe(0)
+    // Its board stays, unlinked: it offers every type again.
+    expect(await bypass(() => prisma.division.findUnique({ where: { id: BOARD_B }, select: { boardTeamId: true, isActive: true } }))).toEqual({ boardTeamId: null, isActive: true })
     // The people and their tasks are as they were.
     expect(await bypass(() => prisma.user.count({ where: { id: { in: ["elvira", "turkan"] } } }))).toBe(2)
     expect(await bypass(() => prisma.task.count({ where: { id: "t-elvira", deletedAt: null } }))).toBe(1)
@@ -235,6 +321,15 @@ pgDescribe("board teams on a real Postgres", () => {
 })
 
 describe("board teams migration", () => {
+  it("adds the team's task types and board link without touching a row; the trigger keeps a board and its team in one company", () => {
+    const sql = readFileSync(path.join(ROOT, "prisma/migrations/20270115120000_board_team_task_types/migration.sql"), "utf8")
+    expect(sql).toContain(`ALTER TABLE "board_teams" ADD COLUMN "taskTypes" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[]`)
+    expect(sql).toContain(`ALTER TABLE "divisions" ADD COLUMN "boardTeamId" TEXT`)
+    expect(sql).toMatch(/REFERENCES "board_teams"\("id"\) ON DELETE SET NULL/u)
+    expect(sql).toContain("CREATE TRIGGER divisions_board_team_coherence_trigger")
+    expect(sql).not.toMatch(/\b(DELETE FROM|UPDATE "|INSERT INTO)/u)
+  })
+
   it("ships both tables under FORCE ROW LEVEL SECURITY with the tenant policy; a person in a team once", () => {
     const sql = readFileSync(path.join(ROOT, "prisma/migrations/20261216100000_board_teams/migration.sql"), "utf8")
     for (const table of ["board_teams", "board_team_members"]) {

@@ -31,6 +31,7 @@ import { CANONICAL_STAGES, STAGE_LABELS } from "@/lib/tasks/board-columns"
 import { InfoHint } from "@/components/info-hint"
 import { InlineCustomFieldCell, type CustomFieldDef } from "@/components/tasks/inline-tasks-table"
 import { useTaskTypes, useEventTypes } from "@/components/tasks/use-task-types"
+import { offeredTaskTypes } from "@/lib/tasks/team-task-types"
 import { toast } from "sonner"
 import { TaskMeetingNotice } from "./task-meeting-notice"
 import { filesFromPicker, sendTaskFiles, type TaskFileToSend } from "@/lib/tasks/task-file-upload"
@@ -820,7 +821,8 @@ export function TaskDetailView({ taskIdProp, modal = false, onClose, onMutated, 
     document.addEventListener("keydown", onKey)
     return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey) }
   }, [assigneeOpen, collabOpen, priorityOpen, typeOpen, eventOpen])
-  const { types: taskTypes, typeMap: taskTypeMap } = useTaskTypes(true)
+  // The board's team offers its own types (lib/tasks/team-task-types.ts); the map still names every type.
+  const { types: taskTypes, typeMap: taskTypeMap, team: typeTeam } = useTaskTypes(true, task?.divisionId ?? null)
   const { types: eventTypes, typeMap: eventTypeMap } = useEventTypes(true)
   const [customFieldDefs, setCustomFieldDefs] = useState<CustomFieldDef[]>([])
   // Board columns resolved from the task's own division — used by the status
@@ -1423,7 +1425,7 @@ export function TaskDetailView({ taskIdProp, modal = false, onClose, onMutated, 
                 </button>
                 {typeOpen && (
                   <div className="absolute z-50 mt-1 w-full max-h-48 overflow-auto rounded-md border border-border bg-popover shadow-lg">
-                    {taskTypes.map(tt => (
+                    {offeredTaskTypes(taskTypes, typeTeam?.taskTypes, task.type).map(tt => (
                       <button
                         key={tt.id}
                         onClick={() => { handleInlineUpdate("type", tt.name); setTypeOpen(false) }}

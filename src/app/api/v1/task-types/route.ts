@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma"
 import { DEFAULT_TASK_TYPES } from "@/lib/constants"
 import { slugifyConfigName } from "@/lib/tasks/config-type"
 import { withRls, withRlsAuth } from "@/lib/with-rls"
+import { boardTypeTeam } from "@/lib/tasks/board-team-task-types"
 
 /**
  * Org-wide configurable Task types (Bordio-style "Task types").
@@ -26,7 +27,12 @@ const createSchema = z.object({
 const reorderSchema = z.array(z.object({ id: z.string(), sortOrder: z.number().int() }))
 
 export const GET = withRls(async (req: NextRequest, { orgId }) => {
-  const activeOnly = new URL(req.url).searchParams.get("activeOnly") === "true"
+  const query = new URL(req.url).searchParams
+  const activeOnly = query.get("activeOnly") === "true"
+  // ?divisionId= — also the team whose ticked types a task on that board offers (`team`, null = every
+  // type; lib/tasks/team-task-types.ts). `data` stays the whole catalogue: cards and filters name
+  // every type, and a task keeps showing a type its team did not tick.
+  const divisionId = query.get("divisionId")
   try {
     const types = await prisma.taskType.findMany({
       where: { organizationId: orgId, ...(activeOnly ? { isActive: true } : {}) },
@@ -42,7 +48,8 @@ export const GET = withRls(async (req: NextRequest, { orgId }) => {
         })),
       })
     }
-    return NextResponse.json({ success: true, data: types })
+    const team = divisionId ? await boardTypeTeam(orgId, divisionId) : null
+    return NextResponse.json({ success: true, data: types, team })
   } catch {
     return NextResponse.json({
       success: true,
