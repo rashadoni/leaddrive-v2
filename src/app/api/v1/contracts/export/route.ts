@@ -128,6 +128,7 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
       orderBy: { createdAt: "desc" },
       include: {
         company: { select: { name: true } },
+        contact: { select: { fullName: true } },
         tags: {
           where: { organizationId: orgId },
           select: { name: true },
@@ -160,7 +161,8 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
       ws.addRow({
         contractNumber: c.contractNumber,
         title: c.title,
-        company: c.company?.name ?? "",
+        // a contract with a private person names them in the same column
+        company: c.company?.name ?? c.contact?.fullName ?? "",
         type: c.type ?? "",
         status: c.status,
         value,

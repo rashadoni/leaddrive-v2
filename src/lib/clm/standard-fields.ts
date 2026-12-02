@@ -4,7 +4,17 @@
  *
  *   our_*           — our side, from «Settings → Invoices» (settings.invoice);
  *   counterparty_*  — the other side, from the tax registry by VÖEN and the
- *                     company card's bank requisites;
+ *                     company card's bank requisites — or a private person
+ *                     with their identity document (owner 2026-12-02,
+ *                     src/lib/contacts/person-document.ts);
+ *   *_intro         — how the opening names a side: «X MMC, səlahiyyətli
+ *                     nümayəndəsi D şəxsində» for a company, «fiziki şəxs X
+ *                     (FİN: …, şəxsiyyət vəsiqəsi: …)» for a person. A
+ *                     template that writes its opening with it fits both;
+ *                     the ready-made ones put the role between its two parts
+ *                     (`*_named`, `*_represented`: «X MMC (bundan sonra —
+ *                     «Sifarişçi»), səlahiyyətli nümayəndəsi D şəxsində»), so a
+ *                     company's opening reads as it did before 2026-12-02;
  *   contract_*      — number, date, end date, amount and currency: what the
  *                     wizard asks on its «Şərtlər» step (the deal's money when
  *                     opened from one); and whether the contract renews by
@@ -20,16 +30,30 @@
  */
 import type { TemplateClause, TemplateVariable } from "@/lib/contract-lifecycle/types"
 import type { BankRequisites } from "@/lib/companies/bank-requisites"
+import { personIntro, personRequisiteLines, type PersonDocument } from "@/lib/contacts/person-document"
 
 export type FieldLang = "az" | "ru" | "en"
 
 export interface ContractParty {
+  /** A company's name, or a person's legal name. */
   name: string
   voen: string | null
+  /** A company's address, or a person's registration address. */
   address: string | null
+  /** Who signs for a company; for a person, the person. */
   director: string | null
   bank: BankRequisites
+  /** The side is a private person: their document, and the phone the requisites name. */
+  person?: { document: PersonDocument; phone: string | null } | null
 }
+
+/**
+ * The two parts of `*_intro`, for a text that puts something between them — the ready-made templates' role
+ * («bundan sonra — …»). Not offered in the template editor's list: an own template takes `*_intro` whole.
+ * `*_represented` is empty for a person (src/lib/clm/contract-wizard.ts lets an empty standard value stand);
+ * a company the CRM names no signer for has none, so the wizard asks who signs under this name.
+ */
+export const OPENING_PART_FIELDS: readonly string[] = ["our_named", "our_represented", "counterparty_named", "counterparty_represented"]
 
 const PARTY_FIELDS = [
   ["name", (p: ContractParty) => p.name],
@@ -47,6 +71,11 @@ const PARTY_FIELDS = [
 export const STANDARD_FIELD_NAMES: readonly string[] = [
   ...PARTY_FIELDS.map(([key]) => `our_${key}`),
   ...PARTY_FIELDS.map(([key]) => `counterparty_${key}`),
+  "our_intro",
+  "counterparty_intro",
+  ...OPENING_PART_FIELDS,
+  // A private person's FİN (src/lib/contacts/person-document.ts); a company has none.
+  "counterparty_fin",
   "contract_number",
   "contract_date",
   "contract_end_date",
@@ -87,6 +116,32 @@ export interface StandardInput {
   currency: string | null
   /** The contract renews by itself: for how many months, and how many days before the end a party may object. */
   autoRenew?: { months: number; noticeDays: number } | null
+  /** The language the opening writes a side in; Azerbaijani unless said. */
+  lang?: FieldLang
+}
+
+const REPRESENTED: Record<FieldLang, (director: string) => string> = {
+  az: (director) => `, səlahiyyətli nümayəndəsi ${director} şəxsində`,
+  ru: (director) => `, в лице ${director}`,
+  en: (director) => `, represented by ${director}`,
+}
+
+/** The opening's first part: a company's name, or «fiziki şəxs X (FİN: …, şəxsiyyət vəsiqəsi: …)». */
+export function partyNamed(party: ContractParty, lang: FieldLang = "az"): string {
+  return party.person ? personIntro({ ...party.person.document, legalName: party.name }, lang) : party.name
+}
+
+/** The opening's second part: «, səlahiyyətli nümayəndəsi D şəxsində» for a company that names who signs; nothing for a person. */
+export function partyRepresented(party: ContractParty, lang: FieldLang = "az"): string {
+  return !party.person && party.director ? REPRESENTED[lang](party.director) : ""
+}
+
+/**
+ * How the opening names a side: a company with who signs for it (just its name when nobody is named yet),
+ * a person as a private person with their FİN and document.
+ */
+export function partyIntro(party: ContractParty, lang: FieldLang = "az"): string {
+  return `${partyNamed(party, lang)}${partyRepresented(party, lang)}`
 }
 
 /** `25.11.2026` — how a date reads in an Azerbaijani, Russian or English contract alike. */
@@ -109,6 +164,16 @@ export function standardValues(input: StandardInput): Record<string, string> {
     if (ours) values[`our_${key}`] = ours
     if (theirs) values[`counterparty_${key}`] = theirs
   }
+  const lang = input.lang ?? "az"
+  for (const [side, party] of [["our", input.our], ["counterparty", input.counterparty]] as const) {
+    if (!party.name) continue
+    values[`${side}_intro`] = partyIntro(party, lang)
+    values[`${side}_named`] = partyNamed(party, lang)
+    // empty for a person — nobody signs «in the person of» them; absent for a company that names no signer,
+    // so a template that writes the phrase asks who signs
+    if (party.person || party.director) values[`${side}_represented`] = partyRepresented(party, lang)
+  }
+  if (input.counterparty.person?.document.fin) values.counterparty_fin = input.counterparty.person.document.fin
   values.contract_date = contractDateText(input.date)
   if (input.endDate) values.contract_end_date = contractDateText(input.endDate)
   if (input.number?.trim()) values.contract_number = input.number.trim()
@@ -188,7 +253,7 @@ function typedStandard(
 
 /** Does any clause already name the other side's requisites? Then no block is added. */
 export function templateNamesCounterparty(clauses: readonly Pick<TemplateClause, "body">[]): boolean {
-  return clauses.some((clause) => /\{\{\s*counterparty_(voen|iban|bank_name|address)\s*\}\}/.test(clause.body))
+  return clauses.some((clause) => /\{\{\s*counterparty_(voen|fin|iban|bank_name|address)\s*\}\}/.test(clause.body))
 }
 
 const BLOCK_WORDS: Record<FieldLang, Record<string, string>> = {
@@ -197,7 +262,21 @@ const BLOCK_WORDS: Record<FieldLang, Record<string, string>> = {
   en: { title: "DETAILS OF THE PARTIES", voen: "Tax ID (VÖEN)", address: "Address", director: "Director", bank: "Bank", code: "Code", swift: "SWIFT", iban: "Account (IBAN)", bankVoen: "Bank tax ID", corr: "Corr. account" },
 }
 
-function partyLines(party: ContractParty, w: Record<string, string>): string[] {
+function partyLines(party: ContractParty, w: Record<string, string>, lang: FieldLang): string[] {
+  if (party.person) {
+    // A person: their FİN, document, registration address and phone, then their bank when they gave one.
+    const bank: Array<[string, string | null]> = [
+      [w.bank, party.bank.bankName],
+      [w.code, party.bank.bankCode],
+      [w.swift, party.bank.bankSwift],
+      [w.iban, party.bank.bankAccount],
+    ]
+    return [
+      party.name,
+      ...personRequisiteLines({ ...party.person.document, legalName: party.name }, party.person.phone, lang),
+      ...bank.filter(([, value]) => Boolean(value)).map(([label, value]) => `${label}: ${value}`),
+    ]
+  }
   const rows: Array<[string, string | null]> = [
     [w.voen, party.voen],
     [w.address, party.address],
@@ -219,5 +298,5 @@ function partyLines(party: ContractParty, w: Record<string, string>): string[] {
  */
 export function requisitesBlock(our: ContractParty, counterparty: ContractParty, lang: FieldLang): string {
   const w = BLOCK_WORDS[lang]
-  return [w.title, partyLines(our, w).join("\n"), partyLines(counterparty, w).join("\n")].join("\n\n")
+  return [w.title, partyLines(our, w, lang).join("\n"), partyLines(counterparty, w, lang).join("\n")].join("\n\n")
 }

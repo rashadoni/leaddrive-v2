@@ -38,6 +38,8 @@ export interface ContractPdfInput {
     valueAmount: Prisma.Decimal | number | null
     renderedBody: string | null
     company: { name: string } | null
+    /** A private person on the other side (owner 2026-12-02), when there is no company. */
+    contact?: { fullName: string } | null
   }
   organization: {
     name: string
@@ -231,7 +233,7 @@ export function generateContractPdf(input: ContractPdfInput): Uint8Array {
   const sellerLines = doc.splitTextToSize(sellerName, colWidth) as string[]
   sellerLines.forEach((ln, i) => doc.text(ln, margin, y + i * 5))
 
-  const buyerText = contract.company?.name ?? "—"
+  const buyerText = contract.company?.name ?? contract.contact?.fullName ?? "—"
   const buyerLines = doc.splitTextToSize(buyerText, colWidth) as string[]
   buyerLines.forEach((ln, i) => doc.text(ln, pageWidth / 2 + 4, y + i * 5))
 

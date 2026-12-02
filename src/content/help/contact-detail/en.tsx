@@ -147,6 +147,31 @@ export default function ContactdetailHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Step by step: the person's contracts and document">
+        <HelpStep n={1}>
+          <p>
+            Open the <HelpKey>Contracts</HelpKey> tab. It is there for whoever has the «Contracts» section open.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            Contracts with this person as an individual, what the client owes on them, and{" "}
+            <HelpKey>New contract</HelpKey> — the wizard opens on «Individual» with this person. Below, the block{" "}
+            <strong>The person&apos;s document</strong>: the full name, FİN, document and registration address the
+            contracts are made by.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            To add or correct the document, press <HelpKey>Add</HelpKey> or <HelpKey>Change</HelpKey> in «The
+            person&apos;s document» and save.
+          </p>
+          <HelpCallout kind="security" label="Who sees the document">
+            The whole document is seen and changed by someone who may change contacts. Someone who only reads contacts
+            sees the full name, the kind of document and the FİN&apos;s last three signs — «••••P7Q». The document is
+            kept encrypted with your company&apos;s key; changing the card does not change contracts already signed.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Step by step: log an activity">
         <HelpStep n={1}>
           <p>

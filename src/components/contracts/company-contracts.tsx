@@ -7,6 +7,9 @@
  *
  * The tab shows only for someone who reads contracts: the component reads the list first and
  * tells the page whether there is anything to show (`onAvailable`).
+ *
+ * The same tab stands on a private person's contact card (owner 2026-12-02, «Договор с физлицом по FİN»):
+ * the contracts made with them by FİN, their debt, and «Новый договор» for them.
  */
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
@@ -48,13 +51,19 @@ const STATUS_KEYS: Record<string, string> = {
 
 const ROW_GRID = "md:grid-cols-[minmax(0,1.4fr)_9rem_minmax(0,1.2fr)_9rem]"
 
-/** Read whether this person may see the company's contracts, and how many there are. */
-export function useCompanyContracts(companyId: string) {
+/** Whose contracts these are: a company's, or a private person's (a contact). */
+export type ContractParty = { kind: "company" | "contact"; id: string }
+
+const partyQuery = (party: ContractParty) => `${party.kind === "company" ? "companyId" : "contactId"}=${encodeURIComponent(party.id)}`
+
+/** Read whether this person may see the party's contracts, and how many there are. */
+export function usePartyContracts(party: ContractParty) {
   const [rows, setRows] = useState<Row[] | null>(null)
   const [available, setAvailable] = useState(false)
+  const query = partyQuery(party)
   useEffect(() => {
     let alive = true
-    fetch(`/api/v1/contracts?companyId=${encodeURIComponent(companyId)}&limit=200`)
+    fetch(`/api/v1/contracts?${query}&limit=200`)
       .then(async (res) => {
         if (!alive) return
         if (!res.ok) { setAvailable(false); setRows([]); return }
@@ -64,22 +73,32 @@ export function useCompanyContracts(companyId: string) {
       })
       .catch(() => { if (alive) { setAvailable(false); setRows([]) } })
     return () => { alive = false }
-  }, [companyId])
+  }, [query])
   return { rows, available }
 }
 
+/** The company card's tab. */
+export function useCompanyContracts(companyId: string) {
+  return usePartyContracts({ kind: "company", id: companyId })
+}
+
 export function CompanyContracts({ companyId, rows }: { companyId: string; rows: Row[] | null }) {
+  return <PartyContracts party={{ kind: "company", id: companyId }} rows={rows} />
+}
+
+export function PartyContracts({ party, rows }: { party: ContractParty; rows: Row[] | null }) {
   const t = useTranslations("companyContracts") as unknown as Translate
   const tc = useTranslations("contracts") as unknown as Translate
   const locale = useLocale()
   const [debt, setDebt] = useState<Array<{ currency: string; debt: number }> | null | undefined>(undefined)
 
+  const query = partyQuery(party)
   useEffect(() => {
-    fetch(`/api/v1/contracts/debt?companyId=${encodeURIComponent(companyId)}`)
+    fetch(`/api/v1/contracts/debt?${query}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => setDebt(json?.data ? json.data.debt : null))
       .catch(() => setDebt(null))
-  }, [companyId])
+  }, [query])
 
   const list = useMemo(() => (rows ?? []).map((row) => ({ ...row, valueAmount: row.valueAmount === null ? null : Number(row.valueAmount) })), [rows])
   const stats = useMemo(() => contractListStats(list), [list])
@@ -116,11 +135,11 @@ export function CompanyContracts({ companyId, rows }: { companyId: string; rows:
       </div>
 
       <div className="flex justify-end">
-        <Button asChild size="sm"><Link href={`/contracts/new?company=${encodeURIComponent(companyId)}`}><Plus className="mr-1 h-4 w-4" />{t("new")}</Link></Button>
+        <Button asChild size="sm"><Link href={`/contracts/new?${party.kind === "company" ? "company" : "contact"}=${encodeURIComponent(party.id)}`}><Plus className="mr-1 h-4 w-4" />{t("new")}</Link></Button>
       </div>
 
       {list.length === 0 ? (
-        <p className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">{t("empty")}</p>
+        <p className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">{t(party.kind === "company" ? "empty" : "emptyPerson")}</p>
       ) : (
         // On a phone each contract is a card of two lines (number · status, term · amount), so no
         // figure is cut and nothing scrolls sideways; from md it is a table of the same fields.

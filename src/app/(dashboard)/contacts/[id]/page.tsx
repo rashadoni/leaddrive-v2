@@ -1,6 +1,6 @@
 "use client"
 
-import { useRouter, useParams } from "next/navigation"
+import { useRouter, useParams, useSearchParams } from "next/navigation"
 import { useEffect, useState } from "react"
 import { useSession } from "next-auth/react"
 import { useTranslations, useLocale } from "next-intl"
@@ -21,6 +21,8 @@ import { InteractionTimeline } from "@/components/interaction-timeline"
 import { useFieldPermissions } from "@/hooks/use-field-permissions"
 import { ClickToCallButton } from "@/components/call-widget"
 import { ContactWebActivity } from "@/components/contacts/contact-web-activity"
+import { PartyContracts, usePartyContracts } from "@/components/contracts/company-contracts"
+import { PersonDocumentPanel } from "@/components/contacts/person-document-panel"
 import { Textarea } from "@/components/ui/textarea"
 import { useCategoryLabel, useDavinciReason } from "@/lib/status-labels"
 import { toast } from "sonner"
@@ -150,6 +152,11 @@ export default function ContactDetailPage() {
   const [loading, setLoading] = useState(true)
   const id = params.id as string
   const orgId = session?.user?.organizationId
+  // «Договоры» — the contracts made with this person (owner 2026-12-02, «Договор с физлицом по FİN»);
+  // the tab shows only for someone who reads contracts. `?tab=contracts` opens it.
+  const openTab = useSearchParams()?.get("tab") ?? null
+  const tcc = useTranslations("companyContracts")
+  const { rows: contractRows, available: contractsAvailable } = usePartyContracts({ kind: "contact", id })
   const { isVisible, isEditable } = useFieldPermissions("contact")
 
   // T9 slice-3: Health score lookup. Null when no score has been
@@ -476,9 +483,17 @@ export default function ContactDetailPage() {
         )
       })()}
 
-      <Tabs defaultValue="activities">
-        <TabsList>
+      <Tabs
+        defaultValue={openTab === "contracts" && contractsAvailable ? "contracts" : "activities"}
+        key={openTab === "contracts" && contractsAvailable ? "contracts" : "default"}
+      >
+        <TabsList className="h-auto flex-wrap">
           <TabsTrigger value="activities">{t("tabActivities")} ({contact.activities?.length || 0})</TabsTrigger>
+          {contractsAvailable && (
+            <TabsTrigger value="contracts" data-testid="contact-tab-contracts">
+              {tcc("tab")} ({contractRows?.length ?? 0})
+            </TabsTrigger>
+          )}
           <TabsTrigger value="timeline">{tc("timelineTab")}</TabsTrigger>
           <TabsTrigger value="info">{t("tabOverview")}</TabsTrigger>
           <TabsTrigger value="engagement">{t("tabEngagement")}</TabsTrigger>
@@ -546,7 +561,18 @@ export default function ContactDetailPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="info">
+        {contractsAvailable && (
+          <TabsContent value="contracts">
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+              <PartyContracts party={{ kind: "contact", id }} rows={contractRows} />
+              <PersonDocumentPanel contactId={id} contactName={contact.fullName} />
+            </div>
+          </TabsContent>
+        )}
+
+        <TabsContent value="info" className="space-y-4">
+          {/* Without the contracts tab the person's document still has a place — only when there is one. */}
+          {!contractsAvailable && <PersonDocumentPanel contactId={id} contactName={contact.fullName} hideWhenEmpty />}
           <Card>
             <CardContent className="space-y-3 pt-6 text-sm">
               <div className="grid grid-cols-2 gap-4">

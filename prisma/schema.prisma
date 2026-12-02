@@ -129,6 +129,7 @@ model Organization {
   contractDocumentLines      ContractDocumentLine[]
   contractPaymentStages      ContractPaymentStage[]
   contractLetters            ContractLetter[]
+  contactIdentityDocuments   ContactIdentityDocument[]
   invoicePayments            InvoicePayment[]
   recurringInvoices          RecurringInvoice[]
   budgetPlans                BudgetPlan[]
@@ -1675,6 +1676,8 @@ model Contact {
   contracts  Contract[]
   events     ContactEvent[]
   callLogs   CallLog[]
+  /// The person's identity document, when a contract was made with them as a private person (src/lib/contacts/person-document-store.ts).
+  identityDocument ContactIdentityDocument?
 
   // C9 Marketing Attribution
   campaignTouchpoints CampaignTouchpoint[]
@@ -1697,6 +1700,26 @@ model Contact {
   // organizationId-only index and filtered email in-memory per org.
   @@index([organizationId, email])
   @@map("contacts")
+}
+
+/// What a contract with a private person names (owner 2026-12-02, mock «Договор с физлицом по FİN», «Давай»):
+/// legal name, FİN, identity document, registration address. `document` is that JSON sealed with the
+/// organization's key (src/lib/contacts/person-document-store.ts); `finBlindIndex` finds a person by the whole
+/// FİN and nothing else. Its own table, so no read of a contact carries it by accident.
+model ContactIdentityDocument {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  contactId      String       @unique
+  contact        Contact      @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  document       String
+  finBlindIndex  String?
+  updatedBy      String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId, finBlindIndex])
+  @@map("contact_identity_documents")
 }
 
 model ContactEvent {

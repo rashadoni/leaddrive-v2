@@ -8,13 +8,20 @@
  *                    and the deal's money and company when opened from one.
  *      ?company=<id> — the company's card, when opened from its «Договоры» tab
  *                    (owner 2026-12-02); a deal's company wins over it.
+ *      ?contact=<id> — a private person, when opened from their contact card
+ *                    (owner 2026-12-02, mock «Договор с физлицом по FİN»): the
+ *                    card and its identity document, for someone who reads contacts.
  * POST { preview: true }  — the document as it will be, nothing written.
  * POST { preview: false } — the company card gains what it lacked (and the bank
  *                    when asked), and the draft contract with its first version
- *                    is made, in one transaction.
+ *                    is made, in one transaction. For a person
+ *                    (`counterparty.kind = "person"`) it is the contact card
+ *                    instead — created, or given its identity document — and
+ *                    the contract names the contact, not a company.
  *
  * Auth: contracts:write. Writing a company card also needs companies:write;
  * without it the wizard still makes a contract for a company that needs no change.
+ * Writing a contact card needs contacts:write the same way.
  */
 import { NextResponse } from "next/server"
 import { z } from "zod"
@@ -36,6 +43,7 @@ import {
   companyChanges,
   counterpartyParty,
   defaultEndDate,
+  namesCompanySigner,
   ourSide,
   parseDay,
   wizardText,
@@ -44,7 +52,13 @@ import {
   type WizardTemplate,
 } from "@/lib/clm/contract-wizard"
 import { isStandardField, type FieldLang } from "@/lib/clm/standard-fields"
+import { personDocumentInput, personDocumentOf, type PersonDocument } from "@/lib/contacts/person-document"
+import { contactIdsWithFin, loadPersonDocument, savePersonDocument } from "@/lib/contacts/person-document-store"
 import { STARTER_TEMPLATES, hasAutoRenewClause, requiredTermFields, starterAsWizardTemplate, starterByKey, starterCard } from "@/lib/clm/starter-templates"
+import { createRestActorContext } from "@/lib/crm-commands/actor-context"
+import { createContactCommand } from "@/lib/crm-commands/contact/contact"
+import { CrmCommandError } from "@/lib/crm-commands/errors"
+import { dispatchCollectedCommandEffects, type CrmCommandPostCommitEffect } from "@/lib/crm-commands/execution-context"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { normalizeContractRow } from "@/lib/prisma-decimal"
 
@@ -76,11 +90,20 @@ async function loadOurSide(orgId: string) {
   return ourSide(settings.invoice as Record<string, unknown> | undefined, organization?.name ?? "", accounts)
 }
 
+const CONTACT_SELECT = { id: true, fullName: true, phone: true, email: true } as const
+type ContactRow = { id: string; fullName: string; phone: string | null; email: string | null }
+
 async function loadDeal(orgId: string, dealId: string) {
   return prisma.deal.findFirst({
     where: { id: dealId, organizationId: orgId },
-    select: { id: true, name: true, valueAmount: true, currency: true, company: { select: COMPANY_SELECT } },
+    select: { id: true, name: true, valueAmount: true, currency: true, company: { select: COMPANY_SELECT }, contact: { select: CONTACT_SELECT } },
   })
+}
+
+/** A contact as the wizard's «Физлицо» starts from: the card, and its document for someone who reads contacts. */
+async function personCard(orgId: string, contact: ContactRow, mayReadContacts: boolean) {
+  const document = mayReadContacts ? await loadPersonDocument(orgId, contact.id) : null
+  return { id: contact.id, fullName: contact.fullName, phone: contact.phone, email: contact.email, document }
 }
 
 function toNumber(value: unknown): number | null {
@@ -97,14 +120,16 @@ function today(): Date {
 
 const langOf = (value: string | null): FieldLang => (value === "ru" || value === "en" ? value : "az")
 
-export const GET = withRlsAuth("contracts", "write", async (req, { orgId }) => {
+export const GET = withRlsAuth("contracts", "write", async (req, { orgId, role }) => {
   const params = new URL(req.url).searchParams
   const dealId = params.get("deal")
   const companyId = params.get("company")
+  const contactId = params.get("contact")
   const lang = langOf(params.get("lang"))
   try {
     const now = today()
-    const [our, templates, deal, suggestedNumber, defaultCurrency, companyCard] = await Promise.all([
+    const mayReadContacts = checkPermission(role, "contacts", "read")
+    const [our, templates, deal, suggestedNumber, defaultCurrency, companyCard, contactRow] = await Promise.all([
       loadOurSide(orgId),
       prisma.contractTemplate.findMany({
         where: { organizationId: orgId, isActive: true },
@@ -117,7 +142,14 @@ export const GET = withRlsAuth("contracts", "write", async (req, { orgId }) => {
       companyId
         ? prisma.company.findFirst({ where: { id: companyId, organizationId: orgId }, select: COMPANY_SELECT })
         : Promise.resolve(null),
+      contactId && mayReadContacts
+        ? prisma.contact.findFirst({ where: { id: contactId, organizationId: orgId }, select: CONTACT_SELECT })
+        : Promise.resolve(null),
     ])
+    // A deal with a person and no company starts on «Физлицо» with that person.
+    const dealPerson = deal && !deal.company && deal.contact && mayReadContacts ? deal.contact : null
+    const person = contactRow ?? dealPerson
+    const personData = person ? await personCard(orgId, person, mayReadContacts) : null
     return NextResponse.json({
       success: true,
       data: {
@@ -155,6 +187,7 @@ export const GET = withRlsAuth("contracts", "write", async (req, { orgId }) => {
             }
           : null,
         company: companyCard ? { ...companyCard, bank: readBank(companyCard) } : null,
+        person: personData,
       },
     })
   } catch (e) {
@@ -201,13 +234,24 @@ const bodySchema = z.object({
   dealId: z.string().max(64).nullable().optional(),
   /** An existing company the person picked; else found by VÖEN, else created. */
   companyId: z.string().max(64).nullable().optional(),
+  /** A private person's contact card the person picked; else found by the whole FİN, else created. */
+  contactId: z.string().max(64).nullable().optional(),
   counterparty: z.object({
+    /** A company by VÖEN (as before 2026-12-02), or a private person by FİN. */
+    kind: z.enum(["company", "person"]).default("company"),
     voen: z.string().max(40).nullable().optional(),
     name: z.string().trim().min(1).max(200),
     address: optionalText(500),
     director: optionalText(200),
     bank: bankRequisitesSchema.optional(),
     saveBank: z.boolean().default(false),
+    /** The person's identity document (src/lib/contacts/person-document.ts). */
+    person: personDocumentInput.optional(),
+    /** The person's mobile: the requisites name it and the signing code goes to it. */
+    phone: optionalText(40),
+    email: z.string().trim().email().max(200).nullable().optional().or(z.literal("")).transform((v) => v || null),
+    /** Keep the document on the contact card, so the next contract fills it by itself. */
+    saveDocument: z.boolean().default(true),
   }),
   /** `settings`, a BankAccount id, or null for no bank of ours in the text. */
   ourBank: z.string().max(64).nullable().optional(),
@@ -221,7 +265,17 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
   const input = parsed.data
 
-  const voenRaw = input.counterparty.voen?.trim() ?? ""
+  // ── A private person: their document, as the form sent it ────────────────
+  const isPerson = input.counterparty.kind === "person"
+  let personDoc: PersonDocument | null = null
+  if (isPerson) {
+    if (!input.counterparty.person) return NextResponse.json({ error: "The person's document is missing", code: "PERSON_REQUIRED" }, { status: 400 })
+    const kept = personDocumentOf(input.counterparty.person)
+    if (!kept.ok) return NextResponse.json({ error: kept.problem, code: `PERSON_${kept.problem}` }, { status: 400 })
+    personDoc = kept.document
+  }
+
+  const voenRaw = isPerson ? "" : (input.counterparty.voen?.trim() ?? "")
   const voen = voenRaw ? normaliseVoen(voenRaw) : null
   if (voenRaw && !voen) return NextResponse.json({ error: "VÖEN is ten digits", code: "INVALID_VOEN" }, { status: 400 })
 
@@ -231,6 +285,9 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
     if (input.starter && !starter) return NextResponse.json({ error: "Template not found" }, { status: 404 })
     if (starter && input.templateId) {
       return NextResponse.json({ error: "Pick one template", code: "TWO_TEMPLATES" }, { status: 400 })
+    }
+    if (isPerson && starter?.companiesOnly) {
+      return NextResponse.json({ error: "This contract is made between companies", code: "PERSON_NOT_FOR_TEMPLATE" }, { status: 400 })
     }
     const [our, templateRow, deal] = await Promise.all([
       loadOurSide(orgId),
@@ -250,20 +307,38 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
     for (const field of BANK_FIELDS) bank[field] = input.counterparty.bank?.[field] ?? null
     const counterpartyInput: CounterpartyInput = {
       voen,
-      name: input.counterparty.name,
+      name: personDoc?.legalName ?? input.counterparty.name,
       address: input.counterparty.address,
       director: input.counterparty.director,
       bank,
       saveBank: input.counterparty.saveBank,
+      person: personDoc ? { document: personDoc, phone: input.counterparty.phone } : null,
     }
 
     // ── Which company card this is ────────────────────────────────────────
-    const companyId = input.companyId ?? deal?.company?.id ?? (voen ? (await companyWithVoen(orgId, voen))?.id : null) ?? null
+    const companyId = isPerson ? null : (input.companyId ?? deal?.company?.id ?? (voen ? (await companyWithVoen(orgId, voen))?.id : null) ?? null)
     const company: CompanyRow | null = companyId
       ? await prisma.company.findFirst({ where: { id: companyId, organizationId: orgId }, select: COMPANY_SELECT })
       : null
     if (companyId && !company) return NextResponse.json({ error: "Company not found" }, { status: 404 })
     const changes = company ? companyChanges(company, counterpartyInput) : {}
+
+    // ── Which contact card the person is ─────────────────────────────────
+    // The one picked; else the only card with exactly this FİN; else a new card.
+    let contact: ContactRow | null = null
+    if (personDoc) {
+      const byFin = !input.contactId && personDoc.fin ? await contactIdsWithFin(orgId, personDoc.fin) : []
+      const contactId = input.contactId ?? (byFin.length === 1 ? byFin[0] : null)
+      if (contactId) {
+        contact = await prisma.contact.findFirst({ where: { id: contactId, organizationId: orgId }, select: CONTACT_SELECT })
+        if (!contact) return NextResponse.json({ error: "Contact not found" }, { status: 404 })
+      }
+    }
+    // A card gains a phone or an e-mail it lacked; what it has stays.
+    const contactChanges: Record<string, string> = {}
+    if (contact && input.counterparty.phone && !contact.phone) contactChanges.phone = input.counterparty.phone
+    if (contact && input.counterparty.email && !contact.email) contactChanges.email = input.counterparty.email
+    const savesDocument = Boolean(personDoc) && input.counterparty.saveDocument
 
     const template: WizardTemplate | null = templateRow
       ? {
@@ -322,9 +397,18 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
       return NextResponse.json({ error: "Variable substitution failed", code: "TEMPLATE_INVALID", details: text.details }, { status: 422 })
     }
 
-    const companyPlan = company
-      ? { action: "update" as const, id: company.id, name: company.name, fields: Object.keys(changes) }
-      : { action: "create" as const, id: null, name: counterpartyInput.name, fields: [] as string[] }
+    const companyPlan = isPerson
+      ? null
+      : company
+        ? { action: "update" as const, id: company.id, name: company.name, fields: Object.keys(changes) }
+        : { action: "create" as const, id: null, name: counterpartyInput.name, fields: [] as string[] }
+    const contactPlan = !personDoc
+      ? null
+      : contact
+        ? { action: "update" as const, id: contact.id, name: contact.fullName, fields: [...Object.keys(contactChanges), ...(savesDocument ? ["document"] : [])] }
+        : { action: "create" as const, id: null, name: personDoc.legalName, fields: savesDocument ? ["document"] : [] }
+    // A template written for a company names who signs for the other side: for a person that line is wrong.
+    const warnings = personDoc && templateRow && namesCompanySigner(templateRow.clauses as unknown as TemplateClause[]) ? ["TEMPLATE_NAMES_COMPANY_SIGNER"] : []
 
     if (input.preview) {
       return NextResponse.json({
@@ -335,6 +419,8 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
           asked: text.asked,
           standard: text.standard,
           company: companyPlan,
+          contact: contactPlan,
+          warnings,
           terms: {
             number,
             numberTaken,
@@ -355,17 +441,45 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
     if (numberTaken) {
       return NextResponse.json({ error: "CONTRACT_NUMBER_TAKEN", code: "CONTRACT_NUMBER_TAKEN" }, { status: 409 })
     }
-    const writesCompany = !company || Object.keys(changes).length > 0
+    const writesCompany = !isPerson && (!company || Object.keys(changes).length > 0)
     if (writesCompany && !checkPermission(role, "companies", "write")) {
       return NextResponse.json({ error: "No right to change companies", code: "COMPANY_WRITE_DENIED" }, { status: 403 })
+    }
+    const writesContact = Boolean(personDoc) && (!contact || savesDocument || Object.keys(contactChanges).length > 0)
+    if (writesContact && !checkPermission(role, "contacts", "write")) {
+      return NextResponse.json({ error: "No right to change contacts", code: "CONTACT_WRITE_DENIED" }, { status: 403 })
     }
     const fieldPerms = writesCompany ? await getFieldPermissions(orgId, role, "company") : {}
 
     const title = input.title || (template ? `${template.name} — ${counterpartyInput.name}` : counterpartyInput.name)
 
+    // A new contact is made by the CRM's own command — the plan's contact limit, the role's fields, and
+    // what follows a new contact (workflows, the notification) after this transaction commits.
+    const contactEffects: CrmCommandPostCommitEffect[] = []
     const outcome = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-      let companyRef: { id: string; name: string; created: boolean }
-      if (company) {
+      let companyRef: { id: string; name: string; created: boolean } | null = null
+      let contactRef: { id: string; name: string; created: boolean } | null = null
+      if (personDoc) {
+        if (contact) {
+          if (Object.keys(contactChanges).length > 0) {
+            await tx.contact.updateMany({ where: { id: contact.id, organizationId: orgId }, data: contactChanges })
+          }
+          contactRef = { id: contact.id, name: contact.fullName, created: false }
+        } else {
+          const { entity: created } = await createContactCommand(
+            createRestActorContext({ organizationId: orgId, userId, role }),
+            {
+              fullName: personDoc.legalName,
+              ...(input.counterparty.phone ? { phone: input.counterparty.phone } : {}),
+              ...(input.counterparty.email ? { email: input.counterparty.email } : {}),
+              source: "contract",
+            },
+            { transaction: tx, postCommitEffects: contactEffects },
+          )
+          contactRef = { id: created.id, name: created.fullName, created: true }
+        }
+        if (savesDocument) await savePersonDocument(orgId, contactRef.id, personDoc, userId ?? null, tx)
+      } else if (company) {
         const allowed = filterWritableFields(changes, fieldPerms, role)
         if (Object.keys(allowed).length > 0) {
           await tx.company.updateMany({ where: { id: company.id, organizationId: orgId }, data: allowed })
@@ -399,7 +513,8 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
         templateId: templateRow?.id ?? null,
         templateVersion: templateRow?.version ?? null,
         renderedBody: text.renderedBody,
-        companyId: companyRef.id,
+        companyId: companyRef?.id ?? null,
+        contactId: contactRef?.id ?? null,
         dealId: deal?.id ?? null,
         startDate: date,
         endDate: endDate ?? undefined,
@@ -407,14 +522,28 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
         currency,
         autoRenew,
       })
-      return { contract, company: companyRef }
+      return { contract, company: companyRef, contact: contactRef }
     })
+    void dispatchCollectedCommandEffects(contactEffects)
 
     logAudit(orgId, "create", "contract", outcome.contract.id, outcome.contract.title, {
-      newValue: { via: "wizard", templateId: templateRow?.id ?? null, starter: starter?.key ?? null, companyId: outcome.company.id, dealId: deal?.id ?? null },
+      newValue: {
+        via: "wizard",
+        templateId: templateRow?.id ?? null,
+        starter: starter?.key ?? null,
+        companyId: outcome.company?.id ?? null,
+        contactId: outcome.contact?.id ?? null,
+        dealId: deal?.id ?? null,
+      },
       ...(userId ? { userId } : {}),
     })
-    if (outcome.company.created) {
+    if (outcome.contact) {
+      // The journal says the document was kept, never what it says.
+      const fields = [...Object.keys(contactChanges), ...(savesDocument ? ["identityDocument"] : [])]
+      // A new card's «create» line is the command's; this one says what the wizard added to it.
+      if (fields.length > 0) logAudit(orgId, "update", "contact", outcome.contact.id, outcome.contact.name, { newValue: { via: "contract-wizard", fields } })
+    }
+    if (outcome.company?.created) {
       logAudit(orgId, "create", "company", outcome.company.id, outcome.company.name)
       createNotification({
         organizationId: orgId,
@@ -428,15 +557,16 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
         orgId,
         company: { id: outcome.company.id, name: outcome.company.name, country: null, industry: null, employeeCount: null },
       }).catch(() => {})
-    } else if (Object.keys(changes).length > 0) {
+    } else if (outcome.company && Object.keys(changes).length > 0) {
       logAudit(orgId, "update", "company", outcome.company.id, outcome.company.name, { newValue: { via: "contract-wizard", ...changes } })
     }
 
     return NextResponse.json(
-      { success: true, data: { contract: normalizeContractRow(outcome.contract), company: outcome.company } },
+      { success: true, data: { contract: normalizeContractRow(outcome.contract), company: outcome.company, contact: outcome.contact } },
       { status: 201 },
     )
   } catch (e) {
+    if (e instanceof CrmCommandError) return NextResponse.json({ error: e.message, code: e.code }, { status: e.status })
     if (isContractNumberTaken(e)) {
       return NextResponse.json({ error: "CONTRACT_NUMBER_TAKEN", code: "CONTRACT_NUMBER_TAKEN" }, { status: 409 })
     }

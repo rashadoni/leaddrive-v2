@@ -26,7 +26,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { HelpButton } from "@/components/help/help-button"
 import { cn } from "@/lib/utils"
 import { CONTRACT_TYPES, contractTypeLabel } from "@/lib/clm/contract-type-label"
-import { isStandardField, STANDARD_FIELD_NAMES, TERM_FIELD_NAMES } from "@/lib/clm/standard-fields"
+import { isStandardField, OPENING_PART_FIELDS, STANDARD_FIELD_NAMES, TERM_FIELD_NAMES } from "@/lib/clm/standard-fields"
 import {
   bodyPieces,
   clauseShow,
@@ -452,8 +452,9 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
   const typeWord = (type: TemplateQuestion["type"]) => t(type === "string" ? "typeText" : type === "number" ? "typeNumber" : type === "date" ? "typeDate" : "typeYesNo")
   const menuGroups: Array<{ title: string; fields: string[] }> = [
     { title: t("groupContract"), fields: TERM_FIELD_NAMES.filter((f) => !f.startsWith("contract_auto_renew")) },
-    { title: t("groupOur"), fields: STANDARD_FIELD_NAMES.filter((f) => f.startsWith("our_")) },
-    { title: t("groupCounterparty"), fields: STANDARD_FIELD_NAMES.filter((f) => f.startsWith("counterparty_")) },
+    // `*_intro` is offered whole; its two parts are the ready-made texts' own (standard-fields.ts)
+    { title: t("groupOur"), fields: STANDARD_FIELD_NAMES.filter((f) => f.startsWith("our_") && !OPENING_PART_FIELDS.includes(f)) },
+    { title: t("groupCounterparty"), fields: STANDARD_FIELD_NAMES.filter((f) => f.startsWith("counterparty_") && !OPENING_PART_FIELDS.includes(f)) },
     { title: t("groupQuestions"), fields: own.filter((q) => q.type !== "boolean").map((q) => q.name) },
   ]
   const search = menuSearch.trim().toLowerCase()

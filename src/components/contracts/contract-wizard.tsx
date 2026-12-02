@@ -6,7 +6,8 @@
  *                 (owner 2026-11-30, src/lib/clm/starter-templates.ts), or a
  *                 blank contract;
  *   2. Tərəflər — our side from «Settings → Invoices»; the other side by VÖEN
- *                 from the tax registry, its bank from the company card;
+ *                 from the tax registry, its bank from the company card — or a
+ *                 private person by FİN (owner 2026-12-02, wizard-person.tsx);
  *   3. Şərtlər  — the contract's number, date, end date and amount (the same
  *                 day: the wizard used to ask none of them), then only what
  *                 neither the CRM nor the registry knows;
@@ -19,7 +20,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
-import { ArrowLeft, ArrowRight, Building2, CheckCircle2, FileText, Loader2, Search } from "lucide-react"
+import { AlertTriangle, ArrowLeft, ArrowRight, Building2, CheckCircle2, FileText, Loader2, Search, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -28,6 +29,7 @@ import { Hint } from "@/components/hint"
 import { HelpButton } from "@/components/help/help-button"
 import { BANK_FIELDS, type BankField } from "@/lib/companies/bank-requisites"
 import { isTermField } from "@/lib/clm/standard-fields"
+import { PersonCounterparty, emptyPersonForm, finProblem, personFormFrom, personPayload, type PersonCard, type PersonForm } from "@/components/contracts/wizard-person"
 import {
   AUTO_RENEW_DEFAULT_MONTHS,
   AUTO_RENEW_DEFAULT_NOTICE_DAYS,
@@ -41,7 +43,7 @@ interface Party { name: string; voen: string | null; address: string | null; dir
 interface OurBank { id: string; label: string }
 interface TemplateCard { id: string; name: string; description: string | null; clauseCount: number; ownFieldCount: number; defaultDurationMonths?: number | null; termFields?: string[]; autoRenewClause?: boolean }
 /** A ready-made template every organization has; its text is in `textLang`. */
-interface StarterCard { key: string; name: string; description: string; textLang: string; clauseCount: number; ownFieldCount: number; defaultDurationMonths: number | null; termFields: string[]; autoRenewClause?: boolean }
+interface StarterCard { key: string; name: string; description: string; textLang: string; clauseCount: number; ownFieldCount: number; defaultDurationMonths: number | null; termFields: string[]; autoRenewClause?: boolean; forPeople?: boolean }
 interface DealCompany extends Party { id: string; externalSource: string | null; bank: Record<BankField, string | null> }
 interface Context {
   our: Party
@@ -56,6 +58,8 @@ interface Context {
   deal: { id: string; name: string; valueAmount: number | null; currency: string | null; company: DealCompany | null } | null
   /** The company the wizard was opened for (`?company=`), without a deal. */
   company?: DealCompany | null
+  /** The private person it was opened for (`?contact=`, or a deal's contact when the deal has no company). */
+  person?: PersonCard | null
 }
 /** A template variable as the template editor stores it — `label` is what people read, when the author gave one. */
 interface AskedVariable { name: string; type: "string" | "number" | "date" | "boolean"; required: boolean; default?: string | number | boolean; label?: string; placeholder?: string }
@@ -66,7 +70,11 @@ interface Preview {
   missing: string[]
   asked: AskedVariable[]
   standard: string[]
-  company: { action: "update" | "create"; id: string | null; name: string; fields: string[] }
+  company: { action: "update" | "create"; id: string | null; name: string; fields: string[] } | null
+  /** A private person's contact card: made, given what it lacked, or left as it is. */
+  contact?: { action: "update" | "create"; id: string | null; name: string; fields: string[] } | null
+  /** `TEMPLATE_NAMES_COMPANY_SIGNER` — an own template written for a company, used for a person. */
+  warnings?: string[]
   terms?: PreviewTerms
 }
 interface RegistryCard { name: string; legalForm: string | null; legalAddress: string | null; director: string | null; active: boolean | null; vatPayer: boolean | null }
@@ -105,7 +113,15 @@ function fieldLabel(name: string): string {
   return words.charAt(0).toLocaleUpperCase() + words.slice(1)
 }
 
-export function ContractWizard({ dealId, companyId: forCompany = null }: { dealId: string | null; companyId?: string | null }) {
+export function ContractWizard({
+  dealId,
+  companyId: forCompany = null,
+  contactId: forContact = null,
+}: {
+  dealId: string | null
+  companyId?: string | null
+  contactId?: string | null
+}) {
   const t = useTranslations("contractWizard")
   const tb = useTranslations("companyBank")
   const locale = useLocale()
@@ -118,6 +134,9 @@ export function ContractWizard({ dealId, companyId: forCompany = null }: { dealI
 
   const [templateId, setTemplateId] = useState<string>(BLANK_TEMPLATE)
   const [ourBank, setOurBank] = useState<string>("")
+  // The other side: a company by VÖEN, or a private person by FİN (owner 2026-12-02).
+  const [kind, setKind] = useState<"company" | "person">("company")
+  const [person, setPerson] = useState<PersonForm>(emptyPersonForm)
   const [companyId, setCompanyId] = useState<string | null>(null)
   const [companyHadBank, setCompanyHadBank] = useState(false)
   const [voen, setVoen] = useState("")
@@ -151,7 +170,12 @@ export function ContractWizard({ dealId, companyId: forCompany = null }: { dealI
   // ── What the wizard starts from ────────────────────────────────────────
   useEffect(() => {
     let cancelled = false
-    const query = new URLSearchParams({ ...(dealId ? { deal: dealId } : {}), ...(forCompany ? { company: forCompany } : {}), lang })
+    const query = new URLSearchParams({
+      ...(dealId ? { deal: dealId } : {}),
+      ...(forCompany ? { company: forCompany } : {}),
+      ...(forContact ? { contact: forContact } : {}),
+      lang,
+    })
     fetch(`/api/v1/contracts/wizard?${query.toString()}`)
       .then(async (r) => ({ ok: r.ok, status: r.status, json: await r.json().catch(() => null) }))
       .then(({ ok, status, json }) => {
@@ -179,6 +203,10 @@ export function ContractWizard({ dealId, companyId: forCompany = null }: { dealI
           const cardBank = bankFrom(company.bank)
           setBank(cardBank)
           setCompanyHadBank(hasBank(cardBank))
+        } else if (data.person) {
+          // Opened from a person's card, or from a deal with a person and no company: «Физлицо», that person.
+          setKind("person")
+          setPerson(personFormFrom(data.person))
         }
       })
       .catch(() => !cancelled && setLoadError("load"))
@@ -187,7 +215,7 @@ export function ContractWizard({ dealId, companyId: forCompany = null }: { dealI
     }
     // Loaded once for a deal and a language. Not on `t`: a new translator must not
     // load the start again and put the number, the dates and the template back.
-  }, [dealId, forCompany, lang])
+  }, [dealId, forCompany, forContact, lang])
 
   // ── What was picked on step 1 ──────────────────────────────────────────
   const starterKey = templateId.startsWith(STARTER_PREFIX) ? templateId.slice(STARTER_PREFIX.length) : null
@@ -271,20 +299,36 @@ export function ContractWizard({ dealId, companyId: forCompany = null }: { dealI
         autoRenew: renewsByItself ? { months: renewMonths, noticeDays: autoNotice } : null,
       },
       dealId: ctx?.deal?.id ?? null,
-      companyId,
-      counterparty: {
-        voen: voen.trim() || null,
-        name: name.trim(),
-        address: address.trim() || null,
-        director: director.trim() || null,
-        bank: Object.fromEntries(BANK_FIELDS.map((f) => [f, bank[f].trim() || null])),
-        saveBank,
-      },
+      ...(kind === "person"
+        ? {
+            companyId: null,
+            contactId: person.contactId,
+            counterparty: {
+              kind: "person" as const,
+              name: person.legalName.trim(),
+              person: personPayload(person),
+              phone: person.phone.trim() || null,
+              email: person.email.trim() || null,
+              saveDocument: person.saveDocument,
+            },
+          }
+        : {
+            companyId,
+            counterparty: {
+              kind: "company" as const,
+              voen: voen.trim() || null,
+              name: name.trim(),
+              address: address.trim() || null,
+              director: director.trim() || null,
+              bank: Object.fromEntries(BANK_FIELDS.map((f) => [f, bank[f].trim() || null])),
+              saveBank,
+            },
+          }),
       ourBank: ourBank || null,
       typed,
       lang,
     }),
-    [templateId, starterKey, number, numberTouched, date, endDate, amount, currency, renewsByItself, renewMonths, autoNotice, ctx, companyId, voen, name, address, director, bank, saveBank, ourBank, typed, lang],
+    [templateId, starterKey, number, numberTouched, date, endDate, amount, currency, renewsByItself, renewMonths, autoNotice, ctx, kind, person, companyId, voen, name, address, director, bank, saveBank, ourBank, typed, lang],
   )
 
   /** A refusal of the server in the person's words. */
@@ -298,7 +342,17 @@ export function ContractWizard({ dealId, companyId: forCompany = null }: { dealI
             ? t("errNumberTaken")
             : code === "TEMPLATE_INVALID"
               ? t("errTemplate")
-              : null,
+              : code === "PERSON_FIN_REQUIRED"
+                ? t("personFinRequired")
+                : code === "PERSON_FIN_INVALID"
+                  ? t("personFinInvalidShort")
+                  : code === "PERSON_ISSUED_IN_FUTURE"
+                    ? t("errIssuedFuture")
+                    : code === "PERSON_ISSUED_NOT_A_DAY"
+                      ? t("errDate")
+                      : code === "PERSON_NOT_FOR_TEMPLATE"
+                        ? t("errPersonTemplate")
+                        : null,
     [t],
   )
 
@@ -378,7 +432,9 @@ export function ContractWizard({ dealId, companyId: forCompany = null }: { dealI
             ? t("errMissing", { fields: (json.missing as string[]).map(labelOf).join(", ") })
             : json?.code === "COMPANY_WRITE_DENIED"
               ? t("errCompanyRight")
-              : (refusalText(json?.code) ?? (json?.error || t("errCreate"))),
+              : json?.code === "CONTACT_WRITE_DENIED"
+                ? t("errContactRight")
+                : (refusalText(json?.code) ?? (json?.error || t("errCreate"))),
         )
         return
       }
@@ -402,7 +458,24 @@ export function ContractWizard({ dealId, companyId: forCompany = null }: { dealI
   }
 
   const ourIncomplete = !ctx.our.voen || !ctx.our.address || !ctx.our.director
-  const canLeaveParties = name.trim().length > 0
+  // «Поставка» is a contract between companies: for a person, step 2 sends back to step 1.
+  const pickedStarter = starterKey ? ctx.starters?.find((x) => x.key === starterKey) : undefined
+  const starterNotForPeople = kind === "person" && pickedStarter?.forPeople === false
+  const personBlocker =
+    kind !== "person"
+      ? null
+      : !person.legalName.trim()
+        ? t("personNameRequired")
+        : finProblem(person) === "required"
+          ? t("personFinRequired")
+          : finProblem(person) === "invalid"
+            ? t("personFinInvalidShort")
+            : starterNotForPeople
+              ? t("errPersonTemplate")
+              : null
+  const canLeaveParties = kind === "person" ? personBlocker === null : name.trim().length > 0
+  // A ready-made text is written in its own language; an own template in the interface's.
+  const textLang = (pickedStarter?.textLang ?? lang) as "az" | "ru" | "en"
   const steps = [t("stepTemplate"), t("stepParties"), t("stepTerms"), t("stepCheck")]
   // Counted without the contract's terms: those are the block above, not the template's fields.
   const autoCount = preview ? preview.standard.filter((field) => !isTermField(field)).length : 0
@@ -493,7 +566,10 @@ export function ContractWizard({ dealId, companyId: forCompany = null }: { dealI
                     >
                       <span className="block font-semibold">{starter.name}</span>
                       <span className="block text-sm text-muted-foreground">{starter.description}</span>
-                      <span className="mt-auto block pt-1 text-xs text-muted-foreground">{t("templateMeta", { clauses: starter.clauseCount, fields: starter.ownFieldCount })}</span>
+                      <span className="mt-auto block pt-1 text-xs text-muted-foreground">
+                        {t("templateMeta", { clauses: starter.clauseCount, fields: starter.ownFieldCount })}
+                        {starter.forPeople === false ? ` · ${t("companiesOnly")}` : ""}
+                      </span>
                     </button>
                   )
                 })}
@@ -566,81 +642,114 @@ export function ContractWizard({ dealId, companyId: forCompany = null }: { dealI
 
             <div className="space-y-3 rounded-xl border bg-card p-4">
               <h3 className="font-semibold">{t("counterparty")}</h3>
-              <div>
-                <Label htmlFor="wizard-voen">VÖEN</Label>
-                {/* Ten digits must stay readable on a phone: the button drops under the field there. */}
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <Input id="wizard-voen" inputMode="numeric" className="min-w-[12ch] sm:flex-1" value={voen} onChange={(e) => setVoen(e.target.value)} placeholder="0000000000" />
-                  <Hint text={t("lookupHint")} wrap>
-                    <Button type="button" variant="outline" onClick={lookUp} disabled={lookup.state === "busy"} data-testid="wizard-lookup">
-                      {lookup.state === "busy" ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Search className="mr-1 h-4 w-4" />}
-                      {t("lookup")}
-                    </Button>
-                  </Hint>
-                </div>
+              {/* Who the other side is: a company by VÖEN, or a private person by FİN. A sole trader has a VÖEN: «Компания». */}
+              <div role="radiogroup" aria-label={t("counterpartyKind")} className="grid grid-cols-2 gap-2" data-testid="wizard-kind">
+                {(["company", "person"] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    role="radio"
+                    aria-checked={kind === option}
+                    onClick={() => setKind(option)}
+                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm ${kind === option ? "border-primary bg-primary/5 font-semibold" : ""}`}
+                    data-testid={`wizard-kind-${option}`}
+                  >
+                    {option === "company" ? <Building2 className="h-4 w-4 shrink-0" /> : <UserRound className="h-4 w-4 shrink-0" />}
+                    <span>
+                      {option === "company" ? t("kindCompany") : t("kindPerson")}
+                      <span className="ml-1 font-normal text-muted-foreground">{option === "company" ? "VÖEN" : "FİN"}</span>
+                    </span>
+                  </button>
+                ))}
               </div>
-              {lookup.state === "found" && lookup.card && (
-                <div
-                  className={`space-y-1 rounded-md border p-3 text-sm ${lookup.card.active === false ? "border-destructive bg-destructive/5" : "border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30"}`}
-                  data-testid="wizard-registry-card"
-                >
-                  <p className="flex items-center gap-1.5 font-medium">
-                    <CheckCircle2 className="h-4 w-4" /> {t("foundInRegistry")}
-                  </p>
-                  {lookup.card.legalForm && <p className="text-muted-foreground">{lookup.card.legalForm}</p>}
-                  {lookup.card.vatPayer !== null && <p>{lookup.card.vatPayer ? t("vatPayer") : t("notVatPayer")}</p>}
-                  {lookup.card.active === false && <p className="font-medium text-destructive">{t("inactiveCompany")}</p>}
-                </div>
-              )}
-              {lookup.state === "error" && <p className="text-sm text-destructive">{lookup.message}</p>}
-              {companyId ? (
-                <p className="flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="wizard-company-known">
-                  <Building2 className="h-3.5 w-3.5" /> {t("companyKnown")}
-                </p>
+              {kind === "person" ? (
+                <>
+                  {starterNotForPeople && (
+                    <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200" data-testid="wizard-person-template">
+                      {t("errPersonTemplate")}
+                    </p>
+                  )}
+                  <PersonCounterparty value={person} onChange={setPerson} textLang={textLang} />
+                </>
               ) : (
-                name.trim() && <p className="text-xs text-muted-foreground">{t("companyNew")}</p>
-              )}
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="sm:col-span-2">
-                  <Label htmlFor="wizard-name">{`${t("company")} *`}</Label>
-                  <Input id="wizard-name" value={name} onChange={(e) => setName(e.target.value)} />
-                </div>
-                <div className="sm:col-span-2">
-                  <Label htmlFor="wizard-address">{t("address")}</Label>
-                  <Input id="wizard-address" value={address} onChange={(e) => setAddress(e.target.value)} />
-                </div>
-                <div className="sm:col-span-2">
-                  <Label htmlFor="wizard-director">{t("director")}</Label>
-                  <Input id="wizard-director" value={director} onChange={(e) => setDirector(e.target.value)} />
-                </div>
-              </div>
-              <fieldset className="space-y-3 rounded-md border p-3">
-                <legend className="flex items-center gap-2 px-1 text-sm font-medium">
-                  {tb("title")}
-                  <span className={`rounded-full px-2 py-0.5 text-[11px] ${companyHadBank ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200" : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"}`}>
-                    {companyHadBank ? t("bankFromCard") : t("bankNotOnCard")}
-                  </span>
-                </legend>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {BANK_FIELDS.map((field) => (
-                    <div key={field}>
-                      <Label htmlFor={`wizard-${field}`}>{tb(field)}</Label>
-                      <Input id={`wizard-${field}`} value={bank[field]} onChange={(e) => setBank((b) => ({ ...b, [field]: e.target.value }))} />
+                <>
+                  <div>
+                    <Label htmlFor="wizard-voen">VÖEN</Label>
+                    {/* Ten digits must stay readable on a phone: the button drops under the field there. */}
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Input id="wizard-voen" inputMode="numeric" className="min-w-[12ch] sm:flex-1" value={voen} onChange={(e) => setVoen(e.target.value)} placeholder="0000000000" />
+                      <Hint text={t("lookupHint")} wrap>
+                        <Button type="button" variant="outline" onClick={lookUp} disabled={lookup.state === "busy"} data-testid="wizard-lookup">
+                          {lookup.state === "busy" ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Search className="mr-1 h-4 w-4" />}
+                          {t("lookup")}
+                        </Button>
+                      </Hint>
                     </div>
-                  ))}
-                </div>
-                <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <input type="checkbox" checked={saveBank} onChange={(e) => setSaveBank(e.target.checked)} className="accent-[hsl(var(--primary))]" />
-                  {t("saveBank")}
-                </label>
-              </fieldset>
+                  </div>
+                  {lookup.state === "found" && lookup.card && (
+                    <div
+                      className={`space-y-1 rounded-md border p-3 text-sm ${lookup.card.active === false ? "border-destructive bg-destructive/5" : "border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30"}`}
+                      data-testid="wizard-registry-card"
+                    >
+                      <p className="flex items-center gap-1.5 font-medium">
+                        <CheckCircle2 className="h-4 w-4" /> {t("foundInRegistry")}
+                      </p>
+                      {lookup.card.legalForm && <p className="text-muted-foreground">{lookup.card.legalForm}</p>}
+                      {lookup.card.vatPayer !== null && <p>{lookup.card.vatPayer ? t("vatPayer") : t("notVatPayer")}</p>}
+                      {lookup.card.active === false && <p className="font-medium text-destructive">{t("inactiveCompany")}</p>}
+                    </div>
+                  )}
+                  {lookup.state === "error" && <p className="text-sm text-destructive">{lookup.message}</p>}
+                  {companyId ? (
+                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="wizard-company-known">
+                      <Building2 className="h-3.5 w-3.5" /> {t("companyKnown")}
+                    </p>
+                  ) : (
+                    name.trim() && <p className="text-xs text-muted-foreground">{t("companyNew")}</p>
+                  )}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
+                      <Label htmlFor="wizard-name">{`${t("company")} *`}</Label>
+                      <Input id="wizard-name" value={name} onChange={(e) => setName(e.target.value)} />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <Label htmlFor="wizard-address">{t("address")}</Label>
+                      <Input id="wizard-address" value={address} onChange={(e) => setAddress(e.target.value)} />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <Label htmlFor="wizard-director">{t("director")}</Label>
+                      <Input id="wizard-director" value={director} onChange={(e) => setDirector(e.target.value)} />
+                    </div>
+                  </div>
+                  <fieldset className="space-y-3 rounded-md border p-3">
+                    <legend className="flex items-center gap-2 px-1 text-sm font-medium">
+                      {tb("title")}
+                      <span className={`rounded-full px-2 py-0.5 text-[11px] ${companyHadBank ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200" : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"}`}>
+                        {companyHadBank ? t("bankFromCard") : t("bankNotOnCard")}
+                      </span>
+                    </legend>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {BANK_FIELDS.map((field) => (
+                        <div key={field}>
+                          <Label htmlFor={`wizard-${field}`}>{tb(field)}</Label>
+                          <Input id={`wizard-${field}`} value={bank[field]} onChange={(e) => setBank((b) => ({ ...b, [field]: e.target.value }))} />
+                        </div>
+                      ))}
+                    </div>
+                    <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <input type="checkbox" checked={saveBank} onChange={(e) => setSaveBank(e.target.checked)} className="accent-[hsl(var(--primary))]" />
+                      {t("saveBank")}
+                    </label>
+                  </fieldset>
+                </>
+              )}
             </div>
           </div>
           <div className="flex justify-between gap-2">
             <Button variant="outline" onClick={() => setStep(1)}>
               <ArrowLeft className="mr-1 h-4 w-4" /> {t("back")}
             </Button>
-            <Hint text={canLeaveParties ? null : t("nameRequired")} wrap>
+            <Hint text={canLeaveParties ? null : (personBlocker ?? t("nameRequired"))} wrap>
               <Button onClick={() => setStep(3)} disabled={!canLeaveParties}>
                 {t("next")} <ArrowRight className="ml-1 h-4 w-4" />
               </Button>
@@ -846,14 +955,47 @@ export function ContractWizard({ dealId, companyId: forCompany = null }: { dealI
           )}
           {preview && !previewBusy && (
             <>
-              <p className="text-sm text-muted-foreground" data-testid="wizard-company-plan">
-                <Building2 className="mr-1 inline h-4 w-4" />
-                {preview.company.action === "create"
-                  ? t("planCreate", { name: preview.company.name })
-                  : preview.company.fields.length > 0
-                    ? t("planUpdate", { name: preview.company.name, fields: preview.company.fields.map((f) => (BANK_FIELDS.includes(f as BankField) ? tb(f as BankField) : t(`field_${f}` as "field_voen"))).join(", ") })
-                    : t("planKeep", { name: preview.company.name })}
-              </p>
+              {preview.warnings?.includes("TEMPLATE_NAMES_COMPANY_SIGNER") && (
+                <div className="space-y-1.5 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-100" data-testid="wizard-warning-company-signer">
+                  <p className="flex items-center gap-1.5 font-semibold">
+                    <AlertTriangle className="h-4 w-4 shrink-0" /> {t("warnCompanySignerTitle")}
+                  </p>
+                  <p>{t("warnCompanySigner")}</p>
+                  <p>
+                    {t("warnCompanySignerFix")} <code className="rounded bg-background/70 px-1">{"{{counterparty_intro}}"}</code>
+                    {" · "}
+                    <code className="rounded bg-background/70 px-1">{"{{counterparty_fin}}"}</code>
+                  </p>
+                  {templateId !== BLANK_TEMPLATE && !starterKey && (
+                    <Link href={`/contracts/templates/${encodeURIComponent(templateId)}`} className="inline-block underline">
+                      {t("warnCompanySignerOpen")}
+                    </Link>
+                  )}
+                </div>
+              )}
+              {preview.company && (
+                <p className="text-sm text-muted-foreground" data-testid="wizard-company-plan">
+                  <Building2 className="mr-1 inline h-4 w-4" />
+                  {preview.company.action === "create"
+                    ? t("planCreate", { name: preview.company.name })
+                    : preview.company.fields.length > 0
+                      ? t("planUpdate", { name: preview.company.name, fields: preview.company.fields.map((f) => (BANK_FIELDS.includes(f as BankField) ? tb(f as BankField) : t(`field_${f}` as "field_voen"))).join(", ") })
+                      : t("planKeep", { name: preview.company.name })}
+                </p>
+              )}
+              {preview.contact && (
+                <div className="space-y-1 text-sm text-muted-foreground" data-testid="wizard-contact-plan">
+                  <p>
+                    <UserRound className="mr-1 inline h-4 w-4" />
+                    {preview.contact.action === "create"
+                      ? t(preview.contact.fields.includes("document") ? "planContactCreateDoc" : "planContactCreate", { name: preview.contact.name })
+                      : preview.contact.fields.length > 0
+                        ? t("planContactUpdate", { name: preview.contact.name, fields: preview.contact.fields.map((f) => t(`contactField_${f}` as "contactField_phone")).join(", ") })
+                        : t("planContactKeep", { name: preview.contact.name })}
+                  </p>
+                  <p>{t("personSigns", { name: preview.contact.name })}</p>
+                </div>
+              )}
               {preview.terms && (
                 <p className="text-sm" data-testid="wizard-terms-summary">
                   <span className="font-medium">{`№ ${preview.terms.number}`}</span>
@@ -913,7 +1055,7 @@ export function ContractWizard({ dealId, companyId: forCompany = null }: { dealI
 }
 
 /** The page around the wizard: back to the list, the title, one line on what happens. */
-export function ContractWizardScreen({ dealId, companyId = null }: { dealId: string | null; companyId?: string | null }) {
+export function ContractWizardScreen({ dealId, companyId = null, contactId = null }: { dealId: string | null; companyId?: string | null; contactId?: string | null }) {
   const t = useTranslations("contractWizard")
   return (
     <div className="space-y-4">
@@ -931,7 +1073,7 @@ export function ContractWizardScreen({ dealId, companyId = null }: { dealId: str
         </h1>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
-      <ContractWizard dealId={dealId} companyId={companyId} />
+      <ContractWizard dealId={dealId} companyId={companyId} contactId={contactId} />
     </div>
   )
 }

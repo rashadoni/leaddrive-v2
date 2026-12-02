@@ -251,6 +251,51 @@ export default function ContractsHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Step by step: a contract with an individual by FİN">
+        <HelpStep n={1}>
+          <p>
+            Open the wizard as usual, or from the person&apos;s card: the <HelpKey>Contracts</HelpKey> tab →{" "}
+            <HelpKey>New contract</HelpKey>. A deal with a contact and no company also opens the wizard on the
+            individual straight away.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            Step <strong>Parties</strong> offers <strong>Company (VÖEN)</strong> or <strong>Individual (FİN)</strong>.
+            The ready-made «Supply» template is marked «companies only»: it is a contract between companies. The other
+            six ready-made templates fit a person too.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Pick <HelpKey>Individual</HelpKey>. In «Find in the CRM» type a name, a phone or the whole FİN — all seven
+            signs — and press <HelpKey>Find</HelpKey>. Pick the person and the fields fill from their card. If they are
+            not in the CRM, type them in from the document: full name, kind of document, FİN, series and number, when
+            and by whom it was issued, registration address and mobile.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            Below, the line «How the contract will name the person» — the text opens exactly so: «fiziki şəxs … (FİN: …,
+            şəxsiyyət vəsiqəsi: …, … tarixində … tərəfindən verilib)». Without a full name and a FİN of seven Latin
+            letters and digits the wizard does not go on. A foreign passport may have no FİN — then its number and
+            country.
+          </HelpCallout>
+          <HelpCallout kind="security" label="Where the document is kept">
+            With «Save on the contact card» ticked, the document goes onto the person&apos;s card encrypted with your
+            company&apos;s key, and the next contract fills it by itself. Lists and search show only the FİN&apos;s last
+            three signs. The contract&apos;s own text names the FİN, as it names a company&apos;s VÖEN.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            On step <strong>Check</strong> read the text and save the draft or send it for approval.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            Under the text — what happens to the contact card and how the person signs: by link, with the code sent to
+            their mobile in WhatsApp, or on paper. If your own template names the other side&apos;s director and VÖEN,
+            the wizard warns you: put the field <code>{"{{counterparty_intro}}"}</code> at the template&apos;s opening and{" "}
+            <code>{"{{counterparty_fin}}"}</code> in the requisites.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Step by step: create a contract from a template">
         <HelpStep n={1}>
           <p>
