@@ -791,6 +791,18 @@ jobs:
           CONTRACT_LETTERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           CONTRACT_LETTERS_DB_GATE: required
 
+      - name: Contract with a person database gate
+        # «Договор с физлицом по FİN»: the contract lands on the person's
+        # contact card and makes no company; the FİN and the document are in
+        # the database only sealed, with a per-organization blind index;
+        # another organization finds nobody by the same FİN; part of a FİN
+        # finds nobody — the real routes on a real Postgres under the tenant
+        # policy.
+        run: npx vitest run src/__tests__/contract-person-postgres.test.ts
+        env:
+          CONTRACT_PERSON_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_PERSON_DB_GATE: required
+
       - name: Procurement database gate
         # Purchasing for a customer order (docs/sales-procurement/README.md):
         # the module and the role decide who reads and adds suppliers, nothing

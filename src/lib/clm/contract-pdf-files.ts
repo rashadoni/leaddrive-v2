@@ -52,7 +52,7 @@ const PDF_BODY_CHAR_LIMIT = 300_000
 
 export async function buildContractPdfFile(orgId: string, contractId: string, opts: PdfOptions): Promise<PdfFile> {
   const [contract, organization] = await Promise.all([
-    prisma.contract.findFirst({ where: { id: contractId, organizationId: orgId }, include: { company: { select: { name: true } } } }),
+    prisma.contract.findFirst({ where: { id: contractId, organizationId: orgId }, include: { company: { select: { name: true } }, contact: { select: { fullName: true } } } }),
     prisma.organization.findUnique({ where: { id: orgId }, select: { name: true, logo: true, branding: true } }),
   ])
   if (!contract) return { ok: false, status: 404, error: "Not found" }

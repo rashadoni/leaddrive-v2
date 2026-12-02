@@ -119,6 +119,8 @@ export async function loadContractForDocuments(orgId: string, contractId: string
       signedAt: true,
       createdAt: true,
       company: { select: { name: true, director: true } },
+      // a contract with a private person (owner 2026-12-02) names them, and they sign for themselves
+      contact: { select: { fullName: true } },
     },
   })
 }
@@ -152,7 +154,11 @@ export function documentFacts(
     contractDate: contract.signedAt ?? contract.createdAt,
     contractTitle: contract.title,
     our: { name: settings.ourName, director: settings.ourDirector },
-    counterparty: { name: contract.company?.name ?? "—", director: contract.company?.director ?? null },
+    counterparty: contract.company
+      ? { name: contract.company.name, director: contract.company.director ?? null }
+      : contract.contact
+        ? { name: contract.contact.fullName, director: contract.contact.fullName }
+        : { name: "—", director: null },
     invoiceNumber: doc.invoice?.invoiceNumber ?? null,
     vatRate: toNumber(doc.vatRate) ?? 0,
   }

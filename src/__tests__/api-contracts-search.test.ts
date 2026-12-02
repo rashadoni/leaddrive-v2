@@ -56,10 +56,10 @@ describe("GET /contracts — full-text search", () => {
     expect(where.organizationId).toBe("org-1")
   })
 
-  it("search param builds OR across 5 fields", async () => {
+  it("search param builds OR across 6 fields", async () => {
     await GET(makeReq("http://localhost:3000/api/v1/contracts?search=acme"))
     const where = getWhereArg()
-    expect(where.OR).toHaveLength(5)
+    expect(where.OR).toHaveLength(6)
     const fields = where.OR.map((c: any) => Object.keys(c)[0])
     expect(fields).toContain("title")
     expect(fields).toContain("contractNumber")
@@ -69,10 +69,13 @@ describe("GET /contracts — full-text search", () => {
     // company is nested
     const companyClause = where.OR.find((c: any) => c.company)
     expect(companyClause.company.name.contains).toBe("acme")
+    // a contract with a private person (2026-12-02) is found by the person's name
+    expect(fields).toContain("contact")
+    expect(where.OR.find((c: { contact?: unknown }) => c.contact).contact.fullName.contains).toBe("acme")
     // all are case-insensitive
     for (const clause of where.OR) {
       const val = Object.values(clause)[0] as any
-      const nested = val?.name ?? val
+      const nested = val?.name ?? val?.fullName ?? val
       expect(nested.mode).toBe("insensitive")
     }
   })

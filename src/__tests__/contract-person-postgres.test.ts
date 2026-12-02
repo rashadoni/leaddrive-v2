@@ -1,0 +1,358 @@
+/**
+ * A contract with a private person by FİN on a real Postgres, connected as an application role without BYPASSRLS,
+ * the tables under the standard tenant policy — the real routes; only the browser session and the clock are stood
+ * in (owner 2026-12-02, mock «Договор с физлицом по FİN», «Давай»).
+ *
+ *  - The wizard makes the contract on the person's contact card — a new card, or the one with that whole FİN — and
+ *    no company card at all; the contract's text names the person with their FİN and document.
+ *  - The FİN and the document are not in the database as text: the row holds the document sealed with the
+ *    organization's key and a blind index of the FİN, and another organization finds nothing by the same FİN.
+ *  - «Найти в CRM» finds a person by all seven signs of the FİN, never by part of it, and shows «••••P7Q».
+ *  - The contact card shows the document whole to someone who may change contacts, masked to a reader; a reader
+ *    cannot change it.
+ *  - The contracts list and the debt filter by the contact; the supply agreement and a bad FİN are refused.
+ *
+ * People and numbers are invented. Set CONTRACT_PERSON_TEST_DATABASE_URL to an admin connection, e.g.
+ *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55499:5432 postgres:16
+ *   CONTRACT_PERSON_TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55499/postgres
+ * Without it the suite is skipped. CI runs it in `static-checks` and in the deploy («Contract with a person database
+ * gate»), where `CONTRACT_PERSON_DB_GATE=required` turns a missing URL into a failure.
+ */
+import { spawnSync } from "node:child_process"
+import { createRequire } from "node:module"
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { NextRequest, NextResponse } from "next/server"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+
+const adminUrl = process.env.CONTRACT_PERSON_TEST_DATABASE_URL
+if (!adminUrl && process.env.CONTRACT_PERSON_DB_GATE === "required") {
+  throw new Error("CONTRACT_PERSON_TEST_DATABASE_URL is required by the contract with a person database gate")
+}
+
+const scratch = vi.hoisted(() => {
+  const admin = process.env.CONTRACT_PERSON_TEST_DATABASE_URL
+  if (!admin) return null
+  const name = `contract_person_${process.pid}_${Date.now()}`
+  const role = `${name}_app`
+  const db = new URL(admin)
+  db.pathname = `/${name}`
+  const app = new URL(db)
+  app.username = role
+  app.password = "contract-person-fixture-only"
+  process.env.DATABASE_URL = app.toString()
+  process.env.TENANT_PII_MASTER_KEY = "0123456789abcdef".repeat(4) // gitleaks:allow — synthetic test key
+  return { name, role, adminDb: db.toString() }
+})
+
+const browser = vi.hoisted(() => ({
+  current: null as null | { orgId: string; userId: string; role: string; email: string; name: string; principalType: "session" },
+}))
+vi.mock("@/lib/api-auth", async () => {
+  const { checkPermission } = await import("@/lib/permissions")
+  const unauthorized = () => new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 })
+  return {
+    getOrgId: vi.fn(async () => browser.current?.orgId ?? null),
+    getSession: vi.fn(async () => browser.current),
+    // the role's own permissions, as the real gate reads them
+    requireAuth: vi.fn(async (_req: unknown, module?: string, action?: "read" | "write") => {
+      if (!browser.current) return unauthorized()
+      if (module && action && !checkPermission(browser.current.role as Parameters<typeof checkPermission>[0], module, action)) {
+        return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 })
+      }
+      return browser.current
+    }),
+    requireSessionAuth: vi.fn(async () => browser.current ?? unauthorized()),
+    isAuthError: (value: unknown) => value instanceof Response,
+    orgHasModule: vi.fn(async () => true),
+    moduleDisabledResponse: vi.fn(() => NextResponse.json({ error: "Forbidden" }, { status: 403 })),
+  }
+})
+// What follows a new contact outside this test's question: the notification, workflows, the unified profile, loyalty, webhooks.
+vi.mock("@/lib/notifications", () => ({ createNotification: vi.fn(async () => ({ id: "n" })) }))
+vi.mock("@/lib/workflow-engine", () => ({ executeWorkflows: vi.fn(async () => undefined) }))
+vi.mock("@/lib/unified-profile/profile-builder", () => ({ refreshProfileForSource: vi.fn(async () => undefined) }))
+vi.mock("@/lib/loyalty", () => ({ applyAutoEarn: vi.fn(async () => undefined) }))
+vi.mock("@/lib/webhooks", () => ({ fireWebhooks: vi.fn(async () => undefined) }))
+
+const ROOT = process.cwd()
+const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
+const RLS_TABLES = ["contacts", "contracts", "contract_versions", "companies", "contact_identity_documents", "audit_logs", "invoices"]
+
+const ORG = "org-person"
+const OTHER = "org-person-other"
+const MANAGER = "user-person-manager"
+const VIEWER = "user-person-viewer"
+const STRANGER = "user-person-stranger"
+
+const FIN = "5JK2P7Q"
+const KAMRAN = {
+  legalName: "Əliyev Kamran Rauf oğlu",
+  kind: "id_card",
+  fin: "5jk 2p7q",
+  number: "AA 1234567",
+  issuedAt: "2022-03-14",
+  issuedBy: "ASAN xidmət",
+  address: "Bakı şəh., Nəsimi r-nu, Nümunə küç. 12, m. 45",
+}
+
+function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
+  const result = spawnSync(process.execPath, [PRISMA_CLI, ...args], { input, encoding: "utf8", env, timeout: 240_000, maxBuffer: 16 * 1024 * 1024 })
+  if (result.status !== 0) {
+    throw new Error(`prisma ${args[0]} failed: ${String(result.stderr || result.stdout || result.error).replace(/postgres(?:ql)?:\/\/[^\s]+/g, "[test database]")}`)
+  }
+}
+const sql = (url: string, statement: string) => cli(["db", "execute", "--url", url, "--stdin"], process.env, statement)
+function schemaWithoutEmbeddings(): string {
+  const schema = readFileSync(path.join(ROOT, "prisma/schema.prisma"), "utf8")
+  const file = path.join(mkdtempSync(path.join(tmpdir(), "contract-person-schema-")), "schema.prisma")
+  writeFileSync(file, schema.split("\n").filter((line) => !/Unsupported\("vector/.test(line)).join("\n"))
+  return file
+}
+function tenantPolicy(table: string): string {
+  return `ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "${table}"
+  USING ("organizationId" = current_setting('app.org_id', true) OR current_setting('app.rls_bypass', true) = 'on')
+  WITH CHECK ("organizationId" = current_setting('app.org_id', true) OR current_setting('app.rls_bypass', true) = 'on');`
+}
+
+;(scratch ? describe : describe.skip)("a contract with a private person by FİN on a real Postgres", () => {
+  type Prisma = typeof import("@/lib/prisma").prisma
+  let prisma!: Prisma
+  let rls!: typeof import("@/lib/rls-context")
+  let wizard!: typeof import("@/app/api/v1/contracts/wizard/route")
+  let people!: typeof import("@/app/api/v1/contracts/wizard/people/route")
+  let identity!: typeof import("@/app/api/v1/contacts/[id]/identity/route")
+  let contracts!: typeof import("@/app/api/v1/contracts/route")
+  let debt!: typeof import("@/app/api/v1/contracts/debt/route")
+  let createdDb = false
+  let createdRole = false
+
+  const as = (userId: string, role: string, orgId = ORG) => {
+    browser.current = { orgId, userId, role, email: `${userId}@example.test`, name: userId, principalType: "session" }
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const bypass = (fn: () => Promise<unknown>): Promise<any> => rls.runWithRlsBypass(fn) as Promise<any>
+  const req = (url: string, method: string, payload?: unknown) => new NextRequest(`http://localhost:3000${url}`, {
+    method,
+    ...(payload === undefined ? {} : { body: JSON.stringify(payload), headers: { "content-type": "application/json" } }),
+  })
+  const call = async (res: Promise<Response>) => { const r = await res; return { status: r.status, body: await r.json() } }
+  const make = (body: Record<string, unknown>) => call(wizard.POST(req("/api/v1/contracts/wizard", "POST", body)))
+  const find = (q: string) => call(people.GET(req(`/api/v1/contracts/wizard/people?q=${encodeURIComponent(q)}`, "GET")))
+  const card = (contactId: string) => call(identity.GET(req(`/api/v1/contacts/${contactId}/identity`, "GET"), { params: Promise.resolve({ id: contactId }) }))
+  const personBody = (extra: Record<string, unknown> = {}) => ({
+    preview: false,
+    starter: "lease",
+    terms: { number: null, date: "2026-12-02", endDate: "2027-12-01", amount: 7800, currency: "AZN" },
+    counterparty: { kind: "person", name: KAMRAN.legalName, person: KAMRAN, phone: "+994 50 123 45 67", email: "kamran@example.test", saveDocument: true },
+    typed: { we_let: true, property: "Bakı, Nəsimi r., Nümunə küç. 7, m. 3", monthly_rent: 650 },
+    lang: "az",
+    ...extra,
+  })
+
+  beforeAll(async () => {
+    sql(adminUrl!, `CREATE ROLE "${scratch!.role}" LOGIN PASSWORD 'contract-person-fixture-only' NOSUPERUSER NOBYPASSRLS`)
+    createdRole = true
+    sql(adminUrl!, `CREATE DATABASE "${scratch!.name}"`)
+    createdDb = true
+    cli(["db", "push", "--schema", schemaWithoutEmbeddings(), "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb })
+    sql(scratch!.adminDb, RLS_TABLES.map(tenantPolicy).join("\n"))
+    sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      throw new Error(`unexpected outbound request to ${String(input)}`)
+    })
+
+    prisma = (await import("@/lib/prisma")).prisma
+    rls = await import("@/lib/rls-context")
+    wizard = await import("@/app/api/v1/contracts/wizard/route")
+    people = await import("@/app/api/v1/contracts/wizard/people/route")
+    identity = await import("@/app/api/v1/contacts/[id]/identity/route")
+    contracts = await import("@/app/api/v1/contracts/route")
+    debt = await import("@/app/api/v1/contracts/debt/route")
+
+    await bypass(async () => {
+      for (const id of [ORG, OTHER]) {
+        await prisma.organization.create({
+          data: {
+            id, name: `Tenant ${id}`, slug: id, modules: { crm: true, contracts: true }, maxContacts: -1,
+            settings: { language: "az", invoice: { companyName: "«Nümunə Daşınmaz Əmlak» MMC", companyVoen: "1700000001", signerName: "Aytən Quliyeva" } },
+          },
+        })
+      }
+      await prisma.user.create({ data: { id: MANAGER, organizationId: ORG, email: "manager@person.test", name: "Leyla", passwordHash: "x", role: "manager" } })
+      await prisma.user.create({ data: { id: VIEWER, organizationId: ORG, email: "viewer@person.test", name: "Nigar", passwordHash: "x", role: "viewer" } })
+      await prisma.user.create({ data: { id: STRANGER, organizationId: OTHER, email: "admin@other.test", name: "Orxan", passwordHash: "x", role: "admin" } })
+    })
+  }, 300_000)
+
+  afterAll(async () => {
+    browser.current = null
+    vi.unstubAllGlobals()
+    await prisma?.$disconnect()
+    if (createdDb) sql(adminUrl!, `DROP DATABASE IF EXISTS "${scratch!.name}" WITH (FORCE)`)
+    if (createdRole) sql(adminUrl!, `DROP ROLE IF EXISTS "${scratch!.role}"`)
+  }, 120_000)
+
+  let contactId = ""
+  let contractId = ""
+
+  it("the wizard shows the person as the text will name them, and says it makes a contact, not a company", async () => {
+    as(MANAGER, "manager")
+    const preview = await make({ ...personBody(), preview: true })
+    expect(preview.status).toBe(200)
+    expect(preview.body.data.company).toBeNull()
+    expect(preview.body.data.contact).toEqual({ action: "create", id: null, name: KAMRAN.legalName, fields: ["document"] })
+    expect(preview.body.data.warnings).toEqual([])
+    const text: string = preview.body.data.renderedBody
+    expect(text).toContain(
+      `fiziki şəxs Əliyev Kamran Rauf oğlu (FİN: ${FIN}, şəxsiyyət vəsiqəsi: AA 1234567, 14.03.2022 tarixində ASAN xidmət tərəfindən verilib) (bundan sonra — «İcarəçi»), digər tərəfdən`,
+    )
+    expect(text).toContain("«Nümunə Daşınmaz Əmlak» MMC (bundan sonra — «İcarəyə verən»), səlahiyyətli nümayəndəsi Aytən Quliyeva şəxsində, bir tərəfdən")
+    expect(text).toContain("Telefon: +994 50 123 45 67")
+    expect(text).not.toContain("______")
+    // nothing was written by looking
+    expect(await bypass(() => prisma.contact.count())).toBe(0)
+  })
+
+  it("makes the contract on a new contact card, with no company card, and keeps the document sealed", async () => {
+    as(MANAGER, "manager")
+    const made = await make(personBody())
+    expect(made.status).toBe(201)
+    expect(made.body.data.company).toBeNull()
+    expect(made.body.data.contact).toMatchObject({ name: KAMRAN.legalName, created: true })
+    contactId = made.body.data.contact.id
+    contractId = made.body.data.contract.id
+
+    const contract = await bypass(() => prisma.contract.findUnique({ where: { id: contractId } }))
+    expect(contract).toMatchObject({ organizationId: ORG, contactId, companyId: null, status: "draft", title: `İcarə müqaviləsi — ${KAMRAN.legalName}` })
+    expect(await bypass(() => prisma.company.count())).toBe(0)
+    const contact = await bypass(() => prisma.contact.findUnique({ where: { id: contactId } }))
+    expect(contact).toMatchObject({ organizationId: ORG, fullName: KAMRAN.legalName, phone: "+994 50 123 45 67", email: "kamran@example.test", source: "contract" })
+
+    // the row, read past the application: the document and the FİN are not there as text
+    const row = await bypass(() => prisma.contactIdentityDocument.findUnique({ where: { contactId } }))
+    expect(row).toMatchObject({ organizationId: ORG, updatedBy: MANAGER })
+    for (const secret of [FIN, "5jk", "AA 1234567", "Əliyev", "Nümunə küç. 12", "ASAN"]) expect(`${row.document} ${row.finBlindIndex}`).not.toContain(secret)
+    expect(row.finBlindIndex).toMatch(/\S{16,}/)
+  })
+
+  it("finds the person by all seven signs of the FİN — written any way — but never by part of it, and shows only the last three", async () => {
+    as(MANAGER, "manager")
+    for (const q of [FIN, "5jk2p7q", "5JK 2P7Q"]) {
+      const hit = await find(q)
+      expect(hit.status).toBe(200)
+      expect(hit.body.data).toEqual([expect.objectContaining({ id: contactId, fin: "••••P7Q", finMatch: true, hasDocument: true })])
+      expect(JSON.stringify(hit.body)).not.toContain(FIN)
+    }
+    expect((await find("5JK2P7")).body.data).toEqual([])
+    expect((await find("P7Q")).body.data).toEqual([])
+    // by name and by phone, as the contacts list finds them
+    expect((await find("Kamran")).body.data.map((h: { id: string }) => h.id)).toEqual([contactId])
+    expect((await find("050 123 45 67")).body.data.map((h: { id: string }) => h.id)).toEqual([contactId])
+    // the picked card fills the form: the whole document
+    const picked = await call(people.GET(req(`/api/v1/contracts/wizard/people?id=${contactId}`, "GET")))
+    expect(picked.body.data.document).toMatchObject({ legalName: KAMRAN.legalName, fin: FIN, number: "AA 1234567", issuedAt: "2022-03-14" })
+  })
+
+  it("another organization finds nobody by the same FİN, cannot read the card, and its own person with that FİN is another index", async () => {
+    as(STRANGER, "admin", OTHER)
+    expect((await find(FIN)).body.data).toEqual([])
+    expect((await card(contactId)).status).toBe(404)
+    expect((await call(people.GET(req(`/api/v1/contracts/wizard/people?id=${contactId}`, "GET")))).status).toBe(404)
+    const theirs = await make(personBody())
+    expect(theirs.status).toBe(201)
+    expect(theirs.body.data.contact.created).toBe(true)
+    const [mine, other] = await bypass(() =>
+      Promise.all([
+        prisma.contactIdentityDocument.findUnique({ where: { contactId } }),
+        prisma.contactIdentityDocument.findUnique({ where: { contactId: theirs.body.data.contact.id } }),
+      ]),
+    )
+    expect(other.finBlindIndex).not.toBe(mine.finBlindIndex)
+    expect(other.document).not.toBe(mine.document)
+    // and the first organization still sees only its own
+    as(MANAGER, "manager")
+    expect((await find(FIN)).body.data.map((h: { id: string }) => h.id)).toEqual([contactId])
+  })
+
+  it("the next contract with the same FİN lands on the same card, which only gains what it lacked", async () => {
+    as(MANAGER, "manager")
+    await bypass(() => prisma.contact.update({ where: { id: contactId }, data: { email: null } }))
+    const preview = await make({ ...personBody({ starter: "loan", typed: { we_lend: true } }), preview: true })
+    expect(preview.body.data.contact).toEqual({ action: "update", id: contactId, name: KAMRAN.legalName, fields: ["email", "document"] })
+    const again = await make(personBody({ starter: "loan", typed: { we_lend: true } }))
+    expect(again.status).toBe(201)
+    expect(again.body.data.contact).toMatchObject({ id: contactId, created: false })
+    expect(await bypass(() => prisma.contact.count({ where: { organizationId: ORG } }))).toBe(1)
+    expect((await bypass(() => prisma.contact.findUnique({ where: { id: contactId } }))).email).toBe("kamran@example.test")
+  })
+
+  it("the contact card shows the document whole to who may change contacts, masked to a reader who cannot change it", async () => {
+    as(MANAGER, "manager")
+    const full = await card(contactId)
+    expect(full.body).toMatchObject({ canEdit: true, data: { masked: false, document: { fin: FIN, number: "AA 1234567", address: KAMRAN.address } } })
+    as(VIEWER, "viewer")
+    const masked = await card(contactId)
+    expect(masked.body).toEqual({ success: true, canEdit: false, data: { masked: true, document: { legalName: KAMRAN.legalName, kind: "id_card", fin: "••••P7Q" } } })
+    const put = await call(identity.PUT(req(`/api/v1/contacts/${contactId}/identity`, "PUT", { document: null }), { params: Promise.resolve({ id: contactId }) }))
+    expect(put.status).toBe(403)
+    expect(await bypass(() => prisma.contactIdentityDocument.count({ where: { contactId } }))).toBe(1)
+    // a reader of contacts is not one who makes contracts: «Найти в CRM» is not theirs
+    expect((await find(FIN)).status).toBe(403)
+
+    as(MANAGER, "manager")
+    const bad = await call(identity.PUT(req(`/api/v1/contacts/${contactId}/identity`, "PUT", { document: { ...KAMRAN, fin: "5JK2P7" } }), { params: Promise.resolve({ id: contactId }) }))
+    expect(bad).toMatchObject({ status: 400, body: { code: "PERSON_FIN_INVALID" } })
+    const moved = await call(identity.PUT(req(`/api/v1/contacts/${contactId}/identity`, "PUT", { document: { ...KAMRAN, address: "Bakı, Yasamal r., Nümunə küç. 3" } }), { params: Promise.resolve({ id: contactId }) }))
+    expect(moved.status).toBe(200)
+    expect((await card(contactId)).body.data.document.address).toBe("Bakı, Yasamal r., Nümunə küç. 3")
+  })
+
+  it("the contracts list and the debt filter by the person; the supply agreement and a FİN of six signs are refused", async () => {
+    as(MANAGER, "manager")
+    const list = await call(contracts.GET(req(`/api/v1/contracts?contactId=${contactId}`, "GET")))
+    expect(list.status).toBe(200)
+    expect(list.body.data.contracts.map((c: { contactId: string }) => c.contactId)).toEqual([contactId, contactId])
+    const byName = await call(contracts.GET(req(`/api/v1/contracts?search=${encodeURIComponent("Kamran")}`, "GET")))
+    expect(byName.body.data.contracts).toHaveLength(2)
+    const owed = await call(debt.GET(req(`/api/v1/contracts/debt?contactId=${contactId}`, "GET")))
+    expect(owed.body.data.debt).toEqual([])
+
+    expect(await make(personBody({ starter: "supply", typed: {} }))).toMatchObject({ status: 400, body: { code: "PERSON_NOT_FOR_TEMPLATE" } })
+    const sixSigns = personBody()
+    ;(sixSigns.counterparty as { person: { fin: string } }).person = { ...KAMRAN, fin: "5JK2P7" }
+    expect(await make(sixSigns)).toMatchObject({ status: 400, body: { code: "PERSON_FIN_INVALID" } })
+    const noFin = personBody()
+    ;(noFin.counterparty as { person: Record<string, unknown> }).person = { ...KAMRAN, fin: null }
+    expect(await make(noFin)).toMatchObject({ status: 400, body: { code: "PERSON_FIN_REQUIRED" } })
+    expect(await bypass(() => prisma.contract.count({ where: { organizationId: ORG } }))).toBe(2)
+  })
+
+  it("an own template written for a company is warned about, and the wizard opened from the person starts with their document", async () => {
+    as(MANAGER, "manager")
+    const template = await bypass(() =>
+      prisma.contractTemplate.create({
+        data: {
+          organizationId: ORG, slug: "xidmet-bizim", name: "Xidmət (bizim)", defaultContractType: "service_agreement", isActive: true,
+          clauses: [{ id: "c1", title: "Giriş", body: "{{our_name}} və {{counterparty_name}}, səlahiyyətli nümayəndəsi {{counterparty_director}} şəxsində" }],
+          variables: [
+            { name: "our_name", type: "string", required: true },
+            { name: "counterparty_name", type: "string", required: true },
+            { name: "counterparty_director", type: "string", required: true },
+          ],
+        },
+      }),
+    )
+    const warned = await make({ ...personBody({ starter: null, templateId: template.id, typed: {} }), preview: true })
+    expect(warned.status).toBe(200)
+    expect(warned.body.data.warnings).toEqual(["TEMPLATE_NAMES_COMPANY_SIGNER"])
+
+    const start = await call(wizard.GET(req(`/api/v1/contracts/wizard?contact=${contactId}`, "GET")))
+    expect(start.body.data.person).toMatchObject({ id: contactId, fullName: KAMRAN.legalName, document: { fin: FIN } })
+    const starters = start.body.data.starters as Array<{ key: string; forPeople: boolean }>
+    expect(starters.filter((s) => !s.forPeople).map((s) => s.key)).toEqual(["supply"])
+  })
+})

@@ -251,6 +251,50 @@ export default function ContractsHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Addım-addım: FİN ilə fiziki şəxslə müqavilə">
+        <HelpStep n={1}>
+          <p>
+            Ustanı həmişəki kimi açın və ya şəxsin kartından: <HelpKey>Müqavilələr</HelpKey> tabı →{" "}
+            <HelpKey>Yeni müqavilə</HelpKey>. Kontaktı olan, şirkəti olmayan sövdələşmə də ustanı birbaşa fiziki şəxsdə
+            açır.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            <strong>Tərəflər</strong> addımında seçim var: <strong>Şirkət (VÖEN)</strong> və ya{" "}
+            <strong>Fiziki şəxs (FİN)</strong>. Hazır «Tədarük» şablonu «yalnız şirkətlər üçün» qeydi ilədir: bu,
+            şirkətlər arasında müqavilədir. Qalan altı hazır şablon şəxs üçün də yarayır.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            <HelpKey>Fiziki şəxs</HelpKey> seçin. «CRM-də tap» sahəsinə ad, telefon və ya FİN-i tam — yeddi işarənin
+            hamısını — yazın və <HelpKey>Tap</HelpKey> düyməsini basın. Şəxsi seçin — sahələr onun kartından dolacaq.
+            CRM-də yoxdursa, sənədə görə yazın: soyad və ad, sənədin növü, FİN, seriya və nömrə, nə vaxt və kim
+            tərəfindən verilib, qeydiyyat ünvanı və mobil.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            Aşağıda «Müqavilədə şəxs belə adlanacaq» sətri — mətn məhz belə başlayacaq: «fiziki şəxs … (FİN: …,
+            şəxsiyyət vəsiqəsi: …, … tarixində … tərəfindən verilib)». Soyad-ad və yeddi latın hərfi və rəqəmdən ibarət
+            FİN olmadan irəli keçmək olmur. Əcnəbi pasportunda FİN-i göstərməmək olar — onda nömrə və ölkə.
+          </HelpCallout>
+          <HelpCallout kind="security" label="Sənəd harada saxlanılır">
+            «Kontakt kartında saxla» qeydi ilə sənəd şəxsin kartına şirkətinizin açarı ilə şifrələnmiş halda düşür və
+            növbəti müqavilə onu özü doldurur. Siyahılarda və axtarışda FİN-in yalnız son üç işarəsi görünür.
+            Müqavilənin mətni isə FİN-i göstərir — şirkətin VÖEN-ini göstərdiyi kimi.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            <strong>Yoxlama</strong> addımında mətni oxuyun və qaralamanı saxlayın və ya razılaşdırmaya göndərin.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            Mətnin altında — kontakt kartı ilə nə olacaq və şəxs necə imzalayacaq: keçidlə, kod WhatsApp-da onun
+            mobilinə gəlir, və ya kağız üzərində. Öz şablonunuz qarşı tərəfin direktorunu və VÖEN-ini adlandırırsa,
+            usta xəbərdarlıq edəcək: şablonun əvvəlinə <code>{"{{counterparty_intro}}"}</code> sahəsini, rekvizitlərə
+            isə <code>{"{{counterparty_fin}}"}</code> qoyun.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Addım-addım: şablondan müqavilə yarat">
         <HelpStep n={1}>
           <p>

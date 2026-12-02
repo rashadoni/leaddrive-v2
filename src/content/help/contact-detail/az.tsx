@@ -150,6 +150,31 @@ export default function ContactdetailHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Addım-addım: şəxsin müqavilələri və sənədi">
+        <HelpStep n={1}>
+          <p>
+            <HelpKey>Müqavilələr</HelpKey> tabını açın. O, «Müqavilələr» bölməsi açıq olan istifadəçidə görünür.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            Bu şəxslə fiziki şəxs kimi bağlanmış müqavilələr, onlar üzrə müştərinin borcu və{" "}
+            <HelpKey>Yeni müqavilə</HelpKey> düyməsi — usta birbaşa bu şəxslə «Fiziki şəxs»də açılır. Aşağıda{" "}
+            <strong>Şəxsin sənədi</strong> bloku: müqavilələrin tərtib olunduğu soyad-ad, FİN, sənəd və qeydiyyat
+            ünvanı.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Sənədi əlavə etmək və ya düzəltmək üçün «Şəxsin sənədi» blokunda <HelpKey>Əlavə et</HelpKey> və ya{" "}
+            <HelpKey>Dəyiş</HelpKey> basın və saxlayın.
+          </p>
+          <HelpCallout kind="security" label="Sənədi kim görür">
+            Sənədi tam halda kontaktları dəyişə bilən görür və dəyişir. Kontaktları yalnız oxuyan soyad-adı, sənədin
+            növünü və FİN-in son üç işarəsini — «••••P7Q» — görür. Sənəd şirkətinizin açarı ilə şifrələnmiş saxlanılır;
+            artıq imzalanmış müqavilələri kartdakı düzəliş dəyişmir.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Addım-addım: fəaliyyət əlavə et">
         <HelpStep n={1}>
           <p>

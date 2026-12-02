@@ -32,6 +32,8 @@ export const GET = withRlsAuth("contracts", "read", async (req: NextRequest, aut
   const limit = parseInt(searchParams.get("limit") || "50")
   const status = searchParams.get("status")
   const companyId = searchParams.get("companyId")
+  // A private person's contracts, for the «Договоры» tab of their contact card (owner 2026-12-02).
+  const contactId = searchParams.get("contactId")
   // The deal page lists its own contracts (src/components/deals/deal-contracts.tsx).
   const dealId = searchParams.get("dealId")
   const type = searchParams.get("type") || undefined
@@ -94,11 +96,14 @@ export const GET = withRlsAuth("contracts", "read", async (req: NextRequest, aut
               { notes: { contains: search, mode: "insensitive" } },
               { renderedBody: { contains: search, mode: "insensitive" } },
               { company: { name: { contains: search, mode: "insensitive" } } },
+              // a contract with a private person names them, not a company
+              { contact: { fullName: { contains: search, mode: "insensitive" } } },
             ],
           }
         : {}),
       ...(status ? { status } : {}),
       ...(companyId ? { companyId } : {}),
+      ...(contactId ? { contactId } : {}),
       ...(dealId ? { dealId } : {}),
       ...(type ? { type } : {}),
       // Tag filter: contract must have ANY of the specified tags

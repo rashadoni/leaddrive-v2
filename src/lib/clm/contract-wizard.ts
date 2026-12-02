@@ -8,6 +8,11 @@
  * filled (src/lib/clm/standard-fields.ts) and the parties' requisites as the
  * closing section.
  *
+ * The other side is a company or, since 2026-12-02 (mock «Договор с физлицом
+ * по FİN»), a private person with their identity document
+ * (src/lib/contacts/person-document.ts): then the opening and the requisites
+ * name them as a person, and the person signs for themselves.
+ *
  * Pure: the route loads the rows and writes; this decides the text and what a
  * company card gains.
  */
@@ -15,6 +20,7 @@ import { substituteClauses } from "@/lib/contract-lifecycle/clause-substituter"
 import { companySigner } from "@/lib/company-signer"
 import type { TemplateClause, TemplateVariable } from "@/lib/contract-lifecycle/types"
 import { BANK_FIELDS, emptyBank, hasBank, readBank, type BankField, type BankRequisites } from "@/lib/companies/bank-requisites"
+import type { PersonDocument } from "@/lib/contacts/person-document"
 import {
   fillTemplate,
   requisitesBlock,
@@ -111,18 +117,28 @@ export function wizardText(input: {
   lang: FieldLang
   preview: boolean
 }): WizardText | { error: "substitution"; details: unknown } {
-  const block = requisitesBlock(input.our, input.counterparty, input.lang)
+  // Who signs, typed on step 3 for a side whose card names nobody, is the one the opening names too — asked as
+  // `*_director` by an own template, as `*_represented` by a ready-made one (standard-fields.ts).
+  const signer = (party: ContractParty, side: "our" | "counterparty"): ContractParty => {
+    if (party.director || party.person) return party
+    const typed = [input.typed[`${side}_director`], input.typed[`${side}_represented`]].find((v) => typeof v === "string" && v.trim())
+    return typeof typed === "string" ? { ...party, director: typed.trim() } : party
+  }
+  const our = signer(input.our, "our")
+  const counterparty = signer(input.counterparty, "counterparty")
+  const block = requisitesBlock(our, counterparty, input.lang)
   if (!input.template) return { renderedBody: block, missing: [], asked: [], standard: [] }
 
   const standard = standardValues({
-    our: input.our,
-    counterparty: input.counterparty,
+    our,
+    counterparty,
     date: input.date,
     endDate: input.endDate ?? null,
     number: input.number ?? null,
     amount: input.amount,
     currency: input.currency,
     autoRenew: input.autoRenew ?? null,
+    lang: input.lang,
   })
   const fill = fillTemplate(input.template.variables, standard, input.typed, { date: input.date, amount: input.amount, endDate: input.endDate ?? null })
   const standardNames = fill.filled.filter((f) => f.source === "standard").map((f) => f.name)
@@ -132,7 +148,8 @@ export function wizardText(input: {
     return { renderedBody: "", missing: fill.missing, asked: fill.asked, standard: standardNames }
   }
   const values = { ...fill.values }
-  let variables = input.template.variables
+  // A standard value that is empty on purpose — nobody «in the person of» a private person — is the text, not a gap.
+  let variables = input.template.variables.map((v) => (fill.values[v.name] === "" ? { ...v, required: false } : v))
   if (input.preview && fill.missing.length > 0) {
     // A blank in the preview is text, whatever type the template declares.
     variables = variables.map((v) => (fill.missing.includes(v.name) ? { ...v, type: "string" as const, required: false } : v))
@@ -158,6 +175,8 @@ export interface CounterpartyInput {
   director: string | null
   bank: BankRequisites
   saveBank: boolean
+  /** The other side is a private person: their document and the phone the requisites name. */
+  person?: { document: PersonDocument; phone: string | null } | null
 }
 
 export interface CompanyRow {
@@ -196,7 +215,21 @@ export function companyChanges(company: CompanyRow, input: CounterpartyInput): R
 
 /** The party as the contract names it: what the person confirmed on step 2. */
 export function counterpartyParty(input: CounterpartyInput): ContractParty {
+  if (input.person) {
+    const document = input.person.document
+    // A person signs for themselves; their address is the registration address on the document.
+    return { name: document.legalName, voen: null, address: document.address, director: document.legalName, bank: document.bank, person: input.person }
+  }
   return { name: input.name, voen: input.voen, address: input.address, director: input.director, bank: input.bank }
+}
+
+/**
+ * A template written for a company names who signs for the other side
+ * («səlahiyyətli nümayəndəsi {{counterparty_director}} şəxsində»): for a person
+ * that line says nothing true. The wizard warns; `{{counterparty_intro}}` fits both.
+ */
+export function namesCompanySigner(clauses: readonly Pick<TemplateClause, "body">[]): boolean {
+  return clauses.some((clause) => /\{\{\s*counterparty_(director|voen)\s*\}\}/.test(clause.body))
 }
 
 /** A calendar day sent as `YYYY-MM-DD`, at UTC midnight; null when it is not a real day. */

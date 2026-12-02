@@ -136,9 +136,10 @@ describe("GET /api/v1/contracts", () => {
 
     const call = vi.mocked(prisma.contract.findMany).mock.calls[0][0] as any
     expect(call.where.organizationId).toBe("org-1")
-    // Slice 4b-1: search is now a 5-field OR (title, contractNumber, notes, renderedBody, company.name)
+    // Slice 4b-1: search is an OR over title, contractNumber, notes, renderedBody, company.name — and, since
+    // 2026-12-02, the private person's name (contact.fullName)
     expect(call.where.OR).toBeDefined()
-    expect(call.where.OR).toHaveLength(5)
+    expect(call.where.OR).toHaveLength(6)
     const titleClause = call.where.OR.find((c: any) => c.title)
     expect(titleClause.title).toEqual({ contains: "test", mode: "insensitive" })
     expect(call.where.status).toBe("active")

@@ -61,6 +61,8 @@ export interface StarterTemplate {
   durationMonths: number
   clauses: TemplateClause[]
   variables: StarterVariable[]
+  /** Made between companies only: a supply agreement is not a contract with a private person. */
+  companiesOnly?: true
 }
 
 // ── Shared pieces ────────────────────────────────────────────────────────
@@ -73,11 +75,15 @@ const text = (name: string, labels: Words, extra: Partial<StarterVariable> = {})
   ...extra,
 })
 
+// The opening names each side through `*_named` and `*_represented` (src/lib/clm/standard-fields.ts): a company
+// as before 2026-12-02 — its name, its role, «səlahiyyətli nümayəndəsi … şəxsində» — and a private person with
+// their FİN and document and nobody «in the person of» (owner 2026-12-02). A company the CRM names no signer for
+// is asked one on step 3 under `*_represented`, and the wizard writes the whole phrase around the name typed.
 const PARTY_FIELDS: StarterVariable[] = [
-  text("our_name", { az: "Bizim şirkətin adı", ru: "Название нашей компании", en: "Our company's name" }),
-  text("our_director", { az: "Bizim tərəfdən imzalayan şəxs", ru: "Кто подписывает с нашей стороны", en: "Who signs for us" }),
-  text("counterparty_name", { az: "Qarşı tərəfin adı", ru: "Название контрагента", en: "The counterparty's name" }),
-  text("counterparty_director", { az: "Qarşı tərəfdən imzalayan şəxs", ru: "Кто подписывает со стороны контрагента", en: "Who signs for the counterparty" }),
+  text("our_named", { az: "Bizim şirkətin adı", ru: "Название нашей компании", en: "Our company's name" }),
+  text("our_represented", { az: "Bizim tərəfdən imzalayan şəxs", ru: "Кто подписывает с нашей стороны", en: "Who signs for us" }),
+  text("counterparty_named", { az: "Qarşı tərəfin adı", ru: "Название контрагента", en: "The counterparty's name" }),
+  text("counterparty_represented", { az: "Qarşı tərəfdən imzalayan şəxs", ru: "Кто подписывает со стороны контрагента", en: "Who signs for the counterparty" }),
 ]
 
 const NUMBER = text("contract_number", { az: "Müqavilənin nömrəsi", ru: "Номер договора", en: "Contract number" })
@@ -101,7 +107,7 @@ function openings(input: { key: string; title: string; flag: string; ourRole: st
     [
       "№ {{contract_number}}",
       "{{city}} şəhəri, {{contract_date}}",
-      `{{${first}_name}} (bundan sonra — «${input.ourRole}»), səlahiyyətli nümayəndəsi {{${first}_director}} şəxsində, bir tərəfdən, və {{${second}_name}} (bundan sonra — «${input.theirRole}»), səlahiyyətli nümayəndəsi {{${second}_director}} şəxsində, digər tərəfdən, birlikdə «Tərəflər» adlandırılmaqla, bu müqaviləni aşağıdakı şərtlərlə bağladılar.`,
+      `{{${first}_named}} (bundan sonra — «${input.ourRole}»){{${first}_represented}}, bir tərəfdən, və {{${second}_named}} (bundan sonra — «${input.theirRole}»){{${second}_represented}}, digər tərəfdən, birlikdə «Tərəflər» adlandırılmaqla, bu müqaviləni aşağıdakı şərtlərlə bağladılar.`,
     ].join("\n\n")
   return [
     { id: `${input.key}-opening-ours`, title: input.title, body: body("our", "counterparty"), conditional: { var: input.flag, equals: true } },
@@ -343,6 +349,7 @@ const SUPPLY: StarterTemplate = {
   },
   contractType: "supply",
   durationMonths: 12,
+  companiesOnly: true,
   variables: [
     role("we_supply", { az: "Malı biz göndəririk (biz Malgöndərənik)", ru: "Товар поставляем мы (мы — Поставщик)", en: "We deliver the goods (we are the Supplier)" }),
     ...PARTY_FIELDS,
@@ -652,7 +659,7 @@ const NDA: StarterTemplate = {
       body: [
         "№ {{contract_number}}",
         "{{city}} şəhəri, {{contract_date}}",
-        "{{our_name}}, səlahiyyətli nümayəndəsi {{our_director}} şəxsində, bir tərəfdən, və {{counterparty_name}}, səlahiyyətli nümayəndəsi {{counterparty_director}} şəxsində, digər tərəfdən (birlikdə — «Tərəflər», ayrılıqda — «Tərəf»), bu sazişi aşağıdakı şərtlərlə bağladılar.",
+        "{{our_named}}{{our_represented}}, bir tərəfdən, və {{counterparty_named}}{{counterparty_represented}}, digər tərəfdən (birlikdə — «Tərəflər», ayrılıqda — «Tərəf»), bu sazişi aşağıdakı şərtlərlə bağladılar.",
       ].join("\n\n"),
     },
     {
@@ -749,6 +756,8 @@ export function starterCard(starter: StarterTemplate, lang: FieldLang) {
     ownFieldCount: starter.variables.filter((variable) => !isStandardField(variable.name)).length,
     termFields: requiredTermFields(starter.variables),
     autoRenewClause: hasAutoRenewClause(starter.variables),
+    // A private person can be the other side of every ready-made contract but the supply agreement.
+    forPeople: starter.companiesOnly !== true,
   }
 }
 
