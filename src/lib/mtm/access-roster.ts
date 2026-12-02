@@ -1,5 +1,5 @@
 import { FIELD_CARD_ROLES, fieldAccessOutcome, type FieldCardRole } from "@/lib/user-access-summary"
-import { effectiveHiddenModules } from "@/lib/user-module-access"
+import { userOpensModule } from "@/lib/user-module-access"
 
 /**
  * The roster behind Route & Field → "Access & permissions": every CRM login of
@@ -12,6 +12,15 @@ import { effectiveHiddenModules } from "@/lib/user-module-access"
  * already serves (users, employee cards) into rows, and a chosen access level
  * into the writes that make it true. The writes go through the existing
  * admin-only, audited agent endpoints; nothing here widens who may do what.
+ *
+ * Only the people of this section are rows (owner, 2026-12-02: «показаны другие
+ * пользователи, которые не имеют отношение к модулю… надо их ограничить»): a
+ * login whose user card hides Route & Field is left out and counted in
+ * `withoutAccess`. On Zeytun that was 13 of 18 — the boards team and the
+ * office, each with an EMPLOYEE card for the timesheet and no field role. The
+ * one exception stays a «hidden» row: a field card (agent, manager…) linked to
+ * a login that hides the section — that person still works in the field from
+ * the phone, and the admin must see it here.
  */
 
 export interface AccessUser {
@@ -40,7 +49,7 @@ export interface AccessCard {
 export type AccessRow =
   /** A CRM administrator: the whole organization, no card involved. */
   | { kind: "organization"; user: AccessUser }
-  /** The module is hidden from this person in their user card. */
+  /** The module is hidden in this person's user card, yet they hold a field card. */
   | { kind: "hidden"; user: AccessUser }
   /** Works as this card. */
   | { kind: "card"; user: AccessUser; card: AccessCard; role: FieldCardRole }
@@ -59,32 +68,37 @@ const oldestFirst = (a: AccessCard, b: AccessCard) => a.createdAt.localeCompare(
 export function buildAccessRoster(
   users: readonly AccessUser[],
   cards: readonly AccessCard[],
-): { rows: AccessRow[]; mobileOnly: number; mobileCards: AccessCard[] } {
+): { rows: AccessRow[]; mobileOnly: number; mobileCards: AccessCard[]; withoutAccess: number } {
   const active = cards.filter((card) => card.status === "ACTIVE")
   const reused = new Set<string>()
+  let withoutAccess = 0
   const rows = users
     .filter((user) => user.isActive)
     .sort((a, b) => a.name.localeCompare(b.name))
-    .map((user): AccessRow => {
+    .flatMap((user): AccessRow[] => {
       // The card this login acts as: its oldest ACTIVE one, as the resolver picks.
       const card = active.filter((candidate) => candidate.userId === user.id).sort(oldestFirst)[0] ?? null
       const outcome = fieldAccessOutcome(user.role, card)
-      if (outcome.kind === "organization") return { kind: "organization", user }
-      if (effectiveHiddenModules(user.role, user.hiddenModules).includes("mtm")) return { kind: "hidden", user }
-      if (outcome.kind === "card" && card) return { kind: "card", user, card, role: outcome.role }
+      if (outcome.kind === "organization") return [{ kind: "organization", user }]
+      if (!userOpensModule(user, "mtm")) {
+        if (outcome.kind === "card") return [{ kind: "hidden", user }]
+        withoutAccess += 1
+        return []
+      }
+      if (outcome.kind === "card" && card) return [{ kind: "card", user, card, role: outcome.role }]
       const email = user.email.trim().toLowerCase()
       const reusable = active
         .filter((candidate) => candidate.userId === null && candidate.email?.trim().toLowerCase() === email)
         .sort(oldestFirst)[0] ?? null
       if (reusable) reused.add(reusable.id)
-      return { kind: "none", user, reusable }
+      return [{ kind: "none", user, reusable }]
     })
   // Employees who work only in the phone app: in the same list (owner,
   // 2026-11-01: «не понятно что, для чего и как работает» — the agents, the
   // people this section is about, were one line under the table).
   const mobileCards = active.filter((card) => card.userId === null && !reused.has(card.id))
     .sort((a, b) => a.name.localeCompare(b.name))
-  return { rows, mobileOnly: mobileCards.length, mobileCards }
+  return { rows, mobileOnly: mobileCards.length, mobileCards, withoutAccess }
 }
 
 /** The ACTIVE cards that report to `cardId`: a manager's team, by name. */

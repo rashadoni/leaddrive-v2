@@ -184,6 +184,13 @@ export function MtmAccessPanel() {
             ))}
           </ul>
         </div>
+        {roster.withoutAccess > 0 && (
+          // The logins this section is closed to are not rows (lib/mtm/access-roster): said, and where to open it.
+          <p className="text-sm text-muted-foreground" data-testid="mtm-access-without">
+            {t("withoutAccess", { count: roster.withoutAccess })}{" "}
+            <Link href="/settings/users" className="font-medium text-foreground underline underline-offset-4">{t("withoutAccessLink")}</Link>
+          </p>
+        )}
         <p className="text-sm text-muted-foreground">{t("matrixNote")}</p>
         </>
       )}

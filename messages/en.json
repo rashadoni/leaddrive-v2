@@ -12184,6 +12184,8 @@
     "domainHint": "Use a subdomain like landing.yourcompany.com or pages.yourcompany.com"
   },
   "mtmAccess": {
+    "withoutAccessLink": "Give access in Settings → Users",
+    "withoutAccess": "{count, plural, one {# more person Route & Field is not open to is not listed here.} other {# more people Route & Field is not open to are not listed here.}}",
     "perm_customerHoursRequest": "Report from the spot that the visiting hours are different",
     "perm_customerHoursRequest_hint": "At the place, the agent sends its real opening hours. They change after a manager approves.",
     "matrixNote": "What an agent may do in the phone is on the «What an agent can do» tab.",
@@ -34691,6 +34693,7 @@
     }
   },
   "boardTeams": {
+    "withoutAccess": "{count, plural, one {# more person the boards are not open to is not listed here: access is given in their user card.} other {# more people the boards are not open to are not listed here: access is given in their user card.}}",
     "newEmployee": "Add a new employee",
     "nameIsEmail": "A name cannot be an e-mail address. Make a new employee with «Add a new employee» — the pencil only fixes a name.",
     "nameIsEmailInDialog": "Type the name here and the e-mail in the field below.",

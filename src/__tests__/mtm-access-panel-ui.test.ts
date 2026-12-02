@@ -48,6 +48,10 @@ const users = [
   user("u-rep", "Seymur", "sales"),
   user("u-lead", "Leyla", "manager"),
   user("u-office", "Aynur", "support", { hiddenModules: USER_HIDEABLE_MODULE_IDS.filter((id) => id === "mtm") }),
+  // The boards' marketing people: the section hidden, a timesheet card only (Zeytun, 2026-12-02).
+  user("u-boards", "Nazrin", "sales", { hiddenModules: ["mtm", "crm"] }),
+  // Hidden in the user card, yet an agent in the field on the phone: still this section's.
+  user("u-field", "Rauf", "sales", { hiddenModules: ["mtm"] }),
   user("u-gone", "Former", "sales", { isActive: false }),
 ]
 type Card = {
@@ -124,6 +128,8 @@ describe("Access & permissions — who works in the field and as what", () => {
       card({ id: "card-lead", name: "Leyla", role: "MANAGER", userId: "u-lead" }),
       card({ id: "card-mobile", name: "Rep without a login", email: "other@example.az", managerId: "card-lead" }),
       card({ id: "card-mobile-2", name: "Another rep", managerId: "card-lead", canPlanOwnRoutes: false }),
+      card({ id: "card-boards", name: "Nazrin", role: "EMPLOYEE", userId: "u-boards" }),
+      card({ id: "card-field", name: "Rauf", userId: "u-field" }),
     ])
 
     // Owner, 2026-11-01: «не понятно что, для чего и как работает» — the three
@@ -140,10 +146,16 @@ describe("Access & permissions — who works in the field and as what", () => {
       .toEqual(["Нет доступа", "Всех — вся организация", "Свою территорию и подчинённых", "Свою команду", "Только своё"])
     // A manager's row says who is in the team.
     expect(row("u-lead").querySelector('[data-testid="mtm-access-team"]')?.textContent).toBe("Команда: Another rep, Rep without a login")
-    // The section hidden in the user card: «no access», and a worded way to give it.
-    expect(row("u-office").textContent).toContain("Нет доступа")
-    expect(document.querySelector('[data-testid="mtm-access-give-u-office"]')?.textContent).toBe("Дать доступ")
-    expect(document.querySelector('[data-testid="mtm-access-give-u-office"]')?.getAttribute("href")).toBe("/settings/users")
+    // Owner, 2026-12-02: people the section is closed to are not rows here — counted, with where access is given.
+    expect(row("u-office")).toBeNull()
+    expect(row("u-boards")).toBeNull()
+    const without = document.querySelector('[data-testid="mtm-access-without"]') as HTMLElement
+    expect(without.textContent).toContain("2 сотрудника без доступа к «Маршрутам и полю» здесь не показаны.")
+    expect(without.querySelector("a")?.textContent).toBe("Дать доступ в «Настройки → Пользователи»")
+    expect(without.querySelector("a")?.getAttribute("href")).toBe("/settings/users")
+    expect(row("u-field").textContent).toContain("Нет доступа")
+    expect(document.querySelector('[data-testid="mtm-access-give-u-field"]')?.textContent).toBe("Дать доступ")
+    expect(document.querySelector('[data-testid="mtm-access-give-u-field"]')?.getAttribute("href")).toBe("/settings/users")
     expect(row("u-gone")).toBeNull()
     // The agents who work only in the phone are in the same list, not one line under it.
     const mobile = document.querySelector('[data-testid="mtm-access-card-card-mobile-2"]') as HTMLElement
