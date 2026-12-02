@@ -1976,7 +1976,7 @@ export default function InboxV2Page() {
       method: "PATCH",
       headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify({ messageIds: ids }),
-    }).catch(() => {})
+    }).then(() => { try { window.dispatchEvent(new Event("inbox-notifs-read")) } catch {} }).catch(() => {})
   }
 
   const handleAttach = async (file: File | null) => {

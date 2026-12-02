@@ -17,6 +17,7 @@ const db = vi.hoisted(() => ({
   chats: [] as Recent[],
   purchaseOrders: [] as Recent[],
   purchaseRequests: [] as Recent[],
+  conversations: [] as Recent[],
   fail: false,
   queries: 0,
 }))
@@ -67,6 +68,14 @@ vi.mock("@/lib/prisma", () => {
           }))
         }),
       },
+      socialConversation: {
+        groupBy: vi.fn(async ({ where }: { where: { organizationId: { in: string[] } } }) => {
+          guard()
+          return db.conversations.filter((row) => inOrgs(where, row)).map((row) => ({
+            organizationId: row.organizationId, _count: { _all: row.count }, _max: { lastMessageAt: row.newest },
+          }))
+        }),
+      },
       purchaseRequest: {
         groupBy: vi.fn(async ({ where }: { where: { organizationId: { in: string[] } } }) => {
           guard()
@@ -104,6 +113,7 @@ beforeEach(() => {
   db.chats = []
   db.purchaseOrders = []
   db.purchaseRequests = []
+  db.conversations = []
   db.fail = false
   db.queries = 0
   vi.clearAllMocks()
@@ -208,8 +218,8 @@ describe("shell event watcher", () => {
     await vi.advanceTimersByTimeAsync(0)
     db.queries = 0
     await tick(5)
-    // Six queries a look: calls, notifications, tickets, chats, purchase orders and requests.
-    expect(db.queries).toBe(5 * 6)
+    // Seven queries a look: calls, notifications, tickets, chats, purchase orders and requests, conversations.
+    expect(db.queries).toBe(5 * 7)
 
     for (const tab of tabs) tab.unsubscribe()
     db.queries = 0
@@ -258,7 +268,7 @@ describe("shell event watcher", () => {
       { handoffRequestedAt: "2026-10-27T08:55:00.000Z" },
     ])
     expect(callsWhere.take).toBe(500)
-    for (const [model, field] of [["notification", "createdAt"], ["ticket", "createdAt"], ["webChatSession", "lastMessageAt"]] as const) {
+    for (const [model, field] of [["notification", "createdAt"], ["ticket", "createdAt"], ["webChatSession", "lastMessageAt"], ["socialConversation", "lastMessageAt"]] as const) {
       const where = (vi.mocked(prisma[model].groupBy).mock.calls[0][0] as { where: Record<string, { gt: Date }> }).where
       expect({ model, since: where[field].gt.toISOString() }).toEqual({ model, since: "2026-10-27T08:50:00.000Z" })
     }
@@ -276,5 +286,19 @@ describe("shell event watcher", () => {
     expect(heard).toEqual([{ kind: "procurement" }, { kind: "procurement" }])
     await tick()
     expect(heard).toHaveLength(2)
+  })
+
+  it("announces a customer message in a social conversation, so the menu's inbox badge reads again", async () => {
+    const { heard } = listen()
+    await tick()
+    db.conversations = [{ organizationId: ORG, count: 1, newest: at("2026-10-27T09:00:03.000Z") }]
+    await tick()
+    expect(heard).toEqual([{ kind: "inbox" }])
+    await tick()
+    expect(heard).toHaveLength(1)
+    // Another message in the same conversation: one row, its time moved.
+    db.conversations = [{ organizationId: ORG, count: 1, newest: at("2026-10-27T09:00:07.000Z") }]
+    await tick()
+    expect(heard).toEqual([{ kind: "inbox" }, { kind: "inbox" }])
   })
 })

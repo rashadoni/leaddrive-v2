@@ -11,6 +11,7 @@ import type { ShellEventKind } from "./watcher"
  * - tickets → GET /api/v1/tickets/new-count (`tickets`, read; the stream adds
  *   the tenant-module and hidden-module checks the proxy makes for that path)
  * - webchat → GET /api/v1/web-chat/sessions/unread-count (`inbox`, read)
+ * - inbox → GET /api/v1/inbox/unread-count (`inbox`, read)
  * - notifications → GET /api/v1/notifications, the person's own rows; the
  *   stream sends only the events naming this person or everyone.
  *
@@ -21,7 +22,10 @@ export async function shellEventKindsFor(auth: AuthResult): Promise<Set<ShellEve
   const kinds = new Set<ShellEventKind>(["notifications"])
   if (!moduleAccessDenial(auth, orgContext, "voip", "read")) kinds.add("calls")
   if (!moduleAccessDenial(auth, orgContext, "tickets", "read")) kinds.add("tickets")
-  if (!moduleAccessDenial(auth, orgContext, "inbox", "read")) kinds.add("webchat")
+  if (!moduleAccessDenial(auth, orgContext, "inbox", "read")) {
+    kinds.add("webchat")
+    kinds.add("inbox")
+  }
   // → GET /api/v1/procurement/deals/[id] and the purchasing lists (`purchase-requests`, read).
   if (!moduleAccessDenial(auth, orgContext, "purchase-requests", "read")) kinds.add("procurement")
   return kinds

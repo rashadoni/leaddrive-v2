@@ -70,7 +70,7 @@ import { deriveSection } from "@/lib/notifications/taxonomy"
 
 const CALLS = "/api/v1/calls/active"
 const BELL = "/api/v1/notifications"
-const INBOX_BADGE = "/api/v1/notifications?entityType=inbox_message"
+const INBOX_BADGE = "/api/v1/inbox/unread-count"
 const WEB_CHAT = "/api/v1/web-chat/sessions/unread-count"
 const TICKETS = "/api/v1/tickets/new-count"
 const PREFERENCES = "/api/v1/users/me/notification-preferences"
@@ -82,7 +82,7 @@ const asked = (key: string) => requests.filter((request) => request === key).len
 function answer(key: string): unknown {
   if (key === CALLS) return { success: true, data: [] }
   if (key === BELL) return { success: true, data: { notifications: server.notifications, unreadCount: server.notifications.length } }
-  if (key === INBOX_BADGE) return { success: true, data: { notifications: [], unreadCount: 0 } }
+  if (key === INBOX_BADGE) return { success: true, data: { count: 0 } }
   if (key === WEB_CHAT) return { success: true, data: { count: 0 } }
   if (key === TICKETS) return { count: 0 }
   if (key === PREFERENCES) return { success: true, data: { sections: [{ key: deriveSection("deal"), push: server.sectionPush, types: [] }] } }
@@ -241,6 +241,7 @@ describe("the shell on a live event stream", () => {
     await stream().emit("notifications")
     await stream().emit("tickets")
     await stream().emit("webchat")
+    await stream().emit("inbox")
     await advance(500)
     expect(requests.slice(before).sort()).toEqual([BELL, INBOX_BADGE, TICKETS, WEB_CHAT].sort())
   })
