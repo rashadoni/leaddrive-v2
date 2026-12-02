@@ -738,6 +738,19 @@ jobs:
           CONTRACT_AUTO_RENEWAL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           CONTRACT_AUTO_RENEWAL_DB_GATE: required
 
+      - name: Contract deadlines database gate
+        # «Сроки и обязательства»: a deadline is a day, every month or after
+        # an event; «Готово» moves a monthly one and closes the rest,
+        # «Наступило» gives a waiting one its day in working days, a second
+        # click moves nothing; the reminder goes to the one who watches it,
+        # and the admins hear only of a deadline nobody watches; the
+        # migration's CHECKs — the real routes and reminder cron on a real
+        # Postgres under the tenant policy.
+        run: npx vitest run src/__tests__/contract-deadlines-postgres.test.ts
+        env:
+          CONTRACT_DEADLINES_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_DEADLINES_DB_GATE: required
+
       - name: Procurement database gate
         # Purchasing for a customer order (docs/sales-procurement/README.md):
         # the module and the role decide who reads and adds suppliers, nothing

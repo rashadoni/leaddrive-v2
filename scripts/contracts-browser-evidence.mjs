@@ -275,9 +275,11 @@ async function main() {
   await step('the contracts list opens', async () => {
     await page.goto('/contracts', { timeout: 180000 })
     // The simple view is what a new organization gets: four figures, and a menu without the corporate pages.
+    // «Сроки и обязательства» is not one of them since 2026-12-02 (owner, mock «Договор после подписи»).
     await page.getByTestId('contracts-simple-stats').waitFor({ timeout: 180000 })
     await settle(page)
-    assert.equal(await page.locator('a[href="/contracts/lifecycle"], a[href="/contracts/milestones"], a[href="/settings/approval-rules"]').count(), 0, 'the simple menu still lists corporate pages')
+    assert.equal(await page.locator('a[href="/contracts/lifecycle"], a[href="/settings/approval-rules"]').count(), 0, 'the simple menu still lists corporate pages')
+    assert.ok(await page.locator('a[href="/contracts/milestones"]').count() > 0, 'the simple menu has no «Deadlines & obligations»')
     await shoot(page, '01-contracts-list')
   })
 

@@ -2,7 +2,7 @@
  * «Простой вид договоров» (owner 2026-11-30, mock «Простой вид договоров»,
  * «Давай»): one switch of the organization. On — the contract card is a header,
  * a track of statuses, four figures, «what to do now» and four sections that
- * open on a click; the menu has three entries; approval is one click. Off — the
+ * open on a click; the menu has four entries (deadlines since 2026-12-02); approval is one click. Off — the
  * module as it was: every block on the card, nine menu entries, the approval
  * chain with stages, deadlines and delegates.
  *
@@ -21,8 +21,9 @@ export const CONTRACTS_FULL_VIEW_HREFS: readonly string[] = [
   "/contracts/request",
   "/settings/approval-rules",
   "/settings/approval-delegates",
-  "/contracts/milestones",
 ]
+// «/contracts/milestones» — «Сроки и обязательства» — stays in the simple view since 2026-12-02 (mock «Договор
+// после подписи»): the deadlines of signed contracts are what a small firm needs after the signature.
 
 function section(settings: unknown): Record<string, unknown> {
   if (!settings || typeof settings !== "object" || Array.isArray(settings)) return {}
@@ -41,7 +42,7 @@ export function withContractsSimpleView(settings: unknown, simpleView: boolean):
   return { ...base, contracts: { ...section(settings), simpleView } }
 }
 
-/** The sidebar's entries as the simple view shows them: the six full-view pages left out. */
+/** The sidebar's entries as the simple view shows them: the full-view pages left out. */
 export function withoutFullViewEntries<T extends { href: string }>(items: readonly T[], simpleView: boolean): T[] {
   return simpleView ? items.filter((item) => !CONTRACTS_FULL_VIEW_HREFS.includes(item.href)) : [...items]
 }

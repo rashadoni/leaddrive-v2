@@ -14,20 +14,9 @@
  *   requireAuth("contracts", "delete")
  */
 import { NextResponse } from "next/server"
-import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
-
-const VALID_STATUSES = ["pending", "in_progress", "completed", "cancelled"] as const
-
-const patchMilestoneSchema = z.object({
-  label:       z.string().min(1).optional(),
-  description: z.string().nullable().optional(),
-  dueAt:       z.coerce.date().optional(),
-  status:      z.enum(VALID_STATUSES).optional(),
-  ownerUserId: z.string().nullable().optional(),
-  metadata:    z.record(z.string(), z.unknown()).optional(),
-})
+import { deadlineRowProblem, isDeadlineCheckViolation, patchDeadlineSchema } from "@/lib/clm/contract-deadline-input"
 
 export const PATCH = withRlsAuth("contracts", "write", async (req, auth, { params }: { params: Promise<{ id: string; milestoneId: string }> }) => {
   const orgId = auth.orgId
@@ -36,12 +25,22 @@ export const PATCH = withRlsAuth("contracts", "write", async (req, auth, { param
   let body: unknown
   try { body = await req.json() } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }) }
 
-  const parsed = patchMilestoneSchema.safeParse(body)
+  const parsed = patchDeadlineSchema.safeParse(body)
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
+    return NextResponse.json({ error: parsed.error.issues[0].message, code: "DEADLINE_INVALID" }, { status: 400 })
   }
 
   const { label, description, dueAt, status, ownerUserId, metadata } = parsed.data
+  // «Сроки и обязательства» (src/lib/clm/contract-deadlines.ts): the kind of deadline and who watches it.
+  const deadline = {
+    party: parsed.data.party,
+    repeat: parsed.data.repeat,
+    eventText: parsed.data.eventText,
+    afterEventDays: parsed.data.afterEventDays,
+    afterEventWorkingDays: parsed.data.afterEventWorkingDays,
+    remindDaysBefore: parsed.data.remindDaysBefore,
+    clauseRef: parsed.data.clauseRef === undefined ? undefined : parsed.data.clauseRef || null,
+  }
 
   try {
     // Validate ownerUserId same-org guard (when being set to a non-null value)
@@ -52,7 +51,7 @@ export const PATCH = withRlsAuth("contracts", "write", async (req, auth, { param
       })
       if (!owner) {
         return NextResponse.json(
-          { error: "ownerUserId not found in this organization" },
+          { error: "OWNER_NOT_FOUND", code: "OWNER_NOT_FOUND" },
           { status: 400 },
         )
       }
@@ -66,6 +65,27 @@ export const PATCH = withRlsAuth("contracts", "write", async (req, auth, { param
     if (dueAt       !== undefined) data.dueAt       = dueAt
     if (metadata    !== undefined) data.metadata    = metadata
     if (ownerUserId !== undefined) data.ownerUserId = ownerUserId
+    for (const [key, value] of Object.entries(deadline)) if (value !== undefined) data[key] = value
+
+    // The row the change leaves must still be a deadline: a day, or an event still awaited.
+    const touchesKind = dueAt !== undefined || deadline.eventText !== undefined || deadline.repeat !== undefined
+    if (touchesKind) {
+      const current = await prisma.contractMilestone.findFirst({
+        where: { id: milestoneId, organizationId: orgId, contractId: id },
+        select: { dueAt: true, eventText: true, eventAt: true, repeat: true },
+      })
+      if (!current) return NextResponse.json({ error: "Not found" }, { status: 404 })
+      const next = {
+        dueAt: dueAt !== undefined ? dueAt : current.dueAt,
+        eventText: deadline.eventText !== undefined ? deadline.eventText : current.eventText,
+        // a new event («после события» chosen again) waits anew
+        eventAt: deadline.eventText !== undefined && deadline.eventText !== current.eventText ? null : current.eventAt,
+        repeat: deadline.repeat !== undefined ? deadline.repeat : current.repeat,
+      }
+      const problem = deadlineRowProblem(next)
+      if (problem) return NextResponse.json({ error: problem, code: problem }, { status: 400 })
+      if (next.eventAt !== current.eventAt) data.eventAt = next.eventAt
+    }
 
     if (status !== undefined) {
       data.status = status
@@ -98,6 +118,7 @@ export const PATCH = withRlsAuth("contracts", "write", async (req, auth, { param
 
     return NextResponse.json({ success: true, data: updated })
   } catch (e) {
+    if (isDeadlineCheckViolation(e)) return NextResponse.json({ error: "DEADLINE_INVALID", code: "DEADLINE_INVALID" }, { status: 400 })
     console.error("[milestones PATCH]", e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }

@@ -5,7 +5,9 @@
  *
  * Fires on a schedule (recommended: every 1–4 hours or daily).
  * Finds milestones with status in (pending, in_progress) where:
- *   - dueAt <= now + REMINDER_LEAD_DAYS (upcoming within window)
+ *   - the day is within the deadline's own reminder window (`remindDaysBefore`, default 7 —
+ *     src/lib/clm/contract-deadlines.ts) or has passed; a deadline still waiting for its event has
+ *     no day and is not reminded
  *   - lastRemindedAt IS NULL OR lastRemindedAt <= now - REMINDER_INTERVAL_HOURS
  *     (conditional: don't double-notify)
  *
@@ -13,7 +15,9 @@
  *   1. Conditional updateMany (CAS) — set lastRemindedAt = now WHERE
  *      {id, status still in (pending|in_progress), lastRemindedAt unchanged}.
  *      count===0 → another worker won → skip (no double-notify).
- *   2. Notify ownerUserId (if set) and all org admins/managers via createNotification.
+ *   2. Notify the person who watches it (ownerUserId) in the bell and by e-mail; a deadline nobody
+ *      watches goes to the organization's admins and managers in the bell, as before
+ *      («Сроки и обязательства», owner 2026-12-02: the reminder goes to the one responsible).
  *      Overdue (dueAt <= now) → "warning"; upcoming → "info".
  *
  * Cap: MAX_BATCH (300) milestones per run; excess fires on next invocation.
@@ -31,10 +35,11 @@ import { requireCronAuth } from "@/lib/cron-auth"
 import { createNotification } from "@/lib/notifications"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { contractRecipientLocale, milestoneReminderText } from "@/lib/contract-lifecycle/notification-text"
+import { dueForReminder, MAX_REMIND_DAYS } from "@/lib/clm/contract-deadlines"
 
 export const dynamic = "force-dynamic"
 
-const REMINDER_LEAD_DAYS      = 7   // notify this many days before dueAt
+const REMINDER_LEAD_DAYS      = MAX_REMIND_DAYS // the widest window a deadline may ask for; each row then uses its own
 const REMINDER_INTERVAL_HOURS = 24  // minimum gap between successive reminders
 const MAX_BATCH               = 300 // cap per cron run
 
@@ -58,11 +63,11 @@ export async function POST(req: NextRequest) {
   const results      = { reminded: 0, skipped: 0, errors: 0 }
 
   try {
-    // Find milestones due within the lead window that are eligible for a reminder
-    const milestones = await prisma.contractMilestone.findMany({
+    // Find milestones due within the widest window; each is then held to its own (`remindDaysBefore`).
+    const candidates = await prisma.contractMilestone.findMany({
       where: {
         status: { in: ACTIVE_STATUSES },
-        dueAt:  { lte: leadCutoff },
+        dueAt:  { not: null, lte: leadCutoff },
         OR: [
           { lastRemindedAt: null },
           { lastRemindedAt: { lte: intervalCutoff } },
@@ -77,13 +82,22 @@ export async function POST(req: NextRequest) {
         status:         true,
         ownerUserId:    true,
         lastRemindedAt: true,
+        party:          true,
+        repeat:         true,
+        eventText:      true,
+        eventAt:        true,
+        afterEventDays: true,
+        afterEventWorkingDays: true,
+        remindDaysBefore: true,
         contract: {
           select: { id: true, title: true, contractNumber: true },
         },
       },
       orderBy: { dueAt: "asc" },
-      take:    MAX_BATCH,
     })
+    const milestones = candidates
+      .filter((m: Parameters<typeof dueForReminder>[0]) => dueForReminder(m, now))
+      .slice(0, MAX_BATCH) as Array<(typeof candidates)[number] & { dueAt: Date }>
 
     // Group by org to fetch admin/manager user lists once per org
     const byOrg = new Map<string, typeof milestones>()
@@ -148,14 +162,17 @@ export async function POST(req: NextRequest) {
           const notifType    = isOverdue ? "warning" : "info"
           const textFor = (preferredLanguage: string | null) => milestoneReminderText(
             contractRecipientLocale(preferredLanguage, organization?.settings),
-            { label: milestone.label, contractTitle: milestone.contract.title ?? contractRef, dueAt: milestone.dueAt, overdue: isOverdue },
+            { label: milestone.label, contractTitle: milestone.contract.title ?? contractRef, dueAt: milestone.dueAt, overdue: isOverdue, party: milestone.party === "counterparty" ? "counterparty" : "ours" },
           )
 
           const notifiedUserIds = new Set<string>()
+          // The one who watches it is reminded — in the bell and by e-mail. Admins and managers only
+          // hear of a deadline nobody watches.
+          const watched = Boolean(milestone.ownerUserId && validOwners.has(milestone.ownerUserId))
 
           // Notify admins/managers
           await Promise.allSettled(
-            admins.map(async (u: { id: string; preferredLanguage: string | null }) => {
+            (watched ? [] : admins).map(async (u: { id: string; preferredLanguage: string | null }) => {
               const n = await createNotification({
                 organizationId: orgId,
                 userId:         u.id,
@@ -179,6 +196,7 @@ export async function POST(req: NextRequest) {
               entityType:     "contract",
               entityId:       milestone.contractId,
               kind:           "contract.milestone_reminder",
+              email:          true,
             })
           }
 

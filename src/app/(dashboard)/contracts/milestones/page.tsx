@@ -1,370 +1,203 @@
 "use client"
 
 /**
- * CLM Slice 5d — Org-wide Contract Milestones page.
+ * «Сроки и обязательства» of all contracts (owner 2026-12-02, mock «Договор после подписи», «Давай»).
  *
- * /contracts/milestones
- *
- * Read-only org-wide view of ALL milestones across all contracts. Per-contract
- * create / edit / delete stays on the contract detail (/contracts/[id]).
- *
- * Columns: label, contract (link), owner, due date, status badge, overdue indicator.
- * Filters: status, overdue toggle, upcoming-N-days.
+ * /contracts/milestones — every open deadline in groups: overdue, the next seven days, the rest of
+ * this month, later, and the ones waiting for an event. Opens on the person's own («Мои»); «Все» is
+ * for whoever leads. «Готово» and «Наступило» work here as on the card; a deadline is made and edited
+ * on its contract's card. The rules — src/lib/clm/contract-deadlines.ts.
  */
-import { useEffect, useState, useCallback } from "react"
-import { useTranslations } from "next-intl"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { MotionPage, MotionCard } from "@/components/ui/motion"
+import { useLocale, useTranslations } from "next-intl"
+import { useSession } from "next-auth/react"
+import { checkPermission, type Role } from "@/lib/permissions"
+import { Loader2 } from "lucide-react"
+import { toast } from "sonner"
 import { HelpButton } from "@/components/help/help-button"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Select } from "@/components/ui/select"
-import {
-  CheckSquare,
-  AlertTriangle,
-  Loader2,
-  RefreshCw,
-  FileText,
-  User,
-  Calendar,
-  ChevronLeft,
-  ChevronRight,
-} from "lucide-react"
+import { cn } from "@/lib/utils"
+import { formatDate } from "@/lib/format-date"
+import { daysLeft, deadlineGroup, isWaitingForEvent, type DeadlineGroup } from "@/lib/clm/contract-deadlines"
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+type Translate = (key: string, values?: Record<string, string | number>) => string
 
-interface MilestoneRow {
+interface Row {
   id: string
   contractId: string
-  contractNumber: string
-  contractTitle: string
+  contractNumber: string | null
+  contractTitle: string | null
+  companyName: string | null
   label: string
-  description: string | null
-  dueAt: string
+  dueAt: string | null
   completedAt: string | null
   status: string
-  isOverdue: boolean
-  ownerUserId: string | null
   ownerName: string | null
+  ownerUserId: string | null
+  party: string
+  repeat: string | null
+  eventText: string | null
+  eventAt: string | null
+  afterEventDays: number | null
+  afterEventWorkingDays: boolean
+  remindDaysBefore: number | null
+  clauseRef: string | null
 }
 
-interface Pagination {
-  total: number
-  page: number
-  pageSize: number
-  totalPages: number
-}
+const GROUPS: DeadlineGroup[] = ["overdue", "week", "month", "later", "waiting"]
 
-interface ApiResponse {
-  success: boolean
-  data: MilestoneRow[]
-  pagination: Pagination
-}
+export default function ContractDeadlinesPage() {
+  const t = useTranslations("contractDeadlines") as unknown as Translate
+  const tp = useTranslations("contractDeadlinesPage") as unknown as Translate
+  const locale = useLocale()
+  const { data: session } = useSession()
+  const userId = (session?.user as { id?: string } | undefined)?.id ?? null
+  const role = (session?.user as { role?: string } | undefined)?.role ?? null
+  // whoever edits contracts marks any deadline; anyone else — the ones they watch
+  const canWrite = Boolean(role && checkPermission(role as Role, "contracts", "write"))
+  const [mine, setMine] = useState(true)
+  const [party, setParty] = useState<"all" | "ours" | "counterparty">("all")
+  const [rows, setRows] = useState<Row[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [busy, setBusy] = useState<string | null>(null)
 
-// ─── Constants ────────────────────────────────────────────────────────────────
-
-const STATUS_OPTIONS = ["", "pending", "in_progress", "completed", "cancelled"] as const
-
-const STATUS_STYLES: Record<string, string> = {
-  pending:     "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-  in_progress: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
-  completed:   "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300",
-  cancelled:   "bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400",
-}
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function fmtDate(iso: string, locale: string): string {
-  try {
-    return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(iso))
-  } catch {
-    return iso.slice(0, 10)
-  }
-}
-
-// ─── Component ───────────────────────────────────────────────────────────────
-
-export default function ContractMilestonesPage() {
-  const t = useTranslations("contractMilestones")
-
-  const [rows, setRows] = useState<MilestoneRow[]>([])
-  const [pagination, setPagination] = useState<Pagination>({
-    total: 0, page: 1, pageSize: 50, totalPages: 0,
-  })
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  // Filters
-  const [status, setStatus] = useState("")
-  const [overdue, setOverdue] = useState(false)
-  const [upcoming, setUpcoming] = useState("")
-  const [page, setPage] = useState(1)
-
-  const load = useCallback(async (
-    statusVal: string,
-    overdueVal: boolean,
-    upcomingVal: string,
-    pageVal: number,
-  ) => {
-    setLoading(true)
-    setError(null)
+  const load = useCallback(async () => {
+    setFailed(false)
+    const query = new URLSearchParams({ open: "1", pageSize: "200" })
+    if (mine) query.set("mine", "1")
+    if (party !== "all") query.set("party", party)
     try {
-      const sp = new URLSearchParams()
-      if (statusVal) sp.set("status", statusVal)
-      if (overdueVal) sp.set("overdue", "true")
-      else if (upcomingVal && parseInt(upcomingVal, 10) > 0) sp.set("upcoming", upcomingVal)
-      sp.set("page", String(pageVal))
-      const res = await fetch(`/api/v1/contract-milestones?${sp}`)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const json: ApiResponse = await res.json()
+      const res = await fetch(`/api/v1/contract-milestones?${query}`)
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.success) throw new Error(String(res.status))
       setRows(json.data)
-      setPagination(json.pagination)
     } catch {
-      setError(t("loadError"))
-    } finally {
-      setLoading(false)
+      setFailed(true)
+      setRows([])
     }
-  }, [t])
+  }, [mine, party])
 
   useEffect(() => {
-    load(status, overdue, upcoming, page)
-  }, [load, status, overdue, upcoming, page])
+    void load()
+  }, [load])
 
-  const handleFilter = () => {
-    setPage(1)
-    load(status, overdue, upcoming, 1)
+  const now = useMemo(() => new Date(), [rows])
+  const day = (value: string) => {
+    const d = new Date(value)
+    return formatDate(d, locale, d.getUTCFullYear() === now.getUTCFullYear()
+      ? { day: "2-digit", month: "2-digit", timeZone: "UTC" }
+      : { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" })
+  }
+  const grouped = useMemo(() => {
+    const map = new Map<DeadlineGroup, Row[]>()
+    for (const row of rows ?? []) {
+      const group = deadlineGroup(row, now)
+      if (!group) continue
+      map.set(group, [...(map.get(group) ?? []), row])
+    }
+    return map
+  }, [rows, now])
+
+  const progress = async (row: Row, step: "done" | "event") => {
+    setBusy(row.id)
+    try {
+      const res = await fetch(`/api/v1/contracts/${row.contractId}/milestones/${row.id}/progress`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ step }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok || !json.success) {
+        toast.error(t(json.code === "DEADLINE_NOT_WAITING" ? "errNotWaiting" : json.code === "DEADLINE_NOT_OPEN" ? "errNotOpen" : json.code === "DEADLINE_FORBIDDEN" ? "errForbidden" : "errSave"))
+      } else if (step === "event") {
+        toast.success(t("eventDone", { date: json.data.dueAt ? day(json.data.dueAt) : "—" }))
+      } else {
+        toast.success(json.data.status === "completed" ? t("doneOnce") : t("doneMonthly", { date: json.data.dueAt ? day(json.data.dueAt) : "—" }))
+      }
+      await load()
+    } finally {
+      setBusy(null)
+    }
   }
 
-  const handleReset = () => {
-    setStatus("")
-    setOverdue(false)
-    setUpcoming("")
-    setPage(1)
-    load("", false, "", 1)
-  }
-
-  // ─── Render ──────────────────────────────────────────────────────────────
+  const choice = (on: boolean) => (on ? "selected" : "outline") as "selected" | "outline"
+  const total = rows?.length ?? 0
 
   return (
-    <MotionPage className="flex flex-col gap-6 p-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <CheckSquare className="h-6 w-6 text-blue-500" />
-            {t("title")}
+          <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold tracking-tight">
+            {tp("title")}
+            <HelpButton slug="contracts-milestones" variant="label" />
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">{t("subtitle")}</p>
+          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{tp("subtitle")}</p>
         </div>
-        <HelpButton slug="contracts-milestones" />
+        <div className="flex flex-wrap gap-2">
+          <div className="flex gap-1" role="group" aria-label={tp("whoseLabel")}>
+            <Button size="sm" variant={choice(mine)} onClick={() => setMine(true)}>{tp("mine")}</Button>
+            <Button size="sm" variant={choice(!mine)} onClick={() => setMine(false)}>{tp("everybody")}</Button>
+          </div>
+          <div className="flex gap-1" role="group" aria-label={tp("sideLabel")}>
+            <Button size="sm" variant={choice(party === "all")} onClick={() => setParty("all")}>{tp("bothSides")}</Button>
+            <Button size="sm" variant={choice(party === "ours")} onClick={() => setParty("ours")}>{t("partyOursLong")}</Button>
+            <Button size="sm" variant={choice(party === "counterparty")} onClick={() => setParty("counterparty")}>{t("partyTheirsLong")}</Button>
+          </div>
+        </div>
       </div>
 
-      {/* Filters */}
-      <MotionCard className="flex flex-wrap items-end gap-4 p-4">
-        {/* Status */}
-        <div className="flex flex-col gap-1">
-          <Label className="text-xs">{t("filterStatus")}</Label>
-          <Select
-            className="h-8 w-40 text-sm"
-            value={status}
-            onChange={(e) => { setStatus(e.target.value); setPage(1) }}
-          >
-            <option value="">{t("filterStatusAll")}</option>
-            {STATUS_OPTIONS.filter(Boolean).map((s) => (
-              <option key={s} value={s}>{t(`status.${s}`)}</option>
-            ))}
-          </Select>
-        </div>
-
-        {/* Overdue toggle */}
-        <div className="flex flex-col gap-1">
-          <Label className="text-xs">{t("filterOverdue")}</Label>
-          <Button
-            size="sm"
-            variant={overdue ? "selected" : "outline"}
-            className="h-8"
-            onClick={() => { setOverdue((v) => !v); setPage(1) }}
-          >
-            <AlertTriangle className="h-3.5 w-3.5 mr-1" />
-            {t("filterOverdueBtn")}
-          </Button>
-        </div>
-
-        {/* Upcoming N days */}
-        <div className="flex flex-col gap-1">
-          <Label className="text-xs">{t("filterUpcoming")}</Label>
-          <Input
-            type="number"
-            min={1}
-            max={365}
-            className="h-8 w-24 text-sm"
-            placeholder={t("filterUpcomingPlaceholder")}
-            value={upcoming}
-            onChange={(e) => { setUpcoming(e.target.value); setPage(1) }}
-            disabled={overdue}
-          />
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button size="sm" onClick={handleFilter} disabled={loading}>
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : t("filterApply")}
-          </Button>
-          <Button size="sm" variant="ghost" onClick={handleReset} disabled={loading}>
-            <RefreshCw className="h-4 w-4 mr-1" />
-            {t("filterReset")}
-          </Button>
-        </div>
-
-        {!loading && (
-          <span className="ml-auto text-xs text-muted-foreground">
-            {t("totalCount", { count: pagination.total })}
-          </span>
-        )}
-      </MotionCard>
-
-      {/* Error state */}
-      {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          {error}
+      {rows === null ? (
+        <div className="flex justify-center py-16 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>
+      ) : failed ? (
+        <p className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">{tp("loadError")}</p>
+      ) : total === 0 ? (
+        <p className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground" data-testid="deadlines-empty">{mine ? tp("emptyMine") : tp("empty")}</p>
+      ) : (
+        <div className="space-y-4 rounded-xl border bg-card p-4">
+          {GROUPS.filter((group) => grouped.has(group)).map((group) => (
+            <section key={group} data-testid={`deadlines-group-${group}`}>
+              <h2 className={cn("mb-1 text-xs font-bold uppercase tracking-wide", group === "overdue" ? "text-destructive" : "text-muted-foreground")}>
+                {tp(`group_${group}`, { count: grouped.get(group)!.length })}
+              </h2>
+              {grouped.get(group)!.map((row) => {
+                const left = daysLeft(row, now)
+                const waiting = isWaitingForEvent(row)
+                const theirs = row.party === "counterparty"
+                return (
+                  <div key={row.id} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 border-t py-2.5 first:border-t-0 sm:grid-cols-[7rem_minmax(0,1fr)_auto]" data-testid={`deadline-row-${row.id}`}>
+                    <div>
+                      <div className={cn("text-sm font-bold", group === "overdue" && "text-destructive")}>{row.dueAt ? day(row.dueAt) : t("waiting")}</div>
+                      <div className={cn("text-xs", group === "overdue" ? "text-destructive" : "text-muted-foreground")}>
+                        {waiting ? t("waitingSub") : left !== null && left < 0 ? t("overdueBy", { days: -left }) : left === 0 ? t("today") : row.repeat === "monthly" ? t("monthly") : t("inDays", { days: left ?? 0 })}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold">{row.eventText && waiting ? t("eventArrow", { event: row.eventText, label: row.label }) : row.label}</div>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                        <Link href={`/contracts/${row.contractId}`} className="font-semibold text-primary hover:underline">
+                          {[row.contractNumber || row.contractTitle, row.companyName].filter(Boolean).join(" · ")}
+                        </Link>
+                        <span className={cn("rounded-md px-1.5 py-px font-semibold", theirs ? "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200" : "bg-muted text-foreground")}>
+                          {theirs ? t("partyTheirs") : t("partyOurs")}
+                        </span>
+                        {!mine && <span>{row.ownerName ?? t("ownerNone")}</span>}
+                        {row.clauseRef && <span className="rounded-md border px-1.5 py-px">{t("clause", { ref: row.clauseRef })}</span>}
+                      </div>
+                    </div>
+                    <div className="col-span-2 flex flex-wrap items-start gap-1.5 sm:col-span-1 sm:justify-end">
+                      {(canWrite || (userId !== null && row.ownerUserId === userId)) && <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" disabled={busy === row.id} onClick={() => void progress(row, waiting ? "event" : "done")}>
+                        {busy === row.id && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+                        {waiting ? t("happened") : t("done")}
+                      </Button>}
+                    </div>
+                  </div>
+                )
+              })}
+            </section>
+          ))}
         </div>
       )}
-
-      {/* Table */}
-      <MotionCard className="overflow-hidden">
-        {loading && rows.length === 0 ? (
-          <div className="flex items-center justify-center py-20">
-            <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
-          </div>
-        ) : rows.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 py-20 text-sm text-muted-foreground">
-            <CheckSquare className="h-10 w-10 text-muted-foreground/30" />
-            <span>{t("emptyState")}</span>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b bg-muted/40 text-muted-foreground text-left">
-                  <th className="px-4 py-3 font-medium">{t("colLabel")}</th>
-                  <th className="px-4 py-3 font-medium">{t("colContract")}</th>
-                  <th className="px-4 py-3 font-medium">{t("colOwner")}</th>
-                  <th className="px-4 py-3 font-medium">{t("colDueAt")}</th>
-                  <th className="px-4 py-3 font-medium">{t("colStatus")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr
-                    key={row.id}
-                    className="border-b last:border-0 hover:bg-muted/30 transition-colors"
-                  >
-                    {/* Label + overdue indicator */}
-                    <td className="px-4 py-3">
-                      <div className="flex items-start gap-2">
-                        {row.isOverdue && (
-                          <AlertTriangle className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
-                        )}
-                        <div>
-                          <p className="font-medium leading-snug">{row.label}</p>
-                          {row.description && (
-                            <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
-                              {row.description}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-
-                    {/* Contract link */}
-                    <td className="px-4 py-3">
-                      <Link
-                        href={`/contracts/${row.contractId}`}
-                        className="flex items-center gap-1.5 text-blue-600 hover:underline"
-                      >
-                        <FileText className="h-3.5 w-3.5 shrink-0" />
-                        <span className="font-mono text-xs">{row.contractNumber}</span>
-                        <span className="text-xs text-muted-foreground truncate max-w-[180px]">
-                          {row.contractTitle}
-                        </span>
-                      </Link>
-                    </td>
-
-                    {/* Owner */}
-                    <td className="px-4 py-3">
-                      {row.ownerName ? (
-                        <div className="flex items-center gap-1.5 text-xs">
-                          <User className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                          {row.ownerName}
-                        </div>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
-                    </td>
-
-                    {/* Due date */}
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1.5 text-xs">
-                        <Calendar className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                        <span className={row.isOverdue ? "text-red-600 font-medium" : ""}>
-                          {fmtDate(row.dueAt, "en")}
-                        </span>
-                      </div>
-                    </td>
-
-                    {/* Status badge */}
-                    <td className="px-4 py-3">
-                      <Badge
-                        className={`text-xs font-medium px-2 py-0.5 ${STATUS_STYLES[row.status] ?? ""}`}
-                        variant="outline"
-                      >
-                        {t(`status.${row.status}`)}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </MotionCard>
-
-      {/* Pagination */}
-      {pagination.totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-muted-foreground">
-            {t("paginationInfo", {
-              from: (pagination.page - 1) * pagination.pageSize + 1,
-              to: Math.min(pagination.page * pagination.pageSize, pagination.total),
-              total: pagination.total,
-            })}
-          </span>
-          <div className="flex items-center gap-2">
-            <Button
-              size="icon"
-              variant="outline"
-              className="h-8 w-8"
-              disabled={page <= 1 || loading}
-              onClick={() => setPage((p) => p - 1)}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <span className="text-sm font-medium">
-              {t("paginationPage", { page: pagination.page, total: pagination.totalPages })}
-            </span>
-            <Button
-              size="icon"
-              variant="outline"
-              className="h-8 w-8"
-              disabled={page >= pagination.totalPages || loading}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      )}
-    </MotionPage>
+    </div>
   )
 }

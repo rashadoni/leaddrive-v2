@@ -10,6 +10,9 @@
  *   status=pending|in_progress|completed|cancelled  — filter by milestone status
  *   overdue=true                                    — dueAt < now AND status NOT IN (completed, cancelled)
  *   upcoming=N                                      — dueAt within N days AND status NOT IN (completed, cancelled)
+ *   open=1                                          — only open deadlines (not completed or cancelled)
+ *   mine=1                                          — only the ones the signed-in person watches (ownerUserId)
+ *   party=ours|counterparty                         — whose obligation («Сроки и обязательства»)
  *   page=1                                          — 1-based page index (default 1)
  *   pageSize=50                                     — rows per page (default 50, max 200)
  *
@@ -33,7 +36,15 @@ type MilestoneRow = Prisma.ContractMilestoneGetPayload<{
     ownerUserId: true
     createdAt:   true
     updatedAt:   true
-    contract: { select: { id: true; contractNumber: true; title: true } }
+    party: true
+    repeat: true
+    eventText: true
+    eventAt: true
+    afterEventDays: true
+    afterEventWorkingDays: true
+    remindDaysBefore: true
+    clauseRef: true
+    contract: { select: { id: true; contractNumber: true; title: true; status: true; company: { select: { name: true } } } }
   }
 }>
 
@@ -96,6 +107,12 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
     where.dueAt = { gte: now, lte: new Date(now.getTime() + (upcomingDays as number) * 24 * 60 * 60 * 1000) }
   }
 
+  // «Сроки и обязательства»: the deadlines page reads open ones, its own or everybody's, of one side.
+  if (sp.get("open") === "1" && !overdue && !upcomingActive) where.status = { notIn: TERMINAL_STATUSES }
+  if (sp.get("mine") === "1") where.ownerUserId = auth.userId ?? "__nobody__"
+  const party = sp.get("party")
+  if (party === "ours" || party === "counterparty") where.party = party
+
   if (overdue || upcomingActive) {
     where.AND = [
       { status: { notIn: TERMINAL_STATUSES } },
@@ -109,7 +126,7 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
     const total = await prisma.contractMilestone.count({ where })
     const rows: MilestoneRow[] = await prisma.contractMilestone.findMany({
       where,
-      orderBy: { dueAt: "asc" },
+      orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
       skip: (page - 1) * pageSize,
       take: pageSize,
       select: {
@@ -123,11 +140,21 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
         ownerUserId: true,
         createdAt:   true,
         updatedAt:   true,
+        party: true,
+        repeat: true,
+        eventText: true,
+        eventAt: true,
+        afterEventDays: true,
+        afterEventWorkingDays: true,
+        remindDaysBefore: true,
+        clauseRef: true,
         contract: {
           select: {
             id:             true,
             contractNumber: true,
             title:          true,
+            status:         true,
+            company:        { select: { name: true } },
           },
         },
       },
@@ -158,7 +185,17 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
       completedAt: m.completedAt,
       status: m.status,
       isOverdue:
-        !TERMINAL_STATUSES.includes(m.status as MilestoneStatus) && m.dueAt < now,
+        !TERMINAL_STATUSES.includes(m.status as MilestoneStatus) && m.dueAt !== null && m.dueAt < now,
+      party: m.party,
+      repeat: m.repeat,
+      eventText: m.eventText,
+      eventAt: m.eventAt,
+      afterEventDays: m.afterEventDays,
+      afterEventWorkingDays: m.afterEventWorkingDays,
+      remindDaysBefore: m.remindDaysBefore,
+      clauseRef: m.clauseRef,
+      contractStatus: m.contract.status,
+      companyName: m.contract.company?.name ?? null,
       ownerUserId: m.ownerUserId,
       ownerName: m.ownerUserId ? (ownerMap.get(m.ownerUserId) ?? null) : null,
       createdAt: m.createdAt,
