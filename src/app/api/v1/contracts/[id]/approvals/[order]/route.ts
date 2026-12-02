@@ -47,6 +47,8 @@ import { routeApproval } from "@/lib/contract-lifecycle/approval-router"
 import { createNotification } from "@/lib/notifications"
 import { sendContractAlert } from "@/lib/integrations/contract-alerts"
 import type { ApprovalStageState } from "@/lib/contract-lifecycle/types"
+import { contractEventNotice } from "@/lib/contract-lifecycle/notification-text"
+import { recipientLocales } from "@/lib/contract-lifecycle/recipient-locales"
 
 const decideSchema = z.object({
   decision: z.enum(["approve", "reject"]),
@@ -481,12 +483,9 @@ export const POST = withRlsAuth(undefined, undefined, async (req, session, { par
         })
         .catch(() => [] as { id: string }[])
 
-      const notifTitle = result.chainApproved
-        ? `Contract approved: ${contract.title}`
-        : `Contract rejected: ${contract.title}`
-      const notifMsg = result.chainApproved
-        ? `All approval stages passed. Contract "${contract.title}" is now approved.`
-        : `An approval stage was rejected. Contract "${contract.title}" is now rejected.`
+      // Each reader in their own language (owner 2026-12-02): the words were English for everybody.
+      const localeOf = await recipientLocales(orgId, recipients.map((r: { id: string }) => r.id))
+      const event = result.chainApproved ? "approved" : "rejected"
 
       await Promise.allSettled(
         recipients.map((r: { id: string }) =>
@@ -494,8 +493,7 @@ export const POST = withRlsAuth(undefined, undefined, async (req, session, { par
             organizationId: orgId,
             userId: r.id,
             type: result.chainApproved ? "info" : "error",
-            title: notifTitle,
-            message: notifMsg,
+            ...contractEventNotice(localeOf(r.id), event, { contract: contract.title }),
             entityType: "contract",
             entityId: id,
             kind: result.chainApproved ? "contract.approved" : "contract.declined",

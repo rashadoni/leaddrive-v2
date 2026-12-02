@@ -56,6 +56,8 @@ import { canTransition, isContractStatus } from "@/lib/contract-lifecycle/state-
 import { createNotification } from "@/lib/notifications"
 import { sendContractAlert } from "@/lib/integrations/contract-alerts"
 import { resolveApprovalAssignee } from "@/lib/contract-lifecycle/delegation"
+import { contractEventNotice } from "@/lib/contract-lifecycle/notification-text"
+import { recipientLocales } from "@/lib/contract-lifecycle/recipient-locales"
 import {
   applyApprovalRules,
   ApprovalRulesCapError,
@@ -657,14 +659,15 @@ export const POST = withRlsAuth(undefined, undefined, async (req, session, { par
         fallbackRecipients.forEach((r: { id: string }) => recipientIds.push(r.id))
       }
 
+      // Each approver in their own language (owner 2026-12-02): the words were English for everybody.
+      const localeOf = await recipientLocales(orgId, recipientIds)
       await Promise.allSettled(
         recipientIds.map((rid) =>
           createNotification({
             organizationId: orgId,
             userId: rid,
             type: "info",
-            title: `Approval requested: ${contract.title}`,
-            message: `Contract "${contract.title}" has been submitted for approval and requires your review.`,
+            ...contractEventNotice(localeOf(rid), "approval_requested", { contract: contract.title }),
             entityType: "contract",
             entityId: id,
             kind: "contract.approval_requested",
