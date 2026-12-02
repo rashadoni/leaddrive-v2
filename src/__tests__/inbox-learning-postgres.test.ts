@@ -46,13 +46,17 @@ const scratch = vi.hoisted(() => {
 })
 
 /** Claude, by prompt: the live reply, the comparison, the knowledge, the character. */
-const claude = vi.hoisted(() => ({ calls: [] as string[] }))
+const claude = vi.hoisted(() => ({ calls: [] as string[], seen: [] as Array<{ kind: string; system: string; user: string }> }))
 vi.mock("@/lib/ai/anthropic-client", () => ({
   getAnthropicClient: () => ({
     messages: {
-      create: async (params: { model: string; system?: string; messages: Array<{ content: string }> }) => {
-        const system = String(params.system ?? "")
-        const user = String(params.messages.at(-1)?.content ?? "")
+      create: async (params: { model: string; system?: unknown; messages: Array<{ content: unknown }> }) => {
+        // The live reply sends its system prompt as cached blocks; the learning prompts as a string.
+        const flat = (value: unknown): string => typeof value === "string" ? value
+          : Array.isArray(value) ? value.map((b) => (b && typeof b === "object" && "text" in b ? String((b as { text: unknown }).text) : "")).join("") : ""
+        const system = flat(params.system)
+        const user = flat(params.messages.at(-1)?.content)
+        const before = claude.calls.length
         let text: string
         if (system.startsWith("Ты сравниваешь")) {
           claude.calls.push("compare")
@@ -75,6 +79,7 @@ vi.mock("@/lib/ai/anthropic-client", () => ({
           // A made-up price for the price question — the price rule must keep it from the customer.
           text = user.includes("Маникюр") ? "Здравствуйте! Маникюр стоит 20 ₼." : "Мы работаем каждый день до 21:00."
         }
+        if (claude.calls.length > before) claude.seen.push({ kind: claude.calls.at(-1)!, system, user })
         return { model: params.model, content: [{ type: "text", text }], usage: { input_tokens: 1000, output_tokens: 50 } }
       },
     },
@@ -425,5 +430,89 @@ function schemaWithoutEmbeddings(): string {
     })
     // A second pass has nothing left to do.
     expect(await inOrg(() => adoptOrphanConversations(channel))).toBe(0)
+  })
+
+  // Owner 2026-12-01: the training draft for a «+» under a post read a bare «+» — no post, and no word
+  // of where the answer goes — so the AI's readiness on comments was measured on a question nobody asked.
+  it("drafts a comment under its post, for the place the person answered it, and compares like with like", async () => {
+    const IG = "cfg-ig-comments"
+    const CONV = "conv-elvin"
+    const { COMMENT_DIRECT_RULE, COMMENT_PUBLIC_RULE } = await import("@/lib/inbox/ai-suggest-reply")
+    await bypass(async () => {
+      await prisma.channelConfig.create({
+        data: { id: IG, organizationId: ORG, channelType: "instagram", configName: "leaddrive.az", settings: { replyMode: "learning", learningStartedAt: min(0).toISOString() } },
+      })
+      await prisma.socialConversation.create({
+        data: { id: CONV, organizationId: ORG, platform: "instagram", externalId: "ig-elvin", contactName: "elvin", channelConfigId: IG, lastMessageAt: min(60) },
+      })
+      const person = { authorType: "operator", authorName: "Leyla" }
+      const comment = (commentId: string, caption: string) => ({ igComment: { commentId, mediaId: `media-${commentId}`, caption } })
+      const reply = (commentId: string, mode: string) => ({ ...person, igCommentReply: { commentId, mode } })
+      const rows: Array<[string, "inbound" | "outbound", string, number, Record<string, unknown>]> = [
+        ["k1", "inbound", "+", 50, comment("c1", "Gecə 23:47. Direktə «GECƏ» yazın")],
+        ["k2", "outbound", "Salam! Gecə zənglərini AI köməkçimiz qəbul edir. Ayda neçə zəng gəlir?", 51, reply("c1", "private")],
+        ["k3", "inbound", "Ayda 300", 52, {}],
+        ["k4", "outbound", "Super, sizə uyğundur", 53, person],
+        ["k5", "inbound", "qiymət?", 54, comment("c2", "Satış komandası üçün CRM")],
+        ["k6", "outbound", "Direktə yazdıq 🙌", 55, reply("c2", "public")],
+        ["k7", "outbound", "CRM ayda 120 AZN-dir.", 56, reply("c2", "private")],
+        ["k8", "inbound", "Sağ olun", 57, {}],
+        ["k9", "outbound", "Buyurun!", 58, person],
+        ["k10", "inbound", "harada yerləşirsiniz?", 59, comment("c3", "Bakıda yeni ofis")],
+        ["k11", "outbound", "Nizami küçəsi, 2-ci mərtəbə 📍", 60, reply("c3", "public")],
+      ]
+      for (const [id, direction, body, minute, metadata] of rows) {
+        await prisma.channelMessage.create({
+          data: {
+            id, organizationId: ORG, channelConfigId: IG, conversationId: CONV, direction, channelType: "instagram",
+            from: direction === "inbound" ? "ig-elvin" : "page", to: direction === "inbound" ? "page" : "ig-elvin", body, metadata, createdAt: min(minute),
+          },
+        })
+      }
+    })
+    const messagesBefore = await bypass(() => prisma.channelMessage.count({ where: { organizationId: ORG } }))
+
+    claude.seen = []
+    const summary = await learning.runInboxLearning({ now: NOW })
+    expect(summary).toMatchObject({ drafts: 3, stopped: [] })
+    const samples = await inOrg<Array<{ answerMessageId: string; verdict: string }>>(() => prisma.inboxLearningSample.findMany({ where: { channelConfigId: IG }, orderBy: { createdAt: "asc" }, select: { answerMessageId: true, verdict: true } }))
+    expect(samples.map((s) => [s.answerMessageId, s.verdict])).toEqual([
+      ["k2", "same"], // the «+» answered privately
+      ["k4", "skipped"],
+      ["k6", "same"], // answered under the post AND privately
+      ["k7", "no_question"], // the private part of that same answer
+      ["k9", "skipped"],
+      ["k11", "same"], // answered only under the post
+    ])
+
+    // The knowledge search asks the same stand-in for embeddings with no system prompt; those are not drafts.
+    const replies = claude.seen.filter((c) => c.kind === "reply" && c.system !== "")
+    expect(replies).toHaveLength(3)
+    // The draft reads the comment as a comment, under its post.
+    expect(replies[0].user).toBe("[Комментарий клиента под постом Instagram (текст поста: «Gecə 23:47. Direktə «GECƏ» yazın»)]\n+")
+    expect(replies[1].user).toContain("текст поста: «Satış komandası üçün CRM»")
+    // …and is written for where the person's answer went: Direct when any of it went there.
+    expect(replies[0].system).toContain(COMMENT_DIRECT_RULE)
+    expect(replies[1].system).toContain(COMMENT_DIRECT_RULE)
+    expect(replies[2].system).toContain(COMMENT_PUBLIC_RULE)
+    expect(replies[2].system).not.toContain(COMMENT_DIRECT_RULE)
+    // A training draft is measured as a live reply: none of the reviewed-by-person rules.
+    expect(replies[0].system).not.toContain("ПРОВЕРКА СОТРУДНИКОМ")
+
+    // The comparison knows the post too, and holds the Direct draft against the Direct part of the
+    // answer — not against the public «we wrote to you».
+    const compares = claude.seen.filter((c) => c.kind === "compare")
+    expect(compares).toHaveLength(3)
+    expect(compares[0].user).toContain("текст поста: «Gecə 23:47")
+    const answerOf = (c: { user: string }) => c.user.split("ОТВЕТ СОТРУДНИКА:\n")[1].split("\n\nОТВЕТ ИИ")[0]
+    expect(answerOf(compares[1])).toBe("CRM ayda 120 AZN-dir.")
+    expect(answerOf(compares[2])).toBe("Nizami küçəsi, 2-ci mərtəbə 📍")
+
+    // The knowledge reader sees which post a comment was under.
+    const extract = claude.seen.find((c) => c.kind === "extract")
+    expect(extract?.user).toContain("ПОКУПАТЕЛЬ: [Комментарий клиента под постом Instagram (текст поста: «Satış komandası üçün CRM»)]")
+
+    // Nothing reached the customer.
+    expect(await bypass(() => prisma.channelMessage.count({ where: { organizationId: ORG } }))).toBe(messagesBefore)
   })
 })

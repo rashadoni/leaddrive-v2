@@ -503,7 +503,8 @@ export async function generateChannelAiReply(opts: {
     purpose?: "learning" | "assist"
     /**
      * Where this answer goes when it is not an ordinary reply in the same thread — an Instagram
-     * comment answered privately in Direct or publicly under the post (lib/inbox/ai-suggest-reply).
+     * comment answered privately in Direct or publicly under the post (lib/inbox/ai-suggest-reply,
+     * and a training draft for a comment, lib/inbox/learning/run).
      * Joins the rules after the page's character, so it outranks «на комментарий отвечают коротко».
      */
     venueRule?: string
