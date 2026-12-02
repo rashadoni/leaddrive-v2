@@ -229,7 +229,7 @@ export default function ContractsLifecycleHelpAz() {
       <HelpCallout kind="security">
         <p>
           Bütün yenilənmə alertləri, təsdiq sətirləri və qərarlar təşkilatınızla
-          məhdudlaşır — yalnız öz tenant-ınızın müqavilələrini görür və yalnız
+          məhdudlaşır — yalnız öz təşkilatınızın müqavilələrini görür və yalnız
           onların mərhələlərini təsdiq/rədd edə bilərsiniz. Təsdiq/rədd əməliyyatı
           müqavilənin öz təsdiq qaydalarına tabedir.
         </p>

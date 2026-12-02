@@ -454,3 +454,77 @@ describe("GET /api/v1/contract-analytics — date filter", () => {
     expect(aggCall[0].where.createdAt).toBeUndefined()
   })
 })
+
+// ─── Currencies are never added together ─────────────────────────────────────
+
+describe("GET /api/v1/contract-analytics — per currency (no rates)", () => {
+  beforeEach(() => {
+    vi.mocked((prisma as any).contract.groupBy).mockImplementation(async (args: any) => {
+      const by: string[] = args?.by ?? []
+      if (by.includes("type")) {
+        return [
+          { type: "service_agreement", currency: "AZN", _count: { id: 2 }, _sum: { valueAmount: makeDecimal(20000) } },
+          { type: "service_agreement", currency: "USD", _count: { id: 1 }, _sum: { valueAmount: makeDecimal(5000) } },
+          { type: "nda", currency: null, _count: { id: 1 }, _sum: { valueAmount: makeDecimal(1000) } },
+        ]
+      }
+      if (by.length === 1 && by[0] === "currency") {
+        return [
+          { currency: "USD", _count: { id: 1 }, _sum: { valueAmount: makeDecimal(5000) } },
+          { currency: "AZN", _count: { id: 3 }, _sum: { valueAmount: makeDecimal(21000) } },
+        ]
+      }
+      return []
+    })
+    vi.mocked((prisma as any).contract.findMany).mockReset()
+    vi.mocked((prisma as any).contract.findMany).mockImplementation(async (args: any) => {
+      if (args?.where?.signedAt) return []
+      if (args?.select?.startDate) {
+        return [
+          // 12 000 AZN over ~12 months, 1 200 USD with no dates (one month)
+          { startDate: new Date("2026-01-01"), endDate: new Date("2026-12-31"), valueAmount: makeDecimal(12000), currency: "AZN" },
+          { startDate: null, endDate: null, valueAmount: makeDecimal(1200), currency: "USD" },
+        ]
+      }
+      return [
+        { endDate: new Date("2026-09-15"), valueAmount: makeDecimal(10000), currency: "AZN" },
+        { endDate: new Date("2026-09-20"), valueAmount: makeDecimal(500), currency: "USD" },
+      ]
+    })
+  })
+
+  it("the live value and monthly revenue come per currency, the largest first", async () => {
+    const json = await (await GET(makeReq())).json()
+    expect(json.summary.byCurrency.map((c: any) => [c.currency, c.count, c.total])).toEqual([
+      ["AZN", 3, "21000.00"],
+      ["USD", 1, "5000.00"],
+    ])
+    const usd = json.summary.byCurrency.find((c: any) => c.currency === "USD")
+    expect(usd.mrr).toBe(1200)
+    const azn = json.summary.byCurrency.find((c: any) => c.currency === "AZN")
+    expect(azn.mrr).toBeGreaterThan(900)
+    expect(azn.mrr).toBeLessThan(1100)
+  })
+
+  it("a type's value and a quarter's value carry each currency apart; no currency reads as AZN", async () => {
+    const json = await (await GET(makeReq())).json()
+    const service = json.byType.find((r: any) => r.type === "service_agreement")
+    expect(service.count).toBe(3)
+    expect(service.values).toEqual([
+      { currency: "AZN", amount: "20000.00" },
+      { currency: "USD", amount: "5000.00" },
+    ])
+    expect(json.byType.find((r: any) => r.type === "nda").values).toEqual([{ currency: "AZN", amount: "1000.00" }])
+    expect(json.cohorts[0].values).toEqual([
+      { currency: "AZN", amount: "10000.00" },
+      { currency: "USD", amount: "500.00" },
+    ])
+  })
+
+  it("the per-currency figures read the same contracts as the total: the date filter applies", async () => {
+    await GET(makeReq("http://localhost/api/v1/contract-analytics?from=2026-01-01"))
+    const call = vi.mocked((prisma as any).contract.groupBy).mock.calls.find((c: any) => c[0].by.length === 1 && c[0].by[0] === "currency")
+    expect(call[0].where).toMatchObject({ organizationId: "org-1", status: { in: ["active", "renewing"] } })
+    expect(call[0].where.createdAt.gte).toEqual(new Date("2026-01-01"))
+  })
+})

@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Hint } from "@/components/hint"
+import { HelpButton } from "@/components/help/help-button"
 import { BANK_FIELDS, type BankField } from "@/lib/companies/bank-requisites"
 import { isTermField } from "@/lib/clm/standard-fields"
 import {
@@ -922,7 +923,10 @@ export function ContractWizardScreen({ dealId }: { dealId: string | null }) {
         </Button>
       </div>
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
+        <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold tracking-tight">
+          {t("title")}
+          <HelpButton slug="contracts" variant="label" />
+        </h1>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
       <ContractWizard dealId={dealId} />

@@ -24,6 +24,12 @@ import ExcelJS from "exceljs"
 import { withRlsAuth } from "@/lib/with-rls"
 import { computeContractAnalytics } from "@/lib/contract-lifecycle/analytics"
 
+/** «90000.00 AZN · 3500.00 USD»; null when the row carries no per-currency figures. */
+function amountsText(values: Array<{ currency: string; amount: string }> | undefined): string | null {
+  if (!values || values.length === 0) return null
+  return values.map((v) => `${v.amount} ${v.currency}`).join(" · ")
+}
+
 function parseOptionalDate(v: string | null): Date | undefined {
   if (!v) return undefined
   const d = new Date(v)
@@ -55,10 +61,17 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
     wsSummary.getRow(1).font = { bold: true }
 
     const s = data.summary
+    // One row per currency: currencies are never added together (no rates).
+    const perCurrency = s.byCurrency ?? []
+    const valueRows: Array<[string, string | number]> = perCurrency.length > 0
+      ? perCurrency.flatMap((c): Array<[string, string | number]> => [
+          [`Total value, ${c.currency}`, c.total],   // decimal string — no float
+          [`MRR, ${c.currency}`, c.mrr],
+        ])
+      : [["Total value", s.totalValue], ["MRR", s.mrr]]
     const summaryRows = [
       ["Live contracts", s.liveCount],
-      ["Total value", s.totalValue],           // decimal string — no float
-      ["MRR", s.mrr],
+      ...valueRows,
       ["Avg cycle time (days)", s.avgCycleTimeDays ?? "—"],
       ["Renewal rate (%)", s.renewalRate ?? "—"],
       ["Expiring soon (30d)", s.expiringSoon],
@@ -80,7 +93,7 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
     ]
     wsByType.getRow(1).font = { bold: true }
     for (const row of data.byType) {
-      wsByType.addRow({ type: row.type, count: row.count, totalValue: row.totalValue })
+      wsByType.addRow({ type: row.type, count: row.count, totalValue: amountsText(row.values) ?? row.totalValue })
     }
     if (data.byType.length === 0) {
       wsByType.addRow({ type: "No live contracts", count: "", totalValue: "" })
@@ -96,7 +109,7 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
     wsCohorts.getRow(1).font = { bold: true }
     for (const row of data.cohorts) {
       // value is already a number (cents/100 arithmetic, not a Decimal)
-      wsCohorts.addRow({ period: row.period, count: row.count, value: row.value })
+      wsCohorts.addRow({ period: row.period, count: row.count, value: amountsText(row.values) ?? row.value })
     }
     if (data.cohorts.length === 0) {
       wsCohorts.addRow({ period: "No expiring contracts (12mo)", count: "", value: "" })

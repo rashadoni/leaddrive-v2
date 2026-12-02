@@ -612,7 +612,7 @@ export default function ContractsPage() {
   }
 
   async function handleFileDelete(fileId: string) {
-    if (!detailContract || !confirm("Delete file?")) return
+    if (!detailContract || !confirm(t("fileDeleteConfirm"))) return
     try {
       const res = await fetch(`/api/v1/contracts/${detailContract.id}/files/${fileId}`, {
         method: "DELETE",

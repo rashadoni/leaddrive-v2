@@ -28,7 +28,7 @@ export default function contracttemplatesHelpAz() {
         Səhifə başlıqda <HelpKey>Şablonlar və bəndlər</HelpKey> adını, altında «Müqavilə
         şablonlarını və idarəolunan bəndlər kitabxanasını idarə edin» izahını daşıyır. Burada iki
         sekme var: <HelpKey>Şablonlar</HelpKey> və <HelpKey>Bəndlər kitabxanası</HelpKey>. Hər şey
-        yalnız sizin təşkilatınız üçündür — başqa tenant-ın şablon və ya bəndlərini görmürsünüz.
+        yalnız sizin təşkilatınız üçündür — başqa təşkilatın şablon və ya bəndlərini görmürsünüz.
       </HelpScenario>
 
       <HelpSection title="Səhifədə nə var">
@@ -94,12 +94,12 @@ export default function contracttemplatesHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            <strong>Şablon adı</strong> yazın və <strong>Müqavilə növü</strong> seçin (Xidmət
-            müqaviləsi, NDA, Texniki xidmət, Lisenziya, SLA və ya Digər). İstəsəniz qısa{" "}
+            <strong>Şablon adı</strong> yazın və <strong>Müqavilə növü</strong> seçin
+            (Xidmət müqaviləsi, Alğı-satqı, Mal göndərmə, İcarə, Podrat, Borc, Məxfilik sazişi (NDA), Texniki xidmət, Lisenziya, Xidmət səviyyəsi sazişi (SLA) və ya Digər). İstəsəniz qısa{" "}
             <strong>Təsvir</strong> və <strong>Standart müddət</strong> əlavə edin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Müqavilə növü açılan siyahıda altı seçim göstərir. Standart müddət sahəsi yalnız rəqəm
+            Müqavilə növü açılan siyahıda on bir seçim göstərir. Standart müddət sahəsi yalnız rəqəm
             qəbul edir (minimum 1). Adı boş buraxıb yadda saxlamağa çalışsanız, «Şablon adı
             mütləqdir» bildirişi çıxır.
           </HelpCallout>
@@ -305,7 +305,7 @@ export default function contracttemplatesHelpAz() {
 
       <HelpCallout kind="security">
         <p>
-          Bütün şablonlar və bəndlər təşkilatınıza bağlıdır — başqa tenant onları görmür və istifadə
+          Bütün şablonlar və bəndlər təşkilatınıza bağlıdır — başqa təşkilat onları görmür və istifadə
           edə bilmir. Bəndin statusunu dəyişmək (təsdiqlə / istifadədən çıxar) administrator
           hüququ tələb edir; bu, təsdiqlənmiş hüquqi dilə kimin nəzarət etdiyini idarə altında
           saxlayır. <strong>Sahib</strong> və «Əsas bənd» seçimləri yalnız öz təşkilatınızın

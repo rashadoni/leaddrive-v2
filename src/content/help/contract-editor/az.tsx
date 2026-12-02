@@ -214,7 +214,7 @@ export default function ContractEditorHelpAz() {
       <HelpCallout kind="security">
         <p>
           Bütün müqavilə mətni, versiyalar və yüklənən şəkillər təşkilatınızla məhdudlaşır — başqa
-          tenant-ın məzmununu görmürsünüz. Keçidlərdə yalnız <HelpKey>http</HelpKey>,{" "}
+          təşkilatın məzmununu görmürsünüz. Keçidlərdə yalnız <HelpKey>http</HelpKey>,{" "}
           <HelpKey>https</HelpKey> və <HelpKey>mailto</HelpKey> protokollarına icazə verilir; digərləri
           yadda saxlanarkən silinir. Müqavilə qəti statusda olanda və ya imzalama gedəndə kətan
           avtomatik kilidlənir — bu, imzalanmış mətnin təsadüfən dəyişməsinin qarşısını alır.

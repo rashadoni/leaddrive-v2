@@ -225,7 +225,7 @@ export default function ContractsLifecycleHelpEn() {
       <HelpCallout kind="security">
         <p>
           All renewal alerts, approval rows, and decisions are scoped to your
-          organization — you only see your own tenant's contracts and can only
+          organization — you only see your own organization's contracts and can only
           approve/reject their stages. The approve/reject action follows the
           contract's own approval rules.
         </p>

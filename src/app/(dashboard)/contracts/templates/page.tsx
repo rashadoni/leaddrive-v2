@@ -11,6 +11,7 @@ import { useEffect, useState, useCallback } from "react"
 import { useTranslations } from "next-intl"
 import { Plus, Pencil, Trash2, Loader2, FileText, Library, X, Sparkles, ChevronDown, ChevronUp, CheckCircle2, Archive } from "lucide-react"
 import { toast } from "sonner"
+import { latinVariableName, templateProblems, type TemplateProblem } from "@/lib/contract-lifecycle/template-check"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -126,6 +127,20 @@ const CONTRACT_TYPE_KEY: Record<string, string> = {
   sla: "typeSla",
   other: "typeOther",
 }
+/** One problem of a template in words, and how many more there are. */
+function templateProblemText(t: (key: string, values?: Record<string, string | number>) => string, problems: TemplateProblem[]): string {
+  const [problem] = problems
+  const first =
+    problem.code === "variable_name"
+      ? t("checkVariableName", { name: problem.name, suggest: latinVariableName(problem.name) })
+      : problem.code === "bad_reference"
+        ? t("checkBadReference", { clause: problem.clause, text: problem.text })
+        : problem.code === "undeclared"
+          ? t("checkUndeclared", { clause: problem.clause, name: problem.name })
+          : t("checkConditionVariable", { clause: problem.clause, name: problem.name })
+  return problems.length > 1 ? `${first} ${t("checkMore", { count: problems.length - 1 })}` : first
+}
+
 function contractTypeLabel(t: (key: string) => string, type: string): string {
   const key = CONTRACT_TYPE_KEY[type]
   return key ? t(key) : type
@@ -192,6 +207,11 @@ function TemplateEditor({ open, onClose, initial, onSaved }: TemplateEditorProps
       toast.error(t("clauseTitleRequired"))
       return
     }
+    const problems = templateProblems(clauses, variables)
+    if (problems.length > 0) {
+      toast.error(templateProblemText(t, problems))
+      return
+    }
 
     setSaving(true)
     const payload = {
@@ -212,6 +232,9 @@ function TemplateEditor({ open, onClose, initial, onSaved }: TemplateEditorProps
         body: JSON.stringify(payload),
       })
       const json = await res.json()
+      if (!res.ok && json.code === "TEMPLATE_CHECK" && Array.isArray(json.problems) && json.problems.length > 0) {
+        throw new Error(templateProblemText(t, json.problems))
+      }
       if (!res.ok) throw new Error(json.error ?? "Error")
       toast.success(initial ? t("templateUpdated") : t("templateCreated"))
       onSaved()

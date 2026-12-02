@@ -879,3 +879,54 @@ describe("DELETE /api/v1/contract-clauses/:id", () => {
     expect((await res.json()).success).toBe(true)
   })
 })
+
+// ════════════════════════════════════════════════════════════════════════════
+//  TEMPLATES — a template no contract could be made from is refused
+// ════════════════════════════════════════════════════════════════════════════
+
+describe("saving a template that could not make a contract", () => {
+  it("POST refuses a variable in local letters and a field it does not declare, and creates nothing", async () => {
+    const res = await tmplPOST(makeReq("http://localhost:3000/api/v1/contract-templates", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Alğı-satqı",
+        clauses: [{ id: "cl-1", title: "1. Predmet", body: "Mal: {{mal_adı}}, müddət {{term}}." }],
+        variables: [{ name: "mal_adı", type: "string", required: true }],
+      }),
+    }))
+    expect(res.status).toBe(400)
+    const json = await res.json()
+    expect(json.code).toBe("TEMPLATE_CHECK")
+    expect(json.problems.map((p: { code: string }) => p.code)).toEqual(["variable_name", "bad_reference", "undeclared"])
+    expect(prisma.contractTemplate.create).not.toHaveBeenCalled()
+  })
+
+  it("PUT checks the clauses against the variables already saved, and writes nothing", async () => {
+    vi.mocked(prisma.contractTemplate.findFirst).mockResolvedValueOnce({
+      id: "tmpl-1",
+      version: 2,
+      clauses: [],
+      variables: [{ name: "product_name", type: "string", required: true }],
+    } as any)
+    const res = await tmplPUT(makeReq("http://localhost:3000/api/v1/contract-templates/tmpl-1", {
+      method: "PUT",
+      body: JSON.stringify({
+        clauses: [{ id: "cl-1", title: "ƏDV", body: "{{product_name}}", conditional: { var: "vat", equals: "true" } }],
+      }),
+    }), makeParams("tmpl-1"))
+    expect(res.status).toBe(400)
+    expect((await res.json()).problems).toEqual([{ code: "condition_variable", clause: "ƏDV", name: "vat" }])
+    expect(prisma.contractTemplate.updateMany).not.toHaveBeenCalled()
+  })
+
+  it("a name with no Latin letters still gets a slug, so a second such template does not collide", async () => {
+    vi.mocked(prisma.contractTemplate.create).mockResolvedValue(SAMPLE_TEMPLATE as any)
+    const res = await tmplPOST(makeReq("http://localhost:3000/api/v1/contract-templates", {
+      method: "POST",
+      body: JSON.stringify({ name: "Договор поставки" }),
+    }))
+    expect(res.status).toBe(201)
+    const createCall = vi.mocked(prisma.contractTemplate.create).mock.calls[0][0] as any
+    expect(createCall.data.slug).toMatch(/^template-[a-z0-9]+$/)
+  })
+})

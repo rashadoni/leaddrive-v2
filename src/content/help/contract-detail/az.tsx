@@ -512,7 +512,7 @@ export default function ContractDetailHelpAz() {
 
       <HelpCallout kind="security">
         <p>
-          Bütün müqavilə məlumatı təşkilatınızla məhdudlaşır — başqa tenant-ın müqaviləsini görmür və
+          Bütün müqavilə məlumatı təşkilatınızla məhdudlaşır — başqa təşkilatın müqaviləsini görmür və
           dəyişə bilmirsiniz. Razılaşma təsdiqi üçün yalnız uyğun rol və ya təyinatlı istifadəçilər
           təsdiq/rədd düymələrini görür; server hər qərarı yenidən yoxlayır. Gəlirin tanınması,
           Hesab-faktura yaratma və Yenidən indeksləmə yalnız admin / superadmin / menecer rollarına açıqdır.

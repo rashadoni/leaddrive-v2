@@ -177,7 +177,7 @@ export default function ContractsRequestHelpEn() {
       <HelpCallout kind="security">
         <p>
           All request forms and submitted requests are scoped to your organization — you don't see
-          another tenant's forms or submissions. The <HelpKey>Submissions Queue</HelpKey> tab is open
+          another organization's forms or submissions. The <HelpKey>Submissions Queue</HelpKey> tab is open
           only to the superadmin, admin, and manager roles; a regular user only sees the form and
           submits their own request.
         </p>

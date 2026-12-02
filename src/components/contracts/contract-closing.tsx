@@ -169,7 +169,7 @@ export function ContractTerminateDialog({
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </DialogContent>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => close(false)} disabled={saving}>{tc("cancel")}</Button>
+          <Button type="button" variant="outline" onClick={() => close(false)} disabled={saving}>{tc("close")}</Button>
           <Button type="submit" variant="destructive" disabled={saving} data-testid="terminate-submit">
             {saving && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
             {t("closing.terminateSubmit")}
@@ -239,7 +239,7 @@ export function ContractCancelDialog({
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </DialogContent>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => close(false)} disabled={saving}>{tc("cancel")}</Button>
+          <Button type="button" variant="outline" onClick={() => close(false)} disabled={saving}>{tc("close")}</Button>
           <Button type="submit" variant="destructive" disabled={saving} data-testid="cancel-submit">
             {saving && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
             {t("closing.cancelSubmit")}

@@ -172,7 +172,7 @@ export default function ContractsRequestHelpAz() {
 
       <HelpCallout kind="security">
         <p>
-          Bütün sorğu formaları və göndərilən sorğular təşkilatınızla məhdudlaşır — başqa tenant-ın
+          Bütün sorğu formaları və göndərilən sorğular təşkilatınızla məhdudlaşır — başqa təşkilatın
           formalarını və ya sorğularını görmürsünüz. <HelpKey>Sorğular növbəsi</HelpKey> nişanı yalnız
           superadmin, admin və menecer rollarına açıqdır; adi istifadəçi yalnız formanı görür və öz
           sorğusunu göndərir.
