@@ -8,7 +8,7 @@
  * src/lib/format-date.ts, which assembles Azerbaijani itself.
  */
 import { describe, expect, it, vi } from "vitest"
-import { readFileSync } from "node:fs"
+import { readFileSync, readdirSync } from "node:fs"
 import React, { act } from "react"
 import { createRoot } from "react-dom/client"
 
@@ -47,5 +47,18 @@ describe("booking page dates in Azerbaijani", () => {
     await act(async () => { time.click() })
     expect(host.textContent).toContain("26 oktyabr, bazar ertəsi, 11:00")
     root.unmount()
+  })
+})
+
+describe("booking screens name days without the browser's locale data", () => {
+  it("never ask Intl for a day name in the viewer's locale", () => {
+    // The service editor and the «İlk addımlar» card showed «Mon», «Tue» in
+    // Chrome (2026-12-02): both read `new Intl.DateTimeFormat(locale,
+    // { weekday })`, and Chrome has no Azerbaijani data. format-date has.
+    const dir = "src/components/booking"
+    const offenders = readdirSync(dir)
+      .filter((name) => name.endsWith(".tsx"))
+      .filter((name) => /new Intl\.DateTimeFormat\(\s*locale/.test(readFileSync(`${dir}/${name}`, "utf8")))
+    expect(offenders).toEqual([])
   })
 })
