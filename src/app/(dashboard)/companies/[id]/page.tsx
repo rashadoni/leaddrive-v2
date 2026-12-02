@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useParams, useRouter } from "next/navigation"
+import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useTranslations, useLocale } from "next-intl"
 import { BANK_FIELDS } from "@/lib/companies/bank-requisites"
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { CompanyContracts, useCompanyContracts } from "@/components/contracts/company-contracts"
 import {
   ArrowLeft, Building2, Globe, Mail, Phone, MapPin, Users, Pencil,
   DollarSign, Loader2, ChevronDown, ChevronRight, Clock, Briefcase,
@@ -100,6 +101,9 @@ import { canonicalDealStage } from "@/lib/deal-stage-normalization"
 
 export default function CompanyDetailPage() {
   const params = useParams()
+  // «?tab=contracts» — the link from a contract to its company opens the «Договоры» tab
+  const openTab = useSearchParams()?.get("tab") ?? null
+  const { rows: contractRows, available: contractsAvailable } = useCompanyContracts(String(params.id))
   const router = useRouter()
   const { data: session } = useSession()
   const t = useTranslations("companies")
@@ -107,6 +111,7 @@ export default function CompanyDetailPage() {
   const tv = useTranslations("companyVoen")
   const tb = useTranslations("companyBank")
   const tp = useTranslations("pharmacyPhoneOrders")
+  const tcc = useTranslations("companyContracts")
   const locale = useLocale()
   const [company, setCompany] = useState<CompanyDetail | null>(null)
   useAutoTour("companyDetail")
@@ -269,12 +274,15 @@ export default function CompanyDetailPage() {
       </div>
 
       {/* Tabs */}
-      <Tabs defaultValue={company.externalSource ? "phone-orders" : "overview"} className="space-y-4">
+      <Tabs defaultValue={company.externalSource ? "phone-orders" : openTab === "contracts" && contractsAvailable ? "contracts" : "overview"} key={openTab === "contracts" && contractsAvailable ? "contracts" : "default"} className="space-y-4">
         <TabsList className="bg-muted/60 p-1 h-auto flex-wrap" data-tour-id="company-tabs">
           {company.externalSource ? <TabsTrigger value="phone-orders" className="rounded-md text-sm">{tp("companyTabOrders")}</TabsTrigger> : null}
           <TabsTrigger value="overview" className="rounded-md text-sm">{t("tabOverview")} <InfoHint text={t("hintTabOverview")} size={12} className="ml-1" /></TabsTrigger>
           <TabsTrigger value="contacts" className="rounded-md text-sm">{t("tabContacts")} ({company.contacts?.length || 0}) <InfoHint text={t("hintTabContacts")} size={12} className="ml-1" /></TabsTrigger>
           <TabsTrigger value="deals" className="rounded-md text-sm">{t("tabDeals")} ({company.deals?.length || 0}) <InfoHint text={t("hintTabDeals")} size={12} className="ml-1" /></TabsTrigger>
+          {contractsAvailable && (
+            <TabsTrigger value="contracts" className="rounded-md text-sm" data-testid="company-tab-contracts">{tcc("tab")} ({contractRows?.length ?? 0})</TabsTrigger>
+          )}
           <TabsTrigger value="timeline" className="rounded-md text-sm">{t("tabTimeline")} <InfoHint text={t("hintTabTimeline")} size={12} className="ml-1" /></TabsTrigger>
           <TabsTrigger value="calls" className="rounded-md text-sm" onClick={() => { if (callHistory.length === 0 && !callsLoading) loadCallHistory() }}>
             <Phone className="h-3.5 w-3.5 mr-1" /> Calls
@@ -405,6 +413,12 @@ export default function CompanyDetailPage() {
         </TabsContent>
 
         {/* Timeline */}
+        {contractsAvailable && (
+          <TabsContent value="contracts">
+            <CompanyContracts companyId={company.id} rows={contractRows} />
+          </TabsContent>
+        )}
+
         <TabsContent value="timeline">
           <Card className="border-none shadow-sm bg-card">
             <CardHeader className="pb-3">

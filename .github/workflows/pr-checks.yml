@@ -751,6 +751,20 @@ jobs:
           CONTRACT_DEADLINES_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           CONTRACT_DEADLINES_DB_GATE: required
 
+      - name: Contract payment schedule database gate
+        # «Протокол и оплаты»: a protocol in one-time and monthly sections
+        # with a 50/30/20 schedule; nothing invoiced before signing, then a
+        # draft invoice per share, two presses at once make one; the event
+        # share records the event, the act share waits for a signed act; the
+        # general invoice takes only the monthly lines; the finance job makes
+        # the monthly invoice once a month and tells the author; the
+        # migration's CHECKs — real routes and job on a real Postgres under
+        # the tenant policy.
+        run: npx vitest run src/__tests__/contract-payment-schedule-postgres.test.ts
+        env:
+          CONTRACT_SCHEDULE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_SCHEDULE_DB_GATE: required
+
       - name: Procurement database gate
         # Purchasing for a customer order (docs/sales-procurement/README.md):
         # the module and the role decide who reads and adds suppliers, nothing

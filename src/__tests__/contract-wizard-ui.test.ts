@@ -182,6 +182,22 @@ describe("the contract wizard", () => {
     expect(preview.body).toMatchObject({ templateId: null, starter: "nda", dealId: null })
   })
 
+  it("opened from the company's «Договоры» tab, the counterparty is that company and the contract is made for it", async () => {
+    served = {
+      ...context,
+      deal: null,
+      company: { id: "co-kaspi", name: "Kaspi", voen: "1307137771", address: "Bakı, Xətai r.", director: "Fərid Qəhrəmanov", bank: { bankName: "ABB", bankAccount: "AZ77IBAZ3801", bankCode: null, bankSwift: null, bankVoen: null, bankCorrAccount: null } },
+    }
+    await act(async () => root.render(createElement(ContractWizard, { dealId: null, companyId: "co-kaspi" })))
+    await flush()
+    expect(sent[0].url).toBe("/api/v1/contracts/wizard?company=co-kaspi&lang=az")
+    await click(button("next"))
+    expect(container.querySelector<HTMLInputElement>("#wizard-name")!.value).toBe("Kaspi")
+    await click(button("next"))
+    const preview = sent.find((s) => s.url === "/api/v1/contracts/wizard" && s.body?.preview === true)!
+    expect(preview.body).toMatchObject({ companyId: "co-kaspi", dealId: null, counterparty: { voen: "1307137771", name: "Kaspi" } })
+  })
+
   it("by VÖEN fills the counterparty from the registry and its bank from the card the CRM already has", async () => {
     await act(async () => root.render(createElement(ContractWizard, { dealId: "deal-1" })))
     await flush()

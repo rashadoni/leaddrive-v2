@@ -2,7 +2,8 @@
  * One contract document (src/lib/clm/contract-documents.ts).
  *
  * GET    — the document, its lines and the facts its text names.
- * PUT    — a draft's date, period, VAT rate, note and lines (all lines at once).
+ * PUT    — a draft's date, period, VAT rate, note and lines (all lines at once); a protocol's
+ *          sections, payment schedule and monthly invoice day (src/lib/clm/payment-schedule.ts).
  *          Anything but a draft is refused: what went to signing is what is signed.
  * DELETE — cancels a draft. The row stays: its number is not reused, and
  *          the chain shows it was cancelled.
@@ -12,27 +13,79 @@ import { z } from "zod"
 import { Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
+import { checkPermission, type Role } from "@/lib/permissions"
 import { documentTotals, lineAmount } from "@/lib/clm/contract-documents"
 import {
   DOCUMENT_SELECT,
   LINE_SELECT,
+  STAGE_SELECT,
   documentFacts,
   documentRow,
   lineRow,
   loadContractForDocuments,
   loadInvoiceSettings,
+  protocolTerms,
+  type StageRead,
 } from "@/lib/clm/contract-documents-server"
+import {
+  LINE_SECTIONS,
+  MAX_BILLING_DAY,
+  MAX_PAYMENT_DAYS,
+  MAX_STAGES,
+  STAGE_TRIGGERS,
+  scheduleProblem,
+  sectionTotals,
+  stageAmounts,
+  stageState,
+} from "@/lib/clm/payment-schedule"
 
 type Params = { params: Promise<{ id: string; docId: string }> }
 
 async function loadDocument(orgId: string, contractId: string, docId: string) {
   return prisma.contractDocument.findFirst({
     where: { id: docId, contractId, organizationId: orgId },
-    select: { ...DOCUMENT_SELECT, lines: { orderBy: { position: "asc" }, select: LINE_SELECT } },
+    select: { ...DOCUMENT_SELECT, lines: { orderBy: { position: "asc" }, select: LINE_SELECT }, paymentStages: { orderBy: { position: "asc" }, select: STAGE_SELECT } },
   })
 }
 
-export const GET = withRlsAuth("contracts", "read", async (_req, { orgId }, { params }: Params) => {
+type LoadedDocument = NonNullable<Awaited<ReturnType<typeof loadDocument>>>
+
+/**
+ * The payment schedule as the protocol page shows it: each share's sum and where it stands
+ * (src/lib/clm/payment-schedule.ts). Invoices are named only to whoever reads invoices.
+ */
+async function scheduleView(orgId: string, contractId: string, doc: LoadedDocument, role: Role) {
+  const canSeeInvoices = checkPermission(role, "invoices", "read")
+  if (doc.kind !== "price_protocol") return null
+  const lines = doc.lines.map(lineRow)
+  const terms = protocolTerms(doc)
+  const vatRate = Number(doc.vatRate) || 0
+  const totals = sectionTotals(lines, vatRate)
+  const amounts = stageAmounts(totals.one_time, terms.stages.map((s) => s.percent))
+  const signedAct = terms.stages.some((s) => s.trigger === "act")
+    ? (await prisma.contractDocument.count({ where: { organizationId: orgId, contractId, kind: "acceptance_act", status: "signed" } })) > 0
+    : false
+  return {
+    sections: totals,
+    billingDay: doc.billingDay,
+    paymentDays: doc.paymentDays,
+    billedMonth: doc.billedMonth,
+    /** May this person invoice a share — the share's route asks the same. */
+    canInvoice: checkPermission(role, "invoices", "write") && checkPermission(role, "contracts", "write"),
+    stages: (doc.paymentStages as StageRead[]).map((stage, i) => ({
+      id: stage.id,
+      percent: Number(stage.percent),
+      trigger: stage.trigger,
+      eventText: stage.eventText,
+      eventAt: stage.eventAt,
+      amount: amounts[i],
+      state: stageState({ trigger: stage.trigger as "signed" | "event" | "act", invoice: stage.invoice }, { protocolSigned: doc.status === "signed", signedAct }),
+      invoice: canSeeInvoices && stage.invoice ? { id: stage.invoice.id, invoiceNumber: stage.invoice.invoiceNumber, status: stage.invoice.status } : null,
+    })),
+  }
+}
+
+export const GET = withRlsAuth("contracts", "read", async (_req, { orgId, role }, { params }: Params) => {
   const { id: contractId, docId } = await params
   try {
     const [doc, contract, settings] = await Promise.all([
@@ -47,7 +100,8 @@ export const GET = withRlsAuth("contracts", "read", async (_req, { orgId }, { pa
         ...documentRow(doc),
         lines: doc.lines.map((l: Parameters<typeof lineRow>[0] & { id: string; position: number }) => ({ id: l.id, position: l.position, ...lineRow(l) })),
         facts: documentFacts(doc, contract, settings),
-        contract: { id: contract.id, contractNumber: contract.contractNumber, title: contract.title },
+        contract: { id: contract.id, contractNumber: contract.contractNumber, title: contract.title, status: contract.status },
+        schedule: await scheduleView(orgId, contractId, doc, role),
       },
     })
   } catch (e) {
@@ -67,6 +121,13 @@ const lineSchema = z.object({
   unit: z.string().trim().max(40).nullable().optional(),
   quantity: z.number().finite().min(0).max(1e9).nullable(),
   unitPrice: z.number().finite().min(0).max(1e12),
+  section: z.enum(LINE_SECTIONS).nullable().optional(),
+})
+
+const stageSchema = z.object({
+  percent: z.number().finite(),
+  trigger: z.enum(STAGE_TRIGGERS),
+  eventText: z.string().trim().max(300).nullable().optional(),
 })
 
 const putSchema = z
@@ -77,6 +138,9 @@ const putSchema = z
     vatRate: z.number().min(0).max(1).optional(),
     note: z.string().max(2000).nullable().optional(),
     lines: z.array(lineSchema).max(500).optional(),
+    stages: z.array(stageSchema).max(MAX_STAGES).optional(),
+    billingDay: z.number().int().min(1).max(MAX_BILLING_DAY).nullable().optional(),
+    paymentDays: z.number().int().min(0).max(MAX_PAYMENT_DAYS).optional(),
   })
   .strict()
 
@@ -114,6 +178,17 @@ export const PUT = withRlsAuth("contracts", "write", async (req, { orgId, userId
       : current.lines.map((l: Parameters<typeof lineRow>[0]) => lineRow(l))
     const totals = documentTotals(totalsFrom, vatRate)
 
+    // The payment schedule is checked against the lines it will be read with.
+    const stages = input.stages?.map((s) => ({ percent: s.percent, trigger: s.trigger, eventText: s.trigger === "event" ? s.eventText?.trim() || null : null }))
+    if (current.kind !== "price_protocol" && (stages?.length || input.billingDay)) {
+      return NextResponse.json({ error: "Only a price protocol has a payment schedule", code: "NOT_PROTOCOL" }, { status: 400 })
+    }
+    const readLines: Array<{ quantity: number | null; unitPrice: number; section?: "one_time" | "monthly" | null }> =
+      lines ?? current.lines.map((l: Parameters<typeof lineRow>[0]) => lineRow(l))
+    const scheduleLines = readLines.map((l) => ({ quantity: l.quantity, unitPrice: l.unitPrice, section: l.section ?? null }))
+    const problem = scheduleProblem(stages ?? protocolTerms(current).stages, scheduleLines)
+    if (problem) return NextResponse.json({ error: "The payment schedule does not add up", code: problem }, { status: 400 })
+
     const updated = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       // Only a draft, checked again under the write: a send for signing may have just started.
       const res = await tx.contractDocument.updateMany({
@@ -123,11 +198,21 @@ export const PUT = withRlsAuth("contracts", "write", async (req, { orgId, userId
           ...(input.validFrom !== undefined ? { validFrom: input.validFrom } : {}),
           ...(input.validTo !== undefined ? { validTo: input.validTo } : {}),
           ...(input.note !== undefined ? { note: input.note?.trim() || null } : {}),
+          ...(input.billingDay !== undefined ? { billingDay: input.billingDay } : {}),
+          ...(input.paymentDays !== undefined ? { paymentDays: input.paymentDays } : {}),
           vatRate,
           ...totals,
         },
       })
       if (res.count !== 1) return null
+      if (stages) {
+        await tx.contractPaymentStage.deleteMany({ where: { organizationId: orgId, documentId: docId } })
+        if (stages.length > 0) {
+          await tx.contractPaymentStage.createMany({
+            data: stages.map((stage, position) => ({ organizationId: orgId, contractId, documentId: docId, position, percent: stage.percent, trigger: stage.trigger, eventText: stage.eventText })),
+          })
+        }
+      }
       if (lines) {
         await tx.contractDocumentLine.deleteMany({ where: { organizationId: orgId, documentId: docId } })
         if (lines.length > 0) {
@@ -142,6 +227,7 @@ export const PUT = withRlsAuth("contracts", "write", async (req, { orgId, userId
               quantity: l.quantity,
               unitPrice: l.unitPrice,
               amount: lineAmount({ quantity: l.quantity, unitPrice: l.unitPrice }),
+              section: l.section ?? null,
             })),
           })
         }
@@ -150,7 +236,7 @@ export const PUT = withRlsAuth("contracts", "write", async (req, { orgId, userId
     })
     if (!updated) return NextResponse.json({ error: "Only a draft is edited", code: "NOT_DRAFT" }, { status: 409 })
     logAudit(orgId, "update", "contract_document", docId, `${current.kind} ${current.number}`, {
-      newValue: { ...input, lines: lines?.length },
+      newValue: { ...input, lines: lines?.length, stages: stages?.length },
       ...(userId ? { userId } : {}),
     })
     const fresh = await loadDocument(orgId, contractId, docId)

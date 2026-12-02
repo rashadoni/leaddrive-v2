@@ -8,6 +8,10 @@ import { getMtmSettings } from "@/lib/mtm-settings"
 import { agentPermissionDeniedBody, agentPermissionEnabled } from "@/lib/mtm/agent-permissions"
 import { contactRequestHash, rankContactDuplicates } from "@/lib/mtm/contact-create-request"
 import { notifyContactCreateRequestReviewers } from "@/lib/mtm/contact-create-request-notify"
+import { customerScopeForActor } from "@/lib/mtm/field-scope"
+import { normalizeMtmCoordinates } from "@/lib/mtm/geo-coordinates"
+import { currentDateKey } from "@/lib/mtm/mobile-week"
+import { isValidTimezone } from "@/lib/timezone"
 
 const bodySchema = z.object({
   idempotencyKey: z.string().trim().min(8).max(128),
@@ -17,6 +21,23 @@ const bodySchema = z.object({
   clinicName: z.string().trim().min(2).max(200),
   address: z.string().trim().max(500).nullable().optional(),
   notes: z.string().trim().max(2000).nullable().optional(),
+  // Where the doctor works (owner 2026-12-02): a clinic of the base, or a new
+  // place with its street or the agent's point. Phones before 3.12 send only
+  // `clinicName` and `address`, and read as before.
+  customerId: z.string().trim().min(1).max(128).nullable().optional(),
+  placeLatitude: z.number().finite().gte(-90).lte(90).nullable().optional(),
+  placeLongitude: z.number().finite().gte(-180).lte(180).nullable().optional(),
+  requesterLatitude: z.number().finite().gte(-90).lte(90).nullable().optional(),
+  requesterLongitude: z.number().finite().gte(-180).lte(180).nullable().optional(),
+}).superRefine((value, ctx) => {
+  for (const [lat, lng] of [["placeLatitude", "placeLongitude"], ["requesterLatitude", "requesterLongitude"]] as const) {
+    if ((value[lat] == null) !== (value[lng] == null)) {
+      ctx.addIssue({ code: "custom", path: [lat], message: "Latitude and longitude must be provided together" })
+    }
+  }
+  if (value.customerId && value.placeLatitude != null) {
+    ctx.addIssue({ code: "custom", path: ["placeLatitude"], message: "A clinic of the base has its own point" })
+  }
 })
 
 const duplicateSelect = { id: true, displayName: true, specialtyName: true, phone: true } as const
@@ -63,6 +84,7 @@ export const GET = withMobileRls(async (req, auth) => {
       reviewedAt: true,
       approvedContactId: true,
       approvedCustomerId: true,
+      requestedCustomerId: true,
     },
   })
   return NextResponse.json({ success: true, data: { requests } })
@@ -90,13 +112,41 @@ export const POST = withMobileRls(async (req, auth) => {
     return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid request" }, { status: 400 })
   }
   const body = parsed.data
+  // A clinic the agent picked from the list must be one he may see; its own
+  // name and street then stand in the request, not what the phone typed.
+  let picked: { id: string; name: string; address: string | null } | null = null
+  if (body.customerId) {
+    const settings = await getMtmSettings(auth.orgId)
+    const timezone = isValidTimezone(settings.timezone) ? settings.timezone : "UTC"
+    const asOf = new Date(`${currentDateKey(new Date(), timezone)}T00:00:00.000Z`)
+    picked = await prisma.mtmCustomer.findFirst({
+      where: {
+        id: body.customerId,
+        organizationId: auth.orgId,
+        deletedAt: null,
+        objectType: { not: "DOCTOR" },
+        AND: [customerScopeForActor(actor, asOf)],
+      },
+      select: { id: true, name: true, address: true },
+    })
+    if (!picked) {
+      return NextResponse.json({ error: "Clinic is outside the Agent scope", code: "MTM_WORKPLACE_REFERENCE_INVALID" }, { status: 400 })
+    }
+  }
+  const place = normalizeMtmCoordinates({ latitude: body.placeLatitude ?? null, longitude: body.placeLongitude ?? null })
+  const requester = normalizeMtmCoordinates({ latitude: body.requesterLatitude ?? null, longitude: body.requesterLongitude ?? null })
   const normalized = {
     displayName: body.displayName,
     specialtyName: body.specialtyName || null,
     phone: body.phone || null,
-    clinicName: body.clinicName,
-    address: body.address || null,
+    clinicName: picked?.name ?? body.clinicName,
+    address: picked ? picked.address : body.address || null,
     notes: body.notes || null,
+    // Absent fields stay out of the hash, so a repeat from an older phone
+    // hashes as it did before this change.
+    ...(picked ? { requestedCustomerId: picked.id } : {}),
+    ...(place.latitude !== null ? { placeLatitude: place.latitude, placeLongitude: place.longitude } : {}),
+    ...(requester.latitude !== null ? { requesterLatitude: requester.latitude, requesterLongitude: requester.longitude } : {}),
   }
   const requestHash = contactRequestHash(normalized)
   const existing = await prisma.mtmContactCreateRequest.findFirst({

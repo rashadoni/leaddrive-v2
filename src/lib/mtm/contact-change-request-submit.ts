@@ -82,22 +82,29 @@ export async function submitMtmContactChangeRequest(input: {
   }
 
   if (body.kind === "WORKPLACE_UPSERT") {
-    const [customer, workplace] = await Promise.all([
-      prisma.mtmCustomer.findFirst({
-        where: {
-          id: body.payload.customerId,
-          organizationId: auth.orgId,
-          deletedAt: null,
-          objectType: { not: "DOCTOR" },
-          AND: [customerScopeForActor(actor, asOf)],
-        },
-        select: { id: true },
-      }),
-      body.payload.id
-        ? prisma.mtmContactWorkplace.findFirst({ where: { id: body.payload.id, contactId, organizationId: auth.orgId, deletedAt: null }, select: { id: true } })
+    const payload = body.payload
+    const [customer, workplace, ending] = await Promise.all([
+      // A clinic from the list: one this agent may see. A new place has no row yet.
+      payload.customerId
+        ? prisma.mtmCustomer.findFirst({
+            where: {
+              id: payload.customerId,
+              organizationId: auth.orgId,
+              deletedAt: null,
+              objectType: { not: "DOCTOR" },
+              AND: [customerScopeForActor(actor, asOf)],
+            },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+      payload.id
+        ? prisma.mtmContactWorkplace.findFirst({ where: { id: payload.id, contactId, organizationId: auth.orgId, deletedAt: null }, select: { id: true } })
+        : Promise.resolve(null),
+      payload.endWorkplaceId
+        ? prisma.mtmContactWorkplace.findFirst({ where: { id: payload.endWorkplaceId, contactId, organizationId: auth.orgId, deletedAt: null }, select: { id: true } })
         : Promise.resolve(null),
     ])
-    if (!customer || (body.payload.id && !workplace)) {
+    if ((payload.customerId && !customer) || (payload.id && !workplace) || (payload.endWorkplaceId && !ending)) {
       return NextResponse.json({ error: "Workplace reference is outside the Agent scope", code: "MTM_WORKPLACE_REFERENCE_INVALID" }, { status: 400 })
     }
   } else if (body.kind === "WORKPLACE_END") {

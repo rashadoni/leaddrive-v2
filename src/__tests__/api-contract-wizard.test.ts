@@ -497,4 +497,15 @@ describe("GET /api/v1/contracts/wizard", () => {
     expect(data.defaultCurrency).toBe("AZN")
     expect(data.today).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   })
+
+  it("?company= — opened from the company's «Договоры» tab: its card, only of this organization", async () => {
+    db.contractTemplate.findMany.mockResolvedValue([])
+    const res = await GET(new NextRequest("http://localhost:3000/api/v1/contracts/wizard?company=co-kaspi"))
+    const { data } = await res.json()
+    expect(data.company).toMatchObject({ id: "co-kaspi", voen: "1307137771", bank: expect.any(Object) })
+    expect(db.company.findFirst.mock.calls.at(-1)[0].where).toEqual({ id: "co-kaspi", organizationId: ORG })
+
+    const foreign = await GET(new NextRequest("http://localhost:3000/api/v1/contracts/wizard?company=co-other-org"))
+    expect((await foreign.json()).data.company).toBeNull()
+  })
 })

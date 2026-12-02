@@ -7,6 +7,7 @@ import { sendFinanceTelegram } from "@/lib/finance/telegram-send"
 import { expireEndedContracts } from "@/lib/contract-lifecycle/expire-ended"
 import { autoRenewEndedContracts } from "@/lib/contract-lifecycle/auto-renew-ended"
 import { terminateScheduledContracts } from "@/lib/contract-lifecycle/terminate-scheduled"
+import { issueMonthlyContractInvoices } from "@/lib/clm/contract-billing"
 
 export interface FinanceDeadlineSummary {
   overdueBills: number
@@ -16,6 +17,8 @@ export interface FinanceDeadlineSummary {
   terminatedContracts: number
   /** Contracts given their next term by their own clause (auto-renew-ended.ts). */
   autoRenewedContracts: number
+  /** Monthly invoices of contracts' price protocols, made as drafts (src/lib/clm/contract-billing.ts). */
+  monthlyContractInvoices: number
 }
 
 async function executeFinanceDeadlineJob(): Promise<FinanceDeadlineSummary> {
@@ -28,6 +31,7 @@ async function executeFinanceDeadlineJob(): Promise<FinanceDeadlineSummary> {
     expiringContracts: 0,
     terminatedContracts: 0,
     autoRenewedContracts: 0,
+    monthlyContractInvoices: 0,
   }
 
   for (const org of orgs) {
@@ -67,6 +71,10 @@ async function executeFinanceDeadlineJob(): Promise<FinanceDeadlineSummary> {
     const expiredContracts = { count: await expireEndedContracts(org.id, now) }
     summary.expiredContracts += expiredContracts.count
 
+    // A protocol's monthly invoice once its day came — after the expiry pass, so a contract that
+    // ended gets none (src/lib/clm/contract-billing.ts).
+    summary.monthlyContractInvoices += await issueMonthlyContractInvoices(org.id, now)
+
     const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
     summary.expiringContracts += await prisma.contract.count({
       where: {
@@ -103,7 +111,7 @@ async function executeFinanceDeadlineJob(): Promise<FinanceDeadlineSummary> {
   }
 
   console.log(
-    `[Finance Cron] overdue bills=${summary.overdueBills}, overdue invoices=${summary.overdueInvoices}, expired contracts=${summary.expiredContracts}, auto-renewed contracts=${summary.autoRenewedContracts}, expiring contracts=${summary.expiringContracts}`,
+    `[Finance Cron] overdue bills=${summary.overdueBills}, overdue invoices=${summary.overdueInvoices}, expired contracts=${summary.expiredContracts}, auto-renewed contracts=${summary.autoRenewedContracts}, monthly contract invoices=${summary.monthlyContractInvoices}, expiring contracts=${summary.expiringContracts}`,
   )
   return summary
 }

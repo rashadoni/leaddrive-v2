@@ -10,7 +10,8 @@ import { prisma } from "@/lib/prisma"
 import { generateContractPdf } from "@/lib/clm/contract-pdf"
 import { generateContractDocumentPdf } from "@/lib/clm/contract-document-pdf"
 import type { SignatureSheet } from "@/lib/clm/signature-sheet"
-import { DOCUMENT_SELECT, LINE_SELECT, documentFacts, lineRow, loadContractForDocuments, loadInvoiceSettings } from "@/lib/clm/contract-documents-server"
+import { DOCUMENT_SELECT, LINE_SELECT, STAGE_SELECT, documentFacts, lineRow, loadContractForDocuments, loadInvoiceSettings, protocolTerms } from "@/lib/clm/contract-documents-server"
+import { protocolLayout } from "@/lib/clm/payment-schedule"
 
 export type PdfFile = { ok: true; bytes: Uint8Array; filename: string } | { ok: false; status: number; error: string }
 
@@ -178,13 +179,14 @@ export async function buildDocumentPdfFile(
   const [doc, contract, settings] = await Promise.all([
     prisma.contractDocument.findFirst({
       where: { id: docId, contractId, organizationId: orgId, ...(opts.visibleStatuses ? { status: { in: opts.visibleStatuses } } : {}) },
-      select: { ...DOCUMENT_SELECT, lines: { orderBy: { position: "asc" }, select: LINE_SELECT } },
+      select: { ...DOCUMENT_SELECT, lines: { orderBy: { position: "asc" }, select: LINE_SELECT }, paymentStages: { orderBy: { position: "asc" }, select: STAGE_SELECT } },
     }),
     loadContractForDocuments(orgId, contractId),
     loadInvoiceSettings(orgId),
   ])
   if (!doc || !contract) return { ok: false, status: 404, error: "Not found" }
   const lang = opts.lang === "ru" || opts.lang === "en" ? opts.lang : "az"
+  const docLines = doc.lines.map(lineRow)
 
   // The signed copy: the sheet of the envelope that signed this document.
   let signatureSheet: SignatureSheet | null = null
@@ -213,11 +215,13 @@ export async function buildDocumentPdfFile(
   }
   const bytes = generateContractDocumentPdf({
     facts: documentFacts(doc, contract, settings),
-    lines: doc.lines.map(lineRow),
+    lines: docLines,
     currency: doc.currency,
     lang,
     signatureSheet,
     timeZone: opts.tz,
+    // A protocol in sections and its payment order (src/lib/clm/payment-schedule.ts).
+    layout: doc.kind === "price_protocol" ? protocolLayout(docLines, Number(doc.vatRate) || 0, protocolTerms(doc), doc.currency, lang) : null,
   })
   const base = `${contract.contractNumber}-${doc.kind === "price_protocol" ? "protocol" : "act"}-${doc.number}${signatureSheet && !opts.progressEnvelopeId ? "-signed" : ""}`
     .replace(/[^\w.\-]/g, "_")

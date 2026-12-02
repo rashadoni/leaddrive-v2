@@ -27,6 +27,7 @@ import { asksDeposit, depositDue, depositPolicy } from "./deposit"
 import { depositCheckoutView } from "./deposit-checkout"
 import { hasHostVariants, hostService, servicePriceSpan } from "./host-variants"
 import { bookingHostWhere } from "./access"
+import { offersHostChoice, readBookingVocabulary, type BookingVocabulary } from "./vocabulary"
 import { isValidTimezone } from "@/lib/timezone"
 import type { AdAttribution } from "@/lib/ad-conversions/attribution"
 import {
@@ -81,7 +82,7 @@ export async function findBookingByToken(token: string): Promise<{ orgId: string
   return row ? { orgId: row.organizationId, bookingId: row.id } : null
 }
 
-export async function orgContext(orgId: string): Promise<{ name: string; timezone: string; closedDates: string[] }> {
+export async function orgContext(orgId: string): Promise<{ name: string; timezone: string; closedDates: string[]; vocabulary: BookingVocabulary }> {
   const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { name: true, settings: true } })
   const settings = (org?.settings ?? {}) as Record<string, unknown>
   const invoice = (settings.invoice ?? {}) as Record<string, unknown>
@@ -92,6 +93,8 @@ export async function orgContext(orgId: string): Promise<{ name: string; timezon
     // The days the salon does not work. They belong to the organization, so
     // they travel with its name and its clock rather than with each service.
     closedDates: [...closedDateSet(readClosedDates(org?.settings))],
+    // Who the client is asked to choose, and what that someone is called.
+    vocabulary: readBookingVocabulary(org?.settings),
   }
 }
 
@@ -366,10 +369,16 @@ export async function publicBookingView(orgId: string, pageId: string, now = new
       /** What must be left to hold the time, and how late it may be cancelled. */
       deposit: asksDeposit(depositPolicy(page)) ? depositDue(depositPolicy(page), visit.price) : null,
       depositFreeHours: depositPolicy(page).freeHours,
-      /** Offered only where the answer changes the price or the duration. */
-      hosts: hasHostVariants(service, hosts.map((host) => host.id))
+      /**
+       * Who the client may choose between (src/lib/booking/vocabulary.ts,
+       * `clientPicksHost`): every chair when the organisation lets them pick,
+       * and always where the answer changes the price or the duration.
+       */
+      hosts: offersHostChoice(org.vocabulary, hosts.length, hasHostVariants(service, hosts.map((host) => host.id)))
         ? hosts.map((host) => ({ id: host.id, name: host.name, ...hostService(service, host.id) }))
         : [],
+      /** The organisation's own word for them, for «anyone free». Null = the default. */
+      hostWord: org.vocabulary.noHost ? null : org.vocabulary.host,
       chosenHostId: chosen,
       /** What the service offers to add, and what the customer has ticked. */
       addOns,

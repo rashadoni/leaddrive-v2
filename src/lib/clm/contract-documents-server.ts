@@ -6,6 +6,7 @@
  */
 import { prisma } from "@/lib/prisma"
 import { toNumber, type DocumentFacts, type DocumentKind, type DocumentLine } from "@/lib/clm/contract-documents"
+import { DEFAULT_PAYMENT_DAYS, type ProtocolTerms, type StageTrigger } from "@/lib/clm/payment-schedule"
 
 export const DOCUMENT_SELECT = {
   id: true,
@@ -24,12 +25,50 @@ export const DOCUMENT_SELECT = {
   totalAmount: true,
   note: true,
   signedAt: true,
+  billingDay: true,
+  paymentDays: true,
+  billedMonth: true,
   createdAt: true,
   updatedAt: true,
   invoice: { select: { id: true, invoiceNumber: true } },
 } as const
 
-export const LINE_SELECT = { id: true, position: true, productId: true, name: true, unit: true, quantity: true, unitPrice: true, amount: true } as const
+export const LINE_SELECT = { id: true, position: true, productId: true, name: true, unit: true, quantity: true, unitPrice: true, amount: true, section: true } as const
+
+/** A protocol's payment schedule (src/lib/clm/payment-schedule.ts). */
+export const STAGE_SELECT = {
+  id: true,
+  position: true,
+  percent: true,
+  trigger: true,
+  eventText: true,
+  eventAt: true,
+  invoiceId: true,
+  invoice: { select: { id: true, invoiceNumber: true, status: true, totalAmount: true, paidAmount: true, currency: true } },
+} as const
+
+export interface StageRead {
+  id: string
+  position: number
+  percent: unknown
+  trigger: string
+  eventText: string | null
+  eventAt: Date | null
+  invoiceId: string | null
+  invoice: { id: string; invoiceNumber: string; status: string; totalAmount: unknown; paidAmount: unknown; currency: string } | null
+}
+
+/** The schedule and monthly day as the protocol's text and checks read them. */
+export function protocolTerms(doc: { billingDay?: number | null; paymentDays?: number | null; paymentStages?: StageRead[] }): ProtocolTerms {
+  return {
+    stages: (doc.paymentStages ?? [])
+      .slice()
+      .sort((a, b) => a.position - b.position)
+      .map((s) => ({ percent: toNumber(s.percent) ?? 0, trigger: s.trigger as StageTrigger, eventText: s.eventText })),
+    billingDay: doc.billingDay ?? null,
+    paymentDays: doc.paymentDays ?? DEFAULT_PAYMENT_DAYS,
+  }
+}
 
 /** Decimals as numbers: what the screens and the PDF read. */
 export function documentRow(row: Record<string, unknown>) {
@@ -42,8 +81,15 @@ export function documentRow(row: Record<string, unknown>) {
   }
 }
 
-export function lineRow(row: { productId: string | null; name: string; unit: string | null; quantity: unknown; unitPrice: unknown }): DocumentLine {
-  return { productId: row.productId, name: row.name, unit: row.unit, quantity: toNumber(row.quantity), unitPrice: toNumber(row.unitPrice) ?? 0 }
+export function lineRow(row: { productId: string | null; name: string; unit: string | null; quantity: unknown; unitPrice: unknown; section?: string | null }): DocumentLine {
+  return {
+    productId: row.productId,
+    name: row.name,
+    unit: row.unit,
+    quantity: toNumber(row.quantity),
+    unitPrice: toNumber(row.unitPrice) ?? 0,
+    section: row.section === "one_time" || row.section === "monthly" ? row.section : null,
+  }
 }
 
 export async function loadContractForDocuments(orgId: string, contractId: string) {

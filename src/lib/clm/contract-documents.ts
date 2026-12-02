@@ -28,6 +28,17 @@ export interface DocumentLine {
   /** A protocol fixes prices; its quantity may be null. */
   quantity: number | null
   unitPrice: number
+  /** A protocol in sections: one-time or monthly (src/lib/clm/payment-schedule.ts); null — no sections. */
+  section?: "one_time" | "monthly" | null
+}
+
+/**
+ * A protocol in sections, as its text and PDF lay it out (src/lib/clm/payment-schedule.ts
+ * `protocolLayout`): each section its lines and its own totals, then the payment order.
+ */
+export interface DocumentLayout {
+  groups: Array<{ title: string; lines: DocumentLine[]; totalLabel: string }>
+  terms: string[]
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100
@@ -286,24 +297,35 @@ export function quantityText(quantity: number | null): string {
  * hashed when the document goes for signing. Built from the same words and
  * numbers as the PDF, so the two say the same thing.
  */
-export function documentSigningText(facts: DocumentFacts, lines: DocumentLine[], currency: string, lang: DocLang): string {
+export function documentSigningText(facts: DocumentFacts, lines: DocumentLine[], currency: string, lang: DocLang, layout?: DocumentLayout | null): string {
   const w = documentWords(facts, lang)
-  const totals = documentTotals(lines, facts.vatRate)
-  const rows = lines.map((line, i) => {
+  const row = (line: DocumentLine, i: number) => {
     const qty = line.quantity === null ? "" : ` — ${quantityText(line.quantity)}${line.unit ? ` ${line.unit}` : ""}`
     const amount = line.quantity === null ? "" : ` = ${moneyText(lineAmount(line))} ${currency}`
     return `${i + 1}. ${line.name}${qty} × ${moneyText(line.unitPrice)} ${currency}${line.quantity === null && line.unit ? ` / ${line.unit}` : ""}${amount}`
-  })
-  const sums = lines.some((l) => l.quantity !== null)
-    ? [`${w.subtotal}: ${moneyText(totals.subtotal)} ${currency}`, `${w.vat}: ${moneyText(totals.vatAmount)} ${currency}`, `${w.total}: ${moneyText(totals.totalAmount)} ${currency}`].join("\n")
-    : ""
+  }
+  const sumsOf = (group: DocumentLine[], totalLabel: string) => {
+    if (!group.some((l) => l.quantity !== null)) return ""
+    const totals = documentTotals(group, facts.vatRate)
+    return [`${w.subtotal}: ${moneyText(totals.subtotal)} ${currency}`, `${w.vat}: ${moneyText(totals.vatAmount)} ${currency}`, `${totalLabel}: ${moneyText(totals.totalAmount)} ${currency}`].join("\n")
+  }
+  // A protocol in sections: each section under its title with its own totals, numbered on.
+  let numbered = 0
+  const groups = layout && layout.groups.length > 0 ? layout.groups : null
+  const rows = groups
+    ? groups
+        .map((group) => [group.title, ...group.lines.map((line) => row(line, numbered++)), sumsOf(group.lines, group.totalLabel)].filter(Boolean).join("\n"))
+        .join("\n\n")
+    : lines.map(row).join("\n")
+  const sums = groups ? "" : sumsOf(lines, w.total)
   const side = (label: string, party: { name: string; director: string | null }) => [label, party.name, party.director ? `${w.director}: ${party.director}` : ""].filter(Boolean).join("\n")
   return [
     `${w.title}\n${w.subtitle}`,
     [w.city, w.validity].filter(Boolean).join(" · "),
     w.intro,
-    rows.join("\n"),
+    rows,
     sums,
+    ...(layout?.terms ?? []),
     w.closing,
     side(w.sideA, facts.our),
     side(w.sideB, facts.counterparty),

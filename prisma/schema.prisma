@@ -127,6 +127,7 @@ model Organization {
   invoices                   Invoice[]
   contractDocuments          ContractDocument[]
   contractDocumentLines      ContractDocumentLine[]
+  contractPaymentStages      ContractPaymentStage[]
   invoicePayments            InvoicePayment[]
   recurringInvoices          RecurringInvoice[]
   budgetPlans                BudgetPlan[]
@@ -2596,6 +2597,8 @@ model Contract {
   redlines               ContractRedline[]
   // Price protocols and acceptance acts that follow the contract (contract-documents.ts).
   documents              ContractDocument[]
+  // The payment schedule of its protocols (src/lib/clm/payment-schedule.ts).
+  paymentStages          ContractPaymentStage[]
 
   @@index([organizationId])
   @@index([templateId])
@@ -2640,14 +2643,22 @@ model ContractDocument {
   signedAt       DateTime?
   /// The text frozen when the document went for signing — what the signers see and sign.
   signedBody     String?
+  /// A protocol with monthly lines: the day of the month (1–28) its monthly invoice is made;
+  /// null — no monthly invoice (src/lib/clm/contract-billing.ts). DB CHECK.
+  billingDay     Int?
+  /// Days the monthly invoice gives to pay. DB CHECK 0–90.
+  paymentDays    Int          @default(10)
+  /// `2026-12` — the last month a monthly invoice was made for. DB CHECK.
+  billedMonth    String?
   /// SHA-256 of signedBody; the envelope carries the same as boundContentHash.
   contentHash    String?
   createdBy      String?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  lines     ContractDocumentLine[]
-  envelopes EsignEnvelope[]
+  lines         ContractDocumentLine[]
+  envelopes     EsignEnvelope[]
+  paymentStages ContractPaymentStage[]
 
   @@unique([contractId, kind, number])
   @@index([organizationId, contractId])
@@ -2670,12 +2681,46 @@ model ContractDocumentLine {
   quantity       Decimal?         @db.Decimal(18, 4)
   unitPrice      Decimal          @db.Decimal(18, 4)
   amount         Decimal          @default(0) @db.Decimal(18, 2)
+  /// one_time | monthly — a protocol in sections (src/lib/clm/payment-schedule.ts); null — no sections. DB CHECK.
+  section        String?
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 
   @@index([organizationId, documentId])
   @@index([productId])
   @@map("contract_document_lines")
+}
+
+/// A share of a price protocol's one-time part and when it is paid (owner 2026-12-02, mock «Договор
+/// после подписи»): after the protocol is signed, after an event, after an acceptance act. The invoice
+/// is made for the share (src/lib/clm/payment-schedule.ts).
+model ContractPaymentStage {
+  id             String           @id @default(cuid())
+  organizationId String
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  contractId     String
+  contract       Contract         @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  documentId     String
+  document       ContractDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  position       Int
+  /// 50.00 = 50 %. DB CHECK 0 < percent <= 100.
+  percent        Decimal          @db.Decimal(5, 2)
+  /// signed | event | act — DB CHECK.
+  trigger        String
+  /// What has to happen, for `event` (DB CHECK: required then).
+  eventText      String?
+  /// When a person said the event happened.
+  eventAt        DateTime?
+  eventBy        String?
+  invoiceId      String?
+  invoice        Invoice?         @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([organizationId, documentId])
+  @@index([contractId])
+  @@index([invoiceId])
+  @@map("contract_payment_stages")
 }
 
 model ContractFile {
@@ -2692,7 +2737,8 @@ model ContractFile {
   /// contract signed on paper, the evidence behind «Подписан на бумаге»
   /// (POST /api/v1/contracts/[id]/paper-signature); "termination_copy" — the
   /// signed termination agreement (POST /api/v1/contracts/[id]/terminate).
-  /// Neither is deleted from the files list. DB CHECK keeps the three values.
+  /// Neither is deleted from the files list. "letter" — a letter to or from the other side
+  /// (migration 20270110090000_contract_file_letter). DB CHECK keeps the four values.
   purpose        String   @default("attachment")
   createdAt      DateTime @default(now())
 
@@ -5104,6 +5150,8 @@ model Invoice {
   @@index([contractId])
   /// Acceptance acts made from this invoice.
   contractDocuments ContractDocument[]
+  /// The share of a protocol's payment schedule this invoice is for.
+  contractPaymentStages ContractPaymentStage[]
 
   @@map("invoices")
 }
@@ -7910,6 +7958,14 @@ model MtmContactCreateRequest {
   clinicName         String
   address            String?
   notes              String?
+  /// A clinic of the base the agent picked; checked again on approval.
+  requestedCustomerId String?
+  /// A new place's point (the agent stood there, «Buradayam»).
+  placeLatitude      Float?
+  placeLongitude     Float?
+  /// Where the agent's phone stood when he sent the request.
+  requesterLatitude  Float?
+  requesterLongitude Float?
   duplicateSnapshot  Json?
   approvedContactId  String?
   approvedContact    MtmContact?       @relation("MtmApprovedContactCreateRequests", fields: [organizationId, approvedContactId], references: [organizationId, id], onDelete: Restrict)

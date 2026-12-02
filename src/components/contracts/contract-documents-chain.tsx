@@ -112,7 +112,12 @@ export function ContractDocumentsChain({
       const res = await fetch(`/api/v1/contracts/${encodeURIComponent(contractId)}/create-invoice`, { method: "POST" })
       const json = await res.json().catch(() => null)
       if (!res.ok || !json?.success) {
-        setError(json?.code === "FULLY_INVOICED" ? t("errFullyInvoiced") : json?.code === "CONTRACT_NOT_IN_FORCE" ? t("errInvoiceNotInForce") : t("errInvoice"))
+        setError(
+          json?.code === "FULLY_INVOICED" ? t("errFullyInvoiced")
+          : json?.code === "CONTRACT_NOT_IN_FORCE" ? t("errInvoiceNotInForce")
+          : json?.code === "USE_PAYMENT_SCHEDULE" ? t("errUsePaymentSchedule")
+          : t("errInvoice"),
+        )
         return
       }
       router.push(`/invoices/${json.data.id}`)

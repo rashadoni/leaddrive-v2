@@ -2,7 +2,9 @@
 
 import { useState } from "react"
 import { useTranslations } from "next-intl"
-import { Check, Pencil, UserMinus, X } from "lucide-react"
+import { Check, Pencil, UserMinus, UserPlus, X } from "lucide-react"
+import { NewTeamUserDialog } from "@/components/boards/new-team-user-dialog"
+import { NAME_IS_EMAIL, nameLooksLikeEmail } from "@/lib/user-name"
 import type { TeamDTO, TeamRole } from "@/lib/tasks/board-teams"
 import { userOpensModule } from "@/lib/user-module-access"
 
@@ -15,7 +17,9 @@ const initials = (name: string) => name.split(/\s+/u).filter(Boolean).slice(0, 2
  * it right here (Nazrin, Zeytun, 2026-12-01: «bu komandada kim lazım deyilsə
  * silim, kimisə adını dəyişim, kimisə əlavə edim»; owner: «Да, делай»):
  * add a person to the team, their role, take them out of the team — the
- * account stays — and fix a person's name. The same endpoints as «Komandalar
+ * account stays — and fix a person's name. A NEW person is made with «Yeni işçi
+ * əlavə et» (2026-12-02: the pencil was used for that, and a colleague's account
+ * got the newcomer's e-mail as its name); the name field refuses an address. The same endpoints as «Komandalar
  * və istifadəçilər», so a person is in one team at most and the server decides.
  */
 export function TeamMembersEditor({ team, teams, people, canManage, onChanged }: {
@@ -28,17 +32,22 @@ export function TeamMembersEditor({ team, teams, people, canManage, onChanged }:
   onChanged: () => Promise<void> | void
 }) {
   const t = useTranslations("boardTeams")
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<"save" | "email" | null>(null)
+  const [adding, setAdding] = useState(false)
   const [busy, setBusy] = useState(false)
   const [naming, setNaming] = useState<{ userId: string; name: string } | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
 
   const send = async (url: string, method: string, body: unknown): Promise<boolean> => {
-    setError(false)
+    setError(null)
     setBusy(true)
     const res = await fetch(url, { method, credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null)
     setBusy(false)
-    if (!res?.ok) { setError(true); return false }
+    if (!res?.ok) {
+      const json = await res?.json().catch(() => null)
+      setError(json?.code === NAME_IS_EMAIL ? "email" : "save")
+      return false
+    }
     await onChanged()
     return true
   }
@@ -52,6 +61,8 @@ export function TeamMembersEditor({ team, teams, people, canManage, onChanged }:
     const name = naming.name.trim()
     const before = team.members.find((member) => member.userId === naming.userId)?.name
     if (!name || name === before) { setNaming(null); return }
+    // An address in the name is a new person meant: they are made with «Yeni işçi əlavə et».
+    if (nameLooksLikeEmail(name)) { setError("email"); return }
     if (await send(`/api/v1/users/${encodeURIComponent(naming.userId)}`, "PUT", { name })) setNaming(null)
   }
 
@@ -74,9 +85,17 @@ export function TeamMembersEditor({ team, teams, people, canManage, onChanged }:
               return <option key={person.id} value={person.id}>{now ? `${person.name} — ${t("nowIn", { team: now })}` : person.name}</option>
             })}
           </select>
+          <button
+            type="button"
+            data-testid="team-member-new"
+            onClick={() => { setError(null); setNaming(null); setAdding(true) }}
+            className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg border border-input bg-background px-3 text-sm font-medium hover:bg-muted"
+          >
+            <UserPlus className="h-4 w-4" aria-hidden="true" /> {t("newEmployee")}
+          </button>
         </div>
       )}
-      {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2 text-sm text-destructive">{t("saveFailed")}</p>}
+      {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2 text-sm text-destructive">{t(error === "email" ? "nameIsEmail" : "saveFailed")}</p>}
       <div className="overflow-hidden rounded-xl border border-border bg-card" data-testid="team-members">
         <table className="w-full text-sm">
           <thead>
@@ -153,6 +172,14 @@ export function TeamMembersEditor({ team, teams, people, canManage, onChanged }:
           </tbody>
         </table>
       </div>
+      {adding && (
+        <NewTeamUserDialog
+          teams={teams}
+          defaultTeam={team.id}
+          onClose={() => setAdding(false)}
+          onAdded={async () => { setAdding(false); await onChanged() }}
+        />
+      )}
     </div>
   )
 }

@@ -194,7 +194,7 @@ const dayText = (d: Date | string | null) => (d ? new Date(d).toISOString().slic
       await prisma.user.create({ data: { id: RASIM, organizationId: ORG, email: "rasim@dl.test", name: "Rasim", passwordHash: "x", role: "sales" } })
       await prisma.company.create({ data: { id: "co-dl", organizationId: ORG, name: "Xəzər Logistika MMC" } })
       await prisma.contract.create({
-        data: { id: CONTRACT, organizationId: ORG, contractNumber: "FS/112/26", title: "Xidmət müqaviləsi", status: "active", currency: "AZN", companyId: "co-dl", startDate: new Date("2026-10-03"), endDate: new Date("2029-10-03") },
+        data: { id: CONTRACT, organizationId: ORG, contractNumber: "XS/2026-0042", title: "Xidmət müqaviləsi", status: "active", currency: "AZN", companyId: "co-dl", startDate: new Date("2026-10-03"), endDate: new Date("2029-10-03") },
       })
       await prisma.contract.create({ data: { id: FOREIGN, organizationId: OTHER, contractNumber: "X-1", title: "Özgə", status: "active", currency: "AZN" } })
       await prisma.contractMilestone.create({ data: { id: FOREIGN_DEADLINE, organizationId: OTHER, contractId: FOREIGN, label: "Özgə müddət", dueAt: new Date("2026-12-03") } })
@@ -317,7 +317,7 @@ const dayText = (d: Date | string | null) => (d ? new Date(d).toISOString().slic
     const mine = await call(page.GET(req("/api/v1/contract-milestones?open=1&mine=1&pageSize=200", "GET"), { params: Promise.resolve({}) } as never))
     expect(mine.status).toBe(200)
     expect(mine.body.data.map((r: { label: string }) => r.label).sort()).toEqual(["30 % hesab", "Ay üzrə akt və e-qaimə", "Müştəri aktı imzalayır"].sort())
-    expect(mine.body.data.find((r: { label: string }) => r.label === "Müştəri aktı imzalayır")).toMatchObject({ party: "counterparty", companyName: "Xəzər Logistika MMC", contractNumber: "FS/112/26" })
+    expect(mine.body.data.find((r: { label: string }) => r.label === "Müştəri aktı imzalayır")).toMatchObject({ party: "counterparty", companyName: "Xəzər Logistika MMC", contractNumber: "XS/2026-0042" })
     const theirsOnly = await call(page.GET(req("/api/v1/contract-milestones?open=1&party=counterparty&pageSize=200", "GET"), { params: Promise.resolve({}) } as never))
     expect(theirsOnly.body.data.map((r: { label: string }) => r.label)).toEqual(["Müştəri aktı imzalayır"])
     const everybody = await call(page.GET(req("/api/v1/contract-milestones?open=1&pageSize=200", "GET"), { params: Promise.resolve({}) } as never))

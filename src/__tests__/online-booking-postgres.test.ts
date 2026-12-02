@@ -2389,4 +2389,137 @@ pgDescribe("online booking on a real Postgres", () => {
     })
   })
 
+  describe("who takes the client, and the first steps of a new organisation", () => {
+    // Owner, 2026-12-02, on the «İlk addımlar» mockup: «для салона красоты или
+    // для клиник может быть такой вариант что выбрать после услуги мастера или
+    // врача». One setting (vocabulary.ts, `clientPicksHost`) decides it for the
+    // public link and the WhatsApp form alike.
+    let vocabularyPut!: typeof import("@/app/api/v1/booking-pages/vocabulary/route").PUT
+    let firstStepsGet!: typeof import("@/app/api/v1/booking-pages/first-steps/route").GET
+    let firstStepsPost!: typeof import("@/app/api/v1/booking-pages/first-steps/route").POST
+    const FRESH = "org-booking-fresh"
+    beforeAll(async () => {
+      vocabularyPut = (await import("@/app/api/v1/booking-pages/vocabulary/route")).PUT
+      const steps = await import("@/app/api/v1/booking-pages/first-steps/route")
+      firstStepsGet = steps.GET
+      firstStepsPost = steps.POST
+      await bypass(async () => {
+        await prisma.organization.create({ data: { id: FRESH, name: "Fresh salon", slug: FRESH, modules: { crm: true, sales: true, settings: true }, settings: { timezone: "Asia/Baku", invoice: { companyName: "Gözəllik" } } } })
+        await prisma.user.createMany({ data: [
+          { id: `user-admin-${FRESH}`, organizationId: FRESH, email: "fresh-admin@example.test", name: "Nigar", passwordHash: "-", role: "admin" },
+          { id: "user-fresh-host", organizationId: FRESH, email: "fresh-host@example.test", name: "Elnur", passwordHash: "-", role: "manager" },
+        ] })
+      })
+    })
+    const putVocabulary = (body: Record<string, unknown>) => vocabularyPut(json("PUT", "/api/v1/booking-pages/vocabulary", body))
+    const orgSettings = (id: string) => bypass(() => prisma.organization.findUniqueOrThrow({ where: { id }, select: { settings: true } })).then((row) => row.settings as Record<string, unknown>)
+
+    it("the public link asks who takes the client unless the organisation said «only a time»", async () => {
+      const slug = await newPage({ title: "Saç kəsimi", hostIds: [HOST_A, HOST_B] })
+      try {
+        // Nobody ever answered the question: the client may choose, as on WhatsApp.
+        let page = (await view(slug)).body.data.page
+        expect(page.hosts.map((host: { name: string }) => host.name)).toEqual(["Leyla", "Anar"])
+        expect(page.hostWord).toBeNull()
+
+        expect((await putVocabulary({ item: "Qəbul", host: "Həkim", noHost: false, clientPicksHost: true })).status).toBe(200)
+        page = (await view(slug)).body.data.page
+        expect(page.hostWord).toBe("Həkim")
+
+        expect((await putVocabulary({ item: "Qəbul", host: "Həkim", noHost: false, clientPicksHost: false })).status).toBe(200)
+        expect((await view(slug)).body.data.page.hosts).toEqual([])
+        // A tab opened before the question existed sends the three words only;
+        // it must not switch the choice back on behind the administrator.
+        expect((await putVocabulary({ item: "Qəbul", host: "Həkim", noHost: false })).status).toBe(200)
+        expect((await orgSettings(ORG)).bookingVocabulary).toMatchObject({ clientPicksHost: false })
+        expect((await view(slug)).body.data.page.hosts).toEqual([])
+
+        // A master who charges differently is shown anyway: the price depends on the answer.
+        const row = await bypass(() => prisma.bookingPage.findFirstOrThrow({ where: { slug } }))
+        await bypass(() => prisma.bookingPage.update({ where: { id: row.id }, data: { hostVariants: { [HOST_B]: { price: "40", durationMinutes: null } } } }))
+        expect((await view(slug)).body.data.page.hosts.map((host: { name: string }) => host.name)).toEqual(["Leyla", "Anar"])
+      } finally {
+        expect((await putVocabulary({ item: null, host: null, noHost: false, clientPicksHost: true })).status).toBe(200)
+      }
+    })
+
+    it("the WhatsApp form drops its second dropdown when the client chooses only a time", async () => {
+      const slug = await newPage({ title: "Manikür", hostIds: [HOST_A, HOST_B] })
+      const service = await bypass(() => prisma.bookingPage.findFirstOrThrow({ where: { slug } }))
+      await withWhatsAppBooking(async () => {
+        expect(await turnIn(`conv-${randomUUID()}`, { client: decides({ action: "offer", language: "az", serviceId: service.id }) })).toEqual({ handled: true })
+        const form = whatsapp.flows.at(-1)!
+        expect(form.data.has_hosts).toBe(false)
+        expect(form.data.hosts).toEqual([{ id: "any", title: "Fərqi yoxdur" }])
+      }, { bookingWhatsApp: { flowId: "flow-published-1" }, bookingVocabulary: { item: null, host: null, noHost: false, clientPicksHost: false } })
+    })
+
+    it("a new organisation adds its own services, sets its hours, and the card goes away", async () => {
+      signIn("admin", FRESH)
+      const read = async (response: Response) => ({ status: response.status, body: await response.json() })
+      let state = await read(await firstStepsGet(json("GET", "/api/v1/booking-pages/first-steps")))
+      expect(state.status).toBe(200)
+      expect(state.body.data).toMatchObject({ show: true, done: 0, steps: { services: false, hours: false, shared: false, whatsapp: null }, link: null })
+      expect(state.body.data.hosts.map((host: { name: string }) => host.name)).toEqual(["Elnur", "Nigar"])
+
+      // Typed in, no price: a meeting that is not sold shows none anywhere.
+      const post = (body: Record<string, unknown>) => firstStepsPost(json("POST", "/api/v1/booking-pages/first-steps", body))
+      state = await read(await post({ step: "service", title: "Saç kəsimi", durationMinutes: 45, price: null, hostIds: [`user-admin-${FRESH}`, "user-fresh-host"] }))
+      expect(state.status, JSON.stringify(state.body)).toBe(201)
+      expect(state.body.data).toMatchObject({ done: 1, steps: { services: true }, services: [{ title: "Saç kəsimi", durationMinutes: 45, price: null, priceCurrency: null }] })
+      // The same name again gets a link of its own: links name no organisation.
+      state = await read(await post({ step: "service", title: "Saç kəsimi", durationMinutes: 30, price: 25, hostIds: ["user-fresh-host"] }))
+      expect(state.status).toBe(201)
+      const pages = await bypass(() => prisma.bookingPage.findMany({ where: { organizationId: FRESH }, orderBy: { createdAt: "asc" } }))
+      expect(pages).toHaveLength(2)
+      expect(pages[0].slug).not.toBe(pages[1].slug)
+      expect(pages[1].slug.startsWith(pages[0].slug)).toBe(true)
+      expect(String(pages[1].price)).toBe("25")
+      expect(pages[1].priceCurrency).toBeTruthy()
+      // The public page serves what the card made, with no price on the first.
+      const made = await view(pages[0].slug)
+      expect(made.status).toBe(200)
+      expect(made.body.data.page.price).toBeNull()
+
+      // A person of another organisation cannot be put on a service.
+      const foreign = await post({ step: "service", title: "Yad", durationMinutes: 30, price: null, hostIds: [`user-admin-${OTHER_ORG}`] })
+      expect(foreign.status).toBe(400)
+      expect(await bypass(() => prisma.bookingPage.count({ where: { organizationId: FRESH } }))).toBe(2)
+
+      // One working week, with a break, on every service at once.
+      const day = [{ start: "10:00", end: "13:00" }, { start: "14:00", end: "20:00" }]
+      const weekly = { "0": [], "1": day, "2": day, "3": day, "4": day, "5": day, "6": day }
+      state = await read(await post({ step: "hours", weekly }))
+      expect(state.status).toBe(200)
+      expect(state.body.data.steps.hours).toBe(true)
+      const after = await bypass(() => prisma.bookingPage.findMany({ where: { organizationId: FRESH }, select: { weekly: true } }))
+      expect(after.map((row) => row.weekly)).toEqual([weekly, weekly])
+      // Nonsense hours are refused, and nothing is changed by them.
+      expect((await post({ step: "hours", weekly: { "1": [{ start: "20:00", end: "10:00" }] } })).status).toBe(400)
+
+      await post({ step: "shared" })
+      state = await read(await post({ step: "whatsapp_skip" }))
+      expect(state.body.data).toMatchObject({ done: 4, show: false, steps: { shared: true, whatsapp: "skipped" } })
+      // The marks are one key set in place: the rest of the settings is untouched.
+      const settings = await orgSettings(FRESH)
+      expect(settings.timezone).toBe("Asia/Baku")
+      expect(settings.invoice).toEqual({ companyName: "Gözəllik" })
+      expect(Object.keys(settings.bookingFirstSteps as object).sort()).toEqual(["hoursAt", "sharedAt", "whatsappSkippedAt"])
+
+      // The card is the administrator's: whoever only works the day does not see it.
+      signIn("manager", FRESH)
+      expect((await firstStepsGet(json("GET", "/api/v1/booking-pages/first-steps"))).status).toBe(403)
+      signIn("admin")
+    })
+
+    it("an organisation a client has already booked with is past its first steps", async () => {
+      const slug = await newPage({ title: "Qəbul", hostIds: [HOST_B] })
+      // The last time of tomorrow — a whole day, unlike the last one shown.
+      const startsAt = (await view(slug)).body.data.days[1].slots.at(-1).startsAt as string
+      expect((await book(slug, startsAt)).status).toBe(201)
+      const state = await (await firstStepsGet(json("GET", "/api/v1/booking-pages/first-steps"))).json()
+      expect(state.data.show).toBe(false)
+      expect(state.data.steps.shared).toBe(true)
+    })
+  })
 })

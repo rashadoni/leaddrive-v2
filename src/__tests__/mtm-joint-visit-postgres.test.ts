@@ -1044,4 +1044,110 @@ pgDescribe("joint visit on a real Postgres", () => {
       expect(await pointRow(STOP_DOCTOR)).toMatchObject({ customerId: CLINIC_A, status: "VISITED" })
     })
   })
+  describe("the manager reads his line's visits", () => {
+    // Owner 2026-12-02: «не видно детальной информации кто какой визит сделал
+    // и что делал во время визитов» — the feed on «Komanda» and the visit screen.
+    it("lists the day's visits of his own line only, and opens one in detail", async () => {
+      const feedRoute = (await import("@/app/api/v1/mtm/mobile/manager/visits/route")).GET
+      const detailRoute = (await import("@/app/api/v1/mtm/mobile/manager/visits/[id]/route")).GET
+      const { id: mine } = await checkIn(ELVIN)
+      const foreign = `visit-joint-foreign-${++sequence}`
+      await bypass(() => prisma.mtmVisit.create({
+        data: { id: foreign, organizationId: ORG, agentId: OTHER_TEAM, customerId: NOT_HIS, status: "CHECKED_OUT", checkInAt: new Date(), checkOutAt: new Date() },
+      }))
+
+      phoneOf(MANAGER, "SUPERVISOR")
+      const feed = await call(feedRoute, `${BASE}/mobile/manager/visits`)
+      expect(feed.status).toBe(200)
+      const ids = (feed.body.data.visits as Array<{ id: string }>).map((row) => row.id)
+      expect(ids).toContain(mine)
+      expect(ids).not.toContain(foreign)
+
+      const detail = await call(detailRoute, `${BASE}/mobile/manager/visits/${mine}`, "GET", undefined, params(mine))
+      expect(detail.status).toBe(200)
+      expect(detail.body.data).toMatchObject({
+        id: mine,
+        agent: { id: ELVIN },
+        customer: { id: CUSTOMER, name: "Central Clinic" },
+        distanceMeters: 0,
+        atDoor: true,
+        presentationList: [],
+      })
+
+      // A visit outside his line is not there at all.
+      const outside = await call(detailRoute, `${BASE}/mobile/manager/visits/${foreign}`, "GET", undefined, params(foreign))
+      expect(outside.status).toBe(404)
+
+      // An agent has no team to read.
+      phoneOf(ELVIN, "AGENT")
+      expect((await call(feedRoute, `${BASE}/mobile/manager/visits`)).status).toBe(403)
+      expect((await call(detailRoute, `${BASE}/mobile/manager/visits/${mine}`, "GET", undefined, params(mine))).status).toBe(403)
+    })
+  })
+  describe("a doctor who moved to another place", () => {
+    // Owner 2026-12-02: «если например врачь ушел с какой то место работы на
+    // другую чтоб можно было указать … улица локация тут или … выбор из
+    // существующих». The agent asks from the clinic itself; the manager sees
+    // where from, where to and how far the agent stood; approval moves him.
+    const MOVER = "contact-doctor-who-moved"
+    const NEW_PLACE_AT = { latitude: 40.4150, longitude: 49.8700 }
+
+    it("moves the doctor to a new place the agent named on the spot, and closes the old one", async () => {
+      const submit = (await import("@/app/api/v1/mtm/contacts/[id]/change-requests/route")).POST
+      const decide = (await import("@/app/api/v1/mtm/contact-change-requests/[id]/decision/route")).POST
+      const approvals = (await import("@/app/api/v1/mtm/mobile/manager/approvals/route")).GET
+      const since = new Date("2026-01-01T00:00:00.000Z")
+      const oldPlace = await bypass(async () => {
+        await prisma.mtmContact.create({ data: { id: MOVER, organizationId: ORG, firstName: "Vüsalə", lastName: "Kərimova", displayName: "Kərimova Vüsalə", type: "DOCTOR" } })
+        await prisma.mtmContactAgentAssignment.create({ data: { organizationId: ORG, contactId: MOVER, agentId: ELVIN, effectiveFrom: since } })
+        return prisma.mtmContactWorkplace.create({ data: { organizationId: ORG, contactId: MOVER, customerId: CUSTOMER, isPrimary: true } })
+      })
+      const contact = await bypass(() => prisma.mtmContact.findUniqueOrThrow({ where: { id: MOVER } }))
+
+      phoneOf(ELVIN, "AGENT")
+      const sent = await call(submit, `${BASE}/contacts/${MOVER}/change-requests`, "POST", {
+        kind: "WORKPLACE_UPSERT",
+        idempotencyKey: "workplace-move-on-the-spot-1",
+        reason: "Həkim yeni yerə keçib",
+        expectedContactUpdatedAt: contact.updatedAt.toISOString(),
+        payload: {
+          newPlace: { name: "Göz Mərkəzi Nur", address: "Nizami küç. 5", ...NEW_PLACE_AT },
+          endWorkplaceId: oldPlace.id,
+          requesterPoint: { latitude: 40.4152, longitude: 49.8700, accuracy: 8 },
+        },
+      }, params(MOVER))
+      expect(sent.status).toBe(201)
+      const requestId = sent.body.data.id as string
+
+      // Nothing moves before the manager decides.
+      expect(await bypass(() => prisma.mtmCustomer.count({ where: { organizationId: ORG, name: "Göz Mərkəzi Nur" } }))).toBe(0)
+
+      phoneOf(MANAGER, "SUPERVISOR")
+      const queue = await call(approvals, `${BASE}/mobile/manager/approvals`)
+      expect(queue.status).toBe(200)
+      const card = (queue.body.data.contactChanges as Array<{ id: string; workplace?: Record<string, unknown> }>).find((row) => row.id === requestId)
+      expect(card?.workplace).toMatchObject({
+        from: { name: "Central Clinic", isNew: false },
+        to: { name: "Göz Mərkəzi Nur", isNew: true, latitude: NEW_PLACE_AT.latitude },
+      })
+      expect(card?.workplace?.requesterToNewMeters).toBeLessThan(50)
+
+      const decided = await call(decide, `${BASE}/contact-change-requests/${requestId}/decision`, "POST", {
+        decision: "APPROVED",
+        comment: "Təsdiqləndi",
+      }, params(requestId))
+      expect(decided.status).toBe(200)
+
+      const [place, workplaces] = await bypass(() => Promise.all([
+        prisma.mtmCustomer.findFirst({ where: { organizationId: ORG, name: "Göz Mərkəzi Nur" } }),
+        prisma.mtmContactWorkplace.findMany({ where: { organizationId: ORG, contactId: MOVER, deletedAt: null } }),
+      ]))
+      expect(place).toMatchObject({ objectType: "CLINIC", address: "Nizami küç. 5", ...NEW_PLACE_AT })
+      const ended = workplaces.find((row) => row.id === oldPlace.id)!
+      const moved = workplaces.find((row) => row.customerId === place!.id)!
+      expect(ended.endedOn).not.toBeNull()
+      expect(ended.isPrimary).toBe(false)
+      expect(moved).toMatchObject({ isPrimary: true, endedOn: null })
+    })
+  })
 })
