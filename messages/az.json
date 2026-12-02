@@ -29974,7 +29974,7 @@
     "to": "Kimə (e-poçt)",
     "toPlaceholder": "client@example.com",
     "emailNote": "Məktub PDF əlavə kimi gedir. CRM cavab gözləmir və müştərinin onu oxuyub-oxumadığını bilmir.",
-    "paperNote": "CRM heç kimə heç nə göndərməyəcək: məktub kağızda verilmiş kimi qeyd olunacaq. PDF-i yükləyin, imzalayın və göndərin.",
+    "paperNote": "CRM heç kimə heç nə göndərməyəcək: məktub kağızda verilmiş kimi qeyd olunacaq. PDF-i yükləyin — orada imza və möhür yeri (M.Y.) var — imzalayın, möhür vurun və göndərin.",
     "afterTitle": "Göndərdikdən sonra:",
     "afterStops": "müqavilə «uzadılmasın» kimi qeyd olunur; ",
     "afterHistory": "tarixçədə qeyd görünəcək, məktubun PDF-i müqavilənin fayllarına düşəcək.",
@@ -29998,7 +29998,13 @@
     "err_RECIPIENT_REQUIRED": "Alıcının e-poçtunu yazın.",
     "err_RECIPIENT_INVALID": "Alıcının e-poçtu səhv yazılıb.",
     "err_CONFLICT": "Müqavilə indicə dəyişdi — məktubu yenidən açın.",
-    "err_FAILED": "Alınmadı. Yenidən cəhd edin."
+    "err_FAILED": "Alınmadı. Yenidən cəhd edin.",
+    "marksBoth": "PDF «Hesab-faktura parametrləri»ndəki imza və möhürlə gedəcək.",
+    "marksStampOnly": "PDF möhürlə gedəcək. İmza yüklənməyib — sətir boş qalacaq.",
+    "marksSignatureOnly": "PDF imza ilə gedəcək. Möhür yüklənməyib.",
+    "marksNone": "İmza və möhür yüklənməyib — məktub imzalayanın adı ilə, amma imzasız və möhürsüz gedəcək.",
+    "marksUpload": "Parametrlərdə yükləyin",
+    "marksAskAdmin": "Administratordan onları yükləməyi xahiş edin."
   },
   "companyContracts": {
     "tab": "Müqavilələr",

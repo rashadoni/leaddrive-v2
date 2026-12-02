@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRls } from "@/lib/with-rls"
 import { generateInvoiceHtml } from "@/lib/invoice-html"
+import { invoiceSettingsWithStamp } from "@/lib/company-marks"
 
 export const GET = withRls(async (req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
@@ -29,7 +30,7 @@ export const GET = withRls(async (req, { orgId }, { params }: { params: Promise<
     const format = searchParams.get("format")
     const withStamp = searchParams.get("stamp") === "true"
 
-    const html = generateInvoiceHtml(invoice, org?.name || "", invoiceSettings, withStamp)
+    const html = generateInvoiceHtml(invoice, org?.name || "", withStamp ? await invoiceSettingsWithStamp(orgId, invoiceSettings) : invoiceSettings, withStamp)
 
     if (format === "html") {
       return new NextResponse(html, {

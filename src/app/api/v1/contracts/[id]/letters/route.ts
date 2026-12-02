@@ -21,6 +21,7 @@ import path from "path"
 import crypto from "crypto"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
+import { checkPermission, type Role } from "@/lib/permissions"
 import { runtimePublicUploadDirectory } from "@/lib/runtime-paths"
 import { sealTenantFile } from "@/lib/crypto/tenant-file-encryption"
 import { sendEmail } from "@/lib/email"
@@ -73,7 +74,7 @@ export const GET = withRlsAuth("contracts", "read", async (_req, auth, { params 
     return NextResponse.json({
       success: true,
       data: {
-        suggestion: letterSuggestion(row, setting, nextNumber),
+        suggestion: letterSuggestion(row, setting, nextNumber, Boolean(auth.role && checkPermission(auth.role as Role, "settings", "write"))),
         letters: (letters as Array<{ sentBy: string | null }>).map((l) => ({ ...l, sentByName: l.sentBy ? nameOf.get(l.sentBy) ?? null : null })),
       },
     })
@@ -118,7 +119,8 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
       const n = (last._max.number ?? 0) + 1
       const text = letterText(contract, setting.parties, chosen.input, n, body.lang)
       const dates = letterDates(contract, chosen.input)
-      const pdf = Buffer.from(generateContractLetterPdf({ text, ourName: setting.parties.our.name, lang: body.lang }))
+      // by e-mail — with the signature and the stamp; for paper — the place for them, signed by hand
+      const pdf = Buffer.from(generateContractLetterPdf({ text, ourName: setting.parties.our.name, lang: body.lang, marks: body.via === "email" ? setting.marks : null }))
 
       const uploadDir = runtimePublicUploadDirectory("contracts")
       await mkdir(uploadDir, { recursive: true })

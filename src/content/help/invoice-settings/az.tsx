@@ -43,7 +43,7 @@ export default function invoicesettingsHelpAz() {
           <HelpDef term="Company Information">Fakturada göstərilən şirkət rekvizitləri: ad, ünvan, VÖEN, e-poçt, telefon və logo URL. Təşkilat adından fərqli ola bilər.</HelpDef>
           <HelpDef term="Default Settings">Yeni fakturalara tətbiq olunan defoltlar: nömrə prefiksi, ödəniş şərti, vergi dərəcəsi və valyuta. Hər fakturada ayrıca dəyişdirilə bilər.</HelpDef>
           <HelpDef term="Bank Rekvizitləri">Hesab-fakturada göstəriləcək bank məlumatları: bank adı, kod (MFO), SWIFT, hesab nömrəsi, VÖEN və müxbir hesab.</HelpDef>
-          <HelpDef term="İmzalayan və Möhür">Fakturanı imzalayan şəxsin adı/vəzifəsi, şirkət möhürünün skanı, həmçinin ayrıca akt (Təhvil-Təslim Aktı) imzalayanın məlumatları və imza skanı.</HelpDef>
+          <HelpDef term="İmza və möhür">Kim imzalayır və vəzifəsi, imza və möhür şəkilləri və onların harada olacağı: müştəriyə məktublar, möhürlü hesab-faktura, müqavilə sənədləri. Ayrıca, istəyə görə, — hesab üzrə aktları imzalayan şəxs.</HelpDef>
           <HelpDef term="Default Text">Hər fakturaya düşən standart şərtlər (Terms &amp; Conditions) və alt qeyd (Footer Note) mətni.</HelpDef>
           <HelpDef term="E-poçt şablonları">Faktura göndərilərkən istifadə olunan e-poçt mətni — hər dil (AZ / Rus / İngilis) üçün ayrı: Müraciət, Əsas mətn, Bağlanış və Alt qeyd.</HelpDef>
         </dl>
@@ -129,45 +129,52 @@ export default function invoicesettingsHelpAz() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: imzalayan, möhür və akt imzalayanı təyin et">
+      <HelpSection title="Addım-addım: imza və möhür">
         <HelpStep n={1}>
           <p>
-            <HelpKey>İmzalayan və Möhür</HelpKey> kartında fakturanı imzalayan şəxsin{" "}
-            <strong>Ad Soyad</strong> və <strong>Vəzifə</strong> sahələrini doldurun.
+            <HelpKey>İmza və möhür</HelpKey> kartında <strong>Kim imzalayır</strong> və{" "}
+            <strong>Vəzifə</strong> sahələrini doldurun.
           </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            İki sütunlu sahələr; nümunə kimi «Yusif Rzayev» və «Director of LeadDrive Inc.» göstərilir.
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Bu ad və vəzifə müqavilənin bütün sənədlərində — protokol, akt, əlavə razılaşma və
+            müştəriyə məktublarda — boş «Direktor ____» sətrinin yerinə yazılır.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            <strong>Şirkət Möhürü (skan)</strong> sahəsində kəsik-xətli yükləmə zolağına basıb möhür
-            şəklini seçin (PNG, JPG — maks 2MB).
+            <HelpKey>İmzanı yükləyin</HelpKey> və <HelpKey>Möhürü yükləyin</HelpKey> düymələrinə basıb
+            ağ kağız üzərində foto və ya skan seçin (PNG və ya JPG).
           </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Hələ möhür yoxdursa, yuxarı ox ikonalı «Möhür şəklini yükləyin» zolağı görünür. Şəkil
-            seçildikdən sonra ağ fon avtomatik şəffaf edilir, sol tərəfdə kiçik önbaxış, sağda yaşıl
-            «✓ Möhür yüklənib» yazısı və <HelpKey>Dəyişdir</HelpKey> düyməsi çıxır; önbaxışın küncündəki
-            × ilə şəkli silmək olur.
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Ağ fon özü silinir, şəkil şahmat fonunda göstərilir — nə qaldığı görünür. Şəklin altında{" "}
+            <HelpKey>Dəyişdir</HelpKey> və <HelpKey>Sil</HelpKey> düymələri var. Şəkil yalnız{" "}
+            <HelpKey>Saxla</HelpKey> düyməsindən sonra saxlanılır.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Eyni kartın aşağısındakı <strong>Akt imzalayan (Təhvil-Təslim Aktı)</strong> bölməsində
-            akt sənədini imzalayanın <strong>Ad Soyad</strong>, <strong>Vəzifə</strong> sahələrini
-            doldurun və <strong>İmza (skan)</strong> şəklini yükləyin.
+            Şəkillərin altındakı <strong>Harada olacaq</strong> siyahısına baxın.
           </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Bu bölmə bir ayırıcı xəttdən sonra gəlir. İmza yükləndikdə önbaxış, yaşıl «✓ İmza
-            yüklənib» yazısı və <HelpKey>Dəyişdir</HelpKey> düyməsi göstərilir; bu imza möhürdən ayrı,
-            yalnız akt sənədinə əlavə olunur.
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            E-poçtla göndərilən məktub — ad, imza və möhür. Kağızda məktub — ad və möhür yeri (M.Y.):
+            imza və möhür əllə qoyulur. «Möhürlü PDF yüklə» hesab-fakturası — möhür. Müqavilənin
+            protokolu, aktı və əlavə razılaşması — yalnız ad və vəzifə: onlar keçidlə və ya kağızda
+            imzalanır.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>
+            Hesab üzrə aktı başqa şəxs imzalayırsa, <HelpKey>Hesab üzrə aktı başqa şəxs imzalayır</HelpKey>{" "}
+            bölməsini açıb onun adını, vəzifəsini və imzasını göstərin.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Bölmə istəyə bağlıdır. Bu şəxs aktı imzalayanda onun imzası hesab üzrə akta qoyulur.
           </HelpCallout>
         </HelpStep>
         <HelpCallout kind="tip">
           <p>
-            Möhür və imza şəkilləri yüklənərkən ağ/açıq fon avtomatik kəsilib şəffaf edilir, ona görə
-            adi ağ kağız üzərində skan da yaxşı nəticə verir. Ən təmiz görünüş üçün şəffaf fonlu PNG
-            istifadə edin.
+            İmza və möhürü yalnız administrator dəyişir. Digərləri şəklin yükləndiyini görür, şəklin
+            özünü isə yalnız müştəriyə gedən PDF-də.
           </p>
         </HelpCallout>
       </HelpSection>
@@ -246,7 +253,8 @@ export default function invoicesettingsHelpAz() {
         <p>
           Bütün hesab-faktura parametrləri təşkilatınızla məhdudlaşır — burada qoyduğunuz dəyərlər
           yalnız sizin tenant-ınızın fakturalarına tətbiq olunur və başqa təşkilatlar tərəfindən
-          görünmür. Saxlama zamanı parametrlər yalnız sizin təşkilat kimliyiniz altında yenilənir.
+          görünmür. Saxlama zamanı parametrlər yalnız sizin təşkilat kimliyiniz altında yenilənir. İmza və
+          möhür şirkətinizin açarı ilə şifrələnmiş ayrıca fayllarda saxlanılır və yalnız administratora və müştəriyə gedən PDF-də açılır.
         </p>
       </HelpCallout>
     </div>

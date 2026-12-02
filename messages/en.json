@@ -29978,7 +29978,7 @@
     "to": "To (e-mail)",
     "toPlaceholder": "client@example.com",
     "emailNote": "The letter goes as a PDF attachment. The CRM does not wait for an answer and does not know whether the client read it.",
-    "paperNote": "The CRM sends nothing to anyone: the letter is recorded as given on paper. Download the PDF, sign it and send it.",
+    "paperNote": "The CRM sends nothing to anyone: the letter is recorded as given on paper. Download the PDF — it has the place for the signature and the stamp (L.S.) — sign it, stamp it and send it.",
     "afterTitle": "After sending:",
     "afterStops": "the contract is marked «do not renew»; ",
     "afterHistory": "the history gets a record, and the letter's PDF goes to the contract's files.",
@@ -30002,7 +30002,13 @@
     "err_RECIPIENT_REQUIRED": "Enter the recipient's e-mail.",
     "err_RECIPIENT_INVALID": "The recipient's e-mail is mistyped.",
     "err_CONFLICT": "The contract has just changed — open the letter again.",
-    "err_FAILED": "That did not work. Try again."
+    "err_FAILED": "That did not work. Try again.",
+    "marksBoth": "The PDF goes with the signature and the stamp from «Invoice Settings».",
+    "marksStampOnly": "The PDF goes with the stamp. No signature is uploaded — the line stays empty.",
+    "marksSignatureOnly": "The PDF goes with the signature. No stamp is uploaded.",
+    "marksNone": "No signature or stamp is uploaded — the letter goes with the signer's name, without a signature or a stamp.",
+    "marksUpload": "Upload in the settings",
+    "marksAskAdmin": "Ask an administrator to upload them."
   },
   "companyContracts": {
     "tab": "Contracts",

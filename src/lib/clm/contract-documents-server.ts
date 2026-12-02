@@ -5,6 +5,7 @@
  * tenant scope.
  */
 import { prisma } from "@/lib/prisma"
+import { companySigner } from "@/lib/company-signer"
 import { toNumber, type DocumentFacts, type DocumentKind, type DocumentLine } from "@/lib/clm/contract-documents"
 import { DEFAULT_PAYMENT_DAYS, type ProtocolTerms, type StageTrigger } from "@/lib/clm/payment-schedule"
 
@@ -125,13 +126,15 @@ export async function loadContractForDocuments(orgId: string, contractId: string
 type ContractForDocuments = NonNullable<Awaited<ReturnType<typeof loadContractForDocuments>>>
 
 /** Our side as «Settings → Invoices» names it, and the VAT rate new documents start with. */
-export async function loadInvoiceSettings(orgId: string): Promise<{ ourName: string; ourDirector: string | null; defaultVatRate: number }> {
+export async function loadInvoiceSettings(orgId: string): Promise<{ ourName: string; ourDirector: string | null; ourDirectorTitle: string | null; defaultVatRate: number }> {
   const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { name: true, settings: true } })
   const settings = (org?.settings ?? {}) as Record<string, unknown>
   const inv = (settings.invoice ?? {}) as Record<string, unknown>
   const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null)
   const rate = typeof inv.defaultTaxRate === "number" && inv.defaultTaxRate >= 0 && inv.defaultTaxRate <= 1 ? inv.defaultTaxRate : 0.18
-  return { ourName: text(inv.companyName) ?? org?.name ?? "", ourDirector: text(inv.directorName), defaultVatRate: rate }
+  // who signs — the settings page's signer, else the director an older save named (src/lib/company-signer.ts)
+  const signer = companySigner(inv)
+  return { ourName: text(inv.companyName) ?? org?.name ?? "", ourDirector: signer.name, ourDirectorTitle: signer.title, defaultVatRate: rate }
 }
 
 export function documentFacts(

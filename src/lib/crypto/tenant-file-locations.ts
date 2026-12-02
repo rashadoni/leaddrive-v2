@@ -80,6 +80,8 @@ export function tenantFileLocations(): TenantFileLocation[] {
       ownersBy<{ storageKey: string; organizationId: string }>((row) => row.storageKey)(
         await prisma.mtmDocument.findMany({ where: { storageKey: { in: names } }, select: { storageKey: true, organizationId: true } }),
       )),
+    // The company's stamp and signatures (src/lib/company-marks.ts): `<orgId>/<kind>-<hex>.png`.
+    pathEncodedLocation("company-marks", runtimePrivateUploadDirectory("company-marks")),
     ownedFileLocation("mtm-attendance", runtimePrivateUploadDirectory("mtm-attendance"), async (names) =>
       ownersBy<{ storageKey: string; organizationId: string }>((row) => row.storageKey)(
         await prisma.mtmAttendanceAttachment.findMany({ where: { storageKey: { in: names } }, select: { storageKey: true, organizationId: true } }),

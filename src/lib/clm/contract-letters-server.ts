@@ -5,6 +5,8 @@
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { loadInvoiceSettings } from "@/lib/clm/contract-documents-server"
+import { readCompanyMark } from "@/lib/company-marks"
+import type { LetterMarks } from "@/lib/clm/contract-letter-pdf"
 import { organizationLocale } from "@/lib/ticketing/customer-locale"
 import {
   LETTER_KINDS,
@@ -56,16 +58,22 @@ export function letterContractOf(row: LetterContractRow): LetterContract {
 
 const LANGS: readonly string[] = ["az", "ru", "en"]
 
-/** Our side as «Settings → Invoices» names it, the other side as its card does, and the letter's default language. */
-export async function letterSetting(orgId: string, row: LetterContractRow): Promise<{ parties: LetterParties; lang: LetterLang }> {
+/**
+ * Our side as «Settings → Invoices» names it, the other side as its card does, the letter's default language,
+ * and the signer's signature and the stamp a letter by e-mail carries (src/lib/company-marks.ts).
+ */
+export async function letterSetting(orgId: string, row: LetterContractRow): Promise<{ parties: LetterParties; lang: LetterLang; marks: LetterMarks }> {
   const [settings, org] = await Promise.all([
     loadInvoiceSettings(orgId),
     prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } }),
   ])
   const locale = organizationLocale(org?.settings)
+  const invoice = (((org?.settings ?? {}) as Record<string, unknown>).invoice ?? {}) as Record<string, unknown>
+  const [signature, stamp] = await Promise.all([readCompanyMark(orgId, invoice, "signature"), readCompanyMark(orgId, invoice, "stamp")])
   return {
+    marks: { signature, stamp },
     parties: {
-      our: { name: settings.ourName, director: settings.ourDirector },
+      our: { name: settings.ourName, director: settings.ourDirector, title: settings.ourDirectorTitle },
       counterparty: { name: row.company?.name ?? row.contact?.fullName ?? "—", director: row.company?.director ?? null },
     },
     lang: (LANGS.includes(locale) ? locale : "ru") as LetterLang,
@@ -78,7 +86,13 @@ export function letterRecipient(row: LetterContractRow): string | null {
 }
 
 /** What the dialog shows before anything is chosen. */
-export function letterSuggestion(row: LetterContractRow, setting: { parties: LetterParties; lang: LetterLang }, nextNumber: number) {
+export function letterSuggestion(
+  row: LetterContractRow,
+  setting: { parties: LetterParties; lang: LetterLang; marks: LetterMarks },
+  nextNumber: number,
+  /** May the person upload the stamp (settings write) — the dialog then links to the settings. */
+  canChangeMarks = false,
+) {
   return {
     inForce: (LETTER_STATUSES as readonly string[]).includes(row.status),
     status: row.status,
@@ -95,6 +109,8 @@ export function letterSuggestion(row: LetterContractRow, setting: { parties: Let
     lang: setting.lang,
     recipient: letterRecipient(row),
     nextNumber,
+    /** What a letter by e-mail will carry; a letter for paper carries neither. */
+    marks: { signature: Boolean(setting.marks.signature), stamp: Boolean(setting.marks.stamp), canChange: canChangeMarks },
   }
 }
 
@@ -142,6 +158,8 @@ export const letterBodySchema = z.object({
   effectiveDate: day.nullable().optional(),
   claimText: z.string().max(10_000).nullable().optional(),
   lang: z.enum(LETTER_LANGS),
+  /** How it goes — a letter by e-mail carries the signature and the stamp, one for paper the place for them. */
+  via: z.enum(["email", "paper"]).optional(),
 })
 
 const DAY_MS = 86_400_000

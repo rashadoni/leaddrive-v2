@@ -13,6 +13,8 @@ import {
 } from "@/lib/invoice-templates"
 import { getCurrencySymbol } from "@/lib/constants"
 import { decimalToNumber } from "@/lib/prisma-decimal"
+import { actSigner, companySigner } from "@/lib/company-signer"
+import { markDataUrl, readCompanyMark } from "@/lib/company-marks"
 
 export const GET = withRls(async (req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
@@ -45,7 +47,7 @@ export const GET = withRls(async (req, { orgId }, { params }: { params: Promise<
 
     const t = getTranslations(lang)
 
-    const html = generateActHtml(invoice, org?.name || "", inv, t, lang)
+    const html = generateActHtml(invoice, org?.name || "", inv, t, lang, await actSignatureFor(orgId, inv, invoice))
 
     const format = searchParams.get("format")
     if (format === "html") {
@@ -66,20 +68,40 @@ export const GET = withRls(async (req, { orgId }, { params }: { params: Promise<
   }
 })
 
+/**
+ * The signature of the person «Настройки → Счета» names to sign acts (src/lib/company-marks.ts) — only while that
+ * person is the one who signs this act: the company's own signer signs letters, not acts, and an invoice that names
+ * someone else is signed by hand.
+ */
+async function actSignatureFor(orgId: string, inv: Record<string, unknown>, invoice: { signerName?: unknown }): Promise<string | null> {
+  const own = typeof inv.actSignerName === "string" ? inv.actSignerName.trim() : ""
+  if (!own) return null
+  const onInvoice = typeof invoice.signerName === "string" ? invoice.signerName.trim() : ""
+  if (onInvoice && onInvoice !== own) return null
+  const image = await readCompanyMark(orgId, inv, "actSignature").catch((error) => {
+    console.error("[act] signature unreadable", error)
+    return null
+  })
+  return image ? markDataUrl(image) : null
+}
+
 function generateActHtml(
   invoice: any,
   orgName: string,
   inv: Record<string, unknown>,
   t: ReturnType<typeof getTranslations>,
-  lang: DocLanguage
+  lang: DocLanguage,
+  /** A `data:` URL of the act signer's signature, or null — the line stays empty. */
+  signatureDataUrl: string | null = null,
 ): string {
   const companyName = (inv.companyName as string) || orgName
   const companyNameUpper = companyName.toUpperCase()
   const clientCompanyName = (invoice.company?.name as string) || ""
-  const directorName = (inv.directorName as string) || ""
+  // who signs for the company, and for the act — src/lib/company-signer.ts
+  const directorName = companySigner(inv).name ?? ""
   const companyLogoUrl = (inv.companyLogoUrl as string) || ""
-  const signerName = ((invoice as any).signerName as string) || directorName
-  const signerTitle = ((invoice as any).signerTitle as string) || ""
+  const signerName = ((invoice as any).signerName as string) || actSigner(inv).name || ""
+  const signerTitle = ((invoice as any).signerTitle as string) || actSigner(inv).title || ""
 
   // Contract info
   const contract = invoice.contract as any
@@ -438,7 +460,7 @@ ${logoHtml}
     <div class="sig-company">"${companyNameUpper}" MMC</div>
     <div>${signerTitle}</div>
     <div>${signerName}</div>
-    <div>${t.signature}:_______________</div>
+    <div>${t.signature}:${signatureDataUrl ? ` <img src="${signatureDataUrl}" alt="" style="height:44px;max-width:160px;vertical-align:middle">` : "_______________"}</div>
   </div>
   <div class="sig-col" style="text-align: right;">
     <div class="sig-company">"${clientCompanyName}"</div>

@@ -38,7 +38,8 @@ export interface LetterContract {
 }
 
 export interface LetterParties {
-  our: { name: string; director: string | null }
+  /** `title`: the signer's position as «Настройки → Счета» names it; none — the word for a director. */
+  our: { name: string; director: string | null; title?: string | null }
   counterparty: { name: string; director: string | null }
 }
 
@@ -158,6 +159,8 @@ export interface LetterText {
   regards: string
   /** Our side: the name, then the director's line to sign. */
   signer: string[]
+  /** That line in parts, for the PDF to put the signature and the stamp on it. */
+  sign: { role: string; name: string }
   /** termination_agreement: the other side signs that it agrees. */
   agreed: string[] | null
 }
@@ -208,7 +211,8 @@ export function letterText(contract: LetterContract, parties: LetterParties, inp
       subject: words[input.kind].subject,
       paragraphs: words[input.kind].paragraphs,
       regards: "С уважением,",
-      signer: [our.name, `Директор ____________ ${our.director ?? ""}`.trimEnd()],
+      signer: [our.name, `${our.title?.trim() || "Директор"} ____________ ${our.director ?? ""}`.trimEnd()],
+      sign: { role: our.title?.trim() || "Директор", name: our.director ?? "" },
       agreed: input.kind === "termination_agreement" ? ["Согласны:", cp.name, `Директор ____________ ${cp.director ?? ""}`.trimEnd()] : null,
     }
   }
@@ -243,7 +247,8 @@ export function letterText(contract: LetterContract, parties: LetterParties, inp
       subject: words[input.kind].subject,
       paragraphs: words[input.kind].paragraphs,
       regards: "Sincerely,",
-      signer: [our.name, `Director ____________ ${our.director ?? ""}`.trimEnd()],
+      signer: [our.name, `${our.title?.trim() || "Director"} ____________ ${our.director ?? ""}`.trimEnd()],
+      sign: { role: our.title?.trim() || "Director", name: our.director ?? "" },
       agreed: input.kind === "termination_agreement" ? ["Agreed:", cp.name, `Director ____________ ${cp.director ?? ""}`.trimEnd()] : null,
     }
   }
@@ -278,7 +283,8 @@ export function letterText(contract: LetterContract, parties: LetterParties, inp
     subject: words[input.kind].subject,
     paragraphs: words[input.kind].paragraphs,
     regards: "Hörmətlə,",
-    signer: [our.name, `Direktor ____________ ${our.director ?? ""}`.trimEnd()],
+    signer: [our.name, `${our.title?.trim() || "Direktor"} ____________ ${our.director ?? ""}`.trimEnd()],
+    sign: { role: our.title?.trim() || "Direktor", name: our.director ?? "" },
     agreed: input.kind === "termination_agreement" ? ["Razıyıq:", cp.name, `Direktor ____________ ${cp.director ?? ""}`.trimEnd()] : null,
   }
 }
