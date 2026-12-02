@@ -31,6 +31,7 @@ import {
   railRange,
   spansClashing,
   subtractSpans,
+  windowLabelAt,
   BookingHostChips,
   type TimelineMeeting,
 } from "@/components/booking/booking-day-timeline"
@@ -214,6 +215,45 @@ describe("meetings day view — free time", () => {
     expect(windows.map((item) => [item.start, item.end])).toEqual([[minutes(12), minutes(13, 45)], [minutes(16, 30), minutes(17, 15)]])
     // The window keeps the first bookable instant, not its own merged start.
     expect(windows[0].startsAt).toBe(at(12))
+  })
+
+  // The day filmed on 2026-12-02: «anyone free» for a haircut leaves Səbinə
+  // free 10:00–11:40 while Aynur has Aysel Quliyeva at 10:00.
+  const AYSEL: TimelineMeeting = { id: "aysel", name: "Aysel Quliyeva", status: "confirmed", subtitle: "Aynur · Saç kəsimi", start: minutes(10), end: minutes(10, 45) }
+
+  it("puts a window's label below the meeting drawn over its first line, not across that meeting's name", () => {
+    const windows = mergeFreeWindows([{ startsAt: at(10), endsAt: at(11, 40) }], DAY_START)
+    expect(windowLabelAt(windows[0], [AYSEL])).toBe(45)
+    const markup = render({ meetings: [AYSEL], windows, onBook: () => {} })
+    // 45 minutes down: the label starts where Aysel's block ends.
+    expect(markup).toMatch(/data-testid="timeline-window-label"[^>]*style="margin-top:72px"/)
+    // It still says what the window is.
+    expect(markup).toContain(ru.booking.freeWindow)
+    expect(markup).toContain("10:00–11:40")
+  })
+
+  it("keeps the label on a window's first line when nothing is drawn there", () => {
+    const windows = mergeFreeWindows([{ startsAt: at(12), endsAt: at(12, 15) }], DAY_START)
+    // Even a quarter-hour window, too short for the line elsewhere, keeps it.
+    expect(windowLabelAt(windows[0], [AYSEL])).toBe(0)
+    const markup = render({ meetings: [AYSEL], windows, onBook: () => {} })
+    expect(markup).not.toMatch(/data-testid="timeline-window-label"[^>]*style=/)
+    expect(markup).not.toMatch(/data-testid="timeline-window-label" class="sr-only"/)
+  })
+
+  it("skips a gap between meetings too short for a line", () => {
+    // 9:50–10:00 is ten minutes, 16 px: the line would run into Aysel.
+    expect(windowLabelAt({ start: minutes(9, 50), end: minutes(11, 40) }, [AYSEL])).toBe(55)
+    // A busy hour from a calendar is drawn over the window just the same.
+    expect(windowLabelAt({ start: minutes(10), end: minutes(11, 40) }, [{ start: minutes(10, 45), end: minutes(11, 30) }, AYSEL])).toBe(null)
+  })
+
+  it("leaves the label to screen readers when the meetings cover the whole window", () => {
+    const windows = mergeFreeWindows([{ startsAt: at(10), endsAt: at(10, 45) }], DAY_START)
+    expect(windowLabelAt(windows[0], [AYSEL])).toBe(null)
+    const markup = render({ meetings: [AYSEL], windows, onBook: () => {} })
+    expect(markup).toMatch(/data-testid="timeline-window-label" class="sr-only"/)
+    expect(markup).toContain(ru.booking.freeWindow)
   })
 
   it("ignores a slot of no length and survives a day with none", () => {
