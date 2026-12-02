@@ -9,6 +9,7 @@ import { getAssignableRoleIds } from "@/lib/org-roles"
 import { checkPermission, isAdmin } from "@/lib/permissions"
 import { moduleDisabledResponse, orgHasModule } from "@/lib/api-auth"
 import { passwordPolicyError } from "@/lib/password-policy"
+import { nameLooksLikeEmail } from "@/lib/user-name"
 import { readJsonRequestWithinLimit } from "@/lib/request-body-limit"
 import { USER_ADMIN_SELECT, USER_ROSTER_SELECT } from "@/lib/user-directory-projection"
 import { effectiveHiddenChannels, parseHiddenModulesInput } from "@/lib/user-module-access"
@@ -20,7 +21,8 @@ import { cardLeftByDeletedUser, createUserWithFieldCard, type FieldCardOnCreate 
 const MAX_CREATE_USER_BODY_SIZE = 32 * 1024
 
 const createUserSchema = z.object({
-  name: z.string().trim().min(1).max(200),
+  // A name is not an e-mail address (src/lib/user-name.ts).
+  name: z.string().trim().min(1).max(200).refine((name) => !nameLooksLikeEmail(name), "A name cannot be an e-mail address"),
   email: z.string().trim().toLowerCase().max(320).email(),
   password: z.string().max(72),
   role: z.string().trim().min(1).max(50).optional(),

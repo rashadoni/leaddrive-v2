@@ -34608,6 +34608,9 @@
     }
   },
   "boardTeams": {
+    "newEmployee": "Add a new employee",
+    "nameIsEmail": "A name cannot be an e-mail address. Make a new employee with «Add a new employee» — the pencil only fixes a name.",
+    "nameIsEmailInDialog": "Type the name here and the e-mail in the field below.",
     "addToTeam": "Add to the team",
     "pickPerson": "Pick a person",
     "everyoneInTeam": "Everyone is already in this team",
