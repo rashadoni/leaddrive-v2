@@ -1,7 +1,8 @@
 /**
  * POST /api/v1/contracts/:id/letters/preview — the PDF a letter would be («Скачать PDF» in the letter dialog,
  * src/components/contracts/contract-letter-dialog.tsx), with the number it would get. Nothing is stored or
- * sent. The same body as a letter, without `via` and `to` (src/app/api/v1/contracts/[id]/letters/route.ts).
+ * sent. The same body as a letter, without `to` (src/app/api/v1/contracts/[id]/letters/route.ts); `via` decides
+ * whether the signature and the stamp are on it, as on the letter that will go.
  */
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
@@ -30,7 +31,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
     ])
     const n = (last._max.number ?? 0) + 1
     const text = letterText(contract, setting.parties, chosen.input, n, parsed.data.lang)
-    const pdf = generateContractLetterPdf({ text, ourName: setting.parties.our.name, lang: parsed.data.lang })
+    const pdf = generateContractLetterPdf({ text, ourName: setting.parties.our.name, lang: parsed.data.lang, marks: parsed.data.via === "paper" ? null : setting.marks })
     return new NextResponse(Buffer.from(pdf), {
       headers: {
         "Content-Type": "application/pdf",

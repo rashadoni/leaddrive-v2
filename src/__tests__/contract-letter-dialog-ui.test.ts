@@ -159,6 +159,40 @@ describe("«Письмо клиенту»", () => {
     expect(q("letter-pdf")).toBeNull()
   })
 
+  it("says what a letter by e-mail carries: both — nothing to do; on paper — no word of pictures; the PDF asked for as it goes", async () => {
+    responses["GET /api/v1/contracts/ctr-1/letters"] = {
+      body: { success: true, data: { suggestion: suggestion({ marks: { signature: true, stamp: true, canChange: true } }), letters: [] } },
+    }
+    await open({ kind: "non_renewal" })
+    expect(q("letter-marks")!.textContent).toBe("marksBoth")
+    expect(q("letter-marks-settings")).toBeNull()
+    await click(q("letter-pdf"))
+    expect(sent.filter((s) => s.url.endsWith("/letters/preview")).at(-1)!.body).toMatchObject({ kind: "non_renewal", via: "email" })
+
+    await click(q("letter-via-paper"))
+    expect(q("letter-marks")).toBeNull()
+    await click(q("letter-pdf"))
+    expect(sent.filter((s) => s.url.endsWith("/letters/preview")).at(-1)!.body).toMatchObject({ kind: "non_renewal", via: "paper" })
+  })
+
+  it("no stamp: an administrator is sent to the settings, anyone else is told to ask one", async () => {
+    responses["GET /api/v1/contracts/ctr-1/letters"] = {
+      body: { success: true, data: { suggestion: suggestion({ marks: { signature: true, stamp: false, canChange: true } }), letters: [] } },
+    }
+    await open({ kind: "non_renewal" })
+    expect(q("letter-marks")!.textContent).toBe("marksSignatureOnly marksUpload")
+    expect(q("letter-marks-settings")!.getAttribute("href")).toBe("/settings/invoice-settings")
+    await act(async () => root.unmount())
+    root = createRoot(container)
+
+    responses["GET /api/v1/contracts/ctr-1/letters"] = {
+      body: { success: true, data: { suggestion: suggestion({ marks: { signature: false, stamp: false, canChange: false } }), letters: [] } },
+    }
+    await open({ kind: "non_renewal" })
+    expect(q("letter-marks")!.textContent).toBe("marksNone marksAskAdmin")
+    expect(q("letter-marks-settings")).toBeNull()
+  })
+
   it("a contract with no end date has nothing to refuse to renew", async () => {
     responses["GET /api/v1/contracts/ctr-1/letters"] = {
       body: { success: true, data: { suggestion: suggestion({ contract: { ...suggestion().contract, endDate: null, autoRenew: false, noticeDeadline: null } }), letters: [] } },

@@ -10,6 +10,9 @@
  *  - A claim recorded as sent on paper sends nothing; an e-mail that did not go is on record as not delivered.
  *  - Two letters at once get two numbers; the preview stores nothing; a contract not in force, a missing
  *    address, a claim without words and another organization are refused.
+ *  - «Настройки → Счета» saves what its page sends (until 2026-12-02 every save was a 400), and the stamp and the
+ *    signature are files sealed with the organization's key that only an administrator sees; a letter by e-mail
+ *    carries them, one for paper does not (owner 2026-12-02, mock «Печать и подпись на письмах клиенту», «Давай»).
  *
  * Parties and days are invented. Set CONTRACT_LETTERS_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55499:5432 postgres:16
@@ -21,6 +24,7 @@ import { spawnSync } from "node:child_process"
 import { createRequire } from "node:module"
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
+import { crc32, deflateSync } from "node:zlib"
 import path from "node:path"
 import { NextRequest, NextResponse } from "next/server"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
@@ -49,19 +53,31 @@ const scratch = vi.hoisted(() => {
 vi.mock("@/lib/runtime-paths", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/runtime-paths")>()
   const nodePath = await import("node:path")
-  return { ...actual, runtimePublicUploadDirectory: (subdir: string) => nodePath.join(process.env.LETTERS_UPLOAD_ROOT!, subdir) }
+  return {
+    ...actual,
+    runtimePublicUploadDirectory: (subdir: string) => nodePath.join(process.env.LETTERS_UPLOAD_ROOT!, subdir),
+    runtimePrivateUploadDirectory: (subdir: string) => nodePath.join(process.env.LETTERS_UPLOAD_ROOT!, "private", subdir),
+  }
 })
 if (scratch) process.env.LETTERS_UPLOAD_ROOT = mkdtempSync(path.join(tmpdir(), "letters-uploads-"))
 
 const browser = vi.hoisted(() => ({
   current: null as null | { orgId: string; userId: string; role: string; email: string; name: string; principalType: "session" },
 }))
-vi.mock("@/lib/api-auth", () => {
+vi.mock("@/lib/api-auth", async () => {
+  const { checkPermission } = await import("@/lib/permissions")
   const unauthorized = () => new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 })
   return {
     getOrgId: vi.fn(async () => browser.current?.orgId ?? null),
     getSession: vi.fn(async () => browser.current),
-    requireAuth: vi.fn(async () => browser.current ?? unauthorized()),
+    // the role's own permissions, as the real gate reads them: the stamp is an administrator's to change
+    requireAuth: vi.fn(async (_req: unknown, module?: string, action?: "read" | "write") => {
+      if (!browser.current) return unauthorized()
+      if (module && action && !checkPermission(browser.current.role as Parameters<typeof checkPermission>[0], module, action)) {
+        return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 })
+      }
+      return browser.current
+    }),
     requireSessionAuth: vi.fn(async () => browser.current ?? unauthorized()),
     isAuthError: (value: unknown) => value instanceof Response,
     orgHasModule: vi.fn(async () => true),
@@ -90,6 +106,7 @@ const RLS_TABLES = ["contracts", "contract_files", "contract_letters", "contract
 const ORG = "org-letters"
 const OTHER = "org-letters-other"
 const AUTHOR = "user-letters-author"
+const ADMIN = "user-letters-admin"
 const CONTRACT = "ctr-letters-main"
 const DRAFT = "ctr-letters-draft"
 const NO_END = "ctr-letters-open-ended"
@@ -145,6 +162,8 @@ function migrationChecks(): string[] {
   let letters!: typeof import("@/app/api/v1/contracts/[id]/letters/route")
   let preview!: typeof import("@/app/api/v1/contracts/[id]/letters/preview/route")
   let timeline!: typeof import("@/app/api/v1/contracts/[id]/timeline/route")
+  let invoiceSettings!: typeof import("@/app/api/v1/settings/invoice/route")
+  let marks!: typeof import("@/app/api/v1/settings/invoice/marks/[kind]/route")
   let upsertRenewalAlerts!: typeof import("@/lib/contract-lifecycle/upsert-renewal-alerts").upsertRenewalAlerts
   let uploadsDir = ""
   let createdDb = false
@@ -190,6 +209,8 @@ function migrationChecks(): string[] {
     letters = await import("@/app/api/v1/contracts/[id]/letters/route")
     preview = await import("@/app/api/v1/contracts/[id]/letters/preview/route")
     timeline = await import("@/app/api/v1/contracts/[id]/timeline/route")
+    invoiceSettings = await import("@/app/api/v1/settings/invoice/route")
+    marks = await import("@/app/api/v1/settings/invoice/marks/[kind]/route")
     upsertRenewalAlerts = (await import("@/lib/contract-lifecycle/upsert-renewal-alerts")).upsertRenewalAlerts
     uploadsDir = (await import("@/lib/runtime-paths")).runtimePublicUploadDirectory("contracts")
 
@@ -203,6 +224,7 @@ function migrationChecks(): string[] {
         })
       }
       await prisma.user.create({ data: { id: AUTHOR, organizationId: ORG, email: "author@letters.test", name: "Leyla", passwordHash: "x", role: "manager" } })
+      await prisma.user.create({ data: { id: ADMIN, organizationId: ORG, email: "admin@letters.test", name: "Aytən", passwordHash: "x", role: "admin" } })
       await prisma.company.create({ data: { id: "co-letters", organizationId: ORG, name: "Kaspi Logistika MMC", director: "R. Quliyev", email: "office@kaspi.test" } })
       for (const [id, org, status, number, endDate] of [
         [CONTRACT, ORG, "active", "XS/2026-0042", "2027-10-02"],
@@ -366,5 +388,160 @@ function migrationChecks(): string[] {
     expect((await send({ kind: "claim", lang: "az", via: "paper", claimText: "x" }, FOREIGN)).status).toBe(404)
     expect((await rows()).length).toBe(count)
     expect(mail.sent).toHaveLength(2)
+  })
+  describe("the signature and the stamp", () => {
+    // what the settings page makes of a photo: a PNG with the paper turned transparent
+    const png = (r: number, g: number, b: number) => {
+      const chunk = (type: string, data: Buffer) => {
+        const body = Buffer.concat([Buffer.from(type), data])
+        const frame = Buffer.alloc(8)
+        frame.writeUInt32BE(data.length, 0)
+        frame.writeUInt32BE(crc32(body), 4)
+        return Buffer.concat([frame.subarray(0, 4), body, frame.subarray(4)])
+      }
+      const ihdr = Buffer.alloc(13)
+      ihdr.writeUInt32BE(3, 0)
+      ihdr.writeUInt32BE(3, 4)
+      ihdr.set([8, 6, 0, 0, 0], 8)
+      const row = Buffer.from([0, r, g, b, 255, 0, 0, 0, 0, r, g, b, 255])
+      return Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        chunk("IHDR", ihdr),
+        chunk("IDAT", deflateSync(Buffer.concat([row, row, row]))),
+        chunk("IEND", Buffer.alloc(0)),
+      ])
+    }
+    const SIGNATURE = png(20, 40, 160)
+    const STAMP = png(40, 70, 200)
+    const dataUrl = (bytes: Buffer) => `data:image/png;base64,${bytes.toString("base64")}`
+    // each picture with transparency goes into a PDF with one soft mask
+    const pictures = (pdf: Buffer) => (pdf.toString("latin1").match(/\/SMask \d+ 0 R/g) ?? []).length
+    const PAGE = {
+      numberPrefix: "NM-", defaultPaymentTerms: "net15", defaultTaxRate: 0.18, defaultCurrency: "AZN",
+      companyName: "Nümunə MMC", companyAddress: "Bakı, Nümunə küç. 1", companyVoen: "1234567890", companyEmail: "info@numune.test",
+      companyPhone: "+994 12 000 00 00", companyLogoUrl: "", bankName: "Nümunə Bank", bankCode: "200000", bankSwift: "NUMUAZ22",
+      bankAccount: "AZ00NUMU00000000000000000000", bankVoen: "9900000000", bankCorrAccount: "", signerName: "Aytən Quliyeva",
+      signerTitle: "Baş direktor", companyStampUrl: "", signerSignatureUrl: "", actSignerName: "", actSignerTitle: "",
+      actSignerSignatureUrl: "", termsAndConditions: "", footerNote: "Təşəkkür edirik",
+      emailTemplates: {
+        az: { greeting: "Salam", body: "Hesab əlavədədir.", closing: "Hörmətlə", note: "" },
+        ru: { greeting: "Здравствуйте", body: "Счёт во вложении.", closing: "С уважением", note: "" },
+        en: { greeting: "Hello", body: "The invoice is attached.", closing: "Regards", note: "" },
+      },
+    }
+    const save = (payload: Record<string, unknown>) => call(invoiceSettings.PUT(req("/api/v1/settings/invoice", "PUT", payload), { params: Promise.resolve({}) }))
+    const read = () => call(invoiceSettings.GET(req("/api/v1/settings/invoice", "GET"), { params: Promise.resolve({}) }))
+    const stored = async () => (await bypass(() => prisma.organization.findUnique({ where: { id: ORG }, select: { settings: true } }))).settings
+    const markPath = (fileName: string) => path.join(process.env.LETTERS_UPLOAD_ROOT!, "private", "company-marks", fileName)
+    const open = (url: string, kind: string) => marks.GET(req(url, "GET"), { params: Promise.resolve({ kind }) })
+
+    it("«Настройки → Счета» saves everything its page sends, and only its own key; only an administrator saves", async () => {
+      as(ADMIN, "admin")
+      const put = await save(PAGE)
+      expect(put.status).toBe(200)
+      expect(put.body.data).toMatchObject({ signerName: "Aytən Quliyeva", signerTitle: "Baş direktor", numberPrefix: "NM-", companyStampUrl: "", signerSignatureUrl: "" })
+      const settings = await stored()
+      expect(settings.language).toBe("az")
+      expect(settings.invoice).toMatchObject({ signerName: "Aytən Quliyeva", footerNote: "Təşəkkür edirik", emailTemplates: { ru: { greeting: "Здравствуйте" } } })
+      expect((await read()).body.data).toMatchObject({ signerName: "Aytən Quliyeva", bankSwift: "NUMUAZ22", emailTemplates: { en: { body: "The invoice is attached." } } })
+      // a key the page does not know is still refused — a typo is not saved silently
+      expect((await save({ ...PAGE, signerNmae: "x" })).status).toBe(400)
+
+      as(AUTHOR, "manager")
+      expect((await save({ ...PAGE, signerName: "Leyla" })).status).toBe(403)
+      expect((await stored()).invoice.signerName).toBe("Aytən Quliyeva")
+    })
+
+    it("the stamp and the signature are files sealed with the organization's key, which only an administrator opens", async () => {
+      as(ADMIN, "admin")
+      const put = await save({ ...PAGE, signerSignatureUrl: dataUrl(SIGNATURE), companyStampUrl: dataUrl(STAMP) })
+      expect(put.status).toBe(200)
+      const { companyStampUrl, signerSignatureUrl } = put.body.data
+      expect(companyStampUrl).toMatch(/^\/api\/v1\/settings\/invoice\/marks\/stamp\?v=[0-9a-f]{10}$/)
+      expect(signerSignatureUrl).toMatch(/^\/api\/v1\/settings\/invoice\/marks\/signature\?v=[0-9a-f]{10}$/)
+
+      // the settings name the files and hold no picture
+      const invoice = (await stored()).invoice
+      expect(JSON.stringify(invoice)).not.toContain("data:")
+      expect(invoice.companyStampFile).toMatch(new RegExp(`^${ORG}/stamp-[0-9a-f]{16}\\.png$`))
+      const onDisk = readFileSync(markPath(invoice.companyStampFile))
+      expect(onDisk.subarray(1, 4).toString()).not.toBe("PNG") // sealed
+      const { decodeTenantFileBytes } = await import("@/lib/crypto/tenant-file-encryption")
+      expect(decodeTenantFileBytes(ORG, onDisk).equals(STAMP)).toBe(true)
+
+      // the page sees it through its address, which no cache keeps
+      const shown = await open(companyStampUrl, "stamp")
+      expect(shown.status).toBe(200)
+      expect(shown.headers.get("content-type")).toBe("image/png")
+      expect(shown.headers.get("cache-control")).toBe("private, no-store")
+      expect(Buffer.from(await shown.arrayBuffer()).equals(STAMP)).toBe(true)
+      expect((await read()).body.data).toMatchObject({ companyStampUrl, signerSignatureUrl, actSignerSignatureUrl: "" })
+      expect((await open("/api/v1/settings/invoice/marks/seal", "seal")).status).toBe(404)
+      // a manager meets the stamp only on a PDF; another organization has none
+      as(AUTHOR, "manager")
+      expect((await open(companyStampUrl, "stamp")).status).toBe(403)
+      as("user-letters-other-admin", "admin", OTHER)
+      expect((await open(companyStampUrl, "stamp")).status).toBe(404)
+
+      // its address sent back keeps the file; a value that is not a picture is refused and changes nothing
+      as(ADMIN, "admin")
+      expect((await save({ ...PAGE, companyStampUrl, signerSignatureUrl })).status).toBe(200)
+      expect((await stored()).invoice.companyStampFile).toBe(invoice.companyStampFile)
+      expect(await save({ ...PAGE, companyStampUrl: "https://example.test/stamp.png", signerSignatureUrl })).toMatchObject({ status: 400, body: { code: "MARK_INVALID", field: "companyStampUrl" } })
+      expect(await save({ ...PAGE, companyStampUrl: dataUrl(Buffer.from("GIF89a-not-a-stamp")), signerSignatureUrl })).toMatchObject({ status: 400, body: { code: "MARK_INVALID" } })
+      expect((await stored()).invoice).toMatchObject({ companyStampFile: invoice.companyStampFile, signerSignatureFile: invoice.signerSignatureFile })
+    })
+
+    it("a letter by e-mail carries the signature and the stamp, one for paper neither; the dialog says which and who may change it", async () => {
+      as(AUTHOR, "manager")
+      const suggestion = (await get()).body.data.suggestion
+      expect(suggestion.marks).toEqual({ signature: true, stamp: true, canChange: false })
+      expect(suggestion.parties.our).toMatchObject({ name: "Nümunə MMC", director: "Aytən Quliyeva", title: "Baş direktor" })
+      as(ADMIN, "admin")
+      expect((await get()).body.data.suggestion.marks.canChange).toBe(true)
+
+      as(AUTHOR, "manager")
+      const before = mail.sent.length
+      expect((await send({ kind: "claim", lang: "az", via: "email", to: "office@kaspi.test", claimText: "Gecikmə" })).status).toBe(200)
+      expect(mail.sent).toHaveLength(before + 1)
+      expect(pictures(mail.sent.at(-1)!.pdf)).toBe(2)
+      const emailed = (await rows()).at(-1)
+      expect(emailed.body).toContain("Baş direktor ____________ Aytən Quliyeva")
+      // the copy filed with the contract is the PDF that went
+      const { decodeTenantFileBytes } = await import("@/lib/crypto/tenant-file-encryption")
+      const filed = async (fileId: string) => {
+        const file = await bypass(() => prisma.contractFile.findFirst({ where: { id: fileId } }))
+        return decodeTenantFileBytes(ORG, readFileSync(path.join(uploadsDir, file.fileName)))
+      }
+      expect((await filed(emailed.fileId)).equals(mail.sent.at(-1)!.pdf)).toBe(true)
+
+      expect((await send({ kind: "claim", lang: "az", via: "paper", claimText: "Gecikmə" })).status).toBe(200)
+      expect(pictures(await filed((await rows()).at(-1).fileId))).toBe(0)
+
+      const look = async (via: string) => {
+        const res = await preview.POST(req(`/api/v1/contracts/${CONTRACT}/letters/preview`, "POST", { kind: "claim", lang: "az", claimText: "x", via }), { params: Promise.resolve({ id: CONTRACT }) })
+        expect(res.status).toBe(200)
+        return Buffer.from(await res.arrayBuffer())
+      }
+      expect(pictures(await look("email"))).toBe(2)
+      expect(pictures(await look("paper"))).toBe(0)
+    })
+
+    it("a stamp taken away is gone from the disk, and a letter by e-mail goes with the signature only", async () => {
+      as(ADMIN, "admin")
+      const invoice = (await stored()).invoice
+      const shown = (await read()).body.data
+      expect((await save({ ...PAGE, companyStampUrl: "", signerSignatureUrl: shown.signerSignatureUrl })).status).toBe(200)
+      const after = (await stored()).invoice
+      expect(after.companyStampFile).toBeUndefined()
+      expect(after.signerSignatureFile).toBe(invoice.signerSignatureFile)
+      expect(() => readFileSync(markPath(invoice.companyStampFile))).toThrow()
+      expect((await read()).body.data.companyStampUrl).toBe("")
+
+      as(AUTHOR, "manager")
+      expect((await get()).body.data.suggestion.marks).toEqual({ signature: true, stamp: false, canChange: false })
+      expect((await send({ kind: "claim", lang: "az", via: "email", to: "office@kaspi.test", claimText: "Gecikmə" })).status).toBe(200)
+      expect(pictures(mail.sent.at(-1)!.pdf)).toBe(1)
+    })
   })
 })

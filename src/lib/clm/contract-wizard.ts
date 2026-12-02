@@ -12,6 +12,7 @@
  * company card gains.
  */
 import { substituteClauses } from "@/lib/contract-lifecycle/clause-substituter"
+import { companySigner } from "@/lib/company-signer"
 import type { TemplateClause, TemplateVariable } from "@/lib/contract-lifecycle/types"
 import { BANK_FIELDS, emptyBank, hasBank, readBank, type BankField, type BankRequisites } from "@/lib/companies/bank-requisites"
 import {
@@ -60,7 +61,7 @@ export function ourSide(
       name: text("companyName") ?? organizationName,
       voen: text("companyVoen"),
       address: text("companyAddress"),
-      director: text("directorName"),
+      director: companySigner(s).name,
     },
     banks,
   }

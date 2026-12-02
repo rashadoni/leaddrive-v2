@@ -6,6 +6,7 @@ import { generateInvoiceNumber } from "@/lib/invoice-number"
 import { calculateItemTotal, calculateInvoiceTotals, calculateDueDate } from "@/lib/invoice-calculations"
 import { formatMonthYear } from "@/lib/invoice-templates"
 import { generateInvoiceHtml, getEmailTemplate } from "@/lib/invoice-html"
+import { invoiceSettingsWithStamp } from "@/lib/company-marks"
 import { DEFAULT_CURRENCY } from "@/lib/constants"
 import { addDays, addWeeks, addMonths, addYears } from "date-fns"
 import crypto from "crypto"
@@ -74,7 +75,7 @@ async function sendInvoiceEmail(
       dueDate: formatDate(invoice.dueDate),
     }, customEmailTemplates)
 
-    const invoiceHtml = generateInvoiceHtml(invoice, org?.name || "", invoiceSettings, true)
+    const invoiceHtml = generateInvoiceHtml(invoice, org?.name || "", await invoiceSettingsWithStamp(orgId, invoiceSettings), true)
 
     await transporter.sendMail({
       from: `"${fromName}" <${smtpFrom}>`,

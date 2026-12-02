@@ -5,8 +5,12 @@
  * the kind, the days the letter names worked out from the contract, the text as it will go, and how it goes —
  * an e-mail with the PDF attached, or a record that it went on paper. The words are src/lib/clm/contract-letters.ts,
  * the same the server freezes and prints (src/app/api/v1/contracts/[id]/letters).
+ *
+ * A letter by e-mail carries the signer's signature and the company stamp from «Настройки счетов»; the dialog
+ * says which of them it will carry, and whom to ask when one is missing. One for paper carries neither.
  */
 import { useEffect, useMemo, useState, type FormEvent } from "react"
+import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Download, Loader2 } from "lucide-react"
 import { toast } from "sonner"
@@ -52,6 +56,8 @@ interface Suggestion {
   lang: LetterLang
   recipient: string | null
   nextNumber: number
+  /** What a letter by e-mail carries; `canChange` — the person may upload them in the settings. */
+  marks?: { signature: boolean; stamp: boolean; canChange: boolean }
 }
 
 /** What opens the dialog: a kind chosen already, or a claim about a deadline the other side missed. */
@@ -188,7 +194,8 @@ export function ContractLetterDialog({
       const res = await fetch(`/api/v1/contracts/${encodeURIComponent(contractId)}/letters/preview`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(body()),
+        // the PDF as the letter will go: by e-mail with the signature and the stamp, for paper with their place
+        body: JSON.stringify({ ...body(), via }),
       })
       if (!res.ok) return setError(refusal(await res.json().catch(() => null)))
       const blob = await res.blob()
@@ -320,6 +327,7 @@ export function ContractLetterDialog({
                         <Input id="letter-to" type="email" value={to} placeholder={t("toPlaceholder")} onChange={(e) => { setError(null); setTo(e.target.value) }} />
                       </div>
                       <p className="text-xs text-muted-foreground">{t("emailNote")}</p>
+                      {suggestion.marks && <MarksNote marks={suggestion.marks} t={t} />}
                     </>
                   ) : (
                     <p className="text-xs text-muted-foreground">{t("paperNote")}</p>
@@ -369,5 +377,27 @@ export function ContractLetterDialog({
         </DialogFooter>
       </form>
     </Dialog>
+  )
+}
+
+/** Which of the signature and the stamp the e-mailed PDF will carry — and, for a missing one, where it comes from. */
+function MarksNote({ marks, t }: { marks: NonNullable<Suggestion["marks"]>; t: Translate }) {
+  const both = marks.signature && marks.stamp
+  const key = both ? "marksBoth" : marks.stamp ? "marksStampOnly" : marks.signature ? "marksSignatureOnly" : "marksNone"
+  return (
+    <p
+      className={cn("rounded-md border-l-4 px-3 py-2 text-xs leading-relaxed", both ? "border-l-emerald-600 bg-emerald-50 dark:bg-emerald-950/30" : "border-l-amber-500 bg-amber-50 dark:bg-amber-950/30")}
+      data-testid="letter-marks"
+    >
+      {t(key)}
+      {!both && (
+        <>
+          {" "}
+          {marks.canChange
+            ? <Link href="/settings/invoice-settings" className="font-semibold text-primary underline-offset-2 hover:underline" data-testid="letter-marks-settings">{t("marksUpload")}</Link>
+            : t("marksAskAdmin")}
+        </>
+      )}
+    </p>
   )
 }

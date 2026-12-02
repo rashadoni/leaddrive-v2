@@ -5,6 +5,7 @@
  * счёт». The parties, the contract and the days are invented.
  */
 import { describe, it, expect } from "vitest"
+import { crc32, deflateSync } from "node:zlib"
 import {
   claimFromDeadline,
   letterDates,
@@ -105,6 +106,18 @@ describe("the words", () => {
     ])
   })
 
+  it("our signer signs under the title «Настройки → Счета» gives them; without one, as the director", () => {
+    const titled = { ...parties, our: { ...parties.our, title: "Baş direktor" } }
+    const az = letterText(contract, titled, { kind: "claim", letterDate: d("2026-12-02"), claimText: "x" }, 1, "az")
+    expect(az.signer).toEqual(["Nümunə MMC", "Baş direktor ____________ A. Məmmədov"])
+    expect(az.sign).toEqual({ role: "Baş direktor", name: "A. Məmmədov" })
+    const en = letterText(contract, parties, { kind: "claim", letterDate: d("2026-12-02"), claimText: "x" }, 1, "en")
+    expect(en.sign).toEqual({ role: "Director", name: "A. Məmmədov" })
+    // nobody named yet: the line is left for a hand
+    const nobody = letterText(contract, { ...parties, our: { name: "Nümunə MMC", director: null } }, { kind: "claim", letterDate: d("2026-12-02"), claimText: "x" }, 1, "ru")
+    expect(nobody.sign).toEqual({ role: "Директор", name: "" })
+  })
+
   it("a counterparty without a director gets no director line; the letter's number is the contract's with B and its own", () => {
     const text = letterText(contract, { ...parties, counterparty: { name: "Kaspi Logistika MMC", director: null } }, { kind: "claim", letterDate: d("2026-12-02"), claimText: "x" }, 1, "az")
     expect(text.to).toEqual(["Kimə: «Kaspi Logistika MMC»"])
@@ -122,11 +135,58 @@ describe("the words", () => {
 describe("the PDF", () => {
   it("is a PDF; a long claim takes several pages", () => {
     const text = letterText(contract, parties, { kind: "termination_agreement", letterDate: d("2026-12-02") }, 1, "az")
-    const pdf = generateContractLetterPdf({ text, ourName: parties.our.name, lang: "az" })
+    const pdf = generateContractLetterPdf({ text, ourName: parties.our.name, lang: "az", marks: null })
     expect(Buffer.from(pdf.slice(0, 5)).toString()).toBe("%PDF-")
     const long = letterText(contract, parties, { kind: "claim", letterDate: d("2026-12-02"), claimText: "Xidmət vaxtında göstərilməyib. ".repeat(95) }, 1, "az")
-    const many = generateContractLetterPdf({ text: long, ourName: parties.our.name, lang: "az" })
+    const many = generateContractLetterPdf({ text: long, ourName: parties.our.name, lang: "az", marks: null })
     expect((Buffer.from(many).toString("latin1").match(/\/Type \/Page\b(?!s)/g) ?? []).length).toBeGreaterThan(1)
+  })
+  // a 2×2 picture with a transparent pixel — what the settings page makes of a stamp
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGOQsznxnwEEYAwAK7kEQ+qezooAAAAASUVORK5CYII=", "base64")
+  const red = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGM4ISf3nwEEYAwAK68EB4dn3+oAAAAASUVORK5CYII=", "base64")
+  // each picture with transparency goes in with its soft mask: one mask, one picture on the page
+  const images = (pdf: Uint8Array) => (Buffer.from(pdf).toString("latin1").match(/\/SMask \d+ 0 R/g) ?? []).length
+
+  it("by e-mail it carries the signature and the stamp; on paper neither — their place is left for a hand", () => {
+    const text = letterText(contract, parties, { kind: "non_renewal", letterDate: d("2026-12-02") }, 1, "az")
+    const signature = { bytes: png, type: "png" as const }
+    const stamp = { bytes: red, type: "png" as const }
+    expect(images(generateContractLetterPdf({ text, ourName: parties.our.name, lang: "az", marks: { signature, stamp } }))).toBe(2)
+    expect(images(generateContractLetterPdf({ text, ourName: parties.our.name, lang: "az", marks: { signature: null, stamp } }))).toBe(1)
+    // nothing uploaded: an e-mailed letter goes with the line only
+    expect(images(generateContractLetterPdf({ text, ourName: parties.our.name, lang: "az", marks: { signature: null, stamp: null } }))).toBe(0)
+    expect(images(generateContractLetterPdf({ text, ourName: parties.our.name, lang: "az", marks: null }))).toBe(0)
+  })
+
+  it("a stamp the size the settings page makes does not make the letter heavy — its pixels are compressed", () => {
+    // 900 × 900, the page's largest: a ring on transparent paper
+    const side = 900
+    const rows: Buffer[] = []
+    for (let y = 0; y < side; y++) {
+      const row = Buffer.alloc(1 + side * 4)
+      for (let x = 0; x < side; x++) {
+        const r = Math.hypot(x - side / 2, y - side / 2)
+        if (r > 400 && r < 430) row.set([40, 70, 200, 255], 1 + x * 4)
+      }
+      rows.push(row)
+    }
+    const chunk = (type: string, data: Buffer) => {
+      const body = Buffer.concat([Buffer.from(type), data])
+      const frame = Buffer.alloc(8)
+      frame.writeUInt32BE(data.length, 0)
+      frame.writeUInt32BE(crc32(body), 4)
+      return Buffer.concat([frame.subarray(0, 4), body, frame.subarray(4)])
+    }
+    const ihdr = Buffer.alloc(13)
+    ihdr.writeUInt32BE(side, 0)
+    ihdr.writeUInt32BE(side, 4)
+    ihdr.set([8, 6, 0, 0, 0], 8)
+    const stamp = Buffer.concat([png.subarray(0, 8), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(Buffer.concat(rows))), chunk("IEND", Buffer.alloc(0))])
+    const text = letterText(contract, parties, { kind: "non_renewal", letterDate: d("2026-12-02") }, 1, "az")
+    const paper = generateContractLetterPdf({ text, ourName: parties.our.name, lang: "az", marks: null })
+    const emailed = generateContractLetterPdf({ text, ourName: parties.our.name, lang: "az", marks: { signature: null, stamp: { bytes: stamp, type: "png" } } })
+    // raw, these pixels are 3.2 MB
+    expect(emailed.length - paper.length).toBeLessThan(150_000)
   })
 })
 

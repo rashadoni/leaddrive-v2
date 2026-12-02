@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma"
 import { withRls } from "@/lib/with-rls"
 import { DEFAULT_CURRENCY } from "@/lib/constants"
 import { generateInvoiceHtml, getEmailTemplate } from "@/lib/invoice-html"
+import { invoiceSettingsWithStamp } from "@/lib/company-marks"
 import { assertSafeMailHeaderValue, createSecureSmtpTransport } from "@/lib/secure-smtp"
 import {
   ensureInvoiceViewToken,
@@ -96,7 +97,7 @@ export const POST = withRls(async (req, { orgId }, { params }: { params: Promise
     const subject = assertSafeMailHeaderValue("Subject", d.subject || emailData.subject)
 
     // Generate invoice HTML with stamp for attachment
-    const invoiceHtml = generateInvoiceHtml(invoice, org?.name || "", invoiceSettings, true)
+    const invoiceHtml = generateInvoiceHtml(invoice, org?.name || "", await invoiceSettingsWithStamp(orgId, invoiceSettings), true)
 
     await transporter.sendMail({
       from: `"${fromName}" <${smtpFrom}>`,
