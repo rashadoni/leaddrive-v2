@@ -97,6 +97,8 @@ describe("Komandalar və istifadəçilər", () => {
   it("lists the teams with their head-counts and every active person with team, role and reports", async () => {
     await render()
     expect(container.querySelector("h1")?.textContent).toBe("Komandalar və istifadəçilər")
+    // Making a new person is «yarat»; putting someone in a team is «əlavə et» (owner, 2026-12-02: «раздели создать и добавить»).
+    expect(container.querySelector('[data-testid="teams-add-user"]')?.textContent?.trim()).toBe("Yeni istifadəçi yarat")
     expect([...container.querySelectorAll('[data-testid="teams-team"]')].map((el) => el.textContent)).toEqual(["Traditional Marketing2", "Digital Marketing2"])
     // The switched-off person is not listed, nor anyone the boards are not open to — they are counted under the table.
     expect([...container.querySelectorAll('[data-testid="teams-person"]')].map((el) => el.getAttribute("data-user"))).toEqual(["boss", "nazrin", "elvira", "xayala", "admin2"])
