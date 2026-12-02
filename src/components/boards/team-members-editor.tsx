@@ -16,15 +16,16 @@ const initials = (name: string) => name.split(/\s+/u).filter(Boolean).slice(0, 2
  * A team's «Üzvlər» tab. Everybody sees who is in the team; the admin changes
  * it right here (Nazrin, Zeytun, 2026-12-01: «bu komandada kim lazım deyilsə
  * silim, kimisə adını dəyişim, kimisə əlavə edim»; owner: «Да, делай»):
- * add a person to the team, their role, take them out of the team — the
- * account stays — and fix a person's name. A NEW person is made with «Yeni işçi
+ * add a person to the team (their other teams stay: a person may be in several,
+ * 2026-12-02), their role, take them out of the team — the account stays — and
+ * fix a person's name. A NEW person is made with «Yeni işçi
  * əlavə et» (2026-12-02: the pencil was used for that, and a colleague's account
  * got the newcomer's e-mail as its name); the name field refuses an address. The same endpoints as «Komandalar
  * və istifadəçilər», so a person is in one team at most and the server decides.
  */
 export function TeamMembersEditor({ team, teams, people, canManage, onChanged }: {
   team: TeamDTO
-  /** Every team — to say where a person to be added is now. */
+  /** Every team — for the new-employee window. */
   teams: readonly TeamDTO[]
   /** The organization's people; the admin's «add» list offers those the boards are open to. */
   people: readonly TeamPerson[]
@@ -51,8 +52,6 @@ export function TeamMembersEditor({ team, teams, people, canManage, onChanged }:
     await onChanged()
     return true
   }
-  const teamOf = new Map<string, string>()
-  for (const other of teams) for (const member of other.members) teamOf.set(member.userId, other.name)
   const inTeam = new Set(team.members.map((member) => member.userId))
   const candidates = people.filter((person) => person.isActive !== false && !inTeam.has(person.id) && userOpensModule(person, "boards"))
 
@@ -81,8 +80,7 @@ export function TeamMembersEditor({ team, teams, people, canManage, onChanged }:
           >
             <option value="">{candidates.length ? t("pickPerson") : t("everyoneInTeam")}</option>
             {candidates.map((person) => {
-              const now = teamOf.get(person.id)
-              return <option key={person.id} value={person.id}>{now ? `${person.name} — ${t("nowIn", { team: now })}` : person.name}</option>
+              return <option key={person.id} value={person.id}>{person.name}</option>
             })}
           </select>
           <button

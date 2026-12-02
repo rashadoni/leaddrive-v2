@@ -38,7 +38,8 @@ let users: ReturnType<typeof USERS> = []
 let watcherId: string | null = null
 const TEAMS = () => [
   { id: "t-trad", name: "Traditional Marketing", members: [{ userId: "nazrin", name: "Nazrin Şirinova", avatar: null, role: "leader" }, { userId: "elvira", name: "Elvira Həsənova", avatar: null, role: "member" }] },
-  { id: "t-dig", name: "Digital Marketing", members: [{ userId: "xayala", name: "Xəyalə Xankişiyeva", avatar: null, role: "member" }] },
+  // Nazrin leads Traditional and is also in Digital (Zeytun, 2026-12-02: a person may be in several teams).
+  { id: "t-dig", name: "Digital Marketing", members: [{ userId: "xayala", name: "Xəyalə Xankişiyeva", avatar: null, role: "member" }, { userId: "nazrin", name: "Nazrin Şirinova", avatar: null, role: "member" }] },
 ]
 const USERS = () => [
   { id: "boss", name: "Toğrul", email: "boss@z.az", role: "admin", isActive: true, boardReportsHidden: false },
@@ -96,7 +97,7 @@ describe("Komandalar və istifadəçilər", () => {
   it("lists the teams with their head-counts and every active person with team, role and reports", async () => {
     await render()
     expect(container.querySelector("h1")?.textContent).toBe("Komandalar və istifadəçilər")
-    expect([...container.querySelectorAll('[data-testid="teams-team"]')].map((el) => el.textContent)).toEqual(["Traditional Marketing2", "Digital Marketing1"])
+    expect([...container.querySelectorAll('[data-testid="teams-team"]')].map((el) => el.textContent)).toEqual(["Traditional Marketing2", "Digital Marketing2"])
     // The switched-off person is not listed, nor anyone the boards are not open to — they are counted under the table.
     expect([...container.querySelectorAll('[data-testid="teams-person"]')].map((el) => el.getAttribute("data-user"))).toEqual(["boss", "nazrin", "elvira", "xayala", "admin2"])
     expect(container.querySelector("#teams-people-title")?.nextElementSibling?.textContent).toBe("5")
@@ -104,10 +105,16 @@ describe("Komandalar və istifadəçilər", () => {
       .toBe("Lövhələrə girişi olmayan daha 2 əməkdaş burada göstərilmir: giriş istifadəçi kartında açılır.")
     expect([...container.querySelectorAll("#teams-task-watcher-select option")].map((el) => el.getAttribute("value")))
       .toEqual(["", "boss", "nazrin", "elvira", "xayala", "admin2"])
-    expect((person("nazrin").querySelector('[data-testid="teams-person-team"]') as HTMLSelectElement).value).toBe("t-trad")
-    expect((person("nazrin").querySelector('[data-testid="teams-person-role"]') as HTMLSelectElement).value).toBe("leader")
-    // Nobody's team: no role to pick. The admin always sees the reports: no switch.
+    // Every team a person is in, with the role there: Nazrin leads Traditional and is a member of Digital.
+    expect([...person("nazrin").querySelectorAll('[data-testid="teams-person-membership"]')].map((el) => el.textContent)).toEqual(["Traditional Marketing", "Digital Marketing"])
+    expect([...person("nazrin").querySelectorAll('[data-testid="teams-person-role"]')].map((el) => [el.getAttribute("data-team"), (el as HTMLSelectElement).value]))
+      .toEqual([["t-trad", "leader"], ["t-dig", "member"]])
+    // In every team there is: nothing left to add her to.
+    expect(person("nazrin").querySelector('[data-testid="teams-person-add-team"]')).toBeNull()
+    // Nobody's team: no role to pick, the list offers the teams. The admin always sees the reports: no switch.
     expect(person("boss").querySelector('[data-testid="teams-person-role"]')).toBeNull()
+    expect([...(person("boss").querySelector('[data-testid="teams-person-add-team"]') as HTMLSelectElement).options].map((o) => o.textContent))
+      .toEqual(["Komandasız", "Traditional Marketing", "Digital Marketing"])
     expect(person("boss").querySelector('[data-testid="teams-person-reports"]')).toBeNull()
     expect(person("elvira").querySelector('[data-testid="teams-person-reports"]')?.getAttribute("aria-pressed")).toBe("false")
     expect(person("xayala").querySelector('[data-testid="teams-person-reports"]')?.getAttribute("aria-pressed")).toBe("true")
@@ -130,15 +137,20 @@ describe("Komandalar və istifadəçilər", () => {
   it("a team picked on the left narrows the people; team, role and reports are changed in the row", async () => {
     await render()
     await click(container.querySelector('[data-testid="teams-team"][data-team="t-dig"] button'))
-    expect([...container.querySelectorAll('[data-testid="teams-person"]')].map((el) => el.getAttribute("data-user"))).toEqual(["xayala"])
+    expect([...container.querySelectorAll('[data-testid="teams-person"]')].map((el) => el.getAttribute("data-user"))).toEqual(["nazrin", "xayala"])
 
-    await pick(person("xayala").querySelector('[data-testid="teams-person-team"]') as HTMLSelectElement, "t-trad")
+    // Into another team as well — the person stays in this one.
+    const add = person("xayala").querySelector('[data-testid="teams-person-add-team"]') as HTMLSelectElement
+    expect(add.options[0].textContent).toBe("+ Başqa komandaya")
+    await pick(add, "t-trad")
     expect(calls).toContain('PUT /api/v1/tasks/teams/members {"userId":"xayala","teamId":"t-trad"}')
     await click(container.querySelector('[data-testid="teams-list"] button'))
-    await pick(person("elvira").querySelector('[data-testid="teams-person-role"]') as HTMLSelectElement, "leader")
-    expect(calls).toContain('PUT /api/v1/tasks/teams/members {"userId":"elvira","teamId":"t-trad","role":"leader"}')
-    await pick(person("elvira").querySelector('[data-testid="teams-person-team"]') as HTMLSelectElement, "")
-    expect(calls).toContain('PUT /api/v1/tasks/teams/members {"userId":"elvira","teamId":null}')
+    // The role is the role in that one team.
+    await pick(person("nazrin").querySelector('[data-testid="teams-person-role"][data-team="t-dig"]') as HTMLSelectElement, "leader")
+    expect(calls).toContain('PUT /api/v1/tasks/teams/members {"userId":"nazrin","teamId":"t-dig","role":"leader"}')
+    // × takes the person out of that team only.
+    await click(person("nazrin").querySelector('[data-testid="teams-person-membership"][data-team="t-dig"] [data-testid="teams-person-leave"]'))
+    expect(calls).toContain('PUT /api/v1/tasks/teams/members {"userId":"nazrin","teamId":null,"fromTeamId":"t-dig"}')
 
     await click(person("xayala").querySelector('[data-testid="teams-person-reports"]'))
     expect(calls).toContain('PUT /api/v1/users/xayala {"boardReportsHidden":true}')

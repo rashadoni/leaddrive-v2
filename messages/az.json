@@ -34689,6 +34689,7 @@
     }
   },
   "boardTeams": {
+    "addAnotherTeam": "+ Başqa komandaya",
     "withoutAccess": "{count, plural, other {Lövhələrə girişi olmayan daha # əməkdaş burada göstərilmir: giriş istifadəçi kartında açılır.}}",
     "newEmployee": "Yeni işçi əlavə et",
     "nameIsEmail": "Ada e-poçt yazmaq olmaz. Yeni işçini «Yeni işçi əlavə et» ilə yaradın — qələm yalnız adı düzəltmək üçündür.",
@@ -34696,7 +34697,6 @@
     "addToTeam": "Komandaya əlavə et",
     "pickPerson": "Əməkdaş seçin",
     "everyoneInTeam": "Hamı artıq bu komandadadır",
-    "nowIn": "indi: {team}",
     "removeFromTeam": "Komandadan çıxar",
     "removeFromTeamAsk": "Çıxarılsın? Hesabı qalır.",
     "removeFromTeamYes": "Çıxar",

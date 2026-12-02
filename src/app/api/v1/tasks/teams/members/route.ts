@@ -5,9 +5,10 @@ import { withRlsAuth } from "@/lib/with-rls"
 import { isTeamAdmin, TEAM_ROLES } from "@/lib/tasks/board-teams"
 
 /**
- * PUT /api/v1/tasks/teams/members — a person's team and their role in it, set
- * by the admin: `teamId: null` takes the person out of their team. A person is
- * in one team, so moving them is one write, not a remove and an add.
+ * PUT /api/v1/tasks/teams/members — the admin puts a person in a team or sets
+ * their role there. A person may be in several teams, with a role in each
+ * (Zeytun, 2026-12-02); adding to one keeps the others. `teamId: null` takes
+ * the person out of `fromTeamId`, or out of every team when none is named.
  */
 const schema = z.object({
   userId: z.string().min(1).max(64),
@@ -35,13 +36,11 @@ export const PUT = withRlsAuth("tasks", "write", async (req, auth) => {
 
   const team = await prisma.boardTeam.findFirst({ where: { id: teamId, organizationId: auth.orgId }, select: { id: true } })
   if (!team) return NextResponse.json({ error: "Team not found" }, { status: 404 })
-  // Moved to another team: a member there unless told otherwise; in the same team the role stays.
-  const current = await prisma.boardTeamMember.findFirst({ where: { userId, organizationId: auth.orgId }, select: { teamId: true, role: true } })
-  const nextRole = role ?? (current && current.teamId === teamId ? current.role : "member")
+  // Into this team, keeping every other team the person is in; already here — the role stays unless named.
   const row = await prisma.boardTeamMember.upsert({
-    where: { userId },
-    create: { organizationId: auth.orgId, teamId, userId, role: nextRole },
-    update: { teamId, role: nextRole },
+    where: { teamId_userId: { teamId, userId } },
+    create: { organizationId: auth.orgId, teamId, userId, role: role ?? "member" },
+    update: role ? { role } : {},
     select: { userId: true, teamId: true, role: true },
   })
   logAudit(auth.orgId, "update", "board_team_member", userId, user.name, { newValue: { teamId: row.teamId, role: row.role } })
