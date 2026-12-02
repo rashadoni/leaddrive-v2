@@ -104,6 +104,8 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "cobrowse/[id]": "internal",
   "marketplace/demo/[id]": "internal",
   "forms/[id]": "config",
+  // A contract template being written (src/components/contracts/template-page.tsx) — settings, not a record.
+  "contracts/templates/[id]": "config",
   "knowledge-base/[id]": "config",
   "surveys/[id]": "config",
   "loyalty/accounts/[id]": "nested",
