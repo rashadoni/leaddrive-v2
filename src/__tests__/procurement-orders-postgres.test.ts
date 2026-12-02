@@ -710,7 +710,17 @@ pgDescribe("purchasing for a customer order on a real Postgres", () => {
     const listed = await json(await catalog.GET(request("http://localhost:3000/api/v1/products", "GET")))
     const row = listed.body.data.find((p: { id: string }) => p.id === product.id)
     expect(row.unit).toBe("ədəd")
-    expect(JSON.stringify(listed.body)).not.toMatch(/45\.5|purchasePrice/)
+    // Read as values, not as text: «45.5» in the text also matched a timestamp «…:45.5…Z», and the
+    // deploy gate went red on a healthy release (2026-12-02, run 46933948609, at 18:00:45).
+    const keys: string[] = []
+    const values: unknown[] = []
+    JSON.parse(JSON.stringify(listed.body), (key, value) => {
+      keys.push(key)
+      if (value === null || typeof value !== "object") values.push(value)
+      return value
+    })
+    expect(keys).not.toContain("purchasePrice")
+    expect(values.filter((value) => value === 45.5 || (typeof value === "string" && /^45\.50*$/u.test(value)))).toEqual([])
     await bypass(() => prisma.product.delete({ where: { id: product.id } }))
     expect(await bypass(() => prisma.productCost.count({ where: { productId: product.id } }))).toBe(0)
   })
