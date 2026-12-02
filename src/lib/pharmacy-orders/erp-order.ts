@@ -5,6 +5,7 @@ import { postOutboundResource } from "@/lib/integrations/webhook-url-guard"
 import { parseZeytunBalanceConfig, zeytunBalanceScopeKey } from "@/lib/voice-agent/pharmacy/zeytun-balance-client"
 import { ZEYTUN_CONNECTION_FILE } from "@/lib/voice-agent/pharmacy/zeytun-catalog-refresh"
 import { inboundPilotConfigSchema, isLineGrant } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
+import { readMetroShops } from "@/lib/voice-agent/pharmacy/zeytun-metro-shops"
 import { readPrivate } from "@/lib/voice-agent/pharmacy/zeytun-private-file"
 
 /**
@@ -41,7 +42,11 @@ const connectionSchema = z.strictObject({
   allowPlainHttp: z.boolean().default(false),
 })
 
-export type ErpConnection = { createEndpoint: string; authorization: string; warehouse: string; allowHttp: boolean }
+export type ErpConnection = {
+  createEndpoint: string; authorization: string; warehouse: string; allowHttp: boolean
+  /** GUIDs of Zeytun's «Aptek Metro» shops (zeytun-metro-shops.ts): their orders go with `METRO: true`. */
+  metroShops: ReadonlySet<string>
+}
 
 export class ErpConnectionError extends Error {
   constructor() { super("erp_connection_invalid"); this.name = "ErpConnectionError" }
@@ -95,11 +100,14 @@ export async function erpConnection(orgId: string, grantFile = process.env.ZEYTU
   let balance
   try { balance = parseZeytunBalanceConfig(catalog) } catch { throw new ErpConnectionError() }
   if (!(await sellsFrom(orgId, grantFile, balance))) throw new ErpConnectionError()
+  // A Metro shop's order with the wrong METRO would be another contract's document: an unreadable list stops the send.
+  let metroShops
+  try { metroShops = new Set((await readMetroShops(grantFile)).map(shop => shop.guid)) } catch { throw new ErpConnectionError() }
   const { username, password, allowPlainHttp } = parsed.data
   return {
     createEndpoint: endpointOf(parsed.data.createEndpoint, allowPlainHttp),
     authorization: `Basic ${Buffer.from(`${username}:${password}`, "utf8").toString("base64")}`,
-    warehouse: balance.request.Warehouse, allowHttp: allowPlainHttp,
+    warehouse: balance.request.Warehouse, allowHttp: allowPlainHttp, metroShops,
   }
 }
 
@@ -118,13 +126,15 @@ export function erpOrderAmount(lines: ErpOrderInput["lines"]) {
 
 /**
  * The body as Zeytun's programmer gave it (2026-12-01), key for key. METRO is
- * always false: «ты всегда false отправляй». `Amount` is what 1C tells a
- * repeat by, so it is the sum of exactly these lines.
+ * true for a Metro shop and false for every other pharmacy (Samir,
+ * 2026-12-02: «для аптек метро true а для других false»; the day before,
+ * before the Metro shops came up, «ты всегда false отправляй»). `Amount` is
+ * what 1C tells a repeat by, so it is the sum of exactly these lines.
  */
-export function erpOrderPayload(order: ErpOrderInput, connection: Pick<ErpConnection, "warehouse">) {
+export function erpOrderPayload(order: ErpOrderInput, connection: Pick<ErpConnection, "warehouse" | "metroShops">) {
   return {
     GUID: order.pharmacyGuid,
-    METRO: false,
+    METRO: connection.metroShops.has(order.pharmacyGuid.toLowerCase()),
     Goods: order.lines.map(line => ({ GUID: line.externalId, Количество: line.quantity })),
     Amount: erpOrderAmount(order.lines),
     Warehouse: connection.warehouse,
