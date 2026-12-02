@@ -215,7 +215,7 @@ export default function ContractEditorHelpEn() {
       <HelpCallout kind="security">
         <p>
           All contract body text, versions, and uploaded images are scoped to your organization — you
-          never see another tenant's content. Links allow only the <HelpKey>http</HelpKey>,{" "}
+          never see another organization's content. Links allow only the <HelpKey>http</HelpKey>,{" "}
           <HelpKey>https</HelpKey>, and <HelpKey>mailto</HelpKey> protocols; anything else is stripped
           on save. When the contract is in a final status or a signature is in progress the canvas is
           locked automatically — this prevents accidental edits to a signed body.

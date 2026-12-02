@@ -183,7 +183,7 @@ export default function ContractsanalyticsHelpAz() {
         <p>
           Bütün rəqəmlər təşkilatınızla məhdudlaşır və serverdə hesablanır — başqa təşkilatın
           müqavilələrini görmürsünüz, brauzerdə heç bir aralarası toplama aparılmır. İxrac edilən XLSX
-          də yalnız öz tenant-ınızın məlumatını ehtiva edir.
+          də yalnız öz təşkilatınızın məlumatını ehtiva edir.
         </p>
       </HelpCallout>
     </div>

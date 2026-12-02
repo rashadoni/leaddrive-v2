@@ -184,7 +184,7 @@ export default function contractsmilestonesHelpAz() {
 
       <HelpCallout kind="security">
         <p>
-          Cədvəl yalnız sizin təşkilatınızın müqavilələrindəki mərhələləri göstərir — başqa tenant-ın
+          Cədvəl yalnız sizin təşkilatınızın müqavilələrindəki mərhələləri göstərir — başqa təşkilatın
           məlumatı buraya düşmür. Səhifə yalnız-oxunandır; mərhələ üzərində hər hansı dəyişiklik (yaratma,
           redaktə, silmə) müqavilə detal səhifəsində aparılır və oradakı icazələrinizə tabedir.
         </p>

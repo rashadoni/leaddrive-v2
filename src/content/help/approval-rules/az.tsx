@@ -209,7 +209,7 @@ export default function approvalrulesHelpAz() {
 
       <HelpCallout kind="security">
         <p>
-          Bütün qaydalar təşkilatınızla məhdudlaşır — yalnız öz tenant-ınızın qaydalarını və müqavilə
+          Bütün qaydalar təşkilatınızla məhdudlaşır — yalnız öz təşkilatınızın qaydalarını və müqavilə
           şablonlarını görürsünüz. Qayda yaratmaq, redaktə etmək və söndürmək yalnız{" "}
           <strong>admin</strong>, <strong>menecer</strong> və ya <strong>superadmin</strong> rolu olan
           istifadəçilərə açıqdır; digər rollar üçün <HelpKey>Qayda Əlavə Et</HelpKey>, redaktə və

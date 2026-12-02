@@ -181,7 +181,7 @@ export default function ContractsanalyticsHelpEn() {
         <p>
           Every figure is scoped to your organization and computed on the server — you never see another
           org's contracts, and no cross-row aggregation happens in the browser. The exported XLSX
-          likewise contains only your own tenant's data.
+          likewise contains only your own organization's data.
         </p>
       </HelpCallout>
     </div>

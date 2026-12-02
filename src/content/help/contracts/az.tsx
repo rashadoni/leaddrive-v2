@@ -346,7 +346,7 @@ export default function ContractsHelpAz() {
       <HelpCallout kind="security">
         <p>
           Bütün müqavilələr, teqlər və yüklənmiş fayllar təşkilatınızla məhdudlaşır — başqa təşkilatın
-          müqavilələrini görmürsünüz və axtarış, ixrac, fakturalar da yalnız sizin tenant-ınızın
+          müqavilələrini görmürsünüz və axtarış, ixrac, fakturalar da yalnız sizin təşkilatınızın
           məlumatları üzərində işləyir.
         </p>
       </HelpCallout>

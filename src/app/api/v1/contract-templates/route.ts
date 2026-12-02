@@ -12,6 +12,7 @@ import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { orgHasModule, moduleDisabledResponse } from "@/lib/api-auth"
 import { withRls } from "@/lib/with-rls"
+import { templateProblems } from "@/lib/contract-lifecycle/template-check"
 
 // ─── Zod schemas ────────────────────────────────────────────────────────────
 
@@ -109,14 +110,23 @@ export const POST = withRls(async (req, { orgId, session }) => {
 
   const { name, slug, description, clauses, variables, defaultContractType, defaultDurationMonths } = parsed.data
 
+  // A template no contract could be made from is refused here, in words the page shows.
+  const problems = templateProblems(clauses, variables)
+  if (problems.length > 0) {
+    return NextResponse.json({ error: "The template has problems", code: "TEMPLATE_CHECK", problems }, { status: 400 })
+  }
+
   // Auto-generate slug from name if not provided
   const resolvedSlug =
     slug ??
-    name
+    (name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "")
-      .slice(0, 100)
+      .slice(0, 100) ||
+      // A name with no Latin letters («Договор поставки») leaves nothing: the second such template
+      // would collide on the empty slug.
+      `template-${Date.now().toString(36)}`)
 
   try {
     const template = await prisma.contractTemplate.create({

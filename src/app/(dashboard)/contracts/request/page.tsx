@@ -13,6 +13,7 @@ import { ArrowLeft, FileInput, Loader2, CheckCircle, Inbox } from "lucide-react"
 import Link from "next/link"
 import { PageDescription } from "@/components/page-description"
 import { HelpButton } from "@/components/help/help-button"
+import { contractTypeLabel } from "@/lib/clm/contract-type-label"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -70,6 +71,7 @@ const STATUS_VARIANTS: Record<string, "default" | "secondary" | "outline" | "des
 
 function SubmissionsQueue() {
   const t = useTranslations("contractRequest")
+  const tc = useTranslations("contracts")
   const [submissions, setSubmissions] = useState<Submission[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -130,7 +132,7 @@ function SubmissionsQueue() {
               <p className="font-medium text-sm truncate">
                 {s.form.name}
                 {s.form.contractType && (
-                  <span className="text-muted-foreground ml-1">({s.form.contractType})</span>
+                  <span className="text-muted-foreground ml-1">({contractTypeLabel(tc, s.form.contractType)})</span>
                 )}
               </p>
               <p className="text-xs text-muted-foreground mt-0.5">
@@ -140,7 +142,7 @@ function SubmissionsQueue() {
             </div>
             <div className="flex items-center gap-3 shrink-0">
               <Badge variant={STATUS_VARIANTS[s.status] ?? "secondary"}>
-                {s.status}
+                {STATUS_VARIANTS[s.status] ? t(`status_${s.status}`) : s.status}
               </Badge>
               {s.contract && (
                 <Button variant="outline" size="sm" asChild>

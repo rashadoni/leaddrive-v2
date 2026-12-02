@@ -15,6 +15,8 @@ import { PageDescription } from "@/components/page-description"
 import { HelpButton } from "@/components/help/help-button"
 import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
+import { CONTRACT_TYPES, contractTypeLabel } from "@/lib/clm/contract-type-label"
+import { useContractsSimpleView } from "@/lib/clm/use-contracts-simple-view"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -70,6 +72,18 @@ const BLANK_ACTION: ActionForm = {
   sortOrder: 0,
 }
 
+const OPERATORS: ConditionOperator[] = ["gte", "gt", "lte", "lt", "eq", "neq", "in"]
+const FIELD_KEYS: Record<string, string> = { value: "fieldValue", type: "fieldType", currency: "fieldCurrency" }
+// The CRM's roles. The role was typed by hand («manager, director…»): a stage given to a role the CRM
+// does not have only an administrator could approve. A rule that still has one shows it as written.
+const STAGE_ROLES = ["admin", "manager", "sales", "support"]
+const STAGE_ROLE_KEYS: Record<string, string> = {
+  admin: "approvalRoleAdmin",
+  manager: "approvalRoleManager",
+  sales: "approvalRoleSales",
+  support: "approvalRoleSupport",
+}
+
 const SELECT_CLASS =
   "flex h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
 
@@ -78,6 +92,16 @@ const SELECT_CLASS =
 export default function ApprovalRulesPage() {
   const { data: session } = useSession()
   const t = useTranslations("approvalRules")
+  const tc = useTranslations("contracts")
+  const { simple: contractsSimpleView } = useContractsSimpleView()
+  const roleLabel = (role: string) => (STAGE_ROLE_KEYS[role] ? tc(STAGE_ROLE_KEYS[role]) : role)
+  const conditionText = (cond: Record<string, unknown>) => {
+    const field = String(cond.field)
+    const operator = String(cond.operator)
+    const values = Array.isArray(cond.value) ? (cond.value as unknown[]).map(String) : [String(cond.value)]
+    const shown = field === "type" ? values.map((v) => contractTypeLabel(tc, v)) : values
+    return `${FIELD_KEYS[field] ? t(FIELD_KEYS[field]) : field} ${OPERATORS.includes(operator as ConditionOperator) ? t(`op_${operator}`) : operator} ${shown.join(", ")}`
+  }
   useAutoTour("approvalRules")
   const orgId = session?.user?.organizationId
   const userRole = (session?.user as { role?: string })?.role
@@ -292,6 +316,12 @@ export default function ApprovalRulesPage() {
         <PageDescription text={t("pageDescription")} />
       </div>
 
+      {contractsSimpleView && (
+        <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+          {t("simpleViewNote")}
+        </div>
+      )}
+
       {canWrite && (
         <div className="flex justify-end">
           <Button data-tour-id="approval-rules-new" onClick={openCreate}>
@@ -388,9 +418,8 @@ export default function ApprovalRulesPage() {
                           {rule.conditions.map((c, i) => {
                             const cond = c as Record<string, unknown>
                             return (
-                              <li key={i} className="text-sm font-mono bg-muted/40 rounded px-2 py-0.5">
-                                {String(cond.field)} {String(cond.operator)}{" "}
-                                {Array.isArray(cond.value) ? (cond.value as string[]).join(", ") : String(cond.value)}
+                              <li key={i} className="text-sm bg-muted/40 rounded px-2 py-0.5">
+                                {conditionText(cond)}
                               </li>
                             )
                           })}
@@ -418,7 +447,7 @@ export default function ApprovalRulesPage() {
                               </span>
                             )}
                             {a.assigneeRole && (
-                              <span className="text-muted-foreground text-xs">({a.assigneeRole})</span>
+                              <span className="text-muted-foreground text-xs">({roleLabel(a.assigneeRole)})</span>
                             )}
                           </li>
                         ))}
@@ -472,8 +501,8 @@ export default function ApprovalRulesPage() {
                 value={formMatchLogic}
                 onChange={(e) => setFormMatchLogic(e.target.value as "all" | "any")}
               >
-                <option value="all">{t("matchAll")} (AND)</option>
-                <option value="any">{t("matchAny")} (OR)</option>
+                <option value="all">{t("matchAll")}</option>
+                <option value="any">{t("matchAny")}</option>
               </select>
             </div>
 
@@ -519,25 +548,34 @@ export default function ApprovalRulesPage() {
                   </select>
 
                   <select
-                    className={`${SELECT_CLASS} w-24`}
+                    className={`${SELECT_CLASS} w-32`}
                     value={cond.operator}
                     onChange={(e) => updateCondition(i, { operator: e.target.value as ConditionOperator })}
                   >
-                    <option value="gte">gte (&gt;=)</option>
-                    <option value="lte">lte (&lt;=)</option>
-                    <option value="gt">gt (&gt;)</option>
-                    <option value="lt">lt (&lt;)</option>
-                    <option value="eq">eq (=)</option>
-                    <option value="neq">neq (≠)</option>
-                    <option value="in">in</option>
+                    {OPERATORS.map((op) => (
+                      <option key={op} value={op}>{t(`op_${op}`)}</option>
+                    ))}
                   </select>
 
-                  <Input
-                    className="flex-1 min-w-[100px]"
-                    value={cond.value}
-                    onChange={(e) => updateCondition(i, { value: e.target.value })}
-                    placeholder={cond.operator === "in" ? "val1, val2, ..." : t("conditionValuePlaceholder")}
-                  />
+                  {cond.field === "type" && cond.operator !== "in" ? (
+                    <select
+                      className={`${SELECT_CLASS} flex-1 min-w-[100px]`}
+                      value={cond.value}
+                      onChange={(e) => updateCondition(i, { value: e.target.value })}
+                    >
+                      <option value="">—</option>
+                      {(CONTRACT_TYPES.includes(cond.value) || !cond.value ? CONTRACT_TYPES : [...CONTRACT_TYPES, cond.value]).map((type) => (
+                        <option key={type} value={type}>{contractTypeLabel(tc, type)}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <Input
+                      className="flex-1 min-w-[100px]"
+                      value={cond.value}
+                      onChange={(e) => updateCondition(i, { value: e.target.value })}
+                      placeholder={cond.operator === "in" ? "AZN, USD" : t("conditionValuePlaceholder")}
+                    />
+                  )}
 
                   <Button type="button" variant="ghost" size="sm" onClick={() => removeCondition(i)}>
                     <X className="h-3 w-3" />
@@ -609,11 +647,16 @@ export default function ApprovalRulesPage() {
                     <div className="grid grid-cols-2 gap-2">
                       <div className="space-y-1">
                         <Label className="text-xs">{t("assigneeRole")}</Label>
-                        <Input
+                        <select
+                          className={`${SELECT_CLASS} w-full`}
                           value={action.assigneeRole}
                           onChange={(e) => updateAction(i, { assigneeRole: e.target.value })}
-                          placeholder="manager, director..."
-                        />
+                        >
+                          <option value="">{t("rolePlaceholder")}</option>
+                          {(STAGE_ROLES.includes(action.assigneeRole) || !action.assigneeRole ? STAGE_ROLES : [...STAGE_ROLES, action.assigneeRole]).map((role) => (
+                            <option key={role} value={role}>{roleLabel(role)}</option>
+                          ))}
+                        </select>
                       </div>
                     </div>
                   )}

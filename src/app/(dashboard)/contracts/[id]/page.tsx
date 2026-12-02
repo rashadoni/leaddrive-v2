@@ -5,6 +5,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
 import Link from "next/link"
+import { contractTypeLabel } from "@/lib/clm/contract-type-label"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -123,19 +124,6 @@ const APPROVAL_ROLE_KEYS: Record<string, string> = {
   support: "approvalRoleSupport",
   viewer: "approvalRoleViewer",
   superadmin: "approvalRoleSuperadmin",
-}
-const CONTRACT_TYPE_KEYS: Record<string, string> = {
-  service_agreement: "typeService",
-  sale: "typeSale",
-  supply: "typeSupply",
-  lease: "typeLease",
-  works: "typeWorks",
-  loan: "typeLoan",
-  nda: "typeNda",
-  maintenance: "typeMaintenance",
-  license: "typeLicense",
-  sla: "typeSla",
-  other: "typeOther",
 }
 
 // ─── Approval types (parallel levels — Slice 3e-2) ────────────────────────────
@@ -946,7 +934,7 @@ export default function ContractDetailPage() {
         }),
       })
       const json = await res.json()
-      if (!json.success) { setMilestoneError(json.error || t("milestonesSaveError")); return }
+      if (!json.success) { setMilestoneError(/ownerUserId/.test(String(json.error ?? "")) ? t("milestonesOwnerNotFound") : t("milestonesSaveError")); return }
       setMilestoneDialogOpen(false)
       await fetchMilestones()
       toast.success(t("milestonesSaveSuccess"))
@@ -1910,7 +1898,7 @@ export default function ContractDetailPage() {
             />
             <ColorStatCard
               label={tc("type")}
-              value={contract.type ? (CONTRACT_TYPE_KEYS[contract.type] ? t(CONTRACT_TYPE_KEYS[contract.type]) : contract.type) : "—"}
+              value={contractTypeLabel(t, contract.type)}
               icon={<Hash className="h-4 w-4" />}
               hint={t("hintColType")}
             />
@@ -1942,7 +1930,7 @@ export default function ContractDetailPage() {
         />
       </ContractSimpleSection>
 
-      {!simple && <AdvisorRecordWidget entityType="contract" entityId={contract.id} orgId={orgId ? String(orgId) : undefined} title="Advisor risk" />}
+      {!simple && <AdvisorRecordWidget entityType="contract" entityId={contract.id} orgId={orgId ? String(orgId) : undefined} title={t("advisorRiskTitle")} />}
 
       <ContractSimpleSection simple={simple} id="simple-details" order={7} title={ts("secDetails")} hint={ts("hintSecDetails")} summary={[contract.company?.name, contract.deal?.name].filter(Boolean).join(" · ") || ts("sumDetails")}>
       <Card>
@@ -1965,7 +1953,7 @@ export default function ContractDetailPage() {
             </div>
             <div className="min-w-0">
               <span className="text-muted-foreground">{tc("type")}:</span>
-              <span className="ml-2 font-medium">{contract.type ? (CONTRACT_TYPE_KEYS[contract.type] ? t(CONTRACT_TYPE_KEYS[contract.type]) : contract.type) : "—"}</span>
+              <span className="ml-2 font-medium">{contractTypeLabel(t, contract.type)}</span>
             </div>
             <div>
               <span className="text-muted-foreground">{tc("status")}:</span>
@@ -2974,7 +2962,7 @@ export default function ContractDetailPage() {
                   className="h-7 w-7 p-0 text-muted-foreground"
                   onClick={fetchPos}
                   disabled={posLoading}
-                  title="Refresh"
+                  title={tc("refresh")}
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${posLoading ? "animate-spin" : ""}`} />
                 </Button>
@@ -3608,7 +3596,7 @@ export default function ContractDetailPage() {
               {t("milestonesTitle")}
               {milestones.length > 0 && (
                 <span className="text-xs font-normal text-muted-foreground">
-                  ({milestones.filter(m => m.status !== "completed" && m.status !== "cancelled").length} open)
+                  ({t("milestonesOpenCount", { count: milestones.filter(m => m.status !== "completed" && m.status !== "cancelled").length })})
                 </span>
               )}
             </CardTitle>
@@ -3619,7 +3607,7 @@ export default function ContractDetailPage() {
                 className="h-7 w-7 p-0 text-muted-foreground"
                 onClick={fetchMilestones}
                 disabled={milestonesLoading}
-                title="Refresh"
+                title={tc("refresh")}
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${milestonesLoading ? "animate-spin" : ""}`} />
               </Button>

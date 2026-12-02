@@ -12,6 +12,8 @@ import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { orgHasModule, moduleDisabledResponse } from "@/lib/api-auth"
 import { withRls } from "@/lib/with-rls"
+import { templateProblems } from "@/lib/contract-lifecycle/template-check"
+import type { TemplateClause, TemplateVariable } from "@/lib/contract-lifecycle/types"
 
 // ─── Zod schemas (mirrors route.ts list schema) ──────────────────────────────
 
@@ -86,9 +88,20 @@ export const PUT = withRls(async (req, { orgId, session }, { params }: { params:
     // Verify ownership
     const existing = await prisma.contractTemplate.findFirst({
       where: { id, organizationId: orgId },
-      select: { id: true, version: true },
+      select: { id: true, version: true, clauses: true, variables: true },
     })
     if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 })
+
+    // A template no contract could be made from is refused here, in words the page shows.
+    if (parsed.data.clauses || parsed.data.variables) {
+      const problems = templateProblems(
+        (parsed.data.clauses ?? existing.clauses ?? []) as TemplateClause[],
+        (parsed.data.variables ?? existing.variables ?? []) as TemplateVariable[],
+      )
+      if (problems.length > 0) {
+        return NextResponse.json({ error: "The template has problems", code: "TEMPLATE_CHECK", problems }, { status: 400 })
+      }
+    }
 
     // Guarded conditional update: only succeeds if version hasn't changed since we read it.
     // This prevents two concurrent PUT requests from both reading version=N and both writing N+1

@@ -346,7 +346,7 @@ export default function ContractsHelpEn() {
       <HelpCallout kind="security">
         <p>
           All contracts, tags, and uploaded files are scoped to your organization — you never see
-          another org's contracts, and search, export, and invoices all operate only on your tenant's
+          another org's contracts, and search, export, and invoices all operate only on your organization's
           data.
         </p>
       </HelpCallout>

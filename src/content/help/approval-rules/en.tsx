@@ -205,7 +205,7 @@ export default function approvalrulesHelpEn() {
 
       <HelpCallout kind="security">
         <p>
-          All rules are scoped to your organization — you only see your own tenant's rules and contract
+          All rules are scoped to your organization — you only see your own organization's rules and contract
           templates. Creating, editing, and deactivating rules is available only to users with the{" "}
           <strong>admin</strong>, <strong>manager</strong>, or <strong>superadmin</strong> role; for
           other roles the <HelpKey>Add Rule</HelpKey>, edit, and deactivate buttons are not shown at

@@ -27,7 +27,7 @@ export default function contracttemplatesHelpEn() {
         The page is titled <HelpKey>Templates &amp; Clauses</HelpKey>, with the line "Manage reusable
         contract templates and the governed clause library" underneath. It has two tabs:{" "}
         <HelpKey>Templates</HelpKey> and <HelpKey>Clause Library</HelpKey>. Everything is scoped to
-        your organization — you never see another tenant's templates or clauses.
+        your organization — you never see another organization's templates or clauses.
       </HelpScenario>
 
       <HelpSection title="What's on the page">
@@ -92,12 +92,12 @@ export default function contracttemplatesHelpEn() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Type a <strong>Template name</strong> and pick a <strong>Contract type</strong> (Service
-            Agreement, NDA, Maintenance, License, SLA or Other). Optionally add a short{" "}
+            Type a <strong>Template name</strong> and pick a <strong>Contract type</strong>{" "}
+            (Service Agreement, Sale, Supply, Lease, Works contract, Loan, Non-disclosure agreement (NDA), Maintenance, License, Service level agreement (SLA) or Other). Optionally add a short{" "}
             <strong>Description</strong> and a <strong>Default duration</strong>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The Contract type dropdown lists six options. The duration field accepts numbers only
+            The Contract type dropdown lists eleven options. The duration field accepts numbers only
             (minimum 1). If you try to save with an empty name, a "Template name is required" toast
             appears.
           </HelpCallout>
@@ -301,7 +301,7 @@ export default function contracttemplatesHelpEn() {
 
       <HelpCallout kind="security">
         <p>
-          All templates and clauses are scoped to your organization — other tenants can't see or use
+          All templates and clauses are scoped to your organization — other organizations can't see or use
           them. Changing a clause's status (approve / retire) requires admin permission, which keeps
           control over who governs approved legal language. The <strong>Owner</strong> and "Fallback
           of clause" choices come only from your own organization's users and clauses.

@@ -185,7 +185,7 @@ export default function contractsmilestonesHelpEn() {
 
       <HelpCallout kind="security">
         <p>
-          The table shows only milestones from your own organization's contracts — another tenant's
+          The table shows only milestones from your own organization's contracts — another organization's
           data never appears here. The page is read-only; any change to a milestone (create, edit,
           delete) is performed on the contract detail page and is subject to your permissions there.
         </p>

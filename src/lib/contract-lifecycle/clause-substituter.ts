@@ -128,7 +128,23 @@ function evaluateConditional(
   // `equals` is string | number | boolean only (Date conditionals are
   // not supported — slice-2 may extend if a real use-case appears).
   const lhs = v instanceof Date ? v.getTime() : v
-  return lhs === clause.conditional.equals
+  return sameConditionValue(lhs, clause.conditional.equals)
+}
+
+/**
+ * The template page stores a condition's value as typed text: «true» for a yes/no variable, «12»
+ * for a number. Compared with `===` such a clause never rendered — the boolean `true` is not the
+ * string "true". Text is compared with the value as text; the rest stays strict.
+ */
+function sameConditionValue(lhs: string | number | boolean, equals: string | number | boolean): boolean {
+  if (typeof lhs === typeof equals) return lhs === equals
+  if (typeof equals === "string") {
+    const text = equals.trim()
+    if (typeof lhs === "boolean") return text.toLowerCase() === String(lhs)
+    if (typeof lhs === "number") return text !== "" && Number(text) === lhs
+  }
+  if (typeof lhs === "string") return lhs.trim() === String(equals)
+  return false
 }
 
 /* ─── Main entry ──────────────────────────────────────────────────────── */

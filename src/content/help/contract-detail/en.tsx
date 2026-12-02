@@ -510,7 +510,7 @@ export default function ContractDetailHelpEn() {
 
       <HelpCallout kind="security">
         <p>
-          All contract data is scoped to your organization — you cannot see or change another tenant's
+          All contract data is scoped to your organization — you cannot see or change another organization's
           contract. For approval, only matching-role or assigned users see the approve/reject buttons,
           and the server re-checks every decision. Revenue Recognition, Create Invoice, and Reindex are
           open only to admin / superadmin / manager roles.
