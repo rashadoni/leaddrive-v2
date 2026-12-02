@@ -37,9 +37,6 @@ const CARD_SELECT = {
 
 type Recipient = { id: string; language: string | null }
 
-/** Admins who hear an agent's day when nobody above him has the app. */
-const FALLBACK_ADMIN_LIMIT = 3
-
 /**
  * The cards whose phone has the app: it registered for notices and Firebase
  * has not told us the address is gone. A phone number alone is not this —
@@ -63,9 +60,9 @@ async function cardsWithApp(
 /**
  * Who hears about this agent: his manager, always. If that manager has no app
  * on a phone, the managers above him hear too, up to the first one who has
- * it. If nobody up the line has the app, the organization's admins who have
- * it hear instead (owner 2026-12-02: «чтоб менеджеру приходило»). Nobody else
- * gets every agent's day.
+ * it (owner 2026-12-02: «чтоб менеджеру приходило»). Only his own line: an
+ * admin outside it is not told (owner, the same day: Saida saw agents who are
+ * not hers), and nobody else gets every agent's day.
  */
 export async function agentActivityAudience(
   tx: Pick<ActivityTx, "mtmAgent" | "mtmDeviceToken">,
@@ -81,7 +78,6 @@ export async function agentActivityAudience(
   const recipients: Recipient[] = []
   const seen = new Set([agent.id])
   let nextId = agent.managerId
-  let reached = false
   for (let depth = 0; nextId && depth < CHAIN_LIMIT && !seen.has(nextId); depth += 1) {
     seen.add(nextId)
     const card = await tx.mtmAgent.findFirst({
@@ -92,23 +88,9 @@ export async function agentActivityAudience(
     nextId = card.managerId
     if (card.status !== "ACTIVE" || card.fieldDeletedAt || !MANAGING_ROLES.has(card.role)) continue
     recipients.push({ id: card.id, language: agentLanguage(card) })
-    if ((await cardsWithApp(tx, organizationId, [card.id])).has(card.id)) {
-      reached = true
-      break
-    }
+    if ((await cardsWithApp(tx, organizationId, [card.id])).has(card.id)) break
   }
 
-  if (!reached) {
-    const admins = await tx.mtmAgent.findMany({
-      where: { organizationId, role: "ADMIN", status: "ACTIVE", fieldDeletedAt: null, id: { notIn: [...seen] } },
-      select: CARD_SELECT,
-      orderBy: { createdAt: "asc" },
-    })
-    const withApp = await cardsWithApp(tx, organizationId, admins.map((card) => card.id))
-    for (const card of admins.filter((row) => withApp.has(row.id)).slice(0, FALLBACK_ADMIN_LIMIT)) {
-      recipients.push({ id: card.id, language: agentLanguage(card) })
-    }
-  }
   return recipients.length > 0 ? { agentName: agent.name, recipients } : null
 }
 

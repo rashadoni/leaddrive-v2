@@ -447,28 +447,23 @@ pgDescribe("what a manager reads about his agent, on a real Postgres", () => {
     const NUMBER_ONLY = "cagentactivitynum00001"
     const AGENT = "cagentactivityagnt0001"
     const ADMIN = "cagentactivityadmn0001"
-    const ADMIN_NO_APP = "cagentactivityadmx0001"
     await bypass(async () => {
       await prisma.mtmAgent.create({ data: { id: TOP, organizationId: ORG, name: "Fəxriyyə", role: "MANAGER" } })
       await prisma.mtmAgent.create({ data: { id: NUMBER_ONLY, organizationId: ORG, name: "Nicat", role: "MANAGER", phone: "+994500000009", managerId: TOP } })
       await prisma.mtmAgent.create({ data: { id: AGENT, organizationId: ORG, name: "Ceyhun", managerId: NUMBER_ONLY } })
-      await prisma.mtmAgent.create({ data: { id: ADMIN_NO_APP, organizationId: ORG, name: "Togrul", role: "ADMIN", phone: "+994500000010" } })
       await prisma.mtmAgent.create({ data: { id: ADMIN, organizationId: ORG, name: "Saida", role: "ADMIN" } })
       await prisma.mtmDeviceToken.create({ data: { organizationId: ORG, agentId: ADMIN, token: "fcm-admin" } })
     })
     const audience = () => bypass(async () =>
       (await agentActivityAudience(prisma, ORG, AGENT))?.recipients.map((row) => row.id))
 
-    // Nobody up the line has the app: the admin who has it hears, the one without does not.
-    expect(await audience()).toEqual([NUMBER_ONLY, TOP, ADMIN])
+    // Nobody up the line has the app: the whole line hears, and an admin
+    // outside it does not, even with the app (owner: Saida saw agents not hers).
+    expect(await audience()).toEqual([NUMBER_ONLY, TOP])
 
     // The manager above installs the app: the line ends with him.
     await bypass(() => prisma.mtmDeviceToken.create({ data: { organizationId: ORG, agentId: TOP, token: "fcm-top" } }))
     expect(await audience()).toEqual([NUMBER_ONLY, TOP])
-
-    // Firebase says that address is gone: it no longer counts as the app.
-    await bypass(() => prisma.mtmDeviceToken.updateMany({ where: { organizationId: ORG, agentId: TOP }, data: { disabledAt: new Date() } }))
-    expect(await audience()).toEqual([NUMBER_ONLY, TOP, ADMIN])
 
     // His own manager has the app: only he hears.
     await bypass(() => prisma.mtmDeviceToken.create({ data: { organizationId: ORG, agentId: NUMBER_ONLY, token: "fcm-num" } }))
