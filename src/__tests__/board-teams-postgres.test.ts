@@ -161,16 +161,22 @@ pgDescribe("board teams on a real Postgres", () => {
     expect((await readTeams()).body.data.teams.map((t: { name: string }) => t.name)).toEqual(["Traditional Marketing", "Digital Marketing"])
   })
 
-  it("a person is in one team: moved, they are a member there; in the same team the role stays", async () => {
+  it("a person may be in several teams, with a role in each; added again, the role stays", async () => {
     expect((await place({ userId: "elvira", teamId: traditional, role: "leader" })).status).toBe(200)
     expect((await place({ userId: "turkan", teamId: traditional })).status).toBe(200)
     expect((await place({ userId: "xayala", teamId: digital })).status).toBe(200)
     // The same team, no role named: still the leader.
     expect((await place({ userId: "elvira", teamId: traditional })).body.data.role).toBe("leader")
-    // Moved and back: one row all along, a member each time.
+    // Into Digital as well (Zeytun, 2026-12-02): a member there, still the leader of Traditional.
     expect((await place({ userId: "elvira", teamId: digital })).body.data).toMatchObject({ teamId: digital, role: "member" })
-    expect(await bypass(() => prisma.boardTeamMember.count({ where: { userId: "elvira" } }))).toBe(1)
-    expect((await place({ userId: "elvira", teamId: traditional, role: "leader" })).status).toBe(200)
+    const rows = await bypass(() => prisma.boardTeamMember.findMany({ where: { userId: "elvira" }, select: { teamId: true, role: true }, orderBy: { role: "asc" } }))
+    expect(rows).toEqual([{ teamId: traditional, role: "leader" }, { teamId: digital, role: "member" }])
+    // Out of Digital only.
+    expect((await place({ userId: "elvira", teamId: null, fromTeamId: digital })).status).toBe(200)
+    expect(await bypass(() => prisma.boardTeamMember.findMany({ where: { userId: "elvira" }, select: { teamId: true } }))).toEqual([{ teamId: traditional }])
+    // Twice into one team is still one row.
+    await place({ userId: "turkan", teamId: traditional })
+    expect(await bypass(() => prisma.boardTeamMember.count({ where: { userId: "turkan", teamId: traditional } }))).toBe(1)
 
     as("elvira", "sales")
     expect((await place({ userId: "turkan", teamId: digital })).status).toBe(403)
@@ -229,7 +235,7 @@ pgDescribe("board teams on a real Postgres", () => {
 })
 
 describe("board teams migration", () => {
-  it("ships both tables under FORCE ROW LEVEL SECURITY with the tenant policy, one team per person", () => {
+  it("ships both tables under FORCE ROW LEVEL SECURITY with the tenant policy; a person in a team once", () => {
     const sql = readFileSync(path.join(ROOT, "prisma/migrations/20261216100000_board_teams/migration.sql"), "utf8")
     for (const table of ["board_teams", "board_team_members"]) {
       expect(sql).toContain(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY`)
@@ -237,5 +243,10 @@ describe("board teams migration", () => {
       expect(sql).toMatch(new RegExp(`CREATE POLICY tenant_isolation ON "${table}"\\s+USING \\("organizationId" = current_setting\\('app\\.org_id', true\\)`))
     }
     expect(sql).toContain('CREATE UNIQUE INDEX "board_team_members_userId_key" ON "board_team_members"("userId")')
+    // 2026-12-02: one team per person lifted — once per team instead, the rows untouched.
+    const several = readFileSync(path.join(ROOT, "prisma/migrations/20270114090000_board_team_members_several_teams/migration.sql"), "utf8")
+    expect(several).toContain('DROP INDEX IF EXISTS "board_team_members_userId_key"')
+    expect(several).toContain('CREATE UNIQUE INDEX "board_team_members_teamId_userId_key" ON "board_team_members"("teamId", "userId")')
+    expect(several).not.toMatch(/DELETE|UPDATE|INSERT/u)
   })
 })

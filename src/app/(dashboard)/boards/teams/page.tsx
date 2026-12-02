@@ -23,7 +23,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { Check, ChevronDown, Info, Loader2, Lock, Pencil, Plus, Trash2, UserPlus } from "lucide-react"
+import { Check, ChevronDown, Info, Loader2, Lock, Pencil, Plus, Trash2, UserPlus, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { NewTeamUserDialog } from "@/components/boards/new-team-user-dialog"
 import type { TeamDTO, TeamRole } from "@/lib/tasks/board-teams"
@@ -72,16 +72,19 @@ export default function TeamsAndUsersPage() {
   }, [])
   useEffect(() => { void load() }, [load])
 
-  // Who is where: read off the teams, so one answer decides every column.
+  // Who is where: read off the teams, so one answer decides every column. A person may be in several
+  // teams, with a role in each (Zeytun, 2026-12-02: Sabina in Digital and Traditional).
   const membership = useMemo(() => {
-    const map = new Map<string, { teamId: string; role: TeamRole }>()
-    for (const team of teams ?? []) for (const member of team.members) map.set(member.userId, { teamId: team.id, role: member.role })
+    const map = new Map<string, { teamId: string; name: string; role: TeamRole }[]>()
+    for (const team of teams ?? []) for (const member of team.members) {
+      map.set(member.userId, [...(map.get(member.userId) ?? []), { teamId: team.id, name: team.name, role: member.role }])
+    }
     return map
   }, [teams])
   // The people the boards are open to, and anyone already placed here (a team, the watcher) whatever their card says.
   const roster = boardTeamsRoster(people, new Set([...membership.keys(), ...(watcher ? [watcher] : [])]))
   const active = roster.people
-  const shown = selected ? active.filter((p) => membership.get(p.id)?.teamId === selected) : active
+  const shown = selected ? active.filter((p) => membership.get(p.id)?.some((m) => m.teamId === selected)) : active
 
   const send = async (url: string, method: string, body?: unknown): Promise<boolean> => {
     setError(null)
@@ -111,12 +114,14 @@ export default function TeamsAndUsersPage() {
     if (await send(`/api/v1/tasks/teams/${id}`, "DELETE")) { if (selected === id) setSelected(""); await load() }
     setRemoving(null)
   }
-  const setTeam = async (userId: string, teamId: string) => {
-    if (await send("/api/v1/tasks/teams/members", "PUT", { userId, teamId: teamId || null })) await load()
+  const joinTeam = async (userId: string, teamId: string) => {
+    if (teamId && await send("/api/v1/tasks/teams/members", "PUT", { userId, teamId })) await load()
   }
-  const setRole = async (userId: string, role: TeamRole) => {
-    const teamId = membership.get(userId)?.teamId
-    if (teamId && await send("/api/v1/tasks/teams/members", "PUT", { userId, teamId, role })) await load()
+  const leaveTeam = async (userId: string, teamId: string) => {
+    if (await send("/api/v1/tasks/teams/members", "PUT", { userId, teamId: null, fromTeamId: teamId })) await load()
+  }
+  const setRole = async (userId: string, teamId: string, role: TeamRole) => {
+    if (await send("/api/v1/tasks/teams/members", "PUT", { userId, teamId, role })) await load()
   }
   const saveWatcher = async (id: string) => {
     setWatcher(id)
@@ -280,7 +285,8 @@ export default function TeamsAndUsersPage() {
                 </thead>
                 <tbody>
                   {shown.map((person) => {
-                    const at = membership.get(person.id)
+                    const mine = membership.get(person.id) ?? []
+                    const joinable = teams.filter((team) => !mine.some((m) => m.teamId === team.id))
                     const admin = person.role === "admin" || person.role === "superadmin"
                     const reportsOpen = admin || !person.boardReportsHidden
                     return (
@@ -294,25 +300,49 @@ export default function TeamsAndUsersPage() {
                             </span>
                           </div>
                         </td>
-                        <td className="px-4">
-                          <span className="relative -ml-2.5 block">
-                            <select data-testid="teams-person-team" aria-label={`${t("colTeam")}: ${person.name}`} value={at?.teamId ?? ""} onChange={(e) => void setTeam(person.id, e.target.value)} className={cn(choice, !at && "text-muted-foreground")}>
-                              <option value="">{t("noTeam")}</option>
-                              {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
-                            </select>
-                            <ChevronDown className={arrow} aria-hidden="true" />
-                          </span>
+                        {/* One line per team the person is in: the team (× takes them out of it) and their role there. */}
+                        <td className="px-4 py-2 align-top">
+                          <div className="flex flex-col gap-1">
+                            {mine.map((m) => (
+                              <div key={m.teamId} data-testid="teams-person-membership" data-team={m.teamId} className="flex h-9 items-center gap-1.5">
+                                <span className="min-w-0 flex-1 truncate text-sm">{m.name}</span>
+                                <button
+                                  type="button"
+                                  data-testid="teams-person-leave"
+                                  title={t("removeFromTeam")}
+                                  aria-label={`${t("removeFromTeam")}: ${m.name} — ${person.name}`}
+                                  onClick={() => void leaveTeam(person.id, m.teamId)}
+                                  className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground", ring)}
+                                >
+                                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                              </div>
+                            ))}
+                            {joinable.length > 0 && (
+                              <span className="relative -ml-2.5 block">
+                                <select data-testid="teams-person-add-team" aria-label={`${t("addToTeam")}: ${person.name}`} value="" onChange={(e) => void joinTeam(person.id, e.target.value)} className={cn(choice, "text-muted-foreground")}>
+                                  <option value="">{mine.length ? t("addAnotherTeam") : t("noTeam")}</option>
+                                  {joinable.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+                                </select>
+                                <ChevronDown className={arrow} aria-hidden="true" />
+                              </span>
+                            )}
+                          </div>
                         </td>
-                        <td className="px-4">
-                          {at ? (
-                            <span className="relative -ml-2.5 block">
-                              <select data-testid="teams-person-role" aria-label={`${t("colTeamRole")}: ${person.name}`} value={at.role} onChange={(e) => void setRole(person.id, e.target.value as TeamRole)} className={cn(choice, at.role === "leader" && "font-medium")}>
-                                <option value="member">{t("roleMember")}</option>
-                                <option value="leader">{t("roleLeader")}</option>
-                              </select>
-                              <ChevronDown className={arrow} aria-hidden="true" />
-                            </span>
-                          ) : <span className="text-muted-foreground/70" aria-hidden="true">—</span>}
+                        <td className="px-4 py-2 align-top">
+                          {mine.length ? (
+                            <div className="flex flex-col gap-1">
+                              {mine.map((m) => (
+                                <span key={m.teamId} className="relative -ml-2.5 block h-9">
+                                  <select data-testid="teams-person-role" data-team={m.teamId} aria-label={`${t("colTeamRole")}: ${person.name}, ${m.name}`} value={m.role} onChange={(e) => void setRole(person.id, m.teamId, e.target.value as TeamRole)} className={cn(choice, m.role === "leader" && "font-medium")}>
+                                    <option value="member">{t("roleMember")}</option>
+                                    <option value="leader">{t("roleLeader")}</option>
+                                  </select>
+                                  <ChevronDown className={arrow} aria-hidden="true" />
+                                </span>
+                              ))}
+                            </div>
+                          ) : <span className="flex h-9 items-center text-muted-foreground/70" aria-hidden="true">—</span>}
                         </td>
                         <td className="px-4">
                           {admin ? (

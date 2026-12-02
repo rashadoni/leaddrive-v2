@@ -869,7 +869,7 @@ model User {
   // Jira-style Kanban board
   boardPermissions BoardPermission[]
   boardNotes       BoardNote[]       @relation("BoardNoteAuthor")
-  boardTeamMember  BoardTeamMember?
+  boardTeamMembers BoardTeamMember[]
   reportedTasks    Task[]            @relation("TaskReporter")
   checklistItems   TaskChecklist[]   @relation("TaskChecklistAssignee")
   taskFollows      TaskFollower[]    @relation("TaskFollows")
@@ -2340,12 +2340,15 @@ model BoardTeamMember {
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   teamId         String
   team           BoardTeam    @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  userId         String       @unique
+  // A person may be in several teams, with a role in each (Zeytun, 2026-12-02: Sabina in Digital and Traditional).
+  userId         String
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   role           String       @default("member") // leader | member
   createdAt      DateTime     @default(now())
 
+  @@unique([teamId, userId])
   @@index([organizationId, teamId])
+  @@index([userId])
   @@map("board_team_members")
 }
 

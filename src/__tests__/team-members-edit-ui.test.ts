@@ -81,8 +81,15 @@ beforeEach(() => {
     if (url === "/api/v1/tasks/teams") return json({ teams, canManage })
     if (url === "/api/v1/users" && method === "GET") return json(people)
     if (url === "/api/v1/tasks/teams/members" && method === "PUT") {
-      for (const team of teams) team.members = team.members.filter((m) => !(m.userId === body.userId && (body.teamId !== null || !body.fromTeamId || body.fromTeamId === team.id)))
-      if (body.teamId) teams.find((x) => x.id === body.teamId)!.members.push({ userId: body.userId, name: nameOf(body.userId), avatar: null, role: body.role ?? "member" })
+      if (body.teamId === null) {
+        for (const team of teams) if (!body.fromTeamId || body.fromTeamId === team.id) team.members = team.members.filter((m) => m.userId !== body.userId)
+      } else {
+        // Into this team, keeping the others (a person may be in several).
+        const team = teams.find((x) => x.id === body.teamId)!
+        const here = team.members.find((m) => m.userId === body.userId)
+        if (here) { if (body.role) here.role = body.role }
+        else team.members.push({ userId: body.userId, name: nameOf(body.userId), avatar: null, role: body.role ?? "member" })
+      }
       return json({})
     }
     if (url.startsWith("/api/v1/users/") && method === "PUT") return json({})
@@ -132,16 +139,20 @@ async function openMembers() {
 }
 
 describe("a team's «Üzvlər» tab", () => {
-  it("the admin adds a person — the list says where they are now; who left or has no boards is not offered", async () => {
+  it("the admin adds a person — also one in another team, who stays there; who left or has no boards is not offered", async () => {
     await openMembers()
     const add = q('[data-testid="team-member-add"]') as HTMLSelectElement
     expect(q('[data-testid="team-members-tab"]').textContent).toContain("Komandaya əlavə et")
     expect([...add.options].map((o) => o.textContent)).toEqual([
-      "Əməkdaş seçin", "Sabina Hasanova — indi: Digital Marketing TEAM", "Aytan Musayeva",
+      "Əməkdaş seçin", "Sabina Hasanova", "Aytan Musayeva",
     ])
     await choose(add, "aytan")
     expect(calls).toEqual(['PUT /api/v1/tasks/teams/members {"userId":"aytan","teamId":"trad"}'])
     expect(names()).toContain("aytan")
+    // Sabina leads Digital: added here too, she stays there (Zeytun, 2026-12-02).
+    await choose(q('[data-testid="team-member-add"]') as HTMLSelectElement, "sabina")
+    expect(names()).toContain("sabina")
+    expect(teams[1].members.map((m) => m.userId)).toEqual(["sabina"])
   })
 
   it("changes a role, and takes a person out of this team after asking — the account stays", async () => {
