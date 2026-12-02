@@ -27,8 +27,9 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
-import { BOOKING_VOCABULARY_PRESETS, matchingPreset, type BookingVocabulary } from "@/lib/booking/vocabulary"
+import { BOOKING_VOCABULARY_PRESETS, OPEN_VOCABULARY, matchingPreset, type BookingVocabulary } from "@/lib/booking/vocabulary"
 import { BookingChip } from "./booking-chip"
+import { BookingHostChoice } from "./booking-host-choice"
 
 type Locale = "az" | "ru" | "en"
 
@@ -36,7 +37,7 @@ export function BookingVocabularyCard() {
   const t = useTranslations("booking")
   const locale = (useLocale() as Locale) ?? "az"
   const [stored, setStored] = useState<BookingVocabulary | null>(null)
-  const [draft, setDraft] = useState<BookingVocabulary>({ item: null, host: null, noHost: false })
+  const [draft, setDraft] = useState<BookingVocabulary>(OPEN_VOCABULARY)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState("")
@@ -71,7 +72,7 @@ export function BookingVocabularyCard() {
 
   if (!stored) return null
   const chosen = matchingPreset(draft, locale)
-  const changed = draft.item !== stored.item || draft.host !== stored.host || draft.noHost !== stored.noHost
+  const changed = draft.item !== stored.item || draft.host !== stored.host || draft.noHost !== stored.noHost || draft.clientPicksHost !== stored.clientPicksHost
   /** What the words look like on a client's screen right now. */
   const itemWord = draft.item ?? t("stepService")
   const hostWord = draft.host ?? t("colHosts")
@@ -97,7 +98,7 @@ export function BookingVocabularyCard() {
             return <BookingChip
               key={preset.id}
               active={active}
-              onClick={() => setDraft({ item: words.item, host: words.host, noHost: Boolean(preset.noHost) })}
+              onClick={() => setDraft({ ...draft, item: words.item, host: words.host, noHost: Boolean(preset.noHost) })}
             >
               {words.item}{words.host ? ` · ${words.host}` : ` · ${t("vocabNoHostShort")}`}
             </BookingChip>
@@ -139,6 +140,12 @@ export function BookingVocabularyCard() {
             <span>{t("vocabNoHost")}</span>
           </label>
         </div>
+
+        {/* Whether the client is asked who takes them. Nobody on the other
+            side means nobody to choose, so the question goes with the row. */}
+        {draft.noHost ? null : <div className="mt-4">
+          <BookingHostChoice value={draft.clientPicksHost} disabled={saving} onChange={(clientPicksHost) => setDraft({ ...draft, clientPicksHost })} />
+        </div>}
 
         {/* The one place these words are read by somebody who is not staff. */}
         <div className="mt-4 rounded-xl border border-border bg-muted/30 p-3">

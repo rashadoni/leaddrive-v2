@@ -23,7 +23,7 @@ describe("the two nouns an organisation books by", () => {
     // An organisation that never opened the screen must read exactly as it
     // did before the setting existed: null is «use your own translation».
     for (const settings of [undefined, null, {}, { [BOOKING_VOCABULARY_SETTING]: null }, { [BOOKING_VOCABULARY_SETTING]: "Otaq" }]) {
-      expect(readBookingVocabulary(settings)).toEqual({ item: null, host: null, noHost: false })
+      expect(readBookingVocabulary(settings)).toEqual({ item: null, host: null, noHost: false, clientPicksHost: true })
     }
   })
 
@@ -33,14 +33,24 @@ describe("the two nouns an organisation books by", () => {
     // Thirty characters is what a dropdown label and a WhatsApp row both hold.
     expect(stored({ item: "o".repeat(80) }).item).toHaveLength(30)
     // An empty field is «not filled in», never a word.
-    expect(stored({ item: "   ", host: "" })).toEqual({ item: null, host: null, noHost: false })
+    expect(stored({ item: "   ", host: "" })).toEqual({ item: null, host: null, noHost: false, clientPicksHost: true })
   })
 
   it("cannot both name the other side and say there is none", () => {
     // The screens read one field. A name kept for a row that is hidden is a
     // trap for whoever reads the setting next — and for the published form,
     // which would carry a dropdown nobody can see.
-    expect(stored({ item: "Otaq", host: "Zal", noHost: true })).toEqual({ item: "Otaq", host: null, noHost: true })
+    expect(stored({ item: "Otaq", host: "Zal", noHost: true })).toEqual({ item: "Otaq", host: null, noHost: true, clientPicksHost: true })
+  })
+
+  it("let the client choose who takes them unless the organisation said no", () => {
+    // The WhatsApp form has always offered the choice with «anyone free»
+    // picked; an organisation that never saw the question keeps exactly that.
+    expect(stored({}).clientPicksHost).toBe(true)
+    expect(stored({ clientPicksHost: "no" }).clientPicksHost).toBe(true)
+    // Only an explicit «no» turns it off.
+    expect(stored({ clientPicksHost: false }).clientPicksHost).toBe(false)
+    expect(stored({ item: "Qəbul", host: "Həkim", clientPicksHost: false })).toEqual({ item: "Qəbul", host: "Həkim", noHost: false, clientPicksHost: false })
   })
 
   it("come ready-made for the businesses that ask for them", () => {

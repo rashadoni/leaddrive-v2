@@ -25,6 +25,7 @@ import { BookingWordsProvider, useBookingWords } from "./booking-words"
 import { BookingResourcesPanel } from "./booking-resources-panel"
 import { BookingHostSchedulePanel } from "./booking-host-schedule-panel"
 import { BookingStatus } from "./booking-status"
+import { BookingFirstSteps } from "./booking-first-steps"
 import type { DaySlots } from "@/lib/booking/availability"
 import { dateInputValueInTimezone, localDateTimeToUtc } from "@/lib/timezone"
 import { formatDate, formatTime } from "@/lib/format-date"
@@ -397,6 +398,27 @@ function BookingWorkspaceScreens({ section = "meetings" }: { section?: BookingSe
   const statusField = <div className="space-y-1"><Label htmlFor="meeting-state">{t("workspaceStatus")}</Label><select id="meeting-state" className={`${SELECT} block`} value={status} onChange={(event) => setStatus(event.target.value)}><option value="all">{t("allStatuses")}</option>{Object.keys(STATUS_KEYS).map((value) => <option key={value} value={value}>{state(value)}</option>)}</select></div>
   const pageField = context && context.pages.length > 1 ? <div className="space-y-1"><Label htmlFor="meeting-page">{words.vocabulary.item ?? t("colPage")}</Label><select id="meeting-page" className={`${SELECT} block max-w-60`} value={page} onChange={(event) => setPage(event.target.value)}><option value="">{t("allPages")}</option>{context.pages.map((item) => <option value={item.id} key={item.id}>{item.title}</option>)}</select></div> : null
 
+  const myLinkSection = (context: Context) => <CrmSection className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+      {freePage ? <>
+        <div className="min-w-0">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("myLinkTitle")}</p>
+          <p className="truncate text-sm font-medium">{freePage.url.replace(/^https?:\/\//, "")}</p>
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => void copyClientLink(freePage.url)}>
+            {linkCopied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
+            {linkCopied ? t("linkCopied") : t("copyLink")}
+          </Button>
+          <Button variant="ghost" size="sm" asChild><a href={freePage.url} target="_blank" rel="noopener noreferrer">{t("openPage")}</a></Button>
+          {context.canConfigure ? <Button variant="ghost" size="sm" asChild><Link href={BOOKING_SECTION_PATHS.pages}>{t("myLinkAll")}</Link></Button> : null}
+        </div>
+      </> : <>
+        <p className="text-sm text-muted-foreground">{t("myLinkNone")}</p>
+        {context.canConfigure
+          ? <Button className="ml-auto" size="sm" asChild><Link href={BOOKING_SECTION_PATHS.pages}>{t("newPage")}</Link></Button>
+          : <p className="ml-auto text-sm text-muted-foreground">{t("myLinkAsk")}</p>}
+      </>}
+    </CrmSection>
   return <main className="space-y-5 [&_button]:min-h-11 [&_button]:min-w-11 [&_select]:min-h-11" data-testid="booking-workspace">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div><h1 className="text-2xl font-semibold tracking-tight">{t("workspaceTitle")}</h1><p className="mt-1 max-w-3xl text-sm text-muted-foreground">{t("workspaceHint")}</p></div>
@@ -427,27 +449,12 @@ function BookingWorkspaceScreens({ section = "meetings" }: { section?: BookingSe
         clients. It used to live one screen away, behind «Dəyiş» on a service
         card — the owner's point about the section being hard to understand
         starts here (2026-11-10: «не забудь про простоту в понимании»). */}
-    {tab === "meetings" && context ? <CrmSection className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-      {freePage ? <>
-        <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("myLinkTitle")}</p>
-          <p className="truncate text-sm font-medium">{freePage.url.replace(/^https?:\/\//, "")}</p>
-        </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => void copyClientLink(freePage.url)}>
-            {linkCopied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
-            {linkCopied ? t("linkCopied") : t("copyLink")}
-          </Button>
-          <Button variant="ghost" size="sm" asChild><a href={freePage.url} target="_blank" rel="noopener noreferrer">{t("openPage")}</a></Button>
-          {context.canConfigure ? <Button variant="ghost" size="sm" asChild><Link href={BOOKING_SECTION_PATHS.pages}>{t("myLinkAll")}</Link></Button> : null}
-        </div>
-      </> : <>
-        <p className="text-sm text-muted-foreground">{t("myLinkNone")}</p>
-        {context.canConfigure
-          ? <Button className="ml-auto" size="sm" asChild><Link href={BOOKING_SECTION_PATHS.pages}>{t("newPage")}</Link></Button>
-          : <p className="ml-auto text-sm text-muted-foreground">{t("myLinkAsk")}</p>}
-      </>}
-    </CrmSection> : null}
+    {tab === "meetings" && context ? context.canConfigure
+      // A new organisation finds its first steps here instead of the link it
+      // does not have yet (booking-first-steps.tsx); once they are done, or a
+      // client has booked, the card gives this place back to the link.
+      ? <BookingFirstSteps identity={identity} fallback={myLinkSection(context)} onChanged={() => { void contextQuery.refetch(); setRevision((value) => value + 1) }} />
+      : myLinkSection(context) : null}
     {tab === "pages" || tab === "whatsapp" ? context?.canConfigure ? <BookingPagesPanel show={tab === "whatsapp" ? "whatsapp" : "services"} /> : <p role="status">{loading ? t("workspaceLoading") : t("workspaceForbidden")}</p> : tab === "team" ? context?.canConfigure ? <div className="space-y-5"><div className="grid items-start gap-5 lg:grid-cols-2"><BookingHostSchedulePanel /><BookingCoordinatorsPanel /></div><BookingResourcesPanel /><BookingBoardPanel hosts={context.hosts.filter((host) => host.isActive).map(({ id, name }) => ({ id, name }))} /></div> : <p role="status">{loading ? t("workspaceLoading") : t("workspaceForbidden")}</p> : <>
       <BookingRequestsPanel timezone={timezone} onReviewed={() => { void contextQuery.refetch(); setRevision((value) => value + 1) }} />
       {view === "day" ? null : <section className="flex flex-wrap items-end gap-3" aria-label={t("workspaceFilters")}>
