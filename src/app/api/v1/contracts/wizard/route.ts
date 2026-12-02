@@ -6,6 +6,8 @@
  *                    our side from «Settings → Invoices» with the banks it may
  *                    name, the number to offer, the organization's currency,
  *                    and the deal's money and company when opened from one.
+ *      ?company=<id> — the company's card, when opened from its «Договоры» tab
+ *                    (owner 2026-12-02); a deal's company wins over it.
  * POST { preview: true }  — the document as it will be, nothing written.
  * POST { preview: false } — the company card gains what it lacked (and the bank
  *                    when asked), and the draft contract with its first version
@@ -98,10 +100,11 @@ const langOf = (value: string | null): FieldLang => (value === "ru" || value ===
 export const GET = withRlsAuth("contracts", "write", async (req, { orgId }) => {
   const params = new URL(req.url).searchParams
   const dealId = params.get("deal")
+  const companyId = params.get("company")
   const lang = langOf(params.get("lang"))
   try {
     const now = today()
-    const [our, templates, deal, suggestedNumber, defaultCurrency] = await Promise.all([
+    const [our, templates, deal, suggestedNumber, defaultCurrency, companyCard] = await Promise.all([
       loadOurSide(orgId),
       prisma.contractTemplate.findMany({
         where: { organizationId: orgId, isActive: true },
@@ -111,6 +114,9 @@ export const GET = withRlsAuth("contracts", "write", async (req, { orgId }) => {
       dealId ? loadDeal(orgId, dealId) : Promise.resolve(null),
       suggestContractNumber(prisma, orgId, now),
       resolveOrgDefaultCurrency(orgId),
+      companyId
+        ? prisma.company.findFirst({ where: { id: companyId, organizationId: orgId }, select: COMPANY_SELECT })
+        : Promise.resolve(null),
     ])
     return NextResponse.json({
       success: true,
@@ -148,6 +154,7 @@ export const GET = withRlsAuth("contracts", "write", async (req, { orgId }) => {
               company: deal.company ? { ...deal.company, bank: readBank(deal.company) } : null,
             }
           : null,
+        company: companyCard ? { ...companyCard, bank: readBank(companyCard) } : null,
       },
     })
   } catch (e) {

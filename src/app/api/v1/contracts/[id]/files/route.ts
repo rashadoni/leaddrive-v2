@@ -44,7 +44,10 @@ export const GET = withRls(async (_req, { orgId }, { params }: { params: Promise
   }
 })
 
-export const POST = withRls(async (req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
+/** What a person may file a document as (signed scans and termination copies come from their own routes). */
+const PERSON_PURPOSES = new Set(["attachment", "letter"])
+
+export const POST = withRls(async (req, { orgId, session }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
 
   try {
@@ -54,6 +57,9 @@ export const POST = withRls(async (req, { orgId }, { params }: { params: Promise
     const formData = await req.formData()
     const file = formData.get("file") as File | null
     if (!file) return NextResponse.json({ error: "No file provided" }, { status: 400 })
+    // «Файлы» of the contract card: an attachment or a letter (owner 2026-12-02); anything else is an attachment.
+    const asked = String(formData.get("purpose") ?? "attachment")
+    const purpose = PERSON_PURPOSES.has(asked) ? asked : "attachment"
 
     if (file.size > MAX_FILE_SIZE) {
       return NextResponse.json({ error: "File too large (max 10MB)" }, { status: 400 })
@@ -90,6 +96,8 @@ export const POST = withRls(async (req, { orgId }, { params }: { params: Promise
         originalName: file.name,
         fileSize: file.size,
         mimeType,
+        purpose,
+        uploadedBy: session?.userId ?? null,
       },
     })
 

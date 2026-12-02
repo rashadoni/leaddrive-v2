@@ -20,6 +20,7 @@ import { ContractRenewButton, ContractRenewDialog, ContractRenewalBanner, canRen
 import { ContractCancelDialog, ContractClosingBanner, ContractReopenButton, ContractTerminateDialog, canCancel, canTerminate, type ContractClosingInfo } from "@/components/contracts/contract-closing"
 import { ContractDocumentsChain } from "@/components/contracts/contract-documents-chain"
 import { ContractDeadlines, type DeadlinesSummary } from "@/components/contracts/contract-deadlines"
+import { ContractFiles, ContractHistory } from "@/components/contracts/contract-files-history"
 import { ContractNextStep, ContractSimpleSection, ContractSimpleTiles, ContractStageTrack, openSimpleSection } from "@/components/contracts/contract-simple-view"
 import { approveOwnDraft, cardDay, nextStepOf, signingSummaryOf, simpleStageOf, type NextAction } from "@/lib/clm/simple-card"
 import { useContractsSimpleView } from "@/lib/clm/use-contracts-simple-view"
@@ -175,6 +176,11 @@ export default function ContractDetailPage() {
   const td = useTranslations("contractDeadlines")
   // «Сроки и обязательства»: what the section's line says while it is closed.
   const [deadlines, setDeadlines] = useState<DeadlinesSummary | null>(null)
+  const tf = useTranslations("contractFiles")
+  const th = useTranslations("contractTimeline")
+  const [fileCount, setFileCount] = useState<number | null>(null)
+  // the latest event in words, for the closed «История» line; undefined until read
+  const [latestEvent, setLatestEvent] = useState<string | null | undefined>(undefined)
   // «Простой вид договоров» (src/lib/clm/simple-view.ts): the organization's switch.
   const { simple, ready: viewReady } = useContractsSimpleView()
   const [money, setMoney] = useState<ContractMoney | null>(null)
@@ -1462,6 +1468,12 @@ export default function ContractDetailPage() {
               <h1 className="text-xl font-semibold tracking-tight leading-tight line-clamp-3 break-words sm:text-2xl sm:line-clamp-2" title={contract.title}>{contract.title}</h1>
               <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <span className="break-all">{contract.contractNumber || "—"}</span>
+                {/* the other side, a link to its card with the «Договоры» tab (owner 2026-12-02) */}
+                {contract.companyId && contract.company?.name && (
+                  <Link href={`/companies/${contract.companyId}?tab=contracts`} className="font-semibold text-primary hover:underline" data-testid="contract-company-link">
+                    {contract.company.name}
+                  </Link>
+                )}
                 <Badge variant={statusColors[contract.status] || "secondary"}>{statusLabels[contract.status] || contract.status}</Badge>
                 <HelpButton slug="contract-detail" variant="label" />
               </div>
@@ -1859,6 +1871,24 @@ export default function ContractDetailPage() {
           )}
         </CardContent>
       </Card>
+      </ContractSimpleSection>
+
+      <ContractSimpleSection
+        simple={simple}
+        id="simple-history"
+        order={7}
+        title={th("sectionTitle")}
+        hint={th("sectionHint")}
+        summary={latestEvent === undefined ? null : latestEvent ?? th("sumNone")}
+      >
+        {simple ? (
+          <ContractHistory contractId={contract.id} onLatest={setLatestEvent} />
+        ) : (
+          <Card>
+            <CardHeader><CardTitle className="text-base">{th("sectionTitle")}</CardTitle></CardHeader>
+            <CardContent><ContractHistory contractId={contract.id} onLatest={setLatestEvent} /></CardContent>
+          </Card>
+        )}
       </ContractSimpleSection>
 
       {/* ── Approval Chain (parallel levels — Slice 3e-2) ───────────── */}
@@ -2364,6 +2394,25 @@ export default function ContractDetailPage() {
           )}
         </CardContent>
       </Card>
+      </ContractSimpleSection>
+
+      {/* ── Files and history (src/components/contracts/contract-files-history.tsx) ── */}
+      <ContractSimpleSection
+        simple={simple}
+        id="simple-files"
+        order={6}
+        title={tf("sectionTitle")}
+        hint={tf("sectionHint")}
+        summary={fileCount === null ? null : fileCount > 0 ? tf("sumCount", { count: fileCount }) : tf("sumNone")}
+      >
+        {simple ? (
+          <ContractFiles contractId={contract.id} canWrite={canWriteContracts} canDelete={canDeleteContracts} onCount={setFileCount} />
+        ) : (
+          <Card>
+            <CardHeader><CardTitle className="text-base">{tf("sectionTitle")}</CardTitle></CardHeader>
+            <CardContent><ContractFiles contractId={contract.id} canWrite={canWriteContracts} canDelete={canDeleteContracts} onCount={setFileCount} /></CardContent>
+          </Card>
+        )}
       </ContractSimpleSection>
 
       {/* ── AI Redline (Slice 6d) ─────────────────────────────────── */}

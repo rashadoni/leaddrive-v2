@@ -5,6 +5,7 @@
  *
  * GET — for a person who reads contracts AND invoices; anyone else gets
  * `debt: null`, and the list draws no such figure instead of a zero.
+ * `?companyId=` — one client's debt, for the «Договоры» tab of the company card (owner 2026-12-02).
  */
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
@@ -12,11 +13,17 @@ import { withRlsAuth } from "@/lib/with-rls"
 import { checkPermission } from "@/lib/permissions"
 import { clientsDebtByCurrency } from "@/lib/clm/contract-money"
 
-export const GET = withRlsAuth("contracts", "read", async (_req, { orgId, role }) => {
+export const GET = withRlsAuth("contracts", "read", async (req, { orgId, role }) => {
   if (!checkPermission(role, "invoices", "read")) return NextResponse.json({ success: true, data: { debt: null } })
+  const companyId = req.nextUrl.searchParams.get("companyId") || null
   try {
     const invoices: Array<{ status: string; balanceDue: unknown; currency: string | null }> = await prisma.invoice.findMany({
-      where: { organizationId: orgId, contractId: { not: null }, status: { notIn: ["cancelled", "refunded", "draft", "paid"] } },
+      where: {
+        organizationId: orgId,
+        contractId: { not: null },
+        status: { notIn: ["cancelled", "refunded", "draft", "paid"] },
+        ...(companyId ? { contract: { companyId, organizationId: orgId } } : {}),
+      },
       select: { status: true, balanceDue: true, currency: true },
     })
     const debt = clientsDebtByCurrency(invoices.map((inv) => ({ status: inv.status, balanceDue: Number(inv.balanceDue) || 0, currency: inv.currency ?? "AZN" })))

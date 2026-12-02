@@ -54,6 +54,8 @@ interface Context {
   /** The server's day, `YYYY-MM-DD`. */
   today?: string
   deal: { id: string; name: string; valueAmount: number | null; currency: string | null; company: DealCompany | null } | null
+  /** The company the wizard was opened for (`?company=`), without a deal. */
+  company?: DealCompany | null
 }
 /** A template variable as the template editor stores it — `label` is what people read, when the author gave one. */
 interface AskedVariable { name: string; type: "string" | "number" | "date" | "boolean"; required: boolean; default?: string | number | boolean; label?: string; placeholder?: string }
@@ -103,7 +105,7 @@ function fieldLabel(name: string): string {
   return words.charAt(0).toLocaleUpperCase() + words.slice(1)
 }
 
-export function ContractWizard({ dealId }: { dealId: string | null }) {
+export function ContractWizard({ dealId, companyId: forCompany = null }: { dealId: string | null; companyId?: string | null }) {
   const t = useTranslations("contractWizard")
   const tb = useTranslations("companyBank")
   const locale = useLocale()
@@ -149,7 +151,7 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
   // ── What the wizard starts from ────────────────────────────────────────
   useEffect(() => {
     let cancelled = false
-    const query = new URLSearchParams({ ...(dealId ? { deal: dealId } : {}), lang })
+    const query = new URLSearchParams({ ...(dealId ? { deal: dealId } : {}), ...(forCompany ? { company: forCompany } : {}), lang })
     fetch(`/api/v1/contracts/wizard?${query.toString()}`)
       .then(async (r) => ({ ok: r.ok, status: r.status, json: await r.json().catch(() => null) }))
       .then(({ ok, status, json }) => {
@@ -167,7 +169,7 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
         setDate(data.today ?? new Date().toISOString().slice(0, 10))
         setCurrency(data.deal?.currency ?? data.defaultCurrency ?? "AZN")
         if (data.deal?.valueAmount !== null && data.deal?.valueAmount !== undefined) setAmount(String(data.deal.valueAmount))
-        const company = data.deal?.company
+        const company = data.deal?.company ?? data.company ?? null
         if (company) {
           setCompanyId(company.id)
           setVoen(company.voen ?? "")
@@ -185,7 +187,7 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
     }
     // Loaded once for a deal and a language. Not on `t`: a new translator must not
     // load the start again and put the number, the dates and the template back.
-  }, [dealId, lang])
+  }, [dealId, forCompany, lang])
 
   // ── What was picked on step 1 ──────────────────────────────────────────
   const starterKey = templateId.startsWith(STARTER_PREFIX) ? templateId.slice(STARTER_PREFIX.length) : null
@@ -911,7 +913,7 @@ export function ContractWizard({ dealId }: { dealId: string | null }) {
 }
 
 /** The page around the wizard: back to the list, the title, one line on what happens. */
-export function ContractWizardScreen({ dealId }: { dealId: string | null }) {
+export function ContractWizardScreen({ dealId, companyId = null }: { dealId: string | null; companyId?: string | null }) {
   const t = useTranslations("contractWizard")
   return (
     <div className="space-y-4">
@@ -929,7 +931,7 @@ export function ContractWizardScreen({ dealId }: { dealId: string | null }) {
         </h1>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
-      <ContractWizard dealId={dealId} />
+      <ContractWizard dealId={dealId} companyId={companyId} />
     </div>
   )
 }
