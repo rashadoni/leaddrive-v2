@@ -45,6 +45,7 @@ import { recipientLocales } from "@/lib/contract-lifecycle/recipient-locales"
 import { getContractSignatureEligibilityError } from "@/lib/clm/signature-eligibility"
 import { completeRenewalSource } from "@/lib/clm/contract-renewal"
 import { upsertRenewalAlerts } from "@/lib/contract-lifecycle/upsert-renewal-alerts"
+import { applySignedAmendment, type AmendmentApplied } from "@/lib/clm/contract-amendment-server"
 import type { EnvelopeStatus, SignerStatus } from "@/lib/esign/types"
 import { maskSignerPhone } from "@/lib/esign/signer-contact"
 import { checkSigningCode, readSigningCode, signingCodeHash, type CodeCheck, type CodeState } from "@/lib/esign/signing-code"
@@ -349,6 +350,8 @@ export async function POST(
   }
 
   let envelopeCompleted = false
+  // A signed amendment (src/lib/clm/contract-amendment-server.ts): what it changed, for after commit.
+  let amended: AmendmentApplied | null = null
 
   /**
    * FIX 2 (HIGH) + FIX 5 (MED): Full-tx compare-and-swap + bounded retry.
@@ -523,7 +526,12 @@ export async function POST(
           if (signedDoc.count !== 1) {
             throw new SignConflictError("The document changed while it was being signed")
           }
-          return { conflict: false, completed: true } as const
+          // An amendment acts on signing: the next price protocol or the contract's last day.
+          const applied =
+            document.kind === "amendment"
+              ? await applySignedAmendment(tx, { orgId: signer.organizationId, contractId: contract.id, documentId: document.id, signedAt: now })
+              : null
+          return { conflict: false, completed: true, amendment: applied } as const
         }
 
         if (suggestedEnvelopeStatus === "completed") {
@@ -680,6 +688,7 @@ export async function POST(
       }
 
       envelopeCompleted = result.completed
+      amended = "amendment" in result ? (result.amendment ?? null) : null
       break // success — exit retry loop
 
     } catch (e) {
@@ -707,6 +716,13 @@ export async function POST(
         console.error("[sign POST] renewal alerts not scheduled:", err)
       })
     }
+  }
+
+  // An amendment of the term: the reminders follow the new last day.
+  if (amended?.endDate) {
+    await upsertRenewalAlerts(contract.organizationId, contract.id, amended.endDate).catch((err) => {
+      console.error("[sign POST] renewal alerts not rescheduled:", err)
+    })
   }
 
   // Best-effort: notify the contract owner on envelope completion.

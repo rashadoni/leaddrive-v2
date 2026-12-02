@@ -10,8 +10,8 @@ import { prisma } from "@/lib/prisma"
 import { generateContractPdf } from "@/lib/clm/contract-pdf"
 import { generateContractDocumentPdf } from "@/lib/clm/contract-document-pdf"
 import type { SignatureSheet } from "@/lib/clm/signature-sheet"
-import { DOCUMENT_SELECT, LINE_SELECT, STAGE_SELECT, documentFacts, lineRow, loadContractForDocuments, loadInvoiceSettings, protocolTerms } from "@/lib/clm/contract-documents-server"
-import { protocolLayout } from "@/lib/clm/payment-schedule"
+import { DOCUMENT_SELECT, LINE_SELECT, STAGE_SELECT, documentFacts, lineRow, loadContractForDocuments, loadInvoiceSettings } from "@/lib/clm/contract-documents-server"
+import { documentLayoutOf } from "@/lib/clm/contract-amendment-server"
 
 export type PdfFile = { ok: true; bytes: Uint8Array; filename: string } | { ok: false; status: number; error: string }
 
@@ -210,8 +210,11 @@ export async function buildDocumentPdfFile(
         signers: { orderBy: { order: "asc" }, select: SHEET_SIGNER_SELECT },
       },
     })
-    if (!envelope || doc.status !== "signed") return { ok: false, status: 404, error: "This document has no signed copy" }
-    signatureSheet = { sentAt: envelope.sentAt, completedAt: envelope.completedAt, versionNo: null, contentHash: envelope.boundContentHash ?? "", signers: envelope.signers }
+    if (doc.status !== "signed") return { ok: false, status: 404, error: "This document has no signed copy" }
+    // Signed on paper, or a protocol a signed amendment made: no e-signature sheet — the text as signed.
+    if (envelope) {
+      signatureSheet = { sentAt: envelope.sentAt, completedAt: envelope.completedAt, versionNo: null, contentHash: envelope.boundContentHash ?? "", signers: envelope.signers }
+    }
   }
   const bytes = generateContractDocumentPdf({
     facts: documentFacts(doc, contract, settings),
@@ -220,10 +223,11 @@ export async function buildDocumentPdfFile(
     lang,
     signatureSheet,
     timeZone: opts.tz,
-    // A protocol in sections and its payment order (src/lib/clm/payment-schedule.ts).
-    layout: doc.kind === "price_protocol" ? protocolLayout(docLines, Number(doc.vatRate) || 0, protocolTerms(doc), doc.currency, lang) : null,
+    // A protocol in sections and its payment order (src/lib/clm/payment-schedule.ts); an amendment's paragraphs.
+    layout: await documentLayoutOf(orgId, doc, docLines, lang),
   })
-  const base = `${contract.contractNumber}-${doc.kind === "price_protocol" ? "protocol" : "act"}-${doc.number}${signatureSheet && !opts.progressEnvelopeId ? "-signed" : ""}`
+  const kindName = doc.kind === "price_protocol" ? "protocol" : doc.kind === "amendment" ? "amendment" : "act"
+  const base = `${contract.contractNumber}-${kindName}-${doc.number}${signatureSheet && !opts.progressEnvelopeId ? "-signed" : ""}`
     .replace(/[^\w.\-]/g, "_")
     .slice(0, 80)
   return { ok: true, bytes, filename: `${base}.pdf` }

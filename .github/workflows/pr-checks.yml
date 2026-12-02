@@ -765,6 +765,20 @@ jobs:
           CONTRACT_SCHEDULE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           CONTRACT_SCHEDULE_DB_GATE: required
 
+      - name: Contract amendment database gate
+        # «Дополнительное соглашение»: made only for a contract in force;
+        # signed through the links or on paper, it makes the next protocol
+        # from its day with the new prices, or moves the last day and the
+        # renewal reminders; the month the old protocol invoiced is not
+        # invoiced again, the next one at the new price once; the scan is
+        # kept; the migration's CHECKs — real routes, the public signing
+        # route and the monthly invoicing on a real Postgres under the
+        # tenant policy.
+        run: npx vitest run src/__tests__/contract-amendment-postgres.test.ts
+        env:
+          CONTRACT_AMENDMENT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_AMENDMENT_DB_GATE: required
+
       - name: Procurement database gate
         # Purchasing for a customer order (docs/sales-procurement/README.md):
         # the module and the role decide who reads and adds suppliers, nothing

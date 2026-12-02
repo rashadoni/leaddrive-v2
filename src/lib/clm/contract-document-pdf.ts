@@ -2,6 +2,7 @@
  * The PDF of a price protocol or an acceptance act (src/lib/clm/contract-documents.ts):
  * title, the contract it belongs to, the table of goods and services, the
  * totals with VAT, the closing sentence and a signature block for both sides.
+ * An amendment has its numbered paragraphs instead of the table and the totals.
  * Several pages for a long table, the header row repeated, «page N / M» below.
  */
 import jsPDF from "jspdf"
@@ -69,96 +70,118 @@ export function generateContractDocumentPdf(input: DocumentPdfInput): Uint8Array
   doc.text(intro, margin, y)
   y += intro.length * 4.8 + 4
 
-  // ── Table ─────────────────────────────────────────────────────────────
-  const cols = [
-    { key: "no", width: 9, align: "left" as const },
-    { key: "name", width: width - 9 - 18 - 20 - 26 - 30, align: "left" as const },
-    { key: "unit", width: 18, align: "left" as const },
-    { key: "quantity", width: 20, align: "right" as const },
-    { key: "price", width: 26, align: "right" as const },
-    { key: "amount", width: 30, align: "right" as const },
-  ]
-  const header = () => {
-    doc.setFillColor(242, 242, 242)
-    doc.rect(margin, y - 4.5, width, 7, "F")
-    doc.setFont(FONT, "bold")
-    doc.setFontSize(8.5)
-    let x = margin
-    for (const col of cols) {
-      const label = w.columns[col.key as keyof typeof w.columns]
-      doc.text(label, col.align === "right" ? x + col.width - 1.5 : x + 1.5, y, { align: col.align })
-      x += col.width
-    }
-    y += 6
+  // ── An amendment: its numbered paragraphs, no table ──────────────────
+  const paragraphs = input.layout?.paragraphs
+  if (paragraphs) {
     doc.setFont(FONT, "normal")
-    doc.setFontSize(9)
-  }
-  header()
-  // A protocol in sections: a title row before each section, its totals after it, numbered on.
-  let numbered = 0
-  const totalsOf = (group: DocumentLine[], totalLabel: string) => {
-    if (!group.some((l) => l.quantity !== null)) return
-    const totals = documentTotals(group, facts.vatRate)
-    if (y + 20 > bottom) {
-      doc.addPage()
-      y = 20
+    doc.setFontSize(9.5)
+    for (const paragraph of paragraphs) {
+      y += 2
+      for (const row of paragraph.split("\n")) {
+        const indent = row.startsWith("—") ? 4 : 0
+        for (const text of doc.splitTextToSize(row, width - indent) as string[]) {
+          if (y + 5 > bottom) {
+            doc.addPage()
+            y = 20
+          }
+          doc.text(text, margin + indent, y)
+          y += 4.6
+        }
+      }
+      y += 1.5
     }
-    y += 2
-    const rows: Array<[string, string, boolean]> = [
-      [w.subtotal, `${moneyText(totals.subtotal)} ${currency}`, false],
-      [w.vat, `${moneyText(totals.vatAmount)} ${currency}`, false],
-      [totalLabel, `${moneyText(totals.totalAmount)} ${currency}`, true],
+  } else {
+    // ── Table ─────────────────────────────────────────────────────────────
+    const cols = [
+      { key: "no", width: 9, align: "left" as const },
+      { key: "name", width: width - 9 - 18 - 20 - 26 - 30, align: "left" as const },
+      { key: "unit", width: 18, align: "left" as const },
+      { key: "quantity", width: 20, align: "right" as const },
+      { key: "price", width: 26, align: "right" as const },
+      { key: "amount", width: 30, align: "right" as const },
     ]
-    for (const [label, value, bold] of rows) {
-      doc.setFont(FONT, bold ? "bold" : "normal")
-      doc.text(label, pageWidth - margin - 60, y)
-      doc.text(value, pageWidth - margin - 1.5, y, { align: "right" })
-      y += 5.5
+    const header = () => {
+      doc.setFillColor(242, 242, 242)
+      doc.rect(margin, y - 4.5, width, 7, "F")
+      doc.setFont(FONT, "bold")
+      doc.setFontSize(8.5)
+      let x = margin
+      for (const col of cols) {
+        const label = w.columns[col.key as keyof typeof w.columns]
+        doc.text(label, col.align === "right" ? x + col.width - 1.5 : x + 1.5, y, { align: col.align })
+        x += col.width
+      }
+      y += 6
+      doc.setFont(FONT, "normal")
+      doc.setFontSize(9)
     }
-    doc.setFont(FONT, "normal")
-  }
-  for (const group of groups) {
-  if (group.title) {
-    if (y + 12 > bottom) {
-      doc.addPage()
-      y = 20
-      header()
+    header()
+    // A protocol in sections: a title row before each section, its totals after it, numbered on.
+    let numbered = 0
+    const totalsOf = (group: DocumentLine[], totalLabel: string) => {
+      if (!group.some((l) => l.quantity !== null)) return
+      const totals = documentTotals(group, facts.vatRate)
+      if (y + 20 > bottom) {
+        doc.addPage()
+        y = 20
+      }
+      y += 2
+      const rows: Array<[string, string, boolean]> = [
+        [w.subtotal, `${moneyText(totals.subtotal)} ${currency}`, false],
+        [w.vat, `${moneyText(totals.vatAmount)} ${currency}`, false],
+        [totalLabel, `${moneyText(totals.totalAmount)} ${currency}`, true],
+      ]
+      for (const [label, value, bold] of rows) {
+        doc.setFont(FONT, bold ? "bold" : "normal")
+        doc.text(label, pageWidth - margin - 60, y)
+        doc.text(value, pageWidth - margin - 1.5, y, { align: "right" })
+        y += 5.5
+      }
+      doc.setFont(FONT, "normal")
     }
-    doc.setFont(FONT, "bold")
-    doc.text(group.title, margin + 1.5, y)
-    doc.setFont(FONT, "normal")
-    y += 6
-  }
-  group.lines.forEach((line) => {
-    const index = numbered++
-    const nameLines = doc.splitTextToSize(line.name, cols[1].width - 3) as string[]
-    const rowHeight = Math.max(1, nameLines.length) * 4.4 + 2
-    if (y + rowHeight > bottom) {
-      doc.addPage()
-      y = 20
-      header()
+    for (const group of groups) {
+    if (group.title) {
+      if (y + 12 > bottom) {
+        doc.addPage()
+        y = 20
+        header()
+      }
+      doc.setFont(FONT, "bold")
+      doc.text(group.title, margin + 1.5, y)
+      doc.setFont(FONT, "normal")
+      y += 6
     }
-    const cells = [
-      String(index + 1),
-      nameLines,
-      line.unit ?? "",
-      quantityText(line.quantity),
-      moneyText(line.unitPrice),
-      line.quantity === null ? "—" : moneyText(lineAmount(line)),
-    ]
-    let x = margin
-    cols.forEach((col, i) => {
-      doc.text(cells[i] as string | string[], col.align === "right" ? x + col.width - 1.5 : x + 1.5, y, { align: col.align })
-      x += col.width
+    group.lines.forEach((line) => {
+      const index = numbered++
+      const nameLines = doc.splitTextToSize(line.name, cols[1].width - 3) as string[]
+      const rowHeight = Math.max(1, nameLines.length) * 4.4 + 2
+      if (y + rowHeight > bottom) {
+        doc.addPage()
+        y = 20
+        header()
+      }
+      const cells = [
+        String(index + 1),
+        nameLines,
+        line.unit ?? "",
+        quantityText(line.quantity),
+        moneyText(line.unitPrice),
+        line.quantity === null ? "—" : moneyText(lineAmount(line)),
+      ]
+      let x = margin
+      cols.forEach((col, i) => {
+        doc.text(cells[i] as string | string[], col.align === "right" ? x + col.width - 1.5 : x + 1.5, y, { align: col.align })
+        x += col.width
+      })
+      y += rowHeight
+      doc.setDrawColor(225, 225, 225)
+      doc.setLineWidth(0.2)
+      doc.line(margin, y - 3, margin + width, y - 3)
     })
-    y += rowHeight
-    doc.setDrawColor(225, 225, 225)
-    doc.setLineWidth(0.2)
-    doc.line(margin, y - 3, margin + width, y - 3)
-  })
-  // ── Totals (when there are quantities to add up) ──────────────────────
-  totalsOf(group.lines, group.totalLabel)
-  if (group.title) y += 3
+    // ── Totals (when there are quantities to add up) ──────────────────────
+    totalsOf(group.lines, group.totalLabel)
+    if (group.title) y += 3
+    }
   }
 
   // ── The payment order of a protocol in sections ───────────────────────

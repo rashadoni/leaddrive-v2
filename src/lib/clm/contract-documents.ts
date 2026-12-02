@@ -15,7 +15,7 @@
  * Pure: the routes load and write; this numbers, sums, picks and words.
  */
 
-export const DOCUMENT_KINDS = ["price_protocol", "acceptance_act"] as const
+export const DOCUMENT_KINDS = ["price_protocol", "acceptance_act", "amendment"] as const
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number]
 export const DOCUMENT_STATUSES = ["draft", "in_signing", "signed", "cancelled"] as const
 export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number]
@@ -39,6 +39,8 @@ export interface DocumentLine {
 export interface DocumentLayout {
   groups: Array<{ title: string; lines: DocumentLine[]; totalLabel: string }>
   terms: string[]
+  /** An amendment (src/lib/clm/contract-amendment.ts): its body is these paragraphs, no table. */
+  paragraphs?: string[]
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100
@@ -205,6 +207,7 @@ export function documentWords(facts: DocumentFacts, lang: DocLang): DocumentWord
   const cd = docDate(facts.contractDate)
   const period = facts.validFrom || facts.validTo ? `${facts.validFrom ? docDate(facts.validFrom) : "…"} — ${facts.validTo ? docDate(facts.validTo) : "…"}` : ""
   const vat = vatPercent(facts.vatRate)
+  if (facts.kind === "amendment") return amendmentWords(facts, lang, d, cd)
   if (lang === "ru") {
     const protocol = facts.kind === "price_protocol"
     return {
@@ -280,6 +283,42 @@ export function documentWords(facts: DocumentFacts, lang: DocLang): DocumentWord
   }
 }
 
+/** An amendment's heading and closing; its body is paragraphs (contract-amendment.ts), so the table words stay as an act's. */
+function amendmentWords(facts: DocumentFacts, lang: DocLang, d: string, cd: string): DocumentWords {
+  const base = documentWords({ ...facts, kind: "acceptance_act", invoiceNumber: null }, lang)
+  if (lang === "ru") {
+    return {
+      ...base,
+      title: `ДОПОЛНИТЕЛЬНОЕ СОГЛАШЕНИЕ № ${facts.number}`,
+      subtitle: `к договору № ${facts.contractNumber} от ${cd}`,
+      intro: `«${facts.our.name}» и «${facts.counterparty.name}» договорились внести в договор № ${facts.contractNumber} «${facts.contractTitle}» от ${cd} следующие изменения:`,
+      closing: "Настоящее соглашение является неотъемлемой частью договора и вступает в силу с момента подписания Сторонами.",
+      validity: "",
+      city: `г. Баку, ${d}`,
+    }
+  }
+  if (lang === "en") {
+    return {
+      ...base,
+      title: `SUPPLEMENTARY AGREEMENT No. ${facts.number}`,
+      subtitle: `to agreement No. ${facts.contractNumber} dated ${cd}`,
+      intro: `«${facts.our.name}» and «${facts.counterparty.name}» have agreed the following changes to agreement No. ${facts.contractNumber} «${facts.contractTitle}» dated ${cd}:`,
+      closing: "This supplementary agreement is an integral part of the agreement and enters into force when signed by the Parties.",
+      validity: "",
+      city: `Baku, ${d}`,
+    }
+  }
+  return {
+    ...base,
+    title: `ƏLAVƏ RAZILAŞMA № ${facts.number}`,
+    subtitle: `${cd} tarixli ${facts.contractNumber} nömrəli müqaviləyə`,
+    intro: `«${facts.our.name}» və «${facts.counterparty.name}» ${cd} tarixli ${facts.contractNumber} nömrəli «${facts.contractTitle}» müqaviləsinə aşağıdakı dəyişiklikləri razılaşdırmışlar:`,
+    closing: "Bu Razılaşma müqavilənin ayrılmaz hissəsidir və Tərəflərin imzaladığı andan qüvvəyə minir.",
+    validity: "",
+    city: `Bakı şəhəri, ${d}`,
+  }
+}
+
 /** `38 700,00` — grouped by spaces, a comma before the cents, as AZ and RU documents write sums. */
 export function moneyText(amount: number): string {
   const [whole, cents] = Math.abs(amount).toFixed(2).split(".")
@@ -310,14 +349,17 @@ export function documentSigningText(facts: DocumentFacts, lines: DocumentLine[],
     return [`${w.subtotal}: ${moneyText(totals.subtotal)} ${currency}`, `${w.vat}: ${moneyText(totals.vatAmount)} ${currency}`, `${totalLabel}: ${moneyText(totals.totalAmount)} ${currency}`].join("\n")
   }
   // A protocol in sections: each section under its title with its own totals, numbered on.
+  // An amendment: its paragraphs, no table.
   let numbered = 0
   const groups = layout && layout.groups.length > 0 ? layout.groups : null
-  const rows = groups
+  const rows = layout?.paragraphs
+    ? layout.paragraphs.join("\n\n")
+    : groups
     ? groups
         .map((group) => [group.title, ...group.lines.map((line) => row(line, numbered++)), sumsOf(group.lines, group.totalLabel)].filter(Boolean).join("\n"))
         .join("\n\n")
     : lines.map(row).join("\n")
-  const sums = groups ? "" : sumsOf(lines, w.total)
+  const sums = groups || layout?.paragraphs ? "" : sumsOf(lines, w.total)
   const side = (label: string, party: { name: string; director: string | null }) => [label, party.name, party.director ? `${w.director}: ${party.director}` : ""].filter(Boolean).join("\n")
   return [
     `${w.title}\n${w.subtitle}`,

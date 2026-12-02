@@ -37,6 +37,7 @@ import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
 import { generateInvoiceNumber } from "@/lib/invoice-number"
 import { calculateDueDate, calculateInvoiceTotals, calculateItemTotal } from "@/lib/invoice-calculations"
 import { activeProtocol, toNumber, type ProtocolRow } from "@/lib/clm/contract-documents"
+import { scheduleInChain } from "@/lib/clm/contract-amendment"
 import { countsTowardsValue, invoiceRefusal, nextInvoiceAmount } from "@/lib/clm/contract-money"
 import { normalizeInvoiceRow, normalizeInvoiceItemRow } from "@/lib/prisma-decimal"
 import { pushInvoiceToErp } from "@/lib/integrations/erp/provider"
@@ -117,6 +118,7 @@ export async function POST(
       vatRate: unknown
       lines: Array<{ productId: string | null; name: string; unit: string | null; quantity: unknown; unitPrice: unknown; section: string | null }>
       _count: { paymentStages: number }
+      amendment?: { baseDocumentId: string | null } | null
     }
     const protocols: ProtocolWithLines[] = await prisma.contractDocument.findMany({
       where: { organizationId: orgId, contractId, kind: "price_protocol", status: { not: "cancelled" } },
@@ -130,11 +132,18 @@ export async function POST(
         vatRate: true,
         lines: { orderBy: { position: "asc" }, select: { productId: true, name: true, unit: true, quantity: true, unitPrice: true, section: true } },
         _count: { select: { paymentStages: true } },
+        amendment: { select: { baseDocumentId: true } },
       },
     })
     const active = activeProtocol(protocols, new Date())
-    // A protocol with a payment schedule: its one-time part is invoiced share by share, not here.
-    const scheduled = (active?.protocol._count.paymentStages ?? 0) > 0
+    // A protocol with a payment schedule — or made by an amendment from one: its one-time part is invoiced
+    // share by share, not here.
+    const scheduled = active
+      ? scheduleInChain(
+          protocols.map((p) => ({ id: p.id, stages: p._count.paymentStages, madeFrom: p.amendment?.baseDocumentId ?? null })),
+          active.protocol.id,
+        )
+      : false
     const protocolLines = (active?.protocol.lines ?? []).filter((line: { section: string | null }) => !scheduled || line.section === "monthly")
     if (scheduled && protocolLines.length === 0) {
       return NextResponse.json({ error: "Invoice the payment schedule's shares", code: "USE_PAYMENT_SCHEDULE" }, { status: 409 })

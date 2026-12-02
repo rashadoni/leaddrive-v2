@@ -32,8 +32,8 @@ import { readSignerContact, signerCountryCode } from "@/lib/esign/signer-contact
 import { SIGNER_VIEW_SELECT, signerView, type SignerRow } from "@/lib/esign/signer-view"
 import { signingCodeAvailable, signingSender } from "@/lib/esign/whatsapp-delivery"
 import { documentSigningText, documentWords } from "@/lib/clm/contract-documents"
-import { DOCUMENT_SELECT, LINE_SELECT, STAGE_SELECT, documentFacts, lineRow, loadContractForDocuments, loadInvoiceSettings, protocolTerms } from "@/lib/clm/contract-documents-server"
-import { protocolLayout } from "@/lib/clm/payment-schedule"
+import { DOCUMENT_SELECT, LINE_SELECT, STAGE_SELECT, documentFacts, lineRow, loadContractForDocuments, loadInvoiceSettings } from "@/lib/clm/contract-documents-server"
+import { amendmentReadiness, documentLayoutOf } from "@/lib/clm/contract-amendment-server"
 import type { EnvelopeStatus } from "@/lib/esign/types"
 
 type Params = { params: Promise<{ id: string; docId: string }> }
@@ -135,12 +135,22 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
     const codeAvailable = signingCodeAvailable(sender)
 
     if (doc.status !== "draft") return NextResponse.json({ error: "Only a draft goes for signing", code: "NOT_DRAFT", status: doc.status }, { status: 409 })
-    if (doc.lines.length === 0) return NextResponse.json({ error: "The document has no lines", code: "NO_LINES" }, { status: 400 })
+    if (doc.kind === "amendment") {
+      // An amendment changes a contract in force, and only once it says what it changes.
+      if (contract.status !== "active" && contract.status !== "renewing") {
+        return NextResponse.json({ error: "The contract is not in force", code: "CONTRACT_NOT_IN_FORCE", status: contract.status }, { status: 409 })
+      }
+      const problem = await amendmentReadiness(prisma, orgId, contractId, doc)
+      if (problem) return NextResponse.json({ error: "The amendment is not complete", code: problem }, { status: 400 })
+    } else if (doc.lines.length === 0) {
+      return NextResponse.json({ error: "The document has no lines", code: "NO_LINES" }, { status: 400 })
+    }
 
     const facts = documentFacts(doc, contract, settings)
     const lines = doc.lines.map(lineRow)
-    // A protocol in sections signs its sections and payment order too (src/lib/clm/payment-schedule.ts).
-    const layout = doc.kind === "price_protocol" ? protocolLayout(lines, Number(doc.vatRate) || 0, protocolTerms(doc), doc.currency, input.lang) : null
+    // A protocol in sections signs its sections and payment order too (src/lib/clm/payment-schedule.ts);
+    // an amendment, its paragraphs (src/lib/clm/contract-amendment.ts).
+    const layout = await documentLayoutOf(orgId, doc, lines, input.lang)
     const body = documentSigningText(facts, lines, doc.currency, input.lang, layout)
     const contentHash = createHash("sha256").update(body).digest("hex")
     const words = documentWords(facts, input.lang)

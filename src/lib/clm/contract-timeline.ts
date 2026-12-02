@@ -19,6 +19,8 @@ export type TimelineEvent =
   | { kind: "signed_all"; document: DocumentRef | null }
   | { kind: "signed_on_paper"; who: string | null }
   | { kind: "document_created" | "document_signed"; document: DocumentRef }
+  | { kind: "document_signed_on_paper"; document: DocumentRef; who: string | null }
+  | { kind: "protocol_from_amendment"; document: DocumentRef; amendment: number }
   | { kind: "invoice_issued"; number: string; amount: string; currency: string }
   | { kind: "invoice_paid"; number: string; amount: string; currency: string }
   | { kind: "file_added"; name: string; purpose: string; who: string | null }
@@ -71,7 +73,7 @@ export async function contractTimeline(orgId: string, contractId: string, option
     }),
     prisma.contractDocument.findMany({
       where: { organizationId: orgId, contractId, status: { not: "cancelled" } },
-      select: { id: true, kind: true, number: true, createdAt: true, signedAt: true },
+      select: { id: true, kind: true, number: true, createdAt: true, signedAt: true, signedBy: true, amendment: { select: { number: true } } },
     }),
     prisma.contractFile.findMany({
       where: { organizationId: orgId, contractId },
@@ -111,6 +113,7 @@ export async function contractTimeline(orgId: string, contractId: string, option
   add(paperSigner)
   for (const s of stages) add(s.decidedBy)
   for (const f of files) add(f.uploadedBy)
+  for (const d of documents) add(paperSignerUserId(d.signedBy))
   for (const j of journalDeadlines) add(j.userId)
   const users: Array<{ id: string; name: string | null; email: string }> = userIds.size > 0
     ? await prisma.user.findMany({ where: { organizationId: orgId, id: { in: [...userIds] } }, select: { id: true, name: true, email: true } })
@@ -137,10 +140,18 @@ export async function contractTimeline(orgId: string, contractId: string, option
   }
   if (paperSigner) push(contract.signedAt, { kind: "signed_on_paper", who: nameOf(paperSigner) })
   for (const d of documents) {
-    push(d.createdAt, { kind: "document_created", document: { kind: d.kind, number: d.number } })
+    const document = { kind: d.kind, number: d.number }
+    // A protocol a signed amendment made: it was neither drafted nor signed on its own.
+    if (d.amendment) {
+      push(d.createdAt, { kind: "protocol_from_amendment", document, amendment: d.amendment.number })
+      continue
+    }
+    push(d.createdAt, { kind: "document_created", document })
     // signed by e-signature: «signed_all» of its envelope says it; signed on paper — here
     const viaEnvelope = envelopes.some((e: { documentId: string | null; completedAt: Date | null }) => e.documentId === d.id && e.completedAt)
-    if (!viaEnvelope) push(d.signedAt, { kind: "document_signed", document: { kind: d.kind, number: d.number } })
+    const onPaper = paperSignerUserId(d.signedBy)
+    if (onPaper) push(d.signedAt, { kind: "document_signed_on_paper", document, who: nameOf(onPaper) })
+    else if (!viaEnvelope) push(d.signedAt, { kind: "document_signed", document })
   }
   for (const invoice of invoices) {
     push(invoice.issueDate, { kind: "invoice_issued", number: invoice.invoiceNumber, amount: money(invoice.totalAmount), currency: invoice.currency })

@@ -2620,7 +2620,7 @@ model ContractDocument {
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   contractId     String
   contract       Contract     @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  /// price_protocol | acceptance_act — DB CHECK
+  /// price_protocol | acceptance_act | amendment — DB CHECK
   kind           String
   /// Per contract and kind: Əlavə №1, №2…; Akt №1, №2…
   number         Int
@@ -2652,6 +2652,23 @@ model ContractDocument {
   billedMonth    String?
   /// SHA-256 of signedBody; the envelope carries the same as boundContentHash.
   contentHash    String?
+  /// "paper:<userId>" — recorded as signed on paper (…/documents/[docId]/paper-signature).
+  signedBy       String?
+  /// An amendment (src/lib/clm/contract-amendment.ts): lines | term | text — what it changes. Set on an
+  /// amendment and only on one — DB CHECK.
+  changeKind     String?
+  /// An amendment of lines: the protocol whose lines it changes.
+  baseDocumentId String?
+  baseDocument   ContractDocument?  @relation("AmendmentBase", fields: [baseDocumentId], references: [id], onDelete: SetNull)
+  amendedBy      ContractDocument[] @relation("AmendmentBase")
+  /// A protocol made by a signed amendment of lines: that amendment. One protocol per amendment.
+  amendmentId    String?            @unique
+  amendment      ContractDocument?  @relation("AmendmentResult", fields: [amendmentId], references: [id], onDelete: SetNull)
+  resultProtocol ContractDocument?  @relation("AmendmentResult")
+  /// An amendment of the term: the contract's new last day.
+  newEndDate     DateTime?
+  /// An amendment of a clause: its wording, as the parties sign it.
+  clauseText     String?
   createdBy      String?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
@@ -2659,10 +2676,12 @@ model ContractDocument {
   lines         ContractDocumentLine[]
   envelopes     EsignEnvelope[]
   paymentStages ContractPaymentStage[]
+  files         ContractFile[]
 
   @@unique([contractId, kind, number])
   @@index([organizationId, contractId])
   @@index([invoiceId])
+  @@index([baseDocumentId])
   @@map("contract_documents")
 }
 
@@ -2683,6 +2702,9 @@ model ContractDocumentLine {
   amount         Decimal          @default(0) @db.Decimal(18, 2)
   /// one_time | monthly — a protocol in sections (src/lib/clm/payment-schedule.ts); null — no sections. DB CHECK.
   section        String?
+  /// An amendment's line: the line of the protocol it changes; null — a line it adds. No FK: a signed
+  /// protocol's lines do not change.
+  baseLineId     String?
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 
@@ -2738,8 +2760,12 @@ model ContractFile {
   /// (POST /api/v1/contracts/[id]/paper-signature); "termination_copy" — the
   /// signed termination agreement (POST /api/v1/contracts/[id]/terminate).
   /// Neither is deleted from the files list. "letter" — a letter to or from the other side
-  /// (migration 20270110090000_contract_file_letter). DB CHECK keeps the four values.
+  /// (migration 20270110090000_contract_file_letter). "document_copy" — the scan of a protocol, act or
+  /// amendment signed on paper, not deleted either (migration 20270112090000_contract_amendment). DB CHECK.
   purpose        String   @default("attachment")
+  /// The document of the chain a "document_copy" is the scan of.
+  documentId     String?
+  document       ContractDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
   createdAt      DateTime @default(now())
 
   // F-41 cross-tenant guard hot path
@@ -2750,6 +2776,7 @@ model ContractFile {
   // 32-char hex names but collisions stay theoretical until enforced.
   @@unique([organizationId, fileName])
   @@index([contractId])
+  @@index([documentId])
   @@map("contract_files")
 }
 

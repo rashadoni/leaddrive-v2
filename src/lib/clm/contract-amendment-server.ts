@@ -1,0 +1,261 @@
+/**
+ * The database side of an amendment (src/lib/clm/contract-amendment.ts): its text as the signing route and the
+ * PDF lay it out, whether it may go for signature, and what a signed one does.
+ *
+ * A signed amendment does not rewrite the contract's signed text. It acts where the CRM reads money and dates:
+ *   lines — the next price protocol, made from the amendment's lines, in force from its day. The monthly invoice,
+ *           the invoice from the contract and the price check read the protocol whose prices hold today
+ *           (`activeProtocol`), so they read the new prices from that day. The old protocol stays as signed;
+ *   term  — the contract's last day; its renewal reminders are rescheduled after commit;
+ *   text  — nothing to apply: the signed amendment is the record.
+ * Called inside the transaction that marks the amendment signed — e-sign completion
+ * (src/app/api/v1/sign/[token]) and «Подписан на бумаге» (…/documents/[docId]/paper-signature).
+ */
+import type { Prisma } from "@prisma/client"
+import { prisma } from "@/lib/prisma"
+import {
+  activeProtocol,
+  documentTotals,
+  lineAmount,
+  nextNumber,
+  toNumber,
+  type DocLang,
+  type DocumentLayout,
+  type DocumentLine,
+} from "@/lib/clm/contract-documents"
+import { LINE_SELECT, lineRow, protocolTerms, type StageRead } from "@/lib/clm/contract-documents-server"
+import { protocolLayout } from "@/lib/clm/payment-schedule"
+import {
+  amendmentParagraphs,
+  amendmentProblem,
+  lineChanges,
+  type AmendmentLine,
+  type AmendmentProblem,
+  type BaseLine,
+  type ChangeKind,
+} from "@/lib/clm/contract-amendment"
+
+type Db = Prisma.TransactionClient | typeof prisma
+
+type LineRead = Parameters<typeof lineRow>[0] & { id?: string; baseLineId?: string | null }
+
+export interface AmendmentDoc {
+  kind: string
+  changeKind: string | null
+  baseDocumentId: string | null
+  validFrom: Date | null
+  newEndDate: Date | null
+  clauseText: string | null
+  vatRate: unknown
+  currency: string
+  lines: LineRead[]
+}
+
+const amendmentLines = (lines: LineRead[]): AmendmentLine[] =>
+  lines.map((line) => ({ ...lineRow(line), baseLineId: line.baseLineId ?? null }))
+
+/** The protocol an amendment of lines changes: its number and its lines with their ids. */
+export async function amendmentBase(db: Db, orgId: string, baseDocumentId: string | null): Promise<{ number: number; lines: BaseLine[] } | null> {
+  if (!baseDocumentId) return null
+  const base = await db.contractDocument.findFirst({
+    where: { id: baseDocumentId, organizationId: orgId, kind: "price_protocol" },
+    select: { number: true, lines: { orderBy: { position: "asc" }, select: LINE_SELECT } },
+  })
+  if (!base) return null
+  return { number: base.number, lines: base.lines.map((line: LineRead & { id: string }) => ({ ...lineRow(line), id: line.id })) }
+}
+
+/**
+ * How a document's text is laid out beside its table: a protocol's sections and payment order, an amendment's
+ * paragraphs in place of the table. One function for the signing text, its hash and the PDF, so they never differ.
+ */
+export async function documentLayoutOf(
+  orgId: string,
+  doc: AmendmentDoc & { billingDay?: number | null; paymentDays?: number | null; paymentStages?: StageRead[] },
+  lines: DocumentLine[],
+  lang: DocLang,
+  db: Db = prisma,
+): Promise<DocumentLayout | null> {
+  if (doc.kind === "price_protocol") return protocolLayout(lines, Number(doc.vatRate) || 0, protocolTerms(doc), doc.currency, lang)
+  if (doc.kind !== "amendment") return null
+  const changeKind = (doc.changeKind ?? "text") as ChangeKind
+  const base = changeKind === "lines" ? await amendmentBase(db, orgId, doc.baseDocumentId) : null
+  const paragraphs = amendmentParagraphs(
+    {
+      changeKind,
+      validFrom: doc.validFrom,
+      newEndDate: doc.newEndDate,
+      clauseText: doc.clauseText,
+      baseNumber: base?.number ?? null,
+      base: base?.lines ?? [],
+      lines: amendmentLines(doc.lines),
+      vatRate: toNumber(doc.vatRate) ?? 0,
+      currency: doc.currency,
+    },
+    lang,
+  )
+  return { groups: [], terms: [], paragraphs }
+}
+
+/** What keeps an amendment from being signed — asked before e-sign and before «Подписан на бумаге». */
+export async function amendmentReadiness(db: Db, orgId: string, contractId: string, doc: AmendmentDoc): Promise<AmendmentProblem | null> {
+  const changeKind = (doc.changeKind ?? "text") as ChangeKind
+  const [base, contract] = await Promise.all([
+    changeKind === "lines" ? amendmentBase(db, orgId, doc.baseDocumentId) : Promise.resolve(null),
+    changeKind === "term"
+      ? db.contract.findFirst({ where: { id: contractId, organizationId: orgId }, select: { startDate: true, endDate: true } })
+      : Promise.resolve(null),
+  ])
+  return amendmentProblem({
+    changeKind,
+    validFrom: doc.validFrom,
+    hasBase: Boolean(base),
+    changes: base ? lineChanges(base.lines, amendmentLines(doc.lines)) : [],
+    newEndDate: doc.newEndDate,
+    contractStart: contract?.startDate ?? null,
+    contractEnd: contract?.endDate ?? null,
+    clauseText: doc.clauseText,
+  })
+}
+
+/** The signed protocol whose prices hold today: a new amendment of lines changes it. */
+export async function amendableProtocol(db: Db, orgId: string, contractId: string, at: Date) {
+  const protocols = await db.contractDocument.findMany({
+    where: { organizationId: orgId, contractId, kind: "price_protocol", status: "signed" },
+    select: {
+      id: true,
+      number: true,
+      status: true,
+      validFrom: true,
+      validTo: true,
+      documentDate: true,
+      vatRate: true,
+      currency: true,
+      lines: { orderBy: { position: "asc" }, select: LINE_SELECT },
+    },
+  })
+  const active = activeProtocol(protocols as Array<(typeof protocols)[number] & { status: string }>, at)
+  return active?.signed ? active.protocol : null
+}
+
+/** The latest month any protocol of the contract was invoiced for: one monthly invoice per contract and month. */
+export async function contractBilledMonth(db: Db, orgId: string, contractId: string): Promise<string | null> {
+  const rows: Array<{ billedMonth: string | null }> = await db.contractDocument.findMany({
+    where: { organizationId: orgId, contractId, kind: "price_protocol", billedMonth: { not: null } },
+    select: { billedMonth: true },
+  })
+  return rows.reduce<string | null>((max, row) => (row.billedMonth && (!max || row.billedMonth > max) ? row.billedMonth : max), null)
+}
+
+export interface AmendmentApplied {
+  changeKind: ChangeKind
+  /** lines: the protocol the amendment made. */
+  protocol?: { id: string; number: number }
+  /** term: the contract's new last day — the caller reschedules the renewal reminders after commit. */
+  endDate?: Date
+}
+
+/**
+ * What a signed amendment does, in the transaction that signed it. Not an amendment — null. `signedAt` is the
+ * day it was signed: on paper, the day written on it.
+ */
+export async function applySignedAmendment(
+  tx: Prisma.TransactionClient,
+  input: { orgId: string; contractId: string; documentId: string; signedAt: Date },
+): Promise<AmendmentApplied | null> {
+  const { orgId, contractId, documentId, signedAt } = input
+  const doc = await tx.contractDocument.findFirst({
+    where: { id: documentId, organizationId: orgId, contractId },
+    select: {
+      id: true,
+      kind: true,
+      changeKind: true,
+      baseDocumentId: true,
+      validFrom: true,
+      newEndDate: true,
+      vatRate: true,
+      currency: true,
+      createdBy: true,
+      lines: { orderBy: { position: "asc" }, select: LINE_SELECT },
+    },
+  })
+  if (!doc || doc.kind !== "amendment") return null
+  const changeKind = (doc.changeKind ?? "text") as ChangeKind
+  if (changeKind === "text") return { changeKind }
+
+  // The contract's documents and dates move one at a time: a protocol numbered at once, a deadline job.
+  await tx.$queryRaw`SELECT id FROM "contracts" WHERE id = ${contractId} AND "organizationId" = ${orgId} FOR UPDATE`
+
+  if (changeKind === "term") {
+    if (!doc.newEndDate) return { changeKind }
+    const contract = await tx.contract.findFirst({ where: { id: contractId, organizationId: orgId }, select: { status: true } })
+    if (!contract) return { changeKind }
+    const today = new Date(signedAt)
+    today.setUTCHours(0, 0, 0, 0)
+    // A contract that ran out while the amendment was being signed is in force again until the new day.
+    const revived = contract.status === "expired" && doc.newEndDate.getTime() >= today.getTime()
+    await tx.contract.updateMany({
+      where: { id: contractId, organizationId: orgId, status: contract.status },
+      data: { endDate: doc.newEndDate, ...(revived ? { status: "active" } : {}) },
+    })
+    return { changeKind, endDate: doc.newEndDate }
+  }
+
+  // lines — the next protocol, from the amendment's day, with the base protocol's monthly day and payment term.
+  const existing = await tx.contractDocument.findFirst({
+    where: { organizationId: orgId, amendmentId: doc.id },
+    select: { id: true, number: true },
+  })
+  if (existing) return { changeKind, protocol: existing }
+  const [base, taken, billedMonth] = await Promise.all([
+    doc.baseDocumentId
+      ? tx.contractDocument.findFirst({
+          where: { id: doc.baseDocumentId, organizationId: orgId },
+          select: { validTo: true, billingDay: true, paymentDays: true },
+        })
+      : Promise.resolve(null),
+    tx.contractDocument.findMany({ where: { organizationId: orgId, contractId, kind: "price_protocol" }, select: { number: true } }),
+    contractBilledMonth(tx, orgId, contractId),
+  ])
+  const lines = doc.lines.map((line: LineRead) => lineRow(line))
+  const vatRate = toNumber(doc.vatRate) ?? 0
+  const day = new Date(signedAt)
+  day.setUTCHours(0, 0, 0, 0)
+  const protocol = await tx.contractDocument.create({
+    data: {
+      organizationId: orgId,
+      contractId,
+      kind: "price_protocol",
+      number: nextNumber(taken.map((t: { number: number }) => t.number)),
+      status: "signed",
+      signedAt,
+      documentDate: day,
+      validFrom: doc.validFrom ?? day,
+      validTo: base?.validTo ?? null,
+      currency: doc.currency,
+      vatRate,
+      ...documentTotals(lines, vatRate),
+      billingDay: base?.billingDay ?? null,
+      ...(base ? { paymentDays: base.paymentDays } : {}),
+      // The month the old protocol already invoiced is not invoiced again at the new price.
+      billedMonth,
+      amendmentId: doc.id,
+      createdBy: doc.createdBy,
+      lines: {
+        create: lines.map((line: DocumentLine, position: number) => ({
+          organizationId: orgId,
+          position,
+          productId: line.productId,
+          name: line.name,
+          unit: line.unit,
+          quantity: line.quantity,
+          unitPrice: line.unitPrice,
+          amount: lineAmount(line),
+          section: line.section ?? null,
+        })),
+      },
+    },
+    select: { id: true, number: true },
+  })
+  return { changeKind, protocol }
+}
