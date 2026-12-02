@@ -40,6 +40,8 @@ import { buildAuditEvent } from "@/lib/esign/audit-event-builder"
 import { createNotification } from "@/lib/notifications"
 import { sendContractAlert } from "@/lib/integrations/contract-alerts"
 import { runWithRlsBypass } from "@/lib/rls-context"
+import { contractEventNotice } from "@/lib/contract-lifecycle/notification-text"
+import { recipientLocales } from "@/lib/contract-lifecycle/recipient-locales"
 import { getContractSignatureEligibilityError } from "@/lib/clm/signature-eligibility"
 import { completeRenewalSource } from "@/lib/clm/contract-renewal"
 import { upsertRenewalAlerts } from "@/lib/contract-lifecycle/upsert-renewal-alerts"
@@ -713,24 +715,31 @@ export async function POST(
     // A protocol or act fully signed: tell whoever made the contract; the
     // contract's own alerts («contract.signed») are not for a document.
     const subject = envelope.subject
-    createNotification({
-      organizationId: contract.organizationId,
-      userId: contract.createdBy,
-      type: "success",
-      title: `Document fully signed: ${subject}`,
-      message: `All signers have signed «${subject}».`,
-      entityType: "contract",
-      entityId: contract.id,
-    }).catch(() => {})
+    const author = contract.createdBy
+    void (async () => {
+      const localeOf = await recipientLocales(contract.organizationId, [author])
+      const notice = contractEventNotice(localeOf(author), "document_signed", { contract: contract.title, subject })
+      await createNotification({
+        organizationId: contract.organizationId,
+        userId: author,
+        type: "success",
+        title: notice.title,
+        message: notice.message,
+        entityType: "contract",
+        entityId: contract.id,
+      })
+    })().catch(() => {})
   } else if (envelopeCompleted && contract.createdBy) {
     ;(async () => {
       try {
+        const localeOf = await recipientLocales(contract.organizationId, [contract.createdBy!])
+        const notice = contractEventNotice(localeOf(contract.createdBy!), "signed", { contract: contract.title })
         await createNotification({
           organizationId: contract.organizationId,
           userId: contract.createdBy!,
           type: "success",
-          title: `Contract fully signed: ${contract.title}`,
-          message: `All signers have completed the e-signature. Contract "${contract.title}" is now active.`,
+          title: notice.title,
+          message: notice.message,
           entityType: "contract",
           entityId: contract.id,
           kind: "contract.signed",

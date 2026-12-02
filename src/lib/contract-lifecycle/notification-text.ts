@@ -50,6 +50,22 @@ const TEXT: Record<Locale, {
   /** The bell, when a signer's code could not be delivered. */
   codeNotSentTitle: (signer: string) => string
   codeNotSentBody: (signer: string, subject: string) => string
+  /**
+   * The bell on a contract's own events (owner 2026-12-02: «Contract fully signed» came in English
+   * to an Azerbaijani team). `contract` is the contract's title, `subject` a protocol's or act's.
+   */
+  signedTitle: (contract: string) => string
+  signedBody: (contract: string) => string
+  documentSignedTitle: (subject: string) => string
+  documentSignedBody: (subject: string) => string
+  declinedTitle: (contract: string) => string
+  declinedBody: (signer: string, contract: string) => string
+  approvalRequestedTitle: (contract: string) => string
+  approvalRequestedBody: (contract: string) => string
+  approvedTitle: (contract: string) => string
+  approvedBody: (contract: string) => string
+  rejectedTitle: (contract: string) => string
+  rejectedBody: (contract: string) => string
 }> = {
   az: {
     renewalTitle: (contract) => `Müqavilənin müddəti bitir: ${contract}`,
@@ -83,6 +99,18 @@ const TEXT: Record<Locale, {
     copyAttached: "İmzalanmış nüsxəniz bu məktuba əlavə olunub: mətn və son səhifədə imza vərəqi.",
     codeNotSentTitle: (signer) => `Təsdiq kodu çatdırılmadı: ${signer}`,
     codeNotSentBody: (signer, subject) => `${signer} «${subject}» sənədini imzalamaq istədi, amma kod onun WhatsApp nömrəsinə getmədi. Müqavilə kartında nömrəni yoxlayın.`,
+    signedTitle: (contract) => `Müqavilə imzalandı: ${contract}`,
+    signedBody: (contract) => `Bütün tərəflər imzaladı. «${contract}» müqaviləsi qüvvəyə mindi.`,
+    documentSignedTitle: (subject) => `Sənəd imzalandı: ${subject}`,
+    documentSignedBody: (subject) => `«${subject}» sənədini bütün tərəflər imzaladı.`,
+    declinedTitle: (contract) => `İmzadan imtina: ${contract}`,
+    declinedBody: (signer, contract) => `${signer} «${contract}» müqaviləsini imzalamaqdan imtina etdi.`,
+    approvalRequestedTitle: (contract) => `Razılaşma gözləyir: ${contract}`,
+    approvalRequestedBody: (contract) => `«${contract}» müqaviləsi razılaşmaya göndərilib və sizin qərarınızı gözləyir.`,
+    approvedTitle: (contract) => `Müqavilə razılaşdırıldı: ${contract}`,
+    approvedBody: (contract) => `Bütün razılaşma mərhələləri keçildi. «${contract}» müqaviləsi razılaşdırılıb.`,
+    rejectedTitle: (contract) => `Müqavilə rədd edildi: ${contract}`,
+    rejectedBody: (contract) => `Razılaşma mərhələlərindən biri «${contract}» müqaviləsini rədd etdi.`,
   },
   ru: {
     renewalTitle: (contract) => `Срок договора истекает: ${contract}`,
@@ -115,7 +143,19 @@ const TEXT: Record<Locale, {
     copyBody: (subject, organization) => `Документ «${subject}» с ${organization} подписали все стороны.`,
     copyAttached: "Ваш подписанный экземпляр приложен к письму: текст и лист подписей последней страницей.",
     codeNotSentTitle: (signer) => `Код подтверждения не доставлен: ${signer}`,
-    codeNotSentBody: (signer, subject) => `${signer} хотел подписать «${subject}», но код не ушёл на его номер в WhatsApp. Проверьте номер в карточке договора.`,
+    codeNotSentBody: (signer, subject) => `Подписант ${signer} пытается подписать «${subject}», но код не ушёл на номер в WhatsApp. Проверьте номер в карточке договора.`,
+    signedTitle: (contract) => `Договор подписан: ${contract}`,
+    signedBody: (contract) => `Все стороны подписали. Договор «${contract}» вступил в силу.`,
+    documentSignedTitle: (subject) => `Документ подписан: ${subject}`,
+    documentSignedBody: (subject) => `Все стороны подписали «${subject}».`,
+    declinedTitle: (contract) => `Отказ от подписи: ${contract}`,
+    declinedBody: (signer, contract) => `Подписант ${signer} отказывается подписывать договор «${contract}».`,
+    approvalRequestedTitle: (contract) => `Нужно согласование: ${contract}`,
+    approvalRequestedBody: (contract) => `Договор «${contract}» отправлен на согласование и ждёт вашего решения.`,
+    approvedTitle: (contract) => `Договор согласован: ${contract}`,
+    approvedBody: (contract) => `Все этапы согласования пройдены. Договор «${contract}» согласован.`,
+    rejectedTitle: (contract) => `Договор отклонён: ${contract}`,
+    rejectedBody: (contract) => `Один из этапов согласования отклонил договор «${contract}».`,
   },
   en: {
     renewalTitle: (contract) => `Contract ending: ${contract}`,
@@ -149,6 +189,18 @@ const TEXT: Record<Locale, {
     copyAttached: "Your signed copy is attached: the text, and the signature sheet as its last page.",
     codeNotSentTitle: (signer) => `Confirmation code not delivered: ${signer}`,
     codeNotSentBody: (signer, subject) => `${signer} tried to sign «${subject}», but the code did not reach their WhatsApp number. Check the number on the contract card.`,
+    signedTitle: (contract) => `Contract signed: ${contract}`,
+    signedBody: (contract) => `All parties have signed. Contract «${contract}» is now in force.`,
+    documentSignedTitle: (subject) => `Document signed: ${subject}`,
+    documentSignedBody: (subject) => `All parties have signed «${subject}».`,
+    declinedTitle: (contract) => `Signature declined: ${contract}`,
+    declinedBody: (signer, contract) => `${signer} declined to sign contract «${contract}».`,
+    approvalRequestedTitle: (contract) => `Approval requested: ${contract}`,
+    approvalRequestedBody: (contract) => `Contract «${contract}» has been sent for approval and is waiting for your decision.`,
+    approvedTitle: (contract) => `Contract approved: ${contract}`,
+    approvedBody: (contract) => `All approval stages passed. Contract «${contract}» is approved.`,
+    rejectedTitle: (contract) => `Contract rejected: ${contract}`,
+    rejectedBody: (contract) => `An approval stage rejected contract «${contract}».`,
   },
 }
 
@@ -306,4 +358,27 @@ export function signedCopyEmail(locale: Locale, input: { fullName: string; subje
 export function codeNotSentNotice(locale: Locale, input: { signer: string; subject: string }) {
   const text = TEXT[locale]
   return { title: text.codeNotSentTitle(input.signer), message: text.codeNotSentBody(input.signer, input.subject) }
+}
+
+/** What a contract's own event says in the bell, in the reader's language. */
+export type ContractEvent = "signed" | "document_signed" | "declined" | "approval_requested" | "approved" | "rejected"
+
+export function contractEventNotice(locale: Locale, event: ContractEvent, input: { contract: string; subject?: string; signer?: string }) {
+  const text = TEXT[locale]
+  switch (event) {
+    case "signed":
+      return { title: text.signedTitle(input.contract), message: text.signedBody(input.contract) }
+    case "document_signed": {
+      const subject = input.subject ?? input.contract
+      return { title: text.documentSignedTitle(subject), message: text.documentSignedBody(subject) }
+    }
+    case "declined":
+      return { title: text.declinedTitle(input.contract), message: text.declinedBody(input.signer ?? "—", input.contract) }
+    case "approval_requested":
+      return { title: text.approvalRequestedTitle(input.contract), message: text.approvalRequestedBody(input.contract) }
+    case "approved":
+      return { title: text.approvedTitle(input.contract), message: text.approvedBody(input.contract) }
+    case "rejected":
+      return { title: text.rejectedTitle(input.contract), message: text.rejectedBody(input.contract) }
+  }
 }

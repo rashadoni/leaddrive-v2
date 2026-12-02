@@ -15,6 +15,8 @@ import { canSignerTransition, canEnvelopeTransition, deriveEnvelopeStatus } from
 import { buildAuditEvent } from "@/lib/esign/audit-event-builder"
 import { createNotification } from "@/lib/notifications"
 import { runWithRlsBypass } from "@/lib/rls-context"
+import { contractEventNotice } from "@/lib/contract-lifecycle/notification-text"
+import { recipientLocales } from "@/lib/contract-lifecycle/recipient-locales"
 import type { EnvelopeStatus, SignerStatus } from "@/lib/esign/types"
 
 // ─── POST — decline ───────────────────────────────────────────────────────────
@@ -257,12 +259,14 @@ export async function POST(
           select: { id: true, organizationId: true, title: true, createdBy: true },
         })
         if (contractRow?.createdBy) {
+          const localeOf = await recipientLocales(contractRow.organizationId, [contractRow.createdBy])
+          const notice = contractEventNotice(localeOf(contractRow.createdBy), "declined", { contract: contractRow.title, signer: signer!.fullName })
           await createNotification({
             organizationId: contractRow.organizationId,
             userId: contractRow.createdBy,
             type: "error",
-            title: `Contract declined: ${contractRow.title}`,
-            message: `A signer (${signer!.fullName}) has declined the e-signature request for "${contractRow.title}".`,
+            title: notice.title,
+            message: notice.message,
             entityType: "contract",
             entityId: contractRow.id,
             kind: "contract.declined",
