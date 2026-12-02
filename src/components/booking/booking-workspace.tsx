@@ -14,10 +14,11 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { BookingPagesPanel } from "./booking-pages-panel"
-import { BookingDayLegend, BookingDaySummary, BookingDayTimeline, BookingHostChips, BookingWeekStrip, mergeFreeWindows, minutesFrom, spansClashing, subtractSpans, type TimelineBusy, type TimelineMeeting, type TimelineSpan, type TimelineWindow } from "./booking-day-timeline"
+import { BookingDayLegend, BookingDaySummary, BookingDayTimeline, BookingHostChips, BookingWeekStrip, clashesForHosts, mergeFreeWindows, minutesFrom, subtractSpans, type TimelineBusy, type TimelineMeeting, type TimelineSpan, type TimelineWindow } from "./booking-day-timeline"
 import { BookingDetail, type DayScheduleRow } from "./booking-detail"
 import { type BookingHistoryItem } from "./booking-history"
-import { BookingCreatePanel, type BookingAlternative, type BookingReadiness } from "./booking-create-panel"
+import { BookingCreatePanel, type BookingAlternative, type BookingCreateChoice, type BookingReadiness } from "./booking-create-panel"
+import { dayBookingFocus } from "@/lib/booking/day-booking-focus"
 import { BookingCoordinatorsPanel } from "./booking-coordinators-panel"
 import { BookingBoardPanel } from "./booking-board-panel"
 import { BookingRequestsPanel } from "./booking-requests-panel"
@@ -156,6 +157,8 @@ function BookingWorkspaceScreens({ section = "meetings" }: { section?: BookingSe
   const [query, setQuery] = useState("")
   /** The time a new meeting is being booked at, so the day's rail can show it. */
   const [pendingStart, setPendingStart] = useState<string | null>(null)
+  /** The service, person and length the open «Müştərini yaz» form has chosen. */
+  const [createChoice, setCreateChoice] = useState<BookingCreateChoice | null>(null)
   /** Search and status live behind the day card's settings button. */
   const [dayFilters, setDayFilters] = useState(false)
   /** The meeting just created, shown as a confirmation over the day. */
@@ -206,6 +209,7 @@ function BookingWorkspaceScreens({ section = "meetings" }: { section?: BookingSe
     navigate({ booking: null })
   }
   function startBooking(startsAt: string | null) {
+    setCreateChoice(null)
     setPendingStart(startsAt)
     setDay(selectedDay)
     navigate({ booking: null })
@@ -249,9 +253,18 @@ function BookingWorkspaceScreens({ section = "meetings" }: { section?: BookingSe
   })
   // Free time belongs to one booking page: pages differ in length, hours and
   // who meets. The filter decides which one; with none chosen, the first page
-  // a client could actually book, and the day card says which it is.
+  // a client could actually book, and the day card says which it is. While
+  // «Müştərini yaz» is open, the service being booked (`dayBookingFocus`).
   const bookablePages = context?.pages.filter((item) => item.isActive && item.hostIds.length) ?? []
-  const freePage = bookablePages.find((item) => item.id === page) ?? bookablePages[0] ?? null
+  const hostsBooking = context?.hosts.filter((item) => item.isActive && item.canReceiveBookings) ?? []
+  const focus = dayBookingFocus({
+    pages: bookablePages,
+    choice: creating && view === "day" ? createChoice : null,
+    railPageId: page,
+    railHostId: host,
+    activeHostIds: hostsBooking.map((item) => item.id),
+  })
+  const freePage = focus.page
   async function copyClientLink(url: string) {
     try {
       await navigator.clipboard.writeText(url)
@@ -301,7 +314,8 @@ function BookingWorkspaceScreens({ section = "meetings" }: { section?: BookingSe
   const duration = (minutes: number) => minutes < 60
     ? t("minutes", { count: minutes })
     : minutes % 60 === 0 ? t("durationH", { hours: minutes / 60 }) : t("durationHm", { hours: Math.floor(minutes / 60), minutes: minutes % 60 })
-  const dayMeetings: TimelineMeeting[] = items.map((item) => ({
+  const asMeeting = (item: WorkspaceBooking) => ({
+    hostId: item.hostUserId,
     id: item.id,
     name: item.name,
     status: item.status,
@@ -310,15 +324,15 @@ function BookingWorkspaceScreens({ section = "meetings" }: { section?: BookingSe
     end: minutesFrom(dayStartMs, item.endsAt),
     reminded: Boolean(item.remindedDayAt || item.remindedHourAt),
     confirmed: Boolean(item.clientConfirmedAt),
-  }))
+  })
+  const dayMeetings: TimelineMeeting[] = items.map(asMeeting)
   const freeWindows = mergeFreeWindows(slotsQuery.data?.days.find((item) => item.date === selectedDay)?.slots ?? [], dayStartMs)
-  const slotMinutes = slotsQuery.data?.page.durationMinutes ?? 30
+  const slotMinutes = focus.minutes ?? slotsQuery.data?.page.durationMinutes ?? 30
   const pendingMinutes = pendingStart ? minutesFrom(dayStartMs, pendingStart) : null
   const pendingOnDay = pendingMinutes !== null && pendingMinutes >= 0 && pendingMinutes < 24 * 60 ? pendingMinutes : null
   const pendingSpan = pendingOnDay === null ? null : { start: pendingOnDay, end: pendingOnDay + slotMinutes }
   const canBook = Boolean(freePage)
   const dayStatuses = Object.keys(STATUS_KEYS).filter((value) => dayMeetings.some((meeting) => meeting.status === value))
-  const hostsBooking = context?.hosts.filter((item) => item.isActive && item.canReceiveBookings) ?? []
   // Grey «busy» blocks name one person's time, so they are drawn only where
   // the rail shows one person: a host was chosen, or the team is one host.
   const soleHost = host || (hostsBooking.length === 1 ? hostsBooking[0].id : "")
@@ -347,8 +361,12 @@ function BookingWorkspaceScreens({ section = "meetings" }: { section?: BookingSe
     return { id: item.id, name: item.name, count, meta: t("dayCount", { count }) }
   })
 
-  // What the chosen time lands on, and the free windows that would not.
-  const clashing = spansClashing(pendingSpan, dayMeetings.filter((meeting) => meeting.status !== "cancelled"))
+  // What the chosen time lands on, and the free windows that would not. Only
+  // the meetings of whoever would take it count; with no service known, the
+  // ones on the rail, as before.
+  const clashPool: (TimelineMeeting & { hostId: string | null })[] = (focus.clashHostIds.length ? loaded.map(asMeeting) : dayMeetings.map((meeting) => ({ ...meeting, hostId: null })))
+    .filter((meeting) => meeting.status !== "cancelled")
+  const clashing = clashesForHosts(pendingSpan, clashPool, focus.clashHostIds)
   const clash = pendingSpan && clashing.length ? {
     name: clashing[0].name,
     from: railTime(clashing[0].start),
@@ -356,12 +374,12 @@ function BookingWorkspaceScreens({ section = "meetings" }: { section?: BookingSe
     minutes: Math.max(1, Math.min(pendingSpan.end, clashing[0].end) - Math.max(pendingSpan.start, clashing[0].start)),
   } : null
   const alternatives: BookingAlternative[] = freeWindows
-    .filter((window: TimelineWindow) => !spansClashing({ start: window.start, end: window.start + slotMinutes }, dayMeetings.filter((meeting) => meeting.status !== "cancelled")).length)
+    .filter((window: TimelineWindow) => !clashesForHosts({ start: window.start, end: window.start + slotMinutes }, clashPool, focus.clashHostIds).length)
     .slice(0, 3)
     .map((window: TimelineWindow) => ({ startsAt: window.startsAt, time: railTime(window.start), meta: duration(window.end - window.start) }))
   const checks: BookingReadiness[] = freePage ? [
     { key: "page", label: t("checkPage"), meta: freePage.title },
-    { key: "host", label: t("checkHost"), meta: host ? hostsBooking.find((item) => item.id === host)?.name ?? t("automaticHost") : t("automaticHost") },
+    { key: "host", label: t("checkHost"), meta: focus.hostId ? hostsBooking.find((item) => item.id === focus.hostId)?.name ?? t("automaticHost") : t("automaticHost") },
     { key: "notify", label: t("checkNotify"), meta: t("afterBooking"), waiting: true },
   ] : []
 
@@ -380,6 +398,7 @@ function BookingWorkspaceScreens({ section = "meetings" }: { section?: BookingSe
     timezone={timezone}
     initial={{ pageId: freePage?.id, hostId: host || undefined, day: view === "day" ? selectedDay : undefined, startsAt: pendingStart ?? undefined }}
     onStartChange={view === "day" ? setPendingStart : undefined}
+    onChoiceChange={view === "day" ? setCreateChoice : undefined}
     clash={view === "day" ? clash : null}
     alternatives={view === "day" ? alternatives : undefined}
     onPickAlternative={view === "day" ? setPendingStart : undefined}
@@ -516,6 +535,7 @@ function BookingWorkspaceScreens({ section = "meetings" }: { section?: BookingSe
                 selectedId={selectedId}
                 pendingStart={pendingSpan?.start ?? null}
                 pendingEnd={pendingSpan?.end ?? null}
+                pendingClashes={clashing}
                 onSelect={openMeeting}
                 onBook={canBook ? (startsAt) => startBooking(startsAt) : null}
                 onBookAt={canBook ? (minutes) => startBooking(new Date(dayStartMs + minutes * 60_000).toISOString()) : null}

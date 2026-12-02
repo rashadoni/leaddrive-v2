@@ -127,6 +127,21 @@ describe("meetings day view — the rail", () => {
     expect(Number.parseInt(pending.left, 10)).toBeGreaterThan(0)
   })
 
+  it("draws a time over a colleague's meeting as a new meeting, still beside the name underneath", () => {
+    // The screen worked out that the person who takes this time is free
+    // (`clashesForHosts`): Айтен is someone else's client. Red there said
+    // «переносите» about a time nobody had to move (2026-12-02).
+    const markup = render({ meetings: [AYTEN], pendingStart: minutes(10, 45), pendingEnd: minutes(11, 30), pendingClashes: [] })
+    const [pending] = blockStyles(markup, "timeline-pending")
+    expect(markup).toContain(ru.booking.newMeeting)
+    expect(markup).not.toContain(ru.booking.clashTag)
+    expect(Number.parseInt(pending.left, 10)).toBeGreaterThan(0)
+    // And what the screen says is in the way is what the block names.
+    const named = render({ meetings: [AYTEN, ORHAN], pendingStart: minutes(10, 45), pendingEnd: minutes(11, 30), pendingClashes: [ORHAN] })
+    expect(named).toContain(ru.booking.clashTag)
+    expect(named).toContain(ru.booking.clashWith.replace("{name}", ORHAN.name))
+  })
+
   it("draws a time that clashes with nothing as a plain full-width block", () => {
     const markup = render({ meetings: [AYTEN], pendingStart: minutes(12), pendingEnd: minutes(12, 45) })
     const [pending] = blockStyles(markup, "timeline-pending")
