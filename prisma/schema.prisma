@@ -7910,6 +7910,14 @@ model MtmContactCreateRequest {
   clinicName         String
   address            String?
   notes              String?
+  /// A clinic of the base the agent picked; checked again on approval.
+  requestedCustomerId String?
+  /// A new place's point (the agent stood there, «Buradayam»).
+  placeLatitude      Float?
+  placeLongitude     Float?
+  /// Where the agent's phone stood when he sent the request.
+  requesterLatitude  Float?
+  requesterLongitude Float?
   duplicateSnapshot  Json?
   approvedContactId  String?
   approvedContact    MtmContact?       @relation("MtmApprovedContactCreateRequests", fields: [organizationId, approvedContactId], references: [organizationId, id], onDelete: Restrict)

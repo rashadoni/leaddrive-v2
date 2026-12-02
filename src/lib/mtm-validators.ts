@@ -275,7 +275,7 @@ export const ContactDirectUpdateSchema = ContactUpdateSchema.extend({
   expectedContactUpdatedAt: z.string().datetime({ offset: true }).optional(),
 })
 
-export const ContactWorkplaceUpsertSchema = z.object({
+const ContactWorkplaceFields = {
   id: cuid.optional(),
   customerId: cuid,
   jobTitle: optionalString,
@@ -286,9 +286,60 @@ export const ContactWorkplaceUpsertSchema = z.object({
   startedOn: z.string().date().optional().nullable(),
   endedOn: z.string().date().optional().nullable(),
   expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
-}).superRefine((value, ctx) => {
+}
+
+function validateWorkplaceDates(value: { startedOn?: string | null; endedOn?: string | null }, ctx: z.RefinementCtx) {
   if (value.startedOn && value.endedOn && value.startedOn > value.endedOn) {
     ctx.addIssue({ code: "custom", path: ["endedOn"], message: "endedOn must not precede startedOn" })
+  }
+}
+
+export const ContactWorkplaceUpsertSchema = z.object(ContactWorkplaceFields).superRefine(validateWorkplaceDates)
+
+/**
+ * A place the agent names that is not in the base yet (owner 2026-12-02: «там
+ * должен быть список улица локация тут или… выбор из существующих»): a name
+ * with a street, or the point where he stands. It becomes a clinic only when
+ * the request is approved.
+ */
+export const ContactNewPlaceSchema = z.object({
+  name: z.string().trim().min(2).max(200),
+  address: optionalString,
+  city: optionalString,
+  district: optionalString,
+  latitude: latitudeField,
+  longitude: longitudeField,
+}).strict().superRefine(validateCoordinatePair)
+
+/** Where the agent's phone stood when he sent the request — for the manager, not for the record. */
+export const RequesterPointSchema = z.object({
+  latitude,
+  longitude,
+  accuracy: z.number().finite().gte(0).lte(100_000).optional().nullable(),
+}).strict()
+
+/**
+ * An agent's request about a doctor's workplace: the existing one edited, an
+ * existing clinic added, or a new place — and, when the doctor moved, the old
+ * workplace closed in the same decision. Old stored requests (only
+ * `customerId`) read the same.
+ */
+export const ContactWorkplaceRequestSchema = z.object({
+  ...ContactWorkplaceFields,
+  customerId: cuid.optional(),
+  newPlace: ContactNewPlaceSchema.optional(),
+  endWorkplaceId: cuid.optional(),
+  requesterPoint: RequesterPointSchema.optional(),
+}).superRefine((value, ctx) => {
+  validateWorkplaceDates(value, ctx)
+  if (Boolean(value.customerId) === Boolean(value.newPlace)) {
+    ctx.addIssue({ code: "custom", path: ["customerId"], message: "Exactly one of customerId and newPlace is required" })
+  }
+  if (value.newPlace && value.id) {
+    ctx.addIssue({ code: "custom", path: ["newPlace"], message: "A new place cannot replace an existing workplace row" })
+  }
+  if (value.endWorkplaceId && value.endWorkplaceId === value.id) {
+    ctx.addIssue({ code: "custom", path: ["endWorkplaceId"], message: "The workplace that ends cannot be the one being saved" })
   }
 })
 
@@ -343,7 +394,7 @@ export const ContactChangeRequestSchema = z.discriminatedUnion("kind", [
   }),
   ContactChangeBaseSchema.extend({
     kind: z.literal("WORKPLACE_UPSERT"),
-    payload: ContactWorkplaceUpsertSchema,
+    payload: ContactWorkplaceRequestSchema,
   }),
   ContactChangeBaseSchema.extend({
     kind: z.literal("WORKPLACE_END"),
