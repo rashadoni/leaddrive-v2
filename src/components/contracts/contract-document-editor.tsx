@@ -4,8 +4,12 @@
  * A price protocol (Əlavə №N) or an acceptance act (Akt №N) of a contract
  * (src/lib/clm/contract-documents.ts): its lines, VAT and totals, the PDF.
  * A draft is edited here; once it went for signing it only reads.
+ *
+ * A protocol may be split into one-time and monthly services and carry a payment schedule
+ * (owner 2026-12-02, «Протокол и оплаты»; src/lib/clm/payment-schedule.ts): edited with the
+ * draft, and once signed each share is invoiced from here (contract-payment-schedule.tsx).
  */
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
@@ -18,6 +22,15 @@ import { Hint } from "@/components/hint"
 import { ConfirmDialog } from "@/components/delete-confirm-dialog"
 import { ContractDocumentSigning } from "@/components/contracts/contract-document-signing"
 import { documentTotals, lineAmount, moneyText } from "@/lib/clm/contract-documents"
+import { DEFAULT_PAYMENT_DAYS, scheduleProblem, sectionTotals, type LineSection } from "@/lib/clm/payment-schedule"
+import {
+  PaymentSchedulePanel,
+  ScheduleEditor,
+  newStageKey,
+  paymentDaysValue,
+  type EditStage,
+  type ScheduleView,
+} from "@/components/contracts/contract-payment-schedule"
 
 interface EditLine {
   key: string
@@ -26,6 +39,8 @@ interface EditLine {
   unit: string
   quantity: string
   unitPrice: string
+  /** A protocol in sections: one-time or monthly; null — no sections. */
+  section: LineSection | null
 }
 interface Doc {
   id: string
@@ -39,8 +54,11 @@ interface Doc {
   vatRate: number
   note: string | null
   invoice: { id: string; invoiceNumber: string } | null
-  contract: { id: string; contractNumber: string; title: string }
-  lines: Array<{ productId: string | null; name: string; unit: string | null; quantity: number | null; unitPrice: number }>
+  contract: { id: string; contractNumber: string; title: string; status?: string }
+  lines: Array<{ productId: string | null; name: string; unit: string | null; quantity: number | null; unitPrice: number; section?: LineSection | null }>
+  billingDay?: number | null
+  paymentDays?: number
+  schedule?: ScheduleView | null
 }
 interface Product { id: string; name: string; unit: string | null; price: number }
 
@@ -54,6 +72,7 @@ const toEdit = (l: Doc["lines"][number]): EditLine => ({
   unit: l.unit ?? "",
   quantity: l.quantity === null ? "" : String(l.quantity),
   unitPrice: String(l.unitPrice),
+  section: l.section ?? null,
 })
 const num = (s: string) => (s.trim() === "" ? null : Number(s.replace(",", ".")))
 
@@ -77,6 +96,10 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
   const [catalogOpen, setCatalogOpen] = useState(false)
   const [search, setSearch] = useState("")
   const [products, setProducts] = useState<Product[]>([])
+  const [stages, setStages] = useState<EditStage[]>([])
+  const [billingDay, setBillingDay] = useState<number | null>(null)
+  const [paymentDays, setPaymentDays] = useState(String(DEFAULT_PAYMENT_DAYS))
+  const ts = useTranslations("contractSchedule")
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/v1/contracts/${encodeURIComponent(contractId)}/documents/${encodeURIComponent(docId)}`).catch(() => null)
@@ -93,6 +116,9 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
     setValidTo(isoDay(d.validTo))
     setVatRate(String(d.vatRate))
     setNote(d.note ?? "")
+    setStages((d.schedule?.stages ?? []).map((s) => ({ key: newStageKey(), percent: String(s.percent), trigger: s.trigger, eventText: s.eventText ?? "" })))
+    setBillingDay(d.billingDay ?? null)
+    setPaymentDays(String(d.paymentDays ?? DEFAULT_PAYMENT_DAYS))
     setDirty(false)
   }, [contractId, docId])
   useEffect(() => {
@@ -113,13 +139,29 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
   const editable = doc?.status === "draft"
   const protocol = doc?.kind === "price_protocol"
   const parsedLines = useMemo(
-    () => lines.map((l) => ({ quantity: num(l.quantity), unitPrice: num(l.unitPrice) ?? 0 })),
+    () => lines.map((l) => ({ quantity: num(l.quantity), unitPrice: num(l.unitPrice) ?? 0, section: l.section })),
     [lines],
   )
   const totals = documentTotals(parsedLines, Number(vatRate) || 0)
-  const invalid = lines.some((l) => !l.name.trim() || Number.isNaN(num(l.unitPrice) ?? 0) || Number.isNaN(num(l.quantity) ?? 0) || (!protocol && num(l.quantity) === null))
+  const sectioned = protocol && lines.some((l) => l.section)
+  const bySection = sectionTotals(parsedLines, Number(vatRate) || 0)
+  const scheduleStages = stages.map((s) => ({ percent: Number(s.percent.replace(",", ".")), trigger: s.trigger, eventText: s.eventText }))
+  const schedule = protocol ? scheduleProblem(scheduleStages, parsedLines) : null
+  const badDays = protocol && billingDay !== null && paymentDaysValue(paymentDays) === null
+  const invalid = lines.some((l) => !l.name.trim() || Number.isNaN(num(l.unitPrice) ?? 0) || Number.isNaN(num(l.quantity) ?? 0) || (!protocol && num(l.quantity) === null)) || Boolean(schedule) || badDays
+  const setSectioned = (on: boolean) => {
+    setLines((ls) => ls.map((l) => ({ ...l, section: on ? l.section ?? "one_time" : null })))
+    if (!on) setBillingDay(null)
+    setDirty(true)
+    setSaved(false)
+  }
+  const scheduleChange = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v)
+    setDirty(true)
+    setSaved(false)
+  }
 
-  const change = (key: string, field: keyof EditLine, value: string) => {
+  const change = (key: string, field: Exclude<keyof EditLine, "section">, value: string) => {
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, [field]: value } : l)))
     setDirty(true)
     setSaved(false)
@@ -143,12 +185,26 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
             unit: l.unit.trim() || null,
             quantity: num(l.quantity),
             unitPrice: num(l.unitPrice) ?? 0,
+            ...(protocol ? { section: sectioned ? l.section ?? "one_time" : null } : {}),
           })),
+          ...(protocol
+            ? {
+                stages: scheduleStages.map((s) => ({ percent: s.percent, trigger: s.trigger, eventText: s.trigger === "event" ? s.eventText.trim() || null : null })),
+                billingDay: sectioned && lines.some((l) => l.section === "monthly") ? billingDay : null,
+                paymentDays: paymentDaysValue(paymentDays) ?? DEFAULT_PAYMENT_DAYS,
+              }
+            : {}),
         }),
       })
       const json = await res.json().catch(() => null)
       if (!res.ok || !json?.success) {
-        setError(json?.code === "NOT_DRAFT" ? t("errNotDraft") : json?.code === "INVALID_PERIOD" ? t("errPeriod") : t("errSave"))
+        const code = String(json?.code ?? "")
+        setError(
+          code === "NOT_DRAFT" ? t("errNotDraft")
+          : code === "INVALID_PERIOD" ? t("errPeriod")
+          : ["TOO_MANY_STAGES", "STAGE_PERCENT", "STAGE_EVENT", "STAGES_SUM", "NO_ONE_TIME_LINES"].includes(code) ? ts(`err_${code}`)
+          : t("errSave"),
+        )
         return
       }
       setDirty(false)
@@ -223,6 +279,16 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
           </div>
         </div>
 
+        {protocol && (editable || sectioned) && (
+          <label className="flex items-start gap-2 text-sm" data-testid="sections-toggle">
+            <input type="checkbox" className="mt-0.5" checked={sectioned} disabled={!editable} onChange={(e) => setSectioned(e.target.checked)} />
+            <span>
+              <span className="font-medium">{ts("sectionsToggle")}</span>
+              <span className="block text-xs text-muted-foreground">{ts("sectionsHint")}</span>
+            </span>
+          </label>
+        )}
+
         {/* From `md` up a table. On a phone the same rows are cards — the name across the card, unit,
             quantity and price in one row, the amount under them — so nothing is moved sideways to be
             filled in (owner 2026-12-01, mock «Договоры на телефоне»). One set of inputs for both. */}
@@ -240,7 +306,19 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
               </tr>
             </thead>
             <tbody className="max-md:block max-md:space-y-2">
-              {lines.map((l, i) => (
+              {(sectioned
+                ? (["one_time", "monthly"] as const).map((section) => ({ section, rows: lines.filter((l) => (l.section ?? "one_time") === section) })).filter((g) => g.rows.length > 0)
+                : [{ section: null, rows: lines }]
+              ).map((group) => (
+                <Fragment key={group.section ?? "all"}>
+                {group.section && (
+                  <tr className="border-t bg-muted/30 max-md:block max-md:rounded-lg max-md:border-0 max-md:bg-transparent" data-testid={`section-${group.section}`}>
+                    <td colSpan={7} className="px-2 py-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground max-md:block max-md:px-0">{ts(`section_${group.section}`)}</td>
+                  </tr>
+                )}
+                {group.rows.map((l) => {
+                  const i = lines.indexOf(l)
+                  return (
                 <tr key={l.key} className="border-t align-top max-md:grid max-md:grid-cols-3 max-md:gap-x-2 max-md:gap-y-1.5 max-md:rounded-lg max-md:border max-md:p-3">
                   <td className="px-2 py-2 text-muted-foreground max-md:col-span-2 max-md:self-center max-md:p-0 max-md:text-xs max-md:font-bold max-md:uppercase">
                     <span className="md:hidden">№ </span>{i + 1}
@@ -248,6 +326,21 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
                   <td className="px-2 py-1.5 max-md:col-span-3 max-md:p-0">
                     <span className="mb-1 block text-xs text-muted-foreground md:hidden" aria-hidden>{t("colName")}</span>
                     <Input aria-label={t("colName")} value={l.name} disabled={!editable} onChange={(e) => change(l.key, "name", e.target.value)} />
+                    {sectioned && editable && (
+                      <label className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                        {ts("sectionOf")}
+                        {/* A plain select: the form's Select is a full-height field, too much under every line. */}
+                        <select
+                          aria-label={ts("sectionOf")}
+                          className="h-7 rounded-md border border-input bg-card px-1.5 text-xs text-foreground"
+                          value={l.section ?? "one_time"}
+                          onChange={(e) => { setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, section: e.target.value as LineSection } : x))); setDirty(true); setSaved(false) }}
+                        >
+                          <option value="one_time">{ts("option_one_time")}</option>
+                          <option value="monthly">{ts("option_monthly")}</option>
+                        </select>
+                      </label>
+                    )}
                   </td>
                   {/* Unit, quantity and price: a label that wraps («Miqdar (istəyə bağlı)») keeps the three fields on one line at the bottom. */}
                   <td className="px-2 py-1.5 max-md:flex max-md:flex-col max-md:justify-end max-md:p-0">
@@ -276,6 +369,9 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
                     </td>
                   )}
                 </tr>
+                  )
+                })}
+                </Fragment>
               ))}
               {lines.length === 0 && (
                 <tr className="max-md:block">
@@ -290,9 +386,14 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
 
         {editable && (
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => { setLines((ls) => [...ls, { key: nextKey(), productId: null, name: "", unit: "", quantity: protocol ? "" : "1", unitPrice: "0" }]); setDirty(true) }} data-testid="add-line">
+            <Button variant="outline" size="sm" onClick={() => { setLines((ls) => [...ls, { key: nextKey(), productId: null, name: "", unit: "", quantity: protocol ? "" : "1", unitPrice: "0", section: sectioned ? "one_time" : null }]); setDirty(true) }} data-testid="add-line">
               <Plus className="mr-1 h-4 w-4" /> {t("addLine")}
             </Button>
+            {sectioned && (
+              <Button variant="outline" size="sm" onClick={() => { setLines((ls) => [...ls, { key: nextKey(), productId: null, name: "", unit: "", quantity: "1", unitPrice: "0", section: "monthly" }]); setDirty(true) }} data-testid="add-monthly-line">
+                <Plus className="mr-1 h-4 w-4" /> {ts("addMonthlyLine")}
+              </Button>
+            )}
             <Button variant="outline" size="sm" onClick={() => setCatalogOpen((o) => !o)} data-testid="add-from-catalog">
               <Search className="mr-1 h-4 w-4" /> {t("addFromCatalog")}
             </Button>
@@ -313,7 +414,7 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
                     type="button"
                     className="flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left hover:bg-muted"
                     onClick={() => {
-                      setLines((ls) => [...ls, { key: nextKey(), productId: p.id, name: p.name, unit: p.unit ?? "", quantity: protocol ? "" : "1", unitPrice: String(p.price ?? 0) }])
+                      setLines((ls) => [...ls, { key: nextKey(), productId: p.id, name: p.name, unit: p.unit ?? "", quantity: protocol ? "" : "1", unitPrice: String(p.price ?? 0), section: sectioned ? "one_time" : null }])
                       setDirty(true)
                     }}
                   >
@@ -327,14 +428,42 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
           </div>
         )}
 
-        <dl className="ml-auto grid w-full max-w-xs grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm" data-testid="document-totals">
-          <dt className="text-muted-foreground">{t("subtotal")}</dt>
-          <dd className="text-right tabular-nums">{`${moneyText(totals.subtotal)} ${doc.currency}`}</dd>
-          <dt className="text-muted-foreground">{t("vatAmount")}</dt>
-          <dd className="text-right tabular-nums">{`${moneyText(totals.vatAmount)} ${doc.currency}`}</dd>
-          <dt className="font-semibold">{t("total")}</dt>
-          <dd className="text-right font-semibold tabular-nums">{`${moneyText(totals.totalAmount)} ${doc.currency}`}</dd>
-        </dl>
+        {sectioned ? (
+          <dl className="ml-auto grid w-full max-w-xs grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm" data-testid="document-totals">
+            <dt className="font-semibold">{ts("totalOneTime")}</dt>
+            <dd className="text-right font-semibold tabular-nums">{`${moneyText(bySection.one_time.totalAmount)} ${doc.currency}`}</dd>
+            <dt className="font-semibold">{ts("totalMonthly")}</dt>
+            <dd className="text-right font-semibold tabular-nums">{`${moneyText(bySection.monthly.totalAmount)} ${doc.currency}`}</dd>
+            <dd className="col-span-2 text-right text-xs text-muted-foreground">{ts("totalsWithVat", { rate: Math.round((Number(vatRate) || 0) * 10000) / 100 })}</dd>
+          </dl>
+        ) : (
+          <dl className="ml-auto grid w-full max-w-xs grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm" data-testid="document-totals">
+            <dt className="text-muted-foreground">{t("subtotal")}</dt>
+            <dd className="text-right tabular-nums">{`${moneyText(totals.subtotal)} ${doc.currency}`}</dd>
+            <dt className="text-muted-foreground">{t("vatAmount")}</dt>
+            <dd className="text-right tabular-nums">{`${moneyText(totals.vatAmount)} ${doc.currency}`}</dd>
+            <dt className="font-semibold">{t("total")}</dt>
+            <dd className="text-right font-semibold tabular-nums">{`${moneyText(totals.totalAmount)} ${doc.currency}`}</dd>
+          </dl>
+        )}
+
+        {protocol && doc.status !== "signed" && doc.status !== "cancelled" && (
+          <ScheduleEditor
+            editable={editable}
+            stages={stages}
+            onStages={scheduleChange(setStages)}
+            oneTime={bySection.one_time}
+            currency={doc.currency}
+            hasMonthly={sectioned && lines.some((l) => l.section === "monthly")}
+            billingDay={billingDay}
+            onBillingDay={scheduleChange(setBillingDay)}
+            paymentDays={paymentDays}
+            onPaymentDays={scheduleChange(setPaymentDays)}
+          />
+        )}
+        {editable && schedule && stages.length > 0 && (
+          <p className="text-sm text-destructive" data-testid="schedule-problem">{ts(`err_${schedule}`)}</p>
+        )}
 
         <div>
           <Label htmlFor="doc-note">{t("note")}</Label>
@@ -361,7 +490,7 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
           )}
         </div>
         {editable && (
-          <Hint text={invalid ? t("invalidLines") : dirty ? null : t("nothingToSave")} wrap>
+          <Hint text={invalid ? (schedule ? ts(`err_${schedule}`) : badDays ? ts("monthlyPayDays") : t("invalidLines")) : dirty ? null : t("nothingToSave")} wrap>
             <Button onClick={save} disabled={saving || invalid || !dirty} data-testid="document-save">
               {saving && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
               {t("save")}
@@ -369,6 +498,17 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
           </Hint>
         )}
       </div>
+
+      {protocol && doc.status === "signed" && doc.schedule && (
+        <PaymentSchedulePanel
+          contractId={contractId}
+          docId={docId}
+          schedule={doc.schedule}
+          currency={doc.currency}
+          canInvoice={doc.schedule.canInvoice === true}
+          onChanged={() => void load()}
+        />
+      )}
 
       {doc.status !== "cancelled" && (
         <ContractDocumentSigning

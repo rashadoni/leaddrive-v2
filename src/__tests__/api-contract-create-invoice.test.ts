@@ -239,6 +239,7 @@ describe("POST /api/v1/contracts/:id/create-invoice", () => {
           { productId: "prod-palet", name: "Taxta palet", unit: "ədəd", quantity: "400", unitPrice: "96" },
           { productId: null, name: "Çatdırılma", unit: "reys", quantity: null, unitPrice: "60" },
         ],
+        _count: { paymentStages: 0 },
       },
     ])
     const res = await POST(makePOSTReq(), makeParams())
@@ -257,6 +258,30 @@ describe("POST /api/v1/contracts/:id/create-invoice", () => {
     expect(data.totalAmount.toString()).toBe("45382.8")
     expect(data.balanceDue.toString()).toBe("45382.8")
     expect((await res.json()).protocol).toEqual({ number: 1, signed: true })
+  })
+
+  // ── A protocol with a payment schedule (owner 2026-12-02, «Протокол и оплаты») ──
+  const scheduledProtocol = (lines: Array<{ name: string; section: string | null }>) => ({
+    id: "pp-2", number: 2, status: "signed", validFrom: new Date("2026-01-01"), validTo: null, documentDate: new Date("2026-01-01"), vatRate: "0.18",
+    lines: lines.map((l) => ({ productId: null, unit: "xidmət", quantity: "1", unitPrice: l.section === "monthly" ? "970" : "4800", ...l })),
+    _count: { paymentStages: 3 },
+  })
+
+  it("a scheduled protocol's one-time part is invoiced share by share: the general invoice takes only the monthly lines", async () => {
+    mockProtocolFindMany.mockResolvedValue([scheduledProtocol([{ name: "Quraşdırma", section: "one_time" }, { name: "Texniki dəstək", section: "monthly" }])])
+    const res = await POST(makePOSTReq(), makeParams())
+    expect(res.status).toBe(201)
+    const data = mockInvoiceCreate.mock.calls[0][0].data
+    expect(data.items.create.map((i: { name: string }) => i.name)).toEqual(["Texniki dəstək"])
+    expect(data.subtotal.toString()).toBe("970")
+  })
+
+  it("a scheduled protocol without monthly lines: nothing for the general invoice, it says where to go", async () => {
+    mockProtocolFindMany.mockResolvedValue([scheduledProtocol([{ name: "Quraşdırma", section: "one_time" }, { name: "İnteqrasiya", section: null }])])
+    const res = await POST(makePOSTReq(), makeParams())
+    expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe("USE_PAYMENT_SCHEDULE")
+    expect(mockInvoiceCreate).not.toHaveBeenCalled()
   })
 
   it("keeps one line for the contract's value when the contract has no protocol", async () => {

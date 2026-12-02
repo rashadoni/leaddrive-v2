@@ -4,7 +4,9 @@
  * Generates a draft Invoice pre-filled from a Contract:
  *   - contractId, companyId, dealId, contactId (all same-org via the contract)
  *   - title from contract.title
- *   - with an active price protocol: its lines and prices, as before;
+ *   - with an active price protocol: its lines and prices, as before; a protocol with a payment
+ *     schedule (src/lib/clm/payment-schedule.ts) leaves its one-time lines to the schedule's own
+ *     invoices and invoices its monthly lines here — nothing else left → 409 USE_PAYMENT_SCHEDULE;
  *   - without one: one line for what is LEFT of contract.valueAmount after every
  *     invoice of the contract in its currency that counts (drafts included;
  *     cancelled and refunded do not) — owner 2026-11-26, «Деньги по договору»:
@@ -113,7 +115,8 @@ export async function POST(
     // leaves empty start at 1 for a person to set on the invoice.
     type ProtocolWithLines = ProtocolRow & {
       vatRate: unknown
-      lines: Array<{ productId: string | null; name: string; unit: string | null; quantity: unknown; unitPrice: unknown }>
+      lines: Array<{ productId: string | null; name: string; unit: string | null; quantity: unknown; unitPrice: unknown; section: string | null }>
+      _count: { paymentStages: number }
     }
     const protocols: ProtocolWithLines[] = await prisma.contractDocument.findMany({
       where: { organizationId: orgId, contractId, kind: "price_protocol", status: { not: "cancelled" } },
@@ -125,14 +128,20 @@ export async function POST(
         validTo: true,
         documentDate: true,
         vatRate: true,
-        lines: { orderBy: { position: "asc" }, select: { productId: true, name: true, unit: true, quantity: true, unitPrice: true } },
+        lines: { orderBy: { position: "asc" }, select: { productId: true, name: true, unit: true, quantity: true, unitPrice: true, section: true } },
+        _count: { select: { paymentStages: true } },
       },
     })
     const active = activeProtocol(protocols, new Date())
-    const protocolLines = active?.protocol.lines ?? []
+    // A protocol with a payment schedule: its one-time part is invoiced share by share, not here.
+    const scheduled = (active?.protocol._count.paymentStages ?? 0) > 0
+    const protocolLines = (active?.protocol.lines ?? []).filter((line: { section: string | null }) => !scheduled || line.section === "monthly")
+    if (scheduled && protocolLines.length === 0) {
+      return NextResponse.json({ error: "Invoice the payment schedule's shares", code: "USE_PAYMENT_SCHEDULE" }, { status: 409 })
+    }
     const fromProtocol = protocolLines.length > 0
     const vatRate = fromProtocol ? toNumber(active!.protocol.vatRate) ?? 0 : 0
-    const protocolItems = protocolLines.map((line: { productId: string | null; name: string; unit: string | null; quantity: unknown; unitPrice: unknown }, index: number) => {
+    const protocolItems = protocolLines.map((line: { productId: string | null; name: string; unit: string | null; quantity: unknown; unitPrice: unknown; section: string | null }, index: number) => {
       const quantity = toNumber(line.quantity) ?? 1
       const unitPrice = toNumber(line.unitPrice) ?? 0
       return {

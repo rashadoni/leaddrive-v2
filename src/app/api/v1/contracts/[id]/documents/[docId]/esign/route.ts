@@ -32,7 +32,8 @@ import { readSignerContact, signerCountryCode } from "@/lib/esign/signer-contact
 import { SIGNER_VIEW_SELECT, signerView, type SignerRow } from "@/lib/esign/signer-view"
 import { signingCodeAvailable, signingSender } from "@/lib/esign/whatsapp-delivery"
 import { documentSigningText, documentWords } from "@/lib/clm/contract-documents"
-import { DOCUMENT_SELECT, LINE_SELECT, documentFacts, lineRow, loadContractForDocuments, loadInvoiceSettings } from "@/lib/clm/contract-documents-server"
+import { DOCUMENT_SELECT, LINE_SELECT, STAGE_SELECT, documentFacts, lineRow, loadContractForDocuments, loadInvoiceSettings, protocolTerms } from "@/lib/clm/contract-documents-server"
+import { protocolLayout } from "@/lib/clm/payment-schedule"
 import type { EnvelopeStatus } from "@/lib/esign/types"
 
 type Params = { params: Promise<{ id: string; docId: string }> }
@@ -112,7 +113,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
     const [doc, contract, settings, organization] = await Promise.all([
       prisma.contractDocument.findFirst({
         where: { id: docId, contractId, organizationId: orgId },
-        select: { ...DOCUMENT_SELECT, lines: { orderBy: { position: "asc" }, select: LINE_SELECT } },
+        select: { ...DOCUMENT_SELECT, lines: { orderBy: { position: "asc" }, select: LINE_SELECT }, paymentStages: { orderBy: { position: "asc" }, select: STAGE_SELECT } },
       }),
       loadContractForDocuments(orgId, contractId),
       loadInvoiceSettings(orgId),
@@ -138,7 +139,9 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
 
     const facts = documentFacts(doc, contract, settings)
     const lines = doc.lines.map(lineRow)
-    const body = documentSigningText(facts, lines, doc.currency, input.lang)
+    // A protocol in sections signs its sections and payment order too (src/lib/clm/payment-schedule.ts).
+    const layout = doc.kind === "price_protocol" ? protocolLayout(lines, Number(doc.vatRate) || 0, protocolTerms(doc), doc.currency, input.lang) : null
+    const body = documentSigningText(facts, lines, doc.currency, input.lang, layout)
     const contentHash = createHash("sha256").update(body).digest("hex")
     const words = documentWords(facts, input.lang)
     const subject = input.subject ?? `${words.title} — ${contract.contractNumber}`

@@ -1288,7 +1288,9 @@ export default function ContractDetailPage() {
           ? tDocs("errFullyInvoiced")
           : json.code === "CONTRACT_NOT_IN_FORCE"
             ? tDocs("errInvoiceNotInForce")
-            : t("createInvoiceError"))
+            : json.code === "USE_PAYMENT_SCHEDULE"
+              ? tDocs("errUsePaymentSchedule")
+              : t("createInvoiceError"))
       }
     } catch {
       toast.error(t("createInvoiceError"))
