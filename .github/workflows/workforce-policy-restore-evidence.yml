@@ -221,6 +221,14 @@ jobs:
           if [ -f prisma/migrations/20270103090000_contract_number_unique/migration.sql ]; then
             psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -1 -f prisma/migrations/20270103090000_contract_number_unique/migration.sql
           fi
+          # An amendment to a contract adds columns and a unique index to
+          # contract_documents (one price protocol per amendment). Same rule as
+          # the task import: apply the real migration when the PR's base does
+          # not carry it yet.
+          amendment_columns="$(psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -c "SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'contract_documents' AND column_name = 'amendmentId'")"
+          if [ "$amendment_columns" = "0" ] && [ -f prisma/migrations/20270112090000_contract_amendment/migration.sql ]; then
+            psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -1 -f prisma/migrations/20270112090000_contract_amendment/migration.sql
+          fi
           DATABASE_URL="$ADMIN_DATABASE_URL" npx prisma db push --schema prisma/schema.prisma --skip-generate
           # Auth.js now reads the irreversible identity marker. The restricted
           # role was granted before this table existed in the historical base.
