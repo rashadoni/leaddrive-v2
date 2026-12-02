@@ -2644,7 +2644,7 @@ model ContractDocument {
   /// The text frozen when the document went for signing — what the signers see and sign.
   signedBody     String?
   /// A protocol with monthly lines: the day of the month (1–28) its monthly invoice is made;
-  /// null — no monthly invoice (src/lib/clm/contract-monthly-billing.ts). DB CHECK.
+  /// null — no monthly invoice (src/lib/clm/contract-billing.ts). DB CHECK.
   billingDay     Int?
   /// Days the monthly invoice gives to pay. DB CHECK 0–90.
   paymentDays    Int          @default(10)
