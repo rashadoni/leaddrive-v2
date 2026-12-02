@@ -8,7 +8,7 @@ import {
   ContactChangeDecisionSchema,
   ContactDictionaryAssignmentSetSchema,
   ContactUpdateSchema,
-  ContactWorkplaceUpsertSchema,
+  ContactWorkplaceRequestSchema,
   parseBody,
 } from "@/lib/mtm-validators"
 import { buildContactUpdateData, utcDate } from "@/lib/mtm/contact-master-data"
@@ -16,6 +16,7 @@ import { getMtmSettings } from "@/lib/mtm-settings"
 import { currentDateKey } from "@/lib/mtm/mobile-week"
 import { isValidTimezone } from "@/lib/timezone"
 import { writeMtmAudit } from "@/lib/mtm-audit"
+import { normalizeMtmCoordinates } from "@/lib/mtm/geo-coordinates"
 import { mergedMtmContactState, missingMtmContactRequiredFields } from "@/lib/mtm/contact-required-fields"
 import {
   applyContactDictionaryAssignmentSet,
@@ -118,36 +119,76 @@ export const POST = withRouteFieldRlsAuth<RouteContext>("write", async (req, aut
           if (changed.count !== 1) throw new ContactChangeConflict("MTM_CONTACT_CONFLICT", "Contact changed concurrently")
           applied = { contactId: current.id, fields: Object.keys(data) }
         } else if (changeRequest.kind === "WORKPLACE_UPSERT") {
-          const payload = ContactWorkplaceUpsertSchema.parse(changeRequest.payload)
-          const [customer, existing] = await Promise.all([
-            tx.mtmCustomer.findFirst({
-              where: {
-                id: payload.customerId,
-                organizationId: auth.orgId,
-                deletedAt: null,
-                objectType: { not: "DOCTOR" },
-                ...(actor.role === "ADMIN" ? {} : { AND: [customerScopeForActor(actor, asOf)] }),
-              },
-              select: { id: true },
-            }),
+          const payload = ContactWorkplaceRequestSchema.parse(changeRequest.payload)
+          const [listed, existing, ending] = await Promise.all([
+            payload.customerId
+              ? tx.mtmCustomer.findFirst({
+                  where: {
+                    id: payload.customerId,
+                    organizationId: auth.orgId,
+                    deletedAt: null,
+                    objectType: { not: "DOCTOR" },
+                    ...(actor.role === "ADMIN" ? {} : { AND: [customerScopeForActor(actor, asOf)] }),
+                  },
+                  select: { id: true },
+                })
+              : Promise.resolve(null),
             payload.id
               ? tx.mtmContactWorkplace.findFirst({ where: { id: payload.id, contactId: current.id, organizationId: auth.orgId, deletedAt: null } })
               : Promise.resolve(null),
+            payload.endWorkplaceId
+              ? tx.mtmContactWorkplace.findFirst({ where: { id: payload.endWorkplaceId, contactId: current.id, organizationId: auth.orgId, deletedAt: null } })
+              : Promise.resolve(null),
           ])
-          if (!customer || (payload.id && !existing)) throw new ContactChangeConflict("MTM_WORKPLACE_REFERENCE_INVALID", "Workplace reference is invalid")
+          if ((payload.customerId && !listed) || (payload.id && !existing) || (payload.endWorkplaceId && !ending)) {
+            throw new ContactChangeConflict("MTM_WORKPLACE_REFERENCE_INVALID", "Workplace reference is invalid")
+          }
           if (existing && payload.expectedUpdatedAt && existing.updatedAt.toISOString() !== payload.expectedUpdatedAt) {
             throw new ContactChangeConflict("MTM_WORKPLACE_CONFLICT", "Workplace changed after the request was submitted")
           }
+          // A new place the agent named becomes a clinic only now, on approval
+          // (owner 2026-12-02): with his street or his point, and no owner of its
+          // own — the doctor's agent reaches it through the doctor.
+          const customer = listed ?? (payload.newPlace
+            ? await tx.mtmCustomer.create({
+                data: {
+                  organizationId: auth.orgId,
+                  name: payload.newPlace.name,
+                  objectType: "CLINIC",
+                  category: "B",
+                  status: "ACTIVE",
+                  address: payload.newPlace.address ?? null,
+                  city: payload.newPlace.city ?? null,
+                  district: payload.newPlace.district ?? null,
+                  ...normalizeMtmCoordinates({ latitude: payload.newPlace.latitude ?? null, longitude: payload.newPlace.longitude ?? null }),
+                  notes: `Created from approved workplace request ${changeRequest.id}`,
+                },
+                select: { id: true },
+              })
+            : null)
+          if (!customer) throw new ContactChangeConflict("MTM_WORKPLACE_REFERENCE_INVALID", "Workplace reference is invalid")
+          // The doctor moved: the old place closes today, and the new one is
+          // his main one unless the request says otherwise.
+          const endsPrimary = Boolean(ending?.isPrimary && ending.endedOn === null)
           const data = {
             customerId: customer.id,
             jobTitle: payload.jobTitle ?? null,
             department: payload.department ?? null,
             room: payload.room ?? null,
             phone: payload.phone ?? null,
-            isPrimary: payload.isPrimary ?? existing?.isPrimary ?? false,
+            isPrimary: payload.isPrimary ?? existing?.isPrimary ?? endsPrimary,
             startedOn: payload.startedOn ? utcDate(payload.startedOn) : null,
             endedOn: payload.endedOn ? utcDate(payload.endedOn) : null,
             updatedBy: auth.userId || null,
+          }
+          let endedWorkplaceId: string | null = null
+          if (ending && ending.endedOn === null) {
+            const closed = await tx.mtmContactWorkplace.updateMany({
+              where: { id: ending.id, organizationId: auth.orgId, deletedAt: null, endedOn: null, updatedAt: ending.updatedAt },
+              data: { endedOn: utcDate(currentDateKey(now, timezone)), isPrimary: false, updatedBy: auth.userId || null },
+            })
+            if (closed.count !== 1) throw new ContactChangeConflict("MTM_WORKPLACE_CONFLICT", "Workplace changed concurrently")
+            endedWorkplaceId = ending.id
           }
           if (data.isPrimary && data.endedOn === null) {
             await tx.mtmContactWorkplace.updateMany({
@@ -173,7 +214,12 @@ export const POST = withRouteFieldRlsAuth<RouteContext>("write", async (req, aut
                   createdBy: changeRequest.requestedByAgentId,
                 },
               })
-          applied = { contactId: current.id, workplaceId: workplace.id }
+          applied = {
+            contactId: current.id,
+            workplaceId: workplace.id,
+            ...(listed ? {} : { createdCustomerId: customer.id }),
+            ...(endedWorkplaceId ? { endedWorkplaceId } : {}),
+          }
         } else if (changeRequest.kind === "WORKPLACE_END") {
           const payload = changeRequest.payload as { workplaceId?: unknown; endedOn?: unknown; expectedWorkplaceUpdatedAt?: unknown }
           if (typeof payload.workplaceId !== "string" || typeof payload.endedOn !== "string") {
