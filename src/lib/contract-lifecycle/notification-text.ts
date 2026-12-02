@@ -28,10 +28,11 @@ const TEXT: Record<Locale, {
   approvalBody: (stage: string, contract: string, level: number) => string
   approvalAssigneeTitle: (stage: string) => string
   approvalAssigneeBody: (stage: string, contract: string) => string
-  milestoneTitle: (overdue: boolean, label: string) => string
-  milestoneBody: (overdue: boolean, label: string, contract: string, due: string) => string
-  milestoneOwnerTitle: (label: string) => string
-  milestoneOwnerBody: (overdue: boolean, label: string, contract: string, due: string) => string
+  /** «Сроки и обязательства»: `theirs` — the other side's obligation our person watches. */
+  milestoneTitle: (overdue: boolean, label: string, theirs: boolean) => string
+  milestoneBody: (overdue: boolean, label: string, contract: string, due: string, theirs: boolean) => string
+  milestoneOwnerTitle: (label: string, theirs: boolean) => string
+  milestoneOwnerBody: (overdue: boolean, label: string, contract: string, due: string, theirs: boolean) => string
   signSubject: (subject: string) => string
   signReminderSubject: (subject: string) => string
   signHeading: string
@@ -79,10 +80,12 @@ const TEXT: Record<Locale, {
     approvalBody: (stage, contract, level) => `«${contract}» müqaviləsində «${stage}» mərhələsinin təsdiq vaxtı keçib (eskalasiya səviyyəsi ${level}). Qərar verin.`,
     approvalAssigneeTitle: (stage) => `Qərarınız gözlənilir: «${stage}»`,
     approvalAssigneeBody: (stage, contract) => `«${contract}» müqaviləsində «${stage}» mərhələsi sizin qərarınızı gözləyir, vaxtı keçib.`,
-    milestoneTitle: (overdue, label) => `${overdue ? "Mərhələ gecikir" : "Mərhələ yaxınlaşır"}: ${label}`,
-    milestoneBody: (overdue, label, contract, due) => `«${contract}» müqaviləsində «${label}» mərhələsi ${overdue ? "gecikir" : "yaxınlaşır"} (son tarix ${due}).`,
-    milestoneOwnerTitle: (label) => `Sizə həvalə olunub: ${label}`,
-    milestoneOwnerBody: (overdue, label, contract, due) => `«${contract}» müqaviləsində sizə həvalə olunmuş «${label}» mərhələsi ${overdue ? "gecikir" : "yaxınlaşır"}. Son tarix: ${due}.`,
+    milestoneTitle: (overdue, label, theirs) => `${overdue ? "Müddət keçib" : "Müddət yaxınlaşır"}${theirs ? " (qarşı tərəf)" : ""}: ${label}`,
+    milestoneBody: (overdue, label, contract, due, theirs) => `«${contract}» müqaviləsi: ${theirs ? "qarşı tərəf — " : ""}«${label}», son tarix ${due}${overdue ? ", müddət keçib" : ""}.`,
+    milestoneOwnerTitle: (label, theirs) => (theirs ? `Yoxlayın: ${label}` : `Sizin müddətiniz: ${label}`),
+    milestoneOwnerBody: (overdue, label, contract, due, theirs) => theirs
+      ? `«${contract}» müqaviləsi üzrə qarşı tərəf «${label}» işini ${due} tarixinədək etməlidir${overdue ? " — müddət keçib" : ""}. Buna siz nəzarət edirsiniz.`
+      : `«${contract}» müqaviləsi üzrə «${label}» işini ${due} tarixinədək etməlisiniz${overdue ? " — müddət keçib" : ""}.`,
     signSubject: (subject) => `İmzanız gözlənilir: ${subject}`,
     signReminderSubject: (subject) => `Xatırlatma: imzanız gözlənilir — ${subject}`,
     signHeading: "İmzalanacaq sənədiniz var",
@@ -124,10 +127,12 @@ const TEXT: Record<Locale, {
     approvalBody: (stage, contract, level) => `Этап «${stage}» по договору «${contract}» просрочен (уровень эскалации ${level}). Примите решение.`,
     approvalAssigneeTitle: (stage) => `Ждёт вашего решения: «${stage}»`,
     approvalAssigneeBody: (stage, contract) => `Этап «${stage}» по договору «${contract}» ждёт вашего решения, срок прошёл.`,
-    milestoneTitle: (overdue, label) => `${overdue ? "Этап просрочен" : "Скоро срок этапа"}: ${label}`,
-    milestoneBody: (overdue, label, contract, due) => `Этап «${label}» по договору «${contract}» ${overdue ? "просрочен" : "скоро наступает"} (срок ${due}).`,
-    milestoneOwnerTitle: (label) => `Поручено вам: ${label}`,
-    milestoneOwnerBody: (overdue, label, contract, due) => `Этап «${label}» по договору «${contract}», порученный вам, ${overdue ? "просрочен" : "скоро наступает"}. Срок: ${due}.`,
+    milestoneTitle: (overdue, label, theirs) => `${overdue ? "Срок прошёл" : "Скоро срок"}${theirs ? " другой стороны" : ""}: ${label}`,
+    milestoneBody: (overdue, label, contract, due, theirs) => `Договор «${contract}»: ${theirs ? "другая сторона — " : ""}«${label}» до ${due}${overdue ? ", срок прошёл" : ""}.`,
+    milestoneOwnerTitle: (label, theirs) => (theirs ? `Проверьте: ${label}` : `Ваш срок: ${label}`),
+    milestoneOwnerBody: (overdue, label, contract, due, theirs) => theirs
+      ? `По договору «${contract}» другая сторона должна сделать «${label}» до ${due}${overdue ? " — срок прошёл" : ""}. Вы следите за этим.`
+      : `По договору «${contract}» вам нужно сделать «${label}» до ${due}${overdue ? " — срок прошёл" : ""}.`,
     signSubject: (subject) => `Ждём вашей подписи: ${subject}`,
     signReminderSubject: (subject) => `Напоминание: ждём вашей подписи — ${subject}`,
     signHeading: "Вам на подпись документ",
@@ -169,10 +174,12 @@ const TEXT: Record<Locale, {
     approvalBody: (stage, contract, level) => `Approval stage «${stage}» on contract «${contract}» is overdue (escalation level ${level}). Please decide.`,
     approvalAssigneeTitle: (stage) => `Your decision is needed: «${stage}»`,
     approvalAssigneeBody: (stage, contract) => `Approval stage «${stage}» on contract «${contract}» is waiting for your decision and is overdue.`,
-    milestoneTitle: (overdue, label) => `${overdue ? "Milestone overdue" : "Milestone due soon"}: ${label}`,
-    milestoneBody: (overdue, label, contract, due) => `Milestone «${label}» on contract «${contract}» is ${overdue ? "overdue" : "due soon"} (due ${due}).`,
-    milestoneOwnerTitle: (label) => `Assigned to you: ${label}`,
-    milestoneOwnerBody: (overdue, label, contract, due) => `Milestone «${label}» on contract «${contract}», assigned to you, is ${overdue ? "overdue" : "due soon"}. Due: ${due}.`,
+    milestoneTitle: (overdue, label, theirs) => `${overdue ? "Overdue" : "Due soon"}${theirs ? " (other side)" : ""}: ${label}`,
+    milestoneBody: (overdue, label, contract, due, theirs) => `Contract «${contract}»: ${theirs ? "the other side — " : ""}«${label}» by ${due}${overdue ? ", overdue" : ""}.`,
+    milestoneOwnerTitle: (label, theirs) => (theirs ? `Check: ${label}` : `Your deadline: ${label}`),
+    milestoneOwnerBody: (overdue, label, contract, due, theirs) => theirs
+      ? `Under contract «${contract}» the other side must do «${label}» by ${due}${overdue ? " — overdue" : ""}. You are watching it.`
+      : `Under contract «${contract}» you need to do «${label}» by ${due}${overdue ? " — overdue" : ""}.`,
     signSubject: (subject) => `Please sign: ${subject}`,
     signReminderSubject: (subject) => `Reminder: please sign — ${subject}`,
     signHeading: "You have a document to sign",
@@ -288,12 +295,13 @@ export function approvalOverdueText(locale: Locale, input: { contractRef: string
   }
 }
 
-export function milestoneReminderText(locale: Locale, input: { label: string; contractTitle: string; dueAt: Date; overdue: boolean }) {
+export function milestoneReminderText(locale: Locale, input: { label: string; contractTitle: string; dueAt: Date; overdue: boolean; party?: "ours" | "counterparty" }) {
   const text = TEXT[locale]
   const due = contractDate(input.dueAt, locale)
+  const theirs = input.party === "counterparty"
   return {
-    managers: { title: text.milestoneTitle(input.overdue, input.label), message: text.milestoneBody(input.overdue, input.label, input.contractTitle, due) },
-    owner: { title: text.milestoneOwnerTitle(input.label), message: text.milestoneOwnerBody(input.overdue, input.label, input.contractTitle, due) },
+    managers: { title: text.milestoneTitle(input.overdue, input.label, theirs), message: text.milestoneBody(input.overdue, input.label, input.contractTitle, due, theirs) },
+    owner: { title: text.milestoneOwnerTitle(input.label, theirs), message: text.milestoneOwnerBody(input.overdue, input.label, input.contractTitle, due, theirs) },
   }
 }
 

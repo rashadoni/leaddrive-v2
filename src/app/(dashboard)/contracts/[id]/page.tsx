@@ -19,6 +19,7 @@ import { deleteRefusal } from "@/lib/clm/contract-safety-rules"
 import { ContractRenewButton, ContractRenewDialog, ContractRenewalBanner, canRenew, type RenewalContract } from "@/components/contracts/contract-renewal"
 import { ContractCancelDialog, ContractClosingBanner, ContractReopenButton, ContractTerminateDialog, canCancel, canTerminate, type ContractClosingInfo } from "@/components/contracts/contract-closing"
 import { ContractDocumentsChain } from "@/components/contracts/contract-documents-chain"
+import { ContractDeadlines, type DeadlinesSummary } from "@/components/contracts/contract-deadlines"
 import { ContractNextStep, ContractSimpleSection, ContractSimpleTiles, ContractStageTrack, openSimpleSection } from "@/components/contracts/contract-simple-view"
 import { approveOwnDraft, cardDay, nextStepOf, signingSummaryOf, simpleStageOf, type NextAction } from "@/lib/clm/simple-card"
 import { useContractsSimpleView } from "@/lib/clm/use-contracts-simple-view"
@@ -171,6 +172,9 @@ export default function ContractDetailPage() {
   const tc = useTranslations("common")
   const tDocs = useTranslations("contractDocuments")
   const ts = useTranslations("contracts.simple")
+  const td = useTranslations("contractDeadlines")
+  // «Сроки и обязательства»: what the section's line says while it is closed.
+  const [deadlines, setDeadlines] = useState<DeadlinesSummary | null>(null)
   // «Простой вид договоров» (src/lib/clm/simple-view.ts): the organization's switch.
   const { simple, ready: viewReady } = useContractsSimpleView()
   const [money, setMoney] = useState<ContractMoney | null>(null)
@@ -326,37 +330,6 @@ export default function ContractDetailPage() {
     waivedReason: string | null
     detectedAt: string
   }
-  // ─── Milestone types (Slice 5a) ─────────────────────────────────────────────
-  interface ContractMilestone {
-    id: string
-    organizationId: string
-    contractId: string
-    label: string
-    description: string | null
-    dueAt: string
-    completedAt: string | null
-    status: string
-    ownerUserId: string | null
-    lastRemindedAt: string | null
-    metadata: Record<string, unknown>
-    createdBy: string | null
-    createdAt: string
-    updatedAt: string
-  }
-
-  const [milestones, setMilestones] = useState<ContractMilestone[]>([])
-  const [milestonesLoading, setMilestonesLoading] = useState(false)
-  const [milestoneDialogOpen, setMilestoneDialogOpen] = useState(false)
-  const [milestoneEditTarget, setMilestoneEditTarget] = useState<ContractMilestone | null>(null)
-  const [milestoneLabel, setMilestoneLabel] = useState("")
-  const [milestoneDesc, setMilestoneDesc] = useState("")
-  const [milestoneDueAt, setMilestoneDueAt] = useState("")
-  const [milestoneStatus, setMilestoneStatus] = useState("pending")
-  const [milestoneOwner, setMilestoneOwner] = useState("")
-  const [milestoneSaving, setMilestoneSaving] = useState(false)
-  const [milestoneError, setMilestoneError] = useState<string | null>(null)
-  const [milestoneDeleteLoading, setMilestoneDeleteLoading] = useState<string | null>(null)
-
   const [deviations, setDeviations] = useState<DeviationFlag[]>([])
   const [deviationsLoading, setDeviationsLoading] = useState(false)
   const [deviationsRescanning, setDeviationsRescanning] = useState(false)
@@ -865,122 +838,6 @@ export default function ContractDetailPage() {
     }
   }
 
-  // ─── Milestone fetch + CRUD helpers (Slice 5a) ──────────────────────────────
-
-  const fetchMilestones = async () => {
-    if (!params.id) return
-    setMilestonesLoading(true)
-    try {
-      const res = await fetch(`/api/v1/contracts/${params.id}/milestones`, {
-        headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>,
-      })
-      const json = await res.json()
-      if (json.success && Array.isArray(json.data)) setMilestones(json.data)
-    } catch (err) {
-      console.error(err)
-    } finally {
-      setMilestonesLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    if (params.id && orgId) fetchMilestones()
-  }, [params.id, orgId])
-
-  const openAddMilestone = () => {
-    setMilestoneEditTarget(null)
-    setMilestoneLabel("")
-    setMilestoneDesc("")
-    setMilestoneDueAt("")
-    setMilestoneStatus("pending")
-    setMilestoneOwner("")
-    setMilestoneError(null)
-    setMilestoneDialogOpen(true)
-  }
-
-  const openEditMilestone = (m: ContractMilestone) => {
-    setMilestoneEditTarget(m)
-    setMilestoneLabel(m.label)
-    setMilestoneDesc(m.description ?? "")
-    setMilestoneDueAt(m.dueAt ? m.dueAt.split("T")[0] : "")
-    setMilestoneStatus(m.status)
-    setMilestoneOwner(m.ownerUserId ?? "")
-    setMilestoneError(null)
-    setMilestoneDialogOpen(true)
-  }
-
-  const handleSaveMilestone = async () => {
-    if (!milestoneLabel.trim()) { setMilestoneError(t("milestonesLabelRequired")); return }
-    if (!milestoneDueAt)        { setMilestoneError(t("milestonesDueRequired")); return }
-    setMilestoneSaving(true)
-    setMilestoneError(null)
-    try {
-      const url = milestoneEditTarget
-        ? `/api/v1/contracts/${params.id}/milestones/${milestoneEditTarget.id}`
-        : `/api/v1/contracts/${params.id}/milestones`
-      const method = milestoneEditTarget ? "PATCH" : "POST"
-      const res = await fetch(url, {
-        method,
-        headers: {
-          "Content-Type": "application/json",
-          ...(orgId ? { "x-organization-id": String(orgId) } : {}),
-        },
-        body: JSON.stringify({
-          label:       milestoneLabel.trim(),
-          description: milestoneDesc.trim() || null,
-          dueAt:       milestoneDueAt,
-          status:      milestoneStatus,
-          ownerUserId: milestoneOwner || null,
-        }),
-      })
-      const json = await res.json()
-      if (!json.success) { setMilestoneError(/ownerUserId/.test(String(json.error ?? "")) ? t("milestonesOwnerNotFound") : t("milestonesSaveError")); return }
-      setMilestoneDialogOpen(false)
-      await fetchMilestones()
-      toast.success(t("milestonesSaveSuccess"))
-    } catch {
-      setMilestoneError(t("milestonesSaveError"))
-    } finally {
-      setMilestoneSaving(false)
-    }
-  }
-
-  const handleMarkComplete = async (milestoneId: string) => {
-    try {
-      const res = await fetch(`/api/v1/contracts/${params.id}/milestones/${milestoneId}`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          ...(orgId ? { "x-organization-id": String(orgId) } : {}),
-        },
-        body: JSON.stringify({ status: "completed" }),
-      })
-      const json = await res.json()
-      if (!json.success) { toast.error(t("milestonesCompleteError")); return }
-      await fetchMilestones()
-      toast.success(t("milestonesCompleteSuccess"))
-    } catch {
-      toast.error(t("milestonesCompleteError"))
-    }
-  }
-
-  const handleDeleteMilestone = async (milestoneId: string) => {
-    setMilestoneDeleteLoading(milestoneId)
-    try {
-      const res = await fetch(`/api/v1/contracts/${params.id}/milestones/${milestoneId}`, {
-        method: "DELETE",
-        headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>,
-      })
-      const json = await res.json()
-      if (!json.success) { toast.error(t("milestonesDeleteError")); return }
-      await fetchMilestones()
-      toast.success(t("milestonesDeleteSuccess"))
-    } catch {
-      toast.error(t("milestonesDeleteError"))
-    } finally {
-      setMilestoneDeleteLoading(null)
-    }
-  }
 
   const handleDeviationAction = async (flagId: string, action: "acknowledge" | "waive", reason?: string) => {
     try {
@@ -1437,6 +1294,7 @@ export default function ContractDetailPage() {
   // ── «Простой вид» (decided in src/lib/clm/simple-card.ts) ────────────────
   const isAdminUser = userRole === "admin" || userRole === "superadmin"
   const canWriteContracts = Boolean(userRole && checkPermission(userRole as Role, "contracts", "write"))
+  const canDeleteContracts = Boolean(userRole && checkPermission(userRole as Role, "contracts", "delete"))
   const signingSummary = signingSummaryOf({ envelopes, paperSignedOn: contract.paperSignature ? (contract.signedAt ?? null) : null })
   const simpleStage = simpleStageOf({ status: contract.status, envelopes })
   // Auto-renewal (src/lib/clm/contract-auto-renewal.ts): what the tiles say, and whether today's one thing is to decide.
@@ -1928,6 +1786,35 @@ export default function ContractDetailPage() {
           canInvoice={isFinanceUser}
           onMoney={(next) => { setMoney(next); setMoneyRead(true) }}
         />
+      </ContractSimpleSection>
+
+      {/* ── Deadlines and obligations (src/components/contracts/contract-deadlines.tsx) ── */}
+      <ContractSimpleSection
+        simple={simple}
+        id="simple-deadlines"
+        order={5}
+        title={td("sectionTitle")}
+        hint={td("sectionHint")}
+        summary={
+          deadlines === null ? null
+            : deadlines.overdue > 0 ? td("sumOverdue", { overdue: deadlines.overdue, open: deadlines.open })
+              : deadlines.open > 0 ? (deadlines.next ? td("sumOpenNext", { open: deadlines.open, date: deadlines.next }) : td("sumOpen", { open: deadlines.open }))
+                : td("sumNone")
+        }
+        defaultOpen={simpleStage === "active" && (deadlines?.overdue ?? 0) > 0}
+      >
+        {simple ? (
+          <ContractDeadlines contractId={contract.id} canWrite={canWriteContracts} canDelete={canDeleteContracts} currentUserId={session?.user?.id ?? null} onSummary={setDeadlines} />
+        ) : (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">{td("sectionTitle")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ContractDeadlines contractId={contract.id} canWrite={canWriteContracts} canDelete={canDeleteContracts} currentUserId={session?.user?.id ?? null} onSummary={setDeadlines} />
+            </CardContent>
+          </Card>
+        )}
       </ContractSimpleSection>
 
       {!simple && <AdvisorRecordWidget entityType="contract" entityId={contract.id} orgId={orgId ? String(orgId) : undefined} title={t("advisorRiskTitle")} />}
@@ -3582,236 +3469,6 @@ export default function ContractDetailPage() {
           </Button>
           <Button size="sm" onClick={handleRrSave} disabled={rrSaving}>
             {rrSaving ? t("rrSaving") : t("rrSave")}
-          </Button>
-        </DialogFooter>
-      </Dialog>
-
-      {/* ── Milestones Panel (Slice 5a) ──────────────────────────── */}
-      {!simple && (
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="text-base flex items-center gap-2">
-              <ListChecks className="h-4 w-4 text-muted-foreground" />
-              {t("milestonesTitle")}
-              {milestones.length > 0 && (
-                <span className="text-xs font-normal text-muted-foreground">
-                  ({t("milestonesOpenCount", { count: milestones.filter(m => m.status !== "completed" && m.status !== "cancelled").length })})
-                </span>
-              )}
-            </CardTitle>
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-7 w-7 p-0 text-muted-foreground"
-                onClick={fetchMilestones}
-                disabled={milestonesLoading}
-                title={tc("refresh")}
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${milestonesLoading ? "animate-spin" : ""}`} />
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 text-xs"
-                onClick={openAddMilestone}
-              >
-                <Plus className="h-3 w-3 mr-1" />
-                {t("milestonesAdd")}
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {milestonesLoading ? (
-            <div className="animate-pulse h-8 bg-muted rounded" />
-          ) : milestones.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("milestonesEmpty")}</p>
-          ) : (
-            <div className="space-y-2">
-              {milestones.map((m) => {
-                const isOverdue = m.status !== "completed" && m.status !== "cancelled" && new Date(m.dueAt) < new Date()
-                const statusVariant = (s: string): "default" | "secondary" | "destructive" => {
-                  if (s === "completed")  return "default"
-                  if (s === "cancelled")  return "secondary"
-                  if (s === "in_progress") return "default"
-                  return "secondary"
-                }
-                const statusLabel = (s: string) => {
-                  const map: Record<string, string> = {
-                    pending:     t("milestonesStatusPending"),
-                    in_progress: t("milestonesStatusInProgress"),
-                    completed:   t("milestonesStatusCompleted"),
-                    cancelled:   t("milestonesStatusCancelled"),
-                  }
-                  return map[s] ?? s
-                }
-                return (
-                  <div
-                    key={m.id}
-                    className={`border rounded-lg p-3 space-y-1.5 text-sm ${isOverdue ? "border-destructive/40 bg-destructive/5" : ""}`}
-                  >
-                    <div className="flex flex-wrap items-start gap-2">
-                      <Badge variant={statusVariant(m.status)} className="text-[10px] shrink-0">
-                        {statusLabel(m.status)}
-                      </Badge>
-                      {isOverdue && (
-                        <Badge variant="destructive" className="text-[10px] shrink-0">
-                          <Flag className="h-2.5 w-2.5 mr-0.5" />
-                          {t("milestonesOverdue")}
-                        </Badge>
-                      )}
-                      <span className="font-medium flex-1">{m.label}</span>
-                    </div>
-                    {m.description && (
-                      <p className="text-xs text-muted-foreground">{m.description}</p>
-                    )}
-                    <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
-                      <span className="flex items-center gap-1">
-                        <Calendar className="h-3 w-3" />
-                        {new Date(m.dueAt).toLocaleDateString()}
-                      </span>
-                      {m.ownerUserId && (
-                        <span className="flex items-center gap-1">
-                          <Users className="h-3 w-3" />
-                          {m.ownerUserId}
-                        </span>
-                      )}
-                      {m.completedAt && (
-                        <span className="flex items-center gap-1">
-                          <Check className="h-3 w-3 text-green-600" />
-                          {new Date(m.completedAt).toLocaleDateString()}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex gap-2 pt-0.5">
-                      {m.status !== "completed" && m.status !== "cancelled" && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-6 text-xs text-green-700 border-green-300 hover:bg-green-50 dark:hover:bg-green-900/20"
-                          onClick={() => handleMarkComplete(m.id)}
-                        >
-                          <Check className="h-3 w-3 mr-1" />
-                          {t("milestonesMarkComplete")}
-                        </Button>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-6 text-xs"
-                        onClick={() => openEditMilestone(m)}
-                      >
-                        <Pencil className="h-3 w-3 mr-1" />
-                        {tc("edit")}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-6 text-xs text-destructive hover:text-destructive"
-                        onClick={() => handleDeleteMilestone(m.id)}
-                        disabled={milestoneDeleteLoading === m.id}
-                      >
-                        <Trash2 className="h-3 w-3 mr-1" />
-                        {tc("delete")}
-                      </Button>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-      )}
-
-      {/* ── Add / Edit Milestone Dialog (Slice 5a) ───────────────── */}
-      <Dialog
-        open={milestoneDialogOpen}
-        onOpenChange={(open) => {
-          if (!milestoneSaving) {
-            setMilestoneDialogOpen(open)
-            if (!open) setMilestoneError(null)
-          }
-        }}
-        widthClassName="max-w-lg"
-      >
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <ListChecks className="h-5 w-5" />
-            {milestoneEditTarget ? t("milestonesEditTitle") : t("milestonesAddTitle")}
-          </DialogTitle>
-        </DialogHeader>
-        <DialogContent>
-          <div className="space-y-4">
-            <div className="space-y-1">
-              <Label className="text-xs">{t("milestonesLabelLabel")} *</Label>
-              <Input
-                value={milestoneLabel}
-                onChange={(e) => setMilestoneLabel(e.target.value)}
-                placeholder={t("milestonesLabelPlaceholder")}
-                className="h-8 text-sm"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">{t("milestonesDescLabel")}</Label>
-              <Textarea
-                value={milestoneDesc}
-                onChange={(e) => setMilestoneDesc(e.target.value)}
-                placeholder={t("milestonesDescPlaceholder")}
-                rows={3}
-                className="text-sm resize-y"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label className="text-xs">{t("milestonesDueLabel")} *</Label>
-                <Input
-                  type="date"
-                  value={milestoneDueAt}
-                  onChange={(e) => setMilestoneDueAt(e.target.value)}
-                  className="h-8 text-sm"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">{t("milestonesStatusLabel")}</Label>
-                <Select
-                  value={milestoneStatus}
-                  onChange={(e) => setMilestoneStatus(e.target.value)}
-                  className="h-8 text-sm"
-                >
-                  <option value="pending">{t("milestonesStatusPending")}</option>
-                  <option value="in_progress">{t("milestonesStatusInProgress")}</option>
-                  <option value="completed">{t("milestonesStatusCompleted")}</option>
-                  <option value="cancelled">{t("milestonesStatusCancelled")}</option>
-                </Select>
-              </div>
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">{t("milestonesOwnerLabel")}</Label>
-              <Input
-                value={milestoneOwner}
-                onChange={(e) => setMilestoneOwner(e.target.value)}
-                placeholder={t("milestonesOwnerNone")}
-                className="h-8 text-sm"
-              />
-            </div>
-            {milestoneError && (
-              <p className="text-sm text-destructive">{milestoneError}</p>
-            )}
-          </div>
-        </DialogContent>
-        <DialogFooter className="gap-2">
-          <Button
-            variant="outline"
-            onClick={() => { setMilestoneDialogOpen(false); setMilestoneError(null) }}
-            disabled={milestoneSaving}
-          >
-            {t("milestonesCancel")}
-          </Button>
-          <Button onClick={handleSaveMilestone} disabled={milestoneSaving}>
-            {milestoneSaving ? t("milestonesSaving") : t("milestonesSave")}
           </Button>
         </DialogFooter>
       </Dialog>

@@ -22982,10 +22982,26 @@ model ContractMilestone {
   /// Optional longer description of the obligation.
   description String?
 
-  /// When the milestone is due.
-  dueAt       DateTime
+  /// When the milestone is due. Empty while it waits for its event (`eventText`, `eventAt` not yet set).
+  dueAt       DateTime?
   /// Set by API when status transitions to "completed".
   completedAt DateTime?
+
+  /// «Сроки и обязательства» (src/lib/clm/contract-deadlines.ts, migration 20270109090000_contract_deadlines).
+  /// ours | counterparty — our obligation, or the other side's that our person watches.
+  party                 String    @default("ours")
+  /// null | monthly — «Готово» moves `dueAt` by a month instead of closing it.
+  repeat                String?
+  /// The event the deadline counts from («Интеграция закончена»); `eventAt` — when it happened.
+  eventText             String?
+  eventAt               DateTime?
+  /// Days after the event; working days skip Saturday and Sunday.
+  afterEventDays        Int?
+  afterEventWorkingDays Boolean   @default(false)
+  /// Days before `dueAt` the owner is reminded; null — the job's default (7).
+  remindDaysBefore      Int?
+  /// The clause of the contract it comes from, as written there («5.2.6»).
+  clauseRef             String?
 
   /// pending | in_progress | completed | cancelled
   status String @default("pending")

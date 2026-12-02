@@ -45,12 +45,13 @@ describe("the organization's switch", () => {
     expect(contractsSimpleViewOf(withContractsSimpleView(withContractsSimpleView(settings, false), true))).toBe(true)
   })
 
-  it("leaves three entries of the real menu's nine: contracts, templates, analytics", () => {
+  it("leaves four entries of the real menu's nine: contracts, templates, deadlines, analytics", () => {
     const contracts = navItems.filter((item) => item.group === "Contracts Control")
     expect(contracts).toHaveLength(9)
     // every entry the simple view hides is an entry the menu really has
     expect(CONTRACTS_FULL_VIEW_HREFS.filter((href) => !contracts.some((item) => item.href === href))).toEqual([])
-    expect(withoutFullViewEntries(contracts, true).map((item) => item.href)).toEqual(["/contracts", "/contracts/templates", "/contracts/analytics"])
+    // «Сроки и обязательства» stays since 2026-12-02 (mock «Договор после подписи»).
+    expect(withoutFullViewEntries(contracts, true).map((item) => item.href)).toEqual(["/contracts", "/contracts/templates", "/contracts/milestones", "/contracts/analytics"])
     expect(withoutFullViewEntries(contracts, false)).toHaveLength(9)
     // nothing outside the contracts group is touched
     const rest = navItems.filter((item) => item.group !== "Contracts Control")

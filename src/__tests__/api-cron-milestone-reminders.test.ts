@@ -129,7 +129,7 @@ describe("cron auth", () => {
 // ─── Core logic tests ─────────────────────────────────────────────────────────
 
 describe("reminder logic", () => {
-  it("notifies owner + admins for an overdue milestone", async () => {
+  it("an overdue deadline somebody watches goes to that person — bell and e-mail — not to every admin", async () => {
     const milestone = makeBaseMilestone({ ownerUserId: "owner-1", dueAt: overdueDate })
     vi.mocked(prisma.contractMilestone.findMany).mockResolvedValue([milestone] as any)
 
@@ -139,16 +139,36 @@ describe("reminder logic", () => {
     expect(json.data.reminded).toBe(1)
     expect(json.data.skipped).toBe(0)
 
-    // Admin notifications
+    // «Сроки и обязательства» (owner 2026-12-02): the reminder goes to the one responsible.
     const calls = vi.mocked(createNotification).mock.calls
     const adminCalls  = calls.filter(([args]) => args.userId === "admin-1" || args.userId === "admin-2")
     const ownerCalls  = calls.filter(([args]) => args.userId === "owner-1")
-    expect(adminCalls.length).toBeGreaterThan(0)
+    expect(adminCalls).toHaveLength(0)
     expect(ownerCalls.length).toBe(1)
+    expect(ownerCalls[0][0]).toMatchObject({ type: "warning", email: true })
+  })
 
-    // Overdue → warning type
+  it("a deadline nobody watches still reaches the admins and managers, in the bell", async () => {
+    const milestone = makeBaseMilestone({ ownerUserId: null, dueAt: overdueDate })
+    vi.mocked(prisma.contractMilestone.findMany).mockResolvedValue([milestone] as any)
+
+    await POST(makeCronReq(CRON_SECRET))
+    const adminCalls = vi.mocked(createNotification).mock.calls.filter(([args]) => args.userId === "admin-1" || args.userId === "admin-2")
+    expect(adminCalls.length).toBeGreaterThan(0)
     expect(adminCalls[0][0].type).toBe("warning")
-    expect(ownerCalls[0][0].type).toBe("warning")
+    expect(adminCalls[0][0].email).toBeUndefined()
+  })
+
+  it("each deadline keeps its own reminder window; one waiting for its event has no day and no reminder", async () => {
+    const inTenDays = new Date(Date.now() + 10 * 86_400_000)
+    vi.mocked(prisma.contractMilestone.findMany).mockResolvedValue([
+      makeBaseMilestone({ id: "m-early", dueAt: inTenDays, remindDaysBefore: 14 }),
+      makeBaseMilestone({ id: "m-late", dueAt: inTenDays, remindDaysBefore: 3 }),
+    ] as any)
+    const json = await (await POST(makeCronReq(CRON_SECRET))).json()
+    expect(json.data.reminded).toBe(1)
+    const query = vi.mocked(prisma.contractMilestone.findMany).mock.calls[0][0] as { where: { dueAt: unknown } }
+    expect(query.where.dueAt).toMatchObject({ not: null })
   })
 
   it("uses info type for upcoming (not yet overdue) milestone", async () => {
