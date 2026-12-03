@@ -8,8 +8,11 @@
  * without a 1C product (not found, the manager picks it), marked as taken from
  * the transcript. Nothing that is on the order already changes.
  *
- * Only for an order still waiting for review that the call did not finish
- * (finishedOnCallAt), that no manager touched and that 1C has not seen.
+ * Only for an order still waiting for review that no manager touched and that
+ * 1C has not seen. Also for an order the call finished (owner 2026-12-03, Vahid's
+ * call and its line stand): a pharmacy dictating as to a live operator, burst after
+ * burst, lost products the assistant never confirmed — 2 to 13 of 19 saved on six
+ * stand calls — while the transcript held 17 to 19 of them.
  */
 import { z } from "zod"
 
@@ -29,7 +32,8 @@ const linesSchema = z.object({
 
 const INSTRUCTION = [
   "Below is the transcript of a phone call: Zeytun's AI order assistant (\"AI operator\") takes a pharmacy's order (\"Müştəri\").",
-  "Return the order lines as the call left them: every product the pharmacy wanted and the assistant accepted, with the final",
+  "The pharmacy may dictate fast, several products in one breath, and the assistant may have missed some. Return the order lines as",
+  "the call left them: every product the pharmacy ordered (named with a quantity to write), whether or not the assistant confirmed it, with the final",
   "quantity after any correction (\"not 10, 15\" means 15) and the unit as said (qutu, ədəd, ampula, flakon...).",
   "Leave out products only asked about (price, promotion, forms), lines the pharmacy cancelled or dropped, and products the",
   "assistant said are sold out unless the pharmacy still asked to write them. Name each product as it was said, with its form",
@@ -97,6 +101,11 @@ const fold = (text: string) => text.toLocaleLowerCase("az").replaceAll("ə", "e"
   .replaceAll("ç", "c").replaceAll("ğ", "g").replaceAll("ö", "o").replaceAll("ü", "u").replace(/[^a-zа-яё0-9 ]+/gu, " ").trim()
 /** The brand word of a line: its first word of three letters or more. */
 const brand = (text: string) => fold(text).split(/\s+/).find((word) => word.length >= 3 && !/^\d+$/.test(word)) ?? ""
+
+/** Whether a call's order may still take lines from its transcript: none yet, or one nobody has acted on. */
+export function transcriptRecoveryNeeded(order: { status: string; erpState: string | null; revision: number; stationRevision: number | null } | null) {
+  return !order || (order.status === "pending_review" && order.erpState === null && order.revision === order.stationRevision)
+}
 
 export type HeldLine = { spokenText: string; productName: string | null; externalId: string | null; quantity: number; unit: string }
 

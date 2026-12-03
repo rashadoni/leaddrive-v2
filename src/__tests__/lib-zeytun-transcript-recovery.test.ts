@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { geminiTranscriptReader, parseTranscriptOrder, recoveredOrderLines, TRANSCRIPT_LINE_MARK, TRANSCRIPT_MODEL,
-  transcriptOrderRequest } from "@/lib/voice-agent/pharmacy/zeytun-transcript-recovery"
+  transcriptOrderRequest, transcriptRecoveryNeeded } from "@/lib/voice-agent/pharmacy/zeytun-transcript-recovery"
 
 // Owner's queue 2026-11-06, task 1b: a call that ended without the agent's final save.
 describe("zeytun transcript recovery", () => {
@@ -33,6 +33,21 @@ describe("zeytun transcript recovery", () => {
     expect(recoveredOrderLines([], [{ name: "Mezim forte", quantity: 3, unit: "qutu" }], first)).toEqual([
       { spoken: `Mezim forte 3 qutu${TRANSCRIPT_LINE_MARK}`, quantity: 3, unit: "qutu" }])
     expect(recoveredOrderLines([], [], first)).toBeNull()
+  })
+
+  // Owner 2026-12-03 (Vahid's call, Koroğlu 1): dictated fast, the finished order held 11 of 29; the transcript had them.
+  it("adds to an order the call finished too, but never to one a manager or 1C has acted on", () => {
+    const fresh = { status: "pending_review", erpState: null, revision: 3, stationRevision: 3 }
+    expect(transcriptRecoveryNeeded(null)).toBe(true)
+    expect(transcriptRecoveryNeeded(fresh)).toBe(true)
+    expect(transcriptRecoveryNeeded({ ...fresh, status: "confirmed" })).toBe(false)
+    expect(transcriptRecoveryNeeded({ ...fresh, status: "rejected" })).toBe(false)
+    expect(transcriptRecoveryNeeded({ ...fresh, erpState: "unknown" })).toBe(false)
+    expect(transcriptRecoveryNeeded({ ...fresh, revision: 4 })).toBe(false)
+    // And the reader is asked for what the pharmacy ordered, not only what the assistant confirmed.
+    const prompt = JSON.stringify(transcriptOrderRequest("Müştəri: Linkas pastil bir ədəd"))
+    expect(prompt).toContain("whether or not the assistant confirmed it")
+    expect(prompt).not.toContain("and the assistant accepted")
   })
 
   it("reads only the schema: anything else is no answer, never a guess", () => {
