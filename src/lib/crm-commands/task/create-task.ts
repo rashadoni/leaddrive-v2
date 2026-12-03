@@ -99,6 +99,10 @@ export async function createTaskCommand(
   }
 
   let divisionKey: string | null = null
+  // A task made on a board without a stage of its own goes into the board's first column, as
+  // the board names it (owner, 2026-12-03, on Zeytun's «New task / In progress / Completed»:
+  // tasks were made «Backlog», a stage none of their boards has — «В New task»).
+  let firstColumn: { key: string; mapsToStatus: string } | null = null
   if (input.divisionId) {
     const division = await db.division.findFirst({
       where: { id: input.divisionId, organizationId: orgId },
@@ -140,9 +144,19 @@ export async function createTaskCommand(
       throw forbiddenError("No permission to create tasks on this board")
     }
 
-    const createStatus = input.status || "pending"
+    if (!input.status) {
+      firstColumn = await db.boardColumn.findFirst({
+        where: { organizationId: orgId, divisionId: division.id },
+        orderBy: [{ sortOrder: "asc" }, { key: "asc" }],
+        select: { key: true, mapsToStatus: true },
+      })
+    }
+    const createStatus = input.status || firstColumn?.mapsToStatus || "pending"
+    // The board's own first column is where anyone who may create a task starts it; only a
+    // stage the caller names is checked against moving there.
     if (
-      !["backlog", "todo", "pending"].includes(createStatus)
+      input.status
+      && !["backlog", "todo", "pending"].includes(createStatus)
       && !canMoveToStatus(access, createStatus as KanbanStatus, "backlog")
     ) {
       throw forbiddenError(`No permission to create a task in status "${createStatus}"`)
@@ -184,7 +198,8 @@ export async function createTaskCommand(
     organizationId: orgId,
     title: input.title,
     description: input.description,
-    status: input.status || "pending",
+    status: input.status || firstColumn?.mapsToStatus || "pending",
+    ...(firstColumn ? { boardColumnKey: firstColumn.key } : {}),
     priority: input.priority || "medium",
     type: input.type || "task",
     eventType: input.eventType || null,

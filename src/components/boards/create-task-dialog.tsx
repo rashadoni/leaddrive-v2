@@ -135,7 +135,7 @@ export function CreateTaskDialog({
         body: JSON.stringify({
           title: title.trim(),
           divisionId,
-          status: "backlog",
+          // No stage: the server puts the task in the board's first column (create-task.ts).
           type,
           priority,
           ...(category ? { category } : {}),
