@@ -294,6 +294,27 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
     expect([order.managerNotice, order.finishedOnCallAt]).toEqual([null, null])
   })
 
+  // Owner 2026-12-03 (Vahid's call): dictated fast, the finished order missed products the transcript has.
+  it("adds the transcript's missing lines to an order the call finished, keeps it finished, and tells everyone again", async () => {
+    const { recoveredOrderLines, TRANSCRIPT_LINE_MARK } = await import("@/lib/voice-agent/pharmacy/zeytun-transcript-recovery")
+    await save(app as unknown as PrismaClient, { organizationId: ZEYTUN, providerCallId: callId(7), callStartedAt: "2026-10-24T06:42:00.000Z",
+      callerPhoneE164: PHONE, identification: "test_call", catalog: CATALOG, lines: LIST.slice(0, 1), seq: 3, final: true })
+    await admin.pharmacyPhoneOrder.updateMany({ where: { providerCallId: callId(7) },
+      data: { managerNotice: { status: "sent" }, pharmacyReceipt: { status: "sent" } } })
+    const before = await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { providerCallId: callId(7) }, include: { lines: true } })
+    expect(before.finishedOnCallAt).not.toBeNull()
+    const merged = recoveredOrderLines(before.lines, [{ name: "Noşpa ampula", quantity: 10, unit: "qutu" },
+      { name: "Linkas pastil", quantity: 1, unit: "ədəd" }], () => null)
+    const saved = await save(app as unknown as PrismaClient, { organizationId: ZEYTUN, providerCallId: callId(7),
+      callStartedAt: "2026-10-24T06:42:00.000Z", callerPhoneE164: PHONE, identification: "test_call", catalog: CATALOG, lines: merged!, afterCall: true })
+    expect(saved).toMatchObject({ status: "saved", changed: true, notFound: [`Linkas pastil 1 ədəd${TRANSCRIPT_LINE_MARK}`] })
+    const after = await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { providerCallId: callId(7) }, include: { lines: { orderBy: { position: "asc" } } } })
+    expect(after.lines.map(line => [line.spokenText, line.status])).toEqual([[LIST[0].spoken, "resolved"], [`Linkas pastil 1 ədəd${TRANSCRIPT_LINE_MARK}`, "not_found"]])
+    // Still finished on the call; managers and the pharmacy hear the fuller list.
+    expect(after.finishedOnCallAt?.getTime()).toBe(before.finishedOnCallAt!.getTime())
+    expect([after.managerNotice, after.pharmacyReceipt]).toEqual([null, null])
+  })
+
   it("numbers eight calls that end at once without a gap or a repeat", async () => {
     const results = await Promise.all(Array.from({ length: 8 }, (_, i) => saveCall(10 + i, [LIST[0]])))
     const numbers = results.map(result => result.number).sort()

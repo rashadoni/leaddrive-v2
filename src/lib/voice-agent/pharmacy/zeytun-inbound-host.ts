@@ -19,7 +19,7 @@ import { readLineSpeech } from "./zeytun-line-speech"
 import { learnNames, withPopular, type LearnedNames } from "./zeytun-learned-names"
 import { callPharmacy, lastPharmacyOrder } from "./zeytun-pharmacy-history"
 import { markWaitlistArrivals, pharmacyArrivals, recordCallWaitlist } from "./zeytun-waitlist"
-import { recoveredOrderLines } from "./zeytun-transcript-recovery"
+import { recoveredOrderLines, transcriptRecoveryNeeded } from "./zeytun-transcript-recovery"
 import { CALLBACK_MARKER, callbackMarker, callbackReaches, waitlistCallbackSettings } from "./zeytun-waitlist-callback"
 import { operatorPharmacies, parseOperatorPhones, ZEYTUN_OPERATOR_PHONES_FILE } from "./zeytun-operator-phones"
 import { readMetroShops, withMetroShops, type MetroShop } from "./zeytun-metro-shops"
@@ -499,9 +499,9 @@ export function createInboundPilotHost(options: {
     } satisfies Pick<InboundPilotDependencies, "pharmacyAssortment"> : {}),
     pharmacyHints: (config) => knownPharmacies(config)?.hints ?? [],
     /**
-     * Task 1b of the owner's queue (2026-11-06): the call is over and its order is
-     * unfinished (no final save) or missing; what the transcript says the pharmacy
-     * ordered and the order lacks is added for a manager, from the transcript.
+     * Task 1b of the owner's queue (2026-11-06): the call is over; what the transcript
+     * says the pharmacy ordered and its order lacks is added for a manager, from the
+     * transcript — also to an order the call finished (2026-12-03, fast dictation).
      */
     async recoverOrderFromTranscript(providerCallId, transcript, read) {
       if (!options.orders || !transcript.trim()) return { status: "skipped" }
@@ -518,12 +518,11 @@ export function createInboundPilotHost(options: {
       const orgId = config.orderOrganizationId
       const order = await runWithTenant(orgId, () => options.orders!.pharmacyPhoneOrder.findUnique({
         where: { organizationId_providerCallId: { organizationId: orgId, providerCallId } },
-        select: { status: true, finishedOnCallAt: true, erpState: true, revision: true, stationRevision: true,
+        select: { status: true, erpState: true, revision: true, stationRevision: true,
           lines: { orderBy: { position: "asc" }, select: { spokenText: true, productName: true, externalId: true, quantity: true, unit: true } } },
       }))
-      if (order && (order.status !== "pending_review" || order.finishedOnCallAt || order.erpState !== null || order.revision !== order.stationRevision)) {
-        return { status: "not_needed" }
-      }
+      // A finished order too (2026-12-03): fast dictation loses products the assistant never confirmed.
+      if (!transcriptRecoveryNeeded(order)) return { status: "not_needed" }
       const lines = await read(transcript, orgId)
       if (!lines?.length) return { status: "nothing_read" }
       const catalog = await this.loadCatalog(config)
