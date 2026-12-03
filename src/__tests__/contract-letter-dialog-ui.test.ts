@@ -181,7 +181,7 @@ describe("«Письмо клиенту»", () => {
     }
     await open({ kind: "non_renewal" })
     expect(q("letter-marks")!.textContent).toBe("marksSignatureOnly marksUpload")
-    expect(q("letter-marks-settings")!.getAttribute("href")).toBe("/settings/invoice-settings")
+    expect(q("letter-marks-settings")!.getAttribute("href")).toBe("/contracts/requisites")
     await act(async () => root.unmount())
     root = createRoot(container)
 

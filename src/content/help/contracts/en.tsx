@@ -217,7 +217,7 @@ export default function ContractsHelpEn() {
         <HelpStep n={2}>
           <p>
             On <strong>Parties</strong>, type the counterparty's VÖEN and click <HelpKey>Fill by VÖEN</HelpKey>. Our
-            side comes from «Settings → Invoices»; pick the bank account from the list.
+            side comes from «Contracts → Our details»; if it is not filled in, «Fill in» opens it right inside the wizard. Pick the bank account from the list.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The tax registry gives the name, legal address, director and whether the company pays VAT. If the CRM

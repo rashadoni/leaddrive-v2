@@ -27,6 +27,8 @@ import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Hint } from "@/components/hint"
 import { HelpButton } from "@/components/help/help-button"
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { OurRequisitesForm } from "@/components/contracts/our-requisites-form"
 import { BANK_FIELDS, type BankField } from "@/lib/companies/bank-requisites"
 import { isTermField } from "@/lib/clm/standard-fields"
 import { PersonCounterparty, emptyPersonForm, finProblem, personFormFrom, personPayload, type PersonCard, type PersonForm } from "@/components/contracts/wizard-person"
@@ -48,6 +50,8 @@ interface DealCompany extends Party { id: string; externalSource: string | null;
 interface Context {
   our: Party
   ourBanks: OurBank[]
+  /** «Bizim rekvizitlər» may be saved by this person (settings write): the wizard offers «Doldur», else names who can. */
+  ourEditable?: boolean
   templates: TemplateCard[]
   starters?: StarterCard[]
   /** The number the wizard offers; a person may type their own. */
@@ -124,8 +128,11 @@ export function ContractWizard({
 }) {
   const t = useTranslations("contractWizard")
   const tb = useTranslations("companyBank")
+  const tr = useTranslations("ourRequisites")
+  const tc = useTranslations("common")
   const locale = useLocale()
   const router = useRouter()
+  const [ourOpen, setOurOpen] = useState(false)
   const lang = locale === "ru" || locale === "en" ? locale : "az"
 
   const [step, setStep] = useState(1)
@@ -166,6 +173,25 @@ export function ContractWizard({
   const [previewBusy, setPreviewBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState<null | "draft" | "approve">(null)
+
+  /** Our side read again after «Bizim rekvizitlər» was saved over the wizard: nothing typed here is touched. */
+  const reloadOurSide = useCallback(() => {
+    const query = new URLSearchParams({
+      ...(dealId ? { deal: dealId } : {}),
+      ...(forCompany ? { company: forCompany } : {}),
+      ...(forContact ? { contact: forContact } : {}),
+      lang,
+    })
+    fetch(`/api/v1/contracts/wizard?${query.toString()}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        const data = json?.success ? (json.data as Context) : null
+        if (!data) return
+        setCtx((prev) => (prev ? { ...prev, our: data.our, ourBanks: data.ourBanks } : prev))
+        setOurBank((prev) => (prev && data.ourBanks.some((b) => b.id === prev) ? prev : data.ourBanks[0]?.id ?? ""))
+      })
+      .catch(() => {})
+  }, [dealId, forCompany, forContact, lang])
 
   // ── What the wizard starts from ────────────────────────────────────────
   useEffect(() => {
@@ -458,6 +484,8 @@ export function ContractWizard({
   }
 
   const ourIncomplete = !ctx.our.voen || !ctx.our.address || !ctx.our.director
+  // «Bizim rekvizitlər» saves for settings write (an administrator); the server says who that is, others are told whom to ask
+  const canFillOur = ctx.ourEditable === true
   // «Поставка» is a contract between companies: for a person, step 2 sends back to step 1.
   const pickedStarter = starterKey ? ctx.starters?.find((x) => x.key === starterKey) : undefined
   const starterNotForPeople = kind === "person" && pickedStarter?.forPeople === false
@@ -618,9 +646,13 @@ export function ContractWizard({
               {ourIncomplete && (
                 <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-900/30 dark:text-amber-200" data-testid="wizard-our-incomplete">
                   {t("ourIncomplete")}{" "}
-                  <Link href="/settings/invoice-settings" className="underline">
-                    {t("ourSettingsLink")}
-                  </Link>
+                  {canFillOur ? (
+                    <Button type="button" size="sm" className="ml-1 h-7 px-2.5 text-xs" onClick={() => setOurOpen(true)} data-testid="wizard-our-fill">
+                      {t("ourSettingsLink")}
+                    </Button>
+                  ) : (
+                    t("ourAskAdmin")
+                  )}
                 </p>
               )}
               <div>
@@ -635,7 +667,15 @@ export function ContractWizard({
                     <option value="">{t("noOurBank")}</option>
                   </Select>
                 ) : (
-                  <p className="text-xs text-muted-foreground">{t("noOurBanks")}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {t("noOurBanks")}
+                    {!canFillOur && !ourIncomplete && <> {t("ourAskAdmin")}</>}
+                    {canFillOur && !ourIncomplete && (
+                      <Button type="button" size="sm" variant="outline" className="ml-2 h-7 px-2.5 text-xs" onClick={() => setOurOpen(true)} data-testid="wizard-our-bank-fill">
+                        {t("ourSettingsLink")}
+                      </Button>
+                    )}
+                  </p>
                 )}
               </div>
             </div>
@@ -1050,6 +1090,25 @@ export function ContractWizard({
           </div>
         </section>
       )}
+
+      <Sheet open={ourOpen} onOpenChange={setOurOpen}>
+        <SheetContent side="right" closeLabel={tc("close")} className="flex w-full flex-col overflow-y-auto sm:max-w-lg" data-testid="wizard-our-sheet">
+          <SheetHeader className="pr-10">
+            <SheetTitle>{tr("title")}</SheetTitle>
+            <p className="text-sm text-muted-foreground">{tr("sheetSubtitle")}</p>
+          </SheetHeader>
+          {ourOpen && (
+            <OurRequisitesForm
+              mode="sheet"
+              onClose={() => setOurOpen(false)}
+              onSaved={() => {
+                setOurOpen(false)
+                reloadOurSide()
+              }}
+            />
+          )}
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }

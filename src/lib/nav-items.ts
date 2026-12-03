@@ -260,6 +260,8 @@ export const navItems: NavItem[] = [
   { module: "contracts", href: "/contracts", icon: FileText, tKey: "contracts", group: "Contracts Control" },
   { module: "contracts", href: "/contracts/lifecycle", icon: RefreshCw, tKey: "contractLifecycle", group: "Contracts Control" },
   { module: "contracts", href: "/contracts/templates", icon: Library, tKey: "contractTemplatesNav", group: "Contracts Control" },
+  // Our side of a contract — the same settings as Finance's invoice page, so a Contracts-only client can fill it.
+  { module: "contracts", href: "/contracts/requisites", icon: Landmark, tKey: "ourRequisitesNav", group: "Contracts Control", allowedRoles: ADMIN_ROLES },
   { module: "contracts", href: "/settings/intake-forms", icon: ClipboardList, tKey: "intakeFormsNav", group: "Contracts Control" },
   { module: "contracts", href: "/contracts/request", icon: Send, tKey: "contractRequestsNav", group: "Contracts Control" },
   // Approval config (rules + delegates) lives in the Contracts group — same

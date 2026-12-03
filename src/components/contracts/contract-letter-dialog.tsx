@@ -394,7 +394,7 @@ function MarksNote({ marks, t }: { marks: NonNullable<Suggestion["marks"]>; t: T
         <>
           {" "}
           {marks.canChange
-            ? <Link href="/settings/invoice-settings" className="font-semibold text-primary underline-offset-2 hover:underline" data-testid="letter-marks-settings">{t("marksUpload")}</Link>
+            ? <Link href="/contracts/requisites" className="font-semibold text-primary underline-offset-2 hover:underline" data-testid="letter-marks-settings">{t("marksUpload")}</Link>
             : t("marksAskAdmin")}
         </>
       )}

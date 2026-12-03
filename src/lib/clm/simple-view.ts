@@ -2,7 +2,8 @@
  * «Простой вид договоров» (owner 2026-11-30, mock «Простой вид договоров»,
  * «Давай»): one switch of the organization. On — the contract card is a header,
  * a track of statuses, four figures, «what to do now» and four sections that
- * open on a click; the menu has four entries (deadlines since 2026-12-02); approval is one click. Off — the
+ * open on a click; the menu has five entries (deadlines since 2026-12-02, «Bizim rekvizitlər» for administrators since
+ * 2026-12-03); approval is one click. Off — the
  * module as it was: every block on the card, nine menu entries, the approval
  * chain with stages, deadlines and delegates.
  *

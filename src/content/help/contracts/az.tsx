@@ -217,7 +217,7 @@ export default function ContractsHelpAz() {
         <HelpStep n={2}>
           <p>
             <strong>Tərəflər</strong> addımında qarşı tərəfin VÖEN-ini yazıb <HelpKey>VÖEN ilə doldur</HelpKey> basın.
-            Bizim tərəf «Ayarlar → Hesab-faktura»-dan gəlir; bank hesabını siyahıdan seçin.
+            Bizim tərəf «Müqavilələr → Bizim rekvizitlər»dən gəlir; doldurulmayıbsa, «Doldur» düyməsi onları elə ustanın içində açır. Bank hesabını siyahıdan seçin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Vergi reyestrindən ad, hüquqi ünvan, direktor, ƏDV ödəyicisi olub-olmadığı gəlir. Şirkət CRM-də artıq
