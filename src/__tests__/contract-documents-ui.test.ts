@@ -115,6 +115,35 @@ describe("the document chain in the contract card", () => {
     expect(push).toHaveBeenCalledWith("/contracts/ctr-1/documents/act-2")
   })
 
+  // 2026-12-03, filming the card: «Выставить счёт» in «Что сделать сейчас» made the invoice and said so, while this block
+  // kept «выставлено 0, осталось 4 300» until the page was opened again. The card now hands the block a new key.
+  it("reads itself again when the card made an invoice outside it, and the money shows that invoice", async () => {
+    const money = (drafts: number, remaining: number) => ({ currency: "AZN", invoiced: 0, invoicedCount: 0, drafts, draftCount: drafts ? 1 : 0, paid: 0, debt: 0, overdue: 0, value: 4300, remaining, overInvoiced: 0, other: [] })
+    responses["GET /api/v1/contracts/ctr-1/documents"] = chainData({ money: money(0, 4300) })
+    const seen: Array<{ remaining: number | null } | null> = []
+    const render = (reloadKey: number) =>
+      root.render(createElement(ContractDocumentsChain, { contractId: "ctr-1", canWrite: true, canInvoice: true, onMoney: (m) => seen.push(m), reloadKey }))
+    await act(async () => render(0))
+    await flush()
+    expect(seen.at(-1)?.remaining).toBe(4300)
+    expect(container.textContent).not.toContain("INV-2026-00002")
+
+    // the next step's button made it on the server
+    responses["GET /api/v1/contracts/ctr-1/documents"] = chainData({
+      money: money(4300, 0),
+      invoices: [{ id: "inv-9", invoiceNumber: "INV-2026-00002", status: "draft", totalAmount: 4300, currency: "AZN", act: null }],
+    })
+    await act(async () => render(0))
+    await flush()
+    expect(sent.filter((s) => s.method === "GET")).toHaveLength(1)
+
+    await act(async () => render(1))
+    await flush()
+    expect(sent.filter((s) => s.method === "GET")).toHaveLength(2)
+    expect(seen.at(-1)?.remaining).toBe(0)
+    expect(container.textContent).toContain("INV-2026-00002")
+  })
+
   it("someone who may not write sees the chain without the buttons", async () => {
     responses["GET /api/v1/contracts/ctr-1/documents"] = chainData()
     await act(async () => root.render(createElement(ContractDocumentsChain, { contractId: "ctr-1", canWrite: false, canInvoice: false })))
