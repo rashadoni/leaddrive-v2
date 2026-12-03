@@ -235,7 +235,9 @@ CREATE POLICY tenant_isolation ON "${table}"
     // the row, read past the application: the document and the FİN are not there as text
     const row = await bypass(() => prisma.contactIdentityDocument.findUnique({ where: { contactId } }))
     expect(row).toMatchObject({ organizationId: ORG, updatedBy: MANAGER })
-    for (const secret of [FIN, "5jk", "AA 1234567", "Əliyev", "Nümunə küç. 12", "ASAN"]) expect(`${row.document} ${row.finBlindIndex}`).not.toContain(secret)
+    // The FİN as typed («5jk 2p7q») rather than a three-letter piece of it: «5jk» turns up in random base64
+    // ciphertext about once in a thousand runs, and the deploy of 2026-12-03 (run 47163300248) stopped on it.
+    for (const secret of [FIN, "5jk 2p7q", "AA 1234567", "Əliyev", "Nümunə küç. 12", "ASAN"]) expect(`${row.document} ${row.finBlindIndex}`).not.toContain(secret)
     expect(row.finBlindIndex).toMatch(/\S{16,}/)
   })
 
