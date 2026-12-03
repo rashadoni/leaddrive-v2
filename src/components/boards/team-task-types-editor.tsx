@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { useTaskTypes } from "@/components/tasks/use-task-types"
 import type { TeamDTO } from "@/lib/tasks/board-teams"
 import { tickedInCatalogueOrder } from "@/lib/tasks/team-task-types"
+import { RemoveTaskTypesDialog } from "@/components/boards/remove-task-types-dialog"
 
 interface BoardRow { id: string; name: string; parentDivisionId: string | null; boardTeamId?: string | null }
 
@@ -18,7 +19,8 @@ interface BoardRow { id: string; name: string; parentDivisionId: string | null; 
  * and the types it ticks in the company's one catalogue. A task on those boards then offers only
  * the ticked types (lib/tasks/team-task-types.ts). «Добавить тип» puts a new type in the catalogue
  * at once and ticks it here; «Отметить типы, которые уже стоят в задачах команды» ticks the types
- * the tasks of the chosen boards already carry.
+ * the tasks of the chosen boards already carry; «Убрать типы из списка…» takes a type no task has out
+ * of the company's list (Nazrin, 2026-12-03: «как мне их отсюда удалить?» — RemoveTaskTypesDialog).
  */
 export function TeamTaskTypesEditor({ team, teams, onChanged }: {
   team: TeamDTO
@@ -35,6 +37,7 @@ export function TeamTaskTypesEditor({ team, teams, onChanged }: {
   const [status, setStatus] = useState<{ kind: "saved" | "error" | "note"; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [newType, setNewType] = useState("")
+  const [removing, setRemoving] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -98,6 +101,19 @@ export function TeamTaskTypesEditor({ team, teams, onChanged }: {
     setNewType("")
     setDirty(true)
     if (exists) setStatus({ kind: "note", text: t("typesAddExists") })
+  }
+
+  // A type gone from the company's list is gone from the ticks; the rest of the screen stays as it was,
+  // unsaved changes included (the removal saved itself).
+  const removed = async ({ removed: gone, failed }: { removed: { name: string; displayName: string }[]; failed: { displayName: string }[] }) => {
+    if (gone.length > 0) {
+      await refetch()
+      setTicked((prev) => { const next = new Set(prev); for (const type of gone) next.delete(type.name); return next })
+    }
+    const names = (list: { displayName: string }[]) => list.map((type) => `«${type.displayName}»`).join(", ")
+    if (failed.length > 0) setStatus({ kind: "error", text: t("typesRemoveFailed", { names: names(failed) }) })
+    // The ticks not yet saved stay unsaved: say so, or the note would hide «There are unsaved changes».
+    else if (gone.length > 0) setStatus({ kind: "note", text: [t("typesRemoveDone", { names: names(gone) }), dirty ? t("typesUnsaved") : ""].filter(Boolean).join(" ") })
   }
 
   const save = async () => {
@@ -165,11 +181,14 @@ export function TeamTaskTypesEditor({ team, teams, onChanged }: {
         </div>
         <p className="mt-0.5 text-sm text-muted-foreground">{t("typesHint")}</p>
         {tickedCount === 0 && <p className="mt-2 text-sm text-muted-foreground" data-testid="team-types-none">{t("typesNoneTicked")}</p>}
-        <div className="mt-3">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button type="button" size="sm" variant="outline" disabled={busy || boards.length === 0} onClick={() => void tickUsed()} data-testid="team-types-tick-used">
             {t("typesTickUsed")}
           </Button>
-          {boards.length === 0 && <span className="ml-2 text-xs text-muted-foreground">{t("typesTickUsedNeedsBoard")}</span>}
+          {boards.length === 0 && <span className="text-xs text-muted-foreground">{t("typesTickUsedNeedsBoard")}</span>}
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setRemoving(true)} data-testid="team-types-remove" className="sm:ml-auto">
+            {t("typesRemoveOpen")}
+          </Button>
         </div>
         <div className="mt-3 grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
           {types.map((type) => (
@@ -195,6 +214,8 @@ export function TeamTaskTypesEditor({ team, teams, onChanged }: {
           </Button>
         </div>
       </section>
+
+      {removing && <RemoveTaskTypesDialog open onOpenChange={setRemoving} types={types} onRemoved={removed} />}
 
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" disabled={busy || !dirty} onClick={() => void save()} data-testid="team-types-save">

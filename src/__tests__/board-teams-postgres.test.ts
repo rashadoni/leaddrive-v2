@@ -13,7 +13,9 @@
  *  - a team ticks its task types and links its boards (2026-12-02): a task on
  *    those boards and their sections reads the team's list, a board belongs
  *    to one team, another company's type or board is refused, and the
- *    database refuses a board linked to another company's team.
+ *    database refuses a board linked to another company's team;
+ *  - a type no task has leaves the company's list and every team's ticks; one on tasks stays, and
+ *    the count says how many and on which boards (2026-12-03, «Növləri siyahıdan sil»).
  *
  * Runs in the same database gate as the task import (TASK_EXTERNAL_IMPORT_*).
  */
@@ -91,6 +93,8 @@ pgDescribe("board teams on a real Postgres", () => {
   let tasks!: typeof import("@/app/api/v1/tasks/route")
   let taskTypes!: typeof import("@/app/api/v1/task-types/route")
   let usedTypes!: typeof import("@/app/api/v1/tasks/teams/[teamId]/used-types/route")
+  let taskTypeOne!: typeof import("@/app/api/v1/task-types/[id]/route")
+  let typeUsage!: typeof import("@/app/api/v1/task-types/usage/route")
 
   const as = (id: string, role: string, organizationId = ORG) => {
     session.current = { user: { id, organizationId, role, email: `${id}@teams.test`, name: id } }
@@ -118,6 +122,8 @@ pgDescribe("board teams on a real Postgres", () => {
     tasks = await import("@/app/api/v1/tasks/route")
     taskTypes = await import("@/app/api/v1/task-types/route")
     usedTypes = await import("@/app/api/v1/tasks/teams/[teamId]/used-types/route")
+    taskTypeOne = await import("@/app/api/v1/task-types/[id]/route")
+    typeUsage = await import("@/app/api/v1/task-types/usage/route")
     // db push makes the tables, not the migration's trigger: install it as the migration does.
     const migration = readFileSync(path.join(ROOT, "prisma/migrations/20270115120000_board_team_task_types/migration.sql"), "utf8")
     prismaCli(["db", "execute", "--url", scratch!.url, "--stdin"], process.env, migration.slice(migration.indexOf("CREATE OR REPLACE FUNCTION")))
@@ -289,6 +295,51 @@ pgDescribe("board teams on a real Postgres", () => {
 
     // The database itself refuses a board linked to another company's team.
     await expect(bypass(() => prisma.division.update({ where: { id: "div-teams-other" }, data: { boardTeamId: traditional } }))).rejects.toThrow(/belongs to org/u)
+  })
+
+  it("a type no task has leaves the company's list and every team's ticks; one on tasks stays, counted by board", async () => {
+    // Zeytun, 2026-12-03: Nazrin wanted Feature, Bug, Epic, Task and Story off a team's list («как мне
+    // их отсюда удалить?»). The list is the company's: a type no task has can go, for every team.
+    const readUsage = () => call(typeUsage.GET(request("GET", "/api/v1/task-types/usage")))
+    const removeType = (id: string) => call(taskTypeOne.DELETE(request("DELETE", `/api/v1/task-types/${id}`), { params: Promise.resolve({ id }) }))
+    const idOf = (name: string, organizationId = ORG) =>
+      bypass(() => prisma.taskType.findFirst({ where: { organizationId, name }, select: { id: true } })).then((row) => row?.id ?? null)
+    const ticks = (id: string) => bypass(() => prisma.boardTeam.findUnique({ where: { id }, select: { taskTypes: true } })).then((row) => row?.taskTypes)
+    // Digital ticks «it», which only a deleted task has, and «marketing».
+    expect((await call(oneTeam.PATCH(request("PATCH", `/api/v1/tasks/teams/${digital}`, { taskTypes: ["it", "marketing"] }), onTeam(digital)))).status).toBe(200)
+
+    // How many tasks have each type, on which boards (a month counts for its board), and who ticked it.
+    // A deleted task does not count; another company's type and task are not there.
+    const usage = await readUsage()
+    expect(usage.status, JSON.stringify(usage.body)).toBe(200)
+    expect(usage.body.data).toEqual([
+      { name: "marketing", tasks: 1, boards: ["Zeytun"], teams: ["Traditional Marketing", "Digital Marketing"] },
+      { name: "customer_service", tasks: 1, boards: ["Zeytun"], teams: ["Traditional Marketing"] },
+      { name: "it", tasks: 0, boards: [], teams: ["Digital Marketing"] },
+    ])
+    as("outsider", "admin", OTHER_ORG)
+    expect((await readUsage()).body.data).toEqual([{ name: "legal", tasks: 1, boards: ["Other"], teams: [] }])
+    // The same right as removing a type: not a manager's, not a member's.
+    for (const [id, role] of [["nazrin", "manager"], ["elvira", "sales"]]) {
+      as(id, role)
+      expect((await readUsage()).status, role).toBe(403)
+      expect((await removeType((await idOf("it"))!)).status, role).toBe(403)
+    }
+    as("admin", "admin")
+
+    // A type on a task stays; another company's type is not found; nothing changed.
+    const kept = await removeType((await idOf("marketing"))!)
+    expect([kept.status, kept.body.taskCount]).toEqual([400, 1])
+    as("admin", "admin")
+    expect((await removeType((await idOf("legal", OTHER_ORG))!)).status).toBe(404)
+    expect(await idOf("legal", OTHER_ORG)).not.toBeNull()
+
+    // A type no task has goes — from the list and from the team that ticked it, the other ticks kept.
+    expect((await removeType((await idOf("it"))!)).status).toBe(200)
+    expect(await idOf("it")).toBeNull()
+    expect(await ticks(digital)).toEqual(["marketing"])
+    expect(await ticks(traditional)).toEqual(["customer_service", "marketing"])
+    expect((await readUsage()).body.data.map((row: { name: string }) => row.name)).toEqual(["marketing", "customer_service"])
   })
 
   it("a person switched off leaves the lists; out of a team — by null; a removed team takes only the grouping", async () => {
