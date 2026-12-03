@@ -1364,7 +1364,8 @@ Fund). Восемь машин, два сторожа и собственные 
   организации с «Финансами» (`orgFieldsHaveModule`, `src/lib/org-module-check.ts` — не из `api-auth`, там сессия).
 - Логотип меню ведёт на `/`, а прокси — на стартовую страницу организации (`lib/tenant-landing.ts`), не на CRM-шный
   `/dashboard`. Стрелки «назад» у форм приёма и правил согласования — в «Договоры».
-- Не решено (вопрос владельцу): акт приёмки делается только из счёта, так что без «Финансов» актов нет.
+- **Акт приёмки — только из счёта**, поэтому у организации без «Финансов» актов нет. Так решил владелец 2026-12-03
+  («Нет, оставить» на вопрос, разрешить ли акт без счёта): не добавлять акт без счёта и не предлагать снова.
 - Стерегут `api-contracts-people.test.ts`, `api-contracts-parties.test.ts`, `api-contract-wizard-registry-lookup.test.ts`,
   `contract-documents-ui.test.ts` (каталог), `contract-deadlines-ui.test.ts`, `contract-wizard-ui.test.ts` и случай «без
   Финансов» в `contract-payment-schedule-postgres.test.ts`.
