@@ -34771,7 +34771,7 @@
     "password": "Password",
     "passwordHint": "Hand the password to the person yourself. They can change it in their profile later.",
     "addUserHint": "The new person sees the boards only and also appears in Settings → Users. Open other sections there.",
-    "fullCardHint": "Password, sections and two-step sign-in —",
+    "fullCardHint": "Two-step sign-in and deleting a user —",
     "fullCardLink": "Settings → Users",
     "adminOnly": "Only an admin can change teams and users.",
     "subtitle": "Who is on which team, and who sees the boards' reports.",

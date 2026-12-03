@@ -34767,7 +34767,7 @@
     "password": "Şifrə",
     "passwordHint": "Şifrəni işçiyə özünüz verin. Sonra o, profilində dəyişə bilər.",
     "addUserHint": "Yeni işçi yalnız lövhələri görəcək və «Ayarlar → İstifadəçilər»də də görünəcək. Digər bölmələri orada aça bilərsiniz.",
-    "fullCardHint": "Şifrə, bölmələr və iki mərhələli giriş —",
+    "fullCardHint": "İki mərhələli giriş və istifadəçini silmək —",
     "fullCardLink": "Ayarlar → İstifadəçilər",
     "adminOnly": "Komandaları və istifadəçiləri yalnız admin dəyişə bilər.",
     "subtitle": "Kim hansı komandadadır və lövhə hesabatlarını kim görür.",

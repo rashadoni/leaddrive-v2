@@ -10,8 +10,11 @@
  * The people are the organization's users — the same rows «Ayarlar →
  * İstifadəçilər» shows (owner: «пользователь, который создаётся в разделе
  * команда, чтоб был виден и в разделе пользователи») — a person added here is
- * made through the same API and is there at once; the rest of the card
- * (password, modules, 2FA) stays there. The section is the admin's alone.
+ * made through the same API and is there at once. A row opens the same user
+ * card and the same password reset as that page (owner, 2026-12-03: «тут нет
+ * функции редактировать пользователя … сбросить пароль»; mock — «Давай»):
+ * components/settings/user-card-dialogs. Two-step sign-in and deleting a
+ * person stay there. The section is the admin's alone.
  * Only the people the boards are open to are listed (lib/tasks/board-teams-roster);
  * the rest are counted under the table, with where their access is given.
  *
@@ -22,28 +25,25 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
-import { Check, ChevronDown, Info, Loader2, Lock, Pencil, Plus, Trash2, UserPlus, X } from "lucide-react"
+import { Check, ChevronDown, Info, KeyRound, Loader2, Lock, Pencil, Plus, Trash2, UserPlus, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { NewTeamUserDialog } from "@/components/boards/new-team-user-dialog"
+import { ResetPasswordDialog, UserFormDialog, type RoleConfig, type User } from "@/components/settings/user-card-dialogs"
 import type { TeamDTO, TeamRole } from "@/lib/tasks/board-teams"
 import { boardTeamsRoster } from "@/lib/tasks/board-teams-roster"
 
-interface Person {
-  id: string
-  name: string
-  email?: string
-  role: string
-  isActive?: boolean
-  boardReportsHidden?: boolean
-  /** The sections hidden in the person's user card: who the boards are open to. */
-  hiddenModules?: string[] | null
-}
+/** A row of GET /api/v1/users — the whole user, so the row can open the user card on it. */
+type Person = User
 
 const initials = (name: string) => name.split(/\s+/u).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("")
 
 export default function TeamsAndUsersPage() {
   const t = useTranslations("boardTeams")
+  const tu = useTranslations("settingsUsers")
+  const { data: session } = useSession()
+  const orgId = session?.user?.organizationId ? String(session.user.organizationId) : undefined
   const [teams, setTeams] = useState<TeamDTO[] | null>(null)
   const [canManage, setCanManage] = useState(false)
   const [people, setPeople] = useState<Person[]>([])
@@ -55,15 +55,21 @@ export default function TeamsAndUsersPage() {
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  // The person whose user card or password reset is open (the same windows as «Ayarlar → İstifadəçilər»).
+  const [editing, setEditing] = useState<Person | null>(null)
+  const [resetting, setResetting] = useState<Person | null>(null)
+  const [roles, setRoles] = useState<RoleConfig[]>([])
   // Who follows every task on the boards (lib/tasks/task-watcher.ts): "" = nobody.
   const [watcher, setWatcher] = useState("")
 
   const load = useCallback(async () => {
-    const [teamsRes, usersRes, reporterRes] = await Promise.all([
+    const [teamsRes, usersRes, reporterRes, rolesRes] = await Promise.all([
       fetch("/api/v1/tasks/teams", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       fetch("/api/v1/users", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       fetch("/api/v1/tasks/watcher", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch("/api/v1/settings/roles", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ])
+    if (Array.isArray(rolesRes?.data?.roles)) setRoles(rolesRes.data.roles)
     setWatcher(reporterRes?.data?.watcher?.id ?? "")
     if (!teamsRes) { setError("load"); setTeams([]); return }
     setTeams(teamsRes.data.teams)
@@ -165,6 +171,7 @@ export default function TeamsAndUsersPage() {
   )
   const arrow = "pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/60 transition-colors peer-hover:text-foreground peer-focus-visible:text-foreground"
   const line = "border-border/60"
+  const rowAction = "inline-flex h-7 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-muted"
 
   return (
     <div className="mx-auto max-w-6xl pb-16">
@@ -311,13 +318,23 @@ export default function TeamsAndUsersPage() {
                     const reportsOpen = admin || !person.boardReportsHidden
                     return (
                       <tr key={person.id} className={cn("h-14 border-b transition-colors duration-150 last:border-0 hover:bg-muted/40", line)} data-testid="teams-person" data-user={person.id}>
-                        <td className="px-4">
+                        <td className="px-4 py-2.5 align-top">
                           <div className="flex min-w-0 items-center gap-3">
                             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-200 text-[11px] font-medium tracking-tight text-zinc-700 dark:bg-zinc-700 dark:text-zinc-100" aria-hidden="true">{initials(person.name)}</span>
                             <span className="min-w-0">
                               <span className="block truncate leading-5">{person.name}</span>
                               {person.email && <span className="block truncate text-xs leading-4 text-muted-foreground">{person.email}</span>}
                             </span>
+                          </div>
+                          {/* The person's own card and password — the same windows as «Ayarlar → İstifadəçilər», with words
+                              on the buttons, next to whom they open (a column of their own pushed the table sideways). */}
+                          <div className="mt-2 flex flex-wrap gap-1.5 pl-11">
+                            <button type="button" data-testid="teams-person-edit" aria-label={tu("editUserNamed", { name: person.name })} onClick={() => setEditing(person)} className={cn(rowAction, ring)}>
+                              <Pencil className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {tu("editAction")}
+                            </button>
+                            <button type="button" data-testid="teams-person-password" aria-label={tu("passwordResetUserNamed", { name: person.name })} onClick={() => setResetting(person)} className={cn(rowAction, ring)}>
+                              <KeyRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {tu("passwordResetAction")}
+                            </button>
                           </div>
                         </td>
                         {/* One line per team the person is in: the team (× takes them out of it) and their role there. */}
@@ -400,6 +417,27 @@ export default function TeamsAndUsersPage() {
           </div>
         </section>
       </div>
+
+      {editing && (
+        <UserFormDialog
+          open
+          onOpenChange={(open) => { if (!open) setEditing(null) }}
+          onSaved={() => { void load() }}
+          editUser={editing}
+          orgId={orgId}
+          availableRoles={roles}
+        />
+      )}
+      {resetting && (
+        <ResetPasswordDialog
+          open
+          onOpenChange={(open) => { if (!open) setResetting(null) }}
+          onSaved={() => { void load() }}
+          user={resetting}
+          orgId={orgId}
+          currentUserId={session?.user?.id}
+        />
+      )}
 
       {adding && (
         <NewTeamUserDialog
