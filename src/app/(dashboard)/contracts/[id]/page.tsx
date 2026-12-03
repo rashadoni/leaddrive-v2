@@ -67,6 +67,7 @@ import { toast } from "sonner"
 import { HelpButton } from "@/components/help/help-button"
 import { cn } from "@/lib/utils"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
+import { useOrgModules } from "@/lib/client/use-org-modules"
 
 const statusColors: Record<string, "default" | "secondary" | "destructive"> = {
   active: "default",
@@ -734,6 +735,11 @@ export default function ContractDetailPage() {
 
   const userRole = session?.user?.role as string | undefined
   const isFinanceUser = userRole === "admin" || userRole === "superadmin" || userRole === "manager"
+  // Invoices are the Finance module's, the company card the CRM's (audit 2026-12-03, «договоры без других модулей»):
+  // an organization with Contracts alone is not offered «Выставить счёт», money it never invoices, or a dead link.
+  const orgModules = useOrgModules()
+  const canInvoice = isFinanceUser && orgModules.has("finance")
+  const companyCardOpens = orgModules.has("crm")
 
   const fetchPos = async () => {
     if (!params.id) return
@@ -1348,7 +1354,7 @@ export default function ContractDetailPage() {
     stage: simpleStage,
     isAdmin: isAdminUser,
     canWrite: canWriteContracts,
-    canInvoice: isFinanceUser,
+    canInvoice,
     autoRenewDecide: autoRenewal.state === "on" && autoRenewal.decide,
     deadline: deadlines?.urgent ?? null,
   })
@@ -1511,11 +1517,14 @@ export default function ContractDetailPage() {
               <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <span className="break-all">{contract.contractNumber || "—"}</span>
                 {/* the other side, a link to its card with the «Договоры» tab (owner 2026-12-02) */}
-                {contract.companyId && contract.company?.name && (
+                {contract.companyId && contract.company?.name && (companyCardOpens ? (
                   <Link href={`/companies/${contract.companyId}?tab=contracts`} className="font-semibold text-primary hover:underline" data-testid="contract-company-link">
                     {contract.company.name}
                   </Link>
-                )}
+                ) : (
+                  // no CRM: the company has no card to open — its name, not a link into «module off»
+                  <span className="font-semibold text-foreground" data-testid="contract-company-name">{contract.company.name}</span>
+                ))}
                 <Badge variant={statusColors[contract.status] || "secondary"}>{statusLabels[contract.status] || contract.status}</Badge>
                 <HelpButton slug="contract-detail" variant="label" />
               </div>
@@ -1623,8 +1632,8 @@ export default function ContractDetailPage() {
                   <Pencil className="h-4 w-4 text-muted-foreground" /> {tc("edit")}
                 </button>
               </PopoverClose>
-              {/* ── Create / View Invoice (finance users only) ── */}
-              {isFinanceUser && (
+              {/* ── Create / View Invoice (finance users of an organization with Finance) ── */}
+              {canInvoice && (
                 createdInvoiceId ? (
                   <PopoverClose asChild>
                     <button
@@ -1767,7 +1776,7 @@ export default function ContractDetailPage() {
               endDate={contract.endDate ?? null}
               signing={signingSummary}
               money={money}
-              canSeeMoney={isFinanceUser}
+              canSeeMoney={canInvoice}
               autoRenew={autoRenewal}
               amountTerms={amountTerms}
               signingKnown={envelopesRead || Boolean(contract.paperSignature)}
@@ -1856,7 +1865,7 @@ export default function ContractDetailPage() {
         <ContractDocumentsChain
           contractId={contract.id}
           canWrite={canWriteContracts}
-          canInvoice={isFinanceUser}
+          canInvoice={canInvoice}
           onMoney={(next) => { setMoney(next); setMoneyRead(true) }}
           reloadKey={docsReload}
         />

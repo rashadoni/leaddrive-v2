@@ -97,17 +97,15 @@ beforeEach(() => {
       sent.push({ url, body })
       const json = (data: unknown, status = 200) => ({ ok: status < 400, status, json: async () => data }) as Response
       if (url.startsWith("/api/v1/contracts/wizard") && !init) return json({ success: true, data: served })
-      if (url === "/api/v1/companies/registry-lookup") {
+      // the contracts module's own lookup: the registry's card and the company the CRM has, with its bank
+      if (url === "/api/v1/contracts/wizard/registry-lookup") {
         return json({
           success: true,
           data: {
             card: { name: "«Kaspi Logistika» MMC", legalForm: "MMC", legalAddress: "Bakı, Xətai r.", director: "Fərid Qəhrəmanov", active: true, vatPayer: true },
-            duplicate: { id: "co-kaspi", name: "Kaspi" },
+            duplicate: { id: "co-kaspi", name: "Kaspi", address: null, director: null, bankName: "ABB", bankAccount: "AZ77IBAZ3801", bankCode: null, bankSwift: null, bankVoen: null, bankCorrAccount: null },
           },
         })
-      }
-      if (url === "/api/v1/companies/co-kaspi") {
-        return json({ success: true, data: { id: "co-kaspi", name: "Kaspi", address: null, director: null, bankName: "ABB", bankAccount: "AZ77IBAZ3801", bankCode: null, bankSwift: null, bankVoen: null, bankCorrAccount: null } })
       }
       if (url === "/api/v1/settings/invoice" && !init) return json({ success: true, data: invoiceSettings })
       if (url === "/api/v1/settings/invoice" && init?.method === "PUT") {
@@ -223,7 +221,9 @@ describe("the contract wizard", () => {
     expect(await readHint(lookup.closest("span") ?? lookup)).toBe("lookupHint")
     await click(lookup)
 
-    expect(sent.find((s) => s.url === "/api/v1/companies/registry-lookup")?.body).toEqual({ voen: "1307137771" })
+    expect(sent.find((s) => s.url === "/api/v1/contracts/wizard/registry-lookup")?.body).toEqual({ voen: "1307137771" })
+    // nothing of the CRM module: an organization with Contracts alone fills by VÖEN too
+    expect(sent.some((s) => s.url.startsWith("/api/v1/companies"))).toBe(false)
     // the contract names the company as the registry does; the card «Kaspi» is not renamed (server: companyChanges)
     expect(container.querySelector<HTMLInputElement>("#wizard-name")!.value).toBe("«Kaspi Logistika» MMC")
     expect(container.querySelector<HTMLInputElement>("#wizard-address")!.value).toBe("Bakı, Xətai r.")

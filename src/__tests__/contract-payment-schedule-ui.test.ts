@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const push = vi.fn()
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }) }))
+// the editor asks which modules the organization has (lib/client/use-org-modules.ts); this one has Finance
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { role: "admin", modules: { contracts: true, finance: true } } }, status: "authenticated" }) }))
 vi.mock("next-intl", () => ({
   useLocale: () => "az",
   useTranslations: () => {

@@ -34,6 +34,7 @@ import {
   type ScheduleView,
 } from "@/components/contracts/contract-payment-schedule"
 import { ContractAmendmentEditor, type AmendmentDocData } from "@/components/contracts/contract-amendment-editor"
+import { useOrgModules } from "@/lib/client/use-org-modules"
 
 interface EditLine {
   key: string
@@ -84,6 +85,8 @@ const num = (s: string) => (s.trim() === "" ? null : Number(s.replace(",", "."))
 
 export function ContractDocumentEditor({ contractId, docId }: { contractId: string; docId: string }) {
   const t = useTranslations("contractDocuments")
+  // the product catalog is Finance's (`/api/v1/products`, pricing): without it a line is typed by hand (audit 2026-12-03)
+  const catalogOn = useOrgModules().has("finance")
   const locale = useLocale()
   const router = useRouter()
   const [doc, setDoc] = useState<Doc | null>(null)
@@ -410,12 +413,14 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
                 <Plus className="mr-1 h-4 w-4" /> {ts("addMonthlyLine")}
               </Button>
             )}
-            <Button variant="outline" size="sm" onClick={() => setCatalogOpen((o) => !o)} data-testid="add-from-catalog">
-              <Search className="mr-1 h-4 w-4" /> {t("addFromCatalog")}
-            </Button>
+            {catalogOn && (
+              <Button variant="outline" size="sm" onClick={() => setCatalogOpen((o) => !o)} data-testid="add-from-catalog">
+                <Search className="mr-1 h-4 w-4" /> {t("addFromCatalog")}
+              </Button>
+            )}
           </div>
         )}
-        {editable && catalogOpen && (
+        {editable && catalogOn && catalogOpen && (
           <div className="space-y-2 rounded-md border p-3" data-testid="catalog-picker">
             <div className="flex items-center gap-2">
               <Input autoFocus placeholder={t("catalogSearch")} value={search} onChange={(e) => setSearch(e.target.value)} />

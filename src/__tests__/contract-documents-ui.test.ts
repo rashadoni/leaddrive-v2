@@ -6,6 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const push = vi.fn()
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }) }))
+// the editor asks which modules the organization has (lib/client/use-org-modules.ts); a test may take Finance away
+const org = vi.hoisted(() => ({ modules: { contracts: true, finance: true } as Record<string, boolean> }))
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { role: "admin", modules: org.modules } }, status: "authenticated" }) }))
 vi.mock("next-intl", () => ({
   useLocale: () => "az",
   useTranslations: () => {
@@ -194,6 +197,25 @@ describe("a protocol's page", () => {
       ],
     })
     expect(container.textContent).toContain("saved")
+  })
+
+  it("the product catalog is offered only where the organization has Finance (audit 2026-12-03)", async () => {
+    responses["GET /api/v1/contracts/ctr-1/documents/pp-1"] = protocolDoc()
+    await act(async () => root.render(createElement(ContractDocumentEditor, { contractId: "ctr-1", docId: "pp-1" })))
+    await flush()
+    expect(q("add-from-catalog")).not.toBeNull()
+
+    org.modules = { contracts: true, finance: false }
+    try {
+      await act(async () => root.render(createElement(ContractDocumentEditor, { contractId: "ctr-1", docId: "pp-1" })))
+      await flush()
+      // a line is typed by hand; nothing asks the Finance module's products
+      expect(q("add-from-catalog")).toBeNull()
+      expect(q("add-line")).not.toBeNull()
+      expect(sent.some((s) => s.url.startsWith("/api/v1/products"))).toBe(false)
+    } finally {
+      org.modules = { contracts: true, finance: true }
+    }
   })
 
   it("only reads once it left the draft", async () => {

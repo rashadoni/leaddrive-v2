@@ -155,12 +155,17 @@ function ClauseEditor({ open, onClose, initial, onSaved }: ClauseEditorProps) {
 
   useEffect(() => {
     if (!open) return
-    fetch("/api/v1/users/assignable", { credentials: "include" })
+    // the contracts module's own list (not the boards'): those who open Contracts, and whoever already owns the clause
+    fetch("/api/v1/contracts/people", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
         if (!j?.success) return
-        const a = Array.isArray(j.data) ? j.data : (j.data?.users ?? [])
-        setOrgUsers(a.map((u: { id: string; name?: string; email?: string }) => ({ id: u.id, name: u.name || u.email || u.id })))
+        const a: Array<{ id: string; name?: string | null; email?: string; opens?: boolean }> = Array.isArray(j.data) ? j.data : []
+        setOrgUsers(
+          a
+            .filter((u) => u.opens !== false || u.id === (initial?.ownerUserId ?? ""))
+            .map((u) => ({ id: u.id, name: u.name || u.email || u.id })),
+        )
       })
       .catch(() => {})
     fetch("/api/v1/contract-clauses?limit=100", { credentials: "include" })
@@ -169,7 +174,7 @@ function ClauseEditor({ open, onClose, initial, onSaved }: ClauseEditorProps) {
         if (j?.success) setClauseOpts((j.data.clauses ?? []).map((c: { id: string; title: string }) => ({ id: c.id, title: c.title })))
       })
       .catch(() => {})
-  }, [open])
+  }, [open, initial?.ownerUserId])
 
   const handleSave = async () => {
     if (!title.trim()) { toast.error(t("clauseTitleRequired")); return }

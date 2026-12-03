@@ -39,6 +39,7 @@ import { Switch } from "@/components/ui/switch"
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useContractsSimpleView } from "@/lib/clm/use-contracts-simple-view"
 import { cardAmount } from "@/lib/clm/simple-card"
+import { useOrgModules } from "@/lib/client/use-org-modules"
 
 interface AuditEntry {
   id: string
@@ -121,6 +122,10 @@ const defaultApprovalStage = (): ApprovalStageInput => ({ label: "", assigneeRol
 
 export default function ContractsPage() {
   const { data: session } = useSession()
+  // what this organization has besides Contracts (audit 2026-12-03, «договоры без других модулей»)
+  const orgModules = useOrgModules()
+  const financeOn = orgModules.has("finance")
+  const aiOn = orgModules.has("ai")
   const router = useRouter()
   const t = useTranslations("contracts")
   const tc = useTranslations("common")
@@ -305,6 +310,7 @@ export default function ContractsPage() {
   // Companies + deals + contacts for pickers (reuse from contract-form pattern)
   const [ftCompanies, setFtCompanies] = useState<{ id: string; name: string }[]>([])
   const [ftDeals, setFtDeals] = useState<{ id: string; name: string }[]>([])
+  const [ftDealsShown, setFtDealsShown] = useState(true)
   const [ftContacts, setFtContacts] = useState<{ id: string; fullName: string | null }[]>([])
 
   const openFromTemplate = async () => {
@@ -352,14 +358,15 @@ export default function ContractsPage() {
             return null
           }
         }
-        const [c, d, ct] = await Promise.all([
-          safe("/api/v1/companies?limit=500&category=all"),
-          safe("/api/v1/deals?limit=500"),
-          safe("/api/v1/contacts?limit=500"),
-        ])
-        if (c?.success) setFtCompanies(c.data?.companies || [])
-        if (d?.success) setFtDeals(d.data?.deals || [])
-        if (ct?.success) setFtContacts(ct.data?.contacts || [])
+        // The contracts module's own list, not the CRM's and Sales': an organization with Contracts alone has its
+        // companies and people too (audit 2026-12-03). No deals without Sales — then that picker is not drawn.
+        const parties = await safe("/api/v1/contracts/parties")
+        if (parties?.success) {
+          setFtCompanies(parties.data?.companies || [])
+          setFtContacts(parties.data?.contacts || [])
+          setFtDeals(parties.data?.deals || [])
+          setFtDealsShown(Array.isArray(parties.data?.deals))
+        }
       })()
     }
   }
@@ -536,14 +543,15 @@ export default function ContractsPage() {
       const [contractRes, filesRes, invoicesRes] = await Promise.all([
         fetch(`/api/v1/contracts/${contract.id}`, { headers }),
         fetch(`/api/v1/contracts/${contract.id}/files`, { headers }),
-        fetch(`/api/v1/invoices?contractId=${contract.id}&limit=50`, { headers }),
+        // invoices are the Finance module's: without it nothing is asked
+        financeOn ? fetch(`/api/v1/invoices?contractId=${contract.id}&limit=50`, { headers }) : Promise.resolve(null),
       ])
       const contractJson = await contractRes.json()
       if (contractJson.success) setDetailContract(contractJson.data)
       const filesJson = await filesRes.json()
       if (filesJson.success) setDetailFiles(filesJson.data)
-      const invoicesJson = await invoicesRes.json()
-      if (invoicesJson.success) setDetailInvoices(invoicesJson.data?.invoices || invoicesJson.data || [])
+      const invoicesJson = invoicesRes ? await invoicesRes.json() : null
+      if (invoicesJson?.success) setDetailInvoices(invoicesJson.data?.invoices || invoicesJson.data || [])
     } catch (err) { console.error(err) } finally { setDetailLoading(false) }
   }
 
@@ -1341,7 +1349,8 @@ export default function ContractsPage() {
           {semanticError && (
             <p className="text-xs text-destructive" data-testid="semantic-search-error">
               {semanticError}
-              {semanticOff && (
+              {/* the AI settings are the AI add-on's page: without it the link would open «module off» */}
+              {semanticOff && aiOn && (
                 <>
                   {" "}
                   <Link href="/settings/ai-automation" className="font-medium underline">{t("semanticOpenSettings")}</Link>
@@ -1596,6 +1605,7 @@ export default function ContractsPage() {
                       {ftCompanies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                     </Select>
                   </div>
+                  {ftDealsShown && (
                   <div className="space-y-1">
                     <Label className="text-xs text-muted-foreground">{t("deal")}</Label>
                     <Select value={fromTemplateDealId} onChange={e => setFromTemplateDealId(e.target.value)} className="w-full">
@@ -1603,6 +1613,7 @@ export default function ContractsPage() {
                       {ftDeals.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
                     </Select>
                   </div>
+                  )}
                 </div>
                 {/* Contact */}
                 <div className="space-y-1">
@@ -1731,44 +1742,46 @@ export default function ContractsPage() {
                   </div>
                 )}
 
-                {/* Invoices */}
-                <div className="rounded-lg border border-border bg-card text-card-foreground p-4">
-                  <h4 className="text-sm font-semibold flex items-center gap-1.5 mb-3">
-                    <Receipt className="h-4 w-4" /> {t("invoices")} ({detailInvoices.length})
-                  </h4>
-                  {detailLoading ? (
-                    <div className="text-sm text-muted-foreground animate-pulse">...</div>
-                  ) : detailInvoices.length > 0 ? (
-                    <div className="space-y-2">
-                      {detailInvoices.map((inv: any) => (
-                        <div key={inv.id} className="flex items-center gap-2 bg-muted/50 rounded-lg p-2.5 text-sm">
-                          <Receipt className="h-4 w-4 text-muted-foreground shrink-0" />
-                          <div className="flex-1 min-w-0">
-                            <div className="font-medium">{inv.invoiceNumber || inv.number || "—"}</div>
-                            <div className="text-xs text-muted-foreground">
-                              {inv.totalAmount ? `${inv.totalAmount.toLocaleString()} ${inv.currency || "₼"}` : "—"}
-                              {inv.issueDate && ` · ${formatDate(inv.issueDate, locale)}`}
+                {/* Invoices — Finance's: an organization with Contracts alone has none to list (audit 2026-12-03) */}
+                {financeOn && (
+                  <div className="rounded-lg border border-border bg-card text-card-foreground p-4">
+                    <h4 className="text-sm font-semibold flex items-center gap-1.5 mb-3">
+                      <Receipt className="h-4 w-4" /> {t("invoices")} ({detailInvoices.length})
+                    </h4>
+                    {detailLoading ? (
+                      <div className="text-sm text-muted-foreground animate-pulse">...</div>
+                    ) : detailInvoices.length > 0 ? (
+                      <div className="space-y-2">
+                        {detailInvoices.map((inv: any) => (
+                          <div key={inv.id} className="flex items-center gap-2 bg-muted/50 rounded-lg p-2.5 text-sm">
+                            <Receipt className="h-4 w-4 text-muted-foreground shrink-0" />
+                            <div className="flex-1 min-w-0">
+                              <div className="font-medium">{inv.invoiceNumber || inv.number || "—"}</div>
+                              <div className="text-xs text-muted-foreground">
+                                {inv.totalAmount ? `${inv.totalAmount.toLocaleString()} ${inv.currency || "₼"}` : "—"}
+                                {inv.issueDate && ` · ${formatDate(inv.issueDate, locale)}`}
+                              </div>
                             </div>
+                            <span className={cn(
+                              "text-[10px] px-2 py-0.5 rounded-full font-medium",
+                              inv.status === "paid" ? "bg-green-100 text-green-700" :
+                              inv.status === "overdue" ? "bg-red-100 text-red-600" :
+                              inv.status === "sent" ? "bg-blue-100 text-blue-700" :
+                              "bg-muted text-muted-foreground"
+                            )}>
+                              {inv.status || "draft"}
+                            </span>
                           </div>
-                          <span className={cn(
-                            "text-[10px] px-2 py-0.5 rounded-full font-medium",
-                            inv.status === "paid" ? "bg-green-100 text-green-700" :
-                            inv.status === "overdue" ? "bg-red-100 text-red-600" :
-                            inv.status === "sent" ? "bg-blue-100 text-blue-700" :
-                            "bg-muted text-muted-foreground"
-                          )}>
-                            {inv.status || "draft"}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="text-center py-4">
-                      <p className="text-sm text-muted-foreground">{t("noInvoices")}</p>
-                      <p className="text-xs text-muted-foreground/70 mt-1">{t("noInvoicesHint")}</p>
-                    </div>
-                  )}
-                </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-4">
+                        <p className="text-sm text-muted-foreground">{t("noInvoices")}</p>
+                        <p className="text-xs text-muted-foreground/70 mt-1">{t("noInvoicesHint")}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* History */}
                 <div className="rounded-lg border border-border bg-card text-card-foreground p-4">

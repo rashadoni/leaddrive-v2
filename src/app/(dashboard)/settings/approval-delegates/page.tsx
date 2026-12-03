@@ -165,7 +165,7 @@ export default function ApprovalDelegatesPage() {
   return (
     <div className="space-y-6">
       <div data-tour-id="approval-delegates-header" className="flex items-center gap-3">
-        <Link href="/settings">
+        <Link href="/contracts">
           <Button variant="ghost" size="icon">
             <ArrowLeft className="h-4 w-4" />
           </Button>

@@ -481,7 +481,9 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
     >
       {/* Logo header */}
       <div className="flex h-14 items-center justify-between border-b border-white/10 px-4">
-        <Link href="/dashboard" aria-label={`LeadDrive · ${t("dashboard")}`} className="flex items-center gap-2 transition-opacity hover:opacity-80 motion-reduce:transition-none">
+        {/* «/» — the proxy sends it to this organization's own start page (lib/tenant-landing.ts): «/dashboard» is the
+            CRM's, and an organization without the CRM (Contracts alone) got «module off» from its own logo (2026-12-03) */}
+        <Link href="/" aria-label="LeadDrive" className="flex items-center gap-2 transition-opacity hover:opacity-80 motion-reduce:transition-none">
           <Logo collapsed={effectiveCollapsed} size="sm" sidebar />
         </Link>
         {!isNarrowViewport && (

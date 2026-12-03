@@ -214,7 +214,7 @@ export default function IntakeFormsPage() {
     <div className="space-y-6">
       <div className="flex items-center gap-3" data-tour-id="intake-forms-header">
         <Button variant="ghost" size="icon" asChild>
-          <Link href="/settings"><ArrowLeft className="h-4 w-4" /></Link>
+          <Link href="/contracts"><ArrowLeft className="h-4 w-4" /></Link>
         </Button>
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">

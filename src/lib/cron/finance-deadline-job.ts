@@ -8,6 +8,7 @@ import { expireEndedContracts } from "@/lib/contract-lifecycle/expire-ended"
 import { autoRenewEndedContracts } from "@/lib/contract-lifecycle/auto-renew-ended"
 import { terminateScheduledContracts } from "@/lib/contract-lifecycle/terminate-scheduled"
 import { issueMonthlyContractInvoices } from "@/lib/clm/contract-billing"
+import { orgFieldsHaveModule } from "@/lib/org-module-check"
 
 export interface FinanceDeadlineSummary {
   overdueBills: number
@@ -23,7 +24,7 @@ export interface FinanceDeadlineSummary {
 
 async function executeFinanceDeadlineJob(): Promise<FinanceDeadlineSummary> {
   const now = new Date()
-  const orgs = await prisma.organization.findMany({ select: { id: true, settings: true } })
+  const orgs = await prisma.organization.findMany({ select: { id: true, settings: true, plan: true, addons: true, features: true, modules: true } })
   const summary: FinanceDeadlineSummary = {
     overdueBills: 0,
     overdueInvoices: 0,
@@ -72,8 +73,9 @@ async function executeFinanceDeadlineJob(): Promise<FinanceDeadlineSummary> {
     summary.expiredContracts += expiredContracts.count
 
     // A protocol's monthly invoice once its day came — after the expiry pass, so a contract that
-    // ended gets none (src/lib/clm/contract-billing.ts).
-    summary.monthlyContractInvoices += await issueMonthlyContractInvoices(org.id, now)
+    // ended gets none (src/lib/clm/contract-billing.ts). Only where the organization has Finance: an invoice is
+    // that module's, and one with Contracts alone could neither see nor send it (audit 2026-12-03).
+    if (orgFieldsHaveModule(org, "finance")) summary.monthlyContractInvoices += await issueMonthlyContractInvoices(org.id, now)
 
     const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
     summary.expiringContracts += await prisma.contract.count({

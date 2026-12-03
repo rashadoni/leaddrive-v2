@@ -14,6 +14,8 @@
  *  - The finance job makes the monthly invoice once a month on the protocol's day, as a draft, and
  *    tells the contract's author in the bell; two passes at once make one.
  *  - Another organization's protocol is not there.
+ *  - An organization without Finance gets neither a share's invoice nor a monthly one (audit 2026-12-03,
+ *    «договоры без других модулей»): an invoice is that module's.
  *
  * Parties and sums are invented. Set CONTRACT_SCHEDULE_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55499:5432 postgres:16
@@ -176,6 +178,10 @@ function migrationChecks(): string[] {
     return (run as unknown as { value: { monthlyContractInvoices: number } }).value
   }
 
+  // the organization's modules: invoices belong to Finance
+  const WITH_FINANCE = { crm: true, contracts: true, finance: true }
+  const WITHOUT_FINANCE = { crm: true, contracts: true, finance: false }
+
   const LINES = [
     { name: "Sistemin quraşdırılması", unit: "xidmət", quantity: 1, unitPrice: 4800, section: "one_time" },
     { name: "İnteqrasiya", unit: "xidmət", quantity: 1, unitPrice: 2200, section: "one_time" },
@@ -217,7 +223,7 @@ function migrationChecks(): string[] {
 
     await bypass(async () => {
       for (const id of [ORG, OTHER]) {
-        await prisma.organization.create({ data: { id, name: `Tenant ${id}`, slug: id, modules: { crm: true, contracts: true, invoices: true } } })
+        await prisma.organization.create({ data: { id, name: `Tenant ${id}`, slug: id, modules: WITH_FINANCE } })
       }
       await prisma.user.create({ data: { id: ADMIN, organizationId: ORG, email: "admin@schedule.test", name: "Admin", passwordHash: "x", role: "admin" } })
       await prisma.user.create({ data: { id: AUTHOR, organizationId: ORG, email: "author@schedule.test", name: "Leyla", passwordHash: "x", role: "manager" } })
@@ -402,6 +408,29 @@ function migrationChecks(): string[] {
     expect(after.length - before).toBe(1)
     expect(after.at(-1)).toMatchObject({ title: "Xidmət müqaviləsi — 02.2027", status: "draft" })
     expect(made.reduce((a: number, b: number) => a + b, 0)).toBe(1)
+  })
+
+  it("an organization without Finance gets neither a share's invoice nor a monthly one", async () => {
+    const monthly = async () => (await invoicesOf(CONTRACT)).filter((i: { title: string }) => /— \d{2}\.\d{4}$/.test(i.title))
+    const before = (await invoicesOf(CONTRACT)).length
+    await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { modules: WITHOUT_FINANCE } }))
+    try {
+      as(AUTHOR, "manager")
+      const refused = await press(stageIds[0])
+      expect(refused.status).toBe(403)
+      expect(refused.body.code).toBe("FINANCE_MODULE_OFF")
+
+      // February's day has come, and the protocol's month is still January: nothing is made
+      clock("2027-02-05T03:00:00Z")
+      expect((await runJob()).monthlyContractInvoices).toBe(0)
+      expect((await invoicesOf(CONTRACT)).length).toBe(before)
+    } finally {
+      await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { modules: WITH_FINANCE } }))
+    }
+    // the module back on, the next pass makes February's
+    const made = await runJob()
+    expect(made.monthlyContractInvoices).toBeGreaterThanOrEqual(1)
+    expect((await monthly()).map((i: { title: string }) => i.title)).toContain("Xidmət müqaviləsi — 02.2027")
   })
 
   it("another organization's share is not there", async () => {

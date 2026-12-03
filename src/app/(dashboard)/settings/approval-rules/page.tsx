@@ -302,7 +302,7 @@ export default function ApprovalRulesPage() {
       {/* Header */}
       <div data-tour-id="approval-rules-header">
         <div className="flex items-center gap-2 mb-1">
-          <Link href="/settings" className="text-muted-foreground hover:text-foreground">
+          <Link href="/contracts" className="text-muted-foreground hover:text-foreground">
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
