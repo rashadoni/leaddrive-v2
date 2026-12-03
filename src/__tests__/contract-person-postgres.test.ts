@@ -355,4 +355,24 @@ CREATE POLICY tenant_isolation ON "${table}"
     const starters = start.body.data.starters as Array<{ key: string; forPeople: boolean }>
     expect(starters.filter((s) => !s.forPeople).map((s) => s.key)).toEqual(["supply"])
   })
+
+  it("a deal with a person and no company opens the wizard on that person, and its contract is made from the deal", async () => {
+    // The deal row knows its person only by `contactId`: reading it as a relation answered 500 on prod (2026-12-03).
+    const dealId = "deal-person-kitchen"
+    await bypass(() => prisma.deal.create({ data: { id: dealId, organizationId: ORG, name: "Mətbəx dəsti", contactId, valueAmount: 4300, currency: "AZN" } }))
+    as(MANAGER, "manager")
+    const start = await call(wizard.GET(req(`/api/v1/contracts/wizard?deal=${dealId}`, "GET")))
+    expect(start.status).toBe(200)
+    expect(start.body.data.deal).toMatchObject({ id: dealId, valueAmount: 4300, company: null })
+    expect(start.body.data.person).toMatchObject({ id: contactId, fullName: KAMRAN.legalName, document: { fin: FIN } })
+
+    const made = await make({ ...personBody({ contactId }), dealId })
+    expect(made.status).toBe(201)
+    const row = await bypass(() => prisma.contract.findUniqueOrThrow({ where: { id: made.body.data.contract.id }, select: { dealId: true, contactId: true, companyId: true } }))
+    expect(row).toEqual({ dealId, contactId, companyId: null })
+
+    // another organization's deal is not there at all
+    as(STRANGER, "admin", OTHER)
+    expect((await call(wizard.GET(req(`/api/v1/contracts/wizard?deal=${dealId}`, "GET")))).body.data.deal).toBeNull()
+  })
 })
