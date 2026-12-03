@@ -268,26 +268,24 @@ export function ContractWizard({
       return
     }
     setLookup({ state: "busy" })
-    const res = await fetch("/api/v1/companies/registry-lookup", {
+    // The contracts module's own lookup (not the CRM's): an organization with Contracts alone fills by VÖEN too.
+    const res = await fetch("/api/v1/contracts/wizard/registry-lookup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ voen: digits }),
     }).catch(() => null)
     const json = res ? await res.json().catch(() => null) : null
-    const duplicate = (json?.data?.duplicate ?? json?.duplicate ?? null) as { id: string; name: string } | null
+    // the company this organization already has with that VÖEN, with its address, director and bank
+    const duplicate = (json?.data?.duplicate ?? json?.duplicate ?? null) as ({ id: string; name: string; address?: string | null; director?: string | null } & Partial<Record<BankField, string | null>>) | null
     if (duplicate) {
       // The CRM already knows this company: its card is the counterparty, its bank fills the form.
-      const card = await fetch(`/api/v1/companies/${encodeURIComponent(duplicate.id)}`).then((r) => r.json()).catch(() => null)
-      const row = card?.data
       setCompanyId(duplicate.id)
-      if (row) {
-        setName(row.name ?? duplicate.name)
-        if (row.address) setAddress(row.address)
-        if (row.director) setDirector(row.director)
-        const cardBank = bankFrom(row)
-        if (hasBank(cardBank)) setBank(cardBank)
-        setCompanyHadBank(hasBank(cardBank))
-      }
+      setName(duplicate.name)
+      if (duplicate.address) setAddress(duplicate.address)
+      if (duplicate.director) setDirector(duplicate.director)
+      const cardBank = bankFrom(duplicate)
+      if (hasBank(cardBank)) setBank(cardBank)
+      setCompanyHadBank(hasBank(cardBank))
     } else {
       setCompanyId(null)
       setCompanyHadBank(false)

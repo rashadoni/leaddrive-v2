@@ -55,6 +55,8 @@ interface Person {
   id: string
   name: string | null
   email: string
+  /** Opens the contracts module: only those are offered as the one who watches (api/v1/contracts/people). */
+  opens?: boolean
 }
 
 export interface DeadlinesSummary {
@@ -126,7 +128,8 @@ export function ContractDeadlines({
 
   useEffect(() => {
     void load()
-    fetch("/api/v1/users/assignable")
+    // the contracts module's own list (not the boards'): an organization with Contracts alone has its people too
+    fetch("/api/v1/contracts/people")
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => setPeople(Array.isArray(json?.data) ? json.data : []))
       .catch(() => setPeople([]))
@@ -393,7 +396,9 @@ export function ContractDeadlines({
         <Label htmlFor="deadline-owner" className="text-xs">{t("fOwner")}</Label>
         <select id="deadline-owner" value={form.ownerUserId} onChange={(e) => setForm({ ...form, ownerUserId: e.target.value })} className="flex h-9 w-full rounded-lg border border-input bg-card px-2 text-sm">
           <option value="">{t("fOwnerNone")}</option>
-          {people.map((person) => <option key={person.id} value={person.id}>{person.name || person.email}</option>)}
+          {people
+            .filter((person) => person.opens !== false || person.id === form.ownerUserId)
+            .map((person) => <option key={person.id} value={person.id}>{person.name || person.email}</option>)}
         </select>
       </div>
       <div className="space-y-1">

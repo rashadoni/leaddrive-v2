@@ -84,6 +84,8 @@ export function ContractForm({ open, onOpenChange, onSaved, initialData, orgId, 
   const [companies, setCompanies] = useState<Company[]>([])
   const [deals, setDeals] = useState<DealOption[]>([])
   const [contacts, setContacts] = useState<ContactOption[]>([])
+  // no deals without Sales (the organization's or this person's): then the picker is not drawn
+  const [dealsShown, setDealsShown] = useState(true)
   const statusLabels: Record<string, string> = {
     draft: tct("statusDraft"),
     pending_approval: tct("statusPendingApproval"),
@@ -99,18 +101,15 @@ export function ContractForm({ open, onOpenChange, onSaved, initialData, orgId, 
 
   useEffect(() => {
     if (open && orgId) {
-      const headers = { "x-organization-id": String(orgId) }
-      fetch("/api/v1/companies?limit=500&category=all", { headers })
+      // The contracts module's own list (api/v1/contracts/parties), not the CRM's and Sales': an organization with
+      // Contracts alone has its companies and people too (audit 2026-12-03).
+      fetch("/api/v1/contracts/parties", { headers: { "x-organization-id": String(orgId) } })
         .then(r => r.json()).then(j => {
-          if (j.success) setCompanies(j.data.companies || [])
-        }).catch(() => {})
-      fetch("/api/v1/deals?limit=500", { headers })
-        .then(r => r.json()).then(j => {
-          if (j.success) setDeals(j.data.deals || [])
-        }).catch(() => {})
-      fetch("/api/v1/contacts?limit=500", { headers })
-        .then(r => r.json()).then(j => {
-          if (j.success) setContacts(j.data.contacts || [])
+          if (!j.success) return
+          setCompanies(j.data.companies || [])
+          setContacts(j.data.contacts || [])
+          setDeals(j.data.deals || [])
+          setDealsShown(Array.isArray(j.data.deals))
         }).catch(() => {})
     }
   }, [open, orgId])
@@ -231,6 +230,7 @@ export function ContractForm({ open, onOpenChange, onSaved, initialData, orgId, 
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
+              {dealsShown && (
               <div>
                 <Label htmlFor="dealId">{tc("deal")}</Label>
                 <SearchableSelect
@@ -243,6 +243,7 @@ export function ContractForm({ open, onOpenChange, onSaved, initialData, orgId, 
                   noResultsLabel={tc("noResults")}
                 />
               </div>
+              )}
               <div>
                 <Label htmlFor="contactId">{tc("contact")}</Label>
                 <SearchableSelect

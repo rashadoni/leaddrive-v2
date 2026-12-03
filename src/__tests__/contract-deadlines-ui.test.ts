@@ -53,7 +53,7 @@ beforeEach(() => {
       sent.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : null })
       const json = (data: unknown, status = 200) => ({ ok: status < 400, status, json: async () => data }) as Response
       if (url.endsWith("/milestones") && method === "GET") return json({ success: true, data: rows })
-      if (url === "/api/v1/users/assignable") return json({ success: true, data: [{ id: "u-leyla", name: "Leyla Məmmədova", email: "l@x.az" }, { id: "u-orxan", name: "Orxan Əliyev", email: "o@x.az" }] })
+      if (url === "/api/v1/contracts/people") return json({ success: true, data: [{ id: "u-leyla", name: "Leyla Məmmədova", email: "l@x.az", opens: true }, { id: "u-orxan", name: "Orxan Əliyev", email: "o@x.az", opens: true }, { id: "u-kamal", name: "Kamal Hüseynov", email: "k@x.az", opens: false }] })
       if (url.endsWith("/extract") && method === "GET") {
         return json({ success: true, data: { status: "completed", extractedObligations: [
           { label: "Pretenziyaya cavab vermək", party: "Təchizatçı", dueDateText: "10 (on) iş günü ərzində", condition: "bildiriş daxil olduqda (5.2.6)" },
@@ -131,6 +131,17 @@ describe("«Сроки и обязательства» on the card", () => {
     await click(container.querySelector('[data-testid="deadline-save"]'))
     const post = sent.find((s) => s.method === "POST" && s.url === "/api/v1/contracts/c-1/milestones")!
     expect(post.body).toMatchObject({ label: "Pretenziyaya cavab vermək", party: "ours", dueAt: null, eventText: "bildiriş daxil olduqda (5.2.6)", afterEventDays: 10, afterEventWorkingDays: true, clauseRef: "5.2.6", repeat: null })
+  })
+
+  it("who watches is picked from the contracts module's people — not the boards' list — and only those who open it", async () => {
+    await mount()
+    // an organization with Contracts and no boards has its people too (audit 2026-12-03)
+    expect(sent.some((s) => s.url === "/api/v1/contracts/people")).toBe(true)
+    expect(sent.some((s) => s.url.startsWith("/api/v1/users/"))).toBe(false)
+    await click(container.querySelector('[data-testid="deadline-add"]'))
+    const options = [...container.querySelectorAll<HTMLOptionElement>("#deadline-owner option")].map((o) => o.textContent)
+    expect(options).toContain("Leyla Məmmədova")
+    expect(options).not.toContain("Kamal Hüseynov")
   })
 
   it("a deadline without a day is not sent; the server's refusal is said in words", async () => {
