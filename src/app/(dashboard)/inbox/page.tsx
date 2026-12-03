@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils"
 import { normalizeInboxFolderName } from "@/lib/inbox-folder-name"
 import { toast } from "sonner"
 import { MessagePhoto } from "@/components/inbox/message-photo"
+import { storedMessageAdReferral } from "@/lib/inbox/ad-referral-view"
 import { isAudioPreview, isImagePreview, isTikTokPlayerUrl, isVideoPreview, sharedPostLabel } from "@/lib/media-preview"
 import { readJsonSafely } from "@/lib/http/read-json-safely"
 import { applySnippetVariables, type MessageSnippetLike } from "@/lib/inbox/snippet-vars"
@@ -3684,6 +3685,9 @@ export default function InboxV2Page() {
                     )
                   }
                   const commentReplyMode = (m.metadata as { igCommentReply?: { mode?: string } } | undefined)?.igCommentReply?.mode
+                  // The customer tapped an ad: Meta sent «qiyməti neçəyədir?» for them, about the ad's
+                  // product — shown with its title and picture (lib/inbox/ad-referral-view).
+                  const fromAd = out ? null : storedMessageAdReferral(m.metadata)
                   return (
                   <div key={m.id} className={cn("flex", out ? "justify-end" : "justify-start")}>
                     <div className="max-w-[72%]">
@@ -3694,6 +3698,16 @@ export default function InboxV2Page() {
                         out && commentReplyMode === "public" && "border border-dashed border-orange-300 bg-card dark:border-orange-800",
                       )}>
                         {m.subject && <div className="text-xs font-semibold mb-0.5">{m.subject}</div>}
+                        {fromAd && (
+                          <div data-testid="inbox-message-ad" className="mb-1.5 rounded-lg border border-primary/20 bg-primary/5 px-2 py-1.5">
+                            <div className="flex items-center gap-1 text-[11px] font-semibold text-primary">
+                              <Megaphone className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              <span>{t("messageFromAd")}</span>
+                            </div>
+                            {fromAd.headline && <div className="mt-0.5 text-xs text-foreground/80 break-words">{fromAd.headline}</div>}
+                            {fromAd.imageUrl && <div className="mt-1"><MessagePhoto src={fromAd.imageUrl} title={fromAd.headline || t("messageFromAd")} /></div>}
+                          </div>
+                        )}
                         {typeof m.mediaUrl === "string" && m.mediaUrl && view.kind !== "unsent" && (
                           isImagePreview(m.messageType, m.mediaUrl) ? (
                             // A click opens the whole photo; the bubble only holds a cropped thumbnail.
@@ -4646,6 +4660,10 @@ export default function InboxV2Page() {
                   <Megaphone className="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span className="truncate">{selectedConvo.adHeadline || (selectedConvo.adSourceId ? `#${selectedConvo.adSourceId}` : t("fromAdUnnamed"))}</span>
                 </div>
+                {/* The ad's picture — the product the chat is about (Messenger / Direct ads). */}
+                {typeof selectedConvo.adImageUrl === "string" && selectedConvo.adImageUrl ? (
+                  <div className="mt-2"><MessagePhoto src={selectedConvo.adImageUrl} title={selectedConvo.adHeadline || t("fromAd")} /></div>
+                ) : null}
               </Section>
             ) : null}
 

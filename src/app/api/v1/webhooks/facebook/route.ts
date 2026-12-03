@@ -2,6 +2,7 @@ import { facebookCommentEvents } from "@/lib/social/facebook-comments"
 import { ingestFacebookComment } from "@/lib/inbox/facebook-comment-ingest"
 import { getSharedMessengerApp } from "@/lib/social/shared-messenger-app"
 import { fetchAndStoreMetaMedia } from "@/lib/inbox/meta-media"
+import { keepMetaDmAdReferral, rememberConversationAd } from "@/lib/inbox/meta-dm-ad-referral"
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { upsertSocialConversation } from "@/lib/facebook"
@@ -304,6 +305,10 @@ export async function POST(req: NextRequest) {
           mediaUrl = storedMedia.url
           messageType = storedMedia.kind
         }
+        // The ad the customer tapped (Click-to-Messenger / Direct ads): its title and picture go on
+        // the message, so the team sees which product «qiyməti neçəyədir?» asks about
+        // (lib/inbox/meta-dm-ad-referral).
+        const adReferral = await keepMetaDmAdReferral(event, channel.organizationId)
         const storedAudio = storedMedia
           ? { bytes: storedMedia.bytes, contentType: storedMedia.mime, filename: storedMedia.fileName ?? undefined }
           : undefined
@@ -317,7 +322,7 @@ export async function POST(req: NextRequest) {
           senderName, text, channel.id
         )
 
-        const messageMetadata = { senderId, pageId, platform }
+        const messageMetadata = { senderId, pageId, platform, ...(adReferral ? { adReferral: adReferral.message } : {}) }
         // The duplicate check above is a read-then-skip, so two CONCURRENT redeliveries of the same
         // `mid` can both pass it. The partial unique index (migration 20260920160000) makes the
         // loser fail here with P2002 instead of inserting a second copy.
@@ -347,6 +352,8 @@ export async function POST(req: NextRequest) {
           }
           throw e
         }
+
+        await rememberConversationAd({ organizationId: channel.organizationId, conversationId: conv.id, kept: adReferral, log: "[FB Webhook]" })
 
         // Phase 2b + collaborators — notify the assignee AND every internal participant (deduped).
         // Fail-soft, never blocks the 200 owed to Meta.

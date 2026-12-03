@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { fetchAndStoreMetaMedia } from "@/lib/inbox/meta-media"
+import { keepMetaDmAdReferral, rememberConversationAd } from "@/lib/inbox/meta-dm-ad-referral"
 import { prisma } from "@/lib/prisma"
 import { upsertSocialConversation } from "@/lib/facebook"
 import { notifyConversationRecipients } from "@/lib/social/notify-recipients"
@@ -237,6 +238,10 @@ export async function POST(req: NextRequest) {
           mediaUrl = storedMedia.url
           messageType = storedMedia.kind
         }
+        // The ad the customer tapped (Click-to-Messenger / Direct ads): its title and picture go on
+        // the message, so the team sees which product «qiyməti neçəyədir?» asks about
+        // (lib/inbox/meta-dm-ad-referral).
+        const adReferral = await keepMetaDmAdReferral(event, channel.organizationId)
         const storedAudio = storedMedia
           ? { bytes: storedMedia.bytes, contentType: storedMedia.mime, filename: storedMedia.fileName ?? undefined }
           : undefined
@@ -249,7 +254,7 @@ export async function POST(req: NextRequest) {
           channel.organizationId, "instagram", senderId, senderName, text, channel.id,
         )
 
-        const messageMetadata = { senderId, igAccountId, platform: "instagram", igLogin: true }
+        const messageMetadata = { senderId, igAccountId, platform: "instagram", igLogin: true, ...(adReferral ? { adReferral: adReferral.message } : {}) }
         // The duplicate check above is a read-then-skip, so two CONCURRENT redeliveries of the same
         // `mid` can both pass it and both insert. Since migration 20260920160000 the partial unique
         // index also covers `instagram`, so the loser now fails here with P2002 — and this catch is
@@ -282,6 +287,8 @@ export async function POST(req: NextRequest) {
           }
           throw e
         }
+
+        await rememberConversationAd({ organizationId: channel.organizationId, conversationId: conv.id, kept: adReferral, log: "[IG Webhook]" })
 
         // Collaborators — notify the assignee AND every internal participant (deduped). Fail-soft.
         notifyConversationRecipients(channel.organizationId, conv.id, conv.assignedTo, {

@@ -1,4 +1,5 @@
 import { isPhoneRestrictedPrincipal } from "@/lib/customer-phone-privacy"
+import { storedMessageAdReferral } from "@/lib/inbox/ad-referral-view"
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
@@ -479,11 +480,13 @@ export const GET = withRlsAuth("inbox", "read", async (req, auth) => {
           aiSuggestedCustomerStage: s.aiSuggestedCustomerStage,
           aiCustomerStageConfidence: s.aiCustomerStageConfidence,
           aiCustomerStageReason: s.aiCustomerStageReason,
-          // Which ad brought the chat, when one did (Click-to-WhatsApp).
+          // Which ad brought the chat, when one did (Click-to-WhatsApp, Messenger and Direct ads) —
+          // with its picture when the webhook kept one (lib/inbox/meta-dm-ad-referral).
           adSourceType: s.adSourceType,
           adSourceId: s.adSourceId,
           adHeadline: s.adHeadline,
           adReferralAt: s.adReferralAt,
+          adImageUrl: storedMessageAdReferral(metadata)?.imageUrl ?? null,
           linkedLead: qualificationLeadId ? linkedLeadById.get(qualificationLeadId) ?? null : null,
           // Came over with the WhatsApp Business app's history (lib/whatsapp-history-import).
           historyImport: metadata.historyImport === true,
