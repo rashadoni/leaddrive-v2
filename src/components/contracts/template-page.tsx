@@ -822,24 +822,26 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
                     {block.kind === "variants" && (
                       <div className={cn("flex flex-wrap items-center gap-2 text-xs text-muted-foreground", header ? "mb-1 mt-3" : "my-1")}>
                         <span>{t("variantsOf", { label: questionLabel(block.name) })}</span>
-                        <span role="group" aria-label={questionLabel(block.name)} className="inline-flex gap-0.5 rounded-lg border bg-card p-0.5">
+                        <span role="group" aria-label={questionLabel(block.name)} className="inline-flex gap-1">
                           {block.indices.map((i, at) => {
                             const value = clauseShow(clauses[i])
                             const on = at === position
                             return (
-                              <button
+                              <Button
                                 key={clauses[i].id}
                                 type="button"
+                                size="sm"
+                                variant={on ? "selected" : "outline"}
                                 aria-pressed={on}
                                 data-testid={`variant-${i + 1}`}
                                 onClick={() => {
                                   setPicked((prev) => ({ ...prev, [key]: at }))
                                   select(key)
                                 }}
-                                className={cn("rounded-md px-2.5 py-1 font-semibold", on ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}
+                                className="h-7 px-2.5 text-xs"
                               >
                                 {t(value.kind === "if" && value.value ? "yes" : "no")}
-                              </button>
+                              </Button>
                             )
                           })}
                         </span>
