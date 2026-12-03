@@ -10,7 +10,7 @@
 import { useEffect, useState, useCallback } from "react"
 import { useTranslations } from "next-intl"
 import { useRouter } from "next/navigation"
-import { Plus, Pencil, Trash2, Loader2, FileText, Library, Sparkles, ChevronDown, ChevronUp, CheckCircle2, Archive } from "lucide-react"
+import { Plus, Pencil, Trash2, Loader2, FileText, FileUp, Library, Sparkles, ChevronDown, ChevronUp, CheckCircle2, Archive } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -755,6 +755,11 @@ export default function ContractTemplatesPage() {
               <Plus className="h-4 w-4 mr-1.5" />
               {t("newTemplate")}
             </Button>
+            {/* The company's own Word contract becomes a template (template-page.tsx, «Загрузить из Word»). */}
+            <Button variant="outline" data-testid="ct-template-from-word" onClick={() => router.push("/contracts/templates/new?from=word")}>
+              <FileUp className="h-4 w-4 mr-1.5" />
+              {t("uploadFromWord")}
+            </Button>
           </div>
 
           {templatesLoading ? (
@@ -773,6 +778,10 @@ export default function ContractTemplatesPage() {
               >
                 <Plus className="h-3 w-3 mr-1" />
                 {t("createFirstTemplate")}
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => router.push("/contracts/templates/new?from=word")}>
+                <FileUp className="h-3 w-3 mr-1" />
+                {t("uploadFromWord")}
               </Button>
             </div>
           ) : (
