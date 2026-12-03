@@ -154,6 +154,16 @@ async function seed() {
 
 // ── scenarios ───────────────────────────────────────────────────────────────
 const az = JSON.parse(readFileSync('messages/az.json', 'utf8'))
+// The boards' help videos as the registry lists them (src/content/help/video-assets.ts): every slug
+// whose routes are /boards or under it, and the one a single board's page (/boards/<id>) offers.
+const BOARD_VIDEOS = [...readFileSync('src/content/help/video-assets.ts', 'utf8')
+  .matchAll(/slug:\s*"([a-z0-9-]+)",\s*routes:\s*\[([^\]]*)\]/g)]
+  .map(([, slug, routes]) => ({ slug, routes: [...routes.matchAll(/"([^"]+)"/g)].map((m) => m[1]) }))
+  .filter(({ routes }) => routes.some((route) => route === '/boards' || route.startsWith('/boards/')))
+const BOARD_VIDEO_SLUGS = BOARD_VIDEOS.map(({ slug }) => slug)
+const BOARD_PAGE_VIDEO_SLUG = BOARD_VIDEOS.find(({ routes }) => routes.includes('/boards/*'))?.slug
+assert.ok(BOARD_VIDEO_SLUGS.includes('boards'), `no «boards» video read from the registry: ${JSON.stringify(BOARD_VIDEO_SLUGS)}`)
+assert.ok(BOARD_PAGE_VIDEO_SLUG, `no video for a board's page (/boards/*) read from the registry: ${JSON.stringify(BOARD_VIDEOS)}`)
 const results = []
 let failed = 0
 async function step(name, fn) {
@@ -225,12 +235,16 @@ async function main() {
     return { logins: 9 }
   })
 
-  // Everyone but the manager has already been offered the Boards video, the
+  // Everyone but the manager has already been offered the boards' videos, the
   // way the prompt itself records it — so its window does not stand over the
   // pages the other scenarios click. The manager meets it as a newcomer.
+  // The slugs come from the registry the window reads: #1888 split the one
+  // «boards» film into four (list, board, «Mənim işlərim», teams), and while
+  // this script still marked «boards» alone, the window stood over every
+  // board page and eight scenarios timed out on their first click.
   for (const key of Object.keys(sessions)) {
     if (key === 'manager') continue
-    const seen = await api(key, '/api/v1/users/me/preferences', { method: 'PUT', body: { helpVideoSeen: ['boards'] } })
+    const seen = await api(key, '/api/v1/users/me/preferences', { method: 'PUT', body: { helpVideoSeen: BOARD_VIDEO_SLUGS } })
     assert.equal(seen.status, 200, `${key}: ${JSON.stringify(seen.json)}`)
   }
 
@@ -242,12 +256,13 @@ async function main() {
     await page.click('[data-testid="help-video-first-visit-later"]')
     await page.waitForSelector('[data-testid="help-video-first-visit"]', { state: 'detached', timeout: 30000 })
     // The window saves without waiting for the answer; give the request time to land.
+    // It records the film of the page it stands on — a board's own, not the list's.
     let stored = []
-    for (let i = 0; i < 30 && !stored.includes('boards'); i++) {
+    for (let i = 0; i < 30 && !stored.includes(BOARD_PAGE_VIDEO_SLUG); i++) {
       if (i) await page.waitForTimeout(500)
       stored = (await api('manager', '/api/v1/users/me/preferences')).json?.data?.helpVideoSeen ?? []
     }
-    assert.deepEqual(stored, ['boards'])
+    assert.deepEqual(stored, [BOARD_PAGE_VIDEO_SLUG])
     await page.reload({ timeout: 180000 })
     await page.waitForFunction(() => /\d+ nəticə/.test(document.body.innerText), null, { timeout: 180000 })
     await page.waitForTimeout(3000)
