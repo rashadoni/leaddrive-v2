@@ -25,7 +25,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
-import { fmtCurrencyCompact } from "@/lib/utils"
+import { moneyText } from "@/lib/clm/contract-documents"
 import { contractTypeLabel } from "@/lib/clm/contract-type-label"
 import {
   BarChart,
@@ -184,16 +184,19 @@ export default function ContractAnalyticsPage() {
 
   // ─── Helpers ─────────────────────────────────────────────────────────────
 
+  // Sums as the card and the list write them («18 600,00 AZN»), not «19K ₼» (audit 2026-12-03).
+  const money = (amount: number, currency: string) => `${moneyText(amount)} ${currency}`
+
   function fmtAmounts(values: CurrencyAmount[] | undefined): string {
     if (!values || values.length === 0) return "—"
-    return values.map((v) => fmtCurrencyCompact(Number(v.amount), v.currency)).join(" · ")
+    return values.map((v) => money(Number(v.amount), v.currency)).join(" · ")
   }
 
   /** The first currency's figure, and the others under it — never one sum of all. */
   function currencyFigure(key: "total" | "mrr"): { value: string; rest: string | null } {
     const rows = data?.summary.byCurrency ?? []
-    if (rows.length === 0) return { value: fmtCurrencyCompact(0), rest: null }
-    const shown = rows.map((r) => fmtCurrencyCompact(Number(r[key]), r.currency))
+    if (rows.length === 0) return { value: money(0, "AZN"), rest: null }
+    const shown = rows.map((r) => money(Number(r[key]), r.currency))
     return { value: shown[0], rest: shown.length > 1 ? `+ ${shown.slice(1).join(" · ")}` : null }
   }
 
@@ -301,30 +304,35 @@ export default function ContractAnalyticsPage() {
           {/* Summary cards */}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
             <ColorStatCard
+              wrapLabel
               label={t("kpiLive")}
               value={data.summary.liveCount}
               icon={<FileText className="h-4 w-4 text-indigo-500" />}
               animate
             />
             <ColorStatCard
+              wrapLabel
               label={t("kpiTotalValue")}
               value={currencyFigure("total").value}
               icon={<DollarSign className="h-4 w-4 text-emerald-500" />}
               subValue={currencyFigure("total").rest ?? undefined}
             />
             <ColorStatCard
+              wrapLabel
               label={t("kpiMrr")}
               value={currencyFigure("mrr").value}
               icon={<TrendingUp className="h-4 w-4 text-blue-500" />}
               subValue={currencyFigure("mrr").rest ?? t("kpiMrrSub")}
             />
             <ColorStatCard
+              wrapLabel
               label={t("kpiCycleTime")}
               value={fmtDays(data.summary.avgCycleTimeDays)}
               icon={<Clock className="h-4 w-4 text-orange-500" />}
               subValue={t("kpiCycleTimeSub")}
             />
             <ColorStatCard
+              wrapLabel
               label={t("kpiRenewalRate")}
               value={fmtRate(data.summary.renewalRate)}
               icon={<CheckCircle2 className="h-4 w-4 text-teal-500" />}
@@ -335,6 +343,7 @@ export default function ContractAnalyticsPage() {
               }
             />
             <ColorStatCard
+              wrapLabel
               label={t("kpiOpenDeviations")}
               value={data.summary.openDeviations}
               icon={<AlertTriangle className="h-4 w-4 text-red-500" />}

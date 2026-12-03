@@ -99,6 +99,9 @@ import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { HelpButton } from "@/components/help/help-button"
 import { canonicalDealStage } from "@/lib/deal-stage-normalization"
 
+/** The company's status in the reader's words, not the stored code («active» in an English badge, audit 2026-12-03). */
+const COMPANY_STATUS_KEYS: Record<string, string> = { active: "statusActive", prospect: "statusProspect", inactive: "statusInactive" }
+
 export default function CompanyDetailPage() {
   const params = useParams()
   // «?tab=contracts» — the link from a contract to its company opens the «Договоры» tab
@@ -219,7 +222,7 @@ export default function CompanyDetailPage() {
               <h1 className="text-xl font-bold flex items-center gap-2 min-w-0"><span className="truncate">{company.name}</span> <TourReplayButton tourId="companyDetail" /><HelpButton slug="company-detail" variant="label" className="shrink-0" /></h1>
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 {company.industry && <span>{company.industry}</span>}
-                <Badge variant={company.status === "active" ? "default" : "secondary"} className="text-xs">{company.status}</Badge>
+                <Badge variant={company.status === "active" ? "default" : "secondary"} className="text-xs">{COMPANY_STATUS_KEYS[company.status] ? t(COMPANY_STATUS_KEYS[company.status]) : company.status}</Badge>
               </div>
             </div>
           </div>

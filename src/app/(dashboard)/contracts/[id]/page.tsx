@@ -19,6 +19,7 @@ import { deleteRefusal } from "@/lib/clm/contract-safety-rules"
 import { ContractRenewButton, ContractRenewDialog, ContractRenewalBanner, canRenew, type RenewalContract } from "@/components/contracts/contract-renewal"
 import { ContractCancelDialog, ContractClosingBanner, ContractReopenButton, ContractTerminateDialog, canCancel, canTerminate, type ContractClosingInfo } from "@/components/contracts/contract-closing"
 import { ContractDocumentsChain } from "@/components/contracts/contract-documents-chain"
+import { ContractTextSheet } from "@/components/contracts/contract-text-sheet"
 import { ContractDeadlines, type DeadlinesSummary } from "@/components/contracts/contract-deadlines"
 import { ContractFiles, ContractHistory } from "@/components/contracts/contract-files-history"
 import { ContractLetterDialog, type LetterSeed } from "@/components/contracts/contract-letter-dialog"
@@ -3625,7 +3626,7 @@ export default function ContractDetailPage() {
       )}
 
       {/* ── View Document Dialog ─────────────────────────────────── */}
-      <Dialog open={docOpen} onOpenChange={setDocOpen}>
+      <Dialog open={docOpen} onOpenChange={setDocOpen} widthClassName="max-w-4xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5" /> {t("viewDocument")}
@@ -3633,9 +3634,9 @@ export default function ContractDetailPage() {
         </DialogHeader>
         <DialogContent>
           {contract?.renderedBody?.trim() ? (
-            <pre className="text-sm whitespace-pre-wrap break-words leading-relaxed max-h-[60vh] overflow-auto rounded-md bg-muted/50 p-4 border">
-              {contract.renderedBody}
-            </pre>
+            <div className="max-h-[65vh] overflow-auto rounded-md bg-muted/40 p-2 sm:p-4">
+              <ContractTextSheet text={contract.renderedBody} />
+            </div>
           ) : (
             <p className="text-sm text-muted-foreground py-4 text-center">
               {t("viewDocumentEmpty")}

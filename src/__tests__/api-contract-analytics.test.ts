@@ -342,6 +342,33 @@ describe("GET /api/v1/contract-analytics — summary", () => {
     expect(json.summary.avgCycleTimeDays).toBeNull()
   })
 
+  it("avgCycleTimeDays averages only contracts signed after they were entered (audit 2026-12-03)", async () => {
+    // One signed in the CRM in 9 days; two entered already signed on paper (signedAt the same day or earlier).
+    // Counting those read as «0 days» and pulled the average down to a cycle nobody had.
+    vi.mocked((prisma as any).contract.findMany).mockReset() // drop the default «Once» queue
+    vi.mocked((prisma as any).contract.findMany).mockImplementation(async (args: any) => {
+      if (args?.where?.signedAt) {
+        return [
+          { createdAt: new Date("2026-03-01T09:00:00Z"), signedAt: new Date("2026-03-10T09:00:00Z") },
+          { createdAt: new Date("2026-03-05T14:00:00Z"), signedAt: new Date("2026-03-05T00:00:00Z") },
+          { createdAt: new Date("2026-03-06T14:00:00Z"), signedAt: new Date("2025-12-20T00:00:00Z") },
+        ]
+      }
+      return []
+    })
+    const json = await (await GET(makeReq())).json()
+    expect(json.summary.avgCycleTimeDays).toBe(9)
+  })
+
+  it("avgCycleTimeDays is null when every signed contract was entered already signed", async () => {
+    vi.mocked((prisma as any).contract.findMany).mockReset()
+    vi.mocked((prisma as any).contract.findMany).mockImplementation(async (args: any) =>
+      args?.where?.signedAt ? [{ createdAt: new Date("2026-03-05T14:00:00Z"), signedAt: new Date("2026-03-05T00:00:00Z") }] : [],
+    )
+    const json = await (await GET(makeReq())).json()
+    expect(json.summary.avgCycleTimeDays).toBeNull()
+  })
+
   it("openDeviations comes from contractDeviationFlag.count", async () => {
     vi.mocked((prisma as any).contractDeviationFlag.count).mockResolvedValue(9)
     const res = await GET(makeReq())

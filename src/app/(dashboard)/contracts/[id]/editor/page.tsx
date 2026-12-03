@@ -122,7 +122,10 @@ export default function ContractEditorPage() {
   // null = editable; otherwise why the canvas is locked
   // "reapproval": the text of a contract in approval or approved — editing it sends the contract
   // back to draft and approval (src/lib/clm/contract-safety.ts), so it opens only on «Изменить текст».
-  const [readOnly, setReadOnly] = useState<null | "terminal" | "envelope" | "reapproval">(null)
+  // "signed": the text of a signed contract — changed by a supplementary agreement on the card; only an
+  // administrator may unlock it to correct the words (contract-safety-rules.ts, signedTextRefusal).
+  const [readOnly, setReadOnly] = useState<null | "terminal" | "envelope" | "reapproval" | "signed">(null)
+  const [maySignedEdit, setMaySignedEdit] = useState(false)
   // Phase 2 link dialog (toolbar Popover): URL input state
   const [linkOpen, setLinkOpen] = useState(false)
   const [imgUploading, setImgUploading] = useState(false) // Phase 3 image upload in flight
@@ -179,6 +182,11 @@ export default function ContractEditorPage() {
           setReadOnly("envelope")
           // Stable id: the autosave loop would otherwise stack identical toasts.
           toast.error(j.error ?? t("saveFailed"), { id: "envelope-in-flight" })
+        } else if (j.code === "SIGNED_EDIT_ADMIN_ONLY") {
+          // Signed while the page was open, or the role changed: lock it the way a fresh load would.
+          setMaySignedEdit(false)
+          setReadOnly("signed")
+          toast.error(t("signedLocked"), { id: "signed-text-locked" })
         } else {
           toast.error(j.error ?? t("saveFailed"))
         }
@@ -275,7 +283,9 @@ export default function ContractEditorPage() {
           readyRef.current = true
           // Truthful idle state: the canvas now equals the server's body.
           setSaveState("saved")
+          setMaySignedEdit(j.data.maySignedEdit === true)
           if (!EDITABLE_STATUSES.includes(j.data.status)) setReadOnly("terminal")
+          else if (j.data.signed) setReadOnly("signed")
           else if (j.data.status === "pending_approval" || j.data.status === "approved") setReadOnly("reapproval")
         } else {
           toast.error(j.error ?? t("loadFailed"))
@@ -604,8 +614,15 @@ export default function ContractEditorPage() {
               ? t("readOnlyTerminal", { status: statusLabel(meta.status) })
               : readOnly === "reapproval"
                 ? t("reapprovalLocked", { status: statusLabel(meta.status) })
-                : t("readOnlyEnvelope")}
+                : readOnly === "signed"
+                  ? t(maySignedEdit ? "signedLockedAdmin" : "signedLocked")
+                  : t("readOnlyEnvelope")}
           </span>
+          {readOnly === "signed" && maySignedEdit && (
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setReadOnly(null)} data-testid="editor-signed-unlock">
+              {t("signedUnlock")}
+            </Button>
+          )}
           {readOnly === "reapproval" && (
             <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setReadOnly(null)} data-testid="editor-reapproval-unlock">
               {t("reapprovalUnlock")}

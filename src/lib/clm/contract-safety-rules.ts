@@ -17,6 +17,16 @@ export function isSignedContract(contract: { status: string; signedAt: Date | st
   return Boolean(contract.signedAt) || SIGNED_STATUSES.includes(contract.status)
 }
 
+/**
+ * The text of a signed contract (audit 2026-12-03): it opened in the editor like a draft, and whoever edits
+ * contracts changed the signed words, with «Просмотр документа» and the PDF showing the new ones. Signed terms
+ * change by a supplementary agreement; correcting the text itself is the administrator's, as for signed terms.
+ */
+export function signedTextRefusal(contract: { status: string; signedAt: Date | string | null }, role: string): "SIGNED_EDIT_ADMIN_ONLY" | null {
+  if (!isSignedContract(contract)) return null
+  return role === "admin" || role === "superadmin" ? null : "SIGNED_EDIT_ADMIN_ONLY"
+}
+
 export function needsReapproval(contract: { status: string; signedAt: Date | string | null }): boolean {
   return !contract.signedAt && (REAPPROVAL_STATUSES as readonly string[]).includes(contract.status)
 }

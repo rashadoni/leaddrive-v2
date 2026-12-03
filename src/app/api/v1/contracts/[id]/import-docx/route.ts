@@ -28,7 +28,7 @@ import {
   BodyVersionConflict,
   EDITABLE_STATUSES,
 } from "@/lib/clm/mint-body-version"
-import { needsReapproval } from "@/lib/clm/contract-safety-rules"
+import { isSignedContract, needsReapproval, signedTextRefusal } from "@/lib/clm/contract-safety-rules"
 import { countInFlightEnvelopes } from "@/lib/clm/envelope-guards"
 
 // mammoth needs Node APIs (jszip, Buffer) — never run on the edge runtime.
@@ -117,6 +117,16 @@ export const POST = withRlsAuth("contracts", "write", async (req: NextRequest, a
     )
   }
 
+  // A signed contract's text changes by a supplementary agreement; only an administrator corrects it
+  // (contract-safety-rules.ts, signedTextRefusal).
+  const signedRefusal = signedTextRefusal(contract, auth.role)
+  if (signedRefusal) {
+    return NextResponse.json(
+      { error: "Only an administrator may change the text of a signed contract", code: signedRefusal },
+      { status: 403 },
+    )
+  }
+
   // In-flight envelope guard (mirrors /amend and PUT /body — [P2] asymmetry).
   // Import REPLACES the working body; doing that mid-signing is confusing even
   // though the live envelope is pinned to a frozen version.
@@ -197,6 +207,24 @@ export const POST = withRlsAuth("contracts", "write", async (req: NextRequest, a
       editableStatuses: EDITABLE_STATUSES,
       reapproveOnChange: needsReapproval(contract),
     })
+    if (isSignedContract(contract)) {
+      // The signed words changed: who and which version, as for signed terms.
+      try {
+        await prisma.auditLog.create({
+          data: {
+            organizationId: orgId,
+            ...(userId ? { userId } : {}),
+            action: "update",
+            entityType: "contract",
+            entityId: contractId,
+            oldValue: { signedText: { versionNo: versionNo - 1 } },
+            newValue: { signedText: { versionNo, contentHash, source: "import" } },
+          },
+        })
+      } catch {
+        // non-critical, like the terms' row: the version is minted either way
+      }
+    }
     return NextResponse.json({
       success: true,
       data: { versionMinted: true, versionNo, contentHash, warnings, returnedToDraft },

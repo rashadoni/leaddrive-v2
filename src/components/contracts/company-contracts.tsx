@@ -18,6 +18,7 @@ import { Loader2, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { formatDate } from "@/lib/format-date"
+import { moneyText } from "@/lib/clm/contract-documents"
 import { contractListStats, currencyFiguresText, isContractLive } from "@/lib/contract-lifecycle/list-stats"
 import { contractTypeLabel } from "@/lib/clm/contract-type-label"
 
@@ -107,7 +108,8 @@ export function PartyContracts({ party, rows }: { party: ContractParty; rows: Ro
     return ends[0] ?? null
   }, [list])
   const day = (value: string) => formatDate(value, locale, { day: "2-digit", month: "2-digit", year: "numeric" })
-  const sym = (currency: string) => (currency === "AZN" ? "₼" : currency)
+  // Sums as the card and the list write them («9 300,00 AZN»), not «9 300 ₼» (audit 2026-12-03).
+  const money = (amount: number, currency: string) => `${moneyText(amount)} ${currency}`
 
   if (rows === null) return <div className="flex justify-center py-8 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>
 
@@ -121,12 +123,14 @@ export function PartyContracts({ party, rows }: { party: ContractParty; rows: Ro
         <div className="rounded-xl border bg-card p-3">
           <div className="text-xs font-semibold text-muted-foreground">{t("debt")}</div>
           <div className="mt-1 text-lg font-bold" data-testid="company-contracts-debt">
-            {debt === undefined ? "…" : debt === null ? "—" : debt.length === 0 ? `0 ${sym("AZN")}` : debt.map((d) => `${Math.round(d.debt).toLocaleString(locale)} ${sym(d.currency)}`).join(" · ")}
+            {debt === undefined ? "…" : debt === null ? "—" : debt.length === 0 ? money(0, "AZN") : debt.map((d) => money(d.debt, d.currency)).join(" · ")}
           </div>
         </div>
         <div className="rounded-xl border bg-card p-3">
           <div className="text-xs font-semibold text-muted-foreground">{t("monthly")}</div>
           <div className="mt-1 text-lg font-bold">{currencyFiguresText(stats.byCurrency, "mrr")}</div>
+          {/* A one-time sale spread over its months read as a monthly payment: say how the figure is made. */}
+          <div className="mt-0.5 text-xs text-muted-foreground" data-testid="company-contracts-monthly-hint">{t("monthlyHint")}</div>
         </div>
         <div className="rounded-xl border bg-card p-3">
           <div className="text-xs font-semibold text-muted-foreground">{t("nextEnd")}</div>
@@ -163,7 +167,7 @@ export function PartyContracts({ party, rows }: { party: ContractParty; rows: Ro
                 {row.endDate ? t(row.autoRenew ? "untilRenews" : "until", { date: day(row.endDate) }) : t("noEnd")}
               </span>
               <span className="whitespace-nowrap text-right tabular-nums">
-                {row.valueAmount === null ? "—" : `${row.valueAmount.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${sym(row.currency || "AZN")}`}
+                {row.valueAmount === null ? "—" : money(Number(row.valueAmount), row.currency || "AZN")}
               </span>
             </div>
           ))}

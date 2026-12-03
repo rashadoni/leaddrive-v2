@@ -166,6 +166,7 @@ export default function ContractRequestPage() {
   const { data: session } = useSession()
   const role = (session?.user as { role?: string } | undefined)?.role ?? ""
   const isQueueViewer = role === "superadmin" || role === "admin" || role === "manager"
+  const isAdmin = role === "superadmin" || role === "admin"
 
   const [activeTab, setActiveTab] = useState<"form" | "queue">("form")
 
@@ -330,7 +331,17 @@ export default function ContractRequestPage() {
           ) : forms.length === 0 ? (
             <Card>
               <CardContent className="py-12 text-center text-muted-foreground text-sm">
-                {t("noActiveForms")}
+                {/* The administrator was told to ask the administrator (audit 2026-12-03): show them where forms are made. */}
+                {isAdmin ? (
+                  <div className="space-y-3">
+                    <p>{t("noActiveFormsAdmin")}</p>
+                    <Button asChild size="sm">
+                      <Link href="/settings/intake-forms">{t("createForm")}</Link>
+                    </Button>
+                  </div>
+                ) : (
+                  t("noActiveForms")
+                )}
               </CardContent>
             </Card>
           ) : (

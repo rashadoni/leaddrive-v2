@@ -818,7 +818,8 @@ export default function ContractsPage() {
         <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           aria-label={ts("phoneSearch")}
-          placeholder={ts("phoneSearch")}
+          // «Поиск по договорам» showed as «Поиск по» beside the status and the order (audit 2026-12-03).
+          placeholder={ts("phoneSearchShort")}
           value={listSearch}
           onChange={(e) => setListSearch(e.target.value)}
           className="pl-8"

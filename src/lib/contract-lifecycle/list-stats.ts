@@ -9,6 +9,8 @@
  * within the next 90 days.
  */
 
+import { moneyText } from "@/lib/clm/contract-documents"
+
 export type ContractListRow = {
   status: string
   valueAmount?: number | null
@@ -93,8 +95,7 @@ export function contractListStats(contracts: readonly ContractListRow[], now: nu
 
 /** «1 240 000 ₼ · 35 000 USD» — one figure per currency; «0 ₼» when there is none. */
 export function currencyFiguresText(byCurrency: readonly CurrencyFigures[], key: "total" | "mrr" | "avg"): string {
-  if (byCurrency.length === 0) return "0 ₼"
-  return byCurrency
-    .map((figures) => `${Math.round(figures[key]).toLocaleString()} ${figures.currency === "AZN" ? "₼" : figures.currency}`)
-    .join(" · ")
+  // As the card and the list write sums («18 600,00 AZN»): «₼» here and «AZN» there read as two currencies.
+  if (byCurrency.length === 0) return `${moneyText(0)} AZN`
+  return byCurrency.map((figures) => `${moneyText(figures[key])} ${figures.currency}`).join(" · ")
 }

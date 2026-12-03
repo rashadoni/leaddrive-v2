@@ -198,5 +198,17 @@ export async function contractTimeline(orgId: string, contractId: string, option
   push(contract.autoRenewedAt, { kind: "auto_renewed", until: iso(contract.endDate) })
   for (const r of renewals) push(r.createdAt, { kind: "renewal_created", number: r.contractNumber })
 
-  return events.sort((a, b) => b.at.localeCompare(a.at)).slice(0, TIMELINE_LIMIT)
+  return events.sort((a, b) => timelineSortKey(b).localeCompare(timelineSortKey(a))).slice(0, TIMELINE_LIMIT)
+}
+
+/** Facts known only by their day — the day on paper, an invoice's date, a payment's date — stored at 00:00 UTC. */
+const DAY_ONLY_KINDS = new Set(["signed_on_paper", "document_signed_on_paper", "invoice_issued", "invoice_paid"])
+
+/**
+ * Where an event stands in the history (newest first). A fact known only by its day stands at the end of that day:
+ * at 00:00 a contract created and signed on paper the same afternoon read as signed before it was created (audit
+ * 2026-12-03). The date shown is still the event's own.
+ */
+export function timelineSortKey(event: { kind: string; at: string }): string {
+  return DAY_ONLY_KINDS.has(event.kind) && event.at.endsWith("T00:00:00.000Z") ? `${event.at.slice(0, 10)}T23:59:59.999Z` : event.at
 }

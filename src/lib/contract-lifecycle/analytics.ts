@@ -301,9 +301,14 @@ export async function computeContractAnalytics(
     .sort((a, b) => Number(b.total) - Number(a.total) || b.mrr - a.mrr)
 
   // Avg cycle time in days (createdAt → signedAt)
+  // A contract entered in the CRM already signed on paper (signedAt before or on the day it was created) says
+  // nothing about how long signing takes: counted as 0 days it pulled the average to «0 дн.» (audit 2026-12-03).
+  const signedInCrm = signedCycleSample.filter(
+    (c: { createdAt: Date; signedAt: Date | null }) => c.signedAt !== null && c.signedAt.getTime() > c.createdAt.getTime(),
+  )
   let avgCycleTimeDays: number | null = null
-  if (signedCycleSample.length > 0) {
-    const totalMs = signedCycleSample.reduce(
+  if (signedInCrm.length > 0) {
+    const totalMs = signedInCrm.reduce(
       (acc: number, c: { createdAt: Date; signedAt: Date | null }) => {
         const ms =
           (c.signedAt?.getTime() ?? c.createdAt.getTime()) - c.createdAt.getTime()
@@ -311,7 +316,7 @@ export async function computeContractAnalytics(
       },
       0,
     )
-    avgCycleTimeDays = Math.round(totalMs / signedCycleSample.length / 86_400_000)
+    avgCycleTimeDays = Math.round(totalMs / signedInCrm.length / 86_400_000)
   }
 
   // Renewal rate: renewed / (renewed + expired)
