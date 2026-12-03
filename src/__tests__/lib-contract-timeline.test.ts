@@ -17,7 +17,7 @@ const db = vi.hoisted(() => ({
 }))
 vi.mock("@/lib/prisma", () => ({ prisma: db }))
 
-import { contractTimeline } from "@/lib/clm/contract-timeline"
+import { contractTimeline, timelineSortKey } from "@/lib/clm/contract-timeline"
 
 const d = (text: string) => new Date(`${text}T09:00:00.000Z`)
 
@@ -84,6 +84,27 @@ describe("the history of a contract", () => {
     expect(events.find((e) => e.kind === "letter_sent")).toEqual({
       kind: "letter_sent", at: "2026-12-02T09:00:00.000Z", letter: "non_renewal", number: "XS/2026-0042-B1", via: "email", to: "office@kaspi.example", emailFailed: true, who: "Admin",
     })
+  })
+
+  it("a contract signed on paper the day it was entered reads «created», then «signed» (audit 2026-12-03)", async () => {
+    // The paper date is a day (00:00 UTC); the entry has its hour. Sorted by the instant, «signed on paper» stood
+    // below «created» — a contract signed before it existed.
+    db.contract.findFirst.mockResolvedValue({
+      contractNumber: "P-1", createdAt: new Date("2026-11-26T14:20:00.000Z"), createdBy: "u-leyla", status: "active",
+      signedAt: new Date("2026-11-26T00:00:00.000Z"), signedBy: "paper:u-admin", closedAt: null, closedBy: null, autoRenewedAt: null, endDate: null,
+    })
+    for (const fn of [db.contractApprovalStage.findMany, db.esignEnvelope.findMany, db.contractDocument.findMany, db.contractFile.findMany, db.contractLetter.findMany, db.auditLog.findMany, db.invoice.findMany]) fn.mockResolvedValue([])
+    const events = await contractTimeline("org-1", "c-1", { invoices: true })
+    expect(events.map((e) => e.kind)).toEqual(["signed_on_paper", "created"])
+    expect(events[0].at).toBe("2026-11-26T00:00:00.000Z") // the date shown is the paper's own
+  })
+
+  it("only day-only facts move to the end of their day", () => {
+    expect(timelineSortKey({ kind: "signed_on_paper", at: "2026-11-26T00:00:00.000Z" })).toBe("2026-11-26T23:59:59.999Z")
+    expect(timelineSortKey({ kind: "invoice_paid", at: "2026-11-26T00:00:00.000Z" })).toBe("2026-11-26T23:59:59.999Z")
+    // a fact with its hour keeps it, and so does a timed event at midnight
+    expect(timelineSortKey({ kind: "signed_on_paper", at: "2026-11-26T10:00:00.000Z" })).toBe("2026-11-26T10:00:00.000Z")
+    expect(timelineSortKey({ kind: "created", at: "2026-11-26T00:00:00.000Z" })).toBe("2026-11-26T00:00:00.000Z")
   })
 
   it("invoices and payments only for someone who reads invoices — not even read otherwise", async () => {

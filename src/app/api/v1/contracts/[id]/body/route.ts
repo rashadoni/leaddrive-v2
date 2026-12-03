@@ -25,7 +25,7 @@ import { withRlsAuth } from "@/lib/with-rls"
 import { sanitizeContractBody } from "@/lib/sanitize"
 import { serializeContractBody } from "@/lib/clm/serialize-body"
 import { mintBodyVersion, BodyVersionConflict, EDITABLE_STATUSES } from "@/lib/clm/mint-body-version"
-import { needsReapproval } from "@/lib/clm/contract-safety-rules"
+import { isSignedContract, needsReapproval, signedTextRefusal } from "@/lib/clm/contract-safety-rules"
 import { countInFlightEnvelopes } from "@/lib/clm/envelope-guards"
 
 const bodySchema = z.object({
@@ -86,6 +86,16 @@ export const PUT = withRlsAuth("contracts", "write", async (req, auth, { params 
         code: "NOT_EDITABLE",
       },
       { status: 409 },
+    )
+  }
+
+  // A signed contract's text changes by a supplementary agreement; only an administrator corrects it
+  // (contract-safety-rules.ts, signedTextRefusal).
+  const signedRefusal = signedTextRefusal(contract, auth.role)
+  if (signedRefusal) {
+    return NextResponse.json(
+      { error: "Only an administrator may change the text of a signed contract", code: signedRefusal },
+      { status: 403 },
     )
   }
 
@@ -153,6 +163,24 @@ export const PUT = withRlsAuth("contracts", "write", async (req, auth, { params 
       editableStatuses: EDITABLE_STATUSES,
       reapproveOnChange: needsReapproval(contract),
     })
+    if (isSignedContract(contract)) {
+      // The signed words changed: who and which version, as for signed terms.
+      try {
+        await prisma.auditLog.create({
+          data: {
+            organizationId: orgId,
+            ...(userId ? { userId } : {}),
+            action: "update",
+            entityType: "contract",
+            entityId: contractId,
+            oldValue: { signedText: { versionNo: versionNo - 1 } },
+            newValue: { signedText: { versionNo, contentHash, source: "editor" } },
+          },
+        })
+      } catch {
+        // non-critical, like the terms' row: the version is minted either way
+      }
+    }
     return NextResponse.json({
       success: true,
       data: { versionMinted: true, versionNo, contentHash, returnedToDraft },

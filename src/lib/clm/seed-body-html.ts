@@ -31,6 +31,7 @@
  * Tracked in memory/deferred_findings.md.
  */
 import { serializeContractBody } from "./serialize-body"
+import { contractLineKind } from "./contract-text-blocks"
 
 /** Escape HTML metacharacters so plain text can't inject markup. */
 function escapeHtml(s: string): string {
@@ -130,6 +131,36 @@ function paragraphs(lines: string[]): string {
 }
 
 /**
+ * The document's name and its clause headings as headings (contract-text-blocks.ts), the runs between them as
+ * before. A heading serializes to its own line, so the text is unchanged; the caller still checks the round trip.
+ * Null when the text has no name and no heading.
+ */
+function withHeadings(lines: string[]): string | null {
+  const trimmed = lines.map((l) => l.trim())
+  const kinds = trimmed.map((_, i) => contractLineKind(trimmed, i))
+  if (kinds.every((k) => k === "paragraph")) return null
+  const out: string[] = []
+  let run: string[] = []
+  const flushRun = () => {
+    if (run.length === 0) return
+    const structured = reconstruct(run)
+    out.push(serializeContractBody(structured) === run.join("\n") ? structured : paragraphs(run))
+    run = []
+  }
+  lines.forEach((line, i) => {
+    if (kinds[i] === "paragraph") {
+      run.push(line)
+      return
+    }
+    flushRun()
+    const tag = kinds[i] === "title" ? "h1" : "h2"
+    out.push(`<${tag}>${escapeHtml(trimmed[i])}</${tag}>`)
+  })
+  flushRun()
+  return out.join("")
+}
+
+/**
  * Wrap plain `renderedBody` into editor HTML, faithfully reconstructing lists
  * (verified byte-stable via the serializer) and falling back to paragraphs when
  * the input isn't serializer-shaped. Returns "" for empty input.
@@ -139,6 +170,12 @@ export function seedBodyHtmlFromText(renderedBody: string | null | undefined): s
   if (text.trim() === "") return ""
 
   const lines = text.split("\n").filter((l) => l.length > 0)
+
+  // The name and the clause headings as headings, so the editor's outline has them — only when that changes
+  // nothing in the text.
+  const headed = withHeadings(lines)
+  if (headed !== null && serializeContractBody(headed) === text) return headed
+
   const structured = reconstruct(lines)
 
   // SAFETY: only trust the structured reconstruction if it round-trips exactly.

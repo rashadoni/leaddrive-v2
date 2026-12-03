@@ -70,7 +70,9 @@ describe("the contracts list", () => {
       { status: "draft", valueAmount: 999_999, currency: "EUR" },
     ])
     expect(stats.byCurrency.map((c) => [c.currency, c.count, c.total, c.avg])).toEqual([["AZN", 2, 1_240_000, 620_000], ["USD", 1, 35_000, 35_000]])
-    expect(currencyFiguresText(stats.byCurrency, "total")).toBe(`${(1_240_000).toLocaleString()} ₼ · ${(35_000).toLocaleString()} USD`)
-    expect(currencyFiguresText([], "avg")).toBe("0 ₼")
+    // The code of the currency, as on the card and in the money block (audit 2026-12-03): «1,240,000 ₼» beside
+    // «18 600,00 AZN» on the card read as two different numbers.
+    expect(currencyFiguresText(stats.byCurrency, "total")).toBe("1 240 000,00 AZN · 35 000,00 USD")
+    expect(currencyFiguresText([], "avg")).toBe("0,00 AZN")
   })
 })

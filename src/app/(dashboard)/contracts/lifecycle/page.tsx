@@ -9,6 +9,7 @@
  */
 import { useEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
+import { moneyText } from "@/lib/clm/contract-documents"
 import { MotionPage, MotionCard } from "@/components/ui/motion"
 import { HelpButton } from "@/components/help/help-button"
 import { useAutoTour } from "@/components/tour/tour-provider"
@@ -104,23 +105,22 @@ interface LifecycleResponse {
   fetchCap: number
 }
 
+/** As the card and the list write sums («18 600,00 AZN»), not «AZN 18.6K» (audit 2026-12-03). */
 function formatMoney(n: number | null, currency: string): string {
   if (n === null || !Number.isFinite(n) || n <= 0) return "—"
-  const fmt = (v: number, suffix: string) =>
-    `${currency} ${v.toFixed(v >= 100 ? 0 : 1)}${suffix}`
-  if (n >= 1_000_000) return fmt(n / 1_000_000, "M")
-  if (n >= 1_000) return fmt(n / 1_000, "K")
-  return `${currency} ${Math.round(n)}`
+  return `${moneyText(n)} ${currency}`
 }
 
-function formatAge(ms: number): string {
+type AgeTranslator = (key: string, values?: Record<string, number>) => string
+/** «15 дн.», not «15d» — the queue speaks the reader's language. */
+function formatAge(ms: number, t: AgeTranslator): string {
   const days = Math.floor(ms / 86_400_000)
   if (days < 1) {
     const hours = Math.floor(ms / 3_600_000)
-    return hours <= 1 ? "<1h" : `${hours}h`
+    return hours <= 1 ? t("ageUnderHour") : t("ageHours", { n: hours })
   }
-  if (days < 30) return `${days}d`
-  return `${Math.floor(days / 30)}mo`
+  if (days < 30) return t("ageDays", { n: days })
+  return t("ageMonths", { n: Math.floor(days / 30) })
 }
 
 function formatLocalDate(iso: string | null): string {
@@ -132,7 +132,7 @@ function formatLocalDate(iso: string | null): string {
   const y = d.getFullYear()
   const m = String(d.getMonth() + 1).padStart(2, "0")
   const day = String(d.getDate()).padStart(2, "0")
-  return `${y}-${m}-${day}`
+  return `${day}.${m}.${y}`
 }
 
 type DueTranslator = (key: string, values?: Record<string, number>) => string
@@ -354,7 +354,7 @@ export default function ContractLifecyclePage() {
                             <p className="text-xs text-muted-foreground truncate">
                               {r.contractNumber} · {r.contractTitle}
                             </p>
-                            <p className="text-xs mt-1 font-mono">
+                            <p className="text-xs mt-1 tabular-nums">
                               {formatMoney(r.valueAmount, r.currency)} ·{" "}
                               {t("alertDays", { days: r.daysBeforeExpiry })}
                             </p>
@@ -380,7 +380,7 @@ export default function ContractLifecyclePage() {
                               {formatDueIn(r.daysUntilDue, tc as unknown as DueTranslator)}
                             </p>
                             {r.endDate && (
-                              <p className="text-xs text-muted-foreground font-mono">
+                              <p className="text-xs text-muted-foreground tabular-nums">
                                 {t("ends", { date: formatLocalDate(r.endDate) })}
                               </p>
                             )}
@@ -419,7 +419,7 @@ export default function ContractLifecyclePage() {
                         <div className="flex items-center justify-between mb-2">
                           <h3 className="font-semibold">{g.label}</h3>
                           <span
-                            className={`text-sm font-mono ${
+                            className={`text-sm tabular-nums ${
                               g.contracts.length >= 3
                                 ? "text-amber-600 font-semibold"
                                 : "text-muted-foreground"
@@ -450,7 +450,7 @@ export default function ContractLifecyclePage() {
                                   </p>
                                 </div>
                                 <span
-                                  className={`text-xs font-mono shrink-0 ${
+                                  className={`text-xs tabular-nums shrink-0 ${
                                     c.ageMs > 7 * 86_400_000
                                       ? "text-red-600"
                                       : c.ageMs > 3 * 86_400_000
@@ -458,7 +458,7 @@ export default function ContractLifecyclePage() {
                                         : "text-muted-foreground"
                                   }`}
                                 >
-                                  {formatAge(c.ageMs)}
+                                  {formatAge(c.ageMs, t as unknown as AgeTranslator)}
                                 </span>
                               </div>
                               {/* Approve / Reject — open a confirm dialog, never fire on a single click */}
@@ -520,7 +520,7 @@ export default function ContractLifecyclePage() {
                 <div className="rounded-md border bg-muted/30 p-3 text-sm space-y-0.5">
                   <p className="font-medium">{pending.companyName ?? t("noCompany")}</p>
                   <p className="text-xs text-muted-foreground">{pending.contractNumber} · {pending.contractTitle}</p>
-                  <p className="text-xs font-mono">{formatMoney(pending.valueAmount, pending.currency)}</p>
+                  <p className="text-xs tabular-nums">{formatMoney(pending.valueAmount, pending.currency)}</p>
                   <a href={`/contracts/${pending.contractId}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-primary hover:underline mt-1">
                     <ExternalLink className="w-3 h-3" /> {t("openContract")}
                   </a>

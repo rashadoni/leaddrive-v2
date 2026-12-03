@@ -7,6 +7,7 @@ import {
   isSignedContract,
   needsReapproval,
 } from "@/lib/clm/contract-safety"
+import { signedTextRefusal } from "@/lib/clm/contract-safety-rules"
 
 /** «Опасные места» (src/lib/clm/contract-safety.ts), the pure part. */
 describe("what may be deleted", () => {
@@ -55,5 +56,19 @@ describe("the contract number", () => {
     expect(await freeContractNumber(db([]), "org", "INT-00005")).toBe("INT-00005")
     expect(await freeContractNumber(db(["INT-00005"]), "org", "INT-00005")).toBe("INT-00005-2")
     expect(await freeContractNumber(db(["INT-00005", "INT-00005-2", "INT-00005-3"]), "org", "INT-00005")).toBe("INT-00005-4")
+  })
+})
+
+describe("who may change the text of a signed contract (audit 2026-12-03)", () => {
+  it("an administrator only, as for its terms", () => {
+    const signed = { status: "active", signedAt: "2026-10-01T00:00:00Z" }
+    expect(signedTextRefusal(signed, "admin")).toBeNull()
+    expect(signedTextRefusal(signed, "superadmin")).toBeNull()
+    for (const role of ["manager", "sales", "support", "viewer"]) expect(signedTextRefusal(signed, role)).toBe("SIGNED_EDIT_ADMIN_ONLY")
+    // signed on paper while still «approved» counts by its signature
+    expect(signedTextRefusal({ status: "approved", signedAt: "2026-10-01T00:00:00Z" }, "manager")).toBe("SIGNED_EDIT_ADMIN_ONLY")
+  })
+  it("anyone who edits contracts, before the signature", () => {
+    for (const status of ["draft", "pending_approval", "approved"]) expect(signedTextRefusal({ status, signedAt: null }, "manager")).toBeNull()
   })
 })

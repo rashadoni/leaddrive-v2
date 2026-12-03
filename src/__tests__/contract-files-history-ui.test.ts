@@ -105,7 +105,7 @@ describe("the company's contracts", () => {
     await act(async () => root.render(createElement(CompanyContracts, { companyId: "co-1", rows })))
     await flush()
     expect(sent.some((s) => s.url === "/api/v1/contracts/debt?companyId=co-1")).toBe(true)
-    expect(container.querySelector('[data-testid="company-contracts-debt"]')!.textContent).toMatch(/₼ · 50 USD$/)
+    expect(container.querySelector('[data-testid="company-contracts-debt"]')!.textContent).toBe("1 144,60 AZN · 50,00 USD")
     expect(container.querySelector('[data-testid="company-contract-c1"]')!.textContent).toContain('untilRenews')
     expect(container.querySelector('[data-testid="company-contract-c1"]')!.textContent).toContain("typeService")
     expect(container.querySelector('[data-testid="company-contract-c2"]')!.textContent).toContain("statusExpired")
