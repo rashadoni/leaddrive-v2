@@ -210,7 +210,7 @@ CREATE POLICY tenant_isolation ON "${table}"
     expect(text).toContain(
       `fiziki şəxs Əliyev Kamran Rauf oğlu (FİN: ${FIN}, şəxsiyyət vəsiqəsi: AA 1234567, 14.03.2022 tarixində ASAN xidmət tərəfindən verilib) (bundan sonra — «İcarəçi»), digər tərəfdən`,
     )
-    expect(text).toContain("«Nümunə Daşınmaz Əmlak» MMC (bundan sonra — «İcarəyə verən»), səlahiyyətli nümayəndəsi Aytən Quliyeva şəxsində, bir tərəfdən")
+    expect(text).toContain("«Nümunə Daşınmaz Əmlak» MMC, səlahiyyətli nümayəndəsi Aytən Quliyeva şəxsində (bundan sonra — «İcarəyə verən»), bir tərəfdən")
     expect(text).toContain("Telefon: +994 50 123 45 67")
     expect(text).not.toContain("______")
     // nothing was written by looking

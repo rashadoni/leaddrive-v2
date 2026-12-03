@@ -23,6 +23,7 @@ import { BANK_FIELDS, emptyBank, hasBank, readBank, type BankField, type BankReq
 import type { PersonDocument } from "@/lib/contacts/person-document"
 import {
   fillTemplate,
+  partyIntro,
   requisitesBlock,
   standardValues,
   templateNamesCounterparty,
@@ -118,7 +119,8 @@ export function wizardText(input: {
   preview: boolean
 }): WizardText | { error: "substitution"; details: unknown } {
   // Who signs, typed on step 3 for a side whose card names nobody, is the one the opening names too — asked as
-  // `*_director` by an own template, as `*_represented` by a ready-made one (standard-fields.ts).
+  // `*_director` by an own template, as `*_represented` by a ready-made one, whose `*_intro` then carries it
+  // (standard-fields.ts, starter-templates.ts).
   const signer = (party: ContractParty, side: "our" | "counterparty"): ContractParty => {
     if (party.director || party.person) return party
     const typed = [input.typed[`${side}_director`], input.typed[`${side}_represented`]].find((v) => typeof v === "string" && v.trim())
@@ -154,6 +156,13 @@ export function wizardText(input: {
     // A blank in the preview is text, whatever type the template declares.
     variables = variables.map((v) => (fill.missing.includes(v.name) ? { ...v, type: "string" as const, required: false } : v))
     for (const name of fill.missing) values[name] = BLANK
+    // Who signs for a company is asked under `*_represented` and written into `*_intro`: the preview shows the
+    // place it goes, «…, səlahiyyətli nümayəndəsi ________ şəxsində».
+    for (const [side, party] of [["our", our], ["counterparty", counterparty]] as const) {
+      if (fill.missing.includes(`${side}_represented`) && typeof values[`${side}_intro`] === "string") {
+        values[`${side}_intro`] = partyIntro({ ...party, director: BLANK }, input.lang)
+      }
+    }
   }
   const result = substituteClauses({ clauses: input.template.clauses, variables, values })
   if (!result.ok) {

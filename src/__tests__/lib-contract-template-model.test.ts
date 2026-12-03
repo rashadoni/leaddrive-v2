@@ -7,15 +7,24 @@ import { describe, expect, it } from "vitest"
 import {
   bodyFromPieces,
   bodyPieces,
+  clauseBlocks,
+  clauseNumber,
+  clausePlaces,
   clauseShow,
   conditionalOf,
+  joinHeader,
+  openingIndices,
   previewClauses,
   questionName,
+  splitHeader,
   templateOutline,
+  upgradeOpenings,
   variablesToSave,
 } from "@/lib/clm/template-model"
 import { substituteClauses } from "@/lib/contract-lifecycle/clause-substituter"
 import { templateProblems } from "@/lib/contract-lifecycle/template-check"
+import { starterAsLibraryTemplate, starterAsWizardTemplate, starterByKey } from "@/lib/clm/starter-templates"
+import { wizardText } from "@/lib/clm/contract-wizard"
 
 const clauses = [
   { id: "a", title: "Predmet", body: "{{counterparty_name}} üçün {{mal_adi}}, {{ say }} ədəd." },
@@ -110,5 +119,108 @@ describe("the preview", () => {
     })
     expect(preview[2]).toEqual({ title: "Çatdırılma", shown: false, because: "catdirilma", value: true })
     expect(previewClauses(clauses, { catdirilma: true }, String)[2].shown).toBe(true)
+  })
+})
+
+describe("the text as a sheet (owner 2026-12-03, mock «Шаблон договора, вид 2»)", () => {
+  const service = starterAsLibraryTemplate(starterByKey("service")!)
+  const asked = (field: string) => templateOutline(service.clauses, service.variables).asked.find((a) => a.question.name === field)!
+
+  it("the two wordings of one place are one block; the document's head is its number, place and date", () => {
+    const blocks = clauseBlocks(service.clauses)
+    expect(blocks[0]).toEqual({ kind: "variants", indices: [0, 1], name: "we_provide" })
+    expect(blocks.filter((b) => b.kind === "variants").map((b) => b.kind === "variants" && b.name)).toEqual(["we_provide", "contract_auto_renew"])
+    // twelve clauses, ten places of the contract
+    expect(blocks).toHaveLength(service.clauses.length - 2)
+    expect(openingIndices(service.clauses)).toEqual([0, 1])
+    const head = splitHeader(service.clauses[0].body)!
+    expect(head.number).toBe("№ {{contract_number}}")
+    expect(head.place).toBe("{{city}} şəhəri, {{contract_date}}")
+    expect(head.rest).toContain("{{our_intro}} (bundan sonra — «İcraçı»), bir tərəfdən")
+    expect(joinHeader(head)).toBe(service.clauses[0].body)
+    expect(splitHeader("1.1. Bir.\n\n1.2. İki.\n\n1.3. Üç.")).toBeNull()
+    expect(clauseNumber("8. Müqavilənin müddəti")).toBe("8")
+    expect(clauseNumber("12.3 Əlavə")).toBe("12.3")
+    expect(clauseNumber("XİDMƏT GÖSTƏRİLMƏSİ HAQQINDA MÜQAVİLƏ")).toBeNull()
+  })
+
+  it("two neighbours are one block only when they answer one question both ways under one title", () => {
+    const yes = { title: "A", body: "", conditional: { var: "x", equals: true } }
+    const no = { title: "A", conditional: { var: "x", equals: "false" } }
+    expect(clauseBlocks([yes, no])).toEqual([{ kind: "variants", indices: [0, 1], name: "x" }])
+    expect(clauseBlocks([yes, { ...no, title: "B" }]).map((b) => b.kind)).toEqual(["single", "single"])
+    expect(clauseBlocks([yes, yes]).map((b) => b.kind)).toEqual(["single", "single"])
+    expect(clauseBlocks([yes, { ...no, conditional: { var: "y", equals: false } }]).map((b) => b.kind)).toEqual(["single", "single"])
+    expect(clauseBlocks([{ title: "A" }, yes, no]).map((b) => b.kind)).toEqual(["single", "variants"])
+    // a first block with a clause number is no head, nor is one in a text that numbers nothing
+    expect(openingIndices([{ title: "1. Predmet", body: "" }])).toEqual([])
+    expect(openingIndices([{ title: "Predmet", body: "" }, { title: "Çatdırılma", body: "" }])).toEqual([])
+    expect(openingIndices([{ title: "MÜQAVİLƏ", body: "Tərəflər…" }, { title: "1. Predmet", body: "" }])).toEqual([0])
+    expect(openingIndices([{ title: "MÜQAVİLƏ", body: "№ 1\n\nBakı\n\nTərəflər…" }])).toEqual([0])
+  })
+
+  it("says where a field stands as the contract reads it: the head, the opening, clause 2", () => {
+    expect(clausePlaces(service.clauses, asked("city").inClauses, "city")).toEqual([{ kind: "head" }])
+    expect(clausePlaces(service.clauses, asked("service_subject").inClauses, "service_subject")).toEqual([{ kind: "clause", number: "1" }])
+    expect(clausePlaces(service.clauses, asked("payment_days").inClauses, "payment_days")).toEqual([{ kind: "clause", number: "2" }])
+    // the role question picks the opening's wording — one place, though it is two clauses
+    expect(clausePlaces(service.clauses, asked("we_provide").decides)).toEqual([{ kind: "opening" }])
+    expect(clausePlaces([{ title: "Çatdırılma", body: "" }], [0])).toEqual([{ kind: "titled", title: "Çatdırılma" }])
+  })
+})
+
+describe("an opening saved before one field per side", () => {
+  const head = "№ {{contract_number}}\n\n{{city}} şəhəri, {{contract_date}}\n\n"
+  const now = `${head}{{our_intro}} (bundan sonra — «İcraçı»), bir tərəfdən, və {{counterparty_intro}} (bundan sonra — «Sifarişçi»), digər tərəfdən.`
+  const dec2 = { id: "o", title: "X", body: `${head}{{our_named}} (bundan sonra — «İcraçı»){{our_represented}}, bir tərəfdən, və {{counterparty_named}} (bundan sonra — «Sifarişçi»){{counterparty_represented}}, digər tərəfdən.` }
+  const nov30 = {
+    id: "o",
+    title: "X",
+    body: `${head}{{our_name}} (bundan sonra — «İcraçı»), səlahiyyətli nümayəndəsi {{our_director}} şəxsində, bir tərəfdən, və {{counterparty_name}} (bundan sonra — «Sifarişçi»), səlahiyyətli nümayəndəsi {{counterparty_director}} şəxsində, digər tərəfdən.`,
+  }
+
+  it("is written with one field per side, from either earlier shape; any other text stays as it is", () => {
+    expect(upgradeOpenings([dec2])[0].body).toBe(now)
+    expect(upgradeOpenings([nov30])[0].body).toBe(now)
+    expect(upgradeOpenings([{ body: "{{our_named}}{{our_represented}}, bir tərəfdən" }])[0].body).toBe("{{our_intro}}, bir tərəfdən")
+    const own = { body: "{{counterparty_name}} üçün, {{counterparty_director}} imzalayır" }
+    expect(upgradeOpenings([own])[0]).toBe(own)
+  })
+
+  it("keeps who signs declared beside the side's opening — the wizard still asks it and writes it after the name", () => {
+    const signer = (side: string, label: string) => ({ name: `${side}_represented`, type: "string" as const, required: true, label })
+    const questions = [
+      { name: "city", type: "string" as const, required: false, default: "Bakı", label: "Şəhər" },
+      { name: "our_named", type: "string" as const, required: true, label: "Bizim şirkətin adı" },
+      signer("our", "Кто подписывает с нашей стороны"),
+      { name: "counterparty_named", type: "string" as const, required: true, label: "Qarşı tərəfin adı" },
+      signer("counterparty", "Кто подписывает со стороны контрагента"),
+    ]
+    const clausesNow = upgradeOpenings([dec2])
+    const variables = variablesToSave(clausesNow, questions)
+    expect(variables.map((v) => v.name).sort()).toEqual(["city", "contract_date", "contract_number", "counterparty_intro", "counterparty_represented", "our_intro", "our_represented"])
+    expect(templateProblems(clausesNow, variables)).toEqual([])
+    // a text with `*_intro` and no one declared to sign gets no signer question made up
+    expect(variablesToSave([{ body: "{{our_intro}}" }], []).map((v) => v.name)).toEqual(["our_intro"])
+
+    const noBank = { bankName: null, bankCode: null, bankSwift: null, bankAccount: null, bankVoen: null, bankCorrAccount: null }
+    const template = { ...starterAsWizardTemplate(starterByKey("service")!, "ru"), clauses: clausesNow, variables }
+    const base = {
+      template,
+      our: { name: "«Nümunə» MMC", voen: "1402578361", address: "Bakı", director: "Elvin Məmmədov", bank: noBank },
+      counterparty: { name: "«Kaspi» MMC", voen: "1307137771", address: "Bakı", director: null, bank: noBank },
+      date: new Date("2026-12-03T00:00:00.000Z"),
+      number: "2026-001",
+      amount: null,
+      currency: null,
+      lang: "az" as const,
+    }
+    const preview = wizardText({ ...base, typed: {}, preview: true })
+    if ("error" in preview) throw new Error("did not render")
+    expect(preview.missing).toEqual(["counterparty_represented"])
+    const made = wizardText({ ...base, typed: { counterparty_represented: "Fərid Qəhrəmanov" }, preview: false })
+    if ("error" in made) throw new Error("did not render")
+    expect(made.renderedBody).toContain("«Nümunə» MMC, səlahiyyətli nümayəndəsi Elvin Məmmədov şəxsində (bundan sonra — «İcraçı»), bir tərəfdən")
+    expect(made.renderedBody).toContain("«Kaspi» MMC, səlahiyyətli nümayəndəsi Fərid Qəhrəmanov şəxsində (bundan sonra — «Sifarişçi»), digər tərəfdən")
   })
 })

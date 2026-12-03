@@ -54,7 +54,7 @@ export default function contracttemplatesHelpAz() {
         <dl className="rounded-md border p-3">
           <HelpDef term="Şablon">Adlı müqavilə planı — müqavilə növü, isteğe bağlı standart müddət (ay), bənd bloklarının siyahısı və dəyişənlər toplusunu birləşdirir.</HelpDef>
           <HelpDef term="Bənd (şablon daxilində)">Müqavilə mətninin bir bölməsi: başlıq və mətn. Hər müqavilədə fərqli olacaq yerə mətnə sahə qoyulur — o, lövhəcik kimi görünür. Bənd yalnız suala «bəli» və ya «xeyr» cavabında göstərilə bilər.</HelpDef>
-          <HelpDef term="Sahə">Mətndə boşluq. Yaşıl sahəni CRM özü doldurur — ayarlardan və VÖEN üzrə reyestrdən tərəflərin rekvizitləri, ustadan müqavilənin nömrəsi, tarixi, məbləği və müddəti. Göy sahə şablonun sualıdır: usta onu menecerdən soruşacaq (mətn, rəqəm, tarix və ya «bəli / xeyr»).</HelpDef>
+          <HelpDef term="Sahə">Mətndə boşluq. Yaşıl sahəni CRM özü doldurur — ayarlardan və VÖEN üzrə reyestrdən tərəflərin rekvizitləri, ustadan müqavilənin nömrəsi, tarixi, məbləği və müddəti. Sarı sahə şablonun sualıdır: usta onu menecerdən soruşacaq (mətn, rəqəm, tarix və ya «bəli / xeyr»).</HelpDef>
           <HelpDef term="Versiya">Hər yadda saxlama versiyanı artırır (v1, v2, …). Siyahıda sonuncu versiya göstərilir.</HelpDef>
           <HelpDef term="Kitabxana bəndi">Ayrı-ayrı, idarə olunan hüquqi paraqraf — risk səviyyəsi, status, kateqoriya, tətbiq olunan hüquq, sahib və əsas bəndlə əlaqəsi ilə.</HelpDef>
           <HelpDef term="Risk səviyyəsi">«Standart» (yaşıl), «Ehtiyat» (sarı) və ya «Yüksək risk» (qırmızı) — bəndin nə qədər standart olduğunu bildirir.</HelpDef>
@@ -84,15 +84,20 @@ export default function contracttemplatesHelpAz() {
             <HelpKey>Şablonlar</HelpKey> nişanında <HelpKey>Yeni şablon</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Ayrıca «Yeni şablon» səhifəsi açılır: yuxarıda ad, müqavilə növü, adi müddət və təsvir, solda — bəndlər üzrə
-            müqavilənin mətni, sağda — şablonun sahələri və «Menecer necə görəcək» nişanı.
+            Ayrıca «Yeni şablon» səhifəsi açılır: yuxarıda ad, müqavilə növü, adi müddət və təsvir, solda — çap olunmuş
+            müqavilə kimi vərəq şəklində mətn, sağda — şablonun sahələri və «Menecer necə görəcək» nişanı.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
             Mətni bəndlər üzrə yazın: bəndin başlığı və mətni. <HelpKey>+ Bənd</HelpKey> boş bənd əlavə edir,{" "}
-            <HelpKey>Bəndlər kitabxanasından</HelpKey> — kitabxanadan təsdiqlənmiş bənd. Oxlar ardıcıllığı dəyişir.
+            <HelpKey>Bəndlər kitabxanasından</HelpKey> — kitabxanadan təsdiqlənmiş bənd.
           </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            Bəndin üstünə basanda o seçilir və altında onun düymələri çıxır: <HelpKey>+ Sahə</HelpKey>,{" "}
+            <strong>Göstər</strong>, ardıcıllıq oxları və səbət. Qalan bəndlərdə düymə yoxdur — onlar müqavilənin
+            mətni kimi oxunur.
+          </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
@@ -100,7 +105,7 @@ export default function contracttemplatesHelpAz() {
             Hazır sahəni — müqavilə, bizim şirkət və ya qarşı tərəf — ya da bu şablonun sualını seçin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Sahə mətnə aydın adlı lövhəcik kimi düşür. Yaşıl lövhəcikləri CRM özü dolduracaq, göyləri usta menecerdən
+            Sahə mətnə aydın adlı lövhəcik kimi düşür. Yaşıl lövhəcikləri CRM özü dolduracaq, sarıları usta menecerdən
             soruşacaq.
           </HelpCallout>
         </HelpStep>
@@ -116,6 +121,11 @@ export default function contracttemplatesHelpAz() {
             Həmişə lazım olmayan bəndi şərtlə göstərin: <strong>Göstər</strong> — «yalnız «…» — bəli olduqda» və ya
             «— xeyr olduqda». Bunun üçün əvvəlcə «bəli / xeyr» cavablı sual əlavə edin.
           </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            Bir yerin iki mətn variantı varsa — «bəli» və «xeyr» üçün, giriş «xidməti biz göstəririk / bizə göstərirlər»
+            və ya müddət «öz-özünə uzadılır / yox» kimi, — səhifə onları bir bənd kimi göstərir. Mətnin üstündə{" "}
+            <strong>bəli / xeyr</strong> keçiricisi digər variantı açır; müqaviləyə ustanın cavabının seçdiyi düşür.
+          </HelpCallout>
         </HelpStep>
         <HelpStep n={6}>
           <p>
@@ -147,7 +157,8 @@ export default function contracttemplatesHelpAz() {
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Şablonun mətni, sahələri və sualları ilə həmin səhifə açılır. Əvvəl yaradılmış şablonlar olduğu kimi açılır —
-            onların sahələri lövhəciyə çevrilir.
+            onların sahələri lövhəciyə çevrilir. Hazır şablonun surətində giriş hər tərəfi bir lövhəciklə adlandırır və
+            səhifə bunu yazır: şablonu yadda saxlayın — yeni müqavilələrdə də belə olacaq.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>

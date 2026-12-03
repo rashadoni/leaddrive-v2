@@ -354,8 +354,8 @@ describe("ready-made templates in the wizard", () => {
     expect(contract).not.toHaveProperty("valueAmount")
     const body: string = contract.renderedBody
     expect(body.startsWith("İCARƏ MÜQAVİLƏSİ")).toBe(true)
-    expect(body).toContain("«Nümunə» MMC (bundan sonra — «İcarəyə verən»), səlahiyyətli nümayəndəsi Rəşad Rəhimov şəxsində")
-    expect(body).toContain("«Kaspi Logistika» MMC (bundan sonra — «İcarəçi»), səlahiyyətli nümayəndəsi Fərid Qəhrəmanov şəxsində")
+    expect(body).toContain("«Nümunə» MMC, səlahiyyətli nümayəndəsi Rəşad Rəhimov şəxsində (bundan sonra — «İcarəyə verən»)")
+    expect(body).toContain("«Kaspi Logistika» MMC, səlahiyyətli nümayəndəsi Fərid Qəhrəmanov şəxsində (bundan sonra — «İcarəçi»)")
     expect(body).toContain("Bakı şəhəri, 01.12.2026")
     expect(body).toContain("Aylıq icarə haqqı 1200 AZN təşkil edir")
     expect(body).toContain("30.11.2027 tarixinədək qüvvədədir")
@@ -369,8 +369,8 @@ describe("ready-made templates in the wizard", () => {
   it("the role tick turns the parties around", async () => {
     const res = await POST(req({ preview: true, starter: "lease", counterparty, typed: { we_let: false, property: "anbar", monthly_rent: 900 }, terms }))
     const body: string = (await res.json()).data.renderedBody
-    expect(body).toContain("«Kaspi Logistika» MMC (bundan sonra — «İcarəyə verən»)")
-    expect(body).toContain("«Nümunə» MMC (bundan sonra — «İcarəçi»)")
+    expect(body).toContain("«Kaspi Logistika» MMC, səlahiyyətli nümayəndəsi Fərid Qəhrəmanov şəxsində (bundan sonra — «İcarəyə verən»)")
+    expect(body).toContain("«Nümunə» MMC, səlahiyyətli nümayəndəsi Rəşad Rəhimov şəxsində (bundan sonra — «İcarəçi»)")
   })
 
   it("asks its own questions in the interface's language and never the contract's terms as fields of the text", async () => {

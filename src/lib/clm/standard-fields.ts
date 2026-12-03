@@ -10,11 +10,13 @@
  *   *_intro         — how the opening names a side: «X MMC, səlahiyyətli
  *                     nümayəndəsi D şəxsində» for a company, «fiziki şəxs X
  *                     (FİN: …, şəxsiyyət vəsiqəsi: …)» for a person. A
- *                     template that writes its opening with it fits both;
- *                     the ready-made ones put the role between its two parts
- *                     (`*_named`, `*_represented`: «X MMC (bundan sonra —
- *                     «Sifarişçi»), səlahiyyətli nümayəndəsi D şəxsində»), so a
- *                     company's opening reads as it did before 2026-12-02;
+ *                     template that writes its opening with it fits both; the
+ *                     ready-made ones do since 2026-12-03 («X MMC, səlahiyyətli
+ *                     nümayəndəsi D şəxsində (bundan sonra — «Sifarişçi»)»).
+ *                     From 2026-12-02 to 2026-12-03 they put the role between
+ *                     its two parts (`*_named`, `*_represented`); copies saved
+ *                     then still do, until the template page saves them again
+ *                     (src/lib/clm/template-model.ts, `upgradeOpenings`);
  *   contract_*      — number, date, end date, amount and currency: what the
  *                     wizard asks on its «Şərtlər» step (the deal's money when
  *                     opened from one); and whether the contract renews by
@@ -49,9 +51,10 @@ export interface ContractParty {
 
 /**
  * The two parts of `*_intro`, for a text that puts something between them — the ready-made templates' role
- * («bundan sonra — …»). Not offered in the template editor's list: an own template takes `*_intro` whole.
- * `*_represented` is empty for a person (src/lib/clm/contract-wizard.ts lets an empty standard value stand);
- * a company the CRM names no signer for has none, so the wizard asks who signs under this name.
+ * («bundan sonra — …») from 2026-12-02 to 2026-12-03. Not offered in the template editor's list: a template takes
+ * `*_intro` whole. `*_represented` is empty for a person (src/lib/clm/contract-wizard.ts lets an empty standard value
+ * stand); a company the CRM names no signer for has none, so the wizard asks who signs under this name — the
+ * ready-made templates declare it for that alone.
  */
 export const OPENING_PART_FIELDS: readonly string[] = ["our_named", "our_represented", "counterparty_named", "counterparty_represented"]
 

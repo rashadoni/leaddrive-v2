@@ -9,7 +9,11 @@
  *   - what is wrong before saving: a question the text never uses, a `{{name}}` nobody asks;
  *   - the variables to save: the template's questions plus the standard fields the text names, so a
  *     template never refers to a field it does not declare (template-check.ts refuses that);
- *   - the preview: the contract as the manager would get it from sample answers.
+ *   - the preview: the contract as the manager would get it from sample answers;
+ *   - how the page lays the text out as a sheet (owner 2026-12-03, mock «Шаблон договора, вид 2»): the clauses
+ *     written once per answer to a yes / no question are one place of the contract (`clauseBlocks`), the
+ *     document's head is its title, number, place and date (`splitHeader`), and a field is said to stand in
+ *     «clause 2», «the head» or «the opening», not in the n-th card (`clausePlaces`).
  */
 import { conditionHolds } from "@/lib/contract-lifecycle/clause-substituter"
 import { latinVariableName, VARIABLE_NAME_RE } from "@/lib/contract-lifecycle/template-check"
@@ -104,7 +108,136 @@ export function variablesToSave(
   const declared = new Map(questions.map((q) => [q.name, q]))
   const own = questions.filter((q) => !isStandardField(q.name))
   const standard = auto.map((name) => declared.get(name) ?? { name, type: standardFieldType(name), required: false })
-  return [...own, ...standard]
+  return [...own, ...standard, ...signerQuestions(auto, questions)]
+}
+
+/**
+ * Who signs for a side, declared by the template while its text names that side's `*_intro`: the wizard asks it
+ * for a company whose card names nobody and writes the answer into the opening (src/lib/clm/contract-wizard.ts).
+ * The ready-made templates declare `*_represented` for that alone; a copy saved before 2026-12-02 declares
+ * `*_director`. Kept as declared, even though the text does not show it.
+ */
+function signerQuestions(auto: readonly string[], questions: readonly TemplateQuestion[]): TemplateQuestion[] {
+  return questions.filter((q) => {
+    const side = /^(our|counterparty)_(represented|director)$/.exec(q.name)?.[1]
+    return side !== undefined && !auto.includes(q.name) && auto.includes(`${side}_intro`)
+  })
+}
+
+/**
+ * The openings of the ready-made templates as copies saved earlier hold them, written again with one field per
+ * side (owner 2026-12-03): `{{x_named}} (bundan sonra — «R»){{x_represented}}` (2026-12-02) and
+ * `{{x_name}} (bundan sonra — «R»), səlahiyyətli nümayəndəsi {{x_director}} şəxsində` (before) become
+ * `{{x_intro}} (bundan sonra — «R»)`. For a company the contract reads «X MMC, səlahiyyətli nümayəndəsi D şəxsində
+ * (bundan sonra — «R»)» — the words of the ready-made texts since then — and a private person is named right.
+ * Only these exact shapes are touched; any other text stays as written.
+ */
+export function upgradeOpenings<T extends { body: string }>(clauses: readonly T[]): T[] {
+  return clauses.map((clause) => {
+    const body = clause.body
+      .replace(/\{\{\s*(our|counterparty)_named\s*\}\}((?: \(bundan sonra — «[^»\n]*»\))?)\{\{\s*\1_represented\s*\}\}/g, "{{$1_intro}}$2")
+      .replace(/\{\{\s*(our|counterparty)_name\s*\}\}((?: \(bundan sonra — «[^»\n]*»\))?), səlahiyyətli nümayəndəsi \{\{\s*\1_director\s*\}\} şəxsində/g, "{{$1_intro}}$2")
+    return body === clause.body ? clause : { ...clause, body }
+  })
+}
+
+// ─── The text as a sheet ─────────────────────────────────────────────────────
+
+/** One place of the contract: a clause, or the clauses written for each answer to one yes / no question. */
+export type ClauseBlock = { kind: "single"; index: number } | { kind: "variants"; indices: number[]; name: string }
+
+/**
+ * The clauses as a reader of the contract meets them: two neighbours with the same title, shown for the two
+ * answers to the same question (the opening «we provide / they provide», the term «renews by itself / not»),
+ * are one block with a switch — the contract gets one of them.
+ */
+export function clauseBlocks(clauses: readonly Pick<TemplateClause, "title" | "conditional">[]): ClauseBlock[] {
+  const blocks: ClauseBlock[] = []
+  for (let i = 0; i < clauses.length; i++) {
+    const a = clauseShow(clauses[i])
+    const next = clauses[i + 1]
+    const b = next ? clauseShow(next) : null
+    if (a.kind === "if" && b?.kind === "if" && a.name === b.name && a.value !== b.value && clauses[i].title.trim() === next.title.trim()) {
+      blocks.push({ kind: "variants", indices: [i, i + 1], name: a.name })
+      i++
+    } else {
+      blocks.push({ kind: "single", index: i })
+    }
+  }
+  return blocks
+}
+
+/** The number a clause's title gives it — «8. Müqavilənin müddəti» → "8" — or null for a title without one. */
+export function clauseNumber(title: string): string | null {
+  return /^\s*(\d+(?:\.\d+)*)\.?\s/.exec(title)?.[1] ?? null
+}
+
+/** The document's head as the ready-made texts write it: «№ …», then place and date, then the opening. */
+export interface ClauseHeader {
+  number: string
+  place: string
+  rest: string
+}
+
+export function splitHeader(body: string): ClauseHeader | null {
+  const parts = body.split("\n\n")
+  if (parts.length < 3) return null
+  const [number, place] = parts
+  if (!number.trimStart().startsWith("№") || number.includes("\n") || place.includes("\n") || !place.trim()) return null
+  return { number, place, rest: parts.slice(2).join("\n\n") }
+}
+
+export function joinHeader(header: ClauseHeader): string {
+  return `${header.number}\n\n${header.place}\n\n${header.rest}`
+}
+
+/**
+ * The clauses (0-based) that open the document: the first block, when its title has no clause number and it is
+ * a head — it begins with «№ …» and place and date, or the clauses after it are numbered. That is the contract's
+ * name over its number, place, date and parties; a template that numbers nothing has no such block.
+ */
+export function openingIndices(clauses: readonly Pick<TemplateClause, "title" | "body" | "conditional">[]): number[] {
+  const [first] = clauseBlocks(clauses)
+  if (!first) return []
+  const indices = first.kind === "single" ? [first.index] : first.indices
+  if (clauseNumber(clauses[indices[0]].title) !== null) return []
+  const headed = indices.some((i) => splitHeader(clauses[i].body) !== null)
+  const numberedAfter = clauses.slice(indices[indices.length - 1] + 1).some((clause) => clauseNumber(clause.title) !== null)
+  return headed || numberedAfter ? indices : []
+}
+
+/** Where in the contract a field stands or a question decides — as a person reads the text. */
+export type ClausePlace = { kind: "head" } | { kind: "opening" } | { kind: "clause"; number: string } | { kind: "titled"; title: string }
+
+/**
+ * The places of these clauses (0-based), each once, in the text's order. With `field`, a field in the head's
+ * number or place-and-date line stands in «the head»; elsewhere in the opening — in «the opening».
+ */
+export function clausePlaces(
+  clauses: readonly Pick<TemplateClause, "title" | "body" | "conditional">[],
+  indices: readonly number[],
+  field?: string,
+): ClausePlace[] {
+  const opening = new Set(openingIndices(clauses))
+  const seen = new Set<string>()
+  const places: ClausePlace[] = []
+  for (const index of [...indices].sort((a, b) => a - b)) {
+    const clause = clauses[index]
+    if (!clause) continue
+    let place: ClausePlace
+    if (opening.has(index)) {
+      const header = field ? splitHeader(clause.body) : null
+      place = header && fieldsOf(`${header.number} ${header.place}`).includes(field!) && !fieldsOf(header.rest).includes(field!) ? { kind: "head" } : { kind: "opening" }
+    } else {
+      const number = clauseNumber(clause.title)
+      place = number ? { kind: "clause", number } : { kind: "titled", title: clause.title.trim() }
+    }
+    const key = JSON.stringify(place)
+    if (seen.has(key)) continue
+    seen.add(key)
+    places.push(place)
+  }
+  return places
 }
 
 function standardFieldType(name: string): TemplateVariable["type"] {
