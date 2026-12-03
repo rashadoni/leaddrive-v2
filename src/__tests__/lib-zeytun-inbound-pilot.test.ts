@@ -411,7 +411,7 @@ describe("the line: every inbound call on it is Zeytun's order desk", () => {
     expect(ZEYTUN_LINE_PROMPT).toContain("invite the next in the same reply")
     expect(ZEYTUN_LINE_PROMPT).not.toContain("Acknowledge a clear line briefly")
     // The same call: after six lookups in one go it asked three things in one reply and saved nothing.
-    expect(ZEYTUN_LINE_PROMPT).toContain("look up all in one go, save the clear ones and confirm them in one reply; then ask one thing at a time")
+    expect(ZEYTUN_LINE_PROMPT).toContain("also in phrases before your answer: look up all in one go, save, say only the count")
     // Owner's calls 2026-11-30: the same «Aspirin 5 qutu» was asked and written as Aspirin with vitamin C at 12:02,
     // and chosen by the assistant as plain Aspirin 0.5 g at 12:47 — a box 27 times cheaper. Owner: «Сам, если брали».
     expect(ZEYTUN_LINE_PROMPT).toContain("or the variant when several match and none is usual.")
