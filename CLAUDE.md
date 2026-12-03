@@ -3132,6 +3132,23 @@ Meta (её `request_id` или отказ) лежит в `settings.historyImport
 - Стерегут `meta-dm-app-echo.test.ts`, `inbox-outbound-media-link.test.ts`,
   `lib-send-conversation-reply-instagram.test.ts`.
 
+## Реклама, с которой пришло сообщение Messenger / Direct — `src/lib/inbox/meta-dm-ad-referral.ts` (2026-12-03)
+
+Нармин (Зейтун, Pharmastore): клиент нажимает рекламу, Meta сама пишет за него «Salam qiyməti neçəyədir?», а инбокс не
+говорил, какая реклама, — команда смотрела товар в телефоне. Meta это присылает: `referral` с `source: "ADS"`, `ad_id` и
+`ads_context_data` (название, картинка); Instagram кладёт его в `message`, Messenger — рядом, читаются оба места
+(`readMetaDmAdReferral`). Ссылка m.me (`SHORTLINK`) и товар магазина — не реклама.
+
+- **Картинка рекламы хранится у нас**, как фото клиента (`fetchAndStoreMetaMedia`, только хосты Meta, запечатана): ссылка
+  Meta живёт дни. Не картинка или не скачалась — остаётся название. Экран рисует только свой файл
+  (`/uploads/inbox/<орг>/<hex>.<jpg|png|webp|gif>`, `ad-referral-view.ts`), чужую ссылку — никогда.
+- **Сообщение несёт свою рекламу** (`metadata.adReferral`: `adId`, `headline`, `imageUrl`) — карточка «Reklamdan» над
+  словами в переписке. **Переписка помнит первую** (`recordAdReferral`, как Click-to-WhatsApp) — блок справа с картинкой.
+- Отдельного события `messaging_referrals` (реклама в уже открытой переписке без сообщения) мы не подписываем: реклама
+  видна на сообщении, которое пришло с ней.
+- Стерегут `inbox-meta-dm-ad-referral.test.ts` (оба вебхука) и `inbox-message-ad-ui.test.ts`. Живым сообщением с рекламы
+  не проверено: какое из двух мест Meta заполнит у Messenger Зейтуна, видно только на настоящем нажатии.
+
 ## Комментарии Instagram в инбоксе — `src/lib/social/instagram-comments.ts`
 
 Сабина (Зейтун) 2026-11-16: «omnichannel hissəyə instagram komentləri düşmür». Владелец по макету:

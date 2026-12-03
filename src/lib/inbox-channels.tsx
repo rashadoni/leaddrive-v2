@@ -230,6 +230,8 @@ export interface InboxConversation {
   adSourceId?: string | null
   adHeadline?: string | null
   adReferralAt?: string | Date | null
+  /** The ad's picture, kept by the CRM (lib/inbox/meta-dm-ad-referral). */
+  adImageUrl?: string | null
   linkedLead?: {
     id: string
     assignedTo: string | null

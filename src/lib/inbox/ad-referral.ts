@@ -33,9 +33,17 @@ export interface AdReferral {
   sourceUrl: string | null
   /** Meta's click id, kept for the Conversions API. Never shown. */
   ctwaClid: string | null
+  /**
+   * The ad's picture — the product the customer is asking about. Meta's own link expires within
+   * days, so a webhook keeps the file and puts OUR path here (lib/inbox/meta-dm-ad-referral); a
+   * link of Meta's is never stored.
+   */
+  imageUrl?: string | null
 }
 
 const CAP = { sourceType: 24, sourceId: 64, headline: 200, body: 400, sourceUrl: 500, ctwaClid: 256 } as const
+/** Meta's CDN links run to several hundred characters. */
+const IMAGE_LINK_CAP = 2048
 
 function text(value: unknown, max: number): string | null {
   if (typeof value !== "string") return null
@@ -72,6 +80,43 @@ export function readAdReferral(message: unknown): AdReferral | null {
 }
 
 /**
+ * An ad referral of Messenger and Instagram Direct (Click-to-Messenger / Click-to-Direct ads).
+ *
+ * Zeytun, 2026-12-03 (Narmin): a customer taps an ad and Meta sends «Salam, qiyməti neçəyədir?» on
+ * their behalf — words the customer did not write, about a product the inbox did not name. The team
+ * opened Instagram on a phone to see which ad it was. Meta does say: a `referral` with `source:
+ * "ADS"`, the ad id and `ads_context_data` (title, picture). Instagram puts it on `message`,
+ * Messenger next to it on the event — both places are read.
+ *
+ * A referral that is not an ad (an m.me link's `ref`, a shop product) is not one: null. The ad's
+ * picture is returned as Meta's link in `imageUrl` for the caller to keep; it is not trusted here.
+ */
+export function readMetaDmAdReferral(event: unknown): AdReferral | null {
+  if (!event || typeof event !== "object") return null
+  const e = event as { referral?: unknown; message?: { referral?: unknown } | null }
+  const raw = isObject(e.message?.referral) ? e.message!.referral : e.referral
+  if (!isObject(raw)) return null
+  const row = raw as Record<string, unknown>
+  const adId = text(row.ad_id, CAP.sourceId)
+  const fromAds = typeof row.source === "string" && row.source.trim().toUpperCase() === "ADS"
+  if (!adId && !fromAds) return null
+  const context = isObject(row.ads_context_data) ? (row.ads_context_data as Record<string, unknown>) : {}
+  return {
+    sourceType: "ad",
+    sourceId: adId,
+    headline: text(context.ad_title, CAP.headline),
+    body: null,
+    sourceUrl: null,
+    ctwaClid: null,
+    imageUrl: text(context.photo_url, IMAGE_LINK_CAP) ?? text(context.video_url, IMAGE_LINK_CAP),
+  }
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value)
+}
+
+/**
  * Put the ad on the conversation, once.
  *
  * Conditional on `adReferralAt IS NULL`, so two webhook deliveries of the same
@@ -95,6 +140,7 @@ export async function recordAdReferral(input: {
     body: input.referral.body,
     sourceUrl: input.referral.sourceUrl,
     ctwaClid: input.referral.ctwaClid,
+    imageUrl: input.referral.imageUrl ?? null,
   })
   const changed = await prisma.$executeRaw`
     UPDATE social_conversations
