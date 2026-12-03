@@ -6,9 +6,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const toastSuccess = vi.fn()
 const toastError = vi.fn()
+const toastShown = vi.fn()
+const toastDismiss = vi.fn()
 const replace = vi.fn()
-vi.mock("sonner", () => ({ toast: { success: (m: string) => toastSuccess(m), error: (m: string) => toastError(m) } }))
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, push: vi.fn() }) }))
+const push = vi.fn()
+vi.mock("sonner", () => ({
+  toast: Object.assign((m: string, options?: unknown) => toastShown(m, options), {
+    success: (m: string) => toastSuccess(m),
+    error: (m: string) => toastError(m),
+    dismiss: (id?: string) => toastDismiss(id),
+  }),
+}))
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, push }) }))
+// a plain link: what the page does with a click on it is the subject here, not the router's prefetching
+vi.mock("next/link", async () => {
+  const { createElement: h } = await import("react")
+  return { default: ({ href, children, ...rest }: { href: string; children?: unknown }) => h("a", { href, ...rest }, children as never) }
+})
 vi.mock("@/components/help/help-button", () => ({ HelpButton: () => null }))
 vi.mock("next-intl", () => ({
   useLocale: () => "ru",
@@ -65,7 +79,10 @@ beforeEach(() => {
   sent.length = 0
   toastSuccess.mockReset()
   toastError.mockReset()
+  toastShown.mockReset()
+  toastDismiss.mockReset()
   replace.mockReset()
+  push.mockReset()
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -310,5 +327,111 @@ describe("the template page", () => {
     expect(names).toEqual(expect.arrayContaining(["our_intro", "counterparty_intro", "our_represented", "counterparty_represented"]))
     expect(names).not.toContain("our_named")
     expect($('[data-testid="upgraded-note"]')).toBeNull()
+  })
+})
+
+/**
+ * Taking an action back (owner 2026-12-03: «как отменить? тут только удалить»): a removed clause comes back from
+ * the line under the page, from the header's «Вернуть» and from Cmd+Z, with its text; leaving with unsaved changes
+ * asks first, and a page with nothing unsaved lets the link go.
+ */
+describe("taking back and leaving", () => {
+  const removeSecond = async () => {
+    await select(2)
+    await click($('[data-testid="clause-2"] [aria-label="removeClause"]'))
+  }
+  const secondText = () => $('[data-testid="clause-2"] [contenteditable="true"]')?.textContent
+  const leaveDialog = () => [...document.body.querySelectorAll("h2, [role='dialog'] *")].some((el) => el.textContent?.includes("leaveTitle"))
+  // a click the page lets go reaches the window untouched; a click it holds back never gets there
+  const passed: boolean[] = []
+  const recordLink = (e: Event) => {
+    if (!(e.target as Element | null)?.closest?.("a[href]")) return
+    passed.push(!e.defaultPrevented)
+    e.preventDefault() // jsdom does not navigate anyway; this keeps it from saying so
+  }
+  beforeEach(() => {
+    passed.length = 0
+    window.addEventListener("click", recordLink)
+  })
+  afterEach(() => window.removeEventListener("click", recordLink))
+  const cancelLink = () => $<HTMLAnchorElement>('a[href="/contracts/templates"]')
+
+  it("a removed clause comes back with its text from the line that says it was removed", async () => {
+    await mount()
+    expect($('[data-testid="template-undo"]')).toBeNull()
+    await removeSecond()
+    expect($('[data-testid="clause-2"]')).toBeNull()
+    expect(toastShown).toHaveBeenCalledTimes(1)
+    const [message, options] = toastShown.mock.calls[0] as [string, { id: string; action: { label: string; onClick: () => void } }]
+    expect(message).toBe('undoneRemove {"title":"Çatdırılma"}')
+    expect(options.action.label).toBe("undo")
+    await act(async () => options.action.onClick())
+    await flush()
+    expect(secondText()).toBe("Çatdırılma bizdəndir.")
+    expect($<HTMLSelectElement>('[data-testid="show-2"]')!.value).toBe("yes:catdirilma")
+    expect(toastDismiss).toHaveBeenCalledWith("template-undo")
+    // nothing left to take back
+    expect($('[data-testid="template-undo"]')).toBeNull()
+  })
+
+  it("the header's «Вернуть» and Cmd+Z take back the latest step; Cmd+Z in a field is the field's own", async () => {
+    await mount()
+    await removeSecond()
+    await click($('[data-testid="template-undo"]'))
+    expect(secondText()).toBe("Çatdırılma bizdəndir.")
+
+    await removeSecond()
+    const name = $<HTMLInputElement>("#tpl-name")!
+    await act(async () => name.dispatchEvent(new KeyboardEvent("keydown", { key: "z", metaKey: true, bubbles: true })))
+    await flush()
+    expect($('[data-testid="clause-2"]')).toBeNull()
+    await act(async () => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true })))
+    await flush()
+    expect(secondText()).toBe("Çatdırılma bizdəndir.")
+  })
+
+  it("a clause moved down goes back up", async () => {
+    await mount()
+    await select(1)
+    await click($('[data-testid="clause-1"] [aria-label="moveDown"]'))
+    expect(container.querySelector('[data-testid="clause-1"] [contenteditable="true"]')!.textContent).toBe("Çatdırılma bizdəndir.")
+    expect(toastShown.mock.calls[0][0]).toBe("undoneMove")
+    await click($('[data-testid="template-undo"]'))
+    expect(chips(1).map((c) => c.split(":")[0])).toEqual(["counterparty_name", "mal_adi", "srok"])
+  })
+
+  it("leaving with unsaved changes asks first; nothing unsaved, or saved, lets the link go", async () => {
+    await mount()
+    await click(cancelLink())
+    expect(passed).toEqual([true])
+    expect(leaveDialog()).toBe(false)
+
+    await type($<HTMLInputElement>("#tpl-name"), "Mebel tədarükü 2027")
+    await click(cancelLink())
+    expect(passed).toEqual([true])
+    expect(leaveDialog()).toBe(true)
+    expect(push).not.toHaveBeenCalled()
+    // «Остаться»: the dialog closes, the page stays as it was
+    await click(byText("cancel", "[role='dialog'] button, button"))
+    expect(leaveDialog()).toBe(false)
+    expect($<HTMLInputElement>("#tpl-name")!.value).toBe("Mebel tədarükü 2027")
+
+    await click(cancelLink())
+    await click(byText("leaveConfirm"))
+    expect(push).toHaveBeenCalledWith("/contracts/templates")
+  })
+
+  it("after «Сохранить» the link goes without asking", async () => {
+    await mount()
+    await click(byText("makeQuestion"))
+    await type($<HTMLInputElement>("#q-label"), "Müddət, gün")
+    await click(inForm("save"))
+    await removeSecond()
+    await click($('[data-testid="template-save"]'))
+    expect(toastError.mock.calls).toEqual([])
+    expect(toastSuccess).toHaveBeenCalledWith("templateUpdated")
+    await click(cancelLink())
+    expect(passed).toEqual([true])
+    expect(leaveDialog()).toBe(false)
   })
 })

@@ -25,13 +25,14 @@ import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { EditorContent, Node, mergeAttributes, useEditor, type Editor, type JSONContent } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Library, Loader2, Plus, Trash2, X } from "lucide-react"
+import { ArrowDown, ArrowLeft, ArrowUp, Check, Library, Loader2, Plus, Trash2, Undo2, X } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { HelpButton } from "@/components/help/help-button"
+import { ConfirmDialog } from "@/components/delete-confirm-dialog"
 import { cn } from "@/lib/utils"
 import { CONTRACT_TYPES, contractTypeLabel } from "@/lib/clm/contract-type-label"
 import { isStandardField, OPENING_PART_FIELDS, STANDARD_FIELD_NAMES, TERM_FIELD_NAMES } from "@/lib/clm/standard-fields"
@@ -57,6 +58,7 @@ import {
   type TemplateQuestion,
 } from "@/lib/clm/template-model"
 import { latinVariableName, templateProblems, type TemplateProblem } from "@/lib/contract-lifecycle/template-check"
+import { moveBlockAt, pushStep, removeBlock as withoutBlock, undoClauses, undoQuestions, type TemplateStep } from "@/lib/clm/template-undo"
 
 type Translate = (key: string, values?: Record<string, string | number>) => string
 
@@ -334,6 +336,15 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
   const [libraryOpen, setLibraryOpen] = useState(false)
   const editors = useRef(new Map<string, Editor>())
   const lastEditor = useRef<string | null>(null)
+  // What can be taken back (template-undo.ts): the steps live in a ref so a «Вернуть» clicked on an older line
+  // finds its own step; the count redraws the header's button.
+  const steps = useRef<TemplateStep<Clause>[]>([])
+  const stepSeq = useRef(0)
+  const [stepCount, setStepCount] = useState(0)
+  // Unsaved changes: the page as last loaded or saved, against the page now.
+  const baseline = useRef<string | null>(null)
+  const snapshotNow = useRef("")
+  const [leaveTo, setLeaveTo] = useState<string | null>(null)
 
   useEffect(() => {
     if (!templateId) return
@@ -359,6 +370,76 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
       alive = false
     }
   }, [templateId])
+
+  const snapshot = JSON.stringify({ name, description, contractType, duration, clauses, questions })
+  snapshotNow.current = snapshot
+  useEffect(() => {
+    if (!loading && !loadError && baseline.current === null) baseline.current = snapshot
+  }, [loading, loadError, snapshot])
+  const isDirty = useCallback(() => baseline.current !== null && snapshotNow.current !== baseline.current, [])
+
+  // Leaving with unsaved changes asks first: «Ləğv et», «← К списку», the menu — any link of this site. A closed or
+  // reloaded tab gets the browser's own question.
+  useEffect(() => {
+    const stay = (e: BeforeUnloadEvent) => {
+      if (!isDirty()) return
+      e.preventDefault()
+      e.returnValue = ""
+    }
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      const link = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null
+      if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return
+      const url = new URL(link.href, window.location.href)
+      if (url.origin !== window.location.origin) return
+      if (url.pathname === window.location.pathname && url.search === window.location.search) return
+      if (!isDirty()) return
+      e.preventDefault()
+      e.stopPropagation()
+      setLeaveTo(`${url.pathname}${url.search}${url.hash}`)
+    }
+    window.addEventListener("beforeunload", stay)
+    document.addEventListener("click", onClick, true)
+    return () => {
+      window.removeEventListener("beforeunload", stay)
+      document.removeEventListener("click", onClick, true)
+    }
+  }, [isDirty])
+
+  const record = (step: TemplateStep<Clause>, message: string | null) => {
+    steps.current = pushStep(steps.current, step)
+    setStepCount(steps.current.length)
+    if (message) toast(message, { id: "template-undo", duration: 10_000, action: { label: t("undo"), onClick: () => undo(step.id) } })
+  }
+  /** The step `id` taken back — or the latest. */
+  const undo = (id?: number) => {
+    const at = id === undefined ? steps.current.length - 1 : steps.current.findIndex((s) => s.id === id)
+    if (at < 0) return
+    const [step] = steps.current.splice(at, 1)
+    setStepCount(steps.current.length)
+    toast.dismiss("template-undo")
+    if (step.kind === "question") {
+      setQuestions((prev) => [...undoQuestions(prev, step)])
+      return
+    }
+    setClauses((prev) => [...undoClauses(prev, step)])
+    if (step.kind === "remove") setActive(step.clauses[0].id)
+  }
+  const undoLatest = useRef(undo)
+  undoLatest.current = undo
+  // Cmd+Z / Ctrl+Z outside a field takes back the latest step. In a clause's text the editor undoes its own typing
+  // first; with nothing left there, the key comes here.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.shiftKey || e.altKey || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return
+      if ((e.target as Element | null)?.closest?.("input, textarea, select")) return
+      if (steps.current.length === 0) return
+      e.preventDefault()
+      undoLatest.current()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [])
 
   const register = useCallback((id: string, editor: Editor | null) => {
     if (editor) editors.current.set(id, editor)
@@ -411,19 +492,19 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
         return header ? { ...c, body: joinHeader({ ...header, [part]: value }) } : c
       }),
     )
-  const moveBlock = (from: number, by: -1 | 1) =>
-    setClauses((prev) => {
-      const runs = clauseBlocks(prev).map((block) => blockClauses(block).map((i) => prev[i]))
-      const to = from + by
-      if (to < 0 || to >= runs.length) return prev
-      const [run] = runs.splice(from, 1)
-      runs.splice(to, 0, run)
-      return runs.flat()
-    })
-  const removeBlock = (ids: readonly string[]) => {
-    setClauses((prev) => prev.filter((c) => !ids.includes(c.id)))
+  const moveBlock = (from: number, by: -1 | 1, clauseId: string) => {
+    const next = moveBlockAt(clauses, from, by)
+    if (next === clauses) return
+    setClauses([...next])
+    record({ id: ++stepSeq.current, kind: "move", clauseId, by }, t("undoneMove"))
+  }
+  const removeBlock = (ids: readonly string[], title: string) => {
+    const { clauses: next, step } = withoutBlock(clauses, ids, ++stepSeq.current)
+    if (!step) return
+    setClauses(next)
     setActive(null)
     setMenuFor(null)
+    record(step, title.trim() ? t("undoneRemove", { title: title.trim() }) : t("undoneRemoveUntitled"))
   }
 
   const select = (key: string) => {
@@ -484,7 +565,13 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
     setForm(null)
   }
 
-  const removeQuestion = (field: string) => setQuestions((prev) => prev.filter((q) => q.name !== field))
+  const removeQuestion = (field: string) => {
+    const at = questions.findIndex((q) => q.name === field)
+    if (at < 0) return
+    const question = questions[at]
+    setQuestions((prev) => prev.filter((q) => q.name !== field))
+    record({ id: ++stepSeq.current, kind: "question", question, at }, t("undoneQuestion", { label: question.label?.trim() || field }))
+  }
   const makeQuestion = (field: string) => {
     const question: TemplateQuestion = { name: field, type: "string", required: false, label: field }
     setQuestions((prev) => [...prev, question])
@@ -496,7 +583,9 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
   const setShow = (clauseId: string, value: string) => {
     const at = value.indexOf(":")
     const show: ClauseShow = value === "always" ? { kind: "always" } : { kind: "if", name: value.slice(at + 1), value: value.slice(0, at) === "yes" }
+    const before = clauses.find((c) => c.id === clauseId)?.conditional
     updateClause(clauseId, { conditional: conditionalOf(show) })
+    record({ id: ++stepSeq.current, kind: "show", clauseId, before }, null)
   }
 
   const save = async () => {
@@ -513,6 +602,7 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
       return
     }
     setSaving(true)
+    const saved = snapshot
     try {
       const res = await fetch(templateId ? `/api/v1/contract-templates/${templateId}` : "/api/v1/contract-templates", {
         method: templateId ? "PUT" : "POST",
@@ -531,6 +621,7 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
         throw new Error(json.code === "TEMPLATE_CHECK" && Array.isArray(json.problems) && json.problems.length > 0 ? templateProblemText(tt, json.problems) : json.error ?? tc("errorOccurred"))
       }
       setUpgraded(false)
+      baseline.current = saved
       toast.success(templateId ? tt("templateUpdated") : tt("templateCreated"))
       if (!templateId && json.data?.id) router.replace(`/contracts/templates/${json.data.id}`)
     } catch (e) {
@@ -690,6 +781,12 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
           </h1>
         </div>
         <div className="flex flex-wrap gap-2">
+          {stepCount > 0 && (
+            <Button type="button" variant="outline" onClick={() => undo()} title={t("undoHint")} data-testid="template-undo">
+              <Undo2 className="mr-1.5 h-4 w-4" />
+              {t("undo")}
+            </Button>
+          )}
           <Button asChild variant="outline"><Link href="/contracts/templates">{tc("cancel")}</Link></Button>
           <Button onClick={save} disabled={saving} data-testid="template-save">
             {saving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
@@ -896,9 +993,9 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
                         </label>
                         {yesNo.length === 0 && <span className="text-xs text-muted-foreground">{t("showHint")}</span>}
                         <span className="ml-auto inline-flex items-center gap-1">
-                          <Button type="button" size="icon" variant="outline" className="h-7 w-7" aria-label={t("moveUp")} disabled={blockIndex === 0} onClick={() => moveBlock(blockIndex, -1)}><ArrowUp className="h-3.5 w-3.5" /></Button>
-                          <Button type="button" size="icon" variant="outline" className="h-7 w-7" aria-label={t("moveDown")} disabled={blockIndex === blocks.length - 1} onClick={() => moveBlock(blockIndex, 1)}><ArrowDown className="h-3.5 w-3.5" /></Button>
-                          <Button type="button" size="icon" variant="outline" className="h-7 w-7 text-destructive" aria-label={t("removeClause")} disabled={blocks.length === 1} onClick={() => removeBlock(ids)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                          <Button type="button" size="icon" variant="outline" className="h-7 w-7" aria-label={t("moveUp")} disabled={blockIndex === 0} onClick={() => moveBlock(blockIndex, -1, key)}><ArrowUp className="h-3.5 w-3.5" /></Button>
+                          <Button type="button" size="icon" variant="outline" className="h-7 w-7" aria-label={t("moveDown")} disabled={blockIndex === blocks.length - 1} onClick={() => moveBlock(blockIndex, 1, key)}><ArrowDown className="h-3.5 w-3.5" /></Button>
+                          <Button type="button" size="icon" variant="outline" className="h-7 w-7 text-destructive" aria-label={t("removeClause")} disabled={blocks.length === 1} onClick={() => removeBlock(ids, clause.title)}><Trash2 className="h-3.5 w-3.5" /></Button>
                         </span>
                       </div>
                     )}
@@ -1083,6 +1180,19 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
           setClauses((prev) => [...prev.filter((c) => c.title.trim() || c.body.trim()), { id: newId(), title: chosen.title, body: chosen.body }])
           setLibraryOpen(false)
           toast.success(t("libraryAdded", { title: chosen.title }))
+        }}
+      />
+      <ConfirmDialog
+        open={leaveTo !== null}
+        onOpenChange={(open) => !open && setLeaveTo(null)}
+        title={t("leaveTitle")}
+        description={t("leaveBody")}
+        confirmLabel={t("leaveConfirm")}
+        onConfirm={async () => {
+          const to = leaveTo
+          baseline.current = snapshotNow.current
+          setLeaveTo(null)
+          if (to) router.push(to)
         }}
       />
     </div>
