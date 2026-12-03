@@ -77,7 +77,7 @@ beforeEach(() => {
   root = createRoot(container)
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     calls.push({ url, method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : undefined })
-    if (url === "/api/v1/divisions") return new Response(JSON.stringify({ success: true, data: { divisions: DIVISIONS, myOpenTasks: 4 } }))
+    if (url.split("?")[0] === "/api/v1/divisions") return new Response(JSON.stringify({ success: true, data: { divisions: DIVISIONS, myOpenTasks: 4 } }))
     // The count for the closed line: nothing finished, unless a test says otherwise.
     if (url.includes("status=done,completed,cancelled&limit=1")) return new Response(JSON.stringify({ success: true, data: { tasks: [], total: 0 } }))
     if (url.startsWith("/api/v1/tasks?")) return new Response(JSON.stringify({ success: true, data: { tasks: url.includes("open=1") ? TASKS : url.includes("completedAfter=") && doneToday ? doneToday : [], total: 4 } }))
@@ -174,7 +174,7 @@ describe("Mənim işlərim", () => {
     const held: (() => void)[] = []
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       calls.push({ url, method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : undefined })
-      if (url === "/api/v1/divisions") return new Response(JSON.stringify({ success: true, data: { divisions: DIVISIONS } }))
+      if (url.split("?")[0] === "/api/v1/divisions") return new Response(JSON.stringify({ success: true, data: { divisions: DIVISIONS } }))
       // Today's finished tasks are a read of their own, answered at once here.
       if (url.includes("completedAfter=")) return new Response(JSON.stringify({ success: true, data: { tasks: [], total: 0 } }))
       // …and so is the count for the closed line.
@@ -206,7 +206,7 @@ describe("Mənim işlərim", () => {
     let release: (() => void) | null = null
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       calls.push({ url, method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : undefined })
-      if (url === "/api/v1/divisions") return new Response(JSON.stringify({ success: true, data: { divisions: DIVISIONS } }))
+      if (url.split("?")[0] === "/api/v1/divisions") return new Response(JSON.stringify({ success: true, data: { divisions: DIVISIONS } }))
       if (url.includes("completedAfter=")) return new Response(JSON.stringify({ success: true, data: { tasks: [], total: 0 } }))
       // …and so is the count for the closed line.
       if (url.includes("status=done,completed,cancelled&limit=1")) return new Response(JSON.stringify({ success: true, data: { tasks: [], total: 0 } }))
@@ -248,7 +248,7 @@ describe("Mənim işlərim", () => {
     const finished = Array.from({ length: 120 }, (_, i) => ({ ...TASKS[0], id: `f-${i}`, title: `Bitmiş ${i}`, status: "done", completedAt: new Date(Date.UTC(2026, 10, 12) - i * 86_400_000).toISOString() }))
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       calls.push({ url, method: init?.method ?? "GET", body: undefined })
-      if (url === "/api/v1/divisions") return new Response(JSON.stringify({ success: true, data: { divisions: DIVISIONS, myOpenTasks: 4 } }))
+      if (url.split("?")[0] === "/api/v1/divisions") return new Response(JSON.stringify({ success: true, data: { divisions: DIVISIONS, myOpenTasks: 4 } }))
       // The count for the closed line, read with the page.
       if (url.includes("status=done,completed,cancelled&limit=1")) return new Response(JSON.stringify({ success: true, data: { tasks: finished.slice(0, 1), total: finished.length } }))
       if (url.includes("sort=completed")) {

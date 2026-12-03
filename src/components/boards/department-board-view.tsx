@@ -33,9 +33,11 @@ import { InlineTasksTable, type InlineTask, type InlineUser } from "@/components
 import { fetchAllFolderTasks } from "@/lib/tasks/fetch-board-tasks"
 import { boardListOrder } from "@/lib/tasks/board-list-order"
 import { useTaskInAddress } from "@/lib/tasks/task-in-address"
+import { liveBoardsAnd } from "@/lib/tasks/board-archive"
+import { ArchivedBoardBanner, BoardManageActions, archiveEntryOf, type ArchiveBoardInfo } from "@/components/boards/board-archive-controls"
 
-interface DeptDivision { id: string; key: string; name: string; color: string | null }
-interface SectionLite { id: string; key: string; name: string; color: string | null; parentDivisionId?: string | null; _count?: { tasks: number } }
+interface DeptDivision extends ArchiveBoardInfo { key: string; color: string | null }
+interface SectionLite extends ArchiveBoardInfo { key: string; color: string | null; _count?: { tasks: number } }
 interface DeptTask {
   id: string
   taskKey: string | null
@@ -64,12 +66,20 @@ const PRIORITY_DOT: Record<string, string> = {
 const LANE_COLS: LaneColumn[] = CANONICAL_STAGES.map((s) => ({ key: s, mapsToStatus: s }))
 const LIST_STATUS_OPTIONS: string[] = [...CANONICAL_STAGES, "cancelled"]
 
-export function DepartmentBoardView({ division }: { division: DeptDivision }) {
+export function DepartmentBoardView({ division, canManage = false, onChanged = () => {} }: {
+  division: DeptDivision
+  /** Board admin: «Создать копию», «В архив», «Вернуть из архива» (board-archive-controls.tsx). */
+  canManage?: boolean
+  /** A copy, archive or return happened — the page reads the folder again. */
+  onChanged?: () => void
+}) {
   const t = useTranslations("board")
   const tc = useTranslations("common")
   const tTask = useTranslations("tasks")
   const locale = useLocale()
   const [sections, setSections] = useState<SectionLite[]>([])
+  // Every board the person may open, archived ones too (the tabs and the archive strip read it).
+  const [allBoards, setAllBoards] = useState<SectionLite[]>([])
   const [selected, setSelected] = useState<Set<string>>(new Set()) // empty = all sections
   const [tasks, setTasks] = useState<DeptTask[]>([])
   const [total, setTotal] = useState(0) // server-side total (to detect truncation)
@@ -88,18 +98,21 @@ export function DepartmentBoardView({ division }: { division: DeptDivision }) {
   useEffect(() => {
     let alive = true
     setSectionsLoading(true)
-    fetch("/api/v1/divisions", { credentials: "include" })
+    // A folder in «Архив» still opens with its sections (board-archive.ts): read the archived ones too.
+    fetch("/api/v1/divisions?archived=include", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
         if (!alive) return
         const all = (j?.data?.divisions ?? []) as SectionLite[]
         setReportsOpen(j?.data?.me?.boardReports !== false)
-        setSections(all.filter((d) => d.parentDivisionId === division.id))
+        setAllBoards(all)
+        // A live folder shows its live sections; an archived one, all of its own.
+        setSections(all.filter((d) => d.parentDivisionId === division.id && (division.isActive === false || d.isActive !== false)))
       })
       .catch(() => {})
       .finally(() => { if (alive) setSectionsLoading(false) })
     return () => { alive = false }
-  }, [division.id])
+  }, [division.id, division.isActive])
 
   const activeSectionIds = useMemo(
     () => (selected.size ? sections.filter((s) => selected.has(s.id)).map((s) => s.id) : sections.map((s) => s.id)),
@@ -234,12 +247,14 @@ export function DepartmentBoardView({ division }: { division: DeptDivision }) {
     return [...seen].map(([id, name]) => ({ id, name }))
   }, [tasks])
 
+  const archiveEntry = archiveEntryOf<ArchiveBoardInfo>(division, allBoards)
+
   const toggleSection = (id: string) =>
     setSelected((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n })
 
   return (
     <div className="flex h-full flex-col p-6">
-      <div className="-mx-5"><BoardProjectTabs currentId={division.id} /></div>
+      <div className="-mx-5"><BoardProjectTabs currentId={division.id} divisions={liveBoardsAnd(allBoards, division.id)} loading={sectionsLoading} /></div>
       {/* Header */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <span className="rounded px-2 py-0.5 text-xs font-bold tracking-wide text-white" style={{ background: division.color || "#6554C0" }}>
@@ -247,7 +262,11 @@ export function DepartmentBoardView({ division }: { division: DeptDivision }) {
         </span>
         <h1 className="text-2xl font-bold tracking-tight">{division.name}</h1>
         <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{t("departmentBadge")}</span>
+        {canManage && <div className="ml-auto flex flex-wrap items-center gap-2"><BoardManageActions board={division} onChanged={onChanged} /></div>}
       </div>
+      {archiveEntry && (
+        <div className="-mx-5"><ArchivedBoardBanner entry={archiveEntry} current={division} canManage={canManage} onChanged={onChanged} /></div>
+      )}
 
       {/* Tabs — the list first: it is what the folder opens in. */}
       <div data-crm-tabs="" className="mb-3 inline-flex w-fit overflow-hidden rounded-md border">

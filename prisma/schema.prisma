@@ -878,6 +878,7 @@ model User {
   taskTimeEntries  TaskTimeEntry[]   @relation("TaskTimeEntries")
   taskActivities   TaskActivity[]
   headedDivisions  Division[]        @relation("DivisionHead")
+  archivedDivisions Division[]       @relation("DivisionArchivedBy")
 
   // C7 Distributed Marketing
   templateDistributions    TemplateDistribution[]
@@ -2196,6 +2197,14 @@ model Division {
   headUserId       String?
   head             User?        @relation("DivisionHead", fields: [headUserId], references: [id], onDelete: SetNull)
   isActive         Boolean      @default(true)
+  // archivedAt / archivedById: who put the board in «Архив» and when (owner, 2026-12-03,
+  // src/lib/tasks/board-archive.ts). isActive=false IS the archive; these only name it.
+  // A folder's sections archived with it share its exact archivedAt — that is how
+  // «Вернуть из архива» knows which sections go back with the folder. NULL on a board
+  // archived before 2026-12-03 («в архиве раньше»).
+  archivedAt       DateTime?
+  archivedById     String?
+  archivedBy       User?        @relation("DivisionArchivedBy", fields: [archivedById], references: [id], onDelete: SetNull)
   sortOrder        Int          @default(0)
   // slaTargetDays: per-board SLA cycle-time target in CALENDAR days (Board Reports
   // Tier-3 #14). NULL = board hasn't set one → the SLA report falls back to the

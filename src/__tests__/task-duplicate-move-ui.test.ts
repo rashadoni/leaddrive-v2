@@ -68,7 +68,7 @@ beforeEach(() => {
     if (id && method === "GET") return json(TASKS[id])
     if (id === "t1" && method === "PATCH") { TASKS.t1.divisionId = JSON.parse(body).divisionId ?? TASKS.t1.divisionId; return json(TASKS.t1) }
     if (url === "/api/v1/tasks/t1/duplicate") return json({ id: "t2", taskKey: "MX2611-382" }, duplicateStatus)
-    if (url === "/api/v1/divisions") return json({ divisions: DIVISIONS })
+    if (url.split("?")[0] === "/api/v1/divisions") return json({ divisions: DIVISIONS })
     if (url.startsWith("/api/v1/users/assignable")) return json([{ id: "u", name: "Ulviyya Sattarova" }])
     if (url.endsWith("/feed")) return json({ items: [], followers: [], following: false })
     if (url.endsWith("/time")) return json({ entries: [], totalMinutes: 0, running: null })

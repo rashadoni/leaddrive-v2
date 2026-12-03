@@ -51,6 +51,8 @@ import { BoardNotesPanel } from "@/components/boards/board-notes-panel"
 import { BoardReports } from "@/components/boards/board-reports"
 import { BoardProjectTabs } from "@/components/boards/board-project-tabs"
 import { DepartmentBoardView } from "@/components/boards/department-board-view"
+import { ArchivedBoardBanner, BoardManageActions, archiveEntryOf } from "@/components/boards/board-archive-controls"
+import { liveBoardsAnd } from "@/lib/tasks/board-archive"
 import { OperationalReport } from "@/components/tasks/operational-report"
 import { TaskExportMenu } from "@/components/tasks/task-export-menu"
 import { useTaskTypes, useEventTypes, type TaskTypeInfo } from "@/components/tasks/use-task-types"
@@ -160,6 +162,8 @@ interface BoardColumnDTO { key: string; label: string; sortOrder: number; mapsTo
 interface Division {
   id: string; key: string; name: string; color: string | null; isDepartment?: boolean; boardColumns?: BoardColumnDTO[]
   parentDivisionId?: string | null; sortOrder?: number | null; _count?: { tasks?: number } | null
+  // «Архив» (board-archive.ts): an archived board still opens and works.
+  isActive?: boolean; archivedAt?: string | null; archivedBy?: { id: string; name: string } | null
 }
 interface OrgUser { id: string; name: string; avatar?: string | null }
 
@@ -214,6 +218,8 @@ function BoardInner() {
 
   const [division, setDivision] = useState<Division | null>(null)
   const [divisions, setDivisions] = useState<Division[]>([])
+  // Every board this person may open, the archived ones too — what the archive strip reads.
+  const [allDivisions, setAllDivisions] = useState<Division[]>([])
   // The tabs above the board come from the board list; it is shown as soon as
   // it arrives, not after every task has loaded (BoardProjectTabs holds the place).
   const [divisionsLoaded, setDivisionsLoaded] = useState(false)
@@ -307,7 +313,9 @@ function BoardInner() {
     setLoading(true)
     setError(null)
     try {
-      const readDivisions = fetch("/api/v1/divisions", { credentials: "include" })
+      // Archived boards too: this board may be one, and it still opens (board-archive.ts);
+      // the switcher and tabs show the live boards and this board's own archived folder.
+      const readDivisions = fetch("/api/v1/divisions?archived=include", { credentials: "include" })
         .then(async (divRes) => {
           if (!divRes.ok) return
           const dj = await divRes.json()
@@ -315,7 +323,8 @@ function BoardInner() {
           // The «Hesabatlar» tab is per person (board-reports-access.ts); the server refuses it too.
           setReportsOpen(dj?.data?.me?.boardReports !== false)
           rememberBoardNames(list)
-          setDivisions(list)
+          setAllDivisions(list)
+          setDivisions(liveBoardsAnd(list, divisionId))
           setDivision(list.find((d) => d.id === divisionId) ?? null)
         })
         .finally(() => setDivisionsLoaded(true))
@@ -684,8 +693,9 @@ function BoardInner() {
   // A DEPARTMENT renders the aggregate overview (combined board + Reports across
   // its sections), not the single-board Kanban — see DepartmentBoardView.
   if (!loading && division?.isDepartment) {
-    return <DepartmentBoardView division={division} />
+    return <DepartmentBoardView division={division} canManage={canManageBoard} onChanged={load} />
   }
+  const archiveEntry = archiveEntryOf(division, allDivisions)
 
   return (
     <TaskTypeCtx.Provider value={taskTypeMap}>
@@ -730,7 +740,8 @@ function BoardInner() {
             ) : null}
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canManageBoard && division && <BoardManageActions board={division} onChanged={load} />}
           <button
             onClick={() => loadTasks().catch(() => {})}
             title={t("refresh")}
@@ -762,6 +773,10 @@ function BoardInner() {
           </button>
         </div>
       </div>
+
+      {archiveEntry && division && (
+        <ArchivedBoardBanner entry={archiveEntry} current={division} canManage={canManageBoard} onChanged={load} />
+      )}
 
       {/* Board / Reports tab switch */}
       <div data-crm-tabs="" className="flex items-center gap-1 px-5 pt-1">

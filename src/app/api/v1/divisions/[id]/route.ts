@@ -6,6 +6,7 @@ import { isAdminRole } from "@/lib/tasks/board-permission"
 import { validateDivisionHierarchy, isHierarchyConstraintViolation } from "@/lib/tasks/board-hierarchy"
 import type { Role } from "@/lib/permissions"
 import { withRlsAuth } from "@/lib/with-rls"
+import { archiveBoardTree } from "@/lib/tasks/board-archive"
 
 // Board admin = the roles allowed to create/edit/archive boards + manage access.
 function isBoardAdmin(role: Role) {
@@ -37,6 +38,14 @@ export const PATCH = withRlsAuth("tasks", "write", async (req, auth, { params }:
   const { id } = await params
   const parsed = patchSchema.safeParse(await req.json())
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
+  // The archive has its own way in and out (folder with its sections, who and when):
+  // DELETE puts a board in «Архив», POST …/restore brings it back (board-archive.ts).
+  if (parsed.data.isActive !== undefined) {
+    return NextResponse.json(
+      { error: "Use DELETE /api/v1/divisions/[id] to archive and POST /api/v1/divisions/[id]/restore to bring a board back", code: "USE_ARCHIVE_ROUTES" },
+      { status: 400 },
+    )
+  }
 
   // Org-scope: the board must belong to this org before we touch it.
   const existing = await prisma.division.findFirst({
@@ -84,15 +93,12 @@ export const PATCH = withRlsAuth("tasks", "write", async (req, auth, { params }:
 })
 
 /**
- * DELETE /api/v1/divisions/[id] — soft-archive a board (admin/manager).
- * Soft (isActive=false) rather than a hard delete: the board drops out of the
- * list (GET filters isActive=true) but its tasks + history survive. Tasks keep
- * their divisionId, so they stay isolated to the (now-archived) board's members.
- *
- * Archiving a DEPARTMENT also detaches its child sections (parentDivisionId=NULL)
- * so they survive as standalone boards rather than hanging under a hidden parent.
- * The FK's onDelete: SetNull only fires on a HARD row delete (e.g. org cascade);
- * a soft-archive never triggers it, so we detach explicitly here.
+ * DELETE /api/v1/divisions/[id] — put a board in «Архив» (admin/manager).
+ * Soft (isActive=false), never a row delete: tasks and history stay, the board
+ * still opens from /boards/archive and works as before; it only leaves the
+ * main list, the side menu and the board pickers. A folder goes with its live
+ * sections (they share one archivedAt, so «Вернуть из архива» brings back the
+ * same set). Until 2026-12-03 a folder's sections were detached instead.
  */
 export const DELETE = withRlsAuth("tasks", "write", async (_req, auth, { params }: { params: Promise<{ id: string }> }) => {
   if (!isBoardAdmin(auth.role)) {
@@ -100,21 +106,14 @@ export const DELETE = withRlsAuth("tasks", "write", async (_req, auth, { params 
   }
   const { id } = await params
   try {
-    // updateMany with the org filter is the org-scope guard (no cross-tenant archive).
-    const count = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-      const archived = await tx.division.updateMany({ where: { id, organizationId: auth.orgId }, data: { isActive: false } })
-      if (archived.count === 0) return 0
-      // Detach child sections (no-op for a non-department — invariant (B) means it
-      // has none). They become standalone active boards, not orphans of a hidden parent.
-      await tx.division.updateMany({
-        where: { organizationId: auth.orgId, parentDivisionId: id },
-        data: { parentDivisionId: null },
-      })
-      return archived.count
-    })
-    if (count === 0) return NextResponse.json({ error: "Not found" }, { status: 404 })
-    logAudit(auth.orgId, "archive", "division", id)
-    return NextResponse.json({ success: true })
+    const outcome = await prisma.$transaction((tx: Prisma.TransactionClient) =>
+      archiveBoardTree(tx, { organizationId: auth.orgId, divisionId: id, userId: auth.userId ?? null, at: new Date() }),
+    )
+    if (outcome.status === "not_found") return NextResponse.json({ error: "Not found" }, { status: 404 })
+    if (outcome.status === "archived") {
+      logAudit(auth.orgId, "archive", "division", id, outcome.name, { newValue: { archived: outcome.ids } })
+    }
+    return NextResponse.json({ success: true, data: { archived: outcome.status === "archived" ? outcome.ids : [] } })
   } catch (e) {
     console.error("[divisions DELETE]", e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

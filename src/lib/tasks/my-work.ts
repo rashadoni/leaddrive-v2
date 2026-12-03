@@ -3,18 +3,19 @@
  * (owner, 2026-11-10: «Давай, по макету»; Bordio's «My work»).
  *
  * Own = the assignee or a co-assignee (the board's «Mənə təyin olunan» pill,
- * across all boards). Only tasks on a live board: a task without a board
- * belongs to the CRM's /tasks, one on an archived board is gone from the boards.
+ * across all boards). Only tasks on a board: a task without one belongs to the
+ * CRM's /tasks. A board in «Архив» still counts — its open tasks stay with their
+ * people until closed (owner, 2026-12-03: «оставить в 2026»; board-archive.ts).
  */
 import { resolveLaneKey } from "@/lib/tasks/board-columns"
 
 /** A task in one of these is finished: the board's last stage, or legacy CRM closes. */
 export const CLOSED_TASK_STATUSES = ["done", "completed", "cancelled"] as const
 
-/** Prisma `where` part for «tasks that are mine, on a live board». */
+/** Prisma `where` part for «tasks that are mine, on a board» (live or in «Архив»). */
 export function myBoardTasksWhere(userId: string, open: boolean) {
   return {
-    division: { is: { isActive: true } },
+    divisionId: { not: null },
     OR: [{ assignedTo: userId }, { collaborators: { some: { userId } } }],
     ...(open ? { status: { notIn: [...CLOSED_TASK_STATUSES] } } : {}),
   }

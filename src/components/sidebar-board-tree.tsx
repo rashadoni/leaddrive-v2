@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { ChevronRight, Columns3, Folder, FolderOpen, Settings2, UserCheck, Users } from "lucide-react"
+import { Archive, ChevronRight, Columns3, Folder, FolderOpen, Settings2, UserCheck, Users } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { boardIdFromPath, boardNavTree, type BoardNavLeaf, type TabDivision } from "@/lib/tasks/board-tabs"
 import { rememberBoardNames } from "@/lib/tasks/board-names-cache"
+import { BOARDS_CHANGED_EVENT } from "@/lib/tasks/boards-changed"
 
 /**
  * The folders and their boards inside the sidebar's «Boards» section (owner,
@@ -31,7 +32,16 @@ export function SidebarBoardTree({ pathname, visible }: { pathname: string; visi
   // The teams (Bordio's «Teams»): each opens its people's tasks from every board.
   const [teams, setTeams] = useState<{ id: string; name: string }[]>([])
   const [canManageTeams, setCanManageTeams] = useState(false)
+  // «Архив»: folders and boards taken off this list (board-archive.ts); the link shows while there are any.
+  const [archivedCount, setArchivedCount] = useState(0)
   const readAt = useRef(0)
+  // A board copied, archived or brought back: read again now (boards-changed.ts).
+  const [changed, setChanged] = useState(0)
+  useEffect(() => {
+    const onChanged = () => { readAt.current = 0; setChanged((n) => n + 1) }
+    window.addEventListener(BOARDS_CHANGED_EVENT, onChanged)
+    return () => window.removeEventListener(BOARDS_CHANGED_EVENT, onChanged)
+  }, [])
   const onBoards = pathname === "/boards" || pathname.startsWith("/boards/")
 
   // Read once, and again on coming back to the boards (a board added or
@@ -54,9 +64,10 @@ export function SidebarBoardTree({ pathname, visible }: { pathname: string; visi
         setMyOpenTasks(typeof json.data.myOpenTasks === "number" ? json.data.myOpenTasks : null)
         setTeams(Array.isArray(json.data.teams) ? json.data.teams : [])
         setCanManageTeams(json.data.canManageTeams === true)
+        setArchivedCount(typeof json.data.archivedCount === "number" ? json.data.archivedCount : 0)
       })
       .catch(() => { readAt.current = 0 })
-  }, [pathname, onBoards])
+  }, [pathname, onBoards, changed])
 
   const tree = useMemo(() => (divisions ? boardNavTree(divisions) : []), [divisions])
   const currentId = boardIdFromPath(pathname)
@@ -169,6 +180,16 @@ export function SidebarBoardTree({ pathname, visible }: { pathname: string; visi
           </div>
         )
       })}
+      {(archivedCount > 0 || pathname === "/boards/archive") && (
+        <NavRow
+          href="/boards/archive"
+          active={pathname === "/boards/archive"}
+          icon={<Archive className="h-3.5 w-3.5 shrink-0 text-white/50" aria-hidden="true" />}
+          label={t("archive")}
+          count={archivedCount > 0 ? archivedCount : null}
+          testId="sidebar-boards-archive-link"
+        />
+      )}
     </nav>
   )
 }

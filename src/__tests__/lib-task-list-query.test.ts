@@ -143,7 +143,7 @@ describe("buildTaskListWhere — board isolation (per-board report safety)", () 
 })
 
 describe("buildTaskListWhere — «Mənim işlərim» (mine=1, open=1)", () => {
-  it("narrows to the caller's own tasks on live boards, unfinished ones only, inside the access rules", async () => {
+  it("narrows to the caller's own tasks on boards (live or archived), unfinished ones only, inside the access rules", async () => {
     vi.mocked(getAccessibleDivisionIds).mockResolvedValue(["b1"])
     const f = parseTaskListFilters(new URLSearchParams("mine=1&open=1"))
     expect(f.mine).toBe(true)
@@ -151,7 +151,7 @@ describe("buildTaskListWhere — «Mənim işlərim» (mine=1, open=1)", () => {
     const { where } = await buildTaskListWhere("org1", "u1", "sales", f)
     const and = where.AND as unknown[]
     expect(and).toContainEqual({
-      division: { is: { isActive: true } },
+      divisionId: { not: null },
       OR: [{ assignedTo: "u1" }, { collaborators: { some: { userId: "u1" } } }],
     })
     expect(and).toContainEqual({ status: { notIn: ["done", "completed", "cancelled"] } })

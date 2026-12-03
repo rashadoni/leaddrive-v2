@@ -65,7 +65,7 @@ beforeEach(() => {
       return json({ entries: [], totalMinutes: 90, running: timer.running })
     }
     if (url === "/api/v1/tasks/t1/feed") return json(FEED)
-    if (url === "/api/v1/divisions") return json({ divisions: [
+    if (url.split("?")[0] === "/api/v1/divisions") return json({ divisions: [
       { id: "dig", name: "Digital Marketing", isDepartment: true },
       { id: "b1", name: "Pharmastore", parentDivisionId: "dig", boardColumns: [] },
       { id: "b2", name: "Zeytun", parentDivisionId: "dig", boardColumns: [] },
