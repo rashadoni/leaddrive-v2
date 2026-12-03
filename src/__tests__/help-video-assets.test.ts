@@ -45,6 +45,17 @@ describe("help video availability", () => {
       expect(getHelpVideoForPath("/boards/mine", locale)?.slug).toBe("boards-mine")
       expect(getHelpVideoForPath("/boards/teams", locale)?.slug).toBe("boards-teams")
       expect(getHelpVideoForPath("/boards/team/cmx6msa81002nkpn6mqkeyuev", locale)?.slug).toBe("boards-teams")
+      // Contracts since 2026-12-03: the list, the wizard, one contract (and its documents), the templates and one
+      // template's sheet, the deadlines; lifecycle has its own address and no film, so it stays silent.
+      expect(getHelpVideoForPath("/contracts", locale)?.slug).toBe("contracts")
+      expect(getHelpVideoForPath("/contracts/new", locale)?.slug).toBe("contract-new")
+      expect(getHelpVideoForPath("/contracts/cmx7fnozm00fxkpeweuraqvia", locale)?.slug).toBe("contract-detail")
+      expect(getHelpVideoForPath("/contracts/cmx7fnozm00fxkpeweuraqvia/documents/doc-1", locale)?.slug).toBe("contract-detail")
+      expect(getHelpVideoForPath("/contracts/templates", locale)?.slug).toBe("contract-templates")
+      expect(getHelpVideoForPath("/contracts/templates/new", locale)?.slug).toBe("contract-templates")
+      expect(getHelpVideoForPath("/contracts/milestones", locale)?.slug).toBe("contract-milestones")
+      expect(getHelpVideoForPath("/contracts/lifecycle", locale)).toBeNull()
+      expect(getHelpVideoForSlug("contracts-milestones", locale)?.slug).toBe("contract-milestones")
       expect(getHelpVideoForPath("/settings/sales-forecast", locale)?.slug).toBe("sales-forecast-settings")
       expect(getHelpVideoForPath("/settings/lead-rules", locale)?.slug).toBe("lead-rules")
     }
@@ -55,7 +66,8 @@ describe("help video availability", () => {
     // so an unrecorded one used to render a card whose <video> 404'd into
     // "Video hələ yüklənməyib". (/leads was the reported case; it has a guide
     // since 2026-07-29, so the assertion moved to still-unrecorded sections.)
-    for (const path of ["/campaign-roi", "/mtm/map", "/contracts", "/reports", "/companies"]) {
+    // /contracts has its film since 2026-12-03; its analytics screen is still registered without one.
+    for (const path of ["/campaign-roi", "/mtm/map", "/contracts/analytics", "/reports", "/companies"]) {
       expect(resolveHelpVideoRouteEntry(path)).not.toBeNull() // still registered…
       expect(getHelpVideoForPath(path, "az")).toBeNull() // …but not offered
       expect(getHelpVideoForPath(path, "en")).toBeNull()
@@ -91,7 +103,7 @@ describe("help video availability", () => {
   })
 
   it("refuses to build asset URLs for a locale that was never recorded", () => {
-    const entry = resolveHelpVideoRouteEntry("/contracts")!
+    const entry = resolveHelpVideoRouteEntry("/contracts/analytics")!
 
     expect(() => getHelpVideoAsset(entry, "az")).toThrow(/no recorded asset/)
   })
@@ -114,10 +126,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261203-boards",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261203-contracts",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261203-boards",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261203-contracts",
     )
   })
 
