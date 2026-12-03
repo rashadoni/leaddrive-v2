@@ -14,6 +14,7 @@ vi.mock("@/lib/prisma", () => {
       aggregate: vi.fn().mockResolvedValue({ _max: { sortOrder: null } }),
     },
     task: { count: vi.fn().mockResolvedValue(0) },
+    boardTeam: { findMany: vi.fn().mockResolvedValue([]), updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
   }
   prisma.$transaction = vi.fn((arg: unknown) =>
     Array.isArray(arg) ? Promise.all(arg) : typeof arg === "function" ? (arg as any)(prisma) : Promise.resolve(arg),
@@ -156,6 +157,17 @@ describe("PUT/DELETE /api/v1/task-types/[id]", () => {
     const res = await DELETE(req("http://x/api/v1/task-types/1", { method: "DELETE" }), params("1"))
     expect(res.status).toBe(200)
     expect(prisma.taskType.delete).toHaveBeenCalled()
+  })
+
+  it("a deleted type leaves the ticks of every team that had it, the other ticks kept", async () => {
+    const teams = (prisma as unknown as { boardTeam: { findMany: ReturnType<typeof vi.fn>; updateMany: ReturnType<typeof vi.fn> } }).boardTeam
+    vi.mocked(prisma.taskType.findFirst).mockResolvedValue({ id: "1", organizationId: "org-1", name: "seo" } as never)
+    vi.mocked(prisma.task.count).mockResolvedValue(0)
+    teams.findMany.mockResolvedValue([{ id: "team-1", taskTypes: ["seo", "it"] }])
+    const res = await DELETE(req("http://x/api/v1/task-types/1", { method: "DELETE" }), params("1"))
+    expect(res.status).toBe(200)
+    expect(teams.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { organizationId: "org-1", taskTypes: { has: "seo" } } }))
+    expect(teams.updateMany).toHaveBeenCalledWith({ where: { id: "team-1", organizationId: "org-1" }, data: { taskTypes: ["it"] } })
   })
 })
 
