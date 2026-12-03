@@ -373,6 +373,8 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   "inbox_ai-training": "config",
   inbox_comments: "surface",
   contracts_lifecycle: "surface",
+  // «Контрагенты» lists the companies and contacts the CRM already holds, through their contracts — other sections' rows.
+  contracts_counterparties: "surface",
   contracts_templates: "config",
   contracts_requisites: "config",
   contracts_request: "config",

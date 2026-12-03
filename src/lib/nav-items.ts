@@ -19,7 +19,7 @@ import { isMtmNavigationItemActive } from "@/lib/mtm/navigation"
 import {
   Megaphone,
   CalendarCheck,
-  LayoutDashboard, Building2, Users, Handshake, UserPlus,
+  LayoutDashboard, Building2, Users, Handshake, UserPlus, BookUser,
   CheckSquare, FileText, FileSpreadsheet, Calculator, Brain,
   Ticket, BookOpen, BarChart3, Mail, MessageSquare, MessageCircle, Zap,
   Settings, DollarSign, Target, Send, Clock,
@@ -258,6 +258,8 @@ export const navItems: NavItem[] = [
   { module: "sales", href: "/settings/web-to-lead", icon: Globe, tKey: "webToLead", group: "Sales" },
   ...(!BOOKING_WORKSPACE_ENABLED ? [{ module: "sales", href: "/settings/booking", icon: CalendarCheck, tKey: "onlineBooking", searchKeys: ["bookingWorkspace"], group: "Sales", permissionScope: "bookings", allowedRoles: ADMIN_ROLES } satisfies NavItem] : []),
   { module: "contracts", href: "/contracts", icon: FileText, tKey: "contracts", group: "Contracts Control" },
+  // Everyone the organization has a contract with — the same companies and contacts as the CRM, so a Contracts-only client sees them.
+  { module: "contracts", href: "/contracts/counterparties", icon: BookUser, tKey: "counterpartiesNav", group: "Contracts Control" },
   { module: "contracts", href: "/contracts/lifecycle", icon: RefreshCw, tKey: "contractLifecycle", group: "Contracts Control" },
   { module: "contracts", href: "/contracts/templates", icon: Library, tKey: "contractTemplatesNav", group: "Contracts Control" },
   // Our side of a contract — the same settings as Finance's invoice page, so a Contracts-only client can fill it.

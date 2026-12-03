@@ -45,15 +45,16 @@ describe("the organization's switch", () => {
     expect(contractsSimpleViewOf(withContractsSimpleView(withContractsSimpleView(settings, false), true))).toBe(true)
   })
 
-  it("leaves five entries of the real menu's ten: contracts, templates, our details, deadlines, analytics", () => {
+  it("leaves six entries of the real menu's eleven: contracts, counterparties, templates, our details, deadlines, analytics", () => {
     const contracts = navItems.filter((item) => item.group === "Contracts Control")
-    expect(contracts).toHaveLength(10)
+    expect(contracts).toHaveLength(11)
     // every entry the simple view hides is an entry the menu really has
     expect(CONTRACTS_FULL_VIEW_HREFS.filter((href) => !contracts.some((item) => item.href === href))).toEqual([])
     // «Сроки и обязательства» stays since 2026-12-02 (mock «Договор после подписи»).
     // «Bizim rekvizitlər» since 2026-12-03: a Contracts-only client fills our side of the contract nowhere else.
-    expect(withoutFullViewEntries(contracts, true).map((item) => item.href)).toEqual(["/contracts", "/contracts/templates", "/contracts/requisites", "/contracts/milestones", "/contracts/analytics"])
-    expect(withoutFullViewEntries(contracts, false)).toHaveLength(10)
+    // «Контрагенты» since 2026-12-03: a Contracts-only client sees who they have contracts with nowhere else.
+    expect(withoutFullViewEntries(contracts, true).map((item) => item.href)).toEqual(["/contracts", "/contracts/counterparties", "/contracts/templates", "/contracts/requisites", "/contracts/milestones", "/contracts/analytics"])
+    expect(withoutFullViewEntries(contracts, false)).toHaveLength(11)
     // nothing outside the contracts group is touched
     const rest = navItems.filter((item) => item.group !== "Contracts Control")
     expect(withoutFullViewEntries(rest, true)).toHaveLength(rest.length)

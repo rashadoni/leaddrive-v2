@@ -10,6 +10,7 @@
  */
 import { prisma } from "@/lib/prisma"
 import { hasModule, moduleRecordFromOrgFields, type ModuleId } from "@/lib/modules"
+import { effectiveHiddenModules } from "@/lib/user-module-access"
 
 export interface OrgModuleFields {
   plan?: string | null
@@ -36,4 +37,17 @@ export async function organizationHasModule(orgId: string, id: ModuleId): Promis
     select: { plan: true, addons: true, features: true, modules: true },
   })
   return orgFieldsHaveModule(org, id)
+}
+
+/**
+ * Whether a module is on for this reader: the organization has it and it is not hidden on their user card
+ * (`effectiveHiddenModules`), as the API gate reads it. A superadmin works across organizations and is not masked.
+ */
+export async function readerHasModule(
+  auth: { orgId: string; role: string; hiddenModules?: string[] },
+  id: ModuleId,
+): Promise<boolean> {
+  if (auth.role === "superadmin") return true
+  if ((effectiveHiddenModules(auth.role, auth.hiddenModules) as string[]).includes(id)) return false
+  return organizationHasModule(auth.orgId, id)
 }

@@ -13,6 +13,7 @@
  *   open=1                                          — only open deadlines (not completed or cancelled)
  *   mine=1                                          — only the ones the signed-in person watches (ownerUserId)
  *   party=ours|counterparty                         — whose obligation («Сроки и обязательства»)
+ *   companyId=… | contactId=…                       — one counterparty's («Договоры → Контрагенты»)
  *   page=1                                          — 1-based page index (default 1)
  *   pageSize=50                                     — rows per page (default 50, max 200)
  *
@@ -112,6 +113,11 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
   if (sp.get("mine") === "1") where.ownerUserId = auth.userId ?? "__nobody__"
   const party = sp.get("party")
   if (party === "ours" || party === "counterparty") where.party = party
+  // «Договоры → Контрагенты»: one counterparty's deadlines — a company's, or a private person's contracts (no company).
+  const companyId = sp.get("companyId")
+  const contactId = sp.get("contactId")
+  if (companyId) where.contract = { organizationId: orgId, companyId }
+  else if (contactId) where.contract = { organizationId: orgId, contactId, companyId: null }
 
   if (overdue || upcomingActive) {
     where.AND = [

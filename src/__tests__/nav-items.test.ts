@@ -389,12 +389,13 @@ describe("nav grouping", () => {
     expect(hrefs("admin", { ai: true })).not.toContain("/support/ai-settings")
   })
 
-  it("places all 10 contract items under the Contracts Control group (not CRM)", () => {
+  it("places all 11 contract items under the Contracts Control group (not CRM)", () => {
     // 7 operational + approval-rules + approval-delegates (config relocated from
     // Parametrlər into the contracts module's group) + «Bizim rekvizitlər» (2026-12-03:
-    // our side of a contract, reachable without the Finance module).
+    // our side of a contract, reachable without the Finance module) + «Контрагенты»
+    // (2026-12-03: the other side, the same companies and contacts as the CRM).
     const contractItems = navItems.filter((i) => i.module === "contracts")
-    expect(contractItems.length).toBe(10)
+    expect(contractItems.length).toBe(11)
     for (const item of contractItems) {
       expect(item.group, `${item.href} must be in Contracts Control`).toBe("Contracts Control")
     }
