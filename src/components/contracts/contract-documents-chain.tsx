@@ -62,12 +62,18 @@ export function ContractDocumentsChain({
   canWrite,
   canInvoice,
   onMoney,
+  reloadKey = 0,
 }: {
   contractId: string
   canWrite: boolean
   canInvoice: boolean
   /** The contract's money as this block loaded it — the simple card's «debt» figure reads it instead of asking again. */
   onMoney?: (money: ContractMoney | null) => void
+  /**
+   * The card made a document outside this block (the next step's «Выставить счёт»): a new value reads the chain
+   * again, so the money, the invoices and the next step built on them show it.
+   */
+  reloadKey?: number
 }) {
   const t = useTranslations("contractDocuments")
   const tInvoices = useTranslations("invoices")
@@ -88,7 +94,7 @@ export function ContractDocumentsChain({
     // `onMoney` is the page's state setter: stable, and a new identity must not load the chain again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contractId])
-  useEffect(load, [load])
+  useEffect(load, [load, reloadKey])
 
   const create = async (key: string, body: Record<string, unknown>) => {
     setBusy(key)

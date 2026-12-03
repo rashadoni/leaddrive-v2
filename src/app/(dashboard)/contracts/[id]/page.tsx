@@ -248,6 +248,8 @@ export default function ContractDetailPage() {
   // ── Create Invoice state (Slice 7c) ─────────────────────────────────────
   const [createInvoiceLoading, setCreateInvoiceLoading] = useState(false)
   const [createdInvoiceId, setCreatedInvoiceId] = useState<string | null>(null)
+  // Bumped when the card makes an invoice itself: the document chain reads the money again (see handleCreateInvoice).
+  const [docsReload, setDocsReload] = useState(0)
 
   // Submit-for-approval dialog state (parallel levels — Slice 3e-2)
   const [approvalOpen, setApprovalOpen] = useState(false)
@@ -1307,6 +1309,9 @@ export default function ContractDetailPage() {
       const json = await res.json()
       if (json.success && json.data?.id) {
         setCreatedInvoiceId(json.data.id)
+        // The money block and the next step read the chain: without this they kept «nothing invoiced» and offered the
+        // same invoice again, which the server then refused as fully invoiced.
+        setDocsReload((n) => n + 1)
         toast.success(t("createInvoiceSuccess"))
       } else {
         // The server's refusals in words (src/lib/clm/contract-money.ts), not its English.
@@ -1852,6 +1857,7 @@ export default function ContractDetailPage() {
           canWrite={canWriteContracts}
           canInvoice={isFinanceUser}
           onMoney={(next) => { setMoney(next); setMoneyRead(true) }}
+          reloadKey={docsReload}
         />
       </ContractSimpleSection>
 
