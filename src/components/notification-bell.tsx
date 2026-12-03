@@ -18,7 +18,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { readJsonSafely } from "@/lib/http/read-json-safely"
 import { useShellRefresh } from "@/components/shell-events-provider"
@@ -33,6 +33,15 @@ import {
 import { MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY, MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_URL } from "@/lib/mtm/contact-create-request-notification"
 import { BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, bookingReplyLimitNotificationUrl } from "@/lib/booking/whatsapp-reply-limit-notification"
 import { AI_BUDGET_NOTIFICATION_ENTITY, AI_BUDGET_NOTIFICATION_URL } from "@/lib/ai/budget-exhausted-notification"
+import { localizeTaskNotification, recogniseTaskNotification } from "@/lib/tasks/task-notification-text"
+
+/**
+ * How long an ordinary pop-up stays, and how long a pop-up of the same kind
+ * keeps absorbing new arrivals instead of a second one being stacked under it.
+ * Zeytun, 2026-12-03: three «Задача выполнена» for tasks other people closed
+ * piled down the right edge over the header and the table.
+ */
+export const NOTIFICATION_TOAST_MS = 6_000
 
 interface Notification {
   id: string
@@ -87,6 +96,7 @@ function getNotificationUrl(notification: Notification) {
 
 export function NotificationBell() {
   const t = useTranslations("notifications")
+  const locale = useLocale()
   const router = useRouter()
   const { data: session, status } = useSession()
   const [notifications, setNotifications] = useState<Notification[]>([])
@@ -115,6 +125,9 @@ export function NotificationBell() {
   // What the button of a pop-up does. A ref, because the pop-up is raised by the
   // poll, which must not restart every time the click handler is rebuilt.
   const openFromToast = useRef<(n: Notification, url: string) => void>(() => {})
+  // Pop-ups on the screen now, by kind: what each already says, and until when
+  // a newcomer of the same kind joins it rather than raising its own.
+  const shownGroups = useRef<Map<string, { lines: string[]; count: number; until: number }>>(new Map())
 
   useEffect(() => {
     if (identityKey === null) return
@@ -139,6 +152,39 @@ export function NotificationBell() {
     return onNotificationPreferencesChanged(() => { void load() })
   }, [identityKey])
 
+  // One pop-up per kind of event, in the viewer's language. A kind already on
+  // the screen is updated in place («3 tasks completed»), not stacked.
+  const raiseGrouped = useCallback((arrived: Notification[], room: number) => {
+    const now = Date.now()
+    for (const [key, group] of shownGroups.current) if (group.until <= now) shownGroups.current.delete(key)
+    const byKind = new Map<string, { title: string; message: string; taskKind: string | null; lines: string[] }>()
+    for (const n of arrived) {
+      const shown = localizeTaskNotification(n, locale)
+      const task = n.entityType === "task" ? recogniseTaskNotification(n.title, n.message) : null
+      const key = task ? `task:${task.kind}` : `${n.entityType ?? ""}|${shown.title}`
+      const entry = byKind.get(key) ?? { title: shown.title, message: shown.message, taskKind: task?.kind ?? null, lines: [] }
+      entry.lines.push(task ? `«${task.taskTitle}»` : shown.message || shown.title)
+      byKind.set(key, entry)
+    }
+    for (const [key, entry] of [...byKind].slice(0, Math.max(0, room))) {
+      const earlier = shownGroups.current.get(key)
+      const lines = [...entry.lines, ...(earlier?.lines ?? [])] // newest first, as the list
+      const count = (earlier?.count ?? 0) + entry.lines.length
+      shownGroups.current.set(key, { lines: lines.slice(0, 2), count, until: now + NOTIFICATION_TOAST_MS })
+      let title = entry.title
+      let description = entry.message
+      if (count > 1) {
+        title = entry.taskKind === "completed" ? t("groupTasksCompleted", { count })
+          : entry.taskKind === "assigned" ? t("groupTasksAssigned", { count })
+          : entry.taskKind === "created" ? t("groupTasksCreated", { count })
+          : t("groupTitle", { title: entry.title, count })
+        const rest = count - Math.min(count, 2)
+        description = lines.slice(0, 2).join(", ") + (rest > 0 ? ` ${t("groupMore", { count: rest })}` : "")
+      }
+      toast(title, { id: `notifications:${key}`, description: description || undefined, duration: NOTIFICATION_TOAST_MS })
+    }
+  }, [locale, t])
+
   const fetchNotifications = useCallback(async () => {
     try {
       const res = await fetch("/api/v1/notifications", {
@@ -153,7 +199,8 @@ export function NotificationBell() {
           initialized.current = true
         } else {
           // Subsequent polls — toast only unread notifications we haven't seen yet.
-          // Cap at 3 toasts per poll to avoid flooding.
+          // Ordinary ones of one kind become ONE pop-up, however many arrive.
+          const ordinary: Notification[] = []
           let toasted = 0
           for (const n of incoming) {
             if (!seenIds.current.has(n.id)) {
@@ -188,20 +235,22 @@ export function NotificationBell() {
                       closeButton: true,
                       action: url ? { label: t("openRequest"), onClick: () => openFromToast.current(n, url) } : undefined,
                     })
+                    toasted++
                   } else {
-                    toast(n.title, { description: n.message || undefined })
+                    ordinary.push(n)
                   }
-                  toasted++
                 }
               }
             }
           }
+          // Still no more than three pop-ups per read — now three kinds, not three rows.
+          raiseGrouped(ordinary, 3 - toasted)
         }
         setNotifications(incoming)
         setUnreadCount(json.data.unreadCount)
       }
     } catch {}
-  }, [orgId, t])
+  }, [orgId, t, raiseGrouped])
 
   // Read when the shell's event stream says a notification arrived for this
   // person; without the stream, every 10 s (snappier toast popups for inbound +
@@ -295,6 +344,7 @@ export function NotificationBell() {
           ) : (
             notifications.slice(0, 20).map(n => {
               const url = getNotificationUrl(n)
+              const shown = localizeTaskNotification(n, locale)
               return (
                 <div
                   key={n.id}
@@ -304,8 +354,8 @@ export function NotificationBell() {
                   <div className="flex items-start gap-2">
                     <div className={`mt-1.5 h-2 w-2 flex-shrink-0 rounded-full ${typeColors[n.type] || "bg-muted-foreground/50"}`} />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium">{n.title}</p>
-                      <p className="truncate text-xs text-muted-foreground">{n.message}</p>
+                      <p className="text-sm font-medium">{shown.title}</p>
+                      <p className="truncate text-xs text-muted-foreground">{shown.message}</p>
                       <p className="mt-1 text-[10px] text-muted-foreground">
                         {new Date(n.createdAt).toLocaleString()}
                       </p>

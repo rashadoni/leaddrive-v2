@@ -9137,6 +9137,11 @@
   "notifications": {
     "title": "Уведомления",
     "openRequest": "Открыть запрос",
+    "groupTasksCompleted": "{count, plural, one {Выполнена # задача} few {Выполнено # задачи} many {Выполнено # задач} other {Выполнено # задачи}}",
+    "groupTasksAssigned": "{count, plural, one {Вам назначена # задача} few {Вам назначено # задачи} many {Вам назначено # задач} other {Вам назначено # задачи}}",
+    "groupTasksCreated": "{count, plural, one {# новая задача} few {# новые задачи} many {# новых задач} other {# новой задачи}}",
+    "groupTitle": "{title} ({count})",
+    "groupMore": "и ещё {count}",
     "count": "{count} уведомлений",
     "markAllRead": "Прочитать все",
     "total": "Всего",

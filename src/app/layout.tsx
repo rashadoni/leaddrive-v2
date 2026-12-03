@@ -129,7 +129,9 @@ export default async function RootLayout({
         {/* src/i18n/request.ts only ever answers with one of the locales. */}
         <IntlCatalogProvider locale={locale as Locale} timeZone={timeZone} messages={messages}>
           <Providers nonce={nonce} session={session}>{children}</Providers>
-          <Toaster richColors position="top-right" />
+          {/* Below the 56-px header (header.tsx, h-14): a pop-up must never sit
+              on the bell or the profile it is about (Zeytun, 2026-12-03). */}
+          <Toaster richColors position="top-right" offset={{ top: 64 }} mobileOffset={{ top: 64 }} />
         </IntlCatalogProvider>
       </body>
     </html>
