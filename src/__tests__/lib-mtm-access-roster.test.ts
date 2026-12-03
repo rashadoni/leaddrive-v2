@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
 import {
-  ACCESS_NONE, accessChoiceOf, accessWrites, buildAccessRoster, type AccessCard, type AccessUser,
+  ACCESS_NONE, accessChoiceOf, accessManagerOptions, accessWrites, buildAccessRoster, type AccessCard, type AccessUser,
 } from "@/lib/mtm/access-roster"
 
 // The roster behind Route & Field → "Access & permissions". Field scope is the
@@ -116,5 +116,33 @@ describe("accessWrites", () => {
 
   it("refuses a level the field engine does not know", () => {
     expect(accessWrites(none, "OWNER" as never)).toEqual([])
+  })
+})
+
+describe("accessManagerOptions", () => {
+  // Who a card may report to, in its row (owner 2026-12-03): leaders only,
+  // never itself nor anyone under it — the server refuses a cycle.
+  const cards = [
+    card("bm", { name: "Bayram", role: "MANAGER" }),
+    card("pm", { name: "Saida", role: "MANAGER", managerId: "bm" }),
+    card("tn", { name: "Elina", role: "SUPERVISOR", managerId: "pm" }),
+    card("agent", { name: "Afat", managerId: "tn" }),
+    card("boss", { name: "Togrul", role: "ADMIN" }),
+    card("gone", { name: "Former", role: "MANAGER", status: "INACTIVE" }),
+    card("peer", { name: "Zaur" }),
+  ]
+
+  it("offers the active leaders, alphabetically", () => {
+    expect(accessManagerOptions("agent", cards).map((option) => option.name)).toEqual(["Bayram", "Elina", "Saida", "Togrul"])
+  })
+
+  it("never offers the card itself or anyone in its line below", () => {
+    expect(accessManagerOptions("pm", cards).map((option) => option.id)).toEqual(["bm", "boss"])
+    expect(accessManagerOptions("bm", cards).map((option) => option.id)).toEqual(["boss"])
+  })
+
+  it("keeps the current manager offered whatever its role, so the select shows the truth", () => {
+    const withAgentManager = [...cards, card("odd", { name: "Odd", managerId: "peer" })]
+    expect(accessManagerOptions("odd", withAgentManager).map((option) => option.id)).toContain("peer")
   })
 })

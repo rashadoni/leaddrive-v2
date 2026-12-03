@@ -217,6 +217,57 @@ describe("Access & permissions — who works in the field and as what", () => {
     expect(row("u-rep").querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[0].checked).toBe(true)
   })
 
+  it("a phone-only employee's role and manager are chosen in the row, not only in «Агенты» (owner 2026-12-03)", async () => {
+    await open([
+      card({ id: "card-lead", name: "Leyla", role: "MANAGER", userId: "u-lead" }),
+      card({ id: "card-tn", name: "Elina", role: "SUPERVISOR", managerId: "card-lead" }),
+      card({ id: "card-mobile", name: "Afat", managerId: "card-lead" }),
+    ])
+    const role = document.querySelector('[data-testid="mtm-access-card-role-card-mobile"]') as HTMLSelectElement
+    const manager = document.querySelector('[data-testid="mtm-access-manager-card-mobile"]') as HTMLSelectElement
+    expect(role.value).toBe("AGENT")
+    expect(manager.value).toBe("card-lead")
+    expect([...manager.options].map((option) => option.textContent)).toEqual(["Без руководителя", "Elina", "Leyla"])
+    // Elina's own select does not offer the people under her.
+    const elina = document.querySelector('[data-testid="mtm-access-manager-card-tn"]') as HTMLSelectElement
+    expect([...elina.options].map((option) => option.value)).toEqual(["", "card-lead"])
+
+    const pick = async (element: HTMLSelectElement, value: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(element, value)
+        element.dispatchEvent(new Event("change", { bubbles: true }))
+      })
+      await settle()
+    }
+    await pick(manager, "card-tn")
+    await pick(document.querySelector('[data-testid="mtm-access-card-role-card-tn"]') as HTMLSelectElement, "MANAGER")
+
+    expect(writes).toEqual([
+      { url: "/api/v1/mtm/agents/card-mobile", method: "PUT", body: { managerId: "card-tn" } },
+      { url: "/api/v1/mtm/agents/card-tn", method: "PUT", body: { role: "MANAGER" } },
+    ])
+    // The re-read shows the new team at once.
+    const tn = document.querySelector('[data-testid="mtm-access-card-card-tn"]') as HTMLElement
+    expect(tn.querySelector('[data-testid="mtm-access-team"]')?.textContent).toBe("Команда: Afat")
+    expect((document.querySelector('[data-testid="mtm-access-manager-card-mobile"]') as HTMLSelectElement).value).toBe("card-tn")
+  })
+
+  it("a login's card also gets its manager chosen in the row; «no one» clears it", async () => {
+    await open([
+      card({ id: "card-boss", name: "Bayram", role: "MANAGER" }),
+      card({ id: "card-lead", name: "Leyla", role: "MANAGER", userId: "u-lead", managerId: "card-boss" }),
+    ])
+    const manager = row("u-lead").querySelector('[data-testid="mtm-access-manager-card-lead"]') as HTMLSelectElement
+    expect(manager.value).toBe("card-boss")
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(manager, "")
+      manager.dispatchEvent(new Event("change", { bubbles: true }))
+    })
+    await settle()
+    expect(writes).toEqual([{ url: "/api/v1/mtm/agents/card-lead", method: "PUT", body: { managerId: null } }])
+    expect(select("u-lead")?.value).toBe("MANAGER")
+  })
+
   it("shows a refusal and puts the select back to what the server holds", async () => {
     await open([])
     refuseWrites = true

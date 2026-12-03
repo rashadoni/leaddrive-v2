@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/select"
 import {
   ACCESS_NONE,
   accessChoiceOf,
+  accessManagerOptions,
   accessTeamOf,
   accessWrites,
   buildAccessRoster,
@@ -30,8 +31,10 @@ import { MtmPageHeader } from "@/components/mtm/page-header"
  * their field scope (owner, 2026-10-03: "the module needs a section where the
  * admin grants permissions").
  *
- * Each row is a CRM login; what it sees in the field is the employee card
- * linked to it. The select writes straight through the existing admin-only
+ * Each row is a CRM login or a phone-only employee card; what it sees in the
+ * field is the card's role, and whose team it is in is the card's manager —
+ * both chosen in the row (owner 2026-12-03: «сделай» on setting role and
+ * manager here, not only in «Agentlər»). The selects write straight through the existing admin-only
  * agent endpoints and the row re-reads the cards afterwards, so what is shown
  * is what the server now holds rather than what the form hoped for.
  */
@@ -162,11 +165,15 @@ export function MtmAccessPanel() {
                 row={row}
                 crmRole={roleLabel(row.user.role)}
                 team={row.kind === "card" ? accessTeamOf(row.card.id, cards) : []}
+                managerOptions={row.kind === "card" ? accessManagerOptions(row.card.id, cards) : []}
                 busy={busy === row.user.id}
                 error={errors[row.user.id] ?? ""}
                 onAccess={(choice) => apply(row.user.id, accessWrites(row, choice))}
                 onCardFlag={(cardId, flag, value) => apply(row.user.id, [
                   { url: `/api/v1/mtm/agents/${cardId}`, method: "PUT", body: { [flag]: value } },
+                ])}
+                onManager={(cardId, managerId) => apply(row.user.id, [
+                  { url: `/api/v1/mtm/agents/${cardId}`, method: "PUT", body: { managerId } },
                 ])}
               />
             ))}
@@ -175,10 +182,11 @@ export function MtmAccessPanel() {
                 key={card.id}
                 card={card}
                 team={accessTeamOf(card.id, cards)}
+                managerOptions={accessManagerOptions(card.id, cards)}
                 busy={busy === card.id}
                 error={errors[card.id] ?? ""}
-                onCardFlag={(flag, value) => apply(card.id, [
-                  { url: `/api/v1/mtm/agents/${card.id}`, method: "PUT", body: { [flag]: value } },
+                onCard={(body) => apply(card.id, [
+                  { url: `/api/v1/mtm/agents/${card.id}`, method: "PUT", body },
                 ])}
               />
             ))}
@@ -209,15 +217,17 @@ export function MtmAccessPanel() {
 const ACCESS_GRID = "md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.45fr)_minmax(0,1.3fr)_minmax(0,1.15fr)]"
 
 function AccessRowView({
-  row, crmRole, team, busy, error, onAccess, onCardFlag,
+  row, crmRole, team, managerOptions, busy, error, onAccess, onCardFlag, onManager,
 }: {
   row: AccessRow
   crmRole: string
   team: string[]
+  managerOptions: Array<{ id: string; name: string }>
   busy: boolean
   error: string
   onAccess: (choice: AccessChoice) => void
   onCardFlag: (cardId: string, flag: "canPlanOwnRoutes" | "canSelfPublishRoutes", value: boolean) => void
+  onManager: (cardId: string, managerId: string | null) => void
 }) {
   const t = useTranslations("mtmAccess")
   const choice = accessChoiceOf(row)
@@ -257,6 +267,15 @@ function AccessRowView({
               ))}
             </Select>
             {row.kind === "none" ? <p className="mt-1 text-xs text-muted-foreground">{t("noAccessHint")}</p> : null}
+            {row.kind === "card" ? (
+              <ManagerSelect
+                cardId={row.card.id}
+                value={row.card.managerId ?? null}
+                options={managerOptions}
+                busy={busy}
+                onChange={(managerId) => onManager(row.card.id, managerId)}
+              />
+            ) : null}
             {error && <p className="mt-1 text-xs text-red-500">{error}</p>}
           </>
         )}
@@ -272,16 +291,22 @@ function AccessRowView({
   )
 }
 
-/** Someone who works only in the phone app: what their card lets them see, and an agent's route rights. */
-function MobileCardRow({ card, team, busy, error, onCardFlag }: {
+/**
+ * Someone who works only in the phone app: what their card lets them see and
+ * whom they report to — both chosen here — and an agent's route rights.
+ */
+function MobileCardRow({ card, team, managerOptions, busy, error, onCard }: {
   card: AccessCard
   team: string[]
+  managerOptions: Array<{ id: string; name: string }>
   busy: boolean
   error: string
-  onCardFlag: (flag: "canPlanOwnRoutes" | "canSelfPublishRoutes", value: boolean) => void
+  onCard: (body: Record<string, unknown>) => void
 }) {
   const t = useTranslations("mtmAccess")
   const known = (ASSIGNABLE_FIELD_CARD_ROLES as readonly string[]).includes(card.role)
+  const roleId = `access-card-${card.id}`
+  const onCardFlag = (flag: "canPlanOwnRoutes" | "canSelfPublishRoutes", value: boolean) => onCard({ [flag]: value })
   return (
     <li className={`grid gap-3 px-4 py-3 md:items-center md:gap-4 ${ACCESS_GRID}`} data-testid={`mtm-access-card-${card.id}`}>
       <div className="min-w-0">
@@ -290,7 +315,29 @@ function MobileCardRow({ card, team, busy, error, onCardFlag }: {
       </div>
       <p className="text-sm">{t("wherePhone")}</p>
       <div className="min-w-0">
-        <p className="text-sm">{known ? t(`role_${card.role}` as never) : card.role}</p>
+        {known ? (
+          <>
+            <label htmlFor={roleId} className="sr-only">{t("colSees")}</label>
+            <Select
+              id={roleId}
+              value={card.role}
+              disabled={busy}
+              data-testid={`mtm-access-card-role-${card.id}`}
+              onChange={(event) => { if (event.target.value !== card.role) onCard({ role: event.target.value }) }}
+            >
+              {ASSIGNABLE_FIELD_CARD_ROLES.map((fieldRole) => (
+                <option key={fieldRole} value={fieldRole}>{t(`role_${fieldRole}` as never)}</option>
+              ))}
+            </Select>
+            <ManagerSelect
+              cardId={card.id}
+              value={card.managerId ?? null}
+              options={managerOptions}
+              busy={busy}
+              onChange={(managerId) => onCard({ managerId })}
+            />
+          </>
+        ) : <p className="text-sm">{card.role}</p>}
         {error && <p className="mt-1 text-xs text-red-500">{error}</p>}
       </div>
       <div className="min-w-0 text-sm">
@@ -299,6 +346,36 @@ function MobileCardRow({ card, team, busy, error, onCardFlag }: {
           : <span className="text-muted-foreground">—</span>}
       </div>
     </li>
+  )
+}
+
+/** Whom the card reports to: that person's team is where it stands. */
+function ManagerSelect({ cardId, value, options, busy, onChange }: {
+  cardId: string
+  value: string | null
+  options: Array<{ id: string; name: string }>
+  busy: boolean
+  onChange: (managerId: string | null) => void
+}) {
+  const t = useTranslations("mtmAccess")
+  const id = `access-manager-${cardId}`
+  return (
+    <div className="mt-2 flex items-center gap-2">
+      <label htmlFor={id} className="shrink-0 text-xs text-muted-foreground">{t("managerLabel")}</label>
+      <Select
+        id={id}
+        value={value ?? ""}
+        disabled={busy}
+        data-testid={`mtm-access-manager-${cardId}`}
+        onChange={(event) => {
+          const next = event.target.value || null
+          if (next !== value) onChange(next)
+        }}
+      >
+        <option value="">{t("noManager")}</option>
+        {options.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
+      </Select>
+    </div>
   )
 }
 
