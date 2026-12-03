@@ -739,7 +739,7 @@ export default function ContractDetailPage() {
   // an organization with Contracts alone is not offered «Выставить счёт», money it never invoices, or a dead link.
   const orgModules = useOrgModules()
   const canInvoice = isFinanceUser && orgModules.has("finance")
-  const companyCardOpens = orgModules.has("crm")
+  const companyCardOpens = orgModules.has("crm") // the CRM's company and contact cards; else «Контрагенты»
 
   const fetchPos = async () => {
     if (!params.id) return
@@ -1516,15 +1516,27 @@ export default function ContractDetailPage() {
               <h1 className="text-xl font-semibold tracking-tight leading-tight line-clamp-3 break-words sm:text-2xl sm:line-clamp-2" title={contract.title}>{contract.title}</h1>
               <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <span className="break-all">{contract.contractNumber || "—"}</span>
-                {/* the other side, a link to its card with the «Договоры» tab (owner 2026-12-02) */}
-                {contract.companyId && contract.company?.name && (companyCardOpens ? (
-                  <Link href={`/companies/${contract.companyId}?tab=contracts`} className="font-semibold text-primary hover:underline" data-testid="contract-company-link">
+                {/* the other side, a link to its card with the «Договоры» tab (owner 2026-12-02); without CRM —
+                    its card in «Договоры → Контрагенты» (owner 2026-12-03) instead of a link into «module off» */}
+                {contract.companyId && contract.company?.name && (
+                  <Link
+                    href={companyCardOpens ? `/companies/${contract.companyId}?tab=contracts` : `/contracts/counterparties/company/${contract.companyId}`}
+                    className="font-semibold text-primary hover:underline"
+                    data-testid="contract-company-link"
+                  >
                     {contract.company.name}
                   </Link>
-                ) : (
-                  // no CRM: the company has no card to open — its name, not a link into «module off»
-                  <span className="font-semibold text-foreground" data-testid="contract-company-name">{contract.company.name}</span>
-                ))}
+                )}
+                {/* a contract with a private person: the person is the other side */}
+                {!contract.companyId && contract.contactId && contract.contact?.fullName && (
+                  <Link
+                    href={companyCardOpens ? `/contacts/${contract.contactId}?tab=contracts` : `/contracts/counterparties/person/${contract.contactId}`}
+                    className="font-semibold text-primary hover:underline"
+                    data-testid="contract-person-link"
+                  >
+                    {contract.contact.fullName}
+                  </Link>
+                )}
                 <Badge variant={statusColors[contract.status] || "secondary"}>{statusLabels[contract.status] || contract.status}</Badge>
                 <HelpButton slug="contract-detail" variant="label" />
               </div>

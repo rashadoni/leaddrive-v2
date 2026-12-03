@@ -11,6 +11,8 @@
  *  - The contact card shows the document whole to someone who may change contacts, masked to a reader; a reader
  *    cannot change it.
  *  - The contracts list and the debt filter by the contact; the supply agreement and a bad FİN are refused.
+ *  - «Договоры → Контрагенты» lists the organization's own company and person only; a field the role may not change is
+ *    refused by name; debt shows only with Finance (owner 2026-12-03, mock «Контрагенты в договорах»).
  *
  * People and numbers are invented. Set CONTRACT_PERSON_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55499:5432 postgres:16
@@ -376,5 +378,80 @@ CREATE POLICY tenant_isolation ON "${table}"
     // another organization's deal is not there at all
     as(STRANGER, "admin", OTHER)
     expect((await call(wizard.GET(req(`/api/v1/contracts/wizard?deal=${dealId}`, "GET")))).body.data.deal).toBeNull()
+  })
+
+  it("«Контрагенты»: its own company and person only, requisites by field permissions, debt only with Finance", async () => {
+    // Owner 2026-12-03, mock «Контрагенты в договорах», «Давай»: the contracts module's list of whom it has contracts with.
+    const counterparties = await import("@/app/api/v1/contracts/counterparties/route")
+    const companyCard = await import("@/app/api/v1/contracts/counterparties/companies/[id]/route")
+    const personDocument = await import("@/app/api/v1/contracts/counterparties/people/[id]/identity/route")
+    const COMPANY = "co-counterparty-xezer"
+    const CONTRACT = "contract-counterparty-xezer"
+    await bypass(async () => {
+      // before any read of the company: field permissions are cached for a minute
+      await prisma.fieldPermission.create({ data: { organizationId: ORG, roleId: "manager", entityType: "company", fieldName: "director", access: "visible" } })
+      await prisma.company.create({ data: { id: COMPANY, organizationId: ORG, name: "«Xəzər Nümunə» MMC", voen: "1400000123", director: "Rəna Məmmədova", address: "Bakı, Nümunə pr. 21" } })
+      await prisma.contract.create({
+        data: {
+          id: CONTRACT, organizationId: ORG, companyId: COMPANY, contractNumber: "2026-CP-1", title: "Xidmət", status: "active",
+          valueAmount: 12000, currency: "AZN", startDate: new Date("2026-01-01T00:00:00Z"), endDate: new Date("2026-12-31T00:00:00Z"),
+        },
+      })
+      // a company with no contract is the CRM's, not a counterparty
+      await prisma.company.create({ data: { id: "co-no-contract", organizationId: ORG, name: "«Heç bir» MMC" } })
+      await prisma.organization.update({ where: { id: ORG }, data: { modules: { crm: true, contracts: true, finance: false } } })
+    })
+    const list = async (q = "") => call(counterparties.GET(req(`/api/v1/contracts/counterparties${q ? `?q=${encodeURIComponent(q)}` : ""}`, "GET")))
+    const company = (method: "GET" | "PATCH", payload?: unknown) =>
+      call(companyCard[method](req(`/api/v1/contracts/counterparties/companies/${COMPANY}`, method, payload), { params: Promise.resolve({ id: COMPANY }) }))
+
+    as(MANAGER, "manager")
+    const all = await list()
+    expect(all.status).toBe(200)
+    expect(all.body.data.debtShown).toBe(false)
+    const lines = all.body.data.counterparties as Array<Record<string, unknown>>
+    expect(lines.map((l) => `${l.kind}:${l.id}`).sort()).toEqual([`company:${COMPANY}`, `person:${contactId}`])
+    expect(lines.find((l) => l.id === COMPANY)).toMatchObject({ name: "«Xəzər Nümunə» MMC", voen: "1400000123", live: 1, total: 1, debt: null })
+    expect(lines.find((l) => l.id === contactId)).toMatchObject({ name: KAMRAN.legalName, finTail: "••••P7Q", live: 0, total: 3, pending: 3, debt: null })
+    expect(JSON.stringify(all.body)).not.toContain(FIN)
+    // a whole FİN finds the person, part of it nobody; VÖEN digits find the company
+    expect((await list("5jk 2p7q")).body.data.counterparties.map((l: { id: string }) => l.id)).toEqual([contactId])
+    expect((await list("5JK2P7")).body.data.counterparties).toEqual([])
+    expect((await list("000012")).body.data.counterparties.map((l: { id: string }) => l.id)).toEqual([COMPANY])
+
+    // the card: the director is visible to a manager, not theirs to change — refused by name, nothing written
+    const card = await company("GET")
+    expect(card.body.data).toMatchObject({ canEdit: true, company: { director: "Rəna Məmmədova" } })
+    expect(card.body.data.locked).toEqual(["director"])
+    expect(await company("PATCH", { director: "Elnur Həsənov" })).toMatchObject({ status: 403, body: { code: "FIELD_LOCKED", fields: ["director"] } })
+    expect(await company("PATCH", { address: "Bakı, Nümunə pr. 25" })).toMatchObject({ status: 200, body: { data: { changed: ["address"] } } })
+    expect(await bypass(() => prisma.company.findUnique({ where: { id: COMPANY }, select: { address: true, director: true } }))).toEqual({ address: "Bakı, Nümunə pr. 25", director: "Rəna Məmmədova" })
+    // a reader of contracts sees, and changes nothing
+    as(VIEWER, "viewer")
+    expect((await company("GET")).body.data).toMatchObject({ canEdit: false })
+    expect((await company("PATCH", { address: "x" })).status).toBe(403)
+    expect((await call(personDocument.GET(req(`/api/v1/contracts/counterparties/people/${contactId}/identity`, "GET"), { params: Promise.resolve({ id: contactId }) }))).body)
+      .toMatchObject({ canEdit: false, data: { masked: true, document: { fin: "••••P7Q" } } })
+
+    // another organization: its own person only; this company and this person are not there
+    as(STRANGER, "admin", OTHER)
+    const theirs = (await list()).body.data.counterparties as Array<{ id: string; kind: string }>
+    expect(theirs.map((l) => l.kind)).toEqual(["person"])
+    expect(theirs.map((l) => l.id)).not.toContain(contactId)
+    expect((await company("GET")).status).toBe(404)
+    expect((await company("PATCH", { address: "Bakı" })).status).toBe(404)
+    expect((await call(personDocument.GET(req(`/api/v1/contracts/counterparties/people/${contactId}/identity`, "GET"), { params: Promise.resolve({ id: contactId }) }))).status).toBe(404)
+
+    // Finance on: the unpaid invoice is the company's debt; a draft owes nothing
+    await bypass(async () => {
+      await prisma.organization.update({ where: { id: ORG }, data: { modules: { crm: true, contracts: true, finance: true } } })
+      await prisma.invoice.create({ data: { organizationId: ORG, invoiceNumber: "INV-CP-1", title: "Noyabr", status: "overdue", companyId: COMPANY, contractId: CONTRACT, totalAmount: 1000, balanceDue: 450, currency: "AZN" } })
+      await prisma.invoice.create({ data: { organizationId: ORG, invoiceNumber: "INV-CP-2", title: "Dekabr", status: "draft", companyId: COMPANY, contractId: CONTRACT, totalAmount: 1000, balanceDue: 1000, currency: "AZN" } })
+    })
+    as(MANAGER, "manager")
+    const withFinance = await list()
+    expect(withFinance.body.data.debtShown).toBe(true)
+    expect(withFinance.body.data.counterparties.find((l: { id: string }) => l.id === COMPANY).debt).toEqual([{ currency: "AZN", debt: 450 }])
+    expect(withFinance.body.data.counterparties.find((l: { id: string }) => l.id === contactId).debt).toEqual([])
   })
 })

@@ -53,10 +53,13 @@ export function PersonDocumentPanel({
   contactName,
   /** Draw nothing while there is no document and nobody here may add one (the «Обзор» tab of a company's employee). */
   hideWhenEmpty = false,
+  /** Where the document is read and written: the CRM's contact card, or «Договоры → Контрагенты» for a client without CRM. */
+  endpoint,
 }: {
   contactId: string
   contactName: string
   hideWhenEmpty?: boolean
+  endpoint?: string
 }) {
   const t = useTranslations("personDocument")
   const tw = useTranslations("contractWizard")
@@ -65,12 +68,14 @@ export function PersonDocumentPanel({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const url = endpoint ?? `/api/v1/contacts/${encodeURIComponent(contactId)}/identity`
+
   /** Bumped after a save: the panel reads the card again. */
   const [version, setVersion] = useState(0)
 
   useEffect(() => {
     let cancelled = false
-    fetch(`/api/v1/contacts/${encodeURIComponent(contactId)}/identity`)
+    fetch(url)
       .then(async (res) => ({ ok: res.ok, json: await res.json().catch(() => null) }))
       .catch(() => ({ ok: false, json: null }))
       .then(({ ok, json }) => {
@@ -81,7 +86,7 @@ export function PersonDocumentPanel({
     return () => {
       cancelled = true
     }
-  }, [contactId, version])
+  }, [url, version])
 
   if (loaded.state === "failed") return null
   if (loaded.state === "loading") {
@@ -99,7 +104,7 @@ export function PersonDocumentPanel({
     setSaving(true)
     setError(null)
     const keptBank = loaded.document && !masked ? (loaded.document as PersonDocument).bank : undefined
-    const res = await fetch(`/api/v1/contacts/${encodeURIComponent(contactId)}/identity`, {
+    const res = await fetch(url, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

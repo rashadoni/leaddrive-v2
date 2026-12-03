@@ -37,7 +37,7 @@ interface Row {
   autoRenew?: boolean | null
 }
 
-const STATUS_KEYS: Record<string, string> = {
+export const STATUS_KEYS: Record<string, string> = {
   draft: "statusDraft",
   pending_approval: "statusPendingApproval",
   approved: "statusApproved",
