@@ -319,6 +319,11 @@ CREATE POLICY tenant_isolation ON "${table}"
     expect((await read(REJECTED)).status).toBe("pending_approval")
     const chain = await bypass(() => prisma.contractApprovalStage.findMany({ where: { contractId: REJECTED, status: { not: "superseded" } }, select: { order: true, status: true, label: true } }))
     expect(chain).toEqual([{ order: 1, status: "pending", label: "Hüquq" }])
+    // The card says since when the director has been waiting: the stage's own day has to reach the page.
+    const shown = (await (await detail.GET(new NextRequest(url(REJECTED, "")), ctx(REJECTED))).json()).data
+    const waiting = shown.approvalStages.filter((stage: { status: string }) => stage.status === "pending")
+    expect(waiting).toHaveLength(1)
+    expect(Date.parse(waiting[0].createdAt)).toBeGreaterThan(Date.now() - 10 * 60_000)
     expect((await audit(REJECTED))[0]).toMatchObject({ userId: MANAGER, newValue: { status: "draft", reason: "reopened_after_rejection", supersededStages: 3 } })
   })
 
