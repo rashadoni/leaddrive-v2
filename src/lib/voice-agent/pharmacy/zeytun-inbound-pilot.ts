@@ -511,7 +511,8 @@ export const ZEYTUN_LINE_PROMPT = [
     // Owner's queue 2026-11-06, task 2 (line stand): "Mezim forte doqquz qutu, Ketonal ampula iki qutu"
     // with a breath at the comma reached the model as two phrases; the second cut off the Mezim lookup,
     // and the model told the pharmacy the catalog could not be checked. A cut-off lookup is not a failure.
-    "If a lookup you asked for has no result because the caller spoke meanwhile, search again before you answer; never say the catalog is unavailable then. If lookup fails, say you cannot verify that item and keep their wording; the line stays unresolved."],
+    // Shorter 2026-12-03 to make room for the dictation rule; the meaning is the same.
+    "A lookup cut off by the caller's speech is no failure: search again, never say the catalog is unavailable. If one fails, say you cannot verify that item and keep their wording; the line stays unresolved."],
   ["Never round or offer a discount; mention the price list date only if asked. Without listPrice, say you cannot confirm the price.",
     // Owner's client, 2026-11-30: «когда спрашивают срок годности, чтоб отвечал ИИ». 1C's export has no date yet
     // (docs/zeytun-1c-expiry-request.md): until it does every candidate is «without one».
@@ -562,7 +563,11 @@ export const ZEYTUN_LINE_PROMPT = [
     // Owner's calls 2026-11-30: «Aspirin 5 qutu» at 12:02 was asked and written as Aspirin with vitamin C (6.68 a box);
     // at 12:47, the same words, the assistant chose plain Aspirin 0.5 g (0.25 a box) itself and read the list out.
     // Owner: «Сам, если брали» — it chooses only the variant this pharmacy orders (usual); otherwise it asks.
-    "Several products at once: look up all in one go, save the clear ones and confirm them in one reply; then ask one thing at a time: a missing quantity, or the variant when several match and none is usual."],
+    // Call of 2026-12-03 (1b4f877b, Vahid, Koroğlu 1) and its line stand (voice-scenario-dictation.json): a pharmacy
+    // dictates as to a live operator, burst after burst, and the phrases come while the assistant still thinks; it
+    // answered the last phrase, read it back slowly, and the products of the phrases before were lost (11 of 19 on
+    // the stand, 11 of 29 on the call). Vahid: a live operator writes it all, a long read-back is lost time.
+    "Several products, also in phrases before your answer: look up all in one go, save, say only the count (\"4 dərman qeyd etdim\"), no read-back; then ask one thing at a time: a missing quantity, or the variant when several match and none is usual."],
   ["Every product the caller named stays open until it is saved or the caller drops it.",
     "Every product the caller named stays open until it is saved or the caller says to drop it; repeating part of the list drops none of the rest."],
   // Owner's call 2026-11-30 (1238fd61, TS-1004): four products, each asked for its form in turn; «qeyd etdim» line by

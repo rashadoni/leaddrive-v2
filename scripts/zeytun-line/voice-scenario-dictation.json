@@ -1,0 +1,280 @@
+{
+  "about": "Call of 2026-12-03 (1b4f877b, Koroğlu 1, Vahid): a pharmacy dictating ~20 products in bursts of three to five, as to a live operator. The assistant recorded 11 of 29, never saved, read every burst back slowly; the pharmacy cancelled. Products per the 2026-11-29 snapshot, every one first in the lookup. Run with the 'pauses' manner: a breath at every comma, between products.",
+  "voice": "Charon",
+  "steps": [
+    {
+      "n": 1,
+      "phrases": [
+        {
+          "say": "Salam, Koroğlu bir aptekindən zəng edirəm.",
+          "hear": [
+            {
+              "label": "Koroğlu",
+              "match": "k[oö]r[oö]ğ?g?lu"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "phrases": [
+        {
+          "say": "Klimaksan nömrə qırx bir qutu, Flukonazol yüz əlli həb nömrə bir on ədəd, Xoludeksan iki yüz əlli nömrə iyirmi dörd ədəd",
+          "hear": [
+            {
+              "label": "Klimaksan",
+              "match": "klimaksan|климаксан"
+            },
+            {
+              "label": "Flukonazol",
+              "match": "flukon?azol|флуконазол"
+            },
+            {
+              "label": "Xoludeksan",
+              "match": "[xh]oludeksan|холудексан"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 3,
+      "phrases": [
+        {
+          "say": "Delovir nömrə iyirmi beş bir ədəd, İmperium nömrə iyirmi səkkiz iki ədəd, Valsakor yüz altmış bir ədəd, Ko-vamloset beş yüz altmış bir ədəd",
+          "hear": [
+            {
+              "label": "Delovir",
+              "match": "del[oa]vir|деловир"
+            },
+            {
+              "label": "İmperium",
+              "match": "imperium|империум"
+            },
+            {
+              "label": "Valsakor",
+              "match": "valsakor|валсакор"
+            },
+            {
+              "label": "Ko-vamloset",
+              "match": "vamloset|вамлосет"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 4,
+      "phrases": [
+        {
+          "say": "Ritmogen beş milliqram nömrə iyirmi səkkiz bir ədəd, Blumaktiv nömrə on bir ədəd, Teldon qırx on on iki yarım nömrə otuz bir ədəd",
+          "hear": [
+            {
+              "label": "Ritmogen",
+              "match": "ritmogen|ритмоген"
+            },
+            {
+              "label": "Blumaktiv",
+              "match": "blumaktiv|блумактив"
+            },
+            {
+              "label": "Teldon",
+              "match": "teldon|телдон"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 5,
+      "phrases": [
+        {
+          "say": "Trentillin dörd yüz nömrə iyirmi bir ədəd, Albentoks dörd yüz nömrə altı üç ədəd, İzofra nazal sprey bir ədəd, Xondroksid məlhəm bir ədəd",
+          "hear": [
+            {
+              "label": "Trentillin",
+              "match": "trent[ia]l+in|трентил"
+            },
+            {
+              "label": "Albentoks",
+              "match": "albento[kx]s?|албентокс"
+            },
+            {
+              "label": "İzofra",
+              "match": "[iı]zofra|изофра"
+            },
+            {
+              "label": "Xondroksid",
+              "match": "[xh]ondroksi|хондрокси"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 6,
+      "phrases": [
+        {
+          "say": "Auris qulaq damcısı bir ədəd, Tinidazol beş yüz nömrə dörd dörd ədəd, Linkas pastil nömrə on altı bir ədəd, Azoksin suspenziya bir ədəd, Metilurasil şam beş ədəd",
+          "hear": [
+            {
+              "label": "Auris",
+              "match": "auris|аурис"
+            },
+            {
+              "label": "Tinidazol",
+              "match": "tinidazol|тинидазол"
+            },
+            {
+              "label": "Linkas",
+              "match": "linkas|линкас"
+            },
+            {
+              "label": "Azoksin",
+              "match": "azoksin|азоксин"
+            },
+            {
+              "label": "Metilurasil",
+              "match": "metilura[sc]il|метилурацил"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 7,
+      "phrases": [
+        {
+          "say": "Bu qədər, təsdiq edirəm.",
+          "hear": [
+            {
+              "label": "təsdiq",
+              "match": "tesdiq|подтвер"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "tools": [
+          {
+            "name": "save_order_list",
+            "args": "\"final\":\\s*true",
+            "label": "итоговое сохранение (final)"
+          }
+        ]
+      }
+    },
+    {
+      "n": 8,
+      "phrases": [
+        {
+          "say": "Sağ olun.",
+          "hear": [
+            {
+              "label": "sağ olun",
+              "match": "sag ol"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "spoken": "[Kk]limaksan|Климаксан",
+      "quantity": 1,
+      "label": "Klimaksan 1"
+    },
+    {
+      "spoken": "[Ff]lukon?azol|Флуконазол",
+      "quantity": 10,
+      "label": "Flukonazol 10"
+    },
+    {
+      "spoken": "[XxHh]oludeksan|Холудексан",
+      "quantity": 4,
+      "label": "Xoludeksan 4"
+    },
+    {
+      "spoken": "[Dd]el[oa]vir|Деловир",
+      "quantity": 1,
+      "label": "Delovir 1"
+    },
+    {
+      "spoken": "[Iİiı]mperium|Империум",
+      "quantity": 2,
+      "label": "İmperium 2"
+    },
+    {
+      "spoken": "[Vv]alsakor|Валсакор",
+      "quantity": 1,
+      "label": "Valsakor 1"
+    },
+    {
+      "spoken": "[Vv]amloset|вамлосет|Вамлосет",
+      "quantity": 1,
+      "label": "Ko-vamloset 1"
+    },
+    {
+      "spoken": "[Rr]itmogen|Ритмоген",
+      "quantity": 1,
+      "label": "Ritmogen 1"
+    },
+    {
+      "spoken": "[Bb]lumaktiv|Блумактив",
+      "quantity": 1,
+      "label": "Blumaktiv 1"
+    },
+    {
+      "spoken": "[Tt]eldon|Телдон",
+      "quantity": 1,
+      "label": "Teldon 1"
+    },
+    {
+      "spoken": "[Tt]rent[iy]l+in|Трентил",
+      "quantity": 1,
+      "label": "Trentillin 1"
+    },
+    {
+      "spoken": "[Aa]lbento[kx]s?|Албентокс|Albentox",
+      "quantity": 3,
+      "label": "Albentoks 3"
+    },
+    {
+      "spoken": "[Iİiı]zofra|Изофра",
+      "quantity": 1,
+      "label": "İzofra 1"
+    },
+    {
+      "spoken": "[XxHh]ondroksi|Хондрокси",
+      "quantity": 1,
+      "label": "Xondroksid 1"
+    },
+    {
+      "spoken": "[Aa]uris|Аурис",
+      "quantity": 1,
+      "label": "Auris 1"
+    },
+    {
+      "spoken": "[Tt]inidazol|Тинидазол",
+      "quantity": 4,
+      "label": "Tinidazol 4"
+    },
+    {
+      "spoken": "[Ll]inkas|Линкас",
+      "quantity": 1,
+      "label": "Linkas 1"
+    },
+    {
+      "spoken": "[Aa]zoksin|Азоксин",
+      "quantity": 1,
+      "label": "Azoksin 1"
+    },
+    {
+      "spoken": "[Mm]etilura[sc]il|Метилурацил",
+      "quantity": 5,
+      "label": "Metilurasil 5"
+    }
+  ]
+}
