@@ -74,6 +74,8 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth, { params }
             escalationLevel: true,
             decidedAt: true,
             decidedBy: true,
+            // since when a stage waits: the card's «sent on <day>» reads it
+            createdAt: true,
           },
         },
       },

@@ -93,11 +93,22 @@ async function loadOurSide(orgId: string) {
 const CONTACT_SELECT = { id: true, fullName: true, phone: true, email: true } as const
 type ContactRow = { id: string; fullName: string; phone: string | null; email: string | null }
 
+/**
+ * A deal and the person on it. `Deal` keeps only `contactId` — the schema has no relation to Contact — so
+ * the person is read by that id. Selecting `contact` on the deal is a Prisma validation error: from
+ * 2026-12-02 to 2026-12-03 every wizard opened from a deal answered 500 that way, while the mocked route
+ * test passed.
+ */
 async function loadDeal(orgId: string, dealId: string) {
-  return prisma.deal.findFirst({
+  const deal = await prisma.deal.findFirst({
     where: { id: dealId, organizationId: orgId },
-    select: { id: true, name: true, valueAmount: true, currency: true, company: { select: COMPANY_SELECT }, contact: { select: CONTACT_SELECT } },
+    select: { id: true, name: true, valueAmount: true, currency: true, contactId: true, company: { select: COMPANY_SELECT } },
   })
+  if (!deal) return null
+  const contact: ContactRow | null = deal.contactId
+    ? await prisma.contact.findFirst({ where: { id: deal.contactId, organizationId: orgId }, select: CONTACT_SELECT })
+    : null
+  return { ...deal, contact }
 }
 
 /** A contact as the wizard's «Физлицо» starts from: the card, and its document for someone who reads contacts. */
