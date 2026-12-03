@@ -104,9 +104,10 @@ const PLACEHOLDER: Partial<Record<TextField, string>> = {
   companyVoen: "1234567891",
   companyAddress: "Bakı şəhəri, …",
   companyPhone: "+994 12 000 00 00",
-  bankName: "Kapital Bank ASC",
-  bankSwift: "AIIBAZ2X",
-  bankAccount: "AZ00 AIIB 0000 0000 0000 0000 0000",
+  // no real bank here: product copy never names one of the clients (product-copy-client-names.test.ts)
+  bankName: "… Bank ASC",
+  bankSwift: "XXXXAZ22",
+  bankAccount: "AZ00 XXXX 0000 0000 0000 0000 0000",
   signerTitle: "Direktor",
 }
 
