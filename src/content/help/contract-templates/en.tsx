@@ -52,7 +52,7 @@ export default function contracttemplatesHelpEn() {
         <dl className="rounded-md border p-3">
           <HelpDef term="Template">A named contract blueprint — it bundles a contract type, an optional default duration (months), a list of clause blocks and a set of variables.</HelpDef>
           <HelpDef term="Clause (inside a template)">One section of the contract text: a title and its text. Where each contract will have its own words, a field is inserted into the text and shows as a chip. A clause can be shown only on a «yes» or «no» answer to a question.</HelpDef>
-          <HelpDef term="Field">A gap in the text. A green field is filled by the CRM — both parties' requisites from settings and the tax registry by VÖEN, the contract's number, date, amount and term from the wizard. A blue field is the template's question: the wizard asks the manager (text, number, date or «yes / no»).</HelpDef>
+          <HelpDef term="Field">A gap in the text. A green field is filled by the CRM — both parties' requisites from settings and the tax registry by VÖEN, the contract's number, date, amount and term from the wizard. A yellow field is the template's question: the wizard asks the manager (text, number, date or «yes / no»).</HelpDef>
           <HelpDef term="Version">Every save bumps the version (v1, v2, …). The list always shows the latest version.</HelpDef>
           <HelpDef term="Library clause">A single, governed legal paragraph — with a risk level, status, category, governing law, owner and a link to a primary clause.</HelpDef>
           <HelpDef term="Risk level">"Standard" (green), "Fallback" (yellow) or "High Risk" (red) — signals how standard the clause is.</HelpDef>
@@ -83,16 +83,20 @@ export default function contracttemplatesHelpEn() {
           </p>
           <HelpCallout kind="see" label="What you'll see">
             A page of its own, «New template», opens: the name, contract type, usual term and description on top, the
-            contract text clause by clause on the left, the template's fields and the «As the manager sees it» tab on
-            the right.
+            contract text as a sheet, the way the contract is printed, on the left, the template's fields and the «As
+            the manager sees it» tab on the right.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
             Write the text clause by clause: a clause title and its text. <HelpKey>+ Clause</HelpKey> adds an empty
-            clause, <HelpKey>From the clause library</HelpKey> an approved clause from the library. The arrows change
-            the order.
+            clause, <HelpKey>From the clause library</HelpKey> an approved clause from the library.
           </p>
+          <HelpCallout kind="see" label="What you'll see">
+            A clause is highlighted when you click it, and its buttons appear under it: <HelpKey>+ Field</HelpKey>,{" "}
+            <strong>Show</strong>, the order arrows and the bin. The other clauses have no buttons — they read as the
+            contract's text.
+          </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
@@ -102,7 +106,7 @@ export default function contracttemplatesHelpEn() {
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The field goes into the text as a chip with a clear name. The CRM fills the green chips, the wizard asks the
-            manager for the blue ones.
+            manager for the yellow ones.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
@@ -117,6 +121,11 @@ export default function contracttemplatesHelpEn() {
             Show a clause that is not always needed on a condition: <strong>Show</strong> — «only if «…» — yes» or
             «— no». Add a question with a «yes / no» answer first.
           </p>
+          <HelpCallout kind="see" label="What you'll see">
+            Where one place has two wordings — for «yes» and for «no», like the opening «we provide / they provide» or the
+            term «renews by itself / not» — the page shows them as one clause. Above the text a <strong>yes / no</strong>{" "}
+            switch opens the other wording; the contract gets the one the wizard's answer picks.
+          </HelpCallout>
         </HelpStep>
         <HelpStep n={6}>
           <p>
@@ -148,7 +157,8 @@ export default function contracttemplatesHelpEn() {
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The same template page opens with its text, fields and questions. Templates made earlier open as they are —
-            their fields become chips.
+            their fields become chips. In a copy of a ready-made template the opening names each side with one chip, and
+            the page says so: save the template, and new contracts will read so too.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>

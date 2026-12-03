@@ -119,7 +119,14 @@ describe("ready-made contract templates", () => {
           if (clause.conditional) used.add(clause.conditional.var)
         }
         expect([...used].filter((name) => !declared.has(name))).toEqual([])
-        expect([...declared].filter((name) => !used.has(name))).toEqual([])
+        // who signs for a company is declared without standing in the text: the wizard asks it and writes it into
+        // `*_intro` (src/lib/clm/contract-wizard.ts) — and only beside a text that names that side's `*_intro`
+        const signers = [...declared].filter((name) => /^(our|counterparty)_represented$/.test(name))
+        expect(signers.sort()).toEqual(["counterparty_represented", "our_represented"])
+        expect(signers.every((name) => used.has(name.replace("_represented", "_intro")))).toBe(true)
+        expect([...declared].filter((name) => !used.has(name) && !signers.includes(name))).toEqual([])
+        // one field per side in the opening — the template page shows one chip per side
+        expect(starter.clauses.some((c) => /_(named|represented)\}\}/.test(c.body))).toBe(false)
         expect(declared.size).toBe(starter.variables.length)
         for (const variable of starter.variables) {
           for (const lang of ["az", "ru", "en"] as const) {
@@ -136,8 +143,9 @@ describe("ready-made contract templates", () => {
           const theirs = render(starter, { ...answers(starter), [flag.name]: false })
           if ("error" in ours || "error" in theirs) throw new Error("did not render")
           const role = /bundan sonra — «([^»]+)»/.exec(ours.renderedBody)![1]
-          expect(ours.renderedBody).toContain(`«Nümunə» MMC (bundan sonra — «${role}»)`)
-          expect(theirs.renderedBody).toContain(`«Kaspi Logistika» MMC (bundan sonra — «${role}»)`)
+          // the side whole, who signs for it included, then its role (owner 2026-12-03: one field per side)
+          expect(ours.renderedBody).toContain(`«Nümunə» MMC, səlahiyyətli nümayəndəsi Rəşad Rəhimov şəxsində (bundan sonra — «${role}»)`)
+          expect(theirs.renderedBody).toContain(`«Kaspi Logistika» MMC, səlahiyyətli nümayəndəsi Fərid Qəhrəmanov şəxsində (bundan sonra — «${role}»)`)
           // only the opening differs: the rest of the text names roles, never «we»
           const tail = (body: string) => body.slice(body.indexOf("\n1. "))
           expect(tail(theirs.renderedBody)).toBe(tail(ours.renderedBody))

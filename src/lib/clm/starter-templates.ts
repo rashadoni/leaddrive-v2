@@ -75,14 +75,16 @@ const text = (name: string, labels: Words, extra: Partial<StarterVariable> = {})
   ...extra,
 })
 
-// The opening names each side through `*_named` and `*_represented` (src/lib/clm/standard-fields.ts): a company
-// as before 2026-12-02 — its name, its role, «səlahiyyətli nümayəndəsi … şəxsində» — and a private person with
-// their FİN and document and nobody «in the person of» (owner 2026-12-02). A company the CRM names no signer for
-// is asked one on step 3 under `*_represented`, and the wizard writes the whole phrase around the name typed.
+// The opening names each side by `*_intro` (src/lib/clm/standard-fields.ts): a company with who signs for it —
+// «X MMC, səlahiyyətli nümayəndəsi D şəxsində (bundan sonra — «Role»)» — and a private person with their FİN and
+// document and nobody «in the person of» (owner 2026-12-02). One field per side, so the template page shows one chip
+// per side (owner 2026-12-03, mock «Шаблон договора, вид 2»). A company the CRM names no signer for is asked one on
+// step 3 under `*_represented`: declared here without standing in the text, it is how the wizard asks who signs
+// (src/lib/clm/contract-wizard.ts writes the typed name into `*_intro`).
 const PARTY_FIELDS: StarterVariable[] = [
-  text("our_named", { az: "Bizim şirkətin adı", ru: "Название нашей компании", en: "Our company's name" }),
+  text("our_intro", { az: "Bizim tərəf", ru: "Наша сторона", en: "Our side" }),
   text("our_represented", { az: "Bizim tərəfdən imzalayan şəxs", ru: "Кто подписывает с нашей стороны", en: "Who signs for us" }),
-  text("counterparty_named", { az: "Qarşı tərəfin adı", ru: "Название контрагента", en: "The counterparty's name" }),
+  text("counterparty_intro", { az: "Qarşı tərəf", ru: "Контрагент", en: "The counterparty" }),
   text("counterparty_represented", { az: "Qarşı tərəfdən imzalayan şəxs", ru: "Кто подписывает со стороны контрагента", en: "Who signs for the counterparty" }),
 ]
 
@@ -107,7 +109,7 @@ function openings(input: { key: string; title: string; flag: string; ourRole: st
     [
       "№ {{contract_number}}",
       "{{city}} şəhəri, {{contract_date}}",
-      `{{${first}_named}} (bundan sonra — «${input.ourRole}»){{${first}_represented}}, bir tərəfdən, və {{${second}_named}} (bundan sonra — «${input.theirRole}»){{${second}_represented}}, digər tərəfdən, birlikdə «Tərəflər» adlandırılmaqla, bu müqaviləni aşağıdakı şərtlərlə bağladılar.`,
+      `{{${first}_intro}} (bundan sonra — «${input.ourRole}»), bir tərəfdən, və {{${second}_intro}} (bundan sonra — «${input.theirRole}»), digər tərəfdən, birlikdə «Tərəflər» adlandırılmaqla, bu müqaviləni aşağıdakı şərtlərlə bağladılar.`,
     ].join("\n\n")
   return [
     { id: `${input.key}-opening-ours`, title: input.title, body: body("our", "counterparty"), conditional: { var: input.flag, equals: true } },
@@ -659,7 +661,7 @@ const NDA: StarterTemplate = {
       body: [
         "№ {{contract_number}}",
         "{{city}} şəhəri, {{contract_date}}",
-        "{{our_named}}{{our_represented}}, bir tərəfdən, və {{counterparty_named}}{{counterparty_represented}}, digər tərəfdən (birlikdə — «Tərəflər», ayrılıqda — «Tərəf»), bu sazişi aşağıdakı şərtlərlə bağladılar.",
+        "{{our_intro}}, bir tərəfdən, və {{counterparty_intro}}, digər tərəfdən (birlikdə — «Tərəflər», ayrılıqda — «Tərəf»), bu sazişi aşağıdakı şərtlərlə bağladılar.",
       ].join("\n\n"),
     },
     {

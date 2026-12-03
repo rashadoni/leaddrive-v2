@@ -206,7 +206,7 @@ describe("every ready-made contract a person can sign", () => {
     expect(out.renderedBody).not.toContain("Telefon:")
   })
 
-  it("a company the CRM names no signer for is asked who signs, and the opening writes the phrase around the name", () => {
+  it("a company the CRM names no signer for is asked who signs, and the opening names them after the name", () => {
     const service = starterByKey("service")!
     const kaspi: ContractParty = { name: "«Kaspi» MMC", voen: "1307137771", address: "Bakı", director: null, bank: noBank }
     const base = { template: starterAsWizardTemplate(service, "ru"), our, counterparty: kaspi, date: new Date("2026-12-02T00:00:00.000Z"), endDate: new Date("2027-12-01T00:00:00.000Z"), number: "1", amount: 1, currency: "AZN", lang: "az" as const }
@@ -214,9 +214,11 @@ describe("every ready-made contract a person can sign", () => {
     if ("error" in asked) throw new Error("did not render")
     expect(asked.missing).toContain("counterparty_represented")
     expect(asked.asked.find((v) => v.name === "counterparty_represented")).toMatchObject({ label: "Кто подписывает со стороны контрагента" })
+    // the preview shows where the name will stand
+    expect(asked.renderedBody).toContain(`«Kaspi» MMC, səlahiyyətli nümayəndəsi ${BLANK} şəxsində (bundan sonra — «Sifarişçi»), digər tərəfdən`)
     const typed = wizardText({ ...base, typed: { service_subject: "x", counterparty_represented: "Fərid Qəhrəmanov" }, preview: false })
     if ("error" in typed) throw new Error("did not render")
     expect(typed.missing).toEqual([])
-    expect(typed.renderedBody).toContain("«Kaspi» MMC (bundan sonra — «Sifarişçi»), səlahiyyətli nümayəndəsi Fərid Qəhrəmanov şəxsində, digər tərəfdən")
+    expect(typed.renderedBody).toContain("«Kaspi» MMC, səlahiyyətli nümayəndəsi Fərid Qəhrəmanov şəxsində (bundan sonra — «Sifarişçi»), digər tərəfdən")
   })
 })
