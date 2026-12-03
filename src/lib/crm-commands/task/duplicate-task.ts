@@ -64,7 +64,8 @@ export async function duplicateTaskCommand(
 
   const setup: Record<string, unknown> = {
     title: source.title.slice(0, 200),
-    status: source.divisionId ? "backlog" : "pending",
+    // A copy on a board starts in the board's first column (create-task.ts), like any new task there.
+    ...(source.divisionId ? {} : { status: "pending" }),
     priority: source.priority,
     ...(typeOffered ? { type: source.type } : {}),
     ...(source.eventType && eventOffered ? { eventType: source.eventType } : {}),

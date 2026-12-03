@@ -16,7 +16,11 @@
  *  - a person who left is not carried over;
  *  - who may not create on the board gets 403 and nothing is made; who does not
  *    see the task, or another organization, gets 404;
- *  - moved to another board, a task keeps its key, messages, subtasks and files.
+ *  - moved to another board, a task keeps its key, messages, subtasks and files;
+ *  - a task made on a board without a stage of its own — the «Yeni tapşırıq» window, the list's
+ *    «Add task…», a copy — goes into the board's first column, as the board names it (owner,
+ *    2026-12-03: Zeytun's boards are «New task / In progress / Completed», and new tasks were
+ *    «Backlog», a stage none of them has — «В New task»).
  *
  * Runs in the same database gate as the task import (TASK_EXTERNAL_IMPORT_*).
  */
@@ -57,6 +61,7 @@ const OTHER_ORG = "org-dup-other"
 const NOV = "div-nov"
 const DEC = "div-dec"
 const SECRET = "div-secret"
+const ZEY = "div-zey"
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 
 function prismaCli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
@@ -92,6 +97,7 @@ pgDescribe("duplicating and moving a task on a real Postgres", () => {
   let bypass!: typeof import("@/lib/rls-context").runWithRlsBypass
   let duplicate!: typeof import("@/app/api/v1/tasks/[id]/duplicate/route")
   let task!: typeof import("@/app/api/v1/tasks/[id]/route")
+  let tasks!: typeof import("@/app/api/v1/tasks/route")
 
   const as = (id: string, role: string, organizationId = ORG) => {
     session.current = { user: { id, organizationId, role, email: `${id}@dup.test`, name: id } }
@@ -119,6 +125,7 @@ pgDescribe("duplicating and moving a task on a real Postgres", () => {
     bypass = (await import("@/lib/rls-context")).runWithRlsBypass
     duplicate = await import("@/app/api/v1/tasks/[id]/duplicate/route")
     task = await import("@/app/api/v1/tasks/[id]/route")
+    tasks = await import("@/app/api/v1/tasks/route")
     await bypass(async () => {
       for (const [id, slug] of [[ORG, "dup"], [OTHER_ORG, "dup-other"]]) {
         await prisma.organization.create({ data: { id, name: slug, slug, modules: { crm: true, tasks: true } } })
@@ -144,6 +151,14 @@ pgDescribe("duplicating and moving a task on a real Postgres", () => {
           await prisma.boardPermission.create({ data: { organizationId: ORG, userId, divisionId: division, ...FULL } })
         }
       }
+      // Zeytun's columns, as Bordio brought them: «New task» is a To Do stage, and there is no Backlog.
+      await prisma.division.create({ data: { id: ZEY, organizationId: ORG, key: "MX2612Z", name: "12. DEKABR 26 MX (Zeytun)", parentDivisionId: "dept-mx" } })
+      await prisma.boardColumn.createMany({ data: [
+        { organizationId: ORG, divisionId: ZEY, key: "col_done", label: "Completed", mapsToStatus: "done", sortOrder: 2 },
+        { organizationId: ORG, divisionId: ZEY, key: "col_new", label: "New task", mapsToStatus: "todo", sortOrder: 0 },
+        { organizationId: ORG, divisionId: ZEY, key: "col_wip", label: "In progress", mapsToStatus: "in_progress", sortOrder: 1 },
+      ] })
+      await prisma.boardPermission.create({ data: { organizationId: ORG, userId: "sabina", divisionId: ZEY, ...FULL } })
       await prisma.boardPermission.create({ data: { organizationId: ORG, userId: "viewer", divisionId: NOV, canView: true, canComment: true } })
       await prisma.eventType.create({ data: { organizationId: ORG, name: "SOCIAL_MEDIA", displayName: "Social media" } })
       await prisma.customField.create({ data: { organizationId: ORG, entityType: "task", fieldName: "brand", fieldLabel: "Brend", fieldType: "select", options: ["Noreva"] } })
@@ -186,7 +201,7 @@ pgDescribe("duplicating and moving a task on a real Postgres", () => {
     expect(copy.taskKey).toMatch(/^MX2611-/)
     expect(copy).toMatchObject({
       divisionId: NOV, title: "Noreva / Instagram post — Dekabr", description: "Brief: 3 slides",
-      descriptionHtml: "<p><strong>Brief:</strong> 3 slides</p>", status: "backlog", priority: "high", type: "task",
+      descriptionHtml: "<p><strong>Brief:</strong> 3 slides</p>", status: "backlog", boardColumnKey: "backlog", priority: "high", type: "task",
       eventType: "SOCIAL_MEDIA", category: "Q4", assignedTo: "designer", reporterId: "sabina", createdBy: "sabina",
       tags: ["noreva", "post"], customFields: { brand: "Noreva" }, recurrenceRule: null, remindAt: null, completedAt: null,
     })
@@ -236,5 +251,25 @@ pgDescribe("duplicating and moving a task on a real Postgres", () => {
     expect(after.attachments).toHaveLength(1)
     // A board the person does not see is refused.
     expect((await call(task.PATCH(request("PATCH", "/api/v1/tasks/orig", { divisionId: SECRET }), params("orig")))).status).toBe(403)
+  })
+  it("a task made on a board without a stage goes into the board's first column; a stage named is kept", async () => {
+    as("sabina", "sales")
+    const make = (body: Record<string, unknown>) => call(tasks.POST(request("POST", "/api/v1/tasks", body)))
+    // «Yeni tapşırıq» and the list's «Add task…» send no stage now.
+    const made = await make({ title: "22 Abşeron / 1C / Mobil tətbiq", divisionId: ZEY })
+    expect(made.status, JSON.stringify(made.body)).toBe(201)
+    expect(await read(made.body.data.id)).toMatchObject({ divisionId: ZEY, status: "todo", boardColumnKey: "col_new" })
+    // A stage named by the caller (a drop into a column, the AI) is what the task gets.
+    const named = await make({ title: "Artıq icrada", divisionId: ZEY, status: "in_progress" })
+    expect(named.status, JSON.stringify(named.body)).toBe(201)
+    expect(await read(named.body.data.id)).toMatchObject({ status: "in_progress", boardColumnKey: null })
+    // A copy on that board starts there too, not in a Backlog the board does not have.
+    const copy = await copyOf(named.body.data.id)
+    expect(copy.status, JSON.stringify(copy.body)).toBe(201)
+    expect(await read(copy.body.data.id)).toMatchObject({ divisionId: ZEY, status: "todo", boardColumnKey: "col_new" })
+    // A task with no board is a CRM task, as before.
+    const crm = await make({ title: "Zəng et" })
+    expect(crm.status, JSON.stringify(crm.body)).toBe(201)
+    expect(await read(crm.body.data.id)).toMatchObject({ divisionId: null, status: "pending", boardColumnKey: null })
   })
 })

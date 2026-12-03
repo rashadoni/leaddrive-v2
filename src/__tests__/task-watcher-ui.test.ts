@@ -125,6 +125,11 @@ describe("the board's «Yeni tapşırıq» window", () => {
     expect((await create()).reporterId).toBeNull()
   })
 
+  it("names no stage: the server puts the task in the board's first column (owner, 2026-12-03: «В New task»)", async () => {
+    await open()
+    expect(await create()).not.toHaveProperty("status")
+  })
+
   it("a watcher named for every task is not put in «Tapşırığı verən»", async () => {
     watcher = NAZRIN
     await open()

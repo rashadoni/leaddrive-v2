@@ -42,7 +42,7 @@ import { TaskSelectionBar } from "@/components/boards/task-selection-bar"
 import { InlineTasksTable, type InlineTask, type InlineUser } from "@/components/tasks/inline-tasks-table"
 import { applyTaskPatch, revertTaskPatch } from "@/lib/client/optimistic-task-patch"
 import { quietReloader } from "@/lib/client/quiet-reload"
-import { resolveLaneKey } from "@/lib/tasks/board-columns"
+import { boardStageLabels, resolveLaneKey } from "@/lib/tasks/board-columns"
 import { fetchAllBoardTasks } from "@/lib/tasks/fetch-board-tasks"
 import { BOARD_VIEWS, DEFAULT_BOARD_VIEW, type BoardView } from "@/lib/tasks/board-view"
 import { BoardCalendar } from "@/components/boards/board-calendar"
@@ -481,13 +481,15 @@ function BoardInner() {
   const tTask = useTranslations("tasks")
   const [listSelected, setListSelected] = useState<Set<string>>(new Set())
   const [listSort, setListSort] = useState("")
-  const listStatusLabels: Record<string, string> = {
+  // Each stage by the name of the column it stands in on THIS board (boardStageLabels): Zeytun's
+  // «New task / In progress / Completed», not «Backlog / To Do» the board has no column for.
+  const listStatusLabels: Record<string, string> = boardStageLabels(visibleColumns, {
     backlog: tTask("statusBacklog"), pending: tTask("statusTodo"), todo: tTask("statusTodo"),
     in_progress: tTask("statusInProgress"), completed: tTask("statusCompleted"), cancelled: tTask("statusCancelled"),
     // Boards use the 6 canonical stages — label done/testing/review too so the
     // Status column (and the editor dropdown) shows distinct real words.
     done: tTask("statusCompleted"), testing: tTask("statusTesting"), review: tTask("statusReview"),
-  }
+  })
   const listPriorityLabels: Record<string, string> = {
     urgent: tTask("priorityUrgent"), high: tTask("priorityHigh"), medium: tTask("priorityMedium"), low: tTask("priorityLow"),
     // Bordio's «critical» came over with the import (2026-11-12); the list showed the bare word.
@@ -549,10 +551,14 @@ function BoardInner() {
   const toggleListSelect = (id: string) => setListSelected((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n })
   const toggleListSelectAll = () => setListSelected((p) => (p.size === listTasks.length ? new Set<string>() : new Set(listTasks.map((x) => x.id))))
   const listCreate = useCallback(async (patch: Record<string, unknown>) => {
+    // The table's «Add task…» names a CRM stage; on a board the task goes into the board's
+    // first column instead, which the server picks when no stage is sent (create-task.ts).
+    const fields = { ...patch }
+    delete fields.status
     try {
       const res = await fetch("/api/v1/tasks", {
         method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
-        body: JSON.stringify({ ...patch, divisionId }),
+        body: JSON.stringify({ ...fields, divisionId }),
       })
       if (!res.ok) { flashToast(res.status === 403 ? t("noEditPermission") : t("changeFailed")); return }
       loadTasks().catch(() => {})
