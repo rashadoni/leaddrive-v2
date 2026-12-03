@@ -54,6 +54,8 @@ const USERS = () => [
   { id: "admin2", name: "Leyla", email: "leyla@z.az", role: "admin", isActive: true, boardReportsHidden: false, hiddenModules: ["boards"] },
 ]
 
+const ROLES = ["admin", "manager", "sales", "viewer"].map((id) => ({ id, name: id, color: "gray", isSystem: true, assignable: true }))
+
 beforeEach(() => {
   calls = []
   canManage = true
@@ -70,6 +72,13 @@ beforeEach(() => {
     if (url === "/api/v1/users" && method === "GET") return canManage ? json(users) : new Response("{}", { status: 403 })
     if (url === "/api/v1/tasks/watcher" && method === "GET") return json({ watcher: watcherId ? { id: watcherId } : null })
     if (url === "/api/v1/users" && method === "POST") return json({ id: "new-1" }, 201)
+    if (url === "/api/v1/settings/roles" && method === "GET") return json({ roles: ROLES, permissions: {} })
+    const own = /^\/api\/v1\/users\/([^/]+)$/u.exec(url)
+    if (own && method === "PUT") {
+      const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>
+      users = users.map((u) => (u.id === own[1] ? { ...u, ...body } as typeof u : u))
+      return json({ id: own[1] })
+    }
     return json({})
   }))
 })
@@ -226,6 +235,64 @@ describe("Komandalar və istifadəçilər", () => {
     await click(save())
     const made = calls.find((c) => c.startsWith("POST /api/v1/users "))!
     expect(JSON.parse(made.slice("POST /api/v1/users ".length)).password).toBe(madeUp)
+  })
+
+  // Owner, 2026-12-03: «тут нет функции редактировать пользователя … например я хочу сбросить пароль». Every row opens
+  // the same two windows «Ayarlar → İstifadəçilər» opens, on that row's person, from buttons that say what they do.
+  it("every row opens the person's own card and saves it to that person; the list shows the change", async () => {
+    await render()
+    const edit = person("elvira").querySelector('[data-testid="teams-person-edit"]') as HTMLButtonElement
+    expect(edit.textContent?.trim()).toBe("Redaktə et")
+    expect(edit.getAttribute("aria-label")).toBe("Elvira Həsənova istifadəçisini redaktə et")
+    expect(document.querySelector("form")).toBeNull()
+
+    await click(edit)
+    expect(document.querySelector("[role=dialog] h2")?.textContent).toBe("İstifadəçini redaktə et")
+    const name = document.querySelector("#name") as HTMLInputElement
+    expect(name.value).toBe("Elvira Həsənova")
+    expect((document.querySelector("#email") as HTMLInputElement).value).toBe("elvira@z.az")
+    // The edit card sets no password: that is the reset window's job, as in settings.
+    expect(document.querySelector("#password")).toBeNull()
+
+    await type(name, "Elvira Həsənli")
+    await act(async () => { document.querySelector("form")!.requestSubmit() })
+    await flush()
+    const put = calls.find((c) => c.startsWith("PUT /api/v1/users/elvira "))!
+    expect(JSON.parse(put.slice("PUT /api/v1/users/elvira ".length))).toMatchObject({ name: "Elvira Həsənli", email: "elvira@z.az", role: "sales" })
+    expect(calls.filter((c) => c.startsWith("PUT /api/v1/users/")).length).toBe(1)
+    // Closed, and the row reads the saved name back from the server.
+    expect(document.querySelector("form")).toBeNull()
+    expect(person("elvira").textContent).toContain("Elvira Həsənli")
+  })
+
+  it("«Şifrəni sıfırla» opens the reset window on that person, and the new password goes to their reset route only", async () => {
+    await render()
+    const reset = person("xayala").querySelector('[data-testid="teams-person-password"]') as HTMLButtonElement
+    expect(reset.textContent?.trim()).toBe("Şifrəni sıfırla")
+    expect(reset.getAttribute("aria-label")).toBe("Xəyalə Xankişiyeva istifadəçisinin şifrəsini sıfırla")
+
+    await click(reset)
+    expect(document.querySelector("[role=dialog] h2")?.textContent).toBe("Xəyalə Xankişiyeva üçün şifrəni sıfırla")
+    const submit = () => [...document.querySelectorAll("form button[type=submit]")].pop() as HTMLButtonElement
+    // Not before the admin ticks that the person's sessions will be closed.
+    expect(submit().disabled).toBe(true)
+    await type(document.querySelector("#reset-password-xayala") as HTMLInputElement, "Zeytun-2026-Yeni!")
+    await type(document.querySelector("#confirm-password-xayala") as HTMLInputElement, "Zeytun-2026-Yeni!")
+    await click(document.querySelector('form input[type="checkbox"]'))
+    expect(submit().disabled).toBe(false)
+    await act(async () => { document.querySelector("form")!.requestSubmit() })
+    await flush()
+
+    expect(calls.filter((c) => !c.startsWith("GET "))).toEqual([
+      'POST /api/v1/users/xayala/reset-password {"password":"Zeytun-2026-Yeni!","confirmPassword":"Zeytun-2026-Yeni!"}',
+    ])
+    expect(document.querySelector("form")).toBeNull()
+  })
+
+  it("the rest of the card is still named under the table: two-step sign-in and deleting live in settings", async () => {
+    await render()
+    expect(container.querySelector('[data-testid="teams-people"] p:last-child')?.textContent)
+      .toMatch(/İki mərhələli giriş və istifadəçini silmək — Ayarlar → İstifadəçilər$/u)
   })
 
   // Owner, 2026-11-13: «создал также такое же ограничение к команде и пользователи?» — the section is the
