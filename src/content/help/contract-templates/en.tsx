@@ -150,6 +150,42 @@ export default function contracttemplatesHelpEn() {
         </HelpCallout>
       </HelpSection>
 
+      <HelpSection title="A template from your own Word contract">
+        <p>
+          If your company already has its own contract in Word, there is no need to type it again. On the{" "}
+          <HelpKey>Templates</HelpKey> tab press <HelpKey>Upload from Word</HelpKey>, or on a new template's page drop
+          the .docx file (up to 10 MB) into the frame above the text.
+        </p>
+        <HelpStep n={1}>
+          <p>The CRM takes only the text: the contract's title, number and date, the opening with the parties, and the clauses with their numbers.</p>
+          <HelpCallout kind="see" label="What you'll see">
+            The text lands as a sheet, as in Word. Blank places — «______», a date in «« »», [ … ], highlighted words —
+            become chips. On the right the <HelpKey>From Word</HelpKey> tab opens with every place found.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Answer <strong>Who are you in this contract?</strong> — for example «Supplier» or «Buyer». The CRM fills your
+            side's fields from «Our requisites», the other side's from the counterparty's card.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Check each place: the CRM recognises the number, date, amount, term, the parties' names and directors by
+            itself, and for the rest offers a wizard question named by the words around it. You can pick another field,
+            change the question or keep the document's text.
+          </p>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>Press <HelpKey>Save template</HelpKey>. Nothing is saved before that, and the CRM does not keep the file itself.</p>
+        </HelpStep>
+        <HelpCallout kind="tip" label="What is not carried over">
+          The requisites and signatures at the end (the wizard writes them itself — <HelpKey>Bring back</HelpKey> returns
+          them), pictures, headers and footers, comments and footnotes. Tracked changes are accepted, tables become lines.
+          A .docx is needed: open an old .doc in Word and save it as .docx.
+        </HelpCallout>
+      </HelpSection>
+
       <HelpSection title="Step by step: edit or delete a template">
         <HelpStep n={1}>
           <p>

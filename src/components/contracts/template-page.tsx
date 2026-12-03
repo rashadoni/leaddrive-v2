@@ -25,7 +25,7 @@ import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { EditorContent, Node, mergeAttributes, useEditor, type Editor, type JSONContent } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Library, Loader2, Plus, Trash2, Undo2, X } from "lucide-react"
+import { ArrowDown, ArrowLeft, ArrowUp, Check, FileUp, Library, Loader2, Plus, Trash2, Undo2, X } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -59,6 +59,8 @@ import {
 } from "@/lib/clm/template-model"
 import { latinVariableName, templateProblems, type TemplateProblem } from "@/lib/contract-lifecycle/template-check"
 import { moveBlockAt, pushStep, removeBlock as withoutBlock, undoClauses, undoQuestions, type TemplateStep } from "@/lib/clm/template-undo"
+import { askLabel, isWordPlace, placeField, placesInText, resolveWordImport, type WordImport } from "@/lib/clm/word-template-import"
+import type { WordChoice, WordPlace, WordTemplateDraft } from "@/lib/clm/word-template-draft"
 
 type Translate = (key: string, values?: Record<string, string | number>) => string
 
@@ -76,13 +78,15 @@ interface LibraryClause {
   status: string
 }
 
-type FieldKind = "auto" | "asked" | "missing"
+/** `keep` — a place of a Word document left as the document wrote it (word-template-import.ts). */
+type FieldKind = "auto" | "asked" | "missing" | "keep"
 type Describe = (name: string) => { label: string; kind: FieldKind }
 
 const CHIP: Record<FieldKind, string> = {
   auto: "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-900",
   asked: "bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-900",
   missing: "bg-red-50 text-red-700 ring-1 ring-inset ring-red-200 dark:bg-red-950/60 dark:text-red-300 dark:ring-red-900",
+  keep: "border border-dashed border-muted-foreground/50 font-normal text-muted-foreground",
 }
 const CHIP_BASE = "inline-flex items-center rounded-md px-1.5 text-[13px] font-semibold leading-6 whitespace-nowrap"
 
@@ -303,6 +307,9 @@ const CONTRACT_FIELD_KEYS: Record<string, string> = {
   contract_auto_renew_notice_days: "stdAutoRenewNoticeDays",
 }
 
+/** Refusals of the Word import the page says in its own words. */
+const WORD_ERRORS = ["UNSUPPORTED_FILE", "FILE_TOO_LARGE", "PARSE_FAILED", "EMPTY_DOCUMENT", "RATE_LIMITED", "DOCX_BOMB_SUSPECTED", "BODY_TOO_LARGE"]
+
 /** The clauses of a block as they stand, the block's place among the blocks kept. */
 function blockClauses(block: ClauseBlock): number[] {
   return block.kind === "single" ? [block.index] : block.indices
@@ -331,9 +338,21 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
   const [menuSearch, setMenuSearch] = useState("")
   const [form, setForm] = useState<QuestionForm | null>(null)
   const [draft, setDraft] = useState<QuestionDraft>(EMPTY_DRAFT)
-  const [tab, setTab] = useState<"fields" | "preview">("fields")
+  const [tab, setTab] = useState<"fields" | "preview" | "word">("fields")
   const [answers, setAnswers] = useState<Record<string, string | boolean>>({})
   const [libraryOpen, setLibraryOpen] = useState(false)
+  // «Загрузить из Word»: the document's places until the template is saved (word-template-import.ts).
+  const [wordImport, setWordImport] = useState<WordImport | null>(null)
+  const [wordBusy, setWordBusy] = useState(false)
+  const [wordPick, setWordPick] = useState<string | null>(null)
+  const [wordReplace, setWordReplace] = useState<File | null>(null)
+  const [wordDrag, setWordDrag] = useState(false)
+  // Opened by «Загрузить из Word» of the library (`?from=word`): the place to drop the file is lit and its button focused.
+  const [wordInvited, setWordInvited] = useState(false)
+  const wordChooseButton = useRef<HTMLButtonElement | null>(null)
+  const wordInput = useRef<HTMLInputElement | null>(null)
+  /** What the document suggested for each place: a question's wording comes back when «Спросит мастер» is picked again. */
+  const wordOrigin = useRef(new Map<string, WordChoice>())
   const editors = useRef(new Map<string, Editor>())
   const lastEditor = useRef<string | null>(null)
   // What can be taken back (template-undo.ts): the steps live in a ref so a «Вернуть» clicked on an older line
@@ -371,7 +390,13 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
     }
   }, [templateId])
 
-  const snapshot = JSON.stringify({ name, description, contractType, duration, clauses, questions })
+  useEffect(() => {
+    if (templateId || new URLSearchParams(window.location.search).get("from") !== "word") return
+    setWordInvited(true)
+    requestAnimationFrame(() => wordChooseButton.current?.focus())
+  }, [templateId])
+
+  const snapshot = JSON.stringify({ name, description, contractType, duration, clauses, questions, wordImport })
   snapshotNow.current = snapshot
   useEffect(() => {
     if (!loading && !loadError && baseline.current === null) baseline.current = snapshot
@@ -462,19 +487,38 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
     },
     [t, tt],
   )
+  const wordWords = useMemo(() => ({ city: t("wordCity"), field: (n: number) => t("wordFieldN", { n }) }), [t])
+  const wordPlaces = useMemo(() => new Map((wordImport?.places ?? []).map((p) => [p.id, p])), [wordImport])
   const describe = useCallback<Describe>(
     (field) => {
+      const place = isWordPlace(field) ? wordPlaces.get(field) : undefined
+      if (place && wordImport) {
+        const filled = placeField(place.choice, wordImport.role)
+        if (filled) return { label: standardLabel(filled), kind: "auto" }
+        if (place.choice.kind === "ask") return { label: askLabel(place, wordWords), kind: "asked" }
+        return { label: place.text, kind: "keep" }
+      }
       if (isStandardField(field)) return { label: standardLabel(field), kind: "auto" }
       const question = byName.get(field)
       if (question) return { label: question.label?.trim() || field, kind: "asked" }
       return { label: `{{${field}}}`, kind: "missing" }
     },
-    [byName, standardLabel],
+    [byName, standardLabel, wordPlaces, wordImport, wordWords],
   )
-  const labelsKey = useMemo(() => own.map((q) => `${q.name}:${q.label ?? ""}`).join("|"), [own])
-  const outline = useMemo(() => templateOutline(clauses, questions), [clauses, questions])
-  const toSave = useMemo(() => variablesToSave(clauses, questions), [clauses, questions])
-  const problems = useMemo(() => templateProblems(clauses, toSave), [clauses, toSave])
+  const labelsKey = useMemo(
+    () => [...own.map((q) => `${q.name}:${q.label ?? ""}`), wordImport ? JSON.stringify([wordImport.role, wordImport.places.map((p) => p.choice)]) : ""].join("|"),
+    [own, wordImport],
+  )
+  // What is saved, counted, checked and previewed: the Word places resolved into fields and questions.
+  const resolved = useMemo(() => resolveWordImport(clauses, questions, wordImport, wordWords), [clauses, questions, wordImport, wordWords])
+  const savedClauses = resolved.clauses
+  const allQuestions = resolved.questions
+  const allOwn = useMemo(() => allQuestions.filter((q) => !isStandardField(q.name)), [allQuestions])
+  /** A question a Word place made: its «Изменить» opens that place. */
+  const askedFrom = useMemo(() => new Map([...resolved.asked].map(([place, question]) => [question, place])), [resolved])
+  const outline = useMemo(() => templateOutline(savedClauses, allQuestions), [savedClauses, allQuestions])
+  const toSave = useMemo(() => variablesToSave(savedClauses, allQuestions), [savedClauses, allQuestions])
+  const problems = useMemo(() => templateProblems(savedClauses, toSave), [savedClauses, toSave])
   const blocks = useMemo(() => clauseBlocks(clauses), [clauses])
   const opening = useMemo(() => new Set(openingIndices(clauses)), [clauses])
   const yesNo = own.filter((q) => q.type === "boolean")
@@ -588,6 +632,80 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
     record({ id: ++stepSeq.current, kind: "show", clauseId, before }, null)
   }
 
+  // ─── «Загрузить из Word» ───
+  const hasText = clauses.some((c) => c.title.trim() || c.body.trim())
+  /** A file chosen or dropped: over a text already written, the page asks first. */
+  const chooseWord = (file: File | null | undefined) => {
+    if (!file || wordBusy) return
+    if (hasText) setWordReplace(file)
+    else void importWord(file)
+  }
+  const importWord = async (file: File) => {
+    setWordBusy(true)
+    try {
+      const body = new FormData()
+      body.append("file", file)
+      const res = await fetch("/api/v1/contract-templates/import-docx", { method: "POST", body })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok || !json?.data) {
+        const code = typeof json?.code === "string" ? json.code : ""
+        throw new Error(WORD_ERRORS.includes(code) ? t(`wordError_${code}`) : t("wordError"))
+      }
+      const draft = json.data as WordTemplateDraft & { fileName: string }
+      setClauses(draft.clauses.map((c) => ({ id: newId(), title: c.title, body: c.body })))
+      setQuestions([])
+      wordOrigin.current = new Map(draft.places.map((p) => [p.id, p.choice]))
+      setWordImport({ fileName: draft.fileName, places: draft.places, role: draft.role, roles: draft.roles, dropped: draft.dropped, skipped: draft.skipped })
+      if (!name.trim()) setName(draft.name)
+      if (!name.trim() && draft.contractType) setContractType(draft.contractType)
+      if (!description.trim()) setDescription(t("wordDescription", { file: draft.fileName }))
+      // What could be taken back was about the text that is gone.
+      steps.current = []
+      setStepCount(0)
+      setActive(null)
+      setPicked({})
+      setWordPick(null)
+      setUpgraded(false)
+      setTab("word")
+      toast.success(t("wordImported", { file: draft.fileName }))
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("wordError"))
+    } finally {
+      setWordBusy(false)
+      if (wordInput.current) wordInput.current.value = ""
+    }
+  }
+  /** A place's select: a CRM field, «Спросит мастер» or «Оставить как в документе». A side's field follows «Кто вы». */
+  const choiceOf = (place: WordPlace, value: string): WordChoice => {
+    if (value === "keep") return { kind: "keep" }
+    if (value === "ask") {
+      const origin = wordOrigin.current.get(place.id)
+      return place.choice.kind === "ask" ? place.choice : origin?.kind === "ask" ? origin : { kind: "ask", label: null, type: "string" }
+    }
+    const side = /^(our|counterparty)_(.+)$/u.exec(value)
+    const role = wordImport?.role ?? "a"
+    if (side) return { kind: "side", side: side[1] === "our" ? role : role === "a" ? "b" : "a", part: side[2] }
+    return { kind: "field", field: value }
+  }
+  const setPlaceChoice = (id: string, choice: WordChoice) =>
+    setWordImport((prev) => (prev ? { ...prev, places: prev.places.map((p) => (p.id === id ? { ...p, choice } : p)) } : prev))
+  /** A place picked in the panel or on the sheet: the other one shows it. */
+  const pickPlace = (id: string, from: "sheet" | "panel") => {
+    setWordPick(id)
+    if (from === "sheet") setTab("word")
+    else {
+      const chip = document.querySelector(`[data-testid="template-sheet"] [data-field="${id}"]`) as HTMLElement | null
+      chip?.scrollIntoView?.({ block: "center", behavior: "smooth" })
+    }
+  }
+  /** The requisites section left out goes back at the end of the text. */
+  const restoreDropped = () => {
+    if (!wordImport?.dropped) return
+    const { title, body } = wordImport.dropped
+    setClauses((prev) => [...prev, { id: newId(), title: title || t("wordRequisitesTitle"), body }])
+    setWordImport({ ...wordImport, dropped: null })
+  }
+
   const save = async () => {
     if (!name.trim()) {
       toast.error(tt("nameRequired"))
@@ -610,7 +728,7 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
         body: JSON.stringify({
           name: name.trim(),
           description: description.trim() || undefined,
-          clauses,
+          clauses: savedClauses,
           variables: toSave,
           defaultContractType: contractType,
           defaultDurationMonths: duration ? parseInt(duration, 10) : templateId ? null : undefined,
@@ -622,6 +740,15 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
       }
       setUpgraded(false)
       baseline.current = saved
+      if (wordImport) {
+        // The places are fields and questions now: the page goes on from what was saved.
+        setClauses(savedClauses)
+        setQuestions(allQuestions)
+        setWordImport(null)
+        setWordPick(null)
+        setTab("fields")
+        baseline.current = null
+      }
       toast.success(templateId ? tt("templateUpdated") : tt("templateCreated"))
       if (!templateId && json.data?.id) router.replace(`/contracts/templates/${json.data.id}`)
     } catch (e) {
@@ -682,8 +809,8 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
     q.type === "boolean" ? q.default !== undefined && String(q.default).trim().toLowerCase() !== "false" : q.default === undefined ? "" : String(q.default)
   const typed = Object.fromEntries(Object.entries(answers).filter(([, value]) => value !== ""))
   // The wizard's own tick «renews by itself» is off until ticked.
-  const startAnswers = { contract_auto_renew: false, ...Object.fromEntries(questions.filter((q) => q.type === "boolean" || !isStandardField(q.name)).map((q) => [q.name, untouched(q)])) }
-  const preview = previewClauses(clauses, { ...startAnswers, ...typed }, standardLabel)
+  const startAnswers = { contract_auto_renew: false, ...Object.fromEntries(allQuestions.filter((q) => q.type === "boolean" || !isStandardField(q.name)).map((q) => [q.name, untouched(q)])) }
+  const preview = previewClauses(savedClauses, { ...startAnswers, ...typed }, standardLabel)
   const unused = outline.unused.map((field) => byName.get(field)).filter((q): q is TemplateQuestion => Boolean(q))
   const otherProblems = problems.filter((p) => p.code === "variable_name" || p.code === "bad_reference")
   const hasChecks = unused.length > 0 || outline.missing.length > 0 || otherProblems.length > 0
@@ -741,6 +868,143 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
       </div>
     </div>
   )
+
+  // The places of the Word document: what each becomes, grouped as the sheet colours them.
+  const wordFieldGroups: Array<{ title: string; fields: string[] }> = [
+    { title: t("groupContract"), fields: TERM_FIELD_NAMES.filter((f) => !f.startsWith("contract_auto_renew")) },
+    { title: t("groupOur"), fields: STANDARD_FIELD_NAMES.filter((f) => f.startsWith("our_") && f !== "our_intro" && !OPENING_PART_FIELDS.includes(f)) },
+    { title: t("groupCounterparty"), fields: STANDARD_FIELD_NAMES.filter((f) => f.startsWith("counterparty_") && f !== "counterparty_intro" && !OPENING_PART_FIELDS.includes(f)) },
+  ]
+  const wordPanel = (imp: WordImport) => {
+    const places = placesInText(clauses, imp)
+    const valueOf = (place: WordPlace) => placeField(place.choice, imp.role) ?? place.choice.kind
+    const groups = [
+      { key: "auto", title: t("wordGroupAuto"), places: places.filter((p) => placeField(p.choice, imp.role)) },
+      { key: "ask", title: t("wordGroupAsk"), places: places.filter((p) => p.choice.kind === "ask") },
+      { key: "keep", title: t("wordGroupKeep"), places: places.filter((p) => p.choice.kind === "keep") },
+    ].filter((g) => g.places.length > 0)
+    const hasSides = places.some((p) => p.choice.kind === "side")
+    const sideNames = imp.roles ?? [t("wordSideFirst"), t("wordSideSecond")]
+    const skipped = imp.skipped
+    const notCarried = [
+      skipped.images > 0 && { key: "images", text: t("wordImages", { count: skipped.images }) },
+      skipped.headersFooters && { key: "headers", text: t("wordHeaders") },
+      skipped.comments > 0 && { key: "comments", text: t("wordComments", { count: skipped.comments }) },
+      skipped.notes > 0 && { key: "notes", text: t("wordNotes", { count: skipped.notes }) },
+      skipped.trackedChanges && { key: "tracked", text: t("wordTracked") },
+      skipped.tables > 0 && { key: "tables", text: t("wordTables") },
+      { key: "format", text: t("wordFormatting") },
+    ].filter((row): row is { key: string; text: string } => Boolean(row))
+    return (
+      <div className="space-y-5 p-4" data-testid="word-panel">
+        {hasSides && (
+          <div className="space-y-1.5" data-testid="word-role">
+            <p className="text-sm font-bold">{t("wordRoleTitle")}</p>
+            <div className="flex flex-wrap gap-1" role="group" aria-label={t("wordRoleTitle")}>
+              {(["a", "b"] as const).map((side, i) => (
+                <Button
+                  key={side}
+                  type="button"
+                  size="sm"
+                  variant={imp.role === side ? "selected" : "outline"}
+                  aria-pressed={imp.role === side}
+                  data-testid={`word-role-${side}`}
+                  onClick={() => setWordImport({ ...imp, role: side })}
+                  className="h-7 px-2.5 text-xs"
+                >
+                  {sideNames[i]}
+                </Button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">{t("wordRoleHint")}</p>
+          </div>
+        )}
+        {places.length === 0 && <p className="text-sm text-muted-foreground">{t("wordNoPlaces")}</p>}
+        {groups.map((group) => (
+          <div key={group.key} className="space-y-1.5" data-testid={`word-group-${group.key}`}>
+            <p className="text-sm font-bold">
+              {group.title} · {group.places.length}
+            </p>
+            {group.places.map((place) => {
+              const choice = place.choice
+              return (
+                <div
+                  key={place.id}
+                  data-testid={`word-place-${place.id}`}
+                  onClick={() => pickPlace(place.id, "panel")}
+                  className={cn("space-y-1.5 rounded-lg border px-3 py-2", wordPick === place.id && "border-primary ring-1 ring-primary/40")}
+                >
+                  <p className="text-xs text-muted-foreground">
+                    {place.before && `…${place.before} `}
+                    <b className="text-foreground">{place.text}</b>
+                    {place.after && ` ${place.after}…`}
+                    {place.found !== "blank" && <span className="ml-1 italic">({t(place.found === "marked" ? "wordFoundMarked" : "wordFoundValue")})</span>}
+                  </p>
+                  <select
+                    value={valueOf(place)}
+                    aria-label={t("wordChoiceLabel", { text: place.text })}
+                    data-testid={`word-choice-${place.id}`}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => setPlaceChoice(place.id, choiceOf(place, e.target.value))}
+                    className="h-8 w-full rounded-md border bg-card px-2 text-xs font-semibold"
+                  >
+                    {wordFieldGroups.map((g) => (
+                      <optgroup key={g.title} label={g.title}>
+                        {g.fields.map((f) => (
+                          <option key={f} value={f}>{standardLabel(f)}</option>
+                        ))}
+                      </optgroup>
+                    ))}
+                    <option value="ask">{t("wordOptionAsk")}</option>
+                    <option value="keep">{t("wordOptionKeep")}</option>
+                  </select>
+                  {choice.kind === "ask" && (
+                    <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
+                      <Input
+                        value={choice.label ?? ""}
+                        placeholder={askLabel(place, wordWords)}
+                        aria-label={t("wordQuestionLabel")}
+                        data-testid={`word-label-${place.id}`}
+                        onChange={(e) => setPlaceChoice(place.id, { ...choice, label: e.target.value })}
+                        className="h-8 text-xs"
+                      />
+                      <select
+                        value={choice.type}
+                        aria-label={t("qType")}
+                        onChange={(e) => setPlaceChoice(place.id, { ...choice, type: e.target.value as "string" | "number" | "date" })}
+                        className="h-8 rounded-md border bg-card px-2 text-xs"
+                      >
+                        {(["string", "number", "date"] as const).map((type) => (
+                          <option key={type} value={type}>{typeWord(type)}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  {place.note === "in_words" && <p className="text-xs text-muted-foreground">{t("wordInWords")}</p>}
+                </div>
+              )
+            })}
+          </div>
+        ))}
+        <div className="space-y-1.5" data-testid="word-not-carried">
+          <p className="text-sm font-bold">{t("wordNotCarried")}</p>
+          {imp.dropped && (
+            <div className="flex items-start justify-between gap-3 rounded-lg border border-dashed px-3 py-2 text-xs">
+              <span>{imp.dropped.title ? t("wordDropped", { title: imp.dropped.title }) : t("wordDroppedUntitled")}</span>
+              <Button type="button" size="sm" variant="outline" className="h-7 flex-none text-xs" data-testid="word-restore" onClick={restoreDropped}>
+                {t("wordRestore")}
+              </Button>
+            </div>
+          )}
+          <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+            {notCarried.map((row) => (
+              <li key={row.key}>{row.text}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    )
+  }
 
   const fieldMenu = (editorIds: string[], blockKey: string) => (
     <div className="mt-2 space-y-2 rounded-xl border bg-card p-2 text-left shadow-lg" data-testid="field-menu">
@@ -827,6 +1091,12 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
               <p className="text-xs text-muted-foreground">{t("textHint")}</p>
             </div>
             <div className="flex flex-wrap gap-2">
+              {!templateId && (
+                <Button type="button" size="sm" variant="outline" disabled={wordBusy} onClick={() => wordInput.current?.click()} data-testid="word-upload">
+                  {wordBusy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <FileUp className="mr-1 h-4 w-4" />}
+                  {t("fromWord")}
+                </Button>
+              )}
               <Button type="button" size="sm" variant="outline" onClick={() => setLibraryOpen(true)}><Library className="mr-1 h-4 w-4" />{t("fromLibrary")}</Button>
               <Button
                 type="button"
@@ -843,12 +1113,67 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
             </div>
           </header>
           <div className="bg-muted/40 p-2 sm:p-5">
+            <input
+              ref={wordInput}
+              type="file"
+              accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              className="hidden"
+              data-testid="word-file"
+              onChange={(e) => chooseWord(e.target.files?.[0])}
+            />
+            {!templateId && !wordImport && !hasText && (
+              <div
+                data-testid="word-drop"
+                onDragOver={(e) => {
+                  e.preventDefault()
+                  setWordDrag(true)
+                }}
+                onDragLeave={() => setWordDrag(false)}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  setWordDrag(false)
+                  chooseWord(e.dataTransfer.files?.[0])
+                }}
+                className={cn(
+                  "mx-auto mb-3 flex max-w-[48rem] flex-wrap items-center gap-3 rounded-xl border-2 border-dashed px-4 py-4",
+                  wordDrag || wordInvited ? "border-primary bg-primary/5" : "border-muted-foreground/30 bg-card",
+                )}
+              >
+                <FileUp className="h-6 w-6 flex-none text-muted-foreground" />
+                <div className="min-w-0 flex-1">
+                  <b className="text-sm">{t("wordDropTitle")}</b>
+                  <p className="text-xs text-muted-foreground">{t("wordDropHint")}</p>
+                </div>
+                <Button ref={wordChooseButton} type="button" size="sm" variant="outline" disabled={wordBusy} onClick={() => wordInput.current?.click()} data-testid="word-choose">
+                  {wordBusy && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+                  {wordBusy ? t("wordReading") : t("wordChoose")}
+                </Button>
+              </div>
+            )}
+            {wordImport && (
+              <div className="mx-auto mb-3 flex max-w-[48rem] flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-950 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-100" data-testid="word-banner">
+                <span className="min-w-0 flex-1">
+                  {t("wordBanner", { file: wordImport.fileName, clauses: clauses.length, places: placesInText(clauses, wordImport).length })}
+                </span>
+                <Button type="button" size="sm" variant="outline" className="h-7 text-xs" disabled={wordBusy} onClick={() => wordInput.current?.click()}>
+                  {t("wordAnother")}
+                </Button>
+              </div>
+            )}
             {upgraded && (
               <p className="mx-auto mb-3 max-w-[48rem] rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200" data-testid="upgraded-note">
                 {t("upgradedNote")}
               </p>
             )}
-            <div className="mx-auto max-w-[48rem] space-y-1 rounded-md border bg-card px-4 py-6 shadow-sm sm:px-10 sm:py-10" data-testid="template-sheet">
+            <div
+              className="mx-auto max-w-[48rem] space-y-1 rounded-md border bg-card px-4 py-6 shadow-sm sm:px-10 sm:py-10"
+              data-testid="template-sheet"
+              onClick={(e) => {
+                const id = (e.target as Element | null)?.closest?.("[data-field]")?.getAttribute("data-field")
+                if (id && wordPlaces.has(id)) pickPlace(id, "sheet")
+              }}
+            >
+              {wordPick && <style>{`[data-testid="template-sheet"] [data-field="${wordPick}"]{outline:2px solid currentColor;outline-offset:2px}`}</style>}
               {blocks.map((block, blockIndex) => {
                 const indices = blockClauses(block)
                 const ids = indices.map((i) => clauses[i].id)
@@ -1016,15 +1341,17 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
           <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
             <b>{t("panelTitle")}</b>
             <div className="flex gap-1 rounded-lg bg-muted p-0.5" role="tablist">
-              {(["fields", "preview"] as const).map((key) => (
-                <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={cn("rounded-md px-2.5 py-1 text-xs font-bold", tab === key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground")}>
-                  {t(key === "fields" ? "fieldsTab" : "previewTab")}
+              {(wordImport ? (["word", "fields", "preview"] as const) : (["fields", "preview"] as const)).map((key) => (
+                <button key={key} type="button" role="tab" aria-selected={tab === key} data-testid={`tab-${key}`} onClick={() => setTab(key)} className={cn("rounded-md px-2.5 py-1 text-xs font-bold", tab === key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground")}>
+                  {key === "word" ? t("wordTab", { count: placesInText(clauses, wordImport).length }) : t(key === "fields" ? "fieldsTab" : "previewTab")}
                 </button>
               ))}
             </div>
           </header>
 
-          {tab === "fields" ? (
+          {tab === "word" && wordImport ? (
+            wordPanel(wordImport)
+          ) : tab === "fields" ? (
             <div className="space-y-5 p-4" data-testid="fields-panel">
               <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                 <span><span className={cn(CHIP_BASE, CHIP.asked)}>{t("legendSampleAsked")}</span> {t("legendAsked")}</span>
@@ -1046,7 +1373,7 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
                   ))}
                   {outline.missing.map(({ name: field, inClauses }) => (
                     <div key={field} className="space-y-1.5 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm dark:border-red-900 dark:bg-red-950/40">
-                      <b><span className={cn(CHIP_BASE, CHIP.missing)}>{`{{${field}}}`}</span> {placeWords(clausePlaces(clauses, inClauses, field))}</b>
+                      <b><span className={cn(CHIP_BASE, CHIP.missing)}>{`{{${field}}}`}</span> {placeWords(clausePlaces(savedClauses, inClauses, field))}</b>
                       <p className="text-xs text-red-800 dark:text-red-300">{t("missingNote")}</p>
                       <div className="flex flex-wrap gap-2">
                         <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => makeQuestion(field)}>{t("makeQuestion")}</Button>
@@ -1061,10 +1388,10 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
                   ))}
                 </div>
               )}
-              {outline.auto.length === 0 && own.length === 0 && <p className="text-sm text-muted-foreground">{t("noFields")}</p>}
+              {outline.auto.length === 0 && allOwn.length === 0 && <p className="text-sm text-muted-foreground">{t("noFields")}</p>}
 
               <div className="space-y-1">
-                <p className="text-sm font-bold">{t("askedGroup", { count: own.length })}</p>
+                <p className="text-sm font-bold">{t("askedGroup", { count: allOwn.length })}</p>
                 <div className="divide-y">
                   {outline.asked.map(({ question, inClauses, decides }) => {
                     const chooses = decides.filter((i) => variantClauses.has(i))
@@ -1074,9 +1401,9 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
                       typeWord(question.type),
                       question.type !== "boolean" && question.required ? t("requiredMark") : null,
                       usually,
-                      inClauses.length > 0 ? placeWords(clausePlaces(clauses, inClauses, question.name)) : null,
-                      chooses.length > 0 ? t("chooses", { list: placeWords(clausePlaces(clauses, chooses)) }) : null,
-                      shows.length > 0 ? t("decides", { list: placeWords(clausePlaces(clauses, shows)) }) : null,
+                      inClauses.length > 0 ? placeWords(clausePlaces(savedClauses, inClauses, question.name)) : null,
+                      chooses.length > 0 ? t("chooses", { list: placeWords(clausePlaces(savedClauses, chooses)) }) : null,
+                      shows.length > 0 ? t("decides", { list: placeWords(clausePlaces(savedClauses, shows)) }) : null,
                     ].filter(Boolean)
                     return (
                       <div key={question.name} className="flex items-start justify-between gap-3 py-2.5" data-testid={`question-${question.name}`}>
@@ -1084,7 +1411,17 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
                           <b className="text-sm">{question.label || question.name}</b>
                           <p className="text-xs text-muted-foreground">{meta.join(" · ")}</p>
                         </div>
-                        <button type="button" className="flex-none pt-0.5 text-xs font-bold text-primary hover:underline" onClick={() => openEdit(question)}>{t("edit")}</button>
+                        <button
+                          type="button"
+                          className="flex-none pt-0.5 text-xs font-bold text-primary hover:underline"
+                          onClick={() => {
+                            const place = askedFrom.get(question.name)
+                            if (place) pickPlace(place, "sheet")
+                            else openEdit(question)
+                          }}
+                        >
+                          {t("edit")}
+                        </button>
                       </div>
                     )
                   })}
@@ -1113,9 +1450,9 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
             <div className="space-y-4 p-4" data-testid="preview-panel">
               <div className="space-y-2 rounded-xl border p-3">
                 <p className="text-[11px] font-bold uppercase tracking-wide text-primary">{t("wizardStep")}</p>
-                {own.length === 0 && <p className="text-xs text-muted-foreground">{t("noQuestions")}</p>}
+                {allOwn.length === 0 && <p className="text-xs text-muted-foreground">{t("noQuestions")}</p>}
                 <div className="grid gap-2 sm:grid-cols-2">
-                  {own.map((question) =>
+                  {allOwn.map((question) =>
                     question.type === "boolean" ? (
                       <label key={question.name} className="flex items-center gap-2 text-sm font-semibold sm:col-span-2">
                         <input type="checkbox" checked={(answers[question.name] ?? untouched(question)) === true} onChange={(e) => setAnswers({ ...answers, [question.name]: e.target.checked })} />
@@ -1180,6 +1517,18 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
           setClauses((prev) => [...prev.filter((c) => c.title.trim() || c.body.trim()), { id: newId(), title: chosen.title, body: chosen.body }])
           setLibraryOpen(false)
           toast.success(t("libraryAdded", { title: chosen.title }))
+        }}
+      />
+      <ConfirmDialog
+        open={wordReplace !== null}
+        onOpenChange={(open) => !open && setWordReplace(null)}
+        title={t("wordReplaceTitle")}
+        description={t("wordReplaceBody", { file: wordReplace?.name ?? "" })}
+        confirmLabel={t("wordReplaceConfirm")}
+        onConfirm={async () => {
+          const file = wordReplace
+          setWordReplace(null)
+          if (file) await importWord(file)
         }}
       />
       <ConfirmDialog

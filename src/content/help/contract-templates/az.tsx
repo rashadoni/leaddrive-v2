@@ -150,6 +150,42 @@ export default function contracttemplatesHelpAz() {
         </HelpCallout>
       </HelpSection>
 
+      <HelpSection title="Öz Word müqavilənizdən şablon">
+        <p>
+          Şirkətin Word-də öz müqaviləsi varsa, onu yenidən yazmaq lazım deyil. <HelpKey>Şablonlar</HelpKey> vərəqində{" "}
+          <HelpKey>Word-dən yüklə</HelpKey> düyməsini basın və ya yeni şablon səhifəsində .docx faylını (10 MB-a qədər)
+          mətnin üstündəki çərçivəyə atın.
+        </p>
+        <HelpStep n={1}>
+          <p>CRM fayldan yalnız mətni götürür: müqavilənin adı, nömrəsi və tarixi, tərəflərlə giriş və nömrələri ilə bəndlər.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Mətn Word-dəki kimi vərəq şəklində düşür. Boş yerlər — «______», tarixli «« »», [ … ], rənglənmiş sözlər —
+            lövhəciyə çevrilir. Sağda tapılan bütün yerlərlə <HelpKey>Word-dən</HelpKey> vərəqi açılır.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            <strong>Bu müqavilədə siz kimsiniz?</strong> sualına cavab verin — məsələn, «İcraçı» və ya «Sifarişçi».
+            Sizin tərəfin sahələrini CRM «Bizim rekvizitlər»dən, digər tərəfinkini kontragentin kartından dolduracaq.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Hər yeri yoxlayın: nömrəni, tarixi, məbləği, müddəti, tərəflərin adını və direktorunu CRM özü tanıyır, qalanı
+            üçün qonşu sözlərdən adlanan usta sualı təklif edir. Başqa sahə seçmək, sualı düzəltmək və ya mətni sənəddəki
+            kimi saxlamaq olar.
+          </p>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p><HelpKey>Şablonu yadda saxla</HelpKey> düyməsini basın. Ona qədər heç nə saxlanmır, faylın özünü CRM saxlamır.</p>
+        </HelpStep>
+        <HelpCallout kind="tip" label="Nə köçürülmür">
+          Sondakı rekvizitlər və imzalar (usta onları özü yazacaq — <HelpKey>Qaytar</HelpKey> düyməsi ilə qaytarmaq olar),
+          şəkillər, kolontitullar, qeydlər və istinadlar. Düzəlişlər qəbul edilir, cədvəllər sətirlərə çevrilir. .docx
+          formatı lazımdır: köhnə .doc faylını Word-də açıb .docx kimi saxlayın.
+        </HelpCallout>
+      </HelpSection>
+
       <HelpSection title="Addım-addım: şablonu redaktə et və ya sil">
         <HelpStep n={1}>
           <p>
