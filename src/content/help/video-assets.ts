@@ -10,7 +10,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261202-meetings-first-steps"
+const HELP_VIDEO_ASSET_VERSION = "20261203-boards"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -19,7 +19,12 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "deal-detail", routes: ["/deals/*"] },
   { slug: "companies", routes: ["/companies"] },
   { slug: "contacts", routes: ["/contacts", "/contacts/segments"], helpSlugs: ["contacts-list", "contacts"] },
-  { slug: "boards", routes: ["/boards"] },
+  // Boards (re-filmed 2026-12-03 after the teams, task types and «Mənim işlərim» changes): the list and
+  // a board's configuration, one board, the teams page with a team's own page, and «Mənim işlərim».
+  { slug: "boards", routes: ["/boards"], helpSlugs: ["board-settings"] },
+  { slug: "board-view", routes: ["/boards/*"] },
+  { slug: "boards-mine", routes: ["/boards/mine"] },
+  { slug: "boards-teams", routes: ["/boards/teams", "/boards/team/*"] },
   { slug: "products", routes: ["/products"] },
   { slug: "notifications", routes: ["/notifications"] },
   { slug: "projects", routes: ["/projects"] },
@@ -165,6 +170,9 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "cdp-insights": "CDP Insights",
   "cdp-merge-queue": "CDP Merge Queue",
   "deal-detail": "Deal Page",
+  "board-view": "Board",
+  "boards-mine": "My Work",
+  "boards-teams": "Teams & Users",
   "contract-analytics": "Contract Analytics",
   "contract-lifecycle": "Contract Lifecycle",
   "contract-request": "Contract Request",
