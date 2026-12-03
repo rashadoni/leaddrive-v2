@@ -12207,9 +12207,11 @@
     "levelTeamTitle": "Their own team",
     "levelAllText": "Administrator: all agents, clients and routes",
     "levelAllTitle": "Everyone",
+    "managerLabel": "Reports to",
+    "noManager": "No one",
     "hint": {
       "giveAccess": "The section is hidden in this user's card. Open it in Users and turn Route & Field on.",
-      "colTeam": "A manager's team is set in Agents; an agent gets extra route rights here.",
+      "colTeam": "A team is everyone who reports to this person. Who someone reports to is chosen in their row; an agent gets extra route rights here too.",
       "colSees": "Whose clients, routes and visits this person sees in Route & Field.",
       "colWhere": "Website — has a CRM login. Phone — works only in the mobile app.",
       "canPlan": "Ticked: the agent builds their own routes. Unticked: they work only on routes the manager builds.",

@@ -108,6 +108,35 @@ export function accessTeamOf(cardId: string, cards: readonly AccessCard[]): stri
     .sort((a, b) => a.localeCompare(b))
 }
 
+/**
+ * Who `cardId` may report to, for the «reports to» select of its row (owner
+ * 2026-12-03: role and manager are set on this page, not only in «Agentlər»):
+ * the ACTIVE leaders — whole organization, manager, supervisor — never the card
+ * itself nor anyone under it (the server refuses a cycle; offering one would
+ * only produce a refusal). The current manager stays offered whatever its
+ * role, so the select shows what the card holds today.
+ */
+export function accessManagerOptions(cardId: string, cards: readonly AccessCard[]): Array<{ id: string; name: string }> {
+  const below = new Set<string>([cardId])
+  for (let grew = true; grew;) {
+    grew = false
+    for (const card of cards) {
+      if (card.managerId && below.has(card.managerId) && !below.has(card.id)) {
+        below.add(card.id)
+        grew = true
+      }
+    }
+  }
+  const current = cards.find((card) => card.id === cardId)?.managerId ?? null
+  return cards
+    .filter((card) => card.id === current
+      || (card.status === "ACTIVE" && LEADER_ROLES.has(card.role) && !below.has(card.id)))
+    .map((card) => ({ id: card.id, name: card.name }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+const LEADER_ROLES = new Set(["ADMIN", "MANAGER", "SUPERVISOR"])
+
 export function accessChoiceOf(row: AccessRow): AccessChoice | null {
   if (row.kind === "card") return row.role
   if (row.kind === "none") return ACCESS_NONE

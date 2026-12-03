@@ -12203,9 +12203,11 @@
     "levelTeamTitle": "Öz komandasını",
     "levelAllText": "Administrator: bütün agentlər, müştərilər və marşrutlar",
     "levelAllTitle": "Hamını",
+    "managerLabel": "Rəhbəri",
+    "noManager": "Rəhbəri yoxdur",
     "hint": {
       "giveAccess": "Bölmə bu əməkdaşın istifadəçi kartında gizlədilib. «İstifadəçilər»də kartı açın və «Marşrut & Sahə»ni yandırın.",
-      "colTeam": "Rəhbərin komandası «Agentlər»də təyin edilir; agentə marşrutla bağlı əlavə icazələr burada verilir.",
+      "colTeam": "Komanda — rəhbəri bu əməkdaş olanlardır. Rəhbəri hər sətirdə seçilir; agentə marşrutla bağlı əlavə icazələr də burada verilir.",
       "colSees": "Bu əməkdaşın «Marşrut & Sahə»də kimin müştərilərini, marşrutlarını və vizitlərini gördüyü.",
       "colWhere": "Sayt — CRM-ə girişi var. Telefon — yalnız mobil tətbiqdə işləyir.",
       "canPlan": "İşarəlidir — agent marşrutları özü qurur. İşarəsizdir — yalnız rəhbərin marşrutları ilə işləyir.",
