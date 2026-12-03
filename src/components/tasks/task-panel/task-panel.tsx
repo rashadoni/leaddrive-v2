@@ -142,7 +142,8 @@ export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canE
   useEffect(() => {
     if (!needBoard || !taskBoard) return
     let alive = true
-    fetch("/api/v1/divisions", { credentials: "include" })
+    // The task's board may be in «Архив»: it still opens and works (board-archive.ts).
+    fetch("/api/v1/divisions?archived=include", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
         if (!alive) return
@@ -167,13 +168,14 @@ export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canE
   useEffect(() => {
     if (!canEditBoard || !taskBoard) return
     let alive = true
-    fetch("/api/v1/divisions", { credentials: "include" })
+    fetch("/api/v1/divisions?archived=include", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
         if (!alive) return
-        const list = (json?.data?.divisions ?? []) as { id: string; name: string; isDepartment?: boolean; parentDivisionId?: string | null }[]
+        const list = (json?.data?.divisions ?? []) as { id: string; name: string; isDepartment?: boolean; isActive?: boolean; parentDivisionId?: string | null }[]
         if (!Array.isArray(list)) return
-        setBoardChoices(list.filter((d) => !d.isDepartment).map((d) => {
+        // A task moves to a live board; its own board stays in the list even from «Архив».
+        setBoardChoices(list.filter((d) => !d.isDepartment && (d.isActive !== false || d.id === taskBoard)).map((d) => {
           const group = list.find((p) => p.id === d.parentDivisionId)?.name ?? ""
           return { id: d.id, name: d.name, group, label: [group, d.name].filter(Boolean).join(" · ") }
         }))

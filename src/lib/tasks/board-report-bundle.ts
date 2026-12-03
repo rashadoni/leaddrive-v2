@@ -49,7 +49,7 @@ export async function loadBoardReportBundle(
 ): Promise<LoadBoardReportBundleResult> {
   const division = await prisma.division.findFirst({
     where: { id, organizationId: orgId },
-    select: { id: true, name: true, key: true, slaTargetDays: true, isDepartment: true },
+    select: { id: true, name: true, key: true, slaTargetDays: true, isDepartment: true, isActive: true },
   })
   if (!division) return { ok: false, status: 404 }
   // Closed for this person by an admin (board-reports-access.ts) — the screen and the export alike.
@@ -61,7 +61,7 @@ export async function loadBoardReportBundle(
   // department → active child sections ∩ accessible, optionally narrowed by ?sections.
   let targetDivisionIds: string[]
   if (division.isDepartment) {
-    const childIds = await getDepartmentSectionIds(prisma, orgId, id)
+    const childIds = await getDepartmentSectionIds(prisma, orgId, id, { archived: division.isActive === false })
     const visible = accessible === "all" ? childIds : childIds.filter((c) => accessible.includes(c))
     const canOpen = accessible === "all" || accessible.includes(id) || visible.length > 0
     if (!canOpen) return { ok: false, status: 404 }

@@ -177,7 +177,7 @@ export async function importExternalTasks(
   const { organizationId, actorUserId, divisionId, input } = args
 
   const division = await tx.division.findFirst({
-    where: { id: divisionId, organizationId, isActive: true },
+    where: { id: divisionId, organizationId }, // a board in «Архив» still works (board-archive.ts)
     select: { id: true, key: true, name: true, isDepartment: true, boardColumns: { select: { key: true, mapsToStatus: true } } },
   })
   if (!division) throw new ExternalImportError("Board not found", 404)

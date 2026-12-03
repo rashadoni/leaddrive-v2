@@ -42,7 +42,7 @@ export async function boardNoteAccess(
 ): Promise<BoardNoteAccess> {
   const { organizationId, userId, role, divisionId } = args
   const division = await db.division.findFirst({
-    where: { id: divisionId, organizationId, isActive: true },
+    where: { id: divisionId, organizationId }, // a board in «Архив» keeps its notes working (board-archive.ts)
     select: { id: true, headUserId: true, parentDivisionId: true, parent: { select: { headUserId: true } } },
   })
   if (!division) return { found: false, canRead: false, canWrite: false }

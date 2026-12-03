@@ -44,7 +44,8 @@ export default function BoardsHelpAz() {
           <HelpDef term="İştirakçılar">Bu lövhəyə girişi olan istifadəçilər. Siz və adminlər həmişə görür; seçilmiş istifadəçilər isə yalnız bu lövhəni görür.</HelpDef>
           <HelpDef term="Sütunlar">Lövhənin Kanban sütunları — adlandırıla, sıralana və rəngləndirilə bilər. Hər sütunun bir «Sayılır» mərhələsi var (tapşırıq ora köçürüləndə hansı statusu alır).</HelpDef>
           <HelpDef term="Sayılır">Sütuna verilmiş standart mərhələ: Backlog, To Do, In Progress, Testing, Review və ya Done.</HelpDef>
-          <HelpDef term="Arxivlə">Lövhəni siyahıdan çıxarır, amma tapşırıqları silmir (silmə deyil).</HelpDef>
+          <HelpDef term="Arxivlə">Lövhəni ana səhifədən və menyudan «Lövhələr arxivi»nə köçürür; o açılır və işləyir, tapşırıqlar qalır (silmə deyil).</HelpDef>
+          <HelpDef term="Lövhələr arxivi">Siyahının üstündə və lövhələr menyusunun aşağısında keçid: ana səhifədən götürülmüş qovluq və lövhələr, «Arxivdən qaytar» düyməsi ilə.</HelpDef>
         </dl>
         <p>
           Hər lövhə kartında sol yuxarıda lövhənin rəngli <strong>açar</strong> nişanı, altında lövhənin
@@ -184,22 +185,52 @@ export default function BoardsHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Lövhəni siyahıdan çıxarmaq üçün redaktə pəncərəsinin sol aşağısındakı qırmızı zibil qutusu
-            ikonalı <HelpKey>Arxivlə</HelpKey> düyməsini basın.
+            Lövhəni ana səhifədən götürmək üçün redaktə pəncərəsinin sol aşağısındakı arxiv ikonalı{" "}
+            <HelpKey>Arxivlə</HelpKey> düyməsini (və ya lövhənin öz səhifəsində <HelpKey>Arxivə göndər</HelpKey>) basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Brauzer təsdiq pəncərəsi çıxır: «Bu lövhəni arxivləmək? Siyahıdan çıxacaq; tapşırıqlar
-            qalır.» Təsdiqlədikdən sonra pəncərə bağlanır və lövhə kart torundan yox olur.
+            Təsdiq pəncərəsi çıxır. Ondan sonra lövhə kart torundan və menyudan çıxır, siyahının üstündə
+            isə sayla <HelpKey>Lövhələr arxivi</HelpKey> keçidi görünür.
           </HelpCallout>
         </HelpStep>
         <HelpCallout kind="warning">
           <p>
             <strong>Köçürmə</strong> təkcə hazırda heç bir lövhəyə bağlı OLMAYAN tapşırıqlara təsir edir
             və köçürdükdən sonra onlar yalnız bu lövhənin iştirakçılarına görünür — yəni başqalarının
-            görmə dairəsini daraldır. <strong>Arxivləmə</strong> isə lövhəni silmir: tapşırıqlar yerində
-            qalır, lövhə sadəcə siyahıdan çıxır.
+            görmə dairəsini daraldır. <strong>Arxivləmə</strong> isə lövhəni silmir: o «Lövhələr
+            arxivi»ndən açılır və əvvəlki kimi işləyir, tapşırıqlar yerində qalır.
           </p>
         </HelpCallout>
+      </HelpSection>
+
+      <HelpSection title="Addım-addım: yeni dövr üçün lövhə və keçənin arxivi">
+        <HelpStep n={1}>
+          <p>
+            Təkrarlamaq istədiyiniz qovluğu və ya lövhəni açın (məsələn, «Şöbə / 2026») və səhifənin
+            yuxarısında <HelpKey>Surətini yarat</HelpKey> düyməsini basın.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            «Adlarda və açarlarda əvəz et» sətri olan pəncərə: adlardakı il artıq növbətisi ilə əvəz
+            olunub (2026 → 2027, 26 → 27), yanında hər lövhə «əvvəl → surət» və yeni açarı ilə. İstənilən
+            ad və açarı əllə düzəltmək və ya öz əvəzləmənizi (Q1 → Q2) əlavə etmək olar. Tutulmuş açar işarələnir.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Surətə nə düşəcəyini seçin: sütunlar həmişə, <HelpKey>Giriş</HelpKey> (lövhələri kim görür və
+            nə edə bilər, qadağalar da) və <HelpKey>Ayarlar</HelpKey> (rəng, rəhbər, komanda, SLA) —
+            işarə ilə. Tapşırıqlar və qeydlər köçürülmür. <HelpKey>Yarat</HelpKey> düyməsini basın — yeni
+            qovluq açılacaq.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Keçən dövr bitəndə onun səhifəsində <HelpKey>Arxivə göndər</HelpKey> düyməsini basın (və ya
+            surət pəncərəsində «arxivə göndərilsin» işarəsini qoyun). Qovluq lövhələri ilə birlikdə ana
+            səhifədən çıxır, amma <HelpKey>Lövhələr arxivi</HelpKey>ndən açılır və işləyir, bağlanmamış
+            tapşırıqlar «Mənim işlərim»də qalır. <HelpKey>Arxivdən qaytar</HelpKey> qovluğu bütün lövhələri ilə qaytarır.
+          </p>
+        </HelpStep>
       </HelpSection>
 
       <HelpCallout kind="tip">

@@ -33,6 +33,7 @@ interface Board {
   name: string
   color: string | null
   isDepartment?: boolean
+  isActive?: boolean
   parentDivisionId?: string | null
   boardColumns?: MyWorkColumn[]
 }
@@ -147,7 +148,8 @@ export default function MyWorkPage() {
     setFailed(false)
     try {
       const [divisionsRes, open] = await Promise.all([
-        fetch("/api/v1/divisions", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)),
+        // Archived boards too: their open tasks stay here and are named by their board (board-archive.ts).
+        fetch("/api/v1/divisions?archived=include", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)),
         readTasks("open=1"),
       ])
       if (seq !== reads.current) return
@@ -221,7 +223,8 @@ export default function MyWorkPage() {
   const boardById = useMemo(() => new Map(boards.map((b) => [b.id, b])), [boards])
   // Only boards the person has a task on are offered in the filter.
   // The boards a new task can go on: every board (not a folder) the person sees.
-  const createBoards = useMemo(() => boards.filter((b) => !b.isDepartment).map((b) => ({ id: b.id, label: boardLabel(b, boards) })), [boards])
+  // A new task goes on a live board, not on one in «Архив».
+  const createBoards = useMemo(() => boards.filter((b) => !b.isDepartment && b.isActive !== false).map((b) => ({ id: b.id, label: boardLabel(b, boards) })), [boards])
   const filterBoards = useMemo(() => {
     const ids = new Set((tasks ?? []).map((x) => x.divisionId).filter(Boolean) as string[])
     return boards.filter((b) => ids.has(b.id)).map((b) => ({ id: b.id, label: boardLabel(b, boards) }))

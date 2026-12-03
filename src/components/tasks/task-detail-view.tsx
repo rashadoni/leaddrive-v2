@@ -869,7 +869,7 @@ export function TaskDetailView({ taskIdProp, modal = false, onClose, onMutated, 
     if (boardColumns && boardColumns.length) return // parent (board modal) already supplied them
     if (!divisionId) { setResolvedBoardColumns(null); return }
     let ignore = false // drop a stale /divisions response if divisionId changes mid-flight
-    fetch("/api/v1/divisions", { headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string> })
+    fetch("/api/v1/divisions?archived=include", { headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string> })
       .then(r => r.json())
       .then(j => {
         if (ignore) return

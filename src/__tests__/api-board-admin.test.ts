@@ -250,14 +250,35 @@ describe("PATCH/DELETE /api/v1/divisions/[id]", () => {
     expect(prisma.division.update).not.toHaveBeenCalled()
   })
 
-  it("DELETE admin soft-archives (isActive=false, org-scoped, 200)", async () => {
+  it("DELETE admin puts a board in «Архив»: isActive=false with who and when, org-scoped, compare-and-set (200)", async () => {
     vi.mocked(requireAuth).mockResolvedValue(ADMIN as any)
+    vi.mocked(prisma.division.findFirst).mockResolvedValue({ id: "d1", name: "Sales", isActive: true, isDepartment: false } as any)
     vi.mocked(prisma.division.updateMany).mockResolvedValue({ count: 1 } as any)
     const res = await DIV_DELETE(req("http://localhost/api/v1/divisions/d1", { method: "DELETE" }), params("d1"))
     expect(res.status).toBe(200)
+    expect((await res.json()).data.archived).toEqual(["d1"])
+    expect((vi.mocked(prisma.division.findFirst).mock.calls[0][0] as any).where).toEqual({ id: "d1", organizationId: "org-1" })
     const call = vi.mocked(prisma.division.updateMany).mock.calls[0][0] as any
-    expect(call.where).toEqual({ id: "d1", organizationId: "org-1" })
+    expect(call.where).toEqual({ id: "d1", organizationId: "org-1", isActive: true })
     expect(call.data.isActive).toBe(false)
+    expect(call.data.archivedAt).toBeInstanceOf(Date)
+    expect(call.data).toHaveProperty("archivedById")
+    // A board is not a folder: nothing else is touched, and nothing is detached any more.
+    expect(prisma.division.updateMany).toHaveBeenCalledTimes(1)
+  })
+
+  it("DELETE a folder archives its live sections with it, at the same moment", async () => {
+    vi.mocked(requireAuth).mockResolvedValue(ADMIN as any)
+    vi.mocked(prisma.division.findFirst).mockResolvedValue({ id: "f1", name: "Cust-Serv / 2026", isActive: true, isDepartment: true } as any)
+    vi.mocked(prisma.division.findMany).mockResolvedValue([{ id: "s1" }, { id: "s2" }] as any)
+    vi.mocked(prisma.division.updateMany).mockResolvedValue({ count: 1 } as any)
+    const res = await DIV_DELETE(req("http://localhost/api/v1/divisions/f1", { method: "DELETE" }), params("f1"))
+    expect(res.status).toBe(200)
+    expect((await res.json()).data.archived).toEqual(["f1", "s1", "s2"])
+    const [folder, sections] = vi.mocked(prisma.division.updateMany).mock.calls.map((c: any) => c[0])
+    expect(sections.where).toEqual({ organizationId: "org-1", id: { in: ["s1", "s2"] }, isActive: true })
+    expect(sections.data.archivedAt).toBe(folder.data.archivedAt)
+    expect(sections.data).not.toHaveProperty("parentDivisionId")
   })
 
   it("DELETE as sales → 403, no archive", async () => {
@@ -267,11 +288,21 @@ describe("PATCH/DELETE /api/v1/divisions/[id]", () => {
     expect(prisma.division.updateMany).not.toHaveBeenCalled()
   })
 
-  it("DELETE non-existent / cross-org → 404 (count 0)", async () => {
+  it("DELETE non-existent / cross-org → 404, nothing written", async () => {
     vi.mocked(requireAuth).mockResolvedValue(ADMIN as any)
-    vi.mocked(prisma.division.updateMany).mockResolvedValue({ count: 0 } as any)
+    vi.mocked(prisma.division.findFirst).mockResolvedValue(null)
     const res = await DIV_DELETE(req("http://localhost/api/v1/divisions/nope", { method: "DELETE" }), params("nope"))
     expect(res.status).toBe(404)
+    expect(prisma.division.updateMany).not.toHaveBeenCalled()
+  })
+
+  it("PATCH isActive is refused: the archive has its own routes", async () => {
+    vi.mocked(requireAuth).mockResolvedValue(ADMIN as any)
+    vi.mocked(prisma.division.findFirst).mockResolvedValue({ id: "d1" } as any)
+    const res = await DIV_PATCH(req("http://localhost/api/v1/divisions/d1", { method: "PATCH", body: JSON.stringify({ isActive: false }) }), params("d1"))
+    expect(res.status).toBe(400)
+    expect((await res.json()).code).toBe("USE_ARCHIVE_ROUTES")
+    expect(prisma.division.update).not.toHaveBeenCalled()
   })
 })
 

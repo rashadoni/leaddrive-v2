@@ -52,7 +52,8 @@ export default function BoardConfigPage() {
   }, [])
 
   const loadDivision = useCallback(async () => {
-    const j = await fetch("/api/v1/divisions", { credentials: "include" })
+    // An archived board's settings still open (board-archive.ts).
+    const j = await fetch("/api/v1/divisions?archived=include", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null)).catch(() => null)
     if (j) setDivision((j.data?.divisions ?? []).find((d: DivisionDTO) => d.id === divisionId) ?? null)
   }, [divisionId])
