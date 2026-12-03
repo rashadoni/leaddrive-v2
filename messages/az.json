@@ -9133,6 +9133,11 @@
   "notifications": {
     "title": "Bildirişlər",
     "openRequest": "Sorğunu aç",
+    "groupTasksCompleted": "{count} tapşırıq tamamlandı",
+    "groupTasksAssigned": "Sizə {count} tapşırıq təyin olundu",
+    "groupTasksCreated": "{count} yeni tapşırıq",
+    "groupTitle": "{title} ({count})",
+    "groupMore": "və daha {count}",
     "count": "{count} bildiriş",
     "markAllRead": "Hamısını oxunmuş kimi işarələ",
     "total": "Cəmi",

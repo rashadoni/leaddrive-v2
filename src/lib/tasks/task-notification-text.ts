@@ -59,3 +59,56 @@ export function taskNotificationText(
   const urgency = task.priority === "urgent" || task.priority === "critical" ? text.urgent[task.priority] : null
   return { title: text.title.created, message: `${text.created(task.title)}${urgency ? ` (${urgency})` : ""}` }
 }
+
+// A bell row is written once, in one language — for a task finished by someone
+// else, the language of the screen THEY finished it in (Zeytun, 2026-12-03: an
+// Azerbaijani screen popped «Задача выполнена» three times). The row carries no
+// kind, so the screen recognises the four texts above in any of the three
+// languages and says them again in the viewer's own. Anything else is shown as
+// written.
+
+function unwrap(template: (title: string) => string, message: string): string | null {
+  const [prefix, suffix] = template("\u0000").split("\u0000")
+  if (message.length < prefix.length + suffix.length) return null
+  if (!message.startsWith(prefix) || !message.endsWith(suffix)) return null
+  return message.slice(prefix.length, message.length - suffix.length)
+}
+
+export type RecognisedTaskNotification = { kind: TaskNotificationKind; taskTitle: string; priority: string | null }
+
+export function recogniseTaskNotification(title: string, message: string | null | undefined): RecognisedTaskNotification | null {
+  const body = message ?? ""
+  for (const locale of locales) {
+    const text = TEXT[locale]
+    if (title === text.title.assigned) return { kind: "assigned", taskTitle: body, priority: null }
+    if (title === text.title.reminder) return { kind: "reminder", taskTitle: body, priority: null }
+    if (title === text.title.completed) {
+      const taskTitle = unwrap(text.completed, body)
+      if (taskTitle !== null) return { kind: "completed", taskTitle, priority: null }
+    }
+    if (title === text.title.created) {
+      for (const priority of ["urgent", "critical"] as const) {
+        const mark = ` (${text.urgent[priority]})`
+        if (body.endsWith(mark)) {
+          const taskTitle = unwrap(text.created, body.slice(0, -mark.length))
+          if (taskTitle !== null) return { kind: "created", taskTitle, priority }
+        }
+      }
+      const taskTitle = unwrap(text.created, body)
+      if (taskTitle !== null) return { kind: "created", taskTitle, priority: null }
+    }
+  }
+  return null
+}
+
+/** The row's title and message in the viewer's language, when it is one of the task texts. */
+export function localizeTaskNotification(
+  row: { title: string; message?: string | null; entityType?: string | null },
+  locale: string,
+): { title: string; message: string } {
+  const message = row.message ?? ""
+  if (row.entityType !== "task" || !known(locale)) return { title: row.title, message }
+  const found = recogniseTaskNotification(row.title, message)
+  if (!found) return { title: row.title, message }
+  return taskNotificationText(found.kind, locale, { title: found.taskTitle, priority: found.priority })
+}

@@ -9137,6 +9137,11 @@
   "notifications": {
     "title": "Notifications",
     "openRequest": "Open the request",
+    "groupTasksCompleted": "{count, plural, one {# task completed} other {# tasks completed}}",
+    "groupTasksAssigned": "{count, plural, one {# task assigned to you} other {# tasks assigned to you}}",
+    "groupTasksCreated": "{count, plural, one {# new task} other {# new tasks}}",
+    "groupTitle": "{title} ({count})",
+    "groupMore": "and {count} more",
     "count": "{count} notifications",
     "markAllRead": "Mark all as read",
     "total": "Total",

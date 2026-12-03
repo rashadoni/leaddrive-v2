@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { useSession } from "next-auth/react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
+import { localizeTaskNotification } from "@/lib/tasks/task-notification-text"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -23,6 +24,7 @@ interface Notification {
   message: string
   isRead: boolean
   createdAt: string
+  entityType?: string | null
   relatedType?: string
   relatedId?: string
 }
@@ -48,6 +50,7 @@ const typeColors: Record<string, string> = {
 export default function NotificationsPage() {
   const { data: session } = useSession()
   const t = useTranslations("notifications")
+  const locale = useLocale()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [total, setTotal] = useState(0)
@@ -201,6 +204,7 @@ export default function NotificationsPage() {
           filtered.map(notif => {
             const Icon = typeIcons[notif.type] || Bell
             const colorClass = typeColors[notif.type] || "text-muted-foreground"
+            const shown = localizeTaskNotification(notif, locale)
             return (
               <Card
                 key={notif.id}
@@ -217,13 +221,13 @@ export default function NotificationsPage() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <span className={cn("text-sm font-medium", !notif.isRead && "font-semibold")}>
-                        {notif.title}
+                        {shown.title}
                       </span>
                       {!notif.isRead && (
                         <div className="h-2 w-2 rounded-full bg-primary flex-shrink-0" />
                       )}
                     </div>
-                    <p className="text-xs text-muted-foreground mt-0.5">{notif.message}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{shown.message}</p>
                   </div>
                   <span className="text-xs text-muted-foreground whitespace-nowrap flex-shrink-0">
                     {formatDate(notif.createdAt)}
