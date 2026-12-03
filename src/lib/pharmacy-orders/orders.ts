@@ -45,20 +45,66 @@ function maskPhone(phone: string) {
   return phone.length > 4 ? `${phone.slice(0, Math.min(7, phone.length - 4))} ••• ${phone.slice(-2)}` : "•••"
 }
 
-export async function listPhoneOrders(orgId: string, status?: string, source?: string) {
-  const orders = await prisma.pharmacyPhoneOrder.findMany({
-    where: { organizationId: orgId, ...(status ? { status } : {}), ...(source ? { source } : {}) },
-    orderBy: { createdAt: "desc" },
-    take: 200,
+/** Columns the order list sorts by (owner 2026-12-03: «сортировки»); the newest call first by default. */
+export const PHONE_ORDER_SORTS = ["date", "number", "pharmacy", "lines", "total"] as const
+export type PhoneOrderSort = (typeof PHONE_ORDER_SORTS)[number]
+/** The list shows at most this many orders; `more` says the search or filter should narrow it. */
+export const PHONE_ORDER_LIST_LIMIT = 200
+
+export type PhoneOrderListQuery = {
+  status?: string; source?: string
+  /** An order number («TS-1008», «1008»), a pharmacy, or a product as 1C names it or as the caller said it. */
+  search?: string
+  sort?: PhoneOrderSort; direction?: "asc" | "desc"
+}
+
+/**
+ * What a search for these words looks for. A number alone, with or without «TS-», is the order's own
+ * number; anything else is a part of the pharmacy's name (1C's card or the words on the call) or of a
+ * line's product. The caller's phone is not searched: it is stored encrypted.
+ */
+export function phoneOrderSearchWhere(search: string | undefined): Prisma.PharmacyPhoneOrderWhereInput {
+  const words = search?.trim().slice(0, 100)
+  if (!words) return {}
+  const number = /^(?:ts\s*-?\s*)?0*(\d{1,9})$/i.exec(words)
+  if (number) return { number: Number(number[1]) }
+  const part = { contains: words, mode: "insensitive" as const }
+  return { OR: [
+    { pharmacyName: part }, { company: { name: part } },
+    { lines: { some: { OR: [{ productName: part }, { sourceName: part }, { spokenText: part }] } } },
+  ] }
+}
+
+function phoneOrderListOrder(sort: PhoneOrderSort, direction: "asc" | "desc"): Prisma.PharmacyPhoneOrderOrderByWithRelationInput[] {
+  // The number breaks every tie: one order of a pharmacy, one total, still reads in a fixed order.
+  const tie = { number: direction }
+  switch (sort) {
+    case "number": return [{ number: direction }]
+    // The name the order carries: a 1C card's name is written into it (prod 2026-12-03: 0 of 2 differ). An order
+    // with no pharmacy at all («aptek tanınmadı») goes last either way.
+    case "pharmacy": return [{ pharmacyName: { sort: direction, nulls: "last" } }, tie]
+    case "lines": return [{ lines: { _count: direction } }, tie]
+    case "total": return [{ totalAmount: direction }, tie]
+    default: return [{ callStartedAt: direction }, tie]
+  }
+}
+
+export async function listPhoneOrders(orgId: string, query: PhoneOrderListQuery = {}) {
+  const found = await prisma.pharmacyPhoneOrder.findMany({
+    where: { organizationId: orgId, ...(query.status ? { status: query.status } : {}), ...(query.source ? { source: query.source } : {}),
+      ...phoneOrderSearchWhere(query.search) },
+    orderBy: phoneOrderListOrder(query.sort ?? "date", query.direction ?? "desc"),
+    take: PHONE_ORDER_LIST_LIMIT + 1,
     include: { lines: { select: { status: true } }, company: { select: { name: true } } },
   })
-  return orders.map(order => ({
+  const orders = found.slice(0, PHONE_ORDER_LIST_LIMIT)
+  return { more: found.length > PHONE_ORDER_LIST_LIMIT, orders: orders.map(order => ({
     id: order.id, label: phoneOrderLabel(order.number), status: order.status, createdAt: order.createdAt.toISOString(),
     callStartedAt: order.callStartedAt.toISOString(), pharmacyName: order.company?.name ?? order.pharmacyName,
     pharmacyIdentification: order.pharmacyIdentification, total: money(order.totalAmount), currency: order.currency,
     lineCount: order.lines.length, notFoundCount: order.lines.filter(line => line.status === "not_found").length,
     source: order.source,
-  }))
+  })) }
 }
 
 export async function getPhoneOrder(orgId: string, id: string) {

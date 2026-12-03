@@ -319,6 +319,46 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
     } }))).rejects.toThrow()
   })
 
+  // Owner 2026-12-03: «добавить поиски … если надо будет что то найти, также сортировки».
+  it("finds an order by its number, its pharmacy or a product, and sorts the list on the server", async () => {
+    await saveCall(20, [LIST[0]])
+    await saveCall(21, [LIST[1], LIST[2]])
+    await saveCall(22, LIST)
+    const orders = await admin.pharmacyPhoneOrder.findMany({ orderBy: { number: "asc" } })
+    expect(orders.map(order => order.number)).toEqual([1001, 1002, 1003])
+    await admin.pharmacyPhoneOrder.update({ where: { id: orders[0].id }, data: { pharmacyName: "28 May Metro", callStartedAt: new Date("2026-11-28T08:00:00Z") } })
+    await admin.pharmacyPhoneOrder.update({ where: { id: orders[1].id }, data: { pharmacyName: "92 Yasamal", callStartedAt: new Date("2026-12-01T05:44:00Z") } })
+    await admin.pharmacyPhoneOrder.update({ where: { id: orders[2].id }, data: { pharmacyName: "Mərkəzi aptek", callStartedAt: new Date("2026-11-30T10:00:00Z") } })
+    const labels = async (query: string) => {
+      const body = await (await list(json("GET", `/api/v1/pharmacy-orders${query}`))).json()
+      expect(body.more).toBe(false)
+      return (body.data as Array<{ label: string }>).map(row => row.label)
+    }
+    // Newest call first, as before.
+    expect(await labels("")).toEqual(["TS-1002", "TS-1003", "TS-1001"])
+    // The number, with or without «TS-» and leading zeros.
+    for (const q of ["TS-1003", "ts1003", "1003", "ts-01003"]) expect(await labels(`?q=${encodeURIComponent(q)}`)).toEqual(["TS-1003"])
+    // A part of the pharmacy's name, any case, Azerbaijani letters as written.
+    expect(await labels(`?q=${encodeURIComponent("yasamal")}`)).toEqual(["TS-1002"])
+    expect(await labels(`?q=${encodeURIComponent("MƏRKƏZ")}`)).toEqual(["TS-1003"])
+    // A product: by its 1C name in Cyrillic, its catalog name, or the caller's words.
+    expect(await labels(`?q=${encodeURIComponent("но-шпа")}`)).toEqual(["TS-1003", "TS-1001"])
+    expect(await labels(`?q=${encodeURIComponent("fluimusil")}`)).toEqual(["TS-1002", "TS-1003"])
+    // Search and filters together; nothing found is an empty list, not an error.
+    expect(await labels(`?q=${encodeURIComponent("но-шпа")}&status=confirmed`)).toEqual([])
+    expect(await labels(`?q=${encodeURIComponent("Zəfər")}`)).toEqual([])
+    // Sorting: pharmacy A→Z, lines and sum biggest first, number lowest first, date oldest first.
+    expect(await labels("?sort=pharmacy&dir=asc")).toEqual(["TS-1001", "TS-1002", "TS-1003"])
+    expect(await labels("?sort=lines&dir=desc")).toEqual(["TS-1003", "TS-1002", "TS-1001"])
+    expect(await labels("?sort=number&dir=asc")).toEqual(["TS-1001", "TS-1002", "TS-1003"])
+    expect(await labels("?sort=date&dir=asc")).toEqual(["TS-1001", "TS-1003", "TS-1002"])
+    const byTotal = await (await list(json("GET", "/api/v1/pharmacy-orders?sort=total&dir=desc"))).json()
+    const totals = (byTotal.data as Array<{ total: string }>).map(row => Number(row.total))
+    expect(totals).toEqual([...totals].sort((a, b) => b - a))
+    // An unknown sort is the default order, not an error.
+    expect(await labels("?sort=callerPhone&dir=sideways")).toEqual(["TS-1002", "TS-1003", "TS-1001"])
+  })
+
   it("lets the manager fix a line, refuses a stale card, and confirms only a fully resolved order", async () => {
     await saveCall(4, LIST)
     const order = await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { providerCallId: callId(4) }, include: { lines: { orderBy: { position: "asc" } } } })
