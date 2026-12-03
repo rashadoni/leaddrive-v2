@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const push = vi.fn()
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }) }))
+// «Bizim rekvizitlər» in the wizard's sheet reads the role the way the page does
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { role: "admin" } }, status: "authenticated" }) }))
 vi.mock("next-intl", () => ({
   useLocale: () => "az",
   useTranslations: () => {
@@ -43,6 +45,14 @@ const context = {
   defaultCurrency: "AZN",
   today: "2026-11-30",
   deal: { id: "deal-1", name: "Kaspi — 400 palet", valueAmount: 48000, currency: "AZN", company: null },
+}
+
+/** «Bizim rekvizitlər» as GET /api/v1/settings/invoice has them: no VÖEN, no bank. */
+const invoiceSettings = {
+  companyName: "«Nümunə» MMC", companyVoen: "", companyAddress: "Bakı", companyPhone: "", companyEmail: "",
+  bankName: "", bankCode: "", bankSwift: "", bankAccount: "", bankCorrAccount: "", bankVoen: "",
+  signerName: "Rəşad Rəhimov", signerTitle: "Direktor", companyStampUrl: "", signerSignatureUrl: "/api/v1/settings/invoice/marks/signature",
+  numberPrefix: "INV-", defaultTaxRate: 0.18,
 }
 
 /** What the wizard starts from; a test swaps it for an organization with no templates or no deal. */
@@ -98,6 +108,12 @@ beforeEach(() => {
       }
       if (url === "/api/v1/companies/co-kaspi") {
         return json({ success: true, data: { id: "co-kaspi", name: "Kaspi", address: null, director: null, bankName: "ABB", bankAccount: "AZ77IBAZ3801", bankCode: null, bankSwift: null, bankVoen: null, bankCorrAccount: null } })
+      }
+      if (url === "/api/v1/settings/invoice" && !init) return json({ success: true, data: invoiceSettings })
+      if (url === "/api/v1/settings/invoice" && init?.method === "PUT") {
+        // what the wizard reads next is what was saved: our side complete, the settings bank offered
+        served = { ...served, our: { ...context.our, voen: body?.companyVoen ?? null }, ourBanks: [{ id: "settings", label: `${body?.bankName} · ${body?.bankAccount}` }] }
+        return json({ success: true, data: { ...invoiceSettings, ...body } })
       }
       if (url === "/api/v1/contracts/wizard" && body?.preview) return json({ success: true, data: previewFor(body) })
       if (url === "/api/v1/contracts/wizard") return json({ success: true, data: { contract: { id: "ctr-1" }, company: { id: "co-kaspi" } } }, 201)
@@ -390,6 +406,79 @@ describe("the wizard's «renews by itself»", () => {
     expect(container.querySelector("#wizard-auto-months")).toBeNull()
     await click(button("check"))
     expect((previews().at(-1)!.body?.terms as SentTerms).autoRenew).toBeNull()
+  })
+})
+
+describe("our details inside the wizard (owner 2026-12-03)", () => {
+  const ourMissing = { ...context, our: { ...context.our, voen: null }, ourBanks: [] }
+  const inDoc = (testId: string) => document.querySelector(`[data-testid="${testId}"]`)
+  async function typeInDoc(id: string, value: string) {
+    const input = document.querySelector<HTMLInputElement>(`#${id}`)!
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
+    await act(async () => {
+      setter.call(input, value)
+      input.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+  }
+
+  it("«Doldur» opens our details over the wizard, saves only what it shows, and step 2 reads them again", async () => {
+    served = { ...ourMissing, ourEditable: true }
+    await act(async () => root.render(createElement(ContractWizard, { dealId: "deal-1" })))
+    await flush()
+    await click(container.querySelector('[data-testid="wizard-template-tpl-1"]')!)
+    await click(button("next"))
+    await type("wizard-voen", "1307137771")
+    expect(container.textContent).toContain("ourIncomplete")
+    // no way out to Finance: the old link to the invoice settings is gone
+    expect(container.querySelector('a[href="/settings/invoice-settings"]')).toBeNull()
+
+    await click(container.querySelector('[data-testid="wizard-our-fill"]')!)
+    expect(inDoc("wizard-our-sheet")).not.toBeNull()
+    expect(inDoc("requisites-sheet")).not.toBeNull()
+    expect(inDoc("requisites-sheet-page-link")?.getAttribute("href")).toBe("/contracts/requisites")
+    // what is empty is named: the VÖEN, the bank, the stamp
+    expect([...document.querySelectorAll('[data-testid^="requisites-gap-"]')].map((el) => el.getAttribute("data-testid"))).toEqual([
+      "requisites-gap-companyVoen",
+      "requisites-gap-bank",
+      "requisites-gap-stamp",
+    ])
+    await typeInDoc("req-companyVoen", "1402578361")
+    await typeInDoc("req-bankName", "Kapital Bank ASC")
+    await typeInDoc("req-bankAccount", "AZ21AIIB38060019441106513201")
+    await click(inDoc("requisites-save")!)
+
+    const put = sent.find((x) => x.url === "/api/v1/settings/invoice" && x.body)!
+    // the sheet sends the six fields it shows and no pictures: the server keeps the rest of the invoice settings
+    expect(Object.keys(put.body!).sort()).toEqual(["bankAccount", "bankName", "companyAddress", "companyName", "companyVoen", "signerName"])
+    expect(put.body).toMatchObject({ companyVoen: "1402578361", companyName: "«Nümunə» MMC", signerName: "Rəşad Rəhimov" })
+
+    // the sheet closes, the wizard reads our side again, and what was typed on step 2 is still there
+    expect(inDoc("wizard-our-sheet")).toBeNull()
+    expect(sent.filter((x) => x.url.startsWith("/api/v1/contracts/wizard?")).length).toBe(2)
+    expect(container.textContent).not.toContain("ourIncomplete")
+    expect(container.querySelector<HTMLSelectElement>("#wizard-our-bank")!.value).toBe("settings")
+    expect(container.querySelector<HTMLInputElement>("#wizard-voen")!.value).toBe("1307137771")
+  })
+
+  it("someone the server does not let save them is told whom to ask, with no button", async () => {
+    served = { ...ourMissing, ourEditable: false }
+    await act(async () => root.render(createElement(ContractWizard, { dealId: "deal-1" })))
+    await flush()
+    await click(container.querySelector('[data-testid="wizard-template-tpl-1"]')!)
+    await click(button("next"))
+    expect(container.querySelector('[data-testid="wizard-our-fill"]')).toBeNull()
+    expect(container.textContent).toContain("ourAskAdmin")
+  })
+
+  it("our side complete but no bank: the fill button stands by «no bank account»", async () => {
+    served = { ...context, ourBanks: [], ourEditable: true }
+    await act(async () => root.render(createElement(ContractWizard, { dealId: "deal-1" })))
+    await flush()
+    await click(container.querySelector('[data-testid="wizard-template-tpl-1"]')!)
+    await click(button("next"))
+    expect(container.textContent).toContain("noOurBanks")
+    expect(container.querySelector('[data-testid="wizard-our-fill"]')).toBeNull()
+    expect(container.querySelector('[data-testid="wizard-our-bank-fill"]')).not.toBeNull()
   })
 })
 

@@ -374,6 +374,7 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   inbox_comments: "surface",
   contracts_lifecycle: "surface",
   contracts_templates: "config",
+  contracts_requisites: "config",
   contracts_request: "config",
   contracts_analytics: "surface",
   forecast: "bespoke",

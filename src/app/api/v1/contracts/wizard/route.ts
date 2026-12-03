@@ -166,6 +166,8 @@ export const GET = withRlsAuth("contracts", "write", async (req, { orgId, role }
       data: {
         our: our.party,
         ourBanks: our.banks,
+        // the same rule as PUT /api/v1/settings/invoice: «Doldur» only for whoever that save accepts
+        ourEditable: checkPermission(role, "settings", "write"),
         templates: templates.map((t: { id: string; name: string; description: string | null; defaultContractType: string; defaultDurationMonths: number | null; clauses: unknown; variables: unknown }) => {
           const variables = (Array.isArray(t.variables) ? t.variables : []) as unknown as TemplateVariable[]
           return {
