@@ -371,7 +371,9 @@ describe("the line: every inbound call on it is Zeytun's order desk", () => {
     expect(ZEYTUN_LINE_PROMPT).toContain("do not read the list back unless asked")
     expect(ZEYTUN_LINE_PROMPT).toContain("passed to Zeytun's manager for processing")
     // Owner, 2026-10-27: a long order must not be lost — the list is saved after every line, silently.
-    expect(ZEYTUN_LINE_PROMPT).toContain("After each settled line, silently call save_order_list with the whole list so far")
+    // Owner's calls 2026-11-30 (TS-1004) and 2026-12-03 (29 products, not one save): the save comes before the words.
+    expect(ZEYTUN_LINE_PROMPT).toContain("call save_order_list with the whole list so far BEFORE you confirm it or ask on")
+    expect(ZEYTUN_LINE_PROMPT).not.toContain("After each settled line, silently call save_order_list")
     expect(ZEYTUN_LINE_PROMPT).toContain("call save_order_list once more with final true")
     // Owner's call 2026-11-04 (TS-1015): only the final save closes the order on the call.
     expect(ZEYTUN_LINE_PROMPT).toContain("If the final save returns saved, say only that the order is accepted as orderNumber")
@@ -409,7 +411,7 @@ describe("the line: every inbound call on it is Zeytun's order desk", () => {
     expect(ZEYTUN_LINE_PROMPT).toContain("invite the next in the same reply")
     expect(ZEYTUN_LINE_PROMPT).not.toContain("Acknowledge a clear line briefly")
     // The same call: after six lookups in one go it asked three things in one reply and saved nothing.
-    expect(ZEYTUN_LINE_PROMPT).toContain("look up all in one go, confirm the clear ones in one reply and save them; then ask one thing at a time")
+    expect(ZEYTUN_LINE_PROMPT).toContain("look up all in one go, save the clear ones and confirm them in one reply; then ask one thing at a time")
     // Owner's calls 2026-11-30: the same «Aspirin 5 qutu» was asked and written as Aspirin with vitamin C at 12:02,
     // and chosen by the assistant as plain Aspirin 0.5 g at 12:47 — a box 27 times cheaper. Owner: «Сам, если брали».
     expect(ZEYTUN_LINE_PROMPT).toContain("or the variant when several match and none is usual.")
