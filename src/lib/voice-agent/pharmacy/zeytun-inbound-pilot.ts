@@ -562,9 +562,18 @@ export const ZEYTUN_LINE_PROMPT = [
     // Owner's calls 2026-11-30: «Aspirin 5 qutu» at 12:02 was asked and written as Aspirin with vitamin C (6.68 a box);
     // at 12:47, the same words, the assistant chose plain Aspirin 0.5 g (0.25 a box) itself and read the list out.
     // Owner: «Сам, если брали» — it chooses only the variant this pharmacy orders (usual); otherwise it asks.
-    "Several products at once: look up all in one go, confirm the clear ones in one reply and save them; then ask one thing at a time: a missing quantity, or the variant when several match and none is usual."],
+    "Several products at once: look up all in one go, save the clear ones and confirm them in one reply; then ask one thing at a time: a missing quantity, or the variant when several match and none is usual."],
   ["Every product the caller named stays open until it is saved or the caller drops it.",
     "Every product the caller named stays open until it is saved or the caller says to drop it; repeating part of the list drops none of the rest."],
+  // Owner's call 2026-11-30 (1238fd61, TS-1004): four products, each asked for its form in turn; «qeyd etdim» line by
+  // line and one save, after «təsdiq edirəm». Line stand that day: saved mid-call 1 of 2 calls → 3 of 3 with this
+  // rule, a reply with a save inside 0,6 s later — owner: «Не выкладывать». Call of 2026-12-03 (1b4f877b, Koroğlu 1):
+  // about 29 products in five minutes, not one save; the assistant counted 11, the pharmacy cancelled, and nothing
+  // was left for a manager. Owner the same day: «Да, включи» — the pause is the price of a list that survives.
+  // Each token of the rules is paid on every pass and the notes need 900 of the station's 12 000: the room is
+  // made in the same rule, by saying the words-not-to-you sentence shorter.
+  ["After each settled line, silently call save_order_list with the whole list so far; never mention these saves. Words not addressed to you (people talking to each other near the phone, about other things) are not the caller's answer: do not act on them, and never end the call on them.",
+    "Save first: once a line's product, form and quantity are known (also from an answer to you), call save_order_list with the whole list so far BEFORE you confirm it or ask on; never mention saves. Talk not addressed to you (people near the phone) is not the caller's answer: never act or end the call on it."],
 ].reduce((prompt, [from, to]) => {
   if (!prompt.includes(from)) throw new Error("zeytun_line_prompt_drift")
   return prompt.replace(from, to)
