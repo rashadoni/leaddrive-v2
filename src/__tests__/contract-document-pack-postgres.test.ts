@@ -212,6 +212,8 @@ CREATE POLICY tenant_isolation ON "${table}"
       paymentDays: 10,
       finance: "ok",
     })
+    // the dialog holds the invoice against the contract's amount, VAT included
+    expect(body.data.contract.amount).toBe(3700)
     expect(body.data.actDate).toMatch(/^\d{4}-\d{2}-(28|29|30|31)$/)
   })
 
@@ -324,6 +326,8 @@ CREATE POLICY tenant_isolation ON "${table}"
     expect((await press(RACE, { protocol: true, lines: LINES })).status).toBe(404)
     expect((await startsFrom(RACE)).status).toBe(404)
     asManager()
+    // without a deal the pack starts from the contract's amount, which includes VAT: 3 135,59 + 18 % = 3 700,00
+    expect((await startsFrom(CLOSED)).body.data.lines).toEqual([{ productId: null, name: `Xidmət müqaviləsi ${CLOSED}`, unit: null, quantity: 1, unitPrice: 3135.59 }])
     expect(await press(CLOSED, { ...ALL, lines: LINES })).toMatchObject({ status: 409, body: { code: "CONTRACT_CLOSED" } })
     expect(await press(CLOSED, { ...ALL, lines: [{ name: "X", quantity: 0, unitPrice: 1 }] })).toMatchObject({ status: 400, body: { code: "LINE_QUANTITY", line: 0 } })
     expect(await chainOf(CLOSED)).toEqual({ documents: [], invoices: [] })

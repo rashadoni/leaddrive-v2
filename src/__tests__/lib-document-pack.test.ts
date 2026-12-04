@@ -8,6 +8,7 @@ import {
   chosenDocuments,
   contractTookEffect,
   defaultActDate,
+  netPriceForGross,
   packChoice,
   packDocumentLines,
   packProblem,
@@ -43,6 +44,28 @@ describe("what the pack makes", () => {
     expect(packValueLineName("Договор № 2026-004 на поддержку", "2026-004", [])).toBe("Договор № 2026-004 на поддержку")
     // a contract named only by its counterparty keeps that name rather than becoming empty
     expect(packValueLineName("«Xəzər Logistika» MMC", "2026-005", ["«Xəzər Logistika» MMC"])).toBe("«Xəzər Logistika» MMC № 2026-005")
+  })
+
+  it("the contract's amount includes VAT: the line's price is the amount less its VAT, to the cent", () => {
+    // Prod walk 2026-12-04: 1 000 went in as the price, the VAT on top, the invoice came to 1 180.
+    expect(netPriceForGross(1000, 0.18)).toBe(847.46)
+    // the total as the documents compute it: VAT on the rounded price (documentTotals)
+    const totalOf = (price: number) => Math.round((price + Math.round(price * 0.18 * 100) / 100) * 100)
+    // every amount up to 5 000,00 in steps of 0,37: exact, or a cent under — never over what was signed
+    let exact = 0, under = 0
+    for (let cents = 1; cents <= 500000; cents += 37) {
+      const diff = totalOf(netPriceForGross(cents / 100, 0.18)) - cents
+      expect([0, -1]).toContain(diff)
+      if (diff === 0) exact++
+      else under++
+    }
+    expect(exact).toBeGreaterThan(under * 5)
+    // 2 000,00 has no exact price at 18 %: 1 694,91 → 1 999,99, the next cent → 2 000,01
+    expect(netPriceForGross(2000, 0.18)).toBe(1694.91)
+    expect(totalOf(1694.91)).toBe(199999)
+    // without VAT the price is the amount; nothing to price is nothing
+    expect(netPriceForGross(1000, 0)).toBe(1000)
+    expect(netPriceForGross(0, 0.18)).toBe(0)
   })
 
   it("the act is dated the last day of the month the pack is made in", () => {

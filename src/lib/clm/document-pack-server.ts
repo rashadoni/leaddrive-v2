@@ -24,6 +24,7 @@ import {
   isoDay,
   packDocumentLines,
   packStatusRefusal,
+  netPriceForGross,
   packValueLineName,
   type PackChoice,
   type PackLine,
@@ -54,7 +55,8 @@ async function existing(db: Prisma.TransactionClient | typeof prisma, orgId: str
 }
 
 export interface PackDefaults {
-  contract: { id: string; contractNumber: string; title: string; status: string; currency: string }
+  /** `amount`: the contract's amount, VAT included — the dialog holds the invoice against it. */
+  contract: { id: string; contractNumber: string; title: string; status: string; currency: string; amount: number | null }
   /** A closed contract gets no pack; the screen does not offer it. */
   refusal: "CONTRACT_CLOSED" | null
   /** What the contract already has: the pack makes only what it does not. */
@@ -88,9 +90,16 @@ export async function packDefaults(orgId: string, contractId: string, now: Date 
   ])
   const dealLines = dealItems.length > 0 ? linesFromDeal(dealItems).map(asPackLine) : null
   const value = toNumber(contract.valueAmount)
-  const valueLine: PackLine = { productId: null, name: packValueLineName(contract.title, contract.contractNumber, [contract.company?.name, contract.contact?.fullName]), unit: null, quantity: 1, unitPrice: value && value > 0 ? value : 0 }
+  // The contract's amount includes VAT; the line's price does not (netPriceForGross).
+  const valueLine: PackLine = {
+    productId: null,
+    name: packValueLineName(contract.title, contract.contractNumber, [contract.company?.name, contract.contact?.fullName]),
+    unit: null,
+    quantity: 1,
+    unitPrice: value && value > 0 ? netPriceForGross(value, settings.defaultVatRate) : 0,
+  }
   return {
-    contract: { id: contract.id, contractNumber: contract.contractNumber, title: contract.title, status: contract.status, currency: contract.currency },
+    contract: { id: contract.id, contractNumber: contract.contractNumber, title: contract.title, status: contract.status, currency: contract.currency, amount: value && value > 0 ? value : null },
     refusal: packStatusRefusal(contract.status),
     exists: has,
     lines: dealLines ?? [valueLine],

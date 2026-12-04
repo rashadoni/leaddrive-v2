@@ -17,7 +17,8 @@ import { moneyText } from "@/lib/clm/contract-documents"
 import { chosenDocuments, packChoice, packProblem, type PackChoice, type PackDocument, type PackLine } from "@/lib/clm/document-pack"
 
 interface PackDefaults {
-  contract: { id: string; contractNumber: string; title: string; status: string; currency: string }
+  /** `amount`: VAT included; absent from a server that does not send it yet. */
+  contract: { id: string; contractNumber: string; title: string; status: string; currency: string; amount?: number | null }
   refusal: "CONTRACT_CLOSED" | null
   exists: { protocol: boolean; invoice: boolean }
   lines: PackLine[]
@@ -144,6 +145,11 @@ export function ContractDocumentPack({
   const vat = Math.round(net * defaults.vatRate * 100) / 100
   const vatPercent = Math.round(defaults.vatRate * 10000) / 100
   const showVat = effective.invoice && defaults.vatRate > 0
+  // The invoice held against the contract's amount, which includes VAT: a line typed over it, or deal products priced
+  // apart from it, say so here rather than later as «сверх договора» on the card.
+  const contractAmount = defaults.contract.amount ?? null
+  const invoiceTotal = Math.round((effective.invoice && defaults.vatRate > 0 ? net + vat : net) * 100) / 100
+  const offBy = effective.invoice && contractAmount !== null && net > 0 ? Math.round((invoiceTotal - contractAmount) * 100) / 100 : 0
 
   const toggle = (kind: PackDocument) => {
     setError(null)
@@ -422,6 +428,17 @@ export function ContractDocumentPack({
                 <dt className="font-semibold">{t("totalGross")}</dt>
                 <dd className="text-right text-base font-semibold tabular-nums" data-testid="contract-pack-gross">{moneyText(net + vat)} {currency}</dd>
               </>
+            )}
+            {effective.invoice && contractAmount !== null && (
+              <>
+                <dt className="text-muted-foreground">{t("contractAmount")}</dt>
+                <dd className="text-right tabular-nums" data-testid="contract-pack-contract-amount">{moneyText(contractAmount)} {currency}</dd>
+              </>
+            )}
+            {offBy !== 0 && (
+              <dd className="col-span-2 text-xs text-amber-700 dark:text-amber-400" data-testid="contract-pack-off">
+                {t(offBy > 0 ? "overContract" : "underContract", { amount: `${moneyText(Math.abs(offBy))} ${currency}` })}
+              </dd>
             )}
           </dl>
         </div>
