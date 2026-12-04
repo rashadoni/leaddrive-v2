@@ -90,7 +90,7 @@ function isPersonnelApiPath(pathname: string): boolean {
 // click redirects are loaded by unauthenticated recipients (email clients, SMS).
 // Without this, the auth middleware 307→/login and open/click/attribution silently
 // under-count. The routes themselves are RLS-context-wrapped (runWithRlsBypass).
-const publicPaths = ["/login", "/forgot-password", "/reset-password", "/api/auth", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password", "/api/v1/auth/sms-otp", "/api/v1/public", "/api/v1/demo-request", "/api/v1/ping", "/api/v1/sign/", "/api/v1/tracking/", "/sign/", "/ticket-closure/", "/demo-access/", "/demo-open", "/portal", "/home", "/pricing", "/plans", "/features", "/demo", "/about", "/contact", "/blog", "/legal", "/landing", "/marketing", "/embed/", "/s/", "/widget.js", "/track.js", "/offline", "/c/", "/f/", "/share/location/", "/field", "/time", "/screen", "/book/", "/board/", "/connect/whatsapp"]
+const publicPaths = ["/login", "/forgot-password", "/reset-password", "/api/auth", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password", "/api/v1/auth/sms-otp", "/api/v1/public", "/api/v1/demo-request", "/api/v1/ping", "/api/v1/sign/", "/api/v1/tracking/", "/sign/", "/ticket-closure/", "/demo-access/", "/demo-open", "/portal", "/home", "/pricing", "/plans", "/features", "/demo", "/about", "/contact", "/blog", "/legal", "/landing", "/marketing", "/embed/", "/s/", "/widget.js", "/track.js", "/offline", "/c/", "/f/", "/share/location/", "/k/", "/field", "/time", "/screen", "/book/", "/board/", "/connect/whatsapp"]
 const publicExactPaths = new Set(["/manifest.json", "/sw.js", "/unsubscribe"])
 
 /**
@@ -320,6 +320,16 @@ function withCspHeaders(response: NextResponse, nonce: string, allowSameOriginFr
   if (isPrivateDemo) {
     response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private")
     response.headers.set("Pragma", "no-cache")
+  }
+  // A loyalty member's card (/k/<token>, src/lib/loyalty/card-link.ts): the
+  // token in the address is the card, so no other site is told the address,
+  // nothing keeps a copy and no search engine lists it. The page loads nothing
+  // from another host, so nothing needs the referrer.
+  if (!!pathname && matchesPublicPath(pathname, "/k/")) {
+    response.headers.set("Referrer-Policy", "no-referrer")
+    response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private")
+    response.headers.set("Pragma", "no-cache")
+    response.headers.set("X-Robots-Tag", "noindex, nofollow")
   }
   // «Ссылка на местоположение» (/share/location/<token>): the page shows
   // where a named person is right now, so nothing may keep a copy of it and

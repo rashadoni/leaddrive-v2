@@ -85,6 +85,9 @@ vi.mock("@/lib/inbox/whatsapp-opt-out", () => ({
   isWhatsAppOptOut: () => false,
   recordWhatsAppOptOut: vi.fn(),
   recordWhatsAppConversationOptOut: vi.fn(),
+  isWhatsAppOptIn: () => false,
+  recordWhatsAppOptIn: vi.fn(),
+  recordWhatsAppConversationOptIn: vi.fn(),
 }))
 vi.mock("@/lib/rls-context", () => ({
   runWithTenant: (_orgId: string, fn: () => unknown) => fn(),

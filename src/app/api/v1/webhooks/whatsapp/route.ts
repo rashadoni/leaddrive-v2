@@ -24,7 +24,7 @@ import { matchInboundLeadId } from "@/lib/inbound-lead-match"
 import { calculateAiCost, checkConversationAiLimits, resolveAiModel } from "@/lib/ai/budget"
 import { whatsappAiHistory } from "@/lib/inbox/whatsapp-ai-reply-guard"
 import { withWhatsAppAiPolicy } from "@/lib/inbox/whatsapp-ai-test"
-import { isWhatsAppOptOut, recordWhatsAppOptOut, recordWhatsAppConversationOptOut } from "@/lib/inbox/whatsapp-opt-out"
+import { isWhatsAppOptIn, isWhatsAppOptOut, recordWhatsAppConversationOptIn, recordWhatsAppConversationOptOut, recordWhatsAppOptIn, recordWhatsAppOptOut } from "@/lib/inbox/whatsapp-opt-out"
 import { getSupportAgentConfig } from "@/lib/ai/support-agent"
 import { whatsAppPageTurn } from "@/lib/inbox/page-agent"
 import { isSupportAiEnabled } from "@/lib/ai/support-feature"
@@ -1369,6 +1369,9 @@ async function processMessages(
     // sender phone (waId), matching the inbox's waPhone grouping.
     const optedOut = isWhatsAppOptOut(text)
     if (optedOut) await recordWhatsAppOptOut(orgId, contactId)
+    // START takes back the customer's own STOP (src/lib/inbox/whatsapp-opt-out.ts).
+    const optedIn = !optedOut && isWhatsAppOptIn(text)
+    if (optedIn) await recordWhatsAppOptIn(orgId, contactId)
     let flowTookOwnership = false
     let convId: string | null = null
     try {
@@ -1393,6 +1396,7 @@ async function processMessages(
         }
       }
       if (optedOut) await recordWhatsAppConversationOptOut(orgId, conv.id)
+      if (optedIn) await recordWhatsAppConversationOptIn(orgId, conv.id)
       await prisma.channelMessage.update({
         where: { id: savedMsg.id },
         data: { conversationId: conv.id },
@@ -1408,7 +1412,7 @@ async function processMessages(
       }).catch(() => {})
       try {
         const { emitConversationIngestEvents } = await import("@/lib/inbox/conversation-events")
-        if (!optedOut) {
+        if (!optedOut && !optedIn) {
           const flow = await emitConversationIngestEvents({ organizationId: orgId, conversationId: conv.id, wasCreated: conv.wasCreated })
           flowTookOwnership = flow?.terminal === true || flow?.handledReply === true
         }
@@ -1435,7 +1439,7 @@ async function processMessages(
     console.log(`[WA Webhook] Inbound from ${sanitizeLog(waId)} (${sanitizeLog(senderName)}): ${sanitizeLog(text.slice(0, 50))}`)
 
     // Consent commands are stored and visible to operators, but never trigger customer automation.
-    if (optedOut) continue
+    if (optedOut || optedIn) continue
 
     // Orders written in WhatsApp (src/lib/pharmacy-orders/whatsapp-orders): on a number that takes
     // pharmacy orders, the order agent in the jobs process answers this sender, so no demo, booking,
@@ -2365,6 +2369,18 @@ async function handleStatusUpdate(
   await runWithTenant(organizationId, () => recordWhatsAppCampaignStatus(
     organizationId, waMessageId, mappedStatus, asStringOrNull(status.biz_opaque_callback_data) ?? undefined,
   ))
+
+  // A loyalty message about points (src/lib/loyalty/whatsapp-notices.ts) is in
+  // nobody's inbox either; its status lands on the member's message row, inside
+  // the organization whose number's webhook this is.
+  try {
+    const { recordLoyaltyMessageStatus } = await import("@/lib/loyalty/whatsapp-notices")
+    await runWithTenant(organizationId, () => recordLoyaltyMessageStatus(
+      organizationId, waMessageId, mappedStatus, status.errors?.[0]?.code == null ? null : String(status.errors[0].code),
+    ))
+  } catch (error: unknown) {
+    console.warn("[WA Webhook] loyalty message status failed", error instanceof Error ? error.name : typeof error)
+  }
 
   // A signing invitation (owner 2026-12-01) goes from LeadDrive's own number for
   // every organization and is in nobody's inbox, so its status has no message

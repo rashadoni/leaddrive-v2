@@ -24,6 +24,7 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { HelpButton } from "@/components/help/help-button"
+import { MemberWhatsAppCard } from "@/components/loyalty/member-whatsapp-card"
 
 interface Account {
   id: string
@@ -446,6 +447,9 @@ export default function LoyaltyAccountDetailPage({
                 />
               </MotionCard>
             </div>
+
+            {/* the member's card link and WhatsApp messages (2026-12-04) */}
+            <MemberWhatsAppCard accountId={data.account.id} locale={locale} />
 
             <MotionCard className="p-4 border border-border rounded-lg">
               <h2 className="text-lg font-semibold mb-3">

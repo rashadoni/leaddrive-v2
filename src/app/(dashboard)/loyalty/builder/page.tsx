@@ -20,6 +20,7 @@ import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { LoyaltyPreviewPanel } from "@/components/loyalty/loyalty-preview-panel"
 import { QuickStartWizard } from "@/components/loyalty/quick-start-wizard"
+import { LoyaltyWhatsAppCard } from "@/components/loyalty/loyalty-whatsapp-card"
 import { TiersSection } from "@/app/(dashboard)/loyalty/builder/_sections/tiers-section"
 import { EarnRulesSection } from "@/app/(dashboard)/loyalty/builder/_sections/earn-rules-section"
 import { PromosSection } from "@/app/(dashboard)/loyalty/builder/_sections/promos-section"
@@ -458,6 +459,9 @@ export default function LoyaltyBuilderPage() {
                   </div>
                 )}
               </MotionCard>
+              {/* the member's messages about points in WhatsApp (2026-12-04) —
+                  settings.loyaltyWhatsApp, src/lib/loyalty/whatsapp-notices.ts */}
+              <LoyaltyWhatsAppCard />
             </div>
 
             {/* ── right: live preview (sticky on lg) ──────── */}
