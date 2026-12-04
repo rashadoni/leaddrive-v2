@@ -17,7 +17,7 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { withRlsAuth } from "@/lib/with-rls"
-import { checkPermission } from "@/lib/permissions"
+import { checkPermission, type Role } from "@/lib/permissions"
 import { getMobileAuth } from "@/lib/mobile-auth"
 import { organizationHasModule } from "@/lib/org-module-check"
 import { effectiveHiddenModules } from "@/lib/user-module-access"
@@ -32,7 +32,7 @@ async function financeFor(auth: { orgId: string; role: string; hiddenModules?: s
     auth.role === "superadmin" ||
     ((await organizationHasModule(auth.orgId, "finance")) && !effectiveHiddenModules(auth.role, auth.hiddenModules).includes("finance"))
   if (!moduleOn) return "FINANCE_MODULE_OFF"
-  return checkPermission(auth.role, "invoices", "write") ? "ok" : "INVOICES_WRITE_DENIED"
+  return checkPermission(auth.role as Role, "invoices", "write") ? "ok" : "INVOICES_WRITE_DENIED"
 }
 
 export const GET = withRlsAuth("contracts", "write", async (_req, auth, { params }: Params) => {
