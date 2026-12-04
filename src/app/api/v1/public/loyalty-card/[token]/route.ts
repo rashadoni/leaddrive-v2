@@ -11,6 +11,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { clientIp } from "@/lib/request-ip"
+import { auth } from "@/lib/auth"
 import { loadMemberCard, switchMemberNotices } from "@/lib/loyalty/member-card"
 
 export const dynamic = "force-dynamic"
@@ -40,7 +41,9 @@ export async function GET(req: NextRequest, context: { params: Promise<{ token: 
   const { token } = await context.params
   if (!checkRateLimit(limiterKey("view", req, token), VIEW_RATE_LIMIT)) return slowDown()
   try {
-    const card = await loadMemberCard(token)
+    // Someone signed in to the CRM is staff checking the link, not the member opening it.
+    const staff = await auth().then((session) => !!session?.user, () => false)
+    const card = await loadMemberCard(token, new Date(), { stampOpened: !staff })
     if (card.state !== "ok") return invalid()
     return NextResponse.json({ success: true, data: card }, { headers: ANSWER_HEADERS })
   } catch (error) {

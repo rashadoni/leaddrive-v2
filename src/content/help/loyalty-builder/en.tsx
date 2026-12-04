@@ -247,6 +247,37 @@ export default function loyaltybuilderHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Step by step: tell members in WhatsApp">
+        <HelpStep n={1}>
+          <p>
+            On the <HelpKey>Overview</HelpKey> tab find the card <strong>Tell the customer in WhatsApp</strong>.
+            If the company's WhatsApp number is not connected, the card offers <HelpKey>Connect a number</HelpKey> —
+            connect it in the channel settings first.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Turn the switch on and choose <strong>which number</strong> the messages go from.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            Three messages — «Points added», «Points used», «Your card» — with their review status at Meta.
+            CRM submits the texts to Meta itself; while a text is «In review at Meta», its message does not go.
+            Review usually takes from a few minutes to a day. Below is what a member receives.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Once the texts are approved, press <HelpKey>Send a test to myself</HelpKey> — it goes to the phone in
+            your profile, and its button opens a sample card.
+          </p>
+        </HelpStep>
+        <HelpCallout kind="tip">
+          Turning it on sends nothing to anybody: a member learns about the messages with their first points
+          after that. Several purchases in a row arrive as one message, no more than once in 10 minutes per
+          member. Every message says how to stop them (STOP).
+        </HelpCallout>
+      </HelpSection>
+
       <HelpSection title="Step by step: turn on the customer portal">
         <HelpStep n={1}>
           <p>

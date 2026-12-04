@@ -138,6 +138,33 @@ export default function loyaltyaccountdetailHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Step by step: the member's card and messages">
+        <HelpStep n={1}>
+          <p>
+            The <strong>Customer card and messages</strong> block holds the member’s personal link to their card:
+            a QR for the till, balance, tier, rewards and history. Press <HelpKey>Copy link</HelpKey> to pass it on
+            any way you like, or <HelpKey>Send the card to WhatsApp</HelpKey>.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            Next to the link — when the member last opened their card. Below — the messages to the member and
+            their status at Meta: sent, delivered, read, not delivered (with the reason).
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            If the member changed phone or forwarded the link to someone, press <HelpKey>New link</HelpKey> and
+            send the card again.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            The previous link stops opening, and the till no longer takes its QR.
+          </HelpCallout>
+        </HelpStep>
+        <HelpCallout kind="warning">
+          If the member wrote STOP or turned the messages off on their own card, nothing goes to them, and only
+          they can turn the messages back on — by writing START in WhatsApp.
+        </HelpCallout>
+      </HelpSection>
+
       <HelpSection title="Step by step: read the transaction history">
         <HelpStep n={1}>
           <p>

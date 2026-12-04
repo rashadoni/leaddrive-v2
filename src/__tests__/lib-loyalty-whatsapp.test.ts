@@ -4,8 +4,8 @@
  * database is `loyalty-whatsapp-postgres.test.ts`.
  */
 import { describe, expect, it } from "vitest"
-import { cardToken, cardUrl, memberNumber, readCardToken, sampleCardToken } from "@/lib/loyalty/card-link"
-import { batchIsDue, NOTICE_GAP_MS, NOTICE_QUIET_MS, noticeRuns, readLoyaltyWhatsAppSetting } from "@/lib/loyalty/whatsapp-notices"
+import { cardToken, cardUrl, maskedMemberNumber, memberNumber, readCardToken, sampleCardToken } from "@/lib/loyalty/card-link"
+import { batchIsDue, NOTICE_GAP_MS, NOTICE_QUIET_MS, noticeRuns, readLoyaltyWhatsAppSetting, sendIsRetryable } from "@/lib/loyalty/whatsapp-notices"
 import {
   LOYALTY_TEMPLATE_KINDS,
   loyaltyMessagePreview,
@@ -51,6 +51,8 @@ describe("the card link", () => {
   it("prints the member number the way the card shows it", () => {
     expect(memberNumber("cm7q4kd2xa9z")).toMatch(/^[0-9A-Z]{4} [0-9A-Z]{4}$/)
     expect(memberNumber("cm7q4kd2xa9z")).toBe(memberNumber("cm7q4kd2xa9z"))
+    // The card shows only the last four: the whole number is what the till takes typed, and it never changes.
+    expect(maskedMemberNumber("cm7q4kd2xa9z")).toBe("•••• XA9Z")
   })
 })
 
@@ -88,6 +90,14 @@ describe("movements into messages", () => {
       expect(readLoyaltyWhatsAppSetting(settings)).toEqual({ enabled: false, channelConfigId: null, enabledAt: null })
     }
     expect(readLoyaltyWhatsAppSetting({ loyaltyWhatsApp: { enabled: true, enabledAt: "not a date" } }).enabledAt).toBeNull()
+  })
+})
+
+describe("a second try", () => {
+  it("only when Meta plainly did not take the message", () => {
+    for (const reason of ["connect", "http_429", "http_500", "http_503", "meta_130429", "meta_131016"]) expect(sendIsRetryable(reason), reason).toBe(true)
+    // A timeout or a broken connection may have gone: a second try could make it two. Meta's «no» is final.
+    for (const reason of ["timeout", "network", "http_400", "http_401", "meta_131026", "meta_131047", "meta_132001"]) expect(sendIsRetryable(reason), reason).toBe(false)
   })
 })
 

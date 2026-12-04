@@ -250,6 +250,37 @@ export default function loyaltybuilderHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Addım-addım: müştəriyə WhatsApp-da mesaj">
+        <HelpStep n={1}>
+          <p>
+            <HelpKey>İcmal</HelpKey> tabında <strong>Müştəriyə WhatsApp-da xəbər ver</strong> kartını tapın.
+            Şirkətin WhatsApp nömrəsi qoşulmayıbsa, kart <HelpKey>Nömrəni qoş</HelpKey> təklif edəcək —
+            əvvəlcə onu kanal ayarlarında qoşun.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Açarı yandırın və mesajların <strong>hansı nömrədən</strong> gedəcəyini seçin.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Üç mesaj — «Xal yazıldı», «Xal çıxıldı», «Sizin kartınız» — Meta-dakı yoxlama statusu ilə. CRM mətnləri
+            Meta-ya özü göndərir; status «Meta yoxlayır» olduqca mesaj getmir. Yoxlama adətən bir neçə
+            dəqiqədən bir günə qədər çəkir. Aşağıda mesajın müştəridə necə görünəcəyi var.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Mətnlər təsdiqlənəndə <HelpKey>Özümə sınaq göndər</HelpKey> düyməsini basın — mesaj profilinizdəki
+            telefona gələcək, düyməsi isə kartın nümunəsini açacaq.
+          </p>
+        </HelpStep>
+        <HelpCallout kind="tip">
+          Açarı yandırmaq heç kimə heç nə göndərmir: müştəri mesajlardan yandırdıqdan sonrakı ilk xaldan
+          xəbər tutur. Ardıcıl alışlar bir mesajla gəlir, bir müştəriyə 10 dəqiqədə bir dəfədən tez yox.
+          Hər mesajda imtina yolu yazılıb (STOP).
+        </HelpCallout>
+      </HelpSection>
+
       <HelpSection title="Addım-addım: müştəri portalını işə sal">
         <HelpStep n={1}>
           <p>

@@ -209,7 +209,7 @@ describe("«клиент видит баллы» on screen", () => {
   describe("the member's own card", () => {
     const CARD: CardData = {
       state: "ok", sample: false, company: "Kofe Bağı", locale: "ru",
-      member: { name: "Aynur Məmmədova", number: "7Q4K D2XA" }, points: 170, tier: "Серебро",
+      member: { name: "Aynur Məmmədova", number: "•••• D2XA" }, points: 170, tier: "Серебро",
       next: { name: "Золото", pointsToGo: 360, progressPct: 64 }, rewards: [{ name: "Бесплатный кофе", cost: 150 }],
       history: [{ kind: "redeem", delta: -150, at: "2026-12-04T10:00:00.000Z", reward: "Бесплатный кофе" }],
       qr: null, notices: "stopped",

@@ -137,6 +137,33 @@ export default function loyaltyaccountdetailHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Addım-addım: müştərinin kartı və mesajlar">
+        <HelpStep n={1}>
+          <p>
+            <strong>Müştəri kartı və mesajlar</strong> blokunda müştərinin kartına şəxsi link var: kassa üçün
+            QR, balans, səviyyə, hədiyyələr və tarixçə. Onu istənilən yolla vermək üçün{" "}
+            <HelpKey>Linki kopyala</HelpKey>, ya da <HelpKey>Kartı WhatsApp-a göndər</HelpKey> düyməsini basın.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Linkin yanında — müştərinin kartı sonuncu dəfə nə vaxt açdığı. Aşağıda — müştəriyə gedən mesajlar
+            və onların Meta-dakı statusu: göndərildi, çatdı, oxundu, çatmadı (səbəbi ilə).
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Müştəri telefonunu dəyişibsə və ya linki kiməsə göndəribsə, <HelpKey>Yeni link</HelpKey> düyməsini
+            basın və kartı yenidən göndərin.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Əvvəlki link açılmır, onun QR-ı kassada artıq qəbul olunmur.
+          </HelpCallout>
+        </HelpStep>
+        <HelpCallout kind="warning">
+          Müştəri STOP yazıbsa və ya mesajları öz kartında söndürübsə, mesajlar ona getmir və onları yenidən
+          yalnız özü yandıra bilər — WhatsApp-da START yazmaqla.
+        </HelpCallout>
+      </HelpSection>
+
       <HelpSection title="Addım-addım: əməliyyat tarixçəsinə bax">
         <HelpStep n={1}>
           <p>
