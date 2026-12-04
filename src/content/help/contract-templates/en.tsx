@@ -180,7 +180,7 @@ export default function contracttemplatesHelpEn() {
           <p>Press <HelpKey>Save template</HelpKey>. Nothing is saved before that, and the CRM does not keep the file itself.</p>
         </HelpStep>
         <HelpCallout kind="tip" label="What is not carried over">
-          The requisites and signatures at the end (the wizard writes them itself — <HelpKey>Bring back</HelpKey> returns
+          The requisites and signatures at the end (the wizard writes them itself — <HelpKey>Put back in the text</HelpKey> returns
           them), pictures, headers and footers, comments and footnotes. Tracked changes are accepted, tables become lines.
           A .docx is needed: open an old .doc in Word and save it as .docx.
         </HelpCallout>

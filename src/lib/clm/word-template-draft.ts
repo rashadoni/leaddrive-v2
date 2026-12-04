@@ -499,6 +499,17 @@ export function wordTemplateDraft(doc: WordDocument, input: { fileName: string; 
   let roles: [string, string] | null = null
   let segmentAt: number | null = null
 
+  /** The words next to a place the panel shows — cut between words, not inside one. */
+  const nearText = (text: string, max: number, keep: "start" | "end"): string => {
+    const flat = text.replace(/\s+/gu, " ")
+    if (flat.length <= max) return keep === "end" ? flat.trimStart() : flat.trimEnd()
+    if (keep === "end") {
+      const cut = flat.slice(-max)
+      return (flat[flat.length - max - 1] === " " ? cut : cut.replace(/^\S*/u, "")).trimStart()
+    }
+    const cut = flat.slice(0, max)
+    return (flat[max] === " " ? cut : cut.replace(/\S*$/u, "")).trimEnd()
+  }
   /** A line as body text, its places standing as `{{__wN}}`. `offset` places the line in the opening's text. */
   const render = (line: Line, zone: Zone, offset = 0): string => {
     let out = ""
@@ -514,8 +525,8 @@ export function wordTemplateDraft(doc: WordDocument, input: { fileName: string; 
       places.push({
         id,
         text: text.replace(/\s+/gu, " ").trim(),
-        before: before.replace(/\s+/gu, " ").slice(-60).trimStart(),
-        after: after.replace(/\s+/gu, " ").slice(0, 40).trimEnd(),
+        before: nearText(before, 60, "end"),
+        after: nearText(after, 40, "start"),
         found: f.found,
         choice: c.choice,
         ...(c.note ? { note: c.note } : {}),

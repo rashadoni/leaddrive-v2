@@ -6,6 +6,13 @@
  * Its document tree is taken before it becomes HTML (`transformDocument`); the HTML itself is not used. Images are
  * never read out of the archive. Headers, footers and tracked changes are noticed from the archive's own parts —
  * mammoth does not read the first and hides the second — so the page can say what was not carried.
+ *
+ * A blank is not always «______» (owner 2026-12-03, «давай» on the gaps found after the first release):
+ *   - spaces or a tab underlined, or shaded, are a blank the eye reads as a line — they become «______»;
+ *   - a run shaded with a colour (`w:shd`) is marked like a highlighted one: mammoth reads only `w:highlight`, so
+ *     the archive's text is given the highlight before mammoth reads it;
+ *   - a Word content control still showing its prompt («Место для ввода текста», «Click or tap here…») is a blank
+ *     named by its own title (`w:alias`): it becomes «[title]», which the builder turns into a question so named.
  */
 import JSZip from "jszip"
 import mammoth from "mammoth"
@@ -25,6 +32,7 @@ interface Node {
   breakType?: string
   checked?: boolean
   isBold?: boolean
+  isUnderline?: boolean
   highlight?: string | null
   styleId?: string | null
   styleName?: string | null
@@ -47,6 +55,11 @@ function piecesOf(node: Node, counts: Counts, bold: { runs: number; boldRuns: nu
         const text: WordPiece[] = []
         piecesOf(child, counts, bold, text, Boolean(child.highlight))
         const value = text.map((t) => t.text).join("")
+        // Underlined or shaded spaces are a line to write on.
+        if ((child.isUnderline || child.highlight) && value.trim() === "" && (value.length >= 2 || value.includes("\t"))) {
+          out.push({ text: "_".repeat(Math.min(20, Math.max(6, value.length))), marked: false })
+          break
+        }
         if (value.trim()) {
           bold.runs += 1
           if (child.isBold) bold.boldRuns += 1
@@ -163,8 +176,40 @@ function walk(nodes: Node[], counts: Counts, out: WordParagraph[]): void {
   }
 }
 
-/** The archive's own word: headers, footers and tracked changes. */
-async function partsNoticed(buffer: Buffer): Promise<{ headersFooters: boolean; trackedChanges: boolean }> {
+const SHADED = /<w:shd\b[^>]*\bw:fill="([0-9A-Fa-f]{6})"/u
+const TEXT_RUN = /<w:t(?:\s[^>]*)?>[^<]*<\/w:t>/gu
+
+/**
+ * The body as the builder should read it: shaded runs highlighted, prompts of content controls as blanks. Only
+ * `word/document.xml` changes; anything that fails leaves the file as it was.
+ */
+export function markBlanksInXml(xml: string): string {
+  // Shading of a run — not of a paragraph or a table cell, which are layout.
+  let next = xml.replace(/<w:rPr>([\s\S]*?)<\/w:rPr>/gu, (whole, inner: string) => {
+    if (/<w:highlight\b/u.test(inner)) return whole
+    const fill = SHADED.exec(inner)?.[1]
+    if (!fill || /^f{6}$/iu.test(fill)) return whole
+    return `<w:rPr>${inner}<w:highlight w:val="yellow"/></w:rPr>`
+  })
+  next = next.replace(/<w:sdt>([\s\S]*?)<\/w:sdt>/gu, (whole, inner: string) => {
+    const props = /<w:sdtPr>([\s\S]*?)<\/w:sdtPr>/u.exec(inner)?.[1] ?? ""
+    if (!/<w:showingPlcHdr\b/u.test(props)) return whole
+    const title = (/<w:alias\s+w:val="([^"]*)"/u.exec(props)?.[1] ?? "").trim()
+    const label = title && !/[[\]<>]/u.test(title) ? `[${title}]` : "______"
+    let first = true
+    return whole.replace(/<w:sdtContent>([\s\S]*?)<\/w:sdtContent>/u, (content) =>
+      content.replace(TEXT_RUN, () => {
+        if (!first) return "<w:t></w:t>"
+        first = false
+        return `<w:t xml:space="preserve">${label}</w:t>`
+      }),
+    )
+  })
+  return next
+}
+
+/** The archive read once: the body prepared for mammoth, and what the page says was not carried. */
+async function prepare(buffer: Buffer): Promise<{ buffer: Buffer; headersFooters: boolean; trackedChanges: boolean }> {
   try {
     const zip = await JSZip.loadAsync(buffer)
     let headersFooters = false
@@ -178,14 +223,18 @@ async function partsNoticed(buffer: Buffer): Promise<{ headersFooters: boolean; 
     }
     const body = (await zip.file("word/document.xml")?.async("string")) ?? ""
     const trackedChanges = /<w:(?:ins|del|moveFrom|moveTo)\s/u.test(body)
-    return { headersFooters, trackedChanges }
+    const marked = body ? markBlanksInXml(body) : body
+    if (marked === body) return { buffer, headersFooters, trackedChanges }
+    zip.file("word/document.xml", marked)
+    return { buffer: await zip.generateAsync({ type: "nodebuffer" }), headersFooters, trackedChanges }
   } catch {
-    return { headersFooters: false, trackedChanges: false }
+    return { buffer, headersFooters: false, trackedChanges: false }
   }
 }
 
 /** Reads the document. Throws what mammoth throws on a file that is not a readable .docx. */
-export async function readWordDocument(buffer: Buffer): Promise<WordDocument> {
+export async function readWordDocument(original: Buffer): Promise<WordDocument> {
+  const { buffer, ...noticed } = await prepare(original)
   let tree: Node | null = null
   await mammoth.convertToHtml(
     { buffer },
@@ -202,7 +251,6 @@ export async function readWordDocument(buffer: Buffer): Promise<WordDocument> {
   const counts: Counts = { images: 0, notes: 0, tables: 0 }
   const paragraphs: WordParagraph[] = []
   walk(root.children ?? [], counts, paragraphs)
-  const noticed = await partsNoticed(buffer)
   return {
     paragraphs,
     images: counts.images,

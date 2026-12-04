@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { commented, deleted, docx, inserted, para, picture, run, table } from "./fixtures/docx-builder"
+import { commented, control, deleted, docx, inserted, para, picture, run, table } from "./fixtures/docx-builder"
 import { readWordDocument } from "@/lib/clm/word-template-read"
 import { wordTemplateDraft, type OurValue, type WordTemplateDraft } from "@/lib/clm/word-template-draft"
 import { resolveWordImport, type WordImport } from "@/lib/clm/word-template-import"
@@ -206,5 +206,34 @@ describe("text highlighted in Word, an English contract, a document's own braces
     expect(questions.filter((q) => q.label === "Адрес помещения")).toHaveLength(1)
     expect(clauses[1].body).toBe("1.1. Арендатор получает помещение по адресу: {{adres_pomescheniya}}.\n1.2. Ключи от помещения по адресу: [адрес помещения] передаются в день подписания.")
     expect(draft.contractType).toBe("lease")
+  })
+})
+
+describe("blanks Word writes without «______» (2026-12-03, the gaps after the first release)", () => {
+  it("underlined spaces and tabs, a shaded blank and shaded words, a content control still showing its prompt", async () => {
+    const draft = await draftOf([
+      para([run("ДОГОВОР ОКАЗАНИЯ УСЛУГ", { bold: true })]),
+      para([run("1. Услуги", { bold: true })]),
+      para([run("1.1. Исполнитель оказывает услуги по адресу: "), run("\t\t\t", { underline: true }), run(".")]),
+      para([run("1.2. Срок оказания — "), run("        ", { underline: true }), run(" рабочих дней.")]),
+      para([run("1.3. Ответственное лицо: "), run("      ", { shade: "D9D9D9" }), run(".")]),
+      para([run("1.4. Услуги оказываются в "), run("городе Баку", { shade: "FFF2CC" }), run(".")]),
+      para([run("1.5. Предмет услуг: "), control("Место для ввода текста.", "Предмет услуг"), run(".")]),
+      para([run("1.6. Примечание: "), control("Click or tap here to enter text."), run(".")]),
+      // underlined words are emphasis, not a blank; white shading is no colour at all
+      para([run("1.7. Исполнитель "), run("обязан", { underline: true }), run(" соблюдать "), run("сроки", { shade: "FFFFFF" }), run(".")]),
+    ])
+    const body = draft.clauses[1].body
+    const at = (before: RegExp) => draft.places.find((p) => before.test(p.before))
+    expect(at(/по адресу: $/u)?.choice).toMatchObject({ kind: "ask", label: "Услуги по адресу …" })
+    expect(at(/Срок оказания — $/u)?.choice).toMatchObject({ kind: "ask", type: "number" })
+    expect(at(/Ответственное лицо: $/u)?.text).toMatch(/^_{6,}$/u)
+    expect(draft.places.find((p) => p.text === "городе Баку")).toMatchObject({ found: "marked", choice: { kind: "ask", default: "городе Баку" } })
+    expect(draft.places.find((p) => p.text === "[Предмет услуг]")?.choice).toEqual({ kind: "ask", label: "Предмет услуг", type: "string" })
+    expect(body).not.toContain("Место для ввода текста")
+    expect(body).not.toContain("Click or tap here")
+    expect(at(/Примечание: $/u)?.text).toBe("______")
+    expect(body).toContain("1.7. Исполнитель обязан соблюдать сроки.")
+    expect(saved(draft).problems).toEqual([])
   })
 })

@@ -180,7 +180,7 @@ export default function contracttemplatesHelpAz() {
           <p><HelpKey>Şablonu yadda saxla</HelpKey> düyməsini basın. Ona qədər heç nə saxlanmır, faylın özünü CRM saxlamır.</p>
         </HelpStep>
         <HelpCallout kind="tip" label="Nə köçürülmür">
-          Sondakı rekvizitlər və imzalar (usta onları özü yazacaq — <HelpKey>Qaytar</HelpKey> düyməsi ilə qaytarmaq olar),
+          Sondakı rekvizitlər və imzalar (usta onları özü yazacaq — <HelpKey>Mətnə qaytar</HelpKey> düyməsi ilə qaytarmaq olar),
           şəkillər, kolontitullar, qeydlər və istinadlar. Düzəlişlər qəbul edilir, cədvəllər sətirlərə çevrilir. .docx
           formatı lazımdır: köhnə .doc faylını Word-də açıb .docx kimi saxlayın.
         </HelpCallout>

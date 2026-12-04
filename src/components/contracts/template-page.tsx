@@ -351,6 +351,8 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
   const [wordInvited, setWordInvited] = useState(false)
   const wordChooseButton = useRef<HTMLButtonElement | null>(null)
   const wordInput = useRef<HTMLInputElement | null>(null)
+  /** «Вернуть в текст» undone puts the requisites back into «Не перенесено»: what each such step brought. */
+  const wordRestored = useRef(new Map<number, { title: string; body: string }>())
   /** What the document suggested for each place: a question's wording comes back when «Спросит мастер» is picked again. */
   const wordOrigin = useRef(new Map<string, WordChoice>())
   const editors = useRef(new Map<string, Editor>())
@@ -449,6 +451,8 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
     }
     setClauses((prev) => [...undoClauses(prev, step)])
     if (step.kind === "remove") setActive(step.clauses[0].id)
+    const restored = step.kind === "add" ? wordRestored.current.get(step.id) : undefined
+    if (restored) setWordImport((prev) => (prev ? { ...prev, dropped: restored } : prev))
   }
   const undoLatest = useRef(undo)
   undoLatest.current = undo
@@ -661,6 +665,7 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
       if (!description.trim()) setDescription(t("wordDescription", { file: draft.fileName }))
       // What could be taken back was about the text that is gone.
       steps.current = []
+      wordRestored.current.clear()
       setStepCount(0)
       setActive(null)
       setPicked({})
@@ -701,9 +706,14 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
   /** The requisites section left out goes back at the end of the text. */
   const restoreDropped = () => {
     if (!wordImport?.dropped) return
-    const { title, body } = wordImport.dropped
-    setClauses((prev) => [...prev, { id: newId(), title: title || t("wordRequisitesTitle"), body }])
+    const dropped = wordImport.dropped
+    const id = newId()
+    setClauses((prev) => [...prev, { id, title: dropped.title || t("wordRequisitesTitle"), body: dropped.body }])
     setWordImport({ ...wordImport, dropped: null })
+    const step: TemplateStep<Clause> = { id: ++stepSeq.current, kind: "add", clauseIds: [id] }
+    wordRestored.current.set(step.id, dropped)
+    record(step, t("undoneRestore"))
+    setActive(id)
   }
 
   const save = async () => {
@@ -937,7 +947,7 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
                   <p className="text-xs text-muted-foreground">
                     {place.before && `…${place.before} `}
                     <b className="text-foreground">{place.text}</b>
-                    {place.after && ` ${place.after}…`}
+                    {place.after && ` ${place.after}${/[.!?;:]$/u.test(place.after) ? "" : "…"}`}
                     {place.found !== "blank" && <span className="ml-1 italic">({t(place.found === "marked" ? "wordFoundMarked" : "wordFoundValue")})</span>}
                   </p>
                   <select
@@ -989,8 +999,8 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
         <div className="space-y-1.5" data-testid="word-not-carried">
           <p className="text-sm font-bold">{t("wordNotCarried")}</p>
           {imp.dropped && (
-            <div className="flex items-start justify-between gap-3 rounded-lg border border-dashed px-3 py-2 text-xs">
-              <span>{imp.dropped.title ? t("wordDropped", { title: imp.dropped.title }) : t("wordDroppedUntitled")}</span>
+            <div className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-dashed px-3 py-2 text-xs">
+              <span className="min-w-0 flex-1 basis-48">{imp.dropped.title ? t("wordDropped", { title: imp.dropped.title }) : t("wordDroppedUntitled")}</span>
               <Button type="button" size="sm" variant="outline" className="h-7 flex-none text-xs" data-testid="word-restore" onClick={restoreDropped}>
                 {t("wordRestore")}
               </Button>
@@ -1140,7 +1150,7 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
                 )}
               >
                 <FileUp className="h-6 w-6 flex-none text-muted-foreground" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-52">
                   <b className="text-sm">{t("wordDropTitle")}</b>
                   <p className="text-xs text-muted-foreground">{t("wordDropHint")}</p>
                 </div>
@@ -1152,7 +1162,7 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
             )}
             {wordImport && (
               <div className="mx-auto mb-3 flex max-w-[48rem] flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-950 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-100" data-testid="word-banner">
-                <span className="min-w-0 flex-1">
+                <span className="min-w-0 flex-1 basis-64">
                   {t("wordBanner", { file: wordImport.fileName, clauses: clauses.length, places: placesInText(clauses, wordImport).length })}
                 </span>
                 <Button type="button" size="sm" variant="outline" className="h-7 text-xs" disabled={wordBusy} onClick={() => wordInput.current?.click()}>

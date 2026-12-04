@@ -25,6 +25,8 @@ export type TemplateStep<C extends UndoClause = UndoClause> =
   | { id: number; kind: "show"; clauseId: string; before: C["conditional"] }
   /** A question removed: the question and its place among the questions. */
   | { id: number; kind: "question"; question: TemplateQuestion; at: number }
+  /** Clauses put into the text (the requisites of a Word document brought back): undoing takes them out again. */
+  | { id: number; kind: "add"; clauseIds: string[] }
 
 /** How many steps the page keeps: more is a history nobody walks back. */
 export const UNDO_LIMIT = 30
@@ -84,6 +86,8 @@ export function undoClauses<C extends UndoClause>(clauses: readonly C[], step: T
         else delete next.conditional
         return next
       })
+    case "add":
+      return clauses.filter((c) => !step.clauseIds.includes(c.id))
     case "question":
       return clauses
   }
