@@ -59,6 +59,8 @@ const invoiceSettings = {
 let served: Record<string, unknown> = context
 /** Set by a test to play a number another contract already has. */
 let numberTaken = false
+/** The director the tax registry names; a test changes it between two checks. */
+let registryDirector = "Fərid Qəhrəmanov"
 
 interface SentTerms { number: string | null; date: string | null; endDate: string | null; amount: number | null; currency: string | null; autoRenew?: { months: number; noticeDays: number } | null }
 
@@ -89,6 +91,7 @@ beforeEach(() => {
   sent.length = 0
   served = context
   numberTaken = false
+  registryDirector = "Fərid Qəhrəmanov"
   push.mockReset()
   vi.stubGlobal(
     "fetch",
@@ -97,12 +100,20 @@ beforeEach(() => {
       sent.push({ url, body })
       const json = (data: unknown, status = 200) => ({ ok: status < 400, status, json: async () => data }) as Response
       if (url.startsWith("/api/v1/contracts/wizard") && !init) return json({ success: true, data: served })
-      // the contracts module's own lookup: the registry's card and the company the CRM has, with its bank
-      if (url === "/api/v1/contracts/wizard/registry-lookup") {
+      // the contracts module's own lookup and check: the registry's card, the check, and the company the CRM has, with its bank
+      if (url === "/api/v1/contracts/wizard/registry-check") {
+        const card = { voen: "1307137771", name: "«Kaspi Logistika» MMC", legalForm: "MMC", legalAddress: "Bakı, Xətai r.", director: registryDirector, active: true, vatPayer: true }
         return json({
           success: true,
           data: {
-            card: { name: "«Kaspi Logistika» MMC", legalForm: "MMC", legalAddress: "Bakı, Xətai r.", director: "Fərid Qəhrəmanov", active: true, vatPayer: true },
+            card,
+            check: {
+              voen: String(body?.voen),
+              facts: { voen: String(body?.voen), card, risky: { listed: false, since: null }, changes: [], debt: { amount: 0, asOf: "2026-11-29" } },
+              questions: 0,
+              checkedAt: "2026-11-30T09:00:00.000Z",
+              checkedBy: { id: "u-1", name: "Aytən Quliyeva" },
+            },
             duplicate: { id: "co-kaspi", name: "Kaspi", address: null, director: null, bankName: "ABB", bankAccount: "AZ77IBAZ3801", bankCode: null, bankSwift: null, bankVoen: null, bankCorrAccount: null },
           },
         })
@@ -218,10 +229,13 @@ describe("the contract wizard", () => {
     await click(button("next"))
     await type("wizard-voen", "1307137771")
     const lookup = container.querySelector('[data-testid="wizard-lookup"]')!
-    expect(await readHint(lookup.closest("span") ?? lookup)).toBe("lookupHint")
+    expect(lookup.textContent).toBe("lookupCheck")
+    expect(await readHint(lookup.closest("span") ?? lookup)).toBe("lookupCheckHint")
+    // before the press the panel already names the six things it will ask
+    expect(container.querySelectorAll('[data-testid^="tax-check-wait-"]')).toHaveLength(6)
     await click(lookup)
 
-    expect(sent.find((s) => s.url === "/api/v1/contracts/wizard/registry-lookup")?.body).toEqual({ voen: "1307137771" })
+    expect(sent.find((s) => s.url === "/api/v1/contracts/wizard/registry-check")?.body).toEqual({ voen: "1307137771" })
     // nothing of the CRM module: an organization with Contracts alone fills by VÖEN too
     expect(sent.some((s) => s.url.startsWith("/api/v1/companies"))).toBe(false)
     // the contract names the company as the registry does; the card «Kaspi» is not renamed (server: companyChanges)
@@ -229,8 +243,57 @@ describe("the contract wizard", () => {
     expect(container.querySelector<HTMLInputElement>("#wizard-address")!.value).toBe("Bakı, Xətai r.")
     expect(container.querySelector<HTMLInputElement>("#wizard-director")!.value).toBe("Fərid Qəhrəmanov")
     expect(container.querySelector<HTMLInputElement>("#wizard-bankAccount")!.value).toBe("AZ77IBAZ3801")
-    expect(container.querySelector('[data-testid="wizard-registry-card"]')?.textContent).toContain("vatPayer")
+    // the check beside the fields: no questions, the signer is the registry's director
+    expect(container.querySelector('[data-testid="tax-check-verdict"]')?.getAttribute("data-tone")).toBe("ok")
+    expect(container.querySelector('[data-testid="tax-check-row-representative"]')?.getAttribute("data-state")).toBe("good")
+    expect(container.querySelector('[data-testid="tax-check-row-vat"]')?.textContent).toContain("vatYes")
+    expect(container.querySelector('[data-testid="tax-check-when"]')?.textContent).toContain("Aytən Quliyeva")
     expect(container.querySelector('[data-testid="wizard-company-known"]')).not.toBeNull()
+  })
+
+  it("the check: another signer is a question with «Сделать подписантом»; «Проверить снова» keeps what was typed", async () => {
+    await act(async () => root.render(createElement(ContractWizard, { dealId: "deal-1" })))
+    await flush()
+    await click(button("next"))
+    await type("wizard-voen", "1307137771")
+    await click(container.querySelector('[data-testid="wizard-lookup"]')!)
+    // the person signs by power of attorney: another name in the signer's field
+    await type("wizard-director", "Leyla Əliyeva")
+    expect(container.querySelector('[data-testid="tax-check-row-representative"]')?.getAttribute("data-state")).toBe("warn")
+    expect(container.querySelector('[data-testid="tax-check-verdict"]')?.getAttribute("data-tone")).toBe("ask")
+
+    // asked again, the registry has a new director: the field the person typed stays, the panel says it differs
+    registryDirector = "Elnur Həsənov"
+    await click(container.querySelector('[data-testid="tax-check-recheck"]')!)
+    expect(sent.filter((s) => s.url === "/api/v1/contracts/wizard/registry-check")).toHaveLength(2)
+    expect(container.querySelector<HTMLInputElement>("#wizard-director")!.value).toBe("Leyla Əliyeva")
+    expect(container.querySelector<HTMLInputElement>("#wizard-name")!.value).toBe("«Kaspi Logistika» MMC")
+    expect(container.querySelector('[data-testid="tax-check-row-representative"]')?.textContent).toContain("Elnur Həsənov")
+
+    await click(container.querySelector('[data-testid="tax-check-make-signer"]')!)
+    expect(container.querySelector<HTMLInputElement>("#wizard-director")!.value).toBe("Elnur Həsənov")
+    expect(container.querySelector('[data-testid="tax-check-row-representative"]')?.getAttribute("data-state")).toBe("good")
+    expect(container.querySelector('[data-testid="tax-check-verdict"]')?.getAttribute("data-tone")).toBe("ok")
+
+    // another VÖEN typed: the old answer is not shown for it; Enter asks again
+    await type("wizard-voen", "1307137772")
+    expect(container.querySelector('[data-testid="tax-check"]')?.getAttribute("data-state")).toBe("idle")
+    await act(async () => {
+      container.querySelector<HTMLInputElement>("#wizard-voen")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
+    })
+    await flush()
+    expect(sent.filter((s) => s.url === "/api/v1/contracts/wizard/registry-check").at(-1)?.body).toEqual({ voen: "1307137772" })
+  })
+
+  it("a VÖEN that is not ten digits is said under the field, and the registry is not asked", async () => {
+    await act(async () => root.render(createElement(ContractWizard, { dealId: "deal-1" })))
+    await flush()
+    await click(button("next"))
+    await type("wizard-voen", "13071")
+    await click(container.querySelector('[data-testid="wizard-lookup"]')!)
+    expect(container.querySelector('[data-testid="wizard-voen-error"]')?.textContent).toBe("errVoen")
+    expect(container.querySelector("#wizard-voen")?.getAttribute("aria-invalid")).toBe("true")
+    expect(sent.some((s) => s.url === "/api/v1/contracts/wizard/registry-check")).toBe(false)
   })
 
   it("asks on step 3 only for the template's own field, by its label, and says it is still empty", async () => {

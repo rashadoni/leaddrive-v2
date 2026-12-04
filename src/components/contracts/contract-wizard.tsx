@@ -20,7 +20,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
-import { AlertTriangle, ArrowLeft, ArrowRight, Building2, CheckCircle2, FileText, Loader2, Search, Upload, UserRound } from "lucide-react"
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, Building2, FileText, Loader2, ShieldCheck, Upload, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -30,9 +30,13 @@ import { HelpButton } from "@/components/help/help-button"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { OurRequisitesForm } from "@/components/contracts/our-requisites-form"
 import { RequisitesFromFileSheet } from "@/components/contracts/requisites-from-file"
+import { TaxCheckPanel, type TaxCheckState } from "@/components/contracts/tax-check-panel"
+import type { StoredTaxCheck } from "@/lib/clm/counterparty-check-store"
+import { checkRows, questionsOf, samePerson } from "@/lib/clm/counterparty-check"
 import type { ReadField, ReadValues } from "@/lib/clm/requisites-read"
 import { BANK_FIELDS, type BankField } from "@/lib/companies/bank-requisites"
 import { isTermField } from "@/lib/clm/standard-fields"
+import { cn } from "@/lib/utils"
 import { PersonCounterparty, emptyPersonForm, finProblem, personFormFrom, personPayload, type PersonCard, type PersonForm } from "@/components/contracts/wizard-person"
 import {
   AUTO_RENEW_DEFAULT_MONTHS,
@@ -140,6 +144,7 @@ export function ContractWizard({
   const tb = useTranslations("companyBank")
   const tr = useTranslations("ourRequisites")
   const tc = useTranslations("common")
+  const tx = useTranslations("taxCheck")
   const locale = useLocale()
   const router = useRouter()
   const [ourOpen, setOurOpen] = useState(false)
@@ -182,6 +187,8 @@ export function ContractWizard({
   const [autoNotice, setAutoNotice] = useState<number>(AUTO_RENEW_DEFAULT_NOTICE_DAYS)
 
   const [lookup, setLookup] = useState<{ state: "idle" | "busy" | "found" | "error"; card?: RegistryCard; message?: string; duplicate?: { id: string; name: string } | null }>({ state: "idle" })
+  // «Заполнить и проверить» (2026-12-04): the tax registry's answer about the other side, beside the fields.
+  const [taxCheck, setTaxCheck] = useState<TaxCheckState>({ state: "idle" })
   const [preview, setPreview] = useState<Preview | null>(null)
   const [previewBusy, setPreviewBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -273,6 +280,14 @@ export function ContractWizard({
     if (!endTouched) setEndDate(endOfTerm(date, picked.durationMonths))
   }, [date, picked.durationMonths, endTouched])
 
+  // A check speaks of the VÖEN it was made for: once the field says another, the panel waits for a new press.
+  const voenDigits = voen.replace(/\D/g, "")
+  const shownTaxCheck: TaxCheckState = taxCheck.state === "done" && taxCheck.check.voen !== voenDigits ? { state: "idle" } : taxCheck
+  const checkedDirector = shownTaxCheck.state === "done" ? shownTaxCheck.check.facts.card.director : null
+  const checkQuestions = shownTaxCheck.state === "done" ? questionsOf(checkRows(shownTaxCheck.check.facts, director)) : 0
+  /** On a phone the answer stands under the bank fields: a line under the button says it and leads there. */
+  const toTaxCheck = () => document.getElementById("wizard-tax-check")?.scrollIntoView?.({ behavior: "smooth", block: "start" })
+
   // ── VÖEN → registry, and the company card if the CRM has one ───────────
   const takeFromFile = (values: ReadValues) => {
     if (values.name !== undefined) setName(values.name)
@@ -287,20 +302,43 @@ export function ContractWizard({
     setFromFile((seen) => new Set([...seen, ...(Object.keys(values) as ReadField[])]))
   }
 
-  const lookUp = useCallback(async () => {
+  /**
+   * «Заполнить и проверить»: fill the other side from the registry and check it. «Проверить снова» (`fill` false)
+   * only asks again: what the person changed in the fields since — a signer by power of attorney — stays.
+   */
+  const lookUp = useCallback(async (fill: boolean = true) => {
     const digits = voen.replace(/\D/g, "")
     if (digits.length !== 10) {
       setLookup({ state: "error", message: t("errVoen") })
+      setTaxCheck({ state: "idle" })
       return
     }
     setLookup({ state: "busy" })
-    // The contracts module's own lookup (not the CRM's): an organization with Contracts alone fills by VÖEN too.
-    const res = await fetch("/api/v1/contracts/wizard/registry-lookup", {
+    setTaxCheck({ state: "busy" })
+    // The contracts module's own lookup and check (not the CRM's): an organization with Contracts alone fills by VÖEN too.
+    const res = await fetch("/api/v1/contracts/wizard/registry-check", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ voen: digits }),
     }).catch(() => null)
     const json = res ? await res.json().catch(() => null) : null
+    // The answer stands beside the fields on a computer and under them on a phone: there it is brought into view.
+    requestAnimationFrame(() => {
+      const panel = document.getElementById("wizard-tax-check")
+      if (!panel || typeof panel.scrollIntoView !== "function" || panel.getBoundingClientRect().top < window.innerHeight * 0.6) return
+      const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+      panel.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" })
+    })
+    if (!fill) {
+      setLookup((current) => ({ ...current, state: current.card ? "found" : "idle" }))
+      const code = json?.code
+      setTaxCheck(
+        res?.ok && json?.success && json.data.check
+          ? { state: "done", check: json.data.check as StoredTaxCheck }
+          : code === "NOT_FOUND" ? { state: "notfound" } : { state: "unavailable" },
+      )
+      return
+    }
     // the company this organization already has with that VÖEN, with its address, director and bank
     const duplicate = (json?.data?.duplicate ?? json?.duplicate ?? null) as ({ id: string; name: string; address?: string | null; director?: string | null } & Partial<Record<BankField, string | null>>) | null
     if (duplicate) {
@@ -324,9 +362,11 @@ export function ContractWizard({
       if (card.legalAddress) setAddress(card.legalAddress)
       if (card.director) setDirector(card.director)
       setLookup({ state: "found", card, duplicate })
+      setTaxCheck(json.data.check ? { state: "done", check: json.data.check as StoredTaxCheck } : { state: "idle" })
       return
     }
     const code = json?.code
+    setTaxCheck(code === "NOT_FOUND" ? { state: "notfound" } : code === "INVALID_VOEN" ? { state: "idle" } : { state: "unavailable" })
     setLookup({
       state: "error",
       duplicate,
@@ -647,8 +687,8 @@ export function ContractWizard({
       {/* ── 2. Parties ──────────────────────────────────────────────── */}
       {step === 2 && (
         <section className="space-y-4" data-testid="wizard-step-parties">
-          <div className="grid gap-4 lg:grid-cols-2">
-            <div className="space-y-3 rounded-xl border bg-card p-4">
+          {/* Our side first and full width: it is filled from «Наши реквизиты» and seldom changes here. */}
+          <div className="space-y-3 rounded-xl border bg-card p-4" data-testid="wizard-our-side">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-semibold">{t("ourSide")}</h3>
                 <Hint text={t("fromSettingsHint")}>
@@ -657,7 +697,8 @@ export function ContractWizard({
                   </span>
                 </Hint>
               </div>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              <div className="grid gap-x-6 gap-y-3 md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
+              <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm xl:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)]">
                 <dt className="text-muted-foreground">{t("company")}</dt>
                 <dd>{ctx.our.name || "—"}</dd>
                 <dt className="text-muted-foreground">VÖEN</dt>
@@ -667,18 +708,6 @@ export function ContractWizard({
                 <dt className="text-muted-foreground">{t("director")}</dt>
                 <dd>{ctx.our.director || "—"}</dd>
               </dl>
-              {ourIncomplete && (
-                <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-900/30 dark:text-amber-200" data-testid="wizard-our-incomplete">
-                  {t("ourIncomplete")}{" "}
-                  {canFillOur ? (
-                    <Button type="button" size="sm" className="ml-1 h-7 px-2.5 text-xs" onClick={() => setOurOpen(true)} data-testid="wizard-our-fill">
-                      {t("ourSettingsLink")}
-                    </Button>
-                  ) : (
-                    t("ourAskAdmin")
-                  )}
-                </p>
-              )}
               <div>
                 <Label htmlFor="wizard-our-bank">{t("ourBank")}</Label>
                 {ctx.ourBanks.length > 0 ? (
@@ -702,9 +731,23 @@ export function ContractWizard({
                   </p>
                 )}
               </div>
-            </div>
+              </div>
+              {ourIncomplete && (
+                <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-900/30 dark:text-amber-200" data-testid="wizard-our-incomplete">
+                  {t("ourIncomplete")}{" "}
+                  {canFillOur ? (
+                    <Button type="button" size="sm" className="ml-1 h-7 px-2.5 text-xs" onClick={() => setOurOpen(true)} data-testid="wizard-our-fill">
+                      {t("ourSettingsLink")}
+                    </Button>
+                  ) : (
+                    t("ourAskAdmin")
+                  )}
+                </p>
+              )}
+          </div>
 
-            <div className="space-y-3 rounded-xl border bg-card p-4">
+          <div className={cn("grid items-start gap-4", kind === "company" && "lg:grid-cols-2")}>
+            <div className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
               <h3 className="font-semibold">{t("counterparty")}</h3>
               {/* Who the other side is: a company by VÖEN, or a private person by FİN. A sole trader has a VÖEN: «Компания». */}
               <div role="radiogroup" aria-label={t("counterpartyKind")} className="grid grid-cols-2 gap-2" data-testid="wizard-kind">
@@ -741,29 +784,55 @@ export function ContractWizard({
                     <Label htmlFor="wizard-voen" className="flex items-center gap-1.5">VÖEN{fromFile.has("voen") && <FromFileTag text={t("fromFile")} />}</Label>
                     {/* Ten digits must stay readable on a phone: the button drops under the field there. */}
                     <div className="flex flex-col gap-2 sm:flex-row">
-                      <Input id="wizard-voen" inputMode="numeric" className="min-w-[12ch] sm:flex-1" value={voen} onChange={(e) => setVoen(e.target.value)} placeholder="0000000000" />
-                      <Hint text={t("lookupHint")} wrap>
-                        <Button type="button" variant="outline" onClick={lookUp} disabled={lookup.state === "busy"} data-testid="wizard-lookup">
-                          {lookup.state === "busy" ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Search className="mr-1 h-4 w-4" />}
-                          {t("lookup")}
+                      <Input
+                        id="wizard-voen"
+                        inputMode="numeric"
+                        className="min-w-[12ch] font-mono tabular-nums sm:flex-1"
+                        value={voen}
+                        onChange={(e) => setVoen(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault()
+                            void lookUp()
+                          }
+                        }}
+                        placeholder="0000000000"
+                        aria-invalid={lookup.state === "error" && taxCheck.state === "idle" ? true : undefined}
+                        aria-describedby={lookup.state === "error" && taxCheck.state === "idle" ? "wizard-voen-help" : undefined}
+                      />
+                      <Hint text={t("lookupCheckHint")} wrap>
+                        <Button type="button" onClick={() => lookUp()} disabled={lookup.state === "busy"} aria-busy={lookup.state === "busy"} data-testid="wizard-lookup">
+                          {lookup.state === "busy" ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden /> : <ShieldCheck className="mr-1.5 h-4 w-4" aria-hidden />}
+                          {t("lookupCheck")}
                         </Button>
                       </Hint>
                     </div>
                   </div>
-                  {lookup.state === "found" && lookup.card && (
-                    <div
-                      className={`space-y-1 rounded-md border p-3 text-sm ${lookup.card.active === false ? "border-destructive bg-destructive/5" : "border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30"}`}
-                      data-testid="wizard-registry-card"
-                    >
-                      <p className="flex items-center gap-1.5 font-medium">
-                        <CheckCircle2 className="h-4 w-4" /> {t("foundInRegistry")}
-                      </p>
-                      {lookup.card.legalForm && <p className="text-muted-foreground">{lookup.card.legalForm}</p>}
-                      {lookup.card.vatPayer !== null && <p>{lookup.card.vatPayer ? t("vatPayer") : t("notVatPayer")}</p>}
-                      {lookup.card.active === false && <p className="font-medium text-destructive">{t("inactiveCompany")}</p>}
-                    </div>
+                  {/* A VÖEN that is not ten digits is said under the field; the registry's own answers are in the panel. */}
+                  {lookup.state === "error" && taxCheck.state === "idle" && (
+                    <p id="wizard-voen-help" className="text-sm text-destructive" role="alert" data-testid="wizard-voen-error">{lookup.message}</p>
                   )}
-                  {lookup.state === "error" && <p className="text-sm text-destructive">{lookup.message}</p>}
+                  {(shownTaxCheck.state === "done" || shownTaxCheck.state === "notfound" || shownTaxCheck.state === "unavailable") && (
+                    <button
+                      type="button"
+                      onClick={toTaxCheck}
+                      className={cn(
+                        "flex w-full items-center gap-2 rounded-md border px-3 py-2 text-left text-sm font-medium lg:hidden",
+                        shownTaxCheck.state === "done" && checkQuestions === 0
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
+                          : "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200",
+                      )}
+                      data-testid="wizard-tax-jump"
+                    >
+                      {shownTaxCheck.state === "done" && checkQuestions === 0 ? <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden /> : <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />}
+                      <span className="min-w-0 flex-1">
+                        {shownTaxCheck.state === "done"
+                          ? checkQuestions === 0 ? tx("jumpOk") : tx("jumpAsk", { count: checkQuestions })
+                          : shownTaxCheck.state === "notfound" ? tx("notFoundTitle") : tx("unavailableTitle")}
+                      </span>
+                      <ArrowDown className="h-4 w-4 shrink-0" aria-hidden />
+                    </button>
+                  )}
                   {companyId ? (
                     <p className="flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="wizard-company-known">
                       <Building2 className="h-3.5 w-3.5" /> {t("companyKnown")}
@@ -781,7 +850,23 @@ export function ContractWizard({
                       <Input id="wizard-address" value={address} onChange={(e) => setAddress(e.target.value)} />
                     </div>
                     <div className="sm:col-span-2">
-                      <Label htmlFor="wizard-director" className="flex items-center gap-1.5">{t("director")}{fromFile.has("director") && <FromFileTag text={t("fromFile")} />}</Label>
+                      <Label htmlFor="wizard-director" className="flex items-center gap-1.5">
+                        {t("director")}
+                        {fromFile.has("director") && <FromFileTag text={t("fromFile")} />}
+                        {checkedDirector && (
+                          <span
+                            className={cn(
+                              "rounded-full px-2 py-0.5 text-[11px] font-medium",
+                              samePerson(checkedDirector, director)
+                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200"
+                                : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200",
+                            )}
+                            data-testid="wizard-director-tag"
+                          >
+                            {samePerson(checkedDirector, director) ? tx("tagSame") : tx("tagOther")}
+                          </span>
+                        )}
+                      </Label>
                       <Input id="wizard-director" value={director} onChange={(e) => setDirector(e.target.value)} />
                     </div>
                   </div>
@@ -817,6 +902,16 @@ export function ContractWizard({
                 </>
               )}
             </div>
+            {kind === "company" && (
+              <div id="wizard-tax-check" className="min-w-0 lg:sticky lg:top-4">
+                <TaxCheckPanel
+                  value={shownTaxCheck}
+                  signer={director}
+                  onMakeSigner={(registryName) => setDirector(registryName)}
+                  onRecheck={() => lookUp(false)}
+                />
+              </div>
+            )}
           </div>
           <div className="flex justify-between gap-2">
             <Button variant="outline" onClick={() => setStep(1)}>

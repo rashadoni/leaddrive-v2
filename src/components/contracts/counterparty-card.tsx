@@ -3,7 +3,8 @@
 /**
  * A counterparty's card in «Договоры → Контрагенты» (owner 2026-12-03, mock «Контрагенты в договорах», «Давай»): four
  * figures, the contracts, the requisites (a company) or the identity document (a private person), and the open
- * deadlines of their contracts.
+ * deadlines of their contracts. A company also shows its last check in the tax registry, with «Проверить снова»
+ * (2026-12-04, mock «Проверка, реквизиты, документы»).
  *
  * Built from what the contracts module already answers: the contracts list by `companyId` / `contactId`, the debt
  * route, the deadlines route — the same figures as the «Договоры» tab of a CRM company card. Debt is drawn only with
@@ -17,6 +18,8 @@ import { Button } from "@/components/ui/button"
 import { Hint } from "@/components/hint"
 import { PersonDocumentPanel } from "@/components/contacts/person-document-panel"
 import { CounterpartyRequisites } from "@/components/contracts/counterparty-requisites"
+import { TaxCheckPanel, type TaxCheckState } from "@/components/contracts/tax-check-panel"
+import type { StoredTaxCheck } from "@/lib/clm/counterparty-check-store"
 import { STATUS_KEYS, usePartyContracts } from "@/components/contracts/company-contracts"
 import { cn } from "@/lib/utils"
 import { formatDate } from "@/lib/format-date"
@@ -57,6 +60,10 @@ export function CounterpartyCard({ kind, id }: { kind: "company" | "person"; id:
   const [canEdit, setCanEdit] = useState(false)
   const [debt, setDebt] = useState<Array<{ currency: string; debt: number }> | null | undefined>(undefined)
   const [deadlines, setDeadlines] = useState<Deadline[] | null>(null)
+  // The last check of the company's VÖEN in the tax registry; null — the card has no VÖEN to check.
+  const [voen, setVoen] = useState<string | null>(null)
+  const [canCheck, setCanCheck] = useState(false)
+  const [taxCheck, setTaxCheck] = useState<TaxCheckState>({ state: "idle" })
 
   const partyParam = `${kind === "company" ? "companyId" : "contactId"}=${encodeURIComponent(id)}`
 
@@ -74,6 +81,9 @@ export function CounterpartyCard({ kind, id }: { kind: "company" | "person"; id:
         if (kind === "company") {
           setHeader({ name: json.data.company?.name ?? "—" })
           setCanEdit(json.data.canEdit === true)
+          setVoen(typeof json.data.company?.voen === "string" && /^\d{10}$/.test(json.data.company.voen) ? json.data.company.voen : null)
+          setCanCheck(json.data.canCheck === true)
+          setTaxCheck(json.data.taxCheck ? { state: "done", check: json.data.taxCheck as StoredTaxCheck } : { state: "idle" })
         } else {
           const person = json.data.person ?? {}
           setHeader({ name: person.fullName ?? "—", phone: person.phone ?? null, email: person.email ?? null })
@@ -97,6 +107,19 @@ export function CounterpartyCard({ kind, id }: { kind: "company" | "person"; id:
       .then((json) => setDeadlines(Array.isArray(json?.data) ? json.data : []))
       .catch(() => setDeadlines([]))
   }, [partyParam])
+
+  const recheck = async () => {
+    if (!voen) return
+    setTaxCheck({ state: "busy" })
+    const res = await fetch("/api/v1/contracts/wizard/registry-check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ voen }),
+    }).catch(() => null)
+    const json = res ? await res.json().catch(() => null) : null
+    if (res?.ok && json?.success && json.data.check) setTaxCheck({ state: "done", check: json.data.check as StoredTaxCheck })
+    else setTaxCheck(json?.code === "NOT_FOUND" ? { state: "notfound" } : { state: "unavailable" })
+  }
 
   // A person's own contracts: the list by `contactId` also names the ones where they stood for a company.
   const list = useMemo(
@@ -250,6 +273,12 @@ export function CounterpartyCard({ kind, id }: { kind: "company" | "person"; id:
           </section>
         )}
       </div>
+
+      {kind === "company" && voen && (
+        <div data-testid="counterparty-tax-check">
+          <TaxCheckPanel value={taxCheck} layout="wide" where="card" onRecheck={canCheck ? recheck : undefined} />
+        </div>
+      )}
 
       <section className={panel} data-testid="counterparty-deadlines">
         {panelHead(t("deadlines"), t("deadlinesHint"))}

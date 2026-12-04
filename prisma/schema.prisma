@@ -130,6 +130,7 @@ model Organization {
   contractPaymentStages      ContractPaymentStage[]
   contractLetters            ContractLetter[]
   contactIdentityDocuments   ContactIdentityDocument[]
+  counterpartyTaxChecks      CounterpartyTaxCheck[]
   invoicePayments            InvoicePayment[]
   recurringInvoices          RecurringInvoice[]
   budgetPlans                BudgetPlan[]
@@ -1721,6 +1722,26 @@ model ContactIdentityDocument {
 
   @@index([organizationId, finBlindIndex])
   @@map("contact_identity_documents")
+}
+
+/// The last check of a VÖEN in the tax registry by this organization (owner 2026-12-04, mock «Проверка, реквизиты,
+/// документы»; src/lib/companies/az-taxpayer-check.ts): the public facts — card, risk list, changes, debt — and who
+/// asked when. Keyed by VÖEN, not by company: the wizard checks before the company card exists.
+model CounterpartyTaxCheck {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// Ten digits — DB CHECK.
+  voen           String
+  /// TaxpayerFacts as read: the registry's public answer, nothing of the person's.
+  facts          Json
+  /// Rows to look at before signing, without a contract's signer (companyQuestions).
+  questions      Int
+  checkedAt      DateTime     @default(now())
+  checkedBy      String?
+
+  @@unique([organizationId, voen])
+  @@map("counterparty_tax_checks")
 }
 
 model ContactEvent {

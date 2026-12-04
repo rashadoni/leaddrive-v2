@@ -3,7 +3,9 @@
  *
  * GET   — the requisites a contract takes from the company (name, VÖEN, address, director, phone, e-mail, bank),
  *         as the role's field permissions show them, plus `canEdit` and the fields this reader may not change
- *         (`locked`: closed by field permissions, or owned by an outside register — a 1C pharmacy's name and address).
+ *         (`locked`: closed by field permissions, or owned by an outside register — a 1C pharmacy's name and address),
+ *         and the organization's last check of its VÖEN in the tax registry (`taxCheck`, 2026-12-04) — null when
+ *         the VÖEN was never checked or the reader may not see the VÖEN.
  * PATCH — change them. Contracts write and companies write, as the wizard asks for the same change; a field the
  *         role may not write is refused by name (403 `FIELD_LOCKED`) instead of being dropped in silence. The journal
  *         keeps what each changed field was and became.
@@ -21,6 +23,7 @@ import { getFieldPermissions, filterEntityFields, filterWritableFields } from "@
 import { voenInput } from "@/lib/companies/az-taxpayer-registry"
 import { BANK_FIELDS, companyBankFields } from "@/lib/companies/bank-requisites"
 import { PHARMACY_SOURCE_FIELDS } from "@/lib/pharmacy-orders/pharmacy-source"
+import { readTaxChecks } from "@/lib/clm/counterparty-check-store"
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -64,13 +67,19 @@ export const GET = withRlsAuth<Ctx>("contracts", "read", async (_req, { orgId, r
     if (!company) return NextResponse.json({ error: "Not found" }, { status: 404 })
     const fieldPerms = await getFieldPermissions(orgId, role, "company")
     const canEdit = checkPermission(role, "contracts", "write") && checkPermission(role, "companies", "write")
+    const shown = filterEntityFields(company, fieldPerms, role) as Record<string, unknown>
+    // The check names the VÖEN it was made for: a reader the field permissions hide the VÖEN from does not get it.
+    const voen = typeof shown.voen === "string" ? shown.voen : null
+    const taxCheck = voen ? ((await readTaxChecks(orgId, [voen])).get(voen) ?? null) : null
     return NextResponse.json({
       success: true,
       data: {
-        company: filterEntityFields(company, fieldPerms, role),
+        company: shown,
         fromRegister: Boolean(company.externalSource),
         canEdit,
         locked: canEdit ? lockedFields(company, fieldPerms, role) : [...REQUISITE_FIELDS],
+        taxCheck,
+        canCheck: checkPermission(role, "contracts", "write"),
       },
     })
   } catch (e) {
