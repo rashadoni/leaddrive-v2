@@ -2,13 +2,14 @@
 
 import { useState, useEffect, useMemo } from "react"
 import { useTranslations } from "next-intl"
+import { campaignRefusalText } from "@/lib/campaigns/send-refusal-text"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
-import { AlertTriangle, CheckCircle2, Clock, DollarSign, FileText, Mail, MessageCircle, Search, Send, Trash2, Users } from "lucide-react"
+import { AlertTriangle, CheckCircle2, Clock, Copy, DollarSign, FileText, Mail, MessageCircle, Search, Send, Trash2, Users } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { scheduledAtInputValue } from "@/lib/campaigns/schedule-input"
 
@@ -116,6 +117,7 @@ const statusColors: Record<string, string> = {
   sending: "bg-blue-50 text-blue-600 border-blue-200",
   sent: "bg-green-50 text-green-600 border-green-200",
   cancelled: "bg-red-50 text-red-500 border-red-200",
+  ab_testing: "bg-violet-50 text-violet-600 border-violet-200",
 }
 
 function isObjectRecord(value: unknown): value is Record<string, unknown> {
@@ -181,6 +183,7 @@ export function CampaignForm({ open, onOpenChange, onSaved, initialData, orgId, 
     sending: t("statusSending"),
     sent: t("statusSent"),
     cancelled: t("statusCancelled"),
+    ab_testing: t("statusAbTesting"),
   }
   const channelLabels: Record<string, string> = {
     email: t("typeEmail"),
@@ -189,10 +192,12 @@ export function CampaignForm({ open, onOpenChange, onSaved, initialData, orgId, 
     telegram: t("typeTelegram"),
   }
 
-  const isEdit = !!initialData?.id
-  const [editingSent, setEditingSent] = useState(false)
-  const lockedWhatsApp = initialData?.type === "whatsapp" && !!initialData.status && !["draft", "scheduled"].includes(initialData.status)
-  const isSent = lockedWhatsApp || (initialData?.status === "sent" && !editingSent)
+  // A campaign that has started (any channel) is read-only: the server keeps
+  // its status, recipients and texts. Sending it again is a copy — a new draft.
+  const [copying, setCopying] = useState(false)
+  const isEdit = !!initialData?.id && !copying
+  const started = !!initialData?.status && !["draft", "scheduled"].includes(initialData.status)
+  const isSent = started && !copying
   const [form, setForm] = useState<CampaignFormData>({
     name: "", description: "", type: "email", status: "draft",
     subject: "", templateId: "", segmentId: "", scheduledAt: "",
@@ -293,7 +298,7 @@ export function CampaignForm({ open, onOpenChange, onSaved, initialData, orgId, 
       setError("")
       setContactSearch("")
       setRecipientModeChanged(false)
-      setEditingSent(false)
+      setCopying(false)
       setSocialPreview(null)
       const savedWhatsAppTemplate = readWhatsAppTemplateDraft(initialData?.flowData)
       setSelectedWhatsAppTemplateKey(
@@ -470,7 +475,7 @@ export function CampaignForm({ open, onOpenChange, onSaved, initialData, orgId, 
         name: form.name,
         description: form.description || undefined,
         type: form.type,
-        status: editingSent ? "draft" : form.status,
+        status: form.status,
         subject: form.subject || undefined,
         templateId: form.type === "email" ? form.templateId || undefined : undefined,
         segmentId: recipientMode === "segment" ? selectedSegmentId || undefined : undefined,
@@ -496,7 +501,7 @@ export function CampaignForm({ open, onOpenChange, onSaved, initialData, orgId, 
         body: JSON.stringify(payload),
       })
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error || tc("failedToSave"))
+      if (!res.ok) throw new Error(campaignRefusalText(json, t, tc("failedToSave")))
 
       // Save A/B test variants if enabled
       const campaignId = json.data?.id || initialData?.id
@@ -684,22 +689,20 @@ export function CampaignForm({ open, onOpenChange, onSaved, initialData, orgId, 
               </div>
             )}
           </div>
+          <p className="text-xs text-muted-foreground mt-4">{t("startedCampaignLocked")}</p>
         </DialogContent>
         <DialogFooter>
           <div className="flex items-center gap-2 w-full">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{tc("close")}</Button>
             <div className="flex-1" />
-            <Button type="button" variant="outline" disabled={lockedWhatsApp} onClick={() => {
-              setEditingSent(true)
-              setForm(f => ({ ...f, status: "draft" }))
+            <Button type="button" className="gap-1" onClick={() => {
+              setCopying(true)
+              setForm(f => ({ ...f, status: "draft", scheduledAt: "", name: t("copyName", { name: f.name }) }))
+              setVariants(vs => vs.map((variant) => ({ name: variant.name, subject: variant.subject, templateId: variant.templateId, percentage: variant.percentage })))
+              setRecipientModeChanged(true)
             }}>
-              {tc("edit")}
+              <Copy className="h-3.5 w-3.5" /> {t("makeCopy")}
             </Button>
-            {onSend && !lockedWhatsApp && (
-              <Button type="button" className="gap-1" onClick={onSend}>
-                <Send className="h-3.5 w-3.5" /> {t("sendCampaign")}
-              </Button>
-            )}
           </div>
         </DialogFooter>
       </Dialog>

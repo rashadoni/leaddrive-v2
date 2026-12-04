@@ -122,7 +122,10 @@ export async function POST(req: NextRequest) {
 
   const first = body.toLowerCase().split(/\s+/)[0] || ""
   if (STOP_KEYWORDS.has(first)) {
-    // Suppress all future survey SMS to this number for this org
+    // Suppress all future survey AND campaign SMS to this number for this org:
+    // the SMS campaign send skips every phone with such a row
+    // (`smsStoppedPhones` in lib/campaigns/audience). Until 2026-12-04 only
+    // surveys read it, and a STOP did not stop the next campaign.
     try {
       const existing = await prisma.surveyUnsubscribe.findFirst({
         where: { organizationId: orgId, phone: from, surveyId: null },

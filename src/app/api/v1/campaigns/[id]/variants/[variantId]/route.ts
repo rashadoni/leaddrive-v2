@@ -13,11 +13,21 @@ const updateVariantSchema = z.object({
   percentage: z.number().int().min(1).max(100).optional(),
 })
 
+function startedRefusal() {
+  return NextResponse.json({
+    error: "A started campaign keeps its variants. To send again, make a copy of the campaign.",
+    code: "CAMPAIGN_STARTED",
+  }, { status: 409 })
+}
+
 export const PUT = withRlsAuth("campaigns", "write", async (req, { orgId }, { params }: { params: Promise<{ id: string; variantId: string }> }) => {
   const { id, variantId } = await params
 
   const campaign = await prisma.campaign.findFirst({ where: { id, organizationId: orgId } })
   if (!campaign) return NextResponse.json({ error: "Campaign not found" }, { status: 404 })
+  // A started campaign's variants are what went out and what the rest will
+  // get when the A/B test ends — they do not change (see the campaign PUT).
+  if (!["draft", "scheduled"].includes(campaign.status)) return startedRefusal()
 
   const body = await req.json()
   const parsed = updateVariantSchema.safeParse(body)
@@ -44,6 +54,9 @@ export const DELETE = withRlsAuth("campaigns", "delete", async (_req, { orgId },
 
   const campaign = await prisma.campaign.findFirst({ where: { id, organizationId: orgId } })
   if (!campaign) return NextResponse.json({ error: "Campaign not found" }, { status: 404 })
+  // A started campaign's variants are what went out and what the rest will
+  // get when the A/B test ends — they do not change (see the campaign PUT).
+  if (!["draft", "scheduled"].includes(campaign.status)) return startedRefusal()
 
   const result = await prisma.campaignVariant.deleteMany({ where: { id: variantId, campaignId: id } })
   if (result.count === 0) return NextResponse.json({ error: "Variant not found" }, { status: 404 })

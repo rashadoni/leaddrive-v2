@@ -1,7 +1,7 @@
 import { resolveWhatsAppCampaignConfig } from "./whatsapp-config"
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
-import { sendEmail, renderTemplate } from "@/lib/email"
+import { sendEmail } from "@/lib/email"
 import { sendSms, isSmsConfigured } from "@/lib/sms"
 import { withSignedRedirect } from "@/lib/tracking-link"
 import { enqueueWhatsAppCampaign, normalizeCampaignPhone, type WhatsAppDispatchRecipient, type WhatsAppDispatchPayload } from "@/lib/campaigns/whatsapp-dispatch"
@@ -10,6 +10,19 @@ import { createNotification } from "@/lib/notifications"
 import { trackContactEvent } from "@/lib/contact-events"
 import { recordTouchpointsSafe, touchpointSourceKey } from "@/lib/marketing-attribution/touchpoint-recorder"
 import { parseWhatsAppTemplateConfig, type WhatsAppTemplateConfig } from "@/lib/campaigns/social-broadcast"
+import { phoneKey } from "@/lib/inbox/contact-link"
+import {
+  channelNotRefused,
+  emailKey,
+  missingAudience,
+  oncePerAddress,
+  segmentContactWhere,
+  smsStoppedPhones,
+  SEGMENT_MISSING,
+  type AudienceRefusal,
+} from "@/lib/campaigns/audience"
+import { campaignFieldValues, fillCampaignText, unfilledCampaignFields, type CampaignSenderFields } from "@/lib/campaigns/content"
+import { buildCampaignEmail, loadCampaignSender } from "@/lib/campaigns/email-message"
 
 /**
  * Campaign send logic, shared by the manual «Send Campaign» route
@@ -43,9 +56,11 @@ export type CampaignRecord = {
   flowData: unknown
   isAbTest: boolean
   testPercentage: number | null
+  /** Who made the campaign — `{{manager_name}}` signs with this person's name. */
+  createdBy?: string | null
 }
 
-type CampaignRecipient = {
+export type CampaignRecipient = {
   id: string
   fullName: string
   kind?: "contact" | "lead"
@@ -53,12 +68,14 @@ type CampaignRecipient = {
   phone?: string | null
   whatsAppTo?: string | null
   telegramTo?: string | null
+  company?: string | null
 }
 
 type LeadRecipientRow = {
   id: string
   email: string | null
   contactName: string
+  companyName?: string | null
   phone?: string | null
   phoneWhatsApp?: string | null
   telegramHandle?: string | null
@@ -69,6 +86,7 @@ type ContactRecipientRow = {
   fullName: string
   email?: string | null
   phone?: string | null
+  company?: { name: string } | null
 }
 
 type TelegramMessageRow = {
@@ -91,6 +109,8 @@ type CampaignSendContext = {
 }
 
 type CampaignPreparedPayload = {
+  /** Who signs, in which language and on which clock — the values of the campaign fields. */
+  sender: CampaignSenderFields
   htmlBody?: string
   smsBody?: string
   messageBody?: string
@@ -122,48 +142,69 @@ function getRecipientIds(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : []
 }
 
-function getDateValue(value: unknown): Date | null {
-  if (!value) return null
-  if (value instanceof Date || typeof value === "string" || typeof value === "number") {
-    return new Date(value)
-  }
-  return null
-}
-
-function getTruthyString(value: unknown): string | null {
-  return typeof value === "string" && value ? value : null
-}
-
-function renderCampaignText(template: string, campaign: CampaignRecord, recipient: CampaignRecipient): string {
-  const values: Record<string, string> = {
-    client_name: recipient.fullName,
-    name: recipient.fullName,
-    full_name: recipient.fullName,
-    campaign_name: campaign.name,
-    email: recipient.email || "",
-    phone: recipient.phone || recipient.whatsAppTo || "",
-    telegram: recipient.telegramTo || "",
-  }
-
-  let rendered = template
-  for (const [key, value] of Object.entries(values)) {
-    rendered = rendered.replaceAll(`{{${key}}}`, value)
-  }
-  return rendered
+function renderCampaignText(template: string, sender: CampaignSenderFields, recipient: CampaignRecipient): string {
+  return fillCampaignText(template, campaignFieldValues({
+    fullName: recipient.fullName,
+    email: recipient.email,
+    phone: recipient.phone || recipient.whatsAppTo,
+    telegramTo: recipient.telegramTo,
+    company: recipient.company,
+  }, sender))
 }
 
 function renderWhatsAppTemplateVariables(
   variables: Record<string, string> | string[] | undefined,
-  campaign: CampaignRecord,
+  sender: CampaignSenderFields,
   recipient: CampaignRecipient,
 ): Record<string, string> | string[] | undefined {
   if (!variables) return undefined
   if (Array.isArray(variables)) {
-    return variables.map((value) => renderCampaignText(value, campaign, recipient))
+    return variables.map((value) => renderCampaignText(value, sender, recipient))
   }
   return Object.fromEntries(
-    Object.entries(variables).map(([key, value]) => [key, renderCampaignText(value, campaign, recipient)]),
+    Object.entries(variables).map(([key, value]) => [key, renderCampaignText(value, sender, recipient)]),
   )
+}
+
+function refuse(refusal: AudienceRefusal | { code: string; error: string; [key: string]: unknown }, status = 422): { response: CampaignSendResult } {
+  return { response: sendResult({ ...refusal }, { status }) }
+}
+
+/**
+ * A text that still names a field the campaign cannot fill is not sent: the
+ * customer would read «{{service}}». The refusal names the fields.
+ */
+function refuseUnfilledFields(texts: readonly (string | null | undefined)[]): { response: CampaignSendResult } | null {
+  const fields = unfilledCampaignFields(texts)
+  if (fields.length === 0) return null
+  return refuse({
+    code: "UNFILLED_FIELDS",
+    error: `The text names fields a campaign cannot fill: ${fields.map((field) => `{{${field}}}`).join(", ")}. Remove them or write the text in; nothing was sent.`,
+    fields,
+  })
+}
+
+/** Segment / source mode without its segment or source, or a segment that is gone. */
+async function audienceWhere(
+  orgId: string,
+  campaign: CampaignRecord,
+  base: Prisma.ContactWhereInput,
+): Promise<{ where: Prisma.ContactWhereInput } | { response: CampaignSendResult }> {
+  const missing = missingAudience(campaign)
+  if (missing) return refuse(missing)
+  const mode = campaign.recipientMode || "all"
+  if (mode === "segment") {
+    const segment = await segmentContactWhere(orgId, campaign.segmentId)
+    if (!segment) return refuse(SEGMENT_MISSING)
+    return { where: { AND: [segment, base] } }
+  }
+  if (mode === "source") return { where: { ...base, source: campaign.recipientSource! } }
+  if (mode === "manual") return { where: { ...base, id: { in: getRecipientIds(campaign.recipientIds) } } }
+  return { where: base }
+}
+
+function contactCompany(contact: ContactRecipientRow): string | null {
+  return contact.company?.name ?? null
 }
 
 function leadDisplayName(lead: LeadRecipientRow): string {
@@ -194,6 +235,7 @@ function mapContactToWhatsAppRecipient(contact: ContactRecipientRow): CampaignRe
     email: contact.email,
     phone: contact.phone,
     whatsAppTo: contact.phone,
+    company: contactCompany(contact),
   }
 }
 
@@ -206,6 +248,7 @@ function mapLeadToWhatsAppRecipient(lead: LeadRecipientRow): CampaignRecipient {
     email: lead.email,
     phone: lead.phone || lead.phoneWhatsApp || null,
     whatsAppTo: to,
+    company: lead.companyName ?? null,
   }
 }
 
@@ -217,41 +260,8 @@ function mapLeadToTelegramRecipient(lead: LeadRecipientRow): CampaignRecipient {
     email: lead.email,
     phone: lead.phone,
     telegramTo: lead.telegramHandle || null,
+    company: lead.companyName ?? null,
   }
-}
-
-function addCommonSegmentConditions(where: Prisma.ContactWhereInput, conditions: Record<string, unknown>, channel: CampaignSendChannel) {
-  const andConditions: Prisma.ContactWhereInput[] = []
-  const company = getTruthyString(conditions.company)
-  const source = getTruthyString(conditions.source)
-  const role = getTruthyString(conditions.role)
-  const name = getTruthyString(conditions.name)
-
-  if (channel === "email" && company) {
-    andConditions.push({ company: { name: { contains: company, mode: "insensitive" } } })
-  }
-  if (source) andConditions.push({ source })
-  if (channel === "email" && role) {
-    andConditions.push({ position: { contains: role, mode: "insensitive" } })
-  }
-  if (name) {
-    andConditions.push({ fullName: { contains: name, mode: "insensitive" } })
-  }
-
-  const createdAfter = getDateValue(conditions.createdAfter)
-  if (createdAfter) andConditions.push({ createdAt: { gte: createdAfter } })
-
-  const createdBefore = getDateValue(conditions.createdBefore)
-  if (createdBefore) andConditions.push({ createdAt: { lte: createdBefore } })
-
-  if (channel === "email" && conditions.hasEmail) {
-    andConditions.push({ email: { not: null }, AND: [{ email: { not: "" } }] })
-  }
-  if (channel === "email" && conditions.hasPhone) {
-    andConditions.push({ phone: { not: null }, AND: [{ phone: { not: "" } }] })
-  }
-
-  if (andConditions.length > 0) where.AND = andConditions
 }
 
 async function prepareSmsCampaign({ orgId, campaign }: CampaignSendContext): Promise<CampaignPrepareResult> {
@@ -265,52 +275,52 @@ async function prepareSmsCampaign({ orgId, campaign }: CampaignSendContext): Pro
     }
   }
 
-  return { prepared: { smsBody: campaign.subject || campaign.name } }
+  const smsBody = campaign.subject || campaign.name
+  const unfilled = refuseUnfilledFields([smsBody])
+  if (unfilled) return unfilled
+  return { prepared: { smsBody, sender: await loadCampaignSender(orgId, campaign) } }
 }
 
+/**
+ * SMS goes to contacts and — in «all» and «leads only» — to leads, as the form
+ * says («All contacts + leads», «Leads only»); until 2026-12-04 «Leads only»
+ * sent to every contact with a phone. Skipped: a contact that turned SMS off on
+ * its card, and any number that answered STOP (the inbound SMS webhook writes
+ * it as an organization-wide opt-out). One SMS per number.
+ */
 async function resolveSmsRecipients({ campaign, orgId }: CampaignSendContext): Promise<CampaignRecipientResult> {
   const mode = campaign.recipientMode || "all"
-
-  if (mode === "manual") {
-    const ids = getRecipientIds(campaign.recipientIds)
-    if (ids.length === 0) return { response: sendResult({ error: "No recipients selected" }, { status: 400 }) }
-    const recipients = await prisma.contact.findMany({
-      where: { organizationId: orgId, id: { in: ids }, phone: { not: null } },
-      select: { id: true, phone: true, fullName: true },
-    })
-    return { recipients }
+  if (mode === "manual" && getRecipientIds(campaign.recipientIds).length === 0) {
+    return { response: sendResult({ error: "No recipients selected" }, { status: 400 }) }
   }
 
-  if (mode === "segment" && campaign.segmentId) {
-    // Reuse segment resolution but require phone instead of email.
-    const segment = await prisma.contactSegment.findFirst({
-      where: { id: campaign.segmentId, organizationId: orgId },
-    })
-    const where: Prisma.ContactWhereInput = { organizationId: orgId, phone: { not: null } }
-    if (isObjectRecord(segment?.conditions)) addCommonSegmentConditions(where, segment.conditions, "sms")
+  const contactSelect = { id: true, phone: true, fullName: true, email: true, company: { select: { name: true } } } as const
+  const leadSelect = { id: true, phone: true, contactName: true, email: true, companyName: true } as const
+  const base: Prisma.ContactWhereInput = { organizationId: orgId, phone: { not: null }, NOT: { phone: "" }, ...channelNotRefused(orgId, "sms") }
 
-    const recipients = await prisma.contact.findMany({
-      where,
-      select: { id: true, phone: true, fullName: true },
+  let contacts: ContactRecipientRow[] = []
+  let leads: LeadRecipientRow[] = []
+  if (mode !== "leads") {
+    const audience = await audienceWhere(orgId, campaign, base)
+    if ("response" in audience) return audience
+    contacts = await prisma.contact.findMany({ where: audience.where, select: contactSelect })
+  }
+  if (mode === "leads" || mode === "all") {
+    leads = await prisma.lead.findMany({
+      where: { organizationId: orgId, phone: { not: null }, NOT: { phone: "" } },
+      select: leadSelect,
     })
-    return { recipients }
   }
 
-  if (mode === "source" && campaign.recipientSource) {
-    const recipients = await prisma.contact.findMany({
-      where: { organizationId: orgId, phone: { not: null }, source: campaign.recipientSource },
-      select: { id: true, phone: true, fullName: true },
-    })
-    return { recipients }
-  }
-
-  // "all" / "contacts" / default — contacts with phones. This intentionally
-  // preserves the old SMS behavior: SMS does not include leads yet.
-  const recipients = await prisma.contact.findMany({
-    where: { organizationId: orgId, phone: { not: null } },
-    select: { id: true, phone: true, fullName: true },
+  const stopped = await smsStoppedPhones(orgId)
+  const recipients: CampaignRecipient[] = [
+    ...contacts.map((contact) => ({ id: contact.id, kind: "contact" as const, fullName: contact.fullName, email: contact.email, phone: contact.phone, company: contactCompany(contact) })),
+    ...leads.map((lead) => ({ id: lead.id, kind: "lead" as const, fullName: leadDisplayName(lead), email: lead.email, phone: lead.phone ?? null, company: lead.companyName ?? null })),
+  ].filter((recipient) => {
+    const key = phoneKey(recipient.phone)
+    return !key || !stopped.has(key)
   })
-  return { recipients }
+  return { recipients: oncePerAddress(recipients, (recipient) => phoneKey(recipient.phone) ?? (recipient.phone || null)) }
 }
 
 async function sendSmsCampaign({
@@ -331,21 +341,26 @@ async function sendSmsCampaign({
   // (e.g. "visit https://x.com/y." → drop the period from the link).
   const firstUrl = smsBody.match(/https?:\/\/[^\s]+/)?.[0]?.replace(/[.,;:!?)\]}]+$/, "") ?? null
   const trackBase = (process.env.NEXT_PUBLIC_APP_URL || "https://app.leaddrivecrm.org").replace(/\/$/, "")
-  const wrapSmsBody = (contactId: string) =>
-    firstUrl
-      ? smsBody.replace(
+  // The tracked link carries a contact; a lead's SMS keeps the plain link.
+  const wrapSmsBody = (recipient: CampaignRecipient) => {
+    const body = renderCampaignText(smsBody, prepared.sender, recipient)
+    return firstUrl && recipient.kind !== "lead"
+      ? body.replace(
           firstUrl,
-          withSignedRedirect(`${trackBase}/api/v1/tracking/sms-click?c=${campaign.id}&k=${contactId}&url=${encodeURIComponent(firstUrl)}`, firstUrl),
+          withSignedRedirect(`${trackBase}/api/v1/tracking/sms-click?c=${campaign.id}&k=${recipient.id}&url=${encodeURIComponent(firstUrl)}`, firstUrl),
         )
-      : smsBody
+      : body
+  }
 
   for (const recipient of recipients) {
     if (!recipient.phone) continue
-    const res = await sendSms({ to: recipient.phone, message: wrapSmsBody(recipient.id), organizationId: orgId })
+    const res = await sendSms({ to: recipient.phone, message: wrapSmsBody(recipient), organizationId: orgId })
     if (res.success) {
       sentSms++
-      deliveredContactIds.push(recipient.id)
-      trackContactEvent(orgId, recipient.id, "sms_sent", { campaignId: campaign.id, messageId: res.messageId }).catch(() => {})
+      if (recipient.kind !== "lead") {
+        deliveredContactIds.push(recipient.id)
+        trackContactEvent(orgId, recipient.id, "sms_sent", { campaignId: campaign.id, messageId: res.messageId }).catch(() => {})
+      }
     } else if (smsErrors.length < 3) {
       smsErrors.push(`${recipient.phone}: ${res.error}`)
     }
@@ -412,90 +427,102 @@ async function prepareEmailCampaign({ campaign, orgId }: CampaignSendContext): P
     if (template) htmlBody = template.htmlBody
   }
 
-  return { prepared: { htmlBody } }
+  // Every text that can reach a recipient — the A/B variants included — is
+  // checked before the first letter leaves.
+  const texts: (string | null)[] = [campaign.subject, htmlBody]
+  if (campaign.isAbTest) {
+    const variants = await prisma.campaignVariant.findMany({ where: { campaignId: campaign.id }, select: { subject: true, htmlBody: true, templateId: true } })
+    for (const variant of variants) {
+      texts.push(variant.subject, variant.htmlBody)
+      if (!variant.htmlBody && variant.templateId) {
+        const template = await prisma.emailTemplate.findFirst({ where: { id: variant.templateId, organizationId: orgId }, select: { htmlBody: true } })
+        texts.push(template?.htmlBody ?? null)
+      }
+    }
+  }
+  const unfilled = refuseUnfilledFields(texts)
+  if (unfilled) return unfilled
+
+  return { prepared: { htmlBody, sender: await loadCampaignSender(orgId, campaign) } }
 }
 
+/**
+ * Contacts with an address that did not turn e-mail off on their card, leads
+ * in «all» and «leads only». One letter per address: a contact and a lead with
+ * the same e-mail used to get it twice. The organization-wide opt-out (the
+ * unsubscribe link) is checked by `sendEmail` itself, before every letter.
+ */
 async function resolveEmailRecipients({ campaign, orgId }: CampaignSendContext): Promise<CampaignRecipientResult> {
   const mode = campaign.recipientMode || "all"
-
-  if (mode === "manual") {
-    // Only selected contacts by IDs.
-    const ids = getRecipientIds(campaign.recipientIds)
-    if (ids.length === 0) {
-      return { response: sendResult({ error: "Не выбраны получатели" }, { status: 400 }) }
-    }
-    const recipients = await prisma.contact.findMany({
-      where: { organizationId: orgId, id: { in: ids }, email: { not: null } },
-      select: { id: true, email: true, fullName: true },
-    })
-    return { recipients }
+  if (mode === "manual" && getRecipientIds(campaign.recipientIds).length === 0) {
+    return { response: sendResult({ error: "Не выбраны получатели" }, { status: 400 }) }
   }
 
-  if (mode === "segment" && campaign.segmentId) {
-    // Contacts matching segment conditions.
-    const segment = await prisma.contactSegment.findFirst({
-      where: { id: campaign.segmentId, organizationId: orgId },
+  const base: Prisma.ContactWhereInput = { organizationId: orgId, email: { not: null }, NOT: { email: "" }, ...channelNotRefused(orgId, "email") }
+  let contacts: ContactRecipientRow[] = []
+  let leads: LeadRecipientRow[] = []
+  if (mode !== "leads") {
+    const audience = await audienceWhere(orgId, campaign, base)
+    if ("response" in audience) return audience
+    contacts = await prisma.contact.findMany({
+      where: audience.where,
+      select: { id: true, email: true, fullName: true, company: { select: { name: true } } },
     })
-    if (segment && isObjectRecord(segment.conditions)) {
-      const where: Prisma.ContactWhereInput = { organizationId: orgId, email: { not: null } }
-      addCommonSegmentConditions(where, segment.conditions, "email")
-      const recipients = await prisma.contact.findMany({
-        where,
-        select: { id: true, email: true, fullName: true },
-      })
-      return { recipients }
-    }
-
-    // Segment not found or no conditions — fall back to all contacts.
-    const recipients = await prisma.contact.findMany({
-      where: { organizationId: orgId, email: { not: null } },
-      select: { id: true, email: true, fullName: true },
+  }
+  if (mode === "leads" || mode === "all") {
+    leads = await prisma.lead.findMany({
+      where: { organizationId: orgId, email: { not: null }, NOT: { email: "" } },
+      select: { id: true, email: true, contactName: true, companyName: true },
     })
-    return { recipients }
   }
 
-  if (mode === "contacts") {
-    // Only contacts (no leads).
-    const recipients = await prisma.contact.findMany({
-      where: { organizationId: orgId, email: { not: null } },
-      select: { id: true, email: true, fullName: true },
-    })
-    return { recipients }
-  }
+  const recipients: CampaignRecipient[] = [
+    ...contacts.map((contact) => ({ id: contact.id, kind: "contact" as const, fullName: contact.fullName, email: contact.email, company: contactCompany(contact) })),
+    ...leads.map((lead) => ({ id: lead.id, kind: "lead" as const, fullName: lead.contactName, email: lead.email, company: lead.companyName ?? null })),
+  ]
+  return { recipients: oncePerAddress(recipients, (recipient) => emailKey(recipient.email)) }
+}
 
-  if (mode === "leads") {
-    // Only leads with email.
-    const leads: LeadRecipientRow[] = await prisma.lead.findMany({
-      where: { organizationId: orgId, email: { not: null } },
-      select: { id: true, email: true, contactName: true },
-    })
-    return { recipients: leads.map((lead) => ({ id: lead.id, email: lead.email, fullName: lead.contactName })) }
-  }
+/** How the A/B holdout remembers a recipient: a contact by its id, a lead as `lead:<id>`. */
+export function holdoutRef(recipient: Pick<CampaignRecipient, "id" | "kind">): string {
+  return recipient.kind === "lead" ? `lead:${recipient.id}` : recipient.id
+}
 
-  if (mode === "source" && campaign.recipientSource) {
-    // Contacts from specific source.
-    const recipients = await prisma.contact.findMany({
-      where: { organizationId: orgId, email: { not: null }, source: campaign.recipientSource },
-      select: { id: true, email: true, fullName: true },
-    })
-    return { recipients }
-  }
-
-  // "all" — all contacts + leads with email.
-  const allContacts = await prisma.contact.findMany({
-    where: { organizationId: orgId, email: { not: null } },
-    select: { id: true, email: true, fullName: true },
+/** Send one campaign letter; the caller counts the outcome. Also sends the A/B winner to the rest. */
+export async function sendCampaignLetter(args: {
+  orgId: string
+  campaign: CampaignRecord
+  sender: CampaignSenderFields
+  recipient: CampaignRecipient
+  subject: string
+  html: string
+  templateId?: string
+  variantId?: string
+}) {
+  const { orgId, campaign, recipient } = args
+  const message = buildCampaignEmail({
+    orgId,
+    to: recipient.email!,
+    subject: args.subject,
+    html: args.html,
+    recipient: { fullName: recipient.fullName, email: recipient.email, phone: recipient.phone, company: recipient.company },
+    sender: args.sender,
   })
-  const allLeads: LeadRecipientRow[] = await prisma.lead.findMany({
-    where: { organizationId: orgId, email: { not: null } },
-    select: { id: true, email: true, contactName: true },
+  const result = await sendEmail({
+    to: recipient.email!,
+    subject: message.subject,
+    html: message.html,
+    headers: message.headers,
+    organizationId: orgId,
+    campaignId: campaign.id,
+    templateId: args.templateId,
+    ...(recipient.kind === "lead" ? { leadId: recipient.id } : { contactId: recipient.id }),
+    variantId: args.variantId,
   })
-  return {
-    recipients: [
-      ...allContacts,
-      ...allLeads.map((lead) => ({ id: lead.id, email: lead.email, fullName: lead.contactName })),
-    ],
+  if (result.success && recipient.kind !== "lead") {
+    trackContactEvent(orgId, recipient.id, "email_sent", { campaignId: campaign.id, ...(args.variantId ? { variantId: args.variantId } : {}) }).catch(() => {})
   }
+  return result
 }
 
 async function sendEmailCampaign({
@@ -516,6 +543,9 @@ async function sendEmailCampaign({
 
   if (campaign.isAbTest && variants.length >= 2) {
     // === A/B TEST MODE ===
+    // The test part goes now; the rest («holdout») gets the winning variant
+    // from the scheduled-send cron when the test time is over
+    // (`src/lib/campaigns/ab-test-winner.ts`).
     const testPct = campaign.testPercentage ?? 20
     const testSize = Math.max(2, Math.floor(recipients.length * testPct / 100))
 
@@ -528,12 +558,17 @@ async function sendEmailCampaign({
     const testContacts = recipients.slice(0, testSize)
     const holdoutContacts = recipients.slice(testSize)
 
-    // Distribute test contacts among variants by percentage.
+    // Distribute test contacts among variants by percentage. The last variant
+    // takes what rounding left over — before, those recipients got nothing at
+    // all: not a variant, and not the winner either.
     const totalPct = variants.reduce((sum, variant) => sum + variant.percentage, 0) || 100
     let offset = 0
 
-    for (const variant of variants) {
-      const variantSize = Math.max(1, Math.floor(testContacts.length * variant.percentage / totalPct))
+    for (const [index, variant] of variants.entries()) {
+      const last = index === variants.length - 1
+      const variantSize = last
+        ? Math.max(0, testContacts.length - offset)
+        : Math.max(1, Math.floor(testContacts.length * variant.percentage / totalPct))
       const variantContacts = testContacts.slice(offset, offset + variantSize)
       offset += variantSize
 
@@ -549,24 +584,16 @@ async function sendEmailCampaign({
       let variantSentCount = 0
       for (const contact of variantContacts) {
         if (!contact.email) continue
-        const rendered = renderTemplate(variantHtml, {
-          client_name: contact.fullName,
-          manager_name: "LeadDrive Team",
-        })
-        const result = await sendEmail({
-          to: contact.email,
+        const result = await sendCampaignLetter({
+          orgId, campaign, sender: prepared.sender, recipient: contact,
           subject: variant.subject ?? campaign.subject ?? campaign.name,
-          html: rendered,
-          organizationId: orgId,
-          campaignId: campaign.id,
+          html: variantHtml,
           templateId: variant.templateId ?? campaign.templateId ?? undefined,
-          contactId: contact.id,
           variantId: variant.id,
         })
         if (result.success) {
           sentCount++
           variantSentCount++
-          trackContactEvent(orgId, contact.id, "email_sent", { campaignId: campaign.id, variantId: variant.id }).catch(() => {})
         } else if (result.error === "Recipient unsubscribed") {
           unsubscribedCount++
         } else if (errors.length < 3) {
@@ -581,8 +608,10 @@ async function sendEmailCampaign({
       })
     }
 
-    // Store holdout contact IDs for later winner send.
-    const holdoutIds = holdoutContacts.map((contact) => contact.id)
+    // The rest wait for the winner. A lead is stored as `lead:<id>`, a contact
+    // as its bare id — the format older campaigns already have
+    // (`holdoutRecipientRefs` in `ab-test-winner.ts` reads both).
+    const holdoutIds = holdoutContacts.map((recipient) => holdoutRef(recipient))
 
     await prisma.campaign.update({
       where: { id: campaign.id },
@@ -599,22 +628,14 @@ async function sendEmailCampaign({
     // === NORMAL MODE ===
     for (const contact of recipients) {
       if (!contact.email) continue
-      const rendered = renderTemplate(htmlBody, {
-        client_name: contact.fullName,
-        manager_name: "LeadDrive Team",
-      })
-      const result = await sendEmail({
-        to: contact.email,
+      const result = await sendCampaignLetter({
+        orgId, campaign, sender: prepared.sender, recipient: contact,
         subject: campaign.subject || campaign.name,
-        html: rendered,
-        organizationId: orgId,
-        campaignId: campaign.id,
+        html: htmlBody,
         templateId: campaign.templateId || undefined,
-        contactId: contact.id,
       })
       if (result.success) {
         sentCount++
-        trackContactEvent(orgId, contact.id, "email_sent", { campaignId: campaign.id }).catch(() => {})
       } else if (result.error === "Recipient unsubscribed") {
         unsubscribedCount++
       } else if (errors.length < 3) {
@@ -698,16 +719,25 @@ async function prepareWhatsAppCampaign({ orgId, campaign }: CampaignSendContext)
     }
     spec = { language: stored.language, variables: stored.variables || [], header }
   }
+  const messageBody = campaign.subject || campaign.name
+  const templateValues = template?.variables ? (Array.isArray(template.variables) ? template.variables : Object.values(template.variables)) : []
+  const unfilled = refuseUnfilledFields([
+    ...(template ? [] : [messageBody]),
+    ...templateValues,
+    spec?.header?.type === "text" ? spec.header.text : null,
+  ])
+  if (unfilled) return unfilled
   return { prepared: {
-    messageBody: campaign.subject || campaign.name, whatsAppTemplate: template,
+    messageBody, whatsAppTemplate: template,
     whatsAppChannelConfigId: config.id, whatsAppTemplateSpec: spec,
+    sender: await loadCampaignSender(orgId, campaign),
   } }
 }
 
 async function resolveWhatsAppRecipients({ campaign, orgId }: CampaignSendContext): Promise<CampaignRecipientResult> {
   const mode = campaign.recipientMode || "all"
-  if (mode === "segment" && !campaign.segmentId) return { response: sendResult({ error: "Select a segment" }, { status: 400 }) }
-  if (mode === "source" && !campaign.recipientSource) return { response: sendResult({ error: "Select a recipient source" }, { status: 400 }) }
+  const missing = missingAudience(campaign)
+  if (missing) return refuse(missing)
   const contactBaseWhere = {
     organizationId: orgId,
     phone: { not: null },
@@ -719,22 +749,17 @@ async function resolveWhatsAppRecipients({ campaign, orgId }: CampaignSendContex
     if (ids.length === 0) return { response: sendResult({ error: "No recipients selected" }, { status: 400 }) }
     const contacts = await prisma.contact.findMany({
       where: { ...contactBaseWhere, id: { in: ids } },
-      select: { id: true, phone: true, fullName: true, email: true },
+      select: { id: true, phone: true, fullName: true, email: true, company: { select: { name: true } } },
     })
     return { recipients: contacts.map(mapContactToWhatsAppRecipient) }
   }
 
-  if (mode === "segment" && campaign.segmentId) {
-    const segment = await prisma.contactSegment.findFirst({
-      where: { id: campaign.segmentId, organizationId: orgId },
-    })
-    if (!segment || !isObjectRecord(segment.conditions)) return { response: sendResult({ error: "Recipient segment is unavailable" }, { status: 422 }) }
-    const where: Prisma.ContactWhereInput = { ...contactBaseWhere }
-    if (isObjectRecord(segment?.conditions)) addCommonSegmentConditions(where, segment.conditions, "whatsapp")
-
+  if (mode === "segment") {
+    const audience = await audienceWhere(orgId, campaign, contactBaseWhere)
+    if ("response" in audience) return audience
     const contacts = await prisma.contact.findMany({
-      where,
-      select: { id: true, phone: true, fullName: true, email: true },
+      where: audience.where,
+      select: { id: true, phone: true, fullName: true, email: true, company: { select: { name: true } } },
     })
     return { recipients: contacts.map(mapContactToWhatsAppRecipient) }
   }
@@ -742,7 +767,7 @@ async function resolveWhatsAppRecipients({ campaign, orgId }: CampaignSendContex
   if (mode === "source" && campaign.recipientSource) {
     const contacts = await prisma.contact.findMany({
       where: { ...contactBaseWhere, source: campaign.recipientSource },
-      select: { id: true, phone: true, fullName: true, email: true },
+      select: { id: true, phone: true, fullName: true, email: true, company: { select: { name: true } } },
     })
     return { recipients: contacts.map(mapContactToWhatsAppRecipient) }
   }
@@ -750,7 +775,7 @@ async function resolveWhatsAppRecipients({ campaign, orgId }: CampaignSendContex
   if (mode === "contacts") {
     const contacts = await prisma.contact.findMany({
       where: contactBaseWhere,
-      select: { id: true, phone: true, fullName: true, email: true },
+      select: { id: true, phone: true, fullName: true, email: true, company: { select: { name: true } } },
     })
     return { recipients: contacts.map(mapContactToWhatsAppRecipient) }
   }
@@ -758,7 +783,7 @@ async function resolveWhatsAppRecipients({ campaign, orgId }: CampaignSendContex
   if (mode === "leads") {
     const leads: LeadRecipientRow[] = await prisma.lead.findMany({
       where: { organizationId: orgId, OR: [{ phoneWhatsApp: { not: null } }, { phone: { not: null } }] },
-      select: { id: true, email: true, contactName: true, phone: true, phoneWhatsApp: true },
+      select: { id: true, email: true, contactName: true, companyName: true, phone: true, phoneWhatsApp: true },
     })
     return { recipients: leads.map(mapLeadToWhatsAppRecipient).filter((recipient) => recipient.whatsAppTo) }
   }
@@ -766,11 +791,11 @@ async function resolveWhatsAppRecipients({ campaign, orgId }: CampaignSendContex
   const [contacts, leads] = await Promise.all([
     prisma.contact.findMany({
       where: contactBaseWhere,
-      select: { id: true, phone: true, fullName: true, email: true },
+      select: { id: true, phone: true, fullName: true, email: true, company: { select: { name: true } } },
     }),
     prisma.lead.findMany({
       where: { organizationId: orgId, OR: [{ phoneWhatsApp: { not: null } }, { phone: { not: null } }] },
-      select: { id: true, email: true, contactName: true, phone: true, phoneWhatsApp: true },
+      select: { id: true, email: true, contactName: true, companyName: true, phone: true, phoneWhatsApp: true },
     }),
   ])
   const leadRecipients: CampaignRecipient[] = leads
@@ -793,13 +818,13 @@ async function sendWhatsAppCampaign({ campaign, orgId, prepared, recipients }: C
   const audience: WhatsAppDispatchRecipient[] = recipients.flatMap(recipient => {
     const phone = normalizeCampaignPhone(recipient.whatsAppTo)
     if (!phone) return []
-    const variables = template && renderWhatsAppTemplateVariables(template.variables, campaign, recipient)
+    const variables = template && renderWhatsAppTemplateVariables(template.variables, prepared.sender, recipient)
     return [{ phone, ...(recipient.kind === "lead" ? { leadId: recipient.id } : { contactId: recipient.id }),
       payload: {
-        body: renderCampaignText(prepared.messageBody || campaign.name, campaign, recipient),
+        body: renderCampaignText(prepared.messageBody || campaign.name, prepared.sender, recipient),
         ...(template && spec ? { template: {
           name: template.name, language: spec.language,
-          ...(spec.header ? { header: spec.header.type === "text" ? { ...spec.header, text: renderCampaignText(spec.header.text, campaign, recipient) } : spec.header } : {}),
+          ...(spec.header ? { header: spec.header.type === "text" ? { ...spec.header, text: renderCampaignText(spec.header.text, prepared.sender, recipient) } : spec.header } : {}),
           parameters: spec.variables.map((key, index) => ({
             type: "text" as const,
             text: String(Array.isArray(variables) ? variables[index] ?? "" : variables?.[key] ?? ""),
@@ -824,7 +849,10 @@ async function prepareTelegramCampaign({ orgId, campaign }: CampaignSendContext)
     }
   }
 
-  return { prepared: { messageBody: campaign.subject || campaign.name, telegramChannelConfigId: channel.id } }
+  const messageBody = campaign.subject || campaign.name
+  const unfilled = refuseUnfilledFields([messageBody])
+  if (unfilled) return unfilled
+  return { prepared: { messageBody, telegramChannelConfigId: channel.id, sender: await loadCampaignSender(orgId, campaign) } }
 }
 
 async function hydrateTelegramContactRecipients(
@@ -859,12 +887,15 @@ async function hydrateTelegramContactRecipients(
       email: contact.email,
       phone: contact.phone,
       telegramTo: chatId,
+      company: contactCompany(contact),
     }]
   })
 }
 
 async function resolveTelegramRecipients({ campaign, orgId }: CampaignSendContext): Promise<CampaignRecipientResult> {
   const mode = campaign.recipientMode || "all"
+  const missing = missingAudience(campaign)
+  if (missing) return refuse(missing)
   const contactBaseWhere = {
     organizationId: orgId,
     ...socialContactOptInWhere(orgId, "telegram"),
@@ -875,21 +906,17 @@ async function resolveTelegramRecipients({ campaign, orgId }: CampaignSendContex
     if (ids.length === 0) return { response: sendResult({ error: "No recipients selected" }, { status: 400 }) }
     const contacts = await prisma.contact.findMany({
       where: { ...contactBaseWhere, id: { in: ids } },
-      select: { id: true, fullName: true, email: true, phone: true },
+      select: { id: true, fullName: true, email: true, phone: true, company: { select: { name: true } } },
     })
     return { recipients: await hydrateTelegramContactRecipients(orgId, contacts) }
   }
 
-  if (mode === "segment" && campaign.segmentId) {
-    const segment = await prisma.contactSegment.findFirst({
-      where: { id: campaign.segmentId, organizationId: orgId },
-    })
-    const where: Prisma.ContactWhereInput = { ...contactBaseWhere }
-    if (isObjectRecord(segment?.conditions)) addCommonSegmentConditions(where, segment.conditions, "telegram")
-
+  if (mode === "segment") {
+    const audience = await audienceWhere(orgId, campaign, contactBaseWhere)
+    if ("response" in audience) return audience
     const contacts = await prisma.contact.findMany({
-      where,
-      select: { id: true, fullName: true, email: true, phone: true },
+      where: audience.where,
+      select: { id: true, fullName: true, email: true, phone: true, company: { select: { name: true } } },
     })
     return { recipients: await hydrateTelegramContactRecipients(orgId, contacts) }
   }
@@ -897,7 +924,7 @@ async function resolveTelegramRecipients({ campaign, orgId }: CampaignSendContex
   if (mode === "source" && campaign.recipientSource) {
     const contacts = await prisma.contact.findMany({
       where: { ...contactBaseWhere, source: campaign.recipientSource },
-      select: { id: true, fullName: true, email: true, phone: true },
+      select: { id: true, fullName: true, email: true, phone: true, company: { select: { name: true } } },
     })
     return { recipients: await hydrateTelegramContactRecipients(orgId, contacts) }
   }
@@ -905,7 +932,7 @@ async function resolveTelegramRecipients({ campaign, orgId }: CampaignSendContex
   if (mode === "contacts") {
     const contacts = await prisma.contact.findMany({
       where: contactBaseWhere,
-      select: { id: true, fullName: true, email: true, phone: true },
+      select: { id: true, fullName: true, email: true, phone: true, company: { select: { name: true } } },
     })
     return { recipients: await hydrateTelegramContactRecipients(orgId, contacts) }
   }
@@ -913,7 +940,7 @@ async function resolveTelegramRecipients({ campaign, orgId }: CampaignSendContex
   if (mode === "leads") {
     const leads: LeadRecipientRow[] = await prisma.lead.findMany({
       where: { organizationId: orgId, telegramHandle: { not: null } },
-      select: { id: true, email: true, contactName: true, phone: true, telegramHandle: true },
+      select: { id: true, email: true, contactName: true, companyName: true, phone: true, telegramHandle: true },
     })
     return { recipients: leads.map(mapLeadToTelegramRecipient).filter((recipient) => recipient.telegramTo) }
   }
@@ -921,11 +948,11 @@ async function resolveTelegramRecipients({ campaign, orgId }: CampaignSendContex
   const [contacts, leads] = await Promise.all([
     prisma.contact.findMany({
       where: contactBaseWhere,
-      select: { id: true, fullName: true, email: true, phone: true },
+      select: { id: true, fullName: true, email: true, phone: true, company: { select: { name: true } } },
     }),
     prisma.lead.findMany({
       where: { organizationId: orgId, telegramHandle: { not: null } },
-      select: { id: true, email: true, contactName: true, phone: true, telegramHandle: true },
+      select: { id: true, email: true, contactName: true, companyName: true, phone: true, telegramHandle: true },
     }),
   ])
   const contactRecipients = await hydrateTelegramContactRecipients(orgId, contacts)
@@ -957,7 +984,7 @@ async function sendTelegramCampaign({
       skipped++
       continue
     }
-    const body = renderCampaignText(bodyTemplate, campaign, recipient)
+    const body = renderCampaignText(bodyTemplate, prepared.sender, recipient)
     const result = await sendTelegramText({
       organizationId: orgId,
       to: recipient.telegramTo,

@@ -237,6 +237,16 @@ function htmlToPlainText(html: string): string {
     .trim()
 }
 
+/** A link to one of our own unsubscribe pages — never rewritten for click tracking. */
+function isUnsubscribeLink(url: string): boolean {
+  try {
+    const path = new URL(url.replace(/&amp;/g, "&")).pathname.replace(/\/$/, "")
+    return path === "/unsubscribe" || path === "/s/unsubscribe" || path === "/portal/unsubscribe"
+  } catch {
+    return false
+  }
+}
+
 export async function sendEmail({
   to,
   subject,
@@ -248,6 +258,7 @@ export async function sendEmail({
   campaignId,
   templateId,
   contactId,
+  leadId,
   variantId,
   sentBy,
   sequenceId,
@@ -265,6 +276,8 @@ export async function sendEmail({
   campaignId?: string
   templateId?: string
   contactId?: string
+  /** The lead the email went to — a campaign also writes to leads, and a lead id is not a contact id. */
+  leadId?: string
   variantId?: string
   sentBy?: string
   /** E4/E5 — tags cadence emails on the EmailLog (daily-limit count + step stats). */
@@ -321,6 +334,7 @@ export async function sendEmail({
           campaignId,
           templateId,
           contactId,
+          leadId,
           variantId,
           sentBy,
           sequenceId,
@@ -415,6 +429,7 @@ export async function sendEmail({
             campaignId,
             templateId,
             contactId,
+            leadId,
             variantId,
             sentBy,
             sequenceId,
@@ -437,6 +452,10 @@ export async function sendEmail({
       }
       // Rewrite links for click tracking (only http/https links in href)
       finalHtml = finalHtml.replace(/href="(https?:\/\/[^"]+)"/g, (match, url) => {
+        // The unsubscribe link stays as it is: a recipient leaving the list is
+        // not a click on the campaign (it would count as engagement and as an
+        // attribution touchpoint).
+        if (isUnsubscribeLink(url)) return match
         // F-29: sign the redirect target so this domain cannot be borrowed to
         // front someone else's page. See src/lib/tracking-link.ts.
         return `href="${withSignedRedirect(`${baseUrl}/api/v1/tracking/click?logId=${logId}&url=${encodeURIComponent(url)}`, url)}"`

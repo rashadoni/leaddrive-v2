@@ -31,9 +31,10 @@ vi.mock("@/lib/prisma", () => ({
     },
     organization: {
       findFirst: vi.fn(),
+      findUnique: vi.fn(async () => ({ name: "Acme", settings: {} })),
       update: vi.fn(),
     },
-    user: { findMany: vi.fn() },
+    user: { findMany: vi.fn(), findFirst: vi.fn(async () => null) },
     // executive dashboard aggregates
     company: { count: vi.fn(), aggregate: vi.fn(), groupBy: vi.fn() },
     deal: { count: vi.fn(), aggregate: vi.fn(), groupBy: vi.fn(), findMany: vi.fn() },
