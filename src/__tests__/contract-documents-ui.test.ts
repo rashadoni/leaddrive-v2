@@ -118,6 +118,15 @@ describe("the document chain in the contract card", () => {
     expect(push).toHaveBeenCalledWith("/contracts/ctr-1/documents/act-2")
   })
 
+  it("a draft protocol whose prices invoices take is «prices from here», not «in force» (prod walk 2026-12-04)", async () => {
+    const draft = { id: "pp-1", kind: "price_protocol", number: 1, status: "draft", documentDate: "2026-12-04T00:00:00Z", validFrom: "2026-12-04T00:00:00Z", validTo: null, invoiceId: null, currency: "AZN", totalAmount: 0, invoice: null }
+    responses["GET /api/v1/contracts/ctr-1/documents"] = chainData({ documents: [draft], activeProtocol: { id: "pp-1", number: 1, signed: false } })
+    await act(async () => root.render(createElement(ContractDocumentsChain, { contractId: "ctr-1", canWrite: true, canInvoice: true })))
+    await flush()
+    expect(q("chain-protocol-row-pp-1")?.textContent).toContain("activeDraft")
+    expect(q("chain-protocol-row-pp-1")?.textContent).not.toMatch(/active(?!Draft)/)
+  })
+
   // 2026-12-03, filming the card: «Выставить счёт» in «Что сделать сейчас» made the invoice and said so, while this block
   // kept «выставлено 0, осталось 4 300» until the page was opened again. The card now hands the block a new key.
   it("reads itself again when the card made an invoice outside it, and the money shows that invoice", async () => {

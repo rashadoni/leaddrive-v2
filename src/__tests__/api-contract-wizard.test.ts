@@ -25,6 +25,7 @@ vi.mock("@/lib/prisma", () => ({
     contract: { create: vi.fn(), findMany: vi.fn(), findFirst: vi.fn() },
     contractVersion: { create: vi.fn() },
     currency: { findFirst: vi.fn() },
+    user: { findFirst: vi.fn(async () => null) },
     $transaction: vi.fn(),
   },
   logAudit: vi.fn(),
@@ -49,6 +50,7 @@ import { GET, POST } from "@/app/api/v1/contracts/wizard/route"
 import { prisma, logAudit } from "@/lib/prisma"
 import { requireAuth } from "@/lib/api-auth"
 import { checkPermission } from "@/lib/permissions"
+import { createNotification } from "@/lib/notifications"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = prisma as any
@@ -221,6 +223,20 @@ describe("POST /api/v1/contracts/wizard", () => {
       bankAccount: "AZ77IBAZ38010019441234567890",
     })
     expect(tx.contract.create.mock.calls[0][0].data.companyId).toBe("co-new")
+  })
+
+  it("the bell about the new card speaks the language of the screen it was made on", async () => {
+    // Prod walk 2026-12-04: «Новая компания» in Russian over an Azerbaijani screen.
+    db.company.findFirst.mockResolvedValue(null)
+    const made = req({ preview: false, templateId: "tpl-1", dealId: "deal-1", counterparty: { ...counterparty, voen: "1700000001" }, typed: { predmet: "x" } })
+    made.cookies.set("NEXT_LOCALE", "az")
+    expect((await POST(made)).status).toBe(201)
+    await vi.waitFor(() => expect(vi.mocked(createNotification)).toHaveBeenCalled())
+    expect(vi.mocked(createNotification).mock.calls[0][0]).toMatchObject({
+      title: "Yeni şirkət",
+      message: expect.stringContaining("Kaspi Logistika» MMC» şirkəti əlavə olundu"),
+      entityType: "company",
+    })
   })
 
   it("without a deal the amount is the person's to fill, and named as such; the currency is the organization's", async () => {

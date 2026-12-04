@@ -24,6 +24,7 @@ import {
   isoDay,
   packDocumentLines,
   packStatusRefusal,
+  packValueLineName,
   type PackChoice,
   type PackLine,
 } from "@/lib/clm/document-pack"
@@ -39,6 +40,8 @@ const CONTRACT_SELECT = {
   dealId: true,
   companyId: true,
   contactId: true,
+  company: { select: { name: true } },
+  contact: { select: { fullName: true } },
 } as const
 
 /** What the contract already has of the pack: a protocol that is not cancelled, an invoice that counts. */
@@ -85,7 +88,7 @@ export async function packDefaults(orgId: string, contractId: string, now: Date 
   ])
   const dealLines = dealItems.length > 0 ? linesFromDeal(dealItems).map(asPackLine) : null
   const value = toNumber(contract.valueAmount)
-  const valueLine: PackLine = { productId: null, name: contract.title, unit: null, quantity: 1, unitPrice: value && value > 0 ? value : 0 }
+  const valueLine: PackLine = { productId: null, name: packValueLineName(contract.title, contract.contractNumber, [contract.company?.name, contract.contact?.fullName]), unit: null, quantity: 1, unitPrice: value && value > 0 ? value : 0 }
   return {
     contract: { id: contract.id, contractNumber: contract.contractNumber, title: contract.title, status: contract.status, currency: contract.currency },
     refusal: packStatusRefusal(contract.status),

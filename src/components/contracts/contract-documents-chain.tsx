@@ -309,7 +309,7 @@ export function ContractDocumentsChain({
                     {data.activeProtocol?.id === p.id && (
                       <Hint text={data.activeProtocol.signed ? t("activeHint") : t("activeDraftHint")}>
                         <span tabIndex={0} className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">
-                          {t("active")}
+                          {data.activeProtocol.signed ? t("active") : t("activeDraft")}
                         </span>
                       </Hint>
                     )}

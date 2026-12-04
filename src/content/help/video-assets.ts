@@ -58,6 +58,9 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "contract-milestones", routes: ["/contracts/milestones"], helpSlugs: ["contracts-milestones"] },
   { slug: "contract-lifecycle", routes: ["/contracts/lifecycle"], helpSlugs: ["contracts-lifecycle"] },
   { slug: "contract-templates", routes: ["/contracts/templates"] },
+  // Counterparties and «Bizim rekvizitlər» have no film yet: their own routes keep them silent instead of the card's.
+  { slug: "contract-counterparties", routes: ["/contracts/counterparties"] },
+  { slug: "contract-requisites", routes: ["/contracts/requisites"] },
   { slug: "intake-forms", routes: ["/settings/intake-forms"] },
   { slug: "contract-request", routes: ["/contracts/request"], helpSlugs: ["contracts-request"] },
   { slug: "contract-analytics", routes: ["/contracts/analytics"], helpSlugs: ["contracts-analytics"] },
@@ -280,9 +283,33 @@ export function resolveHelpVideoRouteEntry(
   const own = matches.find((entry) => entry.routes.includes(cleanPath))
   if (own) return isEligible(own) ? own : null
 
+  // The same holds for a screen's own sub-pages: /contracts/counterparties/company/<id> is the counterparties'
+  // screen, not a contract — before 2026-12-04 «/contracts/*» answered for it and for /contracts/requisites with the
+  // contract card's film. The most specific route that matches decides; a plain (not «/*») route owns its subtree.
+  const deepest = mostSpecificMatch(matches, cleanPath)
+  if (deepest && !deepest.route.endsWith("/*")) return isEligible(deepest.entry) ? deepest.entry : null
+
   return (
     matches.find(isEligible) ?? null
   )
+}
+
+function routeMatches(route: string, path: string): boolean {
+  return route.endsWith("/*") ? path.startsWith(`${route.slice(0, -2)}/`) : path === route || path.startsWith(`${route}/`)
+}
+
+/** Of the matching entries, the one whose matching route is the longest — the screen the path is deepest inside. */
+function mostSpecificMatch(matches: readonly HelpVideoEntry[], path: string): { entry: HelpVideoEntry; route: string } | null {
+  let best: { entry: HelpVideoEntry; route: string; depth: number } | null = null
+  for (const entry of matches) {
+    for (const route of entry.routes) {
+      if (!routeMatches(route, path)) continue
+      const depth = route.endsWith("/*") ? route.length - 2 : route.length
+      // On a tie the «/*» route wins: it asks for a sub-page, so it is the narrower of the two.
+      if (!best || depth > best.depth || (depth === best.depth && route.endsWith("/*"))) best = { entry, route, depth }
+    }
+  }
+  return best
 }
 
 export function getHelpVideoForSlug(
@@ -334,7 +361,27 @@ function isHelpVideoPathBlocked(pathname: string) {
   )
 }
 
-export function formatHelpVideoTitle(slug: string) {
+/**
+ * A film's title in the screen's language, where it has one. The titles above are English, and an Azerbaijani team saw
+ * «Contract Card» over its contract (prod walk 2026-12-04). The contracts films have their own words; the rest keep the
+ * English title until theirs are written.
+ */
+const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, string>>> = {
+  contracts: { az: "Müqavilələr", ru: "Договоры" },
+  "contract-new": { az: "Yeni müqavilə", ru: "Новый договор" },
+  "contract-detail": { az: "Müqavilə kartı", ru: "Карточка договора" },
+  "contract-milestones": { az: "Müddətlər və öhdəliklər", ru: "Сроки и обязательства" },
+  "contract-templates": { az: "Müqavilə şablonları", ru: "Шаблоны договоров" },
+  "contract-lifecycle": { az: "Müqavilənin həyat dövrü", ru: "Жизненный цикл договора" },
+  "contract-request": { az: "Müqavilə sorğusu", ru: "Заявка на договор" },
+  "contract-analytics": { az: "Müqavilə analitikası", ru: "Аналитика договоров" },
+  "contract-counterparties": { az: "Kontragentlər", ru: "Контрагенты" },
+  "contract-requisites": { az: "Bizim rekvizitlər", ru: "Наши реквизиты" },
+}
+
+export function formatHelpVideoTitle(slug: string, locale: HelpVideoLocale = "en") {
+  const local = locale === "en" ? undefined : HELP_VIDEO_TITLES_LOCAL[slug]?.[locale]
+  if (local) return local
   const override = HELP_VIDEO_TITLE_OVERRIDES[slug]
   if (override) return override
 

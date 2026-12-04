@@ -280,6 +280,8 @@ async function main() {
     await settle(page)
     assert.equal(await page.locator('a[href="/contracts/lifecycle"], a[href="/settings/approval-rules"]').count(), 0, 'the simple menu still lists corporate pages')
     assert.ok(await page.locator('a[href="/contracts/milestones"]').count() > 0, 'the simple menu has no «Deadlines & obligations»')
+    // No contract yet: the list says what to do and leads to the wizard, not «No data» (prod walk 2026-12-04).
+    assert.equal(await page.locator('[data-testid="contracts-first"]:visible a[href="/contracts/new"]').count(), 1, 'an empty list does not lead to the first contract')
     await shoot(page, '01-contracts-list')
   })
 

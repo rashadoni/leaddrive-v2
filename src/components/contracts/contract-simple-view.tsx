@@ -203,6 +203,9 @@ export function ContractSimpleTiles({
           ? { value: t("signedPaper"), sub: signedOn }
           : { value: t("signedNone"), sub: null }
   const hasInvoices = Boolean(money && (money.invoicedCount > 0 || money.debt > 0 || money.paid > 0))
+  // A draft owes nothing, but «no invoice yet» over a contract that has one is untrue (prod walk 2026-12-04, after
+  // «Создать документы»): the draft is named.
+  const noDebtYet = money && money.draftCount > 0 ? t("debtDrafts", { count: money.draftCount }) : t("debtNone")
   return (
     <div className={`grid grid-cols-2 gap-3 ${canSeeMoney ? "lg:grid-cols-4" : "lg:grid-cols-3"}`} data-testid="contract-simple-tiles">
       <Tile
@@ -232,10 +235,10 @@ export function ContractSimpleTiles({
           testId="tile-debt"
           label={t("tileDebt")}
           value={!moneyKnown ? "…" : money && hasInvoices ? `${cardAmount(money.debt, locale)} ${money.currency}` : "—"}
-          sub={!moneyKnown ? null : money && hasInvoices ? t("debtSub", { invoiced: cardAmount(money.invoiced, locale), paid: cardAmount(money.paid, locale) }) : t("debtNone")}
+          sub={!moneyKnown ? null : money && hasInvoices ? t("debtSub", { invoiced: cardAmount(money.invoiced, locale), paid: cardAmount(money.paid, locale) }) : noDebtYet}
           tone={money && money.debt > 0 ? "debt" : undefined}
           hint={t("hintDebt")}
-          phone={{ sub: !moneyKnown ? null : money && hasInvoices ? t("debtPaidSub", { paid: cardAmount(money.paid, locale) }) : t("debtNone") }}
+          phone={{ sub: !moneyKnown ? null : money && hasInvoices ? t("debtPaidSub", { paid: cardAmount(money.paid, locale) }) : noDebtYet }}
         />
       )}
     </div>

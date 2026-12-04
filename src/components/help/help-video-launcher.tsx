@@ -142,7 +142,7 @@ export function HelpVideoLauncher() {
   // outlives a mid-session locale switch, and the target locale may not be
   // recorded — getHelpVideoAsset() throws on those.
   const assets = entry && isHelpVideoAvailable(entry, locale) ? getHelpVideoAsset(entry, locale) : null
-  const title = entry ? formatHelpVideoTitle(entry.slug) : labels.title
+  const title = entry ? formatHelpVideoTitle(entry.slug, locale) : labels.title
   const currentStorageKey = entry ? storageKey(entry, locale) : null
   const storedMode = useSyncExternalStore(
     subscribeToStoredState,
