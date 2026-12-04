@@ -247,28 +247,3 @@ export async function storedLoyaltyTemplates(
     return { kind, status: row?.status ?? "MISSING", category: row?.category ?? null }
   })
 }
-
-/**
- * Re-read from Meta the templates still waiting (pending), so the settings card
- * shows «Одобрен» once Meta approves. Approved ones are not asked again.
- */
-export async function refreshPendingLoyaltyTemplates(
-  organizationId: string,
-  config: WhatsAppConfig,
-  locale: Locale,
-  deps: { fetch?: Fetch } = {},
-): Promise<LoyaltyTemplateState[]> {
-  const doFetch = deps.fetch ?? fetch
-  const stored = await storedLoyaltyTemplates(organizationId, config.id, locale)
-  const states: LoyaltyTemplateState[] = []
-  for (const state of stored) {
-    if (state.status !== "PENDING" && state.status !== "IN_APPEAL") {
-      states.push(state)
-      continue
-    }
-    const definition = loyaltyTemplateDefinition(state.kind, locale)
-    const meta = await askMeta(config, definition.name, definition.language, doFetch)
-    states.push(meta ? { kind: state.kind, ...(await storeTemplate(organizationId, config, state.kind, locale, meta)) } : state)
-  }
-  return states
-}

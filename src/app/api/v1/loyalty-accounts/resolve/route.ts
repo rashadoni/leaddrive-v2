@@ -7,8 +7,11 @@
  * card and we return who they are + their balance, so the staff can then award
  * points (`[id]/earn`) or redeem a reward (`[id]/redeem`).
  *
- * `code` is whatever the QR encoded. We resolve it two ways (org-scoped):
- *   1. exact `contactId` (the canonical/future QR payload), then
+ * `code` is whatever the QR encoded. We resolve it three ways (org-scoped):
+ *   0. the QR of the member's card link (`<accountId>.<version>.<mac>`,
+ *      src/lib/loyalty/card-link.ts) — only at the account's current link
+ *      version: after «Новая ссылка» the old code answers 410 `stale_card`;
+ *   1. exact `contactId`, then
  *   2. the 8-char member-number suffix (what the CURRENT app QR encodes:
  *      `contactId.slice(-8).toUpperCase()`).
  *
@@ -20,6 +23,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
+import { readCardToken } from "@/lib/loyalty/card-link"
 
 const ACCOUNT_SELECT = { id: true, points: true, lifetimePoints: true, tier: true } as const
 
@@ -35,11 +39,31 @@ export const POST = withRlsAuth("loyalty", "read", async (req: NextRequest, auth
   const code = typeof body.code === "string" ? body.code.trim() : ""
   if (!code) return NextResponse.json({ error: "`code` is required" }, { status: 400 })
 
+  // 0. The card link's QR. Contact ids never hold a dot, so a dotted code is only this.
+  let contact: { id: string; fullName: string; email: string | null } | null = null
+  if (code.includes(".")) {
+    const claim = readCardToken(code)
+    if (!claim || claim.kind !== "member") return NextResponse.json({ error: "Member not found" }, { status: 404 })
+    const card: { contactId: string; cardLinkVersion: number } | null = await prisma.loyaltyAccount.findFirst({
+      where: { id: claim.accountId, organizationId: orgId },
+      select: { contactId: true, cardLinkVersion: true },
+    })
+    if (!card) return NextResponse.json({ error: "Member not found" }, { status: 404 })
+    if (card.cardLinkVersion !== claim.version) return NextResponse.json({ error: "stale_card" }, { status: 410 })
+    contact = await prisma.contact.findFirst({
+      where: { id: card.contactId, organizationId: orgId },
+      select: { id: true, fullName: true, email: true },
+    })
+    if (!contact) return NextResponse.json({ error: "Member not found" }, { status: 404 })
+  }
+
   // 1. Resolve the contact — exact id first, then the short member-number suffix.
-  let contact = await prisma.contact.findFirst({
-    where: { id: code, organizationId: orgId },
-    select: { id: true, fullName: true, email: true },
-  })
+  if (!contact) {
+    contact = await prisma.contact.findFirst({
+      where: { id: code, organizationId: orgId },
+      select: { id: true, fullName: true, email: true },
+    })
+  }
   // memberNumber = contactId.slice(-8).toUpperCase() → length 1-8 (a short
   // contactId yields a short number; normal cuids → 8). Gate 3-8 alphanumerics
   // (avoid trivial 1-2 char collisions; >8 is a full id → the exact path above).

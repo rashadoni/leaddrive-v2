@@ -9,7 +9,8 @@
  *
  * Turning it on sends nothing to anybody: only movements after `enabledAt` are
  * told (src/lib/loyalty/whatsapp-notices.ts). It submits the templates to Meta
- * in the chosen number's account if they are not there yet.
+ * in the chosen number's account if they are not there yet — and so does every
+ * opening of the card while one of them is not approved.
  */
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
@@ -23,7 +24,6 @@ import {
   ensureLoyaltyTemplates,
   loyaltyMessagePreview,
   loyaltyTemplateWording,
-  refreshPendingLoyaltyTemplates,
   storedLoyaltyTemplates,
   type LoyaltyTemplateState,
 } from "@/lib/loyalty/whatsapp-templates"
@@ -84,10 +84,13 @@ async function state(orgId: string, userId: string, opts: { refresh: boolean; te
   const channelConfigId = setting.channelConfigId && numbers.some((number) => number.id === setting.channelConfigId) ? setting.channelConfigId : null
   let templates: LoyaltyTemplateState[] = opts.templates ?? []
   if (!opts.templates && channelConfigId) {
-    const config = opts.refresh ? await resolveWhatsAppConfig(orgId, { channelConfigId }) : null
-    templates = config
-      ? await refreshPendingLoyaltyTemplates(orgId, config, locale)
-      : await storedLoyaltyTemplates(orgId, channelConfigId, locale)
+    templates = await storedLoyaltyTemplates(orgId, channelConfigId, locale)
+    // Not all approved: ask Meta again, and submit what Meta does not have (it never
+    // answered, or the company changed its language) — opening the card is enough.
+    const config = opts.refresh && setting.enabled && templates.some((row) => row.status !== "APPROVED")
+      ? await resolveWhatsAppConfig(orgId, { channelConfigId })
+      : null
+    if (config) templates = await ensureLoyaltyTemplates(orgId, config, locale)
   }
   const country = signerCountryCode(organizationTimezone(organization?.settings))
   const ownPhone = signerPhone(user?.verifiedPhone, country) ?? signerPhone(user?.phone, country)

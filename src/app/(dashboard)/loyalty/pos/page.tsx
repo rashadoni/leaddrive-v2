@@ -89,7 +89,7 @@ export default function LoyaltyPosPage() {
           body: JSON.stringify({ code: value }),
         })
         const j = await r.json()
-        if (!r.ok) throw new Error(j.error === "ambiguous_code" ? t("errorAmbiguous") : j.error === "Member not found" ? t("errorNotFound") : j.error || tc("errorGeneric"))
+        if (!r.ok) throw new Error(j.error === "ambiguous_code" ? t("errorAmbiguous") : j.error === "stale_card" ? t("errorStaleCard") : j.error === "Member not found" ? t("errorNotFound") : j.error || tc("errorGeneric"))
         setMember(j.member)
         setPurchaseAmount("")
         setManualOverride(false)

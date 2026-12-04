@@ -12,6 +12,10 @@
  * signed with an earlier one stops opening the card. There is no expiry — the
  * button of last month's message is still the member's card.
  *
+ * The card's QR is the same token: the till resolves it only while it is the
+ * account's current one, so «Новая ссылка» retires the code a forwarded link
+ * showed, not only the page.
+ *
  * A sample link (`sample.<orgId>.<mac>`) opens a card with made-up numbers in
  * the organization's name: it is what «Отправить пробное себе» points at, so an
  * admin sees exactly what a member sees without being a member.
@@ -89,4 +93,14 @@ export function readCardToken(token: unknown, env: Env = process.env): CardToken
 export function memberNumber(contactId: string): string {
   const raw = contactId.slice(-8).toUpperCase()
   return raw.length === 8 ? `${raw.slice(0, 4)} ${raw.slice(4)}` : raw
+}
+
+/**
+ * «•••• D2XA» — what the card shows. The whole number is what the till accepts
+ * typed and it never changes, so a forwarded link must not carry it: the card's
+ * QR is the link's own token, which «Новая ссылка» retires (see the till's
+ * resolve route), and four characters are enough to recognise one's card.
+ */
+export function maskedMemberNumber(contactId: string): string {
+  return `•••• ${contactId.slice(-4).toUpperCase()}`
 }

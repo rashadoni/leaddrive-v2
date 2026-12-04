@@ -11,8 +11,12 @@
  *    switch — and two overlapping runs send it once.
  *  - Who is not written to, and why it is kept: STOP (until START), turned off on the card, a text Meta has not
  *    approved; a member without a phone is skipped. START lifts only an opt-out STOP wrote.
- *  - The card link: the card by its token, «Новая ссылка» kills the old one, the member's own switch cannot override STOP.
+ *  - The card link: the card by its token, «Новая ссылка» kills the old one — the page and the QR the till scans —,
+ *    the member's own switch cannot override STOP, and staff opening the link is not «клиент открывал».
  *  - Meta's statuses move forward only; another organization sees and changes none of this.
+ *  - (2026-12-04, «все исправь») Thousands of told movements do not hide a new one; Meta's approval and a changed
+ *    language reach the job without anyone opening the builder; a send Meta plainly did not take is tried once more,
+ *    one that may have gone is not.
  *
  * Set LOYALTY_WHATSAPP_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55503:5432 postgres:16
@@ -73,6 +77,9 @@ vi.mock("@/lib/api-auth", async () => {
   }
 })
 vi.mock("@/lib/mobile-auth", () => ({ getMobileAuth: vi.fn(() => null) }))
+/** Whether the browser opening the public card is signed in to the CRM. */
+const staffBrowsing = vi.hoisted(() => ({ on: false }))
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => (staffBrowsing.on ? { user: { id: "staff" } } : null)) }))
 
 /* ─── Meta, stood in ─────────────────────────────────────────────────── */
 
@@ -83,6 +90,9 @@ const meta = vi.hoisted(() => ({
   templates: new Map<string, Map<string, { id: string; status: string; category: string }>>(),
   /** Numbers that have no WhatsApp: Meta answers 131026. */
   notOnWhatsApp: new Set<string>(),
+  /** The next send to this number fails like this, once: Meta busy (503), or the connection broken mid-way. */
+  failNext: new Map<string, "busy" | "broken">(),
+  attempts: [] as string[],
 }))
 
 async function fakeMeta(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
@@ -111,6 +121,13 @@ async function fakeMeta(input: RequestInfo | URL, init?: RequestInit): Promise<R
     const body = JSON.parse(String(init?.body)) as {
       to: string
       template: { name: string; language: { code: string }; components: Array<{ type: string; parameters: Array<{ text: string }> }> }
+    }
+    meta.attempts.push(body.to)
+    const failure = meta.failNext.get(body.to)
+    if (failure) {
+      meta.failNext.delete(body.to)
+      if (failure === "busy") return new Response("Service Unavailable", { status: 503 })
+      throw new TypeError("fetch failed", { cause: Object.assign(new Error("socket hang up"), { code: "ECONNRESET" }) })
     }
     if (meta.notOnWhatsApp.has(body.to)) return json(400, { error: { code: 131026, message: "Recipient is not a WhatsApp user" } })
     meta.sent.push({
@@ -148,6 +165,7 @@ const B = { account: "acc-stop", contact: "ct-stop", phone: "+994551112233" }
 const C = { account: "acc-off", contact: "ct-off", phone: "+994552223344" }
 const D = { account: "acc-nophone", contact: "ct-nophone", phone: null }
 const E = { account: "acc-manual", contact: "ct-manual", phone: "+994553334455" }
+const F = { account: "acc-busy", contact: "ct-busy", phone: "+994554445566" }
 const X = { account: "acc-other", contact: "ct-other", phone: "+994701234567" }
 
 function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
@@ -207,6 +225,7 @@ const at = (minutes: number) => new Date(T0.getTime() + minutes * 60_000)
   let testRoute!: typeof import("@/app/api/v1/loyalty-whatsapp/test/route")
   let memberRoute!: typeof import("@/app/api/v1/loyalty-accounts/[id]/whatsapp-card/route")
   let publicRoute!: typeof import("@/app/api/v1/public/loyalty-card/[token]/route")
+  let resolveRoute!: typeof import("@/app/api/v1/loyalty-accounts/resolve/route")
   let createdDb = false
   let createdRole = false
   let ip = 0
@@ -251,7 +270,8 @@ const at = (minutes: number) => new Date(T0.getTime() + minutes * 60_000)
       select: { kind: true, points: true, balance: true, status: true, reason: true, waMessageId: true, channelConfigId: true },
     }))
   const sentTo = (phone: string) => meta.sent.filter((row) => row.to === phone.replace(/\D/g, ""))
-  const run = (now: Date) => notices.runLoyaltyWhatsAppNotices(now)
+  const run = (now: Date) => notices.runLoyaltyWhatsAppNotices(now, { retryDelayMs: 5 })
+  const till = (code: string) => call(resolveRoute.POST as never, "POST", "/api/v1/loyalty-accounts/resolve", { code })
 
   beforeAll(async () => {
     sql(adminUrl!, `CREATE ROLE "${scratch!.role}" LOGIN PASSWORD 'loyalty-wa-fixture-only' NOSUPERUSER NOBYPASSRLS`)
@@ -272,6 +292,7 @@ const at = (minutes: number) => new Date(T0.getTime() + minutes * 60_000)
     testRoute = await import("@/app/api/v1/loyalty-whatsapp/test/route")
     memberRoute = await import("@/app/api/v1/loyalty-accounts/[id]/whatsapp-card/route")
     publicRoute = await import("@/app/api/v1/public/loyalty-card/[token]/route")
+    resolveRoute = await import("@/app/api/v1/loyalty-accounts/resolve/route")
 
     await bypass(async () => {
       await prisma.organization.create({ data: { id: ORG, name: "Kofe Bağı", slug: ORG, settings: { language: "az", timezone: "Asia/Baku" } } })
@@ -289,7 +310,7 @@ const at = (minutes: number) => new Date(T0.getTime() + minutes * 60_000)
       await prisma.loyaltyTier.create({ data: { organizationId: ORG, code: "silver", name: "Gümüş", minLifetimePoints: 0 } })
       await prisma.loyaltyTier.create({ data: { organizationId: ORG, code: "gold", name: "Qızıl", minLifetimePoints: 1000 } })
       await prisma.loyaltyReward.create({ data: { organizationId: ORG, name: "Pulsuz kofe", pointsCost: 150 } })
-      for (const [orgId, m] of [[ORG, A], [ORG, B], [ORG, C], [ORG, D], [ORG, E], [OTHER, X]] as const) {
+      for (const [orgId, m] of [[ORG, A], [ORG, B], [ORG, C], [ORG, D], [ORG, E], [ORG, F], [OTHER, X]] as const) {
         await prisma.contact.create({ data: { id: m.contact, organizationId: orgId, fullName: `Üzv ${m.account}`, phone: m.phone } })
         await prisma.loyaltyAccount.create({ data: { id: m.account, organizationId: orgId, contactId: m.contact, points: 300, lifetimePoints: 300 } })
       }
@@ -351,7 +372,7 @@ const at = (minutes: number) => new Date(T0.getTime() + minutes * 60_000)
     expect(meta.sent[0]).toMatchObject({ phoneNumberId: "pn-kofe", to: "994505550147", template: "ld_loyalty_points_added", language: "az", body: ["Kofe Bağı", "12", "320"] })
     const sample = await card(meta.sent[0].button)
     expect(sample.status).toBe(200)
-    expect(sample.body.data).toMatchObject({ sample: true, company: "Kofe Bağı", member: { number: "0000 0000" } })
+    expect(sample.body.data).toMatchObject({ sample: true, company: "Kofe Bağı", member: { number: "•••• 0000" } })
     meta.sent.length = 0
     expect(await bypass(() => prisma.loyaltyWhatsAppMessage.count())).toBe(0)
   })
@@ -453,7 +474,12 @@ const at = (minutes: number) => new Date(T0.getTime() + minutes * 60_000)
     })
     expect(view.body.data.member.name).toBe(`Üzv ${A.account}`)
     expect(view.body.data.history.slice(0, 2).map((row: { kind: string; delta: number }) => [row.kind, row.delta])).toEqual([["redeem", -100], ["earn", 30]])
-    expect(view.body.data.qr).toMatch(/^data:image\/png;base64,/)
+    // The QR is the link's own token — never the permanent number the till also takes typed — and only the
+    // number's last four are on the card.
+    const QRCode = (await import("qrcode")).default
+    expect(view.body.data.qr).toBe(await QRCode.toDataURL(oldToken, { margin: 1, width: 320 }))
+    expect(view.body.data.member.number).toBe(`•••• ${A.contact.slice(-4).toUpperCase()}`)
+    expect(JSON.stringify(view.body)).not.toContain(A.contact)
     expect(JSON.stringify(view.body)).not.toContain(A.phone.slice(4))
 
     // A forged token is the same answer as a dead one.
@@ -464,6 +490,21 @@ const at = (minutes: number) => new Date(T0.getTime() + minutes * 60_000)
     expect(page.body.data).toMatchObject({ enabled: true, reach: "ok" })
     expect(tokenOf(page.body.data.link)).toBe(oldToken)
     expect(page.body.data.openedAt).not.toBeNull()
+
+    // Staff signed in to the CRM opening the link is not the member opening their card.
+    await bypass(() => prisma.loyaltyAccount.update({ where: { id: A.account }, data: { cardOpenedAt: null } }))
+    staffBrowsing.on = true
+    expect((await card(oldToken)).status).toBe(200)
+    expect((await member(A.account)).body.data.openedAt).toBeNull()
+    staffBrowsing.on = false
+    await card(oldToken)
+    expect((await member(A.account)).body.data.openedAt).not.toBeNull()
+
+    // The till takes the card's QR — and still the permanent number the loyalty app shows.
+    expect(await till(oldToken)).toMatchObject({ status: 200, body: { member: { accountId: A.account, contactId: A.contact } } })
+    expect(await till(A.contact)).toMatchObject({ status: 200, body: { member: { accountId: A.account } } })
+    expect((await till(`${A.account}.1.${"A".repeat(22)}`)).status).toBe(404)
+    expect((await till(cardLink.sampleCardToken(ORG)!)).status).toBe(404)
     expect(page.body.data.messages).toEqual(expect.arrayContaining([
       expect.objectContaining({ kind: "spent", points: 100, balance: 150, status: "sent" }),
       expect.objectContaining({ kind: "earned", points: 30, balance: 250, status: "sent" }),
@@ -483,8 +524,12 @@ const at = (minutes: number) => new Date(T0.getTime() + minutes * 60_000)
     expect(newToken).not.toBe(oldToken)
     expect(await card(oldToken)).toMatchObject({ status: 404, body: { state: "invalid" } })
     expect((await card(newToken)).status).toBe(200)
-    // The old link cannot switch anything either.
+    // The old link cannot switch anything either, and the till no longer takes the QR it showed.
     expect((await cardSwitch(oldToken, false)).status).toBe(404)
+    expect(await till(oldToken)).toMatchObject({ status: 410, body: { error: "stale_card" } })
+    expect(await till(newToken)).toMatchObject({ status: 200, body: { member: { accountId: A.account } } })
+    const newQr = (await card(newToken)).body.data.qr
+    expect(newQr).toBe(await QRCode.toDataURL(newToken, { margin: 1, width: 320 }))
   })
 
   it("Meta's statuses only move forward; a number without WhatsApp is named on the member page", async () => {
@@ -530,9 +575,9 @@ const at = (minutes: number) => new Date(T0.getTime() + minutes * 60_000)
       { kind: "earned", points: 40, balance: 340, status: "not_sent", reason: "template_pending", waMessageId: null, channelConfigId: OTHER_NUMBER },
     ])
 
-    // Approved: from OTHER's own number, in its own language.
+    // Meta approves; nobody opens the builder — the job reads the approval itself, from OTHER's own number,
+    // in its own language.
     for (const row of meta.templates.get("waba-other")!.values()) row.status = "APPROVED"
-    await settings()
     await move(OTHER, X.account, 5, at(95))
     await run(at(97))
     expect(sentTo(X.phone)).toEqual([expect.objectContaining({ phoneNumberId: "pn-other", language: "ru", body: ["Digər Kafe", "5", "345"] })])
@@ -545,5 +590,62 @@ const at = (minutes: number) => new Date(T0.getTime() + minutes * 60_000)
     expect(new Set(own.map((row: { loyaltyAccountId: string }) => row.loyaltyAccountId))).toEqual(new Set([X.account]))
     as(ORG, MANAGER, "manager")
     expect((await member(X.account)).status).toBe(404)
+    // ORG's till does not take OTHER's card.
+    expect((await till(cardLink.cardToken(X.account, 1)!)).status).toBe(404)
+  })
+
+  it("thousands of told movements do not hide a new one", async () => {
+    // F's 2 100 movements in the window, all told already — more than one tick reads.
+    await bypass(async () => {
+      await prisma.loyaltyTransaction.createMany({
+        data: Array.from({ length: 2_100 }, (_, i) => ({
+          organizationId: ORG, loyaltyAccountId: F.account, type: "earn", delta: 1, createdAt: new Date(at(100).getTime() + i * 100),
+        })),
+      })
+      await prisma.loyaltyAccount.update({ where: { id: F.account }, data: { whatsappNoticedThrough: at(105), whatsappNoticeSentAt: at(105) } })
+    })
+    await move(ORG, A.account, 9, at(110))
+    const before = sentTo(A.phone).length
+    await run(at(112))
+    expect(sentTo(A.phone).slice(before).map((row) => [row.template, row.body[1]])).toEqual([["ld_loyalty_points_added", "9"]])
+    expect(sentTo(F.phone)).toHaveLength(0)
+  })
+
+  it("a send Meta plainly did not take is tried once more; one that may have gone is not", async () => {
+    const to = F.phone.replace(/\D/g, "")
+    meta.failNext.set(to, "busy")
+    await move(ORG, F.account, 4, at(120))
+    await run(at(122))
+    expect(meta.attempts.filter((number) => number === to)).toHaveLength(2)
+    expect(sentTo(F.phone)).toHaveLength(1)
+    expect((await messages(F.account)).at(-1)).toMatchObject({ status: "sent", points: 4 })
+
+    meta.failNext.set(to, "broken")
+    await move(ORG, F.account, 6, at(140))
+    await run(at(142))
+    expect(meta.attempts.filter((number) => number === to)).toHaveLength(3)
+    expect(sentTo(F.phone)).toHaveLength(1)
+    expect((await messages(F.account)).at(-1)).toMatchObject({ status: "failed", reason: "network", points: 6 })
+  })
+
+  it("a company that changes its language: the job submits the texts in it and sends once Meta approves", async () => {
+    const stored = await bypass(() => prisma.organization.findUnique({ where: { id: ORG }, select: { settings: true } }))
+    await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { settings: { ...(stored.settings as object), language: "ru" } } }))
+    const submittedBefore = meta.submitted.length
+
+    await move(ORG, A.account, 3, at(160))
+    await run(at(162))
+    expect(meta.submitted.slice(submittedBefore)).toEqual([
+      { waba: "waba-kofe", name: "ld_loyalty_points_added", category: "UTILITY", language: "ru" },
+      { waba: "waba-kofe", name: "ld_loyalty_points_spent", category: "UTILITY", language: "ru" },
+      { waba: "waba-kofe", name: "ld_loyalty_card", category: "UTILITY", language: "ru" },
+    ])
+    expect((await messages(A.account)).at(-1)).toMatchObject({ status: "not_sent", reason: "template_pending", points: 3 })
+
+    for (const [key, row] of meta.templates.get("waba-kofe")!) if (key.endsWith("|ru")) row.status = "APPROVED"
+    await move(ORG, A.account, 4, at(180))
+    const before = sentTo(A.phone).length
+    await run(at(182))
+    expect(sentTo(A.phone).slice(before)).toEqual([expect.objectContaining({ template: "ld_loyalty_points_added", language: "ru", body: ["Kofe Bağı", "4", expect.any(String)] })])
   })
 })

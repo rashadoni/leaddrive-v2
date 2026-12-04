@@ -3,8 +3,9 @@
  * place that decides what a person with no login is told, so the page cannot
  * say more than this answer does.
  *
- * Only display fields: the company's name, the member's name, card number and
- * QR (the same code the till scans), balance, tier and the way to the next one,
+ * Only display fields: the company's name, the member's name, the last four of
+ * the card number, the QR the till scans (the link's own token, never the
+ * permanent number), balance, tier and the way to the next one,
  * the active rewards, recent movements in plain words. Never the reason text a
  * staff member typed, who did it, an invoice or another member.
  */
@@ -12,7 +13,7 @@ import QRCode from "qrcode"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
 import { organizationLocale } from "@/lib/ticketing/customer-locale"
-import { memberNumber, readCardToken } from "./card-link"
+import { maskedMemberNumber, readCardToken } from "./card-link"
 import { readLoyaltyWhatsAppSetting } from "./whatsapp-notices"
 import type { CardHistoryKind, MemberCardView } from "./member-card-types"
 
@@ -92,7 +93,7 @@ async function sampleCard(orgId: string): Promise<MemberCardAnswer> {
       sample: true,
       company: organization.company,
       locale: organization.locale,
-      member: { name: null, number: "0000 0000" },
+      member: { name: null, number: "•••• 0000" },
       points: 170,
       tier: progress.tier,
       next: progress.next,
@@ -135,7 +136,16 @@ export async function accountForCardToken(token: unknown): Promise<AccountRow | 
   return account && account.cardLinkVersion === claim.version ? account : null
 }
 
-export async function loadMemberCard(token: unknown, now: Date = new Date()): Promise<MemberCardAnswer> {
+/**
+ * The card a token opens. `stampOpened: false` when the person opening it is
+ * signed in to the CRM — a member of staff checking the link is not the member
+ * opening their card, and the member page says «клиент открывал».
+ */
+export async function loadMemberCard(
+  token: unknown,
+  now: Date = new Date(),
+  opts: { stampOpened?: boolean } = {},
+): Promise<MemberCardAnswer> {
   const claim = readCardToken(token)
   if (!claim) return { state: "invalid" }
   if (claim.kind === "sample") return sampleCard(claim.organizationId)
@@ -171,7 +181,8 @@ export async function loadMemberCard(token: unknown, now: Date = new Date()): Pr
       : []
     const rewardOf = new Map(redemptions.map((row) => [row.transactionId, row.reward.name]))
 
-    if (!account.cardOpenedAt || now.getTime() - account.cardOpenedAt.getTime() >= OPENED_EVERY_MS) {
+    const stamp = opts.stampOpened !== false
+    if (stamp && (!account.cardOpenedAt || now.getTime() - account.cardOpenedAt.getTime() >= OPENED_EVERY_MS)) {
       await prisma.loyaltyAccount
         .updateMany({ where: { id: account.id, organizationId: orgId }, data: { cardOpenedAt: now } })
         .catch(() => {})
@@ -190,7 +201,7 @@ export async function loadMemberCard(token: unknown, now: Date = new Date()): Pr
       sample: false,
       company: organization.company,
       locale: organization.locale,
-      member: { name: contact?.fullName ?? null, number: memberNumber(account.contactId) },
+      member: { name: contact?.fullName ?? null, number: maskedMemberNumber(account.contactId) },
       points: account.points,
       tier: progress.tier,
       next: progress.next,
@@ -201,8 +212,9 @@ export async function loadMemberCard(token: unknown, now: Date = new Date()): Pr
         at: movement.createdAt.toISOString(),
         reward: rewardOf.get(movement.id) ?? null,
       })),
-      // The same value the till resolves first (src/app/api/v1/loyalty-accounts/resolve).
-      qr: await qrOf(account.contactId),
+      // The link's own token: the till takes it only while it is current
+      // (src/app/api/v1/loyalty-accounts/resolve), so «Новая ссылка» retires it.
+      qr: await qrOf(String(token)),
       notices,
     }
   })
