@@ -23,6 +23,7 @@ import { checkAiBudget } from "@/lib/ai/budget"
 import { generateChannelAiReply } from "@/lib/social/ai-autoreply"
 import { LEARNING_REPLY_MODE } from "@/lib/inbox/reply-mode"
 import {
+  APPROVED_ANSWER_TYPE,
   LEARNING_BACKFILL_DAYS, TRAIT_TYPES, answerText, answerTurn, commentAnswer, isPersonAnswer, shouldDraft,
   type SampleVerdict, type ThreadMessage,
 } from "@/lib/inbox/learning/model"
@@ -287,8 +288,10 @@ async function learnChannel(channel: Channel, now: Date, summary: LearningRunSum
     const lines = thread
       .filter((m) => (m.body ?? "").trim())
       .map((m) => ({ id: m.id, who: m.direction === "inbound" ? "customer" as const : isPersonAnswer(m) ? "person" as const : "other" as const, text: forModel(m) }))
+    // The company's approved answers are its replies, not facts to merge: a learned price beside one
+    // must not count it as seen or send it to «conflict», which would take it out of the prompt.
     const existing = await prisma.inboxLearnedItem.findMany({
-      where: { organizationId, channelConfigId: channel.id, kind: "knowledge" },
+      where: { organizationId, channelConfigId: channel.id, kind: "knowledge", type: { not: APPROVED_ANSWER_TYPE } },
       orderBy: { lastSeenAt: "desc" },
       take: 200,
       select: { id: true, type: true, title: true, body: true, status: true, alternatives: true, removedAt: true, editedAt: true, seenCount: true },

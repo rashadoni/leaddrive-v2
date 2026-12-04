@@ -110,7 +110,12 @@ export default function InboxAiTrainingHelpAz() {
               Əməkdaşlar necə yazır: ton, müraciət, cavabın uzunluğu, dil, emoji, tipik ifadələr, nə etmirlər. Hər
               sətri <HelpKey>Dəyiş</HelpKey> və ya <HelpKey>Çıxar</HelpKey> — sizin dəyişdiyinizi AI artıq yenidən
               yazmır. Kartların üstündə <HelpKey>AI indi necə cavab verərdi</HelpKey> sahəsi: müştəri sualını yazın və{" "}
-              <HelpKey>AI-ın cavabını göstər</HelpKey> basın, cavab heç yerə getmir.
+              <HelpKey>AI-ın cavabını göstər</HelpKey> basın, cavab heç yerə getmir. Cavab xoşunuza gəlmirsə,{" "}
+              <HelpKey>Cavabı düzəlt</HelpKey> basın, mətni olması lazım olduğu kimi yazın və{" "}
+              <HelpKey>Cavabı yadda saxla</HelpKey>. Bundan sonra AI bu və oxşar suallara sizin mətninizi demək olar ki,
+              sözbəsöz deyir; o, <HelpKey>Biliklər</HelpKey> bölməsində «Təsdiqlənmiş cavab» kimi görünür. Dəqiq eyni
+              mətn lazımdırsa (məsələn, reklamdakı kod söz üçün), <HelpKey>Avtomatik cavablar</HelpKey> qaydasından
+              istifadə edin.
             </p>
           ),
         },

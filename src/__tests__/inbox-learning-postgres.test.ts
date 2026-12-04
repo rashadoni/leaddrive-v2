@@ -46,11 +46,11 @@ const scratch = vi.hoisted(() => {
 })
 
 /** Claude, by prompt: the live reply, the comparison, the knowledge, the character. */
-const claude = vi.hoisted(() => ({ calls: [] as string[], seen: [] as Array<{ kind: string; system: string; user: string }> }))
+const claude = vi.hoisted(() => ({ calls: [] as string[], seen: [] as Array<{ kind: string; system: string; user: string; temperature?: number }> }))
 vi.mock("@/lib/ai/anthropic-client", () => ({
   getAnthropicClient: () => ({
     messages: {
-      create: async (params: { model: string; system?: unknown; messages: Array<{ content: unknown }> }) => {
+      create: async (params: { model: string; system?: unknown; temperature?: number; messages: Array<{ content: unknown }> }) => {
         // The live reply sends its system prompt as cached blocks; the learning prompts as a string.
         const flat = (value: unknown): string => typeof value === "string" ? value
           : Array.isArray(value) ? value.map((b) => (b && typeof b === "object" && "text" in b ? String((b as { text: unknown }).text) : "")).join("") : ""
@@ -77,9 +77,13 @@ vi.mock("@/lib/ai/anthropic-client", () => ({
         } else {
           claude.calls.push("reply")
           // A made-up price for the price question — the price rule must keep it from the customer.
-          text = user.includes("Маникюр") ? "Здравствуйте! Маникюр стоит 20 ₼." : "Мы работаем каждый день до 21:00."
+          // Asked about «Görüş» with the company's own answer in the prompt, it gives that answer as written.
+          const approved = /<<<\n([\s\S]*?)\n>>>/.exec(system)
+          text = approved && user.includes("Görüş")
+            ? approved[1]
+            : user.includes("Маникюр") ? "Здравствуйте! Маникюр стоит 20 ₼." : "Мы работаем каждый день до 21:00."
         }
-        if (claude.calls.length > before) claude.seen.push({ kind: claude.calls.at(-1)!, system, user })
+        if (claude.calls.length > before) claude.seen.push({ kind: claude.calls.at(-1)!, system, user, temperature: params.temperature })
         return { model: params.model, content: [{ type: "text", text }], usage: { input_tokens: 1000, output_tokens: 50 } }
       },
     },
@@ -514,5 +518,59 @@ function schemaWithoutEmbeddings(): string {
 
     // Nothing reached the customer.
     expect(await bypass(() => prisma.channelMessage.count({ where: { organizationId: ORG } }))).toBe(messagesBefore)
+  })
+  // Owner 2026-12-04: the AI worded the «Görüşlər» packages differently on every try — «функция изменения
+  // ответа через проверку знаний, и чтоб максимально придерживался изменению».
+  it("gives the company's corrected answer as written, on Instagram and WhatsApp, and learning leaves it alone", async () => {
+    const PACKAGES = "Start — 180 AZN / ay\n• Yazılış botunun mesajı: 1 000\n• Təxminən 350 yazılış\n\nBiznes — 430 AZN / ay"
+    const saved = await inOrg(() => service.saveApprovedAnswer({
+      organizationId: ORG, channelConfigId: CHANNEL, userId: null, question: "Görüş modulu haqda məlumat", answer: "köhnə mətn",
+    }))
+    expect(saved).toMatchObject({ ok: true, item: { type: "answer", status: "active", source: "manual", body: "köhnə mətn" } })
+    // The same question saved again, in other letters and case: still one answer — the newer one.
+    const again = await inOrg(() => service.saveApprovedAnswer({
+      organizationId: ORG, channelConfigId: CHANNEL, userId: null, question: "GÖRÜŞ modulu haqda MELUMAT", answer: PACKAGES,
+    }))
+    expect(again.ok && saved.ok && again.item.id === saved.item.id).toBe(true)
+    expect(await inOrg(() => prisma.inboxLearnedItem.findMany({ where: { type: "answer" }, select: { body: true } }))).toEqual([{ body: PACKAGES }])
+    expect(await inOrg(() => service.saveApprovedAnswer({ organizationId: ORG, channelConfigId: CHANNEL, userId: null, question: " ", answer: PACKAGES })))
+      .toEqual({ ok: false, status: 400, error: "question_and_answer_required" })
+
+    const learned = await inOrg(() => blocks.learnedPromptBlocks({ organizationId: ORG, channelConfigId: CHANNEL }))
+    expect(learned.answers).toContain(`<<<\n${PACKAGES}\n>>>`)
+    expect(learned.knowledge).not.toContain("180 AZN")
+
+    // The live reply code, as «Как ИИ ответил бы сейчас» calls it: the answer reaches the model whole, at a
+    // temperature that keeps it as written, and its price is the company's word for the price rule.
+    claude.seen.length = 0
+    const { generateChannelAiReply } = await import("@/lib/social/ai-autoreply")
+    const question = "Görüş modulu nədir, qiyməti neçədir?"
+    const ai = await inOrg(() => generateChannelAiReply({
+      orgId: ORG, channel: "instagram", externalId: "learning-try:test", userMessage: question, senderName: "", channelConfigId: CHANNEL,
+      shadow: { history: [{ role: "user", content: question }], asOf: new Date() },
+    }))
+    const reply = claude.seen.find((c) => c.kind === "reply" && c.system !== "")
+    expect(reply?.system).toContain(PACKAGES)
+    expect(reply?.temperature).toBeLessThanOrEqual(0.2)
+    expect(ai.reply).toBe(PACKAGES)
+    expect(ai.escalate).toBe(false)
+
+    // WhatsApp's assistant gets it among the number's facts as well.
+    const { whatsAppPageTurn } = await import("@/lib/inbox/page-agent")
+    const turn = await inOrg(() => whatsAppPageTurn({ organizationId: ORG, channelConfigId: CHANNEL, channelSettings: {} }))
+    expect(turn.instructions).toContain(PACKAGES)
+
+    // Learning read again does not count it, rewrite it or send it to «conflict».
+    await bypass(() => prisma.inboxLearningSample.updateMany({ where: { organizationId: ORG }, data: { extractedAt: null } }))
+    await learning.runInboxLearning({ now: NOW })
+    expect(await inOrg(() => prisma.inboxLearnedItem.findMany({ where: { type: "answer" }, select: { body: true, status: true, seenCount: true, removedAt: true } })))
+      .toEqual([{ body: PACKAGES, status: "active", seenCount: 0, removedAt: null }])
+
+    // Another organization neither reads it nor writes one.
+    await rls.runWithTenant(OTHER, async () => {
+      expect((await blocks.learnedPromptBlocks({ organizationId: OTHER, channelConfigId: CHANNEL })).answers).toBe("")
+      expect(await service.saveApprovedAnswer({ organizationId: OTHER, channelConfigId: CHANNEL, userId: null, question: "x", answer: "y" }))
+        .toEqual({ ok: false, status: 404, error: "channel_not_found" })
+    })
   })
 })

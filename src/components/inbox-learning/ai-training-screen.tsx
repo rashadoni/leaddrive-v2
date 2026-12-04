@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
-import { ArrowRight, Check, GraduationCap, Loader2, Plus, Search, Sparkles, User } from "lucide-react"
+import { ArrowRight, Check, GraduationCap, Loader2, Pencil, Plus, RotateCcw, Search, Sparkles, User } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -15,6 +15,7 @@ import { HelpButton } from "@/components/help/help-button"
 import { ChannelIcon, channelColor } from "@/lib/inbox-channels"
 import { cn } from "@/lib/utils"
 import {
+  APPROVED_ANSWER_MAX_CHARS, APPROVED_ANSWER_TYPE,
   KNOWLEDGE_TYPES, READINESS_MIN_QUESTIONS, READINESS_TARGET, TRAIT_TYPES,
   type Readiness,
 } from "@/lib/inbox/learning/model"
@@ -35,7 +36,7 @@ type SourceFilter = "all" | "learned" | "manual"
 const FILTER_TYPES: Record<Exclude<Filter, "all">, readonly string[]> = {
   money: ["price", "discount"],
   service: ["service"],
-  qa: ["qa", "other"],
+  qa: ["qa", "other", APPROVED_ANSWER_TYPE],
   place: ["place", "hours"],
   rule: ["rule"],
 }
@@ -267,7 +268,7 @@ export function AiTrainingScreen() {
               {channel.mode === "learning" || detail.differences.length > 0 ? (
                 <DifferencesCard differences={detail.differences} onResolve={resolveSample} onJumpWaiting={() => jump("learning-waiting")} />
               ) : (
-                <TryCard key={channel.id} channelId={channel.id} />
+                <TryCard key={channel.id} channelId={channel.id} onSaved={refresh} />
               )}
             </div>
 
@@ -323,7 +324,7 @@ export function AiTrainingScreen() {
                 title={t("characterTitle")}
                 text={detail.conversations > 0 ? t("characterText", { name: channel.name, count: detail.conversations }) : t("characterEmpty", { name: channel.name })}
               />
-              <TryCard key={`${channel.id}-compact`} channelId={channel.id} compact />
+              <TryCard key={`${channel.id}-compact`} channelId={channel.id} compact onSaved={refresh} />
               <div className="grid gap-3 md:grid-cols-2">
                 {TRAIT_TYPES.map((type) => traits.find((x) => x.type === type)).filter((x): x is LearnedItemView => Boolean(x)).filter(matches).map((item) => (
                   <ItemCard
@@ -793,21 +794,41 @@ function DifferencesCard({ differences, onResolve, onJumpWaiting }: {
 
 /* ─────────────── try the AI ─────────────── */
 
-function TryCard({ channelId, compact = false }: { channelId: string; compact?: boolean }) {
+function TryCard({ channelId, compact = false, onSaved }: { channelId: string; compact?: boolean; onSaved?: () => void | Promise<void> }) {
   const t = useTranslations("aiTraining")
   const [question, setQuestion] = useState("")
-  const [answer, setAnswer] = useState<{ reply: string; handedOff: boolean } | null>(null)
+  // What was asked, not what the field holds now: the correction belongs to the question answered.
+  const [asked, setAsked] = useState("")
+  const [answer, setAnswer] = useState<{ reply: string; handedOff: boolean; approved?: boolean } | null>(null)
   const [loading, setLoading] = useState(false)
-  const ask = async () => {
-    if (!question.trim()) return
+  const [draft, setDraft] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const ask = async (text = question) => {
+    if (!text.trim()) return
     setLoading(true)
+    setDraft(null)
     const json = await call<{ data: { reply: string | null; handedOff: boolean; skipped?: string } }>(
       `/api/v1/settings/inbox-learning/${encodeURIComponent(channelId)}/try`,
-      { method: "POST", body: JSON.stringify({ question }) },
+      { method: "POST", body: JSON.stringify({ question: text }) },
     )
     setLoading(false)
     if (!json?.data.reply) { toast.error(json?.data.skipped === "budget" ? t("tryBudget") : t("tryFailed")); return }
+    setAsked(text)
     setAnswer({ reply: json.data.reply, handedOff: json.data.handedOff })
+  }
+  const save = async () => {
+    if (draft === null || !draft.trim()) return
+    setSaving(true)
+    const json = await call<{ data: { item: LearnedItemView } }>(
+      `/api/v1/settings/inbox-learning/${encodeURIComponent(channelId)}/answers`,
+      { method: "POST", body: JSON.stringify({ question: asked, answer: draft }) },
+    )
+    setSaving(false)
+    if (!json?.data.item) { toast.error(t("saveFailed")); return }
+    setAnswer({ reply: json.data.item.body, handedOff: false, approved: true })
+    setDraft(null)
+    toast.success(t("tryAnswerSaved"))
+    await onSaved?.()
   }
   return (
     <div className={cn("rounded-2xl border border-violet-200 bg-violet-50/60 p-4 dark:border-violet-900/50 dark:bg-violet-950/20", !compact && "shadow-sm")}>
@@ -815,15 +836,56 @@ function TryCard({ channelId, compact = false }: { channelId: string; compact?: 
       <p className="mt-0.5 text-xs text-muted-foreground">{t("tryText")}</p>
       <div className="mt-2 flex flex-col gap-2 sm:flex-row">
         <Input id={`try-${channelId}-${compact ? "c" : "f"}`} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={t("tryPlaceholder")} onKeyDown={(e) => { if (e.key === "Enter") void ask() }} />
-        <Button variant="outline" disabled={loading || !question.trim()} onClick={ask} className="shrink-0">
+        <Button variant="outline" disabled={loading || !question.trim()} onClick={() => void ask()} className="shrink-0">
           {loading ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Sparkles className="mr-1 h-4 w-4" />}{t("tryButton")}
         </Button>
       </div>
       {answer && (
         <div className="mt-3 flex flex-col gap-2">
-          <div className="self-start rounded-2xl rounded-bl-md border bg-card px-3 py-2 text-sm">{question}</div>
-          <div className="max-w-[90%] self-end whitespace-pre-wrap rounded-2xl rounded-br-md bg-violet-600 px-3 py-2 text-sm text-white">{answer.reply}</div>
-          {answer.handedOff && <span className="self-end text-xs text-muted-foreground">{t("tryHandedOff")}</span>}
+          <div className="self-start rounded-2xl rounded-bl-md border bg-card px-3 py-2 text-sm">{asked}</div>
+          {draft === null ? (
+            <>
+              {answer.approved && (
+                <span className="inline-flex items-center gap-1 self-end rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                  <Check className="h-3 w-3" />{t("tryApproved")}
+                </span>
+              )}
+              <div data-testid="try-reply" className="max-w-[90%] self-end whitespace-pre-wrap rounded-2xl rounded-br-md bg-violet-600 px-3 py-2 text-sm text-white">{answer.reply}</div>
+              {answer.handedOff && <span className="self-end text-xs text-muted-foreground">{t("tryHandedOff")}</span>}
+              <div className="flex flex-wrap justify-end gap-1.5">
+                {answer.approved ? (
+                  <Hint text={t("tryAgainHint")}>
+                    <Button size="sm" variant="outline" disabled={loading} onClick={() => void ask(asked)}>
+                      <RotateCcw className="mr-1 h-3.5 w-3.5" />{t("tryAgain")}
+                    </Button>
+                  </Hint>
+                ) : null}
+                <Hint text={t("tryEditHint")}>
+                  <Button size="sm" variant="outline" onClick={() => setDraft(answer.reply)}>
+                    <Pencil className="mr-1 h-3.5 w-3.5" />{t("tryEdit")}
+                  </Button>
+                </Hint>
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-col gap-2 rounded-xl border bg-card p-3">
+              <Textarea
+                id={`try-answer-${channelId}-${compact ? "c" : "f"}`}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                rows={Math.min(12, Math.max(4, draft.split("\n").length + 1))}
+                maxLength={APPROVED_ANSWER_MAX_CHARS}
+                aria-label={t("tryEditLabel")}
+              />
+              <span className="text-xs text-muted-foreground">{t("tryEditText")}</span>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" disabled={saving || !draft.trim()} onClick={() => void save()}>
+                  {saving ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Check className="mr-1 h-3.5 w-3.5" />}{t("tryEditSave")}
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setDraft(null)}>{t("cancel")}</Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -974,13 +1036,20 @@ function ItemEditForm({ item, onSave, onCancel }: {
   const waiting = item.status === "pending" || item.status === "conflict"
   return (
     <div id={`learned-${item.id}`} className="flex flex-col gap-2 rounded-xl border bg-card p-4">
-      {!trait && (
+      {/* An approved answer stays one: it is the reply to a question, not a fact of some type. */}
+      {!trait && item.type !== APPROVED_ANSWER_TYPE && (
         <Select id={`type-${item.id}`} value={type} onChange={(e) => setType(e.target.value)} aria-label={t("fieldType")}>
           {KNOWLEDGE_TYPES.map((k) => <option key={k} value={k}>{t(`type_${k}`)}</option>)}
         </Select>
       )}
       {!trait && <Input id={`title-${item.id}`} value={title} onChange={(e) => setTitle(e.target.value)} aria-label={t("fieldTitle")} />}
-      <Textarea id={`body-${item.id}`} value={body} onChange={(e) => setBody(e.target.value)} rows={trait ? 3 : 4} aria-label={t("fieldBody")} />
+      <Textarea
+        id={`body-${item.id}`}
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        rows={trait ? 3 : item.type === APPROVED_ANSWER_TYPE ? Math.min(12, Math.max(4, body.split("\n").length + 1)) : 4}
+        aria-label={t("fieldBody")}
+      />
       {item.type === "phrases" && <span className="text-xs text-muted-foreground">{t("phrasesHint")}</span>}
       {waiting && <span className="text-xs text-muted-foreground">{t("editConfirms")}</span>}
       <div className="flex gap-2">

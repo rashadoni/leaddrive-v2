@@ -17,6 +17,24 @@ export const KNOWLEDGE_TYPES = ["price", "discount", "service", "qa", "place", "
 export type KnowledgeType = (typeof KNOWLEDGE_TYPES)[number]
 export const MONEY_TYPES: ReadonlySet<string> = new Set(["price", "discount"])
 
+/**
+ * An answer the company wrote itself, saved from «Как ИИ ответил бы сейчас» (owner 2026-12-04: «функция
+ * изменения ответа через проверку знаний, и чтоб максимально придерживался изменению»). Not one of
+ * KNOWLEDGE_TYPES on purpose: learning never makes one, and a person never turns a fact into one by
+ * choosing a type — it is the customer's question and the company's whole reply, kept apart from the
+ * one-line facts (lib/inbox/learning/compose `composeApprovedAnswers`).
+ */
+export const APPROVED_ANSWER_TYPE = "answer"
+/** A reply with a price list fits; a page of text is not a chat answer. */
+export const APPROVED_ANSWER_MAX_CHARS = 2000
+/**
+ * How far a channel's reply temperature goes down once it has approved answers. The model still
+ * picks words at random within it — at the agent's usual 0.7 the same question came back in different
+ * words every time (owner 2026-12-04, the «Görüşlər» package question) — and an approved answer is
+ * meant to come back as written.
+ */
+export const APPROVED_ANSWER_TEMPERATURE = 0.2
+
 /** Character, one row each. */
 export const TRAIT_TYPES = ["tone", "address", "length", "language", "emoji", "phrases", "avoid"] as const
 export type TraitType = (typeof TRAIT_TYPES)[number]

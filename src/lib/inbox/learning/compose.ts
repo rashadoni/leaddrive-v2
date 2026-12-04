@@ -7,7 +7,7 @@
  * hands the question to a person instead of letting the AI promise it (owner 2026-11-15: «только
  * после «Подтвердить»»). A removed row is gone from both.
  */
-import { MONEY_TYPES } from "@/lib/inbox/learning/model"
+import { APPROVED_ANSWER_TYPE, MONEY_TYPES } from "@/lib/inbox/learning/model"
 
 export type LearnedRow = {
   kind: string
@@ -53,6 +53,14 @@ export function isUsableKnowledge(row: Pick<LearnedRow, "kind" | "type" | "statu
   return true
 }
 
+/** An answer the company wrote for a question, in force: it goes out as written, not as one fact among others. */
+export function isApprovedAnswer(row: Pick<LearnedRow, "kind" | "type" | "status" | "removedAt">): boolean {
+  return isUsableKnowledge(row) && row.type === APPROVED_ANSWER_TYPE
+}
+
+/** The share of the prompt the approved answers may take, beside the learned knowledge. */
+export const APPROVED_ANSWERS_MAX_CHARS = 6000
+
 export function composeLearnedCharacter(rows: readonly LearnedRow[]): string {
   const traits = rows.filter((r) => r.kind === "trait" && !r.removedAt && r.body.trim())
   if (traits.length === 0) return ""
@@ -69,7 +77,7 @@ export function composeLearnedCharacter(rows: readonly LearnedRow[]): string {
 }
 
 export function composeLearnedKnowledge(rows: readonly LearnedRow[], maxChars = LEARNED_KNOWLEDGE_MAX_CHARS): string {
-  const usable = rows.filter(isUsableKnowledge)
+  const usable = rows.filter((row) => isUsableKnowledge(row) && row.type !== APPROVED_ANSWER_TYPE)
   const ordered = [...usable].sort((a, b) => promptRank(a) - promptRank(b))
   const lines: string[] = []
   let used = 0
@@ -82,6 +90,40 @@ export function composeLearnedKnowledge(rows: readonly LearnedRow[], maxChars = 
   }
   if (lines.length === 0) return ""
   return `Выучено из ответов сотрудников этой страницы и проверено компанией:\n${lines.join("\n")}`
+}
+
+/**
+ * The company's own answers, whole, with the instruction to give them as written.
+ *
+ * A fact joins the others as one line («Цена: 180 AZN») and the model words the reply itself, so the
+ * same question came back different every time. An approved answer is the reply: the question it
+ * answers and the company's text, line breaks and all, and the rule that the text is given nearly
+ * word for word. It stands among the facts too, so a price in it is the company's word for the price
+ * rule (lib/ai/offer-grounding). The newest-saved first; one that does not fit leaves the rest their place.
+ */
+export function composeApprovedAnswers(rows: readonly LearnedRow[], maxChars = APPROVED_ANSWERS_MAX_CHARS): string {
+  const entries: string[] = []
+  let used = 0
+  for (const row of rows.filter(isApprovedAnswer)) {
+    const question = row.title.trim().replace(/\s+/g, " ")
+    const answer = row.body.trim()
+    if (!question || !answer) continue
+    const entry = `Вопрос: «${question}»\nОтвет:\n<<<\n${answer}\n>>>`
+    if (used + entry.length + 2 > maxChars) continue
+    entries.push(entry)
+    used += entry.length + 2
+  }
+  if (entries.length === 0) return ""
+  return [
+    "ГОТОВЫЕ ОТВЕТЫ КОМПАНИИ (их написала сама компания; на эти вопросы это главный источник):",
+    "Если вопрос покупателя по смыслу совпадает с одним из вопросов ниже, ответь текстом этого ответа почти дословно: "
+      + "те же факты, цены, пункты, их порядок и формулировки. Не пересказывай, не сокращай и ничего не добавляй от себя. "
+      + "Меняй только то, без чего ответ не подходит к разговору: приветствие не в первом сообщении, обращение по имени. "
+      + "Покупатель пишет на другом языке — переведи этот ответ как можно ближе к тексту. "
+      + "Не совпадает ни с одним — отвечай как обычно.",
+    "",
+    entries.join("\n\n"),
+  ].join("\n")
 }
 
 /** Rows a person still has to decide on — shown on the screen, never stated by the AI. */

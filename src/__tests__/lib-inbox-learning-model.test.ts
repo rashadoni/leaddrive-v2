@@ -10,7 +10,7 @@ import {
   isPersonAnswer, shouldDraft, type ReadinessSample, type ThreadMessage,
 } from "@/lib/inbox/learning/model"
 import { needsConfirmation, namesMoney, planMerge, type ExistingItem } from "@/lib/inbox/learning/merge"
-import { composeLearnedCharacter, composeLearnedKnowledge, type LearnedRow } from "@/lib/inbox/learning/compose"
+import { composeApprovedAnswers, composeLearnedCharacter, composeLearnedKnowledge, type LearnedRow } from "@/lib/inbox/learning/compose"
 import { measuredCharacter, parseCharacter, parseComparison, parseExtraction } from "@/lib/inbox/learning/judge"
 import { aiReplyEnabled } from "@/lib/inbox/reply-mode"
 import { messageForModel } from "@/lib/inbox/ai-suggest-reply"
@@ -313,6 +313,33 @@ describe("what the AI may state", () => {
     expect(text).toContain("- Короткое 2: b")
     expect(text).not.toContain("Длинное")
     expect(composeLearnedKnowledge([row({ body: "x".repeat(200) })], 60)).toBe("")
+  })
+
+  // The owner's own reply from the training screen on 2026-12-04: the AI worded the package question
+  // differently each time, and he wanted to correct it once and have it given as written.
+  const PACKAGES = "Start — 180 AZN / ay\n• Yazılış botunun mesajı: 1 000\n• Təxminən 350 yazılış\n\nBiznes — 430 AZN / ay"
+
+  it("gives the company's own answer whole, line breaks and all, and keeps it out of the one-line facts", () => {
+    const rows = [
+      row({ title: "Адрес", body: "ул. Низами 54" }),
+      row({ type: "answer", title: "Görüş   modulu haqda məlumat", body: PACKAGES, source: "manual", approvedAt: new Date() }),
+    ]
+    const answers = composeApprovedAnswers(rows)
+    expect(answers).toContain("почти дословно")
+    expect(answers).toContain("Вопрос: «Görüş modulu haqda məlumat»")
+    expect(answers).toContain(`<<<\n${PACKAGES}\n>>>`)
+    const facts = composeLearnedKnowledge(rows)
+    expect(facts).toContain("- Адрес: ул. Низами 54")
+    expect(facts).not.toContain("180 AZN")
+    expect(composeApprovedAnswers([row({ title: "Адрес", body: "ул. Низами 54" })])).toBe("")
+  })
+
+  it("leaves out an answer that was removed, and lets a shorter one in after one that did not fit", () => {
+    const answer = (title: string, body: string, over: Partial<LearnedRow> = {}) => row({ type: "answer", title, body, source: "manual", ...over })
+    expect(composeApprovedAnswers([answer("Qiymət?", "180 AZN", { removedAt: new Date() })])).toBe("")
+    const text = composeApprovedAnswers([answer("Uzun", "x".repeat(500)), answer("Qısa", "180 AZN")], 200)
+    expect(text).toContain("Вопрос: «Qısa»")
+    expect(text).not.toContain("Вопрос: «Uzun»")
   })
 
   it("writes the character as rules, phrases quoted", () => {
