@@ -40,6 +40,7 @@ import {
   loadInvoiceSettings,
 } from "@/lib/clm/contract-documents-server"
 import { amendmentReadiness, applySignedAmendment, documentLayoutOf } from "@/lib/clm/contract-amendment-server"
+import { contractTookEffect } from "@/lib/clm/document-pack"
 
 class Conflict extends Error {}
 
@@ -77,6 +78,8 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
   ])
   if (!doc || !contract) return NextResponse.json({ error: "Not found" }, { status: 404 })
   if (doc.status !== "draft" && doc.status !== "in_signing") return refuse("NOT_DRAFT", 409, { status: doc.status })
+  // an act is signed once the contract has taken effect (src/lib/clm/document-pack.ts `contractTookEffect`)
+  if (doc.kind === "acceptance_act" && !contractTookEffect(contract.status)) return refuse("CONTRACT_NOT_SIGNED", 409, { status: contract.status })
   if (doc.kind === "amendment") {
     if (contract.status !== "active" && contract.status !== "renewing") return refuse("CONTRACT_NOT_IN_FORCE", 409, { status: contract.status })
     const problem = await amendmentReadiness(prisma, orgId, contractId, doc)

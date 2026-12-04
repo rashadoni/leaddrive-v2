@@ -706,6 +706,18 @@ jobs:
           CONTRACT_MONEY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           CONTRACT_MONEY_DB_GATE: required
 
+      - name: Contract document pack database gate
+        # «Создать документы»: the price protocol, a draft invoice on the same
+        # lines and the act from it in one press, a second press and two at
+        # once make one set; without Finance only the protocol; nothing reaches
+        # the client before the contract takes effect — the invoice is not
+        # sent, gets no payment link, starts no chain, the act is not signed —
+        # real routes on a real Postgres under the tenant policy.
+        run: npx vitest run src/__tests__/contract-document-pack-postgres.test.ts
+        env:
+          CONTRACT_DOCUMENT_PACK_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_DOCUMENT_PACK_DB_GATE: required
+
       - name: Contract safety database gate
         # «Опасные места»: a signed contract is not deleted; approved terms or
         # text change only back through approval; a signed contract's terms

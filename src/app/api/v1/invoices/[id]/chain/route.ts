@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { getOrCreateInvoiceChainJourney } from "@/lib/invoice-chain-template"
 import { processEnrollmentStep } from "@/lib/journey-engine"
+import { heldText, invoiceHeldByContract } from "@/lib/clm/invoice-hold"
 
 type RouteContext = { params: Promise<{ id: string }> }
 
@@ -63,7 +64,7 @@ export const POST = withRlsAuth("invoices", "write", async (req, { orgId }, { pa
     // this check so it is safe if another caller is added later.
     const invoice = await prisma.invoice.findFirst({
       where: { id, organizationId: orgId },
-      select: { chainJourneyId: true, contactId: true },
+      select: { chainJourneyId: true, contactId: true, contractId: true },
     })
     if (!invoice) {
       return NextResponse.json({ error: "Invoice not found" }, { status: 404 })
@@ -82,6 +83,9 @@ export const POST = withRlsAuth("invoices", "write", async (req, { orgId }, { pa
     }
 
     if (action === "start") {
+      // The chain writes to the client: not for an invoice of a contract that has not taken effect (invoice-hold.ts).
+      const hold = await invoiceHeldByContract(orgId, invoice.contractId)
+      if (hold) return NextResponse.json({ error: heldText(hold), ...hold }, { status: 409 })
       // Prevent duplicate active chains
       const existing = await prisma.journeyEnrollment.findFirst({
         where: {

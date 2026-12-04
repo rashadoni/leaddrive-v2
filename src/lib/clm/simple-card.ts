@@ -146,6 +146,8 @@ export type NextAction =
   | "remind_client"
   /** Open «Сроки и обязательства». */
   | "show_deadlines"
+  /** «Создать документы»: the price protocol, the invoice and the act at once (src/lib/clm/document-pack.ts). */
+  | "make_documents"
 
 export interface NextStep {
   /** Message key under `contracts.simple`. */
@@ -176,8 +178,18 @@ export function nextStepOf(input: {
    * and whether its day has passed or is near. A contract in force names it instead of «Выставить счёт».
    */
   deadline?: { party: string; state: "overdue" | "soon" } | null
+  /**
+   * Whether the contract has its documents yet — a price protocol or an invoice (null: not read yet). A contract being
+   * written or agreed without them is offered «Создать документы» first (owner 2026-12-04): right after the wizard the
+   * protocol, the invoice and the act are made at once, as drafts, and printed with the contract.
+   */
+  documents?: "none" | "some" | null
 }): NextStep | null {
   const { stage, isAdmin, canWrite, canInvoice } = input
+  if (canWrite && input.documents === "none" && (stage === "draft" || stage === "approved")) {
+    const then: NextAction[] = stage === "approved" || isAdmin ? ["send_for_signature", "paper"] : ["ask_approval"]
+    return { text: "nextMakeDocuments", why: canInvoice ? "nextMakeDocumentsWhy" : "nextMakeProtocolWhy", actions: ["make_documents", ...then] }
+  }
   switch (stage) {
     case "draft":
       if (isAdmin) return { text: "nextDraftDirector", why: "nextDraftDirectorWhy", actions: ["send_for_signature", "paper"] }

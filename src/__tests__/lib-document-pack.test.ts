@@ -1,0 +1,94 @@
+/**
+ * «Создать документы» (owner 2026-12-04, mock «Проверка, реквизиты, документы» — «Давай»): what the pack makes, what
+ * stops it, which contracts get it, and when «Что сделать сейчас» offers it. Pure rules, the same ones the screen and
+ * the route ask.
+ */
+import { describe, expect, it } from "vitest"
+import {
+  chosenDocuments,
+  contractTookEffect,
+  defaultActDate,
+  packChoice,
+  packDocumentLines,
+  packProblem,
+  packStatusRefusal,
+} from "@/lib/clm/document-pack"
+import { nextStepOf } from "@/lib/clm/simple-card"
+
+const LINES = [
+  { name: "Внедрение CRM", quantity: 1, unitPrice: 2500 },
+  { name: "Обучение сотрудников", quantity: 3, unitPrice: 400 },
+]
+
+describe("what the pack makes", () => {
+  it("an act is made from the invoice: without the invoice there is no act", () => {
+    expect(packChoice({ protocol: true, invoice: false, act: true })).toEqual({ protocol: true, invoice: false, act: false })
+    expect(chosenDocuments(packChoice({ protocol: true, invoice: true, act: true }))).toEqual(["protocol", "invoice", "act"])
+    expect(chosenDocuments(packChoice({}))).toEqual([])
+  })
+
+  it("names and money are written as the documents keep them", () => {
+    expect(packDocumentLines([{ name: "  Перенос данных ", unit: " ", quantity: 1.23456, unitPrice: 600.005 }])).toEqual([
+      { productId: null, name: "Перенос данных", unit: null, quantity: 1.235, unitPrice: 600.01 },
+    ])
+  })
+
+  it("the act is dated the last day of the month the pack is made in", () => {
+    expect(defaultActDate(new Date("2026-12-04T10:00:00Z")).toISOString().slice(0, 10)).toBe("2026-12-31")
+    expect(defaultActDate(new Date("2027-02-10T23:00:00Z")).toISOString().slice(0, 10)).toBe("2027-02-28")
+  })
+})
+
+describe("what stops the pack", () => {
+  const all = packChoice({ protocol: true, invoice: true, act: true })
+
+  it("nothing ticked, no lines, a line without a name, quantity or price — each with the line it is about", () => {
+    expect(packProblem(LINES, packChoice({}))).toEqual({ code: "NO_DOCUMENTS" })
+    expect(packProblem([], all)).toEqual({ code: "NO_LINES" })
+    expect(packProblem([LINES[0], { name: " ", quantity: 1, unitPrice: 1 }], all)).toEqual({ code: "LINE_NAME", line: 1 })
+    expect(packProblem([{ name: "X", quantity: 0, unitPrice: 1 }], all)).toEqual({ code: "LINE_QUANTITY", line: 0 })
+    expect(packProblem([{ name: "X", quantity: 1, unitPrice: Number.NaN }], all)).toEqual({ code: "LINE_PRICE", line: 0 })
+    expect(packProblem([{ name: "X", quantity: 1, unitPrice: -5 }], all)).toEqual({ code: "LINE_PRICE", line: 0 })
+  })
+
+  it("an invoice for nothing is not made, a protocol with a price still to agree is", () => {
+    const free = [{ name: "X", quantity: 1, unitPrice: 0 }]
+    expect(packProblem(free, all)).toEqual({ code: "NOTHING_TO_PAY" })
+    expect(packProblem(free, packChoice({ protocol: true }))).toBeNull()
+    expect(packProblem(LINES, all)).toBeNull()
+  })
+})
+
+describe("which contracts get the pack, and what waits for the contract", () => {
+  it("a contract being written, agreed or in force gets it; one that is over does not", () => {
+    for (const status of ["draft", "pending_approval", "approved", "active", "renewing"]) expect(packStatusRefusal(status)).toBeNull()
+    for (const status of ["rejected", "cancelled", "terminated", "expired", "renewed"]) expect(packStatusRefusal(status)).toBe("CONTRACT_CLOSED")
+  })
+
+  it("an invoice goes to the client and an act is signed only once the contract has taken effect — as «Выставить счёт»", () => {
+    for (const status of ["draft", "pending_approval", "rejected", "cancelled"]) expect(contractTookEffect(status)).toBe(false)
+    for (const status of ["approved", "active", "renewing", "expired", "terminated"]) expect(contractTookEffect(status)).toBe(true)
+    expect(contractTookEffect(null)).toBe(true)
+  })
+})
+
+describe("«Что сделать сейчас» offers the pack first", () => {
+  const who = { isAdmin: true, canWrite: true, canInvoice: true }
+
+  it("a fresh draft without documents: «Создать документы», then the step it had", () => {
+    expect(nextStepOf({ stage: "draft", ...who, documents: "none" })).toEqual({ text: "nextMakeDocuments", why: "nextMakeDocumentsWhy", actions: ["make_documents", "send_for_signature", "paper"] })
+    expect(nextStepOf({ stage: "draft", ...who, isAdmin: false, documents: "none" })?.actions).toEqual(["make_documents", "ask_approval"])
+    expect(nextStepOf({ stage: "approved", ...who, isAdmin: false, documents: "none" })?.actions).toEqual(["make_documents", "send_for_signature", "paper"])
+  })
+
+  it("without «Finance» the sentence says the annex alone", () => {
+    expect(nextStepOf({ stage: "draft", ...who, canInvoice: false, documents: "none" })?.why).toBe("nextMakeProtocolWhy")
+  })
+
+  it("documents there, not read yet, a reader, a contract out for signing — the step is as before", () => {
+    expect(nextStepOf({ stage: "draft", ...who, documents: "some" })?.text).toBe("nextDraftDirector")
+    expect(nextStepOf({ stage: "draft", ...who, documents: null })?.text).toBe("nextDraftDirector")
+    expect(nextStepOf({ stage: "draft", isAdmin: false, canWrite: false, canInvoice: false, documents: "none" })?.text).toBe("nextDraftReader")
+    expect(nextStepOf({ stage: "signing", ...who, documents: "none" })?.text).toBe("nextSigning")
+  })
+})

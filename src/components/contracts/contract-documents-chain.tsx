@@ -11,12 +11,13 @@ import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
-import { FileDown, FilePlus2, Loader2 } from "lucide-react"
+import { FileDown, FilePlus2, Layers, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Hint } from "@/components/hint"
 import { moneyText } from "@/lib/clm/contract-documents"
 import type { ContractMoney } from "@/lib/clm/contract-money"
 import { ContractMoneySummary } from "@/components/contracts/contract-money-summary"
+import { PACK_STATUSES } from "@/lib/clm/document-pack"
 
 interface DocRow {
   id: string
@@ -55,6 +56,12 @@ interface ChainData {
   money?: ContractMoney | null
 }
 
+/** What the chain holds of «Создать документы»: a protocol that is not cancelled, an invoice that counts. */
+export interface ChainSummary {
+  protocol: boolean
+  invoice: boolean
+}
+
 const day = (iso: string | null) => (iso ? new Date(iso).toISOString().slice(0, 10).split("-").reverse().join(".") : "…")
 
 export function ContractDocumentsChain({
@@ -62,6 +69,9 @@ export function ContractDocumentsChain({
   canWrite,
   canInvoice,
   onMoney,
+  onSummary,
+  onMakePack,
+  fresh = [],
   reloadKey = 0,
 }: {
   contractId: string
@@ -69,6 +79,12 @@ export function ContractDocumentsChain({
   canInvoice: boolean
   /** The contract's money as this block loaded it — the simple card's «debt» figure reads it instead of asking again. */
   onMoney?: (money: ContractMoney | null) => void
+  /** What the chain holds — the card's «Что сделать сейчас» offers «Создать документы» while it holds nothing. */
+  onSummary?: (summary: ChainSummary) => void
+  /** Opens the card's «Создать документы»; the chain offers it while it holds nothing (src/lib/clm/document-pack.ts). */
+  onMakePack?: () => void
+  /** Documents and invoices «Создать документы» has just made: lit until the card is opened again. */
+  fresh?: string[]
   /**
    * The card made a document outside this block (the next step's «Выставить счёт»): a new value reads the chain
    * again, so the money, the invoices and the next step built on them show it.
@@ -89,9 +105,15 @@ export function ContractDocumentsChain({
         const loaded = json?.success ? (json.data as ChainData) : null
         setData(loaded)
         onMoney?.(loaded?.money ?? null)
+        if (loaded) {
+          onSummary?.({
+            protocol: loaded.documents.some((d) => d.kind === "price_protocol" && d.status !== "cancelled"),
+            invoice: (loaded.invoices ?? []).some((inv) => inv.status !== "cancelled" && inv.status !== "refunded"),
+          })
+        }
       })
       .catch(() => setData(null))
-    // `onMoney` is the page's state setter: stable, and a new identity must not load the chain again.
+    // `onMoney` and `onSummary` are the page's state setters: stable, and a new identity must not load the chain again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contractId])
   useEffect(load, [load, reloadKey])
@@ -176,6 +198,12 @@ export function ContractDocumentsChain({
   const actsDone = invoices ? invoices.filter((i) => i.act && i.act.status !== "cancelled").length : 0
   const contractSigned = Boolean(data.contract.signedAt)
   const needs = !latestProtocol ? 2 : invoices && invoices.length === 0 ? 3 : invoices && actsDone < invoices.length ? 4 : 0
+  // «Создать документы»: offered while the chain holds nothing, for a contract that is being written, agreed or in force
+  const packOffered =
+    Boolean(onMakePack) && canWrite && !latestProtocol && !(invoices ?? []).some((inv) => inv.status !== "cancelled" && inv.status !== "refunded") &&
+    (PACK_STATUSES as readonly string[]).includes(data.contract.status)
+  const isFresh = (id: string) => fresh.includes(id)
+  const freshChip = <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">{t("fresh")}</span>
   // A link of the chain: a card of its own from `sm` up; on a phone one row — number, name and
   // state, the button on the right — so the four links and the money fit one screen (mock «Договоры на телефоне»).
   // (On a phone the button goes under the name, in the same column: beside it a 300 px row left
@@ -187,7 +215,16 @@ export function ContractDocumentsChain({
     <section className="space-y-3 rounded-xl border bg-card p-4" data-testid="contract-documents-chain">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">{t("title")}</h2>
-        <span className="text-xs text-muted-foreground">{t("subtitle")}</span>
+        {packOffered ? (
+          <Hint text={t("makePackHint")} wrap>
+            <Button size="sm" onClick={onMakePack} data-testid="chain-make-pack">
+              <Layers className="mr-1 h-3.5 w-3.5" />
+              {t("makePack")}
+            </Button>
+          </Hint>
+        ) : (
+          <span className="text-xs text-muted-foreground">{t("subtitle")}</span>
+        )}
       </div>
       {data.money && <ContractMoneySummary money={data.money} />}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -259,7 +296,7 @@ export function ContractDocumentsChain({
               <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("protocols")}</h3>
               <ul className="divide-y rounded-md border text-sm">
                 {protocols.map((p) => (
-                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                  <li key={p.id} className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 ${isFresh(p.id) ? "bg-primary/5" : ""}`} data-testid={`chain-protocol-row-${p.id}`}>
                     <Link href={`/contracts/${contractId}/documents/${p.id}`} className="font-medium hover:underline">
                       {t("annex", { n: p.number })}
                     </Link>
@@ -268,6 +305,7 @@ export function ContractDocumentsChain({
                       {p.amendment ? ` · ${t("fromAmendment", { n: p.amendment.number })}` : ""}
                     </span>
                     <span className={`rounded-full px-2 py-0.5 text-[11px] ${statusClass(p.status)}`}>{statusLabel(p.status)}</span>
+                    {isFresh(p.id) && freshChip}
                     {data.activeProtocol?.id === p.id && (
                       <Hint text={data.activeProtocol.signed ? t("activeHint") : t("activeDraftHint")}>
                         <span tabIndex={0} className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">
@@ -285,10 +323,11 @@ export function ContractDocumentsChain({
               <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("invoicesAndActs")}</h3>
               <ul className="divide-y rounded-md border text-sm">
                 {invoices.map((inv) => (
-                  <li key={inv.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                  <li key={inv.id} className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 ${isFresh(inv.id) ? "bg-primary/5" : ""}`} data-testid={`chain-invoice-row-${inv.id}`}>
                     <Link href={`/invoices/${inv.id}`} className="font-medium hover:underline">
                       {inv.invoiceNumber}
                     </Link>
+                    {isFresh(inv.id) && freshChip}
                     <span className="text-xs tabular-nums text-muted-foreground">
                       {[
                         `${moneyText(inv.totalAmount)} ${inv.currency}`,
