@@ -83,6 +83,14 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   mtm_attendance_public_calendar: "mtm",
   // An employee's explanation for a late or absent day (ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY).
   mtm_attendance_explanation: "mtm",
+  // Purchasing for a customer order (src/lib/procurement/notify.ts). Both open in the
+  // Procurement module, as the screens do: an order needs the `procurement` scope
+  // (/procurement/orders), a request the `purchase-requests` one (/procurement/requests).
+  // Unmapped until 2026-12-04, every procurement notice — the hourly «order is late»
+  // included — was written to the table and shown to nobody: the bell filtered it out
+  // and the push gate refused it.
+  purchase_order:   "procurement",
+  purchase_request: "purchase-requests",
   survey:         "campaigns",   // Survey response — gated by campaigns module (Marketing group)
   loyalty:        "loyalty",     // Loyalty tier/redeem — gated by loyalty module (Loyalty Program group)
   // Phase 2d — Industry Cloud emitters (one notable gated kind per vertical)
@@ -223,6 +231,19 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "mtm.attendanceReminder.detected", entityType: "mtm_attendance_reminder" },
     { kind: "mtm.attendancePublicCalendar.found", entityType: "mtm_attendance_public_calendar" },
     { kind: "mtm.attendanceExplanation.answered", entityType: "mtm_attendance_explanation" },
+    // Procurement: the kinds src/lib/procurement/notify.ts writes (`procurement.<event.kind>`).
+    // «The deal changed» is told about requests and orders alike — same section either way.
+    { kind: "procurement.request.submitted",      entityType: "purchase_request" },
+    { kind: "procurement.order.pending_approval", entityType: "purchase_order" },
+    { kind: "procurement.order.approved",         entityType: "purchase_order" },
+    { kind: "procurement.order.rejected",         entityType: "purchase_order" },
+    { kind: "procurement.order.sent",             entityType: "purchase_order" },
+    { kind: "procurement.order.status",           entityType: "purchase_order" },
+    { kind: "procurement.order.received",         entityType: "purchase_order" },
+    { kind: "procurement.order.delivery_moved",   entityType: "purchase_order" },
+    { kind: "procurement.order.overdue",          entityType: "purchase_order" },
+    { kind: "procurement.order.cancelled",        entityType: "purchase_order" },
+    { kind: "procurement.deal.changed",           entityType: "purchase_order" },
     // Phase 2c — Marketing: survey response (gated by campaigns module)
     { kind: "survey.response",     entityType: "survey" },
     // Phase 2c — Loyalty Program: notable low-volume loyalty events only (NOT per-earn spam)

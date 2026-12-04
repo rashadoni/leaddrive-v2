@@ -49,6 +49,10 @@ export const DEFAULT_SECTION_PUSH: Record<string, boolean> = {
   Support: true,
   Marketing: false,
   Finance: false,
+  // Every procurement notice asks someone to act — approve an order, call a late
+  // supplier, check a purchase the deal changed under — and the module was built to
+  // tell its people with a push (docs/sales-procurement/README.md, 6.3). Few a day.
+  Procurement: true,
   Analytics: false,
   Communication: false,
   VoIP: false,
