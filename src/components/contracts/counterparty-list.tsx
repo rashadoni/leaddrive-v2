@@ -124,7 +124,12 @@ export function CounterpartyList() {
 
   const debtCell = (line: CounterpartyLine) => {
     const owed = (line.debt ?? []).filter((entry) => entry.debt > 0)
-    if (owed.length === 0) return <span className="tabular-nums text-muted-foreground">{money(0, "AZN")}</span>
+    // Nothing owed: «0,00» in the currency it was invoiced in; nothing invoiced at all is «—», not «0,00 AZN» — a USD
+    // contract read as a zero in manats (prod walk 2026-12-04).
+    if (owed.length === 0) {
+      const invoiced = line.debt ?? []
+      return <span className="tabular-nums text-muted-foreground">{invoiced.length > 0 ? invoiced.map((entry) => money(0, entry.currency)).join(" · ") : "—"}</span>
+    }
     return (
       <span className="whitespace-nowrap font-semibold tabular-nums text-red-700 dark:text-red-400" data-testid={`counterparty-debt-${line.id}`}>
         {owed.map((entry) => <span key={entry.currency} className="block">{money(entry.debt, entry.currency)}</span>)}

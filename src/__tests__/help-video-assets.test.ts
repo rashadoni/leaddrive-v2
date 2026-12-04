@@ -55,6 +55,12 @@ describe("help video availability", () => {
       expect(getHelpVideoForPath("/contracts/templates/new", locale)?.slug).toBe("contract-templates")
       expect(getHelpVideoForPath("/contracts/milestones", locale)?.slug).toBe("contract-milestones")
       expect(getHelpVideoForPath("/contracts/lifecycle", locale)).toBeNull()
+      // Prod walk 2026-12-04: the counterparties and «Bizim rekvizitlər» showed the contract card's film, «/contracts/*»
+      // answering for them. Their own routes, recorded or not, own their sub-pages too.
+      expect(getHelpVideoForPath("/contracts/counterparties", locale)).toBeNull()
+      expect(getHelpVideoForPath("/contracts/counterparties/company/cmx8w06mi00dhkpqmajyhw7c6", locale)).toBeNull()
+      expect(getHelpVideoForPath("/contracts/counterparties/person/cmx8w06mi00dhkpqmajyhw7c6", locale)).toBeNull()
+      expect(getHelpVideoForPath("/contracts/requisites", locale)).toBeNull()
       expect(getHelpVideoForSlug("contracts-milestones", locale)?.slug).toBe("contract-milestones")
       expect(getHelpVideoForPath("/settings/sales-forecast", locale)?.slug).toBe("sales-forecast-settings")
       expect(getHelpVideoForPath("/settings/lead-rules", locale)?.slug).toBe("lead-rules")
@@ -119,6 +125,17 @@ describe("help video assets", () => {
     expect(formatHelpVideoTitle("ai-scoring")).toBe("AI Scoring")
     expect(formatHelpVideoTitle("mtm-settings")).toBe("MTM Settings")
     expect(formatHelpVideoTitle("loyalty-pos")).toBe("Loyalty POS")
+  })
+
+  it("names the contracts films in the screen's language; others keep their English title", () => {
+    expect(formatHelpVideoTitle("contract-detail", "az")).toBe("Müqavilə kartı")
+    expect(formatHelpVideoTitle("contract-detail", "ru")).toBe("Карточка договора")
+    expect(formatHelpVideoTitle("contract-detail", "en")).toBe("Contract Card")
+    expect(formatHelpVideoTitle("contract-detail")).toBe("Contract Card")
+    for (const slug of ["contracts", "contract-new", "contract-milestones", "contract-templates"]) {
+      for (const locale of ["az", "ru"] as const) expect(formatHelpVideoTitle(slug, locale)).not.toBe(formatHelpVideoTitle(slug, "en"))
+    }
+    expect(formatHelpVideoTitle("campaign-roi", "az")).toBe("Campaign ROI")
   })
 
   it("versions help video asset URLs so the CDN serves the re-recorded guides", () => {

@@ -147,6 +147,8 @@ describe("the list", () => {
     await act(async () => root.render(createElement(CounterpartyList)))
     await flush()
     expect(q("counterparty-debt-co-1")?.textContent).toContain("450")
+    // nothing invoiced is «—», not a zero in manats a USD contract never had (prod walk 2026-12-04)
+    expect(container.textContent).not.toMatch(/(?<![\d\s\u00a0\u202f])0[,.]00\s*AZN/)
     await act(async () => root.unmount())
     root = createRoot(container)
     debtShown = false

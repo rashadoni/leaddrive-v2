@@ -115,6 +115,18 @@ describe("reading the client's requisites file", () => {
     expect(data.values).toEqual({})
   })
 
+  it("«our requisites» in the client's letter is the client: the reader is told so, and knows our company by name and VÖEN", async () => {
+    // Prod 2026-12-04: «Rekvizitlərimiz:» at the top of a letter came back empty — the reader took «our» for us.
+    answer({ voen: "1400000123", bankAccount: GOOD })
+    const { data } = await (await post({ text: `Rekvizitlərimiz:\nVÖEN 1400000123\nH/h ${GOOD}`, whose: "theirs" })).json()
+    expect(data.values).toEqual({ voen: "1400000123", bankAccount: GOOD })
+    const system = String(create.mock.calls[0][0].system)
+    expect(system).toContain("«our» is the sender")
+    for (const word of ["rekvizitlərimiz", "наши реквизиты", "bizim rekvizitlər"]) expect(system).toContain(word)
+    expect(system).toContain("«Nümunə Texnologiya MMC» (VÖEN 1700000001)")
+    expect(system).toContain("never by the word «our»")
+  })
+
   it("a photo goes as an image; a file that is neither PDF, Word nor a photo is refused before the model", async () => {
     answer({ voen: "1400000123" })
     const png = new File([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])], "photo.png", { type: "image/png" })

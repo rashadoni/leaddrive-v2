@@ -1409,6 +1409,21 @@ export default function ContractsPage() {
         onSearchChange={setListSearch}
         mobileToolbar={phoneToolbar}
         mobileCardRender={(item) => phoneCard(item as unknown as Contract)}
+        emptyContent={
+          contracts.length === 0 ? (
+            // A new organization's first look at the module: what to do, not «No data» (prod walk 2026-12-04).
+            <div className="mx-auto flex max-w-sm flex-col items-center gap-3" data-testid="contracts-first">
+              <FileText className="h-8 w-8" aria-hidden />
+              <div className="text-base font-semibold text-foreground">{ts("firstTitle")}</div>
+              <p className="text-sm">{ts("firstText")}</p>
+              <Button asChild>
+                <Link href="/contracts/new">
+                  <Plus className="h-4 w-4 mr-1" /> {ts("firstButton")}
+                </Link>
+              </Button>
+            </div>
+          ) : undefined
+        }
       />
 
       {/* «Простой вид договоров»: the organization's one switch, the administrator's to change. */}

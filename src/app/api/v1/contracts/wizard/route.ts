@@ -30,6 +30,7 @@ import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { checkPermission } from "@/lib/permissions"
 import { createNotification } from "@/lib/notifications"
+import { newCompanyNotice, wizardNoticeLocale } from "@/lib/contract-lifecycle/notification-text"
 import { routeNewCompanyToTerritories } from "@/lib/territory-routing"
 import { getFieldPermissions, filterWritableFields } from "@/lib/field-filter"
 import { normaliseVoen } from "@/lib/companies/az-taxpayer-registry"
@@ -558,14 +559,22 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
     }
     if (outcome.company?.created) {
       logAudit(orgId, "create", "company", outcome.company.id, outcome.company.name)
-      createNotification({
-        organizationId: orgId,
-        type: "info",
-        title: "Новая компания",
-        message: `Добавлена компания «${outcome.company.name}»`,
-        entityType: "company",
-        entityId: outcome.company.id,
-      }).catch(() => {})
+      const companyName = outcome.company.name
+      const companyId = outcome.company.id
+      const screenLocale = req.cookies?.get("NEXT_LOCALE")?.value ?? null
+      void (async () => {
+        const [user, organization] = await Promise.all([
+          userId ? prisma.user.findFirst({ where: { id: userId, organizationId: orgId }, select: { preferredLanguage: true } }) : null,
+          prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } }),
+        ])
+        await createNotification({
+          organizationId: orgId,
+          type: "info",
+          ...newCompanyNotice(wizardNoticeLocale({ preferredLanguage: user?.preferredLanguage, screenLocale, organizationSettings: organization?.settings }), companyName),
+          entityType: "company",
+          entityId: companyId,
+        })
+      })().catch(() => {})
       routeNewCompanyToTerritories(prisma, {
         orgId,
         company: { id: outcome.company.id, name: outcome.company.name, country: null, industry: null, employeeCount: null },

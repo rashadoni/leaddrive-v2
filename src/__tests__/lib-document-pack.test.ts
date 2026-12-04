@@ -12,6 +12,7 @@ import {
   packDocumentLines,
   packProblem,
   packStatusRefusal,
+  packValueLineName,
 } from "@/lib/clm/document-pack"
 import { nextStepOf } from "@/lib/clm/simple-card"
 
@@ -31,6 +32,17 @@ describe("what the pack makes", () => {
     expect(packDocumentLines([{ name: "  Перенос данных ", unit: " ", quantity: 1.23456, unitPrice: 600.005 }])).toEqual([
       { productId: null, name: "Перенос данных", unit: null, quantity: 1.235, unitPrice: 600.01 },
     ])
+  })
+
+  it("the line for the contract's value names the contract and its number, not the counterparty (prod walk 2026-12-04)", () => {
+    // The wizard names a contract «<template> — <counterparty>»: that tail read in the invoice as the thing sold.
+    expect(packValueLineName("Xidmət müqaviləsi — «Xəzər Logistika» MMC", "2026-001", ["«Xəzər Logistika» MMC", null])).toBe("Xidmət müqaviləsi № 2026-001")
+    expect(packValueLineName("Аренда офиса — Ниджат Алиев", "2026-002", [null, "Ниджат Алиев"])).toBe("Аренда офиса № 2026-002")
+    // a title the person wrote stays theirs; the number is not written twice
+    expect(packValueLineName("Поддержка сайта", "2026-003", ["«Xəzər Logistika» MMC"])).toBe("Поддержка сайта № 2026-003")
+    expect(packValueLineName("Договор № 2026-004 на поддержку", "2026-004", [])).toBe("Договор № 2026-004 на поддержку")
+    // a contract named only by its counterparty keeps that name rather than becoming empty
+    expect(packValueLineName("«Xəzər Logistika» MMC", "2026-005", ["«Xəzər Logistika» MMC"])).toBe("«Xəzər Logistika» MMC № 2026-005")
   })
 
   it("the act is dated the last day of the month the pack is made in", () => {

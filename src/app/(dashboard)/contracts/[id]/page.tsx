@@ -1994,11 +1994,11 @@ export default function ContractDetailPage() {
         summary={latestEvent === undefined ? null : latestEvent ?? th("sumNone")}
       >
         {simple ? (
-          <ContractHistory key={`history-${lettersSent}`} contractId={contract.id} onLatest={setLatestEvent} />
+          <ContractHistory key={`history-${lettersSent}-${docsReload}`} contractId={contract.id} onLatest={setLatestEvent} />
         ) : (
           <Card>
             <CardHeader><CardTitle className="text-base">{th("sectionTitle")}</CardTitle></CardHeader>
-            <CardContent><ContractHistory key={`history-${lettersSent}`} contractId={contract.id} onLatest={setLatestEvent} /></CardContent>
+            <CardContent><ContractHistory key={`history-${lettersSent}-${docsReload}`} contractId={contract.id} onLatest={setLatestEvent} /></CardContent>
           </Card>
         )}
       </ContractSimpleSection>

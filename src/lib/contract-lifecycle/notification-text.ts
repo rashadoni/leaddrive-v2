@@ -413,3 +413,23 @@ const MONTHLY_INVOICE: Record<Locale, (input: { contract: string; month: string;
 export function monthlyInvoiceNotice(locale: Locale, input: { contract: string; month: string; invoiceNumber: string; amount: string }) {
   return (MONTHLY_INVOICE[locale] ?? MONTHLY_INVOICE[defaultLocale])(input)
 }
+
+const NEW_COMPANY: Record<Locale, (name: string) => { title: string; message: string }> = {
+  az: (name) => ({ title: "Yeni şirkət", message: `«${name}» şirkəti əlavə olundu` }),
+  ru: (name) => ({ title: "Новая компания", message: `Добавлена компания «${name}»` }),
+  en: (name) => ({ title: "New company", message: `Company «${name}» was added` }),
+}
+
+/**
+ * The bell when the contract wizard makes a company's card. It was written in Russian for everybody (prod walk
+ * 2026-12-04: «Новая компания» over an Azerbaijani screen). The wizard has a person at the screen, so their language
+ * leads: their own, else the screen's, else the organization's — `wizardNoticeLocale`.
+ */
+export function newCompanyNotice(locale: Locale, name: string) {
+  return (NEW_COMPANY[locale] ?? NEW_COMPANY[defaultLocale])(name)
+}
+
+/** The language of a notice raised by a person at the screen: theirs, the screen's (`NEXT_LOCALE`), the organization's. */
+export function wizardNoticeLocale(input: { preferredLanguage?: string | null; screenLocale?: string | null; organizationSettings: unknown }): Locale {
+  return asLocale(input.preferredLanguage) ?? asLocale(input.screenLocale) ?? contractOrganizationLocale(input.organizationSettings)
+}

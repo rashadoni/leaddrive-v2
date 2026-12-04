@@ -95,6 +95,25 @@ export function defaultActDate(today: Date): Date {
 export const PACK_PAYMENT_DAYS = DEFAULT_PAYMENT_DAYS
 
 /** `2026-12-31` for a day, as the API speaks it. */
+/**
+ * The one line a pack starts from when the deal has no products: the contract's own name, not «Xidmət müqaviləsi —
+ * «Kapital» ASC» — the invoice and the act are already addressed to the counterparty, and its name inside the line read
+ * as if it were the thing sold (prod walk 2026-12-04). The wizard names a contract «<template> — <counterparty>»; that
+ * tail goes, and the number comes in so the line says which contract it is paid under. The person can rewrite it.
+ */
+export function packValueLineName(title: string, contractNumber: string, counterpartyNames: readonly (string | null | undefined)[]): string {
+  let name = title.trim()
+  for (const party of counterpartyNames) {
+    const tail = party?.trim()
+    if (tail && name.length > tail.length && name.endsWith(` — ${tail}`)) {
+      name = name.slice(0, -(tail.length + 3)).trim()
+      break
+    }
+  }
+  const number = contractNumber.trim()
+  return number && !name.includes(number) ? `${name} № ${number}` : name
+}
+
 export function isoDay(date: Date): string {
   return date.toISOString().slice(0, 10)
 }

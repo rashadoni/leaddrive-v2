@@ -189,13 +189,13 @@ export function CounterpartyCard({ kind, id }: { kind: "company" | "person"; id:
         </div>
         <div className={tile}>
           <Hint text={t("monthlyHint")}><span className="w-fit cursor-help text-xs font-semibold text-muted-foreground underline decoration-dotted underline-offset-2">{t("colMonthly")}</span></Hint>
-          <div className="mt-1 text-lg font-bold">{rows === null ? "…" : currencyFiguresText(stats.byCurrency, "mrr")}</div>
+          <div className="mt-1 text-lg font-bold">{rows === null ? "…" : stats.byCurrency.some((figures) => figures.mrr > 0) ? currencyFiguresText(stats.byCurrency.filter((figures) => figures.mrr > 0), "mrr") : "—"}</div>
         </div>
         {financeOn && (
           <div className={tile} data-testid="counterparty-debt">
             <div className="text-xs font-semibold text-muted-foreground">{t("colDebt")}</div>
             <div className={cn("mt-1 text-lg font-bold", (debt ?? []).some((d) => d.debt > 0) && "text-red-700 dark:text-red-400")}>
-              {debt === undefined ? "…" : debt === null ? "—" : debt.length === 0 ? money(0, "AZN") : debt.map((d) => money(d.debt, d.currency)).join(" · ")}
+              {debt === undefined ? "…" : debt === null ? "—" : debt.length === 0 ? "—" : debt.map((d) => money(d.debt, d.currency)).join(" · ")}
             </div>
           </div>
         )}
