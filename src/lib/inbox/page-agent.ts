@@ -149,10 +149,12 @@ export async function whatsAppPageTurn(params: {
   // the instructions, its confirmed knowledge the facts — with or without a page agent.
   const learned = allowed
     ? await learnedPromptBlocks({ organizationId: params.organizationId, channelConfigId: params.channelConfigId })
-    : { character: "", knowledge: "" }
-  const learnedFacts = learned.knowledge
-    ? `ФАКТЫ КОМПАНИИ (утверждены компанией; цены и условия называй только отсюда):\n${learned.knowledge}`
-    : ""
+    : { character: "", knowledge: "", answers: "" }
+  // The company's approved answers count among its facts here as in the inbox engine.
+  const learnedFacts = [
+    learned.knowledge ? `ФАКТЫ КОМПАНИИ (утверждены компанией; цены и условия называй только отсюда):\n${learned.knowledge}` : "",
+    learned.answers.trim(),
+  ].filter(Boolean).join("\n\n")
   if (!page) {
     const support = params.supportPrompt?.trim()
     const parts = [support ? `ДОПОЛНИТЕЛЬНЫЕ ИНСТРУКЦИИ:\n${support}` : "", learned.character.trim(), learnedFacts].filter(Boolean)

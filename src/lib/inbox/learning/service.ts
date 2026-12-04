@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma"
 import { aiReplyEnabled, LEARNING_REPLY_MODE } from "@/lib/inbox/reply-mode"
 import { isDedicatedChannelType } from "@/lib/channels/dedicated-channel-types"
 import {
+  APPROVED_ANSWER_MAX_CHARS, APPROVED_ANSWER_TYPE, foldTitle,
   COMPARED_VERDICTS, KNOWLEDGE_TYPES, LEARNING_BACKFILL_DAYS, READINESS_MIN_QUESTIONS, TRAIT_TYPES, answerText,
   computeReadiness, effectiveVerdict, isPersonAnswer,
   type Readiness, type ThreadMessage,
@@ -336,6 +337,46 @@ export async function createItem(params: {
   return { ok: true, item: itemView(row, new Map()) }
 }
 
+/**
+ * «Исправить ответ» under «Как ИИ ответил бы сейчас»: the question and the reply the company wants for
+ * it. The same question saved again (in any case, with or without ə/ş…) replaces the earlier reply
+ * instead of leaving two for the model to choose between, and brings a removed one back. A person
+ * wrote it, so it is in force at once, a price included — the same as «Добавить знание».
+ */
+export async function saveApprovedAnswer(params: {
+  organizationId: string; channelConfigId: string; userId: string | null; question: unknown; answer: unknown
+}): Promise<ChangeResult> {
+  const channel = await prisma.channelConfig.findFirst({
+    where: { id: params.channelConfigId, organizationId: params.organizationId, channelType: { in: [...LEARNING_CHANNEL_TYPES] } },
+    select: { id: true },
+  })
+  if (!channel) return { ok: false, status: 404, error: "channel_not_found" }
+  const question = clean(params.question, 300).replace(/\s+/g, " ")
+  const answer = clean(params.answer, APPROVED_ANSWER_MAX_CHARS)
+  if (!question || !answer) return { ok: false, status: 400, error: "question_and_answer_required" }
+  const now = new Date()
+  const earlier: Array<{ id: string; title: string }> = await prisma.inboxLearnedItem.findMany({
+    where: { organizationId: params.organizationId, channelConfigId: channel.id, kind: "knowledge", type: APPROVED_ANSWER_TYPE },
+    select: { id: true, title: true },
+  })
+  const same = earlier.find((row) => foldTitle(row.title) === foldTitle(question))
+  const data = {
+    title: question, body: answer, status: "active", source: "manual", removedAt: null, lastSeenAt: now,
+    editedById: params.userId, editedAt: now, approvedById: params.userId, approvedAt: now,
+  }
+  let saved
+  if (same) {
+    await prisma.inboxLearnedItem.updateMany({ where: { id: same.id, organizationId: params.organizationId }, data })
+    saved = await prisma.inboxLearnedItem.findFirst({ where: { id: same.id, organizationId: params.organizationId } })
+  } else {
+    saved = await prisma.inboxLearnedItem.create({
+      data: { ...data, organizationId: params.organizationId, channelConfigId: channel.id, kind: "knowledge", type: APPROVED_ANSWER_TYPE, seenCount: 0 },
+    })
+  }
+  if (!saved) return { ok: false, status: 404, error: "item_not_found" }
+  return { ok: true, item: itemView(saved, new Map()) }
+}
+
 export async function changeItem(params: {
   organizationId: string; channelConfigId: string; itemId: string; userId: string | null; change: ItemChange
 }): Promise<ChangeResult> {
@@ -360,7 +401,9 @@ export async function changeItem(params: {
     data = { status: "active", body: chosen.body, alternatives: Prisma.DbNull, approvedById: params.userId, approvedAt: now, editedById: params.userId, editedAt: now }
   } else {
     const title = change.title === undefined ? row.title : clean(change.title, 120)
-    const body = change.body === undefined ? row.body : clean(change.body, row.kind === "trait" ? 600 : 800)
+    const body = change.body === undefined
+      ? row.body
+      : clean(change.body, row.kind === "trait" ? 600 : row.type === APPROVED_ANSWER_TYPE ? APPROVED_ANSWER_MAX_CHARS : 800)
     if (!title || !body) return { ok: false, status: 400, error: "title_and_body_required" }
     const type = row.kind === "knowledge" && change.type !== undefined
       ? ((KNOWLEDGE_TYPES as readonly string[]).includes(change.type) ? change.type : row.type)

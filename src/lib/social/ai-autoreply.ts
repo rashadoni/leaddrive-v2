@@ -1,6 +1,7 @@
 import { isInstagramCommentRow } from "@/lib/social/instagram-comments"
 import { pageAiScheduleAllowsNow, resolveInboxAgent } from "@/lib/inbox/page-agent"
 import { learnedPromptBlocks } from "@/lib/inbox/learning/prompt-blocks"
+import { APPROVED_ANSWER_TEMPERATURE } from "@/lib/inbox/learning/model"
 import { AUTO_REPLY_ON } from "@/lib/inbox/conversation-auto-reply"
 import { prisma } from "@/lib/prisma"
 import { anthropicAvailable, anthropicFor } from "@/lib/ai/gateway"
@@ -643,12 +644,16 @@ export async function generateChannelAiReply(opts: {
       // Contacts remain facts in the second prompt's stored value, but their
       // control markers and values never enter model context. Only the final
       // deterministic policy below may disclose them.
-      knowledge: [knowledgeWithoutApprovedCompanyContacts(agent?.knowledgeBase), learned.knowledge]
+      // The company's approved answers stand among the facts: a price in one is its own word.
+      knowledge: [knowledgeWithoutApprovedCompanyContacts(agent?.knowledgeBase), learned.knowledge, learned.answers]
         .filter((part) => part && part.trim())
         .join("\n\n"),
     }) + greetingRule
   const model = agent?.model || MODEL
-  const temperature = typeof agent?.temperature === "number" ? agent.temperature : 0.7
+  const configuredTemperature = typeof agent?.temperature === "number" ? agent.temperature : 0.7
+  // A channel with approved answers is told to give them as written; at the usual temperature the
+  // model rewords them anyway, so it goes down — never up past what the agent was set to.
+  const temperature = learned.answers ? Math.min(configuredTemperature, APPROVED_ANSWER_TEMPERATURE) : configuredTemperature
   // A6 — hard org-level clamp on output tokens per reply (settings.aiLimits.maxOutputTokens).
   const orgLimits = await getAiLimits(orgId)
   const maxTokens = Math.min(

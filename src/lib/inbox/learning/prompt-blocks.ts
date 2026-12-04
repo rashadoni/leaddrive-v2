@@ -5,10 +5,14 @@
  * exactly what the assistants did before training existed.
  */
 import { prisma } from "@/lib/prisma"
-import { MANUAL_SOURCE, composeLearnedCharacter, composeLearnedKnowledge, type LearnedRow } from "@/lib/inbox/learning/compose"
+import { MANUAL_SOURCE, composeApprovedAnswers, composeLearnedCharacter, composeLearnedKnowledge, type LearnedRow } from "@/lib/inbox/learning/compose"
 
-export type LearnedBlocks = { character: string; knowledge: string }
-const NONE: LearnedBlocks = { character: "", knowledge: "" }
+/**
+ * `answers` — the company's own answers to given questions, given nearly word for word
+ * (lib/inbox/learning/compose `composeApprovedAnswers`); a reply prompt puts them among the facts.
+ */
+export type LearnedBlocks = { character: string; knowledge: string; answers: string }
+const NONE: LearnedBlocks = { character: "", knowledge: "", answers: "" }
 
 export async function learnedPromptBlocks(params: {
   organizationId: string
@@ -44,7 +48,7 @@ export async function learnedPromptBlocks(params: {
       prisma.inboxLearnedItem.findMany({ ...read, where: { ...activeLearned, approvedAt: null } }),
     ])
     const rows = [...fixed, ...confirmed, ...learned]
-    return { character: composeLearnedCharacter(rows), knowledge: composeLearnedKnowledge(rows) }
+    return { character: composeLearnedCharacter(rows), knowledge: composeLearnedKnowledge(rows), answers: composeApprovedAnswers(rows) }
   } catch (error) {
     console.error("[inbox-learning prompt]", error instanceof Error ? error.message : error)
     return NONE

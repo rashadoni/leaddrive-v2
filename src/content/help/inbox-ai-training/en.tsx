@@ -110,7 +110,11 @@ export default function InboxAiTrainingHelpEn() {
               How your team writes: tone, addressing, length, language, emoji, typical phrases, what they do not do.
               <HelpKey>Edit</HelpKey> or <HelpKey>Remove</HelpKey> any line — the AI never rewrites what you edited. Above
               the cards, <HelpKey>How the AI would answer now</HelpKey>: type a customer question and press{" "}
-              <HelpKey>Show the AI&apos;s answer</HelpKey>; nothing is sent.
+              <HelpKey>Show the AI&apos;s answer</HelpKey>; nothing is sent. If you do not like the answer, press{" "}
+              <HelpKey>Correct the answer</HelpKey>, write it the way it should be and press{" "}
+              <HelpKey>Save the answer</HelpKey>. From then on the AI gives your text to this question and ones like it
+              almost word for word; it shows under <HelpKey>Knowledge</HelpKey> as «Approved answer». For exactly the
+              same text every time (a code word from an ad, say), use a rule in <HelpKey>Auto-replies</HelpKey>.
             </p>
           ),
         },
