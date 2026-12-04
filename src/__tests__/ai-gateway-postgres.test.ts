@@ -180,6 +180,15 @@ function schemaWithoutEmbeddings(): string {
   const usageRows = (orgId: string) => rls.runWithRlsBypass(() => prisma.aiUsage.findMany({ where: { organizationId: orgId } }))
   /** The journal is written after the call returns; give it its turn. */
   const settle = () => new Promise((resolve) => setTimeout(resolve, 50))
+  /**
+   * Wait for the rows the test expects, not for a fixed time: on a busy runner four
+   * unawaited journal writes did not all land in 0.1 s (deploy run 47375884932, 2026-12-04,
+   * one row of four). A last turn after the count is reached lets a row too many show.
+   */
+  const journaled = async (orgId: string, count: number) => {
+    for (let i = 0; i < 200 && (await usageRows(orgId)).length < count; i++) await settle()
+    await settle()
+  }
 
   it("keeps both tables under FORCE RLS with the standard tenant policy", async () => {
     const tables = await rls.runWithRlsBypass(() => prisma.$queryRaw<Array<{ relname: string; enabled: boolean; forced: boolean }>>`
@@ -219,7 +228,7 @@ function schemaWithoutEmbeddings(): string {
     await gateway.saveTenantAiCredential({ orgId: ORG, provider: "anthropic", secret: TENANT_KEY })
     const client = await gateway.anthropicFor(ORG, "davinci-chat", { agentId: "agent-7" })
     await client.messages.create({ model: "claude-sonnet-4-6", max_tokens: 10, messages: [{ role: "user", content: "hi" }] })
-    await settle()
+    await journaled(ORG, 1)
 
     expect(built.keys).toEqual([TENANT_KEY])
     const [row, ...more] = await usageRows(ORG)
@@ -242,7 +251,7 @@ function schemaWithoutEmbeddings(): string {
   it("falls back to the platform key, and refuses where the superadmin switched it off", async () => {
     const client = await gateway.anthropicFor(ORG, "inbox-reply")
     await client.messages.create({ model: "claude-haiku-4-5-20251001", max_tokens: 10, messages: [{ role: "user", content: "hi" }] })
-    await settle()
+    await journaled(ORG, 1)
     expect(built.keys).toEqual([process.env.ANTHROPIC_API_KEY])
     expect((await usageRows(ORG))[0]).toMatchObject({ keySource: "platform", feature: "inbox-reply" })
 
@@ -567,7 +576,7 @@ function schemaWithoutEmbeddings(): string {
     expect(await gateway.aiProviderAvailable(OFF, "gemini")).toBe(false)
     await gateway.saveTenantAiCredential({ orgId: OFF, provider: "google_vision", secret: "AIza-org-own-vision-key-01" })
     expect(await gateway.aiKeyFor(OFF, "google_vision", "social")).toMatchObject({ keySource: "tenant" })
-    await settle()
+    await journaled(ORG, 2)
 
     const rows = (await usageRows(ORG)).map(({ feature, provider, model, keySource, inputTokens, outputTokens, costUsd }) =>
       ({ feature, provider, model, keySource, inputTokens, outputTokens, costUsd }))
@@ -652,8 +661,7 @@ function schemaWithoutEmbeddings(): string {
     // The station says the conversation ran on the CRM's token, but the organization holds no key:
     // a station's word alone makes nothing «own».
     spend.journalLineCallSpend(ORG, { durationSeconds: 62, usage: { auth: "token", live } }, undefined, at)
-    await settle()
-    await settle()
+    await journaled(ORG, 1)
     expect((await usageRows(ORG)).map((row) => row.keySource)).toEqual(["platform"])
     await rls.runWithRlsBypass(() => prisma.aiUsage.deleteMany({}))
 
@@ -663,8 +671,7 @@ function schemaWithoutEmbeddings(): string {
     spend.journalAiCallSpend(ORG, { durationSeconds: 120, usage: { auth: "token" } }, undefined, at)
     // A call of the same organization that ran on the station's key (an older core, or a token Google refused).
     spend.journalPhoneAgentCallSpend(ORG, { durationSeconds: 62, usage: { live } }, undefined, at)
-    await settle()
-    await settle()
+    await journaled(ORG, 4)
     const rows = (await usageRows(ORG))
       .map(({ feature, model, keySource, costUsd, estimated }) => ({ feature, model, keySource, costUsd: Math.round(costUsd * 1e5) / 1e5, estimated }))
       .sort((a, b) => `${a.feature}${a.model}`.localeCompare(`${b.feature}${b.model}`))
@@ -723,8 +730,7 @@ function schemaWithoutEmbeddings(): string {
     spend.journalLineCallSpend(ORG, { durationSeconds: 62, usage: {
       live: { model: "gemini-3.8-live", textIn: 48_434, audioIn: 9_640, textOut: 1_140, audioOut: 863, turns: 4 },
       tts: { model: "gemini-3.8-flash-tts", requests: 6, chars: 410, audioSeconds: 60 } } }, undefined, new Date("2026-11-22T12:00:00Z"))
-    await settle()
-    await settle()
+    await journaled(ORG, 4)
 
     const report = await gateway.aiSpendReport(ORG, { granularity: "day", range: "7d", timeZone: "Asia/Baku" })
     const rows = report.rows.map(({ feature, model, keySource, calls, inputTokens, outputTokens, costUsd, estimated }) =>
