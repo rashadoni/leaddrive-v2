@@ -46,6 +46,9 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     // Phase 2a — CRM + Finance
     case "quote":   return `/quotes/${entityId}`
     case "invoice": return `/invoices/${entityId}`
+    // Procurement — the order or request card itself.
+    case "purchase_order":   return `/procurement/orders/${entityId}`
+    case "purchase_request": return `/procurement/requests/${entityId}`
     // Phase 2b — Support + Communication
     case "complaint":     return `/complaints`
     case "inbox_message": return `/inbox`

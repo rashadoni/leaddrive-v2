@@ -62,6 +62,8 @@ const notificationEntityUrls: Record<string, string> = {
   contract: "/contracts",
   complaint: "/complaints",
   invoice: "/invoices",
+  purchase_order: "/procurement/orders",
+  purchase_request: "/procurement/requests",
 }
 
 /** Entities that open a list, not a card of their own: the id is not part of the address. */

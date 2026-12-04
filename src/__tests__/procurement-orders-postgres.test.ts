@@ -55,6 +55,18 @@ const hooks = vi.hoisted(() => ({ fired: [] as { event: string; data: Record<str
 vi.mock("@/lib/webhooks", () => ({
   fireWebhooks: vi.fn(async (_orgId: string, event: string, data: Record<string, unknown>) => { hooks.fired.push({ event, data }) }),
 }))
+/**
+ * The browser push, as the person's browser would be handed it. Everything before
+ * it — who may be told, their settings — is the real gate in lib/notifications.
+ */
+const pushes = vi.hoisted(() => ({ sent: [] as { orgId: string; userId: string | null; title: string; url?: string }[] }))
+vi.mock("@/lib/push-send", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/push-send")>()),
+  sendPushToUser: vi.fn(async (orgId: string, userId: string | null, payload: { title: string; url?: string }) => {
+    pushes.sent.push({ orgId, userId, title: payload.title, url: payload.url })
+    return { sent: 1, removed: 0 }
+  }),
+}))
 vi.mock("@/lib/mobile-auth", async () => {
   const { makeMobileAuthMock } = await import("./mocks/mobile-auth")
   return makeMobileAuthMock()
@@ -115,6 +127,7 @@ pgDescribe("purchasing for a customer order on a real Postgres", () => {
   let orderOne!: typeof import("@/app/api/v1/procurement/orders/[id]/route")
   let actions!: typeof import("@/app/api/v1/procurement/orders/[id]/actions/route")
   let receive!: typeof import("@/app/api/v1/procurement/orders/[id]/receive/route")
+  let bell!: typeof import("@/app/api/v1/notifications/route")
   let dealId = ""
   let lineIds: string[] = []
   let supplierA = ""
@@ -146,6 +159,7 @@ pgDescribe("purchasing for a customer order on a real Postgres", () => {
     orderOne = await import("@/app/api/v1/procurement/orders/[id]/route")
     actions = await import("@/app/api/v1/procurement/orders/[id]/actions/route")
     receive = await import("@/app/api/v1/procurement/orders/[id]/receive/route")
+    bell = await import("@/app/api/v1/notifications/route")
     for (const tenant of [{ id: BUYER, modules: { crm: true, sales: true, procurement: true, settings: true } }, { id: PLAIN, modules: { crm: true, sales: true, settings: true } }]) {
       await bypass(() => prisma.organization.create({
         data: {
@@ -385,6 +399,65 @@ pgDescribe("purchasing for a customer order on a real Postgres", () => {
     expect((await orderOne.PATCH(request(`${API}/orders/${orderId}`, "PATCH", { expectedDeliveryAt: future }), ctx(orderId))).status).toBe(400)
     expect((await orderOne.PATCH(request(`${API}/orders/${orderId}`, "PATCH", { expectedDeliveryAt: future, deliveryNote: "Fabric came late" }), ctx(orderId))).status).toBe(200)
     expect((await orderRow(orderId)).overdueAt).toBeNull()
+  })
+
+  /**
+   * Until 2026-12-04 the case above passed while nobody was told anything: the row was
+   * in the table, but the bell listed only notices of a known module and the push gate
+   * refused them. Told means the person's own bell shows it and their browser gets it.
+   */
+  it("a late supplier reaches its people in the bell and as a push, and nobody without the module or the right", async () => {
+    const { cheapQuote } = await requestWithQuotes()
+    const orderId = await orderFrom(cheapQuote)
+    await act("procurement", orderId, "submit")
+    await act("manager", orderId, "approve")
+    await act("finance", orderId, "approve")
+    await act("procurement", orderId, "send")
+    await bypass(() => prisma.purchaseOrder.update({ where: { id: orderId }, data: { expectedDeliveryAt: new Date(Date.now() - 86_400_000) } }))
+    await bypass(() => prisma.notification.deleteMany({}))
+    pushes.sent.length = 0
+    const { runProcurementOverdueJob } = await import("@/lib/procurement/overdue-job")
+    expect(await runProcurementOverdueJob()).toEqual({ status: "completed", value: { checked: 1, marked: 1 } })
+
+    type BellRow = { entityType: string | null; title: string; url: string | null; isRead: boolean }
+    async function bellOf(role: string, orgId = BUYER) {
+      as(role, orgId)
+      const res = await json(await bell.GET(request("http://localhost:3000/api/v1/notifications", "GET")))
+      expect(res.status).toBe(200)
+      const rows = (res.body.data.notifications as BellRow[]).filter((n) => n.entityType === "purchase_order" || n.entityType === "purchase_request")
+      return { rows, unread: res.body.data.unreadCount as number }
+    }
+
+    // The deal's owner and purchasing: in the bell, unread, opening the order itself.
+    for (const role of ["sales", "procurement"]) {
+      const { rows, unread } = await bellOf(role)
+      expect(rows.map((n) => [/sifarişi gecikir$/.test(n.title), n.url, n.isRead]), role).toEqual([[true, `/procurement/orders/${orderId}`, false]])
+      expect(unread, role).toBe(1)
+    }
+    // And a push to each, with no setting ever touched.
+    await vi.waitFor(() => expect(pushes.sent.map((p) => p.userId).sort()).toEqual([`procurement-${BUYER}`, `sales-${BUYER}`].sort()))
+    expect(pushes.sent.every((p) => p.orgId === BUYER && p.url === `/procurement/orders/${orderId}` && /gecikir$/.test(p.title))).toBe(true)
+
+    // Support has no right to purchases; the other organization has no Procurement at all —
+    // not even its administrator. Notices written to them stay out of the bell and get no push.
+    const { notifyProcurement } = await import("@/lib/procurement/notify")
+    const { deliverNotificationPush } = await import("@/lib/notifications")
+    const late = { kind: "order.overdue" as const, number: "PO-0099", supplier: "Wood Workshop", date: "2026-12-01" }
+    await bypass(() => notifyProcurement({ orgId: BUYER, recipients: [`support-${BUYER}`], entityType: "purchase_order", entityId: orderId, event: late }))
+    await bypass(() => notifyProcurement({ orgId: PLAIN, recipients: [`sales-${PLAIN}`, `admin-${PLAIN}`], entityType: "purchase_order", entityId: "po-elsewhere", event: late }))
+    await bypass(() => notifyProcurement({ orgId: PLAIN, recipients: [`sales-${PLAIN}`], entityType: "purchase_request", entityId: "pr-elsewhere", event: { kind: "request.submitted", number: "PR-0099", title: "Banner" } }))
+    expect(await bypass(() => prisma.notification.count({ where: { OR: [{ organizationId: PLAIN }, { userId: `support-${BUYER}` }] } }))).toBe(4)
+    expect((await bellOf("support")).rows).toEqual([])
+    expect((await bellOf("sales", PLAIN)).rows).toEqual([])
+    expect((await bellOf("admin", PLAIN)).rows).toEqual([])
+    pushes.sent.length = 0
+    for (const [orgId, userId] of [[BUYER, `support-${BUYER}`], [PLAIN, `sales-${PLAIN}`], [PLAIN, `admin-${PLAIN}`]]) {
+      await bypass(() => deliverNotificationPush({ organizationId: orgId, userId, title: "late", message: "late", entityType: "purchase_order", entityId: orderId, kind: "procurement.order.overdue" }))
+    }
+    expect(pushes.sent).toEqual([])
+    // The same gate lets the request through to the people it is for.
+    await bypass(() => deliverNotificationPush({ organizationId: BUYER, userId: `procurement-${BUYER}`, title: "PR", message: "PR", entityType: "purchase_request", entityId: "pr-here", kind: "procurement.request.submitted" }))
+    expect(pushes.sent.map((p) => [p.userId, p.url])).toEqual([[`procurement-${BUYER}`, "/procurement/requests/pr-here"]])
   })
 
   it("the salesperson changes a quantity in the deal: the line keeps its id, the open order is flagged and purchasing told", async () => {
