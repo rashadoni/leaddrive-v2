@@ -706,6 +706,18 @@ jobs:
           CONTRACT_MONEY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           CONTRACT_MONEY_DB_GATE: required
 
+      - name: Counterparty tax check database gate
+        # «Заполнить и проверить»: the tax registry's card and the check, kept
+        # for the organization — one row per VÖEN, replaced by a new check,
+        # read back by the counterparty's card and list; another organization
+        # never sees it; nothing kept when the registry has no such VÖEN or
+        # does not answer — real routes on a real Postgres under the tenant
+        # policy and the migration's CHECKs.
+        run: npx vitest run src/__tests__/counterparty-tax-check-postgres.test.ts
+        env:
+          COUNTERPARTY_TAX_CHECK_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          COUNTERPARTY_TAX_CHECK_DB_GATE: required
+
       - name: Contract document pack database gate
         # «Создать документы»: the price protocol, a draft invoice on the same
         # lines and the act from it in one press, a second press and two at

@@ -5,6 +5,8 @@
  * a contract with — companies and private persons together. The figures are counted by the server
  * (/api/v1/contracts/counterparties, src/lib/clm/counterparties.ts); this screen filters and draws them.
  *
+ * A company checked in the tax registry carries a mark under its name: when, and how many questions the check raised.
+ *
  * Debt is drawn only when the server says it is shown (Finance on, the reader sees invoices). On a phone each line is
  * a card and the filter is one list beside the search; from md it is a table of the same fields.
  */
@@ -12,7 +14,7 @@ import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
-import { Loader2, Plus, Search } from "lucide-react"
+import { AlertTriangle, Loader2, Plus, Search, ShieldCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Hint } from "@/components/hint"
@@ -20,6 +22,7 @@ import { cn } from "@/lib/utils"
 import { formatDate } from "@/lib/format-date"
 import { moneyText } from "@/lib/clm/contract-documents"
 import { counterpartyMatches, type CounterpartyFilter, type CounterpartyKind, type CounterpartyNext } from "@/lib/clm/counterparties"
+import { checkIsOld } from "@/lib/clm/counterparty-check"
 
 type Translate = (key: string, values?: Record<string, string | number>) => string
 
@@ -36,6 +39,8 @@ export interface CounterpartyLine {
   debt: Array<{ currency: string; debt: number }> | null
   next: CounterpartyNext | null
   lastEnded: string | null
+  /** The last check of the company's VÖEN in the tax registry (2026-12-04); null — never checked, or a person. */
+  taxCheck?: { checkedAt: string; questions: number } | null
 }
 
 const FILTERS: CounterpartyFilter[] = ["all", "companies", "people", "debt", "notLive"]
@@ -221,6 +226,7 @@ export function CounterpartyList() {
                   <span className="block text-xs text-muted-foreground">
                     {line.kind === "company" ? `${line.voen ? `VÖEN ${line.voen} · ` : ""}${t("kindCompany")}` : `${line.finTail ? `FİN ${line.finTail} · ` : ""}${t("kindPerson")}`}
                   </span>
+                  {line.taxCheck && <TaxMark check={line.taxCheck} day={day} />}
                 </span>
               </div>
               {/* phone: how many live, on the right of the name */}
@@ -251,5 +257,31 @@ export function CounterpartyList() {
         </p>
       )}
     </div>
+  )
+}
+
+/** The last tax check, under the company's name: green — no questions; amber — some; grey — older than 30 days. */
+function TaxMark({ check, day }: { check: { checkedAt: string; questions: number }; day: (iso: string) => string }) {
+  const t = useTranslations("taxCheck") as unknown as Translate
+  const old = checkIsOld(check.checkedAt)
+  const date = day(check.checkedAt)
+  const Icon = check.questions > 0 ? AlertTriangle : ShieldCheck
+  return (
+    <Hint text={t("listHint")}>
+      <span
+        className={cn(
+          "mt-1 inline-flex w-fit items-center gap-1 rounded-md px-1.5 py-px text-xs font-medium",
+          check.questions > 0
+            ? "bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+            : old
+              ? "bg-muted text-muted-foreground"
+              : "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
+        )}
+        data-testid="counterparty-tax-mark"
+      >
+        <Icon className="h-3 w-3" aria-hidden />
+        {check.questions > 0 ? t("listAsk", { count: check.questions, date }) : old ? t("listOld", { date }) : t("listOk", { date })}
+      </span>
+    </Hint>
   )
 }

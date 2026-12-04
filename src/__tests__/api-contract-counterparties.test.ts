@@ -16,6 +16,9 @@ vi.mock("@/lib/prisma", () => ({
     contact: { findMany: vi.fn(), findFirst: vi.fn() },
     fieldPermission: { findMany: vi.fn() },
     contactIdentityDocument: { deleteMany: vi.fn() },
+    // the last tax check of a VÖEN (2026-12-04): none here; the check itself is counterparty-tax-check-postgres
+    counterpartyTaxCheck: { findMany: vi.fn(async () => []) },
+    user: { findMany: vi.fn(async () => []) },
   },
   logAudit: vi.fn(),
 }))

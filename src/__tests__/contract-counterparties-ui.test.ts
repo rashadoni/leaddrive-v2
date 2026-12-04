@@ -29,6 +29,22 @@ let container: HTMLDivElement
 let root: Root
 const asked: Array<{ url: string; method: string; body: unknown }> = []
 let debtShown = true
+/** The company's last tax check as the card's GET gives it; a test sets it. */
+let taxCheck: unknown = null
+let canCheck = true
+const TAX_CHECK = (questions: number, checkedAt: string) => ({
+  voen: "1400000123",
+  facts: {
+    voen: "1400000123",
+    card: { voen: "1400000123", name: "«Xəzər Logistika» MMC", legalForm: "MMC", legalAddress: "Bakı", director: "Rəna Məmmədova", active: true, vatPayer: true },
+    risky: { listed: questions > 0, since: questions > 0 ? "2026-03-12" : null },
+    changes: [],
+    debt: { amount: 0, asOf: "2026-12-03" },
+  },
+  questions,
+  checkedAt,
+  checkedBy: { id: "u-1", name: "Aytən Quliyeva" },
+})
 
 const LINES = [
   {
@@ -58,6 +74,8 @@ beforeEach(() => {
   root = createRoot(container)
   asked.length = 0
   debtShown = true
+  taxCheck = null
+  canCheck = true
   org.modules = { contracts: true, finance: true, crm: false }
   push.mockReset()
   vi.stubGlobal(
@@ -67,11 +85,13 @@ beforeEach(() => {
       asked.push({ url, method: init?.method ?? "GET", body })
       const json = (data: unknown, status = 200) => ({ ok: status < 400, status, json: async () => data }) as Response
       if (url.startsWith("/api/v1/contracts/counterparties/companies/co-1") && init?.method === "PATCH") return json({ success: true, data: { changed: Object.keys(body) } })
-      if (url.startsWith("/api/v1/contracts/counterparties/companies/co-1")) return json({ success: true, data: { company: COMPANY, canEdit: true, locked: ["bankCorrAccount"], fromRegister: false } })
+      if (url.startsWith("/api/v1/contracts/counterparties/companies/co-1")) return json({ success: true, data: { company: COMPANY, canEdit: true, locked: ["bankCorrAccount"], fromRegister: false, taxCheck, canCheck } })
+      if (url === "/api/v1/contracts/wizard/registry-check") return json({ success: true, data: { card: {}, check: TAX_CHECK(1, new Date().toISOString()), duplicate: null } })
       if (url.startsWith("/api/v1/contracts/counterparties")) {
         const q = new URL(url, "http://x").searchParams.get("q")
         const lines = q ? LINES.filter((l) => l.name.toLowerCase().includes(q.toLowerCase())) : LINES
-        return json({ success: true, data: { counterparties: debtShown ? lines : lines.map((l) => ({ ...l, debt: null })), debtShown } })
+        const marked = lines.map((l) => (l.id === "co-1" ? { ...l, taxCheck: { checkedAt: new Date().toISOString(), questions: 0 } } : l.id === "co-2" ? { ...l, taxCheck: { checkedAt: new Date().toISOString(), questions: 2 } } : l))
+        return json({ success: true, data: { counterparties: debtShown ? marked : marked.map((l) => ({ ...l, debt: null })), debtShown } })
       }
       if (url.startsWith("/api/v1/contracts/wizard/registry-lookup")) {
         return json({ success: true, data: { card: { voen: "1400000123", name: "«Xəzər Logistika» MMC", legalAddress: "Bakı, Nümunə pr. 21", director: "Elnur Həsənov" }, duplicate: null } })
@@ -205,5 +225,45 @@ describe("a company's card", () => {
     await flush()
     const patch = asked.find((a) => a.method === "PATCH")
     expect(patch).toEqual({ url: "/api/v1/contracts/counterparties/companies/co-1", method: "PATCH", body: { director: "Elnur Həsənov" } })
+  })
+})
+
+describe("the tax registry check on the card and in the list (2026-12-04)", () => {
+  it("the list marks a checked company: green without questions, amber with them", async () => {
+    await act(async () => root.render(createElement(CounterpartyList)))
+    await flush()
+    expect(q("counterparty-company-co-1")?.querySelector('[data-testid="counterparty-tax-mark"]')?.textContent).toMatch(/^listOk/)
+    expect(q("counterparty-company-co-2")?.querySelector('[data-testid="counterparty-tax-mark"]')?.textContent).toMatch(/^listAsk/)
+    expect(q("counterparty-person-ct-1")?.querySelector('[data-testid="counterparty-tax-mark"]')).toBeNull()
+  })
+
+  it("never checked: the card names the six things and checks on a press, by the company's VÖEN", async () => {
+    await act(async () => root.render(createElement(CounterpartyCard, { kind: "company", id: "co-1" })))
+    await flush()
+    expect(q("tax-check")?.getAttribute("data-state")).toBe("idle")
+    expect(container.querySelectorAll('[data-testid^="tax-check-wait-"]')).toHaveLength(6)
+    await click(q("tax-check-first"))
+    await flush()
+    expect(asked.find((a) => a.url === "/api/v1/contracts/wizard/registry-check")?.body).toEqual({ voen: "1400000123" })
+    expect(q("tax-check-verdict")?.getAttribute("data-tone")).toBe("ask")
+    expect(q("tax-check-row-risky")?.getAttribute("data-state")).toBe("bad")
+    // no contract here: the director is only named, never a question
+    expect(q("tax-check-row-representative")?.getAttribute("data-state")).toBe("info")
+  })
+
+  it("an old check says so and puts «Проверить снова» first; a reader gets no button", async () => {
+    taxCheck = TAX_CHECK(0, "2026-09-01T09:00:00.000Z")
+    await act(async () => root.render(createElement(CounterpartyCard, { kind: "company", id: "co-1" })))
+    await flush()
+    expect(q("tax-check-verdict")?.getAttribute("data-tone")).toBe("ok")
+    expect(q("tax-check-when")?.textContent).toContain("checkedOld")
+    expect(q("tax-check-recheck")).not.toBeNull()
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    canCheck = false
+    await act(async () => root.render(createElement(CounterpartyCard, { kind: "company", id: "co-1" })))
+    await flush()
+    expect(q("tax-check-verdict")).not.toBeNull()
+    expect(q("tax-check-recheck")).toBeNull()
   })
 })

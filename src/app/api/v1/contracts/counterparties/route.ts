@@ -10,6 +10,8 @@
  * `debtShown` — Finance is on for the organization and this reader, and the role reads invoices; otherwise each
  * line's `debt` is null and the screen draws no such column (owner: without Finance there are no invoices).
  *
+ * A company's line carries its last check in the tax registry (`taxCheck`: when, how many questions; 2026-12-04).
+ *
  * `?q=` — part of a name or a VÖEN; a whole FİN (7 signs) finds the person by the blind index, never by text.
  */
 import { NextResponse } from "next/server"
@@ -20,6 +22,7 @@ import { readerHasModule } from "@/lib/org-module-check"
 import { counterpartySummaries, type CounterpartyContract } from "@/lib/clm/counterparties"
 import { loadPersonDocuments, contactIdsWithFin } from "@/lib/contacts/person-document-store"
 import { maskedFin, normaliseFin } from "@/lib/contacts/person-document"
+import { readTaxChecks } from "@/lib/clm/counterparty-check-store"
 
 const OPEN_MILESTONE = { notIn: ["completed", "cancelled"] }
 const OWING_INVOICE = { notIn: ["cancelled", "refunded", "draft", "paid"] }
@@ -103,17 +106,29 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
     const needle = q.toLocaleLowerCase()
     const digits = q.replace(/\D/g, "")
     const byFin = new Set(finMatches)
+    // The last check in the tax registry: its date and how many questions it raised — the list shows a mark.
+    const checks = await readTaxChecks(
+      orgId,
+      (companies as Array<{ voen: string | null }>).map((c) => c.voen ?? "").filter(Boolean),
+    )
     const lines = summaries
       .map((line) => {
         if (line.kind === "company") {
           const company = companyById.get(line.id)
           if (!company) return null
-          return { ...line, name: company.name, voen: company.voen, finTail: null as string | null }
+          const check = company.voen ? checks.get(company.voen) : undefined
+          return {
+            ...line,
+            name: company.name,
+            voen: company.voen,
+            finTail: null as string | null,
+            taxCheck: check ? { checkedAt: check.checkedAt, questions: check.questions } : null,
+          }
         }
         const person = personById.get(line.id)
         if (!person) return null
         const document = documents.get(line.id)
-        return { ...line, name: document?.legalName || person.fullName, voen: null as string | null, finTail: maskedFin(document?.fin ?? null) }
+        return { ...line, name: document?.legalName || person.fullName, voen: null as string | null, finTail: maskedFin(document?.fin ?? null), taxCheck: null }
       })
       .filter((line): line is NonNullable<typeof line> => line !== null)
       .filter((line) => {
