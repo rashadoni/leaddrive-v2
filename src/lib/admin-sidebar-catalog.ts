@@ -246,6 +246,11 @@ export function isTenantModuleSelected(selection: TenantModuleSelection, control
   return control.kind === "capability" ? selection.capabilities[control.id] : selection.features.includes(control.id)
 }
 
+/**
+ * A group switch, «enable all in group», «Select all» and «Clear all» also carry the flagged pages of the
+ * controls they change (owner 2026-12-04: his own tenant had every module on and still no «Telefon
+ * sifarişləri» — «Select all» did not touch the page's own flag). A page's own switch still turns it off alone.
+ */
 export function setTenantModuleSelection(
   selection: TenantModuleSelection,
   controls: readonly TenantModuleControl[],
@@ -256,10 +261,20 @@ export function setTenantModuleSelection(
   for (const control of controls) {
     if (control.kind === "capability") capabilities[control.id] = enabled
   }
+  const ids = new Set<string>(controls.map((control) => control.id))
+  const pages = new Set(TENANT_MODULE_SECTIONS.flatMap((section) => section.items)
+    .flatMap((item) => item.feature && ids.has(item.control.id) ? [item.feature] : []))
   return {
     features: withRequiredModules(enabled
-      ? [...selection.features, ...modules]
-      : selection.features.filter((feature) => !modules.has(feature as ModuleId))),
+      ? [...new Set([...selection.features, ...modules, ...pages])]
+      : selection.features.filter((feature) => !modules.has(feature as ModuleId) && !pages.has(feature))),
     capabilities,
   }
+}
+
+/** Pages a tenant would not see although their group is on: their own switch is off. */
+export function hiddenTenantPages(selection: TenantModuleSelection): { tKey: string; feature: string }[] {
+  return TENANT_MODULE_SECTIONS.flatMap((section) => section.items).flatMap((item) =>
+    item.feature && isTenantModuleSelected(selection, item.control) && !selection.features.includes(item.feature)
+      ? [{ tKey: item.tKey, feature: item.feature }] : [])
 }

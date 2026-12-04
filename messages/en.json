@@ -16900,6 +16900,7 @@
     "brandMonitoring": "Brand Monitoring",
     "fieldTools": "Additional field tools",
       "modulesCount": "{count} of {total} modules enabled",
+      "pagesHidden": "Hidden although their module is on: {pages}. Switch them on in their row below.",
       "hiddenCategories": "Hidden categories:",
       "enableAllInGroup": "Enable all modules in {group}",
       "branding": "Branding",

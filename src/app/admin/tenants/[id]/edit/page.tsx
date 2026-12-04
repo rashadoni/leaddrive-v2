@@ -17,6 +17,7 @@ import { Switch } from "@/components/ui/switch"
 import {
   TENANT_MODULE_SECTIONS,
   TENANT_MODULE_CONTROLS,
+  hiddenTenantPages,
   isTenantModuleSelected,
   isTenantModulePageEnabled,
   setTenantModuleSelection,
@@ -373,6 +374,12 @@ function TenantEditState({ tenantId }: { tenantId: string }) {
                 <p className="text-sm text-muted-foreground mt-0.5">
                   {t("tenants.modulesCount", { count: TENANT_MODULE_CONTROLS.filter((control) => isTenantModuleSelected(form, control)).length, total: TENANT_MODULE_CONTROLS.length })}
                 </p>
+                {hiddenTenantPages(form).length ? (
+                  // Owner 2026-12-04: a module on and its page still hidden must be visible here, not discovered by the client.
+                  <p className="mt-1 text-sm text-amber-700 dark:text-amber-500" data-hidden-pages>
+                    {t("tenants.pagesHidden", { pages: hiddenTenantPages(form).map((page) => tNav(page.tKey)).join(", ") })}
+                  </p>
+                ) : null}
               </div>
               <div className="flex gap-2">
                 <Button type="button" variant="outline" size="sm"

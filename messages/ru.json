@@ -16900,6 +16900,7 @@
     "brandMonitoring": "Бренд-мониторинг",
     "fieldTools": "Дополнительные полевые инструменты",
       "modulesCount": "{count} из {total} модулей включено",
+      "pagesHidden": "Скрыты, хотя модуль включён: {pages}. Включите их в строке ниже.",
       "hiddenCategories": "Скрытые категории:",
       "enableAllInGroup": "Включить все модули раздела «{group}»",
       "branding": "Брендинг",

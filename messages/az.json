@@ -16896,6 +16896,7 @@
     "brandMonitoring": "Brend monitorinqi",
     "fieldTools": "Əlavə sahə alətləri",
       "modulesCount": "{total} moduldan {count} aktivdir",
+      "pagesHidden": "Modulu aktiv olsa da gizlidir: {pages}. Aşağıda öz sətirlərində aktiv edin.",
       "hiddenCategories": "Gizlənmiş kateqoriyalar:",
       "enableAllInGroup": "«{group}» bölməsindəki bütün modulları aktivləşdir",
       "branding": "Brendinq",

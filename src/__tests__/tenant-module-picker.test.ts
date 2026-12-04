@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { NextIntlClientProvider } from "next-intl"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import TenantEditPage from "@/app/admin/tenants/[id]/edit/page"
-import { TENANT_MODULE_CONTROLS } from "@/lib/admin-sidebar-catalog"
+import { TENANT_MODULE_CONTROLS, TENANT_PAGE_FEATURES } from "@/lib/admin-sidebar-catalog"
 
 vi.mock("next/navigation", () => ({ useParams: () => ({ id: "tenant-a" }), useRouter: () => ({ push: vi.fn() }) }))
 vi.mock("next/link", () => ({ default: ({ children, href }: { children?: ReactNode; href: string }) => createElement("a", { href }, children) }))
@@ -122,13 +122,37 @@ describe("unified tenant module picker", () => {
     expect(JSON.parse(String(fetchMock.mock.calls.at(-1)?.[1]?.body)).features).toContain("pharmacy_phone_orders")
   })
 
+  // Owner 2026-12-04, on his own tenant: every module on, and still no «Telefon sifarişləri».
+  it("names a page its module shows but its own switch hides, and a group switch brings the page along", async () => {
+    fetchMock.mockResolvedValueOnce(response(tenant(["crm", "sales", "support", "complaints_register"], { crm: true, sales: true, support: true })))
+    await render("ru")
+    const warning = () => container.querySelector("[data-hidden-pages]")?.textContent ?? ""
+    expect(warning()).toContain(messages("ru").nav.pharmacyPhoneOrders)
+    expect(warning()).not.toContain(messages("ru").nav.complaints)
+    await click(pageFeature("pharmacy_phone_orders"))
+    expect(container.querySelector("[data-hidden-pages]")).toBeNull()
+    // Turning the sales group off takes its flagged page along; «enable all in group» brings it back.
+    const groupSwitch = container.querySelector('[data-module-group="Sales"] label [role="switch"]')
+    await click(groupSwitch)
+    expect(pageFeature("pharmacy_phone_orders")).toBeNull()
+    await click(hiddenCategory(messages("ru").nav.groups.Sales))
+    expect(pageFeature("pharmacy_phone_orders")?.getAttribute("aria-checked")).toBe("true")
+    fetchMock.mockResolvedValueOnce(response(tenant(["crm", "sales", "support", "complaints_register", "pharmacy_phone_orders"])))
+    await click(button(messages("ru").admin.tenants.save))
+    expect(JSON.parse(String(fetchMock.mock.calls.at(-1)?.[1]?.body)).features).toEqual(
+      expect.arrayContaining(["sales", "pharmacy_phone_orders", "complaints_register"]))
+  })
+
   it("includes both independent capabilities in bulk actions and preserves unrelated flags", async () => {
     const flags = ["social_discovery", "ai_auto_triage", "workforce-hrm"]
     fetchMock.mockResolvedValueOnce(response(tenant(flags)))
     await render()
     await click(button(messages("en").admin.tenants.selectAll))
     const picker = container.querySelector("[data-tenant-module-picker]")!
-    expect(picker.querySelectorAll('[role="switch"][aria-checked="true"]')).toHaveLength(TENANT_MODULE_CONTROLS.length)
+    // Every group and every flagged page (owner 2026-12-04: «Select all» left «Telefon sifarişləri» hidden).
+    expect(picker.querySelectorAll('[role="switch"][aria-checked="true"]')).toHaveLength(TENANT_MODULE_CONTROLS.length + TENANT_PAGE_FEATURES.length)
+    for (const feature of ["pharmacy_phone_orders", "complaints_register"]) expect(pageFeature(feature)?.getAttribute("aria-checked")).toBe("true")
+    expect(container.querySelector("[data-hidden-pages]")).toBeNull()
     expect(capability("personnel")?.getAttribute("aria-checked")).toBe("true")
     expect(capability("route-field")?.getAttribute("aria-checked")).toBe("true")
     expect(capability("workforce-hrm")).toBeNull()
