@@ -99,6 +99,8 @@ interface TileMoney {
   invoicedCount: number
   paid: number
   debt: number
+  /** Invoices still in draft: not sent, so no debt yet — the tile says so instead of «no debt». */
+  draftCount?: number
 }
 
 /**
@@ -205,7 +207,7 @@ export function ContractSimpleTiles({
   const hasInvoices = Boolean(money && (money.invoicedCount > 0 || money.debt > 0 || money.paid > 0))
   // A draft owes nothing, but «no invoice yet» over a contract that has one is untrue (prod walk 2026-12-04, after
   // «Создать документы»): the draft is named.
-  const noDebtYet = money && money.draftCount > 0 ? t("debtDrafts", { count: money.draftCount }) : t("debtNone")
+  const noDebtYet = money?.draftCount ? t("debtDrafts", { count: money.draftCount }) : t("debtNone")
   return (
     <div className={`grid grid-cols-2 gap-3 ${canSeeMoney ? "lg:grid-cols-4" : "lg:grid-cols-3"}`} data-testid="contract-simple-tiles">
       <Tile
