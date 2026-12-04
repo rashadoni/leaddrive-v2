@@ -616,7 +616,7 @@ export default function InvoiceDetailPage() {
         throw new Error("Sessiya bitib. Səhifəni yeniləyin.")
       }
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error || tc("errorUpdateFailed"))
+      if (!res.ok) throw new Error(json.code === "CONTRACT_NOT_SIGNED" ? t("contractNotSigned", { number: json.contractNumber ?? "" }) : json.error || tc("errorUpdateFailed"))
       await fetchChain()
     } catch (err: any) {
       setChainError(err.message)
@@ -854,7 +854,8 @@ export default function InvoiceDetailPage() {
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        throw new Error(body.error || tc("errorUpdateFailed"))
+        // an invoice of a contract not signed yet stays with us (src/lib/clm/invoice-hold.ts)
+        throw new Error(body.code === "CONTRACT_NOT_SIGNED" ? t("contractNotSigned", { number: body.contractNumber ?? "" }) : body.error || tc("errorUpdateFailed"))
       }
       setShowSendDialog(false)
       fetchInvoice()

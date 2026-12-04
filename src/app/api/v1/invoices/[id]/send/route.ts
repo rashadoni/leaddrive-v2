@@ -11,6 +11,7 @@ import {
   invoicePageUrl,
   onlinePaymentAvailability,
 } from "@/lib/payments/kapitalbank/invoice-checkout"
+import { heldText, invoiceHeldByContract } from "@/lib/clm/invoice-hold"
 
 const sendSchema = z.object({
   recipientEmail: z.string().email(),
@@ -33,6 +34,9 @@ export const POST = withRls(async (req, { orgId }, { params }: { params: Promise
       include: { items: { orderBy: { sortOrder: "asc" } }, company: true, contact: true },
     })
     if (!invoice) return NextResponse.json({ error: "Not found" }, { status: 404 })
+    // An invoice of a contract that has not taken effect stays with us (src/lib/clm/invoice-hold.ts).
+    const hold = await invoiceHeldByContract(orgId, invoice.contractId)
+    if (hold) return NextResponse.json({ error: heldText(hold), ...hold }, { status: 409 })
 
     const org = await prisma.organization.findUnique({
       where: { id: orgId },

@@ -1,0 +1,331 @@
+/**
+ * «Создать документы» on a real Postgres, connected as an application role without BYPASSRLS, the tables under the
+ * standard tenant policy — the real routes, only the browser session stubbed (owner 2026-12-04, mock «Проверка,
+ * реквизиты, документы», «Давай»).
+ *
+ * Until then a contract got its documents in three goes: the protocol on the card, the invoice by its own button and
+ * only for a contract in force, the act only from an invoice — the lines typed again each time.
+ *
+ *  - Right after the wizard, a draft gets the price protocol, a draft invoice on the same lines and the act from that
+ *    invoice in one press; the deal's lines are what the pack starts from.
+ *  - A second press makes nothing (409 DOCUMENTS_EXIST), and two presses at once make one set (the contract's lock).
+ *  - Without the Finance module only the protocol is made; the invoice and the act are refused, nothing written.
+ *  - Another organization's contract is not there; a closed one gets nothing.
+ *  - Nothing reaches the client before the contract takes effect: the invoice is not e-mailed, gets no payment link,
+ *    starts no reminder chain, and the act is not signed — the real invoice and document routes say so; once the
+ *    contract is approved the same invoice and act go on as before.
+ *
+ * Set CONTRACT_DOCUMENT_PACK_TEST_DATABASE_URL to an admin connection, e.g.
+ *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55499:5432 postgres:16
+ *   CONTRACT_DOCUMENT_PACK_TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55499/postgres
+ * Without it the suite is skipped. CI runs it in `static-checks` and in the deploy («Contract document pack database
+ * gate»), where `CONTRACT_DOCUMENT_PACK_DB_GATE=required` turns a missing URL into a failure.
+ */
+import { spawnSync } from "node:child_process"
+import { createRequire } from "node:module"
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { NextRequest, NextResponse } from "next/server"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+
+const adminUrl = process.env.CONTRACT_DOCUMENT_PACK_TEST_DATABASE_URL
+if (!adminUrl && process.env.CONTRACT_DOCUMENT_PACK_DB_GATE === "required") {
+  throw new Error("CONTRACT_DOCUMENT_PACK_TEST_DATABASE_URL is required by the contract document pack database gate")
+}
+
+const scratch = vi.hoisted(() => {
+  const admin = process.env.CONTRACT_DOCUMENT_PACK_TEST_DATABASE_URL
+  if (!admin) return null
+  const name = `document_pack_${process.pid}_${Date.now()}`
+  const role = `${name}_app`
+  const db = new URL(admin)
+  db.pathname = `/${name}`
+  const app = new URL(db)
+  app.username = role
+  app.password = "document-pack-fixture-only"
+  process.env.DATABASE_URL = app.toString()
+  process.env.TENANT_PII_MASTER_KEY = "0123456789abcdef".repeat(4) // gitleaks:allow — synthetic test key
+  return { name, role, adminDb: db.toString() }
+})
+// A signed act's scan goes to a scratch directory, never the checkout's (see contract-paper-signature-postgres).
+vi.mock("@/lib/runtime-paths", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/runtime-paths")>()
+  const nodePath = await import("node:path")
+  return { ...actual, runtimePublicUploadDirectory: (subdir: string) => nodePath.join(process.env.DOCUMENT_PACK_UPLOAD_ROOT!, subdir) }
+})
+if (scratch) process.env.DOCUMENT_PACK_UPLOAD_ROOT = mkdtempSync(path.join(tmpdir(), "document-pack-uploads-"))
+
+const browser = vi.hoisted(() => ({
+  current: null as null | { orgId: string; userId: string; role: string; email: string; name: string; principalType: "session" },
+}))
+vi.mock("@/lib/api-auth", () => {
+  const unauthorized = () => new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 })
+  return {
+    getOrgId: vi.fn(async () => browser.current?.orgId ?? null),
+    getSession: vi.fn(async () => browser.current),
+    requireAuth: vi.fn(async () => browser.current ?? unauthorized()),
+    requireSessionAuth: vi.fn(async () => browser.current ?? unauthorized()),
+    isAuthError: (value: unknown) => value instanceof Response,
+    orgHasModule: vi.fn(async () => true),
+    moduleDisabledResponse: vi.fn(() => NextResponse.json({ error: "Forbidden" }, { status: 403 })),
+  }
+})
+vi.mock("@/lib/mobile-auth", () => ({ getMobileAuth: vi.fn(() => null) }))
+
+const ROOT = process.cwd()
+const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
+const RLS_TABLES = ["contracts", "invoices", "contract_documents", "contract_document_lines", "deals", "deal_line_items", "contract_files", "audit_logs"]
+
+const ORG = "org-pack"
+const NO_FINANCE = "org-pack-no-finance"
+const MANAGER = "user-pack-manager"
+const OUTSIDER = "user-pack-outsider"
+const DEAL = "deal-pack"
+const FRESH = "ctr-pack-fresh" // the wizard's draft, from a deal with two products
+const RACE = "ctr-pack-race"
+const CLOSED = "ctr-pack-closed"
+const LONE = "ctr-pack-no-finance"
+
+function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
+  const result = spawnSync(process.execPath, [PRISMA_CLI, ...args], { input, encoding: "utf8", env, timeout: 240_000, maxBuffer: 16 * 1024 * 1024 })
+  if (result.status !== 0) {
+    throw new Error(`prisma ${args[0]} failed: ${String(result.stderr || result.stdout || result.error).replace(/postgres(?:ql)?:\/\/[^\s]+/g, "[test database]")}`)
+  }
+}
+const sql = (url: string, statement: string) => cli(["db", "execute", "--url", url, "--stdin"], process.env, statement)
+function schemaWithoutEmbeddings(): string {
+  const schema = readFileSync(path.join(ROOT, "prisma/schema.prisma"), "utf8")
+  const file = path.join(mkdtempSync(path.join(tmpdir(), "document-pack-schema-")), "schema.prisma")
+  writeFileSync(file, schema.split("\n").filter((line) => !/Unsupported\("vector/.test(line)).join("\n"))
+  return file
+}
+function tenantPolicy(table: string): string {
+  return `ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "${table}"
+  USING ("organizationId" = current_setting('app.org_id', true) OR current_setting('app.rls_bypass', true) = 'on')
+  WITH CHECK ("organizationId" = current_setting('app.org_id', true) OR current_setting('app.rls_bypass', true) = 'on');`
+}
+
+;(scratch ? describe : describe.skip)("«Создать документы» — a real Postgres", () => {
+  type Prisma = typeof import("@/lib/prisma").prisma
+  let prisma!: Prisma
+  let rls!: typeof import("@/lib/rls-context")
+  let pack!: typeof import("@/app/api/v1/contracts/[id]/documents/pack/route")
+  let send!: typeof import("@/app/api/v1/invoices/[id]/send/route")
+  let payLink!: typeof import("@/app/api/v1/invoices/[id]/pay-link/route")
+  let chain!: typeof import("@/app/api/v1/invoices/[id]/chain/route")
+  let paper!: typeof import("@/app/api/v1/contracts/[id]/documents/[docId]/paper-signature/route")
+  let createdDb = false
+  let createdRole = false
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const bypass = (fn: () => Promise<unknown>): Promise<any> => rls.runWithRlsBypass(fn) as Promise<any>
+  const ctx = (id: string) => ({ params: Promise.resolve({ id }) })
+  const LINES = [
+    { name: "Внедрение CRM", quantity: 1, unitPrice: 2500 },
+    { name: "Обучение сотрудников", unit: "день", quantity: 3, unitPrice: 400 },
+  ]
+  const ALL = { protocol: true, invoice: true, act: true }
+  const press = async (id: string, body: Record<string, unknown>) => {
+    const res = await pack.POST(
+      new NextRequest(`http://localhost:3000/api/v1/contracts/${id}/documents/pack`, { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }),
+      ctx(id),
+    )
+    return { status: res.status, body: await res.json() }
+  }
+  const startsFrom = async (id: string) => {
+    const res = await pack.GET(new NextRequest(`http://localhost:3000/api/v1/contracts/${id}/documents/pack`), ctx(id))
+    return { status: res.status, body: await res.json() }
+  }
+  const chainOf = (id: string) =>
+    bypass(async () => ({
+      documents: await prisma.contractDocument.findMany({
+        where: { contractId: id },
+        orderBy: [{ kind: "asc" }, { number: "asc" }],
+        select: { kind: true, number: true, status: true, invoiceId: true, subtotal: true, vatAmount: true, totalAmount: true, documentDate: true, lines: { orderBy: { position: "asc" }, select: { name: true, unit: true, quantity: true, unitPrice: true } } },
+      }),
+      invoices: await prisma.invoice.findMany({
+        where: { contractId: id },
+        select: { id: true, status: true, subtotal: true, taxAmount: true, totalAmount: true, paymentTerms: true, paymentTermsDays: true, items: { orderBy: { sortOrder: "asc" }, select: { name: true, quantity: true, unitPrice: true } } },
+      }),
+    }))
+  const asManager = (orgId = ORG) => { browser.current = { orgId, userId: MANAGER, role: "manager", email: "m@pack.test", name: "Menecer", principalType: "session" } }
+
+  beforeAll(async () => {
+    sql(adminUrl!, `CREATE ROLE "${scratch!.role}" LOGIN PASSWORD 'document-pack-fixture-only' NOSUPERUSER NOBYPASSRLS`)
+    createdRole = true
+    sql(adminUrl!, `CREATE DATABASE "${scratch!.name}"`)
+    createdDb = true
+    cli(["db", "push", "--schema", schemaWithoutEmbeddings(), "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb })
+    sql(scratch!.adminDb, RLS_TABLES.map(tenantPolicy).join("\n"))
+    sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
+
+    prisma = (await import("@/lib/prisma")).prisma
+    rls = await import("@/lib/rls-context")
+    pack = await import("@/app/api/v1/contracts/[id]/documents/pack/route")
+    send = await import("@/app/api/v1/invoices/[id]/send/route")
+    payLink = await import("@/app/api/v1/invoices/[id]/pay-link/route")
+    chain = await import("@/app/api/v1/invoices/[id]/chain/route")
+    paper = await import("@/app/api/v1/contracts/[id]/documents/[docId]/paper-signature/route")
+
+    await bypass(async () => {
+      await prisma.organization.create({ data: { id: ORG, name: "Nümunə Texnologiya", slug: ORG, modules: { crm: true, contracts: true, finance: true }, settings: { invoice: { companyName: "Nümunə Texnologiya MMC", defaultTaxRate: 0.18 } } } })
+      await prisma.organization.create({ data: { id: NO_FINANCE, name: "Yalnız müqavilə", slug: NO_FINANCE, modules: { crm: true, contracts: true, finance: false } } })
+      await prisma.user.create({ data: { id: MANAGER, organizationId: ORG, email: "m@pack.test", name: "Menecer", passwordHash: "x", role: "manager" } })
+      await prisma.user.create({ data: { id: OUTSIDER, organizationId: NO_FINANCE, email: "o@pack.test", name: "Digər", passwordHash: "x", role: "manager" } })
+      await prisma.deal.create({ data: { id: DEAL, organizationId: ORG, name: "CRM üçün sövdələşmə", stage: "PROPOSAL", valueAmount: 3700, currency: "AZN" } })
+      for (const [i, item] of [["Внедрение CRM", 1, 2500, 0], ["Обучение сотрудников", 3, 500, 20]].entries()) {
+        await prisma.dealLineItem.create({ data: { organizationId: ORG, dealId: DEAL, name: item[0] as string, quantity: item[1] as number, unitPrice: item[2] as number, discountPct: item[3] as number, sortOrder: i } })
+      }
+      for (const [id, org, status, dealId] of [
+        [FRESH, ORG, "draft", DEAL], [RACE, ORG, "draft", null], [CLOSED, ORG, "cancelled", null], [LONE, NO_FINANCE, "draft", null],
+      ] as const) {
+        await prisma.contract.create({
+          data: { id, organizationId: org, contractNumber: id, title: `Xidmət müqaviləsi ${id}`, status, valueAmount: 3700, currency: "AZN", dealId, endDate: new Date("2027-12-31T00:00:00Z") },
+        })
+      }
+    })
+  }, 300_000)
+
+  afterAll(async () => {
+    browser.current = null
+    await prisma?.$disconnect()
+    if (createdDb) sql(adminUrl!, `DROP DATABASE IF EXISTS "${scratch!.name}" WITH (FORCE)`)
+    if (createdRole) sql(adminUrl!, `DROP ROLE IF EXISTS "${scratch!.role}"`)
+  }, 120_000)
+
+  it("the pack starts from the deal's lines, the organization's VAT and the end of the month", async () => {
+    asManager()
+    const { status, body } = await startsFrom(FRESH)
+    expect(status).toBe(200)
+    expect(body.data).toMatchObject({
+      refusal: null,
+      exists: { protocol: false, invoice: false },
+      lines: [
+        { name: "Внедрение CRM", quantity: 1, unitPrice: 2500 },
+        // the deal's 20 % discount is in the price agreed
+        { name: "Обучение сотрудников", quantity: 3, unitPrice: 400 },
+      ],
+      vatRate: 0.18,
+      paymentDays: 10,
+      finance: "ok",
+    })
+    expect(body.data.actDate).toMatch(/^\d{4}-\d{2}-(28|29|30|31)$/)
+  })
+
+  it("one press on the wizard's draft: the protocol, a draft invoice on the same lines and the act from it", async () => {
+    asManager()
+    const res = await press(FRESH, { ...ALL, lines: LINES, actDate: "2026-12-31" })
+    expect(res.status).toBe(201)
+    const { documents, invoices } = await chainOf(FRESH)
+    expect(invoices).toHaveLength(1)
+    const [invoice] = invoices
+    expect(invoice).toMatchObject({ status: "draft", paymentTerms: "custom", paymentTermsDays: 10 })
+    expect([Number(invoice.subtotal), Number(invoice.taxAmount), Number(invoice.totalAmount)]).toEqual([3700, 666, 4366])
+    expect(invoice.items.map((i: { name: string; quantity: number; unitPrice: unknown }) => [i.name, i.quantity, Number(i.unitPrice)])).toEqual([["Внедрение CRM", 1, 2500], ["Обучение сотрудников", 3, 400]])
+
+    expect(documents.map((d: { kind: string; number: number; status: string }) => [d.kind, d.number, d.status])).toEqual([["acceptance_act", 1, "draft"], ["price_protocol", 1, "draft"]])
+    const act = documents.find((d: { kind: string }) => d.kind === "acceptance_act")
+    const protocol = documents.find((d: { kind: string }) => d.kind === "price_protocol")
+    expect(act.invoiceId).toBe(invoice.id)
+    expect(act.documentDate.toISOString().slice(0, 10)).toBe("2026-12-31")
+    for (const doc of [act, protocol]) {
+      expect([Number(doc.subtotal), Number(doc.vatAmount), Number(doc.totalAmount)]).toEqual([3700, 666, 4366])
+      expect(doc.lines.map((l: { name: string; unit: string | null; quantity: unknown; unitPrice: unknown }) => [l.name, l.unit, Number(l.quantity), Number(l.unitPrice)])).toEqual([
+        ["Внедрение CRM", null, 1, 2500],
+        ["Обучение сотрудников", "день", 3, 400],
+      ])
+    }
+    expect(res.body.data).toMatchObject({ protocol: { id: protocol.id ?? expect.any(String) }, invoice: { id: invoice.id, totalAmount: 4366 }, act: { invoiceId: invoice.id } })
+    // the contract's own value is a term of the contract, not the pack's: it stays
+    expect(Number((await bypass(() => prisma.contract.findFirst({ where: { id: FRESH }, select: { valueAmount: true } }))).valueAmount)).toBe(3700)
+  })
+
+  it("a second press makes nothing, and the pack is no longer offered", async () => {
+    asManager()
+    const before = await chainOf(FRESH)
+    expect(await press(FRESH, { ...ALL, lines: LINES })).toMatchObject({ status: 409, body: { code: "DOCUMENTS_EXIST", exists: { protocol: true, invoice: true } } })
+    expect(await chainOf(FRESH)).toEqual(before)
+    expect((await startsFrom(FRESH)).body.data.exists).toEqual({ protocol: true, invoice: true })
+  })
+
+  it("two presses at once on one contract make one set, not two", async () => {
+    asManager()
+    const results = await Promise.all([press(RACE, { ...ALL, lines: LINES }), press(RACE, { ...ALL, lines: LINES })])
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409])
+    const { documents, invoices } = await chainOf(RACE)
+    expect(invoices).toHaveLength(1)
+    expect(documents).toHaveLength(2)
+  })
+
+  it("nothing reaches the client before the contract takes effect, then the same invoice and act go on", async () => {
+    asManager()
+    const { invoices, documents } = await chainOf(FRESH)
+    const invoiceId = invoices[0].id
+    const act = documents.find((d: { kind: string }) => d.kind === "acceptance_act")
+
+    const mailed = await send.POST(
+      new NextRequest(`http://localhost:3000/api/v1/invoices/${invoiceId}/send`, { method: "POST", body: JSON.stringify({ recipientEmail: "client@example.az" }) }),
+      ctx(invoiceId),
+    )
+    expect(mailed.status).toBe(409)
+    expect(await mailed.json()).toMatchObject({ code: "CONTRACT_NOT_SIGNED", contractNumber: FRESH })
+
+    const link = await payLink.GET(new NextRequest(`http://localhost:3000/api/v1/invoices/${invoiceId}/pay-link`), ctx(invoiceId))
+    expect((await link.json()).data).toEqual({ url: null, held: { contractNumber: FRESH } })
+
+    const started = await chain.POST(
+      new NextRequest(`http://localhost:3000/api/v1/invoices/${invoiceId}/chain`, { method: "POST", body: JSON.stringify({ action: "start" }) }),
+      ctx(invoiceId),
+    )
+    expect(started.status).toBe(409)
+    expect((await started.json()).code).toBe("CONTRACT_NOT_SIGNED")
+
+    const signOnPaper = async () => {
+      const form = new FormData()
+      form.set("signedAt", "2026-12-01")
+      form.set("file", new File([new Uint8Array(Buffer.from("%PDF-1.7\n%%EOF"))], "akt.pdf", { type: "application/pdf" }))
+      const res = await paper.POST(
+        new NextRequest(`http://localhost:3000/api/v1/contracts/${FRESH}/documents/${act.id}/paper-signature`, { method: "POST", body: form }),
+        { params: Promise.resolve({ id: FRESH, docId: act.id }) },
+      )
+      return { status: res.status, body: await res.json() }
+    }
+    expect(await signOnPaper()).toMatchObject({ status: 409, body: { code: "CONTRACT_NOT_SIGNED" } })
+    expect((await chainOf(FRESH)).documents.find((d: { kind: string }) => d.kind === "acceptance_act").status).toBe("draft")
+
+    // the contract is agreed: «Выставить счёт» would invoice it now, and the pack's invoice and act go on as any
+    await bypass(() => prisma.contract.update({ where: { id: FRESH }, data: { status: "approved" } }))
+    const linkNow = await payLink.GET(new NextRequest(`http://localhost:3000/api/v1/invoices/${invoiceId}/pay-link`), ctx(invoiceId))
+    expect((await linkNow.json()).data.url).toEqual(expect.any(String))
+    const mailedNow = await send.POST(
+      new NextRequest(`http://localhost:3000/api/v1/invoices/${invoiceId}/send`, { method: "POST", body: JSON.stringify({ recipientEmail: "client@example.az" }) }),
+      ctx(invoiceId),
+    )
+    // past the hold: the organization simply has no mail server
+    expect(await mailedNow.json()).toMatchObject({ error: "SMTP not configured" })
+    expect(await signOnPaper()).toMatchObject({ status: 200 })
+    expect((await chainOf(FRESH)).documents.find((d: { kind: string }) => d.kind === "acceptance_act").status).toBe("signed")
+  })
+
+  it("without «Finance» only the protocol is made; the invoice and the act are refused and nothing is written", async () => {
+    browser.current = { orgId: NO_FINANCE, userId: OUTSIDER, role: "manager", email: "o@pack.test", name: "Digər", principalType: "session" }
+    expect((await startsFrom(LONE)).body.data.finance).toBe("FINANCE_MODULE_OFF")
+    expect(await press(LONE, { ...ALL, lines: LINES })).toMatchObject({ status: 403, body: { code: "FINANCE_MODULE_OFF" } })
+    expect(await chainOf(LONE)).toEqual({ documents: [], invoices: [] })
+    expect((await press(LONE, { protocol: true, lines: LINES })).status).toBe(201)
+    expect((await chainOf(LONE)).documents.map((d: { kind: string }) => d.kind)).toEqual(["price_protocol"])
+  })
+
+  it("another organization's contract is not there, a closed one gets nothing, a bad line is refused", async () => {
+    browser.current = { orgId: NO_FINANCE, userId: OUTSIDER, role: "manager", email: "o@pack.test", name: "Digər", principalType: "session" }
+    expect((await press(RACE, { protocol: true, lines: LINES })).status).toBe(404)
+    expect((await startsFrom(RACE)).status).toBe(404)
+    asManager()
+    expect(await press(CLOSED, { ...ALL, lines: LINES })).toMatchObject({ status: 409, body: { code: "CONTRACT_CLOSED" } })
+    expect(await press(CLOSED, { ...ALL, lines: [{ name: "X", quantity: 0, unitPrice: 1 }] })).toMatchObject({ status: 400, body: { code: "LINE_QUANTITY", line: 0 } })
+    expect(await chainOf(CLOSED)).toEqual({ documents: [], invoices: [] })
+  })
+})

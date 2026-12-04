@@ -34,6 +34,7 @@ import { signingCodeAvailable, signingSender } from "@/lib/esign/whatsapp-delive
 import { documentSigningText, documentWords } from "@/lib/clm/contract-documents"
 import { DOCUMENT_SELECT, LINE_SELECT, STAGE_SELECT, documentFacts, lineRow, loadContractForDocuments, loadInvoiceSettings } from "@/lib/clm/contract-documents-server"
 import { amendmentReadiness, documentLayoutOf } from "@/lib/clm/contract-amendment-server"
+import { contractTookEffect } from "@/lib/clm/document-pack"
 import type { EnvelopeStatus } from "@/lib/esign/types"
 
 type Params = { params: Promise<{ id: string; docId: string }> }
@@ -135,6 +136,11 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
     const codeAvailable = signingCodeAvailable(sender)
 
     if (doc.status !== "draft") return NextResponse.json({ error: "Only a draft goes for signing", code: "NOT_DRAFT", status: doc.status }, { status: 409 })
+    // An act confirms work under a contract: it is signed once the contract has taken effect, though its draft may be
+    // made ahead with the contract («Создать документы», src/lib/clm/document-pack.ts).
+    if (doc.kind === "acceptance_act" && !contractTookEffect(contract.status)) {
+      return NextResponse.json({ error: "The contract is not signed yet", code: "CONTRACT_NOT_SIGNED", status: contract.status }, { status: 409 })
+    }
     if (doc.kind === "amendment") {
       // An amendment changes a contract in force, and only once it says what it changes.
       if (contract.status !== "active" && contract.status !== "renewing") {

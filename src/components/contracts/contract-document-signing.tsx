@@ -117,7 +117,7 @@ export function ContractDocumentSigning({
           setError(tc(signerContactErrorKey(json.problem)))
           return
         }
-        setError(json?.errorKey === "esignNotConfigured" ? t("errEsignNotConfigured") : json?.code === "CONFLICT" ? t("errChanged") : json?.code === "NO_LINES" ? t("errNoLines") : t("errSend"))
+        setError(json?.errorKey === "esignNotConfigured" ? t("errEsignNotConfigured") : json?.code === "CONFLICT" ? t("errChanged") : json?.code === "NO_LINES" ? t("errNoLines") : json?.code === "CONTRACT_NOT_SIGNED" ? t("errActContractNotSigned") : t("errSend"))
         return
       }
       setLinks(json.data.signingLinks as SigningLink[])

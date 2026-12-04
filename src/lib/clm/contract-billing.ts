@@ -31,7 +31,7 @@ import { contractRecipientLocale, monthlyInvoiceNotice } from "@/lib/contract-li
 import { contractBilledMonth } from "@/lib/clm/contract-amendment-server"
 
 /** Days to pay as an invoice's terms: «due on receipt» for 0, else so many days. */
-function paymentTermsOf(days: number): { paymentTerms: string; paymentTermsDays: number | null } {
+export function paymentTermsOf(days: number): { paymentTerms: string; paymentTermsDays: number | null } {
   if (days === 0) return { paymentTerms: "due_on_receipt", paymentTermsDays: null }
   if (days === 15 || days === 30 || days === 45 || days === 60) return { paymentTerms: `net${days}`, paymentTermsDays: null }
   return { paymentTerms: "custom", paymentTermsDays: days }

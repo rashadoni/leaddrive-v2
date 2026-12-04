@@ -18,7 +18,8 @@ import { ContractPaperSignatureButton, ContractPaperSignatureRow, type PaperSign
 import { deleteRefusal } from "@/lib/clm/contract-safety-rules"
 import { ContractRenewButton, ContractRenewDialog, ContractRenewalBanner, canRenew, type RenewalContract } from "@/components/contracts/contract-renewal"
 import { ContractCancelDialog, ContractClosingBanner, ContractReopenButton, ContractTerminateDialog, canCancel, canTerminate, type ContractClosingInfo } from "@/components/contracts/contract-closing"
-import { ContractDocumentsChain } from "@/components/contracts/contract-documents-chain"
+import { ContractDocumentsChain, type ChainSummary } from "@/components/contracts/contract-documents-chain"
+import { ContractDocumentPack, type PackMade } from "@/components/contracts/contract-document-pack"
 import { ContractTextSheet } from "@/components/contracts/contract-text-sheet"
 import { ContractDeadlines, type DeadlinesSummary } from "@/components/contracts/contract-deadlines"
 import { ContractFiles, ContractHistory } from "@/components/contracts/contract-files-history"
@@ -176,6 +177,7 @@ export default function ContractDetailPage() {
   const tc = useTranslations("common")
   const tDocs = useTranslations("contractDocuments")
   const ts = useTranslations("contracts.simple")
+  const tPack = useTranslations("contractPack")
   const td = useTranslations("contractDeadlines")
   // «Сроки и обязательства»: what the section's line says while it is closed.
   const [deadlines, setDeadlines] = useState<DeadlinesSummary | null>(null)
@@ -252,6 +254,10 @@ export default function ContractDetailPage() {
   const [createdInvoiceId, setCreatedInvoiceId] = useState<string | null>(null)
   // Bumped when the card makes an invoice itself: the document chain reads the money again (see handleCreateInvoice).
   const [docsReload, setDocsReload] = useState(0)
+  // «Создать документы» (src/lib/clm/document-pack.ts): what the chain has, the pack panel, and what it just made
+  const [chainSummary, setChainSummary] = useState<ChainSummary | null>(null)
+  const [packOpen, setPackOpen] = useState(false)
+  const [packMade, setPackMade] = useState<string[]>([])
 
   // Submit-for-approval dialog state (parallel levels — Slice 3e-2)
   const [approvalOpen, setApprovalOpen] = useState(false)
@@ -1357,6 +1363,7 @@ export default function ContractDetailPage() {
     canInvoice,
     autoRenewDecide: autoRenewal.state === "on" && autoRenewal.decide,
     deadline: deadlines?.urgent ?? null,
+    documents: chainSummary === null ? null : chainSummary.protocol || chainSummary.invoice ? "some" : "none",
   })
   const letterInForce = contract.status === "active" || contract.status === "renewing"
   /** A claim about a deadline the other side missed — from the card's step or the deadline's own row. */
@@ -1423,12 +1430,22 @@ export default function ContractDetailPage() {
       setAutoRenewBusy(false)
     }
   }
+  /** The pack is made: the chain reads it again with the new documents lit, and the card says how many. */
+  const onPackMade = (made: PackMade) => {
+    const ids = [made.protocol?.id, made.invoice?.id, made.act?.id].filter((id): id is string => Boolean(id))
+    setPackOpen(false)
+    setPackMade(ids)
+    setDocsReload((n) => n + 1)
+    toast.success(tPack("madeToast", { count: ids.length }))
+    openSimpleSection("simple-docs")
+  }
   const handleNextAction = async (action: Exclude<NextAction, "paper" | "reopen" | "return">) => {
     if (action === "stop_auto_renewal") return setAutoRenewDialog("stop")
     if (action === "keep_auto_renewal") return void sendAutoRenewal("keep")
     if (action === "letter_non_renewal") return setLetterSeed({ kind: "non_renewal" })
     if (action === "remind_client") return deadlines?.urgent ? remindAbout(deadlines.urgent) : setLetterSeed({ kind: "claim" })
     if (action === "show_deadlines") return openSimpleSection("simple-deadlines")
+    if (action === "make_documents") return setPackOpen(true)
     if (action === "show_signing") return openSimpleSection("simple-sign")
     if (action === "show_documents") return openSimpleSection("simple-docs")
     if (action === "create_invoice") return void handleCreateInvoice()
@@ -1796,35 +1813,39 @@ export default function ContractDetailPage() {
             />
           </div>
           <div className="order-1 sm:order-3">
-            <ContractNextStep
-              step={nextStep}
-              values={
-                // a deadline the step names: what, its day, and days late or left
-                nextStep && deadlines?.urgent && ["nextTheirOverdue", "nextOurOverdue", "nextDeadlineSoon"].includes(nextStep.text)
-                  ? { name: deadlines.urgent.label, date: deadlines.urgent.due, days: Math.abs(deadlines.urgent.days) }
-                  : {
-                    name: signingSummary.waitingFor,
-                    // a contract that renews by itself: the last day to object, days to it, and the end it will get
-                    date: autoRenewal.state === "on" && autoRenewal.decide ? cardDay(autoRenewal.deadline) : pendingSince,
-                    days: autoRenewal.state === "on" ? autoRenewal.daysToDeadline : null,
-                    until: autoRenewal.state === "on" ? cardDay(autoRenewal.nextEnd) : null,
-                  }
-              }
-              busy={nextBusy ?? (autoRenewBusy ? "keep_auto_renewal" : null)}
-              onAction={(action) => { void handleNextAction(action) }}
-              onReturn={(reason) => { void handleReturnWithRemark(reason) }}
-              detail={returnRemark ? ts("returnRemark", { remark: returnRemark }) : null}
-              paperSlot={
-                <ContractPaperSignatureButton
-                  contractId={contract.id}
-                  status={contract.status}
-                  role={userRole}
-                  endDate={contract.endDate ?? null}
-                  onSigned={() => { void fetchContract(); void fetchEnvelopes() }}
-                />
-              }
-              reopenSlot={<ContractReopenButton contractId={contract.id} onDone={() => { void fetchContract() }} />}
-            />
+            {packOpen ? (
+              <ContractDocumentPack contractId={contract.id} onClose={() => setPackOpen(false)} onMade={onPackMade} />
+            ) : (
+              <ContractNextStep
+                step={nextStep}
+                values={
+                  // a deadline the step names: what, its day, and days late or left
+                  nextStep && deadlines?.urgent && ["nextTheirOverdue", "nextOurOverdue", "nextDeadlineSoon"].includes(nextStep.text)
+                    ? { name: deadlines.urgent.label, date: deadlines.urgent.due, days: Math.abs(deadlines.urgent.days) }
+                    : {
+                      name: signingSummary.waitingFor,
+                      // a contract that renews by itself: the last day to object, days to it, and the end it will get
+                      date: autoRenewal.state === "on" && autoRenewal.decide ? cardDay(autoRenewal.deadline) : pendingSince,
+                      days: autoRenewal.state === "on" ? autoRenewal.daysToDeadline : null,
+                      until: autoRenewal.state === "on" ? cardDay(autoRenewal.nextEnd) : null,
+                    }
+                }
+                busy={nextBusy ?? (autoRenewBusy ? "keep_auto_renewal" : null)}
+                onAction={(action) => { void handleNextAction(action) }}
+                onReturn={(reason) => { void handleReturnWithRemark(reason) }}
+                detail={returnRemark ? ts("returnRemark", { remark: returnRemark }) : null}
+                paperSlot={
+                  <ContractPaperSignatureButton
+                    contractId={contract.id}
+                    status={contract.status}
+                    role={userRole}
+                    endDate={contract.endDate ?? null}
+                    onSigned={() => { void fetchContract(); void fetchEnvelopes() }}
+                  />
+                }
+                reopenSlot={<ContractReopenButton contractId={contract.id} onDone={() => { void fetchContract() }} />}
+              />
+            )}
           </div>
         </>
       )}
@@ -1874,11 +1895,19 @@ export default function ContractDetailPage() {
         summary={money && money.invoicedCount > 0 ? ts("sumDocsInvoices", { count: money.invoicedCount }) : ts("sumDocs")}
         defaultOpen={simpleStage === "active"}
       >
+        {packOpen && !simple && (
+          <div className="mb-3">
+            <ContractDocumentPack contractId={contract.id} onClose={() => setPackOpen(false)} onMade={onPackMade} />
+          </div>
+        )}
         <ContractDocumentsChain
           contractId={contract.id}
           canWrite={canWriteContracts}
           canInvoice={canInvoice}
           onMoney={(next) => { setMoney(next); setMoneyRead(true) }}
+          onSummary={setChainSummary}
+          onMakePack={packOpen ? undefined : () => setPackOpen(true)}
+          fresh={packMade}
           reloadKey={docsReload}
         />
       </ContractSimpleSection>
