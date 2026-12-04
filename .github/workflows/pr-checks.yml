@@ -422,6 +422,17 @@ jobs:
           AD_CONVERSIONS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           AD_CONVERSIONS_DB_GATE: required
 
+      - name: Campaign send database gate
+        # Campaign sends on a real Postgres: a segment reaches exactly the
+        # people its page counts, a missing segment sends nothing, one letter
+        # per address, every letter can be left (link and one-click header),
+        # SMS honours STOP, a field nobody fills stops the send, the A/B winner
+        # reaches the rest once, and a sent campaign is never sent again.
+        run: npx vitest run src/__tests__/campaign-send-safety-postgres.test.ts
+        env:
+          CAMPAIGN_SEND_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CAMPAIGN_SEND_DB_GATE: required
+
       - name: Voice line numbers database gate
         # Number -> organization on a real Postgres: a call finds its client by
         # the number dialled and then by the call, a number nobody holds stays

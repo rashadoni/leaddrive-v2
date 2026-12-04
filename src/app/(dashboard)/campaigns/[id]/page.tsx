@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
+import { campaignRefusalText } from "@/lib/campaigns/send-refusal-text"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -280,7 +281,7 @@ export default function CampaignDetailPage() {
                   alert(formatSendResult(json.data))
                   fetchCampaign()
                 } else {
-                  alert(json.error || tc("errorGeneric"))
+                  alert(campaignRefusalText(json, t, tc("errorGeneric")))
                 }
               } catch { alert(tc("errorGeneric")) }
             }}>
@@ -479,7 +480,7 @@ export default function CampaignDetailPage() {
                             alert(formatSendResult(json.data))
                             fetchCampaign()
                           } else {
-                            alert(json.error || tc("errorGeneric"))
+                            alert(campaignRefusalText(json, t, tc("errorGeneric")))
                           }
                         } catch { alert(tc("errorGeneric")) } finally { setComposeSending(false) }
                       }}

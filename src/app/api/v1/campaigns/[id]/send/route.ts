@@ -13,7 +13,7 @@ export const POST = withRlsAuth("campaigns", "write", async (_req, { orgId }, { 
     if (!campaign) return NextResponse.json({ error: "Campaign not found" }, { status: 404 })
 
     if (!["draft", "scheduled"].includes(campaign.status)) {
-      return NextResponse.json({ error: "This campaign has already started. Duplicate it to send a new campaign." }, { status: 409 })
+      return NextResponse.json({ error: "This campaign has already started. Make a copy of it to send again.", code: "CAMPAIGN_STARTED" }, { status: 409 })
     }
     // Claim drafts as well as scheduled campaigns: double-clicks race on this same write.
     const originalStatus = campaign.status

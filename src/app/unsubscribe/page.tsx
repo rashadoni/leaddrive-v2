@@ -9,21 +9,64 @@
  * confirm button; the suppression happens in the form's Server Action only.
  * (The RFC 8058 one-click POST endpoint stays the machine path.)
  *
- * Bilingual RU/EN copy — the recipient's locale is unknown, matching the
- * bilingual footer label the email carries.
+ * The words are in the organization's language (az/ru/en), the same
+ * language as the footer link of its campaign letters; a link that does not
+ * verify names no organization, so that page speaks all three.
  */
 import { redirect } from "next/navigation"
 import { prisma } from "@/lib/prisma"
 import { runWithTenant, runWithRlsBypass } from "@/lib/rls-context"
 import { verifySequenceUnsubToken, suppressSequenceEmail } from "@/lib/sequence-unsubscribe"
+import { organizationLocale } from "@/lib/ticketing/customer-locale"
+import type { Locale } from "@/i18n/routing"
 
 export const dynamic = "force-dynamic"
 
-async function resolveOrgName(organizationId: string): Promise<string | null> {
+async function resolveOrganization(organizationId: string): Promise<{ name: string | null; locale: Locale }> {
   const org = await runWithRlsBypass(() =>
-    prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } }),
+    prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true, settings: true } }),
   )
-  return org?.name ?? null
+  return { name: org?.name ?? null, locale: organizationLocale(org?.settings) }
+}
+
+type Words = {
+  errorTitle: string
+  errorText: string
+  doneTitle: string
+  done: (email: string, organization: string | null) => string
+  askTitle: string
+  ask: (email: string, organization: string | null) => string
+  button: string
+}
+
+const WORDS: Record<Locale, Words> = {
+  az: {
+    errorTitle: "Nəsə alınmadı",
+    errorText: "Bir azdan yenidən cəhd edin.",
+    doneTitle: "Abunəlikdən çıxdınız",
+    done: (email, org) => `${email} ${org ? `«${org}» şirkətindən ` : ""}daha məktub almayacaq.`,
+    askTitle: "Məktublardan imtina edirsiniz?",
+    ask: (email, org) => `${email} ${org ? `«${org}» şirkətindən ` : ""}məktub almağı dayandıracaq.`,
+    button: "Abunəlikdən çıx",
+  },
+  ru: {
+    errorTitle: "Что-то пошло не так",
+    errorText: "Попробуйте ещё раз чуть позже.",
+    doneTitle: "Вы отписаны",
+    done: (email, org) => `${email} больше не будет получать письма${org ? ` от «${org}»` : ""}.`,
+    askTitle: "Отписаться от писем?",
+    ask: (email, org) => `${email} перестанет получать письма${org ? ` от «${org}»` : ""}.`,
+    button: "Отписаться",
+  },
+  en: {
+    errorTitle: "Something went wrong",
+    errorText: "Please try again in a moment.",
+    doneTitle: "Unsubscribed",
+    done: (email, org) => `${email} will no longer receive emails${org ? ` from “${org}”` : ""}.`,
+    askTitle: "Unsubscribe?",
+    ask: (email, org) => `${email} will stop receiving emails${org ? ` from “${org}”` : ""}.`,
+    button: "Unsubscribe",
+  },
 }
 
 async function confirmUnsubscribe(formData: FormData) {
@@ -72,24 +115,23 @@ export default async function SequenceUnsubscribePage({
     return (
       <Card>
         <div className="text-4xl mb-3">✕</div>
-        <h1 className="text-xl font-semibold mb-2">Ссылка недействительна · Invalid link</h1>
+        <h1 className="text-xl font-semibold mb-2">Keçid etibarsızdır · Ссылка недействительна · Invalid link</h1>
         <p className="text-sm text-muted-foreground">
-          Откройте ссылку отписки из письма ещё раз. / Please reopen the unsubscribe link from the email.
+          Məktubdakı keçidi yenidən açın. / Откройте ссылку отписки из письма ещё раз. / Please reopen the unsubscribe link from the email.
         </p>
       </Card>
     )
   }
 
-  const organizationName = await resolveOrgName(organizationId)
+  const { name: organizationName, locale } = await resolveOrganization(organizationId)
+  const words = WORDS[locale]
 
   if (sp.err) {
     return (
       <Card>
         <div className="text-4xl mb-3">⚠</div>
-        <h1 className="text-xl font-semibold mb-2">Что-то пошло не так · Something went wrong</h1>
-        <p className="text-sm text-muted-foreground">
-          Попробуйте ещё раз чуть позже. / Please try again in a moment.
-        </p>
+        <h1 className="text-xl font-semibold mb-2">{words.errorTitle}</h1>
+        <p className="text-sm text-muted-foreground">{words.errorText}</p>
       </Card>
     )
   }
@@ -98,12 +140,8 @@ export default async function SequenceUnsubscribePage({
     return (
       <Card>
         <div className="text-4xl mb-3">✓</div>
-        <h1 className="text-xl font-semibold mb-2">Вы отписаны · Unsubscribed</h1>
-        <p className="text-sm text-muted-foreground leading-relaxed">
-          {email} больше не будет получать письма
-          {organizationName ? ` от «${organizationName}»` : ""}. / {email} will no longer receive
-          emails{organizationName ? ` from “${organizationName}”` : ""}.
-        </p>
+        <h1 className="text-xl font-semibold mb-2">{words.doneTitle}</h1>
+        <p className="text-sm text-muted-foreground leading-relaxed">{words.done(email, organizationName)}</p>
       </Card>
     )
   }
@@ -113,12 +151,8 @@ export default async function SequenceUnsubscribePage({
   return (
     <Card>
       <div className="text-4xl mb-3">✉</div>
-      <h1 className="text-xl font-semibold mb-2">Отписаться от писем? · Unsubscribe?</h1>
-      <p className="text-sm text-muted-foreground mb-6 leading-relaxed">
-        {email} перестанет получать письма
-        {organizationName ? ` от «${organizationName}»` : ""}. / {email} will stop receiving
-        emails{organizationName ? ` from “${organizationName}”` : ""}.
-      </p>
+      <h1 className="text-xl font-semibold mb-2">{words.askTitle}</h1>
+      <p className="text-sm text-muted-foreground mb-6 leading-relaxed">{words.ask(email, organizationName)}</p>
       <form action={confirmUnsubscribe}>
         <input type="hidden" name="o" value={organizationId} />
         <input type="hidden" name="e" value={email} />
@@ -127,7 +161,7 @@ export default async function SequenceUnsubscribePage({
           type="submit"
           className="w-full rounded-lg bg-primary text-primary-foreground py-2.5 text-sm font-medium hover:opacity-90"
         >
-          Отписаться · Unsubscribe
+          {words.button}
         </button>
       </form>
     </Card>

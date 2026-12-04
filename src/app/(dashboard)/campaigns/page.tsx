@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
+import { campaignRefusalText } from "@/lib/campaigns/send-refusal-text"
 import { Button } from "@/components/ui/button"
 import { ColorStatCard } from "@/components/color-stat-card"
 import { CampaignForm } from "@/components/campaign-form"
@@ -130,7 +131,7 @@ export default function CampaignsPage() {
         if (json.smtpMissing) {
           toast.error(t("smtpNotConfigured"))
         } else {
-          toast.error(json.error || "Error")
+          toast.error(campaignRefusalText(json, t, tc("errorGeneric")))
         }
         return
       }

@@ -27,6 +27,9 @@ const updateCampaignSchema = z.object({
   winnerCriteria: z.enum(["open_rate", "click_rate"]).optional(),
 })
 
+/** What a started campaign may still change: its own labels, never what was sent or to whom. */
+const AFTER_START_EDITABLE = new Set(["name", "description", "budget"])
+
 export const GET = withRlsAuth("campaigns", "read", async (_req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
 
@@ -53,14 +56,25 @@ export const PUT = withRlsAuth("campaigns", "write", async (req, { orgId }, { pa
     if (!current) return NextResponse.json({ error: "Not found" }, { status: 404 })
     const isWhatsApp = current.type === "whatsapp"
     const cancelling = isWhatsApp && current.status === "sending" && parsed.data.status === "cancelled" && Object.keys(parsed.data).length === 1
-    if (isWhatsApp && !["draft", "scheduled"].includes(current.status) && !cancelling) {
-      return NextResponse.json({ error: "Started WhatsApp campaigns cannot be edited or resent. Create a new campaign." }, { status: 409 })
+    // A campaign that has started — on any channel — keeps its status, its
+    // recipients and its texts. Until 2026-12-04 «Edit» on a sent e-mail, SMS
+    // or Telegram campaign saved it back as a draft, and the draft could be
+    // sent to the same people again. Only the name, the description and the
+    // budget change after the start; a new send is a copy of the campaign.
+    const started = !["draft", "scheduled"].includes(current.status)
+    if (started && !cancelling && Object.keys(parsed.data).some((key) => !AFTER_START_EDITABLE.has(key))) {
+      return NextResponse.json({
+        error: "A started campaign keeps its status, recipients and texts. To send again, make a copy of the campaign.",
+        code: "CAMPAIGN_STARTED",
+      }, { status: 409 })
     }
-    if (isWhatsApp && parsed.data.status && !["draft", "scheduled", "cancelled"].includes(parsed.data.status)) {
-      return NextResponse.json({ error: "Use the send action to start a campaign." }, { status: 422 })
+    // The send action starts a campaign; an edit only plans one.
+    if (parsed.data.status && !started && !["draft", "scheduled"].includes(parsed.data.status)) {
+      return NextResponse.json({ error: "Use the send action to start a campaign.", code: "USE_SEND_ACTION" }, { status: 422 })
     }
     const result = await prisma.campaign.updateMany({
-      where: { id, organizationId: orgId, ...(isWhatsApp ? { type: "whatsapp", status: current.status } : {}) },
+      // Written only if nobody started or changed the status since it was read.
+      where: { id, organizationId: orgId, type: current.type, status: current.status },
       data: {
         ...parsed.data,
         scheduledAt: parsed.data.scheduledAt ? new Date(parsed.data.scheduledAt) : undefined,

@@ -101,6 +101,8 @@ vi.mock("@/lib/prisma", async () => {
       contactSegment: { findFirst: vi.fn(async () => null) },
       campaignVariant: { findMany: vi.fn(async () => []) },
       emailTemplate: { findFirst: vi.fn(async () => null) },
+      organization: { findUnique: vi.fn(async () => ({ name: "Acme", settings: {} })) },
+      user: { findFirst: vi.fn(async () => null) },
     },
   }
 })
