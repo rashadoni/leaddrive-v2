@@ -14,12 +14,14 @@
  */
 import { useEffect, useState } from "react"
 import { useTranslations } from "next-intl"
-import { Loader2, Lock } from "lucide-react"
+import { Loader2, Lock, Upload } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
+import { RequisitesFromFileSheet } from "@/components/contracts/requisites-from-file"
+import type { ReadValues } from "@/lib/clm/requisites-read"
 
 type Translate = (key: string, values?: Record<string, string | number>) => string
 
@@ -78,6 +80,7 @@ export function CounterpartyRequisites({
   const [error, setError] = useState<string | null>(null)
   const [check, setCheck] = useState<Check>({ state: "idle" })
   const [version, setVersion] = useState(0)
+  const [fileOpen, setFileOpen] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -133,6 +136,16 @@ export function CounterpartyRequisites({
   const take = (field: Field, value: string) => {
     if (!editing) onEditingChange(true)
     setForm((current) => ({ ...(current ?? loaded.values), [field]: value }))
+  }
+
+  // «Реквизиты из файла» (owner 2026-12-04): the ticked values open the form with them in; «Сохранить» saves them.
+  const takeFromFile = (values: ReadValues) => {
+    if (!editing) onEditingChange(true)
+    setForm((current) => {
+      const next = { ...(current ?? loaded.values) }
+      for (const field of COMPANY_REQUISITE_FIELDS) if (values[field] !== undefined && !isLocked(field)) next[field] = values[field] as string
+      return next
+    })
   }
 
   const save = async () => {
@@ -237,6 +250,16 @@ export function CounterpartyRequisites({
 
       {registerPanel}
 
+      <RequisitesFromFileSheet
+        open={fileOpen}
+        onOpenChange={setFileOpen}
+        subject={shown.name}
+        whose="theirs"
+        fields={COMPANY_REQUISITE_FIELDS.filter((field) => !isLocked(field))}
+        current={shown}
+        onTake={takeFromFile}
+      />
+
       {error && <p className="text-sm text-destructive" data-testid="requisites-error">{error}</p>}
       {loaded.fromRegister && <p className="text-xs text-muted-foreground">{t("fromRegisterNote")}</p>}
       {editing && loaded.locked.length > 0 && <p className="text-xs text-muted-foreground">{t("lockedNote")}</p>}
@@ -244,9 +267,14 @@ export function CounterpartyRequisites({
 
       <div className="flex flex-wrap justify-end gap-2">
         {loaded.canEdit && (
-          <Button type="button" size="sm" variant="outline" onClick={askRegister} disabled={check.state === "asking"} data-testid="requisites-check">
-            {t("check")}
-          </Button>
+          <>
+            <Button type="button" size="sm" variant="outline" onClick={() => setFileOpen(true)} data-testid="requisites-from-file">
+              <Upload className="mr-1.5 h-4 w-4" aria-hidden /> {t("fromFile")}
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={askRegister} disabled={check.state === "asking"} data-testid="requisites-check">
+              {t("check")}
+            </Button>
+          </>
         )}
         {editing ? (
           <>

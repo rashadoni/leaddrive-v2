@@ -14,7 +14,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
-import { Building2, Landmark, Loader2, PenLine } from "lucide-react"
+import { Building2, Landmark, Loader2, PenLine, Upload } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -22,6 +22,8 @@ import { Label } from "@/components/ui/label"
 import { MARK_MAX_DATA_URL_CHARS, MARK_SOURCE_MAX_BYTES, MarkBox, markPicture, type MarkField } from "@/components/settings/company-mark-picker"
 import { checkPermission, type Role } from "@/lib/permissions"
 import { cn } from "@/lib/utils"
+import { RequisitesFromFileSheet } from "@/components/contracts/requisites-from-file"
+import type { ReadField, ReadValues } from "@/lib/clm/requisites-read"
 
 export const REQUISITE_TEXT_FIELDS = [
   "companyName",
@@ -100,6 +102,23 @@ const FIELD_KEY: Record<TextField, string> = {
   signerName: "signerName",
   signerTitle: "signerTitle",
 }
+/** «Наши реквизиты» from our own requisites file (owner 2026-12-04): which field of ours each read field fills. */
+const FROM_FILE: Partial<Record<ReadField, TextField>> = {
+  name: "companyName",
+  voen: "companyVoen",
+  address: "companyAddress",
+  phone: "companyPhone",
+  email: "companyEmail",
+  director: "signerName",
+  bankName: "bankName",
+  bankCode: "bankCode",
+  bankSwift: "bankSwift",
+  bankAccount: "bankAccount",
+  bankCorrAccount: "bankCorrAccount",
+  bankVoen: "bankVoen",
+}
+const FILE_FIELDS = Object.keys(FROM_FILE) as ReadField[]
+
 const PLACEHOLDER: Partial<Record<TextField, string>> = {
   companyVoen: "1234567891",
   companyAddress: "Bakı şəhəri, …",
@@ -123,6 +142,8 @@ export function OurRequisitesForm({ mode, onSaved, onClose }: { mode: "page" | "
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [fileOpen, setFileOpen] = useState(false)
+  const [fromFile, setFromFile] = useState<ReadonlySet<TextField>>(new Set())
 
   useEffect(() => {
     let alive = true
@@ -145,6 +166,26 @@ export function OurRequisitesForm({ mode, onSaved, onClose }: { mode: "page" | "
   }, [])
 
   const gaps = useMemo(() => requisiteGaps(values), [values])
+  const fileCurrent = useMemo(
+    () => Object.fromEntries(FILE_FIELDS.map((read) => [read, values[FROM_FILE[read] as TextField]])) as Partial<Record<ReadField, string>>,
+    [values],
+  )
+  const takeFromFile = (taken: ReadValues) => {
+    const keys: TextField[] = []
+    setValues((prev) => {
+      const next = { ...prev }
+      for (const [read, value] of Object.entries(taken) as [ReadField, string][]) {
+        const key = FROM_FILE[read]
+        if (key && value !== undefined) {
+          next[key] = value
+          keys.push(key)
+        }
+      }
+      return next
+    })
+    setFromFile((seen) => new Set([...seen, ...keys]))
+    toast.success(t("fromFileTaken"))
+  }
   const set = (key: keyof Requisites, value: string) => setValues((prev) => ({ ...prev, [key]: value }))
 
   const pickMark = async (field: MarkKey, file: File | undefined) => {
@@ -200,7 +241,10 @@ export function OurRequisitesForm({ mode, onSaved, onClose }: { mode: "page" | "
 
   const field = (key: TextField, className?: string) => (
     <div className={cn("min-w-0 space-y-1.5", className)}>
-      <Label htmlFor={`req-${key}`}>{t(FIELD_KEY[key])}</Label>
+      <Label htmlFor={`req-${key}`} className="flex items-center gap-1.5">
+        {t(FIELD_KEY[key])}
+        {fromFile.has(key) && <span className="rounded bg-primary/10 px-1.5 text-[11px] font-semibold text-primary">{t("fromFileTag")}</span>}
+      </Label>
       <Input
         id={`req-${key}`}
         value={values[key]}
@@ -286,8 +330,24 @@ export function OurRequisitesForm({ mode, onSaved, onClose }: { mode: "page" | "
           <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">{t("sameAsInvoices")}</p>
         </div>
-        {saveButton}
+        <div className="flex flex-wrap gap-2">
+          {canEdit && (
+            <Button type="button" variant="outline" onClick={() => setFileOpen(true)} data-testid="requisites-from-file">
+              <Upload className="mr-1.5 h-4 w-4" aria-hidden /> {t("fromFile")}
+            </Button>
+          )}
+          {saveButton}
+        </div>
       </div>
+      <RequisitesFromFileSheet
+        open={fileOpen}
+        onOpenChange={setFileOpen}
+        subject={values.companyName}
+        whose="ours"
+        fields={FILE_FIELDS}
+        current={fileCurrent}
+        onTake={takeFromFile}
+      />
 
       <div className="rounded-xl border bg-card px-4 py-3">{gapsLine}</div>
       {adminNote}
