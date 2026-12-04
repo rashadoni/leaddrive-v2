@@ -20,7 +20,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
-import { AlertTriangle, ArrowLeft, ArrowRight, Building2, CheckCircle2, FileText, Loader2, Search, UserRound } from "lucide-react"
+import { AlertTriangle, ArrowLeft, ArrowRight, Building2, CheckCircle2, FileText, Loader2, Search, Upload, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -29,6 +29,8 @@ import { Hint } from "@/components/hint"
 import { HelpButton } from "@/components/help/help-button"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { OurRequisitesForm } from "@/components/contracts/our-requisites-form"
+import { RequisitesFromFileSheet } from "@/components/contracts/requisites-from-file"
+import type { ReadField, ReadValues } from "@/lib/clm/requisites-read"
 import { BANK_FIELDS, type BankField } from "@/lib/companies/bank-requisites"
 import { isTermField } from "@/lib/clm/standard-fields"
 import { PersonCounterparty, emptyPersonForm, finProblem, personFormFrom, personPayload, type PersonCard, type PersonForm } from "@/components/contracts/wizard-person"
@@ -117,6 +119,14 @@ function fieldLabel(name: string): string {
   return words.charAt(0).toLocaleUpperCase() + words.slice(1)
 }
 
+/** The second party's fields the client's requisites file can fill (owner 2026-12-04). */
+const WIZARD_FILE_FIELDS: readonly ReadField[] = ["name", "voen", "address", "director", ...BANK_FIELDS]
+
+/** «из файла» next to a field the client's file filled. */
+function FromFileTag({ text }: { text: string }) {
+  return <span className="rounded bg-primary/10 px-1.5 text-[11px] font-semibold text-primary">{text}</span>
+}
+
 export function ContractWizard({
   dealId,
   companyId: forCompany = null,
@@ -152,6 +162,9 @@ export function ContractWizard({
   const [director, setDirector] = useState("")
   const [bank, setBank] = useState<Bank>(emptyBank())
   const [saveBank, setSaveBank] = useState(true)
+  // «Реквизиты из файла» (owner 2026-12-04): the client's file laid over these fields; ticked ones are filled in.
+  const [fileOpen, setFileOpen] = useState(false)
+  const [fromFile, setFromFile] = useState<ReadonlySet<ReadField>>(new Set())
   const [typed, setTyped] = useState<Record<string, string | number | boolean>>({})
   // The contract's own terms (step 3). The number goes to the server only when a
   // person typed one: an untouched offer is picked again there, still free.
@@ -261,6 +274,19 @@ export function ContractWizard({
   }, [date, picked.durationMonths, endTouched])
 
   // ── VÖEN → registry, and the company card if the CRM has one ───────────
+  const takeFromFile = (values: ReadValues) => {
+    if (values.name !== undefined) setName(values.name)
+    if (values.voen !== undefined) setVoen(values.voen)
+    if (values.address !== undefined) setAddress(values.address)
+    if (values.director !== undefined) setDirector(values.director)
+    setBank((b) => {
+      const next = { ...b }
+      for (const field of BANK_FIELDS) if (values[field] !== undefined) next[field] = values[field] as string
+      return next
+    })
+    setFromFile((seen) => new Set([...seen, ...(Object.keys(values) as ReadField[])]))
+  }
+
   const lookUp = useCallback(async () => {
     const digits = voen.replace(/\D/g, "")
     if (digits.length !== 10) {
@@ -712,7 +738,7 @@ export function ContractWizard({
               ) : (
                 <>
                   <div>
-                    <Label htmlFor="wizard-voen">VÖEN</Label>
+                    <Label htmlFor="wizard-voen" className="flex items-center gap-1.5">VÖEN{fromFile.has("voen") && <FromFileTag text={t("fromFile")} />}</Label>
                     {/* Ten digits must stay readable on a phone: the button drops under the field there. */}
                     <div className="flex flex-col gap-2 sm:flex-row">
                       <Input id="wizard-voen" inputMode="numeric" className="min-w-[12ch] sm:flex-1" value={voen} onChange={(e) => setVoen(e.target.value)} placeholder="0000000000" />
@@ -747,15 +773,15 @@ export function ContractWizard({
                   )}
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="sm:col-span-2">
-                      <Label htmlFor="wizard-name">{`${t("company")} *`}</Label>
+                      <Label htmlFor="wizard-name" className="flex items-center gap-1.5">{`${t("company")} *`}{fromFile.has("name") && <FromFileTag text={t("fromFile")} />}</Label>
                       <Input id="wizard-name" value={name} onChange={(e) => setName(e.target.value)} />
                     </div>
                     <div className="sm:col-span-2">
-                      <Label htmlFor="wizard-address">{t("address")}</Label>
+                      <Label htmlFor="wizard-address" className="flex items-center gap-1.5">{t("address")}{fromFile.has("address") && <FromFileTag text={t("fromFile")} />}</Label>
                       <Input id="wizard-address" value={address} onChange={(e) => setAddress(e.target.value)} />
                     </div>
                     <div className="sm:col-span-2">
-                      <Label htmlFor="wizard-director">{t("director")}</Label>
+                      <Label htmlFor="wizard-director" className="flex items-center gap-1.5">{t("director")}{fromFile.has("director") && <FromFileTag text={t("fromFile")} />}</Label>
                       <Input id="wizard-director" value={director} onChange={(e) => setDirector(e.target.value)} />
                     </div>
                   </div>
@@ -766,10 +792,19 @@ export function ContractWizard({
                         {companyHadBank ? t("bankFromCard") : t("bankNotOnCard")}
                       </span>
                     </legend>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs text-muted-foreground">{t("bankFromFileHint")}</p>
+                      <Button type="button" size="sm" variant="outline" onClick={() => setFileOpen(true)} data-testid="wizard-requisites-file">
+                        <Upload className="mr-1.5 h-4 w-4" aria-hidden /> {t("bankFromFile")}
+                      </Button>
+                    </div>
                     <div className="grid gap-3 sm:grid-cols-2">
                       {BANK_FIELDS.map((field) => (
                         <div key={field}>
-                          <Label htmlFor={`wizard-${field}`}>{tb(field)}</Label>
+                          <Label htmlFor={`wizard-${field}`} className="flex items-center gap-1.5">
+                            {tb(field)}
+                            {fromFile.has(field) && <FromFileTag text={t("fromFile")} />}
+                          </Label>
                           <Input id={`wizard-${field}`} value={bank[field]} onChange={(e) => setBank((b) => ({ ...b, [field]: e.target.value }))} />
                         </div>
                       ))}
@@ -1089,6 +1124,15 @@ export function ContractWizard({
         </section>
       )}
 
+      <RequisitesFromFileSheet
+        open={fileOpen}
+        onOpenChange={setFileOpen}
+        subject={name.trim()}
+        whose="theirs"
+        fields={WIZARD_FILE_FIELDS}
+        current={{ name, voen, address, director, ...bank }}
+        onTake={takeFromFile}
+      />
       <Sheet open={ourOpen} onOpenChange={setOurOpen}>
         <SheetContent side="right" closeLabel={tc("close")} className="flex w-full flex-col overflow-y-auto sm:max-w-lg" data-testid="wizard-our-sheet">
           <SheetHeader className="pr-10">
