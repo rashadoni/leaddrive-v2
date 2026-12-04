@@ -4,13 +4,16 @@
  */
 import JSZip from "jszip"
 
-const esc = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+const esc = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 
 export interface RunOptions {
   bold?: boolean
   /** Word's highlight colour, e.g. "yellow". */
   highlight?: string
   caps?: boolean
+  underline?: boolean
+  /** A run's shading colour (`w:shd` fill), e.g. "D9D9D9". */
+  shade?: string
 }
 
 /** A run of text; "\t" becomes a tab, "\n" a line break. */
@@ -19,6 +22,8 @@ export function run(text: string, options: RunOptions = {}): string {
     options.bold ? "<w:b/>" : "",
     options.caps ? "<w:caps/>" : "",
     options.highlight ? `<w:highlight w:val="${options.highlight}"/>` : "",
+    options.underline ? '<w:u w:val="single"/>' : "",
+    options.shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${options.shade}"/>` : "",
   ].join("")
   const parts = text.split(/(\t|\n)/).map((part) =>
     part === "\t" ? "<w:tab/>" : part === "\n" ? "<w:br/>" : part ? `<w:t xml:space="preserve">${esc(part)}</w:t>` : "",
@@ -56,6 +61,10 @@ export function table(rows: string[][]): string {
 export const inserted = (text: string) => `<w:ins w:id="91" w:author="Hüquqşünas" w:date="2026-12-01T10:00:00Z">${run(text)}</w:ins>`
 export const deleted = (text: string) =>
   `<w:del w:id="92" w:author="Hüquqşünas" w:date="2026-12-01T10:00:00Z"><w:r><w:delText xml:space="preserve">${esc(text)}</w:delText></w:r></w:del>`
+
+/** A Word content control still showing its prompt; `alias` is its title in Word. */
+export const control = (prompt: string, alias?: string) =>
+  `<w:sdt><w:sdtPr>${alias ? `<w:alias w:val="${esc(alias)}"/>` : ""}<w:id w:val="7"/><w:showingPlcHdr/><w:text/></w:sdtPr><w:sdtContent>${run(prompt)}</w:sdtContent></w:sdt>`
 
 /** A comment anchored on a run. */
 export const commented = (text: string, id = 0) =>

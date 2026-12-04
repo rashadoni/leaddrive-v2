@@ -6,10 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const toastSuccess = vi.fn()
 const toastError = vi.fn()
+const toastShown = vi.fn()
 const replace = vi.fn()
 const push = vi.fn()
 vi.mock("sonner", () => ({
-  toast: Object.assign(() => undefined, {
+  toast: Object.assign((m: string, options?: unknown) => toastShown(m, options), {
     success: (m: string) => toastSuccess(m),
     error: (m: string) => toastError(m),
     dismiss: () => undefined,
@@ -74,6 +75,7 @@ beforeEach(async () => {
   sent.length = 0
   toastSuccess.mockReset()
   toastError.mockReset()
+  toastShown.mockReset()
   replace.mockReset()
   push.mockReset()
   vi.stubGlobal(
@@ -181,6 +183,14 @@ describe("«Загрузить из Word» on a new template", () => {
     await click($('[data-testid="word-restore"]'))
     expect(($('[data-testid="clause-3"] textarea') as HTMLTextAreaElement).value).toBe("2. Реквизиты сторон")
     expect($('[data-testid="word-restore"]')).toBeNull()
+    // «Вернуть в текст» is a step like a clause removed: the header's «Вернуть» takes it back
+    expect(toastShown).toHaveBeenCalledWith("undoneRestore", expect.anything())
+    await click($('[data-testid="template-undo"]'))
+    expect($('[data-testid="clause-3"]')).toBeNull()
+    expect($('[data-testid="word-restore"]')).not.toBeNull()
+    // and once more forward
+    await click($('[data-testid="word-restore"]'))
+    expect(($('[data-testid="clause-3"] textarea') as HTMLTextAreaElement).value).toBe("2. Реквизиты сторон")
   })
 
   it("«Сохранить шаблон» sends fields and questions, no place markers; the page goes on from what was saved", async () => {
