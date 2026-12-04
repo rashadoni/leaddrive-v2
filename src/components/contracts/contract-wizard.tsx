@@ -964,7 +964,12 @@ export function ContractWizard({
                 <p className="mt-1 text-xs text-muted-foreground">{t("termEndDateHint")}</p>
               </div>
               <div>
-                <Label htmlFor="wizard-amount">{`${t("termAmount")}${needs("contract_amount") ? " *" : ""}`}</Label>
+                {/* The amount is what the client pays: the templates' text says «all taxes included» right after it. */}
+                <Label htmlFor="wizard-amount">
+                  {t("termAmount")}
+                  <span className="ml-1.5 font-normal text-muted-foreground" data-testid="wizard-amount-vat">{t("termAmountVat")}</span>
+                  {needs("contract_amount") ? " *" : ""}
+                </Label>
                 <div className="flex gap-2">
                   <Input
                     id="wizard-amount"

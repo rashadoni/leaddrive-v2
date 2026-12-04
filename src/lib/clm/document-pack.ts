@@ -96,6 +96,33 @@ export const PACK_PAYMENT_DAYS = DEFAULT_PAYMENT_DAYS
 
 /** `2026-12-31` for a day, as the API speaks it. */
 /**
+ * The price without VAT whose invoice comes to `gross`. The contract's amount is what the client pays, taxes included —
+ * the starter templates say so word for word («Bu məbləğə … bütün vergilər daxildir»), and the money block, the debt and
+ * «Выставить счёт» count it that way. A protocol's prices are without VAT. So the line a pack makes from the amount is
+ * the amount less its VAT: 1 000,00 at 18 % is 847,46 + 152,54. Before (prod walk 2026-12-04) the amount went in as the
+ * price, the VAT went on top, and a 1 000 contract got an invoice for 1 180 — «сверх договора на 180».
+ *
+ * Rounded to the cent the way the documents round (`documentTotals`: VAT on the rounded price): of the prices a cent or
+ * two either side of gross ÷ (1 + rate), the one whose total is gross exactly. About one round amount in seven has none
+ * (2 000,00 at 18 %: 1 694,91 gives 1 999,99, 1 694,92 gives 2 000,01) — VAT on a rounded price skips that cent. Then
+ * the invoice is a cent under the contract, never over it: the client is not asked for more than was signed, and the
+ * pack's dialog says «a cent less than the contract».
+ */
+export function netPriceForGross(gross: number, vatRate: number): number {
+  if (!(gross > 0)) return 0
+  if (!(vatRate > 0)) return Math.round(gross * 100) / 100
+  const cents = Math.round(gross * 100)
+  const totalOf = (priceCents: number) => priceCents + Math.round(priceCents * vatRate)
+  const guess = Math.round(cents / (1 + vatRate))
+  const candidates = [guess - 2, guess - 1, guess, guess + 1, guess + 2]
+  const exact = candidates.find((candidate) => totalOf(candidate) === cents)
+  if (exact !== undefined) return exact / 100
+  // the highest total still under the contract's amount
+  const under = candidates.filter((candidate) => totalOf(candidate) < cents)
+  return (under.length > 0 ? Math.max(...under) : guess) / 100
+}
+
+/**
  * The one line a pack starts from when the deal has no products: the contract's own name, not «Xidmət müqaviləsi —
  * «Kapital» ASC» — the invoice and the act are already addressed to the counterparty, and its name inside the line read
  * as if it were the thing sold (prod walk 2026-12-04). The wizard names a contract «<template> — <counterparty>»; that

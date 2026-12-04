@@ -330,7 +330,8 @@ describe("the contract wizard", () => {
     expect(value("wizard-amount")).toBe("48000")
     expect(value("wizard-currency")).toBe("AZN")
     // this template's text names the amount: the field says so
-    expect(container.querySelector('label[for="wizard-amount"]')?.textContent).toBe("termAmount *")
+    // the amount is what the client pays: the label says VAT is inside it
+    expect(container.querySelector('label[for="wizard-amount"]')?.textContent).toBe("termAmounttermAmountVat *")
     expect(container.querySelector('[data-testid="wizard-terms-block"]')?.textContent).toContain("termAmountNeeded")
 
     // the offered number is not sent: the server picks the next free one again

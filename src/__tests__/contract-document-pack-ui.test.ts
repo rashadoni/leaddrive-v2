@@ -93,6 +93,21 @@ describe("«Создать документы»", () => {
     expect(q("contract-pack-make")?.textContent).toBe("makeN(3)")
   })
 
+  it("the invoice is held against the contract's amount, VAT included: equal — no note; typed over — says by how much", async () => {
+    // Prod walk 2026-12-04: a 1 000 contract got an invoice for 1 180 and the card read «сверх договора на 180».
+    defaults = { ...structuredClone(DEFAULTS), contract: { ...DEFAULTS.contract, amount: 1000 }, lines: [{ productId: null, name: "Xidmət müqaviləsi № 2026-041", unit: null, quantity: 1, unitPrice: 847.46 }] }
+    await open()
+    expect(q("contract-pack-gross")?.textContent).toBe("1 000,00 AZN")
+    expect(q("contract-pack-contract-amount")?.textContent).toBe("1 000,00 AZN")
+    expect(q("contract-pack-off")).toBeNull()
+    await type(q("contract-pack-price-0"), "1000")
+    expect(q("contract-pack-off")?.textContent).toBe("overContract(180,00 AZN)")
+    // no invoice ticked — nothing to hold against the amount
+    await click(q("contract-pack-take-invoice"))
+    expect(q("contract-pack-contract-amount")).toBeNull()
+    expect(q("contract-pack-off")).toBeNull()
+  })
+
   it("the act follows the invoice: no invoice — no act; ticking the act brings the invoice back", async () => {
     await open()
     await click(q("contract-pack-take-invoice"))
