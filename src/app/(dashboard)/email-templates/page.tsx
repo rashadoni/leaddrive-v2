@@ -15,6 +15,7 @@ import { ContentScoreBadge, type ContentScoreFactors } from "@/components/conten
 import { PageDescription } from "@/components/page-description"
 import { PageHeader } from "@/components/page-header"
 import { EMAIL_TEMPLATE_LIBRARY, type LibraryTemplate } from "@/lib/email-templates-library"
+import { CampaignSectionTabs } from "@/components/campaigns/campaign-section-tabs"
 
 interface EmailTemplate {
   id: string
@@ -157,6 +158,7 @@ export default function EmailTemplatesPage() {
   if (loading) {
     return (
       <div className="space-y-6">
+        <CampaignSectionTabs />
         <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
         <div className="animate-pulse space-y-4">
           <div className="h-12 bg-muted rounded-lg" />
@@ -168,6 +170,7 @@ export default function EmailTemplatesPage() {
 
   return (
     <div className="space-y-6">
+      <CampaignSectionTabs />
       <PageHeader
         title={<>{t("title")} <HelpButton slug="email-templates" variant="label" /></>}
         description={<p className="text-sm text-muted-foreground">{t("subtitle")}</p>}

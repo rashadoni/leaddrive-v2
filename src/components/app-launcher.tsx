@@ -21,7 +21,7 @@ import { useTranslations } from "next-intl"
 import { Search, Star, X, Clock } from "lucide-react"
 import { cn } from "@/lib/utils"
 import {
-  accessibleNavItems, navItemMatchesSearch, NAV_GROUP_ORDER, groupLauncherStyle,
+  accessibleNavItems, isMenuEntry, navItemMatchesSearch, NAV_GROUP_ORDER, groupLauncherStyle,
   type NavItem, type OrgNavContext,
 } from "@/lib/nav-items"
 import { useLauncherPrefs } from "@/contexts/launcher-prefs-context"
@@ -78,7 +78,7 @@ export function AppLauncher({ org, open, onOpenChange }: AppLauncherProps) {
     return () => window.removeEventListener(OPEN_LAUNCHER_EVENT, openIt)
   }, [onOpenChange])
 
-  const items = useMemo(() => accessibleNavItems(org), [org])
+  const items = useMemo(() => accessibleNavItems(org).filter(isMenuEntry), [org])
   const byHref = useMemo(() => {
     const m = new Map<string, NavItem>()
     for (const it of items) m.set(it.href, it)

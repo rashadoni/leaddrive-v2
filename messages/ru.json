@@ -628,13 +628,13 @@
     "quotes": "Коммерческие предложения",
     "help": "Справка",
     "helpFallbackBanner": "Показывается английская версия — перевод на ваш язык пока не сделан.",
-    "campaigns": "Кампании",
-    "segments": "Сегменты",
-    "emailTemplates": "Email шаблоны",
-    "emailLog": "Email лог",
-    "campaignRoi": "ROI кампаний",
+    "campaigns": "Рассылки",
+    "segments": "Аудитория",
+    "emailTemplates": "Шаблоны писем",
+    "emailLog": "Журнал писем",
+    "campaignRoi": "Результаты рассылок",
     "aiScoring": "Da Vinci скоринг",
-    "journeys": "Journeys",
+    "journeys": "Автоматизация",
     "sequences": "Сценарии продаж",
     "territories": "Территории",
     "leadRules": "Правила лидов",
@@ -688,7 +688,7 @@
     "macros": "Макросы",
     "reportBuilder": "Конструктор отчётов",
     "landingPages": "Лендинги",
-    "surveys": "Опросы и NPS",
+    "surveys": "Опросы",
     "socialMonitoringOverview": "Дашборд",
     "socialMonitoringClients": "Клиенты",
     "socialMonitoringFindings": "Находки",
@@ -4113,7 +4113,7 @@
   "campaigns": {
     "whatsappSender": "Канал WhatsApp для отправки",
     "whatsappSelectSender": "Выберите рабочий номер",
-    "title": "Кампании",
+    "title": "Рассылки",
     "subtitle": "Создавайте email/SMS кампании и проверяйте WhatsApp/Telegram рассылки через подключённых провайдеров",
     "newCampaign": "Новая кампания",
     "editCampaign": "Редактировать кампанию",
@@ -9197,7 +9197,7 @@
     "loading": "Загрузка..."
   },
   "emailTemplates": {
-    "title": "Email-шаблоны",
+    "title": "Шаблоны писем",
     "subtitle": "Создавайте многоразовые шаблоны для рассылок",
     "newTemplate": "Новый шаблон",
     "deleteTemplate": "Удалить шаблон",
@@ -9271,7 +9271,7 @@
     "editorLoadError": "Редактор не загрузился за 20 сек. Скорее всего блокировщик рекламы или корпоративный firewall режет editor.unlayer.com / api.unlayer.com. Переключись на HTML-редактор выше — это полноценный fallback."
   },
   "emailLog": {
-    "title": "Журнал email",
+    "title": "Журнал писем",
     "subtitle": "История всех отправленных и полученных писем",
     "searchPlaceholder": "Поиск писем...",
     "total": "Всего",
@@ -10794,6 +10794,9 @@
     "op_is_false": "нет"
   },
   "integrationsPage": {
+    "adConversions": "Конверсии в рекламу",
+    "adConversionsText": "Meta и Google узнают, какие клиенты из рекламы купили",
+    "adConversionsOpen": "Настроить",
     "title": "Интеграции",
     "subtitle": "Подключите внешние сервисы к вашей CRM",
     "description": "Управляйте вебхуками для Zapier/пользовательских интеграций, синхронизацией Google Calendar и уведомлениями Slack.",
@@ -37220,6 +37223,15 @@
     "problemOption": "В поле «{label}» выберите значение из списка.",
     "problemTooLong": "Текст в поле «{label}» слишком длинный.",
     "problemValue": "Значение поля «{label}» не подходит."
+  },
+  "campaignTabs": {
+    "resultsTitle": "Результаты рассылок",
+    "label": "Разделы рассылок",
+    "list": "Рассылки",
+    "templates": "Шаблоны писем",
+    "log": "Журнал писем",
+    "results": "Результаты",
+    "attributionLink": "Как доход делится между касаниями — модели атрибуции"
   },
   "campaignWizard": {
     "title": "Новая рассылка",

@@ -629,12 +629,12 @@
     "help": "Help",
     "helpFallbackBanner": "Showing English — this article isn't translated to your language yet.",
     "campaigns": "Campaigns",
-    "segments": "Segments",
-    "emailTemplates": "Email Templates",
-    "emailLog": "Email Log",
-    "campaignRoi": "Campaign ROI",
+    "segments": "Audience",
+    "emailTemplates": "Email templates",
+    "emailLog": "Email log",
+    "campaignRoi": "Campaign results",
     "aiScoring": "Da Vinci Scoring",
-    "journeys": "Journeys",
+    "journeys": "Automation",
     "sequences": "Sequences",
     "territories": "Territories",
     "leadRules": "Lead Rules",
@@ -10794,6 +10794,9 @@
     "op_is_false": "is false"
   },
   "integrationsPage": {
+    "adConversions": "Ad conversions",
+    "adConversionsText": "Meta and Google learn which customers from ads bought",
+    "adConversionsOpen": "Set up",
     "title": "Integrations",
     "subtitle": "Connect external services to your CRM",
     "description": "Manage webhooks for Zapier/custom integrations, Google Calendar sync, and Slack notifications.",
@@ -37220,6 +37223,15 @@
     "problemOption": "Choose a value from the list for “{label}”.",
     "problemTooLong": "The text in “{label}” is too long.",
     "problemValue": "The value of “{label}” does not fit."
+  },
+  "campaignTabs": {
+    "resultsTitle": "Campaign results",
+    "label": "Mailing sections",
+    "list": "Campaigns",
+    "templates": "Email templates",
+    "log": "Email log",
+    "results": "Results",
+    "attributionLink": "How revenue is split between touches — attribution models"
   },
   "campaignWizard": {
     "title": "New campaign",

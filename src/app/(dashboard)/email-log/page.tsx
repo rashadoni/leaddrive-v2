@@ -15,6 +15,7 @@ import { sanitizeRichHtml } from "@/lib/sanitize"
 
 import { useLocale } from "next-intl"
 import { useDebouncedValue } from "@/lib/client/use-debounced-value"
+import { CampaignSectionTabs } from "@/components/campaigns/campaign-section-tabs"
 
 interface EmailLogEntry {
   id: string
@@ -136,6 +137,7 @@ export default function EmailLogPage() {
 
   return (
     <div className="space-y-6">
+      <CampaignSectionTabs />
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
