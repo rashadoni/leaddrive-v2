@@ -614,9 +614,10 @@ export default function ContractTemplatesPage() {
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between" data-tour-id="ct-header">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+      {/* On a phone the title, the tour link and «Помощь» do not fit one row: they wrap instead of running off the edge. */}
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2" data-tour-id="ct-header">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight flex flex-wrap items-center gap-2">
             <FileText className="h-6 w-6 text-primary" />
             {t("pageTitle")}
             <TourReplayButton tourId="contractTemplates" />
