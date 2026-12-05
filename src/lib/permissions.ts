@@ -1003,6 +1003,35 @@ export const ROUTE_MODULE_MAP: Record<string, Module> = {
 }
 
 /**
+ * The product catalog is nobody's one module (2026-12-05, «Продукты и услуги» moved to Sales).
+ *
+ * `/api/v1/products` resolves to the `pricing` scope, and `pricing` belongs to the Finance module.
+ * So an organization without Finance was refused its own catalog by the proxy, and a salesperson
+ * (`pricing: []`) could not load it into a quote — while quotes, deal lines, contract protocols,
+ * invoices and purchase requests all pick their lines from it.
+ *
+ *  - The tenant gate lets the catalog through when ANY module that picks from it is on
+ *    (`catalogModuleOpen`), not only Finance.
+ *  - A person READS the catalog when their role reads any scope that picks from it
+ *    (`roleReadsCatalog`). WRITING it is still `pricing` write — by default the administrator,
+ *    as before; an organization widens that in «Роли».
+ *
+ * API keys are untouched: the path still resolves to `pricing`, and a key needs that scope.
+ */
+export const CATALOG_API_PREFIX = "/api/v1/products"
+export const CATALOG_HOME_MODULES: readonly ModuleId[] = ["sales", "crm", "finance", "contracts", "procurement"]
+export const CATALOG_READ_SCOPES: readonly Module[] = ["pricing", "offers", "deals", "invoices", "contracts", "purchase-requests"]
+
+export function isCatalogApiPath(pathname: string): boolean {
+  return pathname === CATALOG_API_PREFIX || pathname.startsWith(`${CATALOG_API_PREFIX}/`)
+}
+
+/** May this role read the product catalog: it reads at least one thing that picks its lines from it. */
+export function roleReadsCatalog(role: Role, overrides?: RoleAccessMap | null): boolean {
+  return CATALOG_READ_SCOPES.some((scope) => checkPermission(role, scope, "read", overrides))
+}
+
+/**
  * Resolve a module from an API route path.
  */
 export function resolveModuleFromPath(path: string): Module | null {

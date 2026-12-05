@@ -1,11 +1,12 @@
 "use client"
 
 /**
- * Quote detail / editor — help article (Azerbaijani).
- * Köhnə birləşik "quotes" məqaləsindən ayrılıb: yalnız tək təklif
- * səhifəsinin mövzusu — /quotes/[id] (sətirlər, endirim, qeydlər,
- * status keçidləri, PDF, izləmə pikseli, silmə). Təkliflər siyahısı
- * bura DAXİL DEYİL.
+ * Quote detail / editor — kömək məqaləsi (Azərbaycan dili).
+ * YALNIZ bir təklifin səhifəsini əhatə edir — /quotes/[id]: bloklar üzrə
+ * sətirlər («Hər ay», «Hər il», «Bir dəfə», «Müştərinin istəyi ilə»),
+ * bloka endirim, müqavilə müddəti, ƏDV, sınaq müddəti, müştəri üçün yekun,
+ * status keçidləri, PDF, izləmə pikseli, versiyalar, silmə.
+ * Təkliflər siyahısı bura daxil DEYİL.
  */
 import {
   HelpScenario,
@@ -20,136 +21,117 @@ export default function quotedetailHelpAz() {
   return (
     <div className="space-y-6">
       <HelpScenario
-        persona="Satış nümayəndəsi və ya menecerisiniz"
-        goal="Bir təklifi qurmaq, müştəriyə göndərmək və onun həyat dövrünü — baxıldı, qəbul, rədd — izləmək"
+        persona="Satış meneceri və ya rəhbərsiniz"
+        goal="Bir təklifi yığmaq, müştəriyə göndərmək və «Qəbul edildi» və ya «Rədd edildi» statusuna çatdırmaq"
       >
-        Bu səhifəyə təkliflər siyahısından (və ya sövdələşmə kartından)
-        konkret bir təklifi açanda düşürsünüz. Açılanda səhifə həmin təklifi
-        serverdən oxuyur. Bütün rəqəmlər və status yalnız öz təşkilatınızın
-        məlumatından gəlir. <strong>Qeyd:</strong> təklif qəbul edilmiş, rədd
-        edilmiş və ya müddəti bitmiş kimi sonlu (terminal) statusa düşəndə
-        redaktə sahələri kilidlənir — bundan sonra yalnız baxa, PDF çıxara və
-        ya silə bilərsiniz.
+        Bura təklifi siyahıdan açaraq və ya <HelpKey>Qaralama yarat</HelpKey> düyməsindən dərhal
+        sonra gəlirsiniz. Təklif bloklarla durur: müştərinin hər ay, hər il və bir dəfə ödədiyi —
+        ayrı-ayrı, yalnız təklif etdiyiniz isə ayrıca. <strong>Vacib:</strong> təklif son status
+        alan kimi — qəbul edildi, rədd edildi və ya müddəti bitib — bloklanır; bundan sonra ona
+        yalnız baxmaq, PDF-i açmaq, yeni versiya yaratmaq və ya onu silmək olar.
       </HelpScenario>
 
       <HelpSection title="Səhifədə nə var">
         <p>
-          Yüklənmə müddətində mərkəzdə fırlanan ikon və <HelpKey>Yüklənir…</HelpKey>{" "}
-          yazısı çıxır. Təklif tapılmasa, <em>«Təklif tapılmadı.»</em> mesajı və{" "}
-          <HelpKey>Təkliflərə qayıt</HelpKey> düyməsi göstərilir.
+          Sol yuxarıda — <HelpKey>Bütün təkliflər</HelpKey> düyməsi, təklifin nömrəsi,{" "}
+          <strong>v2</strong> kimi versiya qeydi (birincidən sonrakı versiyalarda) və rəngli{" "}
+          <strong>status nişanı</strong>: Qaralama / Göndərildi / Baxıldı / Qəbul edildi / Rədd
+          edildi / Müddəti bitib. Təklif sövdələşməyə bağlıdırsa, aşağıda sövdələşmənin adı ilə{" "}
+          <em>«Sövdələşməyə bağlıdır:»</em> sətri durur.
         </p>
         <p>
-          Açıldıqda yuxarı solda <HelpKey>Bütün təkliflər</HelpKey> düyməsi
-          (geri ox), altında təklifin nömrəsi, birdən böyük versiyalarda yanında{" "}
-          <strong>v2</strong> kimi versiya nişanı və rəngli{" "}
-          <strong>status nişanı</strong> (Qaralama / Göndərildi / Baxıldı /
-          Qəbul edildi / Rədd edildi / Müddəti bitib) durur. Təklif bir
-          sövdələşməyə bağlıdırsa, altında <em>«Sövdələşməyə bağlıdır:»</em> və
-          klikləyiləbilən sövdə adı görünür.
+          Sağ yuxarıda düymələr var: hazırda icazə verilən status addımları (məsələn,{" "}
+          <HelpKey>Göndərilmiş kimi işarələ</HelpKey>), sonra <HelpKey>Yadda saxla</HelpKey>,{" "}
+          <HelpKey>PDF</HelpKey>, <HelpKey>Pikseli kopyala</HelpKey> (yalnız «Göndərildi»
+          statusunda), <HelpKey>Sil</HelpKey> və kömək düyməsi.
         </p>
         <p>
-          Sağ yuxarıda əməliyyat düymələri sırası var: cari statusa görə yalnız{" "}
-          <strong>icazəli növbəti status</strong> düymələri (məs.{" "}
-          <HelpKey>Göndərilmiş kimi işarələ</HelpKey>), sonra{" "}
-          <HelpKey>Yadda saxla</HelpKey>, <HelpKey>PDF</HelpKey>, status
-          «Göndərildi» olub izləmə tokeni varsa <HelpKey>Pikseli kopyala</HelpKey>,{" "}
-          <HelpKey>Sil</HelpKey> və soru işarəli kömək düyməsi.
-        </p>
-        <p>
-          Aşağıda <strong>Müştəri</strong> bloku (sövdələşmə seçici + PDF üçün
-          müştəri adı), sonra <strong>Sətirlər</strong> cədvəli, onun altında{" "}
-          <strong>Bütün təklif üzrə endirim</strong>, <strong>Etibarlılıq
-          tarixi</strong> və <strong>Qeydlər</strong> blokları, sağda isə{" "}
-          <strong>Yekun</strong> kartı (Aralıq cəm / Endirim / Cəmi və zaman
-          xətti tarixləri) yerləşir.
+          Aşağıda müştəri bloku (sövdələşmə və PDF üçün müştəri adı), sonra təklifin özü: solda
+          sətirləri olan bloklar və <strong>Sətir əlavə et</strong> sahəsi, sağda{" "}
+          <strong>Müştəri üçün yekun</strong> və <strong>Müştəri razılaşanda</strong> kartları.
+          Onların altında — <strong>Etibarlılıq tarixi</strong>, <strong>Qeydlər</strong> və{" "}
+          <strong>Versiyalar</strong>.
         </p>
         <dl className="rounded-md border p-3">
-          <HelpDef term="Status nişanı">
-            Təklifin cari mərhələsi: Qaralama, Göndərildi, Baxıldı, Qəbul
-            edildi, Rədd edildi və ya Müddəti bitib. Hansı keçid düymələrinin
-            görünəcəyini bu müəyyən edir.
+          <HelpDef term="Bloklar">
+            <strong>Hər ay</strong>, <strong>Hər il</strong>, <strong>Bir dəfə</strong> — hər
+            birinin başlığında sağda öz yekunu var. Blok yalnız içində sətir olanda görünür.
           </HelpDef>
-          <HelpDef term="Müştəri (sövdələşmə)">
-            Təklifi mövcud bir sövdələşməyə bağlayan seçici. PDF-də «üçün»
-            sətrini bu doldurur.
-          </HelpDef>
-          <HelpDef term="Müştəri adı (PDF)">
-            Sərbəst mətn sahəsi — doldurulduqda PDF-də bağlı sövdələşmənin adını
-            əvəz edir (məs. «ACME Corp»).
+          <HelpDef term="Müştərinin istəyi ilə">
+            Seçimlər və «razılaşma ilə» sətirlər. Müştəri onları görür, amma yekuna daxil deyil.
           </HelpDef>
           <HelpDef term="Sətir">
-            Bir məhsul və ya xidmət sətri: məhsul/xidmət adı, növ, SKU, təsvir,
-            miqdar, vahid qiymət, sətir endirimi və hesablanmış sətir cəmi.
+            Ad, qiymət, − və + düymələri ilə miqdar, məbləğ. Sətrin altında —{" "}
+            <strong>Təfərrüat</strong> və <strong>Sil</strong>.
           </HelpDef>
-          <HelpDef term="Növ">
-            Sətir tipi: Avadanlıq, Lisenziya, Abunəlik, Xidmət və ya Digər.
-            Yalnız <strong>Xidmət</strong> kəsr miqdar qəbul edir (məs. saatlar);
-            qalanları tam ədəd (≥1) tələb edir.
+          <HelpDef term="Bloka endirim">
+            «Bir dəfə» blokunda: Yox / Məbləğ / %. «Hər ay» və «Hər il» bloklarında: Yox / 5% /
+            10% / 15% / öz faiziniz.
           </HelpDef>
-          <HelpDef term="Bütün təklif üzrə endirim">
-            Üç rejimli endirim: Yoxdur / Məbləğ / faiz (%). Yalnız biri eyni
-            anda tətbiq olunur.
+          <HelpDef term="Müştəri üçün yekun">
+            Hər blokun yekunu, müqavilə müddəti, müddət üçün məbləğ, ƏDV və sınaq müddəti
+            işarələri.
           </HelpDef>
-          <HelpDef term="Etibarlılıq tarixi">
-            Təklifin müştəri üçün etibarlı olduğu son tarix.
+          <HelpDef term="Müştəri razılaşanda">
+            CRM-in müqavilə qaralamasını yaradacağı məbləğ və təklifin tarixləri: yaradılıb,
+            göndərilib, baxılıb, qəbul və ya rədd edilib.
           </HelpDef>
-          <HelpDef term="Yekun">
-            Aralıq cəm, ümumi endirim və yekun cəm; altında yaradılma, göndərmə,
-            baxılma, qəbul/rədd və etibarlılıq tarixlərindən mövcud olanlar.
+          <HelpDef term="Müştəri (sövdələşmə)">
+            Təklifi sövdələşməyə bağlayır; PDF-də müştəri kimi həmin sövdələşmənin şirkəti çap
+            olunur.
+          </HelpDef>
+          <HelpDef term="Müştəri adı (PDF)">
+            Sərbəst mətn. Doldurulubsa, PDF-də şirkətin və sövdələşmənin yerinə o çap olunur.
           </HelpDef>
         </dl>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: sətirləri redaktə et və yadda saxla">
+      <HelpSection title="Addım-addım: sətirləri yığ və yadda saxla">
         <HelpStep n={1}>
           <p>
-            <strong>Sətirlər</strong> cədvəlində <HelpKey>Məhsul / Xidmət</HelpKey>{" "}
-            xanasına yazın və ya açılan kataloq siyahısından bir məhsul seçin.
-            Kataloqdan seçəndə qiymət, SKU və növ avtomatik dolur.
+            <strong>Sətir əlavə et</strong> sahəsində adı yazmağa başlayın və kataloqdan məhsul
+            seçin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Yazdıqca kataloq təklifləri açılır. Məhsul seçiləndə həmin sətrin{" "}
-            <strong>Vahid qiymət</strong>, <strong>SKU / Hissə №</strong> və{" "}
-            <strong>Növ</strong> xanaları məhsulun məlumatı ilə dolur.
+            Məhsul öz blokuna özü düşür: abunə — «Hər ay», quraşdırma — «Bir dəfə», seçim və
+            «razılaşma ilə» məhsul — «Müştərinin istəyi ilə». Qiymət, vahid və təsvir kataloqdan
+            gəlir.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Hər sətir üçün <HelpKey>Növ</HelpKey> seçin (Avadanlıq / Lisenziya /
-            Abunəlik / Xidmət / Digər), <HelpKey>Miqdar</HelpKey>,{" "}
-            <HelpKey>Vahid qiymət</HelpKey> və istəyə bağlı{" "}
-            <HelpKey>Endirim</HelpKey> (sətir səviyyəsində məbləğ) daxil edin.
+            Kataloqda olmayan sətir lazımdır? Adını yazın və{" "}
+            <HelpKey>Öz sətrini əlavə et</HelpKey> basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            <strong>Xidmət</strong> növündə miqdar sahəsi kəsr dəyər qəbul edir;
-            digər növlərdə isə tam ədəd (ən azı 1). <strong>Sətir cəmi</strong>{" "}
-            sütununda hələ tire (—) görünə bilər — o, yadda saxlandıqdan sonra
-            serverdə hesablanır.
+            Sətir «Bir dəfə» blokuna düşür və təfərrüatı dərhal açıq olur — qiyməti onların
+            üstündəki <strong>Qiymət</strong> sahəsinə yazın.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Daha çox sətir lazımdırsa, cədvəlin altındakı{" "}
-            <HelpKey>Sətir əlavə et</HelpKey> düyməsini basın. Sətri silmək üçün
-            onun sonundakı zibil qutusu ikonasını basın.
+            Miqdarı − və + düymələri ilə qoyun və ya ədədi yazın. Abunələrdə miqdar tam ədəddir;
+            birdəfəlik sətirlərdə kəsr də olar, məsələn 2.5 saat.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Yeni boş sətir cədvəlin sonuna əlavə olunur. Cədvəldə yalnız bir
-            sətir qalanda silmə ikonası deaktiv olur — ən azı bir sətir saxlanır.
+            Sətrin məbləği və blokun yekunu dərhal dəyişir. Qiyməti miqdara görə olan məhsulda
+            qiyməti yazmaq lazım deyil: adın altında çatılan qiymət{" "}
+            <em>«miqdara görə qiymət»</em> qeydi ilə və{" "}
+            <em>«Daha 13 — və qiymət 15 AZN olacaq»</em> kimi ipucu durur.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
           <p>
-            İstəyə bağlı olaraq <HelpKey>Bütün təklif üzrə endirim</HelpKey>{" "}
-            blokunda <HelpKey>Yoxdur</HelpKey>, <HelpKey>Məbləğ</HelpKey> və ya{" "}
-            <HelpKey>%</HelpKey> seçin və dəyər yazın;{" "}
-            <HelpKey>Etibarlılıq tarixi</HelpKey> və <HelpKey>Qeydlər</HelpKey>{" "}
-            (daxili) sahələrini doldurun.
+            Sətri düzəltmək üçün altındakı <HelpKey>Təfərrüat</HelpKey> düyməsini basın: müştəri
+            sətrin altında nə görəcək, müştəri necə ödəyir, qiymət nəyə görə hesablanır, sətrə
+            endirim, artikul, həmçinin{" "}
+            <HelpKey>Təklifdə əlavə seçim kimi — yekuna daxil deyil</HelpKey> və{" "}
+            <HelpKey>Qiymət razılaşma ilə — qiymətsiz, seçim kimi</HelpKey> işarələri.{" "}
+            <HelpKey>Sil</HelpKey> sətri silir.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            <strong>Məbləğ</strong> və ya <strong>%</strong> seçiləndə yanında
-            rəqəm xanası peyda olur; <strong>Yoxdur</strong> seçimi onu gizlədir.
-            Qeydlər sahəsi daxilidir — müştərinin gördüyü PDF-ə düşmür.
+            «Müştəri necə ödəyir» dəyişsə, sətir başqa bloka keçir. Seçim və ya «razılaşma ilə»
+            işarəsi olan sətir «Müştərinin istəyi ilə» blokuna keçir.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={5}>
@@ -157,129 +139,192 @@ export default function quotedetailHelpAz() {
             Sağ yuxarıdakı <HelpKey>Yadda saxla</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Düymədə fırlanan ikon görünür, sonra <em>«Təklif yadda saxlanıldı»</em>{" "}
-            bildirişi çıxır. Səhifə yenidən yüklənir və{" "}
-            <strong>Yekun</strong> kartında Aralıq cəm, Endirim və Cəmi yenidən
-            hesablanmış rəqəmlərlə yenilənir. Adı və qiyməti olmayan natamam
-            sətirlər yadda saxlanarkən nəzərə alınmır.
+            <em>«Təklif yadda saxlanıldı»</em> mesajı çıxır. Adı və ya qiyməti olmayan sətirlər
+            yadda saxlananda atılır.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: müştəri və status keçidi">
+      <HelpSection title="Addım-addım: endirimlər, müqavilə müddəti, ƏDV və sınaq müddəti">
         <HelpStep n={1}>
           <p>
-            <strong>Müştəri</strong> blokunda <HelpKey>Müştəri (sövdələşmə)</HelpKey>{" "}
-            seçici ilə təklifi bir sövdələşməyə bağlayın və ya{" "}
-            <HelpKey>Müştəri adı (PDF)</HelpKey> sahəsinə sərbəst ad yazın.
+            Blokun sətirlərinin altında <strong>Bloka endirim</strong> seçin. «Bir dəfə» blokunda
+            — <HelpKey>Yox</HelpKey>, <HelpKey>Məbləğ</HelpKey> və ya <HelpKey>%</HelpKey> və
+            ədəd. «Hər ay» və «Hər il» bloklarında — <HelpKey>Yox</HelpKey>,{" "}
+            <HelpKey>5%</HelpKey>, <HelpKey>10%</HelpKey>, <HelpKey>15%</HelpKey> və ya yanındakı
+            sahədə öz faiziniz.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Sövdələşmə seçəndə başlıqdakı «Sövdələşməyə bağlıdır:» sətri yenilənir.
-            Müştəri adı doldurulubsa, PDF-də sövdələşmə adı yerinə həmin ad çıxır.
+            Düymələrin sağında <em>«endirim −16.00 AZN»</em> kimi qeyd görünür, başlıqdakı blok
+            yekunu isə azalır.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Təklifi irəli aparmaq üçün sağ yuxarıdakı status düyməsini basın —
-            yalnız cari statusdan icazəli olanlar görünür (məs. Qaralamada{" "}
-            <HelpKey>Göndərilmiş kimi işarələ</HelpKey>, Göndəriləndə{" "}
-            <HelpKey>Baxılmış kimi işarələ</HelpKey> / <HelpKey>Rədd edilmiş kimi
-            işarələ</HelpKey>, Baxılandan sonra <HelpKey>Qəbul edilmiş kimi
-            işarələ</HelpKey>).
+            Təklifdə abunə varsa, <strong>Müştəri üçün yekun</strong> kartında{" "}
+            <strong>Müqavilə müddəti</strong> seçin: <HelpKey>12 ay</HelpKey>,{" "}
+            <HelpKey>24 ay</HelpKey>, <HelpKey>36 ay</HelpKey> və ya <HelpKey>Müddətsiz</HelpKey>.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Düymədə fırlanan ikon görünür, sonra <em>«Təklif «…» kimi işarələndi»</em>{" "}
-            bildirişi çıxır və status nişanı yeni rəngə keçir. Müvafiq zaman xətti
-            tarixi (Göndərildi / Baxıldı / Qəbul edildi) <strong>Yekun</strong>{" "}
-            kartında peyda olur.
+            Düymələrin altında müddət üçün məbləğ durur: birdəfəlik hissə üstəgəl aylıq hissə ×
+            ayların sayı (illik hissə isə × illərin sayı). Müddətsiz olanda o, ilk 12 ay üçün
+            hesablanır və belə də yazılır: <em>«İlk 12 ay üçün»</em>
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Təklifi qəbul edilmiş kimi işarələdikdə sistem avtomatik olaraq
-            müqavilə qaralaması yarada bilər.
+            Kataloqdakı qiymətlər ƏDV-sizdir. Müştəriyə üstünə ƏDV lazımdırsa,{" "}
+            <HelpKey>Üstünə ƏDV 18% əlavə et</HelpKey> işarəsini qoyun.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Belə olduqda <em>«… nömrəli müqavilə qaralaması yaradıldı»</em>{" "}
-            bildirişi çıxır və içində <HelpKey>Müqaviləyə bax</HelpKey> düyməsi
-            olur — basanda birbaşa yeni müqaviləyə keçirsiniz.
+            Hər bloka ƏDV əlavə olunur və yekunların altında{" "}
+            <em>«Qiymətlər sondur, üstünə ƏDV əlavə olunmur»</em> yerinə <em>«ƏDV 18% daxil»</em>{" "}
+            yazılır.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
           <p>
-            Təklifi rədd etmək üçün <HelpKey>Rədd edilmiş kimi işarələ</HelpKey>{" "}
-            düyməsini basın, açılan qırmızı paneldə səbəbi yazın və{" "}
-            <HelpKey>Rəddi təsdiqlə</HelpKey> ilə təsdiqləyin.
+            Müştəriyə sınamaq imkanı vermək üçün <HelpKey>Sınaq müddəti pulsuz</HelpKey>{" "}
+            işarəsini qoyun və günlərin sayını yazın — əvvəlcə 14 durur. İşarə təklifdə abunə
+            olanda görünür.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Yuxarıda qırmızı fonlu panel açılır: «Rədd səbəbi (şifrələnir)»
-            başlıqlı mətn sahəsi, <HelpKey>Rəddi təsdiqlə</HelpKey> və{" "}
-            <HelpKey>Ləğv et</HelpKey> düymələri. Səbəb boş qaldıqca təsdiq
-            düyməsi deaktiv olur və yanında «Səbəb göstərilməlidir.» yazısı durur.
-            Təsdiqdən sonra status «Rədd edildi» olur və səbəb ayrıca blokda
-            göstərilir.
+            Sınaq müddəti məbləğlərə təsir etmir — PDF-də «İlk 14 gün pulsuzdur.» kimi sətirlə çap
+            olunur.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={5}>
+          <p>
+            <strong>Etibarlılıq tarixi</strong> və lazım olsa <strong>Qeydlər</strong> sahəsini
+            doldurun, sonra <HelpKey>Yadda saxla</HelpKey> basın.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            <strong>Müştəri razılaşanda</strong> kartı müqavilə qaralamasının yaradılacağı məbləği
+            göstərir: birdəfəlik hissə və müddət üzrə abunə.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: PDF, izləmə pikseli və silmə">
+      <HelpSection title="Addım-addım: müştəri və status keçidləri">
         <HelpStep n={1}>
           <p>
-            Müştəri üçün sənədi əldə etmək üçün <HelpKey>PDF</HelpKey> düyməsini
-            basın.
+            Müştəri blokunda <HelpKey>Müştəri (sövdələşmə)</HelpKey> sahəsində sövdələşmə seçin və
+            ya <HelpKey>Müştəri adı (PDF)</HelpKey> sahəsinə ad yazın, sonra yadda saxlayın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Təklifin PDF-i yeni brauzer vərəqində açılır.
+            Yadda saxlandıqdan sonra başlıqda «Sövdələşməyə bağlıdır:» sətri görünür. Müştəri adı
+            doldurulubsa, PDF-də o çap olunur.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Təklif <strong>«Göndərildi»</strong> statusunda olub izləmə tokeni
-            varsa, <HelpKey>Pikseli kopyala</HelpKey> düyməsi görünür. Onu basıb
-            piksel kodunu kopyalayın və göndərdiyiniz e-poçtun mətninə yapışdırın.
+            Təklifi irəli aparmaq üçün sağ yuxarıdakı status düyməsini basın — yalnız hazırda
+            icazə verilənlər göstərilir: qaralamada <HelpKey>Göndərilmiş kimi işarələ</HelpKey>;
+            göndərilmişdə <HelpKey>Baxılmış kimi işarələ</HelpKey> və{" "}
+            <HelpKey>Rədd edilmiş kimi işarələ</HelpKey>; baxılmışda{" "}
+            <HelpKey>Qəbul edilmiş kimi işarələ</HelpKey>.{" "}
+            <HelpKey>Müddəti bitmiş kimi işarələ</HelpKey> düyməsi bu addımların hər birində var.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            <em>«İzləmə pikseli kopyalandı — onu məktubunuza yapışdırın»</em>{" "}
-            bildirişi çıxır. Müştəri həmin məktubu açanda piksel yüklənir və
-            təklif avtomatik olaraq «Baxıldı» statusuna keçir. (Bu düymə yalnız
-            statusu «Göndərildi» olan və tokeni olan təkliflərdə görünür.)
+            <em>«Təklif «…» kimi işarələndi»</em> mesajı çıxır, status nişanının rəngi dəyişir,{" "}
+            <strong>Müştəri razılaşanda</strong> kartında isə bu addımın tarixi görünür.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Təklifi silmək üçün sağ yuxarıdakı qırmızı{" "}
-            <HelpKey>Sil</HelpKey> düyməsini basın.
+            Təklifi qəbul edilmiş kimi işarələyəndə CRM təklifin məbləğinə müqavilə qaralaması
+            yaradır.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            «Təklifi sil» təsdiq pəncərəsi açılır və sətirlərin də onunla birlikdə
-            silinəcəyini xəbərdar edir. Təsdiqlədikdən sonra təkliflər siyahısına
-            qaytarılırsınız.
+            <em>«… nömrəli müqavilə qaralaması yaradıldı»</em> mesajı{" "}
+            <HelpKey>Müqaviləyə bax</HelpKey> düyməsi ilə çıxır — o, birbaşa yeni müqaviləyə
+            aparır.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>
+            Təklifi rədd etmək üçün <HelpKey>Rədd edilmiş kimi işarələ</HelpKey> basın, qırmızı
+            paneldə səbəbi yazın və <HelpKey>Rəddi təsdiqlə</HelpKey> basın.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            Yuxarıda qırmızı panel açılır: «Rədd səbəbi (şifrələnir)» sahəsi və{" "}
+            <HelpKey>Rəddi təsdiqlə</HelpKey> və <HelpKey>Ləğv et</HelpKey> düymələri. Səbəb boş
+            olduqca təsdiq düyməsi aktiv deyil və yanında «Səbəb göstərilməlidir.» yazılır.
+            Təsdiqdən sonra status «Rədd edildi» olur, səbəb isə ayrıca blokda göstərilir.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Addım-addım: PDF, izləmə pikseli, versiyalar və silmə">
+        <HelpStep n={1}>
+          <p>
+            Müştəri üçün sənədi almaq üçün təklifi yadda saxlayın və <HelpKey>PDF</HelpKey> basın.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            PDF yeni vərəqdə açılır. Orada hər blok öz cədvəli və öz yekunu ilə durur; seçimlər
+            yekuna daxil olmadığı qeydi ilə ayrıca durur; qiyməti miqdara görə olan sətrin altında
+            qiymət şkalası çap olunur. Aşağıda yan-yana «Bir dəfə», «Hər ay», «Hər il» məbləğləri
+            və müddət seçilibsə, həmin müddət üçün məbləğ durur. Daha aşağıda sınaq müddəti və ƏDV
+            haqqında sətirlər və «Qeyd» başlığı altında qeydləriniz var. Yalnız birdəfəlik
+            sətirlərdən ibarət, seçimsiz təklif əvvəlki kimi çap olunur: bir cədvəl və bir yekun.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            <strong>«Göndərildi»</strong> statusunda <HelpKey>Pikseli kopyala</HelpKey> düyməsi
+            görünür. Onu basın və kopyalananı müştəriyə məktubun mətninə yapışdırın.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            <em>«İzləmə pikseli kopyalandı — onu məktubunuza yapışdırın»</em> mesajı çıxır.
+            Müştəri məktubu açanda təklif özü «Baxıldı» statusuna keçir.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Artıq göndərilmiş təklifə toxunmadan ona yenidən baxmaq üçün{" "}
+            <strong>Versiyalar</strong> blokunda <HelpKey>Yeni versiya</HelpKey> basın.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            Eyni nömrə və növbəti versiya ilə yeni qaralama açılır: sətirlər, bloklar, endirimlər,
+            ƏDV və müddət kopyalanıb. Əvvəlki versiya olduğu kimi qalır. Versiya birdən çox
+            olanda həmin blokda ikisini müqayisə etmək olur: nə əlavə edilib, nə silinib və nə
+            dəyişib.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>
+            Təklifi silmək üçün sağ yuxarıdakı <HelpKey>Sil</HelpKey> düyməsini basın.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            «Təklifi sil» pəncərəsi sətirlərin də onunla birlikdə silinəcəyi xəbərdarlığı ilə
+            açılır. Təsdiqdən sonra təkliflər siyahısına qayıdırsınız.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
 
       <HelpCallout kind="tip">
         <p>
-          Status irəli gedir, geri yox — qəbul/rədd/müddət-bitmə sonludur və
-          qaralamaya qayıtmaq olmur. Buna görə işarələməzdən əvvəl sətirləri və
-          rəqəmləri <HelpKey>Yadda saxla</HelpKey> ilə təsdiqləyin: sonlu statusda
-          bütün redaktə sahələri kilidlənir.
+          Status yalnız irəli gedir — qaralamaya qayıdış yoxdur. Statusu dəyişməzdən və{" "}
+          <HelpKey>PDF</HelpKey> basmazdan əvvəl <HelpKey>Yadda saxla</HelpKey> basın: status
+          dəyişikliyi və PDF yadda saxlananı götürür, ekrandakı yadda saxlanmamış düzəlişlər isə
+          itir.
         </p>
       </HelpCallout>
 
       <HelpCallout kind="warning">
         <p>
-          Silmə geri qaytarılmır və təklifin bütün <strong>sətirlərini də</strong>{" "}
-          silir. Rədd səbəbi məcburidir və şifrələnmiş şəkildə audit izi üçün
-          saxlanılır — onu mənalı yazın.
+          Silməni geri qaytarmaq olmur və o, təklifin <strong>bütün sətirlərini</strong> silir.
+          Susmaya görə təklifləri yalnız administrator silə bilər. <strong>Qeydlər</strong> PDF-də
+          çap olunur — müştərinin görməməli olduğunu ora yazmayın.
         </p>
       </HelpCallout>
 
       <HelpCallout kind="security">
         <p>
-          Təklif, onun sətirləri və bağlı sövdələşmə yalnız öz təşkilatınıza
-          aiddir — başqa tenant-ın təkliflərini aça bilmirsiniz. Rədd səbəbi
-          serverdə şifrələnir; bu səhifə yalnız açıq mətni görür.
+          Təklif, onun sətirləri və bağlı sövdələşmə yalnız sizin təşkilatınıza məxsusdur. Rədd
+          səbəbi şifrələnmiş saxlanılır və PDF-ə düşmür. PDF təşkilatın parametrlərində seçilmiş
+          müştərilərlə ünsiyyət dilində çap olunur; o seçilməyibsə — CRM-in sizdə açıq olduğu
+          dildə.
         </p>
       </HelpCallout>
     </div>

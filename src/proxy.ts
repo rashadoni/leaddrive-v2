@@ -5,7 +5,7 @@ import { proxyDefersSessionRefresh, withSessionRefreshDeferred } from "@/lib/aut
 // Plan gating disabled — import kept for reference
 // import { canAccessModule } from "@/lib/plan-config"
 import { checkRateLimit, RATE_LIMIT_CONFIG, hashForRateLimit } from "@/lib/rate-limit"
-import { resolveModuleFromPath, PERMISSION_MODULE_TO_MODULE_ID } from "@/lib/permissions"
+import { resolveModuleFromPath, PERMISSION_MODULE_TO_MODULE_ID, CATALOG_HOME_MODULES, isCatalogApiPath } from "@/lib/permissions"
 import { hasModule, MODULE_REGISTRY, type ModuleId } from "@/lib/modules"
 import { isMtmApiPath } from "@/lib/mtm/mobile-api-path"
 import { FIELD_TENANT_CAPABILITY_IDS, isTenantCapabilityEnabled } from "@/lib/tenant-capabilities"
@@ -1155,7 +1155,12 @@ const authMiddleware = auth(async (req) => {
     const resolved = resolveModuleFromPath(pathname)
     if (resolved) {
       const moduleId = (PERMISSION_MODULE_TO_MODULE_ID[resolved] ?? resolved) as ModuleId
-      if (moduleId in MODULE_REGISTRY && sessionModuleBlocked(moduleGateUser, moduleId)) {
+      // The product catalog answers to every module that picks lines from it, not to Finance alone
+      // (permissions.ts, CATALOG_HOME_MODULES): it is closed only when all of them are.
+      const blocked = isCatalogApiPath(pathname)
+        ? CATALOG_HOME_MODULES.every((id) => sessionModuleBlocked(moduleGateUser, id))
+        : sessionModuleBlocked(moduleGateUser, moduleId)
+      if (moduleId in MODULE_REGISTRY && blocked) {
         return withCspHeaders(
           NextResponse.json(
             { error: "Forbidden", message: `Module "${moduleId}" is not enabled for your organization.` },

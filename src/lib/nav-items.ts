@@ -128,6 +128,13 @@ export interface NavItem {
   partOf?: string
   /** Out of the menus and the search; still opens by address — a page that does not yet work on its own. */
   menuHidden?: true
+  /**
+   * Where the item lives for a tenant (or a person) without `module`: it opens by this module
+   * instead and stands in this group. The catalog of products moved from CRM to Sales
+   * (owner 2026-12-05) — and an organization that has CRM or Contracts without Sales still
+   * writes its contract protocols from that catalog, so it keeps the page where it was.
+   */
+  homeFallback?: { module: ModuleId; group: string }
 }
 
 /** MTM menu switches. Legacy surfaces default on; attendance defaults off. */
@@ -248,6 +255,9 @@ export const navItems: NavItem[] = [
   // Owner, 2026-10-26: phone orders are sales («продажи»), not field work; rights as deals.
   { module: "sales", feature: "pharmacy_phone_orders", href: "/orders", icon: PhoneIncoming, tKey: "pharmacyPhoneOrders", group: "Sales", permissionScope: "deals" },
   { module: "sales", href: "/quotes", icon: FileBadge, tKey: "quotes", group: "Sales" },
+  // What a quote is written from stands next to the quotes (owner 2026-12-05: «переместить его в
+  // модуль продажи»). Without Sales it stays in CRM, as it was — `homeFallback`.
+  { module: "sales", href: "/products", icon: Package, tKey: "products", group: "Sales", homeFallback: { module: "crm", group: "CRM" } },
   { module: "sales", href: "/sequences", icon: Zap, tKey: "sequences", group: "Sales" },
   { module: "sales", href: "/forecast", icon: TrendingUp, tKey: "forecast", group: "Sales" },
   { module: "sales", href: "/forecast/snapshots", icon: Camera, tKey: "forecastSnapshots", group: "Sales" },
@@ -290,7 +300,6 @@ export const navItems: NavItem[] = [
   { module: "contracts", href: "/settings/approval-delegates", icon: UserCog, tKey: "approvalDelegatesNav", group: "Contracts Control" },
   { module: "contracts", href: "/contracts/milestones", icon: CheckSquare, tKey: "contractMilestonesNav", group: "Contracts Control" },
   { module: "contracts", href: "/contracts/analytics", icon: BarChart3, tKey: "contractAnalyticsNav", group: "Contracts Control" },
-  { module: "crm", href: "/products", icon: Package, tKey: "products", group: "CRM" },
   { module: "crm", href: "/notifications", icon: Bell, tKey: "notifications", group: "CRM" },
   // CDP / unified customer profile is CRM infrastructure, not Marketing. It is
   // available with the CRM module even when Marketing is disabled, so it must
@@ -659,6 +668,7 @@ export function isNavItemEnabled(
   const addonEnabled = !item.addon || hasModule(org, item.addon)
   const capability = item.tenantCapability ?? item.capability
   const moduleEnabled = options.ignoreModuleGate || !item.module || Boolean(capability) || hasModule(org, item.module)
+    || (!!item.homeFallback && hasModule(org, item.homeFallback.module))
   const capabilityEnabled = !capability || isTenantCapabilityEnabled(capability, {
     plan: org.plan,
     addons: org.addons,
@@ -711,7 +721,13 @@ export function accessibleNavItems(org: OrgNavContext): NavItem[] {
     isNavItemEnabled(org, item, { ignoreModuleGate: showAll })
     && isNavItemRoleAllowed(org, item)
     && isNavItemOrgSettingEnabled(org, item)
-  )
+  ).map((item) => navItemAtHome(org, item, showAll))
+}
+
+/** The item as this organization's menu shows it: in its own group, or in its `homeFallback`. */
+function navItemAtHome(org: OrgNavContext, item: NavItem, showAll: boolean): NavItem {
+  if (!item.homeFallback || !item.module || showAll || hasModule(org, item.module)) return item
+  return { ...item, module: item.homeFallback.module, group: item.homeFallback.group }
 }
 
 /**

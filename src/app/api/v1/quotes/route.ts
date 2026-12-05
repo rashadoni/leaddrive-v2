@@ -26,54 +26,7 @@ import { Prisma } from "@prisma/client"
 import { z } from "zod"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
-import { rollUpQuote } from "@/lib/cpq/totals"
-import { isValidLineQuantity, LINE_TYPES } from "@/lib/cpq/line-types"
-
-/**
- * Numeric coercion: accepts number OR string (so the client can send
- * "1500.25" without floating-point surprises). The XOR enforcers below
- * treat "0" / 0 / null / undefined as "not supplied" for the purpose of
- * the discountAmount/discountPct mutual-exclusion rule — same
- * convention `rollUpQuote()` uses internally.
- */
-function asPositive(v: unknown): boolean {
-  if (v === undefined || v === null) return false
-  const n = typeof v === "string" ? Number(v) : (v as number)
-  return Number.isFinite(n) && n > 0
-}
-
-function asNonNegative(v: unknown): boolean {
-  if (v === undefined || v === null) return true
-  const n = typeof v === "string" ? Number(v) : (v as number)
-  return Number.isFinite(n) && n >= 0
-}
-
-const lineItemSchema = z
-  .object({
-    productId: z.string().min(1).max(50).nullable().optional(),
-    productName: z.string().min(1).max(200),
-    sku: z.string().max(64).nullable().optional(),
-    productType: z.enum(LINE_TYPES).optional(),
-    description: z.string().max(2000).nullable().optional(),
-    quantity: z.union([z.number(), z.string()]).optional(),
-    unitPrice: z.union([z.number(), z.string()]),
-    lineDiscountAmount: z.union([z.number(), z.string()]).nullable().optional(),
-    lineDiscountPct: z.union([z.number(), z.string()]).nullable().optional(),
-    sortOrder: z.number().int().min(0).max(10_000).optional(),
-  })
-  // Architect P1 fix — XOR enforcement (was promised in totals.ts
-  // docblock; now enforced at the route boundary).
-  .refine(
-    (li) => !(asPositive(li.lineDiscountAmount) && asPositive(li.lineDiscountPct)),
-    { message: "lineDiscountAmount and lineDiscountPct are mutually exclusive — supply at most one" },
-  )
-  // Architect P3 fix — reject negative discounts at the route layer
-  // (totals.ts has a defense-in-depth clamp but the inputs themselves
-  // shouldn't be negative).
-  .refine((li) => asNonNegative(li.lineDiscountAmount), { message: "lineDiscountAmount must be ≥ 0" })
-  .refine((li) => asNonNegative(li.lineDiscountPct), { message: "lineDiscountPct must be ≥ 0" })
-  .refine((li) => isValidLineQuantity(li.productType, li.quantity), { message: "quantity must be a whole number ≥ 1 (or > 0 for service)" })
-  .refine((li) => asNonNegative(li.unitPrice), { message: "unitPrice must be ≥ 0" })
+import { asNonNegative, asPositive, lineItemSchema, quoteTermsProblem, quoteTermsShape, resolveQuoteLines, rollUpQuoteBlocks } from "@/lib/cpq/line-input"
 
 const createQuoteSchema = z
   .object({
@@ -86,6 +39,7 @@ const createQuoteSchema = z
     discountPct: z.union([z.number(), z.string()]).nullable().optional(),
     notes: z.string().max(5000).nullable().optional(),
     customerName: z.string().max(200).nullable().optional(),
+    ...quoteTermsShape,
     lineItems: z.array(lineItemSchema).max(500).optional(),
   })
   // Same XOR + non-negative rules at the quote level.
@@ -95,6 +49,10 @@ const createQuoteSchema = z
   )
   .refine((q) => asNonNegative(q.discountAmount), { message: "discountAmount must be ≥ 0" })
   .refine((q) => asNonNegative(q.discountPct), { message: "discountPct must be ≥ 0" })
+  .superRefine((q, ctx) => {
+    const problem = quoteTermsProblem(q)
+    if (problem) ctx.addIssue({ code: "custom", message: problem })
+  })
 
 export const GET = withRlsAuth("offers", "read", async (req, { orgId }) => {
   const { searchParams } = new URL(req.url)
@@ -136,6 +94,7 @@ export const GET = withRlsAuth("offers", "read", async (req, { orgId }) => {
           discountAmount: true,
           discountPct: true,
           totalAmount: true,
+          termMonths: true,
           notes: true,
           sentAt: true,
           viewedAt: true,
@@ -206,19 +165,10 @@ export const POST = withRlsAuth("offers", "write", async (req, { orgId, userId }
     }
   }
 
-  // Compute totals from the initial line items (if any) BEFORE persistence.
-  const rolled = rollUpQuote(
-    (input.lineItems || []).map((li) => ({
-      quantity: li.quantity ?? 1,
-      unitPrice: li.unitPrice,
-      lineDiscountAmount: li.lineDiscountAmount,
-      lineDiscountPct: li.lineDiscountPct,
-    })),
-    {
-      discountAmount: input.discountAmount,
-      discountPct: input.discountPct,
-    },
-  )
+  // Lines as they will be written (a stepped price is the step the quantity reached, «by
+  // agreement» has no price), then the quote's two totals from them — BEFORE persistence.
+  const resolved = resolveQuoteLines(input.lineItems || [])
+  const rolled = rollUpQuoteBlocks(resolved, input)
 
   try {
     const created = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
@@ -231,10 +181,15 @@ export const POST = withRlsAuth("offers", "write", async (req, { orgId, userId }
           status: "draft",
           validUntil: input.validUntil ? new Date(input.validUntil) : null,
           currency: input.currency ?? "AZN",
-          subtotal: rolled.subtotal.toString(),
+          subtotal: rolled.subtotal,
           discountAmount: (input.discountAmount ?? 0).toString(),
           discountPct: input.discountPct != null ? input.discountPct.toString() : null,
-          totalAmount: rolled.totalAmount.toString(),
+          totalAmount: rolled.totalAmount,
+          monthlyDiscountPct: input.monthlyDiscountPct != null ? input.monthlyDiscountPct.toString() : null,
+          yearlyDiscountPct: input.yearlyDiscountPct != null ? input.yearlyDiscountPct.toString() : null,
+          vatPct: input.vatPct != null && Number(input.vatPct) > 0 ? input.vatPct.toString() : null,
+          termMonths: input.termMonths ?? null,
+          trialDays: input.trialDays ?? null,
           notes: input.notes ?? null,
           customerName: input.customerName ?? null,
           // Slice-3 piece-3: opaque token embedded in the customer email's
@@ -246,22 +201,9 @@ export const POST = withRlsAuth("offers", "write", async (req, { orgId, userId }
         },
       })
 
-      if (input.lineItems && input.lineItems.length > 0) {
+      if (resolved.length > 0) {
         await tx.quoteLineItem.createMany({
-          data: input.lineItems.map((li, i) => ({
-            quoteId: quote.id,
-            productId: li.productId ?? null,
-            productName: li.productName,
-            sku: li.sku ?? null,
-            productType: li.productType ?? "other",
-            description: li.description ?? null,
-            quantity: (li.quantity ?? 1).toString(),
-            unitPrice: li.unitPrice.toString(),
-            lineDiscountAmount: (li.lineDiscountAmount ?? 0).toString(),
-            lineDiscountPct: li.lineDiscountPct != null ? li.lineDiscountPct.toString() : null,
-            lineTotal: rolled.lineTotals[i].toString(),
-            sortOrder: li.sortOrder ?? i,
-          })),
+          data: resolved.map((line) => ({ ...line, quoteId: quote.id, priceTiers: line.priceTiers ? (line.priceTiers as unknown as Prisma.InputJsonValue) : undefined })),
         })
       }
 
