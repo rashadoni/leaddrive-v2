@@ -11,6 +11,8 @@ import {
   RAW_LOCATION_CHANGE_EVENT,
   SUPPORT_NAV_SECTION_ORDER,
   accessibleNavItems,
+  isMenuEntry,
+  menuPathname,
   navItemMatchesSearch,
   navItemPathname,
   activeNavBase,
@@ -108,8 +110,9 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
   const [isNarrowViewport, setIsNarrowViewport] = useState(false)
   const t = useTranslations("nav")
   const { newTicketCount } = useTicketBadge()
+  // A page inside another entry (`partOf`) is that entry's tab, not a menu line.
   const allAccessibleItems = useMemo(
-    () => accessibleNavItems(org),
+    () => accessibleNavItems(org).filter(isMenuEntry),
     [org],
   )
   // «Простой вид договоров» (src/lib/clm/simple-view.ts): with the organization's
@@ -250,7 +253,7 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
   // (`activeNavBase`), чтобы подсветка и открытая группа не разъезжались и
   // чтобы его можно было покрыть юнит-тестом без рендера сайдбара.
   const activeBase = useMemo(
-    () => activeNavBase(accessibleItems, pathname),
+    () => activeNavBase(accessibleItems, menuPathname(pathname)),
     [accessibleItems, pathname]
   )
 

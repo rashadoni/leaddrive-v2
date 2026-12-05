@@ -118,6 +118,16 @@ export interface NavItem {
   orgSetting?: NavOrgSettingKey
   /** An administrator sees the item even with `orgSetting` off: it holds that switch. */
   orgSettingAdminBypass?: true
+  /**
+   * The menu entry (its href) this page lives inside (owner, 2026-12-05, mockup
+   * «Маркетинг»: «шаблоны, журнал и результаты — вкладки «Рассылок»»). The page
+   * keeps its address, its module gate and its place in the Ctrl+K search; the
+   * sidebar and the launcher do not list it, and the sidebar lights the entry
+   * it belongs to (`menuPathname`).
+   */
+  partOf?: string
+  /** Out of the menus and the search; still opens by address — a page that does not yet work on its own. */
+  menuHidden?: true
 }
 
 /** MTM menu switches. Legacy surfaces default on; attendance defaults off. */
@@ -229,6 +239,11 @@ export const navItems: NavItem[] = [
   // item appears HERE (before Contracts) so the group renders 2nd in the
   // sidebar, right after CRM.
   { module: "sales", href: "/leads", icon: UserPlus, tKey: "leads", group: "Sales" },
+  // The seller reads the scoring when choosing whom to call first (mockup
+  // «Маркетинг», 2026-12-05). Its data was always the sales module's
+  // (`/api/v1/lead-scoring` → `leads` → `sales`; plan-config counts it base),
+  // so the page now asks the same module its data does.
+  { module: "sales", href: "/ai-scoring", icon: Target, tKey: "aiScoring", group: "Sales" },
   { module: "sales", href: "/deals", icon: Handshake, tKey: "deals", group: "Sales" },
   // Owner, 2026-10-26: phone orders are sales («продажи»), not field work; rights as deals.
   { module: "sales", feature: "pharmacy_phone_orders", href: "/orders", icon: PhoneIncoming, tKey: "pharmacyPhoneOrders", group: "Sales", permissionScope: "deals" },
@@ -289,6 +304,10 @@ export const navItems: NavItem[] = [
   // page and API agree (all free). Decision 2026-06-20: CDP = free base.
   { module: "crm", href: "/cdp/insights", icon: Sparkles, tKey: "customerInsights", group: "CRM" },
   { module: "crm", href: "/cdp/merge-queue", icon: GitBranch, tKey: "identityMergeQueue", group: "CRM" },
+  // Marketing: five entries (owner, 2026-12-05, mockup «Маркетинг» — «Давай»):
+  // mailings, audience, automation, surveys, events. Templates, the mail log
+  // and the results are tabs of the mailings (`partOf`); the ad conversions sit
+  // in Settings next to the other connections, the lead scoring in Sales.
   { module: "marketing", href: "/campaigns", icon: Mail, tKey: "campaigns", group: "Marketing" },
   { module: "marketing", href: "/segments", icon: Filter, tKey: "segments", group: "Marketing" },
   // Loyalty Program is its own tenant module: all loyalty CRUD/POS sections
@@ -300,18 +319,21 @@ export const navItems: NavItem[] = [
   { module: "loyalty", href: "/loyalty/tiers", icon: Trophy, tKey: "loyaltyTiers", group: "Loyalty Program" },
   { module: "loyalty", href: "/loyalty/earn-rules", icon: Zap, tKey: "loyaltyEarnRules", group: "Loyalty Program" },
   { module: "loyalty", href: "/loyalty/promo-codes", icon: Ticket, tKey: "loyaltyPromoCodes", group: "Loyalty Program" },
-  { module: "marketing", href: "/email-templates", icon: Send, tKey: "emailTemplates", group: "Marketing" },
-  { module: "marketing", href: "/email-log", icon: FileText, tKey: "emailLog", group: "Marketing" },
+  { module: "marketing", href: "/email-templates", icon: Send, tKey: "emailTemplates", group: "Marketing", partOf: "/campaigns" },
+  { module: "marketing", href: "/email-log", icon: FileText, tKey: "emailLog", group: "Marketing", partOf: "/campaigns" },
   // Attribution model is the ENGINE that computes Campaign ROI's attributed
-  // revenue — keep the two adjacent so they read as configure-model → see-result.
-  { module: "marketing", href: "/attribution/models", icon: ChartPie, tKey: "attributionModels", group: "Marketing" },
-  { module: "marketing", href: "/settings/ad-conversions", icon: Megaphone, tKey: "adConversions", group: "Marketing" },
-  { module: "marketing", href: "/campaign-roi", icon: TrendingUp, tKey: "campaignRoi", group: "Marketing" },
-  { module: "marketing", href: "/ai-scoring", icon: Target, tKey: "aiScoring", group: "Marketing" },
+  // revenue; both live inside the mailings, the ROI as their «Results» tab.
+  { module: "marketing", href: "/attribution/models", icon: ChartPie, tKey: "attributionModels", group: "Marketing", partOf: "/campaigns" },
+  { module: "marketing", href: "/campaign-roi", icon: TrendingUp, tKey: "campaignRoi", group: "Marketing", partOf: "/campaigns" },
+  // A connection, not daily work: a card of «Settings → Integrations» (mockup
+  // «Маркетинг», 2026-12-05). Still the marketing module's page.
+  { module: "marketing", href: "/settings/ad-conversions", icon: Megaphone, tKey: "adConversions", group: "Marketing", partOf: "/settings/integrations" },
   { module: "marketing", href: "/journeys", icon: Workflow, tKey: "journeys", group: "Marketing" },
-  { module: "marketing", href: "/events", icon: CalendarDays, tKey: "events", group: "Marketing" },
   { module: "marketing", href: "/surveys", icon: Sparkles, tKey: "surveys", group: "Marketing" },
-  { module: "marketing", href: "/accounts/engagement", icon: Building2, tKey: "accountEngagement", group: "Marketing" },
+  { module: "marketing", href: "/events", icon: CalendarDays, tKey: "events", group: "Marketing" },
+  // Counted only by hand today (its job is in no installer): out of the menu
+  // until it works by itself.
+  { module: "marketing", href: "/accounts/engagement", icon: Building2, tKey: "accountEngagement", group: "Marketing", menuHidden: true },
   { module: "omnichannel", href: "/inbox", icon: MessageSquare, tKey: "inbox", group: "Communication" },
   { module: "omnichannel", href: "/settings/snippets", icon: Hash, tKey: "snippets", group: "Communication" },
   { module: "omnichannel", href: "/inbox/analytics", icon: BarChart3, tKey: "inboxAnalyticsNav", group: "Communication" },
@@ -671,6 +693,16 @@ export function isNavItemRoleAllowed(org: OrgNavContext, item: NavItem): boolean
   if (item.allowedRoles && !item.allowedRoles.includes(role)) return false
   if (item.orgWide && (org.hiddenModules?.length ?? 0) > 0) return false
   return true
+}
+
+/** An entry of the sidebar and the launcher: not a page inside another entry, not hidden. */
+export function isMenuEntry(item: NavItem): boolean {
+  return !item.partOf && !item.menuHidden
+}
+
+/** The address the menu lights for this page: a page inside an entry lights that entry. */
+export function menuPathname(pathname: string): string {
+  return matchNavItem(pathname)?.partOf ?? pathname
 }
 
 export function accessibleNavItems(org: OrgNavContext): NavItem[] {

@@ -628,13 +628,13 @@
     "quotes": "Kommersiya təklifləri",
     "help": "Kömək",
     "helpFallbackBanner": "İngilis dilində göstərilir — bu məqalə hələ sizin dilinizə tərcümə edilməyib.",
-    "campaigns": "Kampaniyalar",
-    "segments": "Seqmentlər",
-    "emailTemplates": "E-poçt şablonları",
-    "emailLog": "E-poçt loqu",
-    "campaignRoi": "Kampaniya ROI",
+    "campaigns": "Göndərişlər",
+    "segments": "Auditoriya",
+    "emailTemplates": "Məktub şablonları",
+    "emailLog": "Məktub jurnalı",
+    "campaignRoi": "Göndərişlərin nəticələri",
     "aiScoring": "Da Vinci Reytinq",
-    "journeys": "Yollar",
+    "journeys": "Avtomatlaşdırma",
     "sequences": "Ardıcıllıqlar",
     "territories": "Ərazilər",
     "leadRules": "Lid qaydaları",
@@ -4113,7 +4113,7 @@
   "campaigns": {
     "whatsappSender": "Göndərən WhatsApp kanalı",
     "whatsappSelectSender": "Biznes nömrəsini seçin",
-    "title": "Kampaniyalar",
+    "title": "Göndərişlər",
     "subtitle": "Email/SMS kampaniyaları yaradın və provayderlə işləyən WhatsApp/Telegram broadcast-larını yoxlayın",
     "newCampaign": "Yeni kampaniya",
     "editCampaign": "Kampaniyanı redaktə et",
@@ -9184,7 +9184,7 @@
     "loading": "Yüklənir..."
   },
   "emailTemplates": {
-    "title": "Email şablonları",
+    "title": "Məktub şablonları",
     "subtitle": "Kampaniyalar üçün çoxdəfəli email şablonları yaradın",
     "newTemplate": "Yeni şablon",
     "deleteTemplate": "Şablonu sil",
@@ -9258,7 +9258,7 @@
     "editorLoadError": "Redaktor 20 saniyə ərzində yüklənmədi. Ehtimal ki, reklam bloker və ya korporativ firewall editor.unlayer.com / api.unlayer.com-u bloklayır. Yuxarıdakı HTML redaktoruna keçin — bu tam funksiyanal alternativdir."
   },
   "emailLog": {
-    "title": "Email Jurnalı",
+    "title": "Məktub jurnalı",
     "subtitle": "Bütün göndərilmiş və alınmış emaillərin tarixi",
     "searchPlaceholder": "Email axtar...",
     "total": "Cəmi",
@@ -10781,6 +10781,9 @@
     "op_is_false": "xeyr"
   },
   "integrationsPage": {
+    "adConversions": "Reklam konversiyaları",
+    "adConversionsText": "Meta və Google reklamdan gələn hansı müştərinin aldığını bilir",
+    "adConversionsOpen": "Qur",
     "title": "İnteqrasiyalar",
     "subtitle": "Xarici xidmətləri CRM-inizə qoşun",
     "description": "Zapier/xüsusi inteqrasiyalar üçün vebhukları, Google Calendar sinxronizasiyasını və Slack bildirişlərini idarə edin.",
@@ -36938,6 +36941,15 @@
     "inArchive": "Arxivdə — {when}",
     "inFolder": "«{name}» qovluğunda",
     "open": "Aç"
+  },
+  "campaignTabs": {
+    "resultsTitle": "Göndərişlərin nəticələri",
+    "label": "Göndəriş bölmələri",
+    "list": "Göndərişlər",
+    "templates": "Məktub şablonları",
+    "log": "Məktub jurnalı",
+    "results": "Nəticələr",
+    "attributionLink": "Gəlir toxunuşlar arasında necə bölünür — atribusiya modelləri"
   },
   "campaignWizard": {
     "title": "Yeni göndəriş",

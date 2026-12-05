@@ -9,7 +9,9 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
-import { Webhook, Calendar, CalendarClock, MessageSquare, Zap, Plus, Trash2, Check, X, ExternalLink, Copy } from "lucide-react"
+import { Webhook, Calendar, CalendarClock, MessageSquare, Zap, Plus, Trash2, Check, X, ExternalLink, Copy, Megaphone } from "lucide-react"
+import Link from "next/link"
+import { accessibleNavItems, orgFromSession } from "@/lib/nav-items"
 import { cn } from "@/lib/utils"
 import { PageDescription } from "@/components/page-description"
 import { WebTrackingCard } from "@/components/settings/web-tracking-card"
@@ -86,6 +88,7 @@ const LOCAL_COPY: Record<Loc, Record<string, string>> = {
 export default function IntegrationsPage() {
   const { data: session } = useSession()
   const t = useTranslations("integrationsPage")
+  const adConversionsOpen = accessibleNavItems(orgFromSession(session?.user)).some((item) => item.href === "/settings/ad-conversions")
   const locale = (useLocale() as Loc) || "en"
   const c = LOCAL_COPY[locale] ?? LOCAL_COPY.en
   useAutoTour("integrations")
@@ -448,6 +451,19 @@ export default function IntegrationsPage() {
             <p className="text-sm text-muted-foreground">{t("useWebhookUrls")}</p>
           </CardContent>
         </Card>
+        {/* Ad conversions moved here from the Marketing menu (mockup «Маркетинг», 2026-12-05): a connection like the others. */}
+        {adConversionsOpen && (
+          <Card>
+            <CardContent className="pt-6 text-center">
+              <Megaphone className="h-8 w-8 mx-auto mb-2 text-pink-500" />
+              <h3 className="font-semibold">{t("adConversions")}</h3>
+              <p className="text-sm text-muted-foreground mb-3">{t("adConversionsText")}</p>
+              <Button size="sm" variant="outline" asChild>
+                <Link href="/settings/ad-conversions">{t("adConversionsOpen")}</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        )}
         <Card className="border-indigo-200 dark:border-indigo-800">
           <CardContent className="pt-6 text-center">
             <Check className="h-8 w-8 mx-auto mb-2 text-indigo-500" />
