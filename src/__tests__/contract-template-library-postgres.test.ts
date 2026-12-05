@@ -237,7 +237,8 @@ CREATE POLICY tenant_isolation ON "${table}"
 
     // hidden first, to see that a wording answers for itself from the day it is saved
     await hide(true)
-    const { key: _key, textLang: _lang, ...body } = draft.body.data.starter as Record<string, unknown>
+    // what the page sends: the ready-made text without the two fields that only describe it
+    const body = Object.fromEntries(Object.entries(draft.body.data.starter as Record<string, unknown>).filter(([field]) => field !== "key" && field !== "textLang"))
     const clauses = (body.clauses as Array<{ id: string; title: string; body: string }>).map((clause, index) => (index === 1 ? { ...clause, body: `${clause.body}\nBizim əlavə şərt.` } : clause))
     const saved = await save({ ...body, clauses, starterKey: STARTER })
     expect(saved.status).toBe(201)

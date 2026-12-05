@@ -272,7 +272,8 @@ export function conditionalOf(show: ClauseShow): TemplateClause["conditional"] {
 
 export const PREVIEW_BLANK = "________"
 
-export type PreviewPiece = { text: string } | { value: string; kind: "answer" | "auto" | "blank" }
+/** A filled place carries its field: the page lights the places of the question the pointer is on. */
+export type PreviewPiece = { text: string } | { value: string; kind: "answer" | "auto" | "blank"; field: string }
 
 export type PreviewClause =
   | { title: string; shown: true; pieces: PreviewPiece[] }
@@ -298,10 +299,10 @@ export function previewClauses(
     }
     const pieces: PreviewPiece[] = bodyPieces(clause.body).map((piece) => {
       if ("text" in piece) return piece
-      if (isStandardField(piece.field)) return { value: autoLabel(piece.field), kind: "auto" }
+      if (isStandardField(piece.field)) return { value: autoLabel(piece.field), kind: "auto", field: piece.field }
       const answer = answers[piece.field]
-      if (answer === undefined || answer === "" || typeof answer === "boolean") return { value: PREVIEW_BLANK, kind: "blank" }
-      return { value: answer, kind: "answer" }
+      if (answer === undefined || answer === "" || typeof answer === "boolean") return { value: PREVIEW_BLANK, kind: "blank", field: piece.field }
+      return { value: answer, kind: "answer", field: piece.field }
     })
     return { title: clause.title, shown: true, pieces }
   })

@@ -109,11 +109,11 @@ describe("the preview", () => {
       title: "Predmet",
       shown: true,
       pieces: [
-        { value: "[counterparty_name]", kind: "auto" },
+        { value: "[counterparty_name]", kind: "auto", field: "counterparty_name" },
         { text: " üçün " },
-        { value: "kreslo", kind: "answer" },
+        { value: "kreslo", kind: "answer", field: "mal_adi" },
         { text: ", " },
-        { value: "________", kind: "blank" },
+        { value: "________", kind: "blank", field: "say" },
         { text: " ədəd." },
       ],
     })

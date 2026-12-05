@@ -33,7 +33,7 @@ export default function ContractsHelpAz() {
       <HelpSection title="Sadə görünüş">
         <p>
           Administrator söndürməyənə qədər təşkilatda müqavilələrin <strong>sadə görünüşü</strong> yanılıdır. Bu
-          görünüşdə səhifədə yaratmaq üçün bir düymə var — <HelpKey>Yeni müqavilə</HelpKey>, o, ustanı açır.
+          görünüşdə səhifədə yaratmaq üçün bir düymə var — <HelpKey>Yeni müqavilə</HelpKey>, o, dörd addımlı pəncərə açır.
           Siyahının üstündə dörd rəqəm durur: <strong>Qüvvədədir</strong>, <strong>İmza gözləyir</strong>,{" "}
           <strong>90 gün ərzində bitir</strong> və <strong>Müştərilərin borcu</strong> (hər valyuta ayrıca; onu
           hesab-fakturaları görənlər görür). Saxlanmış görünüşlər, teqlər və ətraflı filtrlər sadə görünüşdə gizlidir.
@@ -200,14 +200,14 @@ export default function ContractsHelpAz() {
         </HelpCallout>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: VÖEN ilə yeni müqavilə (usta)">
+      <HelpSection title="Addım-addım: VÖEN ilə yeni müqavilə">
         <HelpStep n={1}>
           <p>
             Sağ yuxarıdakı <HelpKey>Yeni müqavilə</HelpKey> düyməsini basın və ya sövdələşmənin «Satış → Müqavilələr»
             bölməsində <HelpKey>Müqavilə hazırla</HelpKey> basın — onda şirkət, məbləğ və valyuta sövdələşmədən gəlir.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Dörd addımlı usta açılır: <strong>Şablon → Tərəflər → Şərtlər → Yoxlama</strong>. Birinci addımda öz
+            Dörd addımlı «Yeni müqavilə» pəncərəsi açılır: <strong>Şablon → Tərəflər → Şərtlər → Yoxlama</strong>. Birinci addımda öz
             şablonlarınızdan biri, <strong>hazır şablon</strong> (xidmət, alğı-satqı, mal göndərmə, icarə, podrat,
             borc, məxfilik) və ya <strong>Boş müqavilə</strong> seçilir. Hazır şablonlar Azərbaycan dilində nümunə
             mətnlərdir: yaradıldıqdan sonra istənilən bəndi redaktorda dəyişə bilərsiniz, imzalamazdan əvvəl isə
@@ -217,7 +217,7 @@ export default function ContractsHelpAz() {
         <HelpStep n={2}>
           <p>
             <strong>Tərəflər</strong> addımında qarşı tərəfin VÖEN-ini yazıb <HelpKey>VÖEN ilə doldur</HelpKey> basın.
-            Bizim tərəf «Müqavilələr → Bizim rekvizitlər»dən gəlir; doldurulmayıbsa, «Doldur» düyməsi onları elə ustanın içində açır. Bank hesabını siyahıdan seçin.
+            Bizim tərəf «Müqavilələr → Bizim rekvizitlər»dən gəlir; doldurulmayıbsa, «Doldur» düyməsi onları elə bu pəncərənin içində açır. Bank hesabını siyahıdan seçin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Vergi reyestrindən ad, hüquqi ünvan, direktor, ƏDV ödəyicisi olub-olmadığı gəlir. Şirkət CRM-də artıq
@@ -254,8 +254,8 @@ export default function ContractsHelpAz() {
       <HelpSection title="Addım-addım: FİN ilə fiziki şəxslə müqavilə">
         <HelpStep n={1}>
           <p>
-            Ustanı həmişəki kimi açın və ya şəxsin kartından: <HelpKey>Müqavilələr</HelpKey> tabı →{" "}
-            <HelpKey>Yeni müqavilə</HelpKey>. Kontaktı olan, şirkəti olmayan sövdələşmə də ustanı birbaşa fiziki şəxsdə
+            «Yeni müqavilə»ni həmişəki kimi açın və ya şəxsin kartından: <HelpKey>Müqavilələr</HelpKey> tabı →{" "}
+            <HelpKey>Yeni müqavilə</HelpKey>. Kontaktı olan, şirkəti olmayan sövdələşmə də bu pəncərəni birbaşa fiziki şəxsdə
             açır.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
@@ -289,7 +289,7 @@ export default function ContractsHelpAz() {
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Mətnin altında — kontakt kartı ilə nə olacaq və şəxs necə imzalayacaq: keçidlə, kod WhatsApp-da onun
             mobilinə gəlir, və ya kağız üzərində. Öz şablonunuz qarşı tərəfin direktorunu və VÖEN-ini adlandırırsa,
-            usta xəbərdarlıq edəcək: şablonun əvvəlinə <code>{"{{counterparty_intro}}"}</code> sahəsini, rekvizitlərə
+            CRM xəbərdarlıq edəcək: şablonun əvvəlinə <code>{"{{counterparty_intro}}"}</code> sahəsini, rekvizitlərə
             isə <code>{"{{counterparty_fin}}"}</code> qoyun.
           </HelpCallout>
         </HelpStep>
