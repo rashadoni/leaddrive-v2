@@ -1,13 +1,9 @@
 "use client"
 
 /**
- * SMTP Settings — help article (English).
- *
- * Covers the single settings page at /settings/smtp-settings: the managed
- * email banner, quick presets, the per-tenant SMTP form (host/port/TLS/auth/
- * From), the Gmail App-Password path, Save, and the Test Email check.
- * Only what is confirmable in page.tsx + /api/v1/settings/smtp(/test) is
- * described.
+ * “Company mail” — help article (English).
+ * Describes only what the page (src/components/settings/company-mail.tsx)
+ * and the server (src/lib/company-mail) do.
  */
 import {
   HelpSection,
@@ -20,133 +16,116 @@ import {
 export default function SmtpHelpEn() {
   return (
     <div className="space-y-6">
-      <HelpSection title="Why this matters">
+      <HelpSection title="What this is for">
         <p>
-          LeadDrive already sends email for you. Transactional messages —
-          registration, password reset, ticket notifications — go out centrally
-          from <strong>no-reply@mail.leaddrivecrm.org</strong> with your
-          organization name in the From header, and client replies turn into
-          ticket comments automatically.
+          This page connects the address the CRM writes to customers from on
+          behalf of your company: campaigns, letters from a customer record,
+          invoices. Customers see your address and your company name in their
+          mailbox, and their replies come to your mailbox.
         </p>
         <p>
-          The SMTP form on this page is an <strong>optional fallback</strong>:
-          fill it in only if you want outbound email to leave from your own
-          domain. Most organizations never need to touch it.
-        </p>
-      </HelpSection>
-
-      <HelpSection title="When to set up your own SMTP">
-        <p>
-          Connect a server only when From has to read as your domain — for
-          example, you want customers to see <em>billing@yourcompany.com</em>{" "}
-          rather than the managed address. If that&apos;s not a requirement,
-          leave the form blank and rely on managed email.
-        </p>
-        <p>
-          A <HelpKey>Configured</HelpKey> badge appears next to the title once a
-          host, login, and password are saved, so you can tell at a glance
-          whether your own server is in play.
+          <strong>Campaigns go out only from your company's connected domain.</strong>{" "}
+          Until mail is connected, the campaign wizard says so and sends no
+          letter at all. Other CRM letters leave from the shared LeadDrive
+          address with your company name until then.
         </p>
       </HelpSection>
 
-      <HelpSection title="Quick presets">
-        <p>
-          Four buttons fill in the host, port, and TLS for common providers so
-          you only have to add credentials:
-        </p>
-        <dl className="rounded-md border p-3">
-          <HelpDef term="Gmail">smtp.gmail.com · port 587 · TLS on</HelpDef>
-          <HelpDef term="Yandex">smtp.yandex.ru · port 465 · TLS on</HelpDef>
-          <HelpDef term="Mail.ru">smtp.mail.ru · port 465 · TLS on</HelpDef>
-          <HelpDef term="Outlook">smtp.office365.com · port 587 · TLS on</HelpDef>
-        </dl>
-        <p>
-          A preset only sets server, port, and TLS — you still enter the login,
-          password, and From details yourself.
-        </p>
-      </HelpSection>
-
-      <HelpSection title="Fill in the connection">
-        <dl className="rounded-md border p-3">
-          <HelpDef term="SMTP Server">Host address, e.g. smtp.gmail.com</HelpDef>
-          <HelpDef term="Port">587 for TLS or 465 for SSL — 25 is often blocked</HelpDef>
-          <HelpDef term="Use TLS">Yes / No — usually Yes for port 587</HelpDef>
-          <HelpDef term="Login">SMTP username, usually your email address</HelpDef>
-          <HelpDef term="Password">SMTP password or an app-specific password</HelpDef>
-          <HelpDef term="From Email">Address recipients see as sender</HelpDef>
-          <HelpDef term="From Name">Display name shown to recipients</HelpDef>
-        </dl>
+      <HelpSection title="Connecting in three steps">
         <HelpStep n={1}>
           <p>
-            Pick a preset or type the <HelpKey>SMTP Server</HelpKey> and{" "}
-            <HelpKey>Port</HelpKey> by hand, then set <HelpKey>Use TLS</HelpKey>.
-            Port 465 is treated as SSL automatically; the TLS toggle covers
-            port 587.
+            Enter a <HelpKey>Sending address</HelpKey> on your company's domain —
+            for example, <em>hello@yourcompany.com</em> — and a{" "}
+            <HelpKey>Sender name</HelpKey>. Press{" "}
+            <HelpKey>Next: records for the domain</HelpKey>. If a mailbox with
+            this address already exists, it keeps working as before.
           </p>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Enter your <HelpKey>Login</HelpKey> and <HelpKey>Password</HelpKey>,
-            then the <HelpKey>From Email</HelpKey> and{" "}
-            <HelpKey>From Name</HelpKey>. If you leave From Email empty it falls
-            back to the login address.
+            The page shows three records. Whoever runs your domain or website
+            adds them — in the registrar's panel, DNS section.{" "}
+            <HelpKey>Copy all three</HelpKey> puts them on the clipboard as one
+            text to send to that person.
           </p>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Press <HelpKey>Save Settings</HelpKey>. The button stays disabled
-            until server, login, and password are all filled in.
+            Press <HelpKey>Check the records</HelpKey>. The page says of each
+            record: <em>in place</em> or <em>not seen yet</em>. Once all three
+            are seen, the mail service confirms the domain — usually within a
+            few minutes.
           </p>
         </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="What the records are">
+        <dl className="rounded-md border p-3">
+          <HelpDef term="TXT resend._domainkey">The letters' signature: proves you sent them</HelpDef>
+          <HelpDef term="MX send">Where mail servers report letters that could not be delivered</HelpDef>
+          <HelpDef term="TXT send">Permission to send letters on behalf of the domain</HelpDef>
+        </dl>
+        <p>
+          All three sit on separate names, so your mailboxes, forwarding and
+          website keep working as before.
+        </p>
+      </HelpSection>
+
+      <HelpSection title="How long it takes">
+        <p>
+          New records appear in anything from a few minutes to a day. You can
+          close the page: the CRM checks the records by itself every 10 minutes
+          and sends administrators a notification in the bell and by email when
+          mail is connected.
+        </p>
+        <p>
+          If the records do not appear within two weeks, the connection is
+          cancelled by itself — a notification says so too. You can start again
+          at any time.
+        </p>
         <HelpCallout kind="warning">
           <p>
-            <strong>Using Gmail?</strong> A regular Gmail password will not
-            work. Turn on two-factor authentication, create an{" "}
-            <strong>App Password</strong> at{" "}
-            <strong>myaccount.google.com/apppasswords</strong> (choose
-            &quot;Mail&quot;), and paste the 16-character code into the password
-            field. The page shows this reminder as soon as your host contains
-            &quot;gmail&quot;.
+            Once mail is connected, the CRM checks it once a day. If a record is
+            removed from the domain, a “Company mail stopped working”
+            notification arrives, and campaigns do not go out until the record
+            is back.
           </p>
         </HelpCallout>
       </HelpSection>
 
-      <HelpSection title="Send a test email">
-        <HelpStep n={1}>
-          <p>
-            Save your settings first — <HelpKey>Send Test Email</HelpKey> stays
-            disabled until the connection is configured.
-          </p>
-        </HelpStep>
-        <HelpStep n={2}>
-          <p>
-            Type any address into <HelpKey>Test email address</HelpKey> and
-            press <HelpKey>Send Test Email</HelpKey>. LeadDrive opens a live
-            connection to your server and sends a branded confirmation message
-            listing the server, sender, and timestamp.
-          </p>
-        </HelpStep>
-        <HelpCallout kind="tip">
-          <p>
-            If the test fails, the error tells you what went wrong:{" "}
-            <em>could not connect</em> (wrong host or port),{" "}
-            <em>authorization error</em> (wrong login or password),{" "}
-            <em>connection timeout</em> (server not responding), or an{" "}
-            <em>SSL certificate</em> problem (try turning TLS off). Fix the
-            field it points at and re-save.
-          </p>
-        </HelpCallout>
+      <HelpSection title="Why not Gmail or mail.ru">
+        <p>
+          An address on a public mail service (Gmail, mail.ru, Yandex, Outlook
+          and the like) will not do: you cannot prove such a domain is yours,
+          and mail services treat campaigns from it as forged and put them in
+          spam. You need an address on your company's domain. No domain of your
+          own? Whoever built your website, or any domain registrar, can set one
+          up.
+        </p>
+      </HelpSection>
+
+      <HelpSection title="Once mail is connected">
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Customers' replies arrive at">Where replies to new letters go. Usually your company mailbox; a manager's mailbox works too</HelpDef>
+          <HelpDef term="Send myself a test letter">A letter to your own address, to see it as the customer will</HelpDef>
+          <HelpDef term="Create a campaign">Opens the campaign wizard</HelpDef>
+          <HelpDef term="Turn off mail">Campaigns do not go out until mail is connected again</HelpDef>
+        </dl>
+      </HelpSection>
+
+      <HelpSection title="Your own SMTP server">
+        <p>
+          The folded section at the bottom of the page is the former setting,
+          for specialists. It is needed only if your server's administrator said
+          so. Campaigns never go through it.
+        </p>
       </HelpSection>
 
       <HelpCallout kind="security">
         <p>
-          Saving SMTP settings requires the <strong>settings</strong> write
-          permission, and everything is scoped to your organization. Your
-          password is stored on the server and never sent back to the browser —
-          it always loads as a masked <code>••••••••</code>. Leave that mask
-          untouched when you save and the existing password is kept; clear it
-          and type a new one to replace it. The test endpoint also strips line
-          breaks from the From fields to block email header injection.
+          Only an organization administrator can connect or turn off mail. A
+          domain can be connected to one LeadDrive organization only: if yours
+          is already taken, the page says so — write to support.
         </p>
       </HelpCallout>
     </div>

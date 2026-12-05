@@ -6,6 +6,7 @@ import { channelNotRefused, emailKey, oncePerAddress } from "@/lib/campaigns/aud
 import { unfilledCampaignFields } from "@/lib/campaigns/content"
 import { loadCampaignSender } from "@/lib/campaigns/email-message"
 import { sendCampaignLetter, type CampaignRecipient } from "@/lib/campaigns/send-campaign"
+import { emailSenderStatus } from "@/lib/email-sender"
 import type { Locale } from "@/i18n/routing"
 
 /**
@@ -156,6 +157,11 @@ export async function runAbTestWinners(now: Date = new Date()): Promise<AbWinner
 }
 
 async function finishOne(id: string, orgId: string, now: Date): Promise<"sent" | "failed" | "skipped"> {
+  // The winner leaves only from the company's proven domain, like the test did. A domain that stopped working
+  // during the test keeps the campaign waiting in «ab_testing» — the rest of the audience is not burnt on
+  // letters that cannot leave; the next tick after the records are back sends it.
+  if (!(await emailSenderStatus(orgId)).ready) return "skipped"
+
   const claim = await prisma.campaign.updateMany({
     where: { id, organizationId: orgId, status: "ab_testing", winnerSelectedAt: null },
     data: { status: "sending" },

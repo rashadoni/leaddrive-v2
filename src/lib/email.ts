@@ -10,7 +10,8 @@ import {
   sanitizeMailHeaders,
 } from "@/lib/secure-smtp"
 import { sanitizeEmailHtml } from "@/lib/sanitize"
-import { getSmtpConfig, platformSenderAddress, type SmtpConfig } from "@/lib/email-sender"
+import { getSmtpConfig, MAIL_NOT_CONNECTED, platformSenderAddress, type SmtpConfig } from "@/lib/email-sender"
+import { verifiedCompanyMail } from "@/lib/company-mail/sender"
 
 function createTransporter(config: SmtpConfig) {
   return createSecureSmtpTransport({
@@ -80,6 +81,9 @@ async function sendViaResend(params: {
   const apiKey = process.env.RESEND_API_KEY
   if (!apiKey) return null
   try {
+    // A 429 means the letter was not taken — the provider's rate limit is shared by every letter and the
+    // company-domain checks — so it is safe to hand it over again after the wait it asks for.
+    for (let attempt = 0; ; attempt++) {
     const res = await fetch("https://api.resend.com/emails", {
       signal: AbortSignal.timeout(15_000),
       method: "POST",
@@ -102,6 +106,11 @@ async function sendViaResend(params: {
         } : {}),
       }),
     })
+    if (res.status === 429 && attempt < 3) {
+      const wait = Math.min(Number(res.headers.get("retry-after")) || 1, 5)
+      await new Promise((resolve) => setTimeout(resolve, wait * 1000))
+      continue
+    }
     if (!res.ok) {
       const t = await res.text()
       console.error("[email] Resend failed:", res.status, t)
@@ -109,6 +118,7 @@ async function sendViaResend(params: {
     }
     const json = await res.json()
     return { messageId: json.id || "resend" }
+    }
   } catch (e) {
     console.error("[email] Resend exception:", e)
     return null
@@ -218,6 +228,7 @@ export async function sendEmail({
   attachments,
   transactional = false,
   allowProviderFallback = true,
+  companyMailOnly = false,
 }: {
   to: string
   subject: string
@@ -244,6 +255,12 @@ export async function sendEmail({
   transactional?: boolean
   /** Set false for delivery jobs that must not make a second handoff after an unknown outcome. */
   allowProviderFallback?: boolean
+  /**
+   * Campaign letters (owner 2026-12-05: «Только своя почта»): they leave only from the organization's
+   * verified domain (src/lib/company-mail) — never from the platform's shared address or an SMTP box.
+   * Without one the letter is not sent and the result says `MAIL_NOT_CONNECTED`.
+   */
+  companyMailOnly?: boolean
 }) {
   let safeHeaders: Record<string, string> | undefined
   try {
@@ -297,6 +314,21 @@ export async function sendEmail({
     }
   }
 
+  // The organization's own verified domain comes first for every letter it sends; campaigns have no other way.
+  const companyMail = organizationId ? await verifiedCompanyMail(organizationId) : null
+  if (companyMailOnly && !companyMail) {
+    if (organizationId) {
+      await prisma.emailLog.create({
+        data: {
+          organizationId, direction: "outbound", fromEmail: NOREPLY_EMAIL, toEmail: to, subject, body: html,
+          status: "failed", errorMessage: MAIL_NOT_CONNECTED.code, campaignId, templateId, contactId, leadId, variantId, sentBy, sequenceId,
+        },
+      }).catch(() => {})
+    }
+    return { success: false, error: MAIL_NOT_CONNECTED.code }
+  }
+  const companyFromStr = companyMail ? `"${companyMail.fromName}" <${companyMail.fromEmail}>` : null
+
   const config = await getSmtpConfig(organizationId)
 
   // When at least one transactional provider (Resend or Postmark) is enabled
@@ -323,12 +355,13 @@ export async function sendEmail({
     centralFromStr = `"${orgName}" <${explicitFrom}>`
   }
 
-  const fromEmail = centralFromStr
+  const fallbackFromEmail = centralFromStr
     ? EMAIL_FROM_ADDRESS
     : config?.fromEmail || NOREPLY_EMAIL
+  const fromEmail = companyMail ? companyMail.fromEmail : fallbackFromEmail
 
-  // If neither Resend nor SMTP is configured, log and bail.
-  if (!config && !centralFromStr) {
+  // If neither the company domain, Resend nor SMTP is configured, log and bail.
+  if (!companyMail && !config && !centralFromStr) {
     console.log(`[EMAIL] SMTP not configured | To: ${to} | Subject: ${subject}`)
 
     if (organizationId) {
@@ -416,6 +449,33 @@ export async function sendEmail({
       })
     }
 
+    // The company's own domain first (src/lib/company-mail): the letter leaves from its address, and the
+    // customer's answer goes to its mailbox unless the caller routes replies elsewhere (a ticket's token).
+    let info: { messageId: string } | null = null
+    let sentFrom = fromEmail
+    if (companyMail && companyFromStr) {
+      info = await sendViaResend({
+        from: companyFromStr,
+        to,
+        subject,
+        html: finalHtml,
+        text: textBody,
+        replyTo: replyTo || companyMail.replyTo,
+        headers: safeHeaders,
+        attachments: materializedAttachments,
+      })
+      if (!info && (companyMailOnly || !allowProviderFallback)) {
+        throw new Error("Email delivery failed: the company mail domain did not take the letter")
+      }
+      // Not taken: an ordinary letter still reaches the customer the old way, under the company's name.
+      if (!info && !config && !centralFromStr) {
+        throw new Error("Email delivery failed: the company mail domain did not take the letter")
+      }
+    }
+    const fallbackReplyTo = replyTo || companyMail?.replyTo
+
+    if (!info) {
+    sentFrom = fallbackFromEmail
     // Provider fallback chain: Resend → Postmark → per-tenant SMTP. First
     // provider that returns a messageId wins. Postmark only fires if Resend
     // returned null (= no key OR API rejected). The SMTP branch only fires if
@@ -426,7 +486,7 @@ export async function sendEmail({
       subject,
       html: finalHtml,
       text: textBody,
-      replyTo,
+      replyTo: fallbackReplyTo,
       headers: safeHeaders,
       attachments: materializedAttachments,
     })
@@ -442,7 +502,7 @@ export async function sendEmail({
           subject,
           html: finalHtml,
           text: textBody,
-          replyTo,
+          replyTo: fallbackReplyTo,
           headers: safeHeaders,
           attachments: materializedAttachments,
         })
@@ -450,7 +510,6 @@ export async function sendEmail({
       throw new Error("Email delivery failed: Postmark did not confirm delivery")
     }
 
-    let info: { messageId: string }
     if (resendResult) {
       info = { messageId: resendResult.messageId }
     } else if (postmarkResult) {
@@ -462,26 +521,27 @@ export async function sendEmail({
         subject,
         html: finalHtml,
         text: textBody,
-        ...(replyTo ? { replyTo } : {}),
+        ...(fallbackReplyTo ? { replyTo: fallbackReplyTo } : {}),
         ...(safeHeaders ? { headers: safeHeaders } : {}),
         ...(materializedAttachments?.length ? { attachments: materializedAttachments } : {}),
       })
     } else {
       throw new Error("Email delivery failed: Resend + Postmark rejected and no SMTP fallback configured")
     }
+    }
 
     // Update log with success
     if (logId) {
       await prisma.emailLog.update({
         where: { id: logId },
-        data: { status: "sent", messageId: info.messageId },
+        data: { status: "sent", messageId: info.messageId, fromEmail: sentFrom },
       }).catch(() => {})
     } else if (organizationId) {
       await prisma.emailLog.create({
         data: {
           organizationId,
           direction: "outbound",
-          fromEmail,
+          fromEmail: sentFrom,
           toEmail: to,
           subject,
           body: html,
