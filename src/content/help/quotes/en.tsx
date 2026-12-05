@@ -112,7 +112,8 @@ export default function QuotesHelpEn() {
           </HelpDef>
           <HelpDef term="Accepted">
             The customer agreed. A final status: the quote can no longer be changed. At this
-            moment the CRM creates a contract draft for the sum of the quote.
+            moment the CRM creates a contract draft for the sum of the quote, with Annex No. 1 —
+            the prices in «Once» and «Every month» sections.
           </HelpDef>
           <HelpDef term="Rejected">
             The customer declined. <em>A reason is required</em> (see below). A final status.

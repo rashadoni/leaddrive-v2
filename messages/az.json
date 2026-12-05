@@ -5153,7 +5153,7 @@
     "activeLabel": "Aktiv",
     "saveChanges": "Dəyişiklikləri saxla",
     "createProduct": "Məhsul yarat",
-    "pageDescription": "Məhsul və xidmət kataloqu: təkliflərinizi, qiymətləri və kateqoriyaları idarə edin",
+    "pageDescription": "Hər məhsulda yazılıb ki, onun üçün necə ödəyirlər — bir dəfə, hər ay və ya hər il, qiymət nəyə görə sayılır və nə qədərdir.",
     "hintTotalProducts": "Ümumi məhsul və xidmət sayı",
     "hintActiveProducts": "Hal-hazırda satışda olan məhsullar",
     "hintTotalRevenue": "Bütün məhsullardan əldə edilən ümumi gəlir",
@@ -27836,7 +27836,10 @@
     "crmContract": "Müqavilə qaralaması, məbləğ",
     "crmNoteOnce": "«Qəbul edilmiş kimi işarələ» düyməsini basanda CRM bu məbləğə müqavilə qaralaması yaradacaq.",
     "crmNoteTerm": "Birdəfəlik hissə və {months} aylıq abunə. «Qəbul edilmiş kimi işarələ» düyməsini basanda CRM bu məbləğə müqavilə qaralaması yaradacaq.",
-    "crmNoteNoTerm": "Müddət seçilməyib, ona görə birdəfəlik hissə və ilk 12 ayın abunəsi hesablanır. «Qəbul edilmiş kimi işarələ» düyməsini basanda CRM bu məbləğə müqavilə qaralaması yaradacaq."
+    "crmNoteNoTerm": "Müddət seçilməyib, ona görə birdəfəlik hissə və ilk 12 ayın abunəsi hesablanır. «Qəbul edilmiş kimi işarələ» düyməsini basanda CRM bu məbləğə müqavilə qaralaması yaradacaq.",
+    "crmProtocol": "Qaralamaya qiymətlərlə 1 nömrəli əlavə düşəcək — müştərinin götürdüyü sətirlər.",
+    "crmProtocolMonthly": "Qaralamaya qiymətlərlə 1 nömrəli əlavə düşəcək: birdəfəlik və «hər ay» ayrı bölmələrdə. Müqavilə və əlavə imzalananda aylıq hesabı CRM özü yazacaq.",
+    "crmProtocolMonthlyTrial": "Qaralamaya qiymətlərlə 1 nömrəli əlavə düşəcək: birdəfəlik və «hər ay» ayrı bölmələrdə. Müqavilə və əlavə imzalananda aylıq hesabı CRM özü yazacaq — birincisini {days} günlük pulsuz dövrdən sonra."
   },
   "quotesDetail": {
     "versions": {
@@ -35135,6 +35138,15 @@
     "addFreeHint": "Kataloqda olmayan sətir.",
     "addFree": "Sərbəst sətir",
     "totalNote": "Sövdələşmənin məbləği məhsullardan hesablanır",
+    "paidMonthly": "Hər ay ödənilir",
+    "paidYearly": "Hər il ödənilir",
+    "priceByQuantity": "qiymət saydan asılıdır",
+    "perMonthShort": "/ay",
+    "perYearShort": "/il",
+    "sumMonthly": "Hər ay",
+    "sumYearly": "Hər il",
+    "sumOnce": "Bir dəfə",
+    "totalNoteRecurring": "Sövdələşmənin məbləği: birdəfəlik hissə və {months} aylıq abunə",
     "errSave": "Saxlanılmadı. Yenidən cəhd edin.",
     "cancel": "Ləğv et",
     "invalidHint": "Sətirləri yoxlayın: ad, 0-dan böyük say, 0-dan 100-ə qədər endirim.",

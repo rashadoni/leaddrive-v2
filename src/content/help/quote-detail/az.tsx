@@ -233,7 +233,14 @@ export default function quotedetailHelpAz() {
         <HelpStep n={3}>
           <p>
             Təklifi qəbul edilmiş kimi işarələyəndə CRM təklifin məbləğinə müqavilə qaralaması
-            yaradır.
+            yaradır. Müqavilənin müddəti təklifin müddətindən götürülür. Müqaviləyə dərhal
+            qiymətlərlə 1 nömrəli əlavə düşür: abunə «Hər ay» bölməsində, qalanı «Bir dəfə»
+            bölməsində; endirimlər artıq qiymətlərin içindədir, opsiyalar və «razılaşma ilə» sətirlər
+            orada yoxdur.
+          </p>
+          <p>
+            Müqavilə və əlavə imzalananda aylıq hesabı CRM özü yazır — qaralama kimi, abunənin
+            başladığı gün. Təklifdə pulsuz dövr varsa, ilk hesab ondan sonra gəlir.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             <em>«… nömrəli müqavilə qaralaması yaradıldı»</em> mesajı{" "}

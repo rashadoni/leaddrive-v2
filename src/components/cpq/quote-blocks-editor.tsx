@@ -351,6 +351,13 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
           <p className="mt-2 text-xs text-muted-foreground">
             {!blocks.hasRecurring ? t("crmNoteOnce") : terms.termMonths ? t("crmNoteTerm", { months: terms.termMonths }) : t("crmNoteNoTerm")}
           </p>
+          <p className="mt-2 text-xs text-muted-foreground" data-testid="quote-crm-protocol-note">
+            {blocks.month.lineCount === 0
+              ? t("crmProtocol")
+              : trialOn
+                ? t("crmProtocolMonthlyTrial", { days: terms.trialDays })
+                : t("crmProtocolMonthly")}
+          </p>
           {children}
         </div>
       </aside>
