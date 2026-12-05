@@ -688,17 +688,22 @@ export default function ContractDetailPage() {
     }
   }, [contract, viewReady, simple])
 
-  // The deadlines page's «Напомнить» lands here with ?letter=claim&milestone=<id>: the letter dialog opens once,
-  // with that deadline in the claim, and the address forgets it.
+  // The deadlines page's «Напомнить» lands here with ?letter=claim&milestone=<id> (or &invoiceNo=&invoiceDue= for an
+  // unpaid invoice): the letter dialog opens once, with that deadline in the claim, and the address forgets it.
   useEffect(() => {
     if (!contract || typeof window === "undefined") return
     const url = new URL(window.location.href)
     const asked = url.searchParams.get("letter")
     if (asked !== "claim" && asked !== "non_renewal") return
     const milestone = url.searchParams.get("milestone")
-    url.searchParams.delete("letter")
-    url.searchParams.delete("milestone")
+    // A row «из договора» about an unpaid invoice links with its number and due day: the claim opens about it.
+    const invoiceNo = (url.searchParams.get("invoiceNo") ?? "").slice(0, 60)
+    const invoiceDue = url.searchParams.get("invoiceDue") ?? ""
+    for (const key of ["letter", "milestone", "invoiceNo", "invoiceDue"]) url.searchParams.delete(key)
     window.history.replaceState(null, "", url.pathname + (url.search ? url.search : "") + url.hash)
+    if (asked === "claim" && invoiceNo && /^\d{4}-\d{2}-\d{2}/.test(invoiceDue) && Number.isFinite(new Date(invoiceDue).getTime())) {
+      return setLetterSeed({ kind: "claim", invoice: { number: invoiceNo, dueAt: invoiceDue } })
+    }
     if (asked !== "claim" || !milestone) return setLetterSeed({ kind: asked })
     fetch(`/api/v1/contracts/${encodeURIComponent(contract.id)}/milestones`)
       .then((res) => res.json())

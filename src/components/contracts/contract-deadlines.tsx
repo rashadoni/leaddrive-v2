@@ -81,7 +81,7 @@ const EMPTY: DeadlineInput & { ownerUserId: string } = {
   ownerUserId: "",
 }
 
-type Form = typeof EMPTY & { editing: string | null }
+type Form = typeof EMPTY & { editing: string | null; fromAi?: boolean }
 
 export function ContractDeadlines({
   contractId,
@@ -226,6 +226,8 @@ export function ContractDeadlines({
       remindDaysBefore: form.remindDaysBefore,
       clauseRef: form.clauseRef?.trim() || null,
       ownerUserId: form.ownerUserId || null,
+      // «Сроки и обязательства» says where a deadline came from: this one the contract AI found, a person confirmed.
+      ...(form.fromAi && !form.editing ? { metadata: { foundByAi: true } } : {}),
     }
     try {
       const res = await fetch(form.editing ? `/api/v1/contracts/${contractId}/milestones/${form.editing}` : `/api/v1/contracts/${contractId}/milestones`, {
@@ -500,7 +502,7 @@ export function ContractDeadlines({
                 {item.label}
                 {item.dueDateText && <span className="text-muted-foreground"> — {item.dueDateText}</span>}
               </span>
-              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => openForm({ ...draftFromObligation(item) })}>{t("aiAdd")}</Button>
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => openForm({ ...draftFromObligation(item), fromAi: true })}>{t("aiAdd")}</Button>
             </div>
           ))}
         </div>

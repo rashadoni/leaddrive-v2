@@ -298,6 +298,18 @@ export function claimFromDeadline(label: string, due: Date, lang: LetterLang): s
   return `${day} tarixinədək icra edilməli olan «${what}» öhdəliyi icra olunmayıb.`
 }
 
+/**
+ * The claim's opening sentence about an invoice the client has not paid — «Напомнить клиенту» on a row «из договора»
+ * of the deadlines page. The number is the invoice's own; the person reads and edits the text before it goes.
+ */
+export function claimFromInvoice(number: string, due: Date, lang: LetterLang): string {
+  const no = number.trim()
+  const day = letterDay(due)
+  if (lang === "ru") return `Не оплачен счёт № ${no} со сроком оплаты ${day}.`
+  if (lang === "en") return `Invoice No. ${no}, due on ${day}, has not been paid.`
+  return `${day} tarixinədək ödənilməli olan № ${no} hesab ödənilməyib.`
+}
+
 /** The letter as one text: what is frozen when it is sent, and what the PDF says. */
 export function letterPlainText(text: LetterText): string {
   return [

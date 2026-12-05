@@ -17,6 +17,10 @@
  *   page=1                                          — 1-based page index (default 1)
  *   pageSize=50                                     — rows per page (default 50, max 200)
  *
+ * Each row says who added it (`createdByName`) and whether the contract AI found it (`foundByAi`): «Сроки и
+ * обязательства» shows where a deadline came from. The dates contracts have by themselves are another route's
+ * (./automatic).
+ *
  * requireAuth("contracts", "read"). Org-scoped; no cross-tenant leak possible.
  * Read-only: per-contract create/update/delete stays on /contracts/[id]/milestones.
  */
@@ -45,6 +49,8 @@ type MilestoneRow = Prisma.ContractMilestoneGetPayload<{
     afterEventWorkingDays: true
     remindDaysBefore: true
     clauseRef: true
+    createdBy: true
+    metadata: true
     contract: { select: { id: true; contractNumber: true; title: true; status: true; company: { select: { name: true } } } }
   }
 }>
@@ -154,6 +160,8 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
         afterEventWorkingDays: true,
         remindDaysBefore: true,
         clauseRef: true,
+        createdBy: true,
+        metadata: true,
         contract: {
           select: {
             id:             true,
@@ -168,8 +176,9 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
 
     // Attach owner name (optional; ownerUserId may be null). We batch-load in
     // a single extra query to avoid N+1.
+    // The same lookup names who added a deadline: the page says where each row came from.
     const ownerIds: string[] = [...new Set(
-      rows.map((r) => r.ownerUserId).filter((id): id is string => id !== null)
+      rows.flatMap((r) => [r.ownerUserId, r.createdBy]).filter((id): id is string => id !== null)
     )]
     const ownerMap = new Map<string, string | null>()
     if (ownerIds.length > 0) {
@@ -204,6 +213,9 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
       companyName: m.contract.company?.name ?? null,
       ownerUserId: m.ownerUserId,
       ownerName: m.ownerUserId ? (ownerMap.get(m.ownerUserId) ?? null) : null,
+      createdByName: m.createdBy ? (ownerMap.get(m.createdBy) ?? null) : null,
+      // The card marks a deadline it made from an obligation the contract AI found (`metadata.foundByAi`).
+      foundByAi: (m.metadata as { foundByAi?: unknown } | null)?.foundByAi === true,
       createdAt: m.createdAt,
       updatedAt: m.updatedAt,
     }))

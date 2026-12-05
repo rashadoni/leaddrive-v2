@@ -15,6 +15,12 @@
  *    waiting for its event has no day and is not reminded.
  *  - The deadlines page reads «Мои» and one side; another organization's contract and deadline are
  *    not found.
+ *  - «Из договора» (owner 2026-12-05, mock «Договоры: четыре экрана»): the end of a contract in force,
+ *    the last day to object to its auto-renewal and the day an owed invoice is due are listed without
+ *    anybody typing them, and each is gone when the contract or the invoice no longer says so — the
+ *    real «Пусть продлевается» and «Не продлевать», a paid invoice, a terminated contract. Invoices
+ *    are listed only for an organization with Finance and a reader who may read invoices; another
+ *    organization sees none of it. A stored deadline says who added it and whether AI found it.
  *
  * Set CONTRACT_DEADLINES_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55498:5432 postgres:16
@@ -78,7 +84,7 @@ vi.mock("@/lib/api-auth", () => {
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const MIGRATION = "20270109090000_contract_deadlines"
-const RLS_TABLES = ["contracts", "contract_milestones", "audit_logs"]
+const RLS_TABLES = ["contracts", "contract_milestones", "audit_logs", "invoices"]
 
 const ORG = "org-dl"
 const OTHER = "org-dl-other"
@@ -130,6 +136,8 @@ const dayText = (d: Date | string | null) => (d ? new Date(d).toISOString().slic
   let one!: typeof import("@/app/api/v1/contracts/[id]/milestones/[milestoneId]/route")
   let progress!: typeof import("@/app/api/v1/contracts/[id]/milestones/[milestoneId]/progress/route")
   let page!: typeof import("@/app/api/v1/contract-milestones/route")
+  let automatic!: typeof import("@/app/api/v1/contract-milestones/automatic/route")
+  let renewal!: typeof import("@/app/api/v1/contracts/[id]/auto-renewal/route")
   let cron!: typeof import("@/app/api/cron/contract-milestone-reminders/route")
   let createdDb = false
   let createdRole = false
@@ -182,6 +190,8 @@ const dayText = (d: Date | string | null) => (d ? new Date(d).toISOString().slic
     one = await import("@/app/api/v1/contracts/[id]/milestones/[milestoneId]/route")
     progress = await import("@/app/api/v1/contracts/[id]/milestones/[milestoneId]/progress/route")
     page = await import("@/app/api/v1/contract-milestones/route")
+    automatic = await import("@/app/api/v1/contract-milestones/automatic/route")
+    renewal = await import("@/app/api/v1/contracts/[id]/auto-renewal/route")
     cron = await import("@/app/api/cron/contract-milestone-reminders/route")
 
     await bypass(async () => {
@@ -326,5 +336,112 @@ const dayText = (d: Date | string | null) => (d ? new Date(d).toISOString().slic
     expect((await create({ label: "x", dueAt: "2026-12-10" }, FOREIGN)).status).toBe(404)
     expect((await step(FOREIGN_DEADLINE, "done", FOREIGN)).status).toBe(404)
     expect(dayText((await read(FOREIGN_DEADLINE)).dueAt)).toBe("2026-12-03")
+  })
+
+  type AutoRow = { id: string; kind: string; dueAt: string; ownerUserId: string | null; ownerName: string | null; party: string; contractInForce: boolean; contractNumber: string | null; counterpartyName: string | null; invoice?: { number: string; amount: number; currency: string }; renewal?: { end: string; nextEnd: string; months: number } }
+  const own = async () => {
+    const res = await call(automatic.GET(req("/api/v1/contract-milestones/automatic", "GET"), { params: Promise.resolve({}) } as never))
+    expect(res.status).toBe(200)
+    return res.body.data as { rows: AutoRow[]; invoices: boolean; contracts: Array<{ id: string }>; contractsTotal: number }
+  }
+  const ids = (rows: AutoRow[]) => rows.map((row) => row.id)
+  const decide = (contractId: string, action: "keep" | "stop") =>
+    call(renewal.PUT(req(`/api/v1/contracts/${contractId}/auto-renewal`, "PUT", { action }), { params: Promise.resolve({ id: contractId }) }))
+
+  it("«из договора»: a contract's end, the last day to object and an owed invoice are listed by themselves — and leave with them", async () => {
+    clock("2026-12-05T09:00:00Z")
+    const contract = (id: string, data: Record<string, unknown>) =>
+      prisma.contract.create({ data: { id, organizationId: ORG, contractNumber: id, title: id, status: "active", currency: "AZN", companyId: "co-dl", createdBy: LEYLA, startDate: new Date("2026-01-08"), ...data } })
+    const invoice = (id: string, data: Record<string, unknown>) =>
+      prisma.invoice.create({ data: { id, organizationId: ORG, invoiceNumber: id, title: id, currency: "AZN", totalAmount: 1180, balanceDue: 1180, status: "sent", contractId: CONTRACT, dueDate: new Date("2026-11-28"), ...data } })
+    await bypass(async () => {
+      await contract("auto-end", { endDate: new Date("2026-12-20") })
+      // renews for a year unless somebody objects thirty days before 07.01.2027 — by 08.12.2026
+      await contract("auto-renew", { endDate: new Date("2027-01-07"), signedAt: new Date("2026-01-08"), autoRenew: true, autoRenewMonths: 12, autoRenewNoticeDays: 30 })
+      await contract("auto-draft", { status: "draft", endDate: new Date("2026-12-15") })
+      await contract("auto-leaving", { endDate: new Date("2026-12-25"), terminationDate: new Date("2026-12-10") })
+      await contract("auto-next-year", { endDate: new Date("2027-06-01") })
+      await contract("auto-closed", { status: "expired", endDate: new Date("2026-11-01") })
+      await invoice("inv-owed", {})
+      await invoice("inv-paid", { status: "paid", balanceDue: 0 })
+      await invoice("inv-draft", { status: "draft" })
+      await invoice("inv-called-off", { status: "cancelled" })
+      await invoice("inv-no-contract", { contractId: null })
+      await invoice("inv-far", { dueDate: new Date("2027-06-01") })
+      await invoice("inv-of-closed", { contractId: "auto-closed", dueDate: new Date("2026-12-09") })
+      // the other organization's: a contract ending next week and an invoice the client owes on
+      await prisma.contract.update({ where: { id: FOREIGN }, data: { endDate: new Date("2026-12-12") } })
+      await prisma.invoice.create({ data: { id: "inv-foreign", organizationId: OTHER, invoiceNumber: "F-1", title: "Özgə", currency: "AZN", totalAmount: 50, balanceDue: 50, status: "sent", contractId: FOREIGN, dueDate: new Date("2026-12-01") } })
+    })
+
+    // Contracts without Finance: the contract's own two dates, no invoice — and the answer says so.
+    as(MANAGER, "manager")
+    const bare = await own()
+    expect(bare.invoices).toBe(false)
+    expect(ids(bare.rows)).toEqual(["notice:auto-renew", "end:auto-end"])
+    expect(bare.rows[0]).toMatchObject({ kind: "notice", party: "ours", ownerUserId: LEYLA, ownerName: "Leyla", contractNumber: "auto-renew", counterpartyName: "Xəzər Logistika MMC", contractInForce: true })
+    expect(dayText(bare.rows[0].dueAt)).toBe("2026-12-08")
+    expect(dayText(bare.rows[0].renewal!.end)).toBe("2027-01-07")
+    expect(dayText(bare.rows[0].renewal!.nextEnd)).toBe("2028-01-07")
+    expect(dayText(bare.rows[1].dueAt)).toBe("2026-12-20")
+    // «Добавить срок» is offered the contracts that are not closed; the empty page learns there are contracts
+    expect(bare.contracts.map((c) => c.id).sort()).toEqual([CONTRACT, "auto-draft", "auto-end", "auto-leaving", "auto-next-year", "auto-renew"].sort())
+    expect(bare.contractsTotal).toBe(7)
+
+    await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { modules: { crm: true, contracts: true, finance: true } } }))
+    const full = await own()
+    expect(full.invoices).toBe(true)
+    // the owed invoice of the contract in force, and the one of an expired contract: no letter can be written from that one
+    expect(ids(full.rows)).toEqual(["invoice:inv-owed", "notice:auto-renew", "invoice:inv-of-closed", "end:auto-end"])
+    expect(full.rows[0]).toMatchObject({ kind: "invoice", party: "counterparty", contractInForce: true, contractNumber: "XS/2026-0042", invoice: { number: "inv-owed", amount: 1180, currency: "AZN" } })
+    expect(full.rows[2]).toMatchObject({ contractInForce: false, ownerUserId: LEYLA })
+
+    // a reader who may not read invoices gets the contract's dates only
+    as("user-dl-buyer", "procurement")
+    const buyer = await own()
+    expect(buyer.invoices).toBe(false)
+    expect(ids(buyer.rows)).toEqual(["notice:auto-renew", "end:auto-end"])
+
+    // The rows leave with what made them. Paid:
+    as(MANAGER, "manager")
+    await bypass(() => prisma.invoice.update({ where: { id: "inv-owed" }, data: { status: "paid", balanceDue: 0 } }))
+    expect(ids((await own()).rows)).toEqual(["notice:auto-renew", "invoice:inv-of-closed", "end:auto-end"])
+    // «Пусть продлевается» — decided for this term, by the contract's own route:
+    expect((await decide("auto-renew", "keep")).status).toBe(200)
+    expect(ids((await own()).rows)).toEqual(["invoice:inv-of-closed", "end:auto-end"])
+    // «Не продлевать» — the contract now ends on its day, and that day is listed instead:
+    expect((await decide("auto-renew", "stop")).status).toBe(200)
+    const stopped = await own()
+    expect(ids(stopped.rows)).toEqual(["invoice:inv-of-closed", "end:auto-end", "end:auto-renew"])
+    expect(dayText(stopped.rows[2].dueAt)).toBe("2027-01-07")
+    // terminated:
+    await bypass(() => prisma.contract.update({ where: { id: "auto-end" }, data: { status: "terminated" } }))
+    expect(ids((await own()).rows)).toEqual(["invoice:inv-of-closed", "end:auto-renew"])
+    // a contract that ended yesterday and nobody closed yet stays on the list, overdue
+    clock("2027-01-08T09:00:00Z")
+    expect(ids((await own()).rows)).toContain("end:auto-renew")
+    clock("2026-12-05T09:00:00Z")
+  })
+
+  it("«из договора» stays inside the organization; a stored deadline says who added it and whether AI found it", async () => {
+    await bypass(() => prisma.organization.update({ where: { id: OTHER }, data: { modules: { crm: true, contracts: true, finance: true } } }))
+    as("user-dl-foreign", "admin", OTHER)
+    const theirsOwn = await own()
+    expect(ids(theirsOwn.rows)).toEqual(["invoice:inv-foreign", "end:ctr-dl-foreign"])
+    expect(theirsOwn.contracts.map((c) => c.id)).toEqual([FOREIGN])
+    expect(theirsOwn.contractsTotal).toBe(1)
+    as(MANAGER, "manager")
+    const ours = await own()
+    expect(ids(ours.rows).join(" ")).not.toMatch(/foreign/)
+    expect(ours.contracts.map((c) => c.id)).not.toContain(FOREIGN)
+
+    const byHand = await create({ label: "Akt üzləşdirməsi", dueAt: "2026-12-11", ownerUserId: LEYLA })
+    const byAi = await create({ label: "Sığorta polisinin surəti", dueAt: "2026-12-12", party: "counterparty", metadata: { foundByAi: true } })
+    expect([byHand.status, byAi.status]).toEqual([201, 201])
+    as(LEYLA, "sales")
+    const everybody = await call(page.GET(req("/api/v1/contract-milestones?open=1&pageSize=200", "GET"), { params: Promise.resolve({}) } as never))
+    const row = (label: string) => everybody.body.data.find((r: { label: string }) => r.label === label)
+    expect(row("Akt üzləşdirməsi")).toMatchObject({ createdByName: "Menecer", foundByAi: false })
+    expect(row("Sığorta polisinin surəti")).toMatchObject({ createdByName: "Menecer", foundByAi: true })
   })
 })
