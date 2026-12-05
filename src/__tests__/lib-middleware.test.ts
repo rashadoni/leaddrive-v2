@@ -1686,6 +1686,43 @@ describe("middleware", async () => {
     expect((await res.json()).message).toBe('Module "finance" is not enabled for your organization.')
   })
 
+  // The product catalog resolves to `pricing`, which is Finance's — but quotes, deal lines, contract
+  // protocols and purchase requests pick their lines from it. Until 2026-12-05 a tenant with Sales and
+  // no Finance was refused its own catalog here, before the route was asked.
+  it.each([
+    ["Sales without Finance", { crm: false, sales: true, finance: false }],
+    ["CRM alone", { crm: true, sales: false, finance: false }],
+    ["Contracts alone", { crm: false, sales: false, finance: false, contracts: true }],
+    ["Finance alone", { crm: false, sales: false, finance: true }],
+  ])("lets the product catalog through for a tenant with %s", async (_label, modules) => {
+    for (const pathname of ["/api/v1/products", "/api/v1/products/p-1", "/api/v1/products/ai-fill"]) {
+      const req = makeReq({
+        pathname,
+        host: "app.leaddrivecrm.org",
+        auth: { user: { id: "u1", organizationId: "org-1", role: "admin", plan: "starter", addons: [], modules } },
+      })
+      expect((await authMiddleware(req)).status, pathname).not.toBe(403)
+    }
+  })
+
+  it("still closes the product catalog when no module that picks from it is on", async () => {
+    const req = makeReq({
+      pathname: "/api/v1/products",
+      host: "app.leaddrivecrm.org",
+      auth: { user: { id: "u1", organizationId: "org-1", role: "admin", plan: "starter", addons: [], modules: { crm: false, sales: false, finance: false, contracts: false, procurement: false, booking: true } } },
+    })
+    expect((await authMiddleware(req)).status).toBe(403)
+  })
+
+  it("the catalog's exception is the catalog's alone: the rest of `pricing` still answers to Finance", async () => {
+    const req = makeReq({
+      pathname: "/api/v1/pricing/profiles",
+      host: "app.leaddrivecrm.org",
+      auth: { user: { id: "u1", organizationId: "org-1", role: "admin", plan: "starter", addons: [], modules: { crm: true, sales: true, finance: false } } },
+    })
+    expect((await authMiddleware(req)).status).toBe(403)
+  })
+
   it.each([
     "/api/finance/payment-orders/po-1/approve",
     "/api/cost-model/employees",

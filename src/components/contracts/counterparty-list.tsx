@@ -7,6 +7,10 @@
  *
  * A company checked in the tax registry carries a mark under its name: when, and how many questions the check raised.
  *
+ * A counterparty is never added by hand — it comes with a contract. An organization with none yet sees how that
+ * happens, in three steps, and the one button that starts it (owner 2026-12-05, mock «Договоры: четыре экрана»); the
+ * filled list says the same in a line under it.
+ *
  * Debt is drawn only when the server says it is shown (Finance on, the reader sees invoices). On a phone each line is
  * a card and the filter is one list beside the search; from md it is a table of the same fields.
  */
@@ -14,7 +18,9 @@ import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
-import { AlertTriangle, Loader2, Plus, Search, ShieldCheck } from "lucide-react"
+import { useSession } from "next-auth/react"
+import { AlertTriangle, Info, Loader2, Plus, Search, ShieldCheck } from "lucide-react"
+import { checkPermission, type Role } from "@/lib/permissions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Hint } from "@/components/hint"
@@ -67,6 +73,10 @@ export function CounterpartyList() {
   const t = useTranslations("counterparties") as unknown as Translate
   const locale = useLocale()
   const router = useRouter()
+  const { data: session } = useSession()
+  const role = (session?.user as { role?: string } | undefined)?.role ?? null
+  // a contract is made by whoever edits contracts; a reader is not offered the button the wizard would refuse
+  const canWrite = Boolean(role && checkPermission(role as Role, "contracts", "write"))
   const [query, setQuery] = useState("")
   const [asked, setAsked] = useState("")
   const [filter, setFilter] = useState<CounterpartyFilter>("all")
@@ -96,6 +106,9 @@ export function CounterpartyList() {
   const filters = FILTERS.filter((id) => id !== "debt" || debtShown)
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((id) => [id, lines.filter((line) => counterpartyMatches(line, id)).length])), [lines])
   const shown = lines.filter((line) => counterpartyMatches(line, filter))
+  /** Nobody at all — not a search that found nobody: the page explains itself instead of drawing an empty table. */
+  const none = state !== "loading" && state !== "failed" && lines.length === 0 && !asked && !query.trim()
+  const tools = state !== "loading" && !none
 
   const day = (value: string) => formatDate(value, locale, { day: "2-digit", month: "2-digit", year: "numeric" })
   const money = (amount: number, currency: string) => `${moneyText(amount)} ${currency}`
@@ -167,12 +180,14 @@ export function CounterpartyList() {
           <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
-        <Button asChild>
-          <Link href="/contracts/new"><Plus className="mr-1 h-4 w-4" />{t("newContract")}</Link>
-        </Button>
+        {tools && canWrite && (
+          <Button asChild>
+            <Link href="/contracts/new" data-testid="counterparties-new-contract"><Plus className="mr-1 h-4 w-4" />{t("newContract")}</Link>
+          </Button>
+        )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      {tools && <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-0 flex-[1_1_16rem]">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} className="pl-8" data-testid="counterparties-search" aria-label={t("search")} />
@@ -194,15 +209,43 @@ export function CounterpartyList() {
             </Button>
           ))}
         </div>
-      </div>
+      </div>}
 
       {state === "loading" ? (
         <div className="flex justify-center py-10 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>
       ) : state === "failed" ? (
         <p className="rounded-xl border bg-card p-6 text-center text-sm text-destructive">{t("loadFailed")}</p>
+      ) : none ? (
+        <section className="flex flex-col items-center gap-5 rounded-xl border bg-card px-5 py-8 text-center" data-testid="counterparties-first">
+          <div>
+            <h2 className="text-xl font-extrabold tracking-tight">{t("firstTitle")}</h2>
+            <p className="mt-1.5 text-sm text-muted-foreground">{t("firstText")}</p>
+          </div>
+          <ol className="grid w-full max-w-4xl gap-4 text-left sm:grid-cols-3 sm:gap-0 sm:divide-x">
+            {([["step1", "step1Text"], ["step2", "step2Text"], ["step3", debtShown ? "step3Text" : "step3TextNoDebt"]] as const).map(([title, text], index) => (
+              <li key={title} className="flex gap-3 sm:block sm:px-5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">{index + 1}</span>
+                <span className="min-w-0 sm:mt-2 sm:block">
+                  <span className="block text-[15px] font-bold">{t(title)}</span>
+                  <span className="mt-0.5 block text-sm text-muted-foreground">{t(text)}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          {canWrite ? (
+            <div className="flex flex-col items-center gap-1.5">
+              <Button asChild size="lg">
+                <Link href="/contracts/new" data-testid="counterparties-first-contract"><Plus className="mr-1 h-4 w-4" />{t("firstButton")}</Link>
+              </Button>
+              <span className="text-xs text-muted-foreground">{t("firstNote")}</span>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">{t("firstReader")}</p>
+          )}
+        </section>
       ) : lines.length === 0 ? (
         <div className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground" data-testid="counterparties-empty">
-          {asked ? t("emptySearch") : t("empty")}
+          {t("emptySearch")}
         </div>
       ) : (
         <div className="rounded-xl border bg-card">
@@ -256,10 +299,13 @@ export function CounterpartyList() {
       )}
 
       {lines.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          {t("footCurrencies")}
-          {debtShown ? ` ${t("footDebt")}` : ""}
-        </p>
+        <div className="space-y-1.5 text-xs text-muted-foreground">
+          <p className="flex items-start gap-1.5" data-testid="counterparties-origin"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />{t(canWrite ? "footOrigin" : "footOriginReader")}</p>
+          <p>
+            {t("footCurrencies")}
+            {debtShown ? ` ${t("footDebt")}` : ""}
+          </p>
+        </div>
       )}
     </div>
   )

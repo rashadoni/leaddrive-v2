@@ -39,10 +39,13 @@ export default function contracttemplatesHelpAz() {
           <strong>Şablonlar</strong> sekmesi açıq olur.
         </p>
         <p>
-          <strong>Şablonlar</strong> sekmesində yuxarıda axtarış sahəsi və{" "}
-          <HelpKey>Yeni şablon</HelpKey> düyməsi, altında isə şablon siyahısı var. Hər sətirdə ad,
-          (varsa) təsvir, müqavilə növü, <strong>v{"{nömrə}"}</strong> versiya nişanı, bənd sayı və
-          sağda redaktə (qələm) ilə sil (zibil qutusu) düymələri görünür.
+          <strong>Şablonlar</strong> sekmesində yuxarıda axtarış sahəsi, <HelpKey>Word-dən yüklə</HelpKey> və{" "}
+          <HelpKey>Yeni şablon</HelpKey> düymələri, altında isə bir siyahı var: hazır şablonlar və sizin öz
+          şablonlarınız. Hər sətirdə ad, <strong>Hazır</strong>, <strong>Sizin mətn</strong> və ya{" "}
+          <strong>Öz şablonunuz</strong> nişanı, təsvir, müqavilə növü və bənd sayı, sağda isə{" "}
+          <HelpKey>Dəyiş</HelpKey> və <HelpKey>Daha çox</HelpKey> düymələri görünür. Siyahının altında{" "}
+          <strong>Menecer onları «Yeni müqavilə» pəncərəsində belə görür</strong> zolağı var: siyahını dəyişən kimi
+          o da dəyişir.
         </p>
         <p>
           <strong>Bəndlər kitabxanası</strong> sekmesində axtarış sahəsi, üç filtr (status, risk,
@@ -54,7 +57,8 @@ export default function contracttemplatesHelpAz() {
         <dl className="rounded-md border p-3">
           <HelpDef term="Şablon">Adlı müqavilə planı — müqavilə növü, isteğe bağlı standart müddət (ay), bənd bloklarının siyahısı və dəyişənlər toplusunu birləşdirir.</HelpDef>
           <HelpDef term="Bənd (şablon daxilində)">Müqavilə mətninin bir bölməsi: başlıq və mətn. Hər müqavilədə fərqli olacaq yerə mətnə sahə qoyulur — o, lövhəcik kimi görünür. Bənd yalnız suala «bəli» və ya «xeyr» cavabında göstərilə bilər.</HelpDef>
-          <HelpDef term="Sahə">Mətndə boşluq. Yaşıl sahəni CRM özü doldurur — ayarlardan və VÖEN üzrə reyestrdən tərəflərin rekvizitləri, ustadan müqavilənin nömrəsi, tarixi, məbləği və müddəti. Sarı sahə şablonun sualıdır: usta onu menecerdən soruşacaq (mətn, rəqəm, tarix və ya «bəli / xeyr»).</HelpDef>
+          <HelpDef term="Sahə">Mətndə boşluq. Yaşıl sahəni CRM özü yazır — tərəflərin rekvizitlərini «Bizim rekvizitlər»dən və kontragentin kartından, nömrəni, tarixi, məbləği və müddəti müqavilənin özündən. Sarı sahə şablonun sualıdır: müqavilə yaradılanda menecerdən soruşulur (mətn, rəqəm, tarix və ya «bəli / xeyr»).</HelpDef>
+          <HelpDef term="Sual">Menecerin «Yeni müqavilə» pəncərəsinin «Şərtlər» addımında özü yazdığı cavab: məsələn, hansı xidmət göstərilir və ya ödənişə neçə gün verilir. Hazır şablonların sualları artıq var — istənilən sualı dəyişmək və ya silmək olar.</HelpDef>
           <HelpDef term="Versiya">Hər yadda saxlama versiyanı artırır (v1, v2, …). Siyahıda sonuncu versiya göstərilir.</HelpDef>
           <HelpDef term="Kitabxana bəndi">Ayrı-ayrı, idarə olunan hüquqi paraqraf — risk səviyyəsi, status, kateqoriya, tətbiq olunan hüquq, sahib və əsas bəndlə əlaqəsi ilə.</HelpDef>
           <HelpDef term="Risk səviyyəsi">«Standart» (yaşıl), «Ehtiyat» (sarı) və ya «Yüksək risk» (qırmızı) — bəndin nə qədər standart olduğunu bildirir.</HelpDef>
@@ -62,16 +66,44 @@ export default function contracttemplatesHelpAz() {
         </dl>
       </HelpSection>
 
-      <HelpSection title="Hazır şablonlar">
+      <HelpSection title="Hazır şablonlar: dəyişmək, gizlətmək, qaytarmaq">
         <p>
-          Öz şablonlarınızın siyahısından aşağıda <strong>Hazır şablonlar</strong> bölməsi var: xidmət, alğı-satqı,
-          mal göndərmə, icarə, podrat, faizsiz borc və məxfilik haqqında saziş. Bunlar Azərbaycan dilində nümunə
-          mətnlərdir. Yeni müqavilə ustasında onlar hamıda var, heç nə qurmaq lazım deyil.
+          Siyahıda hazır şablonlar artıq var: xidmət, alğı-satqı, mal göndərmə, icarə, podrat, faizsiz borc və
+          məxfilik haqqında saziş. Bunlar Azərbaycan dilində nümunə mətnlərdir, <strong>Hazır</strong> nişanı ilə
+          göstərilir və «Yeni müqavilə» pəncərəsində hamıda var — heç nə qurmaq lazım deyil.
         </p>
-        <p>
-          Mətni özünüzə uyğunlaşdırmaq üçün <HelpKey>Öz şablonlarıma əlavə et</HelpKey> basın: surət yuxarıdakı
-          siyahıda adi şablon kimi görünəcək və onu redaktə edə bilərsiniz. Hazır şablon olduğu kimi qalır.
-        </p>
+        <HelpStep n={1}>
+          <p>
+            Mətni özünüzə uyğunlaşdırmaq üçün hazır şablonun sətrində <HelpKey>Dəyiş</HelpKey> basın, mətni və
+            sualları düzəldin və <HelpKey>Öz variantım kimi yadda saxla</HelpKey> basın.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            Siyahıda hazır şablonun yerində <strong>Sizin mətn</strong> nişanlı variantınız dayanır. İkinci nüsxə
+            yaranmır: menecer «Yeni müqavilə» pəncərəsində bir şablon görür — sizinkini. Yadda saxlayana qədər heç nə
+            dəyişmir.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Şirkətinizə lazım olmayan şablonu götürün: <HelpKey>Daha çox</HelpKey> →{" "}
+            <HelpKey>Siyahıdan gizlət</HelpKey>.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            Şablon aşağıdakı <strong>Gizlədilmiş şablonlar</strong> blokuna keçir və «Yeni müqavilə» pəncərəsindən
+            çıxır. Ondan əvvəl yaradılmış müqavilələr olduğu kimi qalır. <HelpKey>Siyahıya qaytar</HelpKey> düyməsi
+            onu geri qoyur.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Öz variantınızdan imtina edirsiniz — <HelpKey>Daha çox</HelpKey> → <HelpKey>Hazır mətni qaytar</HelpKey>.
+            CRM təsdiqi elə sətrin özündə soruşur.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            Variantınız silinir, yerində yenə hazır şablon dayanır. Variantınızdan artıq yaradılmış müqavilələr
+            dəyişmir. Hazır mətni qaytarmaq və şablonu silmək administratorun işidir.
+          </HelpCallout>
+        </HelpStep>
         <HelpCallout kind="tip" label="Vacib">
           Hazır mətnlər nümunədir, hüquqi məsləhət deyil. İmzalamazdan əvvəl müqaviləni oxuyun və lazım gələrsə
           hüquqşünasa göstərin.
@@ -85,7 +117,8 @@ export default function contracttemplatesHelpAz() {
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Ayrıca «Yeni şablon» səhifəsi açılır: yuxarıda ad, müqavilə növü, adi müddət və təsvir, solda — çap olunmuş
-            müqavilə kimi vərəq şəklində mətn, sağda — şablonun sahələri və «Menecer necə görəcək» nişanı.
+            müqavilə kimi vərəq şəklində mətn, sağda — <strong>Suallar və sahələr</strong> və{" "}
+            <strong>Menecer kimi yoxla</strong> rejimi.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -105,8 +138,8 @@ export default function contracttemplatesHelpAz() {
             Hazır sahəni — müqavilə, bizim şirkət və ya qarşı tərəf — ya da bu şablonun sualını seçin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Sahə mətnə aydın adlı lövhəcik kimi düşür. Yaşıl lövhəcikləri CRM özü dolduracaq, sarıları usta menecerdən
-            soruşacaq.
+            Sahə mətnə aydın adlı lövhəcik kimi düşür. Yaşıl lövhəcikləri CRM özü yazır, sarılar müqavilə yaradılanda
+            menecerdən soruşulur.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
@@ -124,14 +157,19 @@ export default function contracttemplatesHelpAz() {
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Bir yerin iki mətn variantı varsa — «bəli» və «xeyr» üçün, giriş «xidməti biz göstəririk / bizə göstərirlər»
             və ya müddət «öz-özünə uzadılır / yox» kimi, — səhifə onları bir bənd kimi göstərir. Mətnin üstündə{" "}
-            <strong>bəli / xeyr</strong> keçiricisi digər variantı açır; müqaviləyə ustanın cavabının seçdiyi düşür.
+            <strong>bəli / xeyr</strong> keçiricisi digər variantı açır; müqaviləyə menecerin cavabının seçdiyi düşür.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={6}>
           <p>
-            Sağda sahələri yoxlayın. <strong>Yoxlayın</strong> bloku mətndə olmayan sualı və ustanın bilmədiyi boşluğu
-            göstərir — düzəldən düymələrlə. <HelpKey>Menecer necə görəcək</HelpKey> nişanında nümunə cavablar yazın və
-            müqavilənin necə çıxacağını oxuyun.
+            Sağda sualları yoxlayın. <strong>Müqavilə yaradılanda soruşulur</strong> bölməsi onları sadalayır və hər
+            birinin mətndə harada durduğunu yazır; kursoru sualın üstünə gətirin — mətndəki yeri işıqlanır.{" "}
+            <strong>Yoxlayın</strong> bloku mətndə olmayan sualı və heç kimin soruşmayacağı boşluğu göstərir —
+            düzəldən düymələrlə.
+          </p>
+          <p>
+            <HelpKey>Menecer kimi yoxla</HelpKey> basın və suallara cavab verin: müqavilənin mətni dərhal dolur.
+            Hansısa cavab olmadan müqavilə yaradılmırsa, səhifə bunu menecerin görəcəyi sözlərlə deyir.
           </p>
         </HelpStep>
         <HelpStep n={7}>
@@ -145,7 +183,8 @@ export default function contracttemplatesHelpAz() {
         </HelpStep>
         <HelpCallout kind="tip">
           <p>
-            Hər iki tərəfin rekvizitlərini yazmaq lazım deyil: usta onları müqavilənin sonunda özü əlavə edəcək.
+            Tərəflərin rekvizitlərini və imzalarını yazmaq lazım deyil: CRM onları müqavilənin sonunda özü əlavə edir —
+            «Bizim rekvizitlər»dən və kontragentin kartından.
           </p>
         </HelpCallout>
       </HelpSection>
@@ -172,7 +211,7 @@ export default function contracttemplatesHelpAz() {
         <HelpStep n={3}>
           <p>
             Hər yeri yoxlayın: nömrəni, tarixi, məbləği, müddəti, tərəflərin adını və direktorunu CRM özü tanıyır, qalanı
-            üçün qonşu sözlərdən adlanan usta sualı təklif edir. Başqa sahə seçmək, sualı düzəltmək və ya mətni sənəddəki
+            üçün qonşu sözlərdən adlanan menecerə sual təklif edir. Başqa sahə seçmək, sualı düzəltmək və ya mətni sənəddəki
             kimi saxlamaq olar.
           </p>
         </HelpStep>
@@ -180,40 +219,42 @@ export default function contracttemplatesHelpAz() {
           <p><HelpKey>Şablonu yadda saxla</HelpKey> düyməsini basın. Ona qədər heç nə saxlanmır, faylın özünü CRM saxlamır.</p>
         </HelpStep>
         <HelpCallout kind="tip" label="Nə köçürülmür">
-          Sondakı rekvizitlər və imzalar (usta onları özü yazacaq — <HelpKey>Mətnə qaytar</HelpKey> düyməsi ilə qaytarmaq olar),
+          Sondakı rekvizitlər və imzalar (CRM onları özü yazacaq — <HelpKey>Mətnə qaytar</HelpKey> düyməsi ilə qaytarmaq olar),
           şəkillər, kolontitullar, qeydlər və istinadlar. Düzəlişlər qəbul edilir, cədvəllər sətirlərə çevrilir. .docx
           formatı lazımdır: köhnə .doc faylını Word-də açıb .docx kimi saxlayın.
         </HelpCallout>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: şablonu redaktə et və ya sil">
+      <HelpSection title="Addım-addım: öz şablonunu dəyiş və ya sil">
         <HelpStep n={1}>
           <p>
-            Şablon sətrindəki qələm ikonalı düyməni basın.
+            Şablonun sətrində <HelpKey>Dəyiş</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Şablonun mətni, sahələri və sualları ilə həmin səhifə açılır. Əvvəl yaradılmış şablonlar olduğu kimi açılır —
+            Şablonun mətni, sualları və sahələri ilə həmin səhifə açılır. Əvvəl yaradılmış şablonlar olduğu kimi açılır —
             onların sahələri lövhəciyə çevrilir. Hazır şablonun surətində giriş hər tərəfi bir lövhəciklə adlandırır və
             səhifə bunu yazır: şablonu yadda saxlayın — yeni müqavilələrdə də belə olacaq.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Dəyişiklikləri edib <HelpKey>Saxla</HelpKey> ilə təsdiqləyin.
+            Dəyişiklikləri edib <HelpKey>Şablonu yadda saxla</HelpKey> basın. Dəyişikliklər saxlanmayıbsa, düymənin
+            yanında «yadda saxlanmamış dəyişikliklər var» nişanı durur və səhifədən yalnız sualdan sonra çıxmaq olur.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            «Şablon yeniləndi» bildirişi çıxır və siyahıdakı versiya nişanı bir vahid artır (məs.
+            «Şablon yeniləndi» bildirişi çıxır və siyahıdakı versiya bir vahid artır (məs.
             v1-dən v2-yə).
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Şablonu silmək üçün sətirdəki qırmızı zibil qutusu ikonasını basın.
+            Öz şablonunuzu silmək üçün <HelpKey>Daha çox</HelpKey> → <HelpKey>Şablonu sil</HelpKey> basın və elə
+            sətrin özündə təsdiqləyin. Silmək administratorun işidir; qalanlar üçün{" "}
+            <HelpKey>Siyahıdan gizlət</HelpKey> var.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            «{"„"}{"{ad}"}{"“"} silinsin? Bu əməliyyatı geri qaytarmaq olmaz» mətnli təsdiq
-            pəncərəsi açılır. Təsdiqlədikdən sonra «Şablon silindi» bildirişi çıxır, sətir siyahıdan
-            yox olur və sekme sayı azalır.
+            Sətir siyahıdan və «Yeni müqavilə» pəncərəsindən yox olur, sekme sayı azalır. Şablondan əvvəl yaradılmış
+            müqavilələr qalır.
           </HelpCallout>
         </HelpStep>
       </HelpSection>

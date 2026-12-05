@@ -64,25 +64,56 @@ export default function contractsmilestonesHelpAz() {
         </p>
       </HelpSection>
 
+      <HelpSection title="CRM-in özü qoyduğu müddətlər">
+        <p>
+          Müqavilənin üç tarixi sizsiz də var, ona görə bütün müddətlərin səhifəsində onlar özləri görünür —{" "}
+          <strong>müqavilədən</strong> nişanı ilə:
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Müqavilənin sonu">Avtomatik uzadılması olmayan müqavilənin son günü. «Uzat» düyməsi uzadılmanı açır.</HelpDef>
+          <HelpDef term="Avtomatik uzadılmadan imtinanın son günü">Bu gündən sonra müqavilə özü uzadılır. «Qərar ver» — «Qoy uzadılsın» və ya «Uzadılmasın», elə sətrin özündə.</HelpDef>
+          <HelpDef term="Hesab-fakturanın ödənişi">Müqavilə üzrə ödənilməmiş hesab-fakturanın ödəniş müddəti. «Müştəriyə xatırlat» gecikmə barədə məktub hazırlayır. Yalnız «Maliyyə» modulu olan təşkilatlarda və hesab-fakturaları görənlərdə var.</HelpDef>
+        </dl>
+        <p>
+          Belə sətirlər tarixə 90 gün qalmış görünür və özləri yox olur: hesab-faktura ödənildi, müqavilə uzadıldı və
+          ya ona xitam verildi — sətir daha yoxdur. Onları əlavə etmək və silmək lazım deyil; kursoru nişanın üstünə
+          gətirin — CRM tarixin haradan olduğunu deyəcək. İnsanın əlavə etdiyi müddətin nişanı onun adını göstərir,
+          İİ-nin mətndə tapdığı müddət isə <strong>İİ tapıb</strong> nişanı ilə gəlir — siyahıya yalnız təsdiqdən
+          sonra düşür.
+        </p>
+      </HelpSection>
+
       <HelpSection title="Addım-addım: «Müddətlər və öhdəliklər» səhifəsi">
         <HelpStep n={1}>
           <p>
-            <HelpKey>Müqavilələr → Müddətlər və öhdəliklər</HelpKey> səhifəsini açın. Səhifə sizin nəzarət etdiyiniz
-            müddətlərlə açılır (<HelpKey>Mənim</HelpKey>); <HelpKey>Hamısı</HelpKey> bütün işçilərin müddətlərini göstərir.
+            <HelpKey>Müqavilələr → Müddətlər və öhdəliklər</HelpKey> səhifəsini açın. Səhifə bütün işçilərin
+            müddətləri ilə açılır (<HelpKey>Hamısı</HelpKey>); <HelpKey>Mənim</HelpKey> yalnız sizin nəzarət
+            etdiklərinizi saxlayır.
           </p>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Müddətlər qruplara bölünüb: gecikən, bu həftə, bu ay, sonra və «tarix yoxdur — hadisədən sonra».{" "}
-            <HelpKey>Biz</HelpKey> / <HelpKey>Qarşı tərəf</HelpKey> düymələri bir tərəfi saxlayır.
+            Müddətlər qruplara bölünüb: gecikən, yaxın 7 gün, ayın sonunadək, sonra və «hadisəni gözləyir».{" "}
+            <HelpKey>Müqavilədən</HelpKey> / <HelpKey>Əlavə edilənlər</HelpKey> filtri CRM-in özü qoyduğunu və
+            insanların əlavə etdiyini ayırır. Hər sətirdə kimin öhdəliyi olduğu və kimin nəzarət etdiyi yazılıb.
           </p>
         </HelpStep>
         <HelpStep n={3}>
+          <p>
+            <HelpKey>Müddət əlavə et</HelpKey> elə burada işləyir: nə edilməlidir, müqavilə, gün və kim nəzarət edir.
+            «Hər ay» və «hadisədən sonra» müddətləri müqavilənin kartında əlavə olunur.
+          </p>
+        </HelpStep>
+        <HelpStep n={4}>
           <p>
             <HelpKey>Edildi</HelpKey> və <HelpKey>Baş verdi</HelpKey> burada kartdakı kimi işləyir. Müqavilənin nömrəsi
             onun kartına keçiddir — müddəti orada dəyişir və silirlər.
           </p>
         </HelpStep>
+        <HelpCallout kind="tip">
+          Boş səhifə müddətlərin haradan yarandığını izah edir və bir addım təklif edir: ilk müqaviləni yaratmaq və
+          ya müddət əlavə etmək.
+        </HelpCallout>
       </HelpSection>
 
       <HelpCallout kind="security">

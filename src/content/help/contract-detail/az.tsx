@@ -287,7 +287,7 @@ export default function ContractDetailHelpAz() {
         <HelpStep n={1}>
           <p>
             Müqavilədə «tərəflərdən heç biri bitməsinə filan gün qalmış etiraz etməsə, filan müddətə uzadılır» yazılıbsa,
-            bunu qeyd edin: ustada «Şərtlər» addımında <HelpKey>Heç kim etiraz etməsə, müqavilə özü uzadılır</HelpKey>{" "}
+            bunu qeyd edin: «Yeni müqavilə» pəncərəsində «Şərtlər» addımında <HelpKey>Heç kim etiraz etməsə, müqavilə özü uzadılır</HelpKey>{" "}
             qeydi ilə, hazır müqavilədə isə <strong>Təfərrüat</strong> bölməsində{" "}
             <HelpKey>Avtomatik uzadılmanı aktiv et</HelpKey> düyməsi ilə. Neçə aya uzadıldığını və bitməsinə neçə gün
             qalmış imtina etmək mümkün olduğunu göstərin.

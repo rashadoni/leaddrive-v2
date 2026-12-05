@@ -69,9 +69,14 @@ const OWN = {
 }
 
 let TEMPLATE: { id: string; [key: string]: unknown } = OWN
+/** What the server says about a ready-made template opened under «Изменить», and what it answers to a save. */
+let VARIANT_ID: string | null = null
+let POST_REPLY: { status: number; body: Record<string, unknown> } = { status: 201, body: { success: true, data: { id: "tpl-new" } } }
 
 beforeEach(() => {
   TEMPLATE = OWN
+  VARIANT_ID = null
+  POST_REPLY = { status: 201, body: { success: true, data: { id: "tpl-new" } } }
   ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   container = document.createElement("div")
   document.body.appendChild(container)
@@ -89,8 +94,15 @@ beforeEach(() => {
       const method = init?.method ?? "GET"
       sent.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : null })
       const json = (data: unknown, status = 200) => ({ ok: status < 400, status, json: async () => data }) as Response
+      const starter = /\/contract-templates\/starters\/([\w-]+)$/.exec(url)
+      if (method === "GET" && starter) {
+        const found = starterByKey(starter[1])
+        if (!found) return json({ error: "Template not found" }, 404)
+        return json({ success: true, data: { starter: { key: found.key, textLang: found.lang, ...starterAsLibraryTemplate(found) }, variantId: VARIANT_ID } })
+      }
       if (method === "GET") return json({ success: true, data: TEMPLATE })
-      return json({ success: true, data: { id: "tpl-new" } }, method === "POST" ? 201 : 200)
+      if (method === "POST") return json(POST_REPLY.body, POST_REPLY.status)
+      return json({ success: true, data: { id: "tpl-new" } })
     }),
   )
 })
@@ -131,9 +143,16 @@ const select = (clause: number) => click($(`[data-testid="clause-${clause}"]`))
 const chips = (clause: number) =>
   [...container.querySelectorAll(`[data-testid="clause-${clause}"] [data-field]`)].map((el) => `${el.getAttribute("data-field")}:${el.getAttribute("data-kind")}:${el.textContent}`)
 
-async function mount(templateId: string | null = "tpl-1") {
-  await act(async () => root.render(createElement(TemplatePage, { templateId })))
+async function mount(templateId: string | null = "tpl-1", starterKey: string | null = null) {
+  await act(async () => root.render(createElement(TemplatePage, { templateId, starterKey })))
   await flush()
+}
+/** The pointer comes onto an element, or leaves it — as React hears it. */
+async function point(el: Element | null, on: boolean) {
+  if (!el) throw new Error("nothing to point at")
+  await act(async () => {
+    el.dispatchEvent(new MouseEvent(on ? "mouseover" : "mouseout", { bubbles: true }))
+  })
 }
 
 describe("the template page", () => {
@@ -433,5 +452,174 @@ describe("taking back and leaving", () => {
     await click(cancelLink())
     expect(passed).toEqual([true])
     expect(leaveDialog()).toBe(false)
+  })
+})
+
+/**
+ * A ready-made template can be changed (owner 2026-12-05, mock «Договоры: четыре экрана», second screen): «Изменить»
+ * opens its text, saving makes the organization's own wording in its place, the questions say where they came from
+ * and where they stand, and «Попробовать как менеджер» fills the text with the answers a manager would give.
+ */
+describe("a ready-made template under «Изменить»", () => {
+  const banner = () => $('[data-testid="template-banner"]')
+  const kind = () => $('[data-testid="template-kind"]')?.textContent
+
+  it("opens with its own text and says what saving does; nothing is written until the save", async () => {
+    await mount(null, "service")
+    expect(sent.map((s) => `${s.method} ${s.url}`)).toEqual(["GET /api/v1/contract-templates/starters/service"])
+    expect(banner()!.getAttribute("data-kind")).toBe("ready")
+    expect(banner()!.textContent).toContain("readyBannerTitle")
+    expect(kind()).toBe("kindReady")
+    expect($('[data-testid="template-save"]')!.textContent).toBe("saveAsMine")
+    // the ready-made text is on the sheet, its questions on the right — with where they came from
+    expect($<HTMLInputElement>("#tpl-name")!.value).toBe(starterByKey("service")!.name)
+    expect($('[data-testid="question-service_subject"]')).not.toBeNull()
+    expect($('[data-testid="asked-note"]')!.textContent).toBe("askedNoteReady")
+    // a ready-made text is not a place to drop a Word file into
+    expect($('[data-testid="word-drop"]')).toBeNull()
+    expect($('[data-testid="word-upload"]')).toBeNull()
+    // opened and not touched: there is nothing unsaved
+    expect($('[data-testid="template-unsaved"]')).toBeNull()
+  })
+
+  it("«Сохранить как мой вариант» sends the text with the ready-made template's key and opens the organization's own row", async () => {
+    await mount(null, "service")
+    await type($<HTMLInputElement>("#tpl-description"), "Bizim variant")
+    expect($('[data-testid="template-unsaved"]')!.textContent).toBe("unsavedMark")
+    await click($('[data-testid="template-save"]'))
+    expect(toastError.mock.calls).toEqual([])
+    const post = sent.find((s) => s.method === "POST")!
+    expect(post.url).toBe("/api/v1/contract-templates")
+    expect(post.body!.starterKey).toBe("service")
+    expect(post.body!.description).toBe("Bizim variant")
+    expect((post.body!.clauses as unknown[]).length).toBe(starterByKey("service")!.clauses.length)
+    expect(toastSuccess).toHaveBeenCalledWith("variantSaved")
+    expect(replace).toHaveBeenCalledWith("/contracts/templates/tpl-new")
+    expect($('[data-testid="template-unsaved"]')).toBeNull()
+  })
+
+  it("the organization already has its wording: «Изменить» opens that row, not a second copy", async () => {
+    VARIANT_ID = "tpl-9"
+    await mount(null, "service")
+    expect(replace).toHaveBeenCalledWith("/contracts/templates/tpl-9")
+    // the ready-made text is not laid out for editing on the way
+    expect($('[data-testid="template-save"]')).toBeNull()
+    expect($('[data-testid="template-sheet"]')).toBeNull()
+  })
+
+  it("somebody saved a wording meanwhile: the page says so in words and keeps what was typed", async () => {
+    POST_REPLY = { status: 409, body: { error: "The organization already has its own wording of this template", code: "STARTER_VARIANT_EXISTS", variantId: "tpl-9" } }
+    await mount(null, "service")
+    await type($<HTMLInputElement>("#tpl-description"), "Bizim variant")
+    await click($('[data-testid="template-save"]'))
+    expect(toastError).toHaveBeenCalledWith("variantExists")
+    expect(toastSuccess).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
+    expect($<HTMLInputElement>("#tpl-description")!.value).toBe("Bizim variant")
+    expect($('[data-testid="template-unsaved"]')).not.toBeNull()
+  })
+
+  it("a ready-made template that does not exist is «could not open», not an empty page", async () => {
+    await mount(null, "no-such-template")
+    expect(container.textContent).toContain("loadError")
+    expect($('[data-testid="template-save"]')).toBeNull()
+  })
+
+  it("the organization's own wording says what it is; a template of its own has no banner", async () => {
+    TEMPLATE = { id: "tpl-1", starterKey: "service", ...starterAsLibraryTemplate(starterByKey("service")!) }
+    await mount()
+    expect(banner()!.getAttribute("data-kind")).toBe("mine")
+    expect(banner()!.textContent).toContain("mineBannerText")
+    expect(kind()).toBe("kindMine")
+    expect($('[data-testid="template-save"]')!.textContent).toBe("save")
+    expect($('[data-testid="asked-note"]')!.textContent).toBe("askedNoteReady")
+    await type($<HTMLInputElement>("#tpl-description"), "Yenə dəyişdik")
+    await click($('[data-testid="template-save"]'))
+    const put = sent.find((s) => s.method === "PUT")!
+    expect(put.url).toBe("/api/v1/contract-templates/tpl-1")
+    expect(put.body).not.toHaveProperty("starterKey")
+
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    TEMPLATE = OWN
+    await mount()
+    expect(banner()).toBeNull()
+    expect(kind()).toBe("kindOwn")
+    expect($('[data-testid="asked-note"]')!.textContent).toBe("askedNoteOwn")
+  })
+})
+
+describe("«Попробовать как менеджер»", () => {
+  const state = () => $('[data-testid="try-state"]')
+  const sheetShown = () => !$('[data-testid="template-sheet"]')!.parentElement!.className.split(" ").includes("hidden")
+
+  it("shows the contract in place of the editor, and says what a manager could not get past", async () => {
+    await mount()
+    expect(sheetShown()).toBe(true)
+    expect($('[data-testid="preview-document"]')).toBeNull()
+    await click($('[data-testid="tab-preview"]'))
+    // the text is read, not edited: the sheet is put away, its editors kept for the way back
+    expect(sheetShown()).toBe(false)
+    expect(container.querySelectorAll('[data-testid="template-sheet"] [contenteditable="true"]').length).toBeGreaterThan(0)
+    expect(container.textContent).toContain("tryIntro")
+    expect(container.textContent).toContain("tryTextTitle")
+    // «Nə göndəririk?» is required and has no answer of its own — exactly what «Новый договор» stops on
+    expect(state()!.getAttribute("data-ready")).toBe("false")
+    expect(state()!.textContent).toBe('tryMissing {"label":"Nə göndəririk?"}')
+    const gap = $('[data-testid="preview-document"] [data-field="mal_adi"]')!
+    expect(gap.getAttribute("data-kind")).toBe("blank")
+
+    await type($<HTMLInputElement>("#a-mal_adi"), "ofis kresloları")
+    expect(state()!.getAttribute("data-ready")).toBe("true")
+    expect(state()!.textContent).toBe("tryReady")
+    const filled = $('[data-testid="preview-document"] [data-field="mal_adi"]')!
+    expect(filled.getAttribute("data-kind")).toBe("answer")
+    expect(filled.textContent).toBe("ofis kresloları")
+
+    // back to the text: it is as it was, and trying changed nothing that is saved
+    await click($('[data-testid="tab-fields"]'))
+    expect(sheetShown()).toBe(true)
+    expect($('[data-testid="preview-document"]')).toBeNull()
+    expect(chips(1).map((c) => c.split(":")[0])).toEqual(["counterparty_name", "mal_adi", "srok"])
+    expect($('[data-testid="template-unsaved"]')).toBeNull()
+  })
+
+  it("a required question with its own answer does not stop the contract: the ready-made text is ready as it stands", async () => {
+    TEMPLATE = { id: "tpl-1", ...starterAsLibraryTemplate(starterByKey("nda")!) }
+    await mount()
+    await click($('[data-testid="tab-preview"]'))
+    const required = (TEMPLATE.variables as Array<{ required: boolean; type: string; default?: unknown }>).filter((v) => v.required && v.type !== "boolean" && v.default === undefined)
+    expect(state()!.getAttribute("data-ready")).toBe(required.length === 0 ? "true" : "false")
+  })
+
+  it("no questions at all: there is nothing to answer and nothing to warn about", async () => {
+    TEMPLATE = { ...OWN, clauses: [{ id: "c1", title: "Predmet", body: "{{counterparty_name}} üçün." }], variables: [] }
+    await mount()
+    expect($('[data-testid="asked-note"]')!.textContent).toBe("noQuestions")
+    await click($('[data-testid="tab-preview"]'))
+    expect(state()).toBeNull()
+    expect($('[data-testid="preview-panel"]')!.textContent).toContain("noQuestions")
+  })
+})
+
+describe("a question shows where it stands", () => {
+  const rule = () => [...container.querySelectorAll("style")].map((el) => el.textContent ?? "").join("\n")
+
+  it("the pointer on a question lights its places in the text, and leaving puts the light out", async () => {
+    await mount()
+    expect(rule()).not.toContain('[data-field="mal_adi"]')
+    await point($('[data-testid="question-mal_adi"]'), true)
+    expect(rule()).toContain('[data-testid="template-sheet"] [data-field="mal_adi"]')
+    expect($('[data-testid="question-mal_adi"]')!.className).toContain("bg-amber-50")
+    await point($('[data-testid="question-mal_adi"]'), false)
+    expect(rule()).not.toContain('[data-field="mal_adi"]')
+  })
+
+  it("the two colours are said in words, and what the CRM fills needs no question", async () => {
+    await mount()
+    const legend = $('[data-testid="fields-legend"]')!.textContent!
+    for (const word of ["legendSampleAsked", "legendAsked", "legendSampleAuto", "legendAuto"]) expect(legend).toContain(word)
+    expect($('[data-testid="asked-group"]')!.textContent).toContain('askedGroup {"count":3}')
+    expect($('[data-testid="auto-rows"]')!.textContent).toContain("autoNote")
   })
 })

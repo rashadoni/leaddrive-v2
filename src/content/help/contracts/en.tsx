@@ -33,8 +33,8 @@ export default function ContractsHelpEn() {
       <HelpSection title="The simple view">
         <p>
           An organization has the <strong>simple view</strong> of contracts on until its administrator turns it off.
-          In it the page has one button to make a contract — <HelpKey>New Contract</HelpKey>, which opens the
-          wizard. Above the list are four figures: <strong>In force</strong>, <strong>Awaiting signature</strong>,{" "}
+          In it the page has one button to make a contract — <HelpKey>New Contract</HelpKey>, which opens a
+          four-step window. Above the list are four figures: <strong>In force</strong>, <strong>Awaiting signature</strong>,{" "}
           <strong>Expire within 90 days</strong> and <strong>Clients' debt</strong> (each currency on its own; shown
           to those who see invoices). Saved views, tags and advanced filters are hidden in the simple view.
         </p>
@@ -200,14 +200,14 @@ export default function ContractsHelpEn() {
         </HelpCallout>
       </HelpSection>
 
-      <HelpSection title="Step by step: a new contract by VÖEN (wizard)">
+      <HelpSection title="Step by step: a new contract by VÖEN">
         <HelpStep n={1}>
           <p>
             Click <HelpKey>New Contract</HelpKey> at the top-right, or <HelpKey>Prepare a contract</HelpKey> in a
             deal's «Sale → Contracts» section — then the company, amount and currency come from the deal.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            A four-step wizard opens: <strong>Template → Parties → Terms → Check</strong>. The first step picks one
+            The four-step «New contract» window opens: <strong>Template → Parties → Terms → Check</strong>. The first step picks one
             of your own templates, a <strong>ready-made template</strong> (service, sale, supply, lease, works, loan,
             non-disclosure) or a <strong>Blank contract</strong>. The ready-made templates are sample texts in
             Azerbaijani: you can change any clause in the editor once the contract is made, and should read the text
@@ -217,7 +217,7 @@ export default function ContractsHelpEn() {
         <HelpStep n={2}>
           <p>
             On <strong>Parties</strong>, type the counterparty's VÖEN and click <HelpKey>Fill by VÖEN</HelpKey>. Our
-            side comes from «Contracts → Our details»; if it is not filled in, «Fill in» opens it right inside the wizard. Pick the bank account from the list.
+            side comes from «Contracts → Our details»; if it is not filled in, «Fill in» opens it right inside that window. Pick the bank account from the list.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The tax registry gives the name, legal address, director and whether the company pays VAT. If the CRM
@@ -254,8 +254,8 @@ export default function ContractsHelpEn() {
       <HelpSection title="Step by step: a contract with an individual by FİN">
         <HelpStep n={1}>
           <p>
-            Open the wizard as usual, or from the person&apos;s card: the <HelpKey>Contracts</HelpKey> tab →{" "}
-            <HelpKey>New contract</HelpKey>. A deal with a contact and no company also opens the wizard on the
+            Open «New contract» as usual, or from the person&apos;s card: the <HelpKey>Contracts</HelpKey> tab →{" "}
+            <HelpKey>New contract</HelpKey>. A deal with a contact and no company also opens it on the
             individual straight away.
           </p>
           <HelpCallout kind="see" label="What you'll see">
@@ -274,7 +274,7 @@ export default function ContractsHelpEn() {
           <HelpCallout kind="see" label="What you'll see">
             Below, the line «How the contract will name the person» — the text opens exactly so: «fiziki şəxs … (FİN: …,
             şəxsiyyət vəsiqəsi: …, … tarixində … tərəfindən verilib)». Without a full name and a FİN of seven Latin
-            letters and digits the wizard does not go on. A foreign passport may have no FİN — then its number and
+            letters and digits «New contract» does not go on. A foreign passport may have no FİN — then its number and
             country.
           </HelpCallout>
           <HelpCallout kind="security" label="Where the document is kept">
@@ -290,7 +290,7 @@ export default function ContractsHelpEn() {
           <HelpCallout kind="see" label="What you'll see">
             Under the text — what happens to the contact card and how the person signs: by link, with the code sent to
             their mobile in WhatsApp, or on paper. If your own template names the other side&apos;s director and VÖEN,
-            the wizard warns you: put the field <code>{"{{counterparty_intro}}"}</code> at the template&apos;s opening and{" "}
+            the CRM warns you: put the field <code>{"{{counterparty_intro}}"}</code> at the template&apos;s opening and{" "}
             <code>{"{{counterparty_fin}}"}</code> in the requisites.
           </HelpCallout>
         </HelpStep>

@@ -77,7 +77,7 @@ vi.mock("@/lib/api-auth", () => {
 
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
-const MIGRATION = "20270120090000_deal_own_fields"
+const MIGRATION = "20270121090000_deal_own_fields"
 const RLS_TABLES = ["deals", "custom_fields", "field_permissions", "audit_logs"]
 
 const ORG = "org-own"

@@ -139,6 +139,15 @@ describe("«Письмо клиенту»", () => {
     expect(toast.success).toHaveBeenCalledWith("paperToast")
   })
 
+  it("«Напомнить клиенту» from an unpaid invoice on the deadlines page: the claim names the invoice and its day", async () => {
+    await open({ kind: "claim", invoice: { number: "2026-031", dueAt: "2026-11-28" } })
+    const claim = document.getElementById("letter-claim") as HTMLTextAreaElement
+    expect(claim.value).toBe("28.11.2026 tarixinədək ödənilməli olan № 2026-031 hesab ödənilməyib.")
+    // the letter's language changes the sentence while nobody has edited it
+    await setValue(document.getElementById("letter-lang") as HTMLSelectElement, "ru")
+    expect(claim.value).toBe("Не оплачен счёт № 2026-031 со сроком оплаты 28.11.2026.")
+  })
+
   it("says what is wrong before sending, and the server's refusal in words", async () => {
     await open({ kind: "claim" })
     await click(q("letter-send"))

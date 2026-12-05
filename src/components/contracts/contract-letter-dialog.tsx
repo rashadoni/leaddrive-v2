@@ -27,6 +27,7 @@ import {
   LETTER_LANGS,
   MAX_CLAIM_CHARS,
   claimFromDeadline,
+  claimFromInvoice,
   letterDates,
   letterDay,
   letterProblem,
@@ -64,6 +65,8 @@ interface Suggestion {
 export interface LetterSeed {
   kind: LetterKind
   deadline?: { label: string; dueAt: string } | null
+  /** An unpaid invoice of this contract, from a row «из договора» of the deadlines page. */
+  invoice?: { number: string; dueAt: string } | null
 }
 
 const todayIso = () => new Date().toISOString().slice(0, 10)
@@ -121,6 +124,7 @@ export function ContractLetterDialog({
         const first: LetterKind = seed?.kind ?? (next.contract.endDate ? "non_renewal" : "claim")
         setKind(first)
         if (seed?.deadline) setClaimText(claimFromDeadline(seed.deadline.label, new Date(seed.deadline.dueAt), next.lang))
+        else if (seed?.invoice) setClaimText(claimFromInvoice(seed.invoice.number, new Date(seed.invoice.dueAt), next.lang))
       })
       .catch(() => { if (!gone) setLoadFailed(true) })
     return () => { gone = true }
@@ -151,6 +155,8 @@ export function ContractLetterDialog({
   const changeLang = (next: LetterLang) => {
     if (seed?.deadline && suggestion && claimText === claimFromDeadline(seed.deadline.label, new Date(seed.deadline.dueAt), lang)) {
       setClaimText(claimFromDeadline(seed.deadline.label, new Date(seed.deadline.dueAt), next))
+    } else if (seed?.invoice && suggestion && claimText === claimFromInvoice(seed.invoice.number, new Date(seed.invoice.dueAt), lang)) {
+      setClaimText(claimFromInvoice(seed.invoice.number, new Date(seed.invoice.dueAt), next))
     }
     setLang(next)
   }

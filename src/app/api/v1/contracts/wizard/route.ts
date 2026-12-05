@@ -56,6 +56,8 @@ import { isStandardField, type FieldLang } from "@/lib/clm/standard-fields"
 import { personDocumentInput, personDocumentOf, type PersonDocument } from "@/lib/contacts/person-document"
 import { contactIdsWithFin, loadPersonDocument, savePersonDocument } from "@/lib/contacts/person-document-store"
 import { STARTER_TEMPLATES, hasAutoRenewClause, requiredTermFields, starterAsWizardTemplate, starterByKey, starterCard } from "@/lib/clm/starter-templates"
+import { starterOffered } from "@/lib/clm/template-library"
+import { readStarterState } from "@/lib/clm/template-library-store"
 import { createRestActorContext } from "@/lib/crm-commands/actor-context"
 import { createContactCommand } from "@/lib/crm-commands/contact/contact"
 import { CrmCommandError } from "@/lib/crm-commands/errors"
@@ -162,6 +164,8 @@ export const GET = withRlsAuth("contracts", "write", async (req, { orgId, role }
     const dealPerson = deal && !deal.company && deal.contact && mayReadContacts ? deal.contact : null
     const person = contactRow ?? dealPerson
     const personData = person ? await personCard(orgId, person, mayReadContacts) : null
+    const starterState = await readStarterState(orgId)
+    const offered = { hidden: starterState.hidden, replaced: new Set(starterState.wordings.keys()) }
     return NextResponse.json({
       success: true,
       data: {
@@ -186,8 +190,9 @@ export const GET = withRlsAuth("contracts", "write", async (req, { orgId, role }
             autoRenewClause: hasAutoRenewClause(variables),
           }
         }),
-        // Ready-made templates every organization has (src/lib/clm/starter-templates.ts).
-        starters: STARTER_TEMPLATES.map((starter) => starterCard(starter, lang)),
+        // Ready-made templates every organization has (src/lib/clm/starter-templates.ts) — but the ones it hid,
+        // and the ones it has its own wording of: that wording is among `templates` (or hidden with them).
+        starters: STARTER_TEMPLATES.filter((starter) => starterOffered(starter.key, offered)).map((starter) => starterCard(starter, lang)),
         suggestedNumber,
         defaultCurrency,
         today: now.toISOString().slice(0, 10),

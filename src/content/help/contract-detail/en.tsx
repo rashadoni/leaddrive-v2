@@ -284,7 +284,7 @@ export default function ContractDetailHelpEn() {
         <HelpStep n={1}>
           <p>
             If the contract says «it renews for such a term unless a party objects so many days before the end», record
-            it: in the wizard, on the «Terms» step, with the tick{" "}
+            it: in «New contract», on the «Terms» step, with the tick{" "}
             <HelpKey>The contract renews by itself unless a party objects</HelpKey>; in an existing contract, in the{" "}
             <strong>Details</strong> section with <HelpKey>Turn on auto-renewal</HelpKey>. Say for how many months it
             renews and how many days before the end a party may still object.

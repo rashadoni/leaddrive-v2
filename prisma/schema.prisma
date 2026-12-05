@@ -5155,8 +5155,18 @@ model Product {
   productType    String   @default("other") // hardware | license | subscription | service | other
   price          Float    @default(0)
   currency       String   @default("AZN")
-  /// Unit of measure («ədəd», «m²», «kq») — copied into purchase request lines.
+  /// Unit of measure («ədəd», «m²», «kq») — copied into purchase request lines, and the word a quote
+  /// asks «how many» in («kamera», «filial»).
   unit           String?
+  /// How the customer pays (src/lib/products/offer.ts): once | month | year. NULL — a product saved
+  /// before the question existed; it sells as a one-time line and the catalog marks it «not chosen».
+  billingPeriod  String?
+  /// fixed | tiered | on_request. `price` stays the price of ONE unit for every older reader.
+  priceMode      String   @default("fixed")
+  /// Steps of a price that depends on the quantity: [{ from, price }], the first from 1.
+  priceTiers     Json?
+  /// Offered in a quote as an extra the customer may add — shown, counted in no total.
+  optionalInQuote Boolean @default(false)
   isActive       Boolean  @default(true)
   features       String[] @default([])
   tags           String[] @default([])
@@ -15516,7 +15526,17 @@ model ContractTemplate {
    * Default duration in months — substituter uses to compute endDate from startDate.
    */
   defaultDurationMonths Int?
+  /**
+   * false — hidden from «Новый договор»: managers are not offered it, contracts made from it stay as they are.
+   */
   isActive              Boolean      @default(true)
+  /**
+   * The ready-made template (src/lib/clm/starter-templates.ts) this row is the organization's own wording of —
+   * «Ваш текст». It takes that ready-made template's place in the library and in «Новый договор»; deleting the
+   * row brings the ready-made text back. One per organization and ready-made template. Null — a template of the
+   * organization's own («Свой»).
+   */
+  starterKey            String?
   createdBy             String?
   createdAt             DateTime     @default(now())
   updatedAt             DateTime     @updatedAt
@@ -15525,6 +15545,7 @@ model ContractTemplate {
   approvalRules ContractApprovalRule[]
 
   @@unique([organizationId, slug])
+  @@unique([organizationId, starterKey])
   @@index([organizationId, isActive])
   @@map("contract_templates")
 }
@@ -22555,6 +22576,18 @@ model Quote {
   /// no line items yet); any other stale value would be a route bug.
   totalAmount Decimal @default(0) @db.Decimal(18, 4)
 
+  /// Blocks (src/lib/cpq/blocks.ts, 2026-12-05). `discountAmount` / `discountPct` above are the
+  /// ONE-TIME block's discount; the recurring blocks take a percent of their own. With recurring
+  /// lines `totalAmount` is the value over the term (12 months when `termMonths` is null).
+  monthlyDiscountPct Decimal? @db.Decimal(5, 2)
+  yearlyDiscountPct  Decimal? @db.Decimal(5, 2)
+  /// VAT added on top of every block, percent. NULL — prices are final as written.
+  vatPct             Decimal? @db.Decimal(5, 2)
+  /// The term the offer is made for, months. NULL — open-ended.
+  termMonths         Int?
+  /// Free trial before the subscription is charged, days.
+  trialDays          Int?
+
   notes String?
 
   /// Free-text buyer name for the quote PDF "FOR" line.
@@ -22634,6 +22667,23 @@ model QuoteLineItem {
   /// Decimal so partial-quantity line items work (2.5 consulting hours,
   /// 0.75 month prorated service). Default 1 covers the discrete case.
   quantity Decimal @default(1) @db.Decimal(18, 4)
+
+  /// How this line is paid: once | month | year — the quote's block it stands in
+  /// (src/lib/cpq/blocks.ts). Every line written before 2026-12-05 is `once`.
+  billingPeriod String @default("once")
+
+  /// Snapshot of Product.unit — the word after the quantity («8 kamera»).
+  unit String?
+
+  /// Shown to the customer as something they may add; counted in no total.
+  optional Boolean @default(false)
+
+  /// «By agreement»: no price on the line, and so always outside the totals.
+  priceOnRequest Boolean @default(false)
+
+  /// Snapshot of the product's price steps. While set, `unitPrice` is the step the
+  /// quantity reached — computed by the route, never taken from the request.
+  priceTiers Json?
 
   unitPrice Decimal @db.Decimal(18, 4)
 

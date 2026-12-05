@@ -25,7 +25,7 @@ import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { EditorContent, Node, mergeAttributes, useEditor, type Editor, type JSONContent } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
-import { ArrowDown, ArrowLeft, ArrowUp, Check, FileUp, Library, Loader2, Plus, Trash2, Undo2, X } from "lucide-react"
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, Check, Eye, FileUp, Info, Library, Loader2, Pencil, Plus, Trash2, Undo2, X } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -315,15 +315,24 @@ function blockClauses(block: ClauseBlock): number[] {
   return block.kind === "single" ? [block.index] : block.indices
 }
 
-export function TemplatePage({ templateId }: { templateId: string | null }) {
+/**
+ * `templateId` — a template of the organization; `starterKey` — a ready-made template opened under «Изменить»
+ * (`/contracts/templates/new?starter=<key>`): its text is on the page, nothing is written until «Сохранить как мой
+ * вариант», which makes the organization's own wording of it (src/lib/clm/template-library.ts).
+ */
+export function TemplatePage({ templateId, starterKey = null }: { templateId: string | null; starterKey?: string | null }) {
   const t = useTranslations("templatePage") as unknown as Translate
   const tt = useTranslations("contractTemplates") as unknown as Translate & { has: (key: string) => boolean }
   const tcon = useTranslations("contracts") as unknown as Translate
   const tc = useTranslations("common") as unknown as Translate
   const router = useRouter()
 
-  const [loading, setLoading] = useState(templateId !== null)
+  const [loading, setLoading] = useState(templateId !== null || starterKey !== null)
   const [loadError, setLoadError] = useState(false)
+  // «Ваш текст»: the ready-made template this row is the organization's own wording of.
+  const [wordingOf, setWordingOf] = useState<string | null>(null)
+  // The question the pointer is on: its places in the text are lit.
+  const [lit, setLit] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
@@ -355,6 +364,8 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
   const wordRestored = useRef(new Map<number, { title: string; body: string }>())
   /** What the document suggested for each place: a question's wording comes back when «Спросит мастер» is picked again. */
   const wordOrigin = useRef(new Map<string, WordChoice>())
+  // The side panel: on a phone it stands under the text, and above it while the contract is tried as a manager.
+  const panel = useRef<HTMLElement | null>(null)
   const editors = useRef(new Map<string, Editor>())
   const lastEditor = useRef<string | null>(null)
   // What can be taken back (template-undo.ts): the steps live in a ref so a «Вернуть» clicked on an older line
@@ -367,14 +378,25 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
   const snapshotNow = useRef("")
   const [leaveTo, setLeaveTo] = useState<string | null>(null)
 
+  const routerNow = useRef(router)
+  routerNow.current = router
   useEffect(() => {
-    if (!templateId) return
+    if (!templateId && !starterKey) return
     let alive = true
-    fetch(`/api/v1/contract-templates/${templateId}`)
+    let moved = false
+    fetch(templateId ? `/api/v1/contract-templates/${templateId}` : `/api/v1/contract-templates/starters/${encodeURIComponent(starterKey ?? "")}`)
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
       .then((json) => {
         if (!alive) return
-        const tpl = json.data
+        // The organization already has its own wording of this ready-made template: that is what «Изменить» opens.
+        if (!templateId && json.data?.variantId) {
+          moved = true
+          routerNow.current.replace(`/contracts/templates/${json.data.variantId}`)
+          return
+        }
+        const tpl = templateId ? json.data : json.data?.starter
+        if (!tpl) throw new Error("empty")
+        setWordingOf(templateId && typeof tpl.starterKey === "string" ? tpl.starterKey : null)
         setName(tpl.name ?? "")
         setDescription(tpl.description ?? "")
         setContractType(tpl.defaultContractType ?? "service_agreement")
@@ -386,17 +408,17 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
         setQuestions(Array.isArray(tpl.variables) ? tpl.variables : [])
       })
       .catch(() => alive && setLoadError(true))
-      .finally(() => alive && setLoading(false))
+      .finally(() => alive && !moved && setLoading(false))
     return () => {
       alive = false
     }
-  }, [templateId])
+  }, [templateId, starterKey])
 
   useEffect(() => {
-    if (templateId || new URLSearchParams(window.location.search).get("from") !== "word") return
+    if (templateId || starterKey || new URLSearchParams(window.location.search).get("from") !== "word") return
     setWordInvited(true)
     requestAnimationFrame(() => wordChooseButton.current?.focus())
-  }, [templateId])
+  }, [templateId, starterKey])
 
   const snapshot = JSON.stringify({ name, description, contractType, duration, clauses, questions, wordImport })
   snapshotNow.current = snapshot
@@ -404,6 +426,11 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
     if (!loading && !loadError && baseline.current === null) baseline.current = snapshot
   }, [loading, loadError, snapshot])
   const isDirty = useCallback(() => baseline.current !== null && snapshotNow.current !== baseline.current, [])
+  // The header's «есть несохранённые изменения»: the ref is filled by the effect above, so the mark follows it.
+  const [unsaved, setUnsaved] = useState(false)
+  useEffect(() => {
+    setUnsaved(baseline.current !== null && snapshot !== baseline.current)
+  }, [snapshot, saving, loading])
 
   // Leaving with unsaved changes asks first: «Ləğv et», «← К списку», the menu — any link of this site. A closed or
   // reloaded tab gets the browser's own question.
@@ -742,9 +769,12 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
           variables: toSave,
           defaultContractType: contractType,
           defaultDurationMonths: duration ? parseInt(duration, 10) : templateId ? null : undefined,
+          ...(!templateId && starterKey ? { starterKey } : {}),
         }),
       })
       const json = await res.json().catch(() => ({}))
+      // Somebody saved their wording of this ready-made template meanwhile: there is one per organization.
+      if (res.status === 409 && json.code === "STARTER_VARIANT_EXISTS") throw new Error(t("variantExists"))
       if (!res.ok) {
         throw new Error(json.code === "TEMPLATE_CHECK" && Array.isArray(json.problems) && json.problems.length > 0 ? templateProblemText(tt, json.problems) : json.error ?? tc("errorOccurred"))
       }
@@ -759,7 +789,7 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
         setTab("fields")
         baseline.current = null
       }
-      toast.success(templateId ? tt("templateUpdated") : tt("templateCreated"))
+      toast.success(templateId ? tt("templateUpdated") : starterKey ? t("variantSaved") : tt("templateCreated"))
       if (!templateId && json.data?.id) router.replace(`/contracts/templates/${json.data.id}`)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : tc("errorOccurred"))
@@ -838,6 +868,19 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
     termFields.length > 0 && { key: "terms", title: t("autoTerms"), detail: t("autoTermsDetail", { list: termFields.map(standardLabel).join(", ") }) },
     outline.auto.some((f) => f.startsWith("contract_auto_renew")) && { key: "renew", title: t("autoRenewRow"), detail: t("autoRenewDetail") },
   ].filter((row): row is { key: string; title: string; detail: string } => Boolean(row))
+
+  // What the list calls this row (template-library.ts): a ready-made text, the organization's wording of one, its own.
+  const kind: "ready" | "mine" | "own" | null = templateId ? (wordingOf ? "mine" : "own") : starterKey ? "ready" : null
+  // «Попробовать как менеджер»: the sheet shows the contract with the answers on the right.
+  const trying = tab === "preview"
+  // What «Новый договор» does not let through: a required question with no answer of its own (contract-wizard.tsx).
+  const unanswered = allOwn.filter((q) => q.required && q.type !== "boolean" && q.default === undefined && typed[q.name] === undefined)
+  const light = (field: string) => ({
+    onMouseEnter: () => setLit(field),
+    onMouseLeave: () => setLit((now) => (now === field ? null : now)),
+    onFocus: () => setLit(field),
+    onBlur: () => setLit((now) => (now === field ? null : now)),
+  })
 
   const questionForm = form && (
     <div className="space-y-3 rounded-xl border bg-card p-3 text-left shadow-sm" data-testid="question-form">
@@ -1050,11 +1093,28 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
             <ArrowLeft className="h-4 w-4" /> {t("backToList")}
           </Link>
           <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold tracking-tight">
-            {templateId ? name || t("titleNew") : t("titleNew")}
+            {kind ? name || t("titleNew") : t("titleNew")}
+            {kind && (
+              <span
+                data-testid="template-kind"
+                data-kind={kind}
+                className={cn(
+                  "inline-flex rounded-md px-1.5 py-px text-xs font-semibold tracking-normal",
+                  kind === "ready" ? "border bg-muted text-muted-foreground" : "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200",
+                )}
+              >
+                {tt(kind === "ready" ? "kindReady" : kind === "mine" ? "kindMine" : "kindOwn")}
+              </span>
+            )}
             <HelpButton slug="contract-templates" variant="label" />
           </h1>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {unsaved && (
+            <span className="inline-flex rounded-md bg-amber-100 px-1.5 py-px text-xs font-semibold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200" data-testid="template-unsaved">
+              {t("unsavedMark")}
+            </span>
+          )}
           {stepCount > 0 && (
             <Button type="button" variant="outline" onClick={() => undo()} title={t("undoHint")} data-testid="template-undo">
               <Undo2 className="mr-1.5 h-4 w-4" />
@@ -1064,10 +1124,23 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
           <Button asChild variant="outline"><Link href="/contracts/templates">{tc("cancel")}</Link></Button>
           <Button onClick={save} disabled={saving} data-testid="template-save">
             {saving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-            {t("save")}
+            {t(kind === "ready" ? "saveAsMine" : "save")}
           </Button>
         </div>
       </div>
+
+      {kind === "ready" && (
+        <div className="flex gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-100" data-testid="template-banner" data-kind="ready">
+          <Info className="mt-0.5 h-4 w-4 flex-none" aria-hidden />
+          <p><b>{t("readyBannerTitle")}</b> {t("readyBannerText")}</p>
+        </div>
+      )}
+      {kind === "mine" && (
+        <div className="flex gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100" data-testid="template-banner" data-kind="mine">
+          <Check className="mt-0.5 h-4 w-4 flex-none" aria-hidden />
+          <p><b>{t("mineBannerTitle")}</b> {t("mineBannerText")}</p>
+        </div>
+      )}
 
       <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)]">
         <div className="space-y-1">
@@ -1096,12 +1169,15 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
         {/* ── The text, as a sheet ── */}
         <section className="min-w-0 rounded-xl border bg-card">
           <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-            <div>
-              <b>{t("textTitle")}</b>
-              <p className="text-xs text-muted-foreground">{t("textHint")}</p>
+            <div className="flex items-start gap-2">
+              {trying ? <Eye className="mt-0.5 h-4 w-4 flex-none text-primary" aria-hidden /> : <Pencil className="mt-0.5 h-4 w-4 flex-none text-muted-foreground" aria-hidden />}
+              <div>
+                <b>{t(trying ? "tryTextTitle" : "textTitle")}</b>
+                <p className="text-xs text-muted-foreground">{t(trying ? "tryTextHint" : "textHint")}</p>
+              </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {!templateId && (
+            <div className={cn("flex flex-wrap gap-2", trying && "hidden")}>
+              {!kind && (
                 <Button type="button" size="sm" variant="outline" disabled={wordBusy} onClick={() => wordInput.current?.click()} data-testid="word-upload">
                   {wordBusy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <FileUp className="mr-1 h-4 w-4" />}
                   {t("fromWord")}
@@ -1122,7 +1198,8 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
               </Button>
             </div>
           </header>
-          <div className="bg-muted/40 p-2 sm:p-5">
+          {/* The editors stay mounted under «Попробовать как менеджер»: the text is the same when the person comes back. */}
+          <div className={cn("bg-muted/40 p-2 sm:p-5", trying && "hidden")}>
             <input
               ref={wordInput}
               type="file"
@@ -1131,7 +1208,7 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
               data-testid="word-file"
               onChange={(e) => chooseWord(e.target.files?.[0])}
             />
-            {!templateId && !wordImport && !hasText && (
+            {!kind && !wordImport && !hasText && (
               <div
                 data-testid="word-drop"
                 onDragOver={(e) => {
@@ -1184,6 +1261,9 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
               }}
             >
               {wordPick && <style>{`[data-testid="template-sheet"] [data-field="${wordPick}"]{outline:2px solid currentColor;outline-offset:2px}`}</style>}
+              {lit && lit !== wordPick && /^\w+$/.test(lit) && (
+                <style>{`[data-testid="template-sheet"] [data-field="${lit}"],[data-testid="preview-document"] [data-field="${lit}"]{outline:2px solid currentColor;outline-offset:2px}`}</style>
+              )}
               {blocks.map((block, blockIndex) => {
                 const indices = blockClauses(block)
                 const ids = indices.map((i) => clauses[i].id)
@@ -1344,15 +1424,68 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
               </div>
             </div>
           </div>
+          {trying && (
+            <div className="bg-muted/40 p-2 sm:p-5">
+              <div className="mx-auto max-w-[48rem] space-y-3 rounded-md border bg-card px-4 py-6 text-sm shadow-sm sm:px-10 sm:py-10" data-testid="preview-document">
+                {preview.length === 0 && <p className="text-xs text-muted-foreground">{t("previewEmpty")}</p>}
+                {preview.map((clause, index) => {
+                  if (clause.shown) {
+                    return (
+                      <div key={index} className="space-y-0.5">
+                        <b className={cn("block", opening.has(index) && "text-center")}>{clause.title}</b>
+                        <p className="whitespace-pre-wrap leading-7">
+                          {clause.pieces.map((piece, i) =>
+                            "text" in piece ? (
+                              <span key={i}>{piece.text}</span>
+                            ) : (
+                              <span
+                                key={i}
+                                data-field={piece.field}
+                                data-kind={piece.kind}
+                                className={cn("rounded px-1", piece.kind === "answer" ? "bg-amber-100 dark:bg-amber-900/50" : piece.kind === "auto" ? CHIP.auto : CHIP.missing)}
+                              >
+                                {piece.value}
+                              </span>
+                            ),
+                          )}
+                        </p>
+                      </div>
+                    )
+                  }
+                  // A wording the answer did not pick is no clause missing: the other wording stands in its place.
+                  const block = blocks.find((b) => b.kind === "variants" && b.indices.includes(index))
+                  if (block && blockClauses(block).some((i) => preview[i]?.shown)) return null
+                  return (
+                    <p key={index} className="text-xs italic text-muted-foreground">
+                      {t("hiddenClause", { title: clause.title, label: byName.get(clause.because)?.label || clause.because, answer: t(clause.value ? "no" : "yes") })}
+                    </p>
+                  )
+                })}
+                <p className="rounded-lg border border-dashed px-3 py-2 text-sm text-muted-foreground">{t("requisitesTail")}</p>
+              </div>
+            </div>
+          )}
         </section>
 
         {/* ── Fields and preview ── */}
-        <section className="min-w-0 rounded-xl border bg-card lg:sticky lg:top-4">
-          <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-            <b>{t("panelTitle")}</b>
-            <div className="flex gap-1 rounded-lg bg-muted p-0.5" role="tablist">
+        <section ref={panel} className={cn("min-w-0 rounded-xl border bg-card lg:sticky lg:top-4", trying && "max-lg:order-first")} data-testid="template-panel">
+          <header className="border-b px-3 py-3">
+            <div className="flex flex-wrap gap-1 rounded-lg bg-muted p-0.5" role="tablist" aria-label={t("panelTitle")}>
               {(wordImport ? (["word", "fields", "preview"] as const) : (["fields", "preview"] as const)).map((key) => (
-                <button key={key} type="button" role="tab" aria-selected={tab === key} data-testid={`tab-${key}`} onClick={() => setTab(key)} className={cn("rounded-md px-2.5 py-1 text-xs font-bold", tab === key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground")}>
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === key}
+                  data-testid={`tab-${key}`}
+                  onClick={() => {
+                    setTab(key)
+                    // The panel changes its place on a phone: the button just pressed stays on the screen.
+                    requestAnimationFrame(() => panel.current?.scrollIntoView?.({ block: "nearest" }))
+                  }}
+                  className={cn("inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-bold", tab === key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                >
+                  {key === "preview" && <Eye className="h-3.5 w-3.5 flex-none" aria-hidden />}
                   {key === "word" ? t("wordTab", { count: placesInText(clauses, wordImport).length }) : t(key === "fields" ? "fieldsTab" : "previewTab")}
                 </button>
               ))}
@@ -1363,10 +1496,10 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
             wordPanel(wordImport)
           ) : tab === "fields" ? (
             <div className="space-y-5 p-4" data-testid="fields-panel">
-              <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                <span><span className={cn(CHIP_BASE, CHIP.asked)}>{t("legendSampleAsked")}</span> {t("legendAsked")}</span>
-                <span><span className={cn(CHIP_BASE, CHIP.auto)}>{t("legendSampleAuto")}</span> {t("legendAuto")}</span>
-              </p>
+              <div className="space-y-1.5 rounded-lg bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground" data-testid="fields-legend">
+                <p className="flex items-start gap-2"><span className={cn(CHIP_BASE, CHIP.asked, "flex-none")}>{t("legendSampleAsked")}</span><span className="pt-0.5">{t("legendAsked")}</span></p>
+                <p className="flex items-start gap-2"><span className={cn(CHIP_BASE, CHIP.auto, "flex-none")}>{t("legendSampleAuto")}</span><span className="pt-0.5">{t("legendAuto")}</span></p>
+              </div>
               {form && (form.mode === "edit" || form.blockKey === null) && questionForm}
               {hasChecks && (
                 <div className="space-y-1.5" data-testid="checks">
@@ -1400,8 +1533,11 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
               )}
               {outline.auto.length === 0 && allOwn.length === 0 && <p className="text-sm text-muted-foreground">{t("noFields")}</p>}
 
-              <div className="space-y-1">
+              <div className="space-y-1" data-testid="asked-group">
                 <p className="text-sm font-bold">{t("askedGroup", { count: allOwn.length })}</p>
+                <p className="text-xs text-muted-foreground" data-testid="asked-note">
+                  {t(allOwn.length === 0 ? "noQuestions" : kind === "ready" || kind === "mine" ? "askedNoteReady" : "askedNoteOwn")}
+                </p>
                 <div className="divide-y">
                   {outline.asked.map(({ question, inClauses, decides }) => {
                     const chooses = decides.filter((i) => variantClauses.has(i))
@@ -1416,7 +1552,12 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
                       shows.length > 0 ? t("decides", { list: placeWords(clausePlaces(savedClauses, shows)) }) : null,
                     ].filter(Boolean)
                     return (
-                      <div key={question.name} className="flex items-start justify-between gap-3 py-2.5" data-testid={`question-${question.name}`}>
+                      <div
+                        key={question.name}
+                        className={cn("-mx-2 flex items-start justify-between gap-3 rounded-lg px-2 py-2.5 transition-colors", lit === question.name && "bg-amber-50 dark:bg-amber-950/30")}
+                        data-testid={`question-${question.name}`}
+                        {...light(question.name)}
+                      >
                         <div className="min-w-0">
                           <b className="text-sm">{question.label || question.name}</b>
                           <p className="text-xs text-muted-foreground">{meta.join(" · ")}</p>
@@ -1442,6 +1583,7 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
               {autoRows.length > 0 && (
                 <div className="space-y-1" data-testid="auto-rows">
                   <p className="text-sm font-bold">{t("autoTitle")}</p>
+                  <p className="text-xs text-muted-foreground">{t("autoNote")}</p>
                   <div className="divide-y">
                     {autoRows.map((row) => (
                       <div key={row.key} className="flex gap-2.5 py-2.5">
@@ -1458,63 +1600,54 @@ export function TemplatePage({ templateId }: { templateId: string | null }) {
             </div>
           ) : (
             <div className="space-y-4 p-4" data-testid="preview-panel">
-              <div className="space-y-2 rounded-xl border p-3">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-primary">{t("wizardStep")}</p>
-                {allOwn.length === 0 && <p className="text-xs text-muted-foreground">{t("noQuestions")}</p>}
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {allOwn.map((question) =>
-                    question.type === "boolean" ? (
-                      <label key={question.name} className="flex items-center gap-2 text-sm font-semibold sm:col-span-2">
-                        <input type="checkbox" checked={(answers[question.name] ?? untouched(question)) === true} onChange={(e) => setAnswers({ ...answers, [question.name]: e.target.checked })} />
+              <p className="flex items-start gap-2 rounded-lg bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
+                <Info className="mt-0.5 h-3.5 w-3.5 flex-none" aria-hidden />
+                <span>{t("tryIntro")}</span>
+              </p>
+              {allOwn.length === 0 && <p className="text-sm text-muted-foreground">{t("noQuestions")}</p>}
+              <div className="space-y-3">
+                {allOwn.map((question) =>
+                  question.type === "boolean" ? (
+                    <label key={question.name} className="flex items-center gap-2 text-sm font-semibold" {...light(question.name)}>
+                      <input type="checkbox" checked={(answers[question.name] ?? untouched(question)) === true} onChange={(e) => setAnswers({ ...answers, [question.name]: e.target.checked })} />
+                      {question.label || question.name}
+                    </label>
+                  ) : (
+                    <div key={question.name} className="space-y-1" {...light(question.name)}>
+                      <Label htmlFor={`a-${question.name}`} className="flex flex-wrap items-center gap-1.5 text-xs">
                         {question.label || question.name}
-                      </label>
-                    ) : (
-                      <div key={question.name} className="space-y-1">
-                        <Label htmlFor={`a-${question.name}`} className="text-xs">{question.label || question.name}{question.required ? " *" : ""}</Label>
-                        <Input
-                          id={`a-${question.name}`}
-                          type={question.type === "number" ? "number" : question.type === "date" ? "date" : "text"}
-                          value={typeof answers[question.name] === "string" ? (answers[question.name] as string) : ""}
-                          placeholder={question.placeholder ?? (question.default !== undefined ? String(question.default) : undefined)}
-                          onChange={(e) => setAnswers({ ...answers, [question.name]: e.target.value })}
-                          className="h-8"
-                        />
-                      </div>
-                    ),
-                  )}
-                </div>
+                        {question.required && question.default === undefined && (
+                          <span className="rounded bg-amber-100 px-1 py-px text-[11px] font-semibold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">{t("requiredMark")}</span>
+                        )}
+                      </Label>
+                      <Input
+                        id={`a-${question.name}`}
+                        type={question.type === "number" ? "number" : question.type === "date" ? "date" : "text"}
+                        value={typeof answers[question.name] === "string" ? (answers[question.name] as string) : ""}
+                        placeholder={question.placeholder ?? (question.default !== undefined ? String(question.default) : undefined)}
+                        onChange={(e) => setAnswers({ ...answers, [question.name]: e.target.value })}
+                        className="h-9"
+                      />
+                    </div>
+                  ),
+                )}
               </div>
-              <div className="space-y-3 rounded-xl border p-3 text-sm" data-testid="preview-document">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{t("previewDoc")}</p>
-                {preview.length === 0 && <p className="text-xs text-muted-foreground">{t("previewEmpty")}</p>}
-                {preview.map((clause, index) => {
-                  if (clause.shown) {
-                    return (
-                      <div key={index} className="space-y-0.5">
-                        <b className={cn("block", opening.has(index) && "text-center")}>{clause.title}</b>
-                        <p className="whitespace-pre-wrap leading-7">
-                          {clause.pieces.map((piece, i) =>
-                            "text" in piece ? (
-                              <span key={i}>{piece.text}</span>
-                            ) : (
-                              <span key={i} className={cn("rounded px-1", piece.kind === "answer" ? "bg-amber-100 dark:bg-amber-900/50" : piece.kind === "auto" ? CHIP.auto : CHIP.missing)}>{piece.value}</span>
-                            ),
-                          )}
-                        </p>
-                      </div>
-                    )
-                  }
-                  // A wording the answer did not pick is no clause missing: the other wording stands in its place.
-                  const block = blocks.find((b) => b.kind === "variants" && b.indices.includes(index))
-                  if (block && blockClauses(block).some((i) => preview[i]?.shown)) return null
-                  return (
-                    <p key={index} className="text-xs italic text-muted-foreground">
-                      {t("hiddenClause", { title: clause.title, label: byName.get(clause.because)?.label || clause.because, answer: t(clause.value ? "no" : "yes") })}
-                    </p>
-                  )
-                })}
-                <p className="text-xs text-muted-foreground">{t("previewTail")}</p>
-              </div>
+              {allOwn.length > 0 &&
+                (unanswered.length > 0 ? (
+                  <p className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200" data-testid="try-state" data-ready="false" role="status">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 flex-none" aria-hidden />
+                    <span>{t("tryMissing", { label: unanswered[0].label || unanswered[0].name })}</span>
+                  </p>
+                ) : (
+                  <p className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200" data-testid="try-state" data-ready="true" role="status">
+                    <Check className="mt-0.5 h-4 w-4 flex-none" aria-hidden />
+                    <span>{t("tryReady")}</span>
+                  </p>
+                ))}
+              <p className="flex items-start gap-2 text-xs text-muted-foreground">
+                <span className={cn(CHIP_BASE, CHIP.auto, "flex-none")}>{t("legendSampleAuto")}</span>
+                <span className="pt-0.5">{t("tryAutoNote")}</span>
+              </p>
             </div>
           )}
         </section>
