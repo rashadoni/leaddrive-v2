@@ -148,6 +148,8 @@ export type NextAction =
   | "show_deadlines"
   /** «Создать документы»: the price protocol, the invoice and the act at once (src/lib/clm/document-pack.ts). */
   | "make_documents"
+  /** Open the text editor: the contract has no text yet. */
+  | "write_text"
 
 export interface NextStep {
   /** Message key under `contracts.simple`. */
@@ -184,8 +186,17 @@ export function nextStepOf(input: {
    * protocol, the invoice and the act are made at once, as drafts, and printed with the contract.
    */
   documents?: "none" | "some" | null
+  /**
+   * Whether the contract has any text (null: not known). A contract made by accepting a quote has its price
+   * protocol but no text (owner 2026-12-05: it still said «ready, send it for signature»). Nothing goes for
+   * signature or approval without text, so writing it comes first.
+   */
+  hasText?: boolean | null
 }): NextStep | null {
   const { stage, isAdmin, canWrite, canInvoice } = input
+  if (canWrite && input.hasText === false && (stage === "draft" || stage === "approved")) {
+    return { text: "nextWriteText", why: "nextWriteTextWhy", actions: ["write_text"] }
+  }
   if (canWrite && input.documents === "none" && (stage === "draft" || stage === "approved")) {
     const then: NextAction[] = stage === "approved" || isAdmin ? ["send_for_signature", "paper"] : ["ask_approval"]
     return { text: "nextMakeDocuments", why: canInvoice ? "nextMakeDocumentsWhy" : "nextMakeProtocolWhy", actions: ["make_documents", ...then] }

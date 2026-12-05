@@ -234,7 +234,7 @@ export interface DemoQuoteRecord {
   readonly acceptedAt: string | null
   /**
    * Accepting a quote spawns a draft contract (`src/lib/cpq/spawn-contract.ts`,
-   * numbered `<quote>-CTR-<id tail>`); it does not touch the deal.
+   * numbered `<year>-<next>`, as the contract wizard numbers them); it does not touch the deal.
    */
   readonly contractNumber: string | null
 }
@@ -698,7 +698,7 @@ export function applyTransitionEffects(
         status: "accepted" as const,
         viewedAt: records.quote.viewedAt ?? at,
         acceptedAt: at,
-        contractNumber: `${records.quote.quoteNumber}-CTR-7d41c2`,
+        contractNumber: `${new Date(at).getUTCFullYear()}-014`,
       }
       return {
         ...records,

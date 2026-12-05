@@ -105,6 +105,14 @@ describe("the one thing to do now", () => {
     expect(nextStepOf({ stage: "draft", ...sales })?.actions).toEqual([])
   })
 
+  // A contract made by accepting a quote has its prices but no text (owner 2026-12-05): writing it comes first.
+  it("a draft without text asks for its text before anything else — even before its documents", () => {
+    expect(nextStepOf({ stage: "draft", ...director, hasText: false, documents: "some" })).toMatchObject({ text: "nextWriteText", actions: ["write_text"] })
+    expect(nextStepOf({ stage: "approved", ...manager, hasText: false, documents: "none" })?.actions).toEqual(["write_text"])
+    expect(nextStepOf({ stage: "draft", ...sales, hasText: false })?.actions).toEqual([])
+    expect(nextStepOf({ stage: "draft", ...director, hasText: true, documents: "some" })?.actions).toEqual(["send_for_signature", "paper"])
+  })
+
   it("only a director answers a request; the manager who asked waits", () => {
     expect(nextStepOf({ stage: "pending", ...director })?.actions).toEqual(["approve", "return"])
     expect(nextStepOf({ stage: "pending", ...manager })).toMatchObject({ text: "nextPendingWaiting", actions: [] })

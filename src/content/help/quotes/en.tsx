@@ -53,9 +53,9 @@ export default function QuotesHelpEn() {
           <p>
             The window asks only who the quote is for and what it is called:{" "}
             <strong>Customer (deal)</strong> — optional, <strong>Customer name (PDF)</strong>,{" "}
-            <strong>Quote #</strong> (required, for example KP-2026-001),{" "}
-            <strong>Currency</strong> (three letters — AZN, USD, EUR; your organization&apos;s
-            currency stands there first), <strong>Valid until</strong> and{" "}
+            <strong>Quote number</strong> (you may leave it empty — the CRM gives the next one,
+            for example KP-2026-001), <strong>Currency</strong> (from the list; the currency chosen
+            in Settings → Invoices stands there first), <strong>Valid until</strong> and{" "}
             <strong>Notes</strong>.
           </p>
         </HelpStep>

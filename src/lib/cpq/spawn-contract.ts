@@ -9,12 +9,17 @@
  * this file owns the field-by-field mapping rules.
  *
  * Invariants enforced here:
- *   - contractNumber: `${quoteNumber}-CTR-${quoteIdSuffix}` — sales-rep
- *     friendly + collision-resistant. Last 6 chars of the quote's cuid
+ *   - contractNumber: the route passes the number the contract wizard would
+ *     offer (`<year>-<next>`, src/lib/clm/contract-number.ts) — owner
+ *     2026-12-05: «TEST-KP-1-CTR-ljy6qy» is not a number anybody writes on
+ *     paper. Without it: `${quoteNumber}-CTR-${quoteIdSuffix}` —
+ *     collision-resistant. Last 6 chars of the quote's cuid
  *     give ~10⁹ namespace per quoteNumber prefix; Contract has no
  *     `@@unique([orgId, contractNumber])` per schema:1108-1188 so this
  *     suffix is the only collision guard at this layer.
- *   - title: human-grade — "Quote {number} acceptance" — appears in
+ *   - title: what was sold and to whom — «Visitor Analytics, Setup — ACME»,
+ *     the same in every language — when the route names the lines; else
+ *     "Quote {number} acceptance" — appears in
  *     contract list views as a clear provenance trail. Written in the
  *     organization's language (it was English for everybody, so an
  *     Azerbaijani list read «Quote Q-12 acceptance»).
@@ -69,6 +74,23 @@ export interface SpawnContractInput {
   now?: Date
   /** The organization's language for the title and notes. Default English. */
   locale?: Locale
+  /** The contract's number; without it `<quote>-CTR-<id tail>`. */
+  contractNumber?: string
+  /** The names of the lines the customer took, in order — they make the title. */
+  productNames?: readonly string[]
+  /** Who the quote is for, as the quote names them. */
+  customerName?: string | null
+}
+
+const TITLE_MAX = 200
+
+/** «Visitor Analytics, Setup — ACME»: at most two lines by name, then «+N». */
+export function spawnedContractTitle(productNames: readonly string[], customerName?: string | null): string | null {
+  const names = [...new Set(productNames.map((name) => name.trim()).filter(Boolean))]
+  if (names.length === 0) return null
+  const shown = names.slice(0, 2).join(", ") + (names.length > 2 ? ` +${names.length - 2}` : "")
+  const customer = customerName?.trim()
+  return (customer ? `${shown} — ${customer}` : shown).slice(0, TITLE_MAX)
 }
 
 export function buildSpawnedContractData(input: SpawnContractInput): Prisma.ContractUncheckedCreateInput {
@@ -81,12 +103,12 @@ export function buildSpawnedContractData(input: SpawnContractInput): Prisma.Cont
   // collisions with both (a) manually-created contracts that happen
   // to use the same `{number}-CTR` convention, and (b) residue from
   // a delete-then-respawn cycle.
-  const contractNumber = `${quote.quoteNumber}-CTR-${quote.id.slice(-6)}`
+  const contractNumber = input.contractNumber?.trim() || `${quote.quoteNumber}-CTR-${quote.id.slice(-6)}`
 
   return {
     organizationId,
     contractNumber,
-    title: text.title(quote.quoteNumber),
+    title: spawnedContractTitle(input.productNames ?? [], input.customerName) ?? text.title(quote.quoteNumber),
     type: "service_agreement",
     status: "draft",
     companyId: dealCompanyId,

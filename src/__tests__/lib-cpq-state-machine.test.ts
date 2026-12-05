@@ -24,6 +24,14 @@ describe("transitionQuote — legal transitions", () => {
   it("sent → expired ✅", () => {
     expect(transitionQuote("sent", "expired")).toEqual({ ok: true })
   })
+  // The customer answers whenever they answer: a quote handed over in person is accepted from its draft.
+  it("draft → accepted ✅ and draft → rejected ✅", () => {
+    expect(transitionQuote("draft", "accepted")).toEqual({ ok: true })
+    expect(transitionQuote("draft", "rejected")).toEqual({ ok: true })
+  })
+  it("sent → accepted ✅ — the customer need not open the e-mail first", () => {
+    expect(transitionQuote("sent", "accepted")).toEqual({ ok: true })
+  })
   it("viewed → accepted ✅", () => {
     expect(transitionQuote("viewed", "accepted")).toEqual({ ok: true })
   })
@@ -40,14 +48,6 @@ describe("transitionQuote — illegal transitions", () => {
     const r = transitionQuote("draft", "viewed")
     expect(r.ok).toBe(false)
     expect(r.error).toMatch(/illegal/)
-  })
-  it("draft → accepted", () => {
-    const r = transitionQuote("draft", "accepted")
-    expect(r.ok).toBe(false)
-  })
-  it("sent → accepted (must view first)", () => {
-    const r = transitionQuote("sent", "accepted")
-    expect(r.ok).toBe(false)
   })
   it("accepted → draft (no rollback from terminal)", () => {
     const r = transitionQuote("accepted", "draft")

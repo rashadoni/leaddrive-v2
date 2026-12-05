@@ -37,7 +37,8 @@ import {
   transitionQuote,
   timestampFieldFor,
 } from "@/lib/cpq/state-machine"
-import { buildSpawnedContractData } from "@/lib/cpq/spawn-contract"
+import { buildSpawnedContractData, spawnedContractTitle } from "@/lib/cpq/spawn-contract"
+import { suggestContractNumber } from "@/lib/clm/contract-number"
 import { quoteToProtocol } from "@/lib/cpq/quote-to-protocol"
 import { documentTotals, lineAmount } from "@/lib/clm/contract-documents"
 import { freeContractNumber } from "@/lib/clm/contract-safety"
@@ -93,6 +94,10 @@ export const GET = withRlsAuth("offers", "read", async (_req, { orgId }, { param
     if (!quote) {
       return NextResponse.json({ error: "Quote not found" }, { status: 404 })
     }
+    // The contract this quote's acceptance made — the page links to it for good, not only in a toast.
+    const spawnedContract = quote.status === "accepted"
+      ? await prisma.contract.findFirst({ where: { organizationId: orgId, spawnedFromQuoteId: quote.id }, select: { id: true, contractNumber: true, title: true } })
+      : null
     // Bound soft-decrypt rejectedReason; legacy/plaintext rows tolerated.
     //
     // `trackingToken` IS returned in the detail GET. Security model:
@@ -111,6 +116,7 @@ export const GET = withRlsAuth("offers", "read", async (_req, { orgId }, { param
         "rejectedReason",
         quote.rejectedReason,
       ),
+      spawnedContract,
     }
     return NextResponse.json({ quote: response })
   } catch (err) {
@@ -286,11 +292,10 @@ export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId 
 
       // ── Slice-3 piece-4: Quote → Contract auto-spawn on accept ──
       //
-      // Fires only on the `viewed → accepted` transition — the sole
-      // source of `accepted` per `QUOTE_TRANSITIONS` in
-      // `src/lib/cpq/types.ts:43-44`. State machine in this same
-      // route already validated the transition (lines 184-190) before
-      // this block runs.
+      // Fires on any transition to `accepted` (from draft, sent or viewed —
+      // `QUOTE_TRANSITIONS` in `src/lib/cpq/types.ts`). The state machine
+      // in this same route already validated the transition before this
+      // block runs.
       //
       // Done INSIDE the same `$transaction` as the quote update so a
       // Contract.create failure rolls back the status flip — quote
@@ -314,9 +319,22 @@ export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId 
         const dealForContract = existing.dealId
           ? await tx.deal.findFirst({
               where: { id: existing.dealId, organizationId: orgId },
-              select: { companyId: true },
+              select: { companyId: true, company: { select: { name: true } } },
             })
           : null
+        // Who the quote is for, as it names them: the typed name first (it is what the PDF prints), else the
+        // deal's company. A quote without a deal still gets its counterparty when the typed name is exactly one
+        // company of this organization (owner 2026-12-05: the contract came out without a counterparty).
+        const customerName = (input.customerName !== undefined ? input.customerName : existing.customerName)?.trim() || dealForContract?.company?.name || null
+        let companyId = dealForContract?.companyId ?? null
+        if (!companyId && customerName) {
+          const namesakes = await tx.company.findMany({
+            where: { organizationId: orgId, name: { equals: customerName, mode: "insensitive" } },
+            select: { id: true },
+            take: 2,
+          })
+          if (namesakes.length === 1) companyId = namesakes[0].id
+        }
         // Data construction extracted to the pure helper
         // `buildSpawnedContractData` for unit testability — see
         // `src/lib/cpq/spawn-contract.ts` and the tests under
@@ -332,7 +350,7 @@ export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId 
             dealId: existing.dealId,
           },
           rolledTotalAmount: rolled.totalAmount,
-          dealCompanyId: dealForContract?.companyId ?? null,
+          dealCompanyId: companyId,
           createdByUserId: userId ?? null,
         })
         // What the customer accepted, as the contract's own price protocol — Əlavə №1 in its two
@@ -360,11 +378,14 @@ export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId 
           },
           new Date(),
         )
-        // One number, one contract, in an organization (src/lib/clm/contract-safety.ts).
+        // The number the contract wizard would offer (`2026-014`), and a title that says what was sold and to
+        // whom. One number, one contract, in an organization (src/lib/clm/contract-safety.ts).
+        const offered = await suggestContractNumber(tx, orgId, protocol.validFrom)
         const created = await tx.contract.create({
           data: {
             ...contractData,
-            contractNumber: await freeContractNumber(tx, orgId, contractData.contractNumber),
+            title: spawnedContractTitle(protocol.lines.map((line) => line.name), customerName) ?? contractData.title,
+            contractNumber: await freeContractNumber(tx, orgId, offered),
             startDate: protocol.validFrom,
             ...(protocol.endDate ? { endDate: protocol.endDate } : {}),
           },

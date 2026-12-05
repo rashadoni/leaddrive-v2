@@ -3976,6 +3976,10 @@
       "nextMakeDocumentsWhy": "Qiymət əlavəsi, hesab-faktura və akt — bir basışla. Sətirlər bir dəfə yazılır.",
       "nextMakeProtocolWhy": "Qiymət əlavəsi — bir basışla. Sətirlər bir dəfə yazılır.",
       "btnMakeDocuments": "Sənədləri hazırla",
+      "nextWriteText": "Müqavilədə hələ mətn yoxdur. Onu əlavə edin — sonra imzaya.",
+      "nextWriteTextWhy": "Qiymətlər artıq 1 №-li əlavədədir. Mətni redaktorda yazın və ya Word-dən yükləyin.",
+      "btnWriteText": "Mətni yaz",
+      "errNoText": "Müqavilədə mətn yoxdur — imzalanacaq bir şey yoxdur. Əvvəlcə mətni əlavə edin.",
       "trackLabel": "Müqavilə hansı mərhələdədir",
       "step_draft": "Qaralama",
       "step_approved": "Razılaşdırılıb",
@@ -27685,9 +27689,10 @@
     "dialog": {
       "linesNext": "Sətirləri növbəti ekranda əlavə edəcəksiniz — orada özləri «Hər ay» və «Bir dəfə» bloklarına düşür.",
       "title": "Yeni təklif",
-      "quoteNumber": "Təklif № *",
+      "quoteNumber": "Təklifin nömrəsi",
+      "quoteNumberAuto": "avtomatik, məs. KP-2026-001",
       "currency": "Valyuta",
-      "currencyTitle": "ISO-4217 üç hərfli kod (məs. AZN, USD, EUR)",
+      "currencyTitle": "Təklifin valyutası. Standart — «Ayarlar → Hesab-fakturalar»dan",
       "validUntil": "Etibarlılıq tarixi",
       "lineItems": "Sətirlər",
       "productName": "Məhsulun adı",
@@ -27849,14 +27854,30 @@
     "trialDaysUnit": "gün",
     "crmTitle": "Müştəri razılaşanda",
     "crmContract": "Müqavilə qaralaması, məbləğ",
-    "crmNoteOnce": "«Qəbul edilmiş kimi işarələ» düyməsini basanda CRM bu məbləğə müqavilə qaralaması yaradacaq.",
-    "crmNoteTerm": "Birdəfəlik hissə və {months} aylıq abunə. «Qəbul edilmiş kimi işarələ» düyməsini basanda CRM bu məbləğə müqavilə qaralaması yaradacaq.",
-    "crmNoteNoTerm": "Müddət seçilməyib, ona görə birdəfəlik hissə və ilk 12 ayın abunəsi hesablanır. «Qəbul edilmiş kimi işarələ» düyməsini basanda CRM bu məbləğə müqavilə qaralaması yaradacaq.",
+    "crmNoteOnce": "«Müştəri razılaşdı» düyməsini basanda CRM bu məbləğə müqavilə qaralaması yaradacaq.",
+    "crmNoteTerm": "Birdəfəlik hissə və {months} aylıq abunə. «Müştəri razılaşdı» düyməsini basanda CRM bu məbləğə müqavilə qaralaması yaradacaq.",
+    "crmNoteNoTerm": "Müddət seçilməyib, ona görə birdəfəlik hissə və ilk 12 ayın abunəsi hesablanır. «Müştəri razılaşdı» düyməsini basanda CRM bu məbləğə müqavilə qaralaması yaradacaq.",
     "crmProtocol": "Qaralamaya qiymətlərlə 1 nömrəli əlavə düşəcək — müştərinin götürdüyü sətirlər.",
     "crmProtocolMonthly": "Qaralamaya qiymətlərlə 1 nömrəli əlavə düşəcək: birdəfəlik və «hər ay» ayrı bölmələrdə. Müqavilə və əlavə imzalananda aylıq hesabı CRM özü yazacaq.",
-    "crmProtocolMonthlyTrial": "Qaralamaya qiymətlərlə 1 nömrəli əlavə düşəcək: birdəfəlik və «hər ay» ayrı bölmələrdə. Müqavilə və əlavə imzalananda aylıq hesabı CRM özü yazacaq — birincisini {days} günlük pulsuz dövrdən sonra."
+    "crmProtocolMonthlyTrial": "Qaralamaya qiymətlərlə 1 nömrəli əlavə düşəcək: birdəfəlik və «hər ay» ayrı bölmələrdə. Müqavilə və əlavə imzalananda aylıq hesabı CRM özü yazacaq — birincisini {days} günlük pulsuz dövrdən sonra.",
+    "crmTitleDone": "Müştəri razılaşdı",
+    "crmContractDone": "{number} müqavilə qaralaması",
+    "crmProtocolDone": "Müqavilədə qiymətlərlə 1 №-li əlavə var.",
+    "crmProtocolMonthlyDone": "Müqavilədə qiymətlərlə 1 №-li əlavə var: birdəfəlik və «hər ay» ayrıca. Müqavilə və əlavə imzalananda aylıq hesab-fakturanı CRM özü yazacaq.",
+    "crmOpenContract": "Müqaviləni aç",
+    "crmContractGone": "Bu təklifdən yaradılmış müqavilə silinib."
   },
   "quotesDetail": {
+    "acceptedBanner": "Müştəri {date} razılaşıb.",
+    "acceptedBannerContract": "CRM 1 №-li əlavə ilə {number} müqavilə qaralamasını yaradıb.",
+    "acceptedBannerNoContract": "Təklifdən yaradılmış müqavilə silinib.",
+    "unsaved": "Yadda saxlanmamış dəyişikliklər var.",
+    "discard": "Dəyişiklikləri ləğv et",
+    "acceptDialog": {
+      "title": "Müştəri razılaşdı?",
+      "description": "CRM təklifin məbləğinə müqavilə qaralaması yaradacaq və ona qiymətlərlə 1 №-li əlavəni qoyacaq. Bundan sonra təklif dəyişmir.",
+      "confirm": "Bəli, müqavilə yarat"
+    },
     "versions": {
       "title": "Versiyalar",
       "new": "Yeni versiya",
@@ -27907,8 +27928,8 @@
       "markAs": {
         "sent": "Göndərilmiş kimi işarələ",
         "viewed": "Baxılmış kimi işarələ",
-        "accepted": "Qəbul edilmiş kimi işarələ",
-        "rejected": "Rədd edilmiş kimi işarələ",
+        "accepted": "Müştəri razılaşdı",
+        "rejected": "Müştəri imtina etdi",
         "expired": "Müddəti bitmiş kimi işarələ"
       }
     },
