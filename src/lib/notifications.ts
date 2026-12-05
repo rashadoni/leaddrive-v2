@@ -23,6 +23,7 @@ import { MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY, MTM_CONTACT_CREATE_REQU
 import { PUBLIC_CALENDAR_NOTIFICATION_ENTITY, PUBLIC_CALENDAR_NOTIFICATION_URL } from "@/lib/mtm/az-calendar-notification"
 import { BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, bookingReplyLimitNotificationUrl } from "@/lib/booking/whatsapp-reply-limit-notification"
 import { AI_BUDGET_NOTIFICATION_ENTITY, AI_BUDGET_NOTIFICATION_URL } from "@/lib/ai/budget-exhausted-notification"
+import { COMPANY_MAIL_NOTIFICATION_ENTITY, COMPANY_MAIL_NOTIFICATION_URL } from "@/lib/company-mail/notification"
 
 /** Derive a click-through URL from the entity type + id. */
 function deriveNotificationUrl(entityType?: string, entityId?: string): string {
@@ -34,6 +35,8 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     case BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY: return bookingReplyLimitNotificationUrl(entityId)
     // The monthly AI limit is used up: it is raised in «Настройки → ИИ и расходы».
     case AI_BUDGET_NOTIFICATION_ENTITY: return AI_BUDGET_NOTIFICATION_URL
+    // The company mail got connected, stopped working or was given up: «Настройки → Почта компании».
+    case COMPANY_MAIL_NOTIFICATION_ENTITY: return COMPANY_MAIL_NOTIFICATION_URL
     case "task":    return `/tasks/${entityId}`
     // A link that lands on the notifications page when the notification is
     // ABOUT a lead is a small lie the recipient pays for with a search.

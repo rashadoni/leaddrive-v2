@@ -35,8 +35,9 @@ let root: Root
 type Sent = { method: string; url: string; body: Record<string, unknown> | null }
 let sent: Sent[] = []
 
-const readySender = { ready: true, via: "platform", fromName: "Kofe Bağı", fromEmail: "news@mail.test" }
-const noSender = { ready: false, via: null, fromName: "Kofe Bağı", fromEmail: null }
+const readySender = { ready: true, via: "domain", fromName: "Kofe Bağı", fromEmail: "news@kofebagi.test", replyTo: "salam@kofebagi.test" }
+const noSender = { ready: false, via: null, fromName: "Kofe Bağı", fromEmail: null, connection: null }
+const pendingSender = { ...noSender, connection: { status: "pending", domain: "kofebagi.test", fromEmail: "news@kofebagi.test" } }
 
 let wizardContext: Record<string, unknown>
 let previews: Record<string, Record<string, unknown>>
@@ -289,6 +290,29 @@ describe("campaign wizard", () => {
     expect(locked.textContent).toContain("blockerMail")
     expect(locked.querySelector("a")!.getAttribute("href")).toBe("/settings/smtp-settings")
     expect(sent.some((call) => call.url.endsWith("/send"))).toBe(false)
+  })
+
+  it("a domain still waiting for its records says so, sends nothing, and leads back to the records", async () => {
+    wizardContext = baseContext(pendingSender)
+    await render()
+    await goToStep(3)
+    const missing = container.querySelector("[data-testid=wizard-sender-missing]")!
+    expect(missing.textContent).toContain('mailPendingTitle{"domain":"kofebagi.test"}')
+    expect(missing.textContent).not.toContain("mailMissingTitle")
+    const link = missing.querySelector("a")!
+    expect(link.textContent).toBe("openRecords")
+    expect(link.getAttribute("href")).toBe("/settings/smtp-settings")
+    await goToStep(4)
+    expect(text()).toContain("checkSenderBad")
+    expect(sent.some((call) => call.url.endsWith("/send"))).toBe(false)
+  })
+
+  it("the letter leaves from the company's own address, and replies go where the company said", async () => {
+    await render()
+    await goToStep(3)
+    const sender = container.querySelector("[data-testid=wizard-sender]")!
+    expect(sender.textContent).toContain("news@kofebagi.test")
+    expect(sender.textContent).toContain('viaDomain{"replyTo":"salam@kofebagi.test"}')
   })
 
   it("a person who cannot connect the mail is told who can", async () => {
