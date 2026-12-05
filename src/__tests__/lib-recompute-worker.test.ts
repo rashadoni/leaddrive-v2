@@ -3,7 +3,8 @@
  *
  * Drives the full pipeline through the REAL pure helpers (evaluator →
  * aggregator → allocator) with prisma mocked, asserting: won-stage resolution
- * (PipelineStage.isWon + "WON" fallback), relevance touchpoint gather, the
+ * (orgStageVocabulary: PipelineStage.isWon, "WON", and the stored spellings),
+ * the deal's own campaign as a touch, relevance touchpoint gather, the
  * evaluate→aggregate→allocate math landing in upserts, stale-influence
  * deletion, the run lifecycle (pending→running→succeeded), and the failure
  * path (→failed with errorMessage, never throws).
@@ -13,7 +14,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 vi.mock("@/lib/prisma", () => {
   const m = {
     pipelineStage: { findMany: vi.fn() },
-    deal: { findMany: vi.fn() },
+    // groupBy is orgStageVocabulary's read of the spellings the org stores.
+    deal: { findMany: vi.fn(), groupBy: vi.fn() },
     contact: { findMany: vi.fn() },
     campaignTouchpoint: { findMany: vi.fn() },
     attributionCalculationRun: { create: vi.fn(), update: vi.fn() },
@@ -43,6 +45,7 @@ beforeEach(() => {
     args?.where?.isWon ? [{ name: "Closed Won" }] : args?.where?.isLost ? [{ name: "Closed Lost" }] : [],
   )
   pr.contact.findMany.mockResolvedValue([])
+  pr.deal.groupBy.mockResolvedValue([])
 })
 
 describe("recomputeModel", () => {
@@ -147,6 +150,48 @@ describe("recomputeModel", () => {
     // gather = the deal's own contact + its contact-roles only, NOT the sibling
     const where = pr.campaignTouchpoint.findMany.mock.calls[0]![0].where
     expect(new Set(where.OR[1].contactId.in)).toEqual(new Set(["c1", "c2"]))
+  })
+
+  it("a deal stored as CLOSED_WON is won — the spelling «Результаты» counts as won — not pipeline", async () => {
+    // Before: won = configured isWon ∪ "WON", so CLOSED_WON (an import's
+    // spelling) was an open deal here while campaign-roi counted it won, and its
+    // attributed revenue (read there with kind = "won") never showed.
+    pr.deal.groupBy.mockResolvedValue([{ stage: "CLOSED_WON" }, { stage: "QUALIFIED" }])
+    pr.deal.findMany.mockResolvedValue([
+      { id: "d1", stage: "CLOSED_WON", probability: 10, valueAmount: 800, contactId: "c1", stageChangedAt: new Date("2026-02-01"), updatedAt: new Date(), contactRoles: [] },
+    ])
+    pr.campaignTouchpoint.findMany.mockResolvedValue([
+      { id: "t1", campaignId: "cam1", occurredAt: new Date("2026-01-01"), touchpointType: "email_opened" },
+    ])
+    await recomputeModel("org1", MODEL, { triggerSource: "cron" })
+    const create = pr.campaignInfluence.upsert.mock.calls[0]![0].create
+    expect(create).toMatchObject({ campaignId: "cam1", kind: "won", attributedRevenue: 800 })
+  })
+
+  it("the deal's own campaign is a touch of it, the strongest one", async () => {
+    // The «Кампания» field of a deal was never written as a touchpoint by any
+    // live path (only a one-off backfill), so a won deal linked to a campaign
+    // whose contact read no tracked e-mail credited it nothing.
+    pr.deal.findMany.mockResolvedValue([
+      { id: "d1", stage: "WON", valueAmount: 1000, contactId: "c1", campaignId: "cam9", createdAt: new Date("2026-01-10"), stageChangedAt: new Date("2026-02-01"), updatedAt: new Date(), contactRoles: [] },
+      { id: "d2", stage: "WON", valueAmount: 600, contactId: "c2", campaignId: "cam9", createdAt: new Date("2026-01-10"), stageChangedAt: new Date("2026-02-01"), updatedAt: new Date(), contactRoles: [] },
+    ])
+    pr.campaignTouchpoint.findMany
+      .mockResolvedValueOnce([]) // d1: no tracked touch at all
+      .mockResolvedValueOnce([
+        // d2: a click on another campaign, and a backfilled row of the same link
+        { id: "t1", campaignId: "cam1", occurredAt: new Date("2026-01-20"), touchpointType: "email_clicked" },
+        { id: "t2", campaignId: "cam9", occurredAt: new Date("2026-01-10"), touchpointType: "deal_campaign_link" },
+      ])
+    await recomputeModel("org1", MODEL, { triggerSource: "cron" })
+    const rows = pr.campaignInfluence.upsert.mock.calls.map((c: [{ create: Record<string, unknown> }]) => c[0].create)
+    const d1 = rows.filter((r: { dealId: string }) => r.dealId === "d1")
+    expect(d1).toEqual([expect.objectContaining({ campaignId: "cam9", weight: 1, attributedRevenue: 1000, touchpointCount: 1 })])
+    // Click (1.0) and link (1.0) share the deal; the backfilled link and the
+    // deal's own collapse into one touch.
+    const d2 = Object.fromEntries(rows.filter((r: { dealId: string }) => r.dealId === "d2").map((r: { campaignId: string }) => [r.campaignId, r]))
+    expect(d2.cam9).toMatchObject({ attributedRevenue: 300, touchpointCount: 1 })
+    expect(d2.cam1).toMatchObject({ attributedRevenue: 300, touchpointCount: 1 })
   })
 
   it("deletes stale influences for campaigns that dropped out", async () => {
