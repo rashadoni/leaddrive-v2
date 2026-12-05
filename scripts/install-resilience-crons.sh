@@ -74,6 +74,12 @@ awk -v begin="$BEGIN_MARKER" -v end="$END_MARKER" -v social_disabled="$SOCIAL_DI
   /cron-trigger\.sh \/api\/cron\/az-calendar-watch/ { next }
   /cron-trigger\.sh \/api\/cron\/demo-social-release/ { next }
   /cron-trigger\.sh \/api\/cron\/campaign-scheduled-send/ { next }
+  /cron-trigger\.sh \/api\/cron\/attribution-drain/ { next }
+  /cron-trigger\.sh \/api\/cron\/attribution-recompute/ { next }
+  # The standalone scripts that were never scheduled by a release; a hand-made
+  # line would run the sweep twice, and on the web process.
+  /cron-attribution-drain\.sh/ { next }
+  /cron-attribution-recompute\.sh/ { next }
   /cron-trigger\.sh \/api\/cron\/mtm-demo-pulse/ { next }
   /cron-trigger\.sh \/api\/cron\/sla-escalation/ { next }
   /cron-trigger\.sh \/api\/cron\/ticket-closure-requests/ { next }
@@ -218,6 +224,18 @@ awk -v begin="$BEGIN_MARKER" -v end="$END_MARKER" -v social_disabled="$SOCIAL_DI
   # send racing the cron still deliver it once. Every minute, because the
   # promise to the user is "at the chosen time".
   printf '%s\n' "* * * * * $TRIGGER /api/cron/campaign-scheduled-send >> $LOG 2>&1"
+  # Campaign attribution — «Результаты» split a won deal's revenue between the
+  # campaigns that touched the customer (owner 2026-12-05, mockup «Маркетинг»:
+  # «считается само»). The drain gives an organization with campaigns its
+  # default model and recomputes the models a won deal marked dirty. Every
+  # five minutes did not fit: each five-minute phase already has a minute with
+  # fifteen starts, so it takes the quarter-hour minutes 10/25/40/55, the
+  # emptiest (13–14). The full sweep, the backstop for what marks nothing,
+  # runs at 23:55 by the server's (Central European) clock — about 03:00 in
+  # Baku. Both hold one lease and skip a tick the other is running
+  # (src/lib/marketing-attribution/scheduled-recompute.ts).
+  printf '%s\n' "10-59/15 * * * * $TRIGGER /api/cron/attribution-drain >> $LOG 2>&1"
+  printf '%s\n' "55 23 * * * $TRIGGER /api/cron/attribution-recompute >> $LOG 2>&1"
   # Kapital Bank has no server-to-server callback: a customer who paid and
   # closed the tab on the bank's page never returns to tell us. This asks the
   # bank about open card orders, the longest-waiting first, a bounded number

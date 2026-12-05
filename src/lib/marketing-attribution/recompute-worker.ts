@@ -18,8 +18,9 @@ import { decimalToNumber } from "@/lib/prisma-decimal"
 import { evaluateAttributionModel } from "./attribution-model-evaluator"
 import { aggregateByCampaign } from "./touchpoint-aggregator"
 import { allocateRevenue } from "./revenue-allocator"
-import { wonStageNames, lostStageNames } from "./won-stages"
+import { orgStageVocabulary } from "@/lib/deal-stage-vocabulary"
 import { dedupeTouchpoints, applyEngagementWeighting } from "./engagement-weights"
+import { touchpointSourceKey } from "./touchpoint-recorder"
 import type {
   AttributionModelType,
   ModelConfig,
@@ -42,6 +43,21 @@ export interface RecomputeResult {
   dealsProcessed: number
   influencesWritten: number
   errorMessage?: string
+}
+
+/**
+ * The deal↔campaign link as a touchpoint: the campaign the deal names, at the
+ * moment the deal was created — the same row scripts/backfill-attribution-touchpoints.mjs
+ * writes (`deal:<id>:campaign_link`), so the two collapse into one.
+ */
+export function dealCampaignLinkTouch(deal: { id: string; campaignId: string | null; createdAt: Date }): TouchpointForAttribution | null {
+  if (!deal.campaignId) return null
+  return {
+    touchpointId: touchpointSourceKey.dealCampaignLink(deal.id),
+    campaignId: deal.campaignId,
+    occurredAt: deal.createdAt,
+    touchpointType: "deal_campaign_link",
+  }
 }
 
 function asConfigObject(v: unknown): Record<string, unknown> {
@@ -84,11 +100,16 @@ export async function recomputeModel(
     // neither won nor lost). Fetch everything that isn't lost; partition by
     // won-ness per deal below. `stage`/`probability` drive kind + the expected
     // (probability-weighted) revenue for pipeline deals.
-    const wonNames = await wonStageNames(orgId)
-    const lostNames = await lostStageNames(orgId)
-    const wonSet = new Set(wonNames)
+    //
+    // Won and lost are the spellings the org actually stores, read the way
+    // «Результаты» (/api/v1/campaign-roi) reads them. Configured isWon stages ∪
+    // "WON" alone missed `CLOSED_WON` and the localized spellings: such a deal
+    // was won in the direct revenue on that screen and «pipeline» here, so its
+    // attributed revenue — read there with kind = "won" — never appeared.
+    const vocabulary = await orgStageVocabulary(orgId)
+    const wonSet = new Set(vocabulary.wonStages)
     const deals = await prisma.deal.findMany({
-      where: { organizationId: orgId, stage: { notIn: lostNames } },
+      where: { organizationId: orgId, stage: { notIn: vocabulary.lostStages } },
       select: {
         id: true,
         stage: true,
@@ -96,6 +117,8 @@ export async function recomputeModel(
         valueAmount: true,
         contactId: true,
         companyId: true,
+        campaignId: true,
+        createdAt: true,
         stageChangedAt: true,
         updatedAt: true,
         contactRoles: { select: { contactId: true } },
@@ -174,6 +197,15 @@ export async function recomputeModel(
           touchpointType: t.touchpointType ?? undefined,
         }),
       )
+      // The deal's own campaign (the «Кампания» field) is a touch of that
+      // campaign, the strongest one (engagement weight 1.0). No live path
+      // writes it as a row — only scripts/backfill-attribution-touchpoints.mjs
+      // did, once — so it is read from the deal here. Without it a campaign
+      // with a won deal linked to it and no tracked e-mail showed its revenue
+      // as direct and none of it as attributed. A backfilled row of the same
+      // campaign collapses with this one in dedupeTouchpoints.
+      const linked = dealCampaignLinkTouch(deal)
+      if (linked) forAttribution.push(linked)
 
       // #12 — collapse repeats of the same (campaign, type), run the positional
       // model on the deduped set, then scale by engagement strength so credit
