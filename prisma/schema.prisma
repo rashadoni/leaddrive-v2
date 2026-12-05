@@ -1791,6 +1791,11 @@ model Deal {
   /// D1 (Creatio 10X roadmap) — MEDDPICC qualification: 8 blocks, each
   /// { score: 1-5, note, next }. Shape owned by src/lib/meddpicc.ts.
   meddpicc        Json?
+  /// Values of the organisation's own fields (CustomField, entityType "deal"):
+  /// { fieldName: string | number | boolean }. Written only through
+  /// src/lib/custom-fields/own-fields.ts — types, the required star and the
+  /// administrator's lock are checked there.
+  customFields    Json         @default("{}")
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
@@ -4735,6 +4740,11 @@ model CustomField {
   fieldType      String
   options        String[] @default([])
   isRequired     Boolean  @default(false)
+  /// «Желательно заполнить» — a blue star, never a refusal. Not together with
+  /// isRequired (CHECK custom_fields_requirement_check).
+  isRecommended  Boolean  @default(false)
+  /// Only an administrator changes the value; everyone else sees it locked.
+  adminOnly      Boolean  @default(false)
   defaultValue   String?
   sortOrder      Int      @default(0)
   isActive       Boolean  @default(true)

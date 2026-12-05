@@ -27,6 +27,9 @@ import {
 } from "lucide-react"
 import { DealCustomerDetails } from "@/components/deals/deal-customer-details"
 import { DealForm } from "@/components/deal-form"
+import {
+  NO_OWN_FIELDS, OwnFieldsPanel, readOwnFieldsAccess, readOwnFieldsSave, type OwnFieldsAccess,
+} from "@/components/custom-fields/own-fields-panel"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { QuickActionBar, type DealContact } from "@/components/deals/quick-action-bar"
 import { ActivityTimeline } from "@/components/deals/activity-timeline"
@@ -97,6 +100,8 @@ interface Deal {
   contactId: string | null
   customerNeed: string | null
   salesChannel: string | null
+  /** Values of the organisation's own fields, `{ fieldName: value }`. */
+  customFields?: unknown
   company: { id: string; name: string } | null
   campaign: { id: string; name: string } | null
   contact: { id: string; fullName: string; position: string | null; email: string | null; phone: string | null; avatar: string | null } | null
@@ -326,6 +331,7 @@ export default function DealDetailPage() {
   const tp = useTranslations("procurement.dealTab")
   const tf = useTranslations("dealFiles")
   const ta = useTranslations("dealApprovals")
+  const tof = useTranslations("ownFields")
   // The «Purchasing» part exists only for a tenant with the procurement module
   // and a person who may read purchase requests — the gates of its API.
   const sessionUser = session?.user as { id?: string; role?: string; plan?: string; addons?: string[]; modules?: Record<string, boolean> } | undefined
@@ -344,6 +350,8 @@ export default function DealDetailPage() {
   const [deal, setDeal] = useState<Deal | null>(null)
   const [loading, setLoading] = useState(true)
   const [editOpen, setEditOpen] = useState(false)
+  // The organisation's own fields of a deal and what this person may do with them.
+  const [ownFields, setOwnFields] = useState<OwnFieldsAccess>(NO_OWN_FIELDS)
   // Product lines: a remount key for «Next best offers» adding one, and
   // whether there are any (the edit form then locks amount and currency).
   const [linesKey, setLinesKey] = useState(0)
@@ -411,13 +419,15 @@ export default function DealDetailPage() {
     const read = async (url: string) => {
       try { const res = await fetch(url, { headers }); return res.ok ? await res.json() : null } catch { return null }
     }
-    const [offersJson, invoicesJson, tasksJson, doneJson, rivalsJson] = await Promise.all([
+    const [offersJson, invoicesJson, tasksJson, doneJson, rivalsJson, ownFieldsJson] = await Promise.all([
       read(`/api/v1/deals/${id}/offers`),
       canSeeInvoices ? read(`/api/v1/invoices?dealId=${id}&limit=100`) : null,
       read(`/api/v1/tasks?relatedType=deal&relatedId=${id}&open=1&sort=due&limit=20`),
       read(`/api/v1/tasks?relatedType=deal&relatedId=${id}&status=completed&limit=1`),
       read(`/api/v1/deals/${id}/competitors`),
+      read("/api/v1/deals/own-fields"),
     ])
+    setOwnFields(readOwnFieldsAccess(ownFieldsJson))
     setOffersCount(Array.isArray(offersJson?.data) ? offersJson.data.length : offersJson?.data?.offers?.length || 0)
     setInvoices(invoicesJson?.data?.invoices || [])
     setTasks(tasksJson?.data?.tasks || [])
@@ -692,6 +702,24 @@ export default function DealDetailPage() {
             footer={canWrite ? <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEditOpen(true)}><Pencil className="h-4 w-4" />{t("editDeal")}</Button> : undefined}
           />
         ) },
+        // The organisation's own fields (src/lib/custom-fields/own-fields.ts). Without any, the part is
+        // there only for the person who can add the first one.
+        ...((ownFields.fields.length > 0 || ownFields.mayDefine) && isVisible("customFields") ? [{
+          id: "ownFields", label: tof("title"), count: ownFields.fields.length, render: () => (
+            <OwnFieldsPanel
+              {...ownFields}
+              values={deal.customFields}
+              canWrite={canWrite}
+              idPrefix="deal-own"
+              onSaved={fetchDeal}
+              save={async (patch) => readOwnFieldsSave(await fetch(`/api/v1/deals/${id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json", ...headers },
+                body: JSON.stringify({ customFields: patch }),
+              }))}
+            />
+          ),
+        }] : []),
         { id: "meddpicc", label: "MEDDPICC", render: () => (
           <DealMeddpicc dealId={id} orgId={orgId} initial={deal.meddpicc} onSaved={fetchDeal} />
         ) },
@@ -1007,6 +1035,7 @@ export default function DealDetailPage() {
           probability: deal.probability,
           expectedClose: deal.expectedClose,
           notes: deal.notes,
+          customFields: deal.customFields,
         }}
         orgId={orgId}
       />

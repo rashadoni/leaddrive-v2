@@ -19,6 +19,8 @@ vi.mock("@/lib/prisma", () => ({
     task: { count: vi.fn(), updateMany: vi.fn() },
     activity: { createMany: vi.fn() },
     channelConfig: { findMany: vi.fn() },
+    // The organisation has no own fields of a deal (src/lib/custom-fields/own-fields.ts).
+    customField: { findMany: vi.fn().mockResolvedValue([]) },
   },
   logAudit: vi.fn(),
 }))

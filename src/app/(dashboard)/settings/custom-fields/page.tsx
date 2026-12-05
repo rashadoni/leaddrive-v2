@@ -26,6 +26,8 @@ type CustomField = {
   fieldType: string
   options: string[]
   isRequired: boolean
+  isRecommended?: boolean
+  adminOnly?: boolean
   defaultValue: string | null
   sortOrder: number
   isActive: boolean
@@ -227,6 +229,16 @@ export default function CustomFieldsPage() {
                               {t("required")}
                             </Badge>
                           )}
+                          {f.isRecommended && !f.isRequired && (
+                            <Badge variant="outline" className="border-blue-400 text-blue-600 text-[10px]">
+                              {tf("fillRecommended")}
+                            </Badge>
+                          )}
+                          {f.adminOnly && (
+                            <Badge variant="outline" className="gap-1 text-[10px]">
+                              <Lock className="h-3 w-3" />{tf("whoChangesAdmin")}
+                            </Badge>
+                          )}
                           {!f.isActive && (
                             <Badge variant="outline" className="border-muted-foreground text-muted-foreground text-[10px]">
                               {t("inactive")}
@@ -298,6 +310,8 @@ export default function CustomFieldsPage() {
                 fieldType: editing.fieldType,
                 options: editing.options.join(", "),
                 isRequired: editing.isRequired,
+                isRecommended: editing.isRecommended ?? false,
+                adminOnly: editing.adminOnly ?? false,
                 defaultValue: editing.defaultValue ?? "",
               }
             : undefined

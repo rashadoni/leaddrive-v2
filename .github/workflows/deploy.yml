@@ -803,6 +803,15 @@ jobs:
           CONTRACT_DEADLINES_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           CONTRACT_DEADLINES_DB_GATE: required
 
+      - name: Deal own fields database gate
+        # Same gate as in pr-checks: a deal's own fields — types, the required
+        # star, the administrator's lock, concurrent saves (see the test's
+        # header).
+        run: npx vitest run src/__tests__/deal-own-fields-postgres.test.ts
+        env:
+          DEAL_OWN_FIELDS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          DEAL_OWN_FIELDS_DB_GATE: required
+
       - name: Contract payment schedule database gate
         # Same gate as in pr-checks: a protocol's shares are invoiced one at
         # a time and once, the monthly invoice once a month (see the test's

@@ -18,6 +18,7 @@ import { orgStageVocabulary } from "@/lib/deal-stage-vocabulary"
 import { createRestActorContext } from "@/lib/crm-commands/actor-context"
 import { CrmCommandError } from "@/lib/crm-commands/errors"
 import { createDealCommand } from "@/lib/crm-commands/deal/create-deal"
+import { ownFieldProblemOf } from "@/lib/custom-fields/own-fields-store"
 
 /** What the deals screen's board and list show — and nothing else (`view=list`). */
 const DEAL_LIST_SELECT = {
@@ -38,6 +39,8 @@ const DEAL_LIST_SELECT = {
   companyId: true,
   contactId: true,
   campaignId: true,
+  // The organisation's own fields: columns of the list and the edit form.
+  customFields: true,
   company: { select: { id: true, name: true } },
   _count: { select: { offers: true } },
 } satisfies Prisma.DealSelect
@@ -294,13 +297,14 @@ export const POST = withRls(async (req, { orgId, session }) => {
     return NextResponse.json({ success: true, data: result.entity }, { status: 201 })
   } catch (error) {
     if (error instanceof CrmCommandError) {
+      const ownField = ownFieldProblemOf(error)
       if (error.status === 403) {
         return NextResponse.json(
-          { error: "Forbidden", message: error.message, code: error.code },
+          { error: "Forbidden", message: error.message, code: error.code, ...(ownField ? { ownField } : {}) },
           { status: error.status },
         )
       }
-      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status })
+      return NextResponse.json({ error: error.message, code: error.code, ...(ownField ? { ownField } : {}) }, { status: error.status })
     }
     console.error("[Deals POST]", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

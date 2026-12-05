@@ -41,6 +41,10 @@ export const ENTITY_FIELDS: Record<string, { name: string; label: string; labelK
     { name: "notes", label: "Notes", labelKey: "fieldPermissions.fieldNotes" },
     { name: "lostReason", label: "Loss Reason", labelKey: "fieldPermissions.fieldLossReason" },
     { name: "confidenceLevel", label: "Confidence Level", labelKey: "fieldPermissions.fieldConfidenceLevel" },
+    // The organisation's own fields of a deal — one JSON column, so a role sees
+    // or edits all of them or none (as for a task). A single field kept for
+    // administrators is the field's own lock: src/lib/custom-fields/own-fields.ts.
+    { name: "customFields", label: "Custom Fields", labelKey: "fieldPermissions.fieldCustomFields" },
   ],
   contract: [
     { name: "title", label: "Title", labelKey: "fieldPermissions.fieldTitle" },
