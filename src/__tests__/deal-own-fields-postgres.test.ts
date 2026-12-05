@@ -383,6 +383,22 @@ function statements(migration: string): string[] {
     expect(mine.body.data.deals.find((row: { id: string }) => row.id === first).customFields).toEqual(was)
   })
 
+  it("the list names a deal's owner — a person of this organisation, and nobody else", async () => {
+    as(ADMIN, "admin")
+    expect((await patchDeal(first, { assignedTo: SALES })).status).toBe(200)
+    const rows = async (): Promise<Array<{ id: string; assignedTo: string | null; assignedToName?: string }>> =>
+      (await call(deals.GET(req("/api/v1/deals?view=list", "GET")))).body.data.deals
+    const listed = await rows()
+    expect(listed.find((row) => row.id === first)).toMatchObject({ assignedTo: SALES, assignedToName: "Satış" })
+    // A deal nobody owns has no name to show.
+    for (const row of listed.filter((r) => !r.assignedTo)) expect(row).not.toHaveProperty("assignedToName")
+
+    // An id that is not a person of this organisation is never given a name from another one.
+    await bypass(() => prisma.deal.update({ where: { id: first }, data: { assignedTo: OTHER_ADMIN } }))
+    expect((await rows()).find((row) => row.id === first)).not.toHaveProperty("assignedToName")
+    await bypass(() => prisma.deal.update({ where: { id: first }, data: { assignedTo: null } }))
+  })
+
   it("another organisation has none of it", async () => {
     as(OTHER_ADMIN, "admin", OTHER)
     expect((await readFields()).body.data.fields).toEqual([])

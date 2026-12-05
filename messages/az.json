@@ -2391,7 +2391,13 @@
     "delete": "Görünüşü sil",
     "setDefault": "Default kimi təyin et",
     "unsetDefault": "Default'u ləğv et",
-    "sharedBy": "{name} tərəfindən paylaşıldı"
+    "sharedBy": "{name} tərəfindən paylaşıldı",
+    "changed": "Sütunlar dəyişdi. Görünüşü saxlayın, əks halda səhifə yenilənəndə əvvəlki kimi olacaq.",
+    "changedIn": "«{name}» görünüşü dəyişdi. Saxlayın, əks halda səhifə yenilənəndə dəyişikliklər itəcək.",
+    "saveInto": "Bu görünüşə saxla",
+    "saveAsNew": "Yeni görünüş kimi saxla",
+    "revert": "Əvvəlki kimi et",
+    "updatedToast": "Görünüş yeniləndi"
   },
   "taskTemplates": {
     "title": "Tapşırıq şablonları",
@@ -37510,5 +37516,35 @@
         "a": "Poçt xidmətləri onların adından göndəriş etməyə imkan vermir: belə məktublar spamə düşür, qutu isə bloklanır. Şirkətin domenindən məktublar çatır."
       }
     }
+  },
+  "listColumns": {
+    "button": "Sütunlar",
+    "title": "Siyahının sütunları",
+    "inTable": "Cədvəldə",
+    "inTableCount": "{count} / {max}",
+    "nameFixed": "həmişə birinci",
+    "ownTag": "xüsusi sahə",
+    "moveUp": "«{label}» yuxarı",
+    "moveDown": "«{label}» aşağı",
+    "remove": "Çıxar",
+    "limit": "Cədvəldə ən çox {max} sütun olur — başqasını əlavə etmək üçün birini çıxarın.",
+    "canAdd": "Əlavə etmək olar",
+    "search": "Sütun axtar",
+    "groupStandard": "Standart",
+    "groupOwn": "Xüsusi sahələr",
+    "add": "Əlavə et",
+    "allAdded": "Bütün sütunlar artıq cədvəldədir.",
+    "nothingFound": "Belə sütun yoxdur.",
+    "createOwn": "Xüsusi sahə yarat",
+    "createName": "Sahənin adı",
+    "createType": "Növ",
+    "createHint": "Sahə sövdələşmə kartında görünəcək və sütun olacaq. Seçim variantları, məcburilik və kilid — «Ayarlar → Xüsusi sahələr» bölməsində.",
+    "createFailed": "Sahəni yaratmaq alınmadı. Yenidən cəhd edin.",
+    "createSubmit": "Yarat və əlavə et",
+    "done": "Hazırdır",
+    "colOwner": "Məsul şəxs",
+    "colCreated": "Yaradılıb",
+    "colStageSince": "Mərhələdə olduğu gün",
+    "lockedCell": "Yalnız administrator dəyişir"
   }
 }

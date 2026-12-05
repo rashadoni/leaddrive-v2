@@ -433,6 +433,18 @@ jobs:
           CAMPAIGN_SEND_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           CAMPAIGN_SEND_DB_GATE: required
 
+      - name: Campaign attribution database gate
+        # Attribution counts itself on a real Postgres under the tenant policy:
+        # a letter opened and a deal won, and the scheduled drain — nothing
+        # pressed — gives the organization its default model and puts the
+        # revenue in «Результаты»; the next won deal is split between the
+        # campaigns that touched the customer; the nightly sweep counts a deal
+        # created won; no campaign or an archived model gets no model.
+        run: npx vitest run src/__tests__/campaign-attribution-postgres.test.ts
+        env:
+          CAMPAIGN_ATTRIBUTION_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CAMPAIGN_ATTRIBUTION_DB_GATE: required
+
       - name: Loyalty WhatsApp database gate
         # A loyalty member hears about their points on a real Postgres under the
         # tenant policy: turning it on sends nothing, a movement is told once
