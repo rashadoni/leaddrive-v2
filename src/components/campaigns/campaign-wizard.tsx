@@ -526,7 +526,7 @@ export function CampaignWizard({ draftId }: { draftId?: string }) {
 
   const stepLabels: Record<Step, string> = { 1: t("stepWho"), 2: t("stepLetter"), 3: t("stepFrom"), 4: t("stepCheck") }
   const stepValues: Record<Step, string> = {
-    1: previewState === "ready" ? `${eligible} · ${groupName}` : groupName,
+    1: previewState === "ready" ? `${new Intl.NumberFormat(locale).format(eligible)} · ${groupName}` : groupName,
     2: letterName,
     3: subject.trim() || t("noSubject"),
     4: when === "tomorrow" ? t("whenTomorrow") : t("whenNow"),
@@ -938,17 +938,18 @@ export function CampaignWizard({ draftId }: { draftId?: string }) {
         {/* Without mail «Connect mail» above is the main button, so «Next» steps back. */}
         {step < 4 && step === 3 && !senderOk && (
           <Button variant="outline" className="shrink-0 whitespace-nowrap" onClick={() => move(4)}>
-            {nextLabel[3]} <ArrowRight className="ml-1 h-4 w-4" aria-hidden />
+            <span className="sm:hidden">{t("next")}</span><span className="hidden sm:inline">{nextLabel[3]}</span> <ArrowRight className="ml-1 h-4 w-4" aria-hidden />
           </Button>
         )}
         {step < 4 && !(step === 3 && !senderOk) && (
           <Button className="shrink-0 whitespace-nowrap" onClick={() => move((step + 1) as Step)}>
-            {nextLabel[step as Exclude<Step, 4>]} <ArrowRight className="ml-1 h-4 w-4" aria-hidden />
+            {/* On a phone the bar is 302 px: «Next» alone, the step's name is on the step itself. */}
+            <span className="sm:hidden">{t("next")}</span><span className="hidden sm:inline">{nextLabel[step as Exclude<Step, 4>]}</span> <ArrowRight className="ml-1 h-4 w-4" aria-hidden />
           </Button>
         )}
         {step === 4 && canSend && (
           <Button className="shrink-0 whitespace-nowrap sm:hidden" onClick={() => { void send() }} disabled={sending}>
-            {sending ? t("sending") : sendLabel}
+            {sending ? t("sending") : when === "tomorrow" ? t("scheduleShort") : t("sendShort")}
           </Button>
         )}
       </div>

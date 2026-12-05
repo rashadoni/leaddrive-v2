@@ -108,6 +108,13 @@ function button(label: string): HTMLButtonElement {
   return found as HTMLButtonElement
 }
 
+/** The bar's «Next»: the short word for a phone, then the step's name for a wider screen. */
+function nextButton(label: string): HTMLButtonElement {
+  const found = Array.from(container.querySelectorAll("button")).find((element) => (element.textContent || "").trim() === `next${label}`)
+  if (!found) throw new Error(`no «Next» button «${label}»`)
+  return found as HTMLButtonElement
+}
+
 async function click(element: Element) {
   await act(async () => { (element as HTMLElement).click() })
   await flush()
@@ -174,7 +181,7 @@ describe("campaign wizard", () => {
 
   it("moving on saves a draft: the letter as words, the group, the subject from the ready letter", async () => {
     await render()
-    await click(button("nextLetter"))
+    await click(nextButton("nextLetter"))
     expect(posts()).toHaveLength(1)
     const draft = posts()[0].body!
     const news = starterLetter("ru", "news", "Kofe Bağı")
@@ -201,7 +208,7 @@ describe("campaign wizard", () => {
     expect(doc).not.toMatch(/\{\{\s*\w+\s*\}\}/)
 
     // The second move writes the same draft, it does not make another one.
-    await click(button("nextFrom"))
+    await click(nextButton("nextFrom"))
     expect(posts()).toHaveLength(1)
     expect(puts().at(-1)!.url).toBe("/api/v1/campaigns/camp-new")
   })
