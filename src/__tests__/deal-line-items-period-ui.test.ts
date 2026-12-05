@@ -1,0 +1,77 @@
+// @vitest-environment jsdom
+import { readFileSync } from "node:fs"
+import { act, createElement } from "react"
+import { createRoot, type Root } from "react-dom/client"
+import { NextIntlClientProvider } from "next-intl"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { DealLineItems } from "@/components/deals/deal-line-items"
+
+/**
+ * «Товары» on a deal with a product paid every month (owner 2026-12-05, «Продукты и КП с подпиской»): the line says
+ * how it is paid, the amount counts it over twelve months as the server does (src/lib/deals/line-items.ts
+ * `dealAmount`), and a price by quantity follows the quantity until someone types one. Real React in jsdom with the
+ * real Russian texts; the server is `fetch`.
+ */
+;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+const ru = JSON.parse(readFileSync("messages/ru.json", "utf8"))
+const d = ru.dealLines as Record<string, string>
+const CAMERA = [{ from: 1, price: 25 }, { from: 6, price: 20 }, { from: 21, price: 15 }]
+
+const SAVED = {
+  currency: "AZN",
+  total: 2070,
+  lines: [
+    { id: "l1", productId: "p-cam", name: "Visitor Analytics", sku: null, quantity: 8, unitPrice: 20, discountPct: 0, billingPeriod: "month", unit: "камера", priceTiers: CAMERA },
+    { id: "l2", productId: "p-setup", name: "Установка", sku: null, quantity: 1, unitPrice: 150, discountPct: 0, billingPeriod: "once", unit: "филиал", priceTiers: null },
+  ],
+}
+
+let container: HTMLDivElement
+let root: Root
+
+const tidy = (text: string | null | undefined) => (text ?? "").replace(/[  ]/g, " ").replace(/\s+/g, " ").trim()
+const byTestId = (id: string) => container.querySelector(`[data-testid="${id}"]`)
+async function type(input: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
+  await act(async () => { setter.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })) })
+}
+const inputsOfRow = (index: number) => [...container.querySelectorAll("tbody tr")][index].querySelectorAll<HTMLInputElement>("input")
+
+beforeEach(async () => {
+  container = document.createElement("div")
+  document.body.appendChild(container)
+  root = createRoot(container)
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ success: true, data: SAVED }), { status: 200 })))
+  const intl = { locale: "ru", timeZone: "Asia/Baku", messages: ru } as Parameters<typeof NextIntlClientProvider>[0]
+  await act(async () => root.render(createElement(NextIntlClientProvider, intl, createElement(DealLineItems, { dealId: "deal-1" }))))
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+})
+afterEach(() => {
+  act(() => root.unmount())
+  container.remove()
+  vi.unstubAllGlobals()
+})
+
+describe("a deal's product lines paid every month", () => {
+  it("the monthly line says so, and the amount is the subscription over twelve months plus the one-time part", () => {
+    expect(tidy(byTestId("deal-line-period")?.textContent)).toBe(`${d.paidMonthly} · ${d.priceByQuantity}`)
+    const rows = [...(byTestId("deal-lines-by-period")?.querySelectorAll("div") ?? [])].map((row) => [...row.children].map((cell) => tidy(cell.textContent)))
+    expect(rows).toEqual([[d.sumMonthly, "160 AZN"], [d.sumOnce, "150 AZN"]])
+    expect(tidy(byTestId("deal-lines-total")?.textContent)).toBe("2 070 AZN")
+    expect(tidy(container.textContent)).toContain(d.totalNoteRecurring.replace("{months}", "12"))
+  })
+
+  it("more cameras reach the next step of the price; a typed price stays when the quantity changes", async () => {
+    const [qty, price] = inputsOfRow(0)
+    await type(qty, "21")
+    expect(price.value).toBe("15")
+    // 21 × 15 = 315 a month × 12 + 150
+    expect(tidy(byTestId("deal-lines-total")?.textContent)).toBe("3 930 AZN")
+
+    await type(price, "14")
+    await type(qty, "5")
+    expect(price.value).toBe("14")
+    expect(tidy(byTestId("deal-lines-total")?.textContent)).toBe("990 AZN")
+  })
+})

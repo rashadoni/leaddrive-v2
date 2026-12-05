@@ -111,7 +111,8 @@ export default function QuotesHelpAz() {
           </HelpDef>
           <HelpDef term="Qəbul edildi">
             Müştəri razılaşıb. Son statusdur: təklifi daha dəyişmək olmaz. Bu anda CRM təklifin
-            məbləğinə müqavilə qaralaması yaradır.
+            məbləğinə müqavilə qaralaması yaradır — qiymətlərlə 1 nömrəli əlavə ilə, «Bir dəfə» və
+            «Hər ay» bölmələrində.
           </HelpDef>
           <HelpDef term="Rədd edildi">
             Müştəri imtina edib. <em>Səbəb mütləqdir</em> (aşağıya baxın). Son statusdur.

@@ -235,7 +235,14 @@ export default function quotedetailHelpEn() {
         <HelpStep n={3}>
           <p>
             When you mark the quote accepted, the CRM creates a contract draft for the sum of the
-            quote.
+            quote. The contract's term is the quote's term. The contract gets Annex No. 1 with the
+            prices right away: the subscription in the «Every month» section, the rest in «Once»;
+            discounts are already inside the prices, options and «by agreement» lines are not in it.
+          </p>
+          <p>
+            Once the contract and the annex are signed, the CRM makes the monthly invoice by itself
+            — as a draft, on the day the subscription starts. If the quote had a free trial, the
+            first invoice comes after it.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The message <em>«Draft contract … created»</em> appears with the{" "}

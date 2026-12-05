@@ -38,6 +38,8 @@ import {
   timestampFieldFor,
 } from "@/lib/cpq/state-machine"
 import { buildSpawnedContractData } from "@/lib/cpq/spawn-contract"
+import { quoteToProtocol } from "@/lib/cpq/quote-to-protocol"
+import { documentTotals, lineAmount } from "@/lib/clm/contract-documents"
 import { freeContractNumber } from "@/lib/clm/contract-safety"
 import { organizationLocale } from "@/lib/ticketing/customer-locale"
 import {
@@ -333,11 +335,74 @@ export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId 
           dealCompanyId: dealForContract?.companyId ?? null,
           createdByUserId: userId ?? null,
         })
+        // What the customer accepted, as the contract's own price protocol — Əlavə №1 in its two
+        // sections — so the monthly invoice comes by itself once both are signed; and the contract's
+        // last day from the quote's term (src/lib/cpq/quote-to-protocol.ts).
+        const protocol = quoteToProtocol(
+          {
+            lines: (resolved ?? existing.lineItems).map((li: { productId: string | null; productName: string; unit: string | null; quantity: unknown; billingPeriod: string; optional: boolean; priceOnRequest: boolean; lineTotal: unknown }) => ({
+              productId: li.productId,
+              productName: li.productName,
+              unit: li.unit,
+              quantity: String(li.quantity),
+              billingPeriod: li.billingPeriod,
+              optional: li.optional,
+              priceOnRequest: li.priceOnRequest,
+              lineTotal: String(li.lineTotal),
+            })),
+            discountAmount: input.discountAmount !== undefined ? input.discountAmount ?? 0 : existing.discountAmount.toString(),
+            discountPct: pick(input.discountPct, existing.discountPct?.toString() ?? null),
+            monthlyDiscountPct: pick(input.monthlyDiscountPct, existing.monthlyDiscountPct?.toString() ?? null),
+            yearlyDiscountPct: pick(input.yearlyDiscountPct, existing.yearlyDiscountPct?.toString() ?? null),
+            vatPct: pick(input.vatPct, existing.vatPct?.toString() ?? null),
+            termMonths: pick(input.termMonths, existing.termMonths),
+            trialDays: pick(input.trialDays, existing.trialDays),
+          },
+          new Date(),
+        )
         // One number, one contract, in an organization (src/lib/clm/contract-safety.ts).
         const created = await tx.contract.create({
-          data: { ...contractData, contractNumber: await freeContractNumber(tx, orgId, contractData.contractNumber) },
+          data: {
+            ...contractData,
+            contractNumber: await freeContractNumber(tx, orgId, contractData.contractNumber),
+            startDate: protocol.validFrom,
+            ...(protocol.endDate ? { endDate: protocol.endDate } : {}),
+          },
           select: { id: true, contractNumber: true },
         })
+        if (protocol.lines.length > 0) {
+          await tx.contractDocument.create({
+            data: {
+              organizationId: orgId,
+              contractId: created.id,
+              kind: "price_protocol",
+              number: 1,
+              status: "draft",
+              documentDate: protocol.validFrom,
+              validFrom: protocol.validFrom,
+              validTo: protocol.endDate,
+              currency: existing.currency,
+              vatRate: protocol.vatRate,
+              ...documentTotals(protocol.lines, protocol.vatRate),
+              billingDay: protocol.billingDay,
+              billedMonth: protocol.billedMonth,
+              createdBy: userId ?? null,
+              lines: {
+                create: protocol.lines.map((line, position) => ({
+                  organizationId: orgId,
+                  position,
+                  productId: line.productId,
+                  name: line.name,
+                  unit: line.unit,
+                  quantity: line.quantity,
+                  unitPrice: line.unitPrice,
+                  amount: lineAmount(line),
+                  section: line.section ?? null,
+                })),
+              },
+            },
+          })
+        }
         spawnedContract = created
       }
 

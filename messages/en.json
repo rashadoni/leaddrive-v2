@@ -5153,7 +5153,7 @@
     "activeLabel": "Active",
     "saveChanges": "Save Changes",
     "createProduct": "Create Product",
-    "pageDescription": "Product & service catalog: manage your offerings, prices and categories",
+    "pageDescription": "Each product says how it is paid for — once, every month or every year — what the price is counted for and what it is.",
     "hintTotalProducts": "Total number of products and services",
     "hintActiveProducts": "Products currently available for sale",
     "hintTotalRevenue": "Total revenue generated from all products",
@@ -27849,7 +27849,10 @@
     "crmContract": "Contract draft for",
     "crmNoteOnce": "Press «Mark accepted» and the CRM creates a contract draft for this amount.",
     "crmNoteTerm": "The one-time part and {months} months of subscription. Press «Mark accepted» and the CRM creates a contract draft for this amount.",
-    "crmNoteNoTerm": "No term is chosen, so this is the one-time part and the first 12 months of subscription. Press «Mark accepted» and the CRM creates a contract draft for this amount."
+    "crmNoteNoTerm": "No term is chosen, so this is the one-time part and the first 12 months of subscription. Press «Mark accepted» and the CRM creates a contract draft for this amount.",
+    "crmProtocol": "The draft gets Annex No. 1 with prices — the lines the customer takes.",
+    "crmProtocolMonthly": "The draft gets Annex No. 1 with prices: one-time and «every month» as separate sections. Once the contract and the annex are signed, the CRM makes the monthly invoice by itself.",
+    "crmProtocolMonthlyTrial": "The draft gets Annex No. 1 with prices: one-time and «every month» as separate sections. Once the contract and the annex are signed, the CRM makes the monthly invoice by itself — the first one after the {days}-day free trial."
   },
   "quotesDetail": {
     "versions": {
@@ -35148,6 +35151,15 @@
     "addFreeHint": "A line that is not in the catalog.",
     "addFree": "Free line",
     "totalNote": "The deal's amount is counted from the products",
+    "paidMonthly": "Paid every month",
+    "paidYearly": "Paid every year",
+    "priceByQuantity": "price depends on quantity",
+    "perMonthShort": "/mo",
+    "perYearShort": "/yr",
+    "sumMonthly": "Every month",
+    "sumYearly": "Every year",
+    "sumOnce": "Once",
+    "totalNoteRecurring": "Deal amount: the one-time part and {months} months of subscription",
     "errSave": "Could not save. Try again.",
     "cancel": "Cancel",
     "invalidHint": "Check the lines: a name, a quantity above 0, a discount from 0 to 100.",

@@ -14,6 +14,11 @@
  *    administrator's; a role that sells nothing does not see prices.
  *  - The PDF route prints the quote it was given; another organization sees neither the product nor the quote, and
  *    cannot put this organization's product into its own quote.
+ *  - An accepted quote hands its contract the price protocol (Əlavə №1) in the contract's two sections — the
+ *    subscription «monthly», the setup «one-time», «by agreement» left out, discounts inside the prices — and the
+ *    contract's last day from the term. Once the protocol is signed and the contract is in force, the monthly job
+ *    makes nothing inside the free trial, one draft invoice of the subscription after it, and no second one.
+ *  - A deal's amount from its lines counts a monthly product over twelve months, as a quote does.
  *  - The database itself refuses what the routes never write: steps missing from a stepped product, a price on a
  *    line «by agreement», a term of zero months.
  *
@@ -135,6 +140,8 @@ function migrationChecks(): string[] {
   let quotes!: typeof import("@/app/api/v1/quotes/route")
   let quote!: typeof import("@/app/api/v1/quotes/[id]/route")
   let pdf!: typeof import("@/app/api/v1/quotes/[id]/pdf/route")
+  let dealLines!: typeof import("@/app/api/v1/deals/[id]/line-items/route")
+  let billing!: typeof import("@/lib/clm/contract-billing")
   let createdDb = false
   let createdRole = false
 
@@ -192,6 +199,8 @@ function migrationChecks(): string[] {
     quotes = await import("@/app/api/v1/quotes/route")
     quote = await import("@/app/api/v1/quotes/[id]/route")
     pdf = await import("@/app/api/v1/quotes/[id]/pdf/route")
+    dealLines = await import("@/app/api/v1/deals/[id]/line-items/route")
+    billing = await import("@/lib/clm/contract-billing")
 
     await bypass(async () => {
       await prisma.organization.create({ data: { id: ORG, name: "Nümunə Analitika", slug: ORG, modules: { crm: true, sales: true } } })
@@ -375,6 +384,83 @@ function migrationChecks(): string[] {
     // and the product is as its organization left it
     const camera = await bypass(() => prisma.product.findUnique({ where: { id: cameraId } }))
     expect({ mode: camera.priceMode, price: Number(camera.price) }).toEqual({ mode: "tiered", price: 25 })
+  })
+
+  it("an accepted quote gives its contract the price protocol in sections and the term; the monthly invoice waits for the trial's end", async () => {
+    as(ORG, SELLER)
+    // the quote as the earlier cases left it: 21 cameras at 15 a month with 10 % off, setup 150 once, VAT 18 %, 14 days free
+    expect((await changeQuote(quoteId, { termMonths: 12 })).status).toBe(200)
+    for (const status of ["sent", "viewed", "accepted"]) {
+      const step = await changeQuote(quoteId, { status })
+      expect(step.status, `${status}: ${JSON.stringify(step.body)}`).toBe(200)
+    }
+    const accepted = new Date()
+    const contract = await bypass(() => prisma.contract.findFirst({ where: { organizationId: ORG, spawnedFromQuoteId: quoteId } }))
+    expect(contract).not.toBeNull()
+    const day = new Date(Date.UTC(accepted.getUTCFullYear(), accepted.getUTCMonth(), accepted.getUTCDate()))
+    expect(contract.startDate.toISOString()).toBe(day.toISOString())
+    const lastDay = new Date(Date.UTC(day.getUTCFullYear() + 1, day.getUTCMonth(), day.getUTCDate()) - 86_400_000)
+    // (a 29 February start would end on 27 February; this test does not run on one often enough to special-case)
+    if (!(day.getUTCMonth() === 1 && day.getUTCDate() === 29)) expect(contract.endDate.toISOString()).toBe(lastDay.toISOString())
+
+    const docs = await bypass(() => prisma.contractDocument.findMany({ where: { contractId: contract.id }, include: { lines: { orderBy: { position: "asc" } } } }))
+    expect(docs).toHaveLength(1)
+    const protocol = docs[0]
+    expect({ kind: protocol.kind, number: protocol.number, status: protocol.status, currency: protocol.currency, vatRate: Number(protocol.vatRate) }).toEqual({
+      kind: "price_protocol",
+      number: 1,
+      status: "draft",
+      currency: "AZN",
+      vatRate: 0.18,
+    })
+    expect(protocol.lines.map((line: Record<string, unknown>) => [line.name, line.section, Number(line.quantity), Number(line.unitPrice), Number(line.amount)])).toEqual([
+      // 21 × 15 = 315 − 10 % = 283.50 a month, inside the price
+      ["Müştəri analitikası", "monthly", 21, 13.5, 283.5],
+      ["Quraşdırma və sazlama", "one_time", 1, 150, 150],
+    ])
+    expect({ subtotal: Number(protocol.subtotal), total: Number(protocol.totalAmount) }).toEqual({ subtotal: 433.5, total: 511.53 })
+    expect(protocol.billingDay).toBeGreaterThanOrEqual(1)
+    expect(protocol.billingDay).toBeLessThanOrEqual(28)
+
+    // signed and in force — as the contract card's «Signed on paper» leaves them
+    await bypass(async () => {
+      await prisma.contractDocument.update({ where: { id: protocol.id }, data: { status: "signed", signedAt: accepted } })
+      await prisma.contract.update({ where: { id: contract.id }, data: { status: "active", signedAt: accepted } })
+    })
+    const invoices = () => bypass(() => prisma.invoice.findMany({ where: { organizationId: ORG, contractId: contract.id } }))
+    const inTrial = new Date(day.getTime() + 7 * 86_400_000 + 12 * 3_600_000)
+    expect(await bypass(() => billing.issueMonthlyContractInvoices(ORG, inTrial))).toBe(0)
+    expect(await invoices()).toHaveLength(0)
+
+    const trialEnd = new Date(day.getTime() + 14 * 86_400_000)
+    const firstDay = trialEnd.getUTCDate() > 28 ? new Date(Date.UTC(trialEnd.getUTCFullYear(), trialEnd.getUTCMonth() + 1, 1)) : trialEnd
+    const afterTrial = new Date(firstDay.getTime() + 12 * 3_600_000)
+    expect(await bypass(() => billing.issueMonthlyContractInvoices(ORG, afterTrial))).toBe(1)
+    const [invoice] = await invoices()
+    // the subscription alone: 283.50 + 18 % VAT
+    expect({ status: invoice.status, total: Number(invoice.totalAmount) }).toEqual({ status: "draft", total: 334.53 })
+    expect(await bypass(() => billing.issueMonthlyContractInvoices(ORG, afterTrial))).toBe(0)
+    expect(await invoices()).toHaveLength(1)
+  })
+
+  it("a deal's amount counts a monthly product over twelve months and a one-time one once", async () => {
+    as(ORG, MANAGER)
+    const deal = await bypass(() => prisma.deal.create({ data: { organizationId: ORG, name: "Nümunə Market — analitika", currency: "AZN" } }))
+    const put = async (lines: unknown[]) => answer(await dealLines.PUT(request(`/api/v1/deals/${deal.id}/line-items`, "PUT", { lines }), params(deal.id)))
+    const saved = await put([
+      { productId: cameraId, name: "Müştəri analitikası", quantity: 8, unitPrice: 20, discountPct: 0 },
+      { productId: setupId, name: "Quraşdırma və sazlama", quantity: 1, unitPrice: 150, discountPct: 0 },
+    ])
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200)
+    // 8 × 20 = 160 a month × 12 + 150 once
+    expect(saved.body.data.total).toBe(2070)
+    expect(saved.body.data.byPeriod).toEqual({ once: 150, month: 160, year: 0 })
+    expect(saved.body.data.lines.map((line: { billingPeriod: string | null; unit: string | null; priceTiers: unknown }) => [line.billingPeriod, line.unit, line.priceTiers])).toEqual([
+      ["month", "kamera", CAMERA_STEPS],
+      ["once", "filial", null],
+    ])
+    const row = await bypass(() => prisma.deal.findUnique({ where: { id: deal.id } }))
+    expect(Number(row.valueAmount)).toBe(2070)
   })
 
   it("the database refuses what no route writes", async () => {

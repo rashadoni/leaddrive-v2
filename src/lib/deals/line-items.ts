@@ -11,6 +11,12 @@
  *   the screen asks for one.
  * - Name and SKU are copied from the catalog; a later catalog change does not
  *   rewrite what was agreed.
+ * - A line of a product paid every month or every year counts over the same 12
+ *   months a quote counts when it has no term (src/lib/cpq/blocks.ts,
+ *   `DEFAULT_COUNTED_MONTHS`): 8 cameras at 20 a month are 1 920 in the deal,
+ *   not 160 (owner 2026-12-05, «Продукты и КП с подпиской»). How a line is paid
+ *   is read from its catalog product when the lines are read or saved; a line
+ *   without a product, or of a product with no period, is paid once.
  * Runs inside the caller's tenant scope.
  */
 import { z } from "zod"
@@ -20,6 +26,8 @@ import { decimalToNumber } from "@/lib/prisma-decimal"
 import { withDealEvents } from "./deal-events"
 import { markPurchasesOfChangedLines, type DealLineChange } from "@/lib/procurement/deal-changes"
 import { plannedCostsFor } from "@/lib/procurement/product-costs"
+import { DEFAULT_COUNTED_MONTHS } from "@/lib/cpq/blocks"
+import { catalogOfferOf, tierFor, type BillingPeriod, type PriceTier } from "@/lib/products/offer"
 
 export const MAX_DEAL_LINES = 200
 
@@ -52,6 +60,50 @@ export function linesTotal(lines: { quantity: number; unitPrice: number | null; 
   return round2(lines.reduce((sum, line) => sum + lineTotal(line), 0))
 }
 
+/** How many times a line's total counts in the deal: a monthly line 12 times, a yearly one once a year of the 12 months. */
+export function periodFactor(period: BillingPeriod | null | undefined): number {
+  return period === "month" ? DEFAULT_COUNTED_MONTHS : period === "year" ? Math.ceil(DEFAULT_COUNTED_MONTHS / 12) : 1
+}
+
+type Priced = { quantity: number; unitPrice: number | null; discountPct: number; billingPeriod?: BillingPeriod | null }
+
+/** The deal's amount: once-lines as they are, monthly and yearly ones over 12 months. */
+export function dealAmount(lines: readonly Priced[]): number {
+  return round2(lines.reduce((sum, line) => sum + lineTotal(line) * periodFactor(line.billingPeriod), 0))
+}
+
+/** The lines' totals by how they are paid — what the deal screen shows above the amount. */
+export function periodSums(lines: readonly Priced[]): Record<BillingPeriod, number> {
+  const sums: Record<BillingPeriod, number> = { once: 0, month: 0, year: 0 }
+  for (const line of lines) sums[line.billingPeriod ?? "once"] += lineTotal(line)
+  return { once: round2(sums.once), month: round2(sums.month), year: round2(sums.year) }
+}
+
+interface LineProduct {
+  billingPeriod: BillingPeriod | null
+  unit: string | null
+  /** The price steps when the product is priced by quantity in the deal's currency. */
+  priceTiers: PriceTier[] | null
+}
+
+type ProductReader = Pick<Prisma.TransactionClient, "product">
+
+async function lineProducts(db: ProductReader, orgId: string, productIds: readonly string[], currency: string): Promise<Map<string, LineProduct>> {
+  if (productIds.length === 0) return new Map()
+  const rows = await db.product.findMany({
+    where: { organizationId: orgId, id: { in: [...new Set(productIds)] } },
+    select: { id: true, currency: true, billingPeriod: true, priceMode: true, priceTiers: true, unit: true },
+  })
+  return new Map(rows.map((row: { id: string; currency: string; billingPeriod: string | null; priceMode: string; priceTiers: unknown; unit: string | null }) => {
+    const offer = catalogOfferOf(row)
+    return [row.id, {
+      billingPeriod: offer.billingPeriod,
+      unit: offer.unit,
+      priceTiers: offer.priceMode === "tiered" && row.currency === currency ? offer.priceTiers : null,
+    }]
+  }))
+}
+
 export interface DealLineView {
   id: string
   productId: string | null
@@ -60,22 +112,31 @@ export interface DealLineView {
   quantity: number
   unitPrice: number | null
   discountPct: number
+  /** The line's total for one period it is paid for (a month, a year, or once). */
   total: number
+  billingPeriod: BillingPeriod | null
+  unit: string | null
+  priceTiers: PriceTier[] | null
 }
 
-export async function readDealLines(orgId: string, dealId: string): Promise<{ currency: string; lines: DealLineView[]; total: number } | null> {
+export async function readDealLines(orgId: string, dealId: string): Promise<{ currency: string; lines: DealLineView[]; total: number; byPeriod: Record<BillingPeriod, number>; countedMonths: number } | null> {
   const deal = await prisma.deal.findFirst({ where: { id: dealId, organizationId: orgId }, select: { currency: true } })
   if (!deal) return null
   const rows = await prisma.dealLineItem.findMany({ where: { organizationId: orgId, dealId }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] })
-  const lines = rows.map((row) => {
+  const products = await lineProducts(prisma, orgId, rows.map((row: { productId: string | null }) => row.productId).filter((id: string | null): id is string => Boolean(id)), deal.currency)
+  const lines: DealLineView[] = rows.map((row) => {
     const line = {
       quantity: decimalToNumber(row.quantity),
       unitPrice: row.unitPrice === null ? null : decimalToNumber(row.unitPrice),
       discountPct: decimalToNumber(row.discountPct),
     }
-    return { id: row.id, productId: row.productId, name: row.name, sku: row.sku, ...line, total: lineTotal(line) }
+    const product = row.productId ? products.get(row.productId) : undefined
+    return {
+      id: row.id, productId: row.productId, name: row.name, sku: row.sku, ...line, total: lineTotal(line),
+      billingPeriod: product?.billingPeriod ?? null, unit: product?.unit ?? null, priceTiers: product?.priceTiers ?? null,
+    }
   })
-  return { currency: deal.currency, lines, total: linesTotal(lines) }
+  return { currency: deal.currency, lines, total: dealAmount(lines), byPeriod: periodSums(lines), countedMonths: DEFAULT_COUNTED_MONTHS }
 }
 
 export async function dealHasLines(orgId: string, dealId: string, db: Pick<Prisma.TransactionClient, "dealLineItem"> = prisma): Promise<boolean> {
@@ -99,10 +160,8 @@ export async function replaceDealLines(orgId: string, userId: string | null, dea
   const result = await prisma.$transaction(async (tx) => {
     const deal = await tx.deal.findFirst({ where: { id: dealId, organizationId: orgId }, select: { id: true, name: true, valueAmount: true, currency: true } })
     if (!deal) throw new DealLinesError("DEAL_NOT_FOUND", "Deal not found")
-    if (productIds.length > 0) {
-      const found = await tx.product.count({ where: { organizationId: orgId, id: { in: productIds } } })
-      if (found !== productIds.length) throw new DealLinesError("PRODUCT_NOT_FOUND", "Product not found")
-    }
+    const products = await lineProducts(tx, orgId, productIds, deal.currency)
+    if (products.size !== productIds.length) throw new DealLinesError("PRODUCT_NOT_FOUND", "Product not found")
     // A line sent with its id is updated in place and keeps the id: a purchase
     // request or order for a customer order points at the deal line it buys
     // for (docs/sales-procurement/README.md). Lines not sent are deleted; lines
@@ -145,7 +204,9 @@ export async function replaceDealLines(orgId: string, userId: string | null, dea
       })
     }
     const before = decimalToNumber(deal.valueAmount)
-    const after = lines.length > 0 ? linesTotal(lines) : before
+    const after = lines.length > 0
+      ? dealAmount(lines.map((line) => ({ ...line, billingPeriod: line.productId ? products.get(line.productId)?.billingPeriod ?? null : null })))
+      : before
     if (lines.length > 0) {
       await withDealEvents(tx, orgId, [dealId], async (t) => ({
         value: await t.deal.updateMany({ where: { id: dealId, organizationId: orgId }, data: { valueAmount: new Prisma.Decimal(after) } }),
@@ -167,7 +228,7 @@ export async function replaceDealLines(orgId: string, userId: string | null, dea
 export async function addProductLine(orgId: string, userId: string | null, dealId: string, productId: string) {
   const [current, product] = await Promise.all([
     readDealLines(orgId, dealId),
-    prisma.product.findFirst({ where: { id: productId, organizationId: orgId }, select: { id: true, name: true, sku: true, price: true, currency: true } }),
+    prisma.product.findFirst({ where: { id: productId, organizationId: orgId }, select: { id: true, name: true, sku: true, price: true, currency: true, priceMode: true, priceTiers: true } }),
   ])
   if (!current) throw new DealLinesError("DEAL_NOT_FOUND", "Deal not found")
   if (!product) throw new DealLinesError("PRODUCT_NOT_FOUND", "Product not found")
@@ -177,8 +238,16 @@ export async function addProductLine(orgId: string, userId: string | null, dealI
     name: product.name,
     sku: product.sku,
     quantity: 1,
-    unitPrice: product.currency === current.currency ? product.price : null,
+    unitPrice: product.currency !== current.currency ? null : offerUnitPrice(product, 1),
     discountPct: 0,
   })
   return replaceDealLines(orgId, userId, dealId, lines.slice(0, MAX_DEAL_LINES))
+}
+
+/** A catalog product's price for this quantity: its step when priced by quantity; none «by agreement». */
+function offerUnitPrice(product: { price: number; priceMode: unknown; priceTiers: unknown }, quantity: number): number | null {
+  const offer = catalogOfferOf(product)
+  if (offer.priceMode === "on_request") return null
+  if (offer.priceMode === "tiered" && offer.priceTiers && offer.priceTiers.length > 0) return tierFor(offer.priceTiers, quantity).price
+  return product.price
 }
