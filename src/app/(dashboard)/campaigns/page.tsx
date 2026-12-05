@@ -59,6 +59,7 @@ import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { HelpButton } from "@/components/help/help-button"
 import { PageHeader } from "@/components/page-header"
+import { CampaignSectionTabs } from "@/components/campaigns/campaign-section-tabs"
 
 export default function CampaignsPage() {
   const router = useRouter()
@@ -175,6 +176,7 @@ export default function CampaignsPage() {
   if (loading) {
     return (
       <div className="space-y-6">
+        <CampaignSectionTabs />
         <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
         <div className="animate-pulse space-y-4">
           <div className="grid gap-4 md:grid-cols-5">{[1, 2, 3, 4, 5].map(i => <div key={i} className="h-24 bg-muted rounded-lg" />)}</div>
@@ -186,6 +188,7 @@ export default function CampaignsPage() {
 
   return (
     <div className="space-y-6">
+      <CampaignSectionTabs />
       <PageHeader
         title={<>{t("title")} <TourReplayButton tourId="campaigns" /> <HelpButton slug="campaigns" variant="label" /></>}
         description={<p className="text-sm text-muted-foreground">{total} {t("title").toLowerCase()}</p>}

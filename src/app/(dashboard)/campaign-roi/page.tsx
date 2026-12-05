@@ -16,6 +16,7 @@ import Link from "next/link"
 import { formatAmount, formatBucket, formatExtras, leadBucket, type MoneyBucket } from "@/lib/deal-money"
 import { CAMPAIGN_BUDGET_CURRENCY, type RoiVerdict } from "@/lib/campaigns/roi"
 import { getCurrencySymbol } from "@/lib/currency"
+import { CampaignSectionTabs } from "@/components/campaigns/campaign-section-tabs"
 
 interface CampaignDeal {
   id: string
@@ -367,6 +368,7 @@ export default function CampaignROIPage() {
   const t = useTranslations("campaigns")
   const tr = useTranslations("campaignRoi")
   const tc = useTranslations("common")
+  const tTabs = useTranslations("campaignTabs")
   const { data: session } = useSession()
   const orgId = session?.user?.organizationId
   const [campaigns, setCampaigns] = useState<CampaignROI[]>([])
@@ -402,7 +404,8 @@ export default function CampaignROIPage() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <h1 className="text-2xl font-bold tracking-tight">{t("title")} ROI</h1>
+        <CampaignSectionTabs />
+        <h1 className="text-2xl font-bold tracking-tight">{tTabs("resultsTitle")}</h1>
         <div className="animate-pulse"><div className="h-96 bg-muted rounded-lg" /></div>
       </div>
     )
@@ -410,14 +413,17 @@ export default function CampaignROIPage() {
 
   return (
     <div className="space-y-6">
+      <CampaignSectionTabs />
       {/* Header */}
       <div className="flex items-center gap-3">
         <div className="p-2.5 bg-primary/10 rounded-lg">
           <BarChart3 className="h-6 w-6 text-primary" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">{t("title")} ROI <HelpButton slug="campaign-roi" variant="label" /></h1>
+          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">{tTabs("resultsTitle")} <HelpButton slug="campaign-roi" variant="label" /></h1>
           <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+          {/* The attribution models left the menu (mockup «Маркетинг», 2026-12-05): their door is here, next to what they count. */}
+          <Link href="/attribution/models" className="text-sm font-semibold text-primary hover:underline">{tTabs("attributionLink")}</Link>
         </div>
       </div>
 
