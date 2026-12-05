@@ -22,6 +22,9 @@ const FIELD = /\{\{\s*([A-Za-z_][\w.]*)\s*\}\}/g
 /** Fields a campaign fills for each recipient (aliases included). */
 export const CAMPAIGN_FIELDS = [
   "client_name", "name", "full_name",
+  // «Здравствуйте, Aynur!» — or «Здравствуйте!» when the card has no name; the
+  // wizard's letters open with it (lib/campaigns/wizard-letter).
+  "greeting",
   "client_email", "email",
   "phone", "telegram",
   "company",
@@ -66,6 +69,18 @@ function calendarParts(now: Date, timezone: string): { day: string; month: numbe
   return { year: match[1], month: Number(match[2]) - 1, day: match[3] }
 }
 
+/** The greeting a campaign letter opens with, in the organization's language. */
+export const GREETING: Record<Locale, { named: (name: string) => string; plain: string }> = {
+  az: { named: (name) => `Salam, ${name}!`, plain: "Salam!" },
+  ru: { named: (name) => `Здравствуйте, ${name}!`, plain: "Здравствуйте!" },
+  en: { named: (name) => `Hello, ${name}!`, plain: "Hello!" },
+}
+
+export function campaignGreeting(fullName: string | null | undefined, locale: Locale): string {
+  const name = (fullName || "").trim()
+  return name ? GREETING[locale].named(name) : GREETING[locale].plain
+}
+
 export function campaignFieldValues(recipient: CampaignRecipientFields, sender: CampaignSenderFields): Record<string, string> {
   const { day, month, year } = calendarParts(sender.now, sender.timezone)
   const name = recipient.fullName || ""
@@ -74,6 +89,7 @@ export function campaignFieldValues(recipient: CampaignRecipientFields, sender: 
     client_name: name,
     name,
     full_name: name,
+    greeting: campaignGreeting(name, sender.locale),
     client_email: email,
     email,
     phone: recipient.phone || "",

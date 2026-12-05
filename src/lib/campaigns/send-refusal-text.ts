@@ -1,7 +1,7 @@
 /**
  * The words a person reads when a campaign is refused. The server answers with
  * a code (`SEGMENT_MISSING`, `SOURCE_MISSING`, `UNFILLED_FIELDS`,
- * `CAMPAIGN_STARTED`) and an English sentence for API clients; the screen
+ * `CAMPAIGN_STARTED`, `MAIL_NOT_CONNECTED`, `LETTER_EMPTY`) and an English sentence for API clients; the screen
  * shows the code in the person's language, and the server's sentence only for
  * a refusal it does not know.
  */
@@ -13,6 +13,8 @@ const CODE_KEYS: Record<string, string> = {
   SOURCE_MISSING: "refusedSourceMissing",
   UNFILLED_FIELDS: "refusedUnfilledFields",
   CAMPAIGN_STARTED: "refusedCampaignStarted",
+  MAIL_NOT_CONNECTED: "refusedMailNotConnected",
+  LETTER_EMPTY: "refusedLetterEmpty",
 }
 
 export function campaignRefusalText(body: unknown, t: Translate, fallback: string): string {
