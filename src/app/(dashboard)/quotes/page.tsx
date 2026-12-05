@@ -33,6 +33,7 @@ interface QuoteRow {
   currency: string
   subtotal: string
   totalAmount: string
+  termMonths?: number | null
   validUntil: string | null
   notes: string | null
   createdAt: string
@@ -212,6 +213,7 @@ export default function QuotesPage() {
                   <td className="px-4 py-2 text-muted-foreground">{q._count.lineItems}</td>
                   <td className="px-4 py-2 text-right font-medium tabular-nums">
                     {fmtMoney(q.totalAmount, q.currency)}
+                    {q.termMonths ? <span className="block text-xs font-normal text-muted-foreground">{t("col.forMonths", { months: q.termMonths })}</span> : null}
                   </td>
                   <td className="px-4 py-2 text-muted-foreground">{fmtDate(q.validUntil, locale)}</td>
                   <td className="px-4 py-2 text-muted-foreground">{fmtDate(q.createdAt, locale)}</td>

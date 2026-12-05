@@ -31,14 +31,13 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
-import { ArrowLeft, Plus, Trash2, Loader2, Save, Send, Eye, CheckCircle2, XCircle, Download, Copy } from "lucide-react"
+import { ArrowLeft, Trash2, Loader2, Save, Send, Eye, CheckCircle2, XCircle, Download, Copy } from "lucide-react"
 import { toast } from "sonner"
 import { QUOTE_TRANSITIONS, type QuoteStatus } from "@/lib/cpq/types"
 import { HelpButton } from "@/components/help/help-button"
-import { ProductCombobox, type CatalogProduct } from "@/components/cpq/product-combobox"
 import { DealCombobox, type DealOption } from "@/components/cpq/deal-combobox"
-import { QuantityInput } from "@/components/cpq/quantity-input"
-import { LINE_TYPES } from "@/lib/cpq/line-types"
+import { QuoteBlocksEditor } from "@/components/cpq/quote-blocks-editor"
+import { editorLineOf, editorLinesBody, editorTermsBody, editorTermsOf, type EditorLine, type EditorTerms } from "@/lib/cpq/editor"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 
 // Re-export under local alias to keep the rest of the file unchanged.
@@ -57,6 +56,11 @@ interface LineItem {
   sortOrder?: number
   productType?: string
   sku?: string | null
+  billingPeriod?: string | null
+  unit?: string | null
+  optional?: boolean | null
+  priceOnRequest?: boolean | null
+  priceTiers?: unknown
 }
 
 interface Quote {
@@ -70,6 +74,11 @@ interface Quote {
   discountAmount: string
   discountPct: string | null
   totalAmount: string
+  monthlyDiscountPct?: string | null
+  yearlyDiscountPct?: string | null
+  vatPct?: string | null
+  termMonths?: number | null
+  trialDays?: number | null
   notes: string | null
   customerName: string | null
   rejectedReason: string | null
@@ -114,19 +123,9 @@ const TRANSITION_ICON: Record<Status, React.ElementType> = {
   expired: ArrowLeft,
 }
 
-function fmtMoney(amount: string, currency: string): string {
-  const n = Number(amount)
-  if (!Number.isFinite(n)) return `${amount} ${currency}`
-  return `${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
-}
-
 function fmtDateTime(d: string | null): string {
   if (!d) return "—"
   return new Date(d).toLocaleString(undefined, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
-}
-
-function emptyLine(): LineItem {
-  return { productName: "", description: "", quantity: "1", unitPrice: "", lineDiscountAmount: "", productType: "other", sku: "" }
 }
 
 export default function QuoteDetailPage() {
@@ -147,9 +146,8 @@ export default function QuoteDetailPage() {
   const [rejectionReason, setRejectionReason] = useState("")
 
   // Editable copies — initialized from quote, persisted on Save.
-  const [lines, setLines] = useState<LineItem[]>([])
-  const [discountMode, setDiscountMode] = useState<"none" | "amount" | "pct">("none")
-  const [discountValue, setDiscountValue] = useState("")
+  const [lines, setLines] = useState<EditorLine[]>([])
+  const [terms, setTerms] = useState<EditorTerms>(() => editorTermsOf({}))
   const [notes, setNotes] = useState("")
   const [validUntil, setValidUntil] = useState("")
   const [dealId, setDealId] = useState<string | null>(null)
@@ -164,17 +162,8 @@ export default function QuoteDetailPage() {
       const data = await res.json()
       const q: Quote = data.quote
       setQuote(q)
-      setLines(q.lineItems.length > 0 ? q.lineItems : [emptyLine()])
-      if (Number(q.discountAmount) > 0) {
-        setDiscountMode("amount")
-        setDiscountValue(q.discountAmount)
-      } else if (q.discountPct && Number(q.discountPct) > 0) {
-        setDiscountMode("pct")
-        setDiscountValue(q.discountPct)
-      } else {
-        setDiscountMode("none")
-        setDiscountValue("")
-      }
+      setLines(q.lineItems.map(editorLineOf))
+      setTerms(editorTermsOf(q))
       setNotes(q.notes || "")
       setValidUntil(q.validUntil ? q.validUntil.slice(0, 10) : "")
       setDealId(q.deal?.id ?? null)
@@ -191,50 +180,17 @@ export default function QuoteDetailPage() {
     fetchQuote()
   }, [fetchQuote])
 
-  function updateLine(i: number, key: keyof LineItem, value: string) {
-    setLines((prev) => prev.map((l, idx) => (idx === i ? { ...l, [key]: value } : l)))
-  }
-
-  function applyProduct(i: number, p: CatalogProduct) {
-    setLines((prev) => prev.map((l, idx) => idx === i ? { ...l, productId: p.id, productName: p.name, sku: p.sku ?? "", productType: p.productType, unitPrice: String(p.price) } : l))
-  }
-
   async function handleSave() {
     if (!quote) return
     setSaving(true)
     try {
-      const validLines = lines.filter((l) => l.productName.trim() && String(l.unitPrice).trim())
       const body: Record<string, unknown> = {
         notes: notes.trim() || null,
         validUntil: validUntil ? new Date(validUntil).toISOString() : null,
-        lineItems: validLines.map((l, i) => {
-          const item: Record<string, unknown> = {
-            productName: l.productName.trim(),
-            quantity: String(l.quantity || "1"),
-            unitPrice: String(l.unitPrice),
-            sortOrder: i,
-            productType: l.productType ?? "other",
-            ...(l.productId ? { productId: l.productId } : {}),
-          }
-          if (l.sku && String(l.sku).trim()) item.sku = String(l.sku).trim()
-          if (l.description && String(l.description).trim()) item.description = String(l.description).trim()
-          if (l.lineDiscountAmount && String(l.lineDiscountAmount).trim()) {
-            item.lineDiscountAmount = String(l.lineDiscountAmount)
-          }
-          return item
-        }),
-      }
-      body.dealId = dealId
-      body.customerName = customerName.trim() || null
-      if (discountMode === "amount") {
-        body.discountAmount = discountValue || "0"
-        body.discountPct = null
-      } else if (discountMode === "pct") {
-        body.discountPct = discountValue || "0"
-        body.discountAmount = "0"
-      } else {
-        body.discountAmount = "0"
-        body.discountPct = null
+        lineItems: editorLinesBody(lines),
+        dealId,
+        customerName: customerName.trim() || null,
+        ...editorTermsBody(terms),
       }
       const res = await fetch(`/api/v1/quotes/${quoteId}`, {
         method: "PATCH",
@@ -513,157 +469,35 @@ export default function QuoteDetailPage() {
 
       <AdvisorRecordWidget entityType="quote" entityId={quote.id} orgId={orgId ? String(orgId) : undefined} title="Advisor risk" />
 
-      {/* Line items table */}
-      <div className="border rounded-lg overflow-hidden bg-card">
-        <div className="p-4 border-b bg-muted/30">
-          <h2 className="font-semibold">{t("lineItems.title")}</h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {t("lineItems.hint")}
-          </p>
+      {/* The offer itself: lines in blocks, the totals and the terms beside them */}
+      <QuoteBlocksEditor lines={lines} onLinesChange={setLines} terms={terms} onTermsChange={setTerms} currency={quote.currency} disabled={isTerminal}>
+        {/* Lifecycle timestamps */}
+        <div className="border-t pt-3 mt-3 space-y-1 text-xs text-muted-foreground">
+          <div>{t("timeline.created")}: {fmtDateTime(quote.createdAt)}</div>
+          {quote.sentAt && <div>{t("timeline.sent")}: {fmtDateTime(quote.sentAt)}</div>}
+          {quote.viewedAt && <div>{t("timeline.viewed")}: {fmtDateTime(quote.viewedAt)}</div>}
+          {quote.acceptedAt && <div>{t("timeline.accepted")}: {fmtDateTime(quote.acceptedAt)}</div>}
+          {quote.rejectedAt && <div>{t("timeline.rejected")}: {fmtDateTime(quote.rejectedAt)}</div>}
+          {quote.validUntil && <div>{t("timeline.validUntil")}: {fmtDateTime(quote.validUntil)}</div>}
         </div>
-        <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/20 text-left">
-            <tr className="border-b">
-              <th className="px-4 py-2 font-medium w-[22%]">{t("col.product")}</th>
-              <th className="px-4 py-2 font-medium w-[120px]">{t("lineType.label")}</th>
-              <th className="px-4 py-2 font-medium w-[110px]">{t("lineType.sku")}</th>
-              <th className="px-4 py-2 font-medium">{t("col.description")}</th>
-              <th className="px-4 py-2 font-medium w-[80px]">{t("col.qty")}</th>
-              <th className="px-4 py-2 font-medium w-[110px] text-right">{t("col.unitPrice")}</th>
-              <th className="px-4 py-2 font-medium w-[110px] text-right">{t("col.discount")}</th>
-              <th className="px-4 py-2 font-medium w-[110px] text-right">{t("col.lineTotal")}</th>
-              <th className="px-2 py-2 w-[40px]"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((l, i) => (
-              <tr key={i} className="border-b last:border-0">
-                <td className="px-2 py-1">
-                  <ProductCombobox value={l.productName} disabled={isTerminal}
-                    onNameChange={(name) => updateLine(i, "productName", name)}
-                    onSelect={(p: CatalogProduct) => applyProduct(i, p)} />
-                </td>
-                <td className="px-2 py-1">
-                  <select className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={String(l.productType ?? "other")}
-                    disabled={isTerminal} onChange={(e) => updateLine(i, "productType", e.target.value)}>
-                    {LINE_TYPES.map((lt) => <option key={lt} value={lt}>{t(`lineType.${lt}` as never)}</option>)}
-                  </select>
-                </td>
-                <td className="px-2 py-1">
-                  <Input value={String(l.sku ?? "")} disabled={isTerminal} onChange={(e) => updateLine(i, "sku", e.target.value)} />
-                </td>
-                <td className="px-2 py-1">
-                  <Input value={l.description || ""} onChange={(e) => updateLine(i, "description", e.target.value)} disabled={isTerminal} />
-                </td>
-                <td className="px-2 py-1">
-                  <QuantityInput productType={String(l.productType ?? "other")} value={String(l.quantity)}
-                    disabled={isTerminal} onChange={(v) => updateLine(i, "quantity", v)} />
-                </td>
-                <td className="px-2 py-1">
-                  <Input type="number" step="0.01" value={String(l.unitPrice)} onChange={(e) => updateLine(i, "unitPrice", e.target.value)} className="text-right" disabled={isTerminal} />
-                </td>
-                <td className="px-2 py-1">
-                  <Input type="number" step="0.01" value={String(l.lineDiscountAmount || "")} onChange={(e) => updateLine(i, "lineDiscountAmount", e.target.value)} className="text-right" disabled={isTerminal} />
-                </td>
-                <td className="px-4 py-2 text-right tabular-nums text-muted-foreground">
-                  {l.lineTotal ? fmtMoney(l.lineTotal, quote.currency) : "—"}
-                </td>
-                <td className="px-2 py-1">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setLines((prev) => (prev.length === 1 ? prev : prev.filter((_, idx) => idx !== i)))}
-                    disabled={isTerminal || lines.length === 1}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      </QuoteBlocksEditor>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="border rounded-lg p-4 space-y-3 bg-card">
+          <Label htmlFor="vu">{t("field.validUntil")}</Label>
+          <Input id="vu" type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} disabled={isTerminal} className="max-w-[200px]" />
         </div>
-        <div className="p-3 border-t bg-muted/10">
-          <Button variant="outline" size="sm" onClick={() => setLines((prev) => [...prev, emptyLine()])} disabled={isTerminal}>
-            <Plus className="h-4 w-4 mr-1" />
-            {t("lineItems.addLine")}
-          </Button>
-        </div>
-      </div>
-
-      {/* Summary + Discount + Notes */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="lg:col-span-2 space-y-4">
-          <div className="border rounded-lg p-4 space-y-3">
-            <Label>{t("discount.label")}</Label>
-            <div className="flex items-center gap-2">
-              <Button variant={discountMode === "none" ? "selected" : "outline"} size="sm" onClick={() => { setDiscountMode("none"); setDiscountValue("") }} disabled={isTerminal}>{t("discount.none")}</Button>
-              <Button variant={discountMode === "amount" ? "selected" : "outline"} size="sm" onClick={() => setDiscountMode("amount")} disabled={isTerminal}>{t("discount.amount")}</Button>
-              <Button variant={discountMode === "pct" ? "selected" : "outline"} size="sm" onClick={() => setDiscountMode("pct")} disabled={isTerminal}>%</Button>
-              {discountMode !== "none" && (
-                <Input
-                  type="number"
-                  step="0.01"
-                  className="max-w-[160px]"
-                  value={discountValue}
-                  onChange={(e) => setDiscountValue(e.target.value)}
-                  placeholder={discountMode === "pct" ? "5" : "100.00"}
-                  disabled={isTerminal}
-                />
-              )}
-            </div>
-          </div>
-
-          <div className="border rounded-lg p-4 space-y-3">
-            <Label htmlFor="vu">{t("field.validUntil")}</Label>
-            <Input id="vu" type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} disabled={isTerminal} className="max-w-[200px]" />
-          </div>
-
-          <div className="border rounded-lg p-4 space-y-3">
-            <Label htmlFor="notes">{t("field.notes")}</Label>
-            <textarea
-              id="notes"
-              className="w-full border rounded p-2 text-sm bg-background"
-              rows={3}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder={t("field.notesPlaceholder")}
-              disabled={isTerminal}
-            />
-          </div>
-        </div>
-
-        <div className="border rounded-lg p-4 space-y-2 bg-muted/20 h-fit">
-          <h3 className="font-semibold mb-2">{t("summary.title")}</h3>
-          <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">{t("summary.subtotal")}</span>
-            <span className="tabular-nums">{fmtMoney(quote.subtotal, quote.currency)}</span>
-          </div>
-          <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">{t("summary.discount")}</span>
-            <span className="tabular-nums">
-              {Number(quote.discountAmount) > 0
-                ? `−${fmtMoney(quote.discountAmount, quote.currency)}`
-                : quote.discountPct
-                ? `−${quote.discountPct}%`
-                : "—"}
-            </span>
-          </div>
-          <div className="flex justify-between text-base font-semibold border-t pt-2 mt-2">
-            <span>{t("summary.total")}</span>
-            <span className="tabular-nums">{fmtMoney(quote.totalAmount, quote.currency)}</span>
-          </div>
-
-          {/* Lifecycle timestamps */}
-          <div className="border-t pt-3 mt-3 space-y-1 text-xs text-muted-foreground">
-            <div>{t("timeline.created")}: {fmtDateTime(quote.createdAt)}</div>
-            {quote.sentAt && <div>{t("timeline.sent")}: {fmtDateTime(quote.sentAt)}</div>}
-            {quote.viewedAt && <div>{t("timeline.viewed")}: {fmtDateTime(quote.viewedAt)}</div>}
-            {quote.acceptedAt && <div>{t("timeline.accepted")}: {fmtDateTime(quote.acceptedAt)}</div>}
-            {quote.rejectedAt && <div>{t("timeline.rejected")}: {fmtDateTime(quote.rejectedAt)}</div>}
-            {quote.validUntil && <div>{t("timeline.validUntil")}: {fmtDateTime(quote.validUntil)}</div>}
-          </div>
+        <div className="border rounded-lg p-4 space-y-3 bg-card">
+          <Label htmlFor="notes">{t("field.notes")}</Label>
+          <textarea
+            id="notes"
+            className="w-full border rounded p-2 text-sm bg-background"
+            rows={3}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder={t("field.notesPlaceholder")}
+            disabled={isTerminal}
+          />
         </div>
       </div>
 

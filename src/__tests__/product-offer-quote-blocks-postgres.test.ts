@@ -1,0 +1,399 @@
+/**
+ * «Продукты и услуги» and a quote in blocks on a real Postgres, connected as an application role without BYPASSRLS,
+ * the tables under the standard tenant policy and the migration's CHECKs — the real product, quote and PDF routes,
+ * only the browser session stubbed (owner 2026-12-05, mockup «Продукты и КП с подпиской», «Давай»).
+ *
+ *  - A product whose price depends on the quantity is saved with its steps, and its one-unit price is the first
+ *    step whatever the request carried; without steps it is refused and nothing is written.
+ *  - «По договорённости» has no price, no steps, and stands outside a quote's totals; a rename leaves the steps alone.
+ *  - A quote of a monthly subscription, a one-time setup and an optional line «by agreement» is written in blocks:
+ *    the stepped line costs what its quantity reached, not what the request said; «by agreement» is counted nowhere;
+ *    the quote's total is the one-time part plus the subscription over its term, with the VAT on top.
+ *  - Changing the quantity moves the line to the next step; a quote of the old shape computes as it always did.
+ *  - Whoever builds quotes reads the catalog (the salesperson's product search); changing it stays the
+ *    administrator's; a role that sells nothing does not see prices.
+ *  - The PDF route prints the quote it was given; another organization sees neither the product nor the quote, and
+ *    cannot put this organization's product into its own quote.
+ *  - The database itself refuses what the routes never write: steps missing from a stepped product, a price on a
+ *    line «by agreement», a term of zero months.
+ *
+ * Set PRODUCT_OFFER_TEST_DATABASE_URL to an admin connection, e.g.
+ *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55499:5432 postgres:16
+ *   PRODUCT_OFFER_TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55499/postgres
+ * Without it the suite is skipped. CI runs it in `static-checks` and in the deploy («Product offer and quote blocks
+ * database gate»), where `PRODUCT_OFFER_DB_GATE=required` turns a missing URL into a failure.
+ */
+import { spawnSync } from "node:child_process"
+import { createRequire } from "node:module"
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { NextRequest, NextResponse } from "next/server"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+
+const adminUrl = process.env.PRODUCT_OFFER_TEST_DATABASE_URL
+if (!adminUrl && process.env.PRODUCT_OFFER_DB_GATE === "required") {
+  throw new Error("PRODUCT_OFFER_TEST_DATABASE_URL is required by the product offer and quote blocks database gate")
+}
+
+const scratch = vi.hoisted(() => {
+  const admin = process.env.PRODUCT_OFFER_TEST_DATABASE_URL
+  if (!admin) return null
+  const name = `product_offer_${process.pid}_${Date.now()}`
+  const role = `${name}_app`
+  const db = new URL(admin)
+  db.pathname = `/${name}`
+  const app = new URL(db)
+  app.username = role
+  app.password = "product-offer-fixture-only"
+  process.env.DATABASE_URL = app.toString()
+  process.env.TENANT_PII_MASTER_KEY = "0123456789abcdef".repeat(4) // gitleaks:allow — synthetic test key
+  return { name, role, adminDb: db.toString() }
+})
+
+const browser = vi.hoisted(() => ({
+  current: null as null | { orgId: string; userId: string; role: string; email: string; name: string; principalType: "session" },
+}))
+vi.mock("@/lib/api-auth", async () => {
+  // The role's right to the route is checked as the real requireAuth does it: by the permission table.
+  const { checkPermission } = await import("@/lib/permissions")
+  const unauthorized = () => new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 })
+  const forbidden = () => new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 })
+  return {
+    getOrgId: vi.fn(async () => browser.current?.orgId ?? null),
+    getSession: vi.fn(async () => browser.current),
+    requireAuth: vi.fn(async (_req: unknown, scope?: string, action?: string) => {
+      if (!browser.current) return unauthorized()
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      if (scope && action && !checkPermission(browser.current.role as any, scope, action as any)) return forbidden()
+      return browser.current
+    }),
+    requireSessionAuth: vi.fn(async () => browser.current ?? unauthorized()),
+    isAuthError: (value: unknown) => value instanceof Response,
+    orgHasModule: vi.fn(async () => true),
+    moduleDisabledResponse: vi.fn(() => NextResponse.json({ error: "Forbidden" }, { status: 403 })),
+  }
+})
+vi.mock("@/lib/mobile-auth", () => ({ getMobileAuth: vi.fn(() => null) }))
+
+const ROOT = process.cwd()
+const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
+const MIGRATION = "20270120090000_product_offer_quote_blocks"
+const RLS_TABLES = ["products", "quotes", "audit_logs"]
+
+const ORG = "org-offer"
+const OTHER = "org-offer-other"
+const ADMIN = "user-offer-admin"
+const MANAGER = "user-offer-manager"
+const SELLER = "user-offer-seller"
+const DESK = "user-offer-desk"
+const OUTSIDER = "user-offer-outsider"
+const ROLE_OF: Record<string, string> = { [ADMIN]: "admin", [MANAGER]: "manager", [SELLER]: "sales", [DESK]: "ticketing", [OUTSIDER]: "admin" }
+const CAMERA_STEPS = [
+  { from: 1, price: 25 },
+  { from: 6, price: 20 },
+  { from: 21, price: 15 },
+]
+
+function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
+  const result = spawnSync(process.execPath, [PRISMA_CLI, ...args], { input, encoding: "utf8", env, timeout: 240_000, maxBuffer: 16 * 1024 * 1024 })
+  if (result.status !== 0) {
+    throw new Error(`prisma ${args[0]} failed: ${String(result.stderr || result.stdout || result.error).replace(/postgres(?:ql)?:\/\/[^\s]+/g, "[test database]")}`)
+  }
+}
+const sql = (url: string, statement: string) => cli(["db", "execute", "--url", url, "--stdin"], process.env, statement)
+function schemaWithoutEmbeddings(): string {
+  const schema = readFileSync(path.join(ROOT, "prisma/schema.prisma"), "utf8")
+  const file = path.join(mkdtempSync(path.join(tmpdir(), "product-offer-schema-")), "schema.prisma")
+  writeFileSync(file, schema.split("\n").filter((line) => !/Unsupported\("vector/.test(line)).join("\n"))
+  return file
+}
+function tenantPolicy(table: string): string {
+  return `ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "${table}"
+  USING ("organizationId" = current_setting('app.org_id', true) OR current_setting('app.rls_bypass', true) = 'on')
+  WITH CHECK ("organizationId" = current_setting('app.org_id', true) OR current_setting('app.rls_bypass', true) = 'on');`
+}
+/** The migration's own `ADD CONSTRAINT` statements, as written: `db push` makes the columns and knows no CHECK. */
+function migrationChecks(): string[] {
+  const text = readFileSync(path.join(ROOT, "prisma/migrations", MIGRATION, "migration.sql"), "utf8")
+    .split("\n")
+    .filter((line) => !line.trim().startsWith("--"))
+    .join("\n")
+  const statements = text.split(";").map((statement) => statement.trim()).filter((statement) => /ADD CONSTRAINT/.test(statement))
+  if (statements.length !== 3) throw new Error(`expected the migration's three ADD CONSTRAINT statements, found ${statements.length}`)
+  return statements
+}
+
+;(scratch ? describe : describe.skip)("products that say how they are sold, and a quote in blocks, on a real Postgres", () => {
+  type Prisma = typeof import("@/lib/prisma").prisma
+  let prisma!: Prisma
+  let rls!: typeof import("@/lib/rls-context")
+  let products!: typeof import("@/app/api/v1/products/route")
+  let product!: typeof import("@/app/api/v1/products/[id]/route")
+  let quotes!: typeof import("@/app/api/v1/quotes/route")
+  let quote!: typeof import("@/app/api/v1/quotes/[id]/route")
+  let pdf!: typeof import("@/app/api/v1/quotes/[id]/pdf/route")
+  let createdDb = false
+  let createdRole = false
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const bypass = (fn: () => Promise<unknown>): Promise<any> => rls.runWithRlsBypass(fn) as Promise<any>
+  const as = (orgId: string, userId: string) => {
+    browser.current = { orgId, userId, role: ROLE_OF[userId], email: `${userId}@offer.test`, name: userId, principalType: "session" }
+  }
+  const request = (url: string, method: string, body?: unknown) =>
+    new NextRequest(`http://localhost:3000${url}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }) })
+  const params = (id: string) => ({ params: Promise.resolve({ id }) })
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const answer = async (res: Response): Promise<{ status: number; body: any }> => ({ status: res.status, body: await res.json() })
+  const createProduct = async (body: unknown) => answer(await products.POST(request("/api/v1/products", "POST", body), undefined as never))
+  const changeProduct = async (id: string, body: unknown) => answer(await product.PUT(request(`/api/v1/products/${id}`, "PUT", body), params(id)))
+  const createQuote = async (body: unknown) => answer(await quotes.POST(request("/api/v1/quotes", "POST", body), undefined as never))
+  const changeQuote = async (id: string, body: unknown) => answer(await quote.PATCH(request(`/api/v1/quotes/${id}`, "PATCH", body), params(id)))
+  /** A quote's lines as the table holds them, numbers as numbers. */
+  const storedLines = async (quoteId: string) =>
+    (
+      await bypass(() => prisma.quoteLineItem.findMany({ where: { quoteId }, orderBy: { sortOrder: "asc" } }))
+    ).map((line: Record<string, unknown>) => ({
+      name: line.productName,
+      block: line.billingPeriod,
+      unit: line.unit,
+      quantity: Number(line.quantity),
+      unitPrice: Number(line.unitPrice),
+      lineTotal: Number(line.lineTotal),
+      optional: line.optional,
+      priceOnRequest: line.priceOnRequest,
+    }))
+  const storedQuote = async (id: string) => {
+    const row = await bypass(() => prisma.quote.findUnique({ where: { id } }))
+    return { subtotal: Number(row.subtotal), total: Number(row.totalAmount), vatPct: row.vatPct === null ? null : Number(row.vatPct), termMonths: row.termMonths, trialDays: row.trialDays }
+  }
+
+  let cameraId = ""
+  let setupId = ""
+  let integrationId = ""
+  let quoteId = ""
+
+  beforeAll(async () => {
+    sql(adminUrl!, `CREATE ROLE "${scratch!.role}" LOGIN PASSWORD 'product-offer-fixture-only' NOSUPERUSER NOBYPASSRLS`)
+    createdRole = true
+    sql(adminUrl!, `CREATE DATABASE "${scratch!.name}"`)
+    createdDb = true
+    cli(["db", "push", "--schema", schemaWithoutEmbeddings(), "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb })
+    sql(scratch!.adminDb, [...RLS_TABLES.map(tenantPolicy), ...migrationChecks().map((statement) => `${statement};`)].join("\n"))
+    sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
+
+    prisma = (await import("@/lib/prisma")).prisma
+    rls = await import("@/lib/rls-context")
+    products = await import("@/app/api/v1/products/route")
+    product = await import("@/app/api/v1/products/[id]/route")
+    quotes = await import("@/app/api/v1/quotes/route")
+    quote = await import("@/app/api/v1/quotes/[id]/route")
+    pdf = await import("@/app/api/v1/quotes/[id]/pdf/route")
+
+    await bypass(async () => {
+      await prisma.organization.create({ data: { id: ORG, name: "Nümunə Analitika", slug: ORG, modules: { crm: true, sales: true } } })
+      await prisma.organization.create({ data: { id: OTHER, name: "Digər şirkət", slug: OTHER, modules: { crm: true, sales: true } } })
+      await prisma.user.create({ data: { id: ADMIN, organizationId: ORG, email: "a@offer.test", name: "Rəhbər", passwordHash: "x", role: "admin" } })
+      await prisma.user.create({ data: { id: MANAGER, organizationId: ORG, email: "m@offer.test", name: "Aytən Quliyeva", passwordHash: "x", role: "manager" } })
+      await prisma.user.create({ data: { id: SELLER, organizationId: ORG, email: "s@offer.test", name: "Satıcı", passwordHash: "x", role: "sales" } })
+      await prisma.user.create({ data: { id: DESK, organizationId: ORG, email: "d@offer.test", name: "Dəstək", passwordHash: "x", role: "ticketing" } })
+      await prisma.user.create({ data: { id: OUTSIDER, organizationId: OTHER, email: "o@offer.test", name: "Digər", passwordHash: "x", role: "admin" } })
+    })
+  }, 300_000)
+
+  afterAll(async () => {
+    browser.current = null
+    await prisma?.$disconnect()
+    if (createdDb) sql(adminUrl!, `DROP DATABASE IF EXISTS "${scratch!.name}" WITH (FORCE)`)
+    if (createdRole) sql(adminUrl!, `DROP ROLE IF EXISTS "${scratch!.role}"`)
+  }, 120_000)
+
+  it("a stepped product is saved with its steps, and one unit costs the first step whatever the request said", async () => {
+    as(ORG, ADMIN)
+    const { status, body } = await createProduct({
+      name: "Müştəri analitikası — abunə",
+      currency: "AZN",
+      price: 999, // the form would never send this; the route must not keep it
+      billingPeriod: "month",
+      unit: "kamera",
+      priceMode: "tiered",
+      priceTiers: [CAMERA_STEPS[2], CAMERA_STEPS[0], CAMERA_STEPS[1]],
+    })
+    expect(status).toBe(201)
+    cameraId = body.data.id
+    const row = await bypass(() => prisma.product.findUnique({ where: { id: cameraId } }))
+    expect({ price: Number(row.price), mode: row.priceMode, steps: row.priceTiers, period: row.billingPeriod, unit: row.unit, type: row.productType }).toEqual({
+      price: 25,
+      mode: "tiered",
+      steps: CAMERA_STEPS,
+      period: "month",
+      unit: "kamera",
+      type: "subscription",
+    })
+  })
+
+  it("a stepped product without steps is refused by name, and nothing is written", async () => {
+    as(ORG, ADMIN)
+    const before = await bypass(() => prisma.product.count())
+    const { status, body } = await createProduct({ name: "Pilləsiz", currency: "AZN", priceMode: "tiered", billingPeriod: "month" })
+    expect(status).toBe(400)
+    expect(body.error).toBe("TIERS_EMPTY")
+    expect(await bypass(() => prisma.product.count())).toBe(before)
+  })
+
+  it("«by agreement» keeps no price and no steps and is an option; a rename leaves a stepped product's steps alone", async () => {
+    as(ORG, ADMIN)
+    const setup = await createProduct({ name: "Quraşdırma və sazlama", currency: "AZN", price: 150, billingPeriod: "once", unit: "filial" })
+    expect(setup.status).toBe(201)
+    setupId = setup.body.data.id
+
+    const integration = await createProduct({ name: "1C inteqrasiyası", currency: "AZN", price: 500, billingPeriod: "once", priceMode: "tiered", priceTiers: [{ from: 1, price: 500 }] })
+    integrationId = integration.body.data.id
+    const turned = await changeProduct(integrationId, { priceMode: "on_request" })
+    expect(turned.status).toBe(200)
+    const row = await bypass(() => prisma.product.findUnique({ where: { id: integrationId } }))
+    expect({ price: Number(row.price), mode: row.priceMode, steps: row.priceTiers, optional: row.optionalInQuote }).toEqual({ price: 0, mode: "on_request", steps: null, optional: true })
+
+    expect((await changeProduct(cameraId, { name: "Müştəri analitikası" })).status).toBe(200)
+    const camera = await bypass(() => prisma.product.findUnique({ where: { id: cameraId } }))
+    expect({ name: camera.name, price: Number(camera.price), steps: camera.priceTiers }).toEqual({ name: "Müştəri analitikası", price: 25, steps: CAMERA_STEPS })
+  })
+
+  it("whoever builds quotes reads the catalog; changing it stays the administrator's; a role that sells nothing does not see prices", async () => {
+    const list = async () => answer(await products.GET(request("/api/v1/products?active=1&search=analitika&limit=20", "GET"), undefined as never))
+    // the salesperson's quote editor loads the catalog with exactly this request
+    as(ORG, SELLER)
+    const sellers = await list()
+    expect(sellers.status).toBe(200)
+    expect(sellers.body.data.map((row: { id: string }) => row.id)).toEqual([cameraId])
+    expect((await product.GET(request(`/api/v1/products/${cameraId}`, "GET"), params(cameraId))).status).toBe(200)
+    expect((await changeProduct(cameraId, { price: 1, priceMode: "fixed" })).status).toBe(403)
+    expect((await createProduct({ name: "Satıcının məhsulu", price: 1 })).status).toBe(403)
+
+    as(ORG, MANAGER)
+    expect((await list()).status).toBe(200)
+    expect((await changeProduct(cameraId, { name: "Dəyişdi" })).status).toBe(403)
+
+    // the ticket desk reads no quote, deal, contract or invoice — nothing that takes a line from the catalog
+    as(ORG, DESK)
+    expect((await list()).status).toBe(403)
+
+    // and nothing a refused request carried was written
+    const camera = await bypass(() => prisma.product.findUnique({ where: { id: cameraId } }))
+    expect({ name: camera.name, mode: camera.priceMode, price: Number(camera.price) }).toEqual({ name: "Müştəri analitikası", mode: "tiered", price: 25 })
+    expect(await bypass(() => prisma.product.count({ where: { name: "Satıcının məhsulu" } }))).toBe(0)
+  })
+
+  it("a quote stands in blocks: the step the quantity reached, «by agreement» outside every total, the term on top", async () => {
+    as(ORG, SELLER)
+    const { status, body } = await createQuote({
+      quoteNumber: "Q-OFFER-1",
+      currency: "AZN",
+      customerName: "«Nümunə Market» MMC",
+      vatPct: 18,
+      termMonths: 12,
+      trialDays: 14,
+      lineItems: [
+        // 8 cameras reach the «from 6» step — 20, not the 25 the request carries
+        { productId: cameraId, productName: "Müştəri analitikası", productType: "subscription", quantity: 8, unitPrice: 25, billingPeriod: "month", unit: "kamera", priceTiers: CAMERA_STEPS },
+        { productId: setupId, productName: "Quraşdırma və sazlama", productType: "service", quantity: 1, unitPrice: 150, billingPeriod: "once", unit: "filial" },
+        // a price and a discount on a line «by agreement» are not kept
+        { productId: integrationId, productName: "1C inteqrasiyası", quantity: 1, unitPrice: 500, lineDiscountPct: 10, billingPeriod: "once", priceOnRequest: true },
+      ],
+    })
+    expect(status, JSON.stringify(body)).toBe(201)
+    quoteId = body.quote.id
+    expect(await storedLines(quoteId)).toEqual([
+      { name: "Müştəri analitikası", block: "month", unit: "kamera", quantity: 8, unitPrice: 20, lineTotal: 160, optional: false, priceOnRequest: false },
+      { name: "Quraşdırma və sazlama", block: "once", unit: "filial", quantity: 1, unitPrice: 150, lineTotal: 150, optional: false, priceOnRequest: false },
+      { name: "1C inteqrasiyası", block: "once", unit: null, quantity: 1, unitPrice: 0, lineTotal: 0, optional: true, priceOnRequest: true },
+    ])
+    // once: 150 + 18 % = 177; a month: 160 + 18 % = 188.80; twelve months: 177 + 188.80 × 12
+    expect(await storedQuote(quoteId)).toEqual({ subtotal: 310, total: 2442.6, vatPct: 18, termMonths: 12, trialDays: 14 })
+  })
+
+  it("more cameras move the line to the next step, and a discount on the subscription is the subscription's alone", async () => {
+    as(ORG, SELLER)
+    const { status } = await changeQuote(quoteId, {
+      monthlyDiscountPct: 10,
+      lineItems: [
+        { productId: cameraId, productName: "Müştəri analitikası", productType: "subscription", quantity: 21, unitPrice: 20, billingPeriod: "month", unit: "kamera", priceTiers: CAMERA_STEPS },
+        { productId: setupId, productName: "Quraşdırma və sazlama", productType: "service", quantity: 1, unitPrice: 150, billingPeriod: "once", unit: "filial" },
+      ],
+    })
+    expect(status).toBe(200)
+    expect((await storedLines(quoteId))[0]).toMatchObject({ quantity: 21, unitPrice: 15, lineTotal: 315 })
+    // a month: 315 − 10 % = 283.50, + 18 % = 334.53; once stays 177; twelve months: 177 + 334.53 × 12
+    expect(await storedQuote(quoteId)).toMatchObject({ total: 4191.36, termMonths: 12 })
+
+    // no term named: the quote is counted for its first twelve months, and the term stays empty
+    expect((await changeQuote(quoteId, { termMonths: null })).status).toBe(200)
+    expect(await storedQuote(quoteId)).toMatchObject({ total: 4191.36, termMonths: null })
+  })
+
+  it("a quote of the old shape — lines and one discount, nothing else — computes as it always did", async () => {
+    as(ORG, MANAGER)
+    const { status, body } = await createQuote({
+      quoteNumber: "Q-OFFER-OLD",
+      discountAmount: 50,
+      lineItems: [
+        { productName: "Lisenziya", quantity: 3, unitPrice: 100 },
+        { productName: "Məsləhət", productType: "service", quantity: 2.5, unitPrice: 40, lineDiscountPct: 10 },
+      ],
+    })
+    expect(status).toBe(201)
+    // 300 + (100 − 10 %) = 390, − 50 = 340; no VAT, no term, nothing recurring
+    expect(await storedQuote(body.quote.id)).toEqual({ subtotal: 390, total: 340, vatPct: null, termMonths: null, trialDays: null })
+    expect((await storedLines(body.quote.id)).map((line: { block: string }) => line.block)).toEqual(["once", "once"])
+  })
+
+  it("the PDF route prints the quote in blocks, in the organization's own hands only", async () => {
+    as(ORG, MANAGER)
+    const res = await pdf.GET(request(`/api/v1/quotes/${quoteId}/pdf?lang=ru`, "GET"), params(quoteId))
+    expect(res.status).toBe(200)
+    expect(res.headers.get("Content-Type")).toBe("application/pdf")
+    const bytes = Buffer.from(await res.arrayBuffer())
+    expect(bytes.subarray(0, 5).toString("latin1")).toBe("%PDF-")
+    expect(bytes.length).toBeGreaterThan(10_000)
+
+    as(OTHER, OUTSIDER)
+    expect((await pdf.GET(request(`/api/v1/quotes/${quoteId}/pdf`, "GET"), params(quoteId))).status).toBe(404)
+  })
+
+  it("another organization sees neither the product nor the quote, and cannot sell this organization's product", async () => {
+    as(OTHER, OUTSIDER)
+    const list = await answer(await products.GET(request("/api/v1/products", "GET"), undefined as never))
+    expect(list.body.data).toEqual([])
+    expect((await product.GET(request(`/api/v1/products/${cameraId}`, "GET"), params(cameraId))).status).toBe(404)
+    expect((await changeProduct(cameraId, { priceMode: "fixed", price: 1 })).status).toBe(404)
+    expect((await quote.GET(request(`/api/v1/quotes/${quoteId}`, "GET"), params(quoteId))).status).toBe(404)
+    const theirs = await createQuote({ quoteNumber: "Q-THEIRS", lineItems: [{ productId: cameraId, productName: "Kamera", quantity: 1, unitPrice: 1 }] })
+    expect(theirs.status).toBe(400)
+    // and the product is as its organization left it
+    const camera = await bypass(() => prisma.product.findUnique({ where: { id: cameraId } }))
+    expect({ mode: camera.priceMode, price: Number(camera.price) }).toEqual({ mode: "tiered", price: 25 })
+  })
+
+  it("the database refuses what no route writes", async () => {
+    as(ORG, ADMIN)
+    const refused = async (write: () => Promise<unknown>, constraint: string) => {
+      const failure = await bypass(write).then(
+        () => null,
+        (error: unknown) => String(error),
+      )
+      expect(failure, constraint).not.toBeNull()
+      expect(failure).toContain(constraint)
+    }
+    await refused(() => prisma.product.create({ data: { organizationId: ORG, name: "Pilləsiz", priceMode: "tiered" } }), "products_price_tiers_check")
+    await refused(() => prisma.product.create({ data: { organizationId: ORG, name: "Həftəlik", billingPeriod: "week" } }), "products_billing_period_check")
+    await refused(
+      () => prisma.quoteLineItem.create({ data: { quoteId, productName: "Qiymətli razılaşma", unitPrice: "10", lineTotal: "10", optional: true, priceOnRequest: true } }),
+      "quote_line_items_price_on_request_check",
+    )
+    await refused(() => prisma.quote.update({ where: { id: quoteId }, data: { termMonths: 0 } }), "quotes_term_months_check")
+    await refused(() => prisma.quote.update({ where: { id: quoteId }, data: { vatPct: "101" } }), "quotes_vat_pct_check")
+  })
+})

@@ -16,6 +16,7 @@ import { prisma } from "@/lib/prisma"
 import { anthropicFor } from "@/lib/ai/gateway"
 import { checkAiBudget, resolveAiModel } from "@/lib/ai/budget"
 import { LINE_TYPES } from "@/lib/cpq/line-types"
+import { BILLING_PERIODS, MAX_UNIT_LENGTH, type BillingPeriod } from "@/lib/products/offer"
 
 export const PRODUCT_CATEGORIES = ["service", "product", "addon", "consulting"] as const
 
@@ -23,6 +24,10 @@ export interface ProductCardSuggestion {
   description: string | null
   category: (typeof PRODUCT_CATEGORIES)[number] | null
   productType: (typeof LINE_TYPES)[number] | null
+  /** How the customer pays for it — once, every month or every year; null when the name does not say. */
+  billingPeriod: BillingPeriod | null
+  /** What one price is for, one word («kamera», «saat»); null when the name does not say. */
+  unit: string | null
   features: string[]
   tags: string[]
   /** Set when the name did not say enough; the fields it could not fill stay empty. */
@@ -38,11 +43,13 @@ const TOOL: Anthropic.Tool = {
       description: { type: "string", description: "2-3 plain sentences in Azerbaijani: what it is, what it is for. No price, no marketing superlatives. Empty if unclear." },
       category: { type: "string", enum: [...PRODUCT_CATEGORIES, ""], description: "service, product (a physical or packaged good), addon (an add-on to another product) or consulting. Empty if unclear." },
       productType: { type: "string", enum: [...LINE_TYPES, ""], description: "hardware, license, subscription, service or other. Empty if unclear." },
+      billingPeriod: { type: "string", enum: [...BILLING_PERIODS, ""], description: "How a customer normally pays for it: once (goods, setup, one-off work), month (a subscription or a monthly service), year (a yearly licence or support). Empty if unclear." },
+      unit: { type: "string", description: "What one price is for — ONE Azerbaijani word in the singular (kamera, istifadəçi, saat, ədəd, filial). Empty if unclear." },
       features: { type: "array", items: { type: "string" }, maxItems: 6, description: "Short Azerbaijani facts taken from the name (dose, pack size, term, capacity…), at most 6." },
       tags: { type: "array", items: { type: "string" }, maxItems: 5, description: "Lower-case search words, at most 5." },
       unclear: { type: "string", description: "In Azerbaijani: what is missing to describe it, when the name is too vague. Empty otherwise." },
     },
-    required: ["description", "category", "productType", "features", "tags", "unclear"],
+    required: ["description", "category", "productType", "billingPeriod", "unit", "features", "tags", "unclear"],
   },
 }
 
@@ -50,6 +57,8 @@ const answerSchema = z.object({
   description: z.string().max(1200).catch(""),
   category: z.string().catch(""),
   productType: z.string().catch(""),
+  billingPeriod: z.string().catch(""),
+  unit: z.string().catch(""),
   features: z.array(z.string()).catch([]),
   tags: z.array(z.string()).catch([]),
   unclear: z.string().max(400).catch(""),
@@ -67,6 +76,9 @@ export function readProductCard(input: unknown): ProductCardSuggestion {
     description: answer.description.trim() || null,
     category,
     productType,
+    billingPeriod: (BILLING_PERIODS as readonly string[]).includes(answer.billingPeriod) ? (answer.billingPeriod as BillingPeriod) : null,
+    // One word only: «kamera başına» or a sentence is not a unit a quote can count in.
+    unit: /^[\p{L}\d.²³]+$/u.test(answer.unit.trim()) ? answer.unit.trim().slice(0, MAX_UNIT_LENGTH) : null,
     features: clean(answer.features, 6, 80),
     tags: clean(answer.tags, 5, 40).map((tag) => tag.toLocaleLowerCase("az")),
     unclear: answer.unclear.trim() || null,

@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma"
 import { DEFAULT_CURRENCY } from "@/lib/constants"
 import { LINE_TYPES } from "@/lib/cpq/line-types"
 import { isSupportedProductCurrency, MAX_PRODUCT_PRICE } from "@/lib/products/pricing"
+import { productOfferShape, resolveOfferWrite } from "@/lib/products/offer-input"
+import type { Prisma } from "@prisma/client"
 import { withRls } from "@/lib/with-rls"
 
 const productCurrencySchema = z.string()
@@ -22,13 +24,15 @@ const createSchema = z.object({
   description: z.string().nullable().optional(),
   category: z.string().default("service"),
   sku: z.string().max(64).nullable().optional(),
-  productType: z.enum(LINE_TYPES).default("other"),
+  // No default: a product that says how it is paid gets its type from that (offer-input.ts).
+  productType: z.enum(LINE_TYPES).optional(),
   price: z.number().finite().nonnegative().max(MAX_PRODUCT_PRICE).default(0),
   currency: productCurrencySchema.default(DEFAULT_CURRENCY),
   isActive: z.boolean().default(true),
   unit: z.string().trim().max(20).nullable().optional(),
   features: z.array(z.string()).default([]),
   tags: z.array(z.string()).default([]),
+  ...productOfferShape,
 })
 
 export const GET = withRls(async (req, { orgId }) => {
@@ -52,8 +56,18 @@ export const POST = withRls(async (req, { orgId }) => {
   const parsed = createSchema.safeParse(body)
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
 
+  const offer = resolveOfferWrite(parsed.data, null)
+  if (!offer.ok) return NextResponse.json({ error: offer.code }, { status: 400 })
+  const { priceTiers, ...rest } = { ...parsed.data, ...offer.data }
+
   const product = await prisma.product.create({
-    data: { ...parsed.data, organizationId: orgId },
+    data: {
+      ...rest,
+      productType: rest.productType ?? "other",
+      // No steps — the column stays NULL (a JSON `null` is a different value to the CHECK).
+      ...(priceTiers ? { priceTiers: priceTiers as unknown as Prisma.InputJsonValue } : {}),
+      organizationId: orgId,
+    },
   })
 
   return NextResponse.json({ success: true, data: product }, { status: 201 })

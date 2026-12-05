@@ -2,10 +2,11 @@
 
 /**
  * Quote detail / editor — help article (English).
- * Split out of the old shared "quotes" article: covers ONLY the single
- * quote page — /quotes/[id] (line items, discount, notes, status
- * transitions, PDF, tracking pixel, delete). The quotes LIST is NOT
- * part of this article.
+ * Covers ONLY the page of one quote — /quotes/[id]: lines in blocks
+ * («Every month», «Every year», «Once», «Optional for the customer»), the
+ * block discount, the contract term, VAT, the trial period, the total for
+ * the customer, status transitions, PDF, the tracking pixel, versions and
+ * deletion. The quotes LIST is NOT part of this article.
  */
 import {
   HelpScenario,
@@ -20,258 +21,314 @@ export default function quotedetailHelpEn() {
   return (
     <div className="space-y-6">
       <HelpScenario
-        persona="You are a sales rep or manager"
-        goal="Build one quote, send it to the customer, and track its lifecycle — viewed, accepted, rejected"
+        persona="You are a sales rep or a manager"
+        goal="Build one quote, send it to the customer and bring it to «Accepted» or «Rejected»"
       >
-        You land here by opening a specific quote from the quotes list (or from
-        a deal). On open, the page reads that quote from the server. Every figure
-        and the status come only from your own organization. <strong>Note:</strong>{" "}
-        once a quote reaches a terminal status — accepted, rejected, or expired —
-        the editable fields lock; from then on you can only view, export the PDF,
+        You land here by opening a quote from the list, or right after the{" "}
+        <HelpKey>Create draft</HelpKey> button. A quote stands in blocks: what the customer pays
+        every month, every year and once — separately, and separately what you only offer.{" "}
+        <strong>Note:</strong> as soon as a quote gets a final status — accepted, rejected or
+        expired — it is locked; after that you can only view it, open the PDF, make a new version
         or delete it.
       </HelpScenario>
 
       <HelpSection title="What's on the page">
         <p>
-          While loading you see a centered spinner and <HelpKey>Loading…</HelpKey>.
-          If the quote isn't found, a <em>"Quote not found."</em> message and a{" "}
-          <HelpKey>Back to quotes</HelpKey> button appear.
+          At the top left: the <HelpKey>All quotes</HelpKey> button, the quote number, a version
+          mark such as <strong>v2</strong> (for versions after the first) and a colored{" "}
+          <strong>status badge</strong>: Draft / Sent / Viewed / Accepted / Rejected / Expired. If
+          the quote is linked to a deal, the line <em>«Linked to deal:»</em> with the deal name
+          stands below.
         </p>
         <p>
-          When it opens, the top-left shows an <HelpKey>All quotes</HelpKey> button
-          (back arrow), then the quote number, a <strong>v2</strong>-style version
-          tag for versions greater than 1, and a colored <strong>status badge</strong>{" "}
-          (Draft / Sent / Viewed / Accepted / Rejected / Expired). If the quote is
-          linked to a deal, a <em>"Linked to deal:"</em> line with a clickable deal
-          name appears beneath it.
+          At the top right are the buttons: the status steps allowed right now (for example,{" "}
+          <HelpKey>Mark as sent</HelpKey>), then <HelpKey>Save</HelpKey>, <HelpKey>PDF</HelpKey>,{" "}
+          <HelpKey>Copy pixel</HelpKey> (only in the «Sent» status), <HelpKey>Delete</HelpKey> and
+          the help button.
         </p>
         <p>
-          The top-right holds a row of action buttons: only the{" "}
-          <strong>legal next-status</strong> buttons for the current status (e.g.{" "}
-          <HelpKey>Mark as sent</HelpKey>), then <HelpKey>Save</HelpKey>,{" "}
-          <HelpKey>PDF</HelpKey>, a <HelpKey>Copy pixel</HelpKey> button (only when
-          the status is Sent and a tracking token exists), <HelpKey>Delete</HelpKey>,
-          and the question-mark help button.
-        </p>
-        <p>
-          Below sits the <strong>Customer</strong> block (deal picker + a customer
-          name for the PDF), then the <strong>Line items</strong> table, and under
-          it the <strong>Quote-level discount</strong>, <strong>Valid until</strong>,
-          and <strong>Notes</strong> blocks. On the right is the{" "}
-          <strong>Summary</strong> card (Subtotal / Discount / Total plus the
-          timeline dates).
+          Below is the customer block (the deal and the customer name for the PDF), then the quote
+          itself: on the left the blocks with lines and the <strong>Add a line</strong> field, on
+          the right the cards <strong>Total for the customer</strong> and{" "}
+          <strong>When the customer agrees</strong>. Under them are <strong>Valid until</strong>,{" "}
+          <strong>Notes</strong> and <strong>Versions</strong>.
         </p>
         <dl className="rounded-md border p-3">
-          <HelpDef term="Status badge">
-            The quote's current stage: Draft, Sent, Viewed, Accepted, Rejected, or
-            Expired. It determines which transition buttons are shown.
+          <HelpDef term="Blocks">
+            <strong>Every month</strong>, <strong>Every year</strong>, <strong>Once</strong> —
+            each with its own total on the right of its heading. A block is visible only when it
+            has lines.
+          </HelpDef>
+          <HelpDef term="Optional for the customer">
+            Options and lines «by agreement». The customer sees them, but they are not in the
+            total.
+          </HelpDef>
+          <HelpDef term="A line">
+            The name, the price, the quantity with the − and + buttons, the sum. Under the line —{" "}
+            <strong>Details</strong> and <strong>Remove</strong>.
+          </HelpDef>
+          <HelpDef term="Block discount">
+            For the «Once» block: None / Amount / %. For the «Every month» and «Every year»
+            blocks: None / 5% / 10% / 15% / your own.
+          </HelpDef>
+          <HelpDef term="Total for the customer">
+            The total of each block, the contract term, the sum for the term, the VAT and trial
+            period checkboxes.
+          </HelpDef>
+          <HelpDef term="When the customer agrees">
+            The sum the CRM will create the contract draft for, and the dates of the quote:
+            created, sent, viewed, accepted or rejected.
           </HelpDef>
           <HelpDef term="Customer (deal)">
-            A picker that links the quote to an existing deal. It fills the "for"
-            line on the PDF.
+            Links the quote to a deal; the PDF prints the company of that deal as the customer.
           </HelpDef>
           <HelpDef term="Customer name (PDF)">
-            A free-text field — when filled, it overrides the linked deal's name on
-            the PDF (e.g. "ACME Corp").
-          </HelpDef>
-          <HelpDef term="Line item">
-            One product or service row: product/service name, type, SKU, description,
-            quantity, unit price, line discount, and a calculated line total.
-          </HelpDef>
-          <HelpDef term="Type">
-            The line type: Hardware, License, Subscription, Service, or Other. Only{" "}
-            <strong>Service</strong> accepts a fractional quantity (e.g. hours); the
-            rest require a whole number (≥1).
-          </HelpDef>
-          <HelpDef term="Quote-level discount">
-            A three-mode discount: None / Amount / percent (%). Only one applies at a
-            time.
-          </HelpDef>
-          <HelpDef term="Valid until">
-            The last date the quote stays valid for the customer.
-          </HelpDef>
-          <HelpDef term="Summary">
-            Subtotal, total discount, and grand total; below it, whichever of the
-            created, sent, viewed, accepted/rejected, and valid-until dates exist.
+            Free text. When filled in, the PDF prints it instead of the company and the deal.
           </HelpDef>
         </dl>
       </HelpSection>
 
-      <HelpSection title="Step by step: edit line items and save">
+      <HelpSection title="Step by step: build the lines and save">
         <HelpStep n={1}>
           <p>
-            In the <strong>Line items</strong> table, type into the{" "}
-            <HelpKey>Product / Service</HelpKey> cell or pick a product from the
-            catalog dropdown. Picking from the catalog auto-fills the price, SKU,
-            and type.
+            In the <strong>Add a line</strong> field start typing a name and pick a product from
+            the catalog.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            As you type, catalog suggestions open. When you pick a product, that
-            row's <strong>Unit price</strong>, <strong>SKU / Part #</strong>, and{" "}
-            <strong>Type</strong> cells fill with the product's data.
+            The product goes to its own block by itself: a subscription to «Every month», a setup
+            to «Once», an option and a product «by agreement» to «Optional for the customer». The
+            price, the unit and the description come from the catalog.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            For each row, choose a <HelpKey>Type</HelpKey> (Hardware / License /
-            Subscription / Service / Other), and enter <HelpKey>Qty</HelpKey>,{" "}
-            <HelpKey>Unit price</HelpKey>, and an optional <HelpKey>Discount</HelpKey>{" "}
-            (a line-level amount).
+            Need a line that is not in the catalog? Type its name and click{" "}
+            <HelpKey>Add my own line</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            For the <strong>Service</strong> type the quantity field accepts a
-            fractional value; other types require a whole number (at least 1). The{" "}
-            <strong>Line total</strong> column may still show a dash (—) — it is
-            computed on the server after you save.
+            The line goes to the «Once» block with its details already open — type the price into
+            the <strong>Price</strong> field above them.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Need more rows? Click <HelpKey>Add line</HelpKey> below the table. To
-            remove a row, click the trash icon at its end.
+            Set the quantity with the − and + buttons or type a number. For subscriptions the
+            quantity is whole; one-time lines may also take a fraction, for example 2.5 hours.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            A new empty row is appended to the end of the table. When only one row
-            remains, the delete icon is disabled — at least one row is always kept.
+            The line sum and the block total change at once. For a product with a price by
+            quantity you do not type the price: under the name stands the price reached, marked{" "}
+            <em>«price by quantity»</em>, and a hint such as{" "}
+            <em>«13 more — and the price becomes 15 AZN»</em>.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
           <p>
-            Optionally, in the <HelpKey>Quote-level discount</HelpKey> block choose{" "}
-            <HelpKey>None</HelpKey>, <HelpKey>Amount</HelpKey>, or <HelpKey>%</HelpKey>{" "}
-            and enter a value; fill in <HelpKey>Valid until</HelpKey> and{" "}
-            <HelpKey>Notes</HelpKey> (internal).
+            Click <HelpKey>Details</HelpKey> under a line to correct it: what the customer sees
+            under the line, how the customer pays, what one price is for, the line discount, the
+            SKU, and the checkboxes{" "}
+            <HelpKey>In a quote — as an optional extra, not in the total</HelpKey> and{" "}
+            <HelpKey>Price by agreement — no price, shown as an option</HelpKey>.{" "}
+            <HelpKey>Remove</HelpKey> deletes the line.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            Choosing <strong>Amount</strong> or <strong>%</strong> reveals a number
-            field next to the toggles; <strong>None</strong> hides it. The Notes
-            field is internal — it does not appear on the customer-facing PDF.
+            If you change «How the customer pays», the line moves to another block. A line ticked
+            as an option or «by agreement» moves to «Optional for the customer».
           </HelpCallout>
         </HelpStep>
         <HelpStep n={5}>
           <p>
-            Click <HelpKey>Save</HelpKey> in the top right.
+            Click <HelpKey>Save</HelpKey> at the top right.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The button shows a spinner, then a <em>"Quote saved"</em> toast appears.
-            The page reloads and the <strong>Summary</strong> card updates Subtotal,
-            Discount, and Total with the recalculated figures. Incomplete rows with
-            no name and price are dropped on save.
+            The message <em>«Quote saved»</em> appears. Lines without a name or without a price
+            are dropped on save.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Step by step: customer and status transitions">
+      <HelpSection title="Step by step: discounts, contract term, VAT and trial period">
         <HelpStep n={1}>
           <p>
-            In the <strong>Customer</strong> block, use the{" "}
-            <HelpKey>Customer (deal)</HelpKey> picker to link the quote to a deal,
-            or type a free-text name into <HelpKey>Customer name (PDF)</HelpKey>.
+            Under the lines of a block choose the <strong>Block discount</strong>. For the «Once»
+            block — <HelpKey>None</HelpKey>, <HelpKey>Amount</HelpKey> or <HelpKey>%</HelpKey> and
+            a number. For the «Every month» and «Every year» blocks — <HelpKey>None</HelpKey>,{" "}
+            <HelpKey>5%</HelpKey>, <HelpKey>10%</HelpKey>, <HelpKey>15%</HelpKey> or your own
+            percent in the field next to them.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            Selecting a deal updates the "Linked to deal:" line in the header. If the
-            customer name is filled, the PDF shows that name instead of the deal name.
+            To the right of the buttons a mark such as <em>«discount −16.00 AZN»</em> appears, and
+            the block total in the heading goes down.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            To move the quote forward, click a status button in the top right — only
-            the buttons that are legal from the current status appear (e.g. on Draft{" "}
-            <HelpKey>Mark as sent</HelpKey>; on Sent <HelpKey>Mark as viewed</HelpKey>{" "}
-            / <HelpKey>Mark rejected</HelpKey>; after Viewed <HelpKey>Mark accepted</HelpKey>).
+            If the quote has a subscription, choose the <strong>Contract term</strong> in the{" "}
+            <strong>Total for the customer</strong> card: <HelpKey>12 mo</HelpKey>,{" "}
+            <HelpKey>24 mo</HelpKey>, <HelpKey>36 mo</HelpKey> or <HelpKey>No term</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The button shows a spinner, then a <em>"Quote marked as …"</em> toast
-            appears and the status badge changes color. The matching timeline date
-            (Sent / Viewed / Accepted) shows up in the <strong>Summary</strong> card.
+            Under the buttons is the sum for the term: the one-time part plus the monthly part
+            times the number of months (and the yearly part times the number of years). With no
+            term it is counted for the first 12 months and is labelled so:{" "}
+            <em>«For the first 12 months»</em>
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            When you mark a quote accepted, the system may automatically create a
-            draft contract.
+            Catalog prices are VAT excluded. If the customer needs VAT on top, tick{" "}
+            <HelpKey>Add VAT 18% on top</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            If so, a <em>"Draft contract … created"</em> toast appears with a{" "}
-            <HelpKey>View contract</HelpKey> action — clicking it takes you straight
-            to the new contract.
+            VAT is added to each block, and under the totals{" "}
+            <em>«Prices are final, no VAT is added on top»</em> gives way to{" "}
+            <em>«VAT 18% included»</em>.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
           <p>
-            To reject a quote, click <HelpKey>Mark rejected</HelpKey>, type a reason
-            in the red panel that opens, and confirm with{" "}
-            <HelpKey>Confirm rejection</HelpKey>.
+            To let the customer try first, tick <HelpKey>Free trial period</HelpKey> and set the
+            number of days — 14 stands there first. The checkbox is there when the quote has a
+            subscription.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            A red-tinted panel opens at the top: a "Rejection reason (encrypted)"
-            text area with <HelpKey>Confirm rejection</HelpKey> and{" "}
-            <HelpKey>Cancel</HelpKey> buttons. While the reason is empty the confirm
-            button is disabled and a "Reason is required." note shows beside it. After
-            confirming, the status becomes Rejected and the reason is displayed in its
-            own block.
+            The trial period does not change the sums — it is printed in the PDF as a line such as
+            «The first 14 days are free.»
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={5}>
+          <p>
+            Fill in <strong>Valid until</strong> and, if needed, <strong>Notes</strong>, then
+            click <HelpKey>Save</HelpKey>.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            The card <strong>When the customer agrees</strong> shows the sum the contract draft
+            will be created for: the one-time part and the subscription for the term.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Step by step: PDF, tracking pixel, and delete">
+      <HelpSection title="Step by step: the customer and status transitions">
         <HelpStep n={1}>
           <p>
-            To get the customer-facing document, click the <HelpKey>PDF</HelpKey>{" "}
-            button.
+            In the customer block pick a deal in the <HelpKey>Customer (deal)</HelpKey> field or
+            type a name into the <HelpKey>Customer name (PDF)</HelpKey> field, then save.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The quote's PDF opens in a new browser tab.
+            After saving, the line «Linked to deal:» appears in the header. If the customer name
+            is filled in, the PDF prints it.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            When the quote is in <strong>Sent</strong> status and has a tracking
-            token, the <HelpKey>Copy pixel</HelpKey> button is shown. Click it to
-            copy the pixel snippet, then paste it into the body of the email you send.
+            To move the quote on, click a status button at the top right — only those allowed
+            right now are shown: for a draft <HelpKey>Mark as sent</HelpKey>; for a sent quote{" "}
+            <HelpKey>Mark as viewed</HelpKey> and <HelpKey>Mark rejected</HelpKey>; for a viewed
+            one <HelpKey>Mark accepted</HelpKey>. The <HelpKey>Mark expired</HelpKey> button is
+            there at each of these steps.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            A <em>"Tracking pixel copied — paste it into your email"</em> toast
-            appears. When the customer opens that email the pixel loads and the quote
-            flips to Viewed automatically. (This button only appears on quotes that
-            are Sent and have a token.)
+            The message <em>«Quote marked as …»</em> appears, the status badge changes color, and
+            the date of this step appears in the <strong>When the customer agrees</strong> card.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            To delete the quote, click the red <HelpKey>Delete</HelpKey> button in
-            the top right.
+            When you mark the quote accepted, the CRM creates a contract draft for the sum of the
+            quote.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            A "Delete quote" confirmation dialog opens, warning that the line items
-            are removed along with it. After you confirm, you're returned to the
-            quotes list.
+            The message <em>«Draft contract … created»</em> appears with the{" "}
+            <HelpKey>View contract</HelpKey> button — it leads straight to the new contract.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>
+            To reject the quote, click <HelpKey>Mark rejected</HelpKey>, type the reason into the
+            red panel and click <HelpKey>Confirm rejection</HelpKey>.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            A red panel opens at the top: the «Rejection reason (encrypted)» field and the buttons{" "}
+            <HelpKey>Confirm rejection</HelpKey> and <HelpKey>Cancel</HelpKey>. While the reason
+            is empty, the confirm button is inactive and «Reason is required.» is written next to
+            it. After you confirm, the status becomes «Rejected» and the reason is shown in a
+            block of its own.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Step by step: PDF, tracking pixel, versions and deletion">
+        <HelpStep n={1}>
+          <p>
+            To get the document for the customer, save the quote and click <HelpKey>PDF</HelpKey>.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            The PDF opens in a new tab. In it every block has its own table and its own total;
+            options stand apart with a note that they are not included in the total; under a line
+            with a price by quantity the price scale is printed. At the bottom, side by side, are
+            the sums «One-time», «Every month», «Every year» and, when a term is chosen, the sum for
+            that term. Below are the lines about the trial period and VAT, and your notes under
+            the «Notes» heading. A quote made only of one-time lines with no options prints as
+            before: one table and one total.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            In the <strong>«Sent»</strong> status the <HelpKey>Copy pixel</HelpKey> button is
+            visible. Click it and paste what was copied into the body of your email to the
+            customer.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            The message <em>«Tracking pixel copied — paste it into your email»</em> appears. When
+            the customer opens the email, the quote moves to «Viewed» by itself.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            To revise a quote without touching the one already sent, click{" "}
+            <HelpKey>New version</HelpKey> in the <strong>Versions</strong> block.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            A new draft opens with the same number and the next version: lines, blocks, discounts,
+            VAT and the term are copied. The earlier version stays as it was. When there is more
+            than one version, the same block lets you compare two: what was added, removed and
+            changed.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>
+            To delete the quote, click <HelpKey>Delete</HelpKey> at the top right.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            The «Delete quote» window opens with a warning that the line items are removed along
+            with it. After you confirm, you return to the list of quotes.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
 
       <HelpCallout kind="tip">
         <p>
-          Status moves forward, not back — accepted/rejected/expired is terminal and
-          there's no return to draft. So save your line items and figures with{" "}
-          <HelpKey>Save</HelpKey> before you mark a transition: in a terminal status
-          all editable fields lock.
+          The status moves forward only — there is no way back to a draft. Click{" "}
+          <HelpKey>Save</HelpKey> before changing the status and before <HelpKey>PDF</HelpKey>:
+          the status change and the PDF take what is saved, and unsaved edits on the screen are
+          lost.
         </p>
       </HelpCallout>
 
       <HelpCallout kind="warning">
         <p>
-          Deleting can't be undone and also removes <strong>all line items</strong>{" "}
-          on the quote. A rejection reason is required and is stored encrypted for the
-          audit trail — write it meaningfully.
+          Deletion cannot be undone, and it removes <strong>all line items</strong> of the quote.
+          By default only the administrator can delete quotes. <strong>Notes</strong> are printed
+          in the PDF — do not write there what the customer should not see.
         </p>
       </HelpCallout>
 
       <HelpCallout kind="security">
         <p>
-          The quote, its line items, and the linked deal all belong only to your
-          organization — you can't open another tenant's quotes. The rejection reason
-          is encrypted on the server; this page only sees the plaintext.
+          The quote, its lines and the linked deal belong only to your organization. The rejection
+          reason is stored encrypted and does not appear in the PDF. The PDF is printed in the
+          customer language chosen in the organization settings; if none is chosen — in the
+          language your CRM is open in.
         </p>
       </HelpCallout>
     </div>

@@ -769,6 +769,15 @@ jobs:
           CONTRACT_DOCUMENT_PACK_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           CONTRACT_DOCUMENT_PACK_DB_GATE: required
 
+      - name: Product offer and quote blocks database gate
+        # Same gate as in pr-checks: a quote in blocks computes what the screen
+        # and the PDF show, and the catalog is read by whoever builds quotes
+        # (see the test's header).
+        run: npx vitest run src/__tests__/product-offer-quote-blocks-postgres.test.ts
+        env:
+          PRODUCT_OFFER_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          PRODUCT_OFFER_DB_GATE: required
+
       - name: Contract safety database gate
         # Same gate as in pr-checks: a signed contract is not deleted, approved
         # terms change only back through approval (see the test's header).

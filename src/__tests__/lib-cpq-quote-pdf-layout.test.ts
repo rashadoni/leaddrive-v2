@@ -237,3 +237,98 @@ describe("quote PDF table", () => {
     expect(layout.columns[3].width).toBeGreaterThanOrEqual(doc.getTextWidth("999,999,999.99") - 1e-9)
   })
 })
+
+/**
+ * The quote the owner could not write (2026-12-05): 8 cameras a month at a price that depends on
+ * how many there are, one setup, 1C «by agreement». Until that day the PDF had one table and one
+ * «TOTAL», so 160 a month and 150 once read as 310.
+ */
+describe("quote PDF in blocks", () => {
+  const CAMERA = [{ from: 1, price: 25 }, { from: 6, price: 20 }, { from: 21, price: 15 }]
+  const offer = (overrides: Partial<QuotePdfInput["quote"]> = {}) =>
+    quote({
+      subtotal: "310",
+      totalAmount: "2442.60",
+      vatPct: "18",
+      termMonths: 12,
+      trialDays: 14,
+      lineItems: [
+        { productName: "Quraşdırma və sazlama", description: null, quantity: "1", unitPrice: "150", lineDiscountAmount: "0", lineDiscountPct: null, lineTotal: "150", sortOrder: 0, billingPeriod: "once", unit: "filial" },
+        { productName: "Visitor Analytics", description: "Mövcud kameralarda işləyir.", quantity: "8", unitPrice: "20", lineDiscountAmount: "0", lineDiscountPct: null, lineTotal: "160", sortOrder: 1, billingPeriod: "month", unit: "kamera", priceTiers: CAMERA },
+        { productName: "1C inteqrasiyası", description: null, quantity: "1", unitPrice: "0", lineDiscountAmount: "0", lineDiscountPct: null, lineTotal: "0", sortOrder: 2, billingPeriod: "once", optional: true, priceOnRequest: true },
+      ],
+      ...overrides,
+    })
+
+  it("prints each way of paying as its own block with its own total, and never the sum of the two", () => {
+    const runs = render("ru", offer())
+    const texts = runs.map((r) => r.text)
+    for (const word of ["Каждый месяц", "Один раз", "По вашему желанию", "в итог не входит", "по договорённости", "Итого в месяц", "Итого один раз", "НДС 18%", "За 12 мес."]) {
+      expect(texts, word).toContain(word)
+    }
+    // 160 + 18 % and 150 + 18 %, side by side; 12 months of one plus the other once.
+    expect(texts).toContain("188.80 AZN")
+    expect(texts).toContain("177.00 AZN")
+    expect(texts).toContain("2,442.60 AZN")
+    // 310 (= 160 + 150) and its VAT-ed 365.80 are sums nobody pays.
+    expect(texts.filter((t) => /\b310\.00\b|365\.80/.test(t))).toEqual([])
+    expect(texts).not.toContain("ИТОГО")
+    // The monthly block stands above the one-time one, whatever order the lines were saved in.
+    const monthly = runs.find((r) => r.text === "Каждый месяц")!
+    const once = runs.find((r) => r.text === "Один раз" && r.size === monthly.size)!
+    const optional = runs.find((r) => r.text === "По вашему желанию")!
+    expect(monthly.y).toBeGreaterThan(once.y)
+    expect(once.y).toBeGreaterThan(optional.y)
+  })
+
+  it("names the unit in a column of its own and prints the price scale under a stepped line", () => {
+    const runs = render("az", offer())
+    const texts = runs.map((r) => r.text)
+    expect(texts).toContain("Vahid")
+    // The unit and the quantity of one line stand on one baseline, the unit to the left.
+    const unit = runs.find((r) => r.text === "kamera")!
+    const qty = runs.find((r) => r.text === "8" && Math.abs(r.y - unit.y) < 0.5)!
+    expect(unit.x + widthPt(unit)).toBeLessThan(qty.x)
+    expect(texts).toContain("filial")
+    // The scale wraps where the item column ends; read together it is whole.
+    const scaleStart = texts.findIndex((t) => t.startsWith("Miqdara görə qiymət:"))
+    expect(texts.slice(scaleStart, scaleStart + 3).join(" ")).toContain("Miqdara görə qiymət: 1-5: 25.00; 6-20: 20.00; 21+: 15.00")
+    expect(texts).toContain("İlk 14 gün pulsuzdur.")
+    expect(texts).toContain("razılaşma ilə")
+    // The line by agreement has no price to print: no «0.00» anywhere in the document.
+    expect(texts.filter((t) => t === "0.00")).toEqual([])
+  })
+
+  it("shows a block's discount before its VAT", () => {
+    const texts = render("en", offer({ monthlyDiscountPct: "10" })).map((r) => r.text)
+    expect(texts).toContain("Discount (10.00%)")
+    expect(texts).toContain("-16.00 AZN")
+    // (160 − 16) × 1.18
+    expect(texts).toContain("169.92 AZN")
+  })
+
+  it("does not multiply by a term the quote does not name", () => {
+    const texts = render("ru", offer({ termMonths: null })).map((r) => r.text)
+    expect(texts.filter((t) => t.startsWith("За "))).toEqual([])
+    expect(texts).toContain("188.80 AZN")
+  })
+
+  it("in every language nothing on a line is crowded and nothing leaves the page", () => {
+    for (const lang of ["az", "ru", "en"]) {
+      const runs = render(lang, offer({ monthlyDiscountPct: "10", discountAmount: "25" }))
+      expect(crowded(runs, 2), lang).toEqual([])
+      for (const run of runs) expect((run.x + widthPt(run)) / PT_PER_MM, `${lang}: ${run.text}`).toBeLessThanOrEqual(210 - 10)
+    }
+  })
+
+  it("a quote of one-time lines only prints as it always did: one table, one total", () => {
+    const runs = render("ru", quote({ discountPct: "10", discountAmount: "0" }))
+    const texts = runs.map((r) => r.text)
+    expect(texts).toContain("ИТОГО")
+    expect(texts).toContain("Подытог")
+    expect(texts).toContain("3,888.00 AZN")
+    expect(texts).not.toContain("Один раз")
+    // No line names a unit — no column for it.
+    expect(texts).not.toContain("Ед.")
+  })
+})

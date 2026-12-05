@@ -41,6 +41,8 @@ export const IMPORT_FIELDS: Record<ImportEntity, ImportField[]> = {
     { key: "currency", synonyms: ["currency", "валюта", "valyuta"] },
     { key: "category", synonyms: ["category", "категория", "kateqoriya"] },
     { key: "description", synonyms: ["description", "описание", "təsvir", "note", "qeyd"] },
+    { key: "unit", synonyms: ["unit", "uom", "единица", "ед", "едизм", "единицаизмерения", "vahid", "ölçüvahidi"] },
+    { key: "billing", synonyms: ["billing", "payment", "period", "какплатит", "оплата", "период", "периодоплаты", "ödəniş", "ödənişdövrü", "dövr"] },
   ],
 }
 

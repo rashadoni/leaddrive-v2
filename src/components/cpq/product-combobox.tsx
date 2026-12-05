@@ -9,6 +9,13 @@ export interface CatalogProduct {
   productType: string
   price: number
   currency: string
+  description?: string | null
+  /** How the product is sold (src/lib/products/offer.ts) — a quote line takes all of it. */
+  unit?: string | null
+  billingPeriod?: string | null
+  priceMode?: string | null
+  priceTiers?: unknown
+  optionalInQuote?: boolean | null
 }
 
 interface ProductComboboxProps {

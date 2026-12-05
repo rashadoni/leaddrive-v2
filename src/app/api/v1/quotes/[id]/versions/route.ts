@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import type { Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 
@@ -10,8 +11,8 @@ import { withRlsAuth } from "@/lib/with-rls"
  *
  * GET  — all versions of this quote's number, newest first, with their lines
  *        (the screen compares two of them).
- * POST — a new draft version copied from this one: lines, prices, discounts,
- *        notes, the deal. Taken under an advisory lock on the number, so two
+ * POST — a new draft version copied from this one: lines (with their block,
+ *        unit and price steps), prices, discounts, VAT, term, notes, the deal. Taken under an advisory lock on the number, so two
  *        clicks give two numbers, not a unique-key error.
  *
  * Scope `offers`, as the other quote routes (see quotes/[id]/pdf).
@@ -22,6 +23,7 @@ type LineRow = {
   productId: string | null; productName: string; description: string | null; sku: string | null; productType: string
   quantity: { toString(): string }; unitPrice: { toString(): string }; lineDiscountAmount: { toString(): string }; lineDiscountPct: { toString(): string } | null
   lineTotal: { toString(): string }; sortOrder: number
+  billingPeriod: string; unit: string | null; optional: boolean; priceOnRequest: boolean; priceTiers: Prisma.JsonValue | null
 }
 
 export const GET = withRlsAuth("offers", "read", async (_req, { orgId }, { params }: Ctx) => {
@@ -63,6 +65,11 @@ export const POST = withRlsAuth("offers", "write", async (_req, { orgId, userId 
         discountAmount: source.discountAmount,
         discountPct: source.discountPct,
         totalAmount: source.totalAmount,
+        monthlyDiscountPct: source.monthlyDiscountPct,
+        yearlyDiscountPct: source.yearlyDiscountPct,
+        vatPct: source.vatPct,
+        termMonths: source.termMonths,
+        trialDays: source.trialDays,
         notes: source.notes,
         customerName: source.customerName,
         createdBy: userId,
@@ -79,6 +86,11 @@ export const POST = withRlsAuth("offers", "write", async (_req, { orgId, userId 
             lineDiscountPct: line.lineDiscountPct === null ? null : line.lineDiscountPct.toString(),
             lineTotal: line.lineTotal.toString(),
             sortOrder: line.sortOrder,
+            billingPeriod: line.billingPeriod,
+            unit: line.unit,
+            optional: line.optional,
+            priceOnRequest: line.priceOnRequest,
+            priceTiers: line.priceTiers === null ? undefined : (line.priceTiers as Prisma.InputJsonValue),
           })),
         },
       },

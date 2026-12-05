@@ -208,6 +208,28 @@ describe("accessibleNavItems", () => {
     expect(items.find((item) => item.href === "/cdp/insights")?.group).toBe("CRM")
     expect(items.find((item) => item.href === "/cdp/merge-queue")?.group).toBe("CRM")
   })
+
+  // Owner 2026-12-05: «переместить его в модуль продажи». What a quote is written from stands
+  // next to the quotes; an organization without Sales still writes contract protocols from the
+  // same catalog, so there it stays where it was.
+  it("the catalog of products stands in Sales, right after the quotes", () => {
+    const items = accessibleNavItems({ plan: "starter", role: "manager", modules: { crm: true, sales: true, settings: true } })
+    const sales = items.filter((item) => item.group === "Sales").map((item) => item.href)
+    expect(sales.indexOf("/products")).toBe(sales.indexOf("/quotes") + 1)
+    expect(items.filter((item) => item.href === "/products")).toHaveLength(1)
+    expect(items.find((item) => item.href === "/products")?.module).toBe("sales")
+  })
+
+  it("without Sales the catalog stays in CRM; without both it is nowhere", () => {
+    const crmOnly = accessibleNavItems({ plan: "starter", role: "manager", modules: { crm: true, settings: true, sales: false } })
+    const catalog = crmOnly.find((item) => item.href === "/products")
+    expect(catalog?.group).toBe("CRM")
+    expect(catalog?.module).toBe("crm")
+    expect(crmOnly.some((item) => item.group === "Sales")).toBe(false)
+
+    const neither = accessibleNavItems({ plan: "starter", role: "manager", modules: { contracts: true, settings: true, crm: false, sales: false } })
+    expect(neither.some((item) => item.href === "/products")).toBe(false)
+  })
 })
 
 describe("Personnel sidebar", () => {
