@@ -8,6 +8,7 @@ import { describe, it, expect } from "vitest"
 import { crc32, deflateSync } from "node:zlib"
 import {
   claimFromDeadline,
+  claimFromInvoice,
   letterDates,
   letterNumber,
   letterPlainText,
@@ -129,6 +130,12 @@ describe("the words", () => {
   it("«Напомнить клиенту» starts the claim with the deadline the other side missed", () => {
     expect(claimFromDeadline(" Müştəri ERP-yə giriş verir ", d("2026-11-28"), "ru")).toBe("Не выполнено обязательство «Müştəri ERP-yə giriş verir» со сроком 28.11.2026.")
     expect(claimFromDeadline("Giriş", d("2026-11-28"), "az")).toBe("28.11.2026 tarixinədək icra edilməli olan «Giriş» öhdəliyi icra olunmayıb.")
+  })
+
+  it("«Напомнить клиенту» on an invoice past its day starts the claim with the invoice and that day", () => {
+    expect(claimFromInvoice(" 2026-031 ", d("2026-11-28"), "ru")).toBe("Не оплачен счёт № 2026-031 со сроком оплаты 28.11.2026.")
+    expect(claimFromInvoice("2026-031", d("2026-11-28"), "az")).toBe("28.11.2026 tarixinədək ödənilməli olan № 2026-031 hesab ödənilməyib.")
+    expect(claimFromInvoice("2026-031", d("2026-11-28"), "en")).toBe("Invoice No. 2026-031, due on 28.11.2026, has not been paid.")
   })
 })
 

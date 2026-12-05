@@ -811,6 +811,19 @@ jobs:
           CONTRACT_DEADLINES_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           CONTRACT_DEADLINES_DB_GATE: required
 
+      - name: Contract template library database gate
+        # «Шаблоны договоров» as one list: a ready-made template hidden by
+        # the organization is not offered in «Новый договор»; «Изменить» on
+        # one saves the organization's own wording, one per template, which
+        # is offered instead; another organization sees none of it; «Вернуть
+        # готовый текст» leaves contracts made earlier as they are — the real
+        # routes of the library and of the wizard on a real Postgres under
+        # the tenant policy.
+        run: npx vitest run src/__tests__/contract-template-library-postgres.test.ts
+        env:
+          CONTRACT_TEMPLATE_LIBRARY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_TEMPLATE_LIBRARY_DB_GATE: required
+
       - name: Contract payment schedule database gate
         # «Протокол и оплаты»: a protocol in one-time and monthly sections
         # with a 50/30/20 schedule; nothing invoiced before signing, then a

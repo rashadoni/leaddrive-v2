@@ -4,8 +4,8 @@ import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const org = vi.hoisted(() => ({ modules: { contracts: true, finance: true, crm: false } as Record<string, boolean> }))
-vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { role: "admin", modules: org.modules } }, status: "authenticated" }) }))
+const org = vi.hoisted(() => ({ role: "admin", modules: { contracts: true, finance: true, crm: false } as Record<string, boolean> }))
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { role: org.role, modules: org.modules } }, status: "authenticated" }) }))
 vi.mock("next-intl", () => ({
   useLocale: () => "az",
   useTranslations: () => {
@@ -29,6 +29,8 @@ let container: HTMLDivElement
 let root: Root
 const asked: Array<{ url: string; method: string; body: unknown }> = []
 let debtShown = true
+/** The organization has no contract yet, so nobody to list. */
+let nobody = false
 /** The company's last tax check as the card's GET gives it; a test sets it. */
 let taxCheck: unknown = null
 let canCheck = true
@@ -74,6 +76,8 @@ beforeEach(() => {
   root = createRoot(container)
   asked.length = 0
   debtShown = true
+  nobody = false
+  org.role = "admin"
   taxCheck = null
   canCheck = true
   org.modules = { contracts: true, finance: true, crm: false }
@@ -89,7 +93,7 @@ beforeEach(() => {
       if (url === "/api/v1/contracts/wizard/registry-check") return json({ success: true, data: { card: {}, check: TAX_CHECK(1, new Date().toISOString()), duplicate: null } })
       if (url.startsWith("/api/v1/contracts/counterparties")) {
         const q = new URL(url, "http://x").searchParams.get("q")
-        const lines = q ? LINES.filter((l) => l.name.toLowerCase().includes(q.toLowerCase())) : LINES
+        const lines = nobody ? [] : q ? LINES.filter((l) => l.name.toLowerCase().includes(q.toLowerCase())) : LINES
         const marked = lines.map((l) => (l.id === "co-1" ? { ...l, taxCheck: { checkedAt: new Date().toISOString(), questions: 0 } } : l.id === "co-2" ? { ...l, taxCheck: { checkedAt: new Date().toISOString(), questions: 2 } } : l))
         return json({ success: true, data: { counterparties: debtShown ? marked : marked.map((l) => ({ ...l, debt: null })), debtShown } })
       }
@@ -171,6 +175,43 @@ describe("the list", () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 350)) })
     await flush()
     expect(asked.some((a) => a.url === "/api/v1/contracts/counterparties?q=5JK2P7Q")).toBe(true)
+    // a search that found nobody is not «no counterparties»: the field stays, and the page says what was not found
+    expect(q("counterparties-empty")!.textContent).toBe("emptySearch")
+    expect(q("counterparties-first")).toBeNull()
+    expect(q("counterparties-search")).not.toBeNull()
+  })
+
+  it("nobody yet: three steps say a counterparty comes with the first contract, and one button starts it", async () => {
+    nobody = true
+    await act(async () => root.render(createElement(CounterpartyList)))
+    await flush()
+    const first = q("counterparties-first")!
+    expect(first.textContent).toContain("firstTitle")
+    expect([...first.querySelectorAll("ol > li")].map((li) => li.textContent)).toEqual(["1step1step1Text", "2step2step2Text", "3step3step3Text"])
+    expect(q("counterparties-first-contract")!.getAttribute("href")).toBe("/contracts/new")
+    expect(first.textContent).toContain("firstNote")
+    // nothing to search or filter, and no second «Новый договор» above the one that matters
+    expect(q("counterparties-search")).toBeNull()
+    expect(q("counterparties-filter-all")).toBeNull()
+    expect(q("counterparties-new-contract")).toBeNull()
+  })
+
+  it("nobody yet, for a reader and without Finance: no button the wizard would refuse, and no debt is promised", async () => {
+    nobody = true
+    debtShown = false
+    org.role = "sales"
+    await act(async () => root.render(createElement(CounterpartyList)))
+    await flush()
+    expect(q("counterparties-first")!.textContent).toContain("step3TextNoDebt")
+    expect(q("counterparties-first-contract")).toBeNull()
+    expect(q("counterparties-first")!.textContent).toContain("firstReader")
+  })
+
+  it("the filled list says where counterparties come from", async () => {
+    await act(async () => root.render(createElement(CounterpartyList)))
+    await flush()
+    expect(q("counterparties-origin")!.textContent).toBe("footOrigin")
+    expect(q("counterparties-new-contract")!.getAttribute("href")).toBe("/contracts/new")
   })
 
   it("a line opens the counterparty's card in the contracts module", async () => {

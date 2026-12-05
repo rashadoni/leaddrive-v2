@@ -4,7 +4,8 @@
  * CLM Slice 1b — Templates & Clauses management page.
  *
  * Two tabs:
- *  - Templates: CRUD for ContractTemplate (clause blocks + variables)
+ *  - Templates: the ready-made templates and the organization's own as one list
+ *               (src/components/contracts/template-library-list.tsx); a template is written on its own page
  *  - Clauses:   CRUD for the governed ContractClause library
  */
 import { useEffect, useState, useCallback } from "react"
@@ -29,40 +30,9 @@ import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { HelpButton } from "@/components/help/help-button"
 import { DidYouKnow } from "@/components/did-you-know"
-import { StarterTemplatesSection } from "@/components/contracts/starter-templates-section"
+import { TemplateLibraryList } from "@/components/contracts/template-library-list"
 
 // ─── Types ───────────────────────────────────────────────────────────────────
-
-interface ClauseBlock {
-  id: string
-  title: string
-  body: string
-  conditional?: { var: string; equals: string | number | boolean }
-}
-
-interface VariableDef {
-  name: string
-  type: "string" | "number" | "date" | "boolean"
-  required: boolean
-  default?: string | number | boolean
-  label?: string
-  placeholder?: string
-}
-
-interface ContractTemplate {
-  id: string
-  slug: string
-  name: string
-  description?: string
-  version: number
-  clauses: ClauseBlock[]
-  variables: VariableDef[]
-  defaultContractType: string
-  defaultDurationMonths?: number
-  isActive: boolean
-  createdAt: string
-  updatedAt: string
-}
 
 interface ContractClause {
   id: string
@@ -90,26 +60,6 @@ const statusColors: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",
   approved: "bg-green-100 text-green-700",
   retired: "bg-gray-100 text-gray-500",
-}
-
-// Translate a defaultContractType enum through the existing typeXxx keys; an
-// unknown value (legacy/custom) falls back to the raw enum rather than crashing.
-const CONTRACT_TYPE_KEY: Record<string, string> = {
-  service_agreement: "typeServiceAgreement",
-  sale: "typeSale",
-  supply: "typeSupply",
-  lease: "typeLease",
-  works: "typeWorks",
-  loan: "typeLoan",
-  nda: "typeNda",
-  maintenance: "typeMaintenance",
-  license: "typeLicense",
-  sla: "typeSla",
-  other: "typeOther",
-}
-function contractTypeLabel(t: (key: string) => string, type: string): string {
-  const key = CONTRACT_TYPE_KEY[type]
-  return key ? t(key) : type
 }
 
 // ─── Clause Editor Dialog ────────────────────────────────────────────────────
@@ -566,14 +516,11 @@ export default function ContractTemplatesPage() {
   useAutoTour("contractTemplates")
 
   // Templates state
-  const [templates, setTemplates] = useState<ContractTemplate[]>([])
+  // The list itself — ready-made and the organization's own, one list — is src/components/contracts/template-library-list.tsx.
   const [templatesTotal, setTemplatesTotal] = useState(0)
-  const [templatesLoading, setTemplatesLoading] = useState(true)
   const [templateSearch, setTemplateSearch] = useState("")
   // A template is written on its own page (src/components/contracts/template-page.tsx).
   const router = useRouter()
-  const [deleteTemplateId, setDeleteTemplateId] = useState<string | null>(null)
-  const [deleteTemplateName, setDeleteTemplateName] = useState("")
 
   // Clauses state
   const [clauses, setClauses] = useState<ContractClause[]>([])
@@ -592,25 +539,6 @@ export default function ContractTemplatesPage() {
   const [deleteClauseName, setDeleteClauseName] = useState("")
   // AI drafting co-pilot state
   const [aiDraftOpen, setAiDraftOpen] = useState(false)
-
-  // ── Fetch templates ──────────────────────────────────────────────────
-  const fetchTemplates = useCallback(async () => {
-    setTemplatesLoading(true)
-    try {
-      const params = new URLSearchParams()
-      if (templateSearch) params.set("search", templateSearch)
-      const res = await fetch(`/api/v1/contract-templates?${params}`)
-      const json = await res.json()
-      if (json.success) {
-        setTemplates(json.data.templates)
-        setTemplatesTotal(json.data.total)
-      }
-    } catch {
-      toast.error(tc("errorLoadingData"))
-    } finally {
-      setTemplatesLoading(false)
-    }
-  }, [templateSearch, tc])
 
   // ── Fetch clauses ────────────────────────────────────────────────────
   const fetchClauses = useCallback(async () => {
@@ -636,22 +564,7 @@ export default function ContractTemplatesPage() {
     }
   }, [clauseSearch, clauseStatusFilter, clauseRiskFilter, clauseCategoryFilter, tc])
 
-  useEffect(() => { fetchTemplates() }, [fetchTemplates])
   useEffect(() => { fetchClauses() }, [fetchClauses])
-
-  // ── Delete template ──────────────────────────────────────────────────
-  const handleDeleteTemplate = async () => {
-    if (!deleteTemplateId) return
-    try {
-      const res = await fetch(`/api/v1/contract-templates/${deleteTemplateId}`, { method: "DELETE" })
-      if (!res.ok) throw new Error()
-      toast.success(t("templateDeleted"))
-      setDeleteTemplateId(null)
-      fetchTemplates()
-    } catch {
-      toast.error(tc("errorOccurred"))
-    }
-  }
 
   // ── Delete clause ────────────────────────────────────────────────────
   const handleDeleteClause = async () => {
@@ -741,7 +654,7 @@ export default function ContractTemplatesPage() {
 
         {/* ── Templates tab ─────────────────────────────────────────── */}
         <TabsContent value="templates" className="mt-4">
-          <div className="flex gap-3 mb-4">
+          <div className="flex flex-wrap gap-3 mb-4">
             <Input
               placeholder={t("searchTemplates")}
               value={templateSearch}
@@ -762,73 +675,7 @@ export default function ContractTemplatesPage() {
             </Button>
           </div>
 
-          {templatesLoading ? (
-            <div className="flex items-center justify-center py-16 text-muted-foreground">
-              <Loader2 className="h-6 w-6 animate-spin mr-2" />
-              {tc("loading")}
-            </div>
-          ) : templates.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-2">
-              <FileText className="h-10 w-10 opacity-30" />
-              <p className="text-sm">{t("noTemplates")}</p>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => router.push("/contracts/templates/new")}
-              >
-                <Plus className="h-3 w-3 mr-1" />
-                {t("createFirstTemplate")}
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => router.push("/contracts/templates/new?from=word")}>
-                <FileUp className="h-3 w-3 mr-1" />
-                {t("uploadFromWord")}
-              </Button>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {templates.map((tmpl) => (
-                <div
-                  key={tmpl.id}
-                  className="flex items-center justify-between rounded-lg border bg-card px-4 py-3 hover:bg-muted/30 transition-colors"
-                >
-                  <div className="flex items-center gap-4 min-w-0">
-                    <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
-                    <div className="min-w-0">
-                      <p className="font-medium text-sm truncate">{tmpl.name}</p>
-                      {tmpl.description && (
-                        <p className="text-xs text-muted-foreground truncate">{tmpl.description}</p>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3 shrink-0 ml-4">
-                    <span className="text-xs text-muted-foreground">{contractTypeLabel(t, tmpl.defaultContractType)}</span>
-                    <Badge variant="outline" className="text-xs">v{tmpl.version}</Badge>
-                    <span className="text-xs text-muted-foreground">
-                      {Array.isArray(tmpl.clauses) ? tmpl.clauses.length : 0} {t("clausesCount")}
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7"
-                      onClick={() => router.push(`/contracts/templates/${tmpl.id}`)}
-                    >
-                      <Pencil className="h-3 w-3" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7 text-destructive hover:text-destructive"
-                      onClick={() => { setDeleteTemplateId(tmpl.id); setDeleteTemplateName(tmpl.name) }}
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-          {/* Ready-made templates every organization has: a copy lands in the list above. */}
-          <StarterTemplatesSection onCopied={fetchTemplates} />
+          <TemplateLibraryList search={templateSearch} onCount={setTemplatesTotal} />
         </TabsContent>
 
         {/* ── Clauses tab ───────────────────────────────────────────── */}
@@ -993,13 +840,6 @@ export default function ContractTemplatesPage() {
       />
 
       {/* Delete confirmations */}
-      <DeleteConfirmDialog
-        open={!!deleteTemplateId}
-        onOpenChange={(o) => !o && setDeleteTemplateId(null)}
-        title={t("deleteTemplate")}
-        description={t("deleteTemplateConfirm", { name: deleteTemplateName })}
-        onConfirm={handleDeleteTemplate}
-      />
       <DeleteConfirmDialog
         open={!!deleteClauseId}
         onOpenChange={(o) => !o && setDeleteClauseId(null)}

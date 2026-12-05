@@ -103,6 +103,9 @@ export const PUT = withRls(async (req, { orgId, session }, { params }: { params:
       }
     }
 
+    const changed = Object.keys(parsed.data).filter((key) => (parsed.data as Record<string, unknown>)[key] !== undefined)
+    const onlyVisibility = changed.length === 1 && changed[0] === "isActive"
+
     // Guarded conditional update: only succeeds if version hasn't changed since we read it.
     // This prevents two concurrent PUT requests from both reading version=N and both writing N+1
     // (the second write would silently overwrite the first — classic lost-update race).
@@ -110,8 +113,9 @@ export const PUT = withRls(async (req, { orgId, session }, { params }: { params:
       where: { id, organizationId: orgId, version: existing.version },
       data: {
         ...parsed.data,
-        // Bump version on every edit — existing contract instances pin via Contract.templateVersion
-        version: { increment: 1 },
+        // Bump version on every edit — existing contract instances pin via Contract.templateVersion.
+        // «Скрыть из списка» and «Вернуть в список» (2026-12-05) change nothing a contract is made from.
+        ...(onlyVisibility ? {} : { version: { increment: 1 } }),
       },
     })
     if (result.count === 0) {

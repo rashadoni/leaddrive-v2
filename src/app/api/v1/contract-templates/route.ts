@@ -4,6 +4,10 @@
  * GET  /api/v1/contract-templates  — org-scoped list with optional name search
  * POST /api/v1/contract-templates  — create a new template (version starts at 1)
  *
+ * With `starterKey` the new template is the organization's own wording of a ready-made one («Ваш текст», owner
+ * 2026-12-05): it takes that template's place in the library and in «Новый договор». One per organization and
+ * ready-made template — a second is refused with the first one's id (409 `STARTER_VARIANT_EXISTS`).
+ *
  * Auth: org-scoped via getOrgId. Gated by the "contracts" module.
  * Mirrors the guard pattern in src/app/api/v1/quotes/route.ts.
  */
@@ -13,6 +17,9 @@ import { prisma } from "@/lib/prisma"
 import { orgHasModule, moduleDisabledResponse } from "@/lib/api-auth"
 import { withRls } from "@/lib/with-rls"
 import { templateProblems } from "@/lib/contract-lifecycle/template-check"
+import { starterByKey } from "@/lib/clm/starter-templates"
+import { freeTemplateSlug } from "@/lib/clm/template-library"
+import { setStarterHidden } from "@/lib/clm/template-library-store"
 
 // ─── Zod schemas ────────────────────────────────────────────────────────────
 
@@ -45,6 +52,8 @@ const createTemplateSchema = z.object({
   variables: z.array(variableSchema).default([]),
   defaultContractType: z.string().optional(),
   defaultDurationMonths: z.number().int().positive().optional(),
+  /** The ready-made template this is the organization's own wording of (src/lib/clm/starter-templates.ts). */
+  starterKey: z.string().min(1).max(40).optional(),
 })
 
 // ─── GET /api/v1/contract-templates ─────────────────────────────────────────
@@ -81,6 +90,7 @@ export const GET = withRls(async (req, { orgId, session }) => {
           defaultContractType: true,
           defaultDurationMonths: true,
           isActive: true,
+          starterKey: true,
           createdBy: true,
           createdAt: true,
           updatedAt: true,
@@ -108,7 +118,9 @@ export const POST = withRls(async (req, { orgId, session }) => {
     return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
   }
 
-  const { name, slug, description, clauses, variables, defaultContractType, defaultDurationMonths } = parsed.data
+  const { name, slug, description, clauses, variables, defaultContractType, defaultDurationMonths, starterKey } = parsed.data
+  const starter = starterKey ? starterByKey(starterKey) : null
+  if (starterKey && !starter) return NextResponse.json({ error: "Template not found", code: "STARTER_NOT_FOUND" }, { status: 404 })
 
   // A template no contract could be made from is refused here, in words the page shows.
   const problems = templateProblems(clauses, variables)
@@ -129,11 +141,27 @@ export const POST = withRls(async (req, { orgId, session }) => {
       `template-${Date.now().toString(36)}`)
 
   try {
+    let finalSlug = resolvedSlug
+    if (starter) {
+      const mine = await prisma.contractTemplate.findFirst({ where: { organizationId: orgId, starterKey: starter.key }, select: { id: true } })
+      if (mine) {
+        return NextResponse.json({ error: "The organization already has its own wording of this template", code: "STARTER_VARIANT_EXISTS", variantId: mine.id }, { status: 409 })
+      }
+      // The ready-made template's key reads best; a copy taken before 2026-12-05 may hold it already.
+      if (!slug) {
+        const taken: Array<{ slug: string }> = await prisma.contractTemplate.findMany({
+          where: { organizationId: orgId, slug: { startsWith: starter.key } },
+          select: { slug: true },
+        })
+        finalSlug = freeTemplateSlug(starter.key, new Set(taken.map((row) => row.slug)))
+      }
+    }
     const template = await prisma.contractTemplate.create({
       data: {
         organizationId: orgId,
         name,
-        slug: resolvedSlug,
+        slug: finalSlug,
+        ...(starter ? { starterKey: starter.key } : {}),
         description,
         clauses,
         variables,
@@ -144,10 +172,21 @@ export const POST = withRls(async (req, { orgId, session }) => {
       },
     })
 
+    if (starter) {
+      // The organization's own wording answers for itself from now on: a ready-made template hidden earlier
+      // would otherwise come back hidden when the wording is deleted.
+      await setStarterHidden(orgId, starter.key, false).catch((e: unknown) => console.error("[contract-templates POST] hidden mark not cleared:", e))
+    }
+
     return NextResponse.json({ success: true, data: template }, { status: 201 })
   } catch (e: any) {
-    // Unique constraint on (organizationId, slug)
+    // Unique constraint on (organizationId, slug) — or on (organizationId, starterKey): two people saved
+    // their wording of the same ready-made template in the same second.
     if (e?.code === "P2002") {
+      const target = String(Array.isArray(e?.meta?.target) ? e.meta.target.join(",") : e?.meta?.target ?? "")
+      if (starter && target.includes("starterKey")) {
+        return NextResponse.json({ error: "The organization already has its own wording of this template", code: "STARTER_VARIANT_EXISTS" }, { status: 409 })
+      }
       return NextResponse.json({ error: "A template with this slug already exists" }, { status: 409 })
     }
     console.error("[contract-templates POST]", e)

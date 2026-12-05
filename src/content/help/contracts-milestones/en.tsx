@@ -63,25 +63,54 @@ export default function contractsmilestonesHelpEn() {
         </p>
       </HelpSection>
 
+      <HelpSection title="Deadlines the CRM adds by itself">
+        <p>
+          A contract has three dates without you, so on the page of all deadlines they appear by themselves, marked{" "}
+          <strong>from the contract</strong>:
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="End of the contract">The last day of a contract with no auto-renewal. «Renew» opens the renewal.</HelpDef>
+          <HelpDef term="Last day to object to auto-renewal">After this day the contract renews by itself. «Decide» — «Let it renew» or «Do not renew», right in the row.</HelpDef>
+          <HelpDef term="Payment of an invoice">The due day of an unpaid invoice under the contract. «Remind the client» prepares a letter about the delay. Only organizations with the «Finance» module have it, and only people who see invoices.</HelpDef>
+        </dl>
+        <p>
+          Such rows show from 90 days before the date and go by themselves: once the invoice is paid or the contract is
+          renewed or terminated, the row is gone. There is nothing to add or delete; point at the mark and the CRM says
+          where the date comes from. A deadline a person added names that person, and one AI found in the text is
+          marked <strong>found by AI</strong> — it reaches the list only after somebody confirms it.
+        </p>
+      </HelpSection>
+
       <HelpSection title="Step by step: the «Deadlines & obligations» page">
         <HelpStep n={1}>
           <p>
-            Open <HelpKey>Contracts → Deadlines & obligations</HelpKey>. It opens with the deadlines you watch (
-            <HelpKey>Mine</HelpKey>); <HelpKey>Everybody's</HelpKey> shows everyone's.
+            Open <HelpKey>Contracts → Deadlines & obligations</HelpKey>. The page opens with everyone&apos;s deadlines
+            (<HelpKey>Everybody&apos;s</HelpKey>); <HelpKey>Mine</HelpKey> keeps the ones you watch.
           </p>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            The deadlines are grouped: overdue, this week, this month, later and «no date — after an event».{" "}
-            <HelpKey>Us</HelpKey> / <HelpKey>The other side</HelpKey> keeps one side.
+            Deadlines are grouped: overdue, next 7 days, by the end of the month, later and «waiting for an event».
+            The <HelpKey>From the contract</HelpKey> / <HelpKey>Added</HelpKey> filter tells what the CRM put there
+            from what people added. Every row says whose obligation it is and who watches it.
           </p>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            <HelpKey>Done</HelpKey> and <HelpKey>It happened</HelpKey> work here as on the card. The contract number is
-            a link to its card, where a deadline is edited and deleted.
+            <HelpKey>Add a deadline</HelpKey> works right here: what to do, the contract, the day and who watches. A
+            «every month» or «after an event» deadline is added on the contract&apos;s card.
           </p>
         </HelpStep>
+        <HelpStep n={4}>
+          <p>
+            <HelpKey>Done</HelpKey> and <HelpKey>It happened</HelpKey> work here as on the card. The contract number is
+            a link to its card, where a deadline is changed and deleted.
+          </p>
+        </HelpStep>
+        <HelpCallout kind="tip">
+          An empty page explains where deadlines come from and offers one step: create the first contract or add a
+          deadline.
+        </HelpCallout>
       </HelpSection>
 
       <HelpCallout kind="security">

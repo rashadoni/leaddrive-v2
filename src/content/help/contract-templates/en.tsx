@@ -37,10 +37,12 @@ export default function contracttemplatesHelpEn() {
           <HelpKey>Templates 3</HelpKey>). The <strong>Templates</strong> tab is open by default.
         </p>
         <p>
-          The <strong>Templates</strong> tab has a search box and a <HelpKey>New Template</HelpKey>{" "}
-          button on top, then the template list. Each row shows the name, the (optional) description,
-          the contract type, a <strong>v{"{number}"}</strong> version badge, the clause count, and on
-          the right an edit (pencil) and delete (trash) button.
+          The <strong>Templates</strong> tab has a search box and the <HelpKey>Upload from Word</HelpKey> and{" "}
+          <HelpKey>New Template</HelpKey> buttons on top, then one list: the ready-made templates and your own. Each
+          row shows the name, a mark — <strong>Ready-made</strong>, <strong>Your text</strong> or{" "}
+          <strong>Your own</strong> — the description, the contract type and the clause count, and on the right the{" "}
+          <HelpKey>Edit</HelpKey> and <HelpKey>More</HelpKey> buttons. Under the list is the strip{" "}
+          <strong>This is how a manager sees them in «New contract»</strong>: it changes as soon as you change the list.
         </p>
         <p>
           The <strong>Clause Library</strong> tab has a search box, three filters (status, risk,
@@ -52,7 +54,8 @@ export default function contracttemplatesHelpEn() {
         <dl className="rounded-md border p-3">
           <HelpDef term="Template">A named contract blueprint — it bundles a contract type, an optional default duration (months), a list of clause blocks and a set of variables.</HelpDef>
           <HelpDef term="Clause (inside a template)">One section of the contract text: a title and its text. Where each contract will have its own words, a field is inserted into the text and shows as a chip. A clause can be shown only on a «yes» or «no» answer to a question.</HelpDef>
-          <HelpDef term="Field">A gap in the text. A green field is filled by the CRM — both parties' requisites from settings and the tax registry by VÖEN, the contract's number, date, amount and term from the wizard. A yellow field is the template's question: the wizard asks the manager (text, number, date or «yes / no»).</HelpDef>
+          <HelpDef term="Field">A gap in the text. A green field is filled in by the CRM itself — both parties&apos; requisites from «Our details» and the counterparty&apos;s card, the number, date, amount and term from the contract. A yellow field is the template&apos;s question: the manager is asked when a contract is created (text, number, date or «yes / no»).</HelpDef>
+          <HelpDef term="Question">What the manager types on the «Terms» step of «New contract»: which services are provided, say, or how many days there are to pay. The ready-made templates come with their questions — rewrite or remove any of them.</HelpDef>
           <HelpDef term="Version">Every save bumps the version (v1, v2, …). The list always shows the latest version.</HelpDef>
           <HelpDef term="Library clause">A single, governed legal paragraph — with a risk level, status, category, governing law, owner and a link to a primary clause.</HelpDef>
           <HelpDef term="Risk level">"Standard" (green), "Fallback" (yellow) or "High Risk" (red) — signals how standard the clause is.</HelpDef>
@@ -60,16 +63,42 @@ export default function contracttemplatesHelpEn() {
         </dl>
       </HelpSection>
 
-      <HelpSection title="Ready-made templates">
+      <HelpSection title="Ready-made templates: change, hide, bring back">
         <p>
-          Below the list of your own templates is the section <strong>Ready-made templates</strong>: service, sale,
-          supply, lease, works, an interest-free loan and a non-disclosure agreement. They are sample texts in
-          Azerbaijani. Everyone has them in the new-contract wizard, with nothing to set up.
+          The list already holds ready-made templates: service, sale, supply, lease, works, an interest-free loan and
+          a non-disclosure agreement. They are sample texts in Azerbaijani, marked <strong>Ready-made</strong>, and
+          everyone has them in «New contract» with nothing to set up.
         </p>
-        <p>
-          To change the wording, click <HelpKey>Add to my templates</HelpKey>: a copy appears in the list above as
-          an ordinary template, and you can edit it. The ready-made template stays as it was.
-        </p>
+        <HelpStep n={1}>
+          <p>
+            To change the wording, click <HelpKey>Edit</HelpKey> on the ready-made template&apos;s row, change the text and
+            the questions and click <HelpKey>Save as my version</HelpKey>.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            Your version stands in the list in place of the ready-made template, marked <strong>Your text</strong>.
+            There is no duplicate: in «New contract» a manager sees one template — yours. Nothing changes until you save.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Put away a template your company does not need: <HelpKey>More</HelpKey> →{" "}
+            <HelpKey>Hide from the list</HelpKey>.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            The template moves to the <strong>Hidden templates</strong> block below and leaves «New contract».
+            Contracts made from it earlier stay as they are. <HelpKey>Back to the list</HelpKey> puts it back.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Changed your mind about your version — <HelpKey>More</HelpKey> →{" "}
+            <HelpKey>Bring back the ready-made text</HelpKey>. The CRM asks you to confirm right in the row.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            Your version is deleted and the ready-made template stands in its place again. Contracts already made from
+            your version do not change. Bringing the ready-made text back and deleting a template is for an administrator.
+          </HelpCallout>
+        </HelpStep>
         <HelpCallout kind="tip" label="Important">
           The ready-made texts are samples, not legal advice. Read the contract before signing and show it to a
           lawyer when in doubt.
@@ -83,8 +112,8 @@ export default function contracttemplatesHelpEn() {
           </p>
           <HelpCallout kind="see" label="What you'll see">
             A page of its own, «New template», opens: the name, contract type, usual term and description on top, the
-            contract text as a sheet, the way the contract is printed, on the left, the template's fields and the «As
-            the manager sees it» tab on the right.
+            contract text as a sheet, the way the contract is printed, on the left, <strong>Questions and fields</strong>{" "}
+            and the <strong>Try it as a manager</strong> mode on the right.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -105,8 +134,8 @@ export default function contracttemplatesHelpEn() {
             template.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The field goes into the text as a chip with a clear name. The CRM fills the green chips, the wizard asks the
-            manager for the yellow ones.
+            The field goes into the text as a chip with a clear name. The CRM fills in the green chips itself; the
+            manager is asked for the yellow ones when a contract is created.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
@@ -124,14 +153,19 @@ export default function contracttemplatesHelpEn() {
           <HelpCallout kind="see" label="What you'll see">
             Where one place has two wordings — for «yes» and for «no», like the opening «we provide / they provide» or the
             term «renews by itself / not» — the page shows them as one clause. Above the text a <strong>yes / no</strong>{" "}
-            switch opens the other wording; the contract gets the one the wizard's answer picks.
+            switch opens the other wording; the contract gets the one the manager&apos;s answer picks.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={6}>
           <p>
-            Check the fields on the right. The <strong>Check</strong> block shows a question that is not in the text
-            and a gap the wizard does not know about — with buttons that fix it. On the{" "}
-            <HelpKey>As the manager sees it</HelpKey> tab type sample answers and read the contract they make.
+            Check the questions on the right. The section <strong>Asked when a contract is created</strong> lists them
+            and says where each stands in the text; point at a question and its place in the text lights up. The{" "}
+            <strong>Check</strong> block shows a question that is not in the text and a gap nobody asks about — with
+            buttons that fix it.
+          </p>
+          <p>
+            Click <HelpKey>Try it as a manager</HelpKey> and answer the questions: the contract text fills in at once.
+            If no contract can be made without some answer, the page says so in the words the manager will see.
           </p>
         </HelpStep>
         <HelpStep n={7}>
@@ -145,7 +179,8 @@ export default function contracttemplatesHelpEn() {
         </HelpStep>
         <HelpCallout kind="tip">
           <p>
-            You do not write the parties' requisites: the wizard adds them at the end of the contract by itself.
+            You do not write the parties&apos; requisites and signatures: the CRM adds them at the end of the contract
+            itself — from «Our details» and the counterparty&apos;s card.
           </p>
         </HelpCallout>
       </HelpSection>
@@ -172,7 +207,7 @@ export default function contracttemplatesHelpEn() {
         <HelpStep n={3}>
           <p>
             Check each place: the CRM recognises the number, date, amount, term, the parties' names and directors by
-            itself, and for the rest offers a wizard question named by the words around it. You can pick another field,
+            itself, and for the rest offers a question to the manager named by the words around it. You can pick another field,
             change the question or keep the document's text.
           </p>
         </HelpStep>
@@ -180,40 +215,42 @@ export default function contracttemplatesHelpEn() {
           <p>Press <HelpKey>Save template</HelpKey>. Nothing is saved before that, and the CRM does not keep the file itself.</p>
         </HelpStep>
         <HelpCallout kind="tip" label="What is not carried over">
-          The requisites and signatures at the end (the wizard writes them itself — <HelpKey>Put back in the text</HelpKey> returns
+          The requisites and signatures at the end (the CRM writes them itself — <HelpKey>Put back in the text</HelpKey> returns
           them), pictures, headers and footers, comments and footnotes. Tracked changes are accepted, tables become lines.
           A .docx is needed: open an old .doc in Word and save it as .docx.
         </HelpCallout>
       </HelpSection>
 
-      <HelpSection title="Step by step: edit or delete a template">
+      <HelpSection title="Step by step: change or delete a template of your own">
         <HelpStep n={1}>
           <p>
-            Click the pencil icon on a template row.
+            Click <HelpKey>Edit</HelpKey> on the template&apos;s row.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The same template page opens with its text, fields and questions. Templates made earlier open as they are —
+            The same template page opens with its text, questions and fields. Templates made earlier open as they are —
             their fields become chips. In a copy of a ready-made template the opening names each side with one chip, and
             the page says so: save the template, and new contracts will read so too.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Make your changes and confirm with <HelpKey>Save</HelpKey>.
+            Make your changes and click <HelpKey>Save template</HelpKey>. While something is not saved, the mark
+            «unsaved changes» stands by the button, and the page lets you leave only after asking.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            A "Template updated" toast appears and the version badge in the list bumps by one (e.g.
+            A «Template updated» toast appears and the version in the list bumps by one (e.g.
             from v1 to v2).
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            To delete a template, click the red trash icon on the row.
+            To delete a template of your own, click <HelpKey>More</HelpKey> → <HelpKey>Delete the template</HelpKey>{" "}
+            and confirm right in the row. Deleting is for an administrator; everybody else has{" "}
+            <HelpKey>Hide from the list</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            A confirmation dialog appears reading "Are you sure you want to delete &quot;{"{name}"}&quot;? This
-            cannot be undone." After you confirm, a "Template deleted" toast shows, the row leaves the
-            list, and the tab count drops.
+            The row leaves the list and «New contract», and the tab count drops. Contracts made from the template
+            earlier stay.
           </HelpCallout>
         </HelpStep>
       </HelpSection>

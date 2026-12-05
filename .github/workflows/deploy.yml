@@ -812,6 +812,16 @@ jobs:
           CONTRACT_DEADLINES_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           CONTRACT_DEADLINES_DB_GATE: required
 
+      - name: Contract template library database gate
+        # Same gate as in pr-checks: a hidden template is not offered in
+        # «Новый договор», the organization's own wording replaces the
+        # ready-made template, and bringing the ready-made text back leaves
+        # contracts as they are (see the test's header).
+        run: npx vitest run src/__tests__/contract-template-library-postgres.test.ts
+        env:
+          CONTRACT_TEMPLATE_LIBRARY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CONTRACT_TEMPLATE_LIBRARY_DB_GATE: required
+
       - name: Contract payment schedule database gate
         # Same gate as in pr-checks: a protocol's shares are invoiced one at
         # a time and once, the monthly invoice once a month (see the test's

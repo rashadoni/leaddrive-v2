@@ -15516,7 +15516,17 @@ model ContractTemplate {
    * Default duration in months — substituter uses to compute endDate from startDate.
    */
   defaultDurationMonths Int?
+  /**
+   * false — hidden from «Новый договор»: managers are not offered it, contracts made from it stay as they are.
+   */
   isActive              Boolean      @default(true)
+  /**
+   * The ready-made template (src/lib/clm/starter-templates.ts) this row is the organization's own wording of —
+   * «Ваш текст». It takes that ready-made template's place in the library and in «Новый договор»; deleting the
+   * row brings the ready-made text back. One per organization and ready-made template. Null — a template of the
+   * organization's own («Свой»).
+   */
+  starterKey            String?
   createdBy             String?
   createdAt             DateTime     @default(now())
   updatedAt             DateTime     @updatedAt
@@ -15525,6 +15535,7 @@ model ContractTemplate {
   approvalRules ContractApprovalRule[]
 
   @@unique([organizationId, slug])
+  @@unique([organizationId, starterKey])
   @@index([organizationId, isActive])
   @@map("contract_templates")
 }
