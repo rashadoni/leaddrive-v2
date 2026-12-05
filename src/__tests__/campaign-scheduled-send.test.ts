@@ -107,6 +107,12 @@ vi.mock("@/lib/prisma", async () => {
   }
 })
 
+// The org's mail is connected here; whether it is, is the campaign send's own
+// first question (lib/email-sender), tested on Postgres in campaign-send-safety.
+vi.mock("@/lib/email-sender", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/email-sender")>()),
+  emailSenderStatus: vi.fn(async () => ({ ready: true, via: "platform", fromName: "Org", fromEmail: "news@mail.test" })),
+}))
 vi.mock("@/lib/email", () => ({
   sendEmail: vi.fn(async (opts: { to: string; campaignId?: string; organizationId?: string }) => {
     await tick()

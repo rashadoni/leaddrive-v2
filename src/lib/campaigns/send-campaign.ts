@@ -23,6 +23,8 @@ import {
 } from "@/lib/campaigns/audience"
 import { campaignFieldValues, fillCampaignText, unfilledCampaignFields, type CampaignSenderFields } from "@/lib/campaigns/content"
 import { buildCampaignEmail, loadCampaignSender } from "@/lib/campaigns/email-message"
+import { readWizardLetter, renderWizardLetterHtml, wizardLetterIsEmpty, wizardLetterTexts, type LetterFooter } from "@/lib/campaigns/wizard-letter"
+import { emailSenderStatus, MAIL_NOT_CONNECTED } from "@/lib/email-sender"
 
 /**
  * Campaign send logic, shared by the manual «Send Campaign» route
@@ -417,19 +419,60 @@ async function sendSmsCampaign({
   })
 }
 
-async function prepareEmailCampaign({ campaign, orgId }: CampaignSendContext): Promise<CampaignPrepareResult> {
-  // Load template before recipient resolution to preserve the old route order.
+export const LETTER_EMPTY = {
+  code: "LETTER_EMPTY",
+  error: "The letter has neither a heading nor a text. Write the letter; nothing was sent.",
+} as const
+
+/** The name and address at the foot of a wizard letter: «Our requisites», else the organization. */
+export async function letterFooter(orgId: string): Promise<LetterFooter> {
+  const organization = await prisma.organization.findUnique({ where: { id: orgId }, select: { name: true, settings: true } })
+  const settings = isObjectRecord(organization?.settings) ? organization.settings : {}
+  const invoice = isObjectRecord(settings.invoice) ? settings.invoice : {}
+  const companyName = typeof invoice.companyName === "string" && invoice.companyName.trim() ? invoice.companyName.trim() : organization?.name || ""
+  const address = typeof invoice.companyAddress === "string" ? invoice.companyAddress.trim() : ""
+  return { companyName, address }
+}
+
+/**
+ * The letter of an e-mail campaign before it is filled for a recipient: the
+ * wizard's letter when the campaign has one, else its template, else a line
+ * with the subject. The send and the test letter to oneself read it here.
+ */
+export async function campaignEmailBody(
+  orgId: string,
+  campaign: Pick<CampaignRecord, "subject" | "name" | "templateId" | "flowData">,
+): Promise<{ htmlBody: string; texts: (string | null)[] } | { refusal: Record<string, unknown> }> {
+  const letter = readWizardLetter(campaign.flowData)
+  if (letter) {
+    if (wizardLetterIsEmpty(letter)) return { refusal: { ...LETTER_EMPTY } }
+    const htmlBody = renderWizardLetterHtml(letter, await letterFooter(orgId))
+    return { htmlBody, texts: [campaign.subject, ...wizardLetterTexts(letter)] }
+  }
   let htmlBody = `<p>${campaign.subject || campaign.name}</p>`
   if (campaign.templateId) {
     const template = await prisma.emailTemplate.findFirst({
       where: { id: campaign.templateId, organizationId: orgId },
     })
-    if (template) htmlBody = template.htmlBody
+    if (template?.htmlBody) htmlBody = template.htmlBody
   }
+  return { htmlBody, texts: [campaign.subject, htmlBody] }
+}
+
+async function prepareEmailCampaign({ campaign, orgId }: CampaignSendContext): Promise<CampaignPrepareResult> {
+  // No way out for mail — nothing is tried. Before 2026-12-05 every letter
+  // failed on its own and the campaign reported «sent 0 of N».
+  const sender = await emailSenderStatus(orgId)
+  if (!sender.ready) return refuse({ ...MAIL_NOT_CONNECTED })
+
+  // Load the letter before recipient resolution to preserve the old route order.
+  const body = await campaignEmailBody(orgId, campaign)
+  if ("refusal" in body) return refuse(body.refusal as { code: string; error: string })
+  const htmlBody = body.htmlBody
 
   // Every text that can reach a recipient — the A/B variants included — is
   // checked before the first letter leaves.
-  const texts: (string | null)[] = [campaign.subject, htmlBody]
+  const texts: (string | null)[] = [...body.texts]
   if (campaign.isAbTest) {
     const variants = await prisma.campaignVariant.findMany({ where: { campaignId: campaign.id }, select: { subject: true, htmlBody: true, templateId: true } })
     for (const variant of variants) {
@@ -481,6 +524,112 @@ async function resolveEmailRecipients({ campaign, orgId }: CampaignSendContext):
     ...leads.map((lead) => ({ id: lead.id, kind: "lead" as const, fullName: lead.contactName, email: lead.email, company: lead.companyName ?? null })),
   ]
   return { recipients: oncePerAddress(recipients, (recipient) => emailKey(recipient.email)) }
+}
+
+export type EmailAudiencePreview = {
+  /** Contacts and leads in the chosen group. */
+  total: number
+  /** Who gets the letter — what the send reaches. */
+  eligible: number
+  /** No address, or not an address. */
+  noAddress: number
+  /** Turned e-mail off on their card. */
+  refused: number
+  /** Left the list from an earlier letter. */
+  unsubscribed: number
+  /** One address on two cards — the letter goes once. */
+  duplicates: number
+  /** Of those who get it: no name, so the greeting has none. */
+  noName: number
+  /** The first few who get it. */
+  sample: { name: string; company: string | null }[]
+}
+
+const SURVEY_UNSUBSCRIBE_CHUNK = 5000
+
+/**
+ * Who an e-mail campaign would reach, and why the rest would not — read with
+ * the send's own rules (`resolveEmailRecipients` and the opt-out `sendEmail`
+ * checks), so the number the wizard shows is the number that goes out.
+ */
+export async function previewEmailAudience(
+  orgId: string,
+  input: Pick<CampaignRecord, "recipientMode" | "recipientIds" | "recipientSource" | "segmentId">,
+): Promise<{ preview: EmailAudiencePreview } | { refusal: Record<string, unknown> }> {
+  const record: CampaignRecord = {
+    id: "", name: "", type: "email", subject: null, templateId: null, flowData: null, isAbTest: false, testPercentage: null,
+    ...input,
+  }
+  const mode = record.recipientMode || "all"
+  if (mode === "manual" && getRecipientIds(record.recipientIds).length === 0) {
+    return { refusal: { error: "Не выбраны получатели" } }
+  }
+
+  type Row = CampaignRecipient & { refusedEmail?: boolean }
+  const contacts: Row[] = []
+  const leads: Row[] = []
+  if (mode !== "leads") {
+    const audience = await audienceWhere(orgId, record, { organizationId: orgId })
+    if ("response" in audience) return { refusal: audience.response.body }
+    const rows = await prisma.contact.findMany({
+      where: audience.where,
+      select: {
+        id: true, email: true, fullName: true, company: { select: { name: true } },
+        channelPreferences: { where: { organizationId: orgId, channel: "email", isOptedIn: false }, select: { id: true }, take: 1 },
+      },
+      orderBy: { createdAt: "asc" },
+    })
+    for (const row of rows) {
+      contacts.push({
+        id: row.id, kind: "contact", fullName: row.fullName, email: row.email, company: row.company?.name ?? null,
+        refusedEmail: row.channelPreferences.length > 0,
+      })
+    }
+  }
+  if (mode === "leads" || mode === "all") {
+    const rows = await prisma.lead.findMany({
+      where: { organizationId: orgId },
+      select: { id: true, email: true, contactName: true, companyName: true },
+      orderBy: { createdAt: "asc" },
+    })
+    for (const row of rows) leads.push({ id: row.id, kind: "lead", fullName: row.contactName, email: row.email, company: row.companyName ?? null })
+  }
+
+  let noAddress = 0
+  let refused = 0
+  const candidates: Row[] = []
+  for (const row of [...contacts, ...leads]) {
+    if (!emailKey(row.email)) noAddress++
+    else if (row.refusedEmail) refused++
+    else candidates.push(row)
+  }
+  const unique = oncePerAddress(candidates, (row) => emailKey(row.email))
+
+  // `sendEmail` skips an address that left the list, comparing it in lower case.
+  const left = new Set<string>()
+  const addresses = Array.from(new Set(unique.map((row) => (row.email || "").toLowerCase())))
+  for (let offset = 0; offset < addresses.length; offset += SURVEY_UNSUBSCRIBE_CHUNK) {
+    const chunk = addresses.slice(offset, offset + SURVEY_UNSUBSCRIBE_CHUNK)
+    const rows = await prisma.surveyUnsubscribe.findMany({
+      where: { organizationId: orgId, surveyId: null, email: { in: chunk } },
+      select: { email: true },
+    })
+    for (const row of rows) if (row.email) left.add(row.email)
+  }
+  const eligible = unique.filter((row) => !left.has((row.email || "").toLowerCase()))
+
+  return {
+    preview: {
+      total: contacts.length + leads.length,
+      eligible: eligible.length,
+      noAddress,
+      refused,
+      unsubscribed: unique.length - eligible.length,
+      duplicates: candidates.length - unique.length,
+      noName: eligible.filter((row) => !row.fullName.trim()).length,
+      sample: eligible.slice(0, 4).map((row) => ({ name: row.fullName, company: row.company ?? null })),
+    },
+  }
 }
 
 /** How the A/B holdout remembers a recipient: a contact by its id, a lead as `lead:<id>`. */

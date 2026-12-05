@@ -7,7 +7,9 @@
  * (`@/lib/sms`) and the notification fan-out. Everything on our side is real —
  * the send route and the campaign PUT under the tenant scope, the segment
  * reader, `sendEmail` with its opt-out check and click tracking, the one-click
- * unsubscribe route and the A/B winner job.
+ * unsubscribe route and the A/B winner job. The campaign wizard's routes too:
+ * its context, the «who gets it» preview, the test to oneself, and the letter
+ * it writes as words, drawn by the send.
  *
  * Set CAMPAIGN_SEND_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55502:5432 postgres:16
@@ -121,6 +123,9 @@ pgDescribe("campaign sends on a real Postgres", () => {
   let addVariant!: typeof import("@/app/api/v1/campaigns/[id]/variants/route").POST
   let oneClick!: typeof import("@/app/api/v1/public/sequence-unsubscribe/route").POST
   let runWinners!: typeof import("@/lib/campaigns/ab-test-winner").runAbTestWinners
+  let eligibility!: typeof import("@/app/api/v1/campaigns/eligibility/route").POST
+  let testSend!: typeof import("@/app/api/v1/campaigns/[id]/test-send/route").POST
+  let wizardContext!: typeof import("@/app/api/v1/campaigns/wizard/route").GET
   let segmentId = ""
   let templateId = ""
   let campaignSeq = 0
@@ -136,6 +141,9 @@ pgDescribe("campaign sends on a real Postgres", () => {
     addVariant = (await import("@/app/api/v1/campaigns/[id]/variants/route")).POST
     oneClick = (await import("@/app/api/v1/public/sequence-unsubscribe/route")).POST
     runWinners = (await import("@/lib/campaigns/ab-test-winner")).runAbTestWinners
+    eligibility = (await import("@/app/api/v1/campaigns/eligibility/route")).POST
+    testSend = (await import("@/app/api/v1/campaigns/[id]/test-send/route")).POST
+    wizardContext = (await import("@/app/api/v1/campaigns/wizard/route")).GET
 
     await bypass(async () => {
       await prisma.organization.create({
@@ -400,5 +408,160 @@ pgDescribe("campaign sends on a real Postgres", () => {
     resend.letters = []
     expect((await runWinners(new Date(later.getTime() + 60_000))).due).toBe(0)
     expect(resend.letters).toHaveLength(0)
+  })
+
+  /* ─── The campaign wizard ──────────────────────────────────────────── */
+
+  const WIZARD_LETTER = {
+    kind: "offer",
+    heading: "Скидка до конца месяца",
+    body: "Скидка 10% & <b>подарок</b>\nЖдём вас",
+    buttonText: "Открыть меню",
+    buttonUrl: "https://kafe.test/menu",
+    preheader: "Только для своих",
+  }
+
+  function wizardCampaign(letter: Record<string, unknown> = WIZARD_LETTER, data: Record<string, unknown> = {}) {
+    return campaign({ templateId: null, subject: "Скидка для вас, {{client_name}}", flowData: { wizard: true, emailLetter: letter }, ...data })
+  }
+
+  const preview = async (body: Record<string, unknown>) => {
+    const res = await eligibility(request("POST", "/api/v1/campaigns/eligibility", { type: "email", ...body }))
+    return { status: res.status, body: await res.json() }
+  }
+
+  /** The platform sender and any host mailbox taken away for one case. */
+  async function withoutMail<T>(run: () => Promise<T>): Promise<T> {
+    const names = ["RESEND_API_KEY", "POSTMARK_SERVER_TOKEN", "EMAIL_FROM_ADDRESS", "SMTP_USER"] as const
+    const saved = names.map((name) => [name, process.env[name]] as const)
+    for (const name of names) delete process.env[name]
+    try {
+      return await run()
+    } finally {
+      for (const [name, value] of saved) {
+        if (value === undefined) delete process.env[name]
+        else process.env[name] = value
+      }
+    }
+  }
+
+  it("the wizard's context: where the mail leaves from, the groups with their size, the person's own address", async () => {
+    const res = await wizardContext(request("GET", "/api/v1/campaigns/wizard"))
+    expect(res.status).toBe(200)
+    const { data } = await res.json()
+    expect(data.sender).toEqual({ ready: true, via: "platform", fromName: "Kafe Bakı", fromEmail: "news@mail.test" })
+    expect(data.locale).toBe("ru")
+    expect(data.company).toMatchObject({ companyName: "Kafe Bakı" })
+    expect(data.me).toEqual({ email: "leyla@kafe.test", name: "Leyla Həsənova" })
+    expect(data.canConnectMail).toBe(true)
+    // Five contacts and two leads; VIP is the four tagged «vip».
+    expect(data.groups).toEqual([
+      { id: "all", kind: "all", name: null, size: 7 },
+      { id: segmentId, kind: "segment", name: "VIP", size: 4 },
+    ])
+    expect(data.templates.map((template: { name: string }) => template.name)).toContain("Offer")
+
+    const lost = await withoutMail(async () => (await (await wizardContext(request("GET", "/api/v1/campaigns/wizard"))).json()).data.sender)
+    expect(lost).toEqual({ ready: false, via: null, fromName: "Kafe Bakı", fromEmail: null })
+  })
+
+  it("«who gets it» counts the people the send then reaches — and a wizard letter goes as the wizard drew it", async () => {
+    await bypass(() => prisma.contact.createMany({
+      data: [
+        { id: "c-hasan", organizationId: ORG, fullName: "", email: "noname@x.test" },
+        { id: "c-ilkin", organizationId: ORG, fullName: "İlkin" },
+      ],
+    }))
+    try {
+      const counted = await preview({ recipientMode: "all" })
+      expect(counted.status).toBe(200)
+      // Seven contacts and two leads. İlkin has no address, Dina turned e-mail
+      // off, Cavid's lead repeats his address, Elnur left the list.
+      expect(counted.body.data).toMatchObject({ channel: "email", total: 9, eligible: 5, noAddress: 1, refused: 1, duplicates: 1, unsubscribed: 1, noName: 1 })
+
+      const vip = await preview({ recipientMode: "segment", segmentId })
+      expect(vip.body.data).toMatchObject({ total: 4, eligible: 2, refused: 1, unsubscribed: 1 })
+      const missing = await preview({ recipientMode: "segment", segmentId: "" })
+      expect(missing.status).toBe(422)
+      expect(missing.body.code).toBe("SEGMENT_MISSING")
+
+      const row = await wizardCampaign()
+      const res = await sendNow(row.id)
+      expect(res.status).toBe(200)
+      expect(resend.letters).toHaveLength(counted.body.data.eligible)
+      expect(addresses()).toEqual(["anar@x.test", "bela@x.test", "fuad@x.test", "noname@x.test", "shared@x.test"])
+
+      const anar = resend.letters.find((letter) => letter.to === "anar@x.test")!
+      expect(anar.subject).toBe("Скидка для вас, Anar")
+      expect(anar.html).toContain("Только для своих")
+      expect(anar.html).toContain("Скидка до конца месяца")
+      expect(anar.html).toContain("Здравствуйте, Anar!")
+      // The words are text, not markup: what the person typed cannot become HTML.
+      expect(anar.html).toContain("Скидка 10% &amp; &lt;b&gt;подарок&lt;/b&gt;")
+      expect(anar.html).not.toContain("<b>подарок")
+      expect(anar.html).toMatch(/подарок&lt;\/b&gt;<br\s*\/?>Ждём вас/)
+      // The button opens the address through the click tracking.
+      expect(anar.html).toContain("Открыть меню")
+      expect(anar.html).toContain(`url=${encodeURIComponent("https://kafe.test/menu")}`)
+      // The foot: the company, then the way out.
+      expect(anar.html).toContain("Kafe Bakı")
+      expect(anar.html).toContain("Не хотите получать эти письма — отпишитесь")
+      expect(anar.html.indexOf("Kafe Bakı", anar.html.indexOf("Ждём вас"))).toBeLessThan(anar.html.indexOf("Не хотите получать"))
+      expect(anar.html).not.toMatch(/\{\{\s*\w+\s*\}\}/)
+
+      // No name on the card: the plain greeting, never «Здравствуйте, !».
+      const nameless = resend.letters.find((letter) => letter.to === "noname@x.test")!
+      expect(nameless.html).toContain("Здравствуйте!")
+      expect(nameless.html).not.toContain("Здравствуйте, !")
+
+      const sent = await bypass(() => prisma.campaign.findFirst({ where: { id: row.id } }))
+      expect(sent?.status).toBe("sent")
+      expect(sent?.totalSent).toBe(5)
+    } finally {
+      await bypass(() => prisma.contact.deleteMany({ where: { id: { in: ["c-hasan", "c-ilkin"] } } }))
+    }
+  })
+
+  it("without mail nothing leaves: no letter, the campaign stays a draft, the test is refused too", async () => {
+    const row = await wizardCampaign()
+    await withoutMail(async () => {
+      const res = await sendNow(row.id)
+      expect(res.status).toBe(422)
+      expect((await res.json()).code).toBe("MAIL_NOT_CONNECTED")
+      const test = await testSend(request("POST", `/api/v1/campaigns/${row.id}/test-send`), { params: Promise.resolve({ id: row.id }) })
+      expect(test.status).toBe(422)
+      expect((await test.json()).code).toBe("MAIL_NOT_CONNECTED")
+    })
+    expect(resend.letters).toHaveLength(0)
+    expect(await statusOf(row.id)).toBe("draft")
+    // Before, such a send finished «sent» with nobody reached and told everyone it went.
+    expect(notices.list).toHaveLength(0)
+  })
+
+  it("an empty wizard letter is refused before the first letter", async () => {
+    const row = await wizardCampaign({ kind: "blank", heading: " ", body: "", buttonText: "", buttonUrl: "", preheader: "" })
+    const res = await sendNow(row.id)
+    expect(res.status).toBe(422)
+    expect((await res.json()).code).toBe("LETTER_EMPTY")
+    expect(resend.letters).toHaveLength(0)
+    expect(await statusOf(row.id)).toBe("draft")
+  })
+
+  it("the test letter goes only to the person who pressed, marked, and counts nowhere", async () => {
+    const row = await wizardCampaign()
+    // An address in the body is ignored: the button cannot mail anyone else.
+    const res = await testSend(request("POST", `/api/v1/campaigns/${row.id}/test-send`, { to: "stranger@x.test" }), { params: Promise.resolve({ id: row.id }) })
+    expect(res.status).toBe(200)
+    expect((await res.json()).data).toEqual({ to: "leyla@kafe.test" })
+    expect(addresses()).toEqual(["leyla@kafe.test"])
+    const letter = resend.letters[0]
+    expect(letter.subject).toBe("[Тест] Скидка для вас, Leyla Həsənova")
+    expect(letter.html).toContain("Здравствуйте, Leyla Həsənova!")
+    expect(letter.html).toContain("Не хотите получать эти письма — отпишитесь")
+
+    const after = await bypass(() => prisma.campaign.findFirst({ where: { id: row.id } }))
+    expect(after?.status).toBe("draft")
+    expect(after?.totalSent).toBe(0)
+    expect(await bypass(() => prisma.emailLog.count({ where: { campaignId: row.id } }))).toBe(0)
   })
 })
