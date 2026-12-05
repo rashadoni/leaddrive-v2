@@ -23,7 +23,7 @@
  * pattern.
  *
  * Auto-rollup: any PATCH that touches lineItems, discountAmount, or
- * discountPct triggers a `rollUpQuote()` recompute inside the same
+ * discountPct or the quote's terms triggers a `rollUpQuoteBlocks()` recompute inside the same
  * `prisma.$transaction` so subtotal/totalAmount/per-line lineTotal
  * stay consistent.
  */
@@ -32,8 +32,7 @@ import { Prisma, type QuoteLineItem } from "@prisma/client"
 import { z } from "zod"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
-import { rollUpQuote } from "@/lib/cpq/totals"
-import { isValidLineQuantity, LINE_TYPES } from "@/lib/cpq/line-types"
+import { asNonNegative, asPositive, lineItemSchema, quoteTermsProblem, quoteTermsShape, resolveQuoteLines, rollUpQuoteBlocks } from "@/lib/cpq/line-input"
 import {
   transitionQuote,
   timestampFieldFor,
@@ -49,41 +48,6 @@ import { createNotification } from "@/lib/notifications"
 
 const TABLE = "quotes"
 
-/** See identical helpers in `route.ts` — same XOR + non-negative semantics. */
-function asPositive(v: unknown): boolean {
-  if (v === undefined || v === null) return false
-  const n = typeof v === "string" ? Number(v) : (v as number)
-  return Number.isFinite(n) && n > 0
-}
-function asNonNegative(v: unknown): boolean {
-  if (v === undefined || v === null) return true
-  const n = typeof v === "string" ? Number(v) : (v as number)
-  return Number.isFinite(n) && n >= 0
-}
-
-const lineItemSchema = z
-  .object({
-    productId: z.string().min(1).max(50).nullable().optional(),
-    productName: z.string().min(1).max(200),
-    sku: z.string().max(64).nullable().optional(),
-    productType: z.enum(LINE_TYPES).optional(),
-    description: z.string().max(2000).nullable().optional(),
-    quantity: z.union([z.number(), z.string()]).optional(),
-    unitPrice: z.union([z.number(), z.string()]),
-    lineDiscountAmount: z.union([z.number(), z.string()]).nullable().optional(),
-    lineDiscountPct: z.union([z.number(), z.string()]).nullable().optional(),
-    sortOrder: z.number().int().min(0).max(10_000).optional(),
-  })
-  // Architect P1 fix — XOR enforcement (kept in lockstep with POST route schema).
-  .refine(
-    (li) => !(asPositive(li.lineDiscountAmount) && asPositive(li.lineDiscountPct)),
-    { message: "lineDiscountAmount and lineDiscountPct are mutually exclusive — supply at most one" },
-  )
-  .refine((li) => asNonNegative(li.lineDiscountAmount), { message: "lineDiscountAmount must be ≥ 0" })
-  .refine((li) => asNonNegative(li.lineDiscountPct), { message: "lineDiscountPct must be ≥ 0" })
-  .refine((li) => isValidLineQuantity(li.productType, li.quantity), { message: "quantity must be a whole number ≥ 1 (or > 0 for service)" })
-  .refine((li) => asNonNegative(li.unitPrice), { message: "unitPrice must be ≥ 0" })
-
 const patchSchema = z
   .object({
     status: z.enum(["draft", "sent", "viewed", "accepted", "rejected", "expired"]).optional(),
@@ -94,6 +58,7 @@ const patchSchema = z
     rejectedReason: z.string().max(5000).nullable().optional(),
     discountAmount: z.union([z.number(), z.string()]).nullable().optional(),
     discountPct: z.union([z.number(), z.string()]).nullable().optional(),
+    ...quoteTermsShape,
     /**
      * If supplied, REPLACES all existing line items in one atomic transaction.
      * To add/remove individual lines without re-sending the whole set,
@@ -107,6 +72,10 @@ const patchSchema = z
   )
   .refine((q) => asNonNegative(q.discountAmount), { message: "discountAmount must be ≥ 0" })
   .refine((q) => asNonNegative(q.discountPct), { message: "discountPct must be ≥ 0" })
+  .superRefine((q, ctx) => {
+    const problem = quoteTermsProblem(q)
+    if (problem) ctx.addIssue({ code: "custom", message: problem })
+  })
 
 export const GET = withRlsAuth("offers", "read", async (_req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
@@ -215,37 +184,24 @@ export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId 
     }
   }
 
-  // Recompute totals when any cost-affecting field is touched.
-  // If lineItems are NOT supplied, reuse existing line totals for the
-  // subtotal compute; only the quote-level discount changes affect
-  // totalAmount in that case.
-  const linesForRollup =
-    input.lineItems !== undefined
-      ? input.lineItems.map((li) => ({
-          quantity: li.quantity ?? 1,
-          unitPrice: li.unitPrice,
-          lineDiscountAmount: li.lineDiscountAmount,
-          lineDiscountPct: li.lineDiscountPct,
-        }))
-      : existing.lineItems.map((li: QuoteLineItem) => ({
-          quantity: li.quantity.toString(),
-          unitPrice: li.unitPrice.toString(),
-          lineDiscountAmount: li.lineDiscountAmount.toString(),
-          lineDiscountPct: li.lineDiscountPct?.toString() ?? null,
-        }))
+  // Recompute totals when any cost-affecting field is touched. Lines not supplied — the
+  // stored ones (their saved `lineTotal`, block, optional flag) are counted as they are.
+  const resolved = input.lineItems !== undefined ? resolveQuoteLines(input.lineItems) : null
+  const linesForRollup = resolved ?? existing.lineItems.map((li: QuoteLineItem) => ({
+    billingPeriod: li.billingPeriod,
+    optional: li.optional,
+    priceOnRequest: li.priceOnRequest,
+    lineTotal: li.lineTotal.toString(),
+  }))
 
-  const newDiscountAmount =
-    input.discountAmount !== undefined
-      ? input.discountAmount ?? 0
-      : existing.discountAmount.toString()
-  const newDiscountPct =
-    input.discountPct !== undefined
-      ? input.discountPct
-      : existing.discountPct?.toString() ?? null
-
-  const rolled = rollUpQuote(linesForRollup, {
-    discountAmount: newDiscountAmount,
-    discountPct: newDiscountPct,
+  const pick = <T,>(sent: T | undefined, stored: T): T => (sent !== undefined ? sent : stored)
+  const rolled = rollUpQuoteBlocks(linesForRollup, {
+    discountAmount: input.discountAmount !== undefined ? input.discountAmount ?? 0 : existing.discountAmount.toString(),
+    discountPct: pick(input.discountPct, existing.discountPct?.toString() ?? null),
+    monthlyDiscountPct: pick(input.monthlyDiscountPct, existing.monthlyDiscountPct?.toString() ?? null),
+    yearlyDiscountPct: pick(input.yearlyDiscountPct, existing.yearlyDiscountPct?.toString() ?? null),
+    vatPct: pick(input.vatPct, existing.vatPct?.toString() ?? null),
+    termMonths: pick(input.termMonths, existing.termMonths),
   })
 
   try {
@@ -253,9 +209,15 @@ export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId 
       // Build the update payload. Encrypted rejectedReason goes through
       // the bound-AAD helper; null clears the column.
       const data: Prisma.QuoteUpdateInput = {
-        subtotal: rolled.subtotal.toString(),
-        totalAmount: rolled.totalAmount.toString(),
+        subtotal: rolled.subtotal,
+        totalAmount: rolled.totalAmount,
       }
+      const percent = (value: number | string | null) => (value != null && Number(value) > 0 ? value.toString() : null)
+      if (input.monthlyDiscountPct !== undefined) data.monthlyDiscountPct = percent(input.monthlyDiscountPct)
+      if (input.yearlyDiscountPct !== undefined) data.yearlyDiscountPct = percent(input.yearlyDiscountPct)
+      if (input.vatPct !== undefined) data.vatPct = percent(input.vatPct)
+      if (input.termMonths !== undefined) data.termMonths = input.termMonths
+      if (input.trialDays !== undefined) data.trialDays = input.trialDays
       if (input.status !== undefined) data.status = input.status
       if (input.validUntil !== undefined) {
         data.validUntil = input.validUntil ? new Date(input.validUntil) : null
@@ -311,24 +273,11 @@ export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId 
       })
 
       // Atomic replace of line items when supplied.
-      if (input.lineItems !== undefined) {
+      if (resolved !== null) {
         await tx.quoteLineItem.deleteMany({ where: { quoteId: id } })
-        if (input.lineItems.length > 0) {
+        if (resolved.length > 0) {
           await tx.quoteLineItem.createMany({
-            data: input.lineItems.map((li, i) => ({
-              quoteId: id,
-              productId: li.productId ?? null,
-              productName: li.productName,
-              sku: li.sku ?? null,
-              productType: li.productType ?? "other",
-              description: li.description ?? null,
-              quantity: (li.quantity ?? 1).toString(),
-              unitPrice: li.unitPrice.toString(),
-              lineDiscountAmount: (li.lineDiscountAmount ?? 0).toString(),
-              lineDiscountPct: li.lineDiscountPct != null ? li.lineDiscountPct.toString() : null,
-              lineTotal: rolled.lineTotals[i].toString(),
-              sortOrder: li.sortOrder ?? i,
-            })),
+            data: resolved.map((line) => ({ ...line, quoteId: id, priceTiers: line.priceTiers ? (line.priceTiers as unknown as Prisma.InputJsonValue) : undefined })),
           })
         }
       }
@@ -380,7 +329,7 @@ export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId 
             currency: existing.currency,
             dealId: existing.dealId,
           },
-          rolledTotalAmount: rolled.totalAmount.toString(),
+          rolledTotalAmount: rolled.totalAmount,
           dealCompanyId: dealForContract?.companyId ?? null,
           createdByUserId: userId ?? null,
         })

@@ -2,9 +2,11 @@
 
 /**
  * Product detail — help article (English).
- * Covers a single product/service record: the /products/[id] page.
- * Main workflow = open a product, review it, edit (details + features)
- * and delete it. The catalog list page is NOT included here.
+ * Covers the page of a single product/service: /products/[id].
+ * Primary flow = open a product, see how it is sold (how it is paid, what
+ * one price is for, the price, how it stands in a quote), change it in the
+ * same form a new product uses, and delete it. The catalog list is NOT
+ * covered here.
  */
 import {
   HelpScenario,
@@ -19,44 +21,65 @@ export default function ProductdetailHelpEn() {
   return (
     <div className="space-y-6">
       <HelpScenario
-        persona="You're a sales-operations or catalog administrator"
-        goal="Open a single product or service record to review its details, edit it, and delete it when needed"
+        persona="You're a catalog administrator or a sales lead"
+        goal="Open one product or service, check how it is sold and how it will stand in a quote, change it or delete it"
       >
-        You reach this page by clicking any row in the <HelpKey>Products &amp; Services</HelpKey> catalog.
-        The card shows one product and belongs only to your organization. Everything you see here — price,
-        category, features, tags — is read from the same record, so as you edit and save, the cards at the
-        top update immediately.
+        You reach this page by clicking any row in the <HelpKey>Products &amp; Services</HelpKey>{" "}
+        catalog. The pencil in a catalog row opens this same page straight in editing. The page
+        shows one product of your organization.
       </HelpScenario>
 
       <HelpSection title="What's on the page">
         <p>
-          At the top there's a back arrow, an amber box (package) icon, then the product's{" "}
-          <strong>name</strong>. Below the name sit two badges: the <strong>category</strong> (color-coded —
-          Service blue, Product green, Add-on purple, Consulting amber) and the <strong>Active</strong> /{" "}
-          <strong>Inactive</strong> state. Top-right are the <HelpKey>Edit</HelpKey> and red{" "}
-          <HelpKey>Delete</HelpKey> buttons.
+          At the top: a back arrow, a box icon and the product <strong>name</strong>. Under the
+          name are two badges: how it is paid (<strong>Once</strong>,{" "}
+          <strong>Every month</strong>, <strong>Every year</strong> or{" "}
+          <strong>Not chosen</strong>) and <strong>Active</strong> / <strong>Inactive</strong>. On
+          the right are the <HelpKey>Edit</HelpKey> and <HelpKey>Delete</HelpKey> buttons.
         </p>
         <p>
-          Beneath that, four stat cards line up: <strong>Price</strong>, <strong>Category</strong>,{" "}
-          <strong>Features</strong> (count) and <strong>Tags</strong> (count). Lower down is a two-tab area:{" "}
-          <HelpKey>Details</HelpKey> and <HelpKey>Features</HelpKey> (with a count beside it).
+          Below are four facts about the product. On a phone they are a list, on a computer four
+          cards in a row.
         </p>
         <dl className="rounded-md border p-3">
-          <HelpDef term="Price">The unit price and currency. When the price is 0, it shows as "Free".</HelpDef>
-          <HelpDef term="Category">Type: Service, Product, Add-on, or Consulting — shown as a color-coded badge in the header.</HelpDef>
-          <HelpDef term="Features">A comma-separated list of the product's capabilities; shown as a count on the card and as individual green-checked rows in the Features tab.</HelpDef>
-          <HelpDef term="Tags">Free-form labels for search and grouping; rendered as badges in the Description card.</HelpDef>
-          <HelpDef term="SKU / Part #">The product's stock/part code (optional). Only appears in Details when it has been filled in.</HelpDef>
-          <HelpDef term="Type">Line type — hardware, license, subscription, service, or other; it drives the quantity rule in quotes (CPQ).</HelpDef>
-          <HelpDef term="Active">Whether the product is currently available; an inactive product counts as dormant in the catalog.</HelpDef>
+          <HelpDef term="Price">
+            One price («150 AZN»), a span («15–25 AZN») when the price depends on quantity, or «by
+            agreement». A price of 0 shows as «Free».
+          </HelpDef>
+          <HelpDef term="How it is paid">
+            Once, every month or every year — this decides which block of a quote the line stands
+            in.
+          </HelpDef>
+          <HelpDef term="In a quote">
+            «In the total» — the line counts in the quote total; «Option, outside the total» — the
+            customer sees it, but it is not in the total.
+          </HelpDef>
+          <HelpDef term="What one price is for">
+            The unit: camera, branch, user, hour, pc or your own word. A dash means no unit is
+            set.
+          </HelpDef>
         </dl>
         <p>
-          In view mode the <HelpKey>Details</HelpKey> tab has two cards: on the left, an{" "}
-          <strong>Edit Product</strong> card listing Name, Category, Price, Status, (if set) SKU and Type;
-          on the right, a <strong>Description</strong> card with the description and any tags. The{" "}
-          <HelpKey>Features</HelpKey> tab lays each feature out as a card with a green ✓ icon — if there are
-          no features, it shows "No data available".
+          Under the facts are two cards. The <strong>Price</strong> card shows the price in one
+          line, and for a price by quantity — the scale: «1–5 × camera — 25 AZN», «6–20 — 20 AZN»,
+          «21 and more — 15 AZN». Below it are the status and the SKU, when it is filled in. The
+          card <strong>What the customer sees under the line</strong> shows the description, the
+          features (each with a green check) and the tags.
         </p>
+        <p>
+          If your organization has purchasing enabled and you are allowed to see costs, a{" "}
+          <strong>Purchase</strong> card sits at the bottom: the purchase price, the default
+          supplier and the lead time in days. A new deal line of this product takes this price as
+          its planned cost.
+        </p>
+        <HelpCallout kind="tip">
+          <p>
+            A product marked <strong>Not chosen</strong> has a strip under the facts with the{" "}
+            <HelpKey>Choose how it is paid</HelpKey> button. Such a product was saved before this
+            question existed. Nothing is broken: it goes into a quote as a one-time line until you
+            choose how it is paid.
+          </p>
+        </HelpCallout>
       </HelpSection>
 
       <HelpSection title="Step by step: edit the product">
@@ -65,66 +88,85 @@ export default function ProductdetailHelpEn() {
             Click <HelpKey>Edit</HelpKey> at the top right.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The top-right buttons switch to <HelpKey>Cancel</HelpKey> and <HelpKey>Save</HelpKey>. The view
-            cards on the <HelpKey>Details</HelpKey> tab turn into an edit form.
+            The cards give way to a form — the same one a new product uses. The fields are on the
+            left, the card <strong>How it looks in a quote</strong> on the right.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            On the <HelpKey>Details</HelpKey> tab, change the fields: <strong>Name *</strong> (required),{" "}
-            <strong>Description</strong>, <strong>Category</strong> (dropdown), <strong>Price</strong> and
-            the <strong>currency</strong> selector beside it.
+            Correct the <strong>name</strong>, choose <strong>how the customer pays</strong>{" "}
+            (<HelpKey>Once</HelpKey>, <HelpKey>Every month</HelpKey>,{" "}
+            <HelpKey>Every year</HelpKey>) and <strong>what one price is for</strong> — a ready
+            word or your own.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The Name field is marked with a <strong>*</strong>. Price accepts numbers only; the currency
-            dropdown lists currency codes with their symbols (e.g. USD $). The Category list offers Service,
-            Product, Add-on, and Consulting.
+            The card on the right shows at once which block of a quote the line will stand in:
+            «Once», «Every month», «Every year» or «Optional for the customer».
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Optionally fill in <strong>SKU / Part #</strong> (e.g. <HelpKey>HW-1001</HelpKey>),{" "}
-            <strong>Type</strong> (hardware, license, subscription, service, other) and{" "}
-            <strong>Tags</strong> (comma-separated — e.g. cloud, migration, enterprise).
+            Set the price, VAT excluded: <HelpKey>One price</HelpKey>,{" "}
+            <HelpKey>Depends on quantity</HelpKey> or <HelpKey>By agreement</HelpKey>. The
+            currency is chosen in the same place.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The SKU and Tags fields show grey placeholder examples. The Type dropdown options appear
-            capitalized (Hardware, License…).
+            With «By agreement» the price field disappears: no price is printed, and in a quote
+            the line stands as an option and is not in the total.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
           <p>
-            Toggle the <HelpKey>Active</HelpKey> checkbox to set availability, then click{" "}
-            <HelpKey>Save</HelpKey> at the top. (Changed your mind? <HelpKey>Cancel</HelpKey> reverts every
-            field to its previous values.)
+            If needed, tick{" "}
+            <HelpKey>In a quote — as an optional extra, not in the total</HelpKey>, correct{" "}
+            <strong>What the customer sees under the line</strong> and open{" "}
+            <HelpKey>More: SKU, features, tags</HelpKey> — the SKU, comma-separated features and
+            tags, and the «On sale» checkbox are there.
+          </p>
+        </HelpStep>
+        <HelpStep n={5}>
+          <p>
+            Click <HelpKey>Save Changes</HelpKey> at the bottom of the form. Changed your mind —{" "}
+            <HelpKey>Cancel</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            While saving, the <HelpKey>Save</HelpKey> button shows a spinner, then the form returns to view
-            mode. The header name, the category/active badges, and the stat cards at the top all reflect the
-            new values.
+            The form closes and the page shows the new values. If the product cannot be saved, the
+            reason is written next to the button — for example «Enter a name.» or «The first step
+            starts from 1.»
           </HelpCallout>
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Step by step: edit the features">
+      <HelpSection title="Step by step: a price that depends on quantity">
         <HelpStep n={1}>
           <p>
-            While in <HelpKey>Edit</HelpKey> mode, switch to the <HelpKey>Features</HelpKey> tab.
+            In the form choose <HelpKey>Depends on quantity</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The tab label shows the current feature count in parentheses. Inside the tab a single large
-            multi-line text box (textarea) opens.
+            Steps appear: «from 1 — price». The first step always starts from 1 and its quantity
+            cannot be changed.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Type the features <strong>comma-separated</strong> in the one field (e.g.{" "}
-            <HelpKey>Azure/AWS, Zero Downtime, Data Migration</HelpKey>), then confirm with{" "}
-            <HelpKey>Save</HelpKey> at the top.
+            Click <HelpKey>Add a step</HelpKey> and type from what quantity the next price
+            applies: «from 6», «from 21»… Eight steps at most. <HelpKey>Remove</HelpKey> takes a
+            step away.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            After saving, view mode lays each feature out as its own card with a green ✓ circle. The{" "}
-            <strong>Features</strong> stat card count and the number in the tab label update.
+            On the right, under the card, the scale <strong>Price by quantity</strong> appears.
+            Change the quantity in the card with the − and + buttons to see which price it goes
+            at.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Remember the rule: the whole quantity goes at the price of the step it reached. With
+            steps «from 1 — 25» and «from 6 — 20», eight units cost 8 × 20 = 160.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            In a quote the manager sets only the quantity — the price follows by itself, and under
+            the line a hint says how many more units make the price lower.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -132,45 +174,46 @@ export default function ProductdetailHelpEn() {
       <HelpSection title="Step by step: delete the product">
         <HelpStep n={1}>
           <p>
-            In view mode, click the red <HelpKey>Delete</HelpKey> button at the top right.
+            Click the <HelpKey>Delete</HelpKey> button at the top right.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            A confirmation dialog opens showing the product name and warning that deletion can't be undone.
+            A confirmation window opens with the product name.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Click the confirm button in the dialog to finish the delete (or <HelpKey>Cancel</HelpKey> to
-            back out).
+            Confirm the deletion in the window (or click <HelpKey>Cancel</HelpKey> to back out).
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            On success you're taken back to the <HelpKey>Products &amp; Services</HelpKey> list. If the
-            product still has inventory stock it won't delete — instead a notice appears: "Cannot delete a
-            product that still has inventory stock. Remove or reassign its inventory first."
+            After the deletion you return to the <HelpKey>Products &amp; Services</HelpKey> list.
+            If the product still has inventory stock it is not deleted — a message appears:
+            «Cannot delete a product that still has inventory stock. Remove or reassign its
+            inventory first.»
           </HelpCallout>
         </HelpStep>
       </HelpSection>
 
       <HelpCallout kind="tip">
         <p>
-          Leave the price blank or 0 and the product shows as "Free" both in the header value and the{" "}
-          <strong>Price</strong> card — handy for free add-ons or demo bundles.
+          Catalog prices are VAT excluded. When VAT is needed, it is added in the quote itself
+          with the «Add VAT 18% on top» checkbox — it is counted separately for each block.
         </p>
       </HelpCallout>
 
       <HelpCallout kind="warning">
         <p>
-          A product with inventory stock can't be deleted — the system refuses with a 409. If you want it
-          out of the catalog, instead of deleting, use <HelpKey>Edit</HelpKey> → uncheck the{" "}
-          <HelpKey>Active</HelpKey> box to make it inactive: the record and its stock stay, it just counts
-          as dormant in the catalog.
+          A product with inventory stock cannot be deleted. To take it off sale, click{" "}
+          <HelpKey>Edit</HelpKey>, open <HelpKey>More: SKU, features, tags</HelpKey> and untick
+          «On sale»: the record and the stock stay, and the product becomes inactive.
         </p>
       </HelpCallout>
 
       <HelpCallout kind="security">
         <p>
-          Every product record is scoped to your organization — you only see and edit your own tenant's
-          products. All changes (price, status, features) affect only your organization's catalog.
+          The product page is visible to everyone who builds quotes, deals, contracts or invoices.
+          Changing and deleting a product is the administrator&apos;s by default; an organization
+          can widen that in «Settings → Roles &amp; Permissions». You see only the products of
+          your own organization.
         </p>
       </HelpCallout>
     </div>

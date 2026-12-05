@@ -5,6 +5,8 @@ import { createRestActorContext } from "@/lib/crm-commands/actor-context"
 import { createContactCommand } from "@/lib/crm-commands/contact/contact"
 import type { CrmCommandPostCommitEffect } from "@/lib/crm-commands/execution-context"
 import { isSupportedProductCurrency, MAX_PRODUCT_PRICE } from "@/lib/products/pricing"
+import { lineTypeForBilling, MAX_UNIT_LENGTH } from "@/lib/products/offer"
+import { billingPeriodFromText } from "@/lib/products/offer-form"
 import { DEFAULT_CURRENCY } from "@/lib/constants"
 import { SUPPLIER_CATEGORY } from "@/lib/procurement/suppliers"
 import { IMPORT_FIELDS, type ImportEntity } from "./entities"
@@ -203,6 +205,9 @@ export async function applyImport(input: {
         currency,
         category: record.category?.slice(0, 60) || "product",
         description: record.description?.slice(0, 2000) ?? null,
+        unit: record.unit?.trim().slice(0, MAX_UNIT_LENGTH) || null,
+        // «ежемесячно», «aylıq», «once»… A cell that does not say leaves the product «not chosen».
+        ...(billingPeriodFromText(record.billing) ? { billingPeriod: billingPeriodFromText(record.billing), productType: lineTypeForBilling(billingPeriodFromText(record.billing)) } : {}),
       })
     })
     if (!input.dryRun) {

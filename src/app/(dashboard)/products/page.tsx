@@ -4,36 +4,21 @@ import { useEffect, useState } from "react"
 import { useSession } from "next-auth/react"
 import { ExcelImportDialog } from "@/components/excel-import-dialog"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { HelpButton } from "@/components/help/help-button"
 import { Badge } from "@/components/ui/badge"
-import { Card, CardContent } from "@/components/ui/card"
-import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Select } from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
 import { ColorStatCard } from "@/components/color-stat-card"
 import { DataTable } from "@/components/data-table"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
-import { InfoHint } from "@/components/info-hint"
 import { PageDescription } from "@/components/page-description"
 import { DidYouKnow } from "@/components/did-you-know"
-import { Package, Plus, Pencil, Trash2, DollarSign, Tag, Layers, CheckCircle, XCircle, Sparkles, Loader2, Upload } from "lucide-react"
-import { Hint } from "@/components/hint"
+import { Package, Plus, Pencil, Trash2, CheckCircle, Repeat, CircleHelp, Upload } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
-import { useTranslations } from "next-intl"
-import { useCategoryLabel } from "@/lib/status-labels"
-import { DEFAULT_CURRENCY, CURRENCY_SYMBOLS, getCurrencySymbol } from "@/lib/constants"
-import { LINE_TYPES } from "@/lib/cpq/line-types"
-import { useCurrencyField } from "@/lib/use-org-default-currency"
-import {
-  getProductCatalogValue,
-  isValidProductPrice,
-  MAX_PRODUCT_PRICE,
-  normalizeProductCurrency,
-} from "@/lib/products/pricing"
+import { useLocale, useTranslations } from "next-intl"
+import { catalogOfferOf, tierPriceSpan } from "@/lib/products/offer"
+import { checkPermission, type Role } from "@/lib/permissions"
 
 interface Product {
   id: string
@@ -49,17 +34,16 @@ interface Product {
   sku?: string | null
   unit?: string | null
   productType?: string
+  billingPeriod?: string | null
+  priceMode?: string | null
+  priceTiers?: unknown
+  optionalInQuote?: boolean | null
 }
 
-// Category labels defined inside component for i18n
-const CATEGORY_KEYS = ["service", "product", "addon", "consulting"]
-
-const categoryColors: Record<string, string> = {
-  service: "bg-blue-100 text-blue-800",
-  product: "bg-green-100 text-green-800",
-  addon: "bg-purple-100 text-purple-800",
-  consulting: "bg-amber-100 text-amber-800",
-}
+// «How it is paid» is what the catalog is sorted by; `unset` — a product saved before the question.
+const BILLING_FILTERS = ["month", "year", "once", "unset"] as const
+type BillingFilter = (typeof BILLING_FILTERS)[number]
+const billingKey = (product: Product): BillingFilter => catalogOfferOf(product).billingPeriod ?? "unset"
 
 export default function ProductsPage() {
   const ti = useTranslations("excelImport")
@@ -67,44 +51,20 @@ export default function ProductsPage() {
   const { data: session } = useSession()
   const router = useRouter()
   const t = useTranslations("products")
+  const to = useTranslations("productOffer")
   const tc = useTranslations("common")
-  const categoryLabel = useCategoryLabel("products", Object.keys(categoryColors))
+  const locale = useLocale()
   const orgId = session?.user?.organizationId
-  const catLabelKeys: Record<string, string> = { service: "categoryService", product: "categoryProduct", addon: "categoryAddon", consulting: "categoryConsulting" }
-  const CATEGORIES = CATEGORY_KEYS.map(k => ({ value: k, label: t(catLabelKeys[k]) }))
+  // The server takes a change to the catalog only from who may change prices (`pricing` write —
+  // the administrator, unless «Роли» says wider). A button it would refuse is not drawn.
+  const role = ((session?.user as { role?: string } | undefined)?.role || "viewer") as Role
+  const canChange = checkPermission(role, "pricing", "write")
+  const canDelete = checkPermission(role, "pricing", "delete")
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
-  const [formOpen, setFormOpen] = useState(false)
-  const [editItem, setEditItem] = useState<Product | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleteItem, setDeleteItem] = useState<Product | null>(null)
-  const [filter, setFilter] = useState("all")
-
-  // Form state
-  const [name, setName] = useState("")
-  const [description, setDescription] = useState("")
-  const [category, setCategory] = useState("service")
-  const [price, setPrice] = useState("")
-  // A new product starts in the organisation's currency, not the browser's "USD".
-  const { currency, setCurrency, resetCurrency } = useCurrencyField()
-  const [isActive, setIsActive] = useState(true)
-  const [featuresStr, setFeaturesStr] = useState("")
-  const [tagsStr, setTagsStr] = useState("")
-  const [sku, setSku] = useState("")
-  const [unit, setUnit] = useState("")
-  const [productType, setProductType] = useState("other")
-  const [saving, setSaving] = useState(false)
-  // «AI ilə doldur» (src/lib/products/ai-fill.ts): which fields the AI filled
-  // (marked until edited), and which choices the person made themselves.
-  const [aiFields, setAiFields] = useState<Set<string>>(new Set())
-  const [touched, setTouched] = useState<Set<string>>(new Set())
-  const [aiBusy, setAiBusy] = useState(false)
-  const [aiNote, setAiNote] = useState("")
-  const ta = useTranslations("productAiFill")
-  const edited = (field: string) => {
-    setAiFields((current) => { const next = new Set(current); next.delete(field); return next })
-    setTouched((current) => new Set(current).add(field))
-  }
+  const [filter, setFilter] = useState<"all" | BillingFilter>("all")
 
   const headers = (): Record<string, string> => orgId ? { "x-organization-id": String(orgId), "Content-Type": "application/json" } : { "Content-Type": "application/json" }
 
@@ -117,105 +77,6 @@ export default function ProductsPage() {
   }
 
   useEffect(() => { fetchProducts() }, [session?.user?.id, session?.user?.organizationId])
-
-  function resetAi() {
-    setAiFields(new Set()); setTouched(new Set()); setAiNote("")
-  }
-
-  /** Fills only what is still empty; what the person wrote or chose stays. */
-  async function fillWithAi() {
-    setAiBusy(true)
-    setAiNote("")
-    const res = await fetch("/api/v1/products/ai-fill", { method: "POST", headers: headers(), body: JSON.stringify({ name: name.trim() }) }).catch(() => null)
-    const json = await res?.json().catch(() => null)
-    setAiBusy(false)
-    if (!res?.ok || !json?.success) {
-      setAiNote(ta(json?.code === "AI_BUDGET" ? "errBudget" : json?.code === "NO_AI_MODULE" ? "errNoModule" : "errUnavailable"))
-      return
-    }
-    const card = json.data as { description: string | null; category: string | null; productType: string | null; features: string[]; tags: string[]; unclear: string | null }
-    const filled = new Set<string>()
-    if (card.description && !description.trim()) { setDescription(card.description); filled.add("description") }
-    if (card.category && !editItem && !touched.has("category")) { setCategory(card.category); filled.add("category") }
-    if (card.productType && !editItem && !touched.has("productType")) { setProductType(card.productType); filled.add("productType") }
-    if (card.features.length > 0 && !featuresStr.trim()) { setFeaturesStr(card.features.join(", ")); filled.add("features") }
-    if (card.tags.length > 0 && !tagsStr.trim()) { setTagsStr(card.tags.join(", ")); filled.add("tags") }
-    setAiFields(filled)
-    setAiNote(card.unclear ?? (filled.size === 0 ? ta("nothingToFill") : ""))
-  }
-
-  const AiMark = ({ field }: { field: string }) => aiFields.has(field)
-    ? <span className="ml-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">AI</span>
-    : null
-
-  function openCreate() {
-    resetAi()
-    setEditItem(null)
-    setName(""); setDescription(""); setCategory("service"); setPrice(""); resetCurrency()
-    setIsActive(true); setFeaturesStr(""); setTagsStr(""); setSku(""); setUnit(""); setProductType("other")
-    setFormOpen(true)
-  }
-
-  function openEdit(p: Product) {
-    resetAi()
-    setEditItem(p)
-    setName(p.name)
-    setDescription(p.description || "")
-    setCategory(p.category)
-    setPrice(String(p.price))
-    resetCurrency(normalizeProductCurrency(p.currency))
-    setIsActive(p.isActive)
-    setFeaturesStr(p.features.join(", "))
-    setTagsStr(p.tags.join(", "))
-    setSku(p.sku || "")
-    setUnit(p.unit || "")
-    setProductType(p.productType ?? "other")
-    setFormOpen(true)
-  }
-
-  async function handleSave() {
-    const parsedPrice = price.trim() === "" ? 0 : Number(price)
-    if (!isValidProductPrice(parsedPrice)) {
-      toast.error(t("invalidPrice", { max: MAX_PRODUCT_PRICE.toLocaleString() }))
-      return
-    }
-
-    setSaving(true)
-    const body = {
-      name,
-      description: description || null,
-      category,
-      price: parsedPrice,
-      currency,
-      isActive,
-      features: featuresStr.split(",").map(s => s.trim()).filter(Boolean),
-      tags: tagsStr.split(",").map(s => s.trim()).filter(Boolean),
-      sku: sku || null,
-      unit: unit.trim() || null,
-      productType,
-    }
-
-    try {
-      if (editItem) {
-        const res = await fetch(`/api/v1/products/${editItem.id}`, { method: "PUT", headers: headers(), body: JSON.stringify(body) })
-        if (!res.ok) throw new Error((await res.json()).error || "Failed to update product")
-      } else {
-        const res = await fetch("/api/v1/products", { method: "POST", headers: headers(), body: JSON.stringify(body) })
-        if (!res.ok) throw new Error((await res.json()).error || "Failed to create product")
-      }
-      setFormOpen(false)
-      await fetchProducts()
-    } catch (err) {
-      console.error(err)
-      // Сервер объясняет отказ («Unsupported currency», «expected string,
-      // received null»), а экран это сообщение строил и выбрасывал, показывая
-      // одно и то же «Не удалось создать» на любую причину. Пользователю
-      // оставалось гадать, какое поле не так.
-      const reason = err instanceof Error && err.message ? err.message : ""
-      const base = editItem ? tc("errorUpdateFailed") : tc("errorCreateFailed")
-      toast.error(reason ? `${base}: ${reason}` : base)
-    } finally { setSaving(false) }
-  }
 
   async function confirmDelete() {
     if (!deleteItem) return
@@ -230,22 +91,33 @@ export default function ProductsPage() {
     }
   }
 
+  const money = (value: number) => value.toLocaleString(locale, { maximumFractionDigits: 2 })
+  /** The price as the catalog says it: one price, a span of steps, or «by agreement» — with what it is for. */
+  function priceText(product: Product): string {
+    const offer = catalogOfferOf(product)
+    if (offer.priceMode === "on_request") return to("onRequest")
+    const per = `${offer.unit ? ` / ${offer.unit}` : ""}${offer.billingPeriod === "month" ? ` ${to("perMonth")}` : offer.billingPeriod === "year" ? ` ${to("perYear")}` : ""}`
+    if (offer.priceMode === "tiered" && offer.priceTiers) {
+      const span = tierPriceSpan(offer.priceTiers)
+      return `${span.min === span.max ? money(span.min) : `${money(span.min)}–${money(span.max)}`} ${product.currency}${per}`
+    }
+    return product.price > 0 ? `${money(product.price)} ${product.currency}${per}` : tc("free")
+  }
+
   const activeCount = products.filter(p => p.isActive).length
-  const catalogValue = getProductCatalogValue(products)
-  const totalValueLabel = catalogValue.hasMixedCurrencies
-    ? t("mixedCurrencies")
-    : `${(catalogValue.total ?? 0).toLocaleString()} ${getCurrencySymbol(catalogValue.currency ?? DEFAULT_CURRENCY)}`
-  const filtered = filter === "all" ? products : products.filter(p => p.category === filter)
+  const recurringCount = products.filter(p => { const key = billingKey(p); return key === "month" || key === "year" }).length
+  const unsetCount = products.filter(p => billingKey(p) === "unset").length
+  const filtered = filter === "all" ? products : products.filter(p => billingKey(p) === filter)
 
   const columns = [
     {
       key: "name", label: t("colProduct"), sortable: true, hint: t("hintColName"),
-      render: (item: any) => (
+      render: (item: Product) => (
         <div className="flex items-center gap-3">
           <div className="h-9 w-9 rounded-lg bg-amber-100 flex items-center justify-center flex-shrink-0">
             <Package className="h-4 w-4 text-amber-600" />
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-sm font-semibold">{item.name}</p>
             {item.description && <p className="text-xs text-muted-foreground line-clamp-1">{item.description}</p>}
           </div>
@@ -253,54 +125,69 @@ export default function ProductsPage() {
       ),
     },
     {
-      key: "category", label: t("colCategory"), sortable: true, hint: t("hintColCategory"),
-      render: (item: any) => (
-        <Badge className={cn("text-xs", categoryColors[item.category] || "bg-muted text-foreground")}>
-          {categoryLabel(item.category)}
-        </Badge>
-      ),
+      key: "billingPeriod", label: to("colBilling"), sortable: true, hint: to("hintColBilling"), className: "whitespace-nowrap",
+      render: (item: Product) => {
+        const key = billingKey(item)
+        return key === "unset"
+          ? <span className="text-sm text-muted-foreground">{to("billingUnset")}</span>
+          : <span className="text-sm">{to(`billing.${key}` as never)}</span>
+      },
     },
     {
-      key: "price", label: t("colPrice"), sortable: true, hint: t("hintColPrice"),
-      render: (item: any) => (
-        <span className="text-sm font-semibold text-primary">
-          {item.price > 0 ? `${item.price.toLocaleString()} ${item.currency}` : tc("free")}
-        </span>
-      ),
+      key: "price", label: t("colPrice"), sortable: true, hint: t("hintColPrice"), className: "whitespace-nowrap",
+      render: (item: Product) => <span className="text-sm font-semibold">{priceText(item)}</span>,
     },
     {
-      key: "features", label: t("colFeatures"),
-      render: (item: any) => (
-        <div className="flex gap-1 flex-wrap">
-          {(item.features || []).slice(0, 3).map((f: string, i: number) => (
-            <Badge key={i} variant="outline" className="text-[10px]">{f}</Badge>
-          ))}
-          {(item.features || []).length > 3 && <Badge variant="outline" className="text-[10px]">+{item.features.length - 3}</Badge>}
-        </div>
-      ),
+      key: "optionalInQuote", label: to("colInQuote"), hint: to("hintColInQuote"), className: "whitespace-nowrap",
+      render: (item: Product) => {
+        const offer = catalogOfferOf(item)
+        return <span className="text-sm text-muted-foreground">{offer.optionalInQuote || offer.priceMode === "on_request" ? to("inQuoteOptional") : to("inQuoteTotal")}</span>
+      },
     },
     {
       key: "isActive", label: t("colStatus"), sortable: true, hint: t("hintColActive"),
-      render: (item: any) => (
+      render: (item: Product) => (
         <Badge className={item.isActive ? "bg-green-100 text-green-700" : "bg-muted text-muted-foreground"}>
           {item.isActive ? tc("active") : tc("inactive")}
         </Badge>
       ),
     },
-    {
+    ...(canChange || canDelete ? [{
       key: "actions", label: "", className: "w-20",
-      render: (item: any) => (
+      render: (item: Product) => (
         <div className="flex items-center gap-1" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
-          <button onClick={() => openEdit(item)} className="p-1.5 rounded hover:bg-muted"><Pencil className="h-3.5 w-3.5 text-muted-foreground" /></button>
-          <button onClick={() => { setDeleteItem(item); setDeleteOpen(true) }} className="p-1.5 rounded hover:bg-red-50"><Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-red-500" /></button>
+          {canChange && <button aria-label={t("editProduct")} onClick={() => router.push(`/products/${item.id}?edit=1`)} className="p-1.5 rounded hover:bg-muted"><Pencil className="h-3.5 w-3.5 text-muted-foreground" /></button>}
+          {canDelete && <button aria-label={t("deleteProduct")} onClick={() => { setDeleteItem(item); setDeleteOpen(true) }} className="p-1.5 rounded hover:bg-red-50"><Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-red-500" /></button>}
         </div>
       ),
-    },
+    }] : []),
   ]
+
+  /** A phone has no room for six columns: the product is one card — what, how it is paid, how much. */
+  function phoneCard(item: Product) {
+    const key = billingKey(item)
+    const offer = catalogOfferOf(item)
+    return (
+      <Link
+        href={`/products/${item.id}`}
+        className="block rounded-xl border bg-card px-3 py-2.5 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        data-testid="product-phone-card"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <span className="min-w-0 text-sm font-semibold leading-snug [overflow-wrap:anywhere]">{item.name}</span>
+          {!item.isActive && <span className="shrink-0 whitespace-nowrap rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{tc("inactive")}</span>}
+        </div>
+        <div className="mt-0.5 text-xs text-muted-foreground">
+          {[key === "unset" ? to("billingUnset") : to(`billing.${key}` as never), offer.optionalInQuote || offer.priceMode === "on_request" ? to("inQuoteOptional") : null].filter(Boolean).join(" · ")}
+        </div>
+        <div className="mt-1.5 text-sm font-bold tabular-nums">{priceText(item)}</div>
+      </Link>
+    )
+  }
 
   return (
     <div className="space-y-6 pb-16">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-xl bg-amber-100 flex items-center justify-center">
             <Package className="h-5 w-5 text-amber-600" />
@@ -310,10 +197,12 @@ export default function ProductsPage() {
             <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => setImportOpen(true)}><Upload className="h-4 w-4 mr-1" /> {ti("button")}</Button>
-          <Button onClick={openCreate}><Plus className="h-4 w-4 mr-1" /> {t("newProduct")}</Button>
-        </div>
+        {canChange && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setImportOpen(true)}><Upload className="h-4 w-4 mr-1" /> {ti("button")}</Button>
+            <Button onClick={() => router.push("/products/new")}><Plus className="h-4 w-4 mr-1" /> {t("newProduct")}</Button>
+          </div>
+        )}
       </div>
 
       <PageDescription text={t("pageDescription")} />
@@ -322,22 +211,16 @@ export default function ProductsPage() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <ColorStatCard label={t("statTotal")} value={products.length} icon={<Package className="h-4 w-4" />} hint={t("hintTotalProducts")} />
         <ColorStatCard label={t("statActive")} value={activeCount} icon={<CheckCircle className="h-4 w-4" />} hint={t("hintActiveProducts")} />
-        <ColorStatCard
-          label={t("statTotalValue")}
-          value={totalValueLabel}
-          icon={<DollarSign className="h-4 w-4" />}
-          hint={catalogValue.hasInvalidPrices ? t("hintInvalidPricesExcluded") : t("hintTotalRevenue")}
-          className="[&>span]:min-w-0 [&>span]:truncate"
-        />
-        <ColorStatCard label={t("statCategories")} value={[...new Set(products.map(p => p.category))].length} icon={<Layers className="h-4 w-4" />} hint={t("hintAvgPrice")} />
+        <ColorStatCard label={to("statRecurring")} value={recurringCount} icon={<Repeat className="h-4 w-4" />} hint={to("hintStatRecurring")} />
+        <ColorStatCard label={to("statUnset")} value={unsetCount} icon={<CircleHelp className="h-4 w-4" />} hint={to("hintStatUnset")} />
       </div>
 
-      {/* Filter tabs */}
+      {/* Filter tabs — by how the customer pays */}
       <div className="flex items-center gap-2 flex-wrap">
         {[
-          { key: "all", label: tc("all"), count: products.length },
-          ...CATEGORIES.map(c => ({ key: c.value, label: c.label, count: products.filter(p => p.category === c.value).length })),
-        ].filter(t => t.key === "all" || t.count > 0).map(tab => (
+          { key: "all" as const, label: tc("all"), count: products.length },
+          ...BILLING_FILTERS.map(key => ({ key, label: key === "unset" ? to("billingUnset") : to(`billing.${key}` as never), count: products.filter(p => billingKey(p) === key).length })),
+        ].filter(tab => tab.key === "all" || tab.count > 0).map(tab => (
           <button data-crm-filter="" data-state={filter === tab.key ? "active" : "inactive"}
             key={tab.key}
             onClick={() => setFilter(tab.key)}
@@ -351,97 +234,10 @@ export default function ProductsPage() {
         ))}
       </div>
 
-      <DataTable columns={columns as any} data={filtered as any} searchPlaceholder={t("searchPlaceholder")} searchKey="name" onRowClick={(item: any) => router.push(`/products/${item.id}`)} />
+      {unsetCount > 0 && canChange && <p className="text-sm text-muted-foreground">{to("unsetNote")}</p>}
+      {!canChange && <p className="text-sm text-muted-foreground">{to("adminOnly")}</p>}
 
-      {/* Create/Edit Dialog */}
-      <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogHeader>
-          <DialogTitle>{editItem ? t("editProduct") : t("newProduct")}</DialogTitle>
-        </DialogHeader>
-        <DialogContent className="space-y-4">
-          <div>
-            <Label>{t("nameLabel")} *</Label>
-            <div className="flex gap-2">
-              <Input value={name} onChange={e => setName(e.target.value)} placeholder={t("namePlaceholder")} />
-              <Hint text={name.trim().length >= 2 ? ta("buttonHint") : ta("nameFirst")} wrap>
-                <Button type="button" variant="outline" className="shrink-0" onClick={() => void fillWithAi()} disabled={aiBusy || name.trim().length < 2}>
-                  {aiBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
-                  {ta("button")}
-                </Button>
-              </Hint>
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">{aiNote || ta("hint")}</p>
-          </div>
-          <div>
-            <Label>{t("descriptionLabel")}<AiMark field="description" /></Label>
-            <Textarea value={description} onChange={e => { setDescription(e.target.value); edited("description") }} placeholder={t("descriptionPlaceholder")} rows={3} />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label>{tc("category")}<AiMark field="category" /></Label>
-              <Select value={category} onChange={e => { setCategory(e.target.value); edited("category") }}>
-                {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-              </Select>
-            </div>
-            <div>
-              <Label>{t("priceLabel")}</Label>
-              <div className="flex gap-2">
-                <Input
-                  type="number"
-                  min={0}
-                  max={MAX_PRODUCT_PRICE}
-                  step="any"
-                  value={price}
-                  onChange={e => setPrice(e.target.value)}
-                  placeholder="0"
-                  className="flex-1"
-                />
-                <Select value={currency} onChange={e => setCurrency(e.target.value)} className="w-24">
-                  {Object.entries(CURRENCY_SYMBOLS).map(([code, sym]) => (
-                    <option key={code} value={code}>{code} {sym}</option>
-                  ))}
-                </Select>
-              </div>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label>SKU / Part #</Label>
-              <Input value={sku} onChange={e => setSku(e.target.value)} placeholder="e.g. HW-1001" />
-            </div>
-            <div>
-              <Label>Type<AiMark field="productType" /></Label>
-              <Select value={productType} onChange={e => { setProductType(e.target.value); edited("productType") }}>
-                {LINE_TYPES.map((lt) => (
-                  <option key={lt} value={lt}>{lt.charAt(0).toUpperCase() + lt.slice(1)}</option>
-                ))}
-              </Select>
-            </div>
-          </div>
-          <div>
-            <Label htmlFor="product-create-unit">{t("unitLabel")}</Label>
-            <Input id="product-create-unit" value={unit} onChange={e => setUnit(e.target.value)} placeholder={t("unitPlaceholder")} maxLength={20} />
-          </div>
-          <div>
-            <Label>{t("featuresLabel")}<AiMark field="features" /></Label>
-            <Input value={featuresStr} onChange={e => { setFeaturesStr(e.target.value); edited("features") }} placeholder={t("featuresPlaceholder")} />
-          </div>
-          <div>
-            <Label>{t("tagsLabel")}<AiMark field="tags" /></Label>
-            <Input value={tagsStr} onChange={e => { setTagsStr(e.target.value); edited("tags") }} placeholder={t("tagsPlaceholder")} />
-          </div>
-          <div className="flex items-center gap-2">
-            <input type="checkbox" checked={isActive} onChange={e => setIsActive(e.target.checked)} id="isActive" className="rounded" />
-            <Label htmlFor="isActive">{t("activeLabel")}</Label>
-          </div>
-        </DialogContent>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setFormOpen(false)}>{tc("cancel")}</Button>
-          <Button onClick={handleSave} disabled={saving || !name.trim()}>
-            {saving ? tc("saving") : editItem ? t("saveChanges") : t("createProduct")}
-          </Button>
-        </DialogFooter>
-      </Dialog>
+      <DataTable columns={columns as any} data={filtered as any} searchPlaceholder={t("searchPlaceholder")} searchKey="name" mobileCardRender={(item: any) => phoneCard(item as Product)} onRowClick={(item: any) => router.push(`/products/${item.id}`)} />
 
       <DeleteConfirmDialog open={deleteOpen} onOpenChange={setDeleteOpen} onConfirm={confirmDelete} title={t("deleteProduct")} itemName={deleteItem?.name} />
       <ExcelImportDialog open={importOpen} onOpenChange={setImportOpen} entity="products" onImported={() => { void fetchProducts() }} />

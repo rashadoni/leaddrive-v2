@@ -1,7 +1,11 @@
 "use client"
 
 /**
- * S6 CPQ — «Təkliflər» bölməsi üzrə kömək məqaləsi (Azərbaycan dili).
+ * «Kommersiya təklifləri» bölməsi üzrə kömək (Azərbaycan dili): /quotes
+ * siyahısı, «Yeni təklif» pəncərəsi, statuslar və bloklarla duran təklifin
+ * yekununun necə hesablandığı — «Hər ay», «Hər il», «Bir dəfə» və yekundan
+ * kənar seçimlər. Bir təklifin səhifəsi quote-detail məqaləsində təsvir
+ * olunub.
  */
 import {
   HelpSection,
@@ -16,111 +20,150 @@ export default function QuotesHelpAz() {
     <div className="space-y-6">
       <HelpSection title="Təklif nədir?">
         <p>
-          <strong>Təklif</strong> (quote, kommersiya təklifi) — açıq sövdələşmə ilə imzalanmış
-          müqavilə arasında müştəriyə göndərdiyiniz sənəddir. Burada <em>nəyi</em> satdığınız,
-          <em> hansı qiymətə</em> və qiymətin <em>nə qədər müddət</em> qüvvədə olduğu qeyd olunur.
+          <strong>Kommersiya təklifi</strong> — açıq sövdələşmə ilə imzalanmış müqavilə arasında
+          müştəriyə göndərdiyiniz sənəddir. Orada <em>nə</em> satdığınız, <em>hansı qiymətə</em>,{" "}
+          <em>müştərinin necə ödədiyi</em> — bir dəfə, hər ay və ya hər il — və qiymətin{" "}
+          <em>hansı günədək</em> qüvvədə olduğu yazılır.
         </p>
         <p>
-          Hər təklifin versiyası, statusu var və əsas sövdələşmə ilə əlaqəlidir — bütün dəyişikliklər,
-          göndərmələr, baxışlar və imtinalar Excel-də ayrıca cədvəllər olmadan avtomatik CRM-də qeydə alınır.
+          Hər təklifin nömrəsi, versiyası və statusu var, onu sövdələşməyə bağlamaq olar. Təklifin
+          sətirləri «Məhsullar və Xidmətlər» kataloqundan götürülür və ya əllə yazılır.
         </p>
       </HelpSection>
 
       <HelpSection title="Nə vaxt istifadə etməli">
         <ul className="list-disc pl-5 space-y-1">
-          <li>Müştəri &laquo;bunun qiyməti nə qədərdir?&raquo; soruşdu — əldən yazılmış məktub yox, təklif göndərin.</li>
-          <li>Bir neçə mövqedən ibarət paket toplayırsınız (məsələn <em>3× abunəlik + 1× setup + 10% endirim</em>).</li>
-          <li>Sövdələşmə son mərhələdədir və işə başlamazdan əvvəl sizə imzalanmış sənəd lazımdır.</li>
+          <li>Müştəri «bu neçəyə başa gələcək?» soruşdu — əllə yazılmış məktub yox, təklif göndərin.</li>
+          <li>
+            Abunəni birdəfəlik işlə birlikdə satırsınız (məsələn,{" "}
+            <em>ayda 20-dən 8 kamera və iki filialda quraşdırma</em>) — təklif aylıq və birdəfəlik
+            məbləğləri ayrı göstərir.
+          </li>
+          <li>Sövdələşmə son mərhələdədir və iş başlamazdan əvvəl məbləği olan sənəd lazımdır.</li>
         </ul>
       </HelpSection>
 
       <HelpSection title="Təklif necə yaradılır">
         <HelpStep n={1}>
           <p>
-            Quotes səhifəsində (yuxarı sağda) <HelpKey>New Quote</HelpKey> düyməsini basın.
+            Sağ yuxarıdakı <HelpKey>Yeni təklif</HelpKey> düyməsini basın.
           </p>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            <strong>Təklif nömrəsini</strong> (məsələn <code>Q-2026-001</code>),{" "}
-            <strong>valyutanı</strong> (defolt olaraq AZN — ISO-4217 formatı, üç böyük hərf) göstərin,
-            lazım gələrsə — <strong>qüvvədəolma müddətini</strong> (<em>Valid until</em>).
+            Pəncərə yalnız təklifin kimin üçün olduğunu və necə adlandığını soruşur:{" "}
+            <strong>Müştəri (sövdələşmə)</strong> — istəyə görə, <strong>Müştəri adı (PDF)</strong>,{" "}
+            <strong>Təklif №</strong> (mütləqdir, məsələn KP-2026-001), <strong>Valyuta</strong>{" "}
+            (üç hərf — AZN, USD, EUR; əvvəlcə təşkilatınızın valyutası durur),{" "}
+            <strong>Etibarlılıq tarixi</strong> və <strong>Qeydlər</strong>.
           </p>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Sətirlər əlavə edin: məhsulun/xidmətin adı, miqdar, vahidin qiyməti, istəyə görə —
-            sətir üzrə endirim. <HelpKey>Add line</HelpKey> düyməsi daha bir sətir əlavə edir.
+            <HelpKey>Qaralama yarat</HelpKey> basın. Dərhal təklifin səhifəsi açılır — sətirlər
+            orada əlavə olunur: kataloqdakı məhsul öz blokuna özü düşür — «Hər ay», «Hər il» və ya
+            «Bir dəfə».
           </p>
         </HelpStep>
         <HelpStep n={4}>
           <p>
-            İstəyə görə — təklif üzrə ümumi endirim: <em>None / Amount / %</em> keçidi. Eyni anda
-            yalnız bir rejimdən istifadə etmək olar.
-          </p>
-        </HelpStep>
-        <HelpStep n={5}>
-          <p>
-            <HelpKey>Create draft</HelpKey> düyməsini basın. Dərhal redaktor açılacaq, orada
-            mövqeləri dəqiqləşdirə, endirimi dəyişə və statuslar üzrə keçidləri həyata keçirə bilərsiniz.
+            Təklifin səhifəsində miqdarı, endirimləri, müqavilə müddətini və lazım olsa ƏDV-ni
+            təyin edin, sonra <HelpKey>Yadda saxla</HelpKey> basın. Ətraflı — təklifin öz
+            səhifəsindəki köməkdə.
           </p>
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Təkliflər siyahısı">
+        <p>
+          Siyahıda nömrə (versiya qeydi ilə, məsələn v2), sövdələşmə, status, sətirlərin sayı,
+          yekun, etibarlılıq tarixi və yaradılma tarixi var. Siyahının üstündə nömrə, sövdələşmə
+          və qeydlər üzrə axtarış və status düymələri var: <HelpKey>Hamısı</HelpKey>,{" "}
+          <HelpKey>Qaralama</HelpKey>, <HelpKey>Göndərildi</HelpKey>, <HelpKey>Baxıldı</HelpKey>,{" "}
+          <HelpKey>Qəbul edildi</HelpKey>, <HelpKey>Rədd edildi</HelpKey>,{" "}
+          <HelpKey>Müddəti bitib</HelpKey>. Sətrə basanda təklif açılır.
+        </p>
+        <HelpCallout kind="tip">
+          <p>
+            Təklifdə müqavilə müddəti seçilibsə, yekunun altında <strong>N ay üçün</strong>{" "}
+            yazılır — yekun həmin müddət üçün hesablanıb. Abunəsi olan, müddəti seçilməyən
+            təklifdə yekun ilk 12 ay üçün hesablanır.
+          </p>
+        </HelpCallout>
+      </HelpSection>
+
       <HelpSection title="Həyat dövrü (statuslar)">
         <p>
-          Hər təklif ciddi sonlu avtomatdan keçir — interfeysdə yalnız icazə verilən növbəti
-          addımlar göstərilir.
+          Təklif statuslar üzrə yalnız irəli gedir — səhifəsində yalnız hazırda icazə verilən
+          addımların düymələri göstərilir.
         </p>
         <dl className="rounded-md border p-3">
-          <HelpDef term="draft">
-            Qaralama, hələ göndərilməyib. Sonra: <em>sent</em> və ya <em>expired</em>.
+          <HelpDef term="Qaralama">
+            Hələ göndərilməyib. Sonra: <em>Göndərildi</em> və ya <em>Müddəti bitib</em>.
           </HelpDef>
-          <HelpDef term="sent">
-            Müştəriyə göndərdiniz (məktubla, PDF, link ilə). Sonra: <em>viewed</em>,{" "}
-            <em>rejected</em> və ya <em>expired</em>.
+          <HelpDef term="Göndərildi">
+            Müştəriyə göndərmisiniz (məktubla, PDF ilə). Sonra: <em>Baxıldı</em>,{" "}
+            <em>Rədd edildi</em> və ya <em>Müddəti bitib</em>.
           </HelpDef>
-          <HelpDef term="viewed">
-            Müştəri açdı. Sonra: <em>accepted</em>, <em>rejected</em> və ya <em>expired</em>.
+          <HelpDef term="Baxıldı">
+            Müştəri açıb. Sonra: <em>Qəbul edildi</em>, <em>Rədd edildi</em> və ya{" "}
+            <em>Müddəti bitib</em>.
           </HelpDef>
-          <HelpDef term="accepted">Müştəri imzaladı. Terminal vəziyyət — redaktə etmək olmaz, yalnız silmək.</HelpDef>
-          <HelpDef term="rejected">
-            Müştəri imtina etdi. <em>Səbəb məcburidir</em> (təhlükəsizlik bloku ilə tanış olun). Terminaldır.
+          <HelpDef term="Qəbul edildi">
+            Müştəri razılaşıb. Son statusdur: təklifi daha dəyişmək olmaz. Bu anda CRM təklifin
+            məbləğinə müqavilə qaralaması yaradır.
           </HelpDef>
-          <HelpDef term="expired">
-            <strong>Valid until</strong> müddəti qəbuldan əvvəl bitdi. Terminaldır.
+          <HelpDef term="Rədd edildi">
+            Müştəri imtina edib. <em>Səbəb mütləqdir</em> (aşağıya baxın). Son statusdur.
+          </HelpDef>
+          <HelpDef term="Müddəti bitib">
+            <strong>Etibarlılıq tarixi</strong> müştəri razılaşmazdan əvvəl keçib. Son statusdur.
           </HelpDef>
         </dl>
       </HelpSection>
 
       <HelpSection title="Riyaziyyat: yekunlar necə hesablanır">
         <p>
-          Məbləğ hər yadda saxlamada serverdə yenidən hesablanır — sətirləri və sağdakı «Summary»
-          panelini təsadüfən desinxronlaşdırmaq mümkün deyil.
+          Təklif aylıq məbləği birdəfəlik məbləğlə heç vaxt toplamır: hər blokun öz yekunu var.
+          Yekunlar səhifədə dərhal, miqdarı dəyişdikcə görünür və yadda saxlananda eyni qayda ilə
+          yenidən hesablanır.
         </p>
         <ol className="list-decimal pl-5 space-y-1">
-          <li>Hər sətir üzrə: <code>qty × unitPrice − lineDiscountAmount = lineTotal</code></li>
-          <li>Subtotal: bütün <code>lineTotal</code> dəyərlərinin cəmi</li>
           <li>
-            Yekun: <code>subtotal − discountAmount</code> <em>və ya</em>{" "}
-            <code>subtotal × (1 − discountPct / 100)</code>, heç vaxt hər iki variant eyni anda
+            <strong>Sətir</strong> = miqdar × qiymət − sətrə endirim. Qiyməti miqdara görə olan
+            məhsulda qiymət çatılan pilləyə görə götürülür.
           </li>
-          <li>&lt; 0 olan istənilən dəyər 0-a yuvarlaqlaşdırılır. Bütün pul dəyərləri vergüldən sonra 4 rəqəmlə saxlanılır.</li>
+          <li>
+            <strong>Blok</strong> («Hər ay», «Hər il», «Bir dəfə») = sətirlərinin cəmi − bloka
+            endirim, ƏDV qoşuludursa — üstəgəl ƏDV.
+          </li>
+          <li>
+            <strong>Təklifin yekunu</strong> = «Bir dəfə» bloku + «Hər ay» bloku × müddətin
+            aylarının sayı + «Hər il» bloku × müddətin illərinin sayı (natamam il tam il kimi
+            sayılır). Müddət seçilməyibsə — ilk 12 ay hesablanır.
+          </li>
+          <li>
+            <strong>Razılaşma ilə</strong> sətirlər və <strong>seçimlər</strong> («Müştərinin
+            istəyi ilə») heç bir yekuna daxil deyil. Endirim blokun məbləğindən çox ola bilməz.
+          </li>
         </ol>
+        <HelpCallout kind="tip">
+          <p>
+            Nümunə: ayda 160 abunə, bir dəfə 150 quraşdırma, müddət 24 ay. Təklifin yekunu = 150 +
+            160 × 24 = 3 990. Müqavilə qaralamasına da bu məbləğ yazılır.
+          </p>
+        </HelpCallout>
       </HelpSection>
 
       <HelpSection title="İmtina səbəbi">
         <HelpCallout kind="security" label="Təhlükəsizlik">
           <p>
-            Təklif <strong>rejected</strong> statusuna keçirilərkən «imtina səbəbi» sahəsi{" "}
-            <strong>məcburidir</strong>. Mətn verilənlər bazasında təşkilatınıza <em>və</em> konkret
-            sütuna bağlı açarla şifrələnir — bazanın tam dampına çıxışınız olsa belə, dəyərin{" "}
-            <code>quotes.rejected_reason</code> sütunundan olduğunu bilmədən onu oxumaq mümkün deyil.
+            Təklifi rədd edilmiş kimi işarələyəndə rədd səbəbi sahəsi <strong>mütləqdir</strong>.
+            Mətn təşkilatınızın açarı ilə şifrələnmiş saxlanılır və müştəri üçün PDF-ə düşmür.
           </p>
           <p className="mt-2">
-            Bu, qəsdən belə edilib: imtina səbəbləri çox vaxt kommersiya baxımından həssas detalları
-            (müştərinin büdcə dövrü, daxili bloker, rəqibin adı) ehtiva edir ki, bunlar hər operator
-            tərəfindən bazaya sorğu ilə sorğulanmamalıdır.
+            Bu, qəsdən belə edilib: imtina səbəblərində çox vaxt həssas təfərrüatlar olur —
+            müştərinin büdcəsi, daxili maneələr, rəqibin adı.
           </p>
         </HelpCallout>
       </HelpSection>
@@ -128,26 +171,34 @@ export default function QuotesHelpAz() {
       <HelpSection title="Redaktə qaydaları">
         <HelpCallout kind="warning" label="Diqqət">
           <p>
-            Təklif terminal statusa (<em>accepted</em>, <em>rejected</em>,{" "}
-            <em>expired</em>) çatan kimi bloklanır: sətirlər, endirimlər, qeydlər və qüvvədəolma
-            müddəti read-only olur, <strong>Save</strong> düyməsi qeyri-aktivdir.
+            Təklif son status alan kimi (<em>Qəbul edildi</em>, <em>Rədd edildi</em>,{" "}
+            <em>Müddəti bitib</em>) bloklanır: sətirlər, endirimlər, müddət, qeydlər və
+            etibarlılıq tarixi daha dəyişmir, <strong>Yadda saxla</strong> düyməsi aktiv deyil.
           </p>
           <p className="mt-2">
-            Qəbul edilmiş/rədd edilmiş təklifə yenidən baxmaq üçün yenisi yaradılır (<em>version</em>{" "}
-            sayğacı gələcəkdə «yenidən baxış» rejimində onları bir nömrə altında qruplaşdırmağa imkan verəcək).
+            Belə təklifə yenidən baxmaq üçün onun səhifəsində <strong>Versiyalar</strong> blokunda{" "}
+            <strong>Yeni versiya</strong> basın: eyni nömrə və eyni sətirlərlə yeni qaralama
+            yaranır, əvvəlki versiya isə olduğu kimi qalır.
           </p>
         </HelpCallout>
       </HelpSection>
 
       <HelpSection title="Növbəti addımlar">
         <HelpCallout kind="next" label="Növbəti addımlar">
-          <p>
-            Builder UI — CPQ-nin ilk hissəsidir. İşdə olanlar:
-          </p>
+          <p>Təklifin səhifəsində bunları edə bilərsiniz:</p>
           <ul className="list-disc pl-5 mt-2 space-y-0.5">
-            <li><strong>PDF-render</strong> — brendlənmiş PDF-in bir düymə ilə endirilməsi.</li>
-            <li><strong>Email-trekinq</strong> — müştəri məktubu açdıqda <em>sent</em> → <em>viewed</em> avtomatik keçidi.</li>
-            <li><strong>Avto-müqavilə</strong> — təklif qəbul edildikdə məbləğləri artıq doldurulmuş müqavilə qaralaması yaradılır.</li>
+            <li>
+              <strong>PDF</strong> — müştəri üçün sənədi açmaq: öz yekunu olan bloklar, seçimlər
+              ayrıca, müddət və sınaq müddəti.
+            </li>
+            <li>
+              <strong>İzləmə pikseli</strong> — onu məktuba yapışdırın, müştəri məktubu açanda
+              təklif özü «Göndərildi»dən «Baxıldı»ya keçəcək.
+            </li>
+            <li>
+              <strong>Müqavilə</strong> — təklif qəbul edilmiş kimi işarələnəndə CRM təklifin
+              məbləğinə müqavilə qaralaması yaradır.
+            </li>
           </ul>
         </HelpCallout>
       </HelpSection>

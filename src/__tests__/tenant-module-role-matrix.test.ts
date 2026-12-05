@@ -131,6 +131,9 @@ describe.each(ORGS)("tenant: $label", (org) => {
       if (role === "superadmin") return // superadmin sees every module by design
       for (const item of navItems.filter(plainModuleItem)) {
         if (item.module === "settings" || hasModule(org, item.module)) continue
+        // A page with a second home (the catalog of products: Sales, else CRM) is closed only
+        // when both are off — nav-items.test.ts says where it then stands.
+        if (item.homeFallback && hasModule(org, item.homeFallback.module)) continue
         expect(shown.includes(item), item.href).toBe(false)
         if (item.pageUngated || matchNavItem(navItemPathname(item.href)) !== item) continue
         expect(pageRefused(nav, item.href), item.href).toBe("module")

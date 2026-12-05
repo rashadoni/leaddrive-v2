@@ -12,8 +12,10 @@ import {
 } from "./api-auth"
 import {
   checkPermission,
+  isCatalogApiPath,
   methodToAction,
   resolveModuleFromPath,
+  roleReadsCatalog,
   type Module,
   type Action,
 } from "./permissions"
@@ -108,6 +110,8 @@ function roleDenial(req: NextRequest, session: AuthResult | null): NextResponse 
 
   const action = methodToAction(req.method)
   if (checkPermission(session.role, resolvedModule, action, orgRoleAccess(session.orgId))) return null
+  // The product catalog is read by everyone who picks lines from it (permissions.ts, CATALOG_READ_SCOPES).
+  if (action === "read" && isCatalogApiPath(pathname) && roleReadsCatalog(session.role, orgRoleAccess(session.orgId))) return null
   // A section of Settings an admin ticked for this person (lib/settings-sections.ts).
   if (settingsGrantAllows(session, pathname, resolvedModule, action)) return null
 

@@ -1,0 +1,174 @@
+// @vitest-environment jsdom
+import { readFileSync } from "node:fs"
+import { act, createElement, useState } from "react"
+import { createRoot, type Root } from "react-dom/client"
+import { NextIntlClientProvider } from "next-intl"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { QuoteBlocksEditor } from "@/components/cpq/quote-blocks-editor"
+import { editorLineOf, editorLinesBody, editorTermsBody, editorTermsOf, type EditorLine, type EditorTerms } from "@/lib/cpq/editor"
+
+/**
+ * A quote in blocks on the screen (owner 2026-12-05, mockup «Продукты и КП с подпиской» — «Давай»): the offer he
+ * sent a customer in a chat — a subscription per camera, a one-time setup, 1C by agreement — as the quote page
+ * shows and counts it. Real React in jsdom with the real Russian texts; the catalog is `fetch`.
+ */
+;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+const ru = JSON.parse(readFileSync("messages/ru.json", "utf8"))
+const q = ru.quoteBlocks as Record<string, string>
+const o = ru.productOffer as Record<string, any>
+const CAMERA = [{ from: 1, price: 25 }, { from: 6, price: 20 }, { from: 21, price: 15 }]
+
+const SAVED = [
+  { id: "l1", productId: "p1", productName: "Visitor Analytics — подписка", quantity: "8", unitPrice: "20", billingPeriod: "month", unit: "камера", productType: "subscription", priceTiers: CAMERA },
+  { id: "l2", productId: "p2", productName: "Установка и настройка", quantity: "1", unitPrice: "150", billingPeriod: "once", unit: "филиал", productType: "service" },
+  { id: "l3", productId: "p3", productName: "Интеграция с 1С", quantity: "1", unitPrice: "0", billingPeriod: "once", optional: true, priceOnRequest: true },
+]
+
+let container: HTMLDivElement
+let root: Root
+let state: { lines: EditorLine[]; terms: EditorTerms }
+let catalog: unknown[] = []
+
+function Harness({ lines: startLines, terms: startTerms, disabled }: { lines: EditorLine[]; terms: EditorTerms; disabled?: boolean }) {
+  const [lines, setLines] = useState(startLines)
+  const [terms, setTerms] = useState(startTerms)
+  state = { lines, terms }
+  return createElement(QuoteBlocksEditor, { lines, onLinesChange: setLines, terms, onTermsChange: setTerms, currency: "AZN", disabled })
+}
+
+const tidy = (text: string | null | undefined) => (text ?? "").replace(/[  ]/g, " ").replace(/\s+/g, " ").trim()
+const section = (label: string) => container.querySelector<HTMLElement>(`section[aria-label="${label}"]`)
+const totals = () => tidy(container.querySelector(`aside[aria-label="${q.totalsTitle}"]`)?.textContent)
+const buttonIn = (scope: Element, label: string) => [...scope.querySelectorAll("button")].find((b) => tidy(b.textContent) === label || b.getAttribute("aria-label") === label)!
+async function click(element: Element) {
+  await act(async () => { (element as HTMLElement).click(); await new Promise((resolve) => setTimeout(resolve, 0)) })
+}
+async function type(input: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
+  await act(async () => { setter.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })) })
+}
+async function render(lines = SAVED.map(editorLineOf), terms = editorTermsOf({}), disabled = false) {
+  const intl = { locale: "ru", timeZone: "Asia/Baku", messages: ru } as Parameters<typeof NextIntlClientProvider>[0]
+  await act(async () => root.render(createElement(NextIntlClientProvider, intl, createElement(Harness, { lines, terms, disabled }))))
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+}
+
+beforeEach(() => {
+  container = document.createElement("div")
+  document.body.appendChild(container)
+  root = createRoot(container)
+  catalog = []
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ success: true, data: catalog }), { status: 200 })))
+})
+afterEach(() => {
+  act(() => root.unmount())
+  container.remove()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+describe("the quote page in blocks", () => {
+  it("puts each line into the block it is paid in, with the block's own total — and never one sum of both", async () => {
+    await render()
+    const monthly = section(o.block.month)!
+    const once = section(o.block.once)!
+    const optional = section(q.optionalTitle)!
+    expect(tidy(monthly.textContent)).toContain("160,00 AZN / мес")
+    expect(monthly.querySelector<HTMLInputElement>(`[aria-label="${q.lineName}"]`)!.value).toBe("Visitor Analytics — подписка")
+    expect(tidy(once.textContent)).toContain("150,00 AZN")
+    expect(once.querySelector<HTMLInputElement>(`[aria-label="${q.lineName}"]`)!.value).toBe("Установка и настройка")
+    expect(tidy(optional.textContent)).toContain(o.notInTotal)
+    expect(tidy(optional.textContent)).toContain(o.onRequest)
+    // No yearly lines — no yearly block.
+    expect(section(o.block.year)).toBeNull()
+    // 310 = 160 + 150 is a sum nobody pays.
+    expect(tidy(container.textContent)).not.toContain("310,00")
+    // No term chosen: the first twelve months stand for the whole.
+    expect(totals()).toContain(q.forFirstYear)
+    expect(totals()).toContain("2 070,00 AZN")
+  })
+
+  it("the price follows the quantity: the hint says how many more make it cheaper, and the step moves", async () => {
+    await render()
+    const monthly = section(o.block.month)!
+    expect(tidy(monthly.textContent)).toContain("20 AZN / камера в месяц")
+    expect(tidy(monthly.textContent)).toContain("Ещё 13 — и цена станет 15 AZN")
+
+    await type(monthly.querySelector<HTMLInputElement>(`[aria-label="${q.qty}"]`)!, "21")
+    expect(tidy(section(o.block.month)!.textContent)).toContain("15 AZN / камера в месяц")
+    expect(tidy(section(o.block.month)!.textContent)).toContain("315,00 AZN / мес")
+    expect(tidy(section(o.block.month)!.textContent)).not.toContain("Ещё")
+
+    await click(buttonIn(section(o.block.month)!, q.qtyLess))
+    expect(tidy(section(o.block.month)!.textContent)).toContain("400,00 AZN / мес")
+    // What goes to the server is the reached step's price, with the steps themselves.
+    expect(editorLinesBody(state.lines)[0]).toMatchObject({ quantity: "20", unitPrice: "20", billingPeriod: "month", unit: "камера", priceTiers: CAMERA })
+  })
+
+  it("VAT on top, a term and a trial: the three numbers of the approved mockup", async () => {
+    await render()
+    await click(container.querySelector("#quote-vat")!)
+    expect(tidy(section(o.block.month)!.textContent)).toContain("188,80 AZN / мес")
+    expect(tidy(section(o.block.once)!.textContent)).toContain("177,00 AZN")
+    await click(buttonIn(container.querySelector("aside")!, "12 мес."))
+    expect(totals()).toContain("За 12 мес.")
+    expect(totals()).toContain("2 442,60 AZN")
+    await click(container.querySelector("#quote-trial")!)
+    expect(container.querySelector<HTMLInputElement>(`[aria-label="${q.trialDays}"]`)!.value).toBe("14")
+
+    expect(editorTermsBody(state.terms)).toEqual({
+      discountAmount: "0", discountPct: null, monthlyDiscountPct: null, yearlyDiscountPct: null, vatPct: 18, termMonths: 12, trialDays: 14,
+    })
+    // 24 months: the setup once, the subscription twenty-four times.
+    await click(buttonIn(container.querySelector("aside")!, "24 мес."))
+    expect(totals()).toContain("4 708,20 AZN")
+  })
+
+  it("a discount is a block's own: ten percent off the subscription leaves the setup as it was", async () => {
+    await render()
+    await click(buttonIn(section(o.block.month)!, "10%"))
+    expect(tidy(section(o.block.month)!.textContent)).toContain("144,00 AZN / мес")
+    expect(tidy(section(o.block.month)!.textContent)).toContain("скидка −16,00 AZN")
+    expect(tidy(section(o.block.once)!.textContent)).toContain("150,00 AZN")
+    expect(editorTermsBody(state.terms)).toMatchObject({ monthlyDiscountPct: 10, discountAmount: "0", discountPct: null })
+  })
+
+  it("a product picked from the catalog goes to its own block with everything it says about selling", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    catalog = [{ id: "p9", name: "Поддержка 24/7", sku: "SUP", productType: "other", price: 300, currency: "AZN", billingPeriod: "year", unit: "договор", priceMode: "fixed", description: "Годовая поддержка" }]
+    await render([], editorTermsOf({}))
+    expect(tidy(container.textContent)).toContain(q.empty)
+    const search = container.querySelector<HTMLInputElement>(`input[placeholder="${q.addPlaceholder}"]`)!
+    await act(async () => { search.focus(); await vi.advanceTimersByTimeAsync(400) })
+    await act(async () => { await Promise.resolve() })
+    const option = [...container.querySelectorAll("li button")].find((b) => tidy(b.textContent).startsWith("Поддержка 24/7"))!
+    await click(option)
+
+    expect(tidy(section(o.block.year)!.textContent)).toContain("300,00 AZN / год")
+    expect(state.lines[0]).toMatchObject({ productId: "p9", billingPeriod: "year", unit: "договор", productType: "subscription", description: "Годовая поддержка", unitPrice: "300" })
+    // A yearly line counts once for the first twelve months.
+    expect(totals()).toContain("300,00 AZN")
+  })
+
+  it("a line written by hand is paid once and asks its price at once", async () => {
+    await render([], editorTermsOf({}))
+    await type(container.querySelector<HTMLInputElement>(`input[placeholder="${q.addPlaceholder}"]`)!, "Выезд инженера")
+    await click(buttonIn(container, q.addCustom))
+    const once = section(o.block.once)!
+    expect(once.querySelector<HTMLInputElement>(`[aria-label="${q.lineName}"]`)!.value).toBe("Выезд инженера")
+    // Without a price the line is not part of the quote yet.
+    expect(editorLinesBody(state.lines)).toEqual([])
+    await type(once.querySelector<HTMLInputElement>("input[type='number']")!, "80")
+    expect(tidy(section(o.block.once)!.textContent)).toContain("80,00 AZN")
+    expect(editorLinesBody(state.lines)).toMatchObject([{ productName: "Выезд инженера", unitPrice: "80", billingPeriod: "once", optional: false }])
+  })
+
+  it("a closed quote shows its blocks and offers nothing to change", async () => {
+    await render(SAVED.map(editorLineOf), editorTermsOf({ vatPct: "18", termMonths: 12 }), true)
+    expect(totals()).toContain("2 442,60 AZN")
+    expect(container.querySelector(`input[placeholder="${q.addPlaceholder}"]`)).toBeNull()
+    expect(section(o.block.month)!.querySelector<HTMLInputElement>(`[aria-label="${q.qty}"]`)!.disabled).toBe(true)
+    expect(buttonIn(section(o.block.month)!, q.removeLine).disabled).toBe(true)
+  })
+})
