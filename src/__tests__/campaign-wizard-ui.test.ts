@@ -223,6 +223,32 @@ describe("campaign wizard", () => {
     expect(text()).toContain("checkNoButton")
   })
 
+  it("another ready letter does not erase what the person wrote without asking", async () => {
+    await render()
+    await goToStep(2)
+    await type("#wizard-heading", "Наш новый зал")
+    await click(button("kindOffer"))
+    expect(document.body.textContent).toContain("replaceTitle")
+    expect(document.body.textContent).toContain('replaceText{"name":"kindOffer"}')
+    expect((container.querySelector("#wizard-heading") as HTMLInputElement).value).toBe("Наш новый зал")
+
+    // «Cancel» keeps the words.
+    await click(Array.from(document.body.querySelectorAll("button")).find((element) => element.textContent === "cancel")!)
+    expect(document.body.textContent).not.toContain("replaceTitle")
+    expect((container.querySelector("#wizard-heading") as HTMLInputElement).value).toBe("Наш новый зал")
+
+    // «Replace» takes the ready letter.
+    await click(button("kindOffer"))
+    await click(Array.from(document.body.querySelectorAll("button")).find((element) => element.textContent === "replaceConfirm")!)
+    expect((container.querySelector("#wizard-heading") as HTMLInputElement).value).toBe(starterLetter("ru", "offer", "Kofe Bağı").heading)
+
+    // The letter already chosen is not picked again.
+    await type("#wizard-heading", "Своё")
+    await click(button("kindOffer"))
+    expect(document.body.textContent).not.toContain("replaceTitle")
+    expect((container.querySelector("#wizard-heading") as HTMLInputElement).value).toBe("Своё")
+  })
+
   it("an empty letter cannot be sent: the check says why and its button goes to the letter", async () => {
     await render()
     await goToStep(2)

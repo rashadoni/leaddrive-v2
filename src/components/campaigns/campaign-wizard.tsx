@@ -8,6 +8,7 @@ import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Loader2, Lock, Send
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { ConfirmDialog } from "@/components/delete-confirm-dialog"
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/i18n/routing"
 import { campaignRefusalText } from "@/lib/campaigns/send-refusal-text"
@@ -196,6 +197,7 @@ export function CampaignWizard({ draftId }: { draftId?: string }) {
   const [subjectTouched, setSubjectTouched] = useState(false)
   const [preheaderTouched, setPreheaderTouched] = useState(false)
   const [templateHtml, setTemplateHtml] = useState<Record<string, string>>({})
+  const [replaceWith, setReplaceWith] = useState<LetterKind | null>(null)
 
   const [test, setTest] = useState<{ state: "idle" | "sending" | "sent" | "failed"; text: string }>({ state: "idle", text: "" })
   const [when, setWhen] = useState<"now" | "tomorrow">("now")
@@ -311,6 +313,13 @@ export function CampaignWizard({ draftId }: { draftId?: string }) {
     const starter = starterLetter(ctx.locale, source.kind, ctx.company.companyName)
     return letter.heading === starter.heading && letter.body === starter.body
   }, [ctx, source, letter.heading, letter.body])
+  // The person changed the ready words (or wrote into the blank letter): another
+  // ready letter would erase them, so it asks first.
+  const ownWords = useMemo(() => {
+    if (!ctx || source.mode !== "starter") return false
+    const starter = starterLetter(ctx.locale, source.kind, ctx.company.companyName)
+    return letter.heading !== starter.heading || letter.body !== starter.body
+  }, [ctx, source, letter.heading, letter.body])
   const templateName = source.mode === "template" ? ctx?.templates.find((item) => item.id === source.templateId)?.name ?? "" : ""
   const letterName = source.mode === "starter" ? t(KIND_TEXT[source.kind].name) : templateName
 
@@ -411,7 +420,7 @@ export function CampaignWizard({ draftId }: { draftId?: string }) {
   }, [saveDraft, goStep])
 
   // ── Pick a letter ────────────────────────────────────────────────────────
-  const pickStarter = (kind: LetterKind) => {
+  const applyStarter = (kind: LetterKind) => {
     if (!ctx) return
     const starter = starterLetter(ctx.locale, kind, ctx.company.companyName)
     setSource({ mode: "starter", kind })
@@ -425,6 +434,11 @@ export function CampaignWizard({ draftId }: { draftId?: string }) {
     }))
     if (!subjectTouched) setSubject(starter.subject)
     setTest({ state: "idle", text: "" })
+  }
+  const pickStarter = (kind: LetterKind) => {
+    if (source.mode === "starter" && source.kind === kind) return
+    if (ownWords) { setReplaceWith(kind); return }
+    applyStarter(kind)
   }
   const pickTemplate = (id: string) => {
     setSource({ mode: "template", templateId: id })
@@ -899,6 +913,16 @@ export function CampaignWizard({ draftId }: { draftId?: string }) {
           </div>
         </section>
       )}
+
+      <ConfirmDialog
+        open={replaceWith !== null}
+        onOpenChange={(open) => { if (!open) setReplaceWith(null) }}
+        onConfirm={async () => { if (replaceWith) applyStarter(replaceWith) }}
+        title={t("replaceTitle")}
+        description={replaceWith ? t("replaceText", { name: t(KIND_TEXT[replaceWith].name) }) : ""}
+        confirmLabel={t("replaceConfirm")}
+        confirmVariant="default"
+      />
 
       {/* The bar under the steps: back, where you are, forward. */}
       <div className="sticky bottom-0 z-10 -mx-1 flex items-center gap-3 border-t bg-background/95 px-1 py-3 backdrop-blur">
