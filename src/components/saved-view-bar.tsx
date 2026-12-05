@@ -16,7 +16,7 @@
  * doesn't know what tasks-vs-leads filters mean.
  */
 
-import { useEffect, useState, useCallback } from "react"
+import { useEffect, useRef, useState, useCallback, type ReactNode } from "react"
 import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
 import { Star, StarOff, Plus, X, Save, Trash2, Globe, Loader2 } from "lucide-react"
@@ -51,9 +51,25 @@ interface Props {
   onApply: (view: SavedView) => void
   /** Called once on mount with the default view (if any) so the page can auto-apply it. */
   onDefaultLoad?: (view: SavedView) => void
+  /**
+   * What the person changed that a view remembers — columns, sort — and has not
+   * saved: the keys to put into the view. `null`/absent — nothing changed. While
+   * set, the bar says so and offers «Сохранить в этот вид» (the applied view,
+   * when it is the person's own), «Сохранить как новый вид» and «Вернуть как
+   * было». A page that does not pass it gets the bar it always had.
+   */
+  pendingChange?: Record<string, unknown> | null
+  /** «Вернуть как было»: back to the applied view, or to the list's own default. */
+  onRevert?: () => void
+  /** A view was saved from the current state (into the applied one, or as a new one) — it is the baseline now. */
+  onViewSaved?: (view: SavedView) => void
+  /** The applied view was deleted. */
+  onCleared?: () => void
+  /** A control of the page at the end of the chip row (the «Столбцы» button). */
+  trailing?: ReactNode
 }
 
-export function SavedViewBar({ entityType, currentFilters, onApply, onDefaultLoad }: Props) {
+export function SavedViewBar({ entityType, currentFilters, onApply, onDefaultLoad, pendingChange, onRevert, onViewSaved, onCleared, trailing }: Props) {
   const { data: session } = useSession()
   const t = useTranslations("savedViews")
   const tc = useTranslations("common")
@@ -66,6 +82,9 @@ export function SavedViewBar({ entityType, currentFilters, onApply, onDefaultLoa
   const [saveOpen, setSaveOpen] = useState(false)
   const [draft, setDraft] = useState({ name: "", isDefault: false, isShared: false })
   const [saving, setSaving] = useState(false)
+  // The default view is applied once, when the list opens. Reading the views
+  // again after a save or a delete must not throw the person back to it.
+  const defaultApplied = useRef(false)
 
   // `shared`: the read on appearing joins the table's own read of the same list
   // (lib/client/shared-get); a re-read after saving or deleting a view reads for itself.
@@ -84,7 +103,11 @@ export function SavedViewBar({ entityType, currentFilters, onApply, onDefaultLoa
         const arr = (json.data as SavedView[]).filter((v) => !v.name.startsWith("__"))
         setViews(arr)
         const def = arr.find((v) => v.isDefault)
-        if (def && onDefaultLoad) onDefaultLoad(def)
+        if (def && onDefaultLoad && !defaultApplied.current) {
+          defaultApplied.current = true
+          setActiveViewId(def.id)
+          onDefaultLoad(def)
+        }
       }
     } catch (e) {
       console.error("[saved-views] fetch failed", e)
@@ -128,9 +151,43 @@ export function SavedViewBar({ entityType, currentFilters, onApply, onDefaultLoa
         const err = (await res.json().catch(() => ({})))?.error || tc("error")
         throw new Error(err)
       }
+      const created = ((await res.json().catch(() => null)) as { data?: SavedView } | null)?.data
       toast.success(t("savedToast"))
       setSaveOpen(false)
       setDraft({ name: "", isDefault: false, isShared: false })
+      // The new view is what the list shows now.
+      if (created?.id) {
+        setActiveViewId(created.id)
+        onViewSaved?.(created)
+      }
+      void fetchViews()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : tc("error"))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  /** «Сохранить в этот вид»: the changed keys go into the applied view; its filters stay as saved. */
+  const handleSaveInto = async (view: SavedView) => {
+    if (!pendingChange) return
+    setSaving(true)
+    try {
+      const filters = { ...view.filters, ...pendingChange }
+      const res = await fetch(`/api/v1/saved-views/${view.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          ...(orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>),
+        },
+        body: JSON.stringify({ filters }),
+      })
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({})))?.error || tc("error")
+        throw new Error(err)
+      }
+      toast.success(t("updatedToast"))
+      onViewSaved?.({ ...view, filters })
       void fetchViews()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : tc("error"))
@@ -152,7 +209,10 @@ export function SavedViewBar({ entityType, currentFilters, onApply, onDefaultLoa
         throw new Error(err)
       }
       toast.success(t("deletedToast"))
-      if (activeViewId === view.id) setActiveViewId(null)
+      if (activeViewId === view.id) {
+        setActiveViewId(null)
+        onCleared?.()
+      }
       void fetchViews()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : tc("error"))
@@ -186,11 +246,17 @@ export function SavedViewBar({ entityType, currentFilters, onApply, onDefaultLoa
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <Loader2 className="h-3 w-3 animate-spin" />
         {t("loading")}
+        {trailing && <span className="ml-auto">{trailing}</span>}
       </div>
     )
   }
 
+  const activeView = views.find((view) => view.id === activeViewId) ?? null
+  // Only the person's own view is saved into; a colleague's shared view is theirs.
+  const ownActiveView = activeView && activeView.userId === currentUserId ? activeView : null
+
   return (
+    <div className="space-y-2">
     <div className="flex items-center gap-2 flex-wrap">
       {views.map((view) => {
         const isActive = view.id === activeViewId
@@ -301,6 +367,30 @@ export function SavedViewBar({ entityType, currentFilters, onApply, onDefaultLoa
           {t("saveCurrent")}
         </button>
       )}
+      {trailing && <span className="ml-auto">{trailing}</span>}
+    </div>
+    {pendingChange && (
+      <div
+        role="status"
+        data-view-changed
+        className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-sm dark:border-amber-900/50 dark:bg-amber-950/20"
+      >
+        <span className="mr-auto">{ownActiveView ? t("changedIn", { name: ownActiveView.name }) : t("changed")}</span>
+        {ownActiveView && (
+          <Button size="sm" variant="outline" className="h-8" disabled={saving} onClick={() => void handleSaveInto(ownActiveView)}>
+            {t("saveInto")}
+          </Button>
+        )}
+        <Button size="sm" variant="outline" className="h-8" disabled={saving} onClick={() => setSaveOpen(true)}>
+          {t("saveAsNew")}
+        </Button>
+        {onRevert && (
+          <Button size="sm" variant="ghost" className="h-8" disabled={saving} onClick={onRevert}>
+            {t("revert")}
+          </Button>
+        )}
+      </div>
+    )}
     </div>
   )
 }

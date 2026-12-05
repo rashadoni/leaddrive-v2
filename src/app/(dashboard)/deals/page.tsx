@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl"
 import { useStageLabel } from "@/lib/status-labels"
 import { Button } from "@/components/ui/button"
 import { KanbanBoard } from "@/components/deals/kanban-board"
-import { Handshake, Plus, BarChart3, Columns3, List, Sparkles, X, Loader2, Search, Pencil, Trash2, Calendar, CheckSquare, Square, MinusSquare, FileText } from "lucide-react"
+import { Handshake, Plus, BarChart3, Columns3, List, Lock, Sparkles, X, Loader2, Search, Pencil, Trash2, Calendar, CheckSquare, Square, MinusSquare, FileText } from "lucide-react"
 import { EntityBulkBar } from "@/components/entity-bulk-bar"
 import { UserPicker } from "@/components/user-picker"
 import { SavedViewBar, type SavedView } from "@/components/saved-view-bar"
@@ -21,7 +21,12 @@ import { cn } from "@/lib/utils"
 import { STAGE_COLORS } from "@/lib/constants"
 import { useLocale } from "next-intl"
 import { DidYouKnow } from "@/components/did-you-know"
-import { InlineTitleCell, InlineTextCell, InlineDateCell } from "@/components/tasks/inline-tasks-table"
+import { InlineTitleCell, InlineTextCell, InlineDateCell, InlineCustomFieldCell } from "@/components/tasks/inline-tasks-table"
+import { ColumnChooserButton, ColumnChooserPanel } from "@/components/list-columns/column-chooser"
+import { isOwnColumn, ownColumnField, readColumns, sameColumns, visibleColumns, type ListColumnCatalog } from "@/lib/list-columns"
+import { NO_OWN_FIELDS, readOwnFieldsAccess, useOwnValueText, type OwnFieldsAccess } from "@/components/custom-fields/own-fields-panel"
+import { useOwnFieldProblemText } from "@/components/custom-fields/own-field-inputs"
+import type { OwnFieldDef, OwnFieldValue } from "@/lib/custom-fields/own-fields"
 import { MeddpiccChips } from "@/components/deals/meddpicc-chips"
 import { parseMeddpicc, summarizeMeddpicc } from "@/lib/meddpicc"
 import { toast } from "sonner"
@@ -39,6 +44,10 @@ interface Deal {
   stage: string
   pipelineId: string | null
   assignedTo: string | null
+  /** The owner's name — the list answer adds it for the «Ответственный» column. */
+  assignedToName?: string
+  /** The organisation's own fields: `{ fieldName: value }`. */
+  customFields?: Record<string, unknown> | null
   probability: number
   notes: string | null
   expectedClose: string | null
@@ -58,6 +67,26 @@ interface StageTotal {
   value: number | null
 }
 
+/**
+ * The list's standard columns, in the order the chooser offers them; the first
+ * seven are what the list showed before columns could be chosen. The name is
+ * not here: it is always first (src/lib/list-columns.ts).
+ */
+const DEAL_COLUMNS = ["company", "value", "stage", "probability", "meddpicc", "offers", "expectedClose", "owner", "createdAt", "stageChangedAt"] as const
+const DEAL_DEFAULT_COLUMNS: readonly string[] = DEAL_COLUMNS.slice(0, 7)
+const DEAL_COLUMN_HEAD: Record<string, string> = {
+  company: "text-left min-w-[150px]",
+  value: "text-right min-w-[130px]",
+  stage: "text-left min-w-[120px]",
+  probability: "text-center w-[130px]",
+  meddpicc: "text-left min-w-[170px]",
+  offers: "text-left min-w-[130px]",
+  expectedClose: "text-left min-w-[130px]",
+  owner: "text-left min-w-[150px]",
+  createdAt: "text-left min-w-[120px]",
+  stageChangedAt: "text-left min-w-[130px]",
+}
+
 /** Deals per request — what the board loaded in one go before it paged. */
 const DEALS_PAGE = 200
 /** The bulk endpoint takes at most this many ids per request. */
@@ -66,6 +95,9 @@ const BULK_CHUNK = 100
 export default function DealsPage() {
   const t = useTranslations("deals")
   const tc = useTranslations("common")
+  const tlc = useTranslations("listColumns")
+  const ownProblemText = useOwnFieldProblemText()
+  const ownValueText = useOwnValueText()
   const stageLabel = useStageLabel()
   const locale = useLocale()
   const { data: session } = useSession()
@@ -102,9 +134,16 @@ export default function DealsPage() {
   // (architect P0 fix — the useState below was in the TDZ when this
   // useMemo factory referenced it; first render would crash with
   // "Cannot access 'selectedPipelineId' before initialization").
+  // The list's columns (src/lib/list-columns.ts). `columns` — what the person
+  // chose, `null` while nobody did (the list's default); `savedColumns` — what
+  // the applied view holds. They differ → the view bar offers to save.
+  const [ownAccess, setOwnAccess] = useState<OwnFieldsAccess>(NO_OWN_FIELDS)
+  const [columns, setColumns] = useState<string[] | null>(null)
+  const [savedColumns, setSavedColumns] = useState<string[] | null>(null)
+  const [columnsOpen, setColumnsOpen] = useState(false)
   const currentFiltersSnapshot = useMemo(
-    () => ({ sortBy, search, stageFilter, offerFilter, tab, selectedPipelineId }),
-    [sortBy, search, stageFilter, offerFilter, tab, selectedPipelineId],
+    () => ({ sortBy, search, stageFilter, offerFilter, tab, selectedPipelineId, ...(columns ? { columns } : {}) }),
+    [sortBy, search, stageFilter, offerFilter, tab, selectedPipelineId, columns],
   )
   const applySavedView = useCallback((view: SavedView) => {
     const f = view.filters as Record<string, unknown>
@@ -114,6 +153,10 @@ export default function DealsPage() {
     if (f.offerFilter === "all" || f.offerFilter === "with" || f.offerFilter === "without") setOfferFilter(f.offerFilter)
     if (f.tab === "analytics" || f.tab === "kanban" || f.tab === "list") setTab(f.tab)
     if (typeof f.selectedPipelineId === "string") setSelectedPipelineId(f.selectedPipelineId)
+    // A view saved before columns could be chosen shows the list's default.
+    const chosen = readColumns(f.columns)
+    setColumns(chosen)
+    setSavedColumns(chosen)
   }, [])
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleteName, setDeleteName] = useState("")
@@ -174,6 +217,45 @@ export default function DealsPage() {
     (): Record<string, string> => (orgId ? { "x-organization-id": String(orgId) } : {}),
     [orgId],
   )
+
+  // The organisation's own fields of a deal, as this person may see them.
+  const fetchOwnFields = useCallback(async () => {
+    try {
+      const res = await fetch("/api/v1/deals/own-fields", { headers: orgHeaders() })
+      if (res.ok) setOwnAccess(readOwnFieldsAccess(await res.json()))
+    } catch { /* the list works without own-field columns */ }
+  }, [orgHeaders])
+  useEffect(() => { void fetchOwnFields() }, [fetchOwnFields])
+
+  const columnCatalog = useMemo<ListColumnCatalog>(
+    () => ({ standard: DEAL_COLUMNS, defaults: DEAL_DEFAULT_COLUMNS, ownFields: ownAccess.fields.map((field) => field.fieldName) }),
+    [ownAccess.fields],
+  )
+  const shownColumns = useMemo(() => visibleColumns(columnCatalog, columns), [columnCatalog, columns])
+  const columnsChanged = !sameColumns(columns ?? DEAL_DEFAULT_COLUMNS, savedColumns ?? DEAL_DEFAULT_COLUMNS)
+  const pendingColumns = useMemo(
+    () => (columnsChanged ? { columns: columns ?? [...DEAL_DEFAULT_COLUMNS] } : null),
+    [columnsChanged, columns],
+  )
+  const ownFieldOf = (columnId: string): OwnFieldDef | null => {
+    const name = ownColumnField(columnId)
+    return name === null ? null : ownAccess.fields.find((field) => field.fieldName === name) ?? null
+  }
+  const columnLabel = (columnId: string): string => {
+    switch (columnId) {
+      case "company": return t("company")
+      case "value": return t("dealValue")
+      case "stage": return tc("status")
+      case "probability": return t("winProbability")
+      case "meddpicc": return "MEDDPICC"
+      case "offers": return t("offers")
+      case "expectedClose": return t("expectedClose")
+      case "owner": return tlc("colOwner")
+      case "createdAt": return tlc("colCreated")
+      case "stageChangedAt": return tlc("colStageSince")
+      default: return columnId
+    }
+  }
 
   // Only the newest request may write the board: a slow answer for "Ba" must
   // not land after the answer for "Bakı".
@@ -287,7 +369,8 @@ export default function DealsPage() {
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        const msg = body?.error || `Update failed (${res.status})`
+        // A refusal about one of the organisation's own fields is said in the reader's language.
+        const msg = (body?.ownField ? ownProblemText(body.ownField) : "") || body?.error || `Update failed (${res.status})`
         toast.error(msg)
         throw Object.assign(new Error(msg), { handled: true })
       }
@@ -937,7 +1020,25 @@ export default function DealsPage() {
           currentFilters={currentFiltersSnapshot}
           onApply={applySavedView}
           onDefaultLoad={applySavedView}
+          pendingChange={pendingColumns}
+          onRevert={() => setColumns(savedColumns)}
+          onViewSaved={(view) => setSavedColumns(readColumns((view.filters as Record<string, unknown> | null)?.columns))}
+          onCleared={() => setSavedColumns(null)}
+          trailing={<ColumnChooserButton count={shownColumns.length + 1} open={columnsOpen} onToggle={() => setColumnsOpen((open) => !open)} />}
         />
+        {columnsOpen && (
+          <ColumnChooserPanel
+            columns={shownColumns}
+            onChange={setColumns}
+            catalog={columnCatalog}
+            standardLabel={columnLabel}
+            ownFields={ownAccess.fields}
+            nameLabel={tc("name")}
+            onClose={() => setColumnsOpen(false)}
+            defineFor={ownAccess.mayDefine ? "deal" : null}
+            onFieldCreated={fetchOwnFields}
+          />
+        )}
 
         {/* Mobile stacked-card view (#18) — shown below md:. Tap → /deals/[id]. */}
         <div className="md:hidden space-y-2">
@@ -1017,6 +1118,25 @@ export default function DealsPage() {
                             : t("offerNone")}
                         </span>
                       </div>
+                      {(() => {
+                        // A phone card keeps its own layout; what the person added to the
+                        // table — the owner and the organisation's own fields — follows it.
+                        const extra: { id: string; label: string; text: string }[] = []
+                        for (const id of shownColumns) {
+                          if (extra.length >= 4) break
+                          if (id === "owner" && deal.assignedToName) extra.push({ id, label: columnLabel(id), text: deal.assignedToName })
+                          const def = isOwnColumn(id) ? ownFieldOf(id) : null
+                          const text = def ? ownValueText(def, ((deal.customFields ?? {})[def.fieldName] ?? null) as OwnFieldValue | null) : null
+                          if (def && text) extra.push({ id, label: def.fieldLabel, text })
+                        }
+                        return extra.length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs" data-card-columns>
+                            {extra.map((item) => (
+                              <span key={item.id} className="text-muted-foreground">{item.label}: <span className="text-foreground">{item.text}</span></span>
+                            ))}
+                          </div>
+                        )
+                      })()}
                     </button>
                     <div className="flex flex-col gap-1 shrink-0">
                       <button
@@ -1046,7 +1166,7 @@ export default function DealsPage() {
         {/* Desktop table — hidden below md: */}
         <div className="hidden md:block rounded-lg border border-border overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[960px]">
+            <table className="w-full text-sm" style={{ minWidth: 330 + shownColumns.length * 90 }} data-deals-table>
               <thead>
                 <tr className="bg-muted border-b border-border">
                   {/* Bulk-select header — Roadmap #19 Phase B. Tri-state:
@@ -1076,20 +1196,34 @@ export default function DealsPage() {
                     )
                   })()}
                   <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground min-w-[220px]">{tc("name")}</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground min-w-[150px]">{t("company")}</th>
-                  <th className="px-4 py-3 text-right text-xs font-medium text-muted-foreground min-w-[130px]">{t("dealValue")}</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground min-w-[120px]">{tc("status")}</th>
-                  <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground w-[130px]">{t("winProbability")}</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground min-w-[170px]">MEDDPICC</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground min-w-[130px]">{t("offers")}</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground min-w-[130px]">{t("expectedClose")}</th>
+                  {shownColumns.map((id) => {
+                    const def = isOwnColumn(id) ? ownFieldOf(id) : null
+                    const locked = !!def && def.adminOnly && !ownAccess.mayChangeLocked
+                    return (
+                      <th
+                        key={id}
+                        data-list-column={id}
+                        className={cn(
+                          "px-4 py-3 text-xs font-medium text-muted-foreground",
+                          def ? (def.fieldType === "number" ? "text-right min-w-[120px]" : "text-left min-w-[140px]") : DEAL_COLUMN_HEAD[id],
+                        )}
+                      >
+                        {def ? (
+                          <span className="inline-flex items-center gap-1" title={locked ? tlc("lockedCell") : undefined}>
+                            {def.fieldLabel}
+                            {locked && <Lock className="h-3 w-3" aria-label={tlc("lockedCell")} />}
+                          </span>
+                        ) : columnLabel(id)}
+                      </th>
+                    )
+                  })}
                   <th className="px-4 py-3 w-20"></th>
                 </tr>
               </thead>
               <tbody>
                 {filteredDeals.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="px-4 py-12 text-center text-muted-foreground">
+                    <td colSpan={shownColumns.length + 3} className="px-4 py-12 text-center text-muted-foreground">
                       <Handshake className="h-8 w-8 mx-auto mb-2 opacity-50" />
                       {t("noDeals")}
                     </td>
@@ -1126,74 +1260,133 @@ export default function DealsPage() {
                           />
                         </div>
                       </td>
-                      {/* Company — read-only (Phase B will add picker) */}
-                      <td className="px-4 py-3 text-muted-foreground">
-                        {deal.company?.name || "—"}
-                      </td>
-                      {/* Value Amount (inline editable number — validates NaN/empty) */}
-                      <td className="px-4 py-3 text-right tabular-nums text-foreground whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1 justify-end">
-                          <InlineTextCell
-                            value={String(deal.valueAmount)}
-                            inputType="number"
-                            placeholder="0"
-                            onSave={(v) => inlineUpdateNumber(deal.id, "valueAmount", v, { min: 0, max: 999999999 })}
-                          />
-                          <span className="text-xs text-muted-foreground">{deal.currency}</span>
-                        </div>
-                      </td>
-                      {/* Stage (custom inline cell — preserves dot+colored-text look) */}
-                      <td className="px-4 py-3">
-                        <InlineStageCell
-                          value={deal.stage}
-                          stages={STAGES}
-                          getColor={getStageColor}
-                          getLabel={getStageLabel}
-                          onSave={(v) => inlineUpdate(deal.id, { stage: v })}
-                        />
-                      </td>
-                      {/* Probability (inline editable 0-100 — validates + clamps) */}
-                      <td className="px-4 py-3 text-center">
-                        <div className={cn(
-                          "inline-flex items-center text-sm font-medium tabular-nums",
-                          deal.probability >= 70 ? "text-emerald-600 dark:text-emerald-400" :
-                          deal.probability >= 40 ? "text-amber-600 dark:text-amber-400" :
-                          "text-muted-foreground"
-                        )}>
-                          <InlineTextCell
-                            value={String(deal.probability)}
-                            inputType="number"
-                            placeholder="0"
-                            onSave={(v) => inlineUpdateNumber(deal.id, "probability", v, { min: 0, max: 100, allowZero: true })}
-                          />
-                          <span>%</span>
-                        </div>
-                      </td>
-                      {/* D2 — MEDDPICC letter chips */}
-                      <td className="px-4 py-3">
-                        <MeddpiccChips meddpicc={deal.meddpicc} />
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className={cn(
-                          "inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium",
-                          (deal._count?.offers ?? 0) > 0
-                            ? "bg-orange-100 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300"
-                            : "bg-muted text-muted-foreground",
-                        )}>
-                          <FileText className="h-3 w-3" />
-                          {(deal._count?.offers ?? 0) > 0
-                            ? t("offerCount", { count: deal._count?.offers ?? 0 })
-                            : t("offerNone")}
-                        </span>
-                      </td>
-                      {/* Expected close (inline editable date) */}
-                      <td className="px-4 py-3 text-muted-foreground text-sm">
-                        <InlineDateCell
-                          value={deal.expectedClose}
-                          status=""
-                          onSave={(v) => inlineUpdate(deal.id, { expectedClose: v })}
-                        />
-                      </td>
+                      {shownColumns.map((id) => {
+                        switch (id) {
+                          case "company":
+                            return (
+                              <td key={id} className="px-4 py-3 text-muted-foreground">
+                                {deal.company?.name || "—"}
+                              </td>
+                            )
+                          case "value":
+                            // Inline editable number — validates NaN/empty.
+                            return (
+                              <td key={id} className="px-4 py-3 text-right tabular-nums text-foreground whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1 justify-end">
+                                  <InlineTextCell
+                                    value={String(deal.valueAmount)}
+                                    inputType="number"
+                                    placeholder="0"
+                                    onSave={(v) => inlineUpdateNumber(deal.id, "valueAmount", v, { min: 0, max: 999999999 })}
+                                  />
+                                  <span className="text-xs text-muted-foreground">{deal.currency}</span>
+                                </div>
+                              </td>
+                            )
+                          case "stage":
+                            return (
+                              <td key={id} className="px-4 py-3">
+                                <InlineStageCell
+                                  value={deal.stage}
+                                  stages={STAGES}
+                                  getColor={getStageColor}
+                                  getLabel={getStageLabel}
+                                  onSave={(v) => inlineUpdate(deal.id, { stage: v })}
+                                />
+                              </td>
+                            )
+                          case "probability":
+                            // Inline editable 0-100 — validates + clamps.
+                            return (
+                              <td key={id} className="px-4 py-3 text-center">
+                                <div className={cn(
+                                  "inline-flex items-center text-sm font-medium tabular-nums",
+                                  deal.probability >= 70 ? "text-emerald-600 dark:text-emerald-400" :
+                                  deal.probability >= 40 ? "text-amber-600 dark:text-amber-400" :
+                                  "text-muted-foreground"
+                                )}>
+                                  <InlineTextCell
+                                    value={String(deal.probability)}
+                                    inputType="number"
+                                    placeholder="0"
+                                    onSave={(v) => inlineUpdateNumber(deal.id, "probability", v, { min: 0, max: 100, allowZero: true })}
+                                  />
+                                  <span>%</span>
+                                </div>
+                              </td>
+                            )
+                          case "meddpicc":
+                            return (
+                              <td key={id} className="px-4 py-3">
+                                <MeddpiccChips meddpicc={deal.meddpicc} />
+                              </td>
+                            )
+                          case "offers":
+                            return (
+                              <td key={id} className="px-4 py-3">
+                                <span className={cn(
+                                  "inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium",
+                                  (deal._count?.offers ?? 0) > 0
+                                    ? "bg-orange-100 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300"
+                                    : "bg-muted text-muted-foreground",
+                                )}>
+                                  <FileText className="h-3 w-3" />
+                                  {(deal._count?.offers ?? 0) > 0
+                                    ? t("offerCount", { count: deal._count?.offers ?? 0 })
+                                    : t("offerNone")}
+                                </span>
+                              </td>
+                            )
+                          case "expectedClose":
+                            return (
+                              <td key={id} className="px-4 py-3 text-muted-foreground text-sm">
+                                <InlineDateCell
+                                  value={deal.expectedClose}
+                                  status=""
+                                  onSave={(v) => inlineUpdate(deal.id, { expectedClose: v })}
+                                />
+                              </td>
+                            )
+                          case "owner":
+                            return <td key={id} className="px-4 py-3 text-muted-foreground">{deal.assignedToName || "—"}</td>
+                          case "createdAt":
+                            return <td key={id} className="px-4 py-3 text-muted-foreground text-sm whitespace-nowrap">{new Date(deal.createdAt).toLocaleDateString(locale)}</td>
+                          case "stageChangedAt":
+                            return (
+                              <td key={id} className="px-4 py-3 text-muted-foreground text-sm whitespace-nowrap">
+                                {deal.stageChangedAt ? new Date(deal.stageChangedAt).toLocaleDateString(locale) : "—"}
+                              </td>
+                            )
+                          default: {
+                            // One of the organisation's own fields: edited in place by whoever
+                            // may change it, read by everyone else.
+                            const def = ownFieldOf(id)
+                            if (!def) return null
+                            const value = (deal.customFields ?? {})[def.fieldName] ?? null
+                            const mayChange = ownAccess.editable && (!def.adminOnly || ownAccess.mayChangeLocked)
+                            return (
+                              <td key={id} data-own-cell={def.fieldName} className={cn("px-4 py-3 text-sm", def.fieldType === "number" && "text-right tabular-nums")}>
+                                {mayChange && def.fieldType === "date" ? (
+                                  // «completed»: a day of the organisation's own is a fact, not a deadline — never red.
+                                  <InlineDateCell
+                                    value={typeof value === "string" ? value : null}
+                                    status="completed"
+                                    onSave={(v) => inlineUpdate(deal.id, { customFields: { [def.fieldName]: v } })}
+                                  />
+                                ) : mayChange ? (
+                                  <InlineCustomFieldCell
+                                    def={{ ...def, isActive: true }}
+                                    value={value}
+                                    onSave={(v) => inlineUpdate(deal.id, { customFields: { [def.fieldName]: v === "" ? null : v } })}
+                                  />
+                                ) : (
+                                  <span className="text-muted-foreground">{ownValueText(def, value as OwnFieldValue | null) ?? "—"}</span>
+                                )}
+                              </td>
+                            )
+                          }
+                        }
+                      })}
                       {/* Actions */}
                       <td className="px-4 py-3 text-right" onClick={e => e.stopPropagation()}>
                         <div className="flex items-center gap-0.5 justify-end opacity-50 hover:opacity-100 focus-within:opacity-100 transition-opacity">

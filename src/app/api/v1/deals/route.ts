@@ -246,6 +246,19 @@ export const GET = withRls(async (req, { orgId, session }) => {
     const normalizedDeals = deals.map((d: any) => normalizeDealRow(d))
     const filteredDeals = normalizedDeals.map((d: any) => filterEntityFields(d, fieldPerms, role))
 
+    // The list's «Ответственный» column shows a person, not the id in
+    // `assignedTo` — and only next to an owner the reader may see.
+    if (listView) {
+      const ownerIds = [...new Set(filteredDeals.map((d: any) => d.assignedTo).filter((id: unknown): id is string => typeof id === "string" && id.length > 0))]
+      const owners = ownerIds.length > 0
+        ? await prisma.user.findMany({ where: { id: { in: ownerIds }, organizationId: orgId }, select: { id: true, name: true } })
+        : []
+      const ownerName = new Map(owners.map((u: { id: string; name: string | null }) => [u.id, u.name]))
+      for (const d of filteredDeals as any[]) {
+        if (typeof d.assignedTo === "string" && ownerName.get(d.assignedTo)) d.assignedToName = ownerName.get(d.assignedTo)
+      }
+    }
+
     // Every stage of the board — closed ones too — by currency, whatever the
     // screen's search and filters. The legend under the summary, the Won card
     // and the deal count in the heading read this, so they describe the whole
