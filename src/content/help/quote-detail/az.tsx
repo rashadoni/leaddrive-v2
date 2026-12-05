@@ -218,12 +218,13 @@ export default function quotedetailHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Təklifi irəli aparmaq üçün sağ yuxarıdakı status düyməsini basın — yalnız hazırda
-            icazə verilənlər göstərilir: qaralamada <HelpKey>Göndərilmiş kimi işarələ</HelpKey>;
-            göndərilmişdə <HelpKey>Baxılmış kimi işarələ</HelpKey> və{" "}
-            <HelpKey>Rədd edilmiş kimi işarələ</HelpKey>; baxılmışda{" "}
-            <HelpKey>Qəbul edilmiş kimi işarələ</HelpKey>.{" "}
-            <HelpKey>Müddəti bitmiş kimi işarələ</HelpKey> düyməsi bu addımların hər birində var.
+            Status düymələri sağ yuxarıdadır. Müştəri cavab verdisə —{" "}
+            <HelpKey>Müştəri razılaşdı</HelpKey> və ya <HelpKey>Müştəri imtina etdi</HelpKey>{" "}
+            basın: təklif hələ göndərilmiş kimi işarələnməsə belə, bunu dərhal etmək olar. Müştəri
+            düşünərkən <HelpKey>Göndərilmiş kimi işarələ</HelpKey> və{" "}
+            <HelpKey>Baxılmış kimi işarələ</HelpKey>, müddət bitəndə isə{" "}
+            <HelpKey>Müddəti bitmiş kimi işarələ</HelpKey> basın. Yadda saxlanmamış düzəlişlər
+            basışla birlikdə gedir.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             <em>«Təklif «…» kimi işarələndi»</em> mesajı çıxır, status nişanının rəngi dəyişir,{" "}
@@ -243,9 +244,10 @@ export default function quotedetailHelpAz() {
             başladığı gün. Təklifdə pulsuz dövr varsa, ilk hesab ondan sonra gəlir.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            <em>«… nömrəli müqavilə qaralaması yaradıldı»</em> mesajı{" "}
-            <HelpKey>Müqaviləyə bax</HelpKey> düyməsi ilə çıxır — o, birbaşa yeni müqaviləyə
-            aparır.
+            Əvvəlcə CRM «Müştəri razılaşdı?» deyə soruşur. «Bəli»dən sonra səhifənin yuxarısında
+            müqavilənin nömrəsi (məsələn 2026-014) və <HelpKey>Müqaviləyə bax</HelpKey> düyməsi
+            olan yaşıl sətir qalır. Müqavilənin adı — məhsullar və müştəri. Belə müqavilənin hələ
+            mətni yoxdur: müqavilə onu yazmağı özü təklif edəcək.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>

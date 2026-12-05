@@ -221,11 +221,11 @@ export default function quotedetailHelpEn() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            To move the quote on, click a status button at the top right — only those allowed
-            right now are shown: for a draft <HelpKey>Mark as sent</HelpKey>; for a sent quote{" "}
-            <HelpKey>Mark as viewed</HelpKey> and <HelpKey>Mark rejected</HelpKey>; for a viewed
-            one <HelpKey>Mark accepted</HelpKey>. The <HelpKey>Mark expired</HelpKey> button is
-            there at each of these steps.
+            The status buttons are at the top right. When the customer answers, press{" "}
+            <HelpKey>Customer accepted</HelpKey> or <HelpKey>Customer declined</HelpKey> — at once,
+            even if the quote is not marked as sent yet. While the customer thinks, use{" "}
+            <HelpKey>Mark as sent</HelpKey> and <HelpKey>Mark as viewed</HelpKey>; when the date
+            passes, <HelpKey>Mark expired</HelpKey>. Unsaved edits go with the press.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The message <em>«Quote marked as …»</em> appears, the status badge changes color, and
@@ -235,7 +235,7 @@ export default function quotedetailHelpEn() {
         <HelpStep n={3}>
           <p>
             When you mark the quote accepted, the CRM creates a contract draft for the sum of the
-            quote. The contract's term is the quote's term. The contract gets Annex No. 1 with the
+            quote. The contract&apos;s term is the quote&apos;s term. The contract gets Annex No. 1 with the
             prices right away: the subscription in the «Every month» section, the rest in «Once»;
             discounts are already inside the prices, options and «by agreement» lines are not in it.
           </p>
@@ -245,8 +245,10 @@ export default function quotedetailHelpEn() {
             first invoice comes after it.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The message <em>«Draft contract … created»</em> appears with the{" "}
-            <HelpKey>View contract</HelpKey> button — it leads straight to the new contract.
+            The CRM first asks «Did the customer agree?». After «Yes» a green line stays at the top
+            of the page with the contract&apos;s number (for example 2026-014) and the{" "}
+            <HelpKey>View contract</HelpKey> button. The contract is named after the products and
+            the customer. It has no text yet: the contract itself will ask you to write it.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>

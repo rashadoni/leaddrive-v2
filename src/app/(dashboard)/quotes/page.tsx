@@ -55,10 +55,11 @@ const STATUS_TINT: Record<QuoteRow["status"], string> = {
 
 const STATUS_VALUES = ["all", "draft", "sent", "viewed", "accepted", "rejected", "expired"] as const
 
-function fmtMoney(amount: string, currency: string): string {
+/** In the CRM's language, as the quote page writes it — not the browser's («2,442.60» beside «2 442,60»). */
+function fmtMoney(amount: string, currency: string, locale: string): string {
   const n = Number(amount)
   if (!Number.isFinite(n)) return `${amount} ${currency}`
-  return `${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
+  return `${n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
 }
 
 function fmtDate(d: string | null, locale: string): string {
@@ -212,7 +213,7 @@ export default function QuotesPage() {
                   </td>
                   <td className="px-4 py-2 text-muted-foreground">{q._count.lineItems}</td>
                   <td className="px-4 py-2 text-right font-medium tabular-nums">
-                    {fmtMoney(q.totalAmount, q.currency)}
+                    {fmtMoney(q.totalAmount, q.currency, locale)}
                     {q.termMonths ? <span className="block text-xs font-normal text-muted-foreground">{t("col.forMonths", { months: q.termMonths })}</span> : null}
                   </td>
                   <td className="px-4 py-2 text-muted-foreground">{fmtDate(q.validUntil, locale)}</td>

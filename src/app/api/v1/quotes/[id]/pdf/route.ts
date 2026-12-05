@@ -41,6 +41,7 @@ export const GET = withRlsAuth("offers", "read", async (req: NextRequest, auth, 
               company: { select: { name: true } },
             },
           },
+          creator: { select: { name: true, email: true } },
         },
       }),
       prisma.organization.findUnique({

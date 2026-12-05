@@ -132,7 +132,7 @@ describe("quote PDF language", () => {
     // The decoder tells the weights apart (the gap checks below rely on it).
     expect(runs.find((r) => r.text === "CƏMİ")?.bold).toBe(true)
     expect(runs.find((r) => r.text === "Ofis stulu")?.bold).toBe(false)
-    for (const word of ["KOMMERSİYA TƏKLİFİ", "TƏKLİF EDƏN", "MÜŞTƏRİ", "Mal / xidmət", "Miqdar", "Qiymət, AZN", "Məbləğ, AZN", "Ara cəm", "CƏMİ", "QARALAMA"]) {
+    for (const word of ["KOMMERSİYA TƏKLİFİ", "TƏKLİF EDƏN", "MÜŞTƏRİ", "Mal / xidmət", "Miqdar", "Qiymət, AZN", "Məbləğ, AZN", "Ara cəm", "CƏMİ"]) {
       expect(texts).toContain(word)
     }
     expect(texts.some((t) => t.startsWith("Tarix: 18.11.2026"))).toBe(true)
@@ -144,9 +144,27 @@ describe("quote PDF language", () => {
 
   it("Russian and English speak their own words", () => {
     const ru = render("ru").map((r) => r.text)
-    for (const word of ["КОММЕРЧЕСКОЕ ПРЕДЛОЖЕНИЕ", "Товар / услуга", "Кол-во", "Цена, AZN", "Подытог", "ИТОГО", "ЧЕРНОВИК"]) expect(ru).toContain(word)
+    for (const word of ["КОММЕРЧЕСКОЕ ПРЕДЛОЖЕНИЕ", "Товар / услуга", "Кол-во", "Цена, AZN", "Подытог", "ИТОГО"]) expect(ru).toContain(word)
     const en = render("en").map((r) => r.text)
-    for (const word of ["QUOTE", "FROM", "FOR", "Qty", "Price, AZN", "Subtotal", "TOTAL", "DRAFT"]) expect(en).toContain(word)
+    for (const word of ["QUOTE", "FROM", "FOR", "Qty", "Price, AZN", "Subtotal", "TOTAL"]) expect(en).toContain(word)
+  })
+
+  // Owner 2026-12-05: a draft is the copy the manager sends — «ЧЕРНОВИК» on it made it unsendable.
+  it("draft, sent and viewed print no status; a decided quote says how it was decided", () => {
+    for (const status of ["draft", "sent", "viewed"]) {
+      const texts = render("ru", quote({ status })).map((r) => r.text)
+      for (const word of ["ЧЕРНОВИК", "ОТПРАВЛЕНО", "ПРОСМОТРЕНО"]) expect(texts, status).not.toContain(word)
+    }
+    expect(render("az", quote({ status: "accepted" })).map((r) => r.text)).toContain("QƏBUL EDİLİB")
+  })
+
+  it("the seller's requisites and the manager stand under its name", () => {
+    const settings = { invoice: { companyName: "Fanum MMC", companyVoen: "1234567890", companyAddress: "Bakı, Nizami küç. 10", companyPhone: "+994 12 555 00 00", companyEmail: "info@fanum.az" } }
+    const runs = pdfRuns(generateQuotePdf({ lang: "az", quote: quote({ creator: { name: "Rəşad", email: "r@fanum.az" } }), organization: { ...organization, settings } }))
+    const texts = runs.map((r) => r.text)
+    for (const line of ["Fanum MMC", "VÖEN 1234567890", "Bakı, Nizami küç. 10", "+994 12 555 00 00 · info@fanum.az", "Menecer: Rəşad, r@fanum.az"]) expect(texts, line).toContain(line)
+    expect(texts).not.toContain("BOOO.AZ")
+    expect(crowded(runs, 2.5)).toEqual([])
   })
 
   it("the deal line of the buyer is in the PDF's language", () => {
@@ -168,11 +186,13 @@ describe("quote PDF table", () => {
     const runs = render("az")
     const texts = runs.map((r) => r.text)
     expect(texts).toContain("24")
-    expect(texts).toContain("180.00")
-    expect(texts).not.toContain("180.00 AZN")
-    expect(texts.filter((t) => /\d\s+\d/.test(t) && !/\d{2}\.\d{2}\.\d{4}/.test(t) && !t.includes("/"))).toEqual([])
+    expect(texts).toContain("180,00")
+    expect(texts).not.toContain("180,00 AZN")
+    // A number grouped by spaces is one number («4 320,00»); two numbers never share a text run.
+    const grouped = /^-?\d{1,3}( \d{3})+(,\d+)?( AZN)?$/
+    expect(texts.filter((t) => /\d\s+\d/.test(t) && !grouped.test(t) && !/\d{2}\.\d{2}\.\d{4}/.test(t) && !t.includes("/"))).toEqual([])
     const qty = runs.find((r) => r.text === "24")!
-    const price = runs.find((r) => r.text === "180.00")!
+    const price = runs.find((r) => r.text === "180,00")!
     expect((price.x - (qty.x + widthPt(qty))) / PT_PER_MM).toBeGreaterThanOrEqual(QUOTE_COLUMN_GAP - 1)
   })
 
@@ -193,12 +213,12 @@ describe("quote PDF table", () => {
     const runs = render("ru", quote({ lineItems, subtotal: "1234567890123.45", totalAmount: "1234567890123.45" }))
     const texts = runs.map((r) => r.text)
     expect(texts).toContain("Скидка, AZN")
-    expect(texts).toContain("125,000.5")
-    expect(texts).toContain("9,876,543.21")
+    expect(texts).toContain("125 000,5")
+    expect(texts).toContain("9 876 543,21")
     expect(crowded(runs, 2.5)).toEqual([])
     // The long name wrapped instead of running under the numbers.
     expect(runs.filter((r) => r.text.startsWith("Konfrans") || r.text.includes("kreslosu")).length).toBeGreaterThanOrEqual(1)
-    const qty = runs.find((r) => r.text === "125,000.5")!
+    const qty = runs.find((r) => r.text === "125 000,5")!
     for (const run of runs.filter((r) => /Konfrans|ergonomik|kreslosu|İtaliya|istehsalı/.test(r.text))) {
       expect((run.x + widthPt(run)) / PT_PER_MM).toBeLessThan(qty.x / PT_PER_MM)
     }
@@ -267,11 +287,11 @@ describe("quote PDF in blocks", () => {
       expect(texts, word).toContain(word)
     }
     // 160 + 18 % and 150 + 18 %, side by side; 12 months of one plus the other once.
-    expect(texts).toContain("188.80 AZN")
-    expect(texts).toContain("177.00 AZN")
-    expect(texts).toContain("2,442.60 AZN")
+    expect(texts).toContain("188,80 AZN")
+    expect(texts).toContain("177,00 AZN")
+    expect(texts).toContain("2 442,60 AZN")
     // 310 (= 160 + 150) and its VAT-ed 365.80 are sums nobody pays.
-    expect(texts.filter((t) => /\b310\.00\b|365\.80/.test(t))).toEqual([])
+    expect(texts.filter((t) => /\b310,00\b|365,80/.test(t))).toEqual([])
     expect(texts).not.toContain("ИТОГО")
     // The monthly block stands above the one-time one, whatever order the lines were saved in.
     const monthly = runs.find((r) => r.text === "Каждый месяц")!
@@ -292,11 +312,11 @@ describe("quote PDF in blocks", () => {
     expect(texts).toContain("filial")
     // The scale wraps where the item column ends; read together it is whole.
     const scaleStart = texts.findIndex((t) => t.startsWith("Miqdara görə qiymət:"))
-    expect(texts.slice(scaleStart, scaleStart + 3).join(" ")).toContain("Miqdara görə qiymət: 1-5: 25.00; 6-20: 20.00; 21+: 15.00")
+    expect(texts.slice(scaleStart, scaleStart + 3).join(" ")).toContain("Miqdara görə qiymət: 1-5: 25,00; 6-20: 20,00; 21+: 15,00")
     expect(texts).toContain("İlk 14 gün pulsuzdur.")
     expect(texts).toContain("razılaşma ilə")
-    // The line by agreement has no price to print: no «0.00» anywhere in the document.
-    expect(texts.filter((t) => t === "0.00")).toEqual([])
+    // The line by agreement has no price to print: no «0,00» anywhere in the document.
+    expect(texts.filter((t) => t === "0,00")).toEqual([])
   })
 
   it("shows a block's discount before its VAT", () => {
@@ -310,7 +330,7 @@ describe("quote PDF in blocks", () => {
   it("does not multiply by a term the quote does not name", () => {
     const texts = render("ru", offer({ termMonths: null })).map((r) => r.text)
     expect(texts.filter((t) => t.startsWith("За "))).toEqual([])
-    expect(texts).toContain("188.80 AZN")
+    expect(texts).toContain("188,80 AZN")
   })
 
   it("in every language nothing on a line is crowded and nothing leaves the page", () => {
@@ -326,7 +346,7 @@ describe("quote PDF in blocks", () => {
     const texts = runs.map((r) => r.text)
     expect(texts).toContain("ИТОГО")
     expect(texts).toContain("Подытог")
-    expect(texts).toContain("3,888.00 AZN")
+    expect(texts).toContain("3 888,00 AZN")
     expect(texts).not.toContain("Один раз")
     // No line names a unit — no column for it.
     expect(texts).not.toContain("Ед.")

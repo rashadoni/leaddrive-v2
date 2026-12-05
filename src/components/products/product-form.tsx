@@ -331,7 +331,8 @@ export function ProductForm({ product, onSaved, onCancel }: ProductFormProps) {
         </CardContent>
       </Card>
 
-      <Card aria-label={t("previewTitle")}>
+      {/* The preview stays in sight while the form scrolls (owner 2026-12-05). */}
+      <Card aria-label={t("previewTitle")} className="lg:sticky lg:top-4">
         <CardContent className="space-y-4 pt-6">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("previewTitle")}</p>
           <div className={`rounded-xl border px-4 py-3 ${preview.block === "optional" ? "border-dashed border-muted-foreground/50" : "border-border"}`}>
