@@ -6,13 +6,14 @@ import { withRlsAuth } from "@/lib/with-rls"
 import { resolveWhatsAppCampaignConfig } from "@/lib/campaigns/whatsapp-config"
 import { segmentContactWhere } from "@/lib/campaigns/audience"
 import { getTruthyString, isObjectRecord, parseWhatsAppTemplateConfig } from "@/lib/campaigns/social-broadcast"
+import { previewEmailAudience } from "@/lib/campaigns/send-campaign"
 
 const WHATSAPP_SESSION_WINDOW_HOURS = 23
 const WHATSAPP_BATCH_CAP = 50_000
 const TELEGRAM_BATCH_CAP = 1000
 
 const eligibilitySchema = z.object({
-  type: z.enum(["whatsapp", "telegram"]),
+  type: z.enum(["email", "whatsapp", "telegram"]),
   recipientMode: z.enum(["all", "contacts", "leads", "segment", "source", "manual"]).optional().default("all"),
   recipientIds: z.array(z.string()).optional().default([]),
   recipientSource: z.string().optional(),
@@ -330,9 +331,21 @@ export const POST = withRlsAuth("campaigns", "read", async (req, { orgId }) => {
   }
 
   try {
+    if (parsed.data.type === "email") {
+      // The send's own reading (lib/campaigns/send-campaign): the wizard shows
+      // the number of letters that will go out, and why the rest will not.
+      const result = await previewEmailAudience(orgId, {
+        recipientMode: parsed.data.recipientMode,
+        recipientIds: parsed.data.recipientIds,
+        recipientSource: parsed.data.recipientSource ?? null,
+        segmentId: parsed.data.segmentId ?? null,
+      })
+      if ("refusal" in result) return NextResponse.json({ ...result.refusal }, { status: 422 })
+      return NextResponse.json({ success: true, data: { channel: "email", ...result.preview } })
+    }
     const data = parsed.data.type === "whatsapp"
-      ? await previewWhatsApp(orgId, parsed.data)
-      : await previewTelegram(orgId, parsed.data)
+      ? await previewWhatsApp(orgId, { ...parsed.data, type: "whatsapp" })
+      : await previewTelegram(orgId, { ...parsed.data, type: "telegram" })
 
     return NextResponse.json({ success: true, data })
   } catch (e) {

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
 import { campaignRefusalText } from "@/lib/campaigns/send-refusal-text"
@@ -76,6 +76,12 @@ export default function CampaignsPage() {
   const [search, setSearch] = useState("")
   const [tab, setTab] = useState<"analytics" | "list">("list")
   const orgId = session?.user?.organizationId
+  // «New campaign» is the wizard (`/campaigns/new`). The full form stays for
+  // WhatsApp, SMS, Telegram and A/B tests; the wizard links here with `?form=1`.
+  const searchParams = useSearchParams()
+  useEffect(() => {
+    if (searchParams?.get("form") === "1") { setEditData(undefined); setShowForm(true) }
+  }, [searchParams])
 
   const statusLabels: Record<string, string> = {
     draft: t("statusDraft"),
@@ -128,11 +134,7 @@ export default function CampaignsPage() {
       })
       const json = await res.json()
       if (!res.ok) {
-        if (json.smtpMissing) {
-          toast.error(t("smtpNotConfigured"))
-        } else {
-          toast.error(campaignRefusalText(json, t, tc("errorGeneric")))
-        }
+        toast.error(campaignRefusalText(json, t, tc("errorGeneric")))
         return
       }
       if (typeof json.data?.queued === "number") {
@@ -212,7 +214,7 @@ export default function CampaignsPage() {
                 {tc("list")}
               </button>
             </div>
-            <Button data-tour-id="campaigns-new" onClick={() => { setEditData(undefined); setShowForm(true) }}>
+            <Button data-tour-id="campaigns-new" onClick={() => router.push("/campaigns/new")}>
               <Plus className="h-4 w-4 mr-1" /> {t("newCampaign")}
             </Button>
           </>

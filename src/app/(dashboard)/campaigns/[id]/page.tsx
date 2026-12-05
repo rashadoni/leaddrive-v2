@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
+import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
@@ -222,6 +223,10 @@ export default function CampaignDetailPage() {
     telegram: t("typeTelegram"),
   }
   const typeLabel = typeLabels[campaign.type] || campaign.type
+  // Written in the wizard and not started: the wizard edits and sends it.
+  const wizardDraft = campaign.type === "email"
+    && (campaign.status === "draft" || campaign.status === "scheduled")
+    && isObjectRecord(campaign.flowData) && campaign.flowData.wizard === true
   const sendConfirmText = `${t("confirmSend")}\n\n${tc("type")}: ${typeLabel}\n${t("recipients")}: ${campaign.totalRecipients ?? 0}${
     campaign.type === "whatsapp" || campaign.type === "telegram" ? `\n\n${t("liveSendProviderHint")}` : ""
   }`
@@ -268,7 +273,14 @@ export default function CampaignDetailPage() {
           </div>
         </div>
         <div className="flex gap-2">
-          {(campaign.status === "draft" || campaign.status === "scheduled") && (
+          {/* A draft written in the wizard goes back to the wizard: its check
+              step is where it is sent, and its letter is edited there. */}
+          {wizardDraft && (
+            <Button size="sm" asChild>
+              <Link href={`/campaigns/new?id=${campaign.id}`}><Pencil className="h-3.5 w-3.5 mr-1" /> {t("continueInWizard")}</Link>
+            </Button>
+          )}
+          {!wizardDraft && (campaign.status === "draft" || campaign.status === "scheduled") && (
             <Button size="sm" onClick={async () => {
               if (!confirm(sendConfirmText)) return
               try {
@@ -288,9 +300,11 @@ export default function CampaignDetailPage() {
               <Mail className="h-3.5 w-3.5 mr-1" /> {t("sendCampaign")}
             </Button>
           )}
-          <Button variant="outline" size="sm" disabled={campaign.type === "whatsapp" && !["draft", "scheduled"].includes(campaign.status)} onClick={() => setEditOpen(true)}>
-            <Pencil className="h-3.5 w-3.5 mr-1" /> {tc("edit")}
-          </Button>
+          {!wizardDraft && (
+            <Button variant="outline" size="sm" disabled={campaign.type === "whatsapp" && !["draft", "scheduled"].includes(campaign.status)} onClick={() => setEditOpen(true)}>
+              <Pencil className="h-3.5 w-3.5 mr-1" /> {tc("edit")}
+            </Button>
+          )}
           <Button variant="outline" size="sm" className="text-red-500 hover:text-red-600" disabled={campaign.type === "whatsapp" && !["draft", "scheduled"].includes(campaign.status)} onClick={() => setDeleteOpen(true)}>
             <Trash2 className="h-3.5 w-3.5 mr-1" /> {tc("delete")}
           </Button>
@@ -370,7 +384,7 @@ export default function CampaignDetailPage() {
       {/* Tabs */}
       <Tabs defaultValue="results" className="space-y-4">
         <TabsList className="bg-muted/60 p-1 h-auto">
-          {campaign.status === "draft" && <TabsTrigger value="compose" className="rounded-md text-sm"><Send className="h-3.5 w-3.5 mr-1" />{t("compose") || "Compose"}</TabsTrigger>}
+          {campaign.status === "draft" && !wizardDraft && <TabsTrigger value="compose" className="rounded-md text-sm"><Send className="h-3.5 w-3.5 mr-1" />{t("compose") || "Compose"}</TabsTrigger>}
           <TabsTrigger value="results" className="rounded-md text-sm">{tc("results", { count: totalSent })}</TabsTrigger>
           <TabsTrigger value="flow" className="rounded-md text-sm">{t("detailFlowTab")}</TabsTrigger>
           <TabsTrigger value="details" className="rounded-md text-sm">{tc("details")}</TabsTrigger>
@@ -378,7 +392,7 @@ export default function CampaignDetailPage() {
         </TabsList>
 
         {/* Compose & Send Tab */}
-        {campaign.status === "draft" && (
+        {campaign.status === "draft" && !wizardDraft && (
           <TabsContent value="compose" className="space-y-4">
             <Card className="border-none shadow-sm">
               <CardHeader className="pb-3">

@@ -10,54 +10,7 @@ import {
   sanitizeMailHeaders,
 } from "@/lib/secure-smtp"
 import { sanitizeEmailHtml } from "@/lib/sanitize"
-
-interface SmtpConfig {
-  smtpHost: string
-  smtpPort: number
-  smtpUser: string
-  smtpPass: string
-  smtpTls: boolean
-  fromEmail: string
-  fromName: string
-}
-
-async function getSmtpConfig(organizationId?: string): Promise<SmtpConfig | null> {
-  // First try DB settings for the organization
-  if (organizationId) {
-    const org = await prisma.organization.findUnique({
-      where: { id: organizationId },
-      select: { settings: true, name: true },
-    })
-    const settings = (org?.settings as { smtp?: Partial<SmtpConfig> } | null) || {}
-    const smtp = settings.smtp
-    if (smtp?.smtpHost && smtp?.smtpUser && smtp?.smtpPass) {
-      return {
-        smtpHost: smtp.smtpHost,
-        smtpPort: smtp.smtpPort || 587,
-        smtpUser: smtp.smtpUser,
-        smtpPass: smtp.smtpPass,
-        smtpTls: smtp.smtpTls !== false,
-        fromEmail: smtp.fromEmail || smtp.smtpUser,
-        fromName: smtp.fromName || org?.name || "LeadDrive CRM",
-      }
-    }
-  }
-
-  // Fallback to env vars
-  if (process.env.SMTP_USER) {
-    return {
-      smtpHost: process.env.SMTP_HOST || "smtp.gmail.com",
-      smtpPort: Number(process.env.SMTP_PORT || 587),
-      smtpUser: process.env.SMTP_USER,
-      smtpPass: process.env.SMTP_PASS || "",
-      smtpTls: true,
-      fromEmail: process.env.SMTP_FROM || process.env.SMTP_USER,
-      fromName: "LeadDrive CRM",
-    }
-  }
-
-  return null
-}
+import { getSmtpConfig, platformSenderAddress, type SmtpConfig } from "@/lib/email-sender"
 
 function createTransporter(config: SmtpConfig) {
   return createSecureSmtpTransport({
@@ -354,10 +307,11 @@ export async function sendEmail({
   // EMAIL_FROM_ADDRESS MUST be explicitly set: without it we'd try to send from
   // the constants default which won't be a verified domain → every email would
   // 400 from both APIs.
+  // The same rule as `emailSenderStatus` (lib/email-sender), which the campaign
+  // screens and the campaign send ask before anything goes out.
   let centralFromStr: string | null = null
-  const explicitFrom = process.env.EMAIL_FROM_ADDRESS
-  const hasTransactionalProvider = !!(process.env.RESEND_API_KEY || process.env.POSTMARK_SERVER_TOKEN)
-  if (hasTransactionalProvider && explicitFrom) {
+  const explicitFrom = platformSenderAddress()
+  if (explicitFrom) {
     let orgName = EMAIL_FROM_NAME_FALLBACK
     if (organizationId) {
       const org = await prisma.organization.findUnique({
