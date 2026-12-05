@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
+import { requirementFlags, requirementOf, type OwnFieldRequirement } from "@/lib/custom-fields/own-fields"
 
 interface CustomFieldFormData {
   fieldName: string
@@ -15,7 +16,10 @@ interface CustomFieldFormData {
   entityType: string
   fieldType: string
   options: string
-  isRequired: boolean
+  /** How the field is filled: not asked for, worth filling (blue star), or required (red star). */
+  requirement: OwnFieldRequirement
+  /** Only an administrator changes the value; everyone else sees it locked. */
+  adminOnly: boolean
   defaultValue: string
 }
 
@@ -23,7 +27,9 @@ interface CustomFieldFormProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSaved: () => void
-  initialData?: Partial<CustomFieldFormData> & { id?: string; options?: unknown }
+  initialData?: Partial<Omit<CustomFieldFormData, "requirement">> & {
+    id?: string; options?: unknown; isRequired?: boolean; isRecommended?: boolean
+  }
   orgId?: string
 }
 
@@ -37,7 +43,8 @@ export function CustomFieldForm({ open, onOpenChange, onSaved, initialData, orgI
     entityType: "contact",
     fieldType: "text",
     options: "",
-    isRequired: false,
+    requirement: "optional",
+    adminOnly: false,
     defaultValue: "",
   })
   const [saving, setSaving] = useState(false)
@@ -53,7 +60,8 @@ export function CustomFieldForm({ open, onOpenChange, onSaved, initialData, orgI
         entityType: initialData?.entityType || "contact",
         fieldType: initialData?.fieldType || "text",
         options: optionsStr,
-        isRequired: initialData?.isRequired ?? false,
+        requirement: requirementOf({ isRequired: initialData?.isRequired ?? false, isRecommended: initialData?.isRecommended ?? false }),
+        adminOnly: initialData?.adminOnly ?? false,
         defaultValue: initialData?.defaultValue || "",
       })
       setError("")
@@ -83,7 +91,8 @@ export function CustomFieldForm({ open, onOpenChange, onSaved, initialData, orgI
           entityType: form.entityType,
           fieldType: form.fieldType,
           options: optionsArray,
-          isRequired: form.isRequired,
+          ...requirementFlags(form.requirement),
+          adminOnly: form.adminOnly,
           defaultValue: form.defaultValue || undefined,
         }),
       })
@@ -165,11 +174,25 @@ export function CustomFieldForm({ open, onOpenChange, onSaved, initialData, orgI
               <Input id="defaultValue" value={form.defaultValue} onChange={(e) => update("defaultValue", e.target.value)} />
               <p className="mt-1 text-xs text-muted-foreground">{tf("defaultValueHint")}</p>
             </div>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={form.isRequired} onChange={(e) => update("isRequired", e.target.checked)} className="rounded" />
-              <span className="text-sm">{tc("required")}</span>
-            </label>
-            <p className="-mt-2 text-xs text-muted-foreground">{tf("requiredFieldHint")}</p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label htmlFor="requirement">{tf("fillLevel")}</Label>
+                <Select id="requirement" value={form.requirement} onChange={(e) => update("requirement", e.target.value as OwnFieldRequirement)}>
+                  <option value="optional">{tf("fillOptional")}</option>
+                  <option value="recommended">{tf("fillRecommended")}</option>
+                  <option value="required">{tf("fillRequired")}</option>
+                </Select>
+                <p className="mt-1 text-xs text-muted-foreground">{tf("fillLevelHint")}</p>
+              </div>
+              <div>
+                <Label htmlFor="adminOnly">{tf("whoChanges")}</Label>
+                <Select id="adminOnly" value={form.adminOnly ? "admin" : "everyone"} onChange={(e) => update("adminOnly", e.target.value === "admin")}>
+                  <option value="everyone">{tf("whoChangesEveryone")}</option>
+                  <option value="admin">{tf("whoChangesAdmin")}</option>
+                </Select>
+                <p className="mt-1 text-xs text-muted-foreground">{tf("whoChangesHint")}</p>
+              </div>
+            </div>
           </div>
         </DialogContent>
         <DialogFooter>

@@ -811,6 +811,20 @@ jobs:
           CONTRACT_DEADLINES_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           CONTRACT_DEADLINES_DB_GATE: required
 
+      - name: Deal own fields database gate
+        # The organisation's own fields of a deal: an administrator defines
+        # them, everyone who reads deals reads them; a value is stored as the
+        # field's type, a required one cannot be left empty by the save that
+        # names it, a locked one is refused to everyone but an administrator
+        # by name, two saves of different fields at once keep both, a role the
+        # block is hidden from learns nothing, another organisation has none
+        # of it — the real routes on a real Postgres under the tenant policy
+        # and the migration's CHECK.
+        run: npx vitest run src/__tests__/deal-own-fields-postgres.test.ts
+        env:
+          DEAL_OWN_FIELDS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          DEAL_OWN_FIELDS_DB_GATE: required
+
       - name: Contract template library database gate
         # «Шаблоны договоров» as one list: a ready-made template hidden by
         # the organization is not offered in «Новый договор»; «Изменить» on

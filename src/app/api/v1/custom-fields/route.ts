@@ -10,6 +10,10 @@ const createCustomFieldSchema = z.object({
   fieldType: z.string().min(1),
   options: z.array(z.string()).optional().default([]),
   isRequired: z.boolean().optional().default(false),
+  // «Желательно заполнить» (a blue star) and «меняет только администратор»
+  // (a lock) — src/lib/custom-fields/own-fields.ts.
+  isRecommended: z.boolean().optional().default(false),
+  adminOnly: z.boolean().optional().default(false),
   defaultValue: z.string().optional(),
   isActive: z.boolean().optional().default(true),
 })
@@ -46,6 +50,8 @@ export const POST = withRls(async (req, { orgId }) => {
       data: {
         organizationId: orgId,
         ...parsed.data,
+        // One level at a time: required wins over recommended.
+        isRecommended: parsed.data.isRecommended && !parsed.data.isRequired,
       },
     })
     return NextResponse.json({ success: true, data: field }, { status: 201 })

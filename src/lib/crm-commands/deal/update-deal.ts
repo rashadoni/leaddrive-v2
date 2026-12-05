@@ -22,6 +22,8 @@ import { CrmCommandError, notFoundError, staleWriteError, validationError } from
 import { requireWritableFields } from "../field-permissions"
 import { updateDealCommandSchema, type UpdateDealCommandInput } from "../schemas/deal"
 import { withDealEvents } from "@/lib/deals/deal-events"
+import { applyOwnFieldPatch, changesLockedOwnFields, type OwnFieldPatchResult } from "@/lib/custom-fields/own-fields"
+import { loadOwnFields, ownFieldError } from "@/lib/custom-fields/own-fields-store"
 
 /**
  * Update one deal — the single implementation behind PUT/PATCH
@@ -274,8 +276,23 @@ export async function updateDealCommand(
       stageChangedAt: true,
       pipelineId: true,
       currency: true,
+      customFields: true,
     },
   })
+
+  // The organisation's own fields: checked against today's definitions before
+  // anything is written (src/lib/custom-fields/own-fields.ts).
+  let ownFields: Extract<OwnFieldPatchResult, { ok: true }> | null = null
+  if (parsed.data.customFields !== undefined && existing) {
+    const result = applyOwnFieldPatch({
+      defs: await loadOwnFields(db, orgId, "deal"),
+      existing: (existing.customFields ?? {}) as Record<string, unknown>,
+      patch: parsed.data.customFields,
+      mayChangeLocked: changesLockedOwnFields(role),
+    })
+    if (!result.ok) throw ownFieldError(result.problem)
+    ownFields = result
+  }
 
   // A deal with product lines takes its amount from them (src/lib/deals/
   // line-items.ts): a typed amount is ignored, and the currency the lines are
@@ -287,13 +304,16 @@ export async function updateDealCommand(
     delete parsed.data.valueAmount
   }
 
-  const deal = await withDealEvents(db, orgId, [id], async (tx) => ({ value: await tx.deal.updateMany({
+  const deal = await withDealEvents(db, orgId, [id], async (tx) => { const written = await tx.deal.updateMany({
     // The version check and the write are one statement when a reviewed
     // version was supplied: an edit in between is refused, not overwritten.
     where: expectedDate
       ? { id, organizationId: orgId, updatedAt: expectedDate }
       : { id, organizationId: orgId },
     data: {
+      // A save of own fields alone is still a change to the deal: the row is
+      // written (and its version moves) even when no column of its own is.
+      ...(ownFields && ownFields.changes.length > 0 && { updatedAt: new Date() }),
       ...(parsed.data.name && { name: parsed.data.name }),
       ...(parsed.data.companyId !== undefined && { companyId: parsed.data.companyId }),
       ...(parsed.data.campaignId !== undefined && { campaignId: parsed.data.campaignId }),
@@ -322,7 +342,18 @@ export async function updateDealCommand(
           : (parseMeddpicc(parsed.data.meddpicc) as unknown as Prisma.InputJsonValue),
       }),
     } as Prisma.DealUpdateManyMutationInput,
-  }) }))
+  })
+    // Own fields are merged key by key in the database, not written back as a
+    // whole object: two people filling different fields of one deal — two cells
+    // of the list, one after the other — must not undo each other.
+    if (written.count > 0 && ownFields && ownFields.changes.length > 0) {
+      await tx.$executeRaw`
+        UPDATE "deals"
+           SET "customFields" = (COALESCE("customFields", '{}'::jsonb) || ${JSON.stringify(ownFields.set)}::jsonb) - ${ownFields.remove}::text[]
+         WHERE "id" = ${id} AND "organizationId" = ${orgId}`
+    }
+    return { value: written }
+  })
 
   if (deal.count === 0) {
     if (expectedDate) throw staleWriteError()
@@ -470,6 +501,10 @@ export async function updateDealCommand(
     if (parsed.data.pipelineId !== undefined && existing?.pipelineId !== parsed.data.pipelineId) {
       oldValue.pipelineId = existing?.pipelineId
       newValue.pipelineId = parsed.data.pipelineId
+    }
+    if (ownFields && ownFields.changes.length > 0) {
+      oldValue.customFields = Object.fromEntries(ownFields.changes.map((change) => [change.field, change.from]))
+      newValue.customFields = Object.fromEntries(ownFields.changes.map((change) => [change.field, change.to]))
     }
     // fallback: store full patch if no specific fields tracked
     logAudit(orgId, "update", "deal", id, updated.name || "", {

@@ -10,6 +10,8 @@ const updateCustomFieldSchema = z.object({
   fieldType: z.string().min(1).optional(),
   options: z.array(z.string()).optional(),
   isRequired: z.boolean().optional(),
+  isRecommended: z.boolean().optional(),
+  adminOnly: z.boolean().optional(),
   defaultValue: z.string().optional(),
   isActive: z.boolean().optional(),
 })
@@ -35,9 +37,16 @@ export const PUT = withRls(async (req, { orgId }, { params }: { params: Promise<
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
 
   try {
+    // One level at a time (CHECK custom_fields_requirement_check): turning one
+    // on turns the other off, whichever of the two the caller sent.
+    const level = parsed.data.isRequired === true
+      ? { isRequired: true, isRecommended: false }
+      : parsed.data.isRecommended === true
+        ? { isRequired: false, isRecommended: true }
+        : {}
     const result = await prisma.customField.updateMany({
       where: { id, organizationId: orgId },
-      data: parsed.data,
+      data: { ...parsed.data, ...level },
     })
     if (result.count === 0) return NextResponse.json({ error: "Not found" }, { status: 404 })
     const updated = await prisma.customField.findFirst({ where: { id, organizationId: orgId } })

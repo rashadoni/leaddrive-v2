@@ -10,6 +10,7 @@ import { createRestActorContext } from "@/lib/crm-commands/actor-context"
 import { CrmCommandError } from "@/lib/crm-commands/errors"
 import type { Role } from "@/lib/permissions"
 import { withDealEvents } from "@/lib/deals/deal-events"
+import { ownFieldProblemOf } from "@/lib/custom-fields/own-fields-store"
 
 export const GET = withRls(async (_req, { orgId, session }, { params }: { params: Promise<{ id: string }> }) => {
   const role = session?.role || "admin"
@@ -109,10 +110,13 @@ export const PUT = withRls(async (req, { orgId, session }, { params }: { params:
       }, { status: 422 })
     }
     if (error instanceof CrmCommandError) {
+      // An own field refused by name (required, locked, wrong type): the screen
+      // says it in the person's language from `ownField`.
+      const ownField = ownFieldProblemOf(error)
       if (error.status === 403) {
-        return NextResponse.json({ error: "Forbidden", message: error.message }, { status: 403 })
+        return NextResponse.json({ error: "Forbidden", message: error.message, ...(ownField ? { ownField } : {}) }, { status: 403 })
       }
-      return NextResponse.json({ error: error.message }, { status: error.status })
+      return NextResponse.json({ error: error.message, ...(ownField ? { ownField } : {}) }, { status: error.status })
     }
     console.error(error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

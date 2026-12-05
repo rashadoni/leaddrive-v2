@@ -70,7 +70,7 @@ export default function CustomFieldsHelpAz() {
             «Yeni xüsusi sahə» başlıqlı pəncərə açılır. İçində iki sütunda <strong>Sahə adı *</strong>{" "}
             və <strong>Görünən ad *</strong>, altında <strong>Obyekt növü</strong> və{" "}
             <strong>Sahə növü</strong> açılan siyahıları, daha sonra <strong>Standart dəyər</strong>{" "}
-            sahəsi və <strong>Mütləq sahə</strong> qeyd qutusu var.
+            sahəsi və iki siyahı var: <strong>Doldurulma</strong> və <strong>Dəyəri kim dəyişir</strong>.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -99,12 +99,14 @@ export default function CustomFieldsHelpAz() {
         </HelpStep>
         <HelpStep n={4}>
           <p>
-            İstəyə bağlı olaraq <strong>Standart dəyər</strong> yazın və sahəni hər zaman doldurulması
-            tələb olunan etmək istəyirsinizsə <HelpKey>Mütləq sahə</HelpKey> qeyd qutusunu işarələyin.
+            İstəyə bağlı olaraq <strong>Standart dəyər</strong> yazın. <HelpKey>Doldurulma</HelpKey>{" "}
+            siyahısında sahənin necə doldurulduğunu seçin: «Məcburi deyil», «Doldurmaq məsləhətdir» və
+            ya «Məcburi». <HelpKey>Dəyəri kim dəyişir</HelpKey> siyahısında — «Qeydi redaktə edən hər
+            kəs» və ya «Yalnız administrator».
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Qeyd qutusu işarələnmiş vəziyyətə keçir. (Bu, siyahıda sahə kartında qırmızı «Məcburi»
-            nişanı kimi əks olunacaq.)
+            Siyahıda məcburi sahə qırmızı «Məcburi» nişanı, məsləhət görülən sahə göy «Doldurmaq
+            məsləhətdir» nişanı, yalnız administratorun dəyişdiyi sahə isə kilidli nişan alır.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={5}>
@@ -163,6 +165,24 @@ export default function CustomFieldsHelpAz() {
             qayıtmaq üçün açılan siyahıdan <HelpKey>Bütün obyektlər</HelpKey> seçin.
           </HelpCallout>
         </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Sövdələşmənin sahələri harada doldurulur">
+        <p>
+          «Sövdələşmə» obyektinin sahələri iki yerdə görünür: sövdələşmə formasında (yeni sövdələşmə və
+          «Sövdələşməni redaktə et») — <strong>Şirkətin xüsusi sahələri</strong> bloku, və sövdələşmə
+          kartında — «Satış» bölməsi, <HelpKey>Xüsusi sahələr</HelpKey> tabı; orada onlar{" "}
+          <HelpKey>Sahələri dəyiş</HelpKey> düyməsi ilə yerində dəyişdirilir.
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Qırmızı ulduz">Məcburi sahə: ona toxunan yadda saxlama sahə boş olduqca keçmir. Kartda boş məcburi sahə «doldurulmalıdır» yazılır.</HelpDef>
+          <HelpDef term="Göy ulduz">Doldurmaq məsləhətdir: sistem yalnız xatırladır, onsuz da yadda saxlamaq olur.</HelpDef>
+          <HelpDef term="Kilid">Dəyəri yalnız administrator dəyişir. Qalanları sahəni izahla birlikdə bağlı görür və dəyişə bilmir.</HelpDef>
+        </dl>
+        <p>
+          Formasız yaradılan sövdələşmə — liddən, idxalla və ya inteqrasiya ilə — məcburi sahələrə görə
+          dayanmır: onlar sahələr ilk dəfə dəyişdiriləndə soruşulur.
+        </p>
       </HelpSection>
 
       <HelpCallout kind="tip">

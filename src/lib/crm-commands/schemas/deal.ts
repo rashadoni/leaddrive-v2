@@ -1,5 +1,13 @@
 import { z } from "zod"
 
+/**
+ * Values of the organisation's own fields, `{ fieldName: value }`; `null` or ""
+ * clears one. Only the named fields are touched. What a value may be and who
+ * may change it is decided in src/lib/custom-fields/own-fields.ts.
+ */
+const ownFieldsInput = z.record(z.string().min(1).max(200), z.unknown())
+  .refine((values) => Object.keys(values).length <= 200, "Too many own fields")
+
 export const createDealCommandSchema = z.strictObject({
   name: z.string().min(1).max(200),
   companyId: z.string().min(1).optional(),
@@ -16,6 +24,7 @@ export const createDealCommandSchema = z.strictObject({
   assignedTo: z.string().min(1).optional(),
   notes: z.string().max(5000).optional(),
   tags: z.array(z.string().min(1).max(100)).max(50).optional(),
+  customFields: ownFieldsInput.optional(),
 })
 
 export type CreateDealCommandInput = z.infer<typeof createDealCommandSchema>
@@ -46,6 +55,7 @@ export const updateDealCommandSchema = z.object({
   // D1 MEDDPICC — free-form object; normalised via parseMeddpicc in the
   // command so only the 8 known blocks with valid scores/bounded strings are stored.
   meddpicc: z.record(z.string(), z.unknown()).nullable().optional(),
+  customFields: ownFieldsInput.optional(),
   expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
 })
 

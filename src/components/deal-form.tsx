@@ -11,6 +11,13 @@ import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
 import { CURRENCY_SYMBOLS, DEFAULT_PIPELINE_STAGES } from "@/lib/constants"
 import { useCurrencyField } from "@/lib/use-org-default-currency"
+import { applyOwnFieldPatch, ownFieldDefaults } from "@/lib/custom-fields/own-fields"
+import {
+  OwnFieldInputs, ownFieldDraft, ownFieldPatch, useOwnFieldProblemText, type OwnFieldDraft,
+} from "@/components/custom-fields/own-field-inputs"
+import {
+  NO_OWN_FIELDS, readOwnFieldsAccess, readOwnFieldsSave, type OwnFieldsAccess,
+} from "@/components/custom-fields/own-fields-panel"
 
 interface PipelineStage {
   id: string
@@ -44,6 +51,8 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
   const t = useTranslations("forms")
   const tc = useTranslations("common")
   const tl = useTranslations("dealLines")
+  const tof = useTranslations("ownFields")
+  const ownProblemText = useOwnFieldProblemText()
   const stageLabel = useStageLabel()
   const isEdit = !!initialData?.id
   const [form, setForm] = useState({
@@ -69,6 +78,30 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
   const [pipelineStages, setPipelineStages] = useState<PipelineStage[]>([])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
+  // The organisation's own fields of a deal (src/lib/custom-fields/own-fields.ts):
+  // what they are, what this person may do with them, and what is typed so far.
+  const [ownFields, setOwnFields] = useState<OwnFieldsAccess>(NO_OWN_FIELDS)
+  const [ownDraft, setOwnDraft] = useState<OwnFieldDraft>({})
+  const [ownProblemField, setOwnProblemField] = useState<string | null>(null)
+  const storedOwnFields = initialData?.customFields
+
+  useEffect(() => {
+    if (!open) return
+    const controller = new AbortController()
+    setOwnFields(NO_OWN_FIELDS)
+    setOwnDraft({})
+    setOwnProblemField(null)
+    fetch("/api/v1/deals/own-fields", {
+      headers: orgId ? { "x-organization-id": orgId } : {} as Record<string, string>,
+      signal: controller.signal,
+    }).then(r => (r.ok ? r.json() : null)).then(j => {
+      const access = readOwnFieldsAccess(j)
+      setOwnFields(access)
+      // A new deal starts with each field's default, as the server would set it.
+      setOwnDraft(ownFieldDraft(access.fields, initialData?.id ? storedOwnFields : ownFieldDefaults(access.fields)))
+    }).catch(() => { /* no own fields shown; the deal's own fields still save */ })
+    return () => controller.abort()
+  }, [open, orgId, initialData?.id, storedOwnFields])
 
   useEffect(() => {
     if (open) {
@@ -149,8 +182,28 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setSaving(true)
     setError("")
+    setOwnProblemField(null)
+    // Own fields: sent only when the person may edit them, and checked here
+    // first by the rule the server applies, so a missing required field is
+    // named without a round trip.
+    const sendsOwnFields = ownFields.editable && ownFields.fields.length > 0
+    const ownPatch = sendsOwnFields ? ownFieldPatch(ownFields.fields, ownDraft, storedOwnFields, ownFields.mayChangeLocked) : null
+    if (ownPatch) {
+      const checked = applyOwnFieldPatch({
+        defs: ownFields.fields,
+        existing: isEdit && storedOwnFields && typeof storedOwnFields === "object" ? storedOwnFields as Record<string, unknown> : {},
+        patch: ownPatch,
+        mayChangeLocked: ownFields.mayChangeLocked,
+        requireAll: !isEdit,
+      })
+      if (!checked.ok) {
+        setOwnProblemField(checked.problem.field)
+        setError(ownProblemText(checked.problem))
+        return
+      }
+    }
+    setSaving(true)
     try {
       const payload = {
         name: form.name,
@@ -164,6 +217,7 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
         probability: parseInt(form.probability) || 0,
         expectedClose: form.expectedClose || undefined,
         notes: form.notes || undefined,
+        ...(ownPatch ? { customFields: ownPatch } : {}),
       }
       const url = isEdit ? `/api/v1/deals/${initialData!.id}` : "/api/v1/deals"
       const res = await fetch(url, {
@@ -171,8 +225,14 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
         headers: { "Content-Type": "application/json", ...(orgId ? { "x-organization-id": orgId } : {} as Record<string, string>) },
         body: JSON.stringify(payload),
       })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error || tc("errorUpdateFailed"))
+      const saved = await readOwnFieldsSave(res)
+      if (!saved.ok) {
+        if (saved.problem) {
+          setOwnProblemField("field" in saved.problem ? saved.problem.field : null)
+          throw new Error(ownProblemText(saved.problem))
+        }
+        throw new Error(saved.message || tc("errorUpdateFailed"))
+      }
       onSaved()
       onOpenChange(false)
     } catch (err: any) { setError(err.message) }
@@ -343,6 +403,20 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
               <Label htmlFor="notes">{tc("notes")}</Label>
               <Textarea id="notes" value={form.notes} onChange={e => update("notes", e.target.value)} rows={3} />
             </div>
+            {ownFields.fields.length > 0 && (
+              <div role="group" aria-labelledby="deal-form-own-heading" className="space-y-3 border-t border-border pt-4" data-deal-own-fields>
+                <p id="deal-form-own-heading" className="text-sm font-semibold">{tof("formHeading")}</p>
+                <OwnFieldInputs
+                  defs={ownFields.fields}
+                  draft={ownDraft}
+                  onChange={(field, value) => setOwnDraft(current => ({ ...current, [field]: value }))}
+                  mayChangeLocked={ownFields.mayChangeLocked}
+                  disabled={saving || !ownFields.editable}
+                  problemField={ownProblemField}
+                  idPrefix="deal-form-own"
+                />
+              </div>
+            )}
           </div>
         </form>
       </DialogContent>
