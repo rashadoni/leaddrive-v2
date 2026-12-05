@@ -2391,7 +2391,13 @@
     "delete": "Delete view",
     "setDefault": "Set as default",
     "unsetDefault": "Remove default",
-    "sharedBy": "Shared by {name}"
+    "sharedBy": "Shared by {name}",
+    "changed": "Columns changed. Save the view, or they go back when the page reloads.",
+    "changedIn": "The view “{name}” has changed. Save it, or the changes are lost when the page reloads.",
+    "saveInto": "Save to this view",
+    "saveAsNew": "Save as a new view",
+    "revert": "Put it back",
+    "updatedToast": "View updated"
   },
   "taskTemplates": {
     "title": "Task Templates",
@@ -37403,5 +37409,35 @@
     "notEditable": "This campaign has already started — it can't be changed. To send it again, make a copy on its card.",
     "notWizard": "This campaign was made in the full form. Open it on its card.",
     "untitled": "Campaign of {date}"
+  },
+  "listColumns": {
+    "button": "Columns",
+    "title": "Columns of the list",
+    "inTable": "In the table",
+    "inTableCount": "{count} of {max}",
+    "nameFixed": "always first",
+    "ownTag": "custom field",
+    "moveUp": "Move “{label}” up",
+    "moveDown": "Move “{label}” down",
+    "remove": "Remove",
+    "limit": "A table shows at most {max} columns — remove one to add another.",
+    "canAdd": "Can be added",
+    "search": "Find a column",
+    "groupStandard": "Standard",
+    "groupOwn": "Custom fields",
+    "add": "Add",
+    "allAdded": "Every column is already in the table.",
+    "nothingFound": "No such column.",
+    "createOwn": "Create a custom field",
+    "createName": "Field name",
+    "createType": "Type",
+    "createHint": "The field appears on the deal card and becomes a column. Choice options, the required level and the lock are in Settings → Custom fields.",
+    "createFailed": "Could not create the field. Try again.",
+    "createSubmit": "Create and add",
+    "done": "Done",
+    "colOwner": "Owner",
+    "colCreated": "Created",
+    "colStageSince": "In stage since",
+    "lockedCell": "Only an administrator changes this"
   }
 }

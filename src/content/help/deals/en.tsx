@@ -192,6 +192,27 @@ export default function DealsHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Step by step: your own columns in the List">
+        <HelpStep n={1}>
+          <p>
+            On the <HelpKey>List</HelpKey> tab press <HelpKey>Columns</HelpKey> on the right above the table. A panel opens: on the left, what the table shows now; on the right, what can be added — standard columns and your company’s custom fields.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Press <HelpKey>Add</HelpKey> next to a column, put it in place with the arrows, and take an unneeded one away with <HelpKey>Remove</HelpKey>. The deal name is always first. The table changes at once.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            A row “Columns changed” appears above the table. Press <HelpKey>Save to this view</HelpKey> or <HelpKey>Save as a new view</HelpKey> — otherwise the columns go back when the page reloads. A view marked as default opens by itself.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            Custom fields are edited right in the table cell. A field with a lock is changed only by an administrator.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Step by step: Da Vinci AI analysis">
         <HelpStep n={1}>
           <p>

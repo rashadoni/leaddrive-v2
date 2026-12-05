@@ -194,6 +194,27 @@ export default function DealsHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Addım-addım: Siyahıda öz sütunlarınız">
+        <HelpStep n={1}>
+          <p>
+            <HelpKey>Siyahı</HelpKey> tabında cədvəlin üstündə sağda <HelpKey>Sütunlar</HelpKey> düyməsini basın. Panel açılır: solda — cədvəlin indi göstərdikləri, sağda — əlavə etmək mümkün olanlar: standart sütunlar və şirkətin xüsusi sahələri.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Lazım olan sütunun yanında <HelpKey>Əlavə et</HelpKey> basın, oxlarla yerinə qoyun, artığını <HelpKey>Çıxar</HelpKey> düyməsi ilə götürün. Sövdələşmənin adı həmişə birincidir. Cədvəl dərhal dəyişir.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Cədvəlin üstündə «Sütunlar dəyişdi» sətri görünəcək. <HelpKey>Bu görünüşə saxla</HelpKey> və ya <HelpKey>Yeni görünüş kimi saxla</HelpKey> basın — əks halda səhifə yenilənəndə sütunlar əvvəlki kimi olacaq. «default» işarəli görünüş özü açılır.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Xüsusi sahələr birbaşa cədvəlin xanasında dəyişdirilir. Kilidli sahəni yalnız administrator dəyişir.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Addım-addım: Da Vinci AI təhlili">
         <HelpStep n={1}>
           <p>
