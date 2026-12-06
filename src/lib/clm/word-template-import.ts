@@ -21,6 +21,8 @@ export interface WordImport {
   appendix: WordTemplateDraft["appendix"]
   /** What in the text told which party we are (our name, VÖEN, IBAN); null — the role is a guess. */
   roleBy: string | null
+  /** The parties the opening names with written values (word-template-draft.ts): both — a contract with a client. */
+  named: WordTemplateDraft["named"]
   /** «Наши реквизиты»: written at all, and whether this person may write them. */
   requisites: { filled: boolean; editable: boolean }
   skipped: WordTemplateDraft["skipped"]
@@ -37,6 +39,17 @@ export function placeField(choice: WordChoice, role: "a" | "b"): string | null {
   if (choice.kind === "field") return choice.field
   if (choice.kind === "side") return `${choice.side === role ? "our" : "counterparty"}_${choice.part}`
   return null
+}
+
+/**
+ * The client a filled contract was made with: the file names both parties, and this is the one we are not. `""` —
+ * named by its director or VÖEN only. Null — a blank form, or one that names only us. The page says that terms agreed
+ * with that client alone would go into every new contract: the CRM turns the names into fields, not the terms.
+ */
+export function contractClient(imp: Pick<WordImport, "named" | "role">): string | null {
+  const named = imp.named
+  if (!named || named.a === null || named.b === null) return null
+  return imp.role === "a" ? named.b : named.a
 }
 
 /** The words the page names an unnamed question with. */

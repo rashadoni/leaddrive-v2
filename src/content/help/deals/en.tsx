@@ -213,6 +213,27 @@ export default function DealsHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Step by step: the deal's code and name">
+        <HelpStep n={1}>
+          <p>
+            An administrator opens <HelpKey>Deal code &amp; name</HelpKey> in the Sales menu. On the left is the code: <HelpKey>Assign</HelpKey>, a prefix (for example AZE) and how many digits the number has. On the right is the name: <HelpKey>Assemble it</HelpKey>, its parts in order — company, contact, owner, pipeline or any own field — and a separator.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Press <HelpKey>Save</HelpKey>. Deals that have no code yet get one in the order they were created, the oldest first. Their names do not change.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            In the new deal form the name is not typed: it is assembled from the chosen fields and shown at once. The <HelpKey>Note</HelpKey> field adds what goes at the end of the name.
+          </p>
+          <HelpCallout kind="see" label="What you will see">
+            The code is in the deal's header with a <HelpKey>Copy</HelpKey> button. In the list it can be added as the «Code» column, and search finds a deal by part of its code — «2291», for example. The name is assembled again when the company, the contact, the owner, the pipeline, an own field of the rule or the note changes; the amount and the stage leave it as it is.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Step by step: Da Vinci AI analysis">
         <HelpStep n={1}>
           <p>

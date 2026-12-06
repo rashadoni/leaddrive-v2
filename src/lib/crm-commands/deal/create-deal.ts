@@ -15,6 +15,7 @@ import { dispatchDealCreatedEffects } from "./effects"
 import { withDealEvents } from "@/lib/deals/deal-events"
 import { applyOwnFieldPatch, changesLockedOwnFields, ownFieldDefaults } from "@/lib/custom-fields/own-fields"
 import { loadOwnFields, ownFieldError } from "@/lib/custom-fields/own-fields-store"
+import { namedDealData } from "@/lib/deals/deal-naming-store"
 
 export type CreatedDealEntity = Omit<Deal, "valueAmount"> & {
   valueAmount: number
@@ -175,24 +176,26 @@ export async function createDealCommand(
 
   const duplicateCandidates = await findDuplicateCandidates(db, orgId, input)
   const deal = await withDealEvents(db, orgId, [], async (tx) => {
+    // The code and, when the organisation's rule is on, the name (src/lib/deals/deal-naming.ts).
+    const data = await namedDealData(tx, orgId, {
+      organizationId: orgId,
+      name: input.name,
+      companyId: input.companyId ?? null,
+      contactId: input.contactId ?? null,
+      campaignId: input.campaignId ?? null,
+      pipelineId,
+      stage,
+      valueAmount: input.valueAmount ?? 0,
+      currency: input.currency || DEFAULT_CURRENCY,
+      probability: probability ?? 10,
+      expectedClose: input.expectedClose ? new Date(input.expectedClose) : null,
+      assignedTo: input.assignedTo || userId,
+      notes: input.notes,
+      tags: input.tags ?? [],
+      customFields,
+    }, { nameNote: input.nameNote, ownDefs: ownFieldDefs })
     const created = await tx.deal.create({
-      data: {
-        organizationId: orgId,
-        name: input.name,
-        companyId: input.companyId ?? null,
-        contactId: input.contactId ?? null,
-        campaignId: input.campaignId ?? null,
-        pipelineId,
-        stage,
-        valueAmount: input.valueAmount ?? 0,
-        currency: input.currency || DEFAULT_CURRENCY,
-        probability: probability ?? 10,
-        expectedClose: input.expectedClose ? new Date(input.expectedClose) : null,
-        assignedTo: input.assignedTo || userId,
-        notes: input.notes,
-        tags: input.tags ?? [],
-        customFields,
-      },
+      data,
       include: {
         company: { select: { id: true, name: true } },
         campaign: { select: { id: true, name: true } },

@@ -12,6 +12,7 @@
  * Injectable Prisma client enables unit testing without a real database.
  */
 
+import { namedDealData } from "@/lib/deals/deal-naming-store"
 import { withDealEvents } from "@/lib/deals/deal-events"
 
 /* ── Types ─────────────────────────────────────────────────────────────── */
@@ -114,7 +115,8 @@ export async function performSqlHandoff(
     // The deal and its event in one transaction (src/lib/deals/deal-events.ts).
     const deal = await withDealEvents(db, organizationId, [], async (tx) => {
       const created = await (tx as unknown as HandoffDb).deal.create({
-        data: {
+        // The code and the organisation's name rule, as for any new deal (src/lib/deals/deal-naming.ts).
+        data: await namedDealData(tx, organizationId, {
           organizationId,
           name: `${accountName} — SQL Handoff`,
           ...(companyId ? { companyId } : {}),
@@ -124,7 +126,7 @@ export async function performSqlHandoff(
           probability,
           // Tags: identify origin so sales reps can filter sql-handoff deals.
           tags: ["sql-handoff", accountId],
-        },
+        }),
         select: { id: true, name: true, stage: true },
       })
       return { value: created, createdIds: [created.id] }
