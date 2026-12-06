@@ -184,7 +184,7 @@ describe("user card — what this person gets", () => {
     // Every section this organization has a page for, in the menu's order; VoIP
     // and AI automation are add-ons this test organization does not have.
     expect(Object.keys(sectionTicks())).toEqual([
-      "Уведомления", "Организация", "Автоматизации", "Пользовательские поля", "Настройки виджетов", "Каналы", "SMTP",
+      "Уведомления", "Организация", "Автоматизации", "Пользовательские поля", "Настройки виджетов", "Каналы", "Почта компании",
       "Интеграции", "Пользовательские домены", "Настройки KPI Arena", "Задачи из звонков", "ИИ и расходы",
     ])
     expect(Object.values(sectionTicks())).toEqual([true, false, false, false, false, false, false, false, false, false, false, false])
