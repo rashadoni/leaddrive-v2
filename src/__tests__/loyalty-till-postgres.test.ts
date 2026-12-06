@@ -41,7 +41,7 @@ const SENDER_ORG = "org-leaddrive"
 const SENDER_NUMBER = "pn-leaddrive"
 
 const scratch = vi.hoisted(() => {
-  process.env.NEXTAUTH_SECRET = "loyalty-till-test-secret-0123456789"
+  process.env.NEXTAUTH_SECRET = "loyalty-till-test-secret-0123456789" // gitleaks:allow — synthetic test key
   process.env.NEXTAUTH_URL = "https://app.test"
   process.env.TENANT_PII_MASTER_KEY = "0123456789abcdef".repeat(4) // gitleaks:allow — synthetic test key
   process.env.MTM_LOGIN_CODE_SENDER_ORGANIZATION_ID = "org-leaddrive"
