@@ -104,6 +104,10 @@ describe("the contacts of a company, on the company's page", () => {
   it("adds a new contact straight into this company", async () => {
     await render()
     await click(byTestId("company-people-add"))
+    // The form is not inside the card: the card's backdrop blur would hold a fixed dialog inside its edges.
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog, "the contact form is open").toBeTruthy()
+    expect(dialog!.closest("[data-crm-card]")).toBeNull()
 
     // The company is said in words, not offered as a list to pick from — and no list is loaded.
     expect(document.getElementById("companyId")?.textContent).toBe("Oyuncaq mağazası")
