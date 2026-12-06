@@ -305,7 +305,11 @@ vi.mock("@/lib/workflow-engine", () => ({ executeWorkflows: vi.fn(async () => un
 vi.mock("@/lib/notifications", () => ({ createNotification: vi.fn(async () => undefined) }))
 vi.mock("@/lib/webhooks", () => ({ fireWebhooks: vi.fn(async () => undefined) }))
 vi.mock("@/lib/unified-profile/profile-builder", () => ({ refreshProfileForSource: vi.fn(async () => undefined) }))
-vi.mock("@/lib/inbox/sales-assignment", () => ({ getSalesAssignmentCandidates: vi.fn(async () => []) }))
+vi.mock("@/lib/inbox/sales-assignment", async (importOriginal) => ({
+  // The real check of who may take the lead; only the workload ranking is left out.
+  ...(await importOriginal<typeof import("@/lib/inbox/sales-assignment")>()),
+  getSalesAssignmentCandidates: vi.fn(async () => []),
+}))
 vi.mock("@/lib/social/ingest-mention", () => ({
   ingestMentionWithResult: vi.fn(async () => ({ id: "mention_ingested", created: true })),
 }))
