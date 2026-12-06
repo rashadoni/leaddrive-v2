@@ -23,6 +23,7 @@ import { useLocale } from "next-intl"
 import { DidYouKnow } from "@/components/did-you-know"
 import { InlineTitleCell, InlineTextCell, InlineDateCell, InlineCustomFieldCell } from "@/components/tasks/inline-tasks-table"
 import { ColumnChooserButton, ColumnChooserPanel } from "@/components/list-columns/column-chooser"
+import { readDealNamingView } from "@/lib/deals/deal-naming"
 import { isOwnColumn, ownColumnField, readColumns, sameColumns, visibleColumns, type ListColumnCatalog } from "@/lib/list-columns"
 import { NO_OWN_FIELDS, readOwnFieldsAccess, useOwnValueText, type OwnFieldsAccess } from "@/components/custom-fields/own-fields-panel"
 import { useOwnFieldProblemText } from "@/components/custom-fields/own-field-inputs"
@@ -38,6 +39,8 @@ import { useDebouncedValue } from "@/lib/client/use-debounced-value"
 interface Deal {
   id: string
   name: string
+  /** «Код и название сделки» (src/lib/deals/deal-naming.ts). */
+  code?: string | null
   meddpicc?: unknown
   valueAmount: number
   currency: string
@@ -72,7 +75,7 @@ interface StageTotal {
  * seven are what the list showed before columns could be chosen. The name is
  * not here: it is always first (src/lib/list-columns.ts).
  */
-const DEAL_COLUMNS = ["company", "value", "stage", "probability", "meddpicc", "offers", "expectedClose", "owner", "createdAt", "stageChangedAt"] as const
+const DEAL_COLUMNS = ["company", "value", "stage", "probability", "meddpicc", "offers", "expectedClose", "owner", "createdAt", "stageChangedAt", "code"] as const
 const DEAL_DEFAULT_COLUMNS: readonly string[] = DEAL_COLUMNS.slice(0, 7)
 const DEAL_COLUMN_HEAD: Record<string, string> = {
   company: "text-left min-w-[150px]",
@@ -85,6 +88,7 @@ const DEAL_COLUMN_HEAD: Record<string, string> = {
   owner: "text-left min-w-[150px]",
   createdAt: "text-left min-w-[120px]",
   stageChangedAt: "text-left min-w-[130px]",
+  code: "text-left min-w-[120px]",
 }
 
 /** Deals per request — what the board loaded in one go before it paged. */
@@ -96,6 +100,7 @@ export default function DealsPage() {
   const t = useTranslations("deals")
   const tc = useTranslations("common")
   const tlc = useTranslations("listColumns")
+  const tdn = useTranslations("dealNaming")
   const ownProblemText = useOwnFieldProblemText()
   const ownValueText = useOwnValueText()
   const stageLabel = useStageLabel()
@@ -227,6 +232,16 @@ export default function DealsPage() {
   }, [orgHeaders])
   useEffect(() => { void fetchOwnFields() }, [fetchOwnFields])
 
+  // «Код и название сделки» (src/lib/deals/deal-naming.ts): while names are assembled by the
+  // organisation's rule, the list does not rename a deal on a double click.
+  const [namesByRule, setNamesByRule] = useState(false)
+  useEffect(() => {
+    fetch("/api/v1/deals/naming", { headers: orgHeaders() })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => setNamesByRule(readDealNamingView(json)?.name.enabled === true))
+      .catch(() => { /* the name stays editable, as before the rule existed */ })
+  }, [orgHeaders])
+
   const columnCatalog = useMemo<ListColumnCatalog>(
     () => ({ standard: DEAL_COLUMNS, defaults: DEAL_DEFAULT_COLUMNS, ownFields: ownAccess.fields.map((field) => field.fieldName) }),
     [ownAccess.fields],
@@ -253,6 +268,7 @@ export default function DealsPage() {
       case "owner": return tlc("colOwner")
       case "createdAt": return tlc("colCreated")
       case "stageChangedAt": return tlc("colStageSince")
+      case "code": return tdn("code")
       default: return columnId
     }
   }
@@ -1120,11 +1136,12 @@ export default function DealsPage() {
                       </div>
                       {(() => {
                         // A phone card keeps its own layout; what the person added to the
-                        // table — the owner and the organisation's own fields — follows it.
+                        // table — the owner, the code and the organisation's own fields — follows it.
                         const extra: { id: string; label: string; text: string }[] = []
                         for (const id of shownColumns) {
                           if (extra.length >= 4) break
                           if (id === "owner" && deal.assignedToName) extra.push({ id, label: columnLabel(id), text: deal.assignedToName })
+                          if (id === "code" && deal.code) extra.push({ id, label: columnLabel(id), text: deal.code })
                           const def = isOwnColumn(id) ? ownFieldOf(id) : null
                           const text = def ? ownValueText(def, ((deal.customFields ?? {})[def.fieldName] ?? null) as OwnFieldValue | null) : null
                           if (def && text) extra.push({ id, label: def.fieldLabel, text })
@@ -1257,6 +1274,7 @@ export default function DealsPage() {
                             value={deal.name}
                             onSave={(v) => inlineUpdate(deal.id, { name: v })}
                             onOpen={() => router.push(`/deals/${deal.id}`)}
+                            readOnly={namesByRule}
                           />
                         </div>
                       </td>
@@ -1355,6 +1373,12 @@ export default function DealsPage() {
                             return (
                               <td key={id} className="px-4 py-3 text-muted-foreground text-sm whitespace-nowrap">
                                 {deal.stageChangedAt ? new Date(deal.stageChangedAt).toLocaleDateString(locale) : "—"}
+                              </td>
+                            )
+                          case "code":
+                            return (
+                              <td key={id} className="px-4 py-3 text-sm font-semibold tabular-nums whitespace-nowrap" data-deal-code-cell>
+                                {deal.code || "—"}
                               </td>
                             )
                           default: {

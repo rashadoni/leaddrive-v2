@@ -837,6 +837,19 @@ jobs:
           DEAL_OWN_FIELDS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           DEAL_OWN_FIELDS_DB_GATE: required
 
+      - name: Deal code and name database gate
+        # «Код и название сделки»: only an administrator changes the rule;
+        # turning codes on gives the deals without one a code, oldest first; a
+        # new deal gets the next number and the name of its parts with the
+        # note last; ten deals made at once get ten numbers, none twice; an
+        # edit of a part assembles the name again, a typed other name is
+        # refused; another organisation is untouched — the real routes on a
+        # real Postgres under the tenant policy.
+        run: npx vitest run src/__tests__/deal-code-name-postgres.test.ts
+        env:
+          DEAL_CODE_NAME_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          DEAL_CODE_NAME_DB_GATE: required
+
       - name: Contract template library database gate
         # «Шаблоны договоров» as one list: a ready-made template hidden by
         # the organization is not offered in «Новый договор»; «Изменить» on

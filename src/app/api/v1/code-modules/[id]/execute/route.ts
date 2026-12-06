@@ -10,6 +10,7 @@
  *
  * Part of N3 Apex-equivalent JS sandbox (Phase 5 slice 1).
  */
+import { namedDealData } from "@/lib/deals/deal-naming-store"
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
@@ -57,7 +58,8 @@ function makeDealRepo(organizationId: string, actorUserId?: string | null): Deal
       if (!name) throw new Error("crm.deals.create requires `name`")
       const created = await withDealEvents(prisma, organizationId, [], async (tx) => {
         const row = await tx.deal.create({
-          data: {
+          // The code and the organisation's name rule, as for any new deal (src/lib/deals/deal-naming.ts).
+          data: await namedDealData(tx, organizationId, {
             organizationId,
             name,
             stage: typeof data.stage === "string" ? data.stage : "LEAD",
@@ -65,7 +67,7 @@ function makeDealRepo(organizationId: string, actorUserId?: string | null): Deal
             currency: typeof data.currency === "string" ? data.currency : "AZN",
             companyId: typeof data.companyId === "string" ? data.companyId : null,
             assignedTo: typeof data.assignedTo === "string" ? data.assignedTo : null,
-          },
+          }),
           select: { id: true, name: true, stage: true, valueAmount: true },
         })
         return { value: row, createdIds: [row.id] }

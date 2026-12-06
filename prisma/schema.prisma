@@ -41,6 +41,9 @@ model Organization {
   branding            Json      @default("{}") // {"primaryColor":"#0176D3","companyName":"...","favicon":"/..."}
   logo                String?
   settings            Json      @default("{}")
+  /// The last deal code number issued (src/lib/deals/deal-naming.ts); the next
+  /// deal takes this plus one, so a code is never given twice.
+  dealCodeLast        Int       @default(0)
   maxUsers            Int       @default(3)
   maxContacts         Int       @default(500)
   isActive            Boolean   @default(true)
@@ -1825,6 +1828,13 @@ model Deal {
   /// src/lib/custom-fields/own-fields.ts — types, the required star and the
   /// administrator's lock are checked there.
   customFields    Json         @default("{}")
+  /// The deal's code («AZE-02291»), issued once from the organisation's own
+  /// counter when «Код и название сделки» assigns codes; never changes after.
+  /// src/lib/deals/deal-naming.ts.
+  code            String?
+  /// The note that always ends a name assembled by the organisation's rule
+  /// («продление 2027»). Empty when the name is typed by hand.
+  nameNote        String?
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
@@ -1859,6 +1869,7 @@ model Deal {
   @@index([organizationId, stage])
   @@index([campaignId])
   @@index([pipelineId])
+  @@unique([organizationId, code])
   @@map("deals")
 }
 
