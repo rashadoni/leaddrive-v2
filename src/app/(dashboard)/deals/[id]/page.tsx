@@ -102,6 +102,9 @@ interface Deal {
   salesChannel: string | null
   /** Values of the organisation's own fields, `{ fieldName: value }`. */
   customFields?: unknown
+  /** «Код и название сделки» (src/lib/deals/deal-naming.ts): the code, and the note that ends a name assembled by the rule. */
+  code?: string | null
+  nameNote?: string | null
   company: { id: string; name: string } | null
   campaign: { id: string; name: string } | null
   contact: { id: string; fullName: string; position: string | null; email: string | null; phone: string | null; avatar: string | null } | null
@@ -114,6 +117,29 @@ interface Deal {
     isPrimary: boolean; cashbackType: string | null; cashbackValue: number | null
     contact: { id: string; fullName: string; position: string | null; email: string | null; phone: string | null }
   }>
+}
+
+// ── The deal's code, with «Копировать» (src/lib/deals/deal-naming.ts) ──
+function DealCodeChip({ code }: { code: string }) {
+  const tn = useTranslations("dealNaming")
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch {
+      toast.error(tn("copyFailed"))
+    }
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card py-0.5 pl-2.5 pr-1 text-xs" data-deal-code>
+      <span className="font-semibold tabular-nums tracking-wide">{code}</span>
+      <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => void copy()}>
+        {copied ? tn("copied") : tn("copy")}
+      </Button>
+    </span>
+  )
 }
 
 // ── Tags Input ──
@@ -799,6 +825,7 @@ export default function DealDetailPage() {
         <div className="min-w-0 flex-1 basis-[280px]">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="min-w-0 truncate text-xl font-bold tracking-tight">{deal.name}</h1>
+            {deal.code && <DealCodeChip code={deal.code} />}
             <Badge data-crm-color-role="status" className="text-white text-[11px]" style={{ backgroundColor: stageInfo?.color }}>
               {stageInfo?.label ?? deal.stage}
             </Badge>
@@ -1029,6 +1056,12 @@ export default function DealDetailPage() {
           name: deal.name,
           pipelineId: deal.pipelineId,
           companyId: deal.company?.id,
+          company: deal.company,
+          contactId: deal.contactId ?? deal.contact?.id,
+          assignedTo: deal.assignedTo,
+          assignedToName: deal.assignedToName,
+          code: deal.code,
+          nameNote: deal.nameNote,
           stage: deal.stage,
           valueAmount: deal.valueAmount,
           currency: deal.currency,

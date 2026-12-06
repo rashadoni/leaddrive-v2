@@ -1166,11 +1166,13 @@ function MobileTaskCard({
 // dblclick=rename pattern. The `status` prop is optional — only used for the
 // line-through styling when status === "completed" (tasks-only). For other
 // entities, omit it.
-export function InlineTitleCell({ value, status, onSave, onOpen, className }: {
+export function InlineTitleCell({ value, status, onSave, onOpen, className, readOnly }: {
   value: string
   status?: string
   onSave: (v: string) => Promise<void>
   onOpen: () => void
+  /** The title is not typed here (a deal named by its organisation's rule): a click opens, a double click does nothing. */
+  readOnly?: boolean
   /** Extra classes merged onto the cell root (e.g. `max-w-none flex-1` when the
       column itself bounds the width). Default keeps the legacy 300px cap. */
   className?: string
@@ -1191,6 +1193,7 @@ export function InlineTitleCell({ value, status, onSave, onOpen, className }: {
   }, [])
 
   const handleClick = () => {
+    if (readOnly) { onOpen(); return }
     if (clickTimerRef.current) clearTimeout(clickTimerRef.current)
     clickTimerRef.current = setTimeout(() => {
       clickTimerRef.current = null
@@ -1200,6 +1203,7 @@ export function InlineTitleCell({ value, status, onSave, onOpen, className }: {
 
   const handleDoubleClick = (e: React.MouseEvent) => {
     e.preventDefault()
+    if (readOnly) return
     // Cancel any pending single-click navigation
     if (clickTimerRef.current) {
       clearTimeout(clickTimerRef.current)

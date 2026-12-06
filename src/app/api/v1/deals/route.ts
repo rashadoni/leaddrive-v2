@@ -24,6 +24,9 @@ import { ownFieldProblemOf } from "@/lib/custom-fields/own-fields-store"
 const DEAL_LIST_SELECT = {
   id: true,
   name: true,
+  // «Код и название сделки» (src/lib/deals/deal-naming.ts): the code column and search.
+  code: true,
+  nameNote: true,
   meddpicc: true,
   valueAmount: true,
   currency: true,
@@ -116,12 +119,14 @@ export const GET = withRls(async (req, { orgId, session }) => {
             AND: [{
               OR: [
                 { name: containsInsensitive(search) },
+                // «2291» and «AZE-02291» both find the deal coded AZE-02291.
+                { code: containsInsensitive(search) },
                 { company: { name: containsInsensitive(search) } },
                 ...(visible("notes") ? [{ notes: containsInsensitive(search) }] : []),
               ],
             }],
           }
-        : { name: containsInsensitive(search) }
+        : { AND: [{ OR: [{ name: containsInsensitive(search) }, { code: containsInsensitive(search) }] }] }
 
     let where: any = {
       organizationId: orgId,

@@ -24,6 +24,8 @@ import { updateDealCommandSchema, type UpdateDealCommandInput } from "../schemas
 import { withDealEvents } from "@/lib/deals/deal-events"
 import { applyOwnFieldPatch, changesLockedOwnFields, type OwnFieldPatchResult } from "@/lib/custom-fields/own-fields"
 import { loadOwnFields, ownFieldError } from "@/lib/custom-fields/own-fields-store"
+import { editTouchesDealName, type DealNameStandardPart } from "@/lib/deals/deal-naming"
+import { cleanDealNameNote, loadDealNaming, renameDealByRule } from "@/lib/deals/deal-naming-store"
 
 /**
  * Update one deal — the single implementation behind PUT/PATCH
@@ -277,8 +279,29 @@ export async function updateDealCommand(
       pipelineId: true,
       currency: true,
       customFields: true,
+      companyId: true,
+      contactId: true,
+      nameNote: true,
     },
   })
+
+  // «Код и название сделки» (src/lib/deals/deal-naming.ts): while the organisation assembles
+  // names by its rule, a name is not typed. The same name sent back unchanged (a form saving
+  // every field) is not a change; another one is refused, not silently replaced.
+  const naming = await loadDealNaming(db, orgId)
+  const nameByRule = naming.name.enabled
+  if (nameByRule && parsed.data.name !== undefined) {
+    if (existing && parsed.data.name !== existing.name) {
+      throw new CrmCommandError(
+        "CONFLICT",
+        "This organisation assembles deal names by its rule; change the deal's parts or its note instead",
+        409,
+        { nameByRule: true },
+      )
+    }
+    delete parsed.data.name
+  }
+  const nameNote = parsed.data.nameNote !== undefined ? cleanDealNameNote(parsed.data.nameNote) : undefined
 
   // The organisation's own fields: checked against today's definitions before
   // anything is written (src/lib/custom-fields/own-fields.ts).
@@ -315,6 +338,7 @@ export async function updateDealCommand(
       // written (and its version moves) even when no column of its own is.
       ...(ownFields && ownFields.changes.length > 0 && { updatedAt: new Date() }),
       ...(parsed.data.name && { name: parsed.data.name }),
+      ...(nameNote !== undefined && { nameNote }),
       ...(parsed.data.companyId !== undefined && { companyId: parsed.data.companyId }),
       ...(parsed.data.campaignId !== undefined && { campaignId: parsed.data.campaignId }),
       ...(parsed.data.pipelineId !== undefined && { pipelineId: parsed.data.pipelineId }),
@@ -351,6 +375,21 @@ export async function updateDealCommand(
         UPDATE "deals"
            SET "customFields" = (COALESCE("customFields", '{}'::jsonb) || ${JSON.stringify(ownFields.set)}::jsonb) - ${ownFields.remove}::text[]
          WHERE "id" = ${id} AND "organizationId" = ${orgId}`
+    }
+    // The name assembled again when an edit changed what it is made of — in the same
+    // transaction, so the deal is never seen with a new company and its old name.
+    if (written.count > 0 && nameByRule && existing) {
+      const standard: DealNameStandardPart[] = []
+      if (parsed.data.companyId !== undefined && parsed.data.companyId !== existing.companyId) standard.push("company")
+      if (parsed.data.contactId !== undefined && parsed.data.contactId !== existing.contactId) standard.push("contact")
+      if (parsed.data.assignedTo && parsed.data.assignedTo !== existing.assignedTo) standard.push("owner")
+      if (parsed.data.pipelineId !== undefined && parsed.data.pipelineId !== existing.pipelineId) standard.push("pipeline")
+      const touched = editTouchesDealName(naming, {
+        standard,
+        ownFields: ownFields ? ownFields.changes.map((change) => change.field) : [],
+        note: nameNote !== undefined && nameNote !== existing.nameNote,
+      })
+      if (touched) await renameDealByRule(tx, orgId, id, naming)
     }
     return { value: written }
   })
@@ -494,9 +533,13 @@ export async function updateDealCommand(
       oldValue.assignedTo = existing?.assignedTo
       newValue.assignedTo = parsed.data.assignedTo
     }
-    if (parsed.data.name && existing?.name !== parsed.data.name) {
+    if (updated.name !== existing?.name) {
       oldValue.name = existing?.name
-      newValue.name = parsed.data.name
+      newValue.name = updated.name
+    }
+    if (nameNote !== undefined && nameNote !== existing?.nameNote) {
+      oldValue.nameNote = existing?.nameNote ?? null
+      newValue.nameNote = nameNote
     }
     if (parsed.data.pipelineId !== undefined && existing?.pipelineId !== parsed.data.pipelineId) {
       oldValue.pipelineId = existing?.pipelineId

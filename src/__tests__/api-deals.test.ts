@@ -1,4 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
+
+// «Код и название сделки» is off for the deals here (src/lib/deals/deal-naming.ts): these mocked
+// clients have no organisation row to read it from. The rule itself is proven on Postgres —
+// deal-code-name-postgres.test.ts.
+vi.mock("@/lib/deals/deal-naming-store", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/deals/deal-naming-store")>()),
+  loadDealNaming: async () => (await import("@/lib/deals/deal-naming")).DEAL_NAMING_DEFAULT,
+  namedDealData: async (_tx: unknown, _organizationId: string, data: unknown) => data,
+}))
 import { NextRequest } from "next/server"
 
 vi.mock("@/lib/prisma", () => ({
@@ -154,7 +163,11 @@ describe("GET /api/v1/deals", () => {
 
     const call = vi.mocked(prisma.deal.findMany).mock.calls[0][0] as any
     expect(call.where.organizationId).toBe("org-1")
-    expect(call.where.name).toEqual({ contains: "test", mode: "insensitive" })
+    // The name, or the deal's code («2291» finds AZE-02291 — src/lib/deals/deal-naming.ts).
+    expect(call.where.AND).toEqual([{ OR: [
+      { name: { contains: "test", mode: "insensitive" } },
+      { code: { contains: "test", mode: "insensitive" } },
+    ] }])
     expect(call.where.stage).toBe("WON")
     expect(call.where.companyId).toBe("c1")
     expect(call.where.pipelineId).toBe("p1")

@@ -829,6 +829,15 @@ jobs:
           DEAL_OWN_FIELDS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           DEAL_OWN_FIELDS_DB_GATE: required
 
+      - name: Deal code and name database gate
+        # Same gate as in pr-checks: the code from the organisation's counter,
+        # the name assembled by its rule, ten deals at once (see the test's
+        # header).
+        run: npx vitest run src/__tests__/deal-code-name-postgres.test.ts
+        env:
+          DEAL_CODE_NAME_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          DEAL_CODE_NAME_DB_GATE: required
+
       - name: Contract template library database gate
         # Same gate as in pr-checks: a hidden template is not offered in
         # «Новый договор», the organization's own wording replaces the

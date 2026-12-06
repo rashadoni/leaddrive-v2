@@ -1,3 +1,4 @@
+import { namedDealData } from "@/lib/deals/deal-naming-store"
 import { prisma, logAudit } from "@/lib/prisma"
 import { DEFAULT_CURRENCY } from "@/lib/constants"
 import { decimalToNumber } from "@/lib/prisma-decimal"
@@ -236,7 +237,8 @@ async function executeCreateDeal(input: any, orgId: string, userId: string): Pro
 
   const deal = await withDealEvents(prisma, orgId, [], async (tx) => {
     const created = await tx.deal.create({
-    data: {
+    // The code and the organisation's name rule, as for any new deal (src/lib/deals/deal-naming.ts).
+    data: await namedDealData(tx, orgId, {
       organizationId: orgId,
       name: input.name,
       valueAmount: input.valueAmount || 0,
@@ -247,7 +249,7 @@ async function executeCreateDeal(input: any, orgId: string, userId: string): Pro
       contactId: input.contactId || undefined,
       probability,
       assignedTo: userId,
-    },
+    }),
     })
     return { value: created, createdIds: [created.id] }
   })
