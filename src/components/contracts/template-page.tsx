@@ -64,7 +64,7 @@ import {
 } from "@/lib/clm/template-model"
 import { latinVariableName, templateProblems, type TemplateProblem } from "@/lib/contract-lifecycle/template-check"
 import { moveBlockAt, pushStep, removeBlock as withoutBlock, undoClauses, undoQuestions, type TemplateStep } from "@/lib/clm/template-undo"
-import { askLabel, isWordPlace, placeField, placesInText, resolveWordImport, type WordImport } from "@/lib/clm/word-template-import"
+import { askLabel, contractClient, isWordPlace, placeField, placesInText, resolveWordImport, type WordImport } from "@/lib/clm/word-template-import"
 import type { WordChoice, WordPlace, WordTemplateDraft } from "@/lib/clm/word-template-draft"
 
 type Translate = (key: string, values?: Record<string, string | number>) => string
@@ -784,6 +784,7 @@ export function TemplatePage({
         dropped: draft.dropped,
         appendix: draft.appendix ?? null,
         roleBy: draft.roleBy ?? null,
+        named: draft.named ?? { a: null, b: null },
         requisites: draft.requisites ?? { filled: true, editable: false },
         skipped: draft.skipped,
       })
@@ -1082,6 +1083,8 @@ export function TemplatePage({
     const role = stepOf("role")
     const check = stepOf("check")
     const saveStep = stepOf("save")
+    // A contract signed with a client: its names became fields, its terms did not (owner 2026-12-06).
+    const client = contractClient(imp)
     return (
       <div className="space-y-4 p-4" data-testid="word-panel">
         <ol className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }} data-testid="word-steps">
@@ -1142,6 +1145,14 @@ export function TemplatePage({
         )}
         <div className={box(check.state)} data-testid="word-check">
           <StepTitle n={check.n} state={check.state} text={t("wordCheckTitle")} />
+          {client !== null && (
+            <div className="flex gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:bg-amber-950/40 dark:text-amber-100" data-testid="word-client-warning">
+              <AlertTriangle className="mt-0.5 h-4 w-4 flex-none" aria-hidden />
+              <p>
+                <b>{t("wordClientTitle")}</b> {client ? t("wordClientNamed", { name: client }) : t("wordClientUnnamed")} {t("wordClientCheck")}
+              </p>
+            </div>
+          )}
           {places.length === 0 && <p className="text-sm text-muted-foreground">{t("wordNoPlaces")}</p>}
           {groups.map((group) => (
             <div key={group.key} className="space-y-1.5" data-testid={`word-group-${group.key}`}>

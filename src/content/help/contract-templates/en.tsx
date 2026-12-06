@@ -220,6 +220,12 @@ export default function contracttemplatesHelpEn() {
             and for the rest offers a question to the manager named by the words around it. You can pick another field,
             change the question or keep the document's text. Done — press <HelpKey>All correct</HelpKey>.
           </p>
+          <HelpCallout kind="tip" label="A contract signed with a client">
+            The CRM says so when the file is a contract with a particular client. It has made the names, directors,
+            number and dates fields, but not the terms in the text: take out yourself what was agreed with this client
+            only (a special price, a discount, a payment delay, deadlines), otherwise it goes into every new contract.
+            The best template comes from a blank form a lawyer has read.
+          </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
           <p>Press <HelpKey>Save template</HelpKey>. Nothing is saved before that, and the CRM does not keep the file itself.</p>
