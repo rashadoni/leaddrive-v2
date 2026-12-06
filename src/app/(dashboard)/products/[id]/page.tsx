@@ -49,6 +49,21 @@ export default function ProductDetailPage() {
   // The catalog's pencil opens the page already in the form (`?edit=1`).
   const [editing, setEditing] = useState(() => searchParams?.get("edit") === "1")
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [puttingOnSale, setPuttingOnSale] = useState(false)
+
+  async function putOnSale() {
+    setPuttingOnSale(true)
+    try {
+      const res = await fetch(`/api/v1/products/${id}`, { method: "PUT", headers: headers(), body: JSON.stringify({ isActive: true }) })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.success || !json.data) throw new Error(String(res.status))
+      setProduct(json.data)
+    } catch {
+      toast.error(to("putOnSaleFailed"))
+    } finally {
+      setPuttingOnSale(false)
+    }
+  }
 
   const headers = (): any => ({
     "Content-Type": "application/json",
@@ -176,6 +191,16 @@ export default function ProductDetailPage() {
             <ColorStatCard label={to("colInQuote")} value={inQuoteText} icon={<ListChecks className="h-4 w-4" />} hint={to("hintColInQuote")} />
             <ColorStatCard label={to("unitTitle")} value={offer.unit ?? "—"} icon={<Ruler className="h-4 w-4" />} hint={to("unitHint")} />
           </div>
+
+          {/* Off sale, the product is in no quote's or deal's list (owner 2026-12-06): say it, and put it back in one press. */}
+          {!product.isActive && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 dark:border-amber-700 dark:bg-amber-950/40" data-testid="product-off-sale">
+              <p className="text-sm">{to("notForSaleBanner")}</p>
+              {canChange
+                ? <Button size="sm" disabled={puttingOnSale} onClick={() => void putOnSale()}>{to("putOnSale")}</Button>
+                : <p className="text-sm text-muted-foreground">{to("notForSaleAskAdmin")}</p>}
+            </div>
+          )}
 
           {!offer.billingPeriod && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
