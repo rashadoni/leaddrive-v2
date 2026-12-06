@@ -1,0 +1,164 @@
+name: Loyalty authenticated E2E
+
+# The loyalty program's whole path in a real browser, with a UI audit of every
+# screen (owner, 2026-12-06: «насколько интуитивен и функционален… делай е2е
+# тесты, чтоб с балды не отвечать»): the builder from empty, a quick-start
+# template, every tab, a reward, the POS at the till, the member page, the
+# customer's card by link on a phone, the portal with a redemption, and what a
+# customer cannot do today (join alone, Apple/Google Wallet, phone at the till).
+# Each screen is shot at 1440 and 390 px and measured. Disposable Postgres,
+# made-up café and people; production is never touched.
+# Scenarios: scripts/loyalty-browser-evidence.mjs.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.github/workflows/loyalty-e2e.yml'
+      - 'scripts/loyalty-browser-evidence.mjs'
+      - 'src/app/(dashboard)/loyalty/**'
+      - 'src/app/api/v1/loyalty-*/**'
+      - 'src/app/api/v1/public/loyalty-card/**'
+      - 'src/app/api/v1/public/portal-loyalty/**'
+      - 'src/app/api/v1/public/portal-redeem/**'
+      - 'src/app/k/**'
+      - 'src/app/portal/loyalty/**'
+      - 'src/components/loyalty/**'
+      - 'src/lib/loyalty/**'
+      - 'prisma/schema.prisma'
+      - 'messages/*.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: loyalty-e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    name: Loyalty authenticated browser and database
+    # Runs on drafts too: it is evidence for a review of the module, not a merge gate.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CI: 'true'
+      NODE_ENV: development
+      NODE_OPTIONS: --max-old-space-size=6144
+      LOYALTY_E2E: '1'
+      LEADDRIVE_DISABLE_SERVICE_WORKER: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+      LOYALTY_E2E_OUTPUT: artifacts/loyalty-e2e
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: loyalty_e2e
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: [5432]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d loyalty_e2e"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v6
+      - name: Ephemeral loopback environment
+        env:
+          PG_PORT: ${{ job.services.postgres.ports['5432'] }}
+        run: |
+          APP_PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')"
+          DB_PASSWORD="$(openssl rand -hex 24)"
+          AUTH_SECRET_VALUE="$(openssl rand -hex 32)"
+          PII_SECRET="$(openssl rand -hex 32)"
+          ESIGN_SECRET_VALUE="$(openssl rand -hex 32)"
+          echo "::add-mask::$DB_PASSWORD"
+          echo "::add-mask::$AUTH_SECRET_VALUE"
+          echo "::add-mask::$PII_SECRET"
+          echo "::add-mask::$ESIGN_SECRET_VALUE"
+          {
+            echo "ADMIN_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:${PG_PORT}/loyalty_e2e"
+            echo "EVENT_PLATFORM_TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:${PG_PORT}/loyalty_e2e"
+            echo "DATABASE_URL=postgresql://loyalty_e2e:${DB_PASSWORD}@127.0.0.1:${PG_PORT}/loyalty_e2e"
+            echo "LOYALTY_E2E_DATABASE_PASSWORD=$DB_PASSWORD"
+            echo "LOYALTY_E2E_PORT=$APP_PORT"
+            echo "LOYALTY_E2E_BASE_URL=http://localhost:${APP_PORT}"
+            echo "NEXTAUTH_URL=http://localhost:${APP_PORT}"
+            echo "AUTH_URL=http://localhost:${APP_PORT}"
+            echo "APP_URL=http://localhost:${APP_PORT}"
+            echo "NEXT_PUBLIC_APP_URL=http://localhost:${APP_PORT}"
+            echo "NEXT_PUBLIC_BASE_URL=http://localhost:${APP_PORT}"
+            echo "NEXT_PUBLIC_MARKETING_URL=http://localhost:${APP_PORT}"
+            echo "AUTH_SECRET=$AUTH_SECRET_VALUE"
+            echo "NEXTAUTH_SECRET=$AUTH_SECRET_VALUE"
+            echo "TENANT_PII_MASTER_KEY=$PII_SECRET"
+            echo "ESIGN_SECRET=$ESIGN_SECRET_VALUE"
+            echo "LOYALTY_E2E_LOG=${RUNNER_TEMP}/loyalty-e2e.log"
+            echo "LEADDRIVE_RUNTIME_DIR=${RUNNER_TEMP}/loyalty-e2e-runtime"
+            echo "LEADDRIVE_LOG_DIR=${RUNNER_TEMP}/loyalty-e2e-logs"
+          } >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+        # Without this, @prisma/client's postinstall runs a complete `prisma
+        # generate` inside `npm ci`, and the client was generated again below
+        # from the same schema: 12–15 min each on GitHub's AWS-hosted runners
+        # (see identity-snapshot-contract.yml).
+        env:
+          PRISMA_SKIP_POSTINSTALL_GENERATE: '1'
+      - name: Cache generated Prisma client
+        # The key `static-checks` and deploy.yml use: schema + pinned Prisma.
+        uses: actions/cache@v5
+        id: cache-prisma-client
+        with:
+          path: node_modules/.prisma/client
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('prisma/schema.prisma', 'package-lock.json') }}
+      - name: Generate Prisma client
+        if: steps.cache-prisma-client.outputs.cache-hit != 'true'
+        run: npx prisma generate --schema prisma/schema.prisma
+      - name: Development log transport, pinned, for this runner only
+        # `next dev` makes the app's logger print through pino-pretty, which is
+        # not a product dependency: without it every route that logs answers 500
+        # here (and only here). Same pin and integrity as support-real-backend-evidence.yml.
+        run: |
+          set -euo pipefail
+          fixture_deps="$(mktemp -d "$RUNNER_TEMP/loyalty-log-transport.XXXXXX")"
+          npm install --prefix "$fixture_deps" --ignore-scripts --no-audit --no-fund --save-exact pino-pretty@13.1.1
+          node -e 'const p=require(process.argv[1]);if(p.packages["node_modules/pino-pretty"].integrity!=="sha512-TNNEOg0eA0u+/WuqH0MH0Xui7uqVk9D74ESOpjtebSQYbNWJk/dIxCXIxFsNfeN53JmtWqYHP2OrIZjT/CBEnA==")process.exit(1)' "$fixture_deps/package-lock.json"
+          test ! -e node_modules/pino-pretty
+          ln -s "$fixture_deps/node_modules/pino-pretty" node_modules/pino-pretty
+          node -e 'const pino=require("pino");const log=pino({transport:{target:require.resolve("pino-pretty")}});log.flush()'
+      - name: Schema and tenant RLS on the disposable database
+        run: |
+          psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS vector'
+          DATABASE_URL="$ADMIN_DATABASE_URL" npx prisma db push --skip-generate
+          node scripts/loyalty-browser-evidence.mjs prepare
+      - run: npx playwright install --with-deps chromium
+      - name: The loyalty path in a real browser, every screen audited
+        run: |
+          node node_modules/next/dist/bin/next dev --hostname 127.0.0.1 --port "$LOYALTY_E2E_PORT" > "$LOYALTY_E2E_LOG" 2>&1 &
+          APP_PID=$!
+          cleanup() { kill "$APP_PID" 2>/dev/null || true; wait "$APP_PID" 2>/dev/null || true; }
+          trap cleanup EXIT
+          for attempt in $(seq 1 90); do
+            if curl -fsS --max-time 5 "$LOYALTY_E2E_BASE_URL/api/v1/ping" >/dev/null 2>&1; then break; fi
+            if ! kill -0 "$APP_PID" 2>/dev/null || [ "$attempt" -eq 90 ]; then
+              echo '::error::The isolated application failed to start'
+              tail -n 60 "$LOYALTY_E2E_LOG" | grep -viE 'secret|password|token|cookie' || true
+              exit 1
+            fi
+            sleep 2
+          done
+          node scripts/loyalty-browser-evidence.mjs
+      - name: Application errors seen during the run
+        if: failure()
+        run: grep -E 'Error|error:|⨯' "$LOYALTY_E2E_LOG" | grep -viE 'secret|password|token|cookie|authorization' | tail -n 80 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: loyalty-e2e-${{ github.sha }}-${{ github.run_attempt }}
+          path: artifacts/loyalty-e2e
+          if-no-files-found: ignore
+          retention-days: 14
