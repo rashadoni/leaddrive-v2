@@ -22,6 +22,13 @@ vi.mock("next/link", async () => {
   return { default: ({ href, children, ...rest }: { href: string; children?: unknown }) => h("a", { href, ...rest }, children as never) }
 })
 vi.mock("@/components/help/help-button", () => ({ HelpButton: () => null }))
+// which article opens is the subject here, not the article
+vi.mock("@/components/help/help-drawer", async () => {
+  const { createElement: h } = await import("react")
+  return { HelpDrawer: ({ slug, open }: { slug: string; open: boolean }) => (open ? h("div", { "data-testid": "help-drawer", "data-slug": slug }) : null) }
+})
+// «Наши реквизиты» in the sheet: an admin who may save them
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { role: "admin" } }, status: "authenticated" }) }))
 vi.mock("next-intl", () => ({
   useLocale: () => "ru",
   useTranslations: () => {
@@ -46,6 +53,8 @@ import { wordTemplateDraft, type WordTemplateDraft } from "@/lib/clm/word-templa
 let container: HTMLDivElement
 let root: Root
 let draft: WordTemplateDraft
+/** What the import route adds to the draft: whether «Наши реквизиты» are filled and who may fill them. */
+let reply: Record<string, unknown> = {}
 const sent: Array<{ url: string; method: string; body: unknown }> = []
 
 async function supplyDraft(): Promise<WordTemplateDraft> {
@@ -69,6 +78,7 @@ async function supplyDraft(): Promise<WordTemplateDraft> {
 beforeEach(async () => {
   ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   draft = await supplyDraft()
+  reply = {}
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
@@ -85,7 +95,7 @@ beforeEach(async () => {
       const body = init?.body instanceof FormData ? init.body : init?.body ? JSON.parse(String(init.body)) : null
       sent.push({ url, method, body })
       const json = (data: unknown, status = 200) => ({ ok: status < 400, status, json: async () => data }) as Response
-      if (url === "/api/v1/contract-templates/import-docx") return json({ success: true, data: { ...draft, fileName: "Договор поставки.docx" } })
+      if (url === "/api/v1/contract-templates/import-docx") return json({ success: true, data: { ...draft, fileName: "Договор поставки.docx", ...reply } })
       return json({ success: true, data: { id: "tpl-new" } }, 201)
     }),
   )
@@ -123,6 +133,8 @@ async function upload(name = "Договор поставки.docx") {
 const sheetChips = () => [...container.querySelectorAll('[data-testid="template-sheet"] [data-field]')].map((el) => `${el.getAttribute("data-kind")}:${el.textContent}`)
 const chipOf = (id: string) => container.querySelector(`[data-testid="template-sheet"] [data-field="${id}"]`)
 const placeAt = (before: RegExp) => draft.places.find((p) => before.test(p.before))!
+const steps = () => [...container.querySelectorAll('[data-testid="word-steps"] li')].map((li) => li.getAttribute("data-state"))
+const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
 
 async function mount() {
   await act(async () => root.render(createElement(TemplatePage, { templateId: null })))
@@ -150,6 +162,8 @@ describe("«Загрузить из Word» on a new template", () => {
     expect(sheetChips()).toEqual([
       "auto:fieldContractNumber",
       "auto:fieldContractDate",
+      // a company named in the document is its side's name: the template does not carry it into every contract
+      "auto:stdSideOur · stdPart_name",
       "auto:stdSideOur · stdPart_director",
       "auto:stdSideCounterparty · stdPart_name",
       "asked:Наименование товара",
@@ -158,7 +172,7 @@ describe("«Загрузить из Word» on a new template", () => {
     // the panel opens on «Из Word» with the role question and the groups
     expect($('[data-testid="word-panel"]')).not.toBeNull()
     expect(byText("Поставщик")?.getAttribute("aria-pressed")).toBe("true")
-    expect($('[data-testid="word-group-auto"]')?.textContent).toContain("wordGroupAuto · 4")
+    expect($('[data-testid="word-group-auto"]')?.textContent).toContain("wordGroupAuto · 5")
     expect($('[data-testid="word-group-ask"]')?.textContent).toContain("wordGroupAsk · 2")
     expect($('[data-testid="word-not-carried"]')?.textContent).toContain("wordImages")
   })
@@ -216,7 +230,7 @@ describe("«Загрузить из Word» on a new template", () => {
     expect(body.variables.find((v) => v.label === "Что поставляем?")).toMatchObject({ type: "string" })
     expect(body.variables.find((v) => v.label === "В течение … дней")).toMatchObject({ type: "number" })
     expect(body.defaultContractType).toBe("supply")
-    expect(replace).toHaveBeenCalledWith("/contracts/templates/tpl-new")
+    expect(replace).toHaveBeenCalledWith("/contracts/templates/tpl-new?created=1")
     // the markers are gone from the page too: the chips are the saved fields
     expect($('[data-testid="word-banner"]')).toBeNull()
     expect(sheetChips()).toContain("auto:stdSideCounterparty · stdPart_director")
@@ -238,6 +252,101 @@ describe("«Загрузить из Word» on a new template", () => {
     await click(byText("wordReplaceConfirm"))
     expect(sent.some((s) => s.url === "/api/v1/contract-templates/import-docx")).toBe(true)
     expect(($('[data-testid="clause-1"] textarea') as HTMLTextAreaElement).value).toBe("ДОГОВОР ПОСТАВКИ")
+  })
+
+  it("the empty page says how: three steps, «Как это работает» opens the article", async () => {
+    await mount()
+    expect($('[data-testid="word-drop-steps"]')?.querySelectorAll("li")).toHaveLength(3)
+    expect($('[data-testid="fields-word-note"]')?.textContent).toBe("fieldsWordNote")
+    await click($('[data-testid="word-how"]'))
+    expect($('[data-testid="help-drawer"]')?.getAttribute("data-slug")).toBe("contract-templates")
+  })
+
+  it("the steps lead: who you are, then the check, then «Сохранить» — each lit in its turn", async () => {
+    await mount()
+    await upload()
+    // the file names no side by our requisites: the page guesses and says so
+    expect(steps()).toEqual(["now", "next", "next"])
+    expect($('[data-testid="word-role-guess"]')?.textContent).toBe("wordRoleNotFound")
+    expect($('[data-testid="word-fill-requisites"]')).toBeNull()
+
+    await click($('[data-testid="word-role-b"]'))
+    expect(steps()).toEqual(["done", "now", "next"])
+
+    await click($('[data-testid="word-checked"]'))
+    expect(steps()).toEqual(["done", "done", "now"])
+    expect($('[data-testid="word-checked"]')).toBeNull()
+    expect($('[data-testid="word-save-step"]')?.textContent).toContain('wordSaveText {"fields":5,"questions":2}')
+
+    await click($('[data-testid="word-save"]'))
+    expect(sent.some((s) => s.url === "/api/v1/contract-templates" && s.method === "POST")).toBe(true)
+  })
+
+  it("a side found by our requisites is said, not asked: the check is the step now", async () => {
+    draft = { ...draft, roleBy: "ООО «Ромашка»" }
+    await mount()
+    await upload()
+    expect($('[data-testid="word-role-found"]')?.textContent).toBe('wordRoleFound {"name":"ООО «Ромашка»"}')
+    expect($('[data-testid="word-role-guess"]')).toBeNull()
+    expect(steps()).toEqual(["done", "now", "next"])
+  })
+
+  it("without «Наши реквизиты» the admin fills them in a sheet, and the page stays where it was", async () => {
+    reply = { requisites: { filled: false, editable: true } }
+    await mount()
+    await upload()
+    expect($('[data-testid="word-role-guess"]')?.textContent).toContain("wordRoleNoRequisites")
+    await click($('[data-testid="word-fill-requisites"]'))
+    expect(document.querySelector('[data-testid="template-our-sheet"]')).not.toBeNull()
+    await click(document.querySelector('[data-testid="requisites-save"]'))
+    expect(sent.find((s) => s.url === "/api/v1/settings/invoice" && s.method === "PUT")).toBeTruthy()
+    expect(toastSuccess).toHaveBeenCalledWith("ourSaved")
+    expect(document.querySelector('[data-testid="template-our-sheet"]')).toBeNull()
+    // the file read stays on the page; the next file is read against the requisites
+    expect($('[data-testid="word-role-guess"]')?.textContent).toBe("wordRoleNotFound")
+    expect($('[data-testid="word-fill-requisites"]')).toBeNull()
+    expect(($('[data-testid="clause-1"] textarea') as HTMLTextAreaElement).value).toBe("ДОГОВОР ПОСТАВКИ")
+  })
+
+  it("someone who may not change the requisites is sent to the administrator, not to a form", async () => {
+    reply = { requisites: { filled: false, editable: false } }
+    await mount()
+    await upload()
+    expect($('[data-testid="word-role-guess"]')?.textContent).toContain("wordRequisitesByAdmin")
+    expect($('[data-testid="word-fill-requisites"]')).toBeNull()
+  })
+
+  it("an appendix cut from the contract is named, and «Вернуть» brings it back as a clause — a step undone like any", async () => {
+    draft = { ...draft, appendix: { title: "Приложение № 1 к Договору", body: "Приложение № 1 к Договору\nСпецификация\nСтол — 10 шт.", count: 1 } }
+    await mount()
+    await upload()
+    expect($('[data-testid="word-appendix"]')?.textContent).toContain('wordAppendixTitle {"count":1}')
+    expect($('[data-testid="word-appendix"]')?.textContent).toContain('wordAppendix {"title":"Приложение № 1 к Договору"}')
+
+    await click($('[data-testid="word-restore-appendix"]'))
+    expect(($('[data-testid="clause-3"] textarea') as HTMLTextAreaElement).value).toBe("Приложение № 1 к Договору")
+    expect($('[data-testid="clause-3"]')?.textContent).toContain("Стол — 10 шт.")
+    expect($('[data-testid="clause-3"]')?.textContent).not.toContain("Приложение № 1 к Договору\nСпецификация")
+    expect($('[data-testid="word-appendix"]')).toBeNull()
+
+    await click($('[data-testid="template-undo"]'))
+    expect($('[data-testid="clause-3"]')).toBeNull()
+    expect($('[data-testid="word-appendix"]')).not.toBeNull()
+  })
+
+  it("the pointer on a chip says where its value comes from", async () => {
+    await mount()
+    await upload()
+    const number = chipOf(placeAt(/№ $/u).id)!
+    await act(async () => { number.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })) })
+    expect($('[data-testid="chip-hint"]')).toBeNull()
+    await wait(250)
+    expect($('[data-testid="chip-hint"]')?.textContent).toBe('chipHintAuto {"from":"chipFromContract"}')
+
+    const goods = chipOf(draft.places.find((p) => p.text === "[наименование товара]")!.id)!
+    await act(async () => { goods.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })) })
+    await wait(250)
+    expect($('[data-testid="chip-hint"]')?.textContent).toBe('chipHintAsk {"label":"Наименование товара"}')
   })
 
   it("a refusal is said in words and leaves the page as it was", async () => {

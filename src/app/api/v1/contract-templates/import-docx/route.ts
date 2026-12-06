@@ -14,6 +14,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { orgHasModule, moduleDisabledResponse } from "@/lib/api-auth"
+import { checkPermission } from "@/lib/permissions"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { declaredUncompressedSize, MAX_DOCX_UNCOMPRESSED } from "@/lib/clm/docx-guard"
 import { ourSide } from "@/lib/clm/contract-wizard"
@@ -30,8 +31,12 @@ function fail(status: number, error: string, code: string) {
   return NextResponse.json({ success: false, error, code }, { status })
 }
 
-/** Our requisites as «Наши реквизиты» write them: in a filled contract they become our side's fields. */
-async function ourValues(orgId: string): Promise<OurValue[]> {
+/**
+ * Our requisites as «Наши реквизиты» write them: in a filled contract they become our side's fields. `filled` — the
+ * company's name or VÖEN is written there (without them the name is only the organization's own in the CRM, and the
+ * page says the requisites are empty).
+ */
+async function ourValues(orgId: string): Promise<{ values: OurValue[]; filled: boolean }> {
   const [organization, accounts] = await Promise.all([
     prisma.organization.findUnique({ where: { id: orgId }, select: { name: true, settings: true } }),
     prisma.bankAccount.findMany({
@@ -50,7 +55,9 @@ async function ourValues(orgId: string): Promise<OurValue[]> {
   add("address", party.address)
   add("director", party.director)
   for (const bank of banks) add("iban", bank.bank.bankAccount)
-  return values
+  const invoice = (settings.invoice ?? {}) as Record<string, unknown>
+  const written = (key: string) => typeof invoice[key] === "string" && (invoice[key] as string).trim() !== ""
+  return { values, filled: written("companyName") || written("companyVoen") }
 }
 
 export const POST = withRlsAuth("contracts", "write", async (req: NextRequest, auth) => {
@@ -89,9 +96,12 @@ export const POST = withRlsAuth("contracts", "write", async (req: NextRequest, a
   } catch {
     return fail(400, "Could not read the .docx — it may be corrupt or password-protected", "PARSE_FAILED")
   }
-  const draft = wordTemplateDraft(doc, { fileName: file.name, ours: await ourValues(orgId) })
+  const ours = await ourValues(orgId)
+  const draft = wordTemplateDraft(doc, { fileName: file.name, ours: ours.values })
   if (draft.clauses.every((c) => !c.body.trim())) return fail(400, "The document has no text", "EMPTY_DOCUMENT")
   if (JSON.stringify(draft).length > 1_000_000) return fail(413, "The document is too long for a template", "BODY_TOO_LARGE")
 
-  return NextResponse.json({ success: true, data: { ...draft, fileName: file.name } })
+  // Whether «Наши реквизиты» are written, and whether this person may write them: the page offers «Заполнить» only then.
+  const requisites = { filled: ours.filled, editable: checkPermission(auth.role, "settings", "write") }
+  return NextResponse.json({ success: true, data: { ...draft, fileName: file.name, requisites } })
 })

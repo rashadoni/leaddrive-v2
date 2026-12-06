@@ -187,37 +187,53 @@ export default function contracttemplatesHelpEn() {
 
       <HelpSection title="A template from your own Word contract">
         <p>
-          If your company already has its own contract in Word, there is no need to type it again. On the{" "}
-          <HelpKey>Templates</HelpKey> tab press <HelpKey>Upload from Word</HelpKey>, or on a new template's page drop
-          the .docx file (up to 10 MB) into the frame above the text.
+          If your company already has its own contract in Word, there is no need to type it again. A blank form with
+          «______» works, and so does a contract already signed with a client: the CRM turns the number, the dates, and both
+          parties' names and directors into fields. On the <HelpKey>Templates</HelpKey> tab press{" "}
+          <HelpKey>Upload from Word</HelpKey>, or on a new template's page drop the .docx file (up to 10 MB) into the frame
+          above the text.
         </p>
         <HelpStep n={1}>
           <p>The CRM takes only the text: the contract's title, number and date, the opening with the parties, and the clauses with their numbers.</p>
           <HelpCallout kind="see" label="What you'll see">
-            The text lands as a sheet, as in Word. Blank places — «______», a date in «« »», [ … ], highlighted words —
-            become chips. On the right the <HelpKey>From Word</HelpKey> tab opens with every place found.
+            The text lands as a sheet, as in Word. The places found become chips: green ones the CRM fills in itself, yellow
+            ones it asks the manager, dashed ones stay as in the document. Point at a chip and a hint says where its value
+            comes from. On the right the <HelpKey>From Word</HelpKey> tab opens with three steps:{" "}
+            <strong>Who you are</strong>, <strong>Check</strong>, <strong>Save</strong>. The step to do now has an orange
+            frame, and every section has an <strong>i</strong> with a hint.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Answer <strong>Who are you in this contract?</strong> — for example «Supplier» or «Buyer». The CRM fills your
-            side's fields from «Our requisites», the other side's from the counterparty's card.
+            <strong>Who are you in this contract?</strong> If the text has your name, VÖEN or account from «Our details»,
+            the CRM recognises your side by itself and says by what. If not, pick it yourself — for example «Supplier» or
+            «Buyer». The CRM fills your side's fields from «Our details», the other side's from the counterparty's card.
           </p>
+          <HelpCallout kind="tip" label="Details empty?">
+            An administrator fills them in right there: <HelpKey>Fill in details</HelpKey> opens them at the side, and the
+            uploaded contract stays on the page.
+          </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Check each place: the CRM recognises the number, date, amount, term, the parties' names and directors by
-            itself, and for the rest offers a question to the manager named by the words around it. You can pick another field,
-            change the question or keep the document's text.
+            Check each place: the CRM finds the number, date, amount, term and both parties' names and directors by itself,
+            and for the rest offers a question to the manager named by the words around it. You can pick another field,
+            change the question or keep the document's text. Done — press <HelpKey>All correct</HelpKey>.
           </p>
         </HelpStep>
         <HelpStep n={4}>
           <p>Press <HelpKey>Save template</HelpKey>. Nothing is saved before that, and the CRM does not keep the file itself.</p>
+          <HelpCallout kind="see" label="What you'll see">
+            Above the template — what comes next: <HelpKey>New contract from it</HelpKey> opens the new-contract window
+            with this template already chosen; next to it — where the client's details come from, how to make the price
+            appendix, the invoice and the act in one click, and where your own details are.
+          </HelpCallout>
         </HelpStep>
         <HelpCallout kind="tip" label="What is not carried over">
-          The requisites and signatures at the end (the CRM writes them itself — <HelpKey>Put back in the text</HelpKey> returns
-          them), pictures, headers and footers, comments and footnotes. Tracked changes are accepted, tables become lines.
-          A .docx is needed: open an old .doc in Word and save it as .docx.
+          The requisites and signatures at the end (the CRM writes them itself), appendices after the contract — the CRM
+          makes the price protocol for each contract with <HelpKey>Create documents</HelpKey> — pictures, headers and
+          footers, comments and footnotes. <HelpKey>Put back in the text</HelpKey> returns any section. Tracked changes are
+          accepted, tables become lines. A .docx is needed: open an old .doc in Word and save it as .docx.
         </HelpCallout>
       </HelpSection>
 

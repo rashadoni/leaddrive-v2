@@ -191,37 +191,53 @@ export default function contracttemplatesHelpAz() {
 
       <HelpSection title="Öz Word müqavilənizdən şablon">
         <p>
-          Şirkətin Word-də öz müqaviləsi varsa, onu yenidən yazmaq lazım deyil. <HelpKey>Şablonlar</HelpKey> vərəqində{" "}
-          <HelpKey>Word-dən yüklə</HelpKey> düyməsini basın və ya yeni şablon səhifəsində .docx faylını (10 MB-a qədər)
-          mətnin üstündəki çərçivəyə atın.
+          Şirkətin Word-də öz müqaviləsi varsa, onu yenidən yazmaq lazım deyil. «______» olan blank da, müştəri ilə artıq
+          imzalanmış müqavilə də yarayır: nömrəni, tarixləri, hər iki tərəfin adını və direktorunu CRM özü sahəyə
+          çevirəcək. <HelpKey>Şablonlar</HelpKey> vərəqində <HelpKey>Word-dən yüklə</HelpKey> düyməsini basın və ya yeni
+          şablon səhifəsində .docx faylını (10 MB-a qədər) mətnin üstündəki çərçivəyə atın.
         </p>
         <HelpStep n={1}>
           <p>CRM fayldan yalnız mətni götürür: müqavilənin adı, nömrəsi və tarixi, tərəflərlə giriş və nömrələri ilə bəndlər.</p>
           <HelpCallout kind="see" label="Nə görəcəksiniz">
-            Mətn Word-dəki kimi vərəq şəklində düşür. Boş yerlər — «______», tarixli «« »», [ … ], rənglənmiş sözlər —
-            lövhəciyə çevrilir. Sağda tapılan bütün yerlərlə <HelpKey>Word-dən</HelpKey> vərəqi açılır.
+            Mətn Word-dəki kimi vərəq şəklində düşür. Tapılan yerlər lövhəciyə çevrilir: yaşılları CRM özü dolduracaq,
+            sarıları menecerdən soruşacaq, qırıq xəttlilər sənəddəki kimi qalacaq. Siçanı lövhəciyin üstünə gətirin —
+            ipucu dəyərin haradan gələcəyini deyəcək. Sağda üç addımlı <HelpKey>Word-dən</HelpKey> vərəqi açılır:{" "}
+            <strong>Siz kimsiniz</strong>, <strong>Yoxlama</strong>, <strong>Saxla</strong>. İndi ediləcək addım narıncı
+            haşiyədədir, hər bölmənin ipucu ilə <strong>i</strong> nişanı var.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            <strong>Bu müqavilədə siz kimsiniz?</strong> sualına cavab verin — məsələn, «İcraçı» və ya «Sifarişçi».
-            Sizin tərəfin sahələrini CRM «Bizim rekvizitlər»dən, digər tərəfinkini kontragentin kartından dolduracaq.
+            <strong>Bu müqavilədə siz kimsiniz?</strong> Mətndə «Bizim rekvizitlər»dəki adınız, VÖEN-iniz və ya hesabınız
+            varsa, CRM tərəfinizi özü tanıyacaq və nəyə görə tanıdığını deyəcək. Yoxdursa, özünüz seçin — məsələn,
+            «İcraçı» və ya «Sifarişçi». Sizin tərəfin sahələrini CRM «Bizim rekvizitlər»dən, digər tərəfinkini
+            kontragentin kartından dolduracaq.
           </p>
+          <HelpCallout kind="tip" label="Rekvizitlər boşdur?">
+            Administrator onları elə orada doldurar: <HelpKey>Rekvizitləri doldur</HelpKey> düyməsi onları yanda açır,
+            yüklənmiş müqavilə isə səhifədə qalır.
+          </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Hər yeri yoxlayın: nömrəni, tarixi, məbləği, müddəti, tərəflərin adını və direktorunu CRM özü tanıyır, qalanı
-            üçün qonşu sözlərdən adlanan menecerə sual təklif edir. Başqa sahə seçmək, sualı düzəltmək və ya mətni sənəddəki
-            kimi saxlamaq olar.
+            Hər yeri yoxlayın: nömrəni, tarixi, məbləği, müddəti, hər iki tərəfin adını və direktorunu CRM özü tapır, qalanı
+            üçün qonşu sözlərdən adlanan menecerə sual təklif edir. Başqa sahə seçmək, sualı düzəltmək və ya mətni
+            sənəddəki kimi saxlamaq olar. Yoxladınız — <HelpKey>Hər şey düzdür</HelpKey> düyməsini basın.
           </p>
         </HelpStep>
         <HelpStep n={4}>
           <p><HelpKey>Şablonu yadda saxla</HelpKey> düyməsini basın. Ona qədər heç nə saxlanmır, faylın özünü CRM saxlamır.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Şablonun üstündə — «Sonra nə»: <HelpKey>Bu şablonla yeni müqavilə</HelpKey> yeni müqavilə pəncərəsini artıq bu
+            şablonla açır, yanında — müştərinin rekvizitlərini haradan götürmək, qiymət əlavəsini, hesabı və aktı bir kliklə
+            necə hazırlamaq və sizin rekvizitlərin harada olduğu.
+          </HelpCallout>
         </HelpStep>
         <HelpCallout kind="tip" label="Nə köçürülmür">
-          Sondakı rekvizitlər və imzalar (CRM onları özü yazacaq — <HelpKey>Mətnə qaytar</HelpKey> düyməsi ilə qaytarmaq olar),
-          şəkillər, kolontitullar, qeydlər və istinadlar. Düzəlişlər qəbul edilir, cədvəllər sətirlərə çevrilir. .docx
-          formatı lazımdır: köhnə .doc faylını Word-də açıb .docx kimi saxlayın.
+          Sondakı rekvizitlər və imzalar (CRM onları özü yazacaq), müqavilədən sonrakı əlavələr — qiymət protokolunu CRM hər
+          müqaviləyə <HelpKey>Sənədləri hazırla</HelpKey> düyməsi ilə özü hazırlayır, — şəkillər, kolontitullar, qeydlər
+          və istinadlar. İstənilən bölməni <HelpKey>Mətnə qaytar</HelpKey> düyməsi ilə qaytarmaq olar. Düzəlişlər qəbul
+          edilir, cədvəllər sətirlərə çevrilir. .docx formatı lazımdır: köhnə .doc faylını Word-də açıb .docx kimi saxlayın.
         </HelpCallout>
       </HelpSection>
 

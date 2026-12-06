@@ -17,6 +17,12 @@ export interface WordImport {
   roles: [string, string] | null
   /** The requisites section left out; null once it is back in the text. */
   dropped: { title: string; body: string } | null
+  /** The appendices after the contract (price protocols) left out; null once back in the text. */
+  appendix: WordTemplateDraft["appendix"]
+  /** What in the text told which party we are (our name, VÖEN, IBAN); null — the role is a guess. */
+  roleBy: string | null
+  /** «Наши реквизиты»: written at all, and whether this person may write them. */
+  requisites: { filled: boolean; editable: boolean }
   skipped: WordTemplateDraft["skipped"]
 }
 
