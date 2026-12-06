@@ -180,7 +180,7 @@ async function shoot(page, name) {
         .filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflow !== 'visible' && el.getBoundingClientRect().width > 0)
         .map((el) => (el.textContent || '').trim().slice(0, 40)).slice(0, 6)
       // English left on an Azerbaijani screen: whole words a person reads, not codes.
-      const english = [...new Set((document.body.innerText.match(/\b(?:points?|per|spent|bonus|reward|welcome|birthday|referral|tier|members?|earn|redeem|save|cancel|loading)\b/gi) || []).map((w) => w.toLowerCase()))].slice(0, 10)
+      const english = [...new Set((document.body.innerText.match(/\b(?:points?|per|spent|reward|welcome|birthday|referral|tier|members?|earn|redeem|redeemed|purchase|award|minute|save|cancel|loading)\b/gi) || []).map((w) => w.toLowerCase()))].slice(0, 10)
       return { sideways, sticking, rawKeys, truncated, english, height: document.documentElement.scrollHeight }
     })
     await page.screenshot({ path: `${OUT}/${name}-${label}.png`, fullPage: true })
@@ -341,13 +341,26 @@ async function main() {
     await page.getByPlaceholder(say('slice2.loyaltyPos.manualPlaceholder')).waitFor({ timeout: 180000 })
     await settle(page)
     await shoot(page, '07-pos-empty')
-    const byPhone = await api('/api/v1/loyalty-accounts/resolve', { method: 'POST', body: { code: '0501234567' } })
-    const byFullPhone = await api('/api/v1/loyalty-accounts/resolve', { method: 'POST', body: { code: '+994501234567' } })
-    observe('POS lookup', `by phone «0501234567» → HTTP ${byPhone.status}; by «+994501234567» → HTTP ${byFullPhone.status} (only the QR or the 8-character member number is understood)`)
+    // The number as a person says it and as the card stores it — both find the same customer.
+    for (const typed of ['0501234567', '+994501234567', '050 123 45 67', '(050) 123-45-67']) {
+      const found = await api('/api/v1/loyalty-accounts/resolve', { method: 'POST', body: { code: typed } })
+      assert.equal(found.status, 200, `«${typed}» → ${found.status} ${JSON.stringify(found.json)}`)
+      assert.equal(found.json.member.contactId, f.regular.id, `«${typed}» found another customer`)
+    }
+    // A part of a number finds nobody: the till is not a phone book.
+    for (const typed of ['1234567', '050123', '994501234']) {
+      const miss = await api('/api/v1/loyalty-accounts/resolve', { method: 'POST', body: { code: typed } })
+      assert.notEqual(miss.status, 200, `a part of a phone «${typed}» found a customer`)
+    }
+    const other = await api('/api/v1/loyalty-accounts/resolve', { method: 'POST', body: { code: '055 111 22 33' } })
+    assert.equal(other.json?.member?.contactId, f.newcomer.id)
+    const byNumber = await api('/api/v1/loyalty-accounts/resolve', { method: 'POST', body: { code: memberNumber(f.regular.id) } })
+    assert.equal(byNumber.json?.member?.contactId, f.regular.id, 'the member number no longer finds the customer')
+    observe('POS lookup', 'the whole phone number finds the customer in any spelling; a part of it finds nobody')
   })
 
-  await step('the POS credits a purchase to a customer by their member number', async () => {
-    const code = memberNumber(f.regular.id)
+  await step('the POS credits a purchase to a customer found by phone', async () => {
+    const code = '050 123 45 67'
     try {
       await page.getByPlaceholder(say('slice2.loyaltyPos.manualPlaceholder')).fill(code)
       await page.getByRole('button', { name: say('slice2.loyaltyPos.find') }).click()
@@ -361,7 +374,7 @@ async function main() {
       await page.getByText(say('slice2.loyaltyPos.awardedTitle'), { exact: true }).waitFor({ timeout: 60000 })
       await shoot(page, '09-pos-awarded')
     } catch (error) {
-      uiFallback('the POS credits a purchase to a customer by their member number', error)
+      uiFallback('the POS credits a purchase to a customer found by phone', error)
       // The screen may have credited it already: never credit the same purchase twice.
       const made = (await api(`/api/v1/loyalty-accounts?q=${encodeURIComponent('Aynur')}`)).json?.members ?? []
       if (!made.some((a) => a.contactId === f.regular.id && a.points > 0)) {
@@ -476,6 +489,13 @@ async function main() {
       await settle(page)
       await shoot(page, `16-page${path.replace(/\//g, '-')}`)
     }
+  })
+
+  await step('no English is left on an Azerbaijani screen, and nothing is cut by a phone\'s edge', async () => {
+    const english = screens.filter((s) => s.desktop?.english?.length).map((s) => `${s.name}: ${s.desktop.english.join(', ')}`)
+    const cut = screens.filter((s) => s.phone?.sticking?.length).map((s) => `${s.name}: ${s.phone.sticking.join('; ')}`)
+    assert.deepEqual(english, [], 'English words on Azerbaijani screens')
+    assert.deepEqual(cut, [], 'cut by the right edge on a phone')
   })
 
   await browser.close()

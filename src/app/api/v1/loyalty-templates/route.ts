@@ -15,6 +15,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { LOYALTY_TEMPLATES, getLoyaltyTemplateById } from "@/lib/loyalty"
+import { organizationLocale } from "@/lib/ticketing/customer-locale"
+import { seedLanguage, seedRuleName } from "@/lib/loyalty/seed-texts"
 
 /** Template ids this org has already applied (any earn rule carrying
  *  metadata.templateId). Org rule counts are small → read + filter in JS,
@@ -74,6 +76,10 @@ export const POST = withRlsAuth("loyalty", "write", async (req: NextRequest, aut
     }
   }
 
+  // The rule is named in the company's language: the name stands on the POS and in the rules list.
+  const organization = await prisma.organization.findFirst({ where: { id: orgId }, select: { settings: true } })
+  const language = seedLanguage(organizationLocale(organization?.settings))
+
   // Templates are hardcoded-valid (positions/triggers/awards within bounds),
   // so we create directly — same trust model as the tiers ?seedDefaults flow.
   const created: { id: string; name: string; trigger: string }[] = []
@@ -81,7 +87,7 @@ export const POST = withRlsAuth("loyalty", "write", async (req: NextRequest, aut
     const rule = await prisma.loyaltyEarnRule.create({
       data: {
         organizationId: orgId,
-        name: r.name,
+        name: seedRuleName(template.id, r.name, language),
         trigger: r.trigger,
         pointsRate: r.pointsRate ?? null,
         pointsFlat: r.pointsFlat ?? null,

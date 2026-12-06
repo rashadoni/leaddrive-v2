@@ -29,6 +29,7 @@ import {
   User,
 } from "lucide-react"
 import { buildLoyaltyInsights, type LoyaltyInsightsResult } from "@/lib/loyalty/ux"
+import { timeAgo } from "@/lib/loyalty/display-text"
 
 interface TierBucket {
   tier: string
@@ -106,18 +107,6 @@ function formatPoints(n: number): string {
   return n.toLocaleString()
 }
 
-function formatRelative(iso: string | null, locale: string): string {
-  if (!iso) return "—"
-  const ms = Date.now() - new Date(iso).getTime()
-  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" })
-  const mins = Math.round(ms / 60_000)
-  if (Math.abs(mins) < 60) return rtf.format(-mins, "minute")
-  const hours = Math.round(ms / 3_600_000)
-  if (Math.abs(hours) < 24) return rtf.format(-hours, "hour")
-  const days = Math.round(ms / 86_400_000)
-  if (Math.abs(days) < 30) return rtf.format(-days, "day")
-  return rtf.format(-Math.round(days / 30), "month")
-}
 
 export default function LoyaltyOverviewPage() {
   const t = useTranslations("slice2.loyaltyOverview")
@@ -469,7 +458,7 @@ export default function LoyaltyOverviewPage() {
                         {tx.delta.toLocaleString()}
                       </span>
                       <span className="text-xs text-muted-foreground shrink-0 w-14 text-right">
-                        {formatRelative(tx.createdAt, locale)}
+                        {timeAgo(tx.createdAt, locale)}
                       </span>
                     </div>
                   ))}

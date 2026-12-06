@@ -13,7 +13,8 @@
  *      version: after «Новая ссылка» the old code answers 410 `stale_card`;
  *   1. exact `contactId`, then
  *   2. the 8-char member-number suffix (what the CURRENT app QR encodes:
- *      `contactId.slice(-8).toUpperCase()`).
+ *      `contactId.slice(-8).toUpperCase()`), then
+ *   3. the customer's whole phone number, compared by its last nine digits.
  *
  * READ-ONLY: a bare scan never writes. The account may not exist yet
  * (`accountId: null`, 0 points) — the loyalty account is created on the actual
@@ -85,6 +86,37 @@ export const POST = withRlsAuth("loyalty", "read", async (req: NextRequest, auth
         where: { id: rows[0].id, organizationId: orgId },
         select: { id: true, fullName: true, email: true },
       })
+    }
+  }
+  // 3. The customer's phone — what a person at the till says when the card is
+  //    not at hand. The WHOLE number is asked for (nine digits at least), and it
+  //    is compared by its last nine: «050 123 45 67» finds «+994501234567»
+  //    whatever stands between the digits. Two cards with one phone are not
+  //    guessed between. LITERAL 9 in RIGHT(), as above.
+  if (!contact && /^[+\d][\d\s().-]{8,24}$/.test(code)) {
+    const digits = code.replace(/\D/g, "")
+    if (digits.length >= 9 && digits.length <= 15) {
+      const tail = digits.slice(-9)
+      const rows = await prisma.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "contacts"
+        WHERE "organizationId" = ${orgId}
+          AND (
+            RIGHT(regexp_replace(COALESCE("phone", ''), '[^0-9]', '', 'g'), 9) = ${tail}
+            OR EXISTS (
+              SELECT 1 FROM unnest("phones") AS other
+              WHERE RIGHT(regexp_replace(other, '[^0-9]', '', 'g'), 9) = ${tail}
+            )
+          )
+        LIMIT 2`
+      if (rows.length > 1) {
+        return NextResponse.json({ error: "ambiguous_code" }, { status: 409 })
+      }
+      if (rows.length === 1) {
+        contact = await prisma.contact.findFirst({
+          where: { id: rows[0].id, organizationId: orgId },
+          select: { id: true, fullName: true, email: true },
+        })
+      }
     }
   }
   if (!contact) {

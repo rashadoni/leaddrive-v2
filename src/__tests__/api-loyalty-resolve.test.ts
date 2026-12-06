@@ -95,6 +95,25 @@ describe("POST /api/v1/loyalty-accounts/resolve", () => {
     expect(prisma.$queryRaw).toHaveBeenCalled()
   })
 
+  it("finds a customer by the whole phone number, however it is typed", async () => {
+    vi.mocked(prisma.contact.findFirst)
+      .mockResolvedValueOnce(null as never) // not an id
+      .mockResolvedValueOnce(CONTACT as never)
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: CONTACT.id }] as never)
+    const r = await POST(mkReq({ code: "050 123 45 67" }), {} as never)
+    expect(r.status).toBe(200)
+    expect((await r.json()).member.contactId).toBe(CONTACT.id)
+    // The comparison is by the last nine digits: the query was given exactly them.
+    expect(JSON.stringify(vi.mocked(prisma.$queryRaw).mock.calls.at(-1))).toContain("501234567")
+  })
+
+  it("two cards with one phone are not guessed between", async () => {
+    vi.mocked(prisma.contact.findFirst).mockResolvedValue(null as never)
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: "a" }, { id: "b" }] as never)
+    const r = await POST(mkReq({ code: "+994501234567" }), {} as never)
+    expect(r.status).toBe(409)
+  })
+
   it("409 when the member-number suffix is ambiguous", async () => {
     vi.mocked(prisma.contact.findFirst).mockResolvedValue(null as never)
     vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: "a" }, { id: "b" }] as never)
