@@ -40,6 +40,8 @@ Key entry points:
   company's join link `/k/join/<token>`: name and WhatsApp number, a code to that
   number, the member's card. One number — one card, the joining gift once. See
   CLAUDE.md, «Клиент получает карту сам».
+- **The dashboard's numbers** (`program-summary.ts` — pure, `program-summary-store.ts`
+  — loads). What a visit, a return, sales and a reward are for «Как идёт программа».
 
 ## ⚠️ Client-safe boundary
 
