@@ -233,11 +233,12 @@ export default function ContractLifecyclePage() {
   }
 
   return (
-    <MotionPage className="p-6">
+    <MotionPage className="sm:p-6">
       <div className="max-w-7xl mx-auto">
         <header className="mb-6" data-tour-id="lifecycle-header">
-          <h1 className="text-3xl font-bold flex items-center gap-2">
-            <FileText className="w-8 h-8 text-primary" />
+          {/* On a phone the title's two buttons go under it instead of off the right edge (the browser test, 390 px). */}
+          <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold sm:text-3xl">
+            <FileText className="h-7 w-7 shrink-0 text-primary sm:h-8 sm:w-8" />
             {t("title")}
             <TourReplayButton tourId="contractLifecycle" />
             <HelpButton slug="contracts-lifecycle" variant="label" />
