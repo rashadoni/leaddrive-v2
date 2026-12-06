@@ -5,8 +5,8 @@
  * Covers ONLY the page of one quote — /quotes/[id]: lines in blocks
  * («Every month», «Every year», «Once», «Optional for the customer»), the
  * block discount, the contract term, VAT, the trial period, the total for
- * the customer, status transitions, PDF, the tracking pixel, versions and
- * deletion. The quotes LIST is NOT part of this article.
+ * the customer, sending to the customer by a link, status transitions, PDF,
+ * versions and deletion. The quotes LIST is NOT part of this article.
  */
 import {
   HelpScenario,
@@ -41,10 +41,11 @@ export default function quotedetailHelpEn() {
           stands below.
         </p>
         <p>
-          At the top right are the buttons: the status steps allowed right now (for example,{" "}
-          <HelpKey>Mark as sent</HelpKey>), then <HelpKey>Save</HelpKey>, <HelpKey>PDF</HelpKey>,{" "}
-          <HelpKey>Copy pixel</HelpKey> (only in the «Sent» status), <HelpKey>Delete</HelpKey> and
-          the help button.
+          At the top right are the buttons: on a draft, <HelpKey>Send to the customer</HelpKey>;
+          the status steps allowed right now (for example, <HelpKey>Customer accepted</HelpKey>);
+          then <HelpKey>PDF</HelpKey>, <HelpKey>Delete</HelpKey> and the help button. A quote that
+          has been sent has a strip under the header: how and when it was sent, whether the
+          customer opened it, and the <HelpKey>Send again</HelpKey> button.
         </p>
         <p>
           Below is the customer block (the deal and the customer name for the PDF), then the quote
@@ -221,11 +222,12 @@ export default function quotedetailHelpEn() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            The status buttons are at the top right. When the customer answers, press{" "}
-            <HelpKey>Customer accepted</HelpKey> or <HelpKey>Customer declined</HelpKey> — at once,
-            even if the quote is not marked as sent yet. While the customer thinks, use{" "}
-            <HelpKey>Mark as sent</HelpKey> and <HelpKey>Mark as viewed</HelpKey>; when the date
-            passes, <HelpKey>Mark expired</HelpKey>. Unsaved edits go with the press.
+            The status buttons are at the top right. When the customer answers you directly (by
+            phone, in a chat), press <HelpKey>Customer accepted</HelpKey> or{" "}
+            <HelpKey>Customer declined</HelpKey> — at once, even if the quote has not been sent
+            yet. When the date passes, <HelpKey>Mark expired</HelpKey>. «Sent» and «Viewed» are not
+            set by hand: the first is set by <HelpKey>Send to the customer</HelpKey>, the second by
+            the customer opening the link. Unsaved edits go with the press.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The message <em>«Quote marked as …»</em> appears, the status badge changes color, and
@@ -266,7 +268,7 @@ export default function quotedetailHelpEn() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Step by step: PDF, tracking pixel, versions and deletion">
+      <HelpSection title="Step by step: PDF, sending to the customer, versions and deletion">
         <HelpStep n={1}>
           <p>
             To get the document for the customer, save the quote and click <HelpKey>PDF</HelpKey>.
@@ -283,13 +285,28 @@ export default function quotedetailHelpEn() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            In the <strong>«Sent»</strong> status the <HelpKey>Copy pixel</HelpKey> button is
-            visible. Click it and paste what was copied into the body of your email to the
-            customer.
+            To send the quote to the customer, save it and click{" "}
+            <HelpKey>Send to the customer</HelpKey>. A panel with three ways opens above the quote:{" "}
+            <HelpKey>By e-mail</HelpKey> — a letter with the «Open the quote» button and, if ticked,
+            the PDF; <HelpKey>By WhatsApp</HelpKey> — your own WhatsApp opens with the message
+            ready, and you send it yourself (the number needs its country code);{" "}
+            <HelpKey>Link only</HelpKey> — the link is copied, and you send it any way you like.
+          </p>
+          <p>
+            By the link the customer sees, without signing in, this quote only: the blocks, the
+            total and the last day it is valid. There they download the PDF, press{" "}
+            <strong>I accept the quote</strong> (the page asks for a name and a position), ask a
+            question or decline.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The message <em>«Tracking pixel copied — paste it into your email»</em> appears. When
-            the customer opens the email, the quote moves to «Viewed» by itself.
+            The status becomes «Sent», and a strip appears under the header: how and when it was
+            sent and how many times the customer opened it. When the customer opens the link, the
+            status becomes «Viewed» by itself. You get a notification about the opening, a
+            question, an acceptance and a refusal, and everything that happened is kept in the{" "}
+            <strong>What happened to this quote</strong> block. The customer's acceptance creates
+            a contract draft just as the «Customer accepted» button does. If the customer is
+            silent for three days, the CRM reminds you once. If the letter was not sent, the quote
+            is not treated as sent, and the panel says so.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>

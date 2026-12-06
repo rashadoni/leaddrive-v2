@@ -52,8 +52,8 @@ export function QuoteScene({ snapshot, step, reviewMode, dispatch, hint }: DemoS
   const editedQuote = storedQuote && linesEdited
     ? { ...storedQuote, lines: storedQuote.lines.map((line) => (line.id === "ql-1" ? { ...line, quantity: DEMO_QUOTE_LICENCES } : line)) }
     : storedQuote
-  // «Viewed» is the e-mail's tracking pixel in a live account; the demo sends
-  // no e-mail, so the prospect marks it — the product has the same button.
+  // «Viewed» is the customer opening the quote's link in a live account; the
+  // demo sends nothing to anybody, so the prospect marks it here.
   const quote = viewedQuote(editedQuote, snapshot.ui["quote.viewed"] === true, snapshot.updatedAt)
   const [detail, setDetail] = useState(!!quote)
   const [dialogOpen, setDialogOpen] = useState(false)
