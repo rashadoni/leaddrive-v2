@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useSession } from "next-auth/react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -248,6 +248,7 @@ export default function JourneysPage() {
   const { data: session } = useSession()
   const t = useTranslations("journeys")
   const tc = useTranslations("common")
+  const locale = useLocale()
   useAutoTour("journeys")
   const [journeys, setJourneys] = useState<Journey[]>([])
   const [loading, setLoading] = useState(true)
@@ -572,13 +573,13 @@ export default function JourneysPage() {
           </div>
         ) : journeys.map(journey => (
           <div key={journey.id} className="border border-border rounded-lg bg-card hover:shadow-md transition-shadow">
-            <div className="p-4 flex items-start justify-between gap-4">
+            <div className="p-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1">
                   <span className={cn("text-xs px-2.5 py-0.5 rounded-full font-medium border border-border", statusColors[journey.status])}>
                     {statusLabels[journey.status] || journey.status}
                   </span>
-                  <h3 className="font-semibold truncate">{journey.name}</h3>
+                  <h3 className="min-w-0 font-semibold truncate">{journey.name}</h3>
                 </div>
                 {journey.description && (
                   <p className="text-sm text-muted-foreground mb-2 line-clamp-1">{journey.description}</p>
@@ -609,7 +610,7 @@ export default function JourneysPage() {
                 {journey.status === "active" && AUTO_TRIGGERS.includes(journey.triggerType) && (
                   journey.activatedAt ? (
                     <p data-testid="journey-auto" className="mt-1.5 text-xs text-green-700 dark:text-green-400">
-                      {t("autoSince", { date: new Date(journey.activatedAt).toLocaleDateString() })}
+                      {t("autoSince", { date: new Date(journey.activatedAt).toLocaleDateString(locale) })}
                     </p>
                   ) : (
                     <p data-testid="journey-not-armed" className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-yellow-800 dark:text-yellow-300">
@@ -621,7 +622,7 @@ export default function JourneysPage() {
                   )
                 )}
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
                 <Button size="sm" variant="outline" className="gap-1 text-xs h-8" onClick={() => openSteps(journey)}>
                   <Eye className="h-3 w-3" /> {t("steps")}
                 </Button>
@@ -665,8 +666,8 @@ export default function JourneysPage() {
       {stepsJourney && (
         <Dialog open={!!stepsJourney} onOpenChange={open => { if (!open) setStepsJourney(null) }}>
           <DialogHeader>
-            <div className="flex items-center justify-between">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
                 <DialogTitle>{stepsJourney.name}</DialogTitle>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {tc("status")}: {statusLabels[stepsJourney.status]} · {t("trigger")}: {triggerLabels[stepsJourney.triggerType]}
@@ -675,7 +676,7 @@ export default function JourneysPage() {
                   )}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   size="sm"
                   variant={flowView ? "selected" : "outline"}
