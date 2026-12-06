@@ -204,7 +204,7 @@ describe("Journey snapshot: the story end to end", () => {
     const afterAccept = driveTo(start, "closed-won-move")
     const total = quoteTotals(afterAccept.records.quote!).total
     expect(afterAccept.records.quote?.status).toBe("accepted")
-    expect(afterAccept.records.quote?.contractNumber).toBe(`${afterAccept.records.quote?.quoteNumber}-CTR-7d41c2`)
+    expect(afterAccept.records.quote?.contractNumber).toMatch(/^\d{4}-014$/)
     expect(afterAccept.records.deal?.amount).toBe(total)
     expect(afterAccept.records.lead?.estimatedValue).toBe(total)
     expect(afterAccept.records.lead?.timeline.some((entry) => entry.id === "tl-quote-accepted")).toBe(true)

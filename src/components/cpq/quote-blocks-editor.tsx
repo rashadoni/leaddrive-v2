@@ -10,6 +10,7 @@
  * routes save with, so the totals do not wait for «Save».
  */
 import { useState } from "react"
+import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import { ChevronDown, ChevronUp, Minus, Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -46,11 +47,16 @@ interface QuoteBlocksEditorProps {
   disabled?: boolean
   /** Rendered under the totals — the page's own facts about the quote (dates of its life). */
   children?: React.ReactNode
+  /**
+   * The quote was accepted: the card «when the customer agrees» says what happened instead of what will, and
+   * links the contract it made (null — the contract is gone).
+   */
+  accepted?: { contract: { id: string; contractNumber: string } | null } | null
 }
 
 const PERCENT_CHOICES = ["5", "10", "15"]
 
-export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, currency, disabled, children }: QuoteBlocksEditorProps) {
+export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, currency, disabled, children, accepted }: QuoteBlocksEditorProps) {
   const t = useTranslations("quoteBlocks")
   const to = useTranslations("productOffer")
   const locale = useLocale()
@@ -95,9 +101,8 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
               onChange={(e) => patchLine(line.key, { productName: e.target.value })}
               className="font-medium"
             />
-            {line.priceOnRequest ? (
-              <p className="mt-1.5 text-sm text-muted-foreground">{to("onRequest")}</p>
-            ) : line.priceTiers ? (
+            {/* «By agreement» is said once — in the sum column on the right. */}
+            {line.priceOnRequest ? null : line.priceTiers ? (
               <p className="mt-1.5 text-sm text-muted-foreground">
                 {plain(unitPriceOf(line))} {currency}{unit ? ` / ${unit}` : ""}{periodSuffix(line.billingPeriod)} · {t("tierReached")}
               </p>
@@ -290,7 +295,8 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
         )}
       </div>
 
-      <aside className="space-y-4" aria-label={t("totalsTitle")}>
+      {/* The totals stay in sight while the lines scroll (owner 2026-12-05). */}
+      <aside className="space-y-4 lg:sticky lg:top-4" aria-label={t("totalsTitle")}>
         <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("totalsTitle")}</p>
           <dl className="mt-3 space-y-2 text-sm">
@@ -343,21 +349,43 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
         </div>
 
         <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("crmTitle")}</p>
-          <div className="mt-3 flex items-baseline justify-between gap-3">
-            <p className="text-sm">{t("crmContract")}</p>
-            <p className="whitespace-nowrap text-sm font-semibold tabular-nums">{money(blocks.contractValue)}</p>
-          </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            {!blocks.hasRecurring ? t("crmNoteOnce") : terms.termMonths ? t("crmNoteTerm", { months: terms.termMonths }) : t("crmNoteNoTerm")}
-          </p>
-          <p className="mt-2 text-xs text-muted-foreground" data-testid="quote-crm-protocol-note">
-            {blocks.month.lineCount === 0
-              ? t("crmProtocol")
-              : trialOn
-                ? t("crmProtocolMonthlyTrial", { days: terms.trialDays })
-                : t("crmProtocolMonthly")}
-          </p>
+          {accepted ? (
+            <div data-testid="quote-accepted-contract">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("crmTitleDone")}</p>
+              {accepted.contract ? (
+                <>
+                  <div className="mt-3 flex items-baseline justify-between gap-3">
+                    <p className="text-sm">{t("crmContractDone", { number: accepted.contract.contractNumber })}</p>
+                    <p className="whitespace-nowrap text-sm font-semibold tabular-nums">{money(blocks.contractValue)}</p>
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">{blocks.month.lineCount === 0 ? t("crmProtocolDone") : t("crmProtocolMonthlyDone")}</p>
+                  <Button asChild size="sm" className="mt-3 w-full">
+                    <Link href={`/contracts/${accepted.contract.id}`}>{t("crmOpenContract")}</Link>
+                  </Button>
+                </>
+              ) : (
+                <p className="mt-3 text-sm text-muted-foreground">{t("crmContractGone")}</p>
+              )}
+            </div>
+          ) : (
+            <>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("crmTitle")}</p>
+              <div className="mt-3 flex items-baseline justify-between gap-3">
+                <p className="text-sm">{t("crmContract")}</p>
+                <p className="whitespace-nowrap text-sm font-semibold tabular-nums">{money(blocks.contractValue)}</p>
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">
+                {!blocks.hasRecurring ? t("crmNoteOnce") : terms.termMonths ? t("crmNoteTerm", { months: terms.termMonths }) : t("crmNoteNoTerm")}
+              </p>
+              <p className="mt-2 text-xs text-muted-foreground" data-testid="quote-crm-protocol-note">
+                {blocks.month.lineCount === 0
+                  ? t("crmProtocol")
+                  : trialOn
+                    ? t("crmProtocolMonthlyTrial", { days: terms.trialDays })
+                    : t("crmProtocolMonthly")}
+              </p>
+            </>
+          )}
           {children}
         </div>
       </aside>

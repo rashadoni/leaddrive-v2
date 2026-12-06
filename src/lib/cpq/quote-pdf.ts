@@ -59,6 +59,8 @@ export interface QuotePdfInput {
     sentAt: Date | null
     acceptedAt: Date | null
     deal: { name: string; company?: { name: string } | null } | null
+    /** Who made the quote: the customer's contact at the seller. */
+    creator?: { name: string | null; email: string | null } | null
     lineItems: Array<{
       productName: string
       description: string | null
@@ -79,7 +81,29 @@ export interface QuotePdfInput {
     name: string
     logo: string | null
     branding: Prisma.JsonValue
+    /** `settings.invoice` holds «Наши реквизиты» — the seller's name, VÖEN, address, phone and e-mail. */
+    settings?: Prisma.JsonValue
   }
+}
+
+interface SellerRequisites {
+  name?: string
+  voen?: string
+  address?: string
+  phone?: string
+  email?: string
+}
+
+/** «Наши реквизиты» (settings.invoice), the same fields the invoices and the contracts print. */
+function readRequisites(settings: Prisma.JsonValue | undefined): SellerRequisites {
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) return {}
+  const invoice = (settings as Record<string, unknown>).invoice
+  if (!invoice || typeof invoice !== "object" || Array.isArray(invoice)) return {}
+  const text = (key: string) => {
+    const value = (invoice as Record<string, unknown>)[key]
+    return typeof value === "string" && value.trim() ? value.trim() : undefined
+  }
+  return { name: text("companyName"), voen: text("companyVoen"), address: text("companyAddress"), phone: text("companyPhone"), email: text("companyEmail") }
 }
 
 interface BrandingShape {
@@ -137,7 +161,10 @@ const WORDS: Record<QuotePdfLang, {
   notes: string
   generated: string
   page: string
+  /** Printed only once the quote is decided — a draft is the customer's copy as much as a sent one. */
   status: Record<string, string>
+  voen: string
+  manager: string
   /** Block titles and their totals (src/lib/cpq/blocks.ts). */
   block: Record<BillingPeriod, string>
   blockTotal: Record<BillingPeriod, string>
@@ -171,6 +198,8 @@ const WORDS: Record<QuotePdfLang, {
     notes: "QEYD",
     generated: "Hazırlanıb",
     page: "səhifə",
+    voen: "VÖEN",
+    manager: "Menecer",
     status: { draft: "QARALAMA", sent: "GÖNDƏRİLİB", viewed: "BAXILIB", accepted: "QƏBUL EDİLİB", rejected: "RƏDD EDİLİB", expired: "MÜDDƏTİ BİTİB" },
     block: { month: "Hər ay", year: "Hər il", once: "Bir dəfə" },
     blockTotal: { month: "Aylıq cəmi", year: "İllik cəmi", once: "Birdəfəlik cəmi" },
@@ -204,6 +233,8 @@ const WORDS: Record<QuotePdfLang, {
     notes: "ПРИМЕЧАНИЕ",
     generated: "Сформировано",
     page: "стр.",
+    voen: "VÖEN",
+    manager: "Менеджер",
     status: { draft: "ЧЕРНОВИК", sent: "ОТПРАВЛЕНО", viewed: "ПРОСМОТРЕНО", accepted: "ПРИНЯТО", rejected: "ОТКЛОНЕНО", expired: "ИСТЁК СРОК" },
     block: { month: "Каждый месяц", year: "Каждый год", once: "Один раз" },
     blockTotal: { month: "Итого в месяц", year: "Итого в год", once: "Итого один раз" },
@@ -237,6 +268,8 @@ const WORDS: Record<QuotePdfLang, {
     notes: "NOTES",
     generated: "Generated",
     page: "page",
+    voen: "TIN",
+    manager: "Manager",
     status: { draft: "DRAFT", sent: "SENT", viewed: "VIEWED", accepted: "ACCEPTED", rejected: "REJECTED", expired: "EXPIRED" },
     block: { month: "Every month", year: "Every year", once: "One-time" },
     blockTotal: { month: "Total per month", year: "Total per year", once: "One-time total" },
@@ -276,10 +309,23 @@ function toNumber(value: Prisma.Decimal | string | number): number {
   return typeof value === "number" ? value : Number(value.toString())
 }
 
+/**
+ * Numbers as the CRM screens write them in the PDF's language (owner 2026-12-05: «2,442.60» in the PDF,
+ * «2 442,60» on the screen): az and ru group by a space and mark the decimals with a comma; en keeps
+ * «2,442.60». Set once per document by `generateQuotePdf`.
+ */
+let numberStyle: QuotePdfLang = "en"
+
+function localNumber(n: number, options: Intl.NumberFormatOptions): string {
+  const en = n.toLocaleString("en-US", options)
+  if (numberStyle === "en") return en
+  return en.replace(/[,.]/g, (mark) => (mark === "," ? " " : ","))
+}
+
 function fmtNumber(value: Prisma.Decimal | string | number): string {
   const n = toNumber(value)
   if (!Number.isFinite(n)) return String(value)
-  return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return localNumber(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 function fmtMoney(value: Prisma.Decimal | string | number, currency: string): string {
@@ -290,7 +336,7 @@ function fmtQty(value: Prisma.Decimal | string): string {
   const n = toNumber(value)
   if (!Number.isFinite(n)) return String(value)
   // Whole quantities stay whole («24», not «24.00»).
-  return n.toLocaleString("en-US", { maximumFractionDigits: 4 })
+  return localNumber(n, { maximumFractionDigits: 4 })
 }
 
 /** dd.mm.yyyy — the way the order PDF and Azerbaijani paperwork write dates. */
@@ -387,9 +433,11 @@ export function generateQuotePdf(input: QuotePdfInput): Uint8Array {
   const { quote, organization } = input
   const lang = quotePdfLanguage({ query: input.lang })
   const w = WORDS[lang]
+  numberStyle = lang
   const branding = readBranding(organization.branding)
+  const requisites = readRequisites(organization.settings)
   const accent = parseHexColor(branding.primaryColor) ?? [60, 60, 60] // neutral grey fallback
-  const sellerName = branding.companyName ?? organization.name
+  const sellerName = requisites.name ?? branding.companyName ?? organization.name
   const currency = quote.currency
 
   const doc = new jsPDF({ unit: "mm", format: "a4" })
@@ -419,8 +467,10 @@ export function generateQuotePdf(input: QuotePdfInput): Uint8Array {
   const numberWidth = doc.getTextWidth(numberText)
   doc.setTextColor(accent[0], accent[1], accent[2])
   doc.setFont(FONT, "bold")
-  const statusText = w.status[quote.status] ?? quote.status.toUpperCase()
-  doc.text(statusText, pageWidth - margin, y + 6, { align: "right" })
+  // Draft, sent and viewed are the CRM's own bookkeeping: the customer's copy says nothing of them.
+  const decided = quote.status === "accepted" || quote.status === "rejected" || quote.status === "expired"
+  const statusText = decided ? (w.status[quote.status] ?? quote.status.toUpperCase()) : ""
+  if (statusText) doc.text(statusText, pageWidth - margin, y + 6, { align: "right" })
   const statusWidth = doc.getTextWidth(statusText)
   doc.setTextColor(20, 20, 20)
 
@@ -456,7 +506,23 @@ export function generateQuotePdf(input: QuotePdfInput): Uint8Array {
   sellerLines.forEach((ln, i) => doc.text(ln, margin, y + i * 5))
   const buyerLines = resolveBuyerName(quote, w.deal).flatMap((ln) => doc.splitTextToSize(ln, colWidth) as string[])
   buyerLines.forEach((line, i) => doc.text(line, pageWidth / 2 + 4, y + i * 5))
-  y += Math.max(sellerLines.length, buyerLines.length) * 5 + 6
+  // Under the seller's name: its requisites and the person to talk to (owner 2026-12-05: the PDF named the
+  // company and nothing else — no VÖEN, no phone, nobody to call).
+  const manager = [quote.creator?.name?.trim(), quote.creator?.email?.trim()].filter(Boolean).join(", ")
+  const details = [
+    requisites.voen ? `${w.voen} ${requisites.voen}` : null,
+    requisites.address ?? null,
+    [requisites.phone, requisites.email].filter(Boolean).join(" · ") || null,
+    manager ? `${w.manager}: ${manager}` : null,
+  ].filter((line): line is string => Boolean(line))
+  doc.setFontSize(9)
+  doc.setTextColor(90, 90, 90)
+  const detailLines = details.flatMap((line) => doc.splitTextToSize(line, colWidth) as string[])
+  const detailTop = y + sellerLines.length * 5
+  detailLines.forEach((line, i) => doc.text(line, margin, detailTop + i * 4.2))
+  doc.setFontSize(11)
+  doc.setTextColor(20, 20, 20)
+  y += Math.max(sellerLines.length * 5 + detailLines.length * 4.2, buyerLines.length * 5) + 6
 
   // ── Dates row ───────────────────────────────────────────────────
   doc.setFontSize(9)

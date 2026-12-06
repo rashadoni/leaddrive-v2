@@ -18,6 +18,9 @@
  *    subscription «monthly», the setup «one-time», «by agreement» left out, discounts inside the prices — and the
  *    contract's last day from the term. Once the protocol is signed and the contract is in force, the monthly job
  *    makes nothing inside the free trial, one draft invoice of the subscription after it, and no second one.
+ *  - A quote without a number gets the next `KP-<year>-NNN`; the customer's «yes» is one step from the draft, with what
+ *    is on the screen; the contract it makes is numbered as the wizard numbers (`<year>-NNN`), named after what was
+ *    sold and to whom, finds its counterparty by the quote's customer name, and the quote links it for good.
  *  - A deal's amount from its lines counts a monthly product over twelve months, as a quote does.
  *  - The database itself refuses what the routes never write: steps missing from a stepped product, a price on a
  *    line «by agreement», a term of zero months.
@@ -397,6 +400,9 @@ function migrationChecks(): string[] {
     const accepted = new Date()
     const contract = await bypass(() => prisma.contract.findFirst({ where: { organizationId: ORG, spawnedFromQuoteId: quoteId } }))
     expect(contract).not.toBeNull()
+    // numbered as the contract wizard numbers, named after what was sold and to whom (owner 2026-12-05)
+    expect(contract.contractNumber).toBe(`${accepted.getUTCFullYear()}-001`)
+    expect(contract.title).toBe("Müştəri analitikası, Quraşdırma və sazlama — «Nümunə Market» MMC")
     const day = new Date(Date.UTC(accepted.getUTCFullYear(), accepted.getUTCMonth(), accepted.getUTCDate()))
     expect(contract.startDate.toISOString()).toBe(day.toISOString())
     const lastDay = new Date(Date.UTC(day.getUTCFullYear() + 1, day.getUTCMonth(), day.getUTCDate()) - 86_400_000)
@@ -441,6 +447,45 @@ function migrationChecks(): string[] {
     expect({ status: invoice.status, total: Number(invoice.totalAmount) }).toEqual({ status: "draft", total: 334.53 })
     expect(await bypass(() => billing.issueMonthlyContractInvoices(ORG, afterTrial))).toBe(0)
     expect(await invoices()).toHaveLength(1)
+  })
+
+  it("a quote without a number is numbered by the CRM; «yes» from the draft is one step; the contract finds its counterparty", async () => {
+    const year = new Date().getUTCFullYear()
+    const company = await bypass(() => prisma.company.create({ data: { organizationId: ORG, name: "Bakı Optika MMC" } }))
+    as(ORG, SELLER)
+    const first = await createQuote({ currency: "AZN", lineItems: [{ productId: setupId, productName: "Quraşdırma və sazlama", quantity: 1, unitPrice: 150, billingPeriod: "once" }] })
+    const second = await createQuote({ currency: "AZN" })
+    expect(first.status, JSON.stringify(first.body)).toBe(201)
+    expect([first.body.quote.quoteNumber, second.body.quote.quoteNumber]).toEqual([`KP-${year}-001`, `KP-${year}-002`])
+    // a number typed by hand is the manager's: taken — refused, nothing renumbered
+    expect((await createQuote({ quoteNumber: `KP-${year}-001` })).status).toBe(409)
+
+    // the customer said yes to what is on the screen: the unsaved lines and name go with the step
+    const id = first.body.quote.id
+    const yes = await changeQuote(id, {
+      status: "accepted",
+      customerName: "bakı optika mmc",
+      lineItems: [
+        { productId: cameraId, productName: "Müştəri analitikası", quantity: 6, unitPrice: 25, billingPeriod: "month", unit: "kamera", priceTiers: CAMERA_STEPS },
+        { productId: setupId, productName: "Quraşdırma və sazlama", quantity: 1, unitPrice: 150, billingPeriod: "once" },
+      ],
+    })
+    expect(yes.status, JSON.stringify(yes.body)).toBe(200)
+    expect(yes.body.spawnedContract.contractNumber).toBe(`${year}-002`)
+    const contract = await bypass(() => prisma.contract.findFirst({ where: { organizationId: ORG, spawnedFromQuoteId: id } }))
+    expect({ title: contract.title, companyId: contract.companyId }).toEqual({ title: "Müştəri analitikası, Quraşdırma və sazlama — bakı optika mmc", companyId: company.id })
+    const lines = await bypass(() => prisma.contractDocumentLine.findMany({ where: { document: { contractId: contract.id } }, orderBy: { position: "asc" } }))
+    expect(lines.map((line: { name: string; amount: unknown }) => [line.name, Number(line.amount)])).toEqual([["Müştəri analitikası", 120], ["Quraşdırma və sazlama", 150]])
+
+    // the quote links its contract for good, not only in the answer to the step
+    const read = await answer(await quote.GET(request(`/api/v1/quotes/${id}`, "GET"), params(id)))
+    expect(read.body.quote.spawnedContract).toMatchObject({ id: contract.id, contractNumber: `${year}-002` })
+    // a name that is two companies, or none, is nobody's: no counterparty is guessed
+    await bypass(() => prisma.company.create({ data: { organizationId: ORG, name: "Bakı Optika MMC" } }))
+    const twin = await changeQuote(second.body.quote.id, { status: "accepted", customerName: "Bakı Optika MMC" })
+    expect(twin.status).toBe(200)
+    const twinContract = await bypass(() => prisma.contract.findFirst({ where: { organizationId: ORG, spawnedFromQuoteId: second.body.quote.id } }))
+    expect(twinContract.companyId).toBeNull()
   })
 
   it("a deal's amount counts a monthly product over twelve months and a one-time one once", async () => {
