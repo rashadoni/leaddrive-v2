@@ -235,9 +235,15 @@ async function main() {
   const origin = new URL(process.env.CONTRACTS_E2E_BASE_URL)
   const f = await seed()
   const browser = await chromium.launch()
+  const tourIds = [...readFileSync('src/lib/tour-definitions.ts', 'utf8').matchAll(/^  ([a-zA-Z0-9]+): \{$/gm)].map((m) => m[1])
   const newContext = async (lang = 'az') => {
     const context = await browser.newContext({ baseURL: origin.origin, viewport: DESKTOP, locale: { az: 'az-AZ', ru: 'ru-RU', en: 'en-US' }[lang], timezoneId: 'Asia/Baku' })
     await context.addCookies([{ name: 'NEXT_LOCALE', value: lang, url: origin.origin }])
+    // A page's first-visit tour stands over its buttons (tour-provider.tsx keeps «seen» in the browser, per person):
+    // the people of this run have seen them all, as someone on their second day has.
+    await context.addInitScript(({ people, tours }) => {
+      try { for (const id of people) window.localStorage.setItem(`leaddrive_tours_${id}`, JSON.stringify(tours)) } catch { /* no storage on this page */ }
+    }, { people: [f.admin.id, f.manager.id, f.sales.id], tours: tourIds })
     return context
   }
   /** A person of the fixture organization logs in to a context of their own; the «watch the video?» window is already offered. */
@@ -868,7 +874,8 @@ async function main() {
     assert.equal(pack.status, 201, `pack ${pack.status} ${JSON.stringify(pack.json)}`)
     const { protocol, invoice } = pack.json.data
     assert.ok(protocol?.id && invoice?.id, 'the pack made no protocol or invoice')
-    await open(page, `/contracts/${id}`, 'contract-documents-chain', '54-draft-with-documents')
+    // the chain of a draft sits in a folded section of the simple card: the card itself is what is waited for
+    await open(page, `/contracts/${id}`, 'contract-simple-tiles', '54-draft-with-documents')
 
     const early = await api(`/api/v1/contracts/${id}/documents/${protocol.id}/esign`, { method: 'POST', body: { signers: [{ fullName: f.contact.fullName, email: f.contact.email }] } })
     assert.equal(early.status, 409, `a protocol of a draft went for signature: ${early.status}`)

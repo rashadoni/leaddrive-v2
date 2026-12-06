@@ -23,7 +23,7 @@ import { z } from "zod"
 import { Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
-import { checkPermission } from "@/lib/permissions"
+import { checkPermission, type Role } from "@/lib/permissions"
 import {
   activeProtocol,
   documentTotals,
@@ -55,7 +55,7 @@ type Params = { params: Promise<{ id: string }> }
  * enough: every role's matrix carries it, whether or not the organization has the module.
  */
 const seesInvoices = async (auth: { orgId: string; role: string; hiddenModules?: string[] }) =>
-  checkPermission(auth.role, "invoices", "read") && (await readerHasModule(auth, "finance"))
+  checkPermission(auth.role as Role, "invoices", "read") && (await readerHasModule(auth, "finance"))
 
 export const GET = withRlsAuth("contracts", "read", async (_req, auth, { params }: Params) => {
   const { orgId } = auth

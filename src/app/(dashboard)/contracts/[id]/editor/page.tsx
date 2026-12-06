@@ -559,8 +559,9 @@ export default function ContractEditorPage() {
       active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted"
     }`
 
+  // Full-bleed: the negative margin undoes the workspace padding, which is narrower on a phone (layout.tsx: p-3 sm:p-4 lg:p-8).
   return (
-    <div className="-m-8 flex h-[calc(100vh-3.5rem)] flex-col">
+    <div className="-m-3 flex h-[calc(100vh-3.5rem)] flex-col sm:-m-4 lg:-m-8">
       {/* ── Top bar ── */}
       <div className="flex items-center gap-3 border-b bg-card px-4 py-2.5 shrink-0">
         <Button variant="ghost" size="icon" onClick={() => void exitTo(`/contracts/${id}`)} aria-label={t("backToContract")}>
@@ -587,8 +588,8 @@ export default function ContractEditorPage() {
             <><Loader2 className="h-3.5 w-3.5 animate-spin" /> {t("importing")}</>
           ) : (
             <>
-              {saveState === "saving" && (<><Loader2 className="h-3.5 w-3.5 animate-spin" /> {t("saving")}</>)}
-              {saveState === "saved" && (<><Check className="h-3.5 w-3.5 text-emerald-600" /> {t("saved")}</>)}
+              {saveState === "saving" && (<><Loader2 className="h-3.5 w-3.5 animate-spin" /> <span className="max-sm:sr-only">{t("saving")}</span></>)}
+              {saveState === "saved" && (<><Check className="h-3.5 w-3.5 text-emerald-600" /> <span className="max-sm:sr-only">{t("saved")}</span></>)}
               {saveState === "error" && (<span className="flex items-center gap-1 text-destructive"><AlertCircle className="h-3.5 w-3.5" /> {t("saveFailed")}</span>)}
             </>
           )}
@@ -659,7 +660,8 @@ export default function ContractEditorPage() {
       {lock && meta && !(lock === "reader" && sessionStatus === "loading") && (
         <div className="flex flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800 shrink-0" data-testid="editor-readonly-banner" data-lock={lock}>
           <Lock className="h-3.5 w-3.5 shrink-0" />
-          <span className="min-w-0 flex-1">
+          {/* on a phone the sentence takes the row and the button goes under it */}
+          <span className="min-w-0 flex-1 max-sm:basis-full">
             {lock === "reader"
               ? t("readOnlyReader")
               : lock === "terminal"

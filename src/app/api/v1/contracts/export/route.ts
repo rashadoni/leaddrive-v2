@@ -3,7 +3,7 @@
  *
  * GET /api/v1/contracts/export
  *
- * Auth: requireAuth(contracts, "export") + org-scoped — a role that only reads
+ * Auth: the right to EXPORT contracts (withRlsAuth, scope «contracts») + org-scoped — a role that only reads
  * contracts does not take the whole list away as a file.
  * Accepts the SAME filters as GET /api/v1/contracts (the repository list):
  *   search, status, type, tagIds (comma-separated), hasDeviations,

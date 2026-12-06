@@ -118,7 +118,8 @@ beforeEach(() => {
       }
       const one = path.match(/^\/api\/v1\/contracts\/([^/]+)$/)
       if (method === "GET" && one) {
-        if (held[one[1]]) await held[one[1]]
+        const hold = held[one[1]] as Promise<void> | undefined
+        if (hold) await hold
         const found = rows().find((contract) => contract.id === one[1])
         return found ? json({ success: true, data: { ...found, notes: `notes of ${one[1]}`, history: [{ id: "h1", action: "update", oldValue: { valueAmount: { old: 1, new: 2 } }, createdAt: "2026-12-01T09:00:00.000Z" }] } }) : json({ success: false, error: "Not found" }, 404)
       }

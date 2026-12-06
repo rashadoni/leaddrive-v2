@@ -512,8 +512,10 @@ export const POST = withRlsAuth("contracts", "read", async (req, session, { para
     // a contract waiting for it. Best-effort: a notice never fails a decision that is committed.
     if (nextStages.length > 0) {
       try {
-        const userIds = nextStages.map((s) => s.assigneeUserId).filter((v): v is string => Boolean(v))
-        const roles = [...new Set(nextStages.filter((s) => !s.assigneeUserId).map((s) => s.assigneeRole ?? ""))]
+        type NextStage = { assigneeUserId: string | null; assigneeRole: string | null }
+        const waitingStages: NextStage[] = nextStages
+        const userIds = waitingStages.map((s) => s.assigneeUserId).filter((v): v is string => Boolean(v))
+        const roles = [...new Set(waitingStages.filter((s) => !s.assigneeUserId).map((s) => s.assigneeRole ?? ""))]
         const namedRoles = roles.filter(Boolean)
         const anyUnassigned = roles.includes("")
         const roleFilter = [...new Set([...namedRoles, ...(anyUnassigned ? ["admin", "manager"] : [])])]

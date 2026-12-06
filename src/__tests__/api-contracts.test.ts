@@ -51,7 +51,7 @@ function makeParams(id: string): { params: Promise<{ id: string }> } {
 
 /** The cross-tenant guard's lookups of the company (select id) — not the journal's reads of its name. */
 function fkGuardLookups(): unknown[] {
-  return vi.mocked(prisma.company.findFirst).mock.calls.filter((call) => (call[0] as { select?: { id?: boolean } })?.select?.id === true)
+  return vi.mocked(prisma.company.findFirst).mock.calls.filter((call: unknown[]) => (call[0] as { select?: { id?: boolean } })?.select?.id === true)
 }
 
 /** Happy-path auth result (admin with contracts module enabled) */
