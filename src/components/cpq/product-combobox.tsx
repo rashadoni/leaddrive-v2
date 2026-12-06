@@ -1,7 +1,11 @@
 "use client"
 import { useEffect, useRef, useState } from "react"
+import Link from "next/link"
+import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
+import { toast } from "sonner"
 import { Input } from "@/components/ui/input"
+import { checkPermission, type Role } from "@/lib/permissions"
 import { productPriceText } from "@/lib/products/price-text"
 
 export interface CatalogProduct {
@@ -18,7 +22,12 @@ export interface CatalogProduct {
   priceMode?: string | null
   priceTiers?: unknown
   optionalInQuote?: boolean | null
+  /** Off — taken off sale («Satılır» unticked): shown apart, not picked as it is. */
+  isActive?: boolean
 }
+
+/** How many products taken off sale the list names under the ones on sale. */
+const NOT_FOR_SALE_SHOWN = 3
 
 interface ProductComboboxProps {
   /** Current free-text product name (controlled). */
@@ -33,25 +42,34 @@ interface ProductComboboxProps {
 }
 
 /** Free-text input + filtered catalog dropdown. Typing = ad-hoc line;
- *  picking an item = catalog line (parent autofills sku/type/price). */
+ *  picking an item = catalog line (parent autofills sku/type/price).
+ *
+ *  A product taken off sale is not picked as it is, but it is not hidden either (owner 2026-12-06: a new
+ *  product created with «Satılır» unticked simply was not in the list, with no word why). It stands under
+ *  the products on sale, greyed and named «not for sale»; someone who may change the catalog puts it on
+ *  sale with one press and the line is added, anyone else is told who can. */
 export function ProductCombobox({ value, onNameChange, onSelect, disabled, placeholder, className }: ProductComboboxProps) {
   const to = useTranslations("productOffer")
   const locale = useLocale()
   const priceWords = { onRequest: to("onRequest"), perMonth: to("perMonth"), perYear: to("perYear") }
+  const { data: session } = useSession()
+  // The catalog is changed by who may change prices — the same check the product page draws its buttons by.
+  const mayChangeCatalog = checkPermission(((session?.user as { role?: string } | undefined)?.role || "viewer") as Role, "pricing", "write")
   const [products, setProducts] = useState<CatalogProduct[]>([])
+  const [putting, setPutting] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
   const seqRef = useRef(0)
 
   // Debounced server-side search: keys on value (which is the typed text) and open.
-  // When closed or empty, search="" returns the first active products so the user
-  // sees options immediately on open. The seq-guard drops responses that arrive
+  // When closed or empty, search="" returns the catalog so the user sees options
+  // immediately on open. Products off sale come too: they are shown apart. The seq-guard drops responses that arrive
   // out of order (e.g. "s" response arrives after "se" has already resolved).
   useEffect(() => {
     const q = (open ? value : "").trim()
     const seq = ++seqRef.current
     const handle = setTimeout(() => {
-      fetch(`/api/v1/products?active=1&search=${encodeURIComponent(q)}&limit=20`)
+      fetch(`/api/v1/products?search=${encodeURIComponent(q)}&limit=20`)
         .then((r) => (r.ok ? r.json() : { data: [] }))
         .then((j: { data?: CatalogProduct[] }) => {
           if (seq !== seqRef.current) return // stale — a newer query superseded this response
@@ -61,6 +79,30 @@ export function ProductCombobox({ value, onNameChange, onSelect, disabled, place
     }, 250)
     return () => clearTimeout(handle) // cancel pending debounce on each keystroke/unmount
   }, [value, open])
+
+  const onSale = products.filter((p) => p.isActive !== false)
+  const offSale = products.filter((p) => p.isActive === false).slice(0, NOT_FOR_SALE_SHOWN)
+
+  async function putOnSale(product: CatalogProduct) {
+    setPutting(product.id)
+    try {
+      const res = await fetch(`/api/v1/products/${product.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: true }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.success || !json.data) throw new Error(String(res.status))
+      const saved = json.data as CatalogProduct
+      setProducts((current) => current.map((p) => (p.id === saved.id ? saved : p)))
+      onSelect(saved)
+      setOpen(false)
+    } catch {
+      toast.error(to("putOnSaleFailed"))
+    } finally {
+      setPutting(null)
+    }
+  }
 
   useEffect(() => {
     function onDoc(e: MouseEvent) {
@@ -80,9 +122,9 @@ export function ProductCombobox({ value, onNameChange, onSelect, disabled, place
         onChange={(e) => { onNameChange(e.target.value); setOpen(true) }}
         onFocus={() => setOpen(true)}
       />
-      {open && !disabled && products.length > 0 && (
-        <ul className="absolute z-50 mt-1 w-full max-h-56 overflow-y-auto rounded-md border bg-popover text-popover-foreground shadow-md">
-          {products.slice(0, 8).map((p) => (
+      {open && !disabled && (onSale.length > 0 || offSale.length > 0) && (
+        <ul className="absolute z-50 mt-1 w-full max-h-72 overflow-y-auto rounded-md border bg-popover text-popover-foreground shadow-md">
+          {onSale.slice(0, 8).map((p) => (
             <li key={p.id}>
               <button
                 type="button"
@@ -96,6 +138,26 @@ export function ProductCombobox({ value, onNameChange, onSelect, disabled, place
                 {/* What it costs and how it is paid — a subscription is told from a one-time line before it is picked. */}
                 <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground" data-testid="product-option-price">{productPriceText(p, priceWords, locale)}</span>
               </button>
+            </li>
+          ))}
+          {offSale.map((p) => (
+            <li key={p.id} className="flex items-center justify-between gap-3 border-t px-3 py-1.5 text-sm" data-testid="product-option-off-sale">
+              <span className="min-w-0">
+                <Link href={`/products/${p.id}`} target="_blank" className="block truncate text-muted-foreground hover:underline">{p.name}</Link>
+                <span className="block text-xs text-muted-foreground">
+                  {to("notForSale")}{mayChangeCatalog ? "" : ` — ${to("notForSaleAskAdmin")}`}
+                </span>
+              </span>
+              {mayChangeCatalog && (
+                <button
+                  type="button"
+                  className="shrink-0 whitespace-nowrap rounded-md border px-2 py-1 text-xs font-medium hover:bg-muted disabled:opacity-50"
+                  disabled={putting !== null}
+                  onClick={() => void putOnSale(p)}
+                >
+                  {to("putOnSale")}
+                </button>
+              )}
             </li>
           ))}
         </ul>
