@@ -46,6 +46,12 @@ export const POST = withRlsAuth("journeys", "write", async (req, { orgId }) => {
       return NextResponse.json({ error: "Enrollment target not found" }, { status: 404 })
     }
 
+    // Somebody enrolled in a draft or a paused journey would wait without a word (a paused one) or
+    // be written to by a journey nobody switched on (a draft). Switch it on first.
+    if (journey.status !== "active") {
+      return NextResponse.json({ error: "Journey is not switched on", code: "JOURNEY_NOT_ACTIVE" }, { status: 409 })
+    }
+
     if (journey.steps.length === 0) {
       return NextResponse.json({ error: "Journey has no steps" }, { status: 400 })
     }
@@ -129,5 +135,19 @@ export const GET = withRlsAuth("journeys", "read", async (req, { orgId }) => {
     take: 100,
   })
 
-  return NextResponse.json({ success: true, data: enrollments })
+  // Who each participant is, by name — the list showed eight characters of an id.
+  const leadIds = [...new Set(enrollments.map((row: { leadId: string | null }) => row.leadId).filter(Boolean))] as string[]
+  const contactIds = [...new Set(enrollments.map((row: { contactId: string | null }) => row.contactId).filter(Boolean))] as string[]
+  const [leads, contacts] = await Promise.all([
+    leadIds.length ? prisma.lead.findMany({ where: { organizationId: orgId, id: { in: leadIds } }, select: { id: true, contactName: true } }) : [],
+    contactIds.length ? prisma.contact.findMany({ where: { organizationId: orgId, id: { in: contactIds } }, select: { id: true, fullName: true } }) : [],
+  ])
+  const leadName = new Map(leads.map((lead: { id: string; contactName: string | null }) => [lead.id, lead.contactName]))
+  const contactName = new Map(contacts.map((contact: { id: string; fullName: string }) => [contact.id, contact.fullName]))
+  const data = enrollments.map((row: { leadId: string | null; contactId: string | null }) => ({
+    ...row,
+    name: (row.leadId ? leadName.get(row.leadId) : null) || (row.contactId ? contactName.get(row.contactId) : null) || null,
+  }))
+
+  return NextResponse.json({ success: true, data })
 })

@@ -27,6 +27,7 @@ import {
 } from "@/lib/custom-fields/own-fields"
 import {
   OwnFieldInputs,
+  OwnFieldWhy,
   OwnFieldMark,
   ownFieldDraft,
   ownFieldPatch,
@@ -182,6 +183,7 @@ export function OwnFieldsPanel({ fields, editable, mayChangeLocked, mayDefine, v
               <dt className="flex shrink-0 items-center gap-1 text-muted-foreground">
                 <span>{def.fieldLabel}<OwnFieldMark def={def} /></span>
                 {def.adminOnly && <span title={t("legendLocked")}><Lock className="h-3.5 w-3.5" aria-label={t("legendLocked")} /></span>}
+                <OwnFieldWhy def={def} />
               </dt>
               <dd
                 className={cn(
