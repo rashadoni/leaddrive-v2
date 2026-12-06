@@ -374,9 +374,9 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
   "quote-detail": {
     title: { en: "Quote detail", ru: "Детали предложения", az: "Təklif detalı" },
     subtitle: {
-      en: "Build, send, and track one quote's lifecycle — line items, discount, PDF, tracking pixel.",
-      ru: "Соберите, отправьте и отследите жизненный цикл одного предложения — позиции, скидка, PDF, пиксель отслеживания.",
-      az: "Bir təklifi qur, göndər və status həyat dövrünü izlə — sətirlər, endirim, PDF, izləmə pikseli.",
+      en: "Build one quote, send it to the customer by a link and follow the answer — line items, discount, PDF.",
+      ru: "Соберите предложение, отправьте его клиенту ссылкой и следите за ответом — позиции, скидка, PDF.",
+      az: "Təklifi qurun, müştəriyə keçidlə göndərin və cavabı izləyin — sətirlər, endirim, PDF.",
     },
     content: {
       en: lazy(() => import("./quote-detail/en")),

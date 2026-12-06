@@ -24,6 +24,8 @@ import { useParams, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
 import { QuoteVersions } from "@/components/cpq/quote-versions"
+import { QuoteSendPanel } from "@/components/cpq/quote-send-panel"
+import { QuoteDeliveryStrip, QuoteHistory, lastOf, type QuoteHistoryRow } from "@/components/cpq/quote-delivery"
 import { checkPermission, type Role } from "@/lib/permissions"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -31,7 +33,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { ConfirmDialog, DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
-import { ArrowLeft, Trash2, Loader2, Save, Send, Eye, CheckCircle2, XCircle, Download, Copy, Clock, FileText } from "lucide-react"
+import { ArrowLeft, Trash2, Loader2, Save, Send, Eye, CheckCircle2, XCircle, Download, Clock, FileText } from "lucide-react"
 import { toast } from "sonner"
 import { QUOTE_TRANSITIONS, type QuoteStatus } from "@/lib/cpq/types"
 import { HelpButton } from "@/components/help/help-button"
@@ -89,9 +91,14 @@ interface Quote {
   createdAt: string
   deal: { id: string; name: string; company: { name: string } | null } | null
   lineItems: LineItem[]
-  // Slice-3 piece-3: opaque tracking token for the customer email pixel.
-  // Null on quotes created before piece-3 landed.
+  // The token of the customer's own page, `/q/<token>` (src/lib/cpq/client-link.ts).
+  // Null on quotes created before the token existed, until the send panel is opened.
   trackingToken: string | null
+  viewCount?: number | null
+  lastViewedAt?: string | null
+  silenceRemindedAt?: string | null
+  /** Sent how and to whom, opened, asked, answered — oldest first. */
+  history?: QuoteHistoryRow[]
   /** The contract accepting this quote made (only on an accepted quote; null — deleted since). */
   spawnedContract?: { id: string; contractNumber: string; title: string } | null
 }
@@ -128,9 +135,11 @@ const TRANSITION_ICON: Record<Status, React.ElementType> = {
 /**
  * The order the next steps stand in, the customer's «yes» first (owner 2026-12-05: accepting took three
  * clicks and the red «Reject» was the loudest button in the row). «Rejected» and «expired» are quiet.
+ * «Sent» and «viewed» are not steps a person marks: the quote is sent from «Отправить клиенту», and the
+ * customer's own page says when it was opened (owner 2026-12-06).
  */
-const TRANSITION_ORDER: Status[] = ["accepted", "sent", "viewed", "rejected", "expired"]
-const TRANSITION_VARIANT: Partial<Record<Status, "default" | "outline" | "ghost">> = { accepted: "default", sent: "outline", viewed: "outline", rejected: "ghost", expired: "ghost" }
+const TRANSITION_ORDER: Status[] = ["accepted", "rejected", "expired"]
+const TRANSITION_VARIANT: Partial<Record<Status, "default" | "outline" | "ghost">> = { accepted: "default", rejected: "ghost", expired: "ghost" }
 
 /** «05.12.2026, 20:17» in the CRM's own language — not the browser's English «Dec 05, 2026, 08:17 PM». */
 function fmtDateTime(d: string | null, locale: string): string {
@@ -168,6 +177,7 @@ export default function QuoteDetailPage() {
   const [pendingRejection, setPendingRejection] = useState(false)
   const [rejectionReason, setRejectionReason] = useState("")
   const [acceptOpen, setAcceptOpen] = useState(false)
+  const [sendOpen, setSendOpen] = useState(false)
   /** What was last loaded or saved, as the save body — the page knows whether anything is unsaved. */
   const [savedBody, setSavedBody] = useState("")
 
@@ -310,30 +320,6 @@ export default function QuoteDetailPage() {
     }
   }
 
-  /**
-   * Slice-3 piece-3 — Copy the email tracking pixel HTML to clipboard.
-   * Sales rep pastes the snippet into their outgoing email; when the
-   * customer opens the email, the pixel loads our `/tracking/open`
-   * endpoint with the per-quote token and the server auto-transitions
-   * the quote `sent → viewed`.
-   *
-   * Until piece-3.5 auto-embeds this in a templated send-email flow,
-   * this manual copy is how a rep wires up the integration.
-   */
-  function copyTrackingPixel() {
-    if (!quote?.trackingToken) {
-      toast.error(t("toast.noTrackingToken"))
-      return
-    }
-    const origin = window.location.origin
-    const url = `${origin}/api/v1/tracking/open?quoteToken=${quote.trackingToken}`
-    const html = `<img src="${url}" width="1" height="1" alt="" style="display:block" />`
-    navigator.clipboard.writeText(html).then(
-      () => toast.success(t("toast.pixelCopied")),
-      () => toast.error(t("toast.pixelCopyFailed")),
-    )
-  }
-
   if (loading) {
     return (
       <div className="container mx-auto py-12 flex items-center justify-center text-muted-foreground">
@@ -358,6 +344,12 @@ export default function QuoteDetailPage() {
   const allowed = TRANSITION_ORDER.filter((to) => TRANSITIONS[quote.status].includes(to))
   const isTerminal = allowed.length === 0
   const buyer = quote.customerName?.trim() || quote.deal?.company?.name || null
+  const history = quote.history ?? []
+  const onItsWay = quote.status === "sent" || quote.status === "viewed"
+  const canSend = canWriteOffers && (quote.status === "draft" || onItsWay)
+  // Who said «yes» on the quote's own page — the banner names them.
+  const acceptedBy = quote.status === "accepted" ? lastOf(history, "accepted") : null
+  const acceptedByClient = acceptedBy && !acceptedBy.userName ? [acceptedBy.personName, acceptedBy.personTitle].filter(Boolean).join(", ") : ""
 
   return (
     <div className="container mx-auto space-y-6 py-6">
@@ -390,12 +382,19 @@ export default function QuoteDetailPage() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          {/* A draft's next step is to send it; once it is on its way the strip below offers «send again». */}
+          {canSend && quote.status === "draft" && (
+            <Button size="sm" onClick={() => setSendOpen(true)} disabled={sendOpen} data-testid="quote-send-open">
+              <Send className="h-4 w-4 mr-1" />
+              {t("send.open")}
+            </Button>
+          )}
           {allowed.map((to) => {
             const Icon = TRANSITION_ICON[to]
             return (
               <Button
                 key={to}
-                variant={TRANSITION_VARIANT[to] ?? "outline"}
+                variant={to === "accepted" && quote.status === "draft" && canSend ? "outline" : TRANSITION_VARIANT[to] ?? "outline"}
                 size="sm"
                 className={to === "rejected" ? "text-destructive hover:text-destructive" : undefined}
                 onClick={() => (to === "accepted" ? setAcceptOpen(true) : handleTransition(to))}
@@ -420,17 +419,6 @@ export default function QuoteDetailPage() {
             <Download className="h-4 w-4 mr-1" />
             {t("actions.pdf")}
           </Button>
-          {quote.status === "sent" && quote.trackingToken && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={copyTrackingPixel}
-              title={t("actions.copyPixelTitle")}
-            >
-              <Copy className="h-4 w-4 mr-1" />
-              {t("actions.copyPixel")}
-            </Button>
-          )}
           <Button variant="ghost" size="sm" onClick={() => setDeleteOpen(true)} className="text-destructive hover:text-destructive" aria-label={t("actions.delete")} title={t("actions.delete")}>
             <Trash2 className="h-4 w-4" />
           </Button>
@@ -438,12 +426,28 @@ export default function QuoteDetailPage() {
         </div>
       </div>
 
+      {/* The quote on its way: sent how, opened or not, and the way to send it again */}
+      {onItsWay && (
+        <QuoteDeliveryStrip quote={quote} history={history} canSend={canSend && !sendOpen} onSendAgain={() => setSendOpen(true)} />
+      )}
+
+      {sendOpen && canSend && (
+        <QuoteSendPanel
+          quoteId={quoteId}
+          unsaved={dirty}
+          onClose={() => setSendOpen(false)}
+          onSent={async () => { setSendOpen(false); await fetchQuote() }}
+        />
+      )}
+
       {/* Accepted: the contract it made, for good — not only in a toast that is gone in eight seconds */}
       {quote.status === "accepted" && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-green-300 bg-green-50 px-4 py-3 dark:border-green-900 dark:bg-green-950/20" data-testid="quote-accepted-banner">
           <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" aria-hidden="true" />
           <p className="min-w-0 flex-1 text-sm">
-            {t("acceptedBanner", { date: fmtDateTime(quote.acceptedAt, locale) })}{" "}
+            {acceptedByClient
+              ? t("acceptedBannerBy", { date: fmtDateTime(quote.acceptedAt, locale), who: acceptedByClient })
+              : t("acceptedBanner", { date: fmtDateTime(quote.acceptedAt, locale) })}{" "}
             {quote.spawnedContract ? t("acceptedBannerContract", { number: quote.spawnedContract.contractNumber }) : t("acceptedBannerNoContract")}
           </p>
           {quote.spawnedContract && (
@@ -557,6 +561,8 @@ export default function QuoteDetailPage() {
           disabled={isTerminal}
         />
       </div>
+
+      <QuoteHistory history={history} />
 
       {/* Versions of this offer (docs/sales-procurement/README.md, task 5.1) */}
       <QuoteVersions quoteId={quoteId} canWrite={canWriteOffers} />

@@ -224,6 +224,12 @@ export default function contracttemplatesHelpAz() {
             üçün qonşu sözlərdən adlanan menecerə sual təklif edir. Başqa sahə seçmək, sualı düzəltmək və ya mətni
             sənəddəki kimi saxlamaq olar. Yoxladınız — <HelpKey>Hər şey düzdür</HelpKey> düyməsini basın.
           </p>
+          <HelpCallout kind="tip" label="Müştəri ilə imzalanmış müqavilə">
+            Fayl konkret müştəri ilə bağlanmış müqavilədirsə, CRM bunu deyəcək. Adları, direktorları, nömrəni və
+            tarixləri o artıq sahəyə çevirib, mətndəki şərtləri isə yox: yalnız bu müştəri ilə razılaşdırılanları
+            (xüsusi qiymət, endirim, ödəniş möhləti, müddətlər) mətndən özünüz çıxarın, əks halda onlar bütün yeni
+            müqavilələrə düşəcək. Şablon ən yaxşı hüquqşünasın oxuduğu boş blankdan alınır.
+          </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
           <p><HelpKey>Şablonu yadda saxla</HelpKey> düyməsini basın. Ona qədər heç nə saxlanmır, faylın özünü CRM saxlamır.</p>

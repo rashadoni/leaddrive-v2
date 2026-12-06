@@ -690,8 +690,8 @@ export function applyTransitionEffects(
     case "QUOTE_ACCEPTED": {
       if (!records.quote || records.quote.status === "accepted") return records
       // The product goes draft → sent → viewed → accepted
-      // (QUOTE_TRANSITIONS, src/lib/cpq/types.ts): «viewed» is stamped by the
-      // e-mail's tracking pixel, or marked by hand, before a quote is accepted.
+      // (QUOTE_TRANSITIONS, src/lib/cpq/types.ts): «viewed» is stamped when the
+      // customer opens the quote's link, before a quote is accepted.
       // Accepting it spawns a draft contract and leaves the deal alone.
       const accepted = {
         ...records.quote,

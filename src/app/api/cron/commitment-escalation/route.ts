@@ -8,6 +8,7 @@ import { createNotification, deliverNotificationPush } from "@/lib/notifications
 import { COMMITMENT_CALL_FIELD } from "@/lib/commitments/record-call-commitment"
 import { COMMITMENT_ALERT_TITLES, nextEscalationStep } from "@/lib/commitments/escalation"
 import { runTaskReminders } from "@/lib/tasks/task-reminders"
+import { runQuoteSilenceReminders } from "@/lib/cpq/client-link"
 
 /**
  * Missed-promise escalation.
@@ -54,7 +55,17 @@ export async function POST(req: NextRequest) {
         async () => {
           const now = new Date()
           const escalation = await runEscalationTick(now)
-          return { ...escalation, reminders: await runTaskReminders(now) }
+          const reminders = await runTaskReminders(now)
+          // «The customer has been silent for three days» (lib/cpq/client-link) rides the same tick for
+          // the same reason, once in ten minutes: a day's precision is all it needs. Its failure costs
+          // the tick nothing.
+          const quotes = now.getUTCMinutes() % 10 === 3
+            ? await runQuoteSilenceReminders(now).catch((error) => {
+                console.error("[commitment-escalation] quote reminders failed", error instanceof Error ? error.name : typeof error)
+                return { reminded: 0 }
+              })
+            : null
+          return { ...escalation, reminders, ...(quotes ? { quotes } : {}) }
         },
       )
       if (run.status === "skipped") {

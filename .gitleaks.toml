@@ -121,3 +121,17 @@ condition = "AND"
 paths = ['''^src/__tests__/api-mtm-customer-hours-request\.test\.ts$''']
 regexTarget = "secret"
 regexes = ['''^key-12345678$''']
+
+[[allowlists]]
+description = "Synthetic quote link token (a made-up UUID, no quote has it) used only by the customer-link tests"
+condition = "AND"
+paths = [
+  '''^src/__tests__/lib-client-quote\.test\.ts$''',
+  '''^src/__tests__/quote-client-page-ui\.test\.ts$''',
+  '''^src/__tests__/quote-send-panel-ui\.test\.ts$''',
+]
+regexTarget = "secret"
+regexes = [
+  '''^0b7f6c1e-2a34-4d56-8e9f-0123456789ab$''',
+  '''^0b7f6c1e2a344d568e9f0123456789ab$''',
+]

@@ -87,6 +87,12 @@ export interface WordTemplateDraft {
   role: "a" | "b"
   /** Our own name, VÖEN or IBAN as the document writes it, where it told which party we are; null — the role is a guess. */
   roleBy: string | null
+  /**
+   * Each party as the opening names it with a written value, not a blank: its company name as the file writes it,
+   * `""` when only its director or VÖEN is written, null when that party is a blank. Both named — the file is a
+   * contract made with a particular client, and its terms may be that client's only.
+   */
+  named: { a: string | null; b: string | null }
   /** The section of requisites and signatures left out, for «Вернуть». */
   dropped: { title: string; body: string } | null
   /** Appendices after the contract (price protocols, specifications) left out, for «Вернуть»; `count` — how many. */
@@ -804,6 +810,7 @@ export function wordTemplateDraft(doc: WordDocument, input: { fileName: string; 
   let lastName: "a" | "b" = "a"
   let role: "a" | "b" | null = null
   let roleBy: string | null = null
+  const named: WordTemplateDraft["named"] = { a: null, b: null }
   for (const p of places) {
     const meta = placeMeta.get(p.id)
     if (!meta || meta.zone !== "opening" || p.choice.kind !== "side") continue
@@ -819,6 +826,7 @@ export function wordTemplateDraft(doc: WordDocument, input: { fileName: string; 
       role = side
       roleBy = p.text
     }
+    if (p.found === "value") named[side] = p.choice.part === "name" ? named[side] || p.text : (named[side] ?? "")
     p.choice = { ...p.choice, side }
   }
   const ourRole = role ?? "a"
@@ -843,6 +851,7 @@ export function wordTemplateDraft(doc: WordDocument, input: { fileName: string; 
     roles,
     role: ourRole,
     roleBy,
+    named,
     dropped,
     appendix,
     skipped: {

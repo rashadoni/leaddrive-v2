@@ -198,10 +198,10 @@ export const POST = withRlsAuth("offers", "write", async (req, { orgId, userId }
             trialDays: input.trialDays ?? null,
             notes: input.notes ?? null,
             customerName: input.customerName ?? null,
-            // Slice-3 piece-3: opaque token embedded in the customer email's
-            // 1×1 tracking pixel URL. Generated server-side at creation
-            // time so quotes are tracking-ready the moment they exist.
-            // 122 bits of UUIDv4 randomness — unguessable.
+            // The opaque token of the customer's link, `/q/<token>` (and of the
+            // 1×1 pixel pasted into letters before 2026-12-06). Generated
+            // server-side at creation, so a quote can be sent the moment it
+            // exists. 122 bits of UUIDv4 randomness — unguessable.
             trackingToken: randomUUID(),
             createdBy: userId ?? null,
           },

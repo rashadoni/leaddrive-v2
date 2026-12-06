@@ -788,6 +788,18 @@ jobs:
           PRODUCT_OFFER_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           PRODUCT_OFFER_DB_GATE: required
 
+      - name: Quote client link database gate
+        # A quote sent to the customer by a link: a draft or a forged link is
+        # nobody's page, the first opening that is not staff marks it viewed,
+        # two simultaneous «I agree» make one contract, a refusal's reason is
+        # stored sealed, another organization sees nothing, and a letter the
+        # mailer refused leaves the quote unsent — real routes on a real
+        # Postgres under the tenant policy and the migration's CHECKs.
+        run: npx vitest run src/__tests__/quote-client-link-postgres.test.ts
+        env:
+          QUOTE_CLIENT_LINK_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          QUOTE_CLIENT_LINK_DB_GATE: required
+
       - name: Contract safety database gate
         # «Опасные места»: a signed contract is not deleted; approved terms or
         # text change only back through approval; a signed contract's terms
