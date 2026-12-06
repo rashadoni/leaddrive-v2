@@ -18,9 +18,11 @@ export interface TrackStage {
   isLost?: boolean | null
 }
 
-export function DealStageTrack({ stages, current, busy, ariaLabel, hint, onPick }: {
+export function DealStageTrack({ stages, current, currentBadge, busy, ariaLabel, hint, onPick }: {
   stages: TrackStage[]
   current: string
+  /** Written on the current stage after its name: «9 дн.», «за 77 дн.» (src/lib/deals/deal-overview.ts, stageTiming). */
+  currentBadge?: string | null
   busy?: boolean
   ariaLabel: string
   /** The sentence under the cursor: what a press on this stage does. */
@@ -55,6 +57,9 @@ export function DealStageTrack({ stages, current, busy, ariaLabel, hint, onPick 
         >
           <Icon className="h-4 w-4 shrink-0" aria-hidden />
           <span className={cn("truncate", !isCurrent && "hidden sm:inline")}>{stage.label}</span>
+          {isCurrent && currentBadge && (
+            <span data-stage-days className="shrink-0 rounded-full bg-white/20 px-1.5 py-px text-[12px] font-medium tabular-nums">{currentBadge}</span>
+          )}
         </button>
       </Hint>
     )

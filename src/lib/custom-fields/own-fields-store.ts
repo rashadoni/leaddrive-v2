@@ -20,7 +20,7 @@ export async function loadOwnFields(db: Db, organizationId: string, entityType: 
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     select: {
       id: true, fieldName: true, fieldLabel: true, fieldType: true, options: true,
-      isRequired: true, isRecommended: true, adminOnly: true, defaultValue: true, sortOrder: true,
+      isRequired: true, isRecommended: true, adminOnly: true, defaultValue: true, sortOrder: true, description: true,
     },
   })
   return rows

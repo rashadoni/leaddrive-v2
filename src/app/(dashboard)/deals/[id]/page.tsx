@@ -23,7 +23,7 @@ import { MotionPage } from "@/components/ui/motion"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import {
   ArrowLeft, Pencil, Trash2, AlertCircle, Tag, X, Loader2, Layers3, Banknote, Wallet, UserRound, CalendarClock,
-  Building2, Megaphone, Phone, Plus, Sparkles, Package, History, Check, Contact,
+  Building2, Megaphone, Phone, Plus, Sparkles, Package, History, Check, Contact, Copy,
 } from "lucide-react"
 import { DealCustomerDetails } from "@/components/deals/deal-customer-details"
 import { DealForm } from "@/components/deal-form"
@@ -57,13 +57,14 @@ import { DealNextSteps, dayMonth, money, type PlannedTask } from "@/components/d
 import { DealSections, type DealSection } from "@/components/deals/overview/deal-sections"
 import { DealStageHistory } from "@/components/deals/overview/deal-stage-history"
 import { DealFacts } from "@/components/deals/overview/deal-facts"
-import { LostReasonForm, ReachPanel, StageGuardNotice, type ReachContact } from "@/components/deals/overview/deal-inline-panels"
+import { CopyDealPanel, LostReasonForm, ReachPanel, StageGuardNotice, type ReachContact } from "@/components/deals/overview/deal-inline-panels"
+import { useOwnFieldProblemText } from "@/components/custom-fields/own-field-inputs"
 import { checkPermission, type Role } from "@/lib/permissions"
 import { hasModule } from "@/lib/modules"
 import { STAGE_COLORS } from "@/lib/constants"
 import { formatDate } from "@/lib/format-date"
 import {
-  billedInvoices, buildNextSteps, daysUntil, nextStage, paymentSummary, splitStages, stageKind, unmetRules,
+  billedInvoices, buildNextSteps, daysUntil, nextStage, paymentSummary, splitStages, stageKind, stageTiming, unmetRules,
   type InvoiceLike, type StageRule,
 } from "@/lib/deals/deal-overview"
 import { VOICE_RECORD_CHANGED_EVENT, type VoiceRecordChangedDetail } from "@/lib/ai/voice/voice-confirmation"
@@ -342,6 +343,7 @@ type InlinePanel =
   | { kind: "lost"; stage: string }
   | { kind: "won"; stage: string }
   | { kind: "reach" }
+  | { kind: "copy" }
 
 export default function DealDetailPage() {
   const t = useTranslations("deals")
@@ -393,6 +395,9 @@ export default function DealDetailPage() {
   const [nextRules, setNextRules] = useState<StageRule[]>([])
   const [stageBusy, setStageBusy] = useState(false)
   const [stageError, setStageError] = useState("")
+  const [copyBusy, setCopyBusy] = useState(false)
+  const [copyError, setCopyError] = useState("")
+  const ownFieldProblemText = useOwnFieldProblemText()
   const [pipelineStages, setPipelineStages] = useState<PipelineStageRow[]>([])
   const [pipelineName, setPipelineName] = useState("")
   // What is open on the page: one section, the chosen part of each, one form
@@ -527,8 +532,28 @@ export default function DealDetailPage() {
   }
   const openInline = (next: InlinePanel | null) => {
     setStageError("")
+    setCopyError("")
     setInline(next)
     if (next) reveal(inlineRef)
+  }
+
+  // «Сделать копию»: a new deal from this one; it opens as soon as it exists.
+  const copyDeal = async () => {
+    setCopyBusy(true)
+    setCopyError("")
+    try {
+      const res = await fetch(`/api/v1/deals/${id}/copy`, { method: "POST", headers })
+      const json = await res.json().catch(() => null)
+      if (res.ok && json?.data?.id) {
+        router.push(`/deals/${json.data.id}`)
+        return
+      }
+      setCopyError(json?.ownField ? ownFieldProblemText(json.ownField) : td("copyFailed"))
+    } catch {
+      setCopyError(td("copyFailed"))
+    } finally {
+      setCopyBusy(false)
+    }
   }
 
   const saveTags = async (newTags: string[]) => {
@@ -630,6 +655,14 @@ export default function DealDetailPage() {
   const stageInfo = STAGES.find(s => s.key === deal.stage)
   const kind = stageKind(trackStages.find(s => s.name === deal.stage), deal.stage)
   const summary = paymentSummary(invoices, now)
+  // How long it stands where it stands: a number on the current stage, the dates under the cursor.
+  const timing = stageTiming({ createdAt: deal.createdAt, stageChangedAt: deal.stageChangedAt, kind, now })
+  const stageBadge = timing.closed
+    ? (timing.daysInWork === 0 ? td("stageClosedSameDay") : td("stageClosedIn", { days: timing.daysInWork }))
+    : (timing.daysOnStage === 0 ? td("stageToday") : td("stageDays", { days: timing.daysOnStage }))
+  const stageSinceHint = timing.closed
+    ? td(kind === "won" ? "stageHintWonIn" : "stageHintLostIn", { date: formatDate(timing.since, locale), days: timing.daysInWork })
+    : td("stageHintSince", { date: formatDate(timing.since, locale), days: timing.daysOnStage, total: timing.daysInWork })
   const steps = buildNextSteps({
     deal: deal as unknown as Record<string, unknown> & { assignedTo?: string | null; contactId?: string | null },
     kind, invoices, nextStageRules: nextRules, completedTasks, now,
@@ -872,6 +905,13 @@ export default function DealDetailPage() {
               </Button>
             </Hint>
           )}
+          {canWrite && (
+            <Hint text={td("copyHintButton")}>
+              <Button variant="outline" size="sm" data-testid="deal-copy-open" className="h-9 gap-1.5" aria-label={td("copyDeal")} onClick={() => openInline(inline?.kind === "copy" ? null : { kind: "copy" })}>
+                <Copy className="h-4 w-4" /> <span className="hidden sm:inline">{td("copyDeal")}</span>
+              </Button>
+            </Hint>
+          )}
           {may("deals", "delete") && (
             <Hint text={t("deleteDeal")}>
               <Button
@@ -892,9 +932,10 @@ export default function DealDetailPage() {
         <DealStageTrack
           stages={trackStages}
           current={deal.stage}
+          currentBadge={stageBadge}
           busy={stageBusy || !canWrite}
           ariaLabel={td("stagesLabel")}
-          hint={(stage, isCurrent) => isCurrent ? td("stageHintCurrent") : stageKind(stage) === "lost" ? td("stageHintLost") : td("stageHintMove", { stage: stage.label })}
+          hint={(stage, isCurrent) => isCurrent ? stageSinceHint : stageKind(stage) === "lost" ? td("stageHintLost") : td("stageHintMove", { stage: stage.label })}
           onPick={stage => void pickStage(stage)}
         />
       </div>
@@ -921,6 +962,15 @@ export default function DealDetailPage() {
             <Button size="sm" className="h-9" disabled={stageBusy} onClick={() => void moveStage(inline.stage)}>{stageBusy && <Loader2 className="h-4 w-4 animate-spin" />}{td("wonConfirm")}</Button>
             <Button size="sm" variant="ghost" className="h-9" disabled={stageBusy} onClick={() => openInline(null)}>{tc("cancel")}</Button>
           </div>
+        )}
+        {inline?.kind === "copy" && (
+          <CopyDealPanel
+            dealName={deal.name}
+            busy={copyBusy}
+            error={copyError}
+            onCopy={() => void copyDeal()}
+            onClose={() => openInline(null)}
+          />
         )}
         {inline?.kind === "reach" && (
           <ReachPanel

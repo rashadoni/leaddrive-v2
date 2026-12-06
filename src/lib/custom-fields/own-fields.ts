@@ -26,6 +26,7 @@ export type OwnFieldType = (typeof OWN_FIELD_TYPES)[number]
 
 export const OWN_FIELD_TEXT_MAX = 500
 export const OWN_FIELD_LONG_TEXT_MAX = 5000
+export const OWN_FIELD_DESCRIPTION_MAX = 300
 
 export interface OwnFieldDef {
   id: string
@@ -38,6 +39,8 @@ export interface OwnFieldDef {
   adminOnly: boolean
   defaultValue: string | null
   sortOrder: number
+  /** «Зачем это поле»: under ⓘ beside the field and in the warning about an empty recommended one. */
+  description?: string | null
 }
 
 export type OwnFieldValue = string | number | boolean

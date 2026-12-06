@@ -4,6 +4,19 @@ import { sendEmail } from "@/lib/email"
 import { sendSms } from "@/lib/sms"
 import { requestOutboundWebhook } from "@/lib/integrations/webhook-url-guard"
 import { checkGoal } from "@/lib/journey-goals"
+import { applyUnsubscribeToEmail } from "@/lib/sequence-unsubscribe"
+import { UNSUBSCRIBE_LABEL } from "@/lib/campaigns/content"
+import { organizationLocale } from "@/lib/ticketing/customer-locale"
+import { phoneKey } from "@/lib/inbox/contact-link"
+import {
+  FAIL_PROBLEMS,
+  TASK_ASSIGNEE_OWNER,
+  nextJourneyStep,
+  stepProblemText,
+  taskDueDays,
+  waitMilliseconds,
+  type StepProblem,
+} from "@/lib/journeys/journey-steps"
 import { randomUUID } from "node:crypto"
 
 // Whitelist of fields that journey steps are allowed to update per entity type
@@ -18,6 +31,21 @@ interface StepResult {
   status: "completed" | "waiting" | "failed" | "skipped"
   message: string
   nextActionAt?: Date
+  /** Why the step did not reach the customer (src/lib/journeys/journey-steps.ts). */
+  problem?: StepProblem
+  /** What the provider said, when it refused. */
+  detail?: string
+  /** A condition: which way it went. */
+  branch?: "yes" | "no"
+}
+
+/** Steps run one after another in one pass at most this many times; then the rest waits a minute. */
+const MAX_IMMEDIATE_STEPS = 50
+
+/** `deal:<dealId>:<ms>` — the deal whose stage change enrolled the participant (src/lib/journeys/auto-enroll.ts). */
+function dealIdOfTriggerKey(triggerKey: string | null | undefined): string | null {
+  const match = /^deal:([^:]+):/.exec(triggerKey || "")
+  return match ? match[1] : null
 }
 
 interface ProcessingClaim {
@@ -42,12 +70,14 @@ async function failClaimedEnrollment(
   claim: ProcessingClaim,
   reason: string,
   result: StepResult,
+  lastError?: string,
 ): Promise<StepResult> {
   const failed = await prisma.journeyEnrollment.updateMany({
     where: claimedWhere(enrollment.id, orgId, claim),
     data: {
       status: "failed",
       exitReason: reason,
+      ...(lastError ? { lastError } : {}),
       completedAt: new Date(),
       currentStepId: null,
       nextActionAt: null,
@@ -59,6 +89,35 @@ async function failClaimedEnrollment(
     await prisma.journey.updateMany({
       where: { id: enrollment.journeyId, organizationId: orgId },
       data: { activeCount: { decrement: 1 } },
+    })
+  }
+  return result
+}
+
+/** The participant is done: no step after this one (or a condition stopped the journey). */
+async function completeEnrollment(
+  enrollment: { id: string; journeyId: string; organizationId: string },
+  orgId: string,
+  claim: ProcessingClaim,
+  result: StepResult,
+  exitReason = "completed",
+): Promise<StepResult> {
+  const completed = await prisma.journeyEnrollment.updateMany({
+    where: claimedWhere(enrollment.id, orgId, claim),
+    data: {
+      status: "completed",
+      completedAt: new Date(),
+      currentStepId: null,
+      nextActionAt: null,
+      exitReason,
+      processingToken: null,
+      processingLeaseUntil: null,
+    },
+  })
+  if (completed.count === 1) {
+    await prisma.journey.updateMany({
+      where: { id: enrollment.journeyId, organizationId: orgId },
+      data: { activeCount: { decrement: 1 }, completedCount: { increment: 1 } },
     })
   }
   return result
@@ -145,13 +204,14 @@ export async function processEnrollmentStep(enrollmentId: string, orgId: string)
     return { stepId: candidate.currentStepId, stepType: "", status: "skipped", message: "Enrollment is already claimed" }
   }
 
-  return processClaimedEnrollmentStep(enrollmentId, orgId, claim)
+  return processClaimedEnrollmentStep(enrollmentId, orgId, claim, 0)
 }
 
 async function processClaimedEnrollmentStep(
   enrollmentId: string,
   orgId: string,
   claim: ProcessingClaim,
+  immediateSteps: number,
 ): Promise<StepResult> {
   const enrollment = await prisma.journeyEnrollment.findFirst({
     where: claimedWhere(enrollmentId, orgId, claim),
@@ -186,6 +246,26 @@ async function processClaimedEnrollmentStep(
       status: "failed",
       message: "Journey not found",
     })
+  }
+
+  // A paused journey holds everybody where they are (the runner does not pick them up either);
+  // switched on again, they go on from the same step.
+  if (journey.status === "paused") {
+    await prisma.journeyEnrollment.updateMany({
+      where: claimedWhere(enrollmentId, orgId, claim),
+      data: { processingToken: null, processingLeaseUntil: null },
+    })
+    return { stepId: enrollment.currentStepId, stepType: "", status: "skipped", message: "Journey is paused" }
+  }
+
+  // Steps linked into a circle without a wait would run forever in one pass.
+  if (immediateSteps >= MAX_IMMEDIATE_STEPS) {
+    const later = new Date(Date.now() + 60_000)
+    await prisma.journeyEnrollment.updateMany({
+      where: claimedWhere(enrollmentId, orgId, claim),
+      data: { nextActionAt: later, processingToken: null, processingLeaseUntil: null },
+    })
+    return { stepId: enrollment.currentStepId, stepType: "", status: "waiting", message: "Too many steps in one pass", nextActionAt: later }
   }
 
   const currentStep = journey.steps.find((s: any) => s.id === enrollment.currentStepId)
@@ -269,6 +349,7 @@ async function processClaimedEnrollmentStep(
   let recipientName = ""
   let recipientEmail = ""
   let recipientPhone = ""
+  let recipientWhatsApp = ""
   let companyName = ""
   let lead: any = null
   let contact: any = null
@@ -286,6 +367,7 @@ async function processClaimedEnrollmentStep(
     recipientName = lead.contactName || ""
     recipientEmail = lead.email || ""
     recipientPhone = lead.phone || ""
+    recipientWhatsApp = lead.phoneWhatsApp || lead.phone || ""
     companyName = lead.companyName || ""
   }
   if (contactId) {
@@ -302,6 +384,7 @@ async function processClaimedEnrollmentStep(
       recipientName = contact.fullName || ""
       recipientEmail = contact.email || ""
       recipientPhone = contact.phone || ""
+      recipientWhatsApp = contact.phone || ""
     }
   }
 
@@ -391,8 +474,13 @@ async function processClaimedEnrollmentStep(
     if (!recipientName) recipientName = invoice.recipientName || invoiceContact?.fullName || ""
     if (!recipientEmail) recipientEmail = invoice.recipientEmail || invoiceContact?.email || ""
     if (!recipientPhone) recipientPhone = invoiceContact?.phone || ""
+    if (!recipientWhatsApp) recipientWhatsApp = invoiceContact?.phone || ""
     if (!companyName) companyName = invoiceCompany?.name || ""
   }
+
+  // The card the customer refuses channels on, and the deal that started the journey, if any.
+  const targetContactId: string | null = contactId ?? invoice?.contactId ?? null
+  const triggerDealId = dealIdOfTriggerKey((enrollment as { triggerKey?: string | null }).triggerKey)
 
   // Escape HTML special characters to prevent injection
   function escHtml(s: unknown): string {
@@ -414,111 +502,206 @@ async function processClaimedEnrollmentStep(
       .replace(/\{\{invoice_url\}\}/g, escHtml(invoicePdfUrl))
   }
 
+  // The same fields for plain-text channels (SMS, WhatsApp, Telegram, a task): no HTML escaping,
+  // or «R&D» would reach the customer as «R&amp;D».
+  function replaceText(text: string): string {
+    return text
+      .replace(/\{\{contact_name\}\}/g, recipientName)
+      .replace(/\{\{recipient_name\}\}/g, recipientName)
+      .replace(/\{\{company_name\}\}/g, companyName)
+      .replace(/\{\{email\}\}/g, recipientEmail)
+      .replace(/\{\{phone\}\}/g, recipientPhone)
+      .replace(/\{\{invoice_number\}\}/g, invoiceNumber)
+      .replace(/\{\{amount\}\}/g, invoiceAmount)
+      .replace(/\{\{due_date\}\}/g, invoiceDueDate)
+      .replace(/\{\{balance_due\}\}/g, invoiceBalanceDue)
+      .replace(/\{\{invoice_url\}\}/g, invoicePdfUrl)
+  }
+
+  const step = currentStep
+  /** A step that did not reach the customer, and why. */
+  function notReached(problem: StepProblem, message: string, detail?: string | null): StepResult {
+    return {
+      stepId: step.id,
+      stepType: step.stepType,
+      status: (FAIL_PROBLEMS as readonly string[]).includes(problem) ? "failed" : "skipped",
+      message: detail ? `${message}: ${detail}` : message,
+      problem,
+      ...(detail ? { detail } : {}),
+    }
+  }
+
+  /** The customer turned this channel off on the card. */
+  async function refusedOnCard(channel: "sms" | "whatsapp" | "telegram"): Promise<boolean> {
+    if (!targetContactId) return false
+    const refusal = await prisma.channelPreference.findFirst({
+      where: { organizationId: orgId, contactId: targetContactId, channel, isOptedIn: false },
+      select: { id: true },
+    })
+    return Boolean(refusal)
+  }
+
   let result: StepResult
 
   try {
     switch (currentStep.stepType) {
       case "send_email": {
         if (!recipientEmail) {
-          result = { stepId: currentStep.id, stepType: "send_email", status: "skipped", message: `No email for ${recipientName || "lead"}` }
+          result = notReached("no_email", `No email for ${recipientName || "lead"}`)
           break
         }
         const subject = replaceVars(config.subject || "Без темы")
         const body = replaceVars(config.body || "")
         const guard = await guardExternalSideEffect(enrollment, orgId, claim, currentStep.id, "send_email")
         if (guard) return guard
-        await sendEmail({
+        let html = `<div style="font-family: Arial, sans-serif; line-height: 1.6;">${body.replace(/\n/g, "<br>")}</div>`
+        let headers: Record<string, string> | undefined
+        // A marketing journey's letter carries the same «Отписаться» link and one-click headers as a
+        // campaign (src/lib/campaigns/email-message.ts); an invoice reminder is about the customer's own
+        // bill and does not.
+        if (journey.triggerType !== "invoice_chain") {
+          const organization = await prisma.organization.findFirst({ where: { id: orgId }, select: { settings: true } })
+          const withUnsubscribe = applyUnsubscribeToEmail({
+            organizationId: orgId,
+            email: recipientEmail,
+            html,
+            headers: {},
+            label: UNSUBSCRIBE_LABEL[organizationLocale((organization as { settings?: unknown } | null)?.settings)],
+          })
+          html = withUnsubscribe.html
+          headers = withUnsubscribe.headers
+        }
+        const sent = await sendEmail({
           to: recipientEmail,
           subject,
-          html: `<div style="font-family: Arial, sans-serif; line-height: 1.6;">${body.replace(/\n/g, "<br>")}</div>`,
+          html,
+          ...(headers ? { headers } : {}),
           organizationId: orgId,
-        })
-        result = { stepId: currentStep.id, stepType: "send_email", status: "completed", message: `Email sent to ${recipientEmail}: "${subject}"` }
+          ...(targetContactId ? { contactId: targetContactId } : {}),
+          ...(leadId ? { leadId } : {}),
+        }) as { success?: boolean; error?: string } | undefined
+        if (sent?.success) {
+          result = { stepId: currentStep.id, stepType: "send_email", status: "completed", message: `Email sent to ${recipientEmail}: "${subject}"` }
+        } else if (sent?.error === "Recipient unsubscribed") {
+          result = notReached("refused", `Email not sent: ${recipientEmail} unsubscribed`)
+        } else if (sent?.error === "SMTP not configured") {
+          result = notReached("no_channel", "Email not sent: no mail is connected")
+        } else {
+          result = notReached("send_failed", "Email error", sent?.error || "unknown")
+        }
         break
       }
 
       case "sms": {
-        const message = replaceVars(config.message || "")
+        const message = replaceText(config.message || "")
         if (!recipientPhone) {
-          result = { stepId: currentStep.id, stepType: "sms", status: "completed", message: `SMS skipped (no phone): "${message.slice(0, 50)}..."` }
+          result = notReached("no_phone", `SMS skipped (no phone): "${message.slice(0, 50)}..."`)
+          break
+        }
+        if (!message.trim()) {
+          result = notReached("nothing_to_send", "SMS skipped (empty text)")
+          break
+        }
+        // STOP to an SMS of this organization (the inbound SMS webhook writes it) and «no SMS» on the card.
+        const stopped = await prisma.surveyUnsubscribe.findMany({
+          where: { organizationId: orgId, surveyId: null, phone: { not: null } },
+          select: { phone: true },
+        })
+        const ownKey = phoneKey(recipientPhone)
+        if ((ownKey && stopped.some((row: { phone: string | null }) => phoneKey(row.phone) === ownKey)) || await refusedOnCard("sms")) {
+          result = notReached("refused", `SMS skipped: ${recipientPhone} refused SMS`)
           break
         }
         const guard = await guardExternalSideEffect(enrollment, orgId, claim, currentStep.id, "sms")
         if (guard) return guard
         const smsResult = await sendSms({ to: recipientPhone, message, organizationId: orgId })
-        result = smsResult.success
-          ? { stepId: currentStep.id, stepType: "sms", status: "completed", message: `SMS sent to ${recipientPhone}${smsResult.messageId ? ` (id ${smsResult.messageId})` : ""}` }
-          : { stepId: currentStep.id, stepType: "sms", status: "completed", message: `SMS error: ${smsResult.error || "unknown"}` }
+        if (smsResult.success) {
+          result = { stepId: currentStep.id, stepType: "sms", status: "completed", message: `SMS sent to ${recipientPhone}${smsResult.messageId ? ` (id ${smsResult.messageId})` : ""}` }
+        } else if (/not configured/i.test(smsResult.error || "")) {
+          result = notReached("no_channel", "SMS error", smsResult.error)
+        } else {
+          result = notReached("send_failed", "SMS error", smsResult.error || "unknown")
+        }
         break
       }
 
       case "send_telegram": {
-        const message = replaceVars(config.message || "")
-        const tgChannel = await prisma.channelConfig.findFirst({
-          where: { organizationId: orgId, channelType: "telegram", isActive: true },
+        // To the customer's own chat with the company's bot — the one they wrote from. Until
+        // 2026-12-06 this step sent the customer's message to the company's own notification chat
+        // (ChannelConfig.settings.chatId), never to the customer.
+        const message = replaceText(config.message || "")
+        if (!message.trim()) {
+          result = notReached("nothing_to_send", "Telegram skipped (empty text)")
+          break
+        }
+        if (await refusedOnCard("telegram")) {
+          result = notReached("refused", "Telegram skipped: the customer refused Telegram")
+          break
+        }
+        const owners = [
+          ...(targetContactId ? [{ contactId: targetContactId }] : []),
+          ...(leadId ? [{ leadId }] : []),
+        ]
+        const recent = owners.length === 0 ? [] : await prisma.channelMessage.findMany({
+          where: { organizationId: orgId, channelType: "telegram", OR: owners },
+          orderBy: { createdAt: "desc" },
+          take: 20,
+          select: { channelConfigId: true, metadata: true },
         })
-        if (tgChannel?.botToken) {
-          const tgSettings = (tgChannel.settings as any) || {}
-          const chatId = config.chatId || config.chat_id || tgSettings.chatId
-          if (chatId) {
-            const guard = await guardExternalSideEffect(enrollment, orgId, claim, currentStep.id, "send_telegram")
-            if (guard) return guard
-          }
-          try {
-            if (chatId) {
-              // Previously this wrapped the message in a hardcoded Azerbaijani
-              // "Ödəniş xatırlatması" header and the Güvən Technology finance
-              // address (accreceivable@gtc.az, +994 10 236 99 09). That leaked
-              // the old brand into every tenant's Telegram messages regardless
-              // of language. The message itself is already localized by
-              // invoice-chain-template.ts based on invoice.documentLanguage,
-              // so we just send it as-is.
-              const tgBody: any = {
-                chat_id: chatId,
-                text: message,
-                parse_mode: "HTML",
-              }
-              const tgRes = await fetch(`https://api.telegram.org/bot${tgChannel.botToken}/sendMessage`, {
-                signal: AbortSignal.timeout(15_000),
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(tgBody),
-              })
-              const tgData = await tgRes.json()
-              if (tgData.ok) {
-                result = { stepId: currentStep.id, stepType: "send_telegram", status: "completed", message: `Telegram sent to chat ${chatId}` }
-              } else {
-                result = { stepId: currentStep.id, stepType: "send_telegram", status: "completed", message: `Telegram API: ${tgData.description}` }
-              }
-            } else {
-              console.log(`[Journey Telegram] No chatId. Message: ${message}`)
-              result = { stepId: currentStep.id, stepType: "send_telegram", status: "completed", message: `Telegram logged (no chatId): "${message.slice(0, 50)}..."` }
-            }
-          } catch (tgErr: any) {
-            result = { stepId: currentStep.id, stepType: "send_telegram", status: "completed", message: `Telegram error: ${tgErr.message}` }
-          }
+        let chat: { chatId: string; channelConfigId: string | null } | null = null
+        for (const row of recent as Array<{ channelConfigId: string | null; metadata: unknown }>) {
+          const raw = row.metadata && typeof row.metadata === "object" ? (row.metadata as { chatId?: unknown }).chatId : null
+          const chatId = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw : ""
+          if (/^-?\d+$/.test(chatId)) { chat = { chatId, channelConfigId: row.channelConfigId }; break }
+        }
+        if (!chat) {
+          result = notReached("no_chat", "Telegram skipped: the customer has never written to the company's bot")
+          break
+        }
+        const guard = await guardExternalSideEffect(enrollment, orgId, claim, currentStep.id, "send_telegram")
+        if (guard) return guard
+        const { sendTelegramText } = await import("@/lib/telegram")
+        const sent = await sendTelegramText({
+          organizationId: orgId,
+          to: chat.chatId,
+          body: message,
+          channelConfigId: chat.channelConfigId,
+          preferExplicitTo: true,
+        })
+        if (sent.success) {
+          result = { stepId: currentStep.id, stepType: "send_telegram", status: "completed", message: `Telegram sent to chat ${chat.chatId}` }
+        } else if (sent.error === "Telegram бот не настроен") {
+          result = notReached("no_channel", "Telegram error: no bot is connected")
         } else {
-          console.log(`[Journey Telegram] No bot configured. Message: ${message}`)
-          result = { stepId: currentStep.id, stepType: "send_telegram", status: "completed", message: `Telegram logged (no bot): "${message.slice(0, 50)}..."` }
+          result = notReached("send_failed", "Telegram error", sent.error)
         }
         break
       }
 
       case "send_whatsapp": {
-        // Journey "send_whatsapp" step. The step's config.templateName wins;
-        // otherwise we fall back to the org's default
-        // ChannelConfig.settings.whatsappJourneyDefaultTemplate. If neither is
-        // set → skip with a log entry instead of sending the old hardcoded
-        // Azerbaijani invoice_payment_reminder to whomever happens to be the
-        // enrollment target.
-        if (!recipientPhone) {
-          result = { stepId: currentStep.id, stepType: "send_whatsapp", status: "completed", message: `WhatsApp skipped (no phone)` }
+        // The step's own text goes as a plain message while the customer is inside WhatsApp's
+        // 24-hour window; outside it only an approved template may go — the step's, or the number's
+        // default (ChannelConfig.settings.whatsappJourneyDefaultTemplate). Until 2026-12-06 the text
+        // typed into the step was never sent at all: only a template was.
+        const phone = recipientWhatsApp || recipientPhone
+        if (!phone) {
+          result = notReached("no_phone", "WhatsApp skipped (no phone)")
           break
         }
-        const selection = await selectWhatsAppAutomationChannel(orgId, recipientPhone,
+        const { normalizeCampaignPhone, recipientIsSuppressed } = await import("@/lib/campaigns/whatsapp-dispatch")
+        const normalized = normalizeCampaignPhone(phone)
+        if (!normalized) {
+          result = notReached("no_phone", `WhatsApp skipped (not a phone number: ${phone})`)
+          break
+        }
+        if (await recipientIsSuppressed(orgId, normalized, targetContactId)) {
+          result = notReached("refused", "WhatsApp skipped: the customer refused WhatsApp")
+          break
+        }
+        const selection = await selectWhatsAppAutomationChannel(orgId, phone,
           typeof config.channelConfigId === "string" ? config.channelConfigId : undefined)
         if (!selection.id) {
-          result = { stepId: currentStep.id, stepType: "send_whatsapp", status: "completed", message: "WhatsApp skipped: choose an active business number" }
+          result = notReached("no_channel", "WhatsApp skipped: choose an active business number")
           break
         }
         const waChannel = await prisma.channelConfig.findFirst({
@@ -531,60 +714,79 @@ async function processClaimedEnrollmentStep(
         const stepLanguage = typeof config.languageCode === "string" ? config.languageCode : undefined
         const defaultLanguage = typeof waSettings?.whatsappJourneyDefaultTemplateLanguage === "string" ? waSettings.whatsappJourneyDefaultTemplateLanguage : undefined
         const languageCode = stepLanguage || (!configTemplate ? defaultLanguage : undefined)
-        if (!templateName) {
-          result = { stepId: currentStep.id, stepType: "send_whatsapp", status: "completed", message: `WhatsApp skipped (no template configured; set step.config.templateName or ChannelConfig.settings.whatsappJourneyDefaultTemplate)` }
+        const text = replaceText(typeof config.message === "string" ? config.message : "")
+        if (!text.trim() && !templateName) {
+          result = notReached("nothing_to_send", "WhatsApp skipped (no text and no template configured; set step.config.templateName or ChannelConfig.settings.whatsappJourneyDefaultTemplate)")
           break
         }
         const guard = await guardExternalSideEffect(enrollment, orgId, claim, currentStep.id, "send_whatsapp")
         if (guard) return guard
-        try {
-          const { sendWhatsAppTemplate } = await import("@/lib/whatsapp")
-          const waRes = await sendWhatsAppTemplate({
-            to: recipientPhone,
-            templateName,
-            languageCode: languageCode || undefined,
-            variables: {
-              "1": recipientName || recipientPhone,
-              "2": invoiceNumber || "-",
-              "3": invoiceAmount || "-",
-              "4": invoiceBalanceDue || "-",
-              "5": invoiceDueDate || "-",
-              customer_name: recipientName || recipientPhone,
-              invoice_number: invoiceNumber || "-",
-              amount: invoiceAmount || "-",
-              balance_due: invoiceBalanceDue || "-",
-              due_date: invoiceDueDate || "-",
-            },
+        const whatsapp = await import("@/lib/whatsapp")
+        let outcome: StepResult | null = null
+        if (text.trim()) {
+          const textResult = await whatsapp.sendWhatsAppText({
+            to: phone,
+            body: text,
             organizationId: orgId,
+            ...(targetContactId ? { contactId: targetContactId } : {}),
+            ...(leadId ? { leadId } : {}),
             channelConfigId: selection.id,
           })
-          if (waRes.success) {
-            result = { stepId: currentStep.id, stepType: "send_whatsapp", status: "completed", message: `WhatsApp sent to ${recipientPhone}: ${waRes.messageId}` }
-          } else {
-            result = { stepId: currentStep.id, stepType: "send_whatsapp", status: "completed", message: `WhatsApp error: ${waRes.error}` }
+          if (textResult.success) {
+            outcome = { stepId: currentStep.id, stepType: "send_whatsapp", status: "completed", message: `WhatsApp sent to ${phone}: ${textResult.messageId}` }
+          } else if (textResult.error !== "outside_window_no_template") {
+            outcome = notReached("send_failed", "WhatsApp error", textResult.error)
+          } else if (!templateName) {
+            outcome = notReached("outside_window", "WhatsApp skipped: the customer has not written in 24 hours and the step has no template")
           }
-        } catch (waErr: any) {
-          result = { stepId: currentStep.id, stepType: "send_whatsapp", status: "completed", message: `WhatsApp error: ${waErr.message}` }
         }
+        if (!outcome) {
+          try {
+            const waRes = await whatsapp.sendWhatsAppTemplate({
+              to: phone,
+              templateName: templateName!,
+              languageCode: languageCode || undefined,
+              variables: {
+                "1": recipientName || phone,
+                "2": invoiceNumber || "-",
+                "3": invoiceAmount || "-",
+                "4": invoiceBalanceDue || "-",
+                "5": invoiceDueDate || "-",
+                customer_name: recipientName || phone,
+                invoice_number: invoiceNumber || "-",
+                amount: invoiceAmount || "-",
+                balance_due: invoiceBalanceDue || "-",
+                due_date: invoiceDueDate || "-",
+              },
+              organizationId: orgId,
+              channelConfigId: selection.id,
+            })
+            outcome = waRes.success
+              ? { stepId: currentStep.id, stepType: "send_whatsapp", status: "completed", message: `WhatsApp sent to ${phone}: ${waRes.messageId}` }
+              : notReached("send_failed", "WhatsApp error", waRes.error)
+          } catch (waErr: any) {
+            outcome = notReached("send_failed", "WhatsApp error", waErr?.message)
+          }
+        }
+        result = outcome
         break
       }
 
       case "wait": {
-        const days = config.days || 1
-        const unit = config.unit || "days"
-        let ms: number
-        switch (unit) {
-          case "minutes": ms = days * 60 * 1000; break
-          case "hours": ms = days * 60 * 60 * 1000; break
-          case "weeks": ms = days * 7 * 24 * 60 * 60 * 1000; break
-          default: ms = days * 24 * 60 * 60 * 1000; break
+        const nextActionAt = new Date(Date.now() + waitMilliseconds(config))
+        const nextStep = nextJourneyStep(journey.steps, currentStep)
+        if (!nextStep) {
+          // A wait at the end holds nothing: the participant is done. Until 2026-12-06 it put them back
+          // on the same wait, and they waited again, forever.
+          await prisma.journeyStep.update({ where: { id: currentStep.id }, data: { statsCompleted: { increment: 1 } } })
+          return completeEnrollment(enrollment, orgId, claim, {
+            stepId: currentStep.id, stepType: "wait", status: "completed", message: "Wait at the end → Journey completed!",
+          })
         }
-        const nextActionAt = new Date(Date.now() + ms)
-        const nextStep = journey.steps.find((s: any) => s.stepOrder === currentStep.stepOrder + 1)
         const released = await prisma.journeyEnrollment.updateMany({
           where: claimedWhere(enrollmentId, orgId, claim),
           data: {
-            currentStepId: nextStep?.id ?? currentStep.id,
+            currentStepId: nextStep.id,
             nextActionAt,
             processingToken: null,
             processingLeaseUntil: null,
@@ -604,20 +806,17 @@ async function processClaimedEnrollmentStep(
           where: { id: currentStep.id },
           data: { statsCompleted: { increment: 1 } },
         })
-
         // Move to next step (but don't execute yet — it becomes due at nextActionAt).
-        if (nextStep) {
-          await prisma.journeyStep.update({
-            where: { id: nextStep.id },
-            data: { statsEntered: { increment: 1 } },
-          })
-        }
+        await prisma.journeyStep.update({
+          where: { id: nextStep.id },
+          data: { statsEntered: { increment: 1 } },
+        })
 
         return {
           stepId: currentStep.id,
           stepType: "wait",
           status: "waiting",
-          message: `Waiting ${days} ${unit} until ${nextActionAt.toISOString()}`,
+          message: `Waiting ${config.days || 1} ${config.unit || "days"} until ${nextActionAt.toISOString()}`,
           nextActionAt,
         }
       }
@@ -649,169 +848,147 @@ async function processClaimedEnrollmentStep(
           case "contains": match = fieldValue.toLowerCase().includes(value.toLowerCase()); break
           case "not_empty": match = fieldValue.length > 0; break
         }
+        const said = `${field} ${operator} ${value || ""} (value: "${fieldValue}")`
+        const action = match ? onTrue : onFalse
 
-        if (match) {
-          // Condition TRUE — apply onTrue action
-          if (onTrue === "stop") {
+        if (action === "stop") {
+          await prisma.journeyStep.update({ where: { id: currentStep.id }, data: { statsCompleted: { increment: 1 } } })
+          return completeEnrollment(enrollment, orgId, claim, {
+            stepId: currentStep.id, stepType: "condition", status: "completed",
+            message: `Condition ${match ? "TRUE" : "FALSE"} → Journey stopped. ${said}`,
+            branch: match ? "yes" : "no",
+          }, "condition_exit")
+        }
+
+        if (action === "restart") {
+          const firstStep = [...journey.steps].sort((a: any, b: any) => a.stepOrder - b.stepOrder)[0]
+          if (firstStep) {
+            await prisma.journeyStep.update({ where: { id: currentStep.id }, data: { statsCompleted: { increment: 1 } } })
             await prisma.journeyEnrollment.updateMany({
               where: claimedWhere(enrollmentId, orgId, claim),
               data: {
-                status: "completed",
-                exitReason: "condition_exit",
-                completedAt: new Date(),
-                currentStepId: null,
-                nextActionAt: null,
+                currentStepId: firstStep.id,
+                nextActionAt: new Date(),
                 processingToken: null,
                 processingLeaseUntil: null,
               },
             })
+            await prisma.journeyStep.update({ where: { id: firstStep.id }, data: { statsEntered: { increment: 1 } } })
             return {
               stepId: currentStep.id, stepType: "condition", status: "completed",
-              message: `Condition TRUE → Journey stopped. ${field} ${operator} ${value || ""} (value: "${fieldValue}")`,
+              message: `Condition ${match ? "TRUE" : "FALSE"} → Restarting from step 1. ${said}`,
+              branch: match ? "yes" : "no",
             }
           }
-          if (onTrue === "restart") {
-            const firstStep = journey.steps.find((s: any) => s.stepOrder === 1)
-            if (firstStep) {
-              await prisma.journeyStep.update({ where: { id: currentStep.id }, data: { statsCompleted: { increment: 1 } } })
-              await prisma.journeyEnrollment.updateMany({
-                where: claimedWhere(enrollmentId, orgId, claim),
-                data: {
-                  currentStepId: firstStep.id,
-                  nextActionAt: new Date(),
-                  processingToken: null,
-                  processingLeaseUntil: null,
-                },
-              })
-              await prisma.journeyStep.update({ where: { id: firstStep.id }, data: { statsEntered: { increment: 1 } } })
-              return {
-                stepId: currentStep.id, stepType: "condition", status: "completed",
-                message: `Condition TRUE → Restarting from step 1. ${field} ${operator} ${value || ""} (value: "${fieldValue}")`,
-              }
-            }
-          }
-          // Default: continue to next step
-          result = {
-            stepId: currentStep.id,
-            stepType: "condition",
-            status: "completed",
-            message: `Condition TRUE: ${field} ${operator} ${value || ""} (value: "${fieldValue}")`,
-          }
-        } else {
-          // Condition FALSE — apply onFalse action
-          if (onFalse === "stop") {
-            // Stop the entire journey
-            await prisma.journeyEnrollment.updateMany({
-              where: claimedWhere(enrollmentId, orgId, claim),
-              data: {
-                status: "completed",
-                exitReason: "condition_exit",
-                completedAt: new Date(),
-                currentStepId: null,
-                nextActionAt: null,
-                processingToken: null,
-                processingLeaseUntil: null,
-              },
+        }
+
+        const skipCount = !match && onFalse === "skip_2" ? 2 : !match && onFalse === "skip_next" ? 1 : 0
+        if (skipCount > 0) {
+          let target: any = currentStep
+          for (let skipped = 0; target && skipped <= skipCount; skipped++) target = nextJourneyStep(journey.steps, target)
+          await prisma.journeyStep.update({ where: { id: currentStep.id }, data: { statsCompleted: { increment: 1 } } })
+          if (!target) {
+            return completeEnrollment(enrollment, orgId, claim, {
+              stepId: currentStep.id, stepType: "condition", status: "completed",
+              message: `Condition FALSE → Skipped past end → Journey completed. ${said}`,
+              branch: "no",
             })
-            return {
-              stepId: currentStep.id,
-              stepType: "condition",
-              status: "completed",
-              message: `Condition FALSE → Journey stopped. ${field} ${operator} ${value || ""} (value: "${fieldValue}")`,
-            }
           }
+          await prisma.journeyEnrollment.updateMany({
+            where: claimedWhere(enrollmentId, orgId, claim),
+            data: {
+              currentStepId: target.id,
+              nextActionAt: new Date(),
+              processingToken: null,
+              processingLeaseUntil: null,
+            },
+          })
+          await prisma.journeyStep.update({ where: { id: target.id }, data: { statsEntered: { increment: 1 } } })
+          return {
+            stepId: currentStep.id, stepType: "condition", status: "completed",
+            message: `Condition FALSE → Skipped ${skipCount} step(s). ${said}`,
+            branch: "no",
+          }
+        }
 
-          if (onFalse === "restart") {
-            // Restart from step 1 (loop)
-            const firstStep = journey.steps.find((s: any) => s.stepOrder === 1)
-            if (firstStep) {
-              await prisma.journeyStep.update({ where: { id: currentStep.id }, data: { statsCompleted: { increment: 1 } } })
-              await prisma.journeyEnrollment.updateMany({
-                where: claimedWhere(enrollmentId, orgId, claim),
-                data: {
-                  currentStepId: firstStep.id,
-                  nextActionAt: new Date(),
-                  processingToken: null,
-                  processingLeaseUntil: null,
-                },
-              })
-              await prisma.journeyStep.update({ where: { id: firstStep.id }, data: { statsEntered: { increment: 1 } } })
-              return {
-                stepId: currentStep.id,
-                stepType: "condition",
-                status: "completed",
-                message: `Condition FALSE → Restarting from step 1. ${field} ${operator} ${value || ""} (value: "${fieldValue}")`,
-              }
-            }
-          }
-
-          const skipCount = onFalse === "skip_2" ? 2 : onFalse === "skip_next" ? 1 : 0
-          if (skipCount > 0) {
-            // Skip N steps by advancing stepOrder
-            const targetOrder = currentStep.stepOrder + 1 + skipCount
-            const targetStep = journey.steps.find((s: any) => s.stepOrder >= targetOrder)
-            if (targetStep) {
-              await prisma.journeyStep.update({ where: { id: currentStep.id }, data: { statsCompleted: { increment: 1 } } })
-              await prisma.journeyEnrollment.updateMany({
-                where: claimedWhere(enrollmentId, orgId, claim),
-                data: {
-                  currentStepId: targetStep.id,
-                  nextActionAt: new Date(),
-                  processingToken: null,
-                  processingLeaseUntil: null,
-                },
-              })
-              await prisma.journeyStep.update({ where: { id: targetStep.id }, data: { statsEntered: { increment: 1 } } })
-              return {
-                stepId: currentStep.id,
-                stepType: "condition",
-                status: "completed",
-                message: `Condition FALSE → Skipped ${skipCount} step(s). ${field} ${operator} ${value || ""} (value: "${fieldValue}")`,
-              }
-            }
-            // No more steps after skip — complete journey
-            await prisma.journeyEnrollment.updateMany({
-              where: claimedWhere(enrollmentId, orgId, claim),
-              data: {
-                status: "completed",
-                exitReason: "completed",
-                completedAt: new Date(),
-                currentStepId: null,
-                nextActionAt: null,
-                processingToken: null,
-                processingLeaseUntil: null,
-              },
-            })
-            return {
-              stepId: currentStep.id,
-              stepType: "condition",
-              status: "completed",
-              message: `Condition FALSE → Skipped past end → Journey completed. ${field} ${operator} ${value || ""}`,
-            }
-          }
-
-          // Default: continue (same as TRUE)
-          result = {
-            stepId: currentStep.id,
-            stepType: "condition",
-            status: "completed",
-            message: `Condition FALSE (continue): ${field} ${operator} ${value || ""} (value: "${fieldValue}")`,
-          }
+        result = {
+          stepId: currentStep.id,
+          stepType: "condition",
+          status: "completed",
+          message: match ? `Condition TRUE: ${said}` : `Condition FALSE (continue): ${said}`,
+          branch: match ? "yes" : "no",
         }
         break
       }
 
       case "create_task": {
-        await prisma.task.create({
+        // Given to a person: the one the step names, or the one responsible for this customer — the
+        // deal's owner when a deal's stage started the journey, the lead's, the company's manager —
+        // and when there is none, whoever made the journey. Until 2026-12-06 the task was given to
+        // nobody and tied to nothing, so it sat in a list nobody looked at.
+        const named = typeof config.assignee === "string" && config.assignee && config.assignee !== TASK_ASSIGNEE_OWNER
+          ? config.assignee : null
+        const candidates: Array<string | null | undefined> = [named]
+        let dealOwner: string | null = null
+        if (triggerDealId) {
+          const deal = await prisma.deal.findFirst({ where: { id: triggerDealId, organizationId: orgId }, select: { assignedTo: true } })
+          dealOwner = deal?.assignedTo ?? null
+        }
+        candidates.push(dealOwner, lead?.assignedTo)
+        const companyId = contact?.companyId ?? invoice?.companyId ?? null
+        if (companyId) {
+          const company = await prisma.company.findFirst({ where: { id: companyId, organizationId: orgId }, select: { managerId: true } })
+          candidates.push(company?.managerId)
+        }
+        candidates.push(journey.createdBy)
+        let assignee: { id: string; preferredLanguage: string | null } | null = null
+        for (const id of candidates) {
+          if (!id) continue
+          assignee = await prisma.user.findFirst({
+            where: { id, organizationId: orgId, isActive: true, role: { not: "reviewer" } },
+            select: { id: true, preferredLanguage: true },
+          })
+          if (assignee) break
+        }
+
+        const title = (replaceText(config.title || "").trim() || `${journey.name}${recipientName ? `: ${recipientName}` : ""}`).slice(0, 500)
+        const related = triggerDealId
+          ? { relatedType: "deal", relatedId: triggerDealId }
+          : leadId
+            ? { relatedType: "lead", relatedId: leadId }
+            : targetContactId
+              ? { relatedType: "contact", relatedId: targetContactId }
+              : {}
+        const task = await prisma.task.create({
           data: {
             organizationId: orgId,
-            title: replaceVars(config.title || "Journey Task"),
-            description: replaceVars(config.description || ""),
-            status: "todo",
+            title,
+            description: replaceText(config.description || ""),
+            status: "pending",
             priority: config.priority || "medium",
+            assignedTo: assignee?.id ?? null,
+            dueDate: new Date(Date.now() + taskDueDays(config) * 86_400_000),
+            ...related,
           },
         })
-        result = { stepId: currentStep.id, stepType: "create_task", status: "completed", message: `Task created: "${config.title}"` }
+        if (assignee) {
+          const { createNotification } = await import("@/lib/notifications")
+          const { taskNotificationLocale, taskNotificationText } = await import("@/lib/tasks/task-notification-text")
+          const text = taskNotificationText("assigned", taskNotificationLocale(assignee.preferredLanguage, null), task)
+          await createNotification({
+            organizationId: orgId,
+            userId: assignee.id,
+            type: "info",
+            title: text.title,
+            message: text.message,
+            entityType: "task",
+            entityId: task.id,
+            push: true,
+            kind: "task.created",
+            email: true,
+          }).catch((error: unknown) => console.error("[Journey task notify]", error))
+        }
+        result = { stepId: currentStep.id, stepType: "create_task", status: "completed", message: `Task created for ${assignee?.id ?? "nobody"}: "${title}"` }
         break
       }
 
@@ -822,7 +999,7 @@ async function processClaimedEnrollmentStep(
         const allowedFields = entityType ? SAFE_UPDATE_FIELDS[entityType] : undefined
         if (!allowedFields || !allowedFields.has(field)) {
           console.error(`[Journey] Blocked update of restricted field: ${entityType || "unknown"}.${field}`)
-          result = { stepId: currentStep.id, stepType: "update_field", status: "skipped", message: `Blocked restricted field: ${field}` }
+          result = notReached("not_supported", `Blocked restricted field: ${field}`)
           break
         }
         if (leadId && field) {
@@ -846,7 +1023,7 @@ async function processClaimedEnrollmentStep(
         // A/B split: random routing by percentages
         const paths = (currentStep as any).splitPaths as { percentage: number; nextStepId: string }[] | null
         if (!paths || paths.length === 0) {
-          result = { stepId: currentStep.id, stepType: "ab_split", status: "skipped", message: "No split paths configured" }
+          result = notReached("not_supported", "No split paths configured")
           break
         }
         const rand = Math.random() * 100
@@ -858,7 +1035,7 @@ async function processClaimedEnrollmentStep(
         }
         // Navigate directly to the selected path step
         if (selectedPath.nextStepId) {
-          const targetStep = journey.steps.find((s: any) => s.id === selectedPath.nextStepId)
+          const targetStep = journey.steps.find((s: any) => s.id === selectedPath.nextStepId && s.id !== currentStep.id)
           if (targetStep) {
             await prisma.journeyStep.update({ where: { id: currentStep.id }, data: { statsCompleted: { increment: 1 } } })
             const advanced = await prisma.journeyEnrollment.updateMany({
@@ -874,7 +1051,7 @@ async function processClaimedEnrollmentStep(
               }
             }
             await prisma.journeyStep.update({ where: { id: targetStep.id }, data: { statsEntered: { increment: 1 } } })
-            return await processClaimedEnrollmentStep(enrollmentId, orgId, claim)
+            return await processClaimedEnrollmentStep(enrollmentId, orgId, claim, immediateSteps + 1)
           }
         }
         result = { stepId: currentStep.id, stepType: "ab_split", status: "completed", message: `A/B split: routed to path` }
@@ -915,7 +1092,7 @@ async function processClaimedEnrollmentStep(
           }
           return { stepId: currentStep.id, stepType: "goal_check", status: "completed", message: `Goal reached: ${goalField} = ${goalValue}` }
         }
-        result = { stepId: currentStep.id, stepType: "goal_check", status: "completed", message: `Goal not met: ${goalField} ≠ ${goalValue}` }
+        result = { stepId: currentStep.id, stepType: "goal_check", status: "completed", message: `Goal not met: ${goalField} ≠ ${goalValue}`, branch: "no" }
         break
       }
 
@@ -924,7 +1101,7 @@ async function processClaimedEnrollmentStep(
         // and a second validation at every redirect hop.
         const url = config.url || ""
         if (!url) {
-          result = { stepId: currentStep.id, stepType: "webhook", status: "skipped", message: "No webhook URL configured" }
+          result = notReached("nothing_to_send", "No webhook URL configured")
           break
         }
         const guard = await guardExternalSideEffect(enrollment, orgId, claim, currentStep.id, "webhook")
@@ -943,44 +1120,35 @@ async function processClaimedEnrollmentStep(
           })
           result = { stepId: currentStep.id, stepType: "webhook", status: "completed", message: `Webhook sent to ${url}` }
         } catch (webhookErr: any) {
-          result = { stepId: currentStep.id, stepType: "webhook", status: "completed", message: `Webhook error: ${webhookErr.message}` }
+          result = notReached("send_failed", "Webhook error", webhookErr?.message)
         }
         break
       }
 
       default:
-        result = { stepId: currentStep.id, stepType: currentStep.stepType, status: "skipped", message: `Unknown step type: ${currentStep.stepType}` }
+        result = notReached("not_supported", `Unknown step type: ${currentStep.stepType}`)
     }
 
-    // Mark step completed
+    // The step counts as passed only when it did what it says; what did not reach the customer is
+    // counted as such and named on the participant.
     await prisma.journeyStep.update({
       where: { id: currentStep.id },
-      data: { statsCompleted: { increment: 1 } },
+      data: result.status === "failed"
+        ? { statsFailed: { increment: 1 } }
+        : result.status === "skipped"
+          ? { statsSkipped: { increment: 1 } }
+          : { statsCompleted: { increment: 1 } },
     })
-
-    // Get next step using branching (Phase 4) or fallback to stepOrder
-    let nextStep: any = null
-
-    // For condition steps: use yes/no branching based on the result
-    if (currentStep.stepType === "condition" || currentStep.stepType === "goal_check") {
-      const conditionPassed = result.message.includes("TRUE") || result.message.includes("Goal reached") || result.message.includes("Met")
-      const nextStepId = conditionPassed
-        ? (currentStep as any).yesNextStepId
-        : (currentStep as any).noNextStepId
-      if (nextStepId) {
-        nextStep = journey.steps.find((s: any) => s.id === nextStepId)
-      }
+    if (result.problem) {
+      await prisma.journeyEnrollment.updateMany({
+        where: claimedWhere(enrollmentId, orgId, claim),
+        data: { lastError: stepProblemText(result.problem, result.detail) },
+      })
     }
 
-    // For regular steps: follow yesNextStepId (default path)
-    if (!nextStep && (currentStep as any).yesNextStepId) {
-      nextStep = journey.steps.find((s: any) => s.id === (currentStep as any).yesNextStepId)
-    }
-
-    // Fallback: stepOrder + 1 (backward compatibility)
-    if (!nextStep) {
-      nextStep = journey.steps.find((s: any) => s.stepOrder === currentStep.stepOrder + 1)
-    }
+    // A step that did not reach the customer does not stop the journey: the next one may (an SMS
+    // after an email nobody could get). The participant keeps the reason.
+    const nextStep = nextJourneyStep(journey.steps, currentStep, result.branch)
 
     if (nextStep) {
       const advanced = await prisma.journeyEnrollment.updateMany({
@@ -1001,34 +1169,10 @@ async function processClaimedEnrollmentStep(
       })
 
       // Process next step immediately (unless it's a wait)
-      const nextResult = await processClaimedEnrollmentStep(enrollmentId, orgId, claim)
-      return nextResult
-    } else {
-      // Journey completed — no more steps
-      const completed = await prisma.journeyEnrollment.updateMany({
-        where: claimedWhere(enrollmentId, orgId, claim),
-        data: {
-          status: "completed",
-          completedAt: new Date(),
-          currentStepId: null,
-          nextActionAt: null,
-          exitReason: "completed",
-          processingToken: null,
-          processingLeaseUntil: null,
-        },
-      })
-      if (completed.count === 1) {
-        await prisma.journey.updateMany({
-          where: { id: enrollment.journeyId, organizationId: orgId },
-          data: {
-            activeCount: { decrement: 1 },
-            completedCount: { increment: 1 },
-          },
-        })
-      }
-      result.message += " → Journey completed!"
-      return result
+      return processClaimedEnrollmentStep(enrollmentId, orgId, claim, immediateSteps + 1)
     }
+    result.message += " → Journey completed!"
+    return completeEnrollment(enrollment, orgId, claim, result)
   } catch (err: any) {
     console.error(`[Journey Step Error] Step ${currentStep.id}: ${err.message}`)
     if (err?.message === "Enrollment target changed during processing") {
@@ -1039,6 +1183,15 @@ async function processClaimedEnrollmentStep(
         message: err.message,
       })
     }
-    return { stepId: currentStep.id, stepType: currentStep.stepType, status: "failed", message: err.message }
+    // A broken step ends the participant's journey with the reason on it, instead of keeping the
+    // claim until the lease runs out and breaking again every five minutes.
+    await prisma.journeyStep.update({ where: { id: currentStep.id }, data: { statsFailed: { increment: 1 } } }).catch(() => {})
+    return failClaimedEnrollment(enrollment, orgId, claim, "step_error", {
+      stepId: currentStep.id,
+      stepType: currentStep.stepType,
+      status: "failed",
+      message: err?.message || "Step error",
+      problem: "step_error",
+    }, stepProblemText("step_error", err?.message))
   }
 }

@@ -82,7 +82,7 @@ const STAGES = [
 const ownerDeal = () => ({
   id: "deal-1", name: "Zeytunpharma — New Deal", stage: "WON", pipelineId: "p1", valueAmount: 3500, currency: "AZN",
   probability: 100, confidenceLevel: 50, assignedTo: null as string | null, assignedToName: null as string | null, notes: null, expectedClose: null as string | null,
-  stageChangedAt: null, createdAt: new Date(2026, 2, 17, 10).toISOString(), updatedAt: new Date(2026, 6, 29).toISOString(),
+  stageChangedAt: null as string | null, createdAt: new Date(2026, 2, 17, 10).toISOString(), updatedAt: new Date(2026, 6, 29).toISOString(),
   lostReason: null as string | null, tags: [], contactId: null as string | null, customerNeed: null, salesChannel: null,
   company: { id: "c-zeytun", name: "\"ZEYTUN PHARMACEUTİCALS\" MMC" }, campaign: { id: "k1", name: "1+1 kampaniyası" },
   contact: null as null | { id: string; fullName: string; position: string | null; email: string | null; phone: string | null; avatar: string | null },
@@ -128,6 +128,7 @@ beforeEach(() => {
       return json(world.deal)
     }
     if (url === "/api/v1/deals/deal-1") return json(world.deal)
+    if (url === "/api/v1/deals/deal-1/copy" && method === "POST") return json({ id: "deal-2", name: world.deal.name, code: null, lines: 0 }, 201)
     if (url === "/api/v1/pipelines/p1") return json({ name: "Продажи", stages: STAGES })
     if (url.startsWith("/api/v1/pipeline-stages/") && url.endsWith("/rules")) return json(world.rules[url.split("/")[4]] || [])
     if (url.startsWith("/api/v1/invoices?")) return json({ invoices: world.invoices })
@@ -211,7 +212,8 @@ describe("the owner's deal, as the page opens", () => {
     }
     for (const tab of container.querySelectorAll('[role="tab"]')) expect(await readHint(tab), tab.textContent ?? "").toBeTruthy()
     expect(await readHint(stage("LEAD"))).toContain("Лид")
-    expect(await readHint(stage("WON"))).toBe(copy.stageHintCurrent)
+    // The current stage says since when and for how long (it was won the day it was made).
+    expect(await readHint(stage("WON"))).toBe("Выиграна 17.03.2026. От создания до выигрыша: 0 дн.")
     expect(await readHint(stage("LOST"))).toBe(copy.stageHintLost)
   })
 
@@ -387,5 +389,37 @@ describe("the details open on demand", () => {
     const link = reach.querySelector('a[href^="https://wa.me/"]') as HTMLAnchorElement
     expect(link.href.startsWith("https://wa.me/994501112233?text=")).toBe(true)
     expect(decodeURIComponent(link.href.split("?text=")[1])).toContain("INV-2026-00060 на 4,130 AZN")
+  })
+})
+
+describe("how long it stands, and a copy of it (the Dynamics 365 review, 2026-12-06)", () => {
+  it("an open deal shows its days on the stage, and under the cursor since when and in work overall", async () => {
+    world.deal.stage = "PROPOSAL"
+    world.deal.stageChangedAt = new Date(2026, 10, 12, 9).toISOString()
+    await open()
+    expect(stage("PROPOSAL").querySelector("[data-stage-days]")?.textContent).toBe("9 дн.")
+    expect(stage("LEAD").querySelector("[data-stage-days]")).toBeNull()
+    expect(await readHint(stage("PROPOSAL"))).toBe("На этом этапе с 12.11.2026: 9 дн. Всего в работе: 249 дн.")
+  })
+
+  it("a won deal says how long it took", async () => {
+    world.deal.stageChangedAt = new Date(2026, 5, 2, 12).toISOString()
+    await open()
+    expect(stage("WON").querySelector("[data-stage-days]")?.textContent).toBe("за 77 дн.")
+    expect(await readHint(stage("WON"))).toBe("Выиграна 02.06.2026. От создания до выигрыша: 77 дн.")
+  })
+
+  it("«Сделать копию» says what goes over and what stays, and opens the new deal", async () => {
+    const push = vi.spyOn(stable.router, "push")
+    await open()
+    await press(button(copy.copyDeal))
+    const panel = container.querySelector('[data-testid="deal-copy"]')!
+    expect(panel.textContent).toContain(copy.copyGoesLines)
+    expect(panel.textContent).toContain(copy.copyStaysDocs)
+    expect(sent).toEqual([])
+
+    await press(button(copy.copyGo, panel))
+    expect(sent).toEqual([{ method: "POST", url: "/api/v1/deals/deal-1/copy", body: {} }])
+    expect(push).toHaveBeenCalledWith("/deals/deal-2")
   })
 })

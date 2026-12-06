@@ -276,6 +276,10 @@ describe("own fields in the deal form", () => {
     await type(control<HTMLSelectElement>("project_type"), "Внедрение")
     await type(control<HTMLInputElement>("units"), "4")
     await submit()
+    // «Срок поставки» is only worth filling: the form names it once, and «Сохранить так» saves without it.
+    expect(posts()).toEqual([])
+    expect(document.querySelector("[data-own-worth-warning]")!.textContent).toContain("Не заполнено «Срок поставки».")
+    await click(button(copy.worthSaveAnyway))
     expect(posts()).toHaveLength(1)
     expect(posts()[0]).toMatchObject({ method: "POST", url: "/api/v1/deals" })
     // The locked field is not the salesperson's to send; an unticked checkbox on a new deal stays unset.
@@ -296,6 +300,7 @@ describe("own fields in the deal form", () => {
 
     await type(control<HTMLInputElement>("units"), "6")
     await submit()
+    await click(button(copy.worthSaveAnyway))
     expect(posts()).toHaveLength(1)
     expect(posts()[0]).toMatchObject({ method: "PUT", url: "/api/v1/deals/deal-1" })
     // A checkbox that had a value is sent as it stands; the locked field is left out.
