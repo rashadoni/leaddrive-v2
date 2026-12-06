@@ -120,7 +120,7 @@ async function fakeMeta(input: RequestInfo | URL, init?: RequestInit): Promise<R
 
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
-const MIGRATION = "20270124090000_loyalty_till_guard"
+const MIGRATION = "20270125090000_loyalty_till_guard"
 const RLS_TABLES = [
   "contacts", "channel_configs", "loyalty_accounts", "loyalty_transactions", "loyalty_tiers", "loyalty_earn_rules",
   "loyalty_rewards", "loyalty_redemptions", "loyalty_till_codes",

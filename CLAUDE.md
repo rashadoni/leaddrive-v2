@@ -1254,7 +1254,7 @@ Fund). Восемь машин, два сторожа и собственные 
 - Не сделано: вступление клиента самим (QR, код в WhatsApp), новая панель, карты Apple/Google Wallet — следующие шаги
   того же макета; код по SMS; отправка кода с номера самой компании.
 - Стерегут `loyalty-till-postgres.test.ts` (настоящие маршруты под политикой тенанта, Meta читается из `fetch`, CHECK
-  миграции `20270124090000_loyalty_till_guard`; гейт в `static-checks` и в деплое), `lib-loyalty-till-guard.test.ts`,
+  миграции `20270125090000_loyalty_till_guard`; гейт в `static-checks` и в деплое), `lib-loyalty-till-guard.test.ts`,
   `loyalty-till-rewards-ui.test.ts`, `api-loyalty-award.test.ts`, `api-portal-redeem.test.ts`; сквозной путь —
   `loyalty-e2e.yml`.
 
