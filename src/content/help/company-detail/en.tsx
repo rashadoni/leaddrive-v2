@@ -40,7 +40,7 @@ export default function CompanydetailHelpEn() {
         <dl className="rounded-md border p-3">
           <HelpDef term="Contacts (KPI)">Total number of contact persons linked to this company.</HelpDef>
           <HelpDef term="Active deals (KPI)">Deals currently in progress — excluding Won (WON) and Lost (LOST).</HelpDef>
-          <HelpDef term="Pipeline (KPI)">Total value of the active deals, in manat (₼).</HelpDef>
+          <HelpDef term="Pipeline (KPI)">Total value of the active deals, one figure per currency.</HelpDef>
           <HelpDef term="Days as client (KPI)">Number of days since the company was added to the CRM.</HelpDef>
           <HelpDef term="Contact-info row">Website, phone, email and location (city, country) cards; shows «—» when empty.</HelpDef>
           <HelpDef term="Tabs">Overview, Contacts, Deals, Timeline, Calls and Pricing.</HelpDef>
@@ -62,7 +62,7 @@ export default function CompanydetailHelpEn() {
           </p>
           <HelpCallout kind="see" label="What you'll see">
             Four colored cards sit side by side, each with an icon, a number and a label. The Pipeline
-            card shows its value in manat (₼). Hovering each card pops up a hint explaining what it counts.
+            card shows the sum per deal currency. Hovering each card pops up a hint explaining what it counts.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -95,9 +95,11 @@ export default function CompanydetailHelpEn() {
             Open the <HelpKey>Contacts</HelpKey> tab — the people linked to this company.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            Each contact appears as a row with an initials avatar, name, position (or «—»), and email
-            and phone on the right. Clicking a row takes you to that contact's page. If there are none
-            it reads «No contacts».
+            Each contact appears as a row with an initials avatar, name, position, phone and email.
+            Clicking the name takes you to that contact's page. Two buttons sit above the list:{" "}
+            <HelpKey>Add contact</HelpKey> creates a new person in this company,{" "}
+            <HelpKey>Link an existing contact</HelpKey> finds someone already in the CRM. Each row has{" "}
+            <HelpKey>Remove from company</HelpKey>: the contact is unlinked but stays in the CRM.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>

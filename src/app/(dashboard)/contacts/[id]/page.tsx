@@ -317,7 +317,8 @@ export default function ContactDetailPage() {
           source: editData.source || undefined,
           brand: editData.brand || undefined,
           category: editData.category || undefined,
-          companyId: editData.companyId || undefined,
+          // «No company» takes the contact out of its company (the key left out kept the old one).
+          companyId: editData.companyId || null,
           isActive: editData.isActive,
           phones: editData.phones.filter(p => p.trim()),
         }),
@@ -786,6 +787,10 @@ export default function ContactDetailPage() {
               <Label className="text-sm font-medium">{tc("company")}</Label>
               <Select value={editData.companyId} onChange={e => setEditData(d => ({ ...d, companyId: e.target.value }))} className="mt-1">
                 <option value="">{tc("noCompany")}</option>
+                {/* A company the list did not bring (a partner, or past the first 500) still shows as chosen. */}
+                {editData.companyId && !companies.some(c => c.id === editData.companyId) && (
+                  <option value={editData.companyId}>{contact.company?.name || "…"}</option>
+                )}
                 {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
               </Select>
             </div>
