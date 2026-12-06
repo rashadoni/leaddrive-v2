@@ -237,6 +237,13 @@ jobs:
           if [ "$starter_key_columns" = "0" ] && [ -f prisma/migrations/20270120090000_contract_template_starter_key/migration.sql ]; then
             psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -1 -f prisma/migrations/20270120090000_contract_template_starter_key/migration.sql
           fi
+          # A deal's code («Код и название сделки»): columns on deals and
+          # organizations and a unique index on (organizationId, code). Same
+          # rule: apply the real migration when the PR's base does not carry it yet.
+          deal_code_columns="$(psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -c "SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'deals' AND column_name = 'code'")"
+          if [ "$deal_code_columns" = "0" ] && [ -f prisma/migrations/20270123090000_deal_code_name/migration.sql ]; then
+            psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -1 -f prisma/migrations/20270123090000_deal_code_name/migration.sql
+          fi
           DATABASE_URL="$ADMIN_DATABASE_URL" npx prisma db push --schema prisma/schema.prisma --skip-generate
           # Auth.js now reads the irreversible identity marker. The restricted
           # role was granted before this table existed in the historical base.
