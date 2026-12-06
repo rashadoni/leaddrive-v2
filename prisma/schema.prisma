@@ -489,6 +489,7 @@ model Organization {
   loyaltyRedemptions               LoyaltyRedemption[]
   loyaltyWhatsAppMessages          LoyaltyWhatsAppMessage[]
   loyaltyTillCodes                 LoyaltyTillCode[]
+  loyaltyJoinCodes                 LoyaltyJoinCode[]
   unifiedProfiles                  UnifiedProfile[]
   profileSources                   ProfileSource[]
   profileMergeCandidates           ProfileMergeCandidate[]
@@ -14888,6 +14889,9 @@ model LoyaltyAccount {
    * with an earlier number stops opening the card.
    */
   cardLinkVersion        Int       @default(1)
+  /// The member made this card themselves, at the company's join link, with
+  /// their number confirmed by a code (src/lib/loyalty/self-join.ts).
+  selfJoinedAt           DateTime?
   /// Last time the card link was opened (at most one write a minute).
   cardOpenedAt           DateTime?
   /// The member turned WhatsApp notices about points off on the card.
@@ -15162,6 +15166,28 @@ model LoyaltyRedemption {
 // the send limits — so a member's phone is not written to more than once a
 // minute whoever asks. Only an HMAC of the code is stored
 // (src/lib/loyalty/till-guard.ts).
+/// The code that confirms a number at the company's join link
+/// (`/k/join/<token>`, src/lib/loyalty/self-join.ts). One row per organization
+/// and number; the number itself is not stored — `phoneKey` is its HMAC.
+model LoyaltyJoinCode {
+  id                  String       @id @default(cuid())
+  organizationId      String
+  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  phoneKey            String
+  codeHash            String?
+  codeExpiresAt       DateTime?
+  codeSentAt          DateTime?
+  codeAttempts        Int          @default(0)
+  codeSendCount       Int          @default(0)
+  codeWindowStartedAt DateTime?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  @@unique([organizationId, phoneKey], map: "loyalty_join_codes_phone_uniq")
+  @@index([organizationId, codeSentAt], map: "loyalty_join_codes_org_sent_idx")
+  @@map("loyalty_join_codes")
+}
+
 model LoyaltyTillCode {
   id                  String         @id @default(cuid())
   organizationId      String
