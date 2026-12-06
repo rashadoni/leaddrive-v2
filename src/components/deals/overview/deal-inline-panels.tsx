@@ -6,7 +6,7 @@
  */
 import { useState, type FormEvent, type ReactNode } from "react"
 import { useTranslations } from "next-intl"
-import { CircleAlert, Contact, Loader2, Mail, MessageCircle, Plus, TriangleAlert } from "lucide-react"
+import { CircleAlert, Contact, Copy, Loader2, Mail, MessageCircle, Plus, TriangleAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -201,6 +201,51 @@ export function ReachPanel({ dealId, companyId, contacts, debt, canWrite, onAddC
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+/**
+ * «Сделать копию»: what goes over and what stays, then one press. The copy is a new deal that opens
+ * at once (src/lib/deals/deal-copy.ts decides what goes over; POST /api/v1/deals/[id]/copy makes it).
+ */
+export function CopyDealPanel({ dealName, busy, error, onCopy, onClose }: {
+  dealName: string
+  busy: boolean
+  error: string
+  onCopy: () => void
+  onClose: () => void
+}) {
+  const t = useTranslations("dealPage")
+  const tc = useTranslations("common")
+  const goes = ["copyGoesParties", "copyGoesMoney", "copyGoesLines", "copyGoesOwn", "copyGoesTags"] as const
+  const stays = ["copyStaysStage", "copyStaysDocs", "copyStaysFeed", "copyStaysCode"] as const
+  return (
+    <div data-testid="deal-copy" className={cn(PANEL, "space-y-3 px-4 py-3.5 sm:px-[18px]")}>
+      <div className="flex flex-wrap items-start gap-3">
+        <Mark tone="plain"><Copy /></Mark>
+        <div className="min-w-0 flex-1 basis-[240px]">
+          <p className="text-sm font-semibold">{t("copyTitle", { name: dealName })}</p>
+          <p className="text-[13px] text-muted-foreground">{t("copyHint")}</p>
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <p className="text-[13px] font-semibold">{t("copyGoes")}</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm">{goes.map((key) => <li key={key}>{t(key)}</li>)}</ul>
+        </div>
+        <div>
+          <p className="text-[13px] font-semibold">{t("copyStays")}</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-muted-foreground">{stays.map((key) => <li key={key}>{t(key)}</li>)}</ul>
+        </div>
+      </div>
+      {error && <p role="alert" data-testid="deal-copy-error" className="text-[13px] text-red-600 dark:text-red-400">{error}</p>}
+      <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
+        <Button size="sm" variant="ghost" disabled={busy} onClick={onClose}>{tc("cancel")}</Button>
+        <Button size="sm" className="gap-1.5" disabled={busy} data-testid="deal-copy-go" onClick={onCopy}>
+          {busy && <Loader2 className="h-4 w-4 animate-spin" />}{t("copyGo")}
+        </Button>
+      </div>
     </div>
   )
 }

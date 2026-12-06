@@ -236,6 +236,32 @@ export default function DealsHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Addım-addım: sövdələşmənin surəti, mərhələdə günlər və sahə izahları">
+        <HelpStep n={1}>
+          <p>
+            Mərhələ zolağında cari mərhələnin yanında günlərin sayı görünür: «9 gün» — sövdələşmə bu mərhələdə nə qədərdir. Kursoru gətirin — hansı tarixdən və ümumilikdə nə qədər işdə olduğunu görəcəksiniz. Bağlanmış sövdələşmədə «77 günə» yazılır: yaradılmadan qələbəyə və ya uduzmağa qədər keçən vaxt.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Sövdələşmənin başlığındakı <HelpKey>Surət çıxar</HelpKey> düyməsi eyni müştəriyə təkrar satış və ya oxşar sövdələşmə üçündür. Panel nəyin keçəcəyini göstərir: şirkət və əlaqə, məbləğ, valyuta, satış hunisi, məhsullar, öz sahələriniz və etiketlər. <HelpKey>Surət yarat</HelpKey> düyməsini basın — yeni sövdələşmə dərhal açılacaq.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Surət hunisinin birinci mərhələsindən başlayır, məsul şəxs düyməni basandır, kodu özünündür. Hesablar, kommersiya təklifləri, müqavilələr, lent, tapşırıqlar və fayllar köhnə sövdələşmədə qalır. Rolunuzun dəyişə bilmədiyi sahə köçürülmür.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Administrator öz sahəsi üçün <HelpKey>Bu sahə nə üçündür</HelpKey> sətrini yaza bilər (Parametrlər → Xüsusi sahələr). O, sahənin yanında ⓘ altında görünür. Sahə «Doldurmaq məsləhətdir» olub boş qalarsa, forma yadda saxlamadan əvvəl onu eyni sözlərlə adlandırır: <HelpKey>Doldur</HelpKey> və ya <HelpKey>Belə saxla</HelpKey>.
+          </p>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>
+            Sövdələşmə pəncərəsində nəyisə dəyişib onu çarpaz, Esc və ya «Ləğv et» ilə bağlasanız, pəncərə <HelpKey>Yadda saxlamadan bağlansın?</HelpKey> soruşacaq və nəyin dəyişdiyini sadalayacaq. Heç nə dəyişməmisinizsə — dərhal bağlanır.
+          </p>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Addım-addım: Da Vinci AI təhlili">
         <HelpStep n={1}>
           <p>
