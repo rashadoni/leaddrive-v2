@@ -1157,7 +1157,7 @@ Fund). Восемь машин, два сторожа и собственные 
 - Стерегут раздел «the company's own mail domain» в `campaign-send-safety-postgres.test.ts` (настоящие маршруты, отправка и
   расписание; Resend Domains и DNS заглушены; гейт в `static-checks` и в деплое), `lib-company-mail-model.test.ts`,
   `company-mail-panel-ui.test.ts`, `campaign-wizard-ui.test.ts`.
-- Не сделано: сверка, что ключ Resend на проде с полным доступом.
+- **Ключ Resend на проде — с полным доступом** (проверено 2026-12-06: `GET https://api.resend.com/domains` этим ключом отвечает 200). Заменят ключ — проверить так же: ключ «только отправка» отвечает 401, и подключение домена откажет `KEY_NOT_ALLOWED`.
 
 ## «Первые шаги» на «Рассылках» — `src/lib/campaigns/first-steps.ts` (2026-12-05)
 
