@@ -60,6 +60,7 @@ import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { HelpButton } from "@/components/help/help-button"
 import { PageHeader } from "@/components/page-header"
 import { CampaignSectionTabs } from "@/components/campaigns/campaign-section-tabs"
+import { CampaignFirstSteps, CampaignListExample } from "@/components/campaigns/campaign-first-steps"
 
 export default function CampaignsPage() {
   const router = useRouter()
@@ -76,6 +77,8 @@ export default function CampaignsPage() {
   const [deleteName, setDeleteName] = useState("")
   const [search, setSearch] = useState("")
   const [tab, setTab] = useState<"analytics" | "list">("list")
+  // While «Первые шаги» is open, its step is the one to press: «Новая рассылка» steps back to an outline.
+  const [firstStepsOpen, setFirstStepsOpen] = useState(false)
   const orgId = session?.user?.organizationId
   // «New campaign» is the wizard (`/campaigns/new`). The full form stays for
   // WhatsApp, SMS, Telegram and A/B tests; the wizard links here with `?form=1`.
@@ -217,12 +220,20 @@ export default function CampaignsPage() {
                 {tc("list")}
               </button>
             </div>
-            <Button data-tour-id="campaigns-new" onClick={() => router.push("/campaigns/new")}>
-              <Plus className="h-4 w-4 mr-1" /> {t("newCampaign")}
-            </Button>
+            {firstStepsOpen ? (
+              <Button data-tour-id="campaigns-new" variant="outline" onClick={() => router.push("/campaigns/new")}>
+                <Plus className="h-4 w-4 mr-1" /> {t("newCampaign")}
+              </Button>
+            ) : (
+              <Button data-tour-id="campaigns-new" onClick={() => router.push("/campaigns/new")}>
+                <Plus className="h-4 w-4 mr-1" /> {t("newCampaign")}
+              </Button>
+            )}
           </>
         }
       />
+
+      {orgId ? <CampaignFirstSteps identity={`${orgId}:${session?.user?.id ?? ""}`} onOpenChange={setFirstStepsOpen} /> : null}
 
       <DidYouKnow page="campaigns" className="mb-4" />
 
@@ -254,9 +265,11 @@ export default function CampaignsPage() {
 
           {/* Campaign cards */}
           <div data-tour-id="campaigns-list" className="space-y-3">
-            {filtered.length === 0 ? (
+            {campaigns.length === 0 ? (
+              <CampaignListExample />
+            ) : filtered.length === 0 ? (
               <div className="text-center py-12 text-muted-foreground">
-                {campaigns.length === 0 ? t("noCampaigns") : t("noResults")}
+                {t("noResults")}
               </div>
             ) : (
               filtered.map(campaign => (

@@ -123,6 +123,9 @@ export default function ContactsPage() {
   const [page, setPage] = useState(1)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [importOpen, setImportOpen] = useState(false)
+  // «Загрузить клиентов» on the campaigns' first steps opens the import straight away (`?import=1`).
+  const importAsked = searchParams?.get("import") === "1"
+  useEffect(() => { if (importAsked) setImportOpen(true) }, [importAsked])
   const ti = useTranslations("excelImport")
   const orgId = session?.user?.organizationId
   const userId = session?.user?.id

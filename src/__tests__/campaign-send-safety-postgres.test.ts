@@ -872,4 +872,111 @@ pgDescribe("campaign sends on a real Postgres", () => {
       expect(await shopRow()).toBeNull()
     })
   })
+
+  // «Первые шаги» on «Рассылки» (owner 2026-12-05, mockup «Маркетинг»): the card reads what the send reads, so it says
+  // «ready» exactly when the send would take the campaign — a new company, step by step, through the real routes.
+  describe("«Первые шаги» on «Рассылки»", () => {
+    const NEW = "org-ofis"
+    let firstSteps!: typeof import("@/app/api/v1/campaigns/first-steps/route").GET
+    let invoice!: typeof import("@/app/api/v1/settings/invoice/route").PUT
+    let senderStatus!: typeof import("@/lib/email-sender").emailSenderStatus
+    let plan!: typeof import("@/lib/campaigns/first-steps").firstStepsPlan
+    const as = (id: string, role: string) => {
+      session.current = { user: { id, organizationId: NEW, role, email: `${id}@ofis.test`, name: id } }
+    }
+    const noParams = { params: Promise.resolve({}) } as never
+    const steps = async () => {
+      const res = await firstSteps(request("GET", "/api/v1/campaigns/first-steps"), noParams)
+      expect(res.status).toBe(200)
+      return (await res.json()).data
+    }
+    const signature = (body: Record<string, unknown>) => invoice(request("PUT", "/api/v1/settings/invoice", body), noParams)
+
+    beforeAll(async () => {
+      firstSteps = (await import("@/app/api/v1/campaigns/first-steps/route")).GET
+      invoice = (await import("@/app/api/v1/settings/invoice/route")).PUT
+      senderStatus = (await import("@/lib/email-sender")).emailSenderStatus
+      plan = (await import("@/lib/campaigns/first-steps")).firstStepsPlan
+      await bypass(async () => {
+        await prisma.organization.create({
+          data: { id: NEW, name: "Ofis Plus", slug: "ofis-plus", settings: { language: "ru" }, modules: { crm: true, marketing: true, settings: true } },
+        })
+        await prisma.user.createMany({
+          data: [
+            { id: "user-tural", organizationId: NEW, email: "tural@ofis.test", name: "Tural", passwordHash: "-", role: "admin" },
+            { id: "user-sevda", organizationId: NEW, email: "sevda@ofis.test", name: "Sevda", passwordHash: "-", role: "sales" },
+          ],
+        })
+      })
+    }, 60_000)
+
+    beforeEach(() => as("user-tural", "admin"))
+
+    it("a new company starts with nothing done, and the card is ready exactly when the send would take the campaign", async () => {
+      let data = await steps()
+      // The café next door has clients, a proven domain and campaigns that went out: none of it is this company's.
+      expect(data).toEqual({
+        mail: { state: "none", domain: null, fromEmail: null },
+        clients: { total: 0, withEmail: 0 },
+        signature: { companyName: "Ofis Plus", address: "" },
+        sentAny: false,
+        can: { mail: true, clients: true, signature: true },
+      })
+      expect(plan(data)).toMatchObject({ done: 0, ready: false })
+
+      // Clients: an empty address is no address; a lead with one counts, as a campaign to «all» reaches it.
+      await bypass(async () => {
+        await prisma.contact.createMany({
+          data: [
+            { id: "c-ofis-1", organizationId: NEW, fullName: "Aysel", email: "aysel@z.test" },
+            { id: "c-ofis-2", organizationId: NEW, fullName: "Bəhruz", email: "" },
+            { id: "c-ofis-3", organizationId: NEW, fullName: "Cəmilə" },
+          ],
+        })
+        await prisma.lead.create({ data: { id: "l-ofis-1", organizationId: NEW, contactName: "Dəniz", email: "deniz@z.test" } })
+      })
+      data = await steps()
+      expect(data.clients).toEqual({ total: 4, withEmail: 2 })
+
+      // The signature is saved through «Настройки → Счета»'s own route and is what the foot of every letter reads.
+      expect((await signature({ companyName: "Ofis Plus MMC", companyAddress: "Bakı, Nizami küç. 10" })).status).toBe(200)
+      data = await steps()
+      expect(data.signature).toEqual({ companyName: "Ofis Plus MMC", address: "Bakı, Nizami küç. 10" })
+      expect(plan(data)).toMatchObject({ done: 2, ready: false })
+
+      // The mail waits for its records: not ready — and the send would refuse too.
+      await bypass(() => prisma.orgMailDomain.create({
+        data: {
+          organizationId: NEW, domain: "ofis.test", providerDomainId: "dom_ofis", fromEmail: "salam@ofis.test", fromName: "Ofis Plus",
+          replyTo: "salam@ofis.test", status: "pending", records: [],
+        },
+      }))
+      data = await steps()
+      expect(data.mail).toEqual({ state: "pending", domain: "ofis.test", fromEmail: "salam@ofis.test" })
+      expect(plan(data)).toMatchObject({ done: 2, ready: false })
+      expect(plan(data).steps[0]).toMatchObject({ id: "mail", waiting: true, next: false })
+      expect((await bypass(() => senderStatus(NEW))).ready).toBe(false)
+
+      // Proven: ready — and the send takes it.
+      await bypass(() => prisma.orgMailDomain.updateMany({ where: { organizationId: NEW }, data: { status: "verified", verifiedAt: new Date(), checkedAt: new Date() } }))
+      data = await steps()
+      expect(data.mail).toEqual({ state: "live", domain: "ofis.test", fromEmail: "salam@ofis.test" })
+      expect(plan(data)).toMatchObject({ done: 3, ready: true })
+      expect(plan(data).steps[3]).toMatchObject({ id: "first", next: true, locked: false })
+      expect((await bypass(() => senderStatus(NEW))).ready).toBe(true)
+
+      // A draft is not a campaign that went out; a sent one is, and the card has done its job.
+      await bypass(() => prisma.campaign.create({ data: { id: "camp-ofis", organizationId: NEW, name: "Draft", type: "email", status: "draft" } as never }))
+      expect((await steps()).sentAny).toBe(false)
+      await bypass(() => prisma.campaign.update({ where: { id: "camp-ofis" }, data: { status: "sent" } }))
+      expect((await steps()).sentAny).toBe(true)
+    })
+
+    it("a seller sees the steps, but is offered only what the server would let them do", async () => {
+      as("user-sevda", "sales")
+      expect((await steps()).can).toEqual({ mail: false, clients: true, signature: false })
+      // The signature the card does not offer a seller, the settings route refuses a seller.
+      expect((await signature({ companyName: "x", companyAddress: "y" })).status).toBe(403)
+    })
+  })
 })
