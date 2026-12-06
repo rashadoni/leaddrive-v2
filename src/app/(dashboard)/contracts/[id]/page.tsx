@@ -1423,6 +1423,7 @@ export default function ContractDetailPage() {
     autoRenewDecide: autoRenewal.state === "on" && autoRenewal.decide,
     deadline: deadlines?.urgent ?? null,
     documents: chainSummary === null ? null : chainSummary.protocol || chainSummary.invoice ? "some" : "none",
+    hasText: Boolean(contract.renderedBody?.trim()),
   })
   const letterInForce = contract.status === "active" || contract.status === "renewing"
   /** A claim about a deadline the other side missed — from the card's step or the deadline's own row. */
@@ -1509,6 +1510,9 @@ export default function ContractDetailPage() {
     if (action === "remind_client") return deadlines?.urgent ? remindAbout(deadlines.urgent) : setLetterSeed({ kind: "claim" })
     if (action === "show_deadlines") return openSimpleSection("simple-deadlines")
     if (action === "make_documents") return setPackOpen(true)
+    if (action === "write_text") return router.push(`/contracts/${contract.id}/editor`)
+    // Nothing without text goes to the director or to a signer: there would be nothing to sign.
+    if ((action === "send_for_signature" || action === "ask_approval") && !contract.renderedBody?.trim()) return void toast.error(ts("errNoText"))
     if (action === "show_signing") return openSimpleSection("simple-sign")
     if (action === "show_documents") return openSimpleSection("simple-docs")
     if (action === "create_invoice") return void handleCreateInvoice()

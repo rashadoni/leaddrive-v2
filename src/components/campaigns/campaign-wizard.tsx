@@ -45,8 +45,8 @@ import {
 type Step = 1 | 2 | 3 | 4
 
 type SenderStatus =
-  | { ready: true; via: "platform" | "own" | "host"; fromName: string; fromEmail: string }
-  | { ready: false; via: null; fromName: string; fromEmail: null }
+  | { ready: true; via: "domain"; fromName: string; fromEmail: string; replyTo: string }
+  | { ready: false; via: null; fromName: string; fromEmail: null; connection?: { status: "pending" | "failed"; domain: string; fromEmail: string } | null }
 
 type WizardGroup = { id: string; kind: "all" | "segment"; name: string | null; size: number }
 
@@ -801,14 +801,18 @@ export function CampaignWizard({ draftId }: { draftId?: string }) {
                 <div className="space-y-1 rounded-lg border bg-muted/40 p-3" data-testid="wizard-sender">
                   <p className="font-semibold">{ctx.sender.fromName}</p>
                   <p className="text-sm text-muted-foreground">{ctx.sender.fromEmail}</p>
-                  <p className="text-xs text-muted-foreground">{ctx.sender.via === "platform" ? t("viaPlatform") : ctx.sender.via === "own" ? t("viaOwn") : t("viaHost")}</p>
+                  <p className="text-xs text-muted-foreground">{t("viaDomain", { replyTo: ctx.sender.replyTo || ctx.sender.fromEmail })}</p>
                   <span className="inline-flex rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-800">{t("mailConnected")}</span>
                 </div>
               ) : (
                 <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900" data-testid="wizard-sender-missing">
-                  <p className="text-sm"><b>{t("mailMissingTitle")}</b> {t("mailMissingText")}</p>
+                  {ctx.sender.connection ? (
+                    <p className="text-sm"><b>{t("mailPendingTitle", { domain: ctx.sender.connection.domain })}</b> {t("mailPendingText")}</p>
+                  ) : (
+                    <p className="text-sm"><b>{t("mailMissingTitle")}</b> {t("mailMissingText")}</p>
+                  )}
                   {ctx.canConnectMail ? (
-                    <Button asChild><Link href={SMTP_SETTINGS}>{t("connectMail")}</Link></Button>
+                    <Button asChild><Link href={SMTP_SETTINGS}>{ctx.sender.connection ? t("openRecords") : t("connectMail")}</Link></Button>
                   ) : (
                     <p className="flex items-center gap-2 text-sm"><Lock className="h-4 w-4" aria-hidden />{t("connectMailAdmin")}</p>
                   )}

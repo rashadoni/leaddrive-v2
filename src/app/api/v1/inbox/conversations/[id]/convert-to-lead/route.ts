@@ -7,7 +7,7 @@ import { prisma, logAudit } from "@/lib/prisma"
 import { scoreLeadNow } from "@/lib/ai/lead-scoring"
 import { withRlsAuth } from "@/lib/with-rls"
 import { withInboxSessionWrite } from "@/lib/inbox/route-auth"
-import { getSalesAssignmentCandidates } from "@/lib/inbox/sales-assignment"
+import { findLeadAssignee, getLeadAssignmentOptions } from "@/lib/inbox/sales-assignment"
 import { findSmmPipeline } from "@/lib/pipeline-routing"
 import { extractPhoneNumber } from "@/lib/inbox/customer-phone"
 
@@ -161,7 +161,7 @@ function profileMatchesSource(value: string | null | undefined, source: string):
   }
 }
 
-export const GET = withRlsAuth("inbox", "read", withConversationChannelAccess(async (_req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
+export const GET = withRlsAuth("inbox", "read", withConversationChannelAccess(async (_req, { orgId, role }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
   const conversation = await prisma.socialConversation.findFirst({
     where: { id, organizationId: orgId },
@@ -230,13 +230,18 @@ export const GET = withRlsAuth("inbox", "read", withConversationChannelAccess(as
     [metadata, ...inboundMessages.map((message: MessageIdentity) => asRecord(message.metadata))],
     ["pageName", "accountName", "channelName", "campaignName"],
   )
-  const candidates = await getSalesAssignmentCandidates(prisma, orgId)
+  // With nobody in the «Sales» role the lead can still go to somebody who works here already
+  // (lib/inbox/sales-assignment): the dialog used to say «add a seller first» and stop.
+  const { candidates, standIns, promotable } = await getLeadAssignmentOptions(prisma, orgId, role)
+  const offered = candidates.length > 0 ? candidates : standIns
 
   return NextResponse.json({
     success: true,
     data: {
       candidates,
-      recommendedAssigneeId: candidates.find((candidate) => candidate.recommended)?.id ?? null,
+      standIns,
+      promotable,
+      recommendedAssigneeId: offered.find((candidate) => candidate.recommended)?.id ?? null,
       existingLeadId: existingLead?.id ?? null,
       draft: {
         contactName: existingLead?.contactName || contact?.fullName || conversation.contactName || phone || "Unknown contact",
@@ -266,16 +271,10 @@ export const POST = withInboxSessionWrite(withConversationChannelAccess(async (r
     return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid lead data" }, { status: 400 })
   }
 
-  const seller = await prisma.user.findFirst({
-    where: {
-      id: parsed.data.assignedTo,
-      organizationId: orgId,
-      isActive: true,
-      role: "sales",
-    },
-    select: { id: true, name: true, email: true },
-  })
-  if (!seller) return NextResponse.json({ error: "Invalid sales assignee" }, { status: 400 })
+  const seller = await findLeadAssignee(prisma, orgId, parsed.data.assignedTo)
+  if (!seller) {
+    return NextResponse.json({ error: "Invalid sales assignee", code: "invalid_assignee" }, { status: 400 })
+  }
 
   try {
     const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {

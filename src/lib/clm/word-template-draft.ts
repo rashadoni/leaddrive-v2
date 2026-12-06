@@ -85,8 +85,18 @@ export interface WordTemplateDraft {
   roles: [string, string] | null
   /** Which party we are, as far as the document says (our own name in the opening); "a" otherwise. */
   role: "a" | "b"
+  /** Our own name, VÖEN or IBAN as the document writes it, where it told which party we are; null — the role is a guess. */
+  roleBy: string | null
+  /**
+   * Each party as the opening names it with a written value, not a blank: its company name as the file writes it,
+   * `""` when only its director or VÖEN is written, null when that party is a blank. Both named — the file is a
+   * contract made with a particular client, and its terms may be that client's only.
+   */
+  named: { a: string | null; b: string | null }
   /** The section of requisites and signatures left out, for «Вернуть». */
   dropped: { title: string; body: string } | null
+  /** Appendices after the contract (price protocols, specifications) left out, for «Вернуть»; `count` — how many. */
+  appendix: { title: string; body: string; count: number } | null
   skipped: { images: number; comments: number; notes: number; tables: number; headersFooters: boolean; trackedChanges: boolean }
 }
 
@@ -104,6 +114,22 @@ export interface OurValue {
 
 const LETTER = /\p{L}/u
 const SIDE_SPLIT = /(с\s+одной\s+стороны|bir\s+tərəfdən|on\s+the\s+one\s+(?:hand|part))/iu
+/** «… və digər tərəfdən “Bulud Sistem” MMC»: in Azerbaijani the second party follows these words. */
+const OTHER_SIDE = /(?:(?:,\s*)?(?:və|и|and)\s+)?(?:digər\s+tərəfdən|с\s+другой\s+стороны|on\s+the\s+other\s+(?:hand|part))/iu
+/** A contract number before «saylı» / «nömrəli»: «KM/204/26 saylı Xidmət Müqaviləsi». */
+const AZ_NUMBER_TITLE = /^\s*([\p{L}\d][\p{L}\d\-/.]*\d[\p{L}\d\-/.]*)\s+(?:saylı|nömrəli)\s+(?=\S)/iu
+const NUMBER_AFTER_AZ = /^\s*(?:saylı|nömrəli)\s+(?:\S+\s+){0,2}müqavil/iu
+/** A bracket that only says «fill in» names nothing: the question takes its name from the words around it. */
+const GENERIC_FILL = /^(?:doldurul\S*|doldurun|daxil\s+edin|qeyd\s+edin|заполн\S*|вписать|впишите|указать|укажите|tbd|to\s+be\s+(?:filled|completed|confirmed)|fill\s*in|insert|x{2,}|_+|\.+|…+)$/iu
+/** A line for a signature: what stands next to it says so. */
+const SIGNATURE_AFTER = /^\s*[(\[]?\s*(?:imza|подпис|signature|m\.\s?y\.|м\.\s?п\.)/iu
+const SIGNATURE_BEFORE = /(?:imza|подпис|signature|signed)\S*\s*:?\s*$/iu
+/**
+ * The first line of an appendix after the contract: «… Xidmət Müqaviləsinə Əlavə №1», «Приложение № 1 к Договору».
+ * A price protocol is made in the CRM for each contract, so the appendices are left out of the template.
+ */
+const APPENDIX_LINE =
+  /(?:(?:müqavilə\S*|договор\S*|контракт\S*|contract|agreement)\s+(?:əlavə|приложени\S*|appendix|annex|schedule)\s*(?:№|n°|no\.?)?\s*\d+\s*\.?\s*$|^\s*(?:əlavə|приложени\S*|appendix|annex)\s*(?:№|n°|no\.?)\s*\d+(?!\d))/u
 const ROLE_RE =
   /(?:именуем\S*\s+(?:в\s+дальнейшем\s+)?|в\s+дальнейшем\s+|далее\s*[-—–]?\s*|bundan\s+sonra\s*[-—–]?\s*|hereinafter\s+(?:referred\s+to\s+as\s+|called\s+)?(?:the\s+)?)[«"“„']\s*([^»"”“'\n]{2,40}?)\s*[»"”']/giu
 const NAME_AFTER = /^\s*[»"”']?\s*(?:\(?\s*(?:MMC|ASC|QSC|LLC|Ltd|JSC|АО|ООО)\s*\)?\s*)?,?\s*\(?\s*(?:именуем|далее|в\s+дальнейшем|bundan\s+sonra|hereinafter)/iu
@@ -118,7 +144,7 @@ const AMOUNT_BEFORE =
   /(?:сумм\S*(?:\s+(?:договора|контракта))?|стоимост\S*(?:\s+\S+)?|цен\S*\s+договора|составляет|müqavilənin\s+(?:ümumi\s+)?(?:məbləği|dəyəri)|ümumi\s+məbləğ\S*|total\s+(?:amount|price|value)|contract\s+(?:price|amount|value))[^.\n]{0,20}$/iu
 const NUMBER_BEFORE = /(?:договор\S*|контракт\S*|müqavilə\S*|contract|agreement)\s*(?:№|N°|No\.?)\s*$/iu
 const END_BEFORE = /(?:(?<!\p{L})(?:до|по)|until|till|through)\s*$/iu
-const END_AFTER = /^\s*[»"]?\s*(?:г\.\s*)?(?:tarixinədək|tarixədək|qədər|-?dək)/iu
+const END_AFTER = /^\s*[»"]?\s*(?:г\.\s*)?(?:-?(?:ci|cı|cu|cü)\s+il(?:in)?\s+)?(?:tarixinədək|tarixədək|qədər|-?dək)/iu
 const CITY_BEFORE = /(?:(?<!\p{L})г\.|город|şəhər)\s*$/iu
 const CITY_AFTER = /^\s*şəhəri/iu
 const NUMBER_AFTER =
@@ -153,6 +179,53 @@ function isUpper(text: string): boolean {
 /** Lower case without a locale: «İ» is «i», not «i» with a combining dot (which no word list would match). */
 function lower(text: string): string {
   return text.replace(/İ/gu, "i").toLowerCase()
+}
+
+/**
+ * Lower case that keeps every character where it was, so a position found in it is a position in the text.
+ * `toLocaleLowerCase` makes «İ» two characters: in «SİFARİŞÇİ “Bulud Sistem” MMC» every place after it moved by one,
+ * and the template cut «“Bulud Sist{{name}}ktor» out of the requisites (a real contract of the owner's, 2026-12-06).
+ */
+function foldCase(text: string): string {
+  let out = ""
+  for (const ch of text) {
+    const small = ch === "İ" ? "i" : ch.toLowerCase()
+    out += small.length === ch.length ? small : ch
+  }
+  return out
+}
+
+const QUOTE_CHARS = "\"'“”«»„‘’"
+const QUOTE_EDGES = new RegExp(`^[${QUOTE_CHARS}]+|[${QUOTE_CHARS}]+$`, "gu")
+
+/** A company's legal form written short or in full: «MMC» and «Məhdud Məsuliyyətli Cəmiyyəti» are one name. */
+const LEGAL_FORMS: Array<[string, string]> = [
+  ["mmc", "məhdud məsuliyyətli cəmiyyəti"],
+  ["asc", "açıq səhmdar cəmiyyəti"],
+  ["qsc", "qapalı səhmdar cəmiyyəti"],
+  ["ооо", "общество с ограниченной ответственностью"],
+  ["зао", "закрытое акционерное общество"],
+  ["оао", "открытое акционерное общество"],
+  ["llc", "limited liability company"],
+]
+const GAP = "[\\s\\u00a0]+"
+
+/** Our name or director as the document may write it: any quotes or none, any spacing, any case, the legal form short or in full. */
+function valuePattern(value: string): RegExp | null {
+  let folded = ` ${foldCase(value).replace(/[\s\u00a0]+/gu, " ")} `
+  for (const [short, full] of LEGAL_FORMS) folded = folded.split(` ${full} `).join(` ${short} `)
+  const words = folded
+    .split(" ")
+    .map((w) => w.replace(QUOTE_EDGES, ""))
+    .filter(Boolean)
+  if (words.length === 0) return null
+  const quote = `[${QUOTE_CHARS}]?`
+  const escape = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  const parts = words.map((w) => {
+    const form = LEGAL_FORMS.find(([short]) => short === w)
+    return form ? `(?:${escape(form[0])}|${form[1].split(" ").map(escape).join(GAP)})` : escape(w)
+  })
+  return new RegExp(`(?<![\\p{L}\\p{N}])${quote}${parts.join(`${quote}${GAP}${quote}`)}${quote}(?![\\p{L}\\p{N}])`, "gu")
 }
 
 function sentenceCase(text: string): string {
@@ -212,22 +285,43 @@ const BLANK_PATTERNS: RegExp[] = [
   /\.{5,}|…{2,}/gu,
   /[«"“][  ]{2,}[»"”]/gu,
 ]
-const IBAN_LITERAL = /\bAZ\d{2}[  ]?[A-Z]{4}(?:[  ]?[0-9A-Z]){20}\b/gu
+/** An Azerbaijani IBAN, whole or in fours — never a character of the next word («…AZN0 S.W.I.F.T»). */
+const IBAN_LITERAL = /\bAZ\d{2}[  ]?[A-Z]{4}(?:[  ]?[0-9A-Z]{4}){5}\b/gu
+/** Before a bank's own number (in lower case): its correspondent account, its VÖEN. */
+const BANK_OWN_BEFORE =
+  /(?:m\/h|müxbir\s+hesab\S*|к\/с|корр?\.?\s*сч\S*|корреспондентск\S*\s+сч\S*|correspondent\s+account\S*|(?:bank\S*|банк\S*)\s+(?:vöen|voen|инн|tin)\S*|(?:vöen|voen|инн|tin)\S*\s+(?:bank\S*|банк\S*))\s*[:№]?\s*$/u
 const VOEN_LITERAL = /(?<=(?:vöen|voen|вöен|воен|инн|tin)\s*[:№]?\s*)\d{10}\b/giu
+/**
+ * A company named in the opening of a filled contract: «“NAR TİCARƏT” MMC», «ООО «Ромашка»». The template must not
+ * carry the last client's name into every new contract: the name becomes its side's name field.
+ */
+const LEGAL_FORM_WORDS = "(?:MMC|ASC|QSC|İB|Məhdud\\s+Məsuliyyətli\\s+Cəmiyyəti|Açıq\\s+Səhmdar\\s+Cəmiyyəti|Qapalı\\s+Səhmdar\\s+Cəmiyyəti|LLC|Ltd\\.?|JSC|Inc\\.?|ООО|ОАО|ЗАО|ПАО|АО)"
+const QUOTED_NAME = "[«\"“„][^«»\"“”„\\n]{2,60}[»\"”“]"
+const COMPANY_LITERAL = new RegExp(`${QUOTED_NAME}\\s*${LEGAL_FORM_WORDS}(?![\\p{L}])|(?<![\\p{L}])${LEGAL_FORM_WORDS}\\s*${QUOTED_NAME}`, "gu")
+/** A person named after «Direktor» / «в лице» in the opening: «Direktor Əliyev Rauf Kamal oğlu şəxsində». */
+const PERSON_LITERAL =
+  /(?<![\p{L}])(?:[Dd]irektor(?:u)?|DİREKTOR|[Dd]irector|[Дд]иректор[а-я]*|в\s+лице(?:\s+[а-я]+){0,2})\s+(\p{Lu}[\p{Ll}'’-]+(?:\s+\p{Lu}[\p{Ll}'’-]+){1,3})(?=\s*(?:oğlu|qızı|şəxsində|,|\(|действующ|acting))/gu
 
 interface Found {
   start: number
   end: number
   found: WordPlace["found"]
   /** A value of a filled contract, classified when found. */
-  value?: { kind: "ours"; part: string } | { kind: "other"; part: "voen" | "iban" } | { kind: "number" } | { kind: "date" }
+  value?: { kind: "ours"; part: string } | { kind: "other"; part: "voen" | "iban" } | { kind: "number" } | { kind: "date" } | { kind: "end" } | { kind: "company" } | { kind: "person" }
   dateBlank?: boolean
 }
 
 const digitsOnly = (text: string) => text.replace(/[\s ]/g, "")
 
-function findPlaces(line: Line, zone: Zone, ours: readonly OurValue[]): Found[] {
+/** The head's contract number and date as the document writes them, once found: the text repeats them. */
+interface Known {
+  number?: string
+  date?: string
+}
+
+function findPlaces(line: Line, zone: Zone, ours: readonly OurValue[], known: Known): Found[] {
   const candidates: Found[] = []
+  const folded = foldCase(line.text)
   for (const [start, end] of line.marks) {
     const raw = line.text.slice(start, end)
     const lead = raw.length - raw.trimStart().length
@@ -254,33 +348,76 @@ function findPlaces(line: Line, zone: Zone, ours: readonly OurValue[]): Found[] 
       const re = new RegExp(target.split("").map((ch) => ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[ \\u00a0]?"), "gu")
       for (const m of line.text.matchAll(re)) candidates.push({ start: m.index ?? 0, end: (m.index ?? 0) + m[0].length, found: "value", value: { kind: "ours", part: our.part } })
     } else {
-      const lower = line.text.toLocaleLowerCase()
-      const needle = value.toLocaleLowerCase()
-      let at = lower.indexOf(needle)
-      while (at >= 0) {
-        candidates.push({ start: at, end: at + needle.length, found: "value", value: { kind: "ours", part: our.part } })
-        at = lower.indexOf(needle, at + needle.length)
+      const pattern = valuePattern(value)
+      if (!pattern) continue
+      for (const m of folded.matchAll(pattern)) {
+        candidates.push({ start: m.index ?? 0, end: (m.index ?? 0) + m[0].length, found: "value", value: { kind: "ours", part: our.part } })
+      }
+    }
+  }
+  // The parties of a filled contract named in the opening. A name that is ours as well is ours, whole.
+  if (zone === "opening") {
+    const literals: Array<[RegExp, "company" | "person", string]> = [
+      [COMPANY_LITERAL, "company", "name"],
+      [PERSON_LITERAL, "person", "director"],
+    ]
+    for (const [re, kind, part] of literals) {
+      for (const m of line.text.matchAll(re)) {
+        const start = (m.index ?? 0) + m[0].length - (m[1] ?? m[0]).length
+        const end = (m.index ?? 0) + m[0].length
+        const our = candidates.find((c) => c.value?.kind === "ours" && c.value.part === part && c.start < end && start < c.end)
+        if (our) {
+          our.start = Math.min(our.start, start)
+          our.end = Math.max(our.end, end)
+          continue
+        }
+        if (candidates.some((c) => c.start < end && start < c.end)) continue
+        candidates.push({ start, end, found: "value", value: { kind } })
       }
     }
   }
   const oursDigits = new Set(ours.map((o) => digitsOnly(o.value)).filter((v) => /^[\dA-Z]+$/.test(v)))
+  // A bank's own numbers — its correspondent account, its VÖEN — belong to neither side.
+  const bankOwn = (start: number) => BANK_OWN_BEFORE.test(folded.slice(Math.max(0, start - 40), start))
   for (const m of line.text.matchAll(IBAN_LITERAL)) {
-    if (oursDigits.has(digitsOnly(m[0]))) continue
+    if (oursDigits.has(digitsOnly(m[0])) || bankOwn(m.index ?? 0)) continue
     candidates.push({ start: m.index ?? 0, end: (m.index ?? 0) + m[0].length, found: "value", value: { kind: "other", part: "iban" } })
   }
   for (const m of line.text.matchAll(VOEN_LITERAL)) {
-    if (oursDigits.has(m[0])) continue
+    if (oursDigits.has(m[0]) || bankOwn(m.index ?? 0)) continue
     candidates.push({ start: m.index ?? 0, end: (m.index ?? 0) + m[0].length, found: "value", value: { kind: "other", part: "voen" } })
+  }
+  // The head's number and date, wherever the text repeats them: «01.10.2026-cı il tarixli KM/204/26 saylı Müqaviləyə».
+  for (const [literal, kind] of [[known.number, "number"], [known.date, "date"]] as const) {
+    if (!literal) continue
+    const escaped = literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    for (const m of line.text.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "gu"))) {
+      candidates.push({ start: m.index ?? 0, end: (m.index ?? 0) + m[0].length, found: "value", value: { kind } })
+    }
+  }
+  // An end date written out: «15.09.2029-cu il tarixinədək», «до 31.12.2027 г.».
+  if (zone === "opening" || zone === "body") {
+    for (const m of line.text.matchAll(DATE_LITERAL)) {
+      const start = m.index ?? 0
+      const end = start + m[0].length
+      if (m[0] === known.date) continue
+      if (END_BEFORE.test(line.text.slice(Math.max(0, start - 20), start)) || END_AFTER.test(line.text.slice(end, end + 30))) {
+        candidates.push({ start, end, found: "value", value: { kind: "end" } })
+      }
+    }
   }
   if (zone === "number") {
     const m = /(?:№|N°|No\.?)\s*([\p{L}\d][\p{L}\d\-/.]*)/u.exec(line.text)
     if (m && /\d/.test(m[1])) {
       const start = (m.index ?? 0) + m[0].length - m[1].length
+      // only a number that cannot be any other figure is looked for in the text: «KM/204/26», not «1»
+      if (m[1].length >= 4 && /[^\d]/u.test(m[1])) known.number ??= m[1]
       candidates.push({ start, end: start + m[1].length, found: "value", value: { kind: "number" } })
     }
   }
   if (zone === "place") {
     for (const m of line.text.matchAll(DATE_LITERAL)) {
+      known.date ??= m[0].trim()
       candidates.push({ start: m.index ?? 0, end: (m.index ?? 0) + m[0].length, found: "value", value: { kind: "date" } })
       break
     }
@@ -312,7 +449,8 @@ const trimWord = (w: string) => w.replace(/^[^\p{L}\p{N}%]+|[^\p{L}\p{N}%]+$/gu,
 
 /** A question's name from the words around a blank: «оплачивает товар в течение … банковских дней». */
 export function contextLabel(before: string, after: string): string | null {
-  const b = wordsOf(before.replace(/[«"“(\[]+\s*$/u, "")).map(trimWord).filter((w) => w && /[\p{L}\p{N}]/u.test(w)).slice(-3)
+  // an address beside a blank («info@firma.az / ______») is not a word of the question's name
+  const b = wordsOf(before.replace(/[«"“(\[]+\s*$/u, "")).filter((w) => !w.includes("@")).map(trimWord).filter((w) => w && /[\p{L}\p{N}]/u.test(w)).slice(-3)
   const a = wordsOf(after.replace(/^\s*[»"”)\]]+/u, "")).map(trimWord).filter((w) => w && /[\p{L}\p{N}%]/u.test(w)).slice(0, 2)
   if (b.length === 0 && a.length === 0) return null
   const label = [b.join(" "), "…", a.join(" ")].filter(Boolean).join(" ").trim()
@@ -336,19 +474,24 @@ function classify(text: string, before: string, after: string, place: Found, zon
       state.date = true
       return { choice: { kind: "field", field: "contract_date" } }
     }
+    if (v.kind === "end") return { choice: { kind: "field", field: "contract_end_date" } }
+    if (v.kind === "company") return { choice: { kind: "side", side: "a", part: "name" }, sideOf: "segment", name: true }
+    if (v.kind === "person") return { choice: { kind: "side", side: "a", part: "director" }, sideOf: "segment" }
     if (v.kind === "ours") return { choice: { kind: "side", side: "a", part: v.part }, sideOf: "role", name: v.part === "name" }
     return { choice: { kind: "side", side: "a", part: v.part }, sideOf: zone === "opening" ? "segment" : "other" }
   }
   const ask = (type: WordFieldType = "string"): Classified => {
     const inner = text.replace(/^[[<]|[\]>]$/g, "").trim()
-    const named = (text.startsWith("[") || text.startsWith("<")) && /\p{L}{2,}/u.test(inner) ? capitalize(inner) : null
-    const marked = place.found === "marked" && !/^[_.…\s]+$/u.test(text)
+    const generic = GENERIC_FILL.test(foldCase(inner))
+    const named = (text.startsWith("[") || text.startsWith("<")) && /\p{L}{2,}/u.test(inner) && !generic ? capitalize(inner) : null
+    const marked = place.found === "marked" && !/^[_.…\s]+$/u.test(text) && !generic
     const numeric = marked && /^\d+(?:[.,]\d+)?$/.test(text.trim())
     const kind: WordFieldType = type !== "string" ? type : numeric || NUMBER_AFTER.test(after) ? "number" : "string"
     // named by the words since the previous place: a blank right after «[наименование товара]» is not «товара …»
     const near = prevEnd === null ? before : before.slice(Math.max(0, prevEnd))
     return { choice: { kind: "ask", label: named ?? contextLabel(near, after), type: kind, ...(marked ? { default: text.trim() } : {}) } }
   }
+  if (place.found === "blank" && /^[_\s .…]+$/u.test(text) && (SIGNATURE_AFTER.test(after) || SIGNATURE_BEFORE.test(before))) return { choice: { kind: "keep" } }
   // «(________) манат» right after the amount: the amount in words, which the CRM does not write.
   if (/^\(\s*_+\s*\)$/u.test(text) && prevEnd !== null && /^\s*$/u.test(before.slice(prevEnd))) return { choice: { kind: "keep" }, note: "in_words" }
   if (zone === "number") return { choice: { kind: "field", field: "contract_number" } }
@@ -370,7 +513,7 @@ function classify(text: string, before: string, after: string, place: Found, zon
     }
     return ask("date")
   }
-  if (NUMBER_BEFORE.test(before)) return { choice: { kind: "field", field: "contract_number" } }
+  if (NUMBER_BEFORE.test(before) || NUMBER_AFTER_AZ.test(after)) return { choice: { kind: "field", field: "contract_number" } }
   if (zone === "opening") {
     if (NAME_AFTER.test(after) || NAME_BEFORE.test(before)) return { choice: { kind: "side", side: "a", part: "name" }, sideOf: "segment", name: true }
     if (DIRECTOR_BEFORE.test(before) || DIRECTOR_AFTER.test(after)) return { choice: { kind: "side", side: "a", part: "director" }, sideOf: "segment" }
@@ -441,6 +584,25 @@ function bodyLine(p: WordParagraph, numbering: { clause: string | null; counters
 /** Builds the template page's clauses and places from the document. */
 export function wordTemplateDraft(doc: WordDocument, input: { fileName: string; ours: readonly OurValue[] }): WordTemplateDraft {
   const paragraphs = doc.paragraphs.filter((p) => paragraphText(p).trim() !== "")
+
+  // Appendices after the contract's own clauses — a price protocol, a specification — are documents of their own:
+  // the CRM makes a contract's protocol itself. A document that is itself an appendix is not cut at its start.
+  const isAppendixLine = (p: WordParagraph) => {
+    if (p.table !== null) return false
+    const text = paragraphText(p).replace(/\s+/gu, " ").trim()
+    if (!text || wordsOf(text).length > 25 || /[;:,]$/u.test(text) || (/\.$/u.test(text) && !/\d\s*\.$/u.test(text))) return false
+    return APPENDIX_LINE.test(foldCase(text))
+  }
+  let appendix: WordTemplateDraft["appendix"] = null
+  const appendixAt = paragraphs.findIndex((p, i) => isAppendixLine(p) && paragraphs.slice(0, i).filter((x) => headingOf(x)?.number).length >= 3)
+  if (appendixAt >= 0) {
+    const cut = paragraphs.splice(appendixAt)
+    appendix = {
+      title: paragraphText(cut[0]).replace(/\s+/gu, " ").trim().slice(0, 120),
+      body: cut.map((p) => paragraphText(p).replace(/[ \t\u00a0]+/gu, " ").trim()).filter(Boolean).join("\n"),
+      count: cut.filter(isAppendixLine).length,
+    }
+  }
   const fileTitle = input.fileName.replace(/\.docx$/iu, "").replace(/[_]+/gu, " ").trim() || "Word"
 
   // Sections at the headings.
@@ -494,6 +656,7 @@ export function wordTemplateDraft(doc: WordDocument, input: { fileName: string; 
   }
 
   const places: WordPlace[] = []
+  const known: Known = {}
   const placeMeta = new Map<string, Classified & { at: number; zone: Zone }>()
   const state = { amount: false, date: false }
   let roles: [string, string] | null = null
@@ -515,7 +678,7 @@ export function wordTemplateDraft(doc: WordDocument, input: { fileName: string; 
     let out = ""
     let at = 0
     let prevEnd: number | null = null
-    for (const f of findPlaces(line, zone, input.ours)) {
+    for (const f of findPlaces(line, zone, input.ours, known)) {
       if (places.length >= MAX_WORD_PLACES) break
       const text = line.text.slice(f.start, f.end)
       const before = line.text.slice(0, f.start).split("\n").pop() ?? ""
@@ -566,8 +729,12 @@ export function wordTemplateDraft(doc: WordDocument, input: { fileName: string; 
     }
     // «ДОГОВОР ПОСТАВКИ № ___»: the number goes to the head.
     let numberLine: Line | null = null
+    const azNumber = AZ_NUMBER_TITLE.exec(titleText)
     const numberInTitle = /\s*(№|N°|No\.)\s*(.*)$/u.exec(titleText)
-    if (numberInTitle) {
+    if (azNumber) {
+      numberLine = { text: `№ ${azNumber[1]}`, marks: [] }
+      titleText = titleText.slice(azNumber[0].length).trim()
+    } else if (numberInTitle) {
       numberLine = { text: `№ ${numberInTitle[2].trim()}`, marks: [] }
       if (!numberInTitle[2].trim()) numberLine = { text: "№ ______", marks: [] }
       titleText = titleText.slice(0, numberInTitle.index).replace(/[\s,]+$/u, "")
@@ -606,8 +773,13 @@ export function wordTemplateDraft(doc: WordDocument, input: { fileName: string; 
     if (firsts.length >= 2) roles = [firsts[0].role, firsts[1].role]
     // Where the second party begins: «с одной стороны, и …»; else the «, и» / «, və» / «, and» between the first
     // party's role and the second's; else the parties are told apart by their names.
+    // A split stands after the first party's words and before the second party's role: «Bir tərəfdən» opens
+    // the Azerbaijani opening, so there the second party starts at «digər tərəfdən».
+    const splitAt = (at: number) =>
+      /\p{L}{3,}/u.test(restLine.text.slice(0, at).replace(SIDE_SPLIT, "")) && (firsts.length < 2 || (at >= firsts[0].end && at <= firsts[1].start))
     const split = SIDE_SPLIT.exec(restLine.text)
-    segmentAt = split ? split.index : null
+    const other = OTHER_SIDE.exec(restLine.text)
+    segmentAt = split && splitAt(split.index) ? split.index : other && splitAt(other.index) ? other.index : null
     if (segmentAt === null && firsts.length >= 2) {
       const between = restLine.text.slice(firsts[0].end, firsts[1].start)
       const joins = [...between.matchAll(/,\s*(?:и|а\s+также|və|and)\s/giu)]
@@ -637,6 +809,8 @@ export function wordTemplateDraft(doc: WordDocument, input: { fileName: string; 
   let names = 0
   let lastName: "a" | "b" = "a"
   let role: "a" | "b" | null = null
+  let roleBy: string | null = null
+  const named: WordTemplateDraft["named"] = { a: null, b: null }
   for (const p of places) {
     const meta = placeMeta.get(p.id)
     if (!meta || meta.zone !== "opening" || p.choice.kind !== "side") continue
@@ -648,7 +822,11 @@ export function wordTemplateDraft(doc: WordDocument, input: { fileName: string; 
       names += 1
       lastName = side
     }
-    if (meta.sideOf === "role" && role === null) role = side
+    if (meta.sideOf === "role" && role === null) {
+      role = side
+      roleBy = p.text
+    }
+    if (p.found === "value") named[side] = p.choice.part === "name" ? named[side] || p.text : (named[side] ?? "")
     p.choice = { ...p.choice, side }
   }
   const ourRole = role ?? "a"
@@ -672,7 +850,10 @@ export function wordTemplateDraft(doc: WordDocument, input: { fileName: string; 
     places,
     roles,
     role: ourRole,
+    roleBy,
+    named,
     dropped,
+    appendix,
     skipped: {
       images: doc.images,
       comments: doc.comments,

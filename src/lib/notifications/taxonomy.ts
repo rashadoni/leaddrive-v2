@@ -27,7 +27,7 @@ import { navItems, NAV_GROUP_ORDER } from "@/lib/nav-items"
  * - "social_mention" → "social"      (Social Monitoring group — own module since the 2026-08-01 split)
  * - "briefing"       → "ai"          (AI daily briefing — gated by ai module)
  * - "budget_plan"    → "budgeting"   (Budget plan notifications — gated by budgeting module)
- * - "quote"          → "quotes"      (CPQ quotes — Sales group, gated by sales module)
+ * - "quote"          → "offers"      (CPQ quotes — Sales group; the `offers` right, as the quote routes)
  * - "complaint"      → "tickets"     (Complaint register lives under tickets module, Support group)
  * - "inbox_message"  → "omnichannel" (Inbound inbox messages — Communication group)
  * - "order"          → "mtm"         (MTM field orders — gated by mtm module, Route & Field group)
@@ -52,6 +52,9 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // e-mail, with nothing to switch off — and no «Settings» section of one switch on everyone's
   // notification preferences.
   ai_budget: "settings",
+  // The company mail got connected, stopped working or was given up (COMPANY_MAIL_NOTIFICATION_ENTITY,
+  // src/lib/company-mail/notification.ts) — for the administrators, under the always-on module, as above.
+  mail_domain: "settings",
   task:           "tasks",
   deal:           "deals",       // → sales group (LEGACY_MODULE_MAP deals→sales)
   lead:           "leads",       // → sales group (LEGACY_MODULE_MAP leads→sales)
@@ -61,7 +64,11 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   contract:       "contracts",
   campaign:       "campaigns",
   invoice:        "invoices",
-  quote:          "quotes",      // CPQ quote — gated by sales module (Sales group)
+  // A quote is read with the `offers` right (the scope of /api/v1/quotes and of the Quotes screen) in
+  // the `sales` module. Until 2026-12-06 it stood here as "quotes" — a legacy id with no row in the role
+  // matrix, so the role gate refused everybody but an administrator: a manager or a seller was never
+  // shown «quote accepted» in the bell, and never got its push.
+  quote:          "offers",
   // Phase 2+ emitters — added here so the read-gate allowlist covers them
   social_mention: "social",      // Social Monitoring nav items use module "social" (own group)
   briefing:       "ai",          // AI daily briefing uses module "ai"
@@ -213,6 +220,10 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "quote.sent",       entityType: "quote" },
     { kind: "quote.accepted",   entityType: "quote" },
     { kind: "quote.rejected",   entityType: "quote" },
+    // The quote's own page for its customer (src/lib/cpq/client-link.ts, 2026-12-06)
+    { kind: "quote.viewed",     entityType: "quote" },
+    { kind: "quote.question",   entityType: "quote" },
+    { kind: "quote.silent",     entityType: "quote" },
     // Phase 2a — Finance invoice events (Finance section, gated by invoices module)
     { kind: "invoice.paid",        entityType: "invoice" },
     { kind: "invoice.overdue",     entityType: "invoice" },

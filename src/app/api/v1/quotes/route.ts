@@ -26,11 +26,13 @@ import { Prisma } from "@prisma/client"
 import { z } from "zod"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
+import { suggestQuoteNumber } from "@/lib/cpq/quote-number"
 import { asNonNegative, asPositive, lineItemSchema, quoteTermsProblem, quoteTermsShape, resolveQuoteLines, rollUpQuoteBlocks } from "@/lib/cpq/line-input"
 
 const createQuoteSchema = z
   .object({
-    quoteNumber: z.string().min(1).max(50),
+    /** Without it the CRM numbers the quote itself (`KP-2026-007`, src/lib/cpq/quote-number.ts). */
+    quoteNumber: z.string().trim().min(1).max(50).optional(),
     version: z.number().int().min(1).max(1000).optional(),
     dealId: z.string().min(1).max(50).nullable().optional(),
     validUntil: z.string().datetime().nullable().optional(),
@@ -170,66 +172,72 @@ export const POST = withRlsAuth("offers", "write", async (req, { orgId, userId }
   const resolved = resolveQuoteLines(input.lineItems || [])
   const rolled = rollUpQuoteBlocks(resolved, input)
 
-  try {
-    const created = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-      const quote = await tx.quote.create({
-        data: {
-          organizationId: orgId,
-          quoteNumber: input.quoteNumber,
-          version: input.version ?? 1,
-          dealId: input.dealId ?? null,
-          status: "draft",
-          validUntil: input.validUntil ? new Date(input.validUntil) : null,
-          currency: input.currency ?? "AZN",
-          subtotal: rolled.subtotal,
-          discountAmount: (input.discountAmount ?? 0).toString(),
-          discountPct: input.discountPct != null ? input.discountPct.toString() : null,
-          totalAmount: rolled.totalAmount,
-          monthlyDiscountPct: input.monthlyDiscountPct != null ? input.monthlyDiscountPct.toString() : null,
-          yearlyDiscountPct: input.yearlyDiscountPct != null ? input.yearlyDiscountPct.toString() : null,
-          vatPct: input.vatPct != null && Number(input.vatPct) > 0 ? input.vatPct.toString() : null,
-          termMonths: input.termMonths ?? null,
-          trialDays: input.trialDays ?? null,
-          notes: input.notes ?? null,
-          customerName: input.customerName ?? null,
-          // Slice-3 piece-3: opaque token embedded in the customer email's
-          // 1×1 tracking pixel URL. Generated server-side at creation
-          // time so quotes are tracking-ready the moment they exist.
-          // 122 bits of UUIDv4 randomness — unguessable.
-          trackingToken: randomUUID(),
-          createdBy: userId ?? null,
-        },
-      })
-
-      if (resolved.length > 0) {
-        await tx.quoteLineItem.createMany({
-          data: resolved.map((line) => ({ ...line, quoteId: quote.id, priceTiers: line.priceTiers ? (line.priceTiers as unknown as Prisma.InputJsonValue) : undefined })),
-        })
-      }
-
-      return tx.quote.findUnique({
-        where: { id: quote.id },
-        include: { lineItems: { orderBy: { sortOrder: "asc" } } },
-      })
-    })
-
-    // Commercial offers are journaled like deals (docs/sales-procurement/README.md, task 5.3).
-    if (created) logAudit(orgId, "create", "quote", created.id, `${created.quoteNumber} v${created.version}`, { newValue: { status: created.status, totalAmount: created.totalAmount?.toString() }, userId })
-    return NextResponse.json({ quote: created }, { status: 201 })
-  } catch (err: unknown) {
-    if (err instanceof Prisma.PrismaClientKnownRequestError) {
-      // P2002 = unique violation on (organizationId, quoteNumber, version).
-      if (err.code === "P2002") {
-        return NextResponse.json(
-          {
-            error:
-              "A quote with this (quoteNumber, version) already exists. To revise, bump `version`.",
+  // A number the manager typed is theirs: a clash is a 409. A number the CRM gave is the CRM's: two quotes
+  // made in the same moment read the same highest number, so the loser asks again (up to three times).
+  const typedNumber = input.quoteNumber ?? null
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const created = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        const quote = await tx.quote.create({
+          data: {
+            organizationId: orgId,
+            quoteNumber: typedNumber ?? await suggestQuoteNumber(tx, orgId, new Date()),
+            version: input.version ?? 1,
+            dealId: input.dealId ?? null,
+            status: "draft",
+            validUntil: input.validUntil ? new Date(input.validUntil) : null,
+            currency: input.currency ?? "AZN",
+            subtotal: rolled.subtotal,
+            discountAmount: (input.discountAmount ?? 0).toString(),
+            discountPct: input.discountPct != null ? input.discountPct.toString() : null,
+            totalAmount: rolled.totalAmount,
+            monthlyDiscountPct: input.monthlyDiscountPct != null ? input.monthlyDiscountPct.toString() : null,
+            yearlyDiscountPct: input.yearlyDiscountPct != null ? input.yearlyDiscountPct.toString() : null,
+            vatPct: input.vatPct != null && Number(input.vatPct) > 0 ? input.vatPct.toString() : null,
+            termMonths: input.termMonths ?? null,
+            trialDays: input.trialDays ?? null,
+            notes: input.notes ?? null,
+            customerName: input.customerName ?? null,
+            // The opaque token of the customer's link, `/q/<token>` (and of the
+            // 1×1 pixel pasted into letters before 2026-12-06). Generated
+            // server-side at creation, so a quote can be sent the moment it
+            // exists. 122 bits of UUIDv4 randomness — unguessable.
+            trackingToken: randomUUID(),
+            createdBy: userId ?? null,
           },
-          { status: 409 },
-        )
+        })
+
+        if (resolved.length > 0) {
+          await tx.quoteLineItem.createMany({
+            data: resolved.map((line) => ({ ...line, quoteId: quote.id, priceTiers: line.priceTiers ? (line.priceTiers as unknown as Prisma.InputJsonValue) : undefined })),
+          })
+        }
+
+        return tx.quote.findUnique({
+          where: { id: quote.id },
+          include: { lineItems: { orderBy: { sortOrder: "asc" } } },
+        })
+      })
+
+      // Commercial offers are journaled like deals (docs/sales-procurement/README.md, task 5.3).
+      if (created) logAudit(orgId, "create", "quote", created.id, `${created.quoteNumber} v${created.version}`, { newValue: { status: created.status, totalAmount: created.totalAmount?.toString() }, userId })
+      return NextResponse.json({ quote: created }, { status: 201 })
+    } catch (err: unknown) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError) {
+        // P2002 = unique violation on (organizationId, quoteNumber, version).
+        if (err.code === "P2002" && typedNumber === null && attempt < 2) continue
+        if (err.code === "P2002") {
+          return NextResponse.json(
+            {
+              error:
+                "A quote with this (quoteNumber, version) already exists. To revise, bump `version`.",
+            },
+            { status: 409 },
+          )
+        }
       }
+      console.error("[quotes] POST error:", err)
+      return NextResponse.json({ error: "Internal server error" }, { status: 500 })
     }
-    console.error("[quotes] POST error:", err)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 })

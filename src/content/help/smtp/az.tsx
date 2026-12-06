@@ -1,10 +1,9 @@
 "use client"
 
 /**
- * SMTP Settings — help article (Azerbaijani).
- * en.tsx-in güzgüsü: idarə olunan e-poçt + hazır şablonlar + SMTP formu +
- * Gmail App-parolu + test məktubu. Yalnız page.tsx və
- * /api/v1/settings/smtp(/test) ilə təsdiqlənən məlumat.
+ * «Şirkət poçtu» — kömək məqaləsi (azərbaycanca).
+ * en.tsx-in güzgüsü. Yalnız səhifənin (src/components/settings/company-mail.tsx)
+ * və serverin (src/lib/company-mail) etdikləri təsvir olunur.
  */
 import {
   HelpSection,
@@ -17,131 +16,112 @@ import {
 export default function SmtpHelpAz() {
   return (
     <div className="space-y-6">
-      <HelpSection title="Bu nə üçün vacibdir">
+      <HelpSection title="Bu nə üçündür">
         <p>
-          LeadDrive e-poçtu sizin üçün artıq göndərir. Tranzaksiya məktubları —
-          qeydiyyat, şifrə sıfırlama, ticket bildirişləri —{" "}
-          <strong>no-reply@mail.leaddrivecrm.org</strong> ünvanından From
-          başlığında təşkilatınızın adı ilə mərkəzləşdirilmiş şəkildə göndərilir,
-          müştəri cavabları isə avtomatik olaraq ticket şərhlərinə çevrilir.
+          Bu səhifədə CRM-in şirkətiniz adından müştərilərə yazdığı ünvan
+          qoşulur: göndərişlər, müştəri kartından məktublar, hesablar. Müştəri
+          poçtda sizin ünvanı və şirkətin adını görür, cavablar isə sizin
+          qutuya gəlir.
         </p>
         <p>
-          Bu səhifədəki SMTP formu <strong>istəyə bağlı ehtiyat variantdır</strong>:
-          onu yalnız çıxan məktubların öz domeninizdən getməsini istəyirsinizsə
-          doldurun. Əksər təşkilatların ona toxunmasına ehtiyac yoxdur.
-        </p>
-      </HelpSection>
-
-      <HelpSection title="Öz SMTP-nizi nə vaxt qurmalı">
-        <p>
-          Serveri yalnız From sizin domen kimi görünməli olduqda qoşun —
-          məsələn, müştərilərin idarə olunan ünvanı yox,{" "}
-          <em>billing@yourcompany.com</em> görməsini istəyirsinizsə. Bu tələb
-          deyilsə, formu boş saxlayın və idarə olunan e-poçtdan istifadə edin.
-        </p>
-        <p>
-          Host, login və parol saxlanan kimi başlığın yanında{" "}
-          <HelpKey>Configured</HelpKey> nişanı görünür — beləcə öz serverinizin
-          işə düşüb-düşmədiyini bir baxışda bilirsiniz.
+          <strong>Göndərişlər yalnız şirkətin qoşulmuş domenindən gedir.</strong>{" "}
+          Poçt qoşulmayana qədər göndəriş ustası bunu deyəcək və heç bir məktub
+          göndərməyəcək. CRM-in digər məktubları qoşulmaya qədər şirkətinizin
+          adı ilə LeadDrive-ın ümumi ünvanından gedir.
         </p>
       </HelpSection>
 
-      <HelpSection title="Hazır şablonlar">
-        <p>
-          Dörd düymə məşhur provayderlər üçün host, port və TLS-i doldurur ki,
-          sizə yalnız giriş məlumatlarını əlavə etmək qalsın:
-        </p>
-        <dl className="rounded-md border p-3">
-          <HelpDef term="Gmail">smtp.gmail.com · port 587 · TLS aktiv</HelpDef>
-          <HelpDef term="Yandex">smtp.yandex.ru · port 465 · TLS aktiv</HelpDef>
-          <HelpDef term="Mail.ru">smtp.mail.ru · port 465 · TLS aktiv</HelpDef>
-          <HelpDef term="Outlook">smtp.office365.com · port 587 · TLS aktiv</HelpDef>
-        </dl>
-        <p>
-          Şablon yalnız serveri, portu və TLS-i təyin edir — login, parol və
-          From məlumatlarını yenə özünüz daxil edirsiniz.
-        </p>
-      </HelpSection>
-
-      <HelpSection title="Qoşulmanı doldurun">
-        <dl className="rounded-md border p-3">
-          <HelpDef term="SMTP Server">Host ünvanı, məs. smtp.gmail.com</HelpDef>
-          <HelpDef term="Port">TLS üçün 587 və ya SSL üçün 465 — 25 çox vaxt bloklanır</HelpDef>
-          <HelpDef term="Use TLS">Bəli / Xeyr — port 587 üçün adətən Bəli</HelpDef>
-          <HelpDef term="Login">SMTP istifadəçi adı, adətən e-poçt ünvanınız</HelpDef>
-          <HelpDef term="Password">SMTP parolu və ya tətbiq parolu</HelpDef>
-          <HelpDef term="From Email">Alıcıların göndərən kimi gördüyü ünvan</HelpDef>
-          <HelpDef term="From Name">Alıcılara göstərilən ad</HelpDef>
-        </dl>
+      <HelpSection title="Üç addımda qoşulma">
         <HelpStep n={1}>
           <p>
-            Şablon seçin və ya <HelpKey>SMTP Server</HelpKey> və{" "}
-            <HelpKey>Port</HelpKey>-u əllə yazın, sonra{" "}
-            <HelpKey>Use TLS</HelpKey>-i təyin edin. Port 465 avtomatik SSL kimi
-            tutulur; TLS açarı port 587-yə aiddir.
+            Şirkətin domenində <HelpKey>Göndərmə ünvanı</HelpKey> — məsələn,{" "}
+            <em>salam@sirket.az</em> — və <HelpKey>Göndərənin adı</HelpKey>{" "}
+            göstərin. <HelpKey>Növbəti: domen üçün qeydlər</HelpKey> düyməsini
+            basın. Belə ünvanlı qutu artıq varsa, əvvəlki kimi işləyəcək.
           </p>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            <HelpKey>Login</HelpKey> və <HelpKey>Password</HelpKey>, sonra{" "}
-            <HelpKey>From Email</HelpKey> və <HelpKey>From Name</HelpKey> daxil
-            edin. From Email boş qalsa, login ünvanı əvəzə qoyulur.
+            Səhifə üç qeyd göstərəcək. Onları domeninizi və ya saytınızı aparan
+            şəxs əlavə edir — registratorun panelində, DNS bölməsində.{" "}
+            <HelpKey>Üçünü də kopyala</HelpKey> onları mütəxəssisə göndərmək
+            üçün bir mətn kimi kopyalayır.
           </p>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            <HelpKey>Save Settings</HelpKey> düyməsini basın. Server, login və
-            parol doldurulana qədər düymə qeyri-aktiv qalır.
+            <HelpKey>Qeydləri yoxla</HelpKey> düyməsini basın. Səhifə hər qeyd
+            haqqında deyəcək: <em>yerindədir</em> və ya <em>hələ görünmür</em>.
+            Üçü də görünəndə poçt xidməti domeni təsdiqləyir — adətən bir neçə
+            dəqiqəyə.
           </p>
         </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Bu hansı qeydlərdir">
+        <dl className="rounded-md border p-3">
+          <HelpDef term="TXT resend._domainkey">Məktubların imzası: məktubu sizin göndərdiyinizi sübut edir</HelpDef>
+          <HelpDef term="MX send">Poçt serverləri çatdırılmayan məktublar barədə buraya xəbər verir</HelpDef>
+          <HelpDef term="TXT send">Domen adından məktub göndərməyə icazə</HelpDef>
+        </dl>
+        <p>
+          Üçü də ayrıca adlarda durur, ona görə poçt qutularınız, yönləndirmə və
+          sayt əvvəlki kimi işləyir.
+        </p>
+      </HelpSection>
+
+      <HelpSection title="Nə qədər gözləmək lazımdır">
+        <p>
+          Yeni qeydlər bir neçə dəqiqədən bir günə qədər müddətdə görünür.
+          Səhifəni bağlamaq olar: CRM qeydləri hər 10 dəqiqədən bir özü yoxlayır
+          və poçt qoşulanda administratorlara zəngə və poçta bildiriş
+          göndərəcək.
+        </p>
+        <p>
+          Qeydlər iki həftə ərzində görünməsə, qoşulma özü ləğv olunacaq — bu
+          barədə də bildiriş gələcək. İstənilən vaxt yenidən başlamaq olar.
+        </p>
         <HelpCallout kind="warning">
           <p>
-            <strong>Gmail istifadə edirsiniz?</strong> Adi Gmail parolu işləməz.
-            İki faktorlu autentifikasiyanı aktiv edin,{" "}
-            <strong>myaccount.google.com/apppasswords</strong> ünvanında{" "}
-            <strong>tətbiq parolu</strong> yaradın (&quot;Mail&quot; seçin) və
-            16 simvolluq kodu parol sahəsinə yapışdırın. Host-da
-            &quot;gmail&quot; görünən kimi səhifə bu xatırlatmanı göstərir.
+            Qoşulmuş poçtu CRM gündə bir dəfə yoxlayır. Domendən qeyd silinsə,
+            «Şirkət poçtu işləmir» bildirişi gələcək və qeyd qayıdana qədər
+            göndərişlər getməyəcək.
           </p>
         </HelpCallout>
       </HelpSection>
 
-      <HelpSection title="Test məktubu göndərin">
-        <HelpStep n={1}>
-          <p>
-            Əvvəlcə parametrləri saxlayın — qoşulma qurulana qədər{" "}
-            <HelpKey>Send Test Email</HelpKey> qeyri-aktiv qalır.
-          </p>
-        </HelpStep>
-        <HelpStep n={2}>
-          <p>
-            <HelpKey>Test email address</HelpKey> sahəsinə istənilən ünvanı yazın
-            və <HelpKey>Send Test Email</HelpKey> düyməsini basın. LeadDrive
-            serverinizə canlı qoşulma açır və serveri, göndərəni və vaxtı
-            göstərən brendli təsdiq məktubu göndərir.
-          </p>
-        </HelpStep>
-        <HelpCallout kind="tip">
-          <p>
-            Test alınmasa, xəta nəyin səhv olduğunu deyir:{" "}
-            <em>qoşulmaq mümkün olmadı</em> (yanlış host və ya port),{" "}
-            <em>avtorizasiya xətası</em> (yanlış login və ya parol),{" "}
-            <em>qoşulma vaxtı bitdi</em> (server cavab vermir) və ya{" "}
-            <em>SSL sertifikatı</em> problemi (TLS-i söndürməyə cəhd edin).
-            Göstərdiyi sahəni düzəldin və yenidən saxlayın.
-          </p>
-        </HelpCallout>
+      <HelpSection title="Niyə Gmail və ya mail.ru yox">
+        <p>
+          Ümumi poçt xidmətində (Gmail, mail.ru, Yandex, Outlook və s.) ünvan
+          uyğun deyil: belə domeni siz təsdiqləyə bilməzsiniz, ondan gələn
+          göndərişləri isə poçt saxta sayır və spamə atır. Şirkətin domenində
+          ünvan lazımdır. Öz domeniniz yoxdur? Onu saytınızı hazırlayan şəxs və
+          ya istənilən domen registratoru aça bilər.
+        </p>
+      </HelpSection>
+
+      <HelpSection title="Poçt qoşulandan sonra">
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Müştərilərin cavabları bura gəlir">Yeni məktublara cavabların gələcəyi ünvan. Adətən şirkətin qutusu; menecerin qutusunu da göstərmək olar</HelpDef>
+          <HelpDef term="Özümə sınaq məktubu">Müştərinin onu necə gördüyünə baxmaq üçün öz ünvanınıza məktub</HelpDef>
+          <HelpDef term="Göndəriş yarat">Göndəriş ustasını açır</HelpDef>
+          <HelpDef term="Poçtu söndür">Poçt yenidən qoşulana qədər göndərişlər getmir</HelpDef>
+        </dl>
+      </HelpSection>
+
+      <HelpSection title="Öz SMTP serveriniz">
+        <p>
+          Səhifənin aşağısındakı bükülmüş bölmə mütəxəssislər üçün əvvəlki
+          ayardır. Yalnız serverinizin administratoru belə deyibsə lazımdır.
+          Göndərişlər onun vasitəsilə getmir.
+        </p>
       </HelpSection>
 
       <HelpCallout kind="security">
         <p>
-          SMTP parametrlərini saxlamaq <strong>parametrlər</strong> üzrə yazma
-          icazəsi tələb edir və hər şey təşkilatınızla məhdudlaşır. Parolunuz
-          serverdə saxlanılır və heç vaxt brauzerə geri göndərilmir — o, həmişə
-          maskalanmış <code>••••••••</code> kimi yüklənir. Saxlayanda maskaya
-          toxunmasanız, köhnə parol qalır; əvəz etmək üçün onu silib yenisini
-          yazın. Test endpoint-i həmçinin From sahələrindən sətir keçidlərini
-          silərək e-poçt başlığı inyeksiyasının qarşısını alır.
+          Poçtu yalnız təşkilatın administratoru qoşa və söndürə bilər. Bir
+          domen yalnız bir LeadDrive təşkilatına qoşulur: domeniniz artıq
+          məşğuldursa, səhifə bunu deyəcək — dəstəyə yazın.
         </p>
       </HelpCallout>
     </div>

@@ -116,7 +116,9 @@ export const PUT = withRls(async (req, { orgId, session }, { params }: { params:
       if (error.status === 403) {
         return NextResponse.json({ error: "Forbidden", message: error.message, ...(ownField ? { ownField } : {}) }, { status: 403 })
       }
-      return NextResponse.json({ error: error.message, ...(ownField ? { ownField } : {}) }, { status: error.status })
+      // A typed name while the organisation assembles names by its rule (src/lib/deals/deal-naming.ts).
+      const nameByRule = error.safeDetails?.nameByRule === true
+      return NextResponse.json({ error: error.message, ...(ownField ? { ownField } : {}), ...(nameByRule ? { code: "NAME_BY_RULE" } : {}) }, { status: error.status })
     }
     console.error(error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

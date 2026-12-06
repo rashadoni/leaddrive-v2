@@ -266,6 +266,9 @@ export const navItems: NavItem[] = [
   // Sales setup — live under /settings/* but their HOME is the sales module, so
   // they're gated by `sales` and shown at the bottom of the Sales group.
   { module: "sales", href: "/settings/pipelines", icon: GitBranch, tKey: "pipelines", group: "Sales" },
+  // «Код и название сделки» — one rule for the organisation, changed only by its administrator
+  // (src/lib/deals/deal-naming.ts).
+  { module: "sales", href: "/settings/deal-naming", icon: Hash, tKey: "dealNaming", group: "Sales", allowedRoles: ADMIN_ROLES },
   { module: "sales", href: "/settings/quotas", icon: Target, tKey: "quotas", group: "Sales" },
   // The plan is entered per budget department and saved through
   // /api/budgeting, which the server gates on the `budgeting` scope — a sales

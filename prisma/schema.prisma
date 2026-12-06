@@ -41,6 +41,9 @@ model Organization {
   branding            Json      @default("{}") // {"primaryColor":"#0176D3","companyName":"...","favicon":"/..."}
   logo                String?
   settings            Json      @default("{}")
+  /// The last deal code number issued (src/lib/deals/deal-naming.ts); the next
+  /// deal takes this plus one, so a code is never given twice.
+  dealCodeLast        Int       @default(0)
   maxUsers            Int       @default(3)
   maxContacts         Int       @default(500)
   isActive            Boolean   @default(true)
@@ -131,6 +134,8 @@ model Organization {
   contractLetters            ContractLetter[]
   contactIdentityDocuments   ContactIdentityDocument[]
   counterpartyTaxChecks      CounterpartyTaxCheck[]
+  quoteEvents                QuoteEvent[]
+  mailDomain                 OrgMailDomain?
   invoicePayments            InvoicePayment[]
   recurringInvoices          RecurringInvoice[]
   budgetPlans                BudgetPlan[]
@@ -1745,6 +1750,34 @@ model CounterpartyTaxCheck {
   @@map("counterparty_tax_checks")
 }
 
+/// The company's own mail domain (owner 2026-12-05, mockup «Почта компании» — «Давай»; src/lib/company-mail).
+/// Campaigns leave only from it, and every other letter of the organization leaves from it once it is
+/// verified. One domain per organization, and one organization per domain across the whole platform: the
+/// transactional provider's account is shared, so a domain proven by DNS must never send for a second tenant.
+model OrgMailDomain {
+  id               String       @id @default(cuid())
+  organizationId   String       @unique
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// Lower case, no trailing dot — unique across all organizations (DB index, under RLS too).
+  domain           String       @unique
+  /// The provider's id of the domain (Resend); null while the claim is being made.
+  providerDomainId String?      @unique
+  fromEmail        String
+  fromName         String
+  replyTo          String
+  /// pending | verified | failed — DB CHECK.
+  status           String       @default("pending")
+  /// The DNS records to add, as the provider gave them, with what was last seen of each.
+  records          Json         @default("[]")
+  createdBy        String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @default(now()) @updatedAt
+  checkedAt        DateTime?
+  verifiedAt       DateTime?
+
+  @@map("org_mail_domains")
+}
+
 model ContactEvent {
   id             String   @id @default(cuid())
   organizationId String
@@ -1796,6 +1829,13 @@ model Deal {
   /// src/lib/custom-fields/own-fields.ts — types, the required star and the
   /// administrator's lock are checked there.
   customFields    Json         @default("{}")
+  /// The deal's code («AZE-02291»), issued once from the organisation's own
+  /// counter when «Код и название сделки» assigns codes; never changes after.
+  /// src/lib/deals/deal-naming.ts.
+  code            String?
+  /// The note that always ends a name assembled by the organisation's rule
+  /// («продление 2027»). Empty when the name is typed by hand.
+  nameNote        String?
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
@@ -1830,6 +1870,7 @@ model Deal {
   @@index([organizationId, stage])
   @@index([campaignId])
   @@index([pipelineId])
+  @@unique([organizationId, code])
   @@map("deals")
 }
 
@@ -22623,17 +22664,54 @@ model Quote {
   /// so a second hit is a no-op).
   trackingToken String? @unique(map: "quotes_tracking_token_uniq")
 
+  /// The customer's own page (`/q/<trackingToken>`, src/lib/cpq/client-link.ts, 2026-12-06): how many
+  /// times it was opened by somebody who is not signed in to the CRM, and when last.
+  viewCount         Int       @default(0)
+  lastViewedAt      DateTime?
+  /// When the sender was told «the customer has been silent for three days» — once per quote.
+  silenceRemindedAt DateTime?
+
   createdBy String?
   creator   User?    @relation("QuoteCreator", fields: [createdBy], references: [id], onDelete: SetNull)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   lineItems QuoteLineItem[]
+  events    QuoteEvent[]
 
   @@unique([organizationId, quoteNumber, version], map: "quotes_org_number_version_uniq")
   @@index([organizationId, status], map: "quotes_org_status_idx")
   @@index([organizationId, dealId], map: "quotes_org_dealId_idx")
   @@map("quotes")
+}
+
+/// What happened to a quote on its way to the customer and back (src/lib/cpq/client-link.ts, 2026-12-06):
+/// sent (how and to whom), opened for the first time, a question from the customer, the customer's «yes»
+/// with the name of who confirmed, the refusal, the reminder to the sender. The quote card's history reads
+/// these rows; the refusal's reason itself stays in `Quote.rejectedReason`, encrypted.
+model QuoteEvent {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  quoteId        String
+  quote          Quote        @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  /// sent | opened | question | accepted | rejected | reminder — DB CHECK.
+  kind           String
+  /// How it was sent: email | whatsapp | link — DB CHECK; only on `sent`.
+  channel        String?
+  /// The address or number it was sent to.
+  recipient      String?
+  /// The person of ours who sent it.
+  userId         String?
+  /// Who answered for the customer, in their own words.
+  personName     String?
+  personTitle    String?
+  /// The customer's question.
+  body           String?
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, quoteId, createdAt], map: "quote_events_org_quote_idx")
+  @@map("quote_events")
 }
 
 model QuoteLineItem {

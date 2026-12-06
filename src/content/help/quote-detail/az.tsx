@@ -5,7 +5,7 @@
  * YALNIZ bir təklifin səhifəsini əhatə edir — /quotes/[id]: bloklar üzrə
  * sətirlər («Hər ay», «Hər il», «Bir dəfə», «Müştərinin istəyi ilə»),
  * bloka endirim, müqavilə müddəti, ƏDV, sınaq müddəti, müştəri üçün yekun,
- * status keçidləri, PDF, izləmə pikseli, versiyalar, silmə.
+ * müştəriyə keçidlə göndərmə, status keçidləri, PDF, versiyalar, silmə.
  * Təkliflər siyahısı bura daxil DEYİL.
  */
 import {
@@ -40,10 +40,11 @@ export default function quotedetailHelpAz() {
           <em>«Sövdələşməyə bağlıdır:»</em> sətri durur.
         </p>
         <p>
-          Sağ yuxarıda düymələr var: hazırda icazə verilən status addımları (məsələn,{" "}
-          <HelpKey>Göndərilmiş kimi işarələ</HelpKey>), sonra <HelpKey>Yadda saxla</HelpKey>,{" "}
-          <HelpKey>PDF</HelpKey>, <HelpKey>Pikseli kopyala</HelpKey> (yalnız «Göndərildi»
-          statusunda), <HelpKey>Sil</HelpKey> və kömək düyməsi.
+          Sağ yuxarıda düymələr var: qaralamada <HelpKey>Müştəriyə göndər</HelpKey>, hazırda icazə
+          verilən status addımları (məsələn, <HelpKey>Müştəri razılaşdı</HelpKey>), sonra{" "}
+          <HelpKey>PDF</HelpKey>, <HelpKey>Sil</HelpKey> və kömək düyməsi. Göndərilmiş təklifdə
+          başlığın altında zolaq durur: necə və nə vaxt göndərilib, müştəri onu açıbmı, və{" "}
+          <HelpKey>Yenidən göndər</HelpKey> düyməsi.
         </p>
         <p>
           Aşağıda müştəri bloku (sövdələşmə və PDF üçün müştəri adı), sonra təklifin özü: solda
@@ -218,12 +219,13 @@ export default function quotedetailHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Təklifi irəli aparmaq üçün sağ yuxarıdakı status düyməsini basın — yalnız hazırda
-            icazə verilənlər göstərilir: qaralamada <HelpKey>Göndərilmiş kimi işarələ</HelpKey>;
-            göndərilmişdə <HelpKey>Baxılmış kimi işarələ</HelpKey> və{" "}
-            <HelpKey>Rədd edilmiş kimi işarələ</HelpKey>; baxılmışda{" "}
-            <HelpKey>Qəbul edilmiş kimi işarələ</HelpKey>.{" "}
-            <HelpKey>Müddəti bitmiş kimi işarələ</HelpKey> düyməsi bu addımların hər birində var.
+            Status düymələri sağ yuxarıdadır. Müştəri sizə özü cavab veribsə (telefonla,
+            yazışmada) — <HelpKey>Müştəri razılaşdı</HelpKey> və ya{" "}
+            <HelpKey>Müştəri imtina etdi</HelpKey> basın: təklif hələ göndərilməsə belə, bunu
+            dərhal etmək olar. Müddət bitəndə <HelpKey>Müddəti bitmiş kimi işarələ</HelpKey> basın.
+            «Göndərildi» və «Baxıldı» əl ilə qoyulmur: birincini{" "}
+            <HelpKey>Müştəriyə göndər</HelpKey> düyməsi qoyur, ikincini — keçidi açan müştəri özü.
+            Yadda saxlanmamış düzəlişlər basışla birlikdə gedir.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             <em>«Təklif «…» kimi işarələndi»</em> mesajı çıxır, status nişanının rəngi dəyişir,{" "}
@@ -243,9 +245,10 @@ export default function quotedetailHelpAz() {
             başladığı gün. Təklifdə pulsuz dövr varsa, ilk hesab ondan sonra gəlir.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            <em>«… nömrəli müqavilə qaralaması yaradıldı»</em> mesajı{" "}
-            <HelpKey>Müqaviləyə bax</HelpKey> düyməsi ilə çıxır — o, birbaşa yeni müqaviləyə
-            aparır.
+            Əvvəlcə CRM «Müştəri razılaşdı?» deyə soruşur. «Bəli»dən sonra səhifənin yuxarısında
+            müqavilənin nömrəsi (məsələn 2026-014) və <HelpKey>Müqaviləyə bax</HelpKey> düyməsi
+            olan yaşıl sətir qalır. Müqavilənin adı — məhsullar və müştəri. Belə müqavilənin hələ
+            mətni yoxdur: müqavilə onu yazmağı özü təklif edəcək.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
@@ -262,7 +265,7 @@ export default function quotedetailHelpAz() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: PDF, izləmə pikseli, versiyalar və silmə">
+      <HelpSection title="Addım-addım: PDF, müştəriyə göndərmə, versiyalar və silmə">
         <HelpStep n={1}>
           <p>
             Müştəri üçün sənədi almaq üçün təklifi yadda saxlayın və <HelpKey>PDF</HelpKey> basın.
@@ -278,12 +281,26 @@ export default function quotedetailHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            <strong>«Göndərildi»</strong> statusunda <HelpKey>Pikseli kopyala</HelpKey> düyməsi
-            görünür. Onu basın və kopyalananı müştəriyə məktubun mətninə yapışdırın.
+            Təklifi müştəriyə göndərmək üçün onu yadda saxlayın və{" "}
+            <HelpKey>Müştəriyə göndər</HelpKey> basın. Təklifin üstündə üç yollu panel açılır:{" "}
+            <HelpKey>Məktubla</HelpKey> — «Təklifi aç» düyməsi olan məktub, işarələnibsə PDF ilə;{" "}
+            <HelpKey>WhatsApp ilə</HelpKey> — hazır mesajla öz WhatsApp-ınız açılır, onu özünüz
+            göndərirsiniz (nömrə ölkə kodu ilə); <HelpKey>Yalnız keçid</HelpKey> — keçid kopyalanır,
+            onu istədiyiniz yolla göndərirsiniz.
+          </p>
+          <p>
+            Keçidlə müştəri sistemə girmədən yalnız bu təklifi görür: bloklar, yekun və etibarlılıq
+            müddəti. Elə oradaca PDF-i yükləyir, <strong>Təkliflə razıyam</strong> basır (səhifə adını və
+            vəzifəsini soruşur), sual verir və ya imtina edir.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            <em>«İzləmə pikseli kopyalandı — onu məktubunuza yapışdırın»</em> mesajı çıxır.
-            Müştəri məktubu açanda təklif özü «Baxıldı» statusuna keçir.
+            Status «Göndərildi» olur, başlığın altında zolaq görünür: necə və nə vaxt göndərilib,
+            müştəri təklifi neçə dəfə açıb. Müştəri keçidi açanda status özü «Baxıldı» olur.
+            Açılış, sual, razılıq və imtina barədə sizə bildiriş gəlir, baş verənlərin hamısı isə{" "}
+            <strong>Bu təkliflə nə baş verib</strong> blokunda yazılır. Müştərinin razılığı
+            «Müştəri razılaşdı» düyməsi kimi müqavilə qaralaması yaradır. Müştəri üç gün cavab
+            verməsə, CRM sizə bir dəfə xatırladır. Məktub getməyibsə, təklif göndərilmiş sayılmır
+            və panel bunu deyir.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>

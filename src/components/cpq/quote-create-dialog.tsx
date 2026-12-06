@@ -13,6 +13,8 @@ import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Select } from "@/components/ui/select"
+import { CURRENCY_SYMBOLS } from "@/lib/constants"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
 import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
@@ -48,14 +50,11 @@ export function QuoteCreateDialog({ open, onOpenChange, onCreated }: QuoteCreate
   }
 
   async function handleSubmit() {
-    if (!quoteNumber.trim()) {
-      toast.error(t("dialog.errRequired"))
-      return
-    }
     setSaving(true)
     try {
+      // No number typed — the CRM gives the next one (`KP-2026-007`, src/lib/cpq/quote-number.ts).
       const body: Record<string, unknown> = {
-        quoteNumber: quoteNumber.trim(),
+        ...(quoteNumber.trim() ? { quoteNumber: quoteNumber.trim() } : {}),
         currency: currency.trim().toUpperCase(),
         notes: notes.trim() || null,
       }
@@ -106,20 +105,15 @@ export function QuoteCreateDialog({ open, onOpenChange, onCreated }: QuoteCreate
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
               <Label htmlFor="qnum">{t("dialog.quoteNumber")}</Label>
-              <Input id="qnum" value={quoteNumber} onChange={(e) => setQuoteNumber(e.target.value)} placeholder="KP-2026-001" />
+              <Input id="qnum" value={quoteNumber} onChange={(e) => setQuoteNumber(e.target.value)} placeholder={t("dialog.quoteNumberAuto")} maxLength={50} />
             </div>
             <div>
               <Label htmlFor="ccy">{t("dialog.currency")}</Label>
-              <Input
-                id="ccy"
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value.toUpperCase().replace(/[^A-Z]/g, ""))}
-                onBlur={(e) => setCurrency(e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3))}
-                maxLength={3}
-                placeholder="AZN"
-                pattern="[A-Z]{3}"
-                title={t("dialog.currencyTitle")}
-              />
+              <Select id="ccy" value={currency} onChange={(e) => setCurrency(e.target.value)} title={t("dialog.currencyTitle")}>
+                {[...new Set([currency, ...Object.keys(CURRENCY_SYMBOLS)])].map((code) => (
+                  <option key={code} value={code}>{code}{CURRENCY_SYMBOLS[code] && CURRENCY_SYMBOLS[code] !== code ? ` ${CURRENCY_SYMBOLS[code]}` : ""}</option>
+                ))}
+              </Select>
             </div>
             <div>
               <Label htmlFor="vuntil">{t("dialog.validUntil")}</Label>

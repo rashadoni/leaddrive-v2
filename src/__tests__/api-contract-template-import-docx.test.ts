@@ -90,8 +90,11 @@ describe("POST /api/v1/contract-templates/import-docx", () => {
     expect(data.name).toBe("Xidmət müqaviləsi")
     expect(data.contractType).toBe("service_agreement")
     expect(data.roles).toEqual(["İcraçı", "Sifarişçi"])
-    // our name and VÖEN as «Наши реквизиты» write them: we are the first party
+    // our name and VÖEN as «Наши реквизиты» write them: we are the first party, and the page says by what
     expect(data.role).toBe("a")
+    expect(data.roleBy).toBe("«Nümunə Texnologiya» MMC")
+    // a manager reads with the requisites but may not change them: the page sends him to the administrator
+    expect(data.requisites).toEqual({ filled: true, editable: false })
     const parts = data.places.map((p: { text: string; choice: unknown }) => [p.text, p.choice])
     expect(parts).toContainEqual(["«Nümunə Texnologiya» MMC", { kind: "side", side: "a", part: "name" }])
     expect(parts).toContainEqual(["1234567891", { kind: "side", side: "a", part: "voen" }])
@@ -99,6 +102,17 @@ describe("POST /api/v1/contract-templates/import-docx", () => {
     expect(data.clauses[0].body).toMatch(/^№ \{\{__w\d+\}\}\n\nBakı şəhəri, \{\{__w\d+\}\}\n\n/u)
     expect(mockOrgFind).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "org-1" } }))
     expect(writes).not.toHaveBeenCalled()
+  })
+
+  it("without «Наши реквизиты» the side is a guess, and the answer says the admin may fill them", async () => {
+    vi.mocked(requireAuth).mockResolvedValueOnce({ orgId: "org-1", userId: "user-1", role: "admin", email: "a@e.com", name: "A" } as never)
+    // the organization's name in the CRM is not in the file either
+    mockOrgFind.mockResolvedValueOnce({ name: "Kaspi Group", settings: {} })
+    const res = await POST(request(await FILLED()))
+    const { data } = await res.json()
+    expect(data.roleBy).toBeNull()
+    expect(data.role).toBe("a")
+    expect(data.requisites).toEqual({ filled: false, editable: true })
   })
 
   it("refuses what is not a .docx, a file over 10 MB, a damaged one and an empty one in its own words", async () => {

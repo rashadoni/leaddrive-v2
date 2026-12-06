@@ -11,7 +11,9 @@ import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
 import { CURRENCY_SYMBOLS, DEFAULT_PIPELINE_STAGES } from "@/lib/constants"
 import { useCurrencyField } from "@/lib/use-org-default-currency"
-import { applyOwnFieldPatch, ownFieldDefaults } from "@/lib/custom-fields/own-fields"
+import { applyOwnFieldPatch, coerceOwnFieldValue, ownFieldDefaults } from "@/lib/custom-fields/own-fields"
+import { composeDealName, ownFieldNameText, ownNamePart, readDealNamingView, type DealNamingView } from "@/lib/deals/deal-naming"
+import { Lock } from "lucide-react"
 import {
   OwnFieldInputs, ownFieldDraft, ownFieldPatch, useOwnFieldProblemText, type OwnFieldDraft,
 } from "@/components/custom-fields/own-field-inputs"
@@ -52,6 +54,7 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
   const tc = useTranslations("common")
   const tl = useTranslations("dealLines")
   const tof = useTranslations("ownFields")
+  const tn = useTranslations("dealNaming")
   const ownProblemText = useOwnFieldProblemText()
   const stageLabel = useStageLabel()
   const isEdit = !!initialData?.id
@@ -84,6 +87,22 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
   const [ownDraft, setOwnDraft] = useState<OwnFieldDraft>({})
   const [ownProblemField, setOwnProblemField] = useState<string | null>(null)
   const storedOwnFields = initialData?.customFields
+  // «Код и название сделки» (src/lib/deals/deal-naming.ts): the organisation's rule, and the note
+  // that ends a name assembled by it.
+  const [naming, setNaming] = useState<DealNamingView | null>(null)
+  const [nameNote, setNameNote] = useState<string>(initialData?.nameNote || "")
+
+  useEffect(() => {
+    if (!open) return
+    const controller = new AbortController()
+    setNaming(null)
+    fetch("/api/v1/deals/naming", {
+      headers: orgId ? { "x-organization-id": orgId } : {} as Record<string, string>,
+      signal: controller.signal,
+    }).then(r => (r.ok ? r.json() : null)).then(j => setNaming(readDealNamingView(j)))
+      .catch(() => { /* the name is typed, as before the rule existed */ })
+    return () => controller.abort()
+  }, [open, orgId])
 
   useEffect(() => {
     if (!open) return
@@ -118,6 +137,7 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
         notes: initialData?.notes || "",
       })
       resetCurrency(initialData?.currency)
+      setNameNote(initialData?.nameNote || "")
       setError("")
     }
   }, [open, initialData, pipelineId, resetCurrency])
@@ -206,7 +226,11 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
     setSaving(true)
     try {
       const payload = {
-        name: form.name,
+        // While the rule assembles names, a new deal sends the name it showed (the server
+        // assembles it again the same way) and an edit sends only the note.
+        ...(nameByRule
+          ? { ...(isEdit ? {} : { name: namePreview || "—" }), nameNote: nameNote.trim() || (isEdit ? null : undefined) }
+          : { name: form.name }),
         companyId: form.companyId || undefined,
         contactId: form.contactId || undefined,
         campaignId: form.campaignId || undefined,
@@ -240,6 +264,27 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
   }
 
   const update = (key: string, value: string) => setForm(f => ({ ...f, [key]: value }))
+
+  const nameByRule = naming?.name.enabled === true
+  const namePreview = nameByRule && naming
+    ? composeDealName({
+        naming,
+        values: {
+          company: companies.find(c => c.id === form.companyId)?.name
+            ?? (form.companyId && form.companyId === initialData?.companyId ? initialData?.company?.name ?? null : null),
+          contact: contacts.find(c => c.id === form.contactId)?.name ?? null,
+          owner: isEdit ? (initialData?.assignedToName ?? null) : naming.actorName,
+          pipeline: pipelines.find(p => p.id === form.pipelineId)?.name ?? null,
+          ...Object.fromEntries(ownFields.fields.map(def => {
+            const value = coerceOwnFieldValue(def, ownDraft[def.fieldName])
+            return [ownNamePart(def.fieldName), value.ok ? ownFieldNameText(def, value.value) : null]
+          })),
+        },
+        note: nameNote,
+        code: isEdit ? initialData?.code ?? null : naming.code.enabled ? naming.nextCode : null,
+        fallback: isEdit ? initialData?.name ?? null : null,
+      })
+    : null
 
   // Stages shown in the dropdown — prefer dynamic pipeline data; fall back to defaults.
   const stageOptions: PipelineStage[] = pipelineStages.length > 0
@@ -304,10 +349,42 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
                 )}
               </div>
             )}
-            <div>
-              <Label htmlFor="name">{tc("name")} *</Label>
-              <Input id="name" value={form.name} onChange={e => update("name", e.target.value)} required />
-            </div>
+            {nameByRule ? (
+              <div className="grid gap-3 sm:grid-cols-2" data-deal-name-rule>
+                <div className="min-w-0">
+                  <p className="mb-1.5 text-sm font-medium">{tc("name")}</p>
+                  <div
+                    className="flex min-h-10 items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm font-semibold break-words"
+                    aria-live="polite"
+                    data-deal-name-preview
+                  >
+                    <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="min-w-0">{namePreview}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">{tn("nameHint")}</p>
+                </div>
+                <div className="min-w-0">
+                  <Label htmlFor="nameNote">{tn("note")}</Label>
+                  <Input id="nameNote" value={nameNote} maxLength={120} onChange={e => setNameNote(e.target.value)} placeholder={tn("notePlaceholder")} />
+                  <p className="mt-1 text-xs text-muted-foreground">{tn("noteHint")}</p>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <Label htmlFor="name">{tc("name")} *</Label>
+                <Input id="name" value={form.name} onChange={e => update("name", e.target.value)} required />
+              </div>
+            )}
+            {naming?.code.enabled && (
+              <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" data-deal-code-line>
+                <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {isEdit && initialData?.code
+                  ? <>{tn("code")}: <span className="font-semibold tabular-nums text-foreground">{initialData.code}</span></>
+                  : isEdit
+                    ? tn("codeAfterSettings")
+                    : <>{tn("codeOnSave")}: <span className="font-semibold tabular-nums text-foreground">{naming.nextCode}</span></>}
+              </p>
+            )}
             <fieldset>
               <legend className="mb-2 text-sm font-medium">
                 {t("dealCategoryPipeline")} *

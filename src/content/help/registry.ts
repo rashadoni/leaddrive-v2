@@ -374,9 +374,9 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
   "quote-detail": {
     title: { en: "Quote detail", ru: "Детали предложения", az: "Təklif detalı" },
     subtitle: {
-      en: "Build, send, and track one quote's lifecycle — line items, discount, PDF, tracking pixel.",
-      ru: "Соберите, отправьте и отследите жизненный цикл одного предложения — позиции, скидка, PDF, пиксель отслеживания.",
-      az: "Bir təklifi qur, göndər və status həyat dövrünü izlə — sətirlər, endirim, PDF, izləmə pikseli.",
+      en: "Build one quote, send it to the customer by a link and follow the answer — line items, discount, PDF.",
+      ru: "Соберите предложение, отправьте его клиенту ссылкой и следите за ответом — позиции, скидка, PDF.",
+      az: "Təklifi qurun, müştəriyə keçidlə göndərin və cavabı izləyin — sətirlər, endirim, PDF.",
     },
     content: {
       en: lazy(() => import("./quote-detail/en")),
@@ -1992,14 +1992,14 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
   },
   smtp: {
     title: {
-      en: "SMTP Settings (managed email, presets, own server, test)",
-      ru: "Настройки SMTP (управляемая почта, пресеты, свой сервер, тест)",
-      az: "SMTP parametrləri (idarə olunan e-poçt, hazır şablonlar, öz server, test)",
+      en: "Company mail (address, domain records, check)",
+      ru: "Почта компании (адрес, записи домена, проверка)",
+      az: "Şirkət poçtu (ünvan, domen qeydləri, yoxlama)",
     },
     subtitle: {
-      en: "LeadDrive sends email for you by default — connect your own SMTP server only if From must read as your domain, then send a test to verify.",
-      ru: "LeadDrive отправляет почту за вас по умолчанию — подключайте свой SMTP-сервер, только если From должен выглядеть как ваш домен, затем проверьте тестовым письмом.",
-      az: "LeadDrive e-poçtu standart olaraq sizin üçün göndərir — öz SMTP serverinizi yalnız From sizin domen kimi görünməli olduqda qoşun, sonra test məktubu ilə yoxlayın.",
+      en: "Campaigns and letters to customers leave from an address on your company's domain. Connect it in three steps: the address, three DNS records, the check.",
+      ru: "Рассылки и письма клиентам уходят с адреса на домене компании. Подключение в три шага: адрес, три записи DNS, проверка.",
+      az: "Göndərişlər və müştərilərə məktublar şirkətin domenindəki ünvandan gedir. Üç addımda qoşulur: ünvan, üç DNS qeydi, yoxlama.",
     },
     content: {
       en: lazy(() => import("./smtp/en")),

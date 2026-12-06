@@ -1,3 +1,4 @@
+import { namedDealData } from "@/lib/deals/deal-naming-store"
 import { NextRequest, NextResponse } from "next/server"
 import { Prisma } from "@prisma/client"
 import { logAudit, prisma } from "@/lib/prisma"
@@ -1517,7 +1518,8 @@ async function executeApprovedShadowActions(now: Date): Promise<number> {
               : null
             await withDealEvents(prisma, action.organizationId, [], async (tx) => {
               const created = await tx.deal.create({
-                data: {
+                // The code and the organisation's name rule, as for any new deal (src/lib/deals/deal-naming.ts).
+                data: await namedDealData(tx, action.organizationId, {
                   organizationId: action.organizationId,
                   companyId: payload.companyId || null,
                   contactId: payload.contactId || null,
@@ -1529,7 +1531,7 @@ async function executeApprovedShadowActions(now: Date): Promise<number> {
                   probability: 60,
                   expectedClose: payload.endDate ? new Date(payload.endDate) : null,
                   notes: `Auto-created from AI renewal proposal. Reasoning: ${payload.reasoning || ""}`,
-                },
+                }),
               })
               return { value: created, createdIds: [created.id] }
             })

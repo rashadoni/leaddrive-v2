@@ -207,7 +207,7 @@ describe("the deals list draws the columns the person chose", () => {
     await click(columnsButton())
 
     expect(shown()).toEqual(["company", "own:project_type", "value"])
-    expect(addable()).toEqual(["stage", "probability", "meddpicc", "offers", "expectedClose", "owner", "createdAt", "stageChangedAt", "own:has_tender", "own:erp_code"])
+    expect(addable()).toEqual(["stage", "probability", "meddpicc", "offers", "expectedClose", "owner", "createdAt", "stageChangedAt", "code", "own:has_tender", "own:erp_code"])
 
     await click(button(copy.add, document.querySelector('[data-addable-column="owner"]')!))
     expect(header()[3]).toBe(copy.colOwner)

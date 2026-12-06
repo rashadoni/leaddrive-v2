@@ -53,9 +53,9 @@ export default function QuotesHelpEn() {
           <p>
             The window asks only who the quote is for and what it is called:{" "}
             <strong>Customer (deal)</strong> — optional, <strong>Customer name (PDF)</strong>,{" "}
-            <strong>Quote #</strong> (required, for example KP-2026-001),{" "}
-            <strong>Currency</strong> (three letters — AZN, USD, EUR; your organization&apos;s
-            currency stands there first), <strong>Valid until</strong> and{" "}
+            <strong>Quote number</strong> (you may leave it empty — the CRM gives the next one,
+            for example KP-2026-001), <strong>Currency</strong> (from the list; the currency chosen
+            in Settings → Invoices stands there first), <strong>Valid until</strong> and{" "}
             <strong>Notes</strong>.
           </p>
         </HelpStep>
@@ -103,7 +103,7 @@ export default function QuotesHelpEn() {
             Not sent yet. Next: <em>Sent</em> or <em>Expired</em>.
           </HelpDef>
           <HelpDef term="Sent">
-            You sent it to the customer (by email, as a PDF). Next: <em>Viewed</em>,{" "}
+            You sent it to the customer — by e-mail, by WhatsApp or as a link. Next: <em>Viewed</em>,{" "}
             <em>Rejected</em> or <em>Expired</em>.
           </HelpDef>
           <HelpDef term="Viewed">
@@ -198,8 +198,9 @@ export default function QuotesHelpEn() {
               totals, options apart, the term and the trial period.
             </li>
             <li>
-              <strong>Tracking pixel</strong> — paste it into your email, and the quote moves from
-              «Sent» to «Viewed» by itself when the customer opens the email.
+              <strong>Send to the customer</strong> — by e-mail, by WhatsApp or as a link. The
+              customer opens the quote by the link without signing in, and it moves from «Sent» to
+              «Viewed» by itself; there they press «I accept the quote», ask a question or decline.
             </li>
             <li>
               <strong>Contract</strong> — when you mark the quote accepted, the CRM creates a

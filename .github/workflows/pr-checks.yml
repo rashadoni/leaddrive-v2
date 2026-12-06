@@ -433,6 +433,18 @@ jobs:
           CAMPAIGN_SEND_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           CAMPAIGN_SEND_DB_GATE: required
 
+      - name: Campaign attribution database gate
+        # Attribution counts itself on a real Postgres under the tenant policy:
+        # a letter opened and a deal won, and the scheduled drain — nothing
+        # pressed — gives the organization its default model and puts the
+        # revenue in «Результаты»; the next won deal is split between the
+        # campaigns that touched the customer; the nightly sweep counts a deal
+        # created won; no campaign or an archived model gets no model.
+        run: npx vitest run src/__tests__/campaign-attribution-postgres.test.ts
+        env:
+          CAMPAIGN_ATTRIBUTION_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CAMPAIGN_ATTRIBUTION_DB_GATE: required
+
       - name: Loyalty WhatsApp database gate
         # A loyalty member hears about their points on a real Postgres under the
         # tenant policy: turning it on sends nothing, a movement is told once
@@ -764,6 +776,18 @@ jobs:
           PRODUCT_OFFER_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           PRODUCT_OFFER_DB_GATE: required
 
+      - name: Quote client link database gate
+        # A quote sent to the customer by a link: a draft or a forged link is
+        # nobody's page, the first opening that is not staff marks it viewed,
+        # two simultaneous «I agree» make one contract, a refusal's reason is
+        # stored sealed, another organization sees nothing, and a letter the
+        # mailer refused leaves the quote unsent — real routes on a real
+        # Postgres under the tenant policy and the migration's CHECKs.
+        run: npx vitest run src/__tests__/quote-client-link-postgres.test.ts
+        env:
+          QUOTE_CLIENT_LINK_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          QUOTE_CLIENT_LINK_DB_GATE: required
+
       - name: Contract safety database gate
         # «Опасные места»: a signed contract is not deleted; approved terms or
         # text change only back through approval; a signed contract's terms
@@ -824,6 +848,19 @@ jobs:
         env:
           DEAL_OWN_FIELDS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           DEAL_OWN_FIELDS_DB_GATE: required
+
+      - name: Deal code and name database gate
+        # «Код и название сделки»: only an administrator changes the rule;
+        # turning codes on gives the deals without one a code, oldest first; a
+        # new deal gets the next number and the name of its parts with the
+        # note last; ten deals made at once get ten numbers, none twice; an
+        # edit of a part assembles the name again, a typed other name is
+        # refused; another organisation is untouched — the real routes on a
+        # real Postgres under the tenant policy.
+        run: npx vitest run src/__tests__/deal-code-name-postgres.test.ts
+        env:
+          DEAL_CODE_NAME_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          DEAL_CODE_NAME_DB_GATE: required
 
       - name: Contract template library database gate
         # «Шаблоны договоров» as one list: a ready-made template hidden by

@@ -189,6 +189,20 @@ describe("the contract wizard", () => {
     expect(container.textContent).toContain("Kaspi — 400 palet")
   })
 
+  it("«Новый договор по шаблону» right after a template is saved starts on that template; one it does not know — as usual", async () => {
+    served = { ...context, templates: [{ ...context.templates[0], id: "tpl-0", name: "Köhnə" }, ...context.templates] }
+    await act(async () => root.render(createElement(ContractWizard, { dealId: null, templateId: "tpl-1" })))
+    await flush()
+    expect(container.querySelector('[data-testid="wizard-template-tpl-1"]')?.getAttribute("aria-pressed")).toBe("true")
+    expect(container.querySelector('[data-testid="wizard-template-tpl-0"]')?.getAttribute("aria-pressed")).toBe("false")
+
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    await act(async () => root.render(createElement(ContractWizard, { dealId: null, templateId: "tpl-gone" })))
+    await flush()
+    expect(container.querySelector('[data-testid="wizard-template-tpl-0"]')?.getAttribute("aria-pressed")).toBe("true")
+  })
+
   it("an organization with no templates of its own starts on a ready-made one, and the contract is made from it", async () => {
     served = { ...context, templates: [], deal: null }
     await act(async () => root.render(createElement(ContractWizard, { dealId: null })))

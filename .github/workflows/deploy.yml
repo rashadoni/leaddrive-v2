@@ -530,6 +530,14 @@ jobs:
           CAMPAIGN_SEND_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           CAMPAIGN_SEND_DB_GATE: required
 
+      - name: Campaign attribution database gate
+        # Same gate as in pr-checks: attribution counts itself — the default
+        # model, the drain, the nightly sweep (see the test's header).
+        run: npx vitest run src/__tests__/campaign-attribution-postgres.test.ts
+        env:
+          CAMPAIGN_ATTRIBUTION_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CAMPAIGN_ATTRIBUTION_DB_GATE: required
+
       - name: Loyalty WhatsApp database gate
         # Same gate as in pr-checks: a member's points in WhatsApp, told once,
         # STOP honoured, the card link (see the test's header).
@@ -778,6 +786,15 @@ jobs:
           PRODUCT_OFFER_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           PRODUCT_OFFER_DB_GATE: required
 
+      - name: Quote client link database gate
+        # Same gate as in pr-checks: the customer's link to a quote opens one
+        # sent quote, and one «I agree» makes one contract (see the test's
+        # header).
+        run: npx vitest run src/__tests__/quote-client-link-postgres.test.ts
+        env:
+          QUOTE_CLIENT_LINK_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          QUOTE_CLIENT_LINK_DB_GATE: required
+
       - name: Contract safety database gate
         # Same gate as in pr-checks: a signed contract is not deleted, approved
         # terms change only back through approval (see the test's header).
@@ -820,6 +837,15 @@ jobs:
         env:
           DEAL_OWN_FIELDS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           DEAL_OWN_FIELDS_DB_GATE: required
+
+      - name: Deal code and name database gate
+        # Same gate as in pr-checks: the code from the organisation's counter,
+        # the name assembled by its rule, ten deals at once (see the test's
+        # header).
+        run: npx vitest run src/__tests__/deal-code-name-postgres.test.ts
+        env:
+          DEAL_CODE_NAME_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          DEAL_CODE_NAME_DB_GATE: required
 
       - name: Contract template library database gate
         # Same gate as in pr-checks: a hidden template is not offered in

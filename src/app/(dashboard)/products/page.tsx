@@ -17,7 +17,8 @@ import { Package, Plus, Pencil, Trash2, CheckCircle, Repeat, CircleHelp, Upload 
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
 import { useLocale, useTranslations } from "next-intl"
-import { catalogOfferOf, tierPriceSpan } from "@/lib/products/offer"
+import { catalogOfferOf } from "@/lib/products/offer"
+import { productPriceText } from "@/lib/products/price-text"
 import { checkPermission, type Role } from "@/lib/permissions"
 
 interface Product {
@@ -91,18 +92,8 @@ export default function ProductsPage() {
     }
   }
 
-  const money = (value: number) => value.toLocaleString(locale, { maximumFractionDigits: 2 })
   /** The price as the catalog says it: one price, a span of steps, or «by agreement» — with what it is for. */
-  function priceText(product: Product): string {
-    const offer = catalogOfferOf(product)
-    if (offer.priceMode === "on_request") return to("onRequest")
-    const per = `${offer.unit ? ` / ${offer.unit}` : ""}${offer.billingPeriod === "month" ? ` ${to("perMonth")}` : offer.billingPeriod === "year" ? ` ${to("perYear")}` : ""}`
-    if (offer.priceMode === "tiered" && offer.priceTiers) {
-      const span = tierPriceSpan(offer.priceTiers)
-      return `${span.min === span.max ? money(span.min) : `${money(span.min)}–${money(span.max)}`} ${product.currency}${per}`
-    }
-    return product.price > 0 ? `${money(product.price)} ${product.currency}${per}` : tc("free")
-  }
+  const priceText = (product: Product): string => productPriceText(product, { onRequest: to("onRequest"), perMonth: to("perMonth"), perYear: to("perYear") }, locale)
 
   const activeCount = products.filter(p => p.isActive).length
   const recurringCount = products.filter(p => { const key = billingKey(p); return key === "month" || key === "year" }).length

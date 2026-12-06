@@ -215,6 +215,27 @@ export default function DealsHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Addım-addım: sövdələşmənin kodu və adı">
+        <HelpStep n={1}>
+          <p>
+            Administrator «Satış» menyusunda <HelpKey>Sövdələşmənin kodu və adı</HelpKey> bölməsini açır. Solda kod: <HelpKey>Vermək</HelpKey>, prefiks (məsələn, AZE) və nömrədə neçə rəqəm. Sağda ad: <HelpKey>Özü yığılsın</HelpKey>, hissələr ardıcıllıqla — şirkət, kontakt, məsul, satış hunisi və ya istənilən öz sahə — və ayırıcı.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            <HelpKey>Yadda saxla</HelpKey> düyməsini basın. Hələ kodu olmayan sövdələşmələr onu yaradılma sırası ilə alacaq — ən köhnədən başlayaraq. Onların adları dəyişmir.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Yeni sövdələşmə formasında ad yazılmır: seçilmiş sahələrdən yığılır və dərhal görünür. <HelpKey>Əlavə qeyd</HelpKey> sahəsinə adın sonuna düşəcək sözləri yazmaq olar.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            Kod sövdələşmənin başlığında <HelpKey>Kopyala</HelpKey> düyməsi ilə durur. Siyahıda onu «Kod» sütunu kimi əlavə etmək olar, axtarış isə sövdələşməni kodun bir hissəsi ilə tapır — məsələn, «2291». Şirkət, kontakt, məsul, satış hunisi, qaydadakı öz sahə və ya əlavə qeyd dəyişəndə ad yenidən yığılır; məbləğ və mərhələ ona toxunmur.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Addım-addım: Da Vinci AI təhlili">
         <HelpStep n={1}>
           <p>

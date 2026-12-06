@@ -138,15 +138,28 @@ describe("help video assets", () => {
     expect(formatHelpVideoTitle("campaign-roi", "az")).toBe("Campaign ROI")
   })
 
+  it("plays the quotes film on a quote's own page and names it in the screen's language", () => {
+    // The film walks from the list into one quote and on to its contract (re-filmed 2026-12-06): the quote's page
+    // and its «Help» button (slug quote-detail) offer it, under the section's own name in az and ru.
+    for (const locale of ["az", "ru", "en"] as const) {
+      expect(getHelpVideoForPath("/quotes", locale)?.slug).toBe("quotes")
+      expect(getHelpVideoForPath("/quotes/cmxquote123", locale)?.slug).toBe("quotes")
+      expect(getHelpVideoForSlug("quote-detail", locale)?.slug).toBe("quotes")
+    }
+    expect(formatHelpVideoTitle("quotes", "az")).toBe("Kommersiya təklifləri")
+    expect(formatHelpVideoTitle("quotes", "ru")).toBe("Коммерческие предложения")
+    expect(formatHelpVideoTitle("quotes", "en")).toBe("Quotes")
+  })
+
   it("versions help video asset URLs so the CDN serves the re-recorded guides", () => {
     const entry = getHelpVideoForSlug("deals", "ru")
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261203-contracts",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261206-quotes",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261203-contracts",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261206-quotes",
     )
   })
 

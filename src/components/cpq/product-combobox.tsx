@@ -1,6 +1,8 @@
 "use client"
 import { useEffect, useRef, useState } from "react"
+import { useLocale, useTranslations } from "next-intl"
 import { Input } from "@/components/ui/input"
+import { productPriceText } from "@/lib/products/price-text"
 
 export interface CatalogProduct {
   id: string
@@ -33,6 +35,9 @@ interface ProductComboboxProps {
 /** Free-text input + filtered catalog dropdown. Typing = ad-hoc line;
  *  picking an item = catalog line (parent autofills sku/type/price). */
 export function ProductCombobox({ value, onNameChange, onSelect, disabled, placeholder, className }: ProductComboboxProps) {
+  const to = useTranslations("productOffer")
+  const locale = useLocale()
+  const priceWords = { onRequest: to("onRequest"), perMonth: to("perMonth"), perYear: to("perYear") }
   const [products, setProducts] = useState<CatalogProduct[]>([])
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -81,11 +86,15 @@ export function ProductCombobox({ value, onNameChange, onSelect, disabled, place
             <li key={p.id}>
               <button
                 type="button"
-                className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-sm hover:bg-muted"
+                className="flex w-full items-baseline justify-between gap-3 px-3 py-1.5 text-left text-sm hover:bg-muted"
                 onClick={() => { onSelect(p); setOpen(false) }}
               >
-                <span className="truncate">{p.name}</span>
-                {p.sku && <span className="shrink-0 font-mono text-xs text-muted-foreground">{p.sku}</span>}
+                <span className="min-w-0">
+                  <span className="block truncate">{p.name}</span>
+                  {p.sku && <span className="block truncate font-mono text-xs text-muted-foreground">{p.sku}</span>}
+                </span>
+                {/* What it costs and how it is paid — a subscription is told from a one-time line before it is picked. */}
+                <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground" data-testid="product-option-price">{productPriceText(p, priceWords, locale)}</span>
               </button>
             </li>
           ))}

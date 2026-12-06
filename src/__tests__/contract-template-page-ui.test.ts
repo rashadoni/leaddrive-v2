@@ -24,6 +24,11 @@ vi.mock("next/link", async () => {
   return { default: ({ href, children, ...rest }: { href: string; children?: unknown }) => h("a", { href, ...rest }, children as never) }
 })
 vi.mock("@/components/help/help-button", () => ({ HelpButton: () => null }))
+// which article opens is the subject here, not the article
+vi.mock("@/components/help/help-drawer", async () => {
+  const { createElement: h } = await import("react")
+  return { HelpDrawer: ({ slug, open }: { slug: string; open: boolean }) => (open ? h("div", { "data-testid": "help-drawer", "data-slug": slug }) : null) }
+})
 vi.mock("next-intl", () => ({
   useLocale: () => "ru",
   useTranslations: () => {
@@ -143,8 +148,8 @@ const select = (clause: number) => click($(`[data-testid="clause-${clause}"]`))
 const chips = (clause: number) =>
   [...container.querySelectorAll(`[data-testid="clause-${clause}"] [data-field]`)].map((el) => `${el.getAttribute("data-field")}:${el.getAttribute("data-kind")}:${el.textContent}`)
 
-async function mount(templateId: string | null = "tpl-1", starterKey: string | null = null) {
-  await act(async () => root.render(createElement(TemplatePage, { templateId, starterKey })))
+async function mount(templateId: string | null = "tpl-1", starterKey: string | null = null, justCreated = false) {
+  await act(async () => root.render(createElement(TemplatePage, { templateId, starterKey, justCreated })))
   await flush()
 }
 /** The pointer comes onto an element, or leaves it — as React hears it. */
@@ -494,7 +499,7 @@ describe("a ready-made template under «Изменить»", () => {
     expect(post.body!.description).toBe("Bizim variant")
     expect((post.body!.clauses as unknown[]).length).toBe(starterByKey("service")!.clauses.length)
     expect(toastSuccess).toHaveBeenCalledWith("variantSaved")
-    expect(replace).toHaveBeenCalledWith("/contracts/templates/tpl-new")
+    expect(replace).toHaveBeenCalledWith("/contracts/templates/tpl-new?created=1")
     expect($('[data-testid="template-unsaved"]')).toBeNull()
   })
 
@@ -621,5 +626,25 @@ describe("a question shows where it stands", () => {
     for (const word of ["legendSampleAsked", "legendAsked", "legendSampleAuto", "legendAuto"]) expect(legend).toContain(word)
     expect($('[data-testid="asked-group"]')!.textContent).toContain('askedGroup {"count":3}')
     expect($('[data-testid="auto-rows"]')!.textContent).toContain("autoNote")
+  })
+})
+
+describe("a template just saved", () => {
+  it("says what comes next: a contract from this very template, the documents, our requisites", async () => {
+    await mount("tpl-1", null, true)
+    const next = $('[data-testid="template-next"]')!
+    expect(next.textContent).toContain('nextTitle {"name":"Mebel tədarükü"}')
+    expect($('[data-testid="next-contract"]')?.getAttribute("href")).toBe("/contracts/new?template=tpl-1")
+    expect(next.querySelector('a[href="/contracts/requisites"]')).not.toBeNull()
+    // «Как?» opens the article of that step
+    await click([...next.querySelectorAll("button")].filter((b) => b.textContent === "nextHow")[1])
+    expect($('[data-testid="help-drawer"]')?.getAttribute("data-slug")).toBe("contract-detail")
+    await click(next.querySelector('button[aria-label="close"]'))
+    expect($('[data-testid="template-next"]')).toBeNull()
+  })
+
+  it("an opened template, or one not just saved, does not say it", async () => {
+    await mount("tpl-1")
+    expect($('[data-testid="template-next"]')).toBeNull()
   })
 })

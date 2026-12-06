@@ -21,8 +21,9 @@ describe("ENTITY_TO_MODULE", () => {
     expect(ENTITY_TO_MODULE["invoice"]).toBeDefined()
   })
 
-  it("Phase 2a: quote maps to the quotes module (Sales group)", () => {
-    expect(ENTITY_TO_MODULE["quote"]).toBe("quotes")
+  it("a quote is told to whoever reads quotes: the `offers` right, not a legacy id no role holds", () => {
+    // "quotes" has no row in the role matrix: the bell showed quote notices to administrators only.
+    expect(ENTITY_TO_MODULE["quote"]).toBe("offers")
   })
 
   it("FIX B: covers all Phase 2+ emitted entityTypes (social_mention, briefing, budget_plan)", () => {
@@ -195,7 +196,8 @@ describe("NOTIFICATION_KINDS", () => {
 
   it("Phase 2a: quote kinds resolve to Sales section", () => {
     const quoteKinds = NOTIFICATION_KINDS.filter((k) => k.entityType === "quote")
-    expect(quoteKinds.length).toBe(3)
+    // sent, accepted, rejected — and what the customer page tells the sender: viewed, question, silent.
+    expect(quoteKinds.map((k) => k.kind).sort()).toEqual(["quote.accepted", "quote.question", "quote.rejected", "quote.sent", "quote.silent", "quote.viewed"])
     for (const k of quoteKinds) {
       expect(k.section, `"${k.kind}".section must be "Sales"`).toBe("Sales")
     }

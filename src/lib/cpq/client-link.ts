@@ -1,0 +1,592 @@
+/**
+ * The quote's own link for its customer — the server part (owner 2026-12-06, mock «КП клиенту по ссылке»,
+ * «Давай»). The rules of what the customer is told and which answers are taken are pure and live in
+ * `client-quote.ts`; this file reads by token, writes the answer, sends the letter and reminds the sender.
+ *
+ *  - The link is `/q/<Quote.trackingToken>` — the per-quote random token the open-pixel already used.
+ *    No login: the token is the right to see this one quote and to answer it.
+ *  - Opening the page by somebody who is not signed in to the CRM flips `sent → viewed` once (the sender
+ *    is told the first time) and counts the opening.
+ *  - «Согласен» is a compare-and-set on the status inside one transaction with the contract draft the
+ *    manager's own «Клиент согласился» makes (`accept-quote.ts`): two presses make one contract.
+ *  - Sending marks the quote «sent» only when the letter was handed to the mailer; WhatsApp and «only the
+ *    link» are sent by the manager themself, so they mark it at once.
+ *  - A quote nobody answered for three days reminds whoever sent it, once per sending.
+ *
+ * Every read by token runs under the RLS bypass (the organization is not known yet) and names the token
+ * in its `where`; every write runs in the quote's own tenant context.
+ */
+import { randomUUID } from "node:crypto"
+import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { Prisma } from "@prisma/client"
+import { prisma, logAudit } from "@/lib/prisma"
+import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
+import { createNotification } from "@/lib/notifications"
+import { sendEmail } from "@/lib/email"
+import { encryptForTenantBoundOrNull } from "@/lib/crypto/tenant-pii-encryption"
+import { organizationLocale, organizationTimezone } from "@/lib/ticketing/customer-locale"
+import { generateQuotePdf } from "@/lib/cpq/quote-pdf"
+import { acceptedLineOf, spawnContractFromQuote } from "@/lib/cpq/accept-quote"
+import {
+  buildClientQuoteView,
+  clientQuoteState,
+  dayIn,
+  LETTER_WORDS,
+  QUESTIONS_PER_DAY,
+  QUOTE_TOKEN_SHAPE,
+  quoteClientPath,
+  quoteLetterHtml,
+  quoteLetterText,
+  quoteSendRefusal,
+  sellerOf,
+  SILENCE_REMINDER_DAYS,
+  whatsappDigits,
+  type ClientAnswer,
+  type ClientLocale,
+  type ClientQuoteState,
+  type ClientQuoteView,
+  type QuoteSendChannel,
+  type QuoteSendRefusal,
+} from "@/lib/cpq/client-quote"
+
+export function appBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
+  return (env.NEXT_PUBLIC_APP_URL || "https://app.leaddrivecrm.org").replace(/\/+$/, "")
+}
+export const quoteClientUrl = (token: string) => `${appBaseUrl()}${quoteClientPath(token)}`
+
+const QUOTE_FOR_CLIENT = {
+  lineItems: { orderBy: { sortOrder: "asc" as const } },
+  deal: { select: { name: true, contactId: true, company: { select: { name: true } } } },
+  creator: { select: { id: true, name: true, email: true, phone: true } },
+  organization: { select: { name: true, logo: true, branding: true, settings: true } },
+} satisfies Prisma.QuoteInclude
+
+type QuoteForClient = Prisma.QuoteGetPayload<{ include: typeof QUOTE_FOR_CLIENT }>
+
+function localeOf(settings: unknown): ClientLocale {
+  const locale = organizationLocale(settings)
+  return locale === "ru" || locale === "en" ? locale : "az"
+}
+
+async function readByToken(token: string): Promise<{ quote: QuoteForClient; newerVersionExists: boolean } | null> {
+  if (!QUOTE_TOKEN_SHAPE.test(token)) return null
+  return runWithRlsBypass(async () => {
+    const quote = await prisma.quote.findUnique({ where: { trackingToken: token }, include: QUOTE_FOR_CLIENT })
+    if (!quote) return null
+    const newer = await prisma.quote.findFirst({
+      where: { organizationId: quote.organizationId, quoteNumber: quote.quoteNumber, version: { gt: quote.version } },
+      select: { id: true },
+    })
+    return { quote, newerVersionExists: newer !== null }
+  })
+}
+
+function stateOf(quote: QuoteForClient, newerVersionExists: boolean, now: Date): { state: ClientQuoteState; today: string } {
+  const today = dayIn(now, organizationTimezone(quote.organization.settings))
+  return { state: clientQuoteState({ status: quote.status, validUntil: quote.validUntil, newerVersionExists, today }), today }
+}
+
+/** Who sent the quote last — they are the customer's manager on the page and the one who is told the answer. */
+async function senderOf(quote: { id: string; organizationId: string; createdBy: string | null }): Promise<{ id: string; name: string | null; email: string | null; phone: string | null } | null> {
+  const lastSent = await prisma.quoteEvent.findFirst({
+    where: { organizationId: quote.organizationId, quoteId: quote.id, kind: "sent", userId: { not: null } },
+    orderBy: { createdAt: "desc" },
+    select: { userId: true },
+  })
+  const userId = lastSent?.userId ?? quote.createdBy
+  if (!userId) return null
+  return prisma.user.findFirst({ where: { id: userId, organizationId: quote.organizationId }, select: { id: true, name: true, email: true, phone: true } })
+}
+
+// ── What the sender is told ───────────────────────────────────────────────────────────────────────────
+
+const NOTICE: Record<ClientLocale, {
+  opened: (number: string) => string
+  question: (number: string) => string
+  accepted: (number: string) => string
+  acceptedBody: (who: string, contract: string) => string
+  rejected: (number: string) => string
+  rejectedNoReason: string
+  silent: (number: string) => string
+  silentBody: (days: number) => string
+}> = {
+  az: {
+    opened: (number) => `Müştəri ${number} təklifini açdı`,
+    question: (number) => `${number} təklifi üzrə sual`,
+    accepted: (number) => `Müştəri ${number} təklifi ilə razılaşdı`,
+    acceptedBody: (who, contract) => `${who} · ${contract} nömrəli müqavilə qaralaması yaradıldı`,
+    rejected: (number) => `Müştəri ${number} təklifindən imtina etdi`,
+    rejectedNoReason: "Səbəb yazılmayıb",
+    silent: (number) => `${number} təklifinə cavab yoxdur`,
+    silentBody: (days) => `${days} gün əvvəl göndərilib, cavab hələ yoxdur.`,
+  },
+  ru: {
+    opened: (number) => `Клиент открыл КП ${number}`,
+    question: (number) => `Вопрос по КП ${number}`,
+    accepted: (number) => `Клиент согласился с КП ${number}`,
+    acceptedBody: (who, contract) => `${who} · создан черновик договора ${contract}`,
+    rejected: (number) => `Клиент отказался от КП ${number}`,
+    rejectedNoReason: "Причину не написали",
+    silent: (number) => `По КП ${number} нет ответа`,
+    silentBody: (days) => `Отправлено ${days} дня назад, ответа пока нет.`,
+  },
+  en: {
+    opened: (number) => `The customer opened quote ${number}`,
+    question: (number) => `A question about quote ${number}`,
+    accepted: (number) => `The customer accepted quote ${number}`,
+    acceptedBody: (who, contract) => `${who} · contract draft ${contract} was created`,
+    rejected: (number) => `The customer declined quote ${number}`,
+    rejectedNoReason: "No reason was given",
+    silent: (number) => `No answer to quote ${number}`,
+    silentBody: (days) => `Sent ${days} days ago, no answer yet.`,
+  },
+}
+
+const short = (value: string, max = 180) => (value.length > max ? `${value.slice(0, max - 1)}…` : value)
+
+async function tellSender(input: {
+  organizationId: string
+  quoteId: string
+  userId: string | null | undefined
+  kind: "quote.viewed" | "quote.question" | "quote.accepted" | "quote.rejected" | "quote.silent"
+  type: "info" | "success" | "warning"
+  title: string
+  message: string
+}): Promise<void> {
+  if (!input.userId) return
+  await createNotification({
+    organizationId: input.organizationId,
+    userId: input.userId,
+    type: input.type,
+    title: input.title,
+    message: input.message,
+    entityType: "quote",
+    entityId: input.quoteId,
+    kind: input.kind,
+    push: true,
+  }).catch(() => undefined)
+}
+
+// ── The customer's page ───────────────────────────────────────────────────────────────────────────────
+
+export type ClientQuoteRead = { state: "invalid" } | { state: "ok"; view: ClientQuoteView }
+
+/**
+ * The quote behind a link. `countOpen: false` — the one reading is our own person checking the link: it
+ * neither counts nor tells anybody.
+ */
+export async function loadClientQuote(token: string, options: { countOpen: boolean; now?: Date }): Promise<ClientQuoteRead> {
+  const now = options.now ?? new Date()
+  const found = await readByToken(token)
+  if (!found) return { state: "invalid" }
+  const { quote } = found
+  const { state, today } = stateOf(quote, found.newerVersionExists, now)
+  if (state === "unsent") return { state: "invalid" }
+  const orgId = quote.organizationId
+  const locale = localeOf(quote.organization.settings)
+
+  const { sender, answer } = await runWithTenant(orgId, async () => {
+    const sender = await senderOf(quote)
+    let answer: ClientQuoteView["answer"] = null
+    if (state === "accepted" || state === "rejected") {
+      const event = await prisma.quoteEvent.findFirst({
+        where: { organizationId: orgId, quoteId: quote.id, kind: state },
+        orderBy: { createdAt: "desc" },
+        select: { personName: true, personTitle: true, createdAt: true },
+      })
+      const at = (state === "accepted" ? quote.acceptedAt : quote.rejectedAt) ?? event?.createdAt ?? quote.updatedAt
+      answer = { name: event?.personName ?? null, title: event?.personTitle ?? null, at: at.toISOString() }
+    }
+    if (options.countOpen && state === "open") {
+      const first = await prisma.quote.updateMany({
+        where: { id: quote.id, organizationId: orgId, status: "sent" },
+        data: { status: "viewed", viewedAt: now, viewCount: { increment: 1 }, lastViewedAt: now },
+      })
+      if (first.count > 0) {
+        await prisma.quoteEvent.create({ data: { organizationId: orgId, quoteId: quote.id, kind: "opened", createdAt: now } })
+        const customer = quote.customerName?.trim() || quote.deal?.company?.name || ""
+        await tellSender({ organizationId: orgId, quoteId: quote.id, userId: sender?.id, kind: "quote.viewed", type: "info", title: NOTICE[locale].opened(quote.quoteNumber), message: customer || quote.quoteNumber })
+      } else {
+        await prisma.quote.updateMany({
+          where: { id: quote.id, organizationId: orgId, status: "viewed" },
+          data: { viewCount: { increment: 1 }, lastViewedAt: now },
+        })
+      }
+    }
+    return { sender, answer }
+  })
+
+  return {
+    state: "ok",
+    view: buildClientQuoteView({ state, locale, today, quote, organization: quote.organization, manager: sender, answer }),
+  }
+}
+
+/** The quote's PDF for whoever holds its link — the same document the manager downloads. */
+export async function clientQuotePdf(token: string, lang: string | null): Promise<{ pdf: Uint8Array; filename: string } | null> {
+  const found = await readByToken(token)
+  if (!found || found.quote.status === "draft") return null
+  const { quote } = found
+  const sender = await runWithTenant(quote.organizationId, () => senderOf(quote))
+  const language = lang === "az" || lang === "ru" || lang === "en" ? lang : localeOf(quote.organization.settings)
+  const pdf = generateQuotePdf({ lang: language, quote: { ...quote, creator: sender ?? quote.creator }, organization: quote.organization })
+  const safeNumber = quote.quoteNumber.replace(/[^\w.\-]/g, "_").slice(0, 50)
+  return { pdf, filename: `${safeNumber}${quote.version > 1 ? `-v${quote.version}` : ""}.pdf` }
+}
+
+// ── The customer's answer ─────────────────────────────────────────────────────────────────────────────
+
+export type ClientAnswerResult =
+  | { ok: true; state: ClientQuoteState }
+  | { ok: false; code: "INVALID" | "NOT_OPEN" | "TOO_MANY"; state?: ClientQuoteState }
+
+export async function answerClientQuote(token: string, answer: ClientAnswer, now: Date = new Date()): Promise<ClientAnswerResult> {
+  const found = await readByToken(token)
+  if (!found) return { ok: false, code: "INVALID" }
+  const { quote } = found
+  const { state } = stateOf(quote, found.newerVersionExists, now)
+  if (state === "unsent") return { ok: false, code: "INVALID" }
+  if (state !== "open") return { ok: false, code: "NOT_OPEN", state }
+  const orgId = quote.organizationId
+  const locale = localeOf(quote.organization.settings)
+  const label = `${quote.quoteNumber} v${quote.version}`
+  const stillOpen = { id: quote.id, organizationId: orgId, status: { in: ["sent", "viewed"] } }
+
+  return runWithTenant(orgId, async (): Promise<ClientAnswerResult> => {
+    const sender = await senderOf(quote)
+
+    if (answer.action === "question") {
+      const asked = await prisma.quoteEvent.count({
+        where: { organizationId: orgId, quoteId: quote.id, kind: "question", createdAt: { gte: new Date(now.getTime() - 86_400_000) } },
+      })
+      if (asked >= QUESTIONS_PER_DAY) return { ok: false, code: "TOO_MANY", state }
+      await prisma.quoteEvent.create({ data: { organizationId: orgId, quoteId: quote.id, kind: "question", personName: answer.name, body: answer.text, createdAt: now } })
+      await tellSender({
+        organizationId: orgId,
+        quoteId: quote.id,
+        userId: sender?.id,
+        kind: "quote.question",
+        type: "info",
+        title: NOTICE[locale].question(quote.quoteNumber),
+        message: short(`${answer.name ? `${answer.name}: ` : ""}«${answer.text}»`),
+      })
+      return { ok: true, state }
+    }
+
+    if (answer.action === "reject") {
+      const changed = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        const flipped = await tx.quote.updateMany({
+          where: stillOpen,
+          data: {
+            status: "rejected",
+            rejectedAt: now,
+            rejectedReason: answer.reason ? encryptForTenantBoundOrNull(orgId, "quotes", "rejectedReason", answer.reason) : null,
+          },
+        })
+        if (flipped.count === 0) return false
+        await tx.quoteEvent.create({ data: { organizationId: orgId, quoteId: quote.id, kind: "rejected", personName: answer.name, createdAt: now } })
+        return true
+      })
+      if (!changed) return { ok: false, code: "NOT_OPEN" }
+      logAudit(orgId, "update", "quote", quote.id, label, { oldValue: { status: quote.status }, newValue: { status: "rejected", by: "customer" } })
+      await tellSender({
+        organizationId: orgId,
+        quoteId: quote.id,
+        userId: sender?.id,
+        kind: "quote.rejected",
+        type: "warning",
+        title: NOTICE[locale].rejected(quote.quoteNumber),
+        message: short(answer.reason ?? NOTICE[locale].rejectedNoReason),
+      })
+      return { ok: true, state: "rejected" }
+    }
+
+    let contract: { id: string; contractNumber: string } | null
+    try {
+      contract = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        const flipped = await tx.quote.updateMany({
+          where: stillOpen,
+          data: { status: "accepted", acceptedAt: now, ...(quote.viewedAt ? {} : { viewedAt: now }) },
+        })
+        if (flipped.count === 0) return null
+        await tx.quoteEvent.create({
+          data: { organizationId: orgId, quoteId: quote.id, kind: "accepted", personName: answer.name, personTitle: answer.title, createdAt: now },
+        })
+        // The draft belongs to whoever sent the quote: they are the one who finishes the contract.
+        return spawnContractFromQuote(tx, {
+          orgId,
+          quote: { id: quote.id, quoteNumber: quote.quoteNumber, currency: quote.currency, dealId: quote.dealId, customerName: quote.customerName },
+          lines: quote.lineItems.map(acceptedLineOf),
+          terms: {
+            discountAmount: quote.discountAmount.toString(),
+            discountPct: quote.discountPct?.toString() ?? null,
+            monthlyDiscountPct: quote.monthlyDiscountPct?.toString() ?? null,
+            yearlyDiscountPct: quote.yearlyDiscountPct?.toString() ?? null,
+            vatPct: quote.vatPct?.toString() ?? null,
+            termMonths: quote.termMonths,
+            trialDays: quote.trialDays,
+          },
+          rolledTotalAmount: quote.totalAmount.toString(),
+          userId: sender?.id ?? null,
+          now,
+        })
+      })
+    } catch (error) {
+      // The second of two presses: `Contract.spawnedFromQuoteId` is unique, the transaction rolled back.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return { ok: false, code: "NOT_OPEN", state: "accepted" }
+      throw error
+    }
+    if (!contract) return { ok: false, code: "NOT_OPEN" }
+    logAudit(orgId, "update", "quote", quote.id, label, {
+      oldValue: { status: quote.status },
+      newValue: { status: "accepted", by: "customer", name: answer.name, title: answer.title, contract: contract.contractNumber },
+    })
+    await tellSender({
+      organizationId: orgId,
+      quoteId: quote.id,
+      userId: sender?.id,
+      kind: "quote.accepted",
+      type: "success",
+      title: NOTICE[locale].accepted(quote.quoteNumber),
+      message: NOTICE[locale].acceptedBody([answer.name, answer.title].filter(Boolean).join(", "), contract.contractNumber),
+    })
+    return { ok: true, state: "accepted" }
+  })
+}
+
+// ── Sending (called inside the sender's own tenant context) ──────────────────────────────────────────
+
+const EMAIL_SHAPE = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']{2,}$/
+
+export interface QuoteSendForm {
+  link: string
+  locale: ClientLocale
+  seller: string
+  /** The deal's contact, when the reader may see contacts. */
+  person: { name: string | null; email: string | null; phone: string | null } | null
+  subject: string
+  message: string
+  whatsappMessage: string
+  refusal: QuoteSendRefusal | null
+}
+
+async function quoteToSend(orgId: string, quoteId: string, now: Date) {
+  const quote = await prisma.quote.findFirst({ where: { id: quoteId, organizationId: orgId }, include: QUOTE_FOR_CLIENT })
+  if (!quote) return null
+  const newer = await prisma.quote.findFirst({
+    where: { organizationId: orgId, quoteNumber: quote.quoteNumber, version: { gt: quote.version } },
+    select: { id: true },
+  })
+  const today = dayIn(now, organizationTimezone(quote.organization.settings))
+  const refusal = quoteSendRefusal({ status: quote.status, validUntil: quote.validUntil, lineCount: quote.lineItems.length, newerVersionExists: newer !== null, today })
+  // A quote from before the link existed has no token yet.
+  let token = quote.trackingToken
+  if (!token) {
+    const minted = randomUUID()
+    const set = await prisma.quote.updateMany({ where: { id: quote.id, organizationId: orgId, trackingToken: null }, data: { trackingToken: minted } })
+    token = set.count > 0 ? minted : (await prisma.quote.findFirst({ where: { id: quote.id, organizationId: orgId }, select: { trackingToken: true } }))?.trackingToken ?? minted
+  }
+  return { quote, refusal, token }
+}
+
+/** What the send panel opens with: the link, who to write to, and the words in the customer's language. */
+export async function quoteSendForm(input: { orgId: string; quoteId: string; mayReadContacts: boolean; now?: Date }): Promise<QuoteSendForm | null> {
+  const found = await quoteToSend(input.orgId, input.quoteId, input.now ?? new Date())
+  if (!found) return null
+  const { quote, token } = found
+  const locale = localeOf(quote.organization.settings)
+  const seller = sellerOf(quote.organization).name
+  const contact = input.mayReadContacts && quote.deal?.contactId
+    ? await prisma.contact.findFirst({ where: { id: quote.deal.contactId, organizationId: input.orgId }, select: { fullName: true, email: true, phone: true } })
+    : null
+  const firstName = contact?.fullName?.trim().split(/\s+/)[0] || null
+  const link = quoteClientUrl(token)
+  const words = LETTER_WORDS[locale]
+  return {
+    link,
+    locale,
+    seller,
+    person: contact ? { name: contact.fullName?.trim() || null, email: contact.email?.trim() || null, phone: contact.phone?.trim() || null } : null,
+    subject: words.subject(quote.quoteNumber, seller),
+    message: words.message(quote.quoteNumber, firstName),
+    whatsappMessage: words.whatsapp(quote.quoteNumber, seller, firstName, link),
+    refusal: found.refusal,
+  }
+}
+
+export type QuoteSendResult =
+  | { ok: true; link: string; whatsappUrl: string | null }
+  | { ok: false; code: "NOT_FOUND" | QuoteSendRefusal | "EMAIL_INVALID" | "PHONE_INVALID" | "EMAIL_FAILED"; detail?: string }
+
+export async function sendQuoteToClient(input: {
+  orgId: string
+  userId: string
+  quoteId: string
+  channel: QuoteSendChannel
+  to?: string | null
+  subject?: string | null
+  message?: string | null
+  attachPdf?: boolean
+  now?: Date
+}): Promise<QuoteSendResult> {
+  const now = input.now ?? new Date()
+  const found = await quoteToSend(input.orgId, input.quoteId, now)
+  if (!found) return { ok: false, code: "NOT_FOUND" }
+  if (found.refusal) return { ok: false, code: found.refusal }
+  const { quote, token } = found
+  const locale = localeOf(quote.organization.settings)
+  const words = LETTER_WORDS[locale]
+  const seller = sellerOf(quote.organization).name
+  const link = quoteClientUrl(token)
+  const sender = await prisma.user.findFirst({ where: { id: input.userId, organizationId: input.orgId }, select: { name: true, email: true, phone: true } })
+  const typed = input.message?.replace(/\r\n?/g, "\n").trim() || ""
+
+  let recipient: string | null = null
+  let whatsappUrl: string | null = null
+
+  if (input.channel === "email") {
+    const to = input.to?.trim() ?? ""
+    if (!EMAIL_SHAPE.test(to) || to.length > 254) return { ok: false, code: "EMAIL_INVALID" }
+    recipient = to
+    const message = typed || words.message(quote.quoteNumber, null)
+    const letter = { locale, message, link, seller, manager: sender?.name?.trim() || null }
+    const folder = input.attachPdf ? await mkdtemp(path.join(tmpdir(), "quote-letter-")) : null
+    let result: { success?: boolean; error?: string } = {}
+    try {
+      const attachments: { filename: string; path: string }[] = []
+      if (folder) {
+        const pdf = generateQuotePdf({ lang: locale, quote: { ...quote, creator: sender ?? quote.creator }, organization: quote.organization })
+        const filename = `${quote.quoteNumber.replace(/[^\w.\-]/g, "_").slice(0, 50)}${quote.version > 1 ? `-v${quote.version}` : ""}.pdf`
+        const file = path.join(folder, filename)
+        await writeFile(file, pdf, { mode: 0o600 })
+        attachments.push({ filename, path: file })
+      }
+      result = await sendEmail({
+        to,
+        subject: (input.subject?.replace(/\s+/g, " ").trim() || words.subject(quote.quoteNumber, seller)).slice(0, 200),
+        html: quoteLetterHtml(letter),
+        text: quoteLetterText(letter),
+        ...(sender?.email ? { replyTo: sender.email } : {}),
+        organizationId: input.orgId,
+        sentBy: input.userId,
+        ...(quote.deal?.contactId ? { contactId: quote.deal.contactId } : {}),
+        ...(attachments.length > 0 ? { attachments } : {}),
+        transactional: true,
+      })
+    } catch (error) {
+      result = { success: false, error: error instanceof Error ? error.message : "send failed" }
+    } finally {
+      if (folder) await rm(folder, { recursive: true, force: true }).catch(() => undefined)
+    }
+    // Not handed to the mailer — the quote was not sent, and nothing says it was.
+    if (result.success !== true) return { ok: false, code: "EMAIL_FAILED", detail: String(result.error ?? "unknown").slice(0, 200) }
+  } else if (input.channel === "whatsapp") {
+    const digits = whatsappDigits(input.to ?? "")
+    if (!digits) return { ok: false, code: "PHONE_INVALID" }
+    recipient = `+${digits}`
+    // The message is the manager's own, sent from their own WhatsApp — but it is nothing without the link.
+    const base = typed || words.whatsapp(quote.quoteNumber, seller, null, link)
+    whatsappUrl = `https://wa.me/${digits}?text=${encodeURIComponent(base.includes(link) ? base : `${base}\n${link}`)}`
+  }
+
+  await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    // A draft becomes «sent»; one already on its way stays where it is and counts its silence anew.
+    await tx.quote.updateMany({ where: { id: quote.id, organizationId: input.orgId, status: "draft" }, data: { status: "sent" } })
+    await tx.quote.updateMany({ where: { id: quote.id, organizationId: input.orgId, status: { in: ["sent", "viewed"] } }, data: { sentAt: now, silenceRemindedAt: null } })
+    await tx.quoteEvent.create({
+      data: { organizationId: input.orgId, quoteId: quote.id, kind: "sent", channel: input.channel, recipient, userId: input.userId, createdAt: now },
+    })
+  })
+  logAudit(input.orgId, "send", "quote", quote.id, `${quote.quoteNumber} v${quote.version}`, {
+    oldValue: { status: quote.status },
+    newValue: { status: quote.status === "draft" ? "sent" : quote.status, channel: input.channel },
+    userId: input.userId,
+  })
+  return { ok: true, link, whatsappUrl }
+}
+
+// ── The quote card's history ──────────────────────────────────────────────────────────────────────────
+
+export interface QuoteHistoryRow {
+  id: string
+  kind: string
+  at: string
+  channel: string | null
+  recipient: string | null
+  /** Our person, by name — for «sent» and for an answer the manager recorded themself. */
+  userName: string | null
+  personName: string | null
+  personTitle: string | null
+  body: string | null
+}
+
+export async function quoteHistory(orgId: string, quoteId: string): Promise<QuoteHistoryRow[]> {
+  const events = await prisma.quoteEvent.findMany({ where: { organizationId: orgId, quoteId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: 200 })
+  const userIds = [...new Set(events.map((event: { userId: string | null }) => event.userId).filter((id: string | null): id is string => !!id))]
+  const users = userIds.length > 0 ? await prisma.user.findMany({ where: { id: { in: userIds }, organizationId: orgId }, select: { id: true, name: true } }) : []
+  const nameOf = new Map(users.map((user: { id: string; name: string | null }) => [user.id, user.name]))
+  return events.map((event: { id: string; kind: string; createdAt: Date; channel: string | null; recipient: string | null; userId: string | null; personName: string | null; personTitle: string | null; body: string | null }) => ({
+    id: event.id,
+    kind: event.kind,
+    at: event.createdAt.toISOString(),
+    channel: event.channel,
+    recipient: event.recipient,
+    userName: event.userId ? nameOf.get(event.userId) ?? null : null,
+    personName: event.personName,
+    personTitle: event.personTitle,
+    body: event.body,
+  }))
+}
+
+// ── «The customer is silent» ──────────────────────────────────────────────────────────────────────────
+
+/**
+ * Quotes sent three days ago and neither answered nor reminded about: whoever sent each is told once.
+ * The quote is claimed by a compare-and-set on `silenceRemindedAt` before anybody is told, so two ticks
+ * tell nobody twice; sending it again clears the mark. Runs across organizations (a timer tick).
+ */
+export async function runQuoteSilenceReminders(now: Date = new Date(), limit = 50): Promise<{ reminded: number }> {
+  const before = new Date(now.getTime() - SILENCE_REMINDER_DAYS * 86_400_000)
+  const due = await runWithRlsBypass(() =>
+    prisma.quote.findMany({
+      where: { status: { in: ["sent", "viewed"] }, sentAt: { lte: before }, silenceRemindedAt: null },
+      orderBy: { sentAt: "asc" },
+      take: limit,
+      select: { id: true, organizationId: true, quoteNumber: true, createdBy: true, organization: { select: { settings: true } } },
+    }),
+  )
+  let reminded = 0
+  for (const quote of due) {
+    try {
+      const told = await runWithTenant(quote.organizationId, async () => {
+        const claimed = await prisma.quote.updateMany({
+          where: { id: quote.id, organizationId: quote.organizationId, status: { in: ["sent", "viewed"] }, silenceRemindedAt: null },
+          data: { silenceRemindedAt: now },
+        })
+        if (claimed.count === 0) return false
+        // Only a quote that was really sent to somebody has a sender to remind; one marked «sent» by hand
+        // reminds its author.
+        const sender = await senderOf(quote)
+        if (!sender) return false
+        const locale = localeOf(quote.organization.settings)
+        await prisma.quoteEvent.create({ data: { organizationId: quote.organizationId, quoteId: quote.id, kind: "reminder", createdAt: now } })
+        await tellSender({
+          organizationId: quote.organizationId,
+          quoteId: quote.id,
+          userId: sender.id,
+          kind: "quote.silent",
+          type: "warning",
+          title: NOTICE[locale].silent(quote.quoteNumber),
+          message: NOTICE[locale].silentBody(SILENCE_REMINDER_DAYS),
+        })
+        return true
+      })
+      if (told) reminded += 1
+    } catch (error) {
+      console.error("[quote-silence] reminder failed", error instanceof Error ? error.name : typeof error)
+    }
+  }
+  return { reminded }
+}

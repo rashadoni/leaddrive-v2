@@ -36,7 +36,6 @@ import { INSTAGRAM_COMMENT_TEXT_ONLY, privateReplyAvailable, storedInstagramComm
 import { dialFailureDiagnostic, formatDialDiagnostic } from "@/lib/calls/dial-diagnostics"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
@@ -45,6 +44,13 @@ import { BulkCloseDialog } from "@/components/inbox/bulk-close-dialog"
 import { AssigneeTransferDialog } from "@/components/inbox/assignee-transfer-dialog"
 import { HelpButton } from "@/components/help/help-button"
 import { Hint } from "@/components/hint"
+import {
+  LeadAssigneePicker,
+  useLeadBlockerText,
+  type LeadAssigneeOption,
+  type LeadPromotionOption,
+} from "@/components/inbox/lead-assignee-picker"
+import { leadConversionBlockers } from "@/lib/inbox/lead-conversion-blockers"
 import { ClickToCallButton } from "@/components/call-widget"
 import { WhatsAppCallControls } from "@/components/inbox/whatsapp-call-controls"
 import { WhatsAppOutboundCallControl } from "@/components/inbox/whatsapp-outbound-call-control"
@@ -169,11 +175,12 @@ type ApiEnvelope<T> = {
   hint?: string
 }
 
-type SalesAssignmentCandidate = {
-  id: string
-  name: string
-  activeLeadCount: number
-  recommended: boolean
+type SalesAssignmentCandidate = LeadAssigneeOption
+type LeadAssigneeLists = {
+  candidates?: SalesAssignmentCandidate[]
+  standIns?: SalesAssignmentCandidate[]
+  promotable?: LeadPromotionOption[]
+  recommendedAssigneeId?: string | null
 }
 
 type InboxLeadDraft = {
@@ -635,6 +642,10 @@ export default function InboxV2Page() {
   const [leadAssignmentOpen, setLeadAssignmentOpen] = useState(false)
   const [leadAssignmentLoading, setLeadAssignmentLoading] = useState(false)
   const [leadAssignmentCandidates, setLeadAssignmentCandidates] = useState<SalesAssignmentCandidate[]>([])
+  // Nobody holds the «Sales» role: the people already working here who may take the lead, and
+  // (for an administrator) the ones who can be given the role from the dialog.
+  const [leadStandIns, setLeadStandIns] = useState<SalesAssignmentCandidate[]>([])
+  const [leadPromotable, setLeadPromotable] = useState<LeadPromotionOption[]>([])
   const [leadAssigneeId, setLeadAssigneeId] = useState("")
   const [leadDraft, setLeadDraft] = useState<InboxLeadDraft | null>(null)
 
@@ -1799,19 +1810,17 @@ export default function InboxV2Page() {
     setLeadAssignmentOpen(true)
     setLeadAssignmentLoading(true)
     setLeadAssignmentCandidates([])
+    setLeadStandIns([])
+    setLeadPromotable([])
     setLeadAssigneeId("")
     setLeadDraft(null)
     try {
       const res = await fetch(`/api/v1/inbox/conversations/${scid}/convert-to-lead`, { headers })
-      const json = await readJsonSafely<ApiEnvelope<{
-        candidates: SalesAssignmentCandidate[]
-        recommendedAssigneeId: string | null
+      const json = await readJsonSafely<ApiEnvelope<LeadAssigneeLists & {
         draft: Omit<InboxLeadDraft, "estimatedValue"> & { estimatedValue: number | null }
       }>>(res)
       if (!res.ok || !json?.success) throw new Error("assignment_load_failed")
-      const candidates = json.data?.candidates ?? []
-      setLeadAssignmentCandidates(candidates)
-      setLeadAssigneeId(json.data?.recommendedAssigneeId ?? "")
+      applyLeadAssignees(json.data ?? {})
       if (json.data?.draft) {
         setLeadDraft({
           ...json.data.draft,
@@ -1826,10 +1835,53 @@ export default function InboxV2Page() {
     }
   }
 
+  const applyLeadAssignees = (lists: LeadAssigneeLists) => {
+    setLeadAssignmentCandidates(lists.candidates ?? [])
+    setLeadStandIns(lists.standIns ?? [])
+    setLeadPromotable(lists.promotable ?? [])
+    setLeadAssigneeId(lists.recommendedAssigneeId ?? "")
+  }
+
+  // «Make a seller» in the lead dialog: the ordinary user update (administrators only, with its own
+  // guards), then the lists again — the card the person has been filling in is left as it is.
+  const promoteToSeller = async (person: LeadPromotionOption) => {
+    const scid = selectedConvo?.socialConversationId
+    if (!scid) return
+    try {
+      const res = await fetch(`/api/v1/users/${person.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify({ role: "sales" }),
+      })
+      if (!res.ok) {
+        const json = await readJsonSafely<{ error?: string }>(res)
+        toast.error(json?.error || t("leadAssignmentPromoteFailed"))
+        return
+      }
+      const again = await fetch(`/api/v1/inbox/conversations/${scid}/convert-to-lead`, { headers })
+      const json = await readJsonSafely<ApiEnvelope<LeadAssigneeLists>>(again)
+      if (!again.ok || !json?.success) throw new Error("assignment_reload_failed")
+      applyLeadAssignees(json.data ?? {})
+      toast.success(t("leadAssignmentPromoteDone", { name: person.name }))
+    } catch {
+      toast.error(t("leadAssignmentPromoteFailed"))
+    }
+  }
+
+  const leadBlockers = leadDraft
+    ? leadConversionBlockers({
+        contactName: leadDraft.contactName,
+        phone: leadDraft.phone,
+        assigneeId: leadAssigneeId,
+        offered: (leadAssignmentCandidates.length > 0 ? leadAssignmentCandidates : leadStandIns).length,
+      })
+    : []
+  const leadBlockerText = useLeadBlockerText()(leadBlockers)
+
   const convertConversationToLead = async () => {
     const convo = selectedConvo
     const scid = convo?.socialConversationId
-    if (!convo || !scid || !leadAssigneeId || !leadDraft || statusSaving) return
+    if (!convo || !scid || !leadAssigneeId || !leadDraft || statusSaving || leadBlockers.length > 0) return
     setStatusSaving(true)
     try {
       const leadRes = await fetch(`/api/v1/inbox/conversations/${scid}/convert-to-lead`, {
@@ -4804,7 +4856,11 @@ export default function InboxV2Page() {
                     id="inbox-lead-name"
                     value={leadDraft.contactName}
                     onChange={(event) => setLeadDraft({ ...leadDraft, contactName: event.target.value })}
+                    aria-invalid={leadBlockers.includes("name") || undefined}
                   />
+                  {leadBlockers.includes("name") ? (
+                    <p className="text-xs text-destructive" data-lead-field-problem="name">{t("leadFieldNameMissing")}</p>
+                  ) : null}
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="inbox-lead-company">{t("leadFieldCompany")}</Label>
@@ -4821,7 +4877,13 @@ export default function InboxV2Page() {
                     value={leadDraft.phone}
                     onChange={(event) => setLeadDraft({ ...leadDraft, phone: event.target.value })}
                     placeholder="+994 ..."
+                    aria-invalid={leadBlockers.includes("phone") || leadBlockers.includes("phoneInvalid") || undefined}
                   />
+                  {leadBlockers.includes("phone") ? (
+                    <p className="text-xs text-destructive" data-lead-field-problem="phone">{t("leadFieldPhoneMissing")}</p>
+                  ) : leadBlockers.includes("phoneInvalid") ? (
+                    <p className="text-xs text-destructive" data-lead-field-problem="phone">{t("leadFieldPhoneInvalid")}</p>
+                  ) : null}
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="inbox-lead-email">{t("leadFieldEmail")}</Label>
@@ -4958,51 +5020,24 @@ export default function InboxV2Page() {
                 />
               </div>
 
-              <div className="space-y-2 border-t pt-4">
-                <div>
-                  <h3 className="text-sm font-semibold">{t("leadAssignmentSellerTitle")}</h3>
-                  <p className="text-xs text-muted-foreground">{t("leadAssignmentSellerHint")}</p>
-                </div>
-                {leadAssignmentCandidates.length === 0 ? (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-              {t("leadAssignmentNoSellers")}
-            </div>
-          ) : (
-            <div className="space-y-2" role="radiogroup" aria-label={t("leadAssignmentTitle")}>
-              {leadAssignmentCandidates.map((candidate) => (
-                <button
-                  key={candidate.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={leadAssigneeId === candidate.id}
-                  onClick={() => setLeadAssigneeId(candidate.id)}
-                  className={cn(
-                    "flex w-full items-center justify-between gap-4 rounded-lg border px-4 py-3 text-left transition-colors",
-                    leadAssigneeId === candidate.id
-                      ? "border-primary bg-primary/5 ring-1 ring-primary/20"
-                      : "hover:bg-muted/50",
-                  )}
-                >
-                  <span>
-                    <span className="block text-sm font-medium">{candidate.name}</span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                      {t("leadAssignmentActiveCount", { count: candidate.activeLeadCount })}
-                    </span>
-                  </span>
-                  {candidate.recommended ? (
-                    <Badge className="shrink-0">{t("leadAssignmentRecommended")}</Badge>
-                  ) : leadAssigneeId === candidate.id ? (
-                    <Check className="h-4 w-4 shrink-0 text-primary" />
-                  ) : null}
-                </button>
-              ))}
-            </div>
-          )}
-              </div>
+              <LeadAssigneePicker
+                candidates={leadAssignmentCandidates}
+                standIns={leadStandIns}
+                promotable={leadPromotable}
+                value={leadAssigneeId}
+                onChange={setLeadAssigneeId}
+                onPromote={promoteToSeller}
+              />
             </>
           )}
         </DialogContent>
-        <DialogFooter>
+        <DialogFooter className="flex-wrap items-center">
+          {/* Why the button is off, in words: a grey button with no reason was the complaint. */}
+          {leadBlockerText && !leadAssignmentLoading ? (
+            <p className="mr-auto min-w-0 max-w-full text-xs text-amber-800 dark:text-amber-300" role="status" data-lead-blockers="">
+              {leadBlockerText}
+            </p>
+          ) : null}
           <Button
             type="button"
             variant="outline"
@@ -5011,20 +5046,16 @@ export default function InboxV2Page() {
           >
             {t("cancel")}
           </Button>
-          <Button
-            type="button"
-            disabled={
-              leadAssignmentLoading
-              || statusSaving
-              || !leadAssigneeId
-              || !leadDraft?.contactName.trim()
-              || leadDraft.phone.replace(/\D/g, "").length < 7
-            }
-            onClick={convertConversationToLead}
-          >
-            {statusSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UserPlus className="mr-2 h-4 w-4" />}
-            {t("leadAssignmentConfirm")}
-          </Button>
+          <Hint text={leadAssignmentLoading ? "" : leadBlockerText} side="top" align="end" wrap>
+            <Button
+              type="button"
+              disabled={leadAssignmentLoading || statusSaving || !leadDraft || leadBlockers.length > 0}
+              onClick={convertConversationToLead}
+            >
+              {statusSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UserPlus className="mr-2 h-4 w-4" />}
+              {t("leadAssignmentConfirm")}
+            </Button>
+          </Hint>
         </DialogFooter>
       </Dialog>
     </div>

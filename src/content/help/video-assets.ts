@@ -10,7 +10,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261203-contracts"
+const HELP_VIDEO_ASSET_VERSION = "20261206-quotes"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -32,7 +32,9 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "leads", routes: ["/leads"] },
   { slug: "web-to-lead", routes: ["/settings/web-to-lead"], helpSlugs: ["web-to-lead"] },
   { slug: "lead-rules", routes: ["/settings/lead-rules"], helpSlugs: ["lead-rules"] },
-  { slug: "quotes", routes: ["/quotes"] },
+  // Quotes (re-filmed 2026-12-06 after the quote in blocks, #1928/#1931/#1935): one film from the list through a quote's
+  // own page to the contract it makes, so the quote's page («quote-detail») plays it too.
+  { slug: "quotes", routes: ["/quotes", "/quotes/*"], helpSlugs: ["quote-detail"] },
   { slug: "sequences", routes: ["/sequences"] },
   { slug: "meetings", routes: ["/meetings"] },
   // One screen, one address, one short film: the section's own tabs became
@@ -377,6 +379,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "contract-analytics": { az: "Müqavilə analitikası", ru: "Аналитика договоров" },
   "contract-counterparties": { az: "Kontragentlər", ru: "Контрагенты" },
   "contract-requisites": { az: "Bizim rekvizitlər", ru: "Наши реквизиты" },
+  quotes: { az: "Kommersiya təklifləri", ru: "Коммерческие предложения" },
 }
 
 export function formatHelpVideoTitle(slug: string, locale: HelpVideoLocale = "en") {

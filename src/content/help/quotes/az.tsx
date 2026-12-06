@@ -53,8 +53,9 @@ export default function QuotesHelpAz() {
           <p>
             Pəncərə yalnız təklifin kimin üçün olduğunu və necə adlandığını soruşur:{" "}
             <strong>Müştəri (sövdələşmə)</strong> — istəyə görə, <strong>Müştəri adı (PDF)</strong>,{" "}
-            <strong>Təklif №</strong> (mütləqdir, məsələn KP-2026-001), <strong>Valyuta</strong>{" "}
-            (üç hərf — AZN, USD, EUR; əvvəlcə təşkilatınızın valyutası durur),{" "}
+            <strong>Təklifin nömrəsi</strong> (yazmaya bilərsiniz — CRM növbətini qoyacaq, məsələn
+            KP-2026-001), <strong>Valyuta</strong> (siyahıdan; əvvəlcə «Ayarlar → Hesab-fakturalar»da
+            seçilən valyuta durur),{" "}
             <strong>Etibarlılıq tarixi</strong> və <strong>Qeydlər</strong>.
           </p>
         </HelpStep>
@@ -102,7 +103,7 @@ export default function QuotesHelpAz() {
             Hələ göndərilməyib. Sonra: <em>Göndərildi</em> və ya <em>Müddəti bitib</em>.
           </HelpDef>
           <HelpDef term="Göndərildi">
-            Müştəriyə göndərmisiniz (məktubla, PDF ilə). Sonra: <em>Baxıldı</em>,{" "}
+            Müştəriyə göndərmisiniz — məktubla, WhatsApp ilə və ya keçidlə. Sonra: <em>Baxıldı</em>,{" "}
             <em>Rədd edildi</em> və ya <em>Müddəti bitib</em>.
           </HelpDef>
           <HelpDef term="Baxıldı">
@@ -193,8 +194,9 @@ export default function QuotesHelpAz() {
               ayrıca, müddət və sınaq müddəti.
             </li>
             <li>
-              <strong>İzləmə pikseli</strong> — onu məktuba yapışdırın, müştəri məktubu açanda
-              təklif özü «Göndərildi»dən «Baxıldı»ya keçəcək.
+              <strong>Müştəriyə göndər</strong> — məktubla, WhatsApp ilə və ya keçidlə. Müştəri
+              təklifi keçidlə, sistemə girmədən açır və təklif özü «Göndərildi»dən «Baxıldı»ya
+              keçir; elə oradaca «Təkliflə razıyam» basır, sual verir və ya imtina edir.
             </li>
             <li>
               <strong>Müqavilə</strong> — təklif qəbul edilmiş kimi işarələnəndə CRM təklifin
