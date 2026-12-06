@@ -37,12 +37,8 @@ import {
   transitionQuote,
   timestampFieldFor,
 } from "@/lib/cpq/state-machine"
-import { buildSpawnedContractData, spawnedContractTitle } from "@/lib/cpq/spawn-contract"
-import { suggestContractNumber } from "@/lib/clm/contract-number"
-import { quoteToProtocol } from "@/lib/cpq/quote-to-protocol"
-import { documentTotals, lineAmount } from "@/lib/clm/contract-documents"
-import { freeContractNumber } from "@/lib/clm/contract-safety"
-import { organizationLocale } from "@/lib/ticketing/customer-locale"
+import { acceptedLineOf, spawnContractFromQuote } from "@/lib/cpq/accept-quote"
+import { quoteHistory } from "@/lib/cpq/client-link"
 import {
   encryptForTenantBoundOrNull,
   softDecryptForTenantBound,
@@ -117,6 +113,8 @@ export const GET = withRlsAuth("offers", "read", async (_req, { orgId }, { param
         quote.rejectedReason,
       ),
       spawnedContract,
+      // Sent how and to whom, opened, asked, answered — what the card's history shows.
+      history: await quoteHistory(orgId, quote.id),
     }
     return NextResponse.json({ quote: response })
   } catch (err) {
@@ -279,6 +277,11 @@ export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId 
         where: { id },
         data,
       })
+      // The quote card's history (src/lib/cpq/client-link.ts): a step our own person recorded by hand
+      // stands in it beside what the customer did on the quote's page.
+      if (timestampField !== null && (input.status === "sent" || input.status === "accepted" || input.status === "rejected")) {
+        await tx.quoteEvent.create({ data: { organizationId: orgId, quoteId: id, kind: input.status, userId: userId ?? null } })
+      }
 
       // Atomic replace of line items when supplied.
       if (resolved !== null) {
@@ -312,62 +315,18 @@ export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId 
       // Prisma P2002 into a clean 409.
       let spawnedContract: { id: string; contractNumber: string } | null = null
       if (input.status === "accepted") {
-        // Org-guarded deal lookup — `findUnique({where:{id}})` would
-        // leak company data if dealId were stale and pointed at a
-        // foreign-org deal. The project-wide invariant is "every read
-        // scopes by organizationId"; FK alone is not a tenant boundary.
-        const dealForContract = existing.dealId
-          ? await tx.deal.findFirst({
-              where: { id: existing.dealId, organizationId: orgId },
-              select: { companyId: true, company: { select: { name: true } } },
-            })
-          : null
-        // Who the quote is for, as it names them: the typed name first (it is what the PDF prints), else the
-        // deal's company. A quote without a deal still gets its counterparty when the typed name is exactly one
-        // company of this organization (owner 2026-12-05: the contract came out without a counterparty).
-        const customerName = (input.customerName !== undefined ? input.customerName : existing.customerName)?.trim() || dealForContract?.company?.name || null
-        let companyId = dealForContract?.companyId ?? null
-        if (!companyId && customerName) {
-          const namesakes = await tx.company.findMany({
-            where: { organizationId: orgId, name: { equals: customerName, mode: "insensitive" } },
-            select: { id: true },
-            take: 2,
-          })
-          if (namesakes.length === 1) companyId = namesakes[0].id
-        }
-        // Data construction extracted to the pure helper
-        // `buildSpawnedContractData` for unit testability — see
-        // `src/lib/cpq/spawn-contract.ts` and the tests under
-        // `src/__tests__/lib-cpq-spawn-contract.test.ts`.
-        const organization = await tx.organization.findUnique({ where: { id: orgId }, select: { settings: true } })
-        const contractData = buildSpawnedContractData({
-          locale: organizationLocale(organization?.settings),
-          organizationId: orgId,
+        // One rule with the customer's own «Согласен» on the quote's page: src/lib/cpq/accept-quote.ts.
+        spawnedContract = await spawnContractFromQuote(tx, {
+          orgId,
           quote: {
             id,
             quoteNumber: existing.quoteNumber,
             currency: existing.currency,
             dealId: existing.dealId,
+            customerName: input.customerName !== undefined ? input.customerName : existing.customerName,
           },
-          rolledTotalAmount: rolled.totalAmount,
-          dealCompanyId: companyId,
-          createdByUserId: userId ?? null,
-        })
-        // What the customer accepted, as the contract's own price protocol — Əlavə №1 in its two
-        // sections — so the monthly invoice comes by itself once both are signed; and the contract's
-        // last day from the quote's term (src/lib/cpq/quote-to-protocol.ts).
-        const protocol = quoteToProtocol(
-          {
-            lines: (resolved ?? existing.lineItems).map((li: { productId: string | null; productName: string; unit: string | null; quantity: unknown; billingPeriod: string; optional: boolean; priceOnRequest: boolean; lineTotal: unknown }) => ({
-              productId: li.productId,
-              productName: li.productName,
-              unit: li.unit,
-              quantity: String(li.quantity),
-              billingPeriod: li.billingPeriod,
-              optional: li.optional,
-              priceOnRequest: li.priceOnRequest,
-              lineTotal: String(li.lineTotal),
-            })),
+          lines: (resolved ?? existing.lineItems).map(acceptedLineOf),
+          terms: {
             discountAmount: input.discountAmount !== undefined ? input.discountAmount ?? 0 : existing.discountAmount.toString(),
             discountPct: pick(input.discountPct, existing.discountPct?.toString() ?? null),
             monthlyDiscountPct: pick(input.monthlyDiscountPct, existing.monthlyDiscountPct?.toString() ?? null),
@@ -376,55 +335,9 @@ export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId 
             termMonths: pick(input.termMonths, existing.termMonths),
             trialDays: pick(input.trialDays, existing.trialDays),
           },
-          new Date(),
-        )
-        // The number the contract wizard would offer (`2026-014`), and a title that says what was sold and to
-        // whom. One number, one contract, in an organization (src/lib/clm/contract-safety.ts).
-        const offered = await suggestContractNumber(tx, orgId, protocol.validFrom)
-        const created = await tx.contract.create({
-          data: {
-            ...contractData,
-            title: spawnedContractTitle(protocol.lines.map((line) => line.name), customerName) ?? contractData.title,
-            contractNumber: await freeContractNumber(tx, orgId, offered),
-            startDate: protocol.validFrom,
-            ...(protocol.endDate ? { endDate: protocol.endDate } : {}),
-          },
-          select: { id: true, contractNumber: true },
+          rolledTotalAmount: rolled.totalAmount,
+          userId: userId ?? null,
         })
-        if (protocol.lines.length > 0) {
-          await tx.contractDocument.create({
-            data: {
-              organizationId: orgId,
-              contractId: created.id,
-              kind: "price_protocol",
-              number: 1,
-              status: "draft",
-              documentDate: protocol.validFrom,
-              validFrom: protocol.validFrom,
-              validTo: protocol.endDate,
-              currency: existing.currency,
-              vatRate: protocol.vatRate,
-              ...documentTotals(protocol.lines, protocol.vatRate),
-              billingDay: protocol.billingDay,
-              billedMonth: protocol.billedMonth,
-              createdBy: userId ?? null,
-              lines: {
-                create: protocol.lines.map((line, position) => ({
-                  organizationId: orgId,
-                  position,
-                  productId: line.productId,
-                  name: line.name,
-                  unit: line.unit,
-                  quantity: line.quantity,
-                  unitPrice: line.unitPrice,
-                  amount: lineAmount(line),
-                  section: line.section ?? null,
-                })),
-              },
-            },
-          })
-        }
-        spawnedContract = created
       }
 
       const reloaded = await tx.quote.findUnique({

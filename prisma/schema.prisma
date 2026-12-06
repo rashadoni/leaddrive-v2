@@ -134,6 +134,7 @@ model Organization {
   contractLetters            ContractLetter[]
   contactIdentityDocuments   ContactIdentityDocument[]
   counterpartyTaxChecks      CounterpartyTaxCheck[]
+  quoteEvents                QuoteEvent[]
   mailDomain                 OrgMailDomain?
   invoicePayments            InvoicePayment[]
   recurringInvoices          RecurringInvoice[]
@@ -22717,17 +22718,54 @@ model Quote {
   /// so a second hit is a no-op).
   trackingToken String? @unique(map: "quotes_tracking_token_uniq")
 
+  /// The customer's own page (`/q/<trackingToken>`, src/lib/cpq/client-link.ts, 2026-12-06): how many
+  /// times it was opened by somebody who is not signed in to the CRM, and when last.
+  viewCount         Int       @default(0)
+  lastViewedAt      DateTime?
+  /// When the sender was told «the customer has been silent for three days» — once per quote.
+  silenceRemindedAt DateTime?
+
   createdBy String?
   creator   User?    @relation("QuoteCreator", fields: [createdBy], references: [id], onDelete: SetNull)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   lineItems QuoteLineItem[]
+  events    QuoteEvent[]
 
   @@unique([organizationId, quoteNumber, version], map: "quotes_org_number_version_uniq")
   @@index([organizationId, status], map: "quotes_org_status_idx")
   @@index([organizationId, dealId], map: "quotes_org_dealId_idx")
   @@map("quotes")
+}
+
+/// What happened to a quote on its way to the customer and back (src/lib/cpq/client-link.ts, 2026-12-06):
+/// sent (how and to whom), opened for the first time, a question from the customer, the customer's «yes»
+/// with the name of who confirmed, the refusal, the reminder to the sender. The quote card's history reads
+/// these rows; the refusal's reason itself stays in `Quote.rejectedReason`, encrypted.
+model QuoteEvent {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  quoteId        String
+  quote          Quote        @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  /// sent | opened | question | accepted | rejected | reminder — DB CHECK.
+  kind           String
+  /// How it was sent: email | whatsapp | link — DB CHECK; only on `sent`.
+  channel        String?
+  /// The address or number it was sent to.
+  recipient      String?
+  /// The person of ours who sent it.
+  userId         String?
+  /// Who answered for the customer, in their own words.
+  personName     String?
+  personTitle    String?
+  /// The customer's question.
+  body           String?
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, quoteId, createdAt], map: "quote_events_org_quote_idx")
+  @@map("quote_events")
 }
 
 model QuoteLineItem {

@@ -1,5 +1,6 @@
 /** Source guard for ordinary CRM actions. Status/provider/toggle controls must
- * declare their colour role explicitly; public sites and the demo's request page
+ * declare their colour role explicitly; public sites, the demo's request page and
+ * the page a customer opens by the link to a quote (no login, not the CRM's theme)
  * are not authenticated CRM workflows. The guided demo's scenes are CRM screens,
  * so they are held to the same rule. This scan is source coverage, not browser proof. */
 import fs from 'node:fs';
@@ -11,6 +12,7 @@ const publicSurfaces = [
   'src/components/marketing/', 'src/components/demo-center/demo-access-shell.tsx',
   'src/components/portal-chat-widget.tsx',
   'src/components/form-builder/public-form-widget.tsx',
+  'src/components/cpq/quote-client-view.tsx',
   'src/components/ui/shimmer-button.tsx',
 ];
 const basePrimary = /(?:["`\s])bg-primary(?=[\s"`])/;

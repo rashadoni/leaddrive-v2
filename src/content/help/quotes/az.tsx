@@ -103,7 +103,7 @@ export default function QuotesHelpAz() {
             Hələ göndərilməyib. Sonra: <em>Göndərildi</em> və ya <em>Müddəti bitib</em>.
           </HelpDef>
           <HelpDef term="Göndərildi">
-            Müştəriyə göndərmisiniz (məktubla, PDF ilə). Sonra: <em>Baxıldı</em>,{" "}
+            Müştəriyə göndərmisiniz — məktubla, WhatsApp ilə və ya keçidlə. Sonra: <em>Baxıldı</em>,{" "}
             <em>Rədd edildi</em> və ya <em>Müddəti bitib</em>.
           </HelpDef>
           <HelpDef term="Baxıldı">
@@ -194,8 +194,9 @@ export default function QuotesHelpAz() {
               ayrıca, müddət və sınaq müddəti.
             </li>
             <li>
-              <strong>İzləmə pikseli</strong> — onu məktuba yapışdırın, müştəri məktubu açanda
-              təklif özü «Göndərildi»dən «Baxıldı»ya keçəcək.
+              <strong>Müştəriyə göndər</strong> — məktubla, WhatsApp ilə və ya keçidlə. Müştəri
+              təklifi keçidlə, sistemə girmədən açır və təklif özü «Göndərildi»dən «Baxıldı»ya
+              keçir; elə oradaca «Təkliflə razıyam» basır, sual verir və ya imtina edir.
             </li>
             <li>
               <strong>Müqavilə</strong> — təklif qəbul edilmiş kimi işarələnəndə CRM təklifin
