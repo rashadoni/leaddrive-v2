@@ -856,8 +856,10 @@ jobs:
         # note last; ten deals made at once get ten numbers, none twice; an
         # edit of a part assembles the name again, a typed other name is
         # refused; another organisation is untouched — the real routes on a
-        # real Postgres under the tenant policy.
-        run: npx vitest run src/__tests__/deal-code-name-postgres.test.ts
+        # real Postgres under the tenant policy. «Сделать копию»: a new deal at
+        # the first open stage with the source's money, lines and own fields,
+        # only the fields the person may write; «Зачем это поле» is stored.
+        run: npx vitest run src/__tests__/deal-code-name-postgres.test.ts src/__tests__/deal-copy-postgres.test.ts
         env:
           DEAL_CODE_NAME_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           DEAL_CODE_NAME_DB_GATE: required

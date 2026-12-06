@@ -4787,6 +4787,9 @@ model CustomField {
   /// Only an administrator changes the value; everyone else sees it locked.
   adminOnly      Boolean  @default(false)
   defaultValue   String?
+  /// «Зачем это поле» — the administrator's one sentence: under ⓘ beside the field, and the words of
+  /// the warning when a recommended field is saved empty. Up to 300 characters.
+  description    String?
   sortOrder      Int      @default(0)
   isActive       Boolean  @default(true)
   createdAt      DateTime @default(now())

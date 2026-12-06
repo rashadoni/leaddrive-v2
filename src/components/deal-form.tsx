@@ -11,11 +11,11 @@ import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
 import { CURRENCY_SYMBOLS, DEFAULT_PIPELINE_STAGES } from "@/lib/constants"
 import { useCurrencyField } from "@/lib/use-org-default-currency"
-import { applyOwnFieldPatch, coerceOwnFieldValue, ownFieldDefaults } from "@/lib/custom-fields/own-fields"
+import { applyOwnFieldPatch, coerceOwnFieldValue, ownFieldDefaults, type OwnFieldDef } from "@/lib/custom-fields/own-fields"
 import { composeDealName, ownFieldNameText, ownNamePart, readDealNamingView, type DealNamingView } from "@/lib/deals/deal-naming"
-import { Lock } from "lucide-react"
+import { Lock, TriangleAlert } from "lucide-react"
 import {
-  OwnFieldInputs, ownFieldDraft, ownFieldPatch, useOwnFieldProblemText, type OwnFieldDraft,
+  OwnFieldInputs, emptyRecommendedFields, ownFieldDraft, ownFieldPatch, useOwnFieldProblemText, type OwnFieldDraft,
 } from "@/components/custom-fields/own-field-inputs"
 import {
   NO_OWN_FIELDS, readOwnFieldsAccess, readOwnFieldsSave, type OwnFieldsAccess,
@@ -91,6 +91,14 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
   // that ends a name assembled by it.
   const [naming, setNaming] = useState<DealNamingView | null>(null)
   const [nameNote, setNameNote] = useState<string>(initialData?.nameNote || "")
+  // «Желательно заполнить» fields this save would leave empty: asked once, «Сохранить так» saves anyway.
+  const [emptyWorth, setEmptyWorth] = useState<OwnFieldDef[]>([])
+  // What the person changed: the value each field had before their first change. A field that is
+  // back to that value is not a change. Values the form fills in by itself (the pipeline's first
+  // stage) never get here — only what a person typed or picked.
+  const [baseline, setBaseline] = useState<Record<string, string | boolean>>({})
+  const [askClose, setAskClose] = useState(false)
+  const remember = (key: string, before: string | boolean) => setBaseline(b => (key in b ? b : { ...b, [key]: before }))
 
   useEffect(() => {
     if (!open) return
@@ -139,6 +147,9 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
       resetCurrency(initialData?.currency)
       setNameNote(initialData?.nameNote || "")
       setError("")
+      setEmptyWorth([])
+      setBaseline({})
+      setAskClose(false)
     }
   }, [open, initialData, pipelineId, resetCurrency])
 
@@ -200,9 +211,14 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
     return () => controller.abort()
   }, [open, orgId, pipelineId, initialData?.pipelineId])
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
+    void submit(false)
+  }
+
+  const submit = async (skipWorth: boolean) => {
     setError("")
+    setAskClose(false)
     setOwnProblemField(null)
     // Own fields: sent only when the person may edit them, and checked here
     // first by the rule the server applies, so a missing required field is
@@ -222,6 +238,9 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
         setError(ownProblemText(checked.problem))
         return
       }
+      const worth = skipWorth ? [] : emptyRecommendedFields(ownFields.fields, ownDraft, ownFields.mayChangeLocked)
+      setEmptyWorth(worth)
+      if (worth.length > 0) return
     }
     setSaving(true)
     try {
@@ -263,7 +282,47 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
     finally { setSaving(false) }
   }
 
-  const update = (key: string, value: string) => setForm(f => ({ ...f, [key]: value }))
+  const update = (key: string, value: string) => {
+    remember(key, form[key as keyof typeof form])
+    setForm(f => ({ ...f, [key]: value }))
+  }
+  const changeCurrency = (value: string) => { remember("currency", currency); setCurrency(value) }
+  const changeNameNote = (value: string) => { remember("nameNote", nameNote); setNameNote(value) }
+  const changeOwn = (field: string, value: string | boolean) => {
+    remember(`own:${field}`, ownDraft[field] ?? "")
+    setOwnDraft(current => ({ ...current, [field]: value }))
+    // A warned field that is filled now is no longer in the warning.
+    if (value !== "") setEmptyWorth(current => current.filter(def => def.fieldName !== field))
+  }
+  const currentOf = (key: string): string | boolean =>
+    key === "currency" ? currency
+      : key === "nameNote" ? nameNote
+        : key.startsWith("own:") ? (ownDraft[key.slice(4)] ?? "")
+          : form[key as keyof typeof form]
+  const changedKeys = Object.keys(baseline).filter(key => currentOf(key) !== baseline[key])
+  const changedLabel = (key: string): string => {
+    if (key.startsWith("own:")) return ownFields.fields.find(def => def.fieldName === key.slice(4))?.fieldLabel ?? key.slice(4)
+    const labels: Record<string, string> = {
+      name: tc("name"), nameNote: tn("note"), pipelineId: t("dealCategoryPipeline"), companyId: tc("company"),
+      campaignId: t("campaignForRoi"), contactId: tc("contact"), stage: tc("status"), probability: tc("probability"),
+      valueAmount: tc("amount"), currency: tc("currency"), expectedClose: tc("dueDate"), notes: tc("notes"),
+    }
+    return labels[key] ?? key
+  }
+  // Closing (×, Esc, a press outside, «Отмена») with changes asks first; with none it closes.
+  const requestClose = () => {
+    if (saving) return
+    if (changedKeys.length > 0) { setAskClose(true); return }
+    onOpenChange(false)
+  }
+  const hasChanges = open && changedKeys.length > 0
+  useEffect(() => {
+    if (!hasChanges) return
+    // Closing the tab or reloading with typed changes: the browser's own question.
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = "" }
+    window.addEventListener("beforeunload", warn)
+    return () => window.removeEventListener("beforeunload", warn)
+  }, [hasChanges])
 
   const nameByRule = naming?.name.enabled === true
   const namePreview = nameByRule && naming
@@ -301,12 +360,16 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
 
   // When stage changes, auto-populate probability from the selected stage.
   const handleStageChange = (stageName: string) => {
+    remember("probability", form.probability)
     const found = stageOptions.find(s => s.name === stageName)
     update("stage", stageName)
     if (found) update("probability", String(found.probability))
   }
 
   const handlePipelineChange = (nextPipelineId: string) => {
+    remember("pipelineId", form.pipelineId)
+    remember("stage", form.stage)
+    remember("probability", form.probability)
     const nextPipeline = pipelines.find(p => p.id === nextPipelineId)
     const sorted = [...(nextPipeline?.stages || [])].sort(
       (a, b) => a.sortOrder - b.sortOrder,
@@ -329,10 +392,23 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={next => (next ? onOpenChange(true) : requestClose())}>
       <DialogHeader><DialogTitle>{isEdit ? t("editDeal") : t("newDeal")}</DialogTitle></DialogHeader>
       <DialogContent>
         <form id="deal-form" onSubmit={handleSubmit}>
+          {emptyWorth.length > 0 && (
+            <div role="alert" data-own-worth-warning className="mb-4 flex gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-3 text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <ul className="min-w-0 space-y-1">
+                {emptyWorth.map(def => (
+                  <li key={def.id}>
+                    <span className="font-semibold">{tof("worthEmpty", { field: def.fieldLabel })}</span>{" "}
+                    {def.description?.trim() || tof("worthEmptyWhy")}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {error && <div className="text-sm text-red-500 bg-red-50 dark:bg-red-900/20 p-2 rounded mb-3">{error}</div>}
           <div className="grid gap-4">
             {isEdit && (
@@ -365,7 +441,7 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
                 </div>
                 <div className="min-w-0">
                   <Label htmlFor="nameNote">{tn("note")}</Label>
-                  <Input id="nameNote" value={nameNote} maxLength={120} onChange={e => setNameNote(e.target.value)} placeholder={tn("notePlaceholder")} />
+                  <Input id="nameNote" value={nameNote} maxLength={120} onChange={e => changeNameNote(e.target.value)} placeholder={tn("notePlaceholder")} />
                   <p className="mt-1 text-xs text-muted-foreground">{tn("noteHint")}</p>
                 </div>
               </div>
@@ -465,7 +541,7 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
               </div>
               <div>
                 <Label htmlFor="currency">{tc("currency")}</Label>
-                <Select value={currency} onChange={e => setCurrency(e.target.value)} disabled={amountFromLines}>
+                <Select value={currency} onChange={e => changeCurrency(e.target.value)} disabled={amountFromLines}>
                   {Object.entries(CURRENCY_SYMBOLS).map(([code, sym]) => (
                     <option key={code} value={code}>{code} {sym}</option>
                   ))}
@@ -486,7 +562,7 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
                 <OwnFieldInputs
                   defs={ownFields.fields}
                   draft={ownDraft}
-                  onChange={(field, value) => setOwnDraft(current => ({ ...current, [field]: value }))}
+                  onChange={changeOwn}
                   mayChangeLocked={ownFields.mayChangeLocked}
                   disabled={saving || !ownFields.editable}
                   problemField={ownProblemField}
@@ -498,8 +574,37 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
         </form>
       </DialogContent>
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{tc("cancel")}</Button>
-        <Button type="submit" form="deal-form" disabled={saving}>{saving ? tc("saving") : isEdit ? tc("update") : tc("create")}</Button>
+        {askClose ? (
+          <div data-unsaved-ask className="flex w-full flex-wrap items-center justify-end gap-2">
+            <p className="mr-auto min-w-0 basis-full text-sm sm:basis-auto">
+              <span className="font-semibold">{tof("unsavedTitle")}</span>{" "}
+              <span className="text-muted-foreground">{tof("unsavedChanged", { fields: changedKeys.map(changedLabel).join(", ") })}</span>
+            </p>
+            <Button type="button" variant="ghost" onClick={() => setAskClose(false)}>{tof("unsavedBack")}</Button>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{tof("unsavedDrop")}</Button>
+            <Button type="button" disabled={saving} onClick={() => void submit(false)}>{saving ? tc("saving") : tc("save")}</Button>
+          </div>
+        ) : emptyWorth.length > 0 ? (
+          <>
+            <Button type="button" variant="outline" disabled={saving} data-own-worth-save onClick={() => void submit(true)}>{tof("worthSaveAnyway")}</Button>
+            <Button
+              type="button"
+              data-own-worth-fill
+              onClick={() => {
+                const first = emptyWorth[0]
+                setEmptyWorth([])
+                if (first) document.getElementById(`deal-form-own-${first.fieldName}`)?.focus()
+              }}
+            >
+              {tof("worthFill")}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button type="button" variant="outline" onClick={requestClose}>{tc("cancel")}</Button>
+            <Button type="submit" form="deal-form" disabled={saving}>{saving ? tc("saving") : isEdit ? tc("update") : tc("create")}</Button>
+          </>
+        )}
       </DialogFooter>
     </Dialog>
   )

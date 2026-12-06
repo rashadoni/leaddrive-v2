@@ -234,6 +234,32 @@ export default function DealsHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Step by step: a copy of a deal, days on a stage and field hints">
+        <HelpStep n={1}>
+          <p>
+            On the stage track the current stage shows a number of days: “9 d” is how long the deal has been on it. Hover over it to see since when and how long it has been in work overall. A closed deal shows “in 77 d”: the time from creation to the win or loss.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            <HelpKey>Make a copy</HelpKey> in the deal's header is for a repeat sale to the same customer or a similar deal. The panel shows what goes over: company and contact, amount, currency, pipeline, products, own fields and tags. Press <HelpKey>Make the copy</HelpKey> and the new deal opens at once.
+          </p>
+          <HelpCallout kind="see" label="What you will see">
+            The copy starts at the pipeline's first stage, its owner is the person who pressed, and it gets its own code. Invoices, quotes, contracts, the feed, tasks and files stay with the old deal. A field your role may not change is not copied.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            An administrator can write <HelpKey>Why this field</HelpKey> for an own field (Settings → Custom fields). It shows beside the field under ⓘ. If the field is “Worth filling in” and left empty, the form names it in the same words before saving: <HelpKey>Fill in</HelpKey> or <HelpKey>Save anyway</HelpKey>.
+          </p>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>
+            If you changed something in the deal window and close it with the cross, Esc or “Cancel”, it asks <HelpKey>Close without saving?</HelpKey> and lists what changed. Nothing changed — it closes at once.
+          </p>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Step by step: Da Vinci AI analysis">
         <HelpStep n={1}>
           <p>

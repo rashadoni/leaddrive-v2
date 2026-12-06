@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
-import { requirementFlags, requirementOf, type OwnFieldRequirement } from "@/lib/custom-fields/own-fields"
+import { OWN_FIELD_DESCRIPTION_MAX, requirementFlags, requirementOf, type OwnFieldRequirement } from "@/lib/custom-fields/own-fields"
 
 interface CustomFieldFormData {
   fieldName: string
@@ -21,14 +21,16 @@ interface CustomFieldFormData {
   /** Only an administrator changes the value; everyone else sees it locked. */
   adminOnly: boolean
   defaultValue: string
+  /** «Зачем это поле»: shown under ⓘ beside the field and in the warning about an empty recommended one. */
+  description: string
 }
 
 interface CustomFieldFormProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSaved: () => void
-  initialData?: Partial<Omit<CustomFieldFormData, "requirement">> & {
-    id?: string; options?: unknown; isRequired?: boolean; isRecommended?: boolean
+  initialData?: Partial<Omit<CustomFieldFormData, "requirement" | "description">> & {
+    id?: string; options?: unknown; isRequired?: boolean; isRecommended?: boolean; description?: string | null
   }
   orgId?: string
 }
@@ -46,6 +48,7 @@ export function CustomFieldForm({ open, onOpenChange, onSaved, initialData, orgI
     requirement: "optional",
     adminOnly: false,
     defaultValue: "",
+    description: "",
   })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
@@ -63,6 +66,7 @@ export function CustomFieldForm({ open, onOpenChange, onSaved, initialData, orgI
         requirement: requirementOf({ isRequired: initialData?.isRequired ?? false, isRecommended: initialData?.isRecommended ?? false }),
         adminOnly: initialData?.adminOnly ?? false,
         defaultValue: initialData?.defaultValue || "",
+        description: initialData?.description || "",
       })
       setError("")
     }
@@ -94,6 +98,7 @@ export function CustomFieldForm({ open, onOpenChange, onSaved, initialData, orgI
           ...requirementFlags(form.requirement),
           adminOnly: form.adminOnly,
           defaultValue: form.defaultValue || undefined,
+          description: form.description.trim(),
         }),
       })
       const json = await res.json()
@@ -192,6 +197,18 @@ export function CustomFieldForm({ open, onOpenChange, onSaved, initialData, orgI
                 </Select>
                 <p className="mt-1 text-xs text-muted-foreground">{tf("whoChangesHint")}</p>
               </div>
+            </div>
+            <div>
+              <Label htmlFor="fieldDescription">{tf("fieldWhy")}</Label>
+              <Textarea
+                id="fieldDescription"
+                value={form.description}
+                maxLength={OWN_FIELD_DESCRIPTION_MAX}
+                rows={2}
+                onChange={(e) => update("description", e.target.value)}
+                placeholder={tf("fieldWhyPlaceholder")}
+              />
+              <p className="mt-1 text-xs text-muted-foreground">{tf("fieldWhyHint")}</p>
             </div>
           </div>
         </DialogContent>
