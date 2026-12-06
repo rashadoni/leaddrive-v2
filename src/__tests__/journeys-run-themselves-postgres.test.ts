@@ -171,7 +171,7 @@ function journeyIndexes(): string {
   }
   return [
     pick(read("20260811160000_journey_enrollment_claims_and_uniqueness"), /CREATE UNIQUE INDEX "journey_enrollments_active_\w+_unique"[\s\S]*?;/g),
-    pick(read("20270124090000_journeys_run_themselves"), /CREATE UNIQUE INDEX "journey_enrollments_trigger_unique"[\s\S]*?;/),
+    pick(read("20270125090000_journeys_run_themselves"), /CREATE UNIQUE INDEX "journey_enrollments_trigger_unique"[\s\S]*?;/),
   ].join("\n")
 }
 
