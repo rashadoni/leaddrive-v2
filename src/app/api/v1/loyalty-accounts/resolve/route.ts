@@ -93,7 +93,7 @@ export const POST = withRlsAuth("loyalty", "read", async (req: NextRequest, auth
   //    is compared by its last nine: «050 123 45 67» finds «+994501234567»
   //    whatever stands between the digits. Two cards with one phone are not
   //    guessed between. LITERAL 9 in RIGHT(), as above.
-  if (!contact && /^[+\d][\d\s().-]{8,24}$/.test(code)) {
+  if (!contact && /^[+(\d][\d\s().-]{8,24}$/.test(code)) {
     const digits = code.replace(/\D/g, "")
     if (digits.length >= 9 && digits.length <= 15) {
       const tail = digits.slice(-9)

@@ -107,6 +107,16 @@ describe("POST /api/v1/loyalty-accounts/resolve", () => {
     expect(JSON.stringify(vi.mocked(prisma.$queryRaw).mock.calls.at(-1))).toContain("501234567")
   })
 
+  it.each(["(050) 123-45-67", "+994 (50) 123 45 67", "050.123.45.67"])("a phone written as «%s» is still a phone", async (typed) => {
+    vi.mocked(prisma.contact.findFirst)
+      .mockResolvedValueOnce(null as never)
+      .mockResolvedValueOnce(CONTACT as never)
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: CONTACT.id }] as never)
+    const r = await POST(mkReq({ code: typed }), {} as never)
+    expect(r.status).toBe(200)
+    expect(JSON.stringify(vi.mocked(prisma.$queryRaw).mock.calls.at(-1))).toContain("501234567")
+  })
+
   it("two cards with one phone are not guessed between", async () => {
     vi.mocked(prisma.contact.findFirst).mockResolvedValue(null as never)
     vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: "a" }, { id: "b" }] as never)
