@@ -342,7 +342,7 @@ async function main() {
     await settle(page)
     await shoot(page, '07-pos-empty')
     // The number as a person says it and as the card stores it — both find the same customer.
-    for (const typed of ['0501234567', '+994501234567', '050 123 45 67', '(050) 123-45-67']) {
+    for (const typed of ['0501234567', '+994501234567', '050 123 45 67', '(050) 123-45-67', '050.123.45.67']) {
       const found = await api('/api/v1/loyalty-accounts/resolve', { method: 'POST', body: { code: typed } })
       assert.equal(found.status, 200, `«${typed}» → ${found.status} ${JSON.stringify(found.json)}`)
       assert.equal(found.json.member.contactId, f.regular.id, `«${typed}» found another customer`)

@@ -42,7 +42,8 @@ export const POST = withRlsAuth("loyalty", "read", async (req: NextRequest, auth
 
   // 0. The card link's QR. Contact ids never hold a dot, so a dotted code is only this.
   let contact: { id: string; fullName: string; email: string | null } | null = null
-  if (code.includes(".")) {
+  // A phone written with dots («050.123.45.67») holds no letter; a card token always does (its account id).
+  if (code.includes(".") && /[A-Za-z]/.test(code)) {
     const claim = readCardToken(code)
     if (!claim || claim.kind !== "member") return NextResponse.json({ error: "Member not found" }, { status: 404 })
     const card: { contactId: string; cardLinkVersion: number } | null = await prisma.loyaltyAccount.findFirst({
