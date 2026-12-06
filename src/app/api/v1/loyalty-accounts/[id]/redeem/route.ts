@@ -23,6 +23,7 @@ import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { redeemPoints } from "@/lib/loyalty/points-engine"
 import { createNotification } from "@/lib/notifications"
+import { isLoyaltyAdmin } from "@/lib/loyalty/till-guard"
 
 interface AccountRow {
   id: string
@@ -44,6 +45,15 @@ export const POST = withRlsAuth("loyalty", "write", async (req: NextRequest, aut
     return NextResponse.json({ error: "Missing account id" }, { status: 400 })
   }
 
+  // Owner 2026-12-06 («Защита карты»): points moved by hand are tied to nothing
+  // the customer did, so only an administrator takes them, and says why.
+  if (!isLoyaltyAdmin(auth.role)) {
+    return NextResponse.json(
+      { error: "Only an administrator changes a member's points by hand", code: "ADMIN_ONLY" },
+      { status: 403 },
+    )
+  }
+
   let body: { points?: unknown; reason?: unknown }
   try {
     body = await req.json()
@@ -57,7 +67,11 @@ export const POST = withRlsAuth("loyalty", "write", async (req: NextRequest, aut
       { status: 400 },
     )
   }
-  const reason = typeof body.reason === "string" ? body.reason.slice(0, 500) : null
+  const reason = typeof body.reason === "string" && body.reason.trim() ? body.reason.trim().slice(0, 500) : null
+  // A person says why; an integration (API key) may still omit it.
+  if (!reason && auth.principalType !== "api_key") {
+    return NextResponse.json({ error: "A reason is required", code: "REASON_REQUIRED" }, { status: 400 })
+  }
 
   for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
     const account = (await prisma.loyaltyAccount.findFirst({

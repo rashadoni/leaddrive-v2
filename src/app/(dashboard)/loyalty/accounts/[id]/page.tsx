@@ -53,6 +53,8 @@ interface Txn {
 interface DetailResponse {
   account: Account
   transactions: Txn[]
+  /** Points moved by hand are an administrator's; absent on a tab opened before the release. */
+  mayAdjust?: boolean
   hasMoreTransactions: boolean
   transactionsTruncated: boolean
   txLimit: number
@@ -113,12 +115,13 @@ function ActionForm({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ points: n, reason: reasonStr || undefined }),
+          body: JSON.stringify({ points: n, reason: reasonStr.trim() || undefined }),
         },
       )
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        throw new Error(body.error || `HTTP ${res.status}`)
+        const known: Record<string, string> = { ADMIN_ONLY: t("adminOnly"), REASON_REQUIRED: t("reasonRequired") }
+        throw new Error(known[body.code] ?? body.error ?? `HTTP ${res.status}`)
       }
       setPoints("")
       setReason("")
@@ -141,6 +144,11 @@ function ActionForm({
     }
     if (mode === "redeem" && n > available) {
       setErr(t("cannotRedeem", { n, available }))
+      return
+    }
+    // Points moved by hand are tied to nothing the customer did: the reason stays on the operation.
+    if (!reason.trim()) {
+      setErr(t("reasonRequired"))
       return
     }
     // Large operation → show confirmation card, await explicit confirm.
@@ -235,6 +243,7 @@ function ActionForm({
         value={reason}
         onChange={(e) => setReason(e.target.value)}
         placeholder={t("reasonPlaceholder")}
+        required
         maxLength={500}
         className="w-full px-3 py-1.5 rounded border border-input bg-background text-sm"
       />
@@ -416,7 +425,12 @@ export default function LoyaltyAccountDetailPage({
               </div>
             </MotionCard>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            {!data.mayAdjust && (
+              <p className="mb-4 rounded-lg border border-dashed border-border p-3 text-sm text-muted-foreground" data-testid="loyalty-adjust-admin-only">
+                {t("adjustAdminOnly")}
+              </p>
+            )}
+            {data.mayAdjust && <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               <MotionCard className="p-4 border border-border rounded-lg">
                 <ActionForm
                   mode="earn"
@@ -435,7 +449,7 @@ export default function LoyaltyAccountDetailPage({
                   t={t}
                 />
               </MotionCard>
-            </div>
+            </div>}
 
             {/* the member's card link and WhatsApp messages (2026-12-04) */}
             <MemberWhatsAppCard accountId={data.account.id} locale={locale} />

@@ -15,6 +15,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
+import { isLoyaltyAdmin } from "@/lib/loyalty/till-guard"
 
 interface AccountRow {
   id: string
@@ -127,6 +128,8 @@ export const GET = withRlsAuth("loyalty", "read", async (req, auth, context: { p
         contactPhone: contact?.phone ?? null,
       },
       transactions,
+      /** Points moved by hand are an administrator's (owner 2026-12-06): the page draws the forms only then. */
+      mayAdjust: isLoyaltyAdmin(auth.role),
       hasMoreTransactions: hasMore,
       // transactionsTruncated kept for back-compat with prior page code
       // that hasn't migrated to hasMoreTransactions yet. Drop after the

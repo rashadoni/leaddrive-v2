@@ -487,6 +487,7 @@ model Organization {
   loyaltyRewards                   LoyaltyReward[]
   loyaltyRedemptions               LoyaltyRedemption[]
   loyaltyWhatsAppMessages          LoyaltyWhatsAppMessage[]
+  loyaltyTillCodes                 LoyaltyTillCode[]
   unifiedProfiles                  UnifiedProfile[]
   profileSources                   ProfileSource[]
   profileMergeCandidates           ProfileMergeCandidate[]
@@ -14901,6 +14902,7 @@ model LoyaltyAccount {
 
   transactions     LoyaltyTransaction[]
   whatsappMessages LoyaltyWhatsAppMessage[]
+  tillCodes        LoyaltyTillCode[]
 
   @@unique([organizationId, contactId])
   @@index([organizationId, tier])
@@ -14966,6 +14968,14 @@ model LoyaltyTransaction {
    * Migration: 20260525220000_d8_loyalty_expiry_cron
    */
   expiredAt        DateTime?           @db.Timestamptz(6)
+  /**
+   * What the customer paid at the till for this earn, in `purchaseCurrency`
+   * (migration 20270124090000_loyalty_till_guard). The till computes the points
+   * from it on the server; «продажи по картам» and the average bill read it.
+   * Null on every row that is not a purchase at the till (DB CHECK: earn only, > 0).
+   */
+  purchaseAmount   Decimal?            @db.Decimal(12, 2)
+  purchaseCurrency String?
   /// Reverse side of LoyaltyRedemption.transaction (a 'redeem' txn ↔ its fulfilment record).
   redemptions      LoyaltyRedemption[]
 
@@ -15124,10 +15134,54 @@ model LoyaltyRedemption {
   /// FK → the debit txn (SetNull so deleting/expiring a txn doesn't orphan-cascade the fulfilment record).
   transaction     LoyaltyTransaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
   createdAt       DateTime            @default(now())
+  /// Where the claim was made: portal | till (DB CHECK). A portal claim waits (`pending`) for the till.
+  origin          String              @default("portal")
+  /// Who handed the reward over at the till, and when. Null while it waits, and on rows from before the till knew.
+  issuedBy        String?
+  issuedAt        DateTime?
+  /**
+   * How the hand-over was confirmed (DB CHECK): `code` — the customer named the
+   * code sent to their WhatsApp; `admin` — an administrator handed it over
+   * without a code; `off` — the company turned the code off. Null: not handed
+   * over at a till.
+   */
+  confirmation    String?
+  /// A waiting claim an administrator cancelled: the points went back by an `adjustment_credit`.
+  cancelledBy     String?
+  cancelledAt     DateTime?
 
   @@index([organizationId, contactId], map: "loyalty_redemptions_org_contact_idx")
+  @@index([organizationId, status], map: "loyalty_redemptions_org_status_idx")
   @@index([organizationId, loyaltyRewardId], map: "loyalty_redemptions_org_reward_idx")
   @@map("loyalty_redemptions")
+}
+
+// The code that confirms a reward at the till (owner 2026-12-06, mockup «Защита
+// карты» — «Давай»). One row per member: the live code, what it confirms, and
+// the send limits — so a member's phone is not written to more than once a
+// minute whoever asks. Only an HMAC of the code is stored
+// (src/lib/loyalty/till-guard.ts).
+model LoyaltyTillCode {
+  id                  String         @id @default(cuid())
+  organizationId      String
+  organization        Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  loyaltyAccountId    String
+  loyaltyAccount      LoyaltyAccount @relation(fields: [loyaltyAccountId], references: [id], onDelete: Cascade)
+  /// What the live code confirms: `reward:<rewardId>` or `waiting:<redemptionId>`.
+  target              String?
+  codeHash            String?
+  codeExpiresAt       DateTime?
+  codeSentAt          DateTime?
+  codeAttempts        Int            @default(0)
+  codeSendCount       Int            @default(0)
+  codeWindowStartedAt DateTime?
+  /// The staff member who asked for the live code.
+  requestedBy         String?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  @@unique([organizationId, loyaltyAccountId], map: "loyalty_till_codes_account_uniq")
+  @@map("loyalty_till_codes")
 }
 
 // G1: Unified Customer Profile (Phase 6 Block B slice 1).
