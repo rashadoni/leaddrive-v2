@@ -25,6 +25,7 @@ import {
 import Link from "next/link"
 import { HelpButton } from "@/components/help/help-button"
 import { MemberWhatsAppCard } from "@/components/loyalty/member-whatsapp-card"
+import { reasonText, timeAgo } from "@/lib/loyalty/display-text"
 
 interface Account {
   id: string
@@ -73,18 +74,6 @@ const TXN_TYPE_COLORS: Record<string, string> = {
   adjustment_debit: "text-red-600",
 }
 
-function formatRelative(iso: string | null, locale: string): string {
-  if (!iso) return "—"
-  const ms = Date.now() - new Date(iso).getTime()
-  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" })
-  const mins = Math.round(ms / 60_000)
-  if (Math.abs(mins) < 60) return rtf.format(-mins, "minute")
-  const hours = Math.round(ms / 3_600_000)
-  if (Math.abs(hours) < 24) return rtf.format(-hours, "hour")
-  const days = Math.round(ms / 86_400_000)
-  if (Math.abs(days) < 30) return rtf.format(-days, "day")
-  return rtf.format(-Math.round(days / 30), "month")
-}
 
 // Threshold above which an earn/redeem op requires explicit
 // confirmation. Stops accidental fat-finger "redeem 10000" from
@@ -369,7 +358,7 @@ export default function LoyaltyAccountDetailPage({
             <MotionCard className="p-5 border border-border rounded-lg mb-4">
               <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div className="min-w-0">
-                  <h1 className="text-2xl font-bold flex items-center gap-2">
+                  <h1 className="text-2xl font-bold flex flex-wrap items-center gap-2">
                     <Award className="w-6 h-6 text-primary" />
                     {data.account.contactName ?? t("unknownMember")}
                     <HelpButton slug="loyalty-account-detail" variant="label" />
@@ -420,7 +409,7 @@ export default function LoyaltyAccountDetailPage({
                   </p>
                   {data.account.tierUpgradedAt && (
                     <p className="text-xs text-muted-foreground">
-                      {t("tierUpgraded", { when: formatRelative(data.account.tierUpgradedAt, locale) })}
+                      {t("tierUpgraded", { when: timeAgo(data.account.tierUpgradedAt, locale) })}
                     </p>
                   )}
                 </div>
@@ -473,7 +462,7 @@ export default function LoyaltyAccountDetailPage({
                           {t.has(`txnTypeLabels.${tx.type}`) ? t(`txnTypeLabels.${tx.type}`) : tx.type.replace("_", " ")}
                         </span>
                         <span className="text-muted-foreground text-xs truncate">
-                          {tx.reason || "—"}
+                          {reasonText(tx.reason, locale) || "—"}
                         </span>
                         <span
                           className={`font-mono font-semibold ${
@@ -493,7 +482,7 @@ export default function LoyaltyAccountDetailPage({
                           )}
                         </span>
                         <span className="text-xs text-muted-foreground shrink-0">
-                          {formatRelative(tx.createdAt, locale)}
+                          {timeAgo(tx.createdAt, locale)}
                         </span>
                       </div>
                     ))}

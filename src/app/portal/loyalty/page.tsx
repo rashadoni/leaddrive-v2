@@ -9,11 +9,12 @@
  * (header/auth/branding) from src/app/portal/layout.tsx.
  */
 import { useCallback, useEffect, useState } from "react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { Card, CardContent } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Award, Gift, Sparkles, Copy, Check, Loader2 } from "lucide-react"
 import { tierColor } from "@/lib/loyalty/tier-colors"
+import { reasonText } from "@/lib/loyalty/display-text"
 
 interface HistoryRow {
   type: string
@@ -63,6 +64,7 @@ function benefitList(b: unknown): string[] {
 
 export default function PortalLoyaltyPage() {
   const t = useTranslations("portal.loyalty")
+  const locale = useLocale()
 
   const [data, setData] = useState<LoyaltyData | null>(null)
   const [enabled, setEnabled] = useState(true)
@@ -341,8 +343,8 @@ export default function PortalLoyaltyPage() {
               {history.map((h, i) => (
                 <div key={i} className="flex items-center justify-between gap-3 py-2 text-sm">
                   <div className="min-w-0">
-                    <p className="truncate">{h.reason || t(`txType.${h.type}` as never)}</p>
-                    <p className="text-xs text-muted-foreground">{new Date(h.createdAt).toLocaleDateString()}</p>
+                    <p className="truncate">{reasonText(h.reason, locale) || t(`txType.${h.type}` as never)}</p>
+                    <p className="text-xs text-muted-foreground">{new Date(h.createdAt).toLocaleDateString(locale)}</p>
                   </div>
                   <span className={`font-mono font-semibold tabular-nums ${h.delta >= 0 ? "text-green-600" : "text-red-600"}`}>
                     {h.delta >= 0 ? `+${h.delta}` : h.delta}
