@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { commented, control, deleted, docx, inserted, para, picture, run, table } from "./fixtures/docx-builder"
 import { readWordDocument } from "@/lib/clm/word-template-read"
 import { wordTemplateDraft, type OurValue, type WordTemplateDraft } from "@/lib/clm/word-template-draft"
-import { resolveWordImport, type WordImport } from "@/lib/clm/word-template-import"
+import { contractClient, resolveWordImport, type WordImport } from "@/lib/clm/word-template-import"
 import { splitHeader, variablesToSave } from "@/lib/clm/template-model"
 import { templateProblems } from "@/lib/contract-lifecycle/template-check"
 
@@ -32,6 +32,7 @@ function importOf(draft: WordTemplateDraft, role?: "a" | "b"): WordImport {
     dropped: draft.dropped,
     appendix: draft.appendix,
     roleBy: draft.roleBy,
+    named: draft.named,
     requisites: { filled: true, editable: true },
     skipped: draft.skipped,
   }
@@ -107,6 +108,9 @@ describe("a Word contract with blanks becomes the template page's text and field
     expect(inWords).toMatchObject({ choice: { kind: "keep" }, note: "in_words" })
     expect(at(/в течение $/u).choice).toMatchObject({ kind: "ask", type: "number" })
     expect(at(/действует до $/u).choice).toEqual({ kind: "field", field: "contract_end_date" })
+    // a form: the second party is a blank (a name highlighted in Word is a place to fill, not a client's name)
+    expect(draft.named.b).toBeNull()
+    expect(contractClient(importOf(draft))).toBeNull()
   })
 
   it("accepts the tracked changes and says what was not carried; the requisites table waits for «Вернуть»", async () => {
@@ -179,6 +183,24 @@ describe("a filled contract: both parties, our requisites and its number become 
     // Our IBAN written with spaces is still ours; «30 gün» stays text — the CRM does not guess at figures.
     expect(clauses[2].body).toBe("2.1. Ödəniş İcraçının {{our_iban}} hesabına köçürülür.")
     expect(clauses[1].body).toContain("30 gün ərzində")
+    // a contract made with a client: the page asks to read its terms — they are that client's, not the template's
+    expect(draft.named).toEqual({ a: "«Bərk Tikinti» MMC", b: "«Nümunə Texnologiya» MMC" })
+    expect(contractClient(importOf(draft))).toBe("«Bərk Tikinti» MMC")
+    expect(contractClient(importOf(draft, "a"))).toBe("«Nümunə Texnologiya» MMC")
+  })
+
+  it("a company's own form names only itself: not a contract with a client", async () => {
+    const draft = await draftOf(
+      [
+        para([run("XİDMƏT MÜQAVİLƏSİ № ______", { bold: true })], { align: "center" }),
+        para("«Nümunə Texnologiya» MMC (VÖEN 1234567891), bundan sonra — «İcraçı», bir tərəfdən, və ____________, direktor ____________ şəxsində, bundan sonra — «Sifarişçi», digər tərəfdən, bu müqaviləni bağladılar."),
+        para([run("1. Müqavilənin predmeti", { bold: true })]),
+        para("1.1. İcraçı aylıq texniki xidmət göstərir."),
+      ],
+      { ours: OURS },
+    )
+    expect(draft.named).toEqual({ a: "«Nümunə Texnologiya» MMC", b: null })
+    expect(contractClient(importOf(draft))).toBeNull()
   })
 })
 
@@ -305,6 +327,8 @@ describe("an Azerbaijani contract as companies write it (owner's own contract, 2
     expect(draft.role).toBe("b")
     expect(draft.name).toBe("Xidmət Müqaviləsi")
     expect(draft.contractType).toBe("service_agreement")
+    // the client is the party we are not, as the file writes it
+    expect(contractClient(importOf(draft))).toBe("“NAR TİCARƏT” MMC")
     const names = draft.places.filter((p) => p.choice.kind === "side" && p.choice.part === "name")
     expect(names.map((p) => [p.text, p.choice.kind === "side" && p.choice.side])).toEqual([
       ["“NAR TİCARƏT” MMC", "a"],

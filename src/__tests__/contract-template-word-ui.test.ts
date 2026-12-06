@@ -316,6 +316,25 @@ describe("«Загрузить из Word» on a new template", () => {
     expect($('[data-testid="word-fill-requisites"]')).toBeNull()
   })
 
+  it("a contract signed with a client asks to read its terms, naming the party we are not", async () => {
+    await mount()
+    await upload()
+    // a form with a blank second party says nothing
+    expect($('[data-testid="word-client-warning"]')).toBeNull()
+
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    draft = { ...draft, named: { a: "ООО «Ромашка»", b: "ООО «Лютик»" } }
+    await mount()
+    await upload()
+    const warning = () => $('[data-testid="word-client-warning"]')?.textContent ?? ""
+    expect(warning()).toContain('wordClientNamed {"name":"ООО «Лютик»"}')
+    expect(warning()).toContain("wordClientCheck")
+    // «Кто вы» decides which of the two is the client
+    await click($('[data-testid="word-role-b"]'))
+    expect(warning()).toContain('wordClientNamed {"name":"ООО «Ромашка»"}')
+  })
+
   it("an appendix cut from the contract is named, and «Вернуть» brings it back as a clause — a step undone like any", async () => {
     draft = { ...draft, appendix: { title: "Приложение № 1 к Договору", body: "Приложение № 1 к Договору\nСпецификация\nСтол — 10 шт.", count: 1 } }
     await mount()
