@@ -30,7 +30,8 @@ export type QuoteStatus = (typeof QUOTE_STATUSES)[number]
  *           in person or sent outside the CRM — owner 2026-12-05: accepting
  *           took three clicks, «sent» → «viewed» → «accepted»)
  *         → expired (validUntil passed before send — admin housekeeping)
- *   sent → viewed (email open / tracking pixel)
+ *   sent → viewed (the customer opened the quote by its link, `/q/<token>`;
+ *          a pixel pasted into a letter before 2026-12-06 still counts)
  *        → accepted / rejected (the customer answered — opened or not)
  *        → expired (validUntil passed after send, before view)
  *   viewed → accepted (customer signs)
