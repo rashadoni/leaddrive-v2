@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo, useCallback, useRef } from "react"
 import { useSession } from "next-auth/react"
+import { useRouter } from "next/navigation"
 import { ExcelImportDialog } from "@/components/excel-import-dialog"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -9,7 +10,6 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { ColorStatCard } from "@/components/color-stat-card"
 import { CompanyForm } from "@/components/company-form"
-import { LeadDetailModal } from "@/components/lead-detail-modal"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { PageDescription } from "@/components/page-description"
 import { DidYouKnow } from "@/components/did-you-know"
@@ -53,6 +53,19 @@ const BULK_CHUNK = 100
 // The old statusColors constant was removed when this map subsumed it
 // (this version has dark-mode variants the old map lacked).
 const COMPANY_STATUS_OPTIONS = ["active", "prospect", "inactive"] as const
+/**
+ * The categories this page lists, one at a time. «Set category» in the bulk bar
+ * offers the same four: a company moved to «Partner» used to leave the page for
+ * good, because the page only ever asked for clients.
+ */
+const COMPANY_CATEGORIES = ["client", "partner", "prospect", "inactive"] as const
+type CompanyCategory = (typeof COMPANY_CATEGORIES)[number]
+const CATEGORY_FILTER_KEYS: Record<CompanyCategory, string> = {
+  client: "categoryFilterClient", partner: "categoryFilterPartner",
+  prospect: "categoryFilterProspect", inactive: "categoryFilterInactive",
+}
+const isCompanyCategory = (value: unknown): value is CompanyCategory =>
+  typeof value === "string" && (COMPANY_CATEGORIES as readonly string[]).includes(value)
 const COMPANY_STATUS_BADGE_CLASSES: Record<string, string> = {
   active:   "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
   prospect: "bg-primary/10 text-primary",
@@ -68,6 +81,7 @@ export default function CompaniesPage() {
   const ti = useTranslations("excelImport")
   const [importOpen, setImportOpen] = useState(false)
   const { data: session } = useSession()
+  const router = useRouter()
   const t = useTranslations("companies")
   const tc = useTranslations("common")
   useAutoTour("companies")
@@ -82,18 +96,21 @@ export default function CompaniesPage() {
   const [activeFilter, setActiveFilter] = useState<string>("all")
   const [search, setSearch] = useState("")
   const [sortBy, setSortBy] = useState("name_asc")
+  const [category, setCategory] = useState<CompanyCategory>("client")
+  const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({})
   // Roadmap #20 — saved-view integration.
   const currentFiltersSnapshot = useMemo(
-    () => ({ activeFilter, search, sortBy }),
-    [activeFilter, search, sortBy],
+    () => ({ activeFilter, search, sortBy, category }),
+    [activeFilter, search, sortBy, category],
   )
   const applySavedView = useCallback((view: SavedView) => {
     const f = view.filters as Record<string, unknown>
     if (typeof f.activeFilter === "string") setActiveFilter(f.activeFilter)
     if (typeof f.search === "string") setSearch(f.search)
     if (typeof f.sortBy === "string") setSortBy(f.sortBy)
+    // A view saved before the category choice is a view of clients.
+    setCategory(isCompanyCategory(f.category) ? f.category : "client")
   }, [])
-  const [selectedCompany, setSelectedCompany] = useState<Company | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleteItem, setDeleteItem] = useState<Company | null>(null)
   // Bulk selection (Roadmap #19 Phase D). Companies use a card grid (not
@@ -118,11 +135,11 @@ export default function CompaniesPage() {
   // Search, the status tab, sort and paging run on the server. The page used
   // to load 500 clients and search those, so the 501st could not be found.
   const listUrl = useCallback((offset: number, limit: number) => {
-    const q = new URLSearchParams({ category: "client", view: "list", sort: sortBy, offset: String(offset), limit: String(limit) })
+    const q = new URLSearchParams({ category, view: "list", sort: sortBy, offset: String(offset), limit: String(limit) })
     if (activeFilter !== "all") q.set("status", activeFilter)
     if (debouncedSearch) q.set("search", debouncedSearch)
     return `/api/v1/companies?${q.toString()}`
-  }, [activeFilter, debouncedSearch, sortBy])
+  }, [activeFilter, category, debouncedSearch, sortBy])
 
   const orgHeaders = useCallback(
     (): Record<string, string> => (orgId ? { "x-organization-id": String(orgId) } : {}),
@@ -136,7 +153,8 @@ export default function CompaniesPage() {
   // not land after the answer for "Bakı".
   const requestSeq = useRef(0)
 
-  const applyCounts = (data: { statusCounts?: Record<string, number>; allCount?: number }) => {
+  const applyCounts = (data: { statusCounts?: Record<string, number>; allCount?: number; categoryCounts?: Record<string, number> }) => {
+    if (data.categoryCounts) setCategoryCounts(data.categoryCounts)
     if (data.statusCounts) setStatusCounts(data.statusCounts)
     if (data.allCount !== undefined) setAllCount(data.allCount)
   }
@@ -200,7 +218,7 @@ export default function CompaniesPage() {
 
   // Drop bulk selection on filter change — selected ids could point at
   // companies no longer in view (Phase D, mirrors deals/leads).
-  useEffect(() => { setSelectedCompanyIds(new Set()) }, [activeFilter, debouncedSearch])
+  useEffect(() => { setSelectedCompanyIds(new Set()) }, [activeFilter, category, debouncedSearch])
 
   // Bulk-action dispatcher. Same shape as deals/leads handleBulkAction.
   const handleBulkAction = async (action: string, value?: string) => {
@@ -324,11 +342,8 @@ export default function CompaniesPage() {
       <PageDescription text={t("pageDescription")} />
       <DidYouKnow page="companies" variant="disclosure" className="mb-4" />
 
-      <div data-tour-id="companies-stats" className="grid grid-cols-2 sm:grid-cols-4 gap-3 stagger-children">
-      </div>
-
-      {/* Status filter tabs */}
-      <div className="flex flex-wrap gap-2">
+      {/* Status filter tabs — the tour's first stop: how many companies each status holds */}
+      <div data-tour-id="companies-stats" className="flex flex-wrap gap-2">
         <Button
           variant={activeFilter === "all" ? "selected" : "outline"}
           size="sm"
@@ -348,9 +363,9 @@ export default function CompaniesPage() {
         ))}
       </div>
 
-      {/* Search + Sort */}
-      <div className="flex gap-2">
-        <div className="relative flex-1">
+      {/* Search + category + sort */}
+      <div className="flex flex-wrap gap-2">
+        <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder={t("searchPlaceholder")}
@@ -359,6 +374,17 @@ export default function CompaniesPage() {
             className="pl-9"
           />
         </div>
+        <Select
+          value={category}
+          onChange={e => { if (isCompanyCategory(e.target.value)) setCategory(e.target.value) }}
+          className="w-[200px]"
+          aria-label={t("categoryFilter")}
+          data-testid="companies-category"
+        >
+          {COMPANY_CATEGORIES.map((value) => (
+            <option key={value} value={value}>{t(CATEGORY_FILTER_KEYS[value])} ({categoryCounts[value] || 0})</option>
+          ))}
+        </Select>
         <Select value={sortBy} onChange={e => setSortBy(e.target.value)} className="w-[180px]">
           <option value="name_asc">{t("sortNameAsc")}</option>
           <option value="name_desc">{t("sortNameDesc")}</option>
@@ -451,11 +477,12 @@ export default function CompaniesPage() {
                 "hover:shadow-md hover:-translate-y-0.5 transition-[shadow,transform] duration-200 cursor-pointer group/card relative",
                 isSelected && "ring-1 ring-primary/40 bg-primary/[0.04]",
               )}
-              onClick={() => setSelectedCompany(company)}
+              data-testid="company-card"
+              onClick={() => router.push(`/companies/${company.id}`)}
             >
               {/* Bulk-select checkbox — Roadmap #19 Phase D. Top-left
                   corner of the card, stopPropagation so card-click
-                  (open detail modal) doesn't fire on checkbox click. */}
+                  (open the company's page) doesn't fire on checkbox click. */}
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); toggleCompanySelect(company.id) }}
@@ -476,7 +503,7 @@ export default function CompaniesPage() {
                     <h3 className="font-semibold text-[15px] truncate leading-tight">{company.name}</h3>
                     <div className="flex items-center gap-1.5 mt-0.5">
                       {/* Inline-editable status — stopPropagation so the card-click
-                          (which opens the detail modal) doesn't fire on cell click */}
+                          (which opens the company's page) doesn't fire on cell click */}
                       <span onClick={(e) => e.stopPropagation()}>
                         <InlineSelectCell
                           value={company.status}
@@ -564,13 +591,6 @@ export default function CompaniesPage() {
         itemName={t("bulkDeleteItemName", { count: selectedCompanyIds.size })}
       />
 
-      <LeadDetailModal
-        open={!!selectedCompany}
-        onOpenChange={(open) => { if (!open) setSelectedCompany(null) }}
-        company={selectedCompany as any}
-        orgId={orgId}
-        onSaved={() => fetchCompanies()}
-      />
       <ExcelImportDialog open={importOpen} onOpenChange={setImportOpen} entity="companies" onImported={() => { void fetchCompanies() }} />
     </div>
   )

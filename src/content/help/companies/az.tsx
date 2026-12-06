@@ -2,13 +2,11 @@
 
 /**
  * Companies — help article (Azerbaijani).
- * "list-power" ortaq məqaləsindən ayrılıb; YALNIZ Şirkətlər səhifəsi haqqında:
- * status nişanları, axtarış/çeşidləmə, kütləvi əməliyyatlar, kartlar, detal modal.
+ * YALNIZ «Şirkətlər» siyahı səhifəsi haqqında: statuslar, kateqoriyalar,
+ * axtarış/çeşidləmə, kütləvi əməliyyatlar, kartlar.
  *
- * DİQQƏT (düzəliş): Kart kliki <LeadDetailModal> açır — onun bölmələri
- * Detallar / Kontaktlar / Sövdələşmələr / Fəaliyyət / Müqavilələr / Tiketlər-dir.
- * «Xronologiya», «Qiymətləndirmə» bölmələri və huni/müştəri-günləri KPI bloku
- * burada YOXDUR — onlar ayrıca /companies/[id] tam səhifəsindədir (ayrı məqalə).
+ * Kart kliki şirkətin səhifəsini /companies/[id] açır (ayrı məqalə).
+ * Əvvəlki tez-baxış pəncərəsi artıq yoxdur (2026-12-06).
  */
 import {
   HelpScenario,
@@ -26,9 +24,9 @@ export default function CompaniesHelpAz() {
         persona="müştəri bazasını idarə edən satış və ya hesab meneceri"
         goal="müştəri şirkətlərini tapmaq, statusunu yeniləmək, kütləvi dəyişiklik etmək və şirkət detallarını açmaq"
       >
-        Şirkətlər səhifəsi yalnız öz təşkilatınızın «müştəri» kateqoriyalı şirkətlərini
-        yükləyir. Buradan yeni şirkət əlavə edə, mövcudlarını redaktə edə və ya silə bilərsiniz —
-        adi istifadəçi hüququ kifayətdir.
+        Şirkətlər səhifəsi təşkilatınızın şirkətlərini hər dəfə bir kateqoriya üzrə göstərir:
+        əvvəlcə «Müştərilər», qalanları axtarışın yanındakı kateqoriya siyahısındadır. Buradan yeni
+        şirkət əlavə edə, mövcudlarını redaktə edə və ya silə bilərsiniz.
       </HelpScenario>
 
       <HelpSection title="Səhifədə nə var">
@@ -57,9 +55,11 @@ export default function CompaniesHelpAz() {
             siyasəti təyin olunubsa «SLA: …» kimi görünür.
           </HelpDef>
           <HelpDef term="Kateqoriya">
-            Kütləvi paneldə dəyişilən qruplaşdırma: <strong>Müştəri</strong>,{" "}
-            <strong>Tərəfdaş</strong>, <strong>Potensial</strong> və ya <strong>Qeyri-aktiv</strong>.
-            Status nişanından ayrı sahədir.
+            Şirkətin qrupu: <strong>Müştərilər</strong>, <strong>Tərəfdaşlar</strong>,{" "}
+            <strong>Potensial</strong> və ya <strong>Qeyri-aktiv</strong>. Kateqoriya siyahısı
+            axtarışın yanındadır, mötərizədə hər birində neçə şirkət olduğu yazılıb. Səhifə hər dəfə
+            bir kateqoriyanı göstərir; şirkətin kateqoriyası kütləvi paneldə dəyişdirilir. Status
+            nişanından ayrı sahədir.
           </HelpDef>
         </dl>
       </HelpSection>
@@ -130,19 +130,17 @@ export default function CompaniesHelpAz() {
         <HelpStep n={1}>
           <p>
             Kartdakı status nişanına (<strong>Aktiv</strong> / <strong>Perspektiv</strong> /{" "}
-            <strong>Qeyri-aktiv</strong>) klikləyin. Bu, kartı açmadan birbaşa redaktə olunan
-            sahədir.
+            <strong>Qeyri-aktiv</strong>) klikləyin. Bu sahə birbaşa kartda dəyişdirilir.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Nişan açılan seçimə çevrilir; yeni statusu seçəndə kart kartın özünü açmadan yerində
-            yenilənir (kartın gövdəsinə klikləmə isə detal pəncərəsini açır).
+            Nişan açılan seçimə çevrilir; yeni statusu seçəndə kart yerində yenilənir.
           </HelpCallout>
         </HelpStep>
         <HelpCallout kind="warning">
           <p>
-            Status nişanı kartın gövdəsindən ayrıdır. Nişana klikləmək statusu dəyişir; kartın boş
-            yerinə klikləmək isə <strong>detal pəncərəsini</strong> açır. Səhv yeri klikləsəniz
-            sadəcə pəncərəni bağlayın.
+            Status nişanı kartın gövdəsindən ayrıdır. Nişana klikləmək statusu dəyişir; kartın qalan
+            yerinə klikləmək isə <strong>şirkətin səhifəsini</strong> açır. Səhv yeri klikləsəniz
+            «geri» oxu ilə qayıdın.
           </p>
         </HelpCallout>
       </HelpSection>
@@ -186,68 +184,42 @@ export default function CompaniesHelpAz() {
         </HelpCallout>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: şirkətin tez-baxış pəncərəsini açmaq">
+      <HelpSection title="Addım-addım: şirkəti açmaq">
         <HelpStep n={1}>
-          <p>İstənilən kartın gövdəsinə (onay qutusu, status nişanı və redaktə düymələrindən kənar yerə) klikləyin.</p>
+          <p>Şirkətin kartına (onay qutusu, status nişanı və redaktə düymələrindən kənar yerə) klikləyin.</p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Şirkətin tez-baxış pəncərəsi açılır. Yuxarıda şirkət adı, varsa vebsayt və lid-status
-            nişanı durur, altında isə bölmə tabları sıralanır: <HelpKey>Detallar</HelpKey>,{" "}
-            <HelpKey>Kontaktlar</HelpKey>, <HelpKey>Sövdələşmələr</HelpKey>,{" "}
-            <HelpKey>Fəaliyyət</HelpKey>, <HelpKey>Müqavilələr</HelpKey> və{" "}
-            <HelpKey>Tiketlər</HelpKey>.
+            Şirkətin səhifəsi açılır: göstəricilər, rekvizitlər və tablar —{" "}
+            <HelpKey>İcmal</HelpKey>, <HelpKey>Kontaktlar</HelpKey>, <HelpKey>Sövdələşmələr</HelpKey>,{" "}
+            <HelpKey>Xronologiya</HelpKey>, <HelpKey>Zənglər</HelpKey> və başqaları.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Standart açılan <HelpKey>Detallar</HelpKey> tabına baxın.
+            <HelpKey>Kontaktlar</HelpKey> tabında yeni adamı birbaşa bu şirkətdə yaratmaq üçün{" "}
+            <HelpKey>Kontakt əlavə et</HelpKey>, CRM-də artıq olan adamı tapmaq üçün{" "}
+            <HelpKey>Mövcud kontaktı bağla</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Yuxarıda <strong>Hunidəki status</strong> pilləri (Yeni / Əlaqə saxlanıb / İxtisaslı /
-            Konvertasiya / Rədd / Ləğv) — birinə klikləməklə statusu dəyişə bilərsiniz. Altında bal
-            zolağı (hərf qiyməti A–F, HOT/WARM/COLD və bal/100), dolu olan <strong>Əlaqə</strong> və{" "}
-            <strong>Biznes</strong> sahələri, <strong>Şirkət haqqında</strong> mətni və axırda dörd
-            xanalı tez göstərici (əsas insanlar, sövdələşmələr, müqavilələr, hərf qiyməti) görünür.
+            Kontakt şirkətin siyahısında görünür. <HelpKey>Şirkətdən çıxar</HelpKey> onu şirkətdən
+            ayırır — kontaktın özü CRM-də qalır.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Digər tablara keçin: <HelpKey>Kontaktlar</HelpKey>, <HelpKey>Sövdələşmələr</HelpKey>,{" "}
-            <HelpKey>Fəaliyyət</HelpKey>, <HelpKey>Müqavilələr</HelpKey>, <HelpKey>Tiketlər</HelpKey>.
+            <HelpKey>Sövdələşmələr</HelpKey> tabında <HelpKey>Yeni sövdələşmə</HelpKey> bu şirkət üçün
+            sövdələşmə yaradır, <HelpKey>Xronologiya</HelpKey> tabında <HelpKey>Qeyd et</HelpKey> qeyd,
+            zəng, e-poçt və ya görüşü yadda saxlayır.
           </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Hər tab həmin şirkətə bağlı siyahını göstərir; boş olduqda «Kontakt yoxdur»,
-            «Sövdələşmə yoxdur», «Müqavilə yoxdur» kimi mətnlər çıxır. <strong>Fəaliyyət</strong>{" "}
-            tabında <HelpKey>Qeyd et</HelpKey> ilə qeyd/zəng/e-poçt/görüş əlavə edə bilərsiniz.
-          </HelpCallout>
         </HelpStep>
-        <HelpStep n={4}>
-          <p>
-            Pəncərənin lap altındakı dörd əməliyyat düyməsindən istifadə edin:{" "}
-            <HelpKey>Müqavilələr</HelpKey> (bu şirkət üzrə müqavilələrə keçid),{" "}
-            <HelpKey>Redaktə et</HelpKey> (şirkətin tam səhifəsinə keçir),{" "}
-            <HelpKey>Deaktiv et</HelpKey> və <HelpKey>Sil</HelpKey>.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            <HelpKey>Redaktə et</HelpKey> pəncərəni bağlayıb şirkətin{" "}
-            <strong>tam profil səhifəsinə</strong> (/companies/[id]) aparır; <HelpKey>Deaktiv et</HelpKey>{" "}
-            və <HelpKey>Sil</HelpKey> əvvəlcə təsdiq soruşur.
-          </HelpCallout>
-        </HelpStep>
-        <HelpCallout kind="warning">
-          <p>
-            Bu tez-baxış pəncərəsi <strong>tam şirkət səhifəsi deyil</strong>. Onun tabları yalnız
-            Detallar / Kontaktlar / Sövdələşmələr / Fəaliyyət / Müqavilələr / Tiketlərdir. Daha dərin
-            analitika — xronologiya, qiymətləndirmə, huni və müştəri-günləri göstəriciləri —{" "}
-            <strong>şirkətin tam səhifəsindədir</strong>: ora <HelpKey>Redaktə et</HelpKey> düyməsi ilə
-            keçin (ayrı kömək məqaləsi mövcuddur).
-          </p>
+        <HelpCallout kind="tip">
+          <p>Şirkətin səhifəsinin öz kömək məqaləsi var — şirkət adının yanındakı kömək düyməsi.</p>
         </HelpCallout>
       </HelpSection>
 
       <HelpSection title="Addım-addım: kartdan tez redaktə və ya silmə">
         <HelpStep n={1}>
           <p>
-            Pəncərəni açmadan tez redaktə və ya silmə üçün kartın aşağı-sağ küncündəki qələm
+            Şirkətin səhifəsini açmadan tez redaktə və ya silmə üçün kartın aşağı-sağ küncündəki qələm
             (<HelpKey>Redaktə et</HelpKey>) və ya zibil qabı (<HelpKey>Sil</HelpKey>) ikonlarından
             istifadə edin. Bu düymələr adətən yarı-şəffafdır, kartın üzərinə gələndə tam görünür.
           </p>
@@ -268,7 +240,7 @@ export default function CompaniesHelpAz() {
 
       <HelpCallout kind="security">
         <p>
-          Bu səhifə yalnız öz təşkilatınızın «müştəri» kateqoriyalı şirkətlərini göstərir — başqa
+          Bu səhifə yalnız öz təşkilatınızın şirkətlərini göstərir — başqa
           tenant-ların məlumatı heç vaxt görünmür. Status, kateqoriya, redaktə və silmə əməliyyatları
           serverdə təşkilatınızla məhdudlaşdırılır.
         </p>

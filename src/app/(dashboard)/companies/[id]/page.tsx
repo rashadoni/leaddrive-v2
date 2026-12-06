@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useTranslations, useLocale } from "next-intl"
@@ -14,11 +14,16 @@ import { CompanyContracts, useCompanyContracts } from "@/components/contracts/co
 import {
   ArrowLeft, Building2, Globe, Mail, Phone, MapPin, Users, Pencil,
   DollarSign, Loader2, ChevronDown, ChevronRight, Clock, Briefcase,
-  TicketCheck, TrendingUp, Activity, Handshake, MessageSquare
+  TicketCheck, TrendingUp, Activity, Handshake, MessageSquare, Plus
 } from "lucide-react"
 import { ColorStatCard } from "@/components/color-stat-card"
 import { InfoHint } from "@/components/info-hint"
 import { CompanyForm } from "@/components/company-form"
+import { DealForm } from "@/components/deal-form"
+import { CompanyPeople } from "@/components/companies/company-people"
+import { CompanyActivityNote } from "@/components/companies/company-activity-note"
+import { useStageLabel } from "@/lib/status-labels"
+import { pipelineText } from "@/lib/companies/pipeline-text"
 import { useFieldPermissions } from "@/hooks/use-field-permissions"
 import { ClickToCallButton } from "@/components/call-widget"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
@@ -99,6 +104,9 @@ import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { HelpButton } from "@/components/help/help-button"
 import { canonicalDealStage } from "@/lib/deal-stage-normalization"
 
+/** The tabs a link may open by name («?tab=contacts»); «contracts» also needs the module. */
+const LINKABLE_TABS = ["contacts", "deals", "timeline"]
+
 /** The company's status in the reader's words, not the stored code («active» in an English badge, audit 2026-12-03). */
 const COMPANY_STATUS_KEYS: Record<string, string> = { active: "statusActive", prospect: "statusProspect", inactive: "statusInactive" }
 
@@ -115,11 +123,13 @@ export default function CompanyDetailPage() {
   const tb = useTranslations("companyBank")
   const tp = useTranslations("pharmacyPhoneOrders")
   const tcc = useTranslations("companyContracts")
+  const stageLabel = useStageLabel()
   const locale = useLocale()
   const [company, setCompany] = useState<CompanyDetail | null>(null)
   useAutoTour("companyDetail")
   const [loading, setLoading] = useState(true)
   const [editOpen, setEditOpen] = useState(false)
+  const [dealOpen, setDealOpen] = useState(false)
   const [pricingProfile, setPricingProfile] = useState<any>(null)
   const [pricingLoading, setPricingLoading] = useState(false)
   const [pricingSales, setPricingSales] = useState<any[]>([])
@@ -130,6 +140,14 @@ export default function CompanyDetailPage() {
   const [callsLoading, setCallsLoading] = useState(false)
   const orgId = session?.user?.organizationId
   const { isVisible, isEditable } = useFieldPermissions("company")
+  // A new deal from this page is this company's. One object for as long as the
+  // company is the same: the form starts over whenever its initial data changes.
+  const companyId = company?.id
+  const companyName = company?.name
+  const newDealData = useMemo(
+    () => (companyId ? { companyId, company: { id: companyId, name: companyName } } : undefined),
+    [companyId, companyName],
+  )
 
   const fetchCompany = async () => {
     try {
@@ -196,13 +214,17 @@ export default function CompanyDetailPage() {
   const activeDeals = company.deals?.filter(
     d => !["WON", "LOST"].includes(canonicalDealStage(d.stage)),
   ) || []
-  const pipelineValue = activeDeals.reduce((s, d) => s + d.valueAmount, 0)
+  const pipelineValue = pipelineText(activeDeals)
+  const stageColor = (stage: string) => STAGE_COLORS[canonicalDealStage(stage)] || STAGE_COLORS[stage] || ""
+  const urlTab = openTab && LINKABLE_TABS.includes(openTab) ? openTab : openTab === "contracts" && contractsAvailable ? "contracts" : null
+  /** Contacts and deals changed from this page show in the timeline too. */
+  const refresh = async () => { await Promise.all([fetchCompany(), fetchTimeline()]) }
   const daysAsClient = Math.floor((Date.now() - new Date(company.createdAt).getTime()) / 86400000)
 
   const kpiCards = [
     { label: t("kpiContacts"), value: company.contacts?.length || 0, bg: "bg-primary", icon: <Users className="h-4 w-4 opacity-80" /> },
     { label: t("kpiActiveDeals"), value: activeDeals.length, bg: "bg-[hsl(var(--ai-from))]", icon: <Handshake className="h-4 w-4 opacity-80" /> },
-    { label: t("kpiPipeline"), value: `${pipelineValue.toLocaleString()} ₼`, bg: "bg-green-500", icon: <TrendingUp className="h-4 w-4 opacity-80" /> },
+    { label: t("kpiPipeline"), value: pipelineValue, bg: "bg-green-500", icon: <TrendingUp className="h-4 w-4 opacity-80" /> },
     { label: t("kpiDaysAsClient"), value: daysAsClient, bg: "bg-[hsl(var(--ai-to))]", icon: <Clock className="h-4 w-4 opacity-80" /> },
   ]
 
@@ -241,11 +263,11 @@ export default function CompanyDetailPage() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3" data-tour-id="company-kpi">
         <ColorStatCard label={t("kpiContacts")} value={company.contacts?.length || 0} icon={<Users className="h-4 w-4" />} hint={t("hintKpiContacts")} />
         <ColorStatCard label={t("kpiActiveDeals")} value={activeDeals.length} icon={<Handshake className="h-4 w-4" />} hint={t("hintKpiActiveDeals")} />
-        <ColorStatCard label={t("kpiPipeline")} value={`${pipelineValue.toLocaleString()} ₼`} icon={<TrendingUp className="h-4 w-4" />} hint={t("hintKpiPipeline")} />
+        <ColorStatCard label={t("kpiPipeline")} value={pipelineValue} icon={<TrendingUp className="h-4 w-4" />} hint={t("hintKpiPipeline")} />
         <ColorStatCard label={t("kpiDaysAsClient")} value={daysAsClient} icon={<Clock className="h-4 w-4" />} hint={t("hintKpiDaysAsClient")} />
       </div>
 
-      <AdvisorRecordWidget entityType="company" entityId={company.id} orgId={orgId ? String(orgId) : undefined} title="Advisor risk" />
+      <AdvisorRecordWidget entityType="company" entityId={company.id} orgId={orgId ? String(orgId) : undefined} />
 
       {/* Contact info row */}
       <div className="grid gap-3 sm:grid-cols-4">
@@ -277,7 +299,7 @@ export default function CompanyDetailPage() {
       </div>
 
       {/* Tabs */}
-      <Tabs defaultValue={company.externalSource ? "phone-orders" : openTab === "contracts" && contractsAvailable ? "contracts" : "overview"} key={openTab === "contracts" && contractsAvailable ? "contracts" : "default"} className="space-y-4">
+      <Tabs defaultValue={company.externalSource ? "phone-orders" : urlTab ?? "overview"} key={urlTab ?? "default"} className="space-y-4">
         <TabsList className="bg-muted/60 p-1 h-auto flex-wrap" data-tour-id="company-tabs">
           {company.externalSource ? <TabsTrigger value="phone-orders" className="rounded-md text-sm">{tp("companyTabOrders")}</TabsTrigger> : null}
           <TabsTrigger value="overview" className="rounded-md text-sm">{t("tabOverview")} <InfoHint text={t("hintTabOverview")} size={12} className="ml-1" /></TabsTrigger>
@@ -288,7 +310,7 @@ export default function CompanyDetailPage() {
           )}
           <TabsTrigger value="timeline" className="rounded-md text-sm">{t("tabTimeline")} <InfoHint text={t("hintTabTimeline")} size={12} className="ml-1" /></TabsTrigger>
           <TabsTrigger value="calls" className="rounded-md text-sm" onClick={() => { if (callHistory.length === 0 && !callsLoading) loadCallHistory() }}>
-            <Phone className="h-3.5 w-3.5 mr-1" /> Calls
+            <Phone className="h-3.5 w-3.5 mr-1" /> {t("tabCalls")}
           </TabsTrigger>
           <TabsTrigger value="pricing" className="rounded-md text-sm">
             <DollarSign className="h-3.5 w-3.5 mr-1" />{t("tabPricing")} <InfoHint text={t("hintTabPricing")} size={12} className="ml-1" />
@@ -350,44 +372,24 @@ export default function CompanyDetailPage() {
 
         {/* Contacts */}
         <TabsContent value="contacts">
-          <Card className="border-none shadow-sm bg-card">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">{t("tabContacts")}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {(company.contacts || []).map(contact => (
-                  <div
-                    key={contact.id}
-                    className="flex items-center justify-between rounded-lg border border-border p-3 cursor-pointer hover:bg-muted/50 transition-colors"
-                    onClick={() => router.push(`/contacts/${contact.id}`)}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary text-sm font-semibold flex-shrink-0">
-                        {contact.fullName.split(" ").map((n: string) => n[0]).join("").slice(0, 2)}
-                      </div>
-                      <div>
-                        <div className="font-medium text-sm">{contact.fullName}</div>
-                        <div className="text-xs text-muted-foreground">{contact.position || "—"}</div>
-                      </div>
-                    </div>
-                    <div className="text-right text-xs text-muted-foreground">
-                      <div>{contact.email || ""}</div>
-                      <div>{contact.phone || ""}</div>
-                    </div>
-                  </div>
-                ))}
-                {(company.contacts || []).length === 0 && <p className="text-sm text-muted-foreground">{t("noContacts")}</p>}
-              </div>
-            </CardContent>
-          </Card>
+          <CompanyPeople
+            company={{ id: company.id, name: company.name }}
+            contacts={company.contacts || []}
+            orgId={orgId ? String(orgId) : undefined}
+            onChanged={refresh}
+          />
         </TabsContent>
 
         {/* Deals */}
         <TabsContent value="deals">
           <Card className="border-none shadow-sm bg-card">
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">{t("tabDeals")}</CardTitle>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">{t("tabDeals")} ({company.deals?.length || 0})</CardTitle>
+                <Button size="sm" onClick={() => setDealOpen(true)} data-testid="company-new-deal">
+                  <Plus className="h-3.5 w-3.5 mr-1.5" /> {t("newDeal")}
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
@@ -399,7 +401,7 @@ export default function CompanyDetailPage() {
                   >
                     <div>
                       <div className="font-medium text-sm">{deal.name}</div>
-                      <Badge className={`mt-1 text-xs ${STAGE_COLORS[deal.stage] || ""}`}>{deal.stage}</Badge>
+                      <Badge className={`mt-1 text-xs ${stageColor(deal.stage)}`}>{stageLabel(deal.stage)}</Badge>
                     </div>
                     <div className="text-right">
                       <span className="font-semibold text-primary">
@@ -425,9 +427,12 @@ export default function CompanyDetailPage() {
         <TabsContent value="timeline">
           <Card className="border-none shadow-sm bg-card">
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-2">
-                <Activity className="h-4 w-4" /> {t("unifiedTimeline")}
-              </CardTitle>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-2">
+                  <Activity className="h-4 w-4" /> {t("unifiedTimeline")}
+                </CardTitle>
+                <CompanyActivityNote companyId={company.id} orgId={orgId ? String(orgId) : undefined} onSaved={refresh} />
+              </div>
             </CardHeader>
             <CardContent>
               {timelineLoading ? (
@@ -462,7 +467,7 @@ export default function CompanyDetailPage() {
                             </span>
                           </div>
                           {entry.meta?.stage && (
-                            <Badge className={`mt-1.5 text-xs ${STAGE_COLORS[entry.meta.stage] || ""}`}>{entry.meta.stage}</Badge>
+                            <Badge className={`mt-1.5 text-xs ${stageColor(entry.meta.stage)}`}>{stageLabel(entry.meta.stage)}</Badge>
                           )}
                         </div>
                       </div>
@@ -478,28 +483,28 @@ export default function CompanyDetailPage() {
         <TabsContent value="calls">
           <Card className="border-none shadow-sm bg-card">
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold">Call History</CardTitle>
+              <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">{t("callHistory")}</CardTitle>
             </CardHeader>
             <CardContent>
               {callsLoading ? (
                 <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
               ) : callHistory.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-6">No calls recorded</p>
+                <p className="text-sm text-muted-foreground text-center py-6">{t("noCalls")}</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead><tr className="border-b border-border text-left">
-                      <th className="py-2 px-2 font-medium">Date</th>
-                      <th className="py-2 px-2 font-medium">Direction</th>
-                      <th className="py-2 px-2 font-medium">Duration</th>
-                      <th className="py-2 px-2 font-medium">Status</th>
-                      <th className="py-2 px-2 font-medium">Contact</th>
+                      <th className="py-2 px-2 font-medium">{t("callDate")}</th>
+                      <th className="py-2 px-2 font-medium">{t("callDirection")}</th>
+                      <th className="py-2 px-2 font-medium">{t("callDuration")}</th>
+                      <th className="py-2 px-2 font-medium">{t("callStatus")}</th>
+                      <th className="py-2 px-2 font-medium">{t("callContact")}</th>
                     </tr></thead>
                     <tbody>
                       {callHistory.map((call: any) => (
                         <tr key={call.id} className="border-b border-border hover:bg-muted/50">
-                          <td className="py-2 px-2 text-muted-foreground">{new Date(call.createdAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
-                          <td className="py-2 px-2"><Badge variant={call.direction === "outbound" ? "default" : "secondary"} className="text-xs">{call.direction}</Badge></td>
+                          <td className="py-2 px-2 text-muted-foreground">{new Date(call.createdAt).toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
+                          <td className="py-2 px-2"><Badge variant={call.direction === "outbound" ? "default" : "secondary"} className="text-xs">{call.direction === "outbound" ? t("callOutbound") : call.direction === "inbound" ? t("callInbound") : call.direction}</Badge></td>
                           <td className="py-2 px-2">{call.duration ? `${Math.floor(call.duration / 60)}:${String(call.duration % 60).padStart(2, "0")}` : "—"}</td>
                           <td className="py-2 px-2"><span className={`text-xs font-medium ${call.status === "completed" ? "text-green-600" : call.status === "failed" || call.status === "no-answer" ? "text-red-500" : "text-muted-foreground"}`}>{call.status}</span></td>
                           <td className="py-2 px-2 text-muted-foreground">{call.contact?.fullName || "—"}</td>
@@ -645,6 +650,8 @@ export default function CompanyDetailPage() {
           )}
         </TabsContent>
       </Tabs>
+
+      <DealForm open={dealOpen} onOpenChange={setDealOpen} onSaved={() => { void refresh() }} orgId={orgId ? String(orgId) : undefined} initialData={newDealData} />
 
       <CompanyForm
         open={editOpen}

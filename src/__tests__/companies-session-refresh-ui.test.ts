@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: state.session, status: "authenticated" }) }))
 vi.mock("next-intl", () => ({ useTranslations: () => state.t }))
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock("lucide-react", () => ({
   Building2: () => null, Plus: () => null, Search: () => null, Users: () => null,
@@ -32,7 +33,6 @@ vi.mock("@/components/company-form", () => ({
     return null
   },
 }))
-vi.mock("@/components/lead-detail-modal", () => ({ LeadDetailModal: () => null }))
 vi.mock("@/components/delete-confirm-dialog", () => ({ DeleteConfirmDialog: () => null }))
 vi.mock("@/components/saved-view-bar", () => ({ SavedViewBar: () => null }))
 vi.mock("@/components/tasks/inline-tasks-table", () => ({ InlineSelectCell: () => null }))
