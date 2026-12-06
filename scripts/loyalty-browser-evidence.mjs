@@ -605,10 +605,22 @@ async function main() {
     await shoot(page, '14-member-page-after-redeem')
   })
 
-  await step('the program dashboard', async () => {
+  await step('the program dashboard says in words what the till did', async () => {
     await page.goto('/loyalty/dashboard', { timeout: 180000 })
+    const sentence = page.locator('[data-testid=loyalty-panel-sentence]')
+    await sentence.waitFor({ timeout: 120000 })
     await settle(page)
     await shoot(page, '15-dashboard')
+    const summary = (await api('/api/v1/loyalty-overview/summary?days=30')).json?.data
+    assert.ok(summary, 'no dashboard summary')
+    // The customer came with the card at the till earlier in this run, and the reward from the portal was handed over.
+    assert.ok(summary.came.now >= 1, `nobody counted as came: ${JSON.stringify(summary.came)}`)
+    assert.ok(summary.rewards.now >= 1, `no reward counted: ${JSON.stringify(summary.rewards)}`)
+    assert.ok(summary.sales.now.some((figure) => figure.amount >= 120), `the purchase of 120 is not in the sales: ${JSON.stringify(summary.sales)}`)
+    assert.match(await sentence.innerText(), /\d/)
+    await page.locator('[data-testid=loyalty-tab-detail]').click()
+    await page.locator('[data-detail-id=loyalty-kpis]').waitFor({ timeout: 60000 })
+    await shoot(page, '15b-dashboard-points-detail')
   })
 
   await step('the standalone pages still open', async () => {

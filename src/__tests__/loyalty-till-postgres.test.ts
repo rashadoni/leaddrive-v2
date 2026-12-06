@@ -207,6 +207,7 @@ function migrationChecks(): string[] {
   let settingsRoute!: typeof import("@/app/api/v1/loyalty-accounts/till/settings/route")
   let portalRedeem!: typeof import("@/app/api/v1/public/portal-redeem/route")
   let portalLoyalty!: typeof import("@/app/api/v1/public/portal-loyalty/route")
+  let summaryRoute!: typeof import("@/app/api/v1/loyalty-overview/summary/route")
   let createdDb = false
   let createdRole = false
 
@@ -291,6 +292,7 @@ function migrationChecks(): string[] {
     settingsRoute = await import("@/app/api/v1/loyalty-accounts/till/settings/route")
     portalRedeem = await import("@/app/api/v1/public/portal-redeem/route")
     portalLoyalty = await import("@/app/api/v1/public/portal-loyalty/route")
+    summaryRoute = await import("@/app/api/v1/loyalty-overview/summary/route")
 
     await bypass(async () => {
       const settings = { language: "az", timezone: "Asia/Baku", invoice: { defaultCurrency: "AZN" } }
@@ -687,6 +689,48 @@ function migrationChecks(): string[] {
     expect(await award({ contactId: X.contact, purchaseAmount: 25 })).toMatchObject({ status: 200, body: { awarded: 25, points: 325 } })
     expect(await issue({ contactId: X.contact, rewardId: OTHER_REWARD, withoutCode: true })).toMatchObject({ status: 200, body: { points: 315, confirmation: "admin" } })
     expect(await account(A)).toMatchObject({ points: 200 })
+  })
+
+  it("«Как идёт программа» counts what the till did — and only this company's", async () => {
+    as(ORG, SALES, "sales")
+    const read = await call(summaryRoute.GET as never, "GET", "/api/v1/loyalty-overview/summary?days=30")
+    expect(read.status).toBe(200)
+    const data = read.body.data
+
+    // Counted again here, straight from the tables, as the definition says.
+    const truth = await bypass(async () => {
+      const since = new Date(Date.now() - 30 * 86_400_000)
+      const staffEarns = await prisma.loyaltyTransaction.findMany({
+        where: { organizationId: ORG, type: "earn", referenceId: null, createdBy: { not: null }, createdAt: { gte: since } },
+        select: { loyaltyAccountId: true, purchaseAmount: true, purchaseCurrency: true },
+      })
+      return {
+        members: await prisma.loyaltyAccount.count({ where: { organizationId: ORG } }),
+        came: new Set(staffEarns.map((row: { loyaltyAccountId: string }) => row.loyaltyAccountId)).size,
+        azn: staffEarns.reduce((sum: number, row: { purchaseAmount: unknown; purchaseCurrency: string | null }) => sum + (row.purchaseCurrency === "AZN" ? Number(row.purchaseAmount ?? 0) : 0), 0),
+        purchases: staffEarns.filter((row: { purchaseAmount: unknown }) => row.purchaseAmount !== null).length,
+        given: await prisma.loyaltyRedemption.count({ where: { organizationId: ORG, status: "fulfilled" } }),
+        withoutCode: await prisma.loyaltyRedemption.count({ where: { organizationId: ORG, status: "fulfilled", confirmation: "admin" } }),
+        waiting: await prisma.loyaltyRedemption.count({ where: { organizationId: ORG, status: "pending" } }),
+      }
+    })
+    expect(truth.came).toBeGreaterThan(3)
+    expect(data.members.total).toBe(truth.members)
+    expect(data.came.now).toBe(truth.came)
+    expect(data.sales.now).toEqual([{ currency: "AZN", amount: Math.round(truth.azn * 100) / 100, purchases: truth.purchases }])
+    expect(data.rewards).toMatchObject({ now: truth.given, withoutCode: truth.withoutCode })
+    expect(data.todo.waiting).toBe(truth.waiting)
+    // A card the staff credited five times today deserves a look, with who did it by name.
+    expect(data.busyCards.length).toBeGreaterThan(0)
+    expect(data.busyCards[0].credits).toBeGreaterThanOrEqual(5)
+    expect(data.busyCards[0].by.every((name: string) => ["Leyla", "Rəşad"].includes(name))).toBe(true)
+    // Events in words: members by name, the staff by name, a hand-over says how.
+    expect(data.events.length).toBeGreaterThan(5)
+    expect(data.events.every((event: { member: { name: string } }) => event.member.name.startsWith("Üzv"))).toBe(true)
+    expect(data.events.some((event: { kind: string; confirmation: string | null }) => event.kind === "reward" && ["code", "admin", "off", "portal"].includes(event.confirmation ?? ""))).toBe(true)
+    // Nothing of the other company: its member, its purchase of 25, its reward.
+    expect(JSON.stringify(data)).not.toContain(X.contact)
+    expect(JSON.stringify(data)).not.toContain(X.account)
   })
 
   it("the database refuses a hand-over that does not say who and how, and a live code that confirms nothing", async () => {
