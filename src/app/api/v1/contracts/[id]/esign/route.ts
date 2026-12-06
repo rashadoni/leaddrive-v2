@@ -34,6 +34,13 @@ const signerSchema = z.object({
   role: z.enum(["signer", "cc", "copy"]).optional().default("signer"),
 })
 
+/**
+ * An envelope has a handful of signers. Unbounded, one request made thousands of invitations (each a WhatsApp
+ * message and an e-mail on send); and an envelope of «cc» and «copy» rows alone has nobody who can sign it —
+ * it never completes and keeps the contract «in signing» (audit 2026-12-05).
+ */
+const MAX_SIGNERS = 20
+
 const createEnvelopeSchema = z.object({
   subject: z.string().min(1).max(500).optional(),
   message: z.string().max(2000).optional(),
@@ -58,10 +65,19 @@ export const POST = withRls(async (req, { orgId, session }, { params }: { params
     return moduleDisabledResponse("contracts")
   const { id: contractId } = await params
 
-  const body = await req.json()
+  // A body that is not JSON is the caller's mistake: 400, not a 500 from the parser.
+  const body = await req.json().catch(() => undefined)
+  if (body === undefined) return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 })
+  const sent = (body as { signers?: unknown } | null)?.signers
+  if (Array.isArray(sent) && sent.length > MAX_SIGNERS) {
+    return NextResponse.json({ error: `An envelope has at most ${MAX_SIGNERS} signers`, code: "SIGNERS_TOO_MANY", max: MAX_SIGNERS }, { status: 400 })
+  }
   const parsed = createEnvelopeSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
+  }
+  if (!parsed.data.signers.some((signer) => signer.role === "signer")) {
+    return NextResponse.json({ error: "At least one of them has to sign", code: "NO_SIGNER" }, { status: 400 })
   }
 
   try {

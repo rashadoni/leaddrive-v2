@@ -13,6 +13,11 @@
  * - Currency formatting matches quote-pdf (ISO suffix, en-US locale).
  * - Rendered body is the substituted clause text (Contract.renderedBody);
  *   if absent, a placeholder is shown instead of crashing.
+ * - The two sides are «Party A» (the organization) and «Party B» (the other
+ *   side) and nothing more: who is the provider, the buyer or the landlord is
+ *   said by the contract's own text, and it differs from contract to contract.
+ * - A status is the word its label uses on the screens (`contracts.status*`),
+ *   in capitals; `lib-contract-pdf.test.ts` compares the two.
  */
 import jsPDF from "jspdf"
 import { registerUnicodeFont } from "@/lib/pdf/unicode-font"
@@ -64,8 +69,8 @@ const WORDS: Record<SheetLang, Record<string, string>> = {
     start: "Başlanğıc",
     end: "Bitmə",
     value: "Məbləğ",
-    partyA: "TƏRƏF A (İCRAÇI)",
-    partyB: "TƏRƏF B (SİFARİŞÇİ)",
+    partyA: "TƏRƏF A",
+    partyB: "TƏRƏF B",
     noBody: "[Müqavilənin mətni yoxdur — şablon hələ doldurulmayıb]",
     generated: "Tərtib edilib",
     contract: "Müqavilə",
@@ -73,12 +78,12 @@ const WORDS: Record<SheetLang, Record<string, string>> = {
   },
   ru: {
     title: "ДОГОВОР",
-    type: "Тип",
+    type: "Вид",
     start: "Начало",
     end: "Окончание",
     value: "Сумма",
-    partyA: "СТОРОНА А (ИСПОЛНИТЕЛЬ)",
-    partyB: "СТОРОНА Б (ЗАКАЗЧИК)",
+    partyA: "СТОРОНА А",
+    partyB: "СТОРОНА Б",
     noBody: "[Текста договора нет — шаблон ещё не заполнен]",
     generated: "Сформирован",
     contract: "Договор",
@@ -89,9 +94,9 @@ const WORDS: Record<SheetLang, Record<string, string>> = {
     type: "Type",
     start: "Start",
     end: "End",
-    value: "Value",
-    partyA: "PARTY A (SERVICE PROVIDER)",
-    partyB: "PARTY B (CLIENT)",
+    value: "Amount",
+    partyA: "PARTY A",
+    partyB: "PARTY B",
     noBody: "[No contract body — template has not been rendered]",
     generated: "Generated",
     contract: "Contract",
@@ -105,17 +110,18 @@ const TYPES: Record<SheetLang, Record<string, string>> = {
   en: { service_agreement: "Service Agreement", sale: "Sale", supply: "Supply", lease: "Lease", works: "Works contract", loan: "Loan", nda: "NDA", maintenance: "Maintenance", license: "License", sla: "SLA", other: "Other" },
 }
 
-const STATUSES: Record<SheetLang, Record<string, string>> = {
+/** The stamp in the header band: the status word of the screens, in capitals. */
+export const CONTRACT_PDF_STATUS_WORDS: Record<SheetLang, Record<string, string>> = {
   az: {
-    draft: "QARALAMA", pending_approval: "TƏSDİQ GÖZLƏYİR", approved: "TƏSDİQLƏNİB", active: "QÜVVƏDƏ", renewing: "YENİLƏNİR",
-    renewed: "YENİLƏNİB", expired: "BİTİB", terminated: "XİTAM VERİLİB", rejected: "RƏDD EDİLİB", cancelled: "LƏĞV EDİLİB",
+    draft: "QARALAMA", pending_approval: "RAZILAŞDIRILIR", approved: "RAZILAŞDIRILIB", active: "QÜVVƏDƏDİR", renewing: "UZADILIR",
+    renewed: "UZADILIB", expired: "BİTİB", terminated: "XİTAM VERİLİB", rejected: "RƏDD EDİLİB", cancelled: "LƏĞV EDİLİB",
   },
   ru: {
-    draft: "ЧЕРНОВИК", pending_approval: "НА СОГЛАСОВАНИИ", approved: "СОГЛАСОВАН", active: "ДЕЙСТВУЕТ", renewing: "ПРОДЛЕНИЕ",
+    draft: "ЧЕРНОВИК", pending_approval: "НА СОГЛАСОВАНИИ", approved: "СОГЛАСОВАН", active: "ДЕЙСТВУЕТ", renewing: "ПРОДЛЕВАЕТСЯ",
     renewed: "ПРОДЛЁН", expired: "ИСТЁК", terminated: "РАСТОРГНУТ", rejected: "ОТКЛОНЁН", cancelled: "ОТМЕНЁН",
   },
   en: {
-    draft: "DRAFT", pending_approval: "PENDING APPROVAL", approved: "APPROVED", active: "ACTIVE", renewing: "RENEWING",
+    draft: "DRAFT", pending_approval: "PENDING APPROVAL", approved: "APPROVED", active: "IN FORCE", renewing: "RENEWING",
     renewed: "RENEWED", expired: "EXPIRED", terminated: "TERMINATED", rejected: "REJECTED", cancelled: "CANCELLED",
   },
 }
@@ -187,7 +193,7 @@ export function generateContractPdf(input: ContractPdfInput): Uint8Array {
   doc.text(contract.contractNumber, pageWidth - margin, y, { align: "right" })
   doc.setTextColor(accent[0], accent[1], accent[2])
   doc.setFont(FONT, "bold")
-  const statusLabel = STATUSES[lang][contract.status] ?? contract.status.toUpperCase().replace(/_/g, " ")
+  const statusLabel = CONTRACT_PDF_STATUS_WORDS[lang][contract.status] ?? contract.status.toUpperCase().replace(/_/g, " ")
   doc.text(statusLabel, pageWidth - margin, y + 6, { align: "right" })
   doc.setTextColor(20, 20, 20)
 

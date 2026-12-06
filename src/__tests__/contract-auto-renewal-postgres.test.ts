@@ -16,6 +16,10 @@
  *    «включить снова» and «пусть продлевается» are decisions about the term, written with a name.
  *  - Another organization's contract is not found; a closed one and one without an end are refused.
  *  - The database itself refuses a renewal without its terms or without an end date.
+ *  - Nobody is reminded to renew a contract that is being terminated or is not in force; the form
+ *    reschedules the reminders only when the last day really moved, and the prices that ran until
+ *    the old last day follow it. «Ending soon» for the AI proposal, the advisor and the analytics
+ *    is not a contract that renews by itself or is being terminated.
  *
  * Set CONTRACT_AUTO_RENEWAL_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55497:5432 postgres:16
@@ -85,7 +89,7 @@ const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const MIGRATION = "20270108090000_contract_auto_renewal"
 const RLS_TABLES = [
-  "contracts", "contract_versions", "contract_files", "contract_approval_stages", "contract_renewal_alerts",
+  "contracts", "contract_versions", "contract_files", "contract_approval_stages", "contract_renewal_alerts", "contract_documents",
   "esign_envelopes", "esign_signers", "esign_audit_events", "audit_logs",
 ]
 
@@ -310,6 +314,69 @@ const dayText = (d: Date | string | null) => (d ? new Date(d).toISOString().slic
     clock("2026-11-10T08:00:00Z")
   })
 
+  it("nobody is reminded to renew a contract that is being terminated or is not in force — and the form with the same end date brings nothing back", async () => {
+    const GOING = "ctr-plain-going"
+    const schedule = async (id: string) => {
+      const contract = await bypass(() => prisma.contract.findUniqueOrThrow({ where: { id }, select: { endDate: true } }))
+      await bypass(() => upsertRenewalAlerts(ORG, id, contract.endDate, new Date()))
+      return pending(id)
+    }
+    // terminated from 01.01, a draft, approved and not signed, «Истёк»: nothing is scheduled
+    for (const id of [LEAVING, DRAFT, APPROVED, ENDED]) expect(await schedule(id)).toEqual({})
+
+    // a plain contract in force is reminded — until it gets a termination date
+    await bypass(() => prisma.contract.create({
+      data: { id: GOING, organizationId: ORG, contractNumber: "AR-12", title: "Gedən", status: "active", currency: "AZN", companyId: "co-auto", signedAt: day("2026-01-01"), startDate: day("2026-01-01"), endDate: day("2026-12-31") },
+    }))
+    expect(await schedule(GOING)).toEqual({ 30: "2026-12-01", 14: "2026-12-17", 7: "2026-12-24" })
+    await bypass(() => prisma.contract.update({ where: { id: GOING }, data: { terminationDate: day("2026-12-15"), terminationReason: "mutual_agreement" } }))
+    expect(await schedule(GOING)).toEqual({})
+
+    // The form always sends the end date. Saving a note on the contract being terminated schedules nothing…
+    as(ADMIN, "admin")
+    const save = (id: string, payload: Record<string, unknown>) => call(detail.PUT(req(`/api/v1/contracts/${id}`, "PUT", payload), ctx(id)))
+    expect((await save(LEAVING, { notes: "Müştəri ilə danışıldı", endDate: "2026-12-31" })).status).toBe(200)
+    // …and on the morning a reminder falls due, before the job has sent it, does not withdraw it.
+    clock("2026-12-01T05:00:00Z")
+    expect((await save(PLAIN, { notes: "Zəng edildi", endDate: "2026-12-31" })).status).toBe(200)
+    await new Promise((resolve) => setTimeout(resolve, 300)) // the reminders are rescheduled after the answer
+    expect(await pending(LEAVING)).toEqual({})
+    expect(await pending(PLAIN)).toEqual({ 30: "2026-12-01", 14: "2026-12-17", 7: "2026-12-24" })
+
+    await bypass(() => prisma.contract.delete({ where: { id: GOING } }))
+    clock("2026-11-10T08:00:00Z")
+  })
+
+  it("«ending soon» for the AI proposal, the advisor and the analytics is a contract that really runs out: not one that renews by itself or is being terminated", async () => {
+    const GOING = "ctr-plain-going"
+    const RENEWING = "ctr-plain-renewing"
+    const { findContractsForRenewal } = await import("@/lib/ai/renewal")
+    const { collectContractSignals } = await import("@/lib/ai/advisor/signals")
+    const { computeContractAnalytics } = await import("@/lib/contract-lifecycle/analytics")
+    const plain = { organizationId: ORG, currency: "AZN", companyId: "co-auto", signedAt: day("2026-01-01"), startDate: day("2026-01-01"), endDate: day("2026-12-31") }
+    await bypass(async () => {
+      // no clause of its own, terminated from 20.12 — and one whose renewal is already drafted
+      await prisma.contract.create({ data: { ...plain, id: GOING, contractNumber: "AR-12", title: "Gedən", status: "active", terminationDate: day("2026-12-20"), terminationReason: "mutual_agreement" } })
+      await prisma.contract.create({ data: { ...plain, id: RENEWING, contractNumber: "AR-13", title: "Uzadılır", status: "renewing" } })
+    })
+    // Thirty days before 31.12: AUTO, STOPPED and LEAVING renew by their clause, GOING is leaving.
+    clock("2026-12-01T09:00:00Z")
+    const now = new Date()
+
+    const proposals = await bypass(() => findContractsForRenewal(ORG, now))
+    expect(proposals.map((c: { id: string }) => c.id)).toEqual([PLAIN])
+
+    const signals = await bypass(() => collectContractSignals(ORG, [{ key: "contracts", label: "Contracts", moduleId: "contracts", status: "active" }], now))
+    const nearRenewal = signals.filter((s: { id: string }) => s.id.startsWith("contracts:renewal:")).map((s: { entityId: string }) => s.entityId).sort()
+    expect(nearRenewal).toEqual([PLAIN, RENEWING].sort())
+
+    const analytics = await bypass(() => computeContractAnalytics(ORG))
+    expect(analytics.summary.expiringSoon).toBe(2)
+
+    await bypass(() => prisma.contract.deleteMany({ where: { id: { in: [GOING, RENEWING] } } }))
+    clock("2026-11-10T08:00:00Z")
+  })
+
   // ── the card ─────────────────────────────────────────────────────────────────────────────────
 
   it("«what to do now» asks to decide within thirty days of the last day to object, until somebody says «пусть продлевается»", async () => {
@@ -512,5 +579,43 @@ const dayText = (d: Date | string | null) => (d ? new Date(d).toISOString().slic
     const res = await call(detail.PUT(req(`/api/v1/contracts/${DRAFT}`, "PUT", { endDate: null }), ctx(DRAFT)))
     expect(res.status).toBe(200)
     expect(await row(DRAFT)).toMatchObject({ endDate: null, autoRenew: false, autoRenewMonths: 12 })
+  })
+
+  it("the form moving the last day takes along the prices that ran until it, and reschedules the reminders only when the day really moved", async () => {
+    const FORM = "ctr-form"
+    await bypass(async () => {
+      await prisma.contract.create({
+        data: { id: FORM, organizationId: ORG, contractNumber: "AR-11", title: "Forma", status: "active", currency: "AZN", companyId: "co-auto", signedAt: day("2029-01-01"), startDate: day("2029-01-01"), endDate: day("2029-06-30"), valueAmount: 600 },
+      })
+      const protocol = { organizationId: ORG, contractId: FORM, kind: "price_protocol", documentDate: day("2029-01-01"), validFrom: day("2029-01-01"), currency: "AZN", vatRate: 0, subtotal: 0, vatAmount: 0, totalAmount: 0 }
+      // made with the contract: runs to its last day
+      await prisma.contractDocument.create({ data: { ...protocol, id: "pp-form", number: 1, status: "signed", signedAt: day("2029-01-01"), validTo: day("2029-06-30") } })
+      // a last day somebody set, and a cancelled protocol: neither follows
+      await prisma.contractDocument.create({ data: { ...protocol, id: "pp-form-own", number: 2, status: "draft", validTo: day("2029-03-31") } })
+      await prisma.contractDocument.create({ data: { ...protocol, id: "pp-form-cancelled", number: 3, status: "cancelled", validTo: day("2029-06-30") } })
+    })
+    const lastDays = async () => {
+      const rows = await bypass(() => prisma.contractDocument.findMany({ where: { contractId: FORM }, orderBy: { number: "asc" }, select: { validTo: true } }))
+      return rows.map((r: { validTo: Date | null }) => dayText(r.validTo))
+    }
+    const save = (payload: Record<string, unknown>) => call(detail.PUT(req(`/api/v1/contracts/${FORM}`, "PUT", payload), ctx(FORM)))
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 300)) // the reminders are rescheduled after the answer
+    as(ADMIN, "admin")
+
+    expect((await save({ endDate: "2029-12-31" })).status).toBe(200)
+    expect(await lastDays()).toEqual(["2029-12-31", "2029-03-31", "2029-06-30"])
+    await vi.waitFor(async () => expect(await pending(FORM)).toEqual({ 90: "2029-10-02", 60: "2029-11-01", 30: "2029-12-01", 14: "2029-12-17", 7: "2029-12-24" }))
+
+    // the same day again, with a note: a reminder already sent is not sent a second time
+    await bypass(() => prisma.contractRenewalAlert.updateMany({ where: { contractId: FORM, daysBeforeExpiry: 90 }, data: { status: "sent" } }))
+    expect((await save({ notes: "Zəng edildi", endDate: "2029-12-31" })).status).toBe(200)
+    await settle()
+    expect(await pending(FORM)).toEqual({ 60: "2029-11-01", 30: "2029-12-01", 14: "2029-12-17", 7: "2029-12-24" })
+    expect(await lastDays()).toEqual(["2029-12-31", "2029-03-31", "2029-06-30"])
+
+    // no last day at all: the prices hold while the contract does, and there is nothing to remind of
+    expect((await save({ endDate: null })).status).toBe(200)
+    expect(await lastDays()).toEqual([null, "2029-03-31", "2029-06-30"])
+    await vi.waitFor(async () => expect(await pending(FORM)).toEqual({}))
   })
 })

@@ -11,25 +11,44 @@ import { nonNegativeFinancialAmountSchema } from "@/lib/validation/numeric"
 const createContractSchema = z.object({
   contractNumber: z.string().min(1).max(100),
   title: z.string().min(1).max(255),
-  companyId: z.string().optional(),
-  dealId: z.string().optional(),
-  contactId: z.string().optional(),
-  type: z.string().optional(),
+  companyId: z.string().max(64).optional(),
+  dealId: z.string().max(64).optional(),
+  contactId: z.string().max(64).optional(),
+  type: z.string().max(60).optional(),
   status: z.literal("draft").optional(),
-  startDate: z.string().optional(),
-  endDate: z.string().optional(),
+  startDate: z.string().max(40).optional(),
+  endDate: z.string().max(40).optional(),
   valueAmount: nonNegativeFinancialAmountSchema.optional(),
-  currency: z.string().optional(),
-  notes: z.string().optional(),
+  currency: z.string().max(10).optional(),
+  notes: z.string().max(10_000).optional(),
 })
+
+/**
+ * The list is bounded (audit 2026-12-05): `limit` went to the database as it came, so one request read
+ * every contract with its full text, and a `limit` that was not a number ended in a 500. The contracts page
+ * itself asks for 500 (src/app/(dashboard)/contracts/page.tsx) — hence the ceiling. Anything that is not a
+ * number reads as the default.
+ */
+const MAX_LIST_LIMIT = 500
+function listNumber(raw: string | null, fallback: number, max: number): number {
+  const n = raw === null ? Number.NaN : Number.parseInt(raw, 10)
+  return Number.isFinite(n) ? Math.min(max, Math.max(1, n)) : fallback
+}
+
+/** A day the form or an API caller gave: "" and absent are «not given»; anything unreadable is refused. */
+function dayGiven(raw: string | undefined): { ok: true; date: Date | undefined } | { ok: false } {
+  if (raw === undefined || raw === "") return { ok: true, date: undefined }
+  const date = new Date(raw)
+  return Number.isNaN(date.getTime()) ? { ok: false } : { ok: true, date }
+}
 
 export const GET = withRlsAuth("contracts", "read", async (req: NextRequest, auth) => {
   const orgId = auth.orgId
 
   const { searchParams } = new URL(req.url)
   const search = searchParams.get("search") || ""
-  const page = parseInt(searchParams.get("page") || "1")
-  const limit = parseInt(searchParams.get("limit") || "50")
+  const page = listNumber(searchParams.get("page"), 1, 1_000_000)
+  const limit = listNumber(searchParams.get("limit"), 50, MAX_LIST_LIMIT)
   const status = searchParams.get("status")
   const companyId = searchParams.get("companyId")
   // A private person's contracts, for the «Договоры» tab of their contact card (owner 2026-12-02).
@@ -179,10 +198,21 @@ export const GET = withRlsAuth("contracts", "read", async (req: NextRequest, aut
 export const POST = withRlsAuth("contracts", "write", async (req: NextRequest, auth) => {
   const orgId = auth.orgId
 
-  const body = await req.json()
+  // A body that is not JSON is the caller's mistake: 400, not a 500 from the parser.
+  const body = await req.json().catch(() => undefined)
+  if (body === undefined) return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 })
   const parsed = createContractSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
+  }
+  // An unreadable date became «Invalid Date» and a 500 from the database; an end before the start was stored.
+  const start = dayGiven(parsed.data.startDate)
+  const end = dayGiven(parsed.data.endDate)
+  if (!start.ok || !end.ok) {
+    return NextResponse.json({ error: "A date of the contract is not a date", code: "INVALID_DATE" }, { status: 400 })
+  }
+  if (start.date && end.date && end.date.getTime() < start.date.getTime()) {
+    return NextResponse.json({ error: "The contract ends before it starts", code: "END_BEFORE_START" }, { status: 400 })
   }
 
   try {
@@ -214,8 +244,11 @@ export const POST = withRlsAuth("contracts", "write", async (req: NextRequest, a
       data: {
         organizationId: orgId,
         ...parsed.data,
-        startDate: parsed.data.startDate ? new Date(parsed.data.startDate) : undefined,
-        endDate: parsed.data.endDate ? new Date(parsed.data.endDate) : undefined,
+        startDate: start.date,
+        endDate: end.date,
+        // The author, as the wizard records it (create-contract-draft.ts): renewal reminders, the monthly
+        // invoice notice and the «signed» notice go to this person; without one they went to everybody.
+        ...(auth.userId ? { createdBy: auth.userId } : {}),
       },
       include: {
         company: { select: { id: true, name: true } },

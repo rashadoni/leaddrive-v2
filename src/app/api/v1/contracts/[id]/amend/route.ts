@@ -54,6 +54,7 @@ import { orgHasModule, moduleDisabledResponse } from "@/lib/api-auth"
 import { withRlsAuth } from "@/lib/with-rls"
 import { countInFlightEnvelopes } from "@/lib/clm/envelope-guards"
 import { needsReapproval, returnToDraftForReapproval } from "@/lib/clm/contract-safety"
+import { signedTextRefusal } from "@/lib/clm/contract-safety-rules"
 
 // ─── Amendable statuses ───────────────────────────────────────────────────────
 
@@ -78,7 +79,8 @@ const AMENDABLE_STATUSES = ["draft", "pending_approval", "approved", "active", "
 // ─── Request schema ───────────────────────────────────────────────────────────
 
 const amendSchema = z.object({
-  renderedBody: z.string().min(1, "renderedBody is required"),
+  // 1 MB cap, as the editor's save (PUT /body): the text was unbounded here.
+  renderedBody: z.string().min(1, "renderedBody is required").max(1_000_000),
   changeNote: z.string().max(1000).optional(),
   title: z.string().min(1).max(500).optional(),
 })
@@ -142,6 +144,17 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
         code: "NOT_AMENDABLE",
       },
       { status: 409 }
+    )
+  }
+
+  // A signed contract's text changes by a supplementary agreement; only an administrator corrects it
+  // (contract-safety-rules.ts, signedTextRefusal). The editor's save and the .docx import asked this,
+  // this route did not: whoever edits contracts replaced the signed words through it.
+  const signedRefusal = signedTextRefusal(contract, auth.role)
+  if (signedRefusal) {
+    return NextResponse.json(
+      { error: "Only an administrator may change the text of a signed contract", code: signedRefusal },
+      { status: 403 },
     )
   }
 
@@ -211,7 +224,10 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
         // returning count===1 means the contract was still in an amendable state
         // when we ran the update. count===0 means a concurrent transition moved it
         // to a terminal state → throw to roll back the tx → caller returns 409.
-        const contractUpdate: Record<string, unknown> = { renderedBody }
+        // `bodyHtml` is cleared with it: the editor shows the rich text when there is one, so the old
+        // one would contradict the words just written here. Without it the editor seeds itself from
+        // `renderedBody` (seed-body-html.ts, getOrSeedBodyHtml).
+        const contractUpdate: Record<string, unknown> = { renderedBody, bodyHtml: null }
         if (title !== undefined) contractUpdate.title = title
 
         const updateResult = await tx.contract.updateMany({

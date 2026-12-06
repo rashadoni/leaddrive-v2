@@ -23,13 +23,13 @@ export default function ContractDetailHelpAz() {
     <div className="space-y-6">
       <HelpScenario
         persona="Satış, hüquq və ya maliyyə üzrə işçisiniz və konkret bir müqavilə ilə işləyirsiniz"
-        goal="Bir müqavilə kartını açmaq, bütün bölmələri oxumaq və əsas əməliyyatları aparmaq: razılaşmaya göndərmək, imza üçün göndərmək, düzəliş etmək, mərhələ və risk izləmək"
+        goal="Bir müqavilə kartını açmaq, bütün bölmələri oxumaq və əsas əməliyyatları aparmaq: razılaşdırmaya göndərmək, imza üçün göndərmək, düzəliş etmək, müddətləri və riskləri izləmək"
       >
         Bu səhifəyə müqavilələr siyahısında bir sətrə klikləməklə (və ya birbaşa
-        müqavilə linkindən) düşürsünüz. Yuxarı sol küncdə geriyə (<HelpKey>←</HelpKey>) düyməsi
+        müqavilə keçidindən) düşürsünüz. Yuxarı sol küncdə geriyə (<HelpKey>←</HelpKey>) düyməsi
         sizi siyahıya qaytarır. Bütün məlumat və əməliyyatlar yalnız sizin təşkilatınıza aiddir;
-        bəzi panellər (Gəlirin tanınması, Hesab-faktura yaratma, Yenidən indeksləmə) yalnız
-        <strong> admin / superadmin / menecer</strong> rollarına görünür.
+        bəzi panellər (Gəlirin tanınması, Hesab-faktura ver, Yenidən indeksləmə) yalnız
+        <strong> administratora və menecerə</strong> görünür.
       </HelpScenario>
 
       <HelpSection title="Kartın sadə görünüşü">
@@ -54,7 +54,7 @@ export default function ContractDetailHelpAz() {
           </HelpCallout>
         </HelpStep>
         <HelpCallout kind="tip" label="Qalanı haradadır">
-          Kənarlaşmalar, gəlirin tanınması, AI analizi, risk qiymətləndirməsi, mərhələlər və səviyyəli razılaşma
+          Kənarlaşmalar, gəlirin tanınması, AI analizi, risk qiymətləndirməsi və səviyyəli razılaşdırma
           zənciri sadə görünüşdə gizlidir. Tam görünüşü administrator müqavilələr siyahısındakı{" "}
           <HelpKey>Bölmənin görünüşü</HelpKey> düyməsi ilə yandırır. Aşağıda yazılanların hamısı tam görünüşə aiddir.
         </HelpCallout>
@@ -63,42 +63,42 @@ export default function ContractDetailHelpAz() {
       <HelpSection title="Səhifədə nə var">
         <p>
           Yuxarıda sənəd ikonası, müqavilənin başlığı, altında müqavilə nömrəsi və rəngli{" "}
-          <strong>status nişanı</strong> (məs. <em>Qaralama</em>, <em>Təsdiqlənmə gözlənilir</em>,{" "}
-          <em>Aktiv</em>) durur. Müqavilə qəbul edilmiş təklifdən avtomatik yaradılıbsa, nömrənin
+          <strong>status nişanı</strong> (məs. <em>Qaralama</em>, <em>Razılaşdırılır</em>,{" "}
+          <em>Qüvvədədir</em>) durur. Müqavilə qəbul edilmiş təklifdən avtomatik yaradılıbsa, nömrənin
           altında yaşıl «mənbəyə bax» çipi görünür. Sağ yuxarıda əməliyyat düymələri var: status
-          uyğundursa <HelpKey>Razılaşmaya göndər</HelpKey>, redaktə üçün <HelpKey>Redaktoru aç</HelpKey>,{" "}
+          uyğundursa <HelpKey>Razılaşdırmaya göndər</HelpKey>, redaktə üçün <HelpKey>Redaktoru aç</HelpKey>,{" "}
           <HelpKey>Sənədə bax</HelpKey> və üç nöqtəli (<HelpKey>⋯</HelpKey>) «Digər əməliyyatlar» menyusu.
         </p>
         <p>
           Başlığın altında dörd statistika kartı sıralanır: <strong>Aktiv günlər</strong>,{" "}
           <strong>Dəyər</strong>, <strong>Növ</strong> və <strong>Qalan günlər</strong>. Daha aşağıda
           bir-bir kartlar (panellər) gəlir: <strong>Detallar</strong>, varsa{" "}
-          <strong>Razılaşma zənciri</strong>, <strong>Versiya Tarixi</strong>, iki+ versiya olduqda{" "}
+          <strong>Razılaşdırma zənciri</strong>, <strong>Versiya tarixçəsi</strong>, iki+ versiya olduqda{" "}
           <strong>AI Redlayn</strong>, <strong>Elektron İmza</strong>, <strong>Kənarlaşmalar</strong>,
           (maliyyə istifadəçilərinə) <strong>Gəlirin tanınması</strong>, <strong>AI Analizi</strong>,{" "}
           <strong>Playbuk üzrə Risk Qiymətləndirməsi</strong>, (maliyyəyə){" "}
-          <strong>AI Axtarış İndeksi</strong> və <strong>Mərhələlər</strong>.
+          <strong>AI Axtarış İndeksi</strong> və <strong>Müddətlər və öhdəliklər</strong>.
         </p>
         <dl className="rounded-md border p-3">
-          <HelpDef term="Status nişanı">Müqavilənin mərhələsini göstərir (Qaralama, Təsdiqlənmə gözlənilir, Aktiv, Müddəti bitib və s.) — başlıqda və Detallar kartında təkrarlanır.</HelpDef>
-          <HelpDef term="Razılaşma zənciri">Müqaviləni təsdiqdən keçirmək üçün mərhələlər — yalnız siz müqaviləni razılaşmaya göndərdikdən sonra peyda olur.</HelpDef>
+          <HelpDef term="Status nişanı">Müqavilənin statusunu göstərir (Qaralama, Razılaşdırılır, Qüvvədədir, Bitib və s.) — başlıqda və Detallar kartında təkrarlanır.</HelpDef>
+          <HelpDef term="Razılaşdırma zənciri">Müqavilənin razılaşdırılması üçün keçdiyi mərhələlər — yalnız müqaviləni razılaşdırmaya göndərdikdən sonra görünür.</HelpDef>
           <HelpDef term="Versiya">Müqavilə mətninin saxlanmış bir anlıq surəti (nömrə, mənbə, tarix, məzmun heşi). Düzəliş və imza yeni versiya yaradır.</HelpDef>
           <HelpDef term="AI Redlayn">İki versiya arasında bənd səviyyəsində dəyişikliklərin AI ilə müqayisəsi (əlavə / silinmiş / dəyişdirilmiş).</HelpDef>
-          <HelpDef term="Konvert (Elektron imza)">İmzalayanlara göndərilən imza paketi — hər imzalayanın öz statusu olur.</HelpDef>
-          <HelpDef term="Kənarlaşma">Müqavilə bəndinin standartdan (playbukdan) sapması — kritik / xəbərdarlıq / məlumat səviyyəli bayraq.</HelpDef>
+          <HelpDef term="Zərf (Elektron imza)">İmzalayanlara göndərilən imza paketi — hər imzalayanın öz statusu olur.</HelpDef>
+          <HelpDef term="Kənarlaşma">Müqavilə bəndinin standartdan (playbukdan) kənara çıxması — kritik / xəbərdarlıq / məlumat səviyyəli qeyd.</HelpDef>
           <HelpDef term="İcra öhdəliyi (Gəlirin tanınması)">Müqavilə üzrə çatdırılacaq element və onun gəlirinin necə tanınması (müəyyən anda, bərabər, mərhələlərlə, istifadəyə görə).</HelpDef>
-          <HelpDef term="Mərhələ">Müqavilənin son tarixli çatdırılma və ya ödəniş nöqtəsi — status və məsulu olan.</HelpDef>
+          <HelpDef term="Müddət">Müqavilə üzrə kim, nəyi, hansı tarixədək edir və buna kim nəzarət edir — məsul şəxsə xatırlatma ilə.</HelpDef>
         </dl>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: müqaviləni razılaşmaya göndər">
+      <HelpSection title="Addım-addım: müqaviləni razılaşdırmaya göndər">
         <HelpStep n={1}>
           <p>
             Müqavilə <strong>Qaralama</strong> statusundadırsa, sağ yuxarıda mavi{" "}
-            <HelpKey>Razılaşmaya göndər</HelpKey> düyməsi görünür — onu basın.
+            <HelpKey>Razılaşdırmaya göndər</HelpKey> düyməsi görünür — onu basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            «Razılaşmaya göndər» başlıqlı pəncərə açılır. Yuxarıda «Razılaşma mərhələlərini əlavə
+            «Razılaşdırmaya göndər» başlıqlı pəncərə açılır. Yuxarıda «Razılaşdırma mərhələlərini əlavə
             edin. Hər mərhələ ardıcıl keçiriləcək» izahı, altında isə bir mərhələ bloku var. Mətndə
             hələ doldurulmamış <HelpKey>{"{{dəyişən}}"}</HelpKey> qalıbsa, düymə pəncərə yerinə qırmızı
             xəbərdarlıq göstərir və əvvəlcə həmin dəyişənləri doldurmağı tələb edir.
@@ -107,31 +107,31 @@ export default function ContractDetailHelpAz() {
         <HelpStep n={2}>
           <p>
             Hər mərhələdə <strong>ad</strong> yazın (məs. «Menecer, Hüquqşünas, CFO»), istəsəniz{" "}
-            <strong>SLA saat</strong> sahəsini doldurun, və <strong>rejim</strong> seçin:{" "}
-            <HelpKey>Hamı təsdiqləməlidir</HelpKey>, <HelpKey>Biri kifayətdir</HelpKey> və ya{" "}
+            <strong>SLA (s)</strong> sahəsini doldurun, və <strong>rejim</strong> seçin:{" "}
+            <HelpKey>Hamı razılaşdırmalıdır</HelpKey>, <HelpKey>Biri kifayətdir</HelpKey> və ya{" "}
             <HelpKey>Kvorum</HelpKey>.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            «Kvorum» seçəndə yanında neçə təsdiqin kifayət etdiyini soruşan kiçik rəqəm sahəsi açılır
-            (1-dən təsdiqləyənlərin sayına qədər). Mərhələ daxilində <HelpKey>Təsdiqdən əlavə et</HelpKey>{" "}
+            «Kvorum» seçəndə yanında neçə razılığın kifayət etdiyini soruşan kiçik rəqəm sahəsi açılır
+            (1-dən razılaşdıranların sayına qədər). Mərhələ daxilində <HelpKey>Razılaşdıran əlavə et</HelpKey>{" "}
             ilə rol (məs. <em>admin / manager</em>) əlavə edə bilərsiniz.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
             Lazım olsa aşağıdakı <HelpKey>Mərhələ əlavə et</HelpKey> ilə daha çox mərhələ (5-ə qədər)
-            əlavə edin, sonra alt sağda <HelpKey>Razılaşmaya göndər</HelpKey> düyməsi ilə təsdiqləyin.
+            əlavə edin, sonra alt sağda <HelpKey>Razılaşdırmaya göndər</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Düymə «Göndərilir…» yazısına keçir, pəncərə bağlanır və səhifədə yeni{" "}
-            <strong>Razılaşma zənciri</strong> kartı peyda olur — hər mərhələ rejimi, SLA-sı və
-            statusu (gözləyir / təsdiqlənib / rədd) ilə. Müqavilənin statusu da yenilənir.
+            <strong>Razılaşdırma zənciri</strong> kartı peyda olur — hər mərhələ rejimi, SLA-sı və
+            statusu (gözləyir / razılaşdırılıb / rədd edilib) ilə. Müqavilənin statusu da yenilənir.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
           <p>
-            Siz təsdiqləyici rolundasınızsa və mərhələ növbədədirsə, həmin sətirdə yaşıl{" "}
-            <HelpKey>Təsdiqlə</HelpKey> və qırmızı <HelpKey>Rədd et</HelpKey> düymələri görünür — uyğun
+            Siz razılaşdıransınızsa və mərhələ növbədədirsə, həmin sətirdə yaşıl{" "}
+            <HelpKey>Razılaşdır</HelpKey> və qırmızı <HelpKey>Rədd et</HelpKey> düymələri görünür — uyğun
             olanını basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
@@ -170,7 +170,7 @@ export default function ContractDetailHelpAz() {
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             <strong>İmza üçün göndərildi</strong> pəncərəsi açılır: hər imzalayana nəyin getdiyi görünür —
-            «WhatsApp: göndərildi», «Məktub: göndərildi». <HelpKey>Linki kopyala</HelpKey> düyməsi keçidi özünüz
+            «WhatsApp: göndərildi», «Məktub: göndərildi». <HelpKey>Keçidi kopyala</HelpKey> düyməsi keçidi özünüz
             çatdırmaq üçün ehtiyat yoldur.
           </HelpCallout>
         </HelpStep>
@@ -187,7 +187,7 @@ export default function ContractDetailHelpAz() {
         </HelpStep>
         <HelpStep n={5}>
           <p>
-            Hamı imzalayandan sonra konvertin altında <strong>İmza vərəqi</strong> görünür: kim, hansı üsulla,
+            Hamı imzalayandan sonra zərfin altında <strong>İmza vərəqi</strong> görünür: kim, hansı üsulla,
             nə vaxt və hansı IP ünvanından imzalayıb, imza kodla təsdiqlənibmi və hansı nömrəyə, həmçinin
             imzalanmış mətnin izi (SHA-256). <HelpKey>İmzalanmış PDF</HelpKey> düyməsi imzalanmış mətni yükləyir,
             son səhifəsi imza vərəqidir.
@@ -204,8 +204,8 @@ export default function ContractDetailHelpAz() {
         <HelpStep n={1}>
           <p>
             Müqaviləni kağızda, möhürlə imzalamısınız? <strong>Elektron İmza</strong> kartında{" "}
-            <HelpKey>Kağızda imzalanıb</HelpKey> düyməsini basın. Düymə təsdiqlənmiş müqavilədə olur. Qaralamada —
-            CRM-dən əvvəl imzalanmış müqavilədə — onu yalnız administrator görür: belə müqavilə təsdiqdən keçmir.
+            <HelpKey>Kağızda imzalanıb</HelpKey> düyməsini basın. Düymə razılaşdırılmış müqavilədə olur. Qaralamada —
+            CRM-dən əvvəl imzalanmış müqavilədə — onu yalnız administrator görür: belə müqavilə razılaşdırmadan keçmir.
           </p>
         </HelpStep>
         <HelpStep n={2}>
@@ -214,7 +214,7 @@ export default function ContractDetailHelpAz() {
             PDF, JPG və ya PNG, 10 MB-a qədər. <HelpKey>İmzalanmış kimi qeyd et</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Müqavilə «Aktiv» olacaq. Kartda «Kağızda imzalanıb · qeyd edən: …» sətri və{" "}
+            Müqavilə «Qüvvədədir» olacaq. Kartda «Kağızda imzalanıb · qeyd edən: …» sətri və{" "}
             <HelpKey>Skanı aç</HelpKey> düyməsi görünəcək. Uzatma xatırlatmaları bitmə tarixindən 90, 60, 30, 14 və 7
             gün əvvəl gələcək, ondan sonrakı gün isə müqavilə «Bitib» olacaq. Müqavilə elektron imzaya göndərilibsə,
             dəvət ləğv olunacaq və keçidlər işləməyəcək. Skanı müqavilənin fayllarından silmək olmaz.
@@ -229,7 +229,7 @@ export default function ContractDetailHelpAz() {
             varsa, xitam haqqında sazişin skanını göstərin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Bu gün və ya keçmiş tarix — müqavilə dərhal «Xitam verilib» olur. Gələcək tarix — həmin günədək «Aktiv»
+            Bu gün və ya keçmiş tarix — müqavilə dərhal «Xitam verilib» olur. Gələcək tarix — həmin günədək «Qüvvədədir»
             qalır, başlığın altında «… tarixindən xitam verilir» sətri və <HelpKey>Xitamı geri götür</HelpKey> düyməsi
             görünür; həmin gün status özü dəyişir. Uzatma xatırlatmaları dayanır, müqavilə «Xitam verilib» olanda
             müqavilə, protokol və ya akt üçün imza dəvətləri ləğv olunur.
@@ -237,48 +237,48 @@ export default function ContractDetailHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Hələ qüvvəyə minməmiş müqaviləni (qaralama, razılaşmada, təsdiqlənib) <strong>ləğv etmək</strong>:{" "}
+            Hələ qüvvəyə minməmiş müqaviləni (qaralama, razılaşdırılır, razılaşdırılıb) <strong>ləğv etmək</strong>:{" "}
             <HelpKey>…</HelpKey> menyusu → <HelpKey>Müqaviləni ləğv et</HelpKey>, səbəb məcburidir. Müqavilə «Ləğv
-            edildi» olur, tamamlanmamış razılaşma bağlanır.
+            edilib» olur, tamamlanmamış razılaşdırma bağlanır.
           </p>
         </HelpStep>
         <HelpStep n={3}>
           <p>
             <strong>Rədd edilmiş</strong> müqavilə: başlıqdakı <HelpKey>Qaralamaya qaytar</HelpKey> düyməsi. Onu
-            düzəldin və yenidən razılaşmaya göndərin — əvvəlki raund tarixçədə qalır.
+            düzəldin və yenidən razılaşdırmaya göndərin — əvvəlki raund tarixçədə qalır.
           </p>
         </HelpStep>
         <HelpStep n={4}>
           <p>
-            <strong>Nə olmaz</strong>: imzalanmış müqaviləni silmək (yalnız xitam vermək və ya ləğv etmək); təsdiqlənmiş
-            müqavilənin məbləğini, müddətini və ya mətnini səssizcə dəyişmək — o, qaralamaya və razılaşmaya qayıdır;
+            <strong>Nə olmaz</strong>: imzalanmış müqaviləni silmək (yalnız xitam vermək və ya ləğv etmək); razılaşdırılmış
+            müqavilənin məbləğini, müddətini və ya mətnini səssizcə dəyişmək — o, qaralamaya və razılaşdırmaya qayıdır;
             administrator olmadan imzalanmışın şərtlərini dəyişmək; eyni nömrəli iki müqavilə.
           </p>
         </HelpStep>
       </HelpSection>
-      <HelpSection title="Addım-addım: müqaviləni yenilə">
+      <HelpSection title="Addım-addım: müqaviləni uzat">
         <HelpStep n={1}>
           <p>
             Bitməyə 90 gün qalmış qüvvədə olan müqavilənin başlığı altında «… tarixində bitir — N gün qalıb» sətri və{" "}
-            <HelpKey>Yenilə</HelpKey> düyməsi görünəcək; eyni düymə aktiv və bitmiş müqavilənin başlığında da var,
+            <HelpKey>Uzat</HelpKey> düyməsi görünəcək; eyni düymə qüvvədə olan və bitmiş müqavilənin başlığında da var,
             xatırlatma məktubunda isə bu pəncərəni açan keçid var.
           </p>
         </HelpStep>
         <HelpStep n={2}>
           <p>
             Tarixləri və məbləği yoxlayın — onlar artıq doldurulub: eyni uzunluqda növbəti müddət və əvvəlki məbləğ.{" "}
-            <HelpKey>Yenilənmə qaralamasını yarat</HelpKey> düyməsini basın.
+            <HelpKey>Uzatma qaralamasını yarat</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Nə görəcəksiniz">
             Eyni tərəflər, mətn və şərtlərlə, «köhnə nömrə/il» nömrəli yeni müqavilənin qaralaması açılacaq. O, adi
-            qaydada razılaşdırılır və imzalanır. Köhnə müqavilə «Yenilənir» olacaq, yenisi «Aktiv» olanda isə —
-            «Yeniləndi», və onun üzrə xatırlatmalar dayanacaq. Yenilənmə qaralamasını ləğv etsəniz və ya silsəniz, köhnə
-            yenidən «Aktiv» olur. Bitmiş müqavilə yeniləndikdən sonra «Bitib» qalır.
+            qaydada razılaşdırılır və imzalanır. Köhnə müqavilə «Uzadılır» olacaq, yenisi «Qüvvədədir» olanda isə —
+            «Uzadılıb», və onun üzrə xatırlatmalar dayanacaq. Uzatma qaralamasını ləğv etsəniz və ya silsəniz, köhnə
+            yenidən «Qüvvədədir» olur. Bitmiş müqavilə uzadıldıqdan sonra «Bitib» qalır.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Yenilənmə xatırlatması müqaviləni yaradana gəlir — zəngə və poçta. Müəllif yoxdursa və ya artıq işləmirsə,
+            Uzadılma xatırlatması müqaviləni yaradana gəlir — bildirişlərə və e-poçta. Müəllif yoxdursa və ya artıq işləmirsə,
             administratorlara və menecerlərə.
           </p>
         </HelpStep>
@@ -301,9 +301,9 @@ export default function ContractDetailHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Bitmə tarixindən sonrakı gün belə müqavilə «Müddəti bitib» olmur: müddət özü irəli çəkilir, nömrə, mətn və
-            imzalar olduğu kimi qalır, müqavilənin məbləğinə isə bir müddətin məbləği əlavə olunur — onu hesaba yazmaq
-            olar. Kartda bir ay «… tarixində avtomatik uzadılıb» sətri görünür, siyahıda bitmə tarixinin yanında «özü
+            Bitmə tarixindən sonrakı gün belə müqavilə «Bitib» olmur: müddət özü irəli çəkilir, nömrə, mətn və
+            imzalar olduğu kimi qalır, müqavilənin məbləğinə isə bir müddətin məbləği əlavə olunur — ona hesab-faktura
+            vermək olar. Kartda bir ay «… tarixində avtomatik uzadılıb» sətri görünür, siyahıda bitmə tarixinin yanında «özü
             uzadılacaq» yazılır.
           </p>
         </HelpStep>
@@ -329,7 +329,7 @@ export default function ContractDetailHelpAz() {
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Qiymət protokolu olmadan hesab-faktura bütün məbləğə yox, qalan hissəyə yazılır. Müqavilə tam hesablananda
-            yeni hesab-faktura yaradılmır. Qaralama, razılaşmada, rədd edilmiş və ya ləğv edilmiş müqaviləyə hesab-faktura
+            yeni hesab-faktura yaradılmır. Qaralama, razılaşdırılan, rədd edilmiş və ya ləğv edilmiş müqaviləyə hesab-faktura
             verilmir.
           </HelpCallout>
         </HelpStep>
@@ -348,7 +348,7 @@ export default function ContractDetailHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            <HelpKey>Hesab-faktura yarat</HelpKey> basın — sətirlər və qiymətlər qüvvədə olan protokoldan gəlir, ƏDV üstünə.
+            <HelpKey>Hesab-faktura ver</HelpKey> basın — sətirlər və qiymətlər qüvvədə olan protokoldan gəlir, ƏDV üstünə.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Hesab-fakturada qiymət protokoldan fərqlidirsə, sarı xəbərdarlıq hər iki qiyməti göstərir. Qiyməti qaytarın və ya
@@ -372,7 +372,7 @@ export default function ContractDetailHelpAz() {
             Müqaviləni imzalayanlar artıq yazılıb.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Sənədin mətni dondurulur, imzalayanlara link gedir — dəyişmək olmaz, yalnız{" "}
+            Sənədin mətni dondurulur, imzalayanlara keçid gedir — dəyişmək olmaz, yalnız{" "}
             <HelpKey>İmzadan geri çağır</HelpKey>. Hamı imzalayanda sənəd «İmzalanıb» olur, imza vərəqi və imzalanmış PDF
             görünür. İmtina edilərsə, sənəd yenidən qaralama olur.
           </HelpCallout>
@@ -383,23 +383,23 @@ export default function ContractDetailHelpAz() {
         <HelpStep n={1}>
           <p>
             Sağ yuxarıda üç nöqtəli <HelpKey>⋯</HelpKey> menyusunu açın və <HelpKey>Düzəliş</HelpKey>{" "}
-            seçin. (Bu seçim yalnız uyğun statuslarda — qaralama, təsdiq gözləyən, aktiv, təsdiqlənmiş,
-            imzalanmış — görünür.)
+            seçin. (Bu seçim yalnız uyğun statuslarda — qaralama, razılaşdırılır, razılaşdırılıb,
+            imzalanıb, qüvvədədir — görünür.)
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             «Müqaviləyə düzəliş et» pəncərəsi açılır; mətn sahəsi cari sənədlə doludur. Yuxarıda izah
-            var: cari imzalanmış versiya tarixdə saxlanılır; düzəliş kanonik olması üçün sonradan təsdiq
-            və yenidən imza tələb olunur.
+            var: cari imzalanmış versiya tarixçədə saxlanılır; düzəliş yalnız yenidən razılaşdırıldıqdan
+            və imzalandıqdan sonra qüvvəyə minir.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
             <strong>Düzəldilmiş sənəd</strong> mətnini redaktə edin; istəsəniz başlığı və ya bir sətirlik{" "}
-            <strong>Dəyişiklik qeydi</strong> əlavə edin. Sonra <HelpKey>Yadda saxla</HelpKey> düyməsini basın.
+            <strong>Dəyişiklik qeydi</strong> əlavə edin. Sonra <HelpKey>Düzəlişi yadda saxla</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Yadda saxlandıqdan sonra pəncərə bağlanır və <strong>Versiya Tarixi</strong> kartında yeni
-            versiya (mənbə: <em>amendment / düzəliş</em>) əlavə olunur. Mətn boş buraxılarsa yadda
+            Yadda saxlandıqdan sonra pəncərə bağlanır və <strong>Versiya tarixçəsi</strong> kartında yeni
+            versiya (mənbə: <em>düzəliş</em>) əlavə olunur. Mətn boş buraxılarsa yadda
             saxlama bloklanır və qırmızı xəbərdarlıq çıxır.
           </HelpCallout>
         </HelpStep>
@@ -408,8 +408,8 @@ export default function ContractDetailHelpAz() {
       <HelpSection title="Addım-addım: versiyaları müqayisə et və AI redlayn yarat">
         <HelpStep n={1}>
           <p>
-            <strong>Versiya Tarixi</strong> kartında ən azı iki versiya varsa, aşağıda{" "}
-            <HelpKey>Dən</HelpKey> və <HelpKey>A</HelpKey> açılan siyahıları görünür. İki müxtəlif versiya
+            <strong>Versiya tarixçəsi</strong> kartında ən azı iki versiya varsa, aşağıda{" "}
+            <HelpKey>Əvvəlki</HelpKey> və <HelpKey>Sonrakı</HelpKey> açılan siyahıları görünür. İki müxtəlif versiya
             seçib <HelpKey>Müqayisə et</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
@@ -449,35 +449,42 @@ export default function ContractDetailHelpAz() {
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Başlıqda ümumi risk nişanı (aşağı / orta / yüksək) və bənd-bənd risk qiymətləri çıxır.
-            Yeni kənarlaşma bayraqları yaranıbsa, onların sayı göstərilir və «yuxarıdakı Kənarlaşmalar
+            Yeni kənarlaşma qeydləri yaranıbsa, onların sayı göstərilir və «yuxarıdakı Kənarlaşmalar
             panelini görün» ipucusu əlavə olunur. Düymə çıxarılma tamamlanmayınca söndürülü qalır.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            <strong>Kənarlaşmalar</strong> kartında bayraqlanmış bəndlər siyahısında{" "}
-            <HelpKey>Təsdiqlə</HelpKey> (qəbul et) və ya <HelpKey>Riski qəbul et</HelpKey> düymələrindən
-            birini basın. <HelpKey>Yenidən skan et</HelpKey> bayraqları yeniləyir.
+            <strong>Kənarlaşmalar</strong> kartında qeyd olunmuş bəndlər siyahısında{" "}
+            <HelpKey>Təsdiqlə</HelpKey> (gördüm) və ya <HelpKey>Riski qəbul et</HelpKey> düymələrindən
+            birini basın. <HelpKey>Yenidən skan et</HelpKey> qeydləri yeniləyir.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            «Riski qəbul et» basanda səbəb soruşan kiçik pəncərə açılır. Qərardan sonra bayrağın
-            statusu (bayraqlandı → təsdiqləndi / qəbul edildi) dəyişir. Heç kənarlaşma yoxdursa
+            «Riski qəbul et» basanda səbəb soruşan kiçik pəncərə açılır. Qərardan sonra qeydin
+            statusu (İşarələnib → Təsdiqlənib / Riskli qəbul edilib) dəyişir. Heç kənarlaşma yoxdursa
             «kənarlaşma aşkar edilmədi» mesajı göstərilir.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: mərhələ izlə (və sənədə bax)">
+      <HelpSection title="Addım-addım: müddətlər və öhdəliklər (və sənədə baxış)">
         <HelpStep n={1}>
           <p>
-            <strong>Mərhələlər</strong> kartında <HelpKey>Mərhələ əlavə et</HelpKey> düyməsini basın, sonra{" "}
-            <strong>Ad</strong> və <strong>Son tarix</strong> (məcburi), istəyə bağlı təsvir, status və
-            məsul yazıb <HelpKey>Yadda saxla</HelpKey> ilə təsdiqləyin.
+            <strong>Müddətlər və öhdəliklər</strong> bölməsində <HelpKey>Müddət əlavə et</HelpKey> düyməsini basın. Nə
+            etmək lazım olduğunu yazın, bunun kimin öhdəliyi olduğunu (biz və ya qarşı tərəf) və işçilərinizdən kimin
+            nəzarət etdiyini seçin, sonra — nə vaxt: <HelpKey>Tarix</HelpKey>, <HelpKey>Hər ay</HelpKey> və ya{" "}
+            <HelpKey>Hadisədən sonra</HelpKey>. Neçə gün əvvəl xatırladılacağını seçin və{" "}
+            <HelpKey>Müddəti yadda saxla</HelpKey> basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Yeni mərhələ kartda görünür; son tarixi keçmiş və tamamlanmamış mərhələ qırmızı «Vaxtı
-            keçib» nişanı alır. Hər mərhələdə <HelpKey>Tamamlandı kimi işarələ</HelpKey>,{" "}
-            <HelpKey>Redaktə et</HelpKey> və <HelpKey>Sil</HelpKey> düymələri var.
+            Müddət bölmədə görünür; gecikən müddətin yanında «N gün gecikir» yazılır. <HelpKey>Edildi</HelpKey> düyməsi
+            tarixli müddəti bağlayır, aylıq müddəti isə növbəti aya keçirir və açıq saxlayır. «Hadisədən sonra» müddətinin
+            siz <HelpKey>Baş verdi</HelpKey> basana qədər tarixi olmur — basandan sonra tarix hadisə günündən hesablanır
+            (iş günləri şənbə və bazarı keçir). Xatırlatma məsul şəxsə bildirişlərdə və e-poçtla gəlir — seçilmiş gün
+            qalmış və sonra müddət qeyd olunana qədər hər gün; məsul yoxdursa — administratorlara. Hər müddətdə{" "}
+            <HelpKey>Dəyiş</HelpKey> və <HelpKey>Müddəti sil</HelpKey> var. Müqavilələrin AI ilə oxunması yandırılıbsa,{" "}
+            <HelpKey>AI ilə mətndə müddətləri tap</HelpKey> düyməsi mətndən müddətlər təklif edir — siyahıya yalnız
+            özünüz əlavə etdiyiniz düşür.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -493,29 +500,30 @@ export default function ContractDetailHelpAz() {
 
       <HelpCallout kind="tip">
         <p>
-          Maliyyə istifadəçiləri (admin / superadmin / menecer) əlavə olaraq{" "}
+          Maliyyə istifadəçiləri (administrator və menecer) əlavə olaraq{" "}
           <strong>Gəlirin tanınması</strong> panelini görür: orada <HelpKey>Öhdəlik əlavə et</HelpKey> ilə
           icra öhdəliyi (təsvir, tanınma metodu, dövr, lazımdırsa mərhələlər) yaradır,{" "}
           <HelpKey>Bölgüsü yenidən hesabla</HelpKey> ilə cədvəli yeniləyirsiniz. Eyni istifadəçilər ⋯
-          menyusundan <HelpKey>Hesab-faktura yarat</HelpKey> və <strong>AI Axtarış İndeksi</strong>{" "}
+          menyusundan <HelpKey>Hesab-faktura ver</HelpKey> və <strong>AI Axtarış İndeksi</strong>{" "}
           panelindən <HelpKey>AI Axtarışı üçün Yenidən İndekslə</HelpKey> əməliyyatlarına çıxış əldə edir.
         </p>
       </HelpCallout>
 
       <HelpCallout kind="warning">
         <p>
-          ⋯ menyusundakı <HelpKey>Müqaviləni sil</HelpKey> geri qaytarılmır və müqavilə ilə bağlı bütün
-          məlumatı (versiyalar, konvertlər, mərhələlər) aparır. Müqaviləni sadəcə dayandırmaq
-          istəyirsinizsə, silmək yerinə statusu redaktə edin və ya razılaşma/imza axınını ləğv edin.
+          ⋯ menyusundakı <HelpKey>Müqaviləni sil</HelpKey> yalnız imzalanmamış qaralamada, rədd edilmiş və ya ləğv
+          edilmiş müqavilədə olur və silinmə geri qaytarılmır. İmzalanmış müqavilə silinmir: qüvvədə olana xitam verilir
+          (<HelpKey>Müqaviləyə xitam ver</HelpKey>), hələ qüvvəyə minməmiş isə ləğv edilir
+          (<HelpKey>Müqaviləni ləğv et</HelpKey>) — səbəb tarixçədə qalır.
         </p>
       </HelpCallout>
 
       <HelpCallout kind="security">
         <p>
           Bütün müqavilə məlumatı təşkilatınızla məhdudlaşır — başqa təşkilatın müqaviləsini görmür və
-          dəyişə bilmirsiniz. Razılaşma təsdiqi üçün yalnız uyğun rol və ya təyinatlı istifadəçilər
-          təsdiq/rədd düymələrini görür; server hər qərarı yenidən yoxlayır. Gəlirin tanınması,
-          Hesab-faktura yaratma və Yenidən indeksləmə yalnız admin / superadmin / menecer rollarına açıqdır.
+          dəyişə bilmirsiniz. Razılaşdırma üçün yalnız uyğun rol və ya təyin edilmiş istifadəçilər
+          «Razılaşdır» və «Rədd et» düymələrini görür; server hər qərarı yenidən yoxlayır. Gəlirin tanınması,
+          «Hesab-faktura ver» və yenidən indeksləmə yalnız administratora və menecerə açıqdır.
         </p>
       </HelpCallout>
     </div>

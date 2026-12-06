@@ -88,7 +88,7 @@ export const GET = withRlsAuth<Ctx>("contracts", "read", async (_req, { orgId, r
   }
 })
 
-export const PATCH = withRlsAuth<Ctx>("contracts", "write", async (req, { orgId, role }, { params }) => {
+export const PATCH = withRlsAuth<Ctx>("contracts", "write", async (req, { orgId, role, userId }, { params }) => {
   const { id } = await params
   if (!checkPermission(role, "companies", "write")) return NextResponse.json({ error: "No right to change companies", code: "COMPANY_WRITE_DENIED" }, { status: 403 })
   const parsed = patchSchema.safeParse(await req.json().catch(() => null))
@@ -118,6 +118,8 @@ export const PATCH = withRlsAuth<Ctx>("contracts", "write", async (req, { orgId,
     logAudit(orgId, "update", "company", id, (changes.name as string | undefined) ?? current.name ?? "", {
       oldValue: Object.fromEntries(changed.map((field) => [field, current[field as RequisiteField] ?? null])),
       newValue: { ...changes, via: "contracts.counterparties" },
+      // who: a changed bank account with nobody's name next to it is no journal (audit 2026-12-05)
+      ...(userId ? { userId } : {}),
     })
     return NextResponse.json({ success: true, data: { changed } })
   } catch (e) {

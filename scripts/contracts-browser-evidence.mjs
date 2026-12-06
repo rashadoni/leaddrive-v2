@@ -15,6 +15,13 @@
  * protocol and an acceptance act signed the same way, an invoice, and the
  * counterparty's «Sənədlər» with the whole chain.
  *
+ * Then the rest of the module (owner 2026-12-05, after the deep audit: «не только кодом, но и E2E»): the signing
+ * link read again by the person who signed and after everyone signed, the template library (a ready-made template
+ * becomes «my text», is hidden, shown, and the ready text comes back), counterparties, deadlines, «our requisites»,
+ * the pages a simple-view menu does not list, a draft with its documents (nothing is signed before the contract,
+ * the draft invoice goes with a deleted draft), cancellation and a scheduled termination — and the same screens as
+ * a manager reads them in Russian and a salesperson in English, with what each of them may not do asked of the server.
+ *
  * Every screen is shot at 1440 px and at 390 px (a phone) and measured: does
  * the page scroll sideways and which element sticks out, raw translation keys
  * on screen, console errors, 5xx answers. A broken step fails the run; what the
@@ -87,6 +94,10 @@ async function seed() {
       bankName: 'Nümunə Bank ASC', bankCode: '200001', bankSwift: 'NUMUAZ22', bankAccount: 'AZ00NUMU00000000000000000001', bankVoen: '1700000002', bankCorrAccount: 'AZ00NABZ01350100000000001944',
     } } } })
   const admin = await db.user.create({ data: { organizationId: org.id, name: 'Rəşad Nümunəli', email: `admin-${slug}@example.invalid`, passwordHash, role: 'admin', preferredLanguage: 'az' } })
+  // The same screens as other roles read them, each in their language: a manager edits contracts and does not delete,
+  // a salesperson only reads (src/lib/permissions.ts).
+  const manager = await db.user.create({ data: { organizationId: org.id, name: 'Leyla Nümunəli', email: `manager-${slug}@example.invalid`, passwordHash, role: 'manager', preferredLanguage: 'ru' } })
+  const sales = await db.user.create({ data: { organizationId: org.id, name: 'Orxan Nümunəli', email: `sales-${slug}@example.invalid`, passwordHash, role: 'sales', preferredLanguage: 'en' } })
   const company = await db.company.create({ data: { organizationId: org.id, name: 'Kaspi Ticarət MMC', voen: '1400000003', address: 'Bakı, Neftçilər pr. 5' } })
   const contact = await db.contact.create({ data: {
     organizationId: org.id, companyId: company.id, fullName: 'Fərid Kaspiyev', email: `farid-${slug}@example.invalid`, isActive: true,
@@ -109,7 +120,7 @@ async function seed() {
     ],
   } })
   await db.$disconnect()
-  return { org, slug, password, admin, company, contact, template }
+  return { org, slug, password, admin, manager, sales, company, contact, template }
 }
 
 // ── the audit ──────────────────────────────────────────────────────────────
@@ -224,10 +235,30 @@ async function main() {
   const origin = new URL(process.env.CONTRACTS_E2E_BASE_URL)
   const f = await seed()
   const browser = await chromium.launch()
-  const newContext = async () => {
-    const context = await browser.newContext({ baseURL: origin.origin, viewport: DESKTOP, locale: 'az-AZ', timezoneId: 'Asia/Baku' })
-    await context.addCookies([{ name: 'NEXT_LOCALE', value: 'az', url: origin.origin }])
+  const newContext = async (lang = 'az') => {
+    const context = await browser.newContext({ baseURL: origin.origin, viewport: DESKTOP, locale: { az: 'az-AZ', ru: 'ru-RU', en: 'en-US' }[lang], timezoneId: 'Asia/Baku' })
+    await context.addCookies([{ name: 'NEXT_LOCALE', value: lang, url: origin.origin }])
     return context
+  }
+  /** A person of the fixture organization logs in to a context of their own; the «watch the video?» window is already offered. */
+  const helpSlugs = [...readFileSync('src/content/help/video-assets.ts', 'utf8').matchAll(/slug: "([a-z0-9-]+)"/g)].map((m) => m[1]).filter((slug) => /contract|invoice|portal|deal|compan/.test(slug)).slice(0, 50)
+  const loginAs = async (context, user) => {
+    const { csrfToken } = await (await context.request.get('/api/auth/csrf', { timeout: 180000 })).json()
+    const response = await context.request.post('/api/auth/callback/credentials', { timeout: 180000,
+      headers: { 'X-Auth-Return-Redirect': '1' },
+      form: { csrfToken, email: user.email, password: f.password, organizationSlug: f.slug, callbackUrl: `${origin.origin}/contracts` } })
+    assert.equal(response.status(), 200)
+    const session = await (await context.request.get('/api/auth/session')).json()
+    assert.equal(session.user.id, user.id)
+    const seen = await context.request.fetch('/api/v1/users/me/preferences', { method: 'PUT', timeout: 180000, data: { helpVideoSeen: helpSlugs } })
+    assert.equal(seen.status(), 200, 'the help-video preference was not saved')
+  }
+  /** The same request helper as `api`, for another person's context. */
+  const apiOf = (context) => async (path, { method = 'GET', body, multipart } = {}) => {
+    const response = await context.request.fetch(path, { method, timeout: 180000, ...(body !== undefined ? { data: body } : {}), ...(multipart ? { multipart } : {}) })
+    let json = null
+    try { json = await response.json() } catch { /* not JSON */ }
+    return { status: response.status(), json, response }
   }
 
   const crm = await newContext()
@@ -428,6 +459,30 @@ async function main() {
     await signOnPage(state.contractLinks[0].signingLink, '11-sign-page')
   })
 
+  /** The signing link opened again in a fresh browser: what the page says, and the copy it offers. */
+  const reopenLink = async (link, testId, name) => {
+    const context = await newContext()
+    try {
+      const again = watch(await context.newPage())
+      await again.goto(new URL(link, origin).pathname, { timeout: 180000 })
+      await again.getByTestId(testId).waitFor({ timeout: 180000 })
+      assert.equal(await again.getByRole('button', { name: say('signPortal.signButton') }).count(), 0, 'the signing form is offered again')
+      const copy = await again.getByTestId('sign-download-copy').getAttribute('href')
+      assert.ok(copy && copy.startsWith('/api/v1/sign/copy/'), `no copy on the page: ${copy}`)
+      const pdf = await context.request.get(copy, { timeout: 180000 })
+      assert.equal(pdf.status(), 200, `the copy answered ${pdf.status()}`)
+      assert.equal((await pdf.body()).subarray(0, 4).toString(), '%PDF')
+      await shoot(again, name)
+    } finally {
+      await context.close()
+    }
+  }
+  // Until 2026-12-05 the person who had just signed got «invalid link» from their own link, and the form again
+  // while the others had not signed.
+  await step('the signer opens the link again: «you have signed», with the copy — not the form', async () => {
+    await reopenLink(state.contractLinks[0].signingLink, 'sign-already-signed', '11b-sign-page-again')
+  })
+
   const portal = await newContext()
   const portalPage = watch(await portal.newPage())
   await step('the counterparty logs in to the portal and sees what waits for them', async () => {
@@ -454,6 +509,19 @@ async function main() {
     const c = await contract()
     assert.equal(c.status, 'active')
     assert.ok(c.signedAt)
+  })
+
+  await step('after everyone signed the link says so and still gives the copy; a link that is not ours says «invalid»', async () => {
+    await reopenLink(state.contractLinks[0].signingLink, 'sign-completed', '14b-sign-page-completed')
+    const context = await newContext()
+    try {
+      const stranger = watch(await context.newPage())
+      await stranger.goto('/sign/not-a-link.at-all', { timeout: 180000 })
+      await stranger.getByTestId('sign-closed-invalid').waitFor({ timeout: 180000 })
+      await shoot(stranger, '14c-sign-page-invalid')
+    } finally {
+      await context.close()
+    }
   })
 
   await step('the card shows the signature sheet; the signed PDF is a PDF', async () => {
@@ -693,6 +761,192 @@ async function main() {
     } finally {
       await page.setViewportSize(DESKTOP)
     }
+  })
+
+  // ── The rest of the module (owner 2026-12-05) ─────────────────────────────────────────────────────────────
+  // The screens the path above does not pass, each as a person meets it, and the rules the audit of that day
+  // fixed — asked of the real server under the real tenant policy, by the person the rule is about.
+  const open = async (target, path, testId, name) => {
+    await target.goto(path, { timeout: 180000 })
+    if (testId) await target.getByTestId(testId).first().waitFor({ timeout: 180000 })
+    await settle(target)
+    if (name) await shoot(target, name)
+  }
+  const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+  const rowOf = async (path) => { const answer = await api(path); return answer.json?.data ?? answer.json }
+
+  await step('templates: a ready-made one becomes «my text», is hidden from «New contract», shown again, and the ready text comes back', async () => {
+    await open(page, '/contracts/templates', 'template-library', '40-template-library')
+    const rowId = await page.locator('[data-testid^="template-row-starter:"]').first().getAttribute('data-testid')
+    const key = rowId.replace('template-row-starter:', '')
+    await page.getByTestId(`template-edit-starter:${key}`).click()
+    await page.waitForURL((url) => url.pathname === '/contracts/templates/new' && url.searchParams.get('starter') === key, { timeout: 180000 })
+    await page.getByTestId('template-banner').waitFor({ timeout: 180000 })
+    await settle(page)
+    await shoot(page, '41-template-ready-made')
+    await page.getByTestId('template-save').click()
+    await page.waitForURL((url) => /^\/contracts\/templates\/[^/]+$/.test(url.pathname) && url.pathname !== '/contracts/templates/new', { timeout: 180000 })
+    const templateId = new URL(page.url()).pathname.split('/').pop()
+    await settle(page)
+    await shoot(page, '42-template-my-text')
+
+    await open(page, '/contracts/templates', 'template-library')
+    const mine = page.getByTestId(`template-row-${templateId}`)
+    await mine.waitFor({ timeout: 120000 })
+    assert.equal(await mine.getAttribute('data-kind'), 'mine', 'the saved wording is not «my text» of the ready-made template')
+    assert.equal(await page.getByTestId(`template-row-starter:${key}`).count(), 0, 'the ready-made row stands beside its own wording')
+
+    await page.getByTestId(`template-more-${templateId}`).click()
+    await page.getByTestId(`template-hide-${templateId}`).click()
+    await page.getByTestId(`template-unhide-${templateId}`).waitFor({ timeout: 120000 })
+    assert.equal(await page.getByTestId(`template-seen-${templateId}`).count(), 0, 'a hidden template is still in «what the manager is offered»')
+    await shoot(page, '43-template-hidden')
+    await page.getByTestId(`template-unhide-${templateId}`).click()
+    await page.getByTestId(`template-seen-${templateId}`).waitFor({ timeout: 120000 })
+
+    await page.getByTestId(`template-more-${templateId}`).click()
+    await page.getByTestId(`template-restore-${templateId}`).click()
+    await page.getByTestId(`template-confirm-yes-${templateId}`).click()
+    await page.getByTestId(`template-row-starter:${key}`).waitFor({ timeout: 120000 })
+    assert.equal(await page.getByTestId(`template-row-${templateId}`).count(), 0, 'the organization\'s wording stayed after «bring the ready text back»')
+    return { starter: key }
+  })
+
+  await step('counterparties: the company the contract is with, and its card', async () => {
+    await open(page, '/contracts/counterparties', 'counterparties-page', '44-counterparties')
+    await page.getByText(f.company.name).first().waitFor({ timeout: 120000 })
+    await open(page, `/contracts/counterparties/company/${f.company.id}`, 'counterparty-contracts', '45-counterparty-card')
+    assert.match(await page.getByTestId('counterparty-name').innerText(), /Kaspi Ticarət/)
+    assert.ok((await page.getByTestId('counterparty-contracts').innerText()).includes((await contract()).contractNumber), 'the card does not list the contract')
+  })
+
+  await step('deadlines: what the contract itself implies is listed, and a deadline is added on the page', async () => {
+    await open(page, '/contracts/milestones', 'deadline-page-add', '46-deadlines')
+    // What the contract itself implies — the unpaid invoice's last day, the end of a contract that does not renew —
+    // is listed without anybody typing it: the page shows as many such rows as the server finds.
+    const implied = (await api('/api/v1/contract-milestones/automatic')).json?.data?.rows ?? []
+    assert.equal(await page.locator('[data-testid^="deadline-auto-"]').count(), implied.length, 'the page and the server disagree on the deadlines «from the contract»')
+    await page.getByTestId('deadline-page-add').click()
+    await page.getByTestId('deadline-page-form').waitFor({ timeout: 60000 })
+    await page.locator('#dl-label').fill('Sığorta şəhadətnaməsini təqdim etmək')
+    await page.locator('#dl-contract').selectOption(state.contractId)
+    await page.locator('#dl-date').fill(day(20))
+    await page.locator('#dl-owner').selectOption(f.admin.id)
+    await shoot(page, '47-deadline-form')
+    const saved = page.waitForResponse((r) => /\/milestones$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST', { timeout: 120000 })
+    await page.getByTestId('deadline-page-save').click()
+    const answer = await saved
+    assert.ok(answer.ok(), `the deadline was refused: ${answer.status()}`)
+    await page.getByText('Sığorta şəhadətnaməsini təqdim etmək').first().waitFor({ timeout: 120000 })
+    await page.getByTestId('deadlines-from-added').click()
+    assert.ok(await page.locator('[data-testid^="deadline-row-"]').count() > 0, 'the added deadline is not under «added»')
+    await shoot(page, '48-deadlines-added')
+  })
+
+  await step('«our requisites» and the pages the simple menu does not list open and read as screens', async () => {
+    await open(page, '/contracts/requisites', 'requisites-page', '49-requisites')
+    for (const [path, name] of [
+      ['/contracts/analytics', '50-analytics'],
+      ['/contracts/lifecycle', '51-lifecycle'],
+      ['/contracts/request', '52-request'],
+      [`/contracts/${state.contractId}/editor`, '53-editor-signed'],
+    ]) {
+      const answered = await page.goto(path, { timeout: 180000 })
+      assert.ok(answered && answered.status() < 400, `${path} answered ${answered?.status()}`)
+      await settle(page)
+      await shoot(page, name)
+    }
+  })
+
+  // A second contract, a draft: its documents are made ahead, nothing of them is signed before the contract,
+  // and the draft invoice that never left us goes with the deleted draft (until 2026-12-05 it stayed, without a contract).
+  await step('a draft with its documents: the protocol is not signed before the contract; deleting the draft takes its draft invoice', async () => {
+    const made = await api('/api/v1/contracts', { method: 'POST', body: { contractNumber: 'E2E-QARALAMA-1', title: 'Xidmət müqaviləsi (qaralama)', companyId: f.company.id, type: 'service_agreement', startDate: day(0), endDate: day(365), valueAmount: 1180, currency: 'AZN' } })
+    assert.ok(made.status < 300, `draft ${made.status} ${JSON.stringify(made.json)}`)
+    const id = made.json.data.id
+    const pack = await api(`/api/v1/contracts/${id}/documents/pack`, { method: 'POST', body: { protocol: true, invoice: true, act: true, lines: [{ name: 'Texniki dəstək', unit: 'ay', quantity: 1, unitPrice: 1000 }] } })
+    assert.equal(pack.status, 201, `pack ${pack.status} ${JSON.stringify(pack.json)}`)
+    const { protocol, invoice } = pack.json.data
+    assert.ok(protocol?.id && invoice?.id, 'the pack made no protocol or invoice')
+    await open(page, `/contracts/${id}`, 'contract-documents-chain', '54-draft-with-documents')
+
+    const early = await api(`/api/v1/contracts/${id}/documents/${protocol.id}/esign`, { method: 'POST', body: { signers: [{ fullName: f.contact.fullName, email: f.contact.email }] } })
+    assert.equal(early.status, 409, `a protocol of a draft went for signature: ${early.status}`)
+    assert.equal(early.json?.code, 'CONTRACT_NOT_SIGNED')
+
+    const gone = await api(`/api/v1/contracts/${id}`, { method: 'DELETE' })
+    assert.equal(gone.status, 200, `delete ${gone.status} ${JSON.stringify(gone.json)}`)
+    assert.equal(gone.json?.data?.draftInvoicesDeleted, 1, 'the draft invoice was not removed with the draft')
+    assert.equal((await api(`/api/v1/invoices/${invoice.id}`)).status, 404, 'the draft invoice outlived its contract')
+  })
+
+  // The manager reads Russian, edits contracts and does not delete; whoever sends a contract for approval does not approve it.
+  const managerContext = await newContext('ru')
+  const managerPage = watch(await managerContext.newPage())
+  const asManager = apiOf(managerContext)
+  await step('a manager (Russian): their own contract is not theirs to approve, a signed text is not theirs to change, nothing is theirs to delete', async () => {
+    await loginAs(managerContext, f.manager)
+    await open(managerPage, '/contracts', 'contracts-simple-stats', '55-list-manager-ru')
+    await open(managerPage, `/contracts/${state.contractId}`, 'contract-simple-tiles', '56-card-manager-ru')
+
+    const made = await asManager('/api/v1/contracts', { method: 'POST', body: { contractNumber: 'E2E-MENECER-1', title: 'Təchizat müqaviləsi', companyId: f.company.id, type: 'supply', startDate: day(0), endDate: day(180), valueAmount: 500, currency: 'AZN' } })
+    assert.ok(made.status < 300, `draft ${made.status} ${JSON.stringify(made.json)}`)
+    state.managerContractId = made.json.data.id
+    const M = `/api/v1/contracts/${state.managerContractId}`
+
+    const madeUpRole = await asManager(`${M}/submit-for-approval`, { method: 'POST', body: { stages: [{ label: 'Direktor', assigneeRole: 'director' }] } })
+    assert.equal(madeUpRole.status, 400, `a stage for a role nobody has was accepted: ${madeUpRole.status}`)
+    assert.equal(madeUpRole.json?.code, 'ASSIGNEE_ROLE_INVALID')
+
+    const submitted = await asManager(`${M}/submit-for-approval`, { method: 'POST', body: { stages: [{ label: 'Rəhbər' }] } })
+    assert.ok(submitted.status < 300, `submit ${submitted.status} ${JSON.stringify(submitted.json)}`)
+    const own = await asManager(`${M}/approvals/1`, { method: 'POST', body: { decision: 'approve' } })
+    assert.equal(own.status, 403, `the manager approved their own contract: ${own.status}`)
+    assert.equal(own.json?.code, 'OWN_CONTRACT_APPROVAL')
+    assert.equal((await rowOf(M)).status, 'pending_approval', 'the refused approval changed the contract')
+    await open(managerPage, `/contracts/${state.managerContractId}`, 'contract-simple-tiles', '57-card-own-pending-ru')
+
+    const amended = await asManager(`${C}/amend`, { method: 'POST', body: { renderedBody: 'Başqa mətn', changeNote: 'e2e' } })
+    assert.equal(amended.status, 403, `a manager rewrote a signed contract: ${amended.status}`)
+    assert.equal(amended.json?.code, 'SIGNED_EDIT_ADMIN_ONLY')
+    assert.equal((await asManager(M, { method: 'DELETE' })).status, 403, 'a manager deleted a contract')
+
+    const approved = await api(`${M}/approvals/1`, { method: 'POST', body: { decision: 'approve' } })
+    assert.ok(approved.status < 300, `the administrator could not approve: ${approved.status} ${JSON.stringify(approved.json)}`)
+    assert.equal((await rowOf(M)).status, 'approved')
+  })
+
+  const salesContext = await newContext('en')
+  const salesPage = watch(await salesContext.newPage())
+  const asSales = apiOf(salesContext)
+  await step('a salesperson (English) reads: no «new contract», no export, no edits', async () => {
+    await loginAs(salesContext, f.sales)
+    await open(salesPage, '/contracts', 'contracts-simple-stats', '58-list-sales-en')
+    assert.equal(await salesPage.locator('a[href="/contracts/new"]:visible').count(), 0, 'a reader is offered «new contract»')
+    assert.equal(await salesPage.locator('a[href^="/api/v1/contracts/export"]').count(), 0, 'a role without export is offered the export')
+    assert.equal((await asSales('/api/v1/contracts/export')).status, 403, 'a role without export downloaded the list')
+    assert.equal((await asSales(C, { method: 'PUT', body: { title: 'x' } })).status, 403, 'a reader changed a contract')
+    await open(salesPage, `/contracts/${state.contractId}`, 'contract-simple-tiles', '59-card-sales-en')
+    // A button the server would refuse is not drawn: the contract renews by its clause, and a reader is not offered to stop that or to add a deadline.
+    assert.equal(await salesPage.locator('[data-testid="auto-renew-stop"], [data-testid="deadline-add"], [data-testid="chain-make-protocol"]').count(), 0, 'a reader is offered a write action on the card')
+  })
+
+  await step('closing: an approved contract is cancelled with a reason; a contract in force is set to end on a day, and that is withdrawn', async () => {
+    const M = `/api/v1/contracts/${state.managerContractId}`
+    const cancelled = await api(`${M}/cancel`, { method: 'POST', body: { reason: 'Tərəflər razılığa gəlmədi' } })
+    assert.ok(cancelled.status < 300, `cancel ${cancelled.status} ${JSON.stringify(cancelled.json)}`)
+    assert.equal((await rowOf(M)).status, 'cancelled')
+    await open(page, `/contracts/${state.managerContractId}`, 'closing-banner', '60-card-cancelled')
+
+    const scheduled = await apiOf(crm)(`${C}/terminate`, { method: 'POST', multipart: { terminationDate: day(30), reason: 'mutual_agreement', note: 'e2e' } })
+    assert.ok(scheduled.status < 300, `terminate ${scheduled.status} ${JSON.stringify(scheduled.json)}`)
+    const ending = await contract()
+    assert.equal(ending.status, 'active', 'a termination set for a later day closed the contract at once')
+    assert.ok(ending.terminationDate, 'the day the contract ends was not kept')
+    await open(page, `/contracts/${state.contractId}`, 'closing-withdraw', '61-card-ending')
+    await page.getByTestId('closing-withdraw').click()
+    for (let i = 0; i < 60 && (await contract()).terminationDate; i++) await page.waitForTimeout(1000)
+    assert.equal((await contract()).terminationDate, null, '«withdraw» left the termination in place')
   })
 
   await browser.close()

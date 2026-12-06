@@ -58,12 +58,28 @@ export function addDays(from: Date, days: number, working: boolean): Date {
   return at
 }
 
-/** The same day next month; the 31st becomes the month's last day. */
-export function nextMonthly(due: Date): Date {
+const lastDayOfMonth = (year: number, month: number) => new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+
+/**
+ * The same day next month; a day the month does not have becomes its last day. `day` is the day of the month
+ * the deadline is due on when the current date was already cut short (the 31st, standing on 28 February).
+ */
+export function nextMonthly(due: Date, day: number = due.getUTCDate()): Date {
   const year = due.getUTCFullYear()
   const month = due.getUTCMonth() + 1
-  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
-  return new Date(Date.UTC(year, month, Math.min(due.getUTCDate(), lastDay), due.getUTCHours(), due.getUTCMinutes()))
+  return new Date(Date.UTC(year, month, Math.min(day, lastDayOfMonth(year, month)), due.getUTCHours(), due.getUTCMinutes()))
+}
+
+/**
+ * The day of the month a monthly deadline is due on. One set on the 31st is due on 28 February — and counted
+ * from that date it would stay on the 28th for good. So «Готово» keeps the day it was set on (`kept`, the row's
+ * `metadata.monthlyDay`), believed only while the current date is that day or its month's last one: a date a
+ * person has since moved by hand is the new day.
+ */
+export function monthlyDay(due: Date, kept: unknown): number {
+  const day = due.getUTCDate()
+  if (typeof kept !== "number" || !Number.isInteger(kept) || kept > 31) return day
+  return day === Math.min(kept, lastDayOfMonth(due.getUTCFullYear(), due.getUTCMonth())) ? kept : day
 }
 
 export type DeadlineState = "done" | "cancelled" | "waiting" | "overdue" | "soon" | "later"
@@ -98,16 +114,18 @@ export function dueForReminder(row: DeadlineRow, now: Date): boolean {
 /**
  * What «Готово» writes. A monthly deadline moves to its next day — past today, so a deadline
  * forgotten for months comes back once, not once per missed month — and stays open; any other closes.
+ * `keptDay` is the day of the month kept by the last «Готово» (see `monthlyDay`); the answer carries it on.
  */
-export function doneChange(row: DeadlineRow, now: Date):
-  | { kind: "next"; dueAt: Date }
+export function doneChange(row: DeadlineRow, now: Date, keptDay?: unknown):
+  | { kind: "next"; dueAt: Date; monthlyDay: number }
   | { kind: "close"; completedAt: Date } {
   const due = asDate(row.dueAt)
   if (row.repeat === "monthly" && due) {
-    let next = nextMonthly(due)
+    const day = monthlyDay(due, keptDay)
+    let next = nextMonthly(due, day)
     const today = startOfDay(now).getTime()
-    while (startOfDay(next).getTime() <= today) next = nextMonthly(next)
-    return { kind: "next", dueAt: next }
+    while (startOfDay(next).getTime() <= today) next = nextMonthly(next, day)
+    return { kind: "next", dueAt: next, monthlyDay: day }
   }
   return { kind: "close", completedAt: now }
 }

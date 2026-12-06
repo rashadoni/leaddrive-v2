@@ -104,6 +104,8 @@ export function ContractDeadlines({
   const tc = useTranslations("common") as unknown as Translate
   const locale = useLocale()
   const [rows, setRows] = useState<DeadlineRecord[] | null>(null)
+  // a read that failed is not «no deadlines» (audit 2026-12-05)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [people, setPeople] = useState<Person[]>([])
   // What the contract AI found in the text: null until read; `extracted` — a reading exists.
   const [found, setFound] = useState<FoundObligation[] | null>(null)
@@ -120,9 +122,13 @@ export function ContractDeadlines({
     try {
       const res = await fetch(`/api/v1/contracts/${contractId}/milestones`)
       const json = await res.json().catch(() => null)
-      setRows(json?.success && Array.isArray(json.data) ? json.data : [])
+      if (!res.ok || !json?.success || !Array.isArray(json.data)) throw new Error("load")
+      setRows(json.data)
+      setLoadFailed(false)
     } catch {
-      setRows([])
+      setLoadFailed(true)
+      // what was on screen stays; a first read that failed has nothing to show
+      setRows((prev) => prev ?? [])
     }
   }, [contractId])
 
@@ -262,6 +268,8 @@ export function ContractDeadlines({
       toast.success(t("deleted"))
       setForm(null)
       await load()
+    } catch {
+      setFormError(t("errSave"))
     } finally {
       setSaving(false)
     }
@@ -286,6 +294,8 @@ export function ContractDeadlines({
       else if (next.status === "completed") toast.success(t("doneOnce"))
       else toast.success(t("doneMonthly", { date: next.dueAt ? day(next.dueAt) : "—" }))
       await load()
+    } catch {
+      toast.error(t("errSave"))
     } finally {
       setBusy(null)
     }
@@ -305,6 +315,8 @@ export function ContractDeadlines({
       setFound(obligations)
       setExtracted(true)
       if (obligations.filter((item: FoundObligation) => !alreadyAdded(item, labels)).length === 0) toast.info(t("aiNothing"))
+    } catch {
+      toast.error(t("aiError"))
     } finally {
       setExtracting(false)
     }
@@ -478,6 +490,11 @@ export function ContractDeadlines({
 
       {rows === null ? (
         <div className="flex justify-center py-4 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /></div>
+      ) : loadFailed && open.length === 0 && done.length === 0 ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="deadlines-load-failed">
+          <p role="alert" className="text-destructive">{t("loadFailed")}</p>
+          <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => void load()} data-testid="deadlines-retry">{t("retry")}</Button>
+        </div>
       ) : open.length === 0 && done.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("empty")}</p>
       ) : (

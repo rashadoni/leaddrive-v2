@@ -21,7 +21,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Hint } from "@/components/hint"
-import { ConfirmDialog } from "@/components/delete-confirm-dialog"
+import { CancelDocumentDialog } from "@/components/contracts/cancel-document-dialog"
+import { LeaveGuardDialog, useLeaveGuard } from "@/components/contracts/use-leave-guard"
 import { ContractDocumentSigning } from "@/components/contracts/contract-document-signing"
 import { documentTotals, lineAmount, moneyText } from "@/lib/clm/contract-documents"
 import { DEFAULT_PAYMENT_DAYS, scheduleProblem, sectionTotals, type LineSection } from "@/lib/clm/payment-schedule"
@@ -98,6 +99,8 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
   const [vatRate, setVatRate] = useState("0.18")
   const [note, setNote] = useState("")
   const [dirty, setDirty] = useState(false)
+  // Typed lines and prices are not lost to a stray click on «← договор» or the menu (audit 2026-12-05).
+  const leaveGuard = useLeaveGuard(dirty)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
@@ -220,6 +223,9 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
       setSaved(true)
       await load()
       setSaved(true)
+    } catch {
+      // no answer at all (the network): the form stays as typed and says so
+      setError(t("errSave"))
     } finally {
       setSaving(false)
     }
@@ -543,18 +549,16 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
         />
       )}
 
-      <ConfirmDialog
+      <CancelDocumentDialog
         open={confirmCancel}
         onOpenChange={setConfirmCancel}
-        title={t("cancelDocTitle")}
-        description={t("cancelDocDescription")}
-        confirmLabel={t("cancelDoc")}
         onConfirm={async () => {
-          const res = await fetch(`/api/v1/contracts/${encodeURIComponent(contractId)}/documents/${encodeURIComponent(docId)}`, { method: "DELETE" })
-          if (!res.ok) throw new Error(t("errSave"))
+          const res = await fetch(`/api/v1/contracts/${encodeURIComponent(contractId)}/documents/${encodeURIComponent(docId)}`, { method: "DELETE" }).catch(() => null)
+          if (!res?.ok) throw new Error("not cancelled")
           router.push(`/contracts/${contractId}`)
         }}
       />
+      <LeaveGuardDialog guard={leaveGuard} />
     </div>
   )
 }

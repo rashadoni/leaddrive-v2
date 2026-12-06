@@ -55,6 +55,15 @@ describe("canNotifyEntityType", () => {
     }
   })
 
+  // The contract wizard makes a company card. An organization that bought «Договоры» alone has no CRM, so a
+  // notice about a company is shown to nobody there — the wizard files it under the contract instead.
+  it("an organization with Contracts alone sees a contract's notice, not a company's", () => {
+    const contractsOnly = { role: "admin" as const, plan: "", modules: { contracts: true } as Record<string, boolean> }
+    expect(canNotifyEntityType(contractsOnly, "contract")).toBe(true)
+    expect(canNotifyEntityType(contractsOnly, "company")).toBe(false)
+    expect(canNotifyEntityType({ ...contractsOnly, modules: { contracts: true, crm: true } }, "company")).toBe(true)
+  })
+
   it("returns false for unknown entityType (fail-closed)", () => {
     const adminOrg = { ...supportOrgAllModules, role: "admin" as const }
     expect(canNotifyEntityType(adminOrg, "unknown_entity_type")).toBe(false)

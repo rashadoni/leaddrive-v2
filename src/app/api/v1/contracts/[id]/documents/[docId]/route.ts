@@ -41,7 +41,7 @@ import {
 } from "@/lib/clm/payment-schedule"
 import { CHANGE_KINDS, MAX_CLAUSE_CHARS } from "@/lib/clm/contract-amendment"
 import { DOCUMENT_COPY_PURPOSE, paperSignerUserId } from "@/lib/clm/paper-signature"
-import { amendableProtocol, amendmentBase, amendmentReadiness } from "@/lib/clm/contract-amendment-server"
+import { amendableProtocol, amendmentBase, amendmentReadiness, openLinesAmendment } from "@/lib/clm/contract-amendment-server"
 
 type Params = { params: Promise<{ id: string; docId: string }> }
 
@@ -207,14 +207,19 @@ export const PUT = withRlsAuth("contracts", "write", async (req, { orgId, userId
     if (amendmentFields && current.kind !== "amendment") {
       return NextResponse.json({ error: "Only an amendment says what it changes", code: "NOT_AMENDMENT" }, { status: 400 })
     }
-    // An amendment turned to lines changes the protocol whose prices hold today, starting from its lines.
+    // An amendment turned to lines changes the contract's newest signed protocol, starting from its lines —
+    // and not from a day before that protocol's own prices start.
     let baseDocumentId = current.baseDocumentId
     let lines = input.lines
+    let validFrom = input.validFrom
+    const becomesLines = current.kind === "amendment" && input.changeKind === "lines" && current.changeKind !== "lines"
     if (current.kind === "amendment" && input.changeKind === "lines" && !baseDocumentId) {
       const protocol = await amendableProtocol(prisma, orgId, contractId, new Date())
       if (protocol) {
         baseDocumentId = protocol.id
         if (!lines) lines = protocol.lines.map((l: LineRead) => ({ ...lineRow(l), baseLineId: l.id }))
+        const startsAt = validFrom === undefined ? current.validFrom : validFrom
+        if (protocol.validFrom && startsAt && startsAt.getTime() < protocol.validFrom.getTime()) validFrom = protocol.validFrom
       }
     }
     if (current.kind === "amendment" && lines) {
@@ -253,12 +258,18 @@ export const PUT = withRlsAuth("contracts", "write", async (req, { orgId, userId
     if (problem) return NextResponse.json({ error: "The payment schedule does not add up", code: problem }, { status: 400 })
 
     const updated = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      // One amendment of lines at a time (../route.ts): asked under the contract's row lock, as there.
+      if (becomesLines) {
+        await tx.$queryRaw`SELECT id FROM "contracts" WHERE id = ${contractId} AND "organizationId" = ${orgId} FOR UPDATE`
+        const open = await openLinesAmendment(tx, orgId, contractId, docId)
+        if (open) return { open }
+      }
       // Only a draft, checked again under the write: a send for signing may have just started.
       const res = await tx.contractDocument.updateMany({
         where: { id: docId, contractId, organizationId: orgId, status: "draft" },
         data: {
           ...(input.documentDate ? { documentDate: input.documentDate } : {}),
-          ...(input.validFrom !== undefined ? { validFrom: input.validFrom } : {}),
+          ...(validFrom !== undefined ? { validFrom } : {}),
           ...(input.validTo !== undefined ? { validTo: input.validTo } : {}),
           ...(input.note !== undefined ? { note: input.note?.trim() || null } : {}),
           ...(input.billingDay !== undefined ? { billingDay: input.billingDay } : {}),
@@ -303,6 +314,9 @@ export const PUT = withRlsAuth("contracts", "write", async (req, { orgId, userId
       return true
     })
     if (!updated) return NextResponse.json({ error: "Only a draft is edited", code: "NOT_DRAFT" }, { status: 409 })
+    if (updated !== true) {
+      return NextResponse.json({ error: "An amendment of lines is not signed yet", code: "AMENDMENT_OPEN", number: updated.open.number }, { status: 409 })
+    }
     logAudit(orgId, "update", "contract_document", docId, `${current.kind} ${current.number}`, {
       newValue: { ...input, lines: lines?.length, stages: stages?.length },
       ...(userId ? { userId } : {}),

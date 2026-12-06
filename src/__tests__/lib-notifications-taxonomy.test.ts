@@ -334,6 +334,15 @@ describe("kindsForSection", () => {
     expect(contractKinds).toContain("contract.signed")
     expect(contractKinds).toContain("contract.declined")
     expect(contractKinds).toContain("contract.renewal_due")
+    // sent for a while with nothing to switch them off by
+    expect(contractKinds).toContain("contract.approval_overdue")
+    expect(contractKinds).toContain("contract.milestone_reminder")
+  })
+
+  it("CLM: the month's invoice drafted by the job is an invoice's notice — it sits where invoices do", () => {
+    const section = (kind: string) => NOTIFICATION_KINDS.find((k) => k.kind === kind)?.section
+    expect(section("contract.monthly_invoice")).toBeTruthy()
+    expect(section("contract.monthly_invoice")).toBe(section("invoice.paid"))
   })
 
   it("Phase 2a: Sales section includes quote kinds", () => {

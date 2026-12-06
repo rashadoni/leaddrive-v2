@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import type { AdvisorAction, AdvisorCapability, AdvisorCollectorHealth, AdvisorDomainKey, AdvisorDryRunPreview, AdvisorFact, AdvisorImpactEstimate, AdvisorRollbackPreview, AdvisorSignal, AdvisorSignalConfidence, AdvisorSignalMetric, AdvisorSignalMetricKind, AdvisorSignalTimelineEvent, AdvisorSourceRef } from "./types"
 import { orgStageVocabulary } from "@/lib/deal-stage-vocabulary"
+import { endingSoonWhere } from "@/lib/contract-lifecycle/list-stats"
 
 const DAY_MS = 86_400_000
 
@@ -1074,7 +1075,7 @@ export function buildColdLeadSignals(
   })
 }
 
-async function collectContractSignals(organizationId: string, capabilities: AdvisorCapability[], now: Date): Promise<AdvisorSignal[]> {
+export async function collectContractSignals(organizationId: string, capabilities: AdvisorCapability[], now: Date): Promise<AdvisorSignal[]> {
   if (!isActive(capabilities, "contracts")) return []
   const signatureCutoff = new Date(now.getTime() - 7 * DAY_MS)
   const contracts = await prisma.contract.findMany({
@@ -1082,7 +1083,9 @@ async function collectContractSignals(organizationId: string, capabilities: Advi
       organizationId,
       status: { in: ["active", "approved", "pending_approval", "renewing"] },
       OR: [
-        { endDate: { lte: new Date(now.getTime() + 45 * DAY_MS) } },
+        // «Near renewal» is a contract that is really running out: in force, not renewing by itself, not
+        // being terminated (endingSoonWhere).
+        { ...endingSoonWhere(), endDate: { lte: new Date(now.getTime() + 45 * DAY_MS) } },
         { currentApprovalStage: { not: null } },
         { status: "approved", signedAt: null, updatedAt: { lt: signatureCutoff } },
       ],

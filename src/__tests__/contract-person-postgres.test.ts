@@ -129,6 +129,7 @@ CREATE POLICY tenant_isolation ON "${table}"
   let identity!: typeof import("@/app/api/v1/contacts/[id]/identity/route")
   let contracts!: typeof import("@/app/api/v1/contracts/route")
   let debt!: typeof import("@/app/api/v1/contracts/debt/route")
+  let timeline!: typeof import("@/app/api/v1/contracts/[id]/timeline/route")
   let createdDb = false
   let createdRole = false
 
@@ -145,6 +146,12 @@ CREATE POLICY tenant_isolation ON "${table}"
   const make = (body: Record<string, unknown>) => call(wizard.POST(req("/api/v1/contracts/wizard", "POST", body)))
   const find = (q: string) => call(people.GET(req(`/api/v1/contracts/wizard/people?q=${encodeURIComponent(q)}`, "GET")))
   const card = (contactId: string) => call(identity.GET(req(`/api/v1/contacts/${contactId}/identity`, "GET"), { params: Promise.resolve({ id: contactId }) }))
+  /** Who the journal names for the last change of this record made from the place given. */
+  const journalActor = async (entityType: string, entityId: string, via: string) => {
+    const rows = await bypass(() => prisma.auditLog.findMany({ where: { organizationId: ORG, entityType, entityId }, orderBy: { createdAt: "desc" }, select: { userId: true, newValue: true } }))
+    const row = (rows as Array<{ userId: string | null; newValue: { via?: string } | null }>).find((r) => r.newValue?.via === via)
+    return row ? row.userId : undefined
+  }
   const personBody = (extra: Record<string, unknown> = {}) => ({
     preview: false,
     starter: "lease",
@@ -174,6 +181,7 @@ CREATE POLICY tenant_isolation ON "${table}"
     identity = await import("@/app/api/v1/contacts/[id]/identity/route")
     contracts = await import("@/app/api/v1/contracts/route")
     debt = await import("@/app/api/v1/contracts/debt/route")
+    timeline = await import("@/app/api/v1/contracts/[id]/timeline/route")
 
     await bypass(async () => {
       for (const id of [ORG, OTHER]) {
@@ -292,6 +300,8 @@ CREATE POLICY tenant_isolation ON "${table}"
     expect(again.body.data.contact).toMatchObject({ id: contactId, created: false })
     expect(await bypass(() => prisma.contact.count({ where: { organizationId: ORG } }))).toBe(1)
     expect((await bypass(() => prisma.contact.findUnique({ where: { id: contactId } }))).email).toBe("kamran@example.test")
+    // the journal says who filled the card in from the wizard — the row used to name nobody
+    await vi.waitFor(async () => expect(await journalActor("contact", contactId, "contract-wizard")).toBe(MANAGER), { timeout: 10_000, interval: 100 })
   })
 
   it("the contact card shows the document whole to who may change contacts, masked to a reader who cannot change it", async () => {
@@ -322,8 +332,10 @@ CREATE POLICY tenant_isolation ON "${table}"
     expect(list.body.data.contracts.map((c: { contactId: string }) => c.contactId)).toEqual([contactId, contactId])
     const byName = await call(contracts.GET(req(`/api/v1/contracts?search=${encodeURIComponent("Kamran")}`, "GET")))
     expect(byName.body.data.contracts).toHaveLength(2)
+    // «Финансы» is not among this organization's modules: no figure at all, not a zero. The right to
+    // invoices alone used to be enough — and every role's matrix carries it.
     const owed = await call(debt.GET(req(`/api/v1/contracts/debt?contactId=${contactId}`, "GET")))
-    expect(owed.body.data.debt).toEqual([])
+    expect(owed.body.data).toEqual({ debt: null })
 
     expect(await make(personBody({ starter: "supply", typed: {} }))).toMatchObject({ status: 400, body: { code: "PERSON_NOT_FOR_TEMPLATE" } })
     const sixSigns = personBody()
@@ -426,6 +438,16 @@ CREATE POLICY tenant_isolation ON "${table}"
     expect(await company("PATCH", { director: "Elnur Həsənov" })).toMatchObject({ status: 403, body: { code: "FIELD_LOCKED", fields: ["director"] } })
     expect(await company("PATCH", { address: "Bakı, Nümunə pr. 25" })).toMatchObject({ status: 200, body: { data: { changed: ["address"] } } })
     expect(await bypass(() => prisma.company.findUnique({ where: { id: COMPANY }, select: { address: true, director: true } }))).toEqual({ address: "Bakı, Nümunə pr. 25", director: "Rəna Məmmədova" })
+    // the journal: what changed, and who changed it
+    await vi.waitFor(async () => {
+      const row = await bypass(() => prisma.auditLog.findFirst({ where: { organizationId: ORG, entityType: "company", entityId: COMPANY, action: "update" }, orderBy: { createdAt: "desc" }, select: { userId: true } }))
+      expect(row).toEqual({ userId: MANAGER })
+    }, { timeout: 10_000, interval: 100 })
+    // the person's document saved from «Контрагенты» names its author too
+    const document = (payload: unknown) =>
+      call(personDocument.PUT(req(`/api/v1/contracts/counterparties/people/${contactId}/identity`, "PUT", payload), { params: Promise.resolve({ id: contactId }) }))
+    expect((await document({ document: { ...KAMRAN, address: "Bakı, Nəsimi r., Nümunə küç. 9" } })).status).toBe(200)
+    await vi.waitFor(async () => expect(await journalActor("contact", contactId, "contracts.counterparties")).toBe(MANAGER), { timeout: 10_000, interval: 100 })
     // a reader of contracts sees, and changes nothing
     as(VIEWER, "viewer")
     expect((await company("GET")).body.data).toMatchObject({ canEdit: false })
@@ -453,5 +475,25 @@ CREATE POLICY tenant_isolation ON "${table}"
     expect(withFinance.body.data.debtShown).toBe(true)
     expect(withFinance.body.data.counterparties.find((l: { id: string }) => l.id === COMPANY).debt).toEqual([{ currency: "AZN", debt: 450 }])
     expect(withFinance.body.data.counterparties.find((l: { id: string }) => l.id === contactId).debt).toEqual([])
+
+    // The debt figure and the contract's history ask the same two things: the right to invoices AND «Финансы».
+    const owedBy = async (query: string) => (await call(debt.GET(req(`/api/v1/contracts/debt?${query}`, "GET")))).body.data.debt
+    const invoiceEvents = async () => {
+      const res = await call(timeline.GET(req(`/api/v1/contracts/${CONTRACT}/timeline`, "GET"), { params: Promise.resolve({ id: CONTRACT }) }))
+      expect(res.status).toBe(200)
+      return (res.body.data as Array<{ kind: string; number?: string }>).filter((event) => event.kind.startsWith("invoice_")).map((event) => event.number)
+    }
+    expect(await owedBy(`companyId=${COMPANY}`)).toEqual([{ currency: "AZN", debt: 450 }])
+    expect(await owedBy(`contactId=${contactId}`)).toEqual([])
+    expect(await invoiceEvents()).toEqual(["INV-CP-1"])
+    // «Финансы» hidden on this person's card: neither the figure nor the invoice
+    browser.current = { ...browser.current!, hiddenModules: ["finance"] } as typeof browser.current
+    expect(await owedBy(`companyId=${COMPANY}`)).toBeNull()
+    expect(await invoiceEvents()).toEqual([])
+    // the organization without the module: the same, whoever asks
+    as(MANAGER, "manager")
+    await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { modules: { crm: true, contracts: true, finance: false } } }))
+    expect(await owedBy(`companyId=${COMPANY}`)).toBeNull()
+    expect(await invoiceEvents()).toEqual([])
   })
 })

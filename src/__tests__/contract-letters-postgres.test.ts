@@ -377,6 +377,9 @@ function migrationChecks(): string[] {
     as(AUTHOR, "manager")
     const count = (await rows()).length
     expect(await send({ kind: "claim", lang: "az", via: "paper", claimText: "x" }, DRAFT)).toMatchObject({ status: 409, body: { code: "CONTRACT_NOT_IN_FORCE" } })
+    // the preview follows the same rule: no letter PDF of a contract that is not in force
+    const early = await preview.POST(req(`/api/v1/contracts/${DRAFT}/letters/preview`, "POST", { kind: "claim", lang: "az", claimText: "x" }), { params: Promise.resolve({ id: DRAFT }) })
+    expect({ status: early.status, body: await early.json() }).toMatchObject({ status: 409, body: { code: "CONTRACT_NOT_IN_FORCE" } })
     expect(await send({ kind: "non_renewal", lang: "az", via: "paper" }, NO_END)).toMatchObject({ status: 400, body: { code: "NO_END_DATE" } })
     expect(await send({ kind: "non_renewal", lang: "az", via: "email", to: "" })).toMatchObject({ status: 400, body: { code: "RECIPIENT_REQUIRED" } })
     expect(await send({ kind: "non_renewal", lang: "az", via: "email", to: "office@kaspi" })).toMatchObject({ status: 400, body: { code: "RECIPIENT_INVALID" } })
@@ -523,8 +526,12 @@ function migrationChecks(): string[] {
         expect(res.status).toBe(200)
         return Buffer.from(await res.arrayBuffer())
       }
-      expect(pictures(await look("email"))).toBe(2)
+      // the preview is never the signed letter: nothing is recorded by it, so it carries neither picture —
+      // whatever `via` says, and when `via` is left out
+      expect(pictures(await look("email"))).toBe(0)
       expect(pictures(await look("paper"))).toBe(0)
+      const unsaid = await preview.POST(req(`/api/v1/contracts/${CONTRACT}/letters/preview`, "POST", { kind: "claim", lang: "az", claimText: "x" }), { params: Promise.resolve({ id: CONTRACT }) })
+      expect(pictures(Buffer.from(await unsaid.arrayBuffer()))).toBe(0)
     })
 
     it("a stamp taken away is gone from the disk, and a letter by e-mail goes with the signature only", async () => {

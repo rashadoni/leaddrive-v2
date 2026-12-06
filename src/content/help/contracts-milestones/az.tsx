@@ -48,11 +48,11 @@ export default function contractsmilestonesHelpAz() {
           </p>
         </HelpStep>
         <HelpCallout kind="tip">
-          İİ müqavilənin mətnini artıq oxuyubsa, müddətlərin altında «İİ mətndə müddətlər tapdı» bloku görünəcək.{" "}
+          AI müqavilənin mətnini artıq oxuyubsa, müddətlərin altında «AI mətndə müddətlər tapdı» bloku görünəcək.{" "}
           <HelpKey>Müddətlərə əlavə et</HelpKey> formanı doldurur: nə etmək lazımdır, bənd və «hadisədən N iş günü
           sonra». Kimin öhdəliyi və kimin nəzarət etdiyini özünüz seçin. Mətn oxunmayıbsa,{" "}
-          <HelpKey>İİ ilə mətndə müddətləri tap</HelpKey> düyməsi var; müqavilələrin İİ ilə oxunmasını administrator
-          «Ayarlar → AI Avtomatlaşdırma» bölməsində qoşur.
+          <HelpKey>AI ilə mətndə müddətləri tap</HelpKey> düyməsi var; müqavilələrin AI ilə oxunmasını administrator
+          «Parametrlər → AI Avtomatlaşdırma» bölməsində yandırır.
         </HelpCallout>
       </HelpSection>
 
@@ -78,7 +78,7 @@ export default function contractsmilestonesHelpAz() {
           Belə sətirlər tarixə 90 gün qalmış görünür və özləri yox olur: hesab-faktura ödənildi, müqavilə uzadıldı və
           ya ona xitam verildi — sətir daha yoxdur. Onları əlavə etmək və silmək lazım deyil; kursoru nişanın üstünə
           gətirin — CRM tarixin haradan olduğunu deyəcək. İnsanın əlavə etdiyi müddətin nişanı onun adını göstərir,
-          İİ-nin mətndə tapdığı müddət isə <strong>İİ tapıb</strong> nişanı ilə gəlir — siyahıya yalnız təsdiqdən
+          AI-ın mətndə tapdığı müddət isə <strong>AI tapıb</strong> nişanı ilə gəlir — siyahıya yalnız təsdiqdən
           sonra düşür.
         </p>
       </HelpSection>

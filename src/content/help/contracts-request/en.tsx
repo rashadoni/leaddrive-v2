@@ -35,8 +35,8 @@ export default function ContractsRequestHelpEn() {
         <p>
           The header shows the title <HelpKey>Request a Contract</HelpKey> with a file-input icon, and
           below it the line "Fill in the request form and a draft contract will be created for the team
-          to process." For a regular user the page goes straight to the request form. If your role is{" "}
-          <strong>superadmin</strong>, <strong>admin</strong>, or <strong>manager</strong>, a tab strip
+          to process." For a regular user the page goes straight to the request form. If you are an{" "}
+          <strong>administrator</strong> or a <strong>manager</strong>, a tab strip
           appears under the header with two tabs: <HelpKey>Submit Request</HelpKey> and{" "}
           <HelpKey>Submissions Queue</HelpKey>.
         </p>
@@ -45,7 +45,7 @@ export default function ContractsRequestHelpEn() {
           <HelpDef term="Question">Each field of the form you selected — it can be text, long text, number, date, or a dropdown choice. Required questions have a red asterisk (*) next to the label.</HelpDef>
           <HelpDef term="Submit request">The button that sends your answers — it creates a draft contract and notifies the team.</HelpDef>
           <HelpDef term="Draft contract">The contract record created automatically from your request; it can be opened directly from the success screen.</HelpDef>
-          <HelpDef term="Submissions Queue">Visible only to managers/admins — the list of every request submitted in the organization, each with a status badge.</HelpDef>
+          <HelpDef term="Submissions Queue">Visible only to managers and administrators — the list of every request submitted in the organization, each with a status badge.</HelpDef>
         </dl>
         <p>
           If no active form exists, the message "No active request forms are available. Ask an admin to
@@ -57,7 +57,7 @@ export default function ContractsRequestHelpEn() {
       <HelpSection title="Step by step: submit a request">
         <HelpStep n={1}>
           <p>
-            (If you're a manager/admin) make sure the <HelpKey>Submit Request</HelpKey> tab is selected
+            (If you're a manager or an administrator) make sure the <HelpKey>Submit Request</HelpKey> tab is selected
             in the strip at the top. For a regular user the form is already open directly.
           </p>
           <HelpCallout kind="see" label="What you'll see">
@@ -122,11 +122,11 @@ export default function ContractsRequestHelpEn() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Step by step: check the submissions queue (manager/admin)">
+      <HelpSection title="Step by step: check the submissions queue (manager and administrator)">
         <HelpStep n={1}>
           <p>
             Click the <HelpKey>Submissions Queue</HelpKey> tab (inbox icon) in the strip at the top.
-            This tab is visible only to superadmin, admin, and manager roles.
+            This tab is visible only to administrators and managers.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             Instead of the form, a card list of submitted requests loads (the most recent 50). If there
@@ -140,8 +140,8 @@ export default function ContractsRequestHelpEn() {
             submission date and time, and who submitted it.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            A status badge sits on the right of the card — <strong>pending</strong>,{" "}
-            <strong>processing</strong>, <strong>completed</strong>, or <strong>rejected</strong>. The
+            A status badge sits on the right of the card — <strong>Waiting</strong>,{" "}
+            <strong>In progress</strong>, <strong>Processed</strong>, or <strong>Rejected</strong>. The
             badge color changes with the status.
           </HelpCallout>
         </HelpStep>
@@ -178,7 +178,7 @@ export default function ContractsRequestHelpEn() {
         <p>
           All request forms and submitted requests are scoped to your organization — you don't see
           another organization's forms or submissions. The <HelpKey>Submissions Queue</HelpKey> tab is open
-          only to the superadmin, admin, and manager roles; a regular user only sees the form and
+          only to administrators and managers; a regular user only sees the form and
           submits their own request.
         </p>
       </HelpCallout>

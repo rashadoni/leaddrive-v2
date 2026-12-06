@@ -8,11 +8,13 @@
  *   • when the last signature lands, everybody on the envelope gets the final
  *     PDF: by WhatsApp where a number is known, by e-mail where an address is.
  *
- * The download is opened by a token of its own. The signing token dies the
- * moment the signature is taken, and it must: it is the right to sign. The
+ * The download is opened by a token of its own. The signing token stops being
+ * the right to sign the moment the signature is taken, and it must. The
  * copy token is only the right to read a document its holder has already
  * signed — it is signed with a key derived for this purpose, so a signing link
- * never opens a copy and a copy link never signs.
+ * never opens a copy and a copy link never signs. The link that signed can ask
+ * for a copy token again (signing-session.ts, the spent mark) — a signer who
+ * comes back to the link is not left without the document.
  */
 import { createHmac } from "node:crypto"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"

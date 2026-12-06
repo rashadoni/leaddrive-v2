@@ -204,6 +204,11 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "contract.signed",             entityType: "contract" },
     { kind: "contract.declined",           entityType: "contract" },
     { kind: "contract.renewal_due",        entityType: "contract" },
+    // Sent since 2026-12 with nothing to switch them off by: an approval nobody answered, a deadline's
+    // reminder, and the month's invoice the finance job drafted — an invoice's notice, so it sits with Finance.
+    { kind: "contract.approval_overdue",   entityType: "contract" },
+    { kind: "contract.milestone_reminder", entityType: "contract" },
+    { kind: "contract.monthly_invoice",    entityType: "invoice" },
     // Phase 2a — CPQ quote transitions (Sales section, gated by sales module)
     { kind: "quote.sent",       entityType: "quote" },
     { kind: "quote.accepted",   entityType: "quote" },

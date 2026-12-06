@@ -51,7 +51,7 @@ export default function contracttemplatesHelpAz() {
           <strong>Bəndlər kitabxanası</strong> sekmesində axtarış sahəsi, üç filtr (status, risk,
           kateqoriya), <HelpKey>Yeni bənd</HelpKey> və <HelpKey>AI ilə qaralama</HelpKey> düymələri,
           altında isə bənd siyahısı durur. Hər bənd sətrində başlıq, (varsa) kateqoriya, risk
-          nişanı, status nişanı, versiya nişanı, təsdiqlə/ləğv et düyməsi, redaktə və sil düymələri
+          nişanı, status nişanı, versiya nişanı, təsdiqlə / istifadədən çıxar düyməsi, redaktə və sil düymələri
           olur.
         </p>
         <dl className="rounded-md border p-3">
@@ -62,7 +62,7 @@ export default function contracttemplatesHelpAz() {
           <HelpDef term="Versiya">Hər yadda saxlama versiyanı artırır (v1, v2, …). Siyahıda sonuncu versiya göstərilir.</HelpDef>
           <HelpDef term="Kitabxana bəndi">Ayrı-ayrı, idarə olunan hüquqi paraqraf — risk səviyyəsi, status, kateqoriya, tətbiq olunan hüquq, sahib və əsas bəndlə əlaqəsi ilə.</HelpDef>
           <HelpDef term="Risk səviyyəsi">«Standart» (yaşıl), «Ehtiyat» (sarı) və ya «Yüksək risk» (qırmızı) — bəndin nə qədər standart olduğunu bildirir.</HelpDef>
-          <HelpDef term="Status">«Qaralama», «Təsdiqlənib» və ya «Ləğv edilib» — bəndin istifadəyə yararlılığını göstərir.</HelpDef>
+          <HelpDef term="Status">«Qaralama», «Təsdiqlənib» və ya «İstifadədən çıxarılıb» — bəndin istifadəyə yararlılığını göstərir.</HelpDef>
         </dl>
       </HelpSection>
 
@@ -280,7 +280,7 @@ export default function contracttemplatesHelpAz() {
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Mətn sahəsinin üstündə «{"{{dəyişən}}"} markerləri istifadə edin» ipucusu durur. Risk
-            səviyyəsi (Standart/Ehtiyat/Yüksək risk) və Status (Qaralama/Təsdiqlənib/Ləğv edilib)
+            səviyyəsi (Standart/Ehtiyat/Yüksək risk) və Status (Qaralama/Təsdiqlənib/İstifadədən çıxarılıb)
             açılan siyahılardır. <strong>Sahib</strong> təşkilatınızın istifadəçilərindən, «Əsas
             bənd» isə mövcud kitabxana bəndlərindən seçilir.
           </HelpCallout>
@@ -361,7 +361,7 @@ export default function contracttemplatesHelpAz() {
         </HelpStep>
         <HelpStep n={4}>
           <p>
-            Razısınızsa, aşağıdakı <HelpKey>Qaralama kimi saxla</HelpKey> düyməsini basın.
+            Razısınızsa, aşağıdakı <HelpKey>Qaralama kimi yadda saxla</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             «Bənd qaralaması kitabxanaya əlavə edildi» bildirişi çıxır, pəncərə bağlanır və yeni

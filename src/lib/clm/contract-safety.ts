@@ -16,8 +16,15 @@
  *    change only by an administrator, written to the audit log old → new.
  *  - The number. One number, one contract, in an organization: a DB unique
  *    index, and a free number picked for the ones the system makes up.
+ *  - Deleting, again (audit 2026-12-05). «Never signed» looked at the contract
+ *    alone: a draft or a cancelled contract whose protocol or act the client had
+ *    signed, or whose invoice had gone out, was deleted — the signed document,
+ *    its e-sign trail and its scan went with it and the invoice stayed without
+ *    a contract. Now such a contract is not deleted (`deleteBlockedBy`); what
+ *    does go with it is only its invoices that never left us — drafts.
  */
 import type { Prisma } from "@prisma/client"
+import { NON_COUNTING_INVOICE_STATUSES } from "@/lib/clm/contract-money"
 import { voidOpenEnvelopes } from "@/lib/clm/void-open-envelopes"
 
 export {
@@ -64,6 +71,53 @@ export async function returnToDraftForReapproval(
     at: input.at,
   })
   return true
+}
+
+export type DeleteBlocker = "CONTRACT_HAS_SIGNED_DOCUMENTS" | "CONTRACT_HAS_INVOICES"
+
+/** An invoice that never left us: a draft, not sent, nothing paid on it. */
+const neverSentDraft = (invoice: { status: string; sentAt: Date | null; paidAmount: unknown }): boolean =>
+  invoice.status === "draft" && !invoice.sentAt && Number(invoice.paidAmount ?? 0) === 0
+
+/**
+ * Inside the caller's transaction, the contract's row locked: what a delete of this contract would take
+ * with it that must stay. A protocol, act or amendment signed or out for signature; an invoice that was
+ * sent, paid or is otherwise alive. Cancelled and refunded invoices count for nothing here, as everywhere
+ * (contract-money.ts): they stay, without the contract. Returns the draft invoices that may go with it.
+ */
+export async function deleteBlockedBy(
+  tx: Prisma.TransactionClient,
+  orgId: string,
+  contractId: string,
+): Promise<{ blocker: DeleteBlocker; draftInvoiceIds?: undefined } | { blocker: null; draftInvoiceIds: string[] }> {
+  const signedDocuments = await tx.contractDocument.count({
+    where: { organizationId: orgId, contractId, status: { in: ["signed", "in_signing"] } },
+  })
+  if (signedDocuments > 0) return { blocker: "CONTRACT_HAS_SIGNED_DOCUMENTS" }
+  const invoices: Array<{ id: string; status: string; sentAt: Date | null; paidAmount: unknown }> = await tx.invoice.findMany({
+    where: { organizationId: orgId, contractId },
+    select: { id: true, status: true, sentAt: true, paidAmount: true },
+  })
+  const alive = invoices.filter((i) => !(NON_COUNTING_INVOICE_STATUSES as readonly string[]).includes(i.status))
+  if (alive.some((i) => !neverSentDraft(i))) return { blocker: "CONTRACT_HAS_INVOICES" }
+  return { blocker: null, draftInvoiceIds: alive.map((i) => i.id) }
+}
+
+/**
+ * Removes the contract's never-sent draft invoices the way the invoices DELETE route removes one
+ * (src/app/api/v1/invoices/[id]/route.ts): the invoice first, then the payment-registry rows that point at
+ * it — they have no foreign key. Guarded on what `deleteBlockedBy` read: an invoice sent in the meantime is
+ * not deleted, and the caller rolls back on a count that does not match.
+ */
+export async function deleteDraftInvoices(tx: Prisma.TransactionClient, orgId: string, invoiceIds: readonly string[]): Promise<number> {
+  if (invoiceIds.length === 0) return 0
+  const removed = await tx.invoice.deleteMany({
+    where: { id: { in: [...invoiceIds] }, organizationId: orgId, status: "draft", sentAt: null },
+  })
+  await tx.paymentRegistryEntry.deleteMany({
+    where: { organizationId: orgId, sourceType: "invoice_payment", invoiceId: { in: [...invoiceIds] } },
+  })
+  return removed.count
 }
 
 /** True for the unique violation on (organizationId, contractNumber). */

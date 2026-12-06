@@ -175,7 +175,7 @@ function migrationChecks(): string[] {
   const runJob = async () => {
     const run = await runDeadlineJob()
     expect(run).toMatchObject({ status: "completed" })
-    return (run as unknown as { value: { monthlyContractInvoices: number } }).value
+    return (run as unknown as { value: { monthlyContractInvoices: number; failedOrganizations: number } }).value
   }
 
   // the organization's modules: invoices belong to Finance
@@ -354,14 +354,40 @@ function migrationChecks(): string[] {
     expect(await invoicesOf(CONTRACT)).toHaveLength(4)
   })
 
-  it("«Выставить счёт» no longer bills the one-time part: it takes only the monthly lines", async () => {
+  const pressInvoice = (contractId = CONTRACT) =>
+    call(createInvoice.POST(req(`/api/v1/contracts/${contractId}/create-invoice`, "POST"), { params: Promise.resolve({ id: contractId }) }))
+  const billedMonth = async (id = protocolId) => (await bypass(() => prisma.contractDocument.findUniqueOrThrow({ where: { id }, select: { billedMonth: true } }))).billedMonth
+  const monthlyOf = async (contractId: string) => (await invoicesOf(contractId)).filter((i: { title: string }) => /— \d{2}\.\d{4}$/.test(i.title))
+
+  it("«Выставить счёт» no longer bills the one-time part: it takes only the monthly lines — and the month, as the job does", async () => {
     as(AUTHOR, "manager")
-    const res = await call(createInvoice.POST(req(`/api/v1/contracts/${CONTRACT}/create-invoice`, "POST"), { params: Promise.resolve({ id: CONTRACT }) }))
+    const res = await pressInvoice()
     expect(res.status).toBe(201)
     const general = (await invoicesOf(CONTRACT)).at(-1)
     expect(general.items.map((i: { name: string }) => i.name)).toEqual(["Texniki dəstək"])
     expect(Number(general.totalAmount)).toBe(1144.6)
+    expect(await billedMonth()).toBe("2026-12")
+
+    // December is invoiced: a second press makes nothing, and neither does the job on the protocol's day
+    const before = (await invoicesOf(CONTRACT)).length
+    expect(await pressInvoice()).toMatchObject({ status: 409, body: { code: "MONTH_ALREADY_INVOICED" } })
+    clock("2026-12-05T03:00:00Z")
+    await bypass(() => billing.issueMonthlyContractInvoices(ORG, new Date()))
+    expect(await monthlyOf(CONTRACT)).toHaveLength(0)
+    expect((await invoicesOf(CONTRACT)).length).toBe(before)
+    clock("2026-12-02T09:00:00Z")
+
+    // two presses at once in a month nobody invoiced: one invoice
     await bypass(() => prisma.invoice.delete({ where: { id: general.id } }))
+    await bypass(() => prisma.contractDocument.update({ where: { id: protocolId }, data: { billedMonth: null } }))
+    const both = await Promise.all([pressInvoice(), pressInvoice()])
+    expect(both.map((r) => r.status).sort()).toEqual([201, 409])
+    expect(both.find((r) => r.status === 409)?.body.code).toBe("MONTH_ALREADY_INVOICED")
+    expect((await invoicesOf(CONTRACT)).length).toBe(before)
+
+    // What follows is the job's own December: the month is given back by hand, the draft removed.
+    await bypass(() => prisma.invoice.delete({ where: { id: both.find((r) => r.status === 201)!.body.data.id } }))
+    await bypass(() => prisma.contractDocument.update({ where: { id: protocolId }, data: { billedMonth: null } }))
   })
 
   it("the finance job makes the monthly invoice once a month on the protocol's day — a draft — and tells the author", async () => {
@@ -420,6 +446,18 @@ function migrationChecks(): string[] {
       expect(refused.status).toBe(403)
       expect(refused.body.code).toBe("FINANCE_MODULE_OFF")
 
+      // nor are the contract's invoices shown, or an act made from one: the right to invoices is every role's,
+      // the module is not
+      const chain = await call(documents.GET(req(`/api/v1/contracts/${CONTRACT}/documents`, "GET"), { params: Promise.resolve({ id: CONTRACT }) }))
+      expect(chain.status).toBe(200)
+      expect(chain.body.data).toMatchObject({ invoices: null, money: null })
+      const someInvoice = (await invoicesOf(CONTRACT))[0]
+      const acts = () => bypass(() => prisma.contractDocument.count({ where: { contractId: CONTRACT, kind: "acceptance_act" } }))
+      const actsBefore = await acts()
+      const act = await call(documents.POST(req(`/api/v1/contracts/${CONTRACT}/documents`, "POST", { kind: "acceptance_act", invoiceId: someInvoice.id }), { params: Promise.resolve({ id: CONTRACT }) }))
+      expect(act).toMatchObject({ status: 403, body: { code: "INVOICES_READ_DENIED" } })
+      expect(await acts()).toBe(actsBefore)
+
       // February's day has come, and the protocol's month is still January: nothing is made
       clock("2027-02-05T03:00:00Z")
       expect((await runJob()).monthlyContractInvoices).toBe(0)
@@ -438,5 +476,154 @@ function migrationChecks(): string[] {
     expect((await press(FOREIGN_STAGE, FOREIGN, FOREIGN_PROTOCOL)).status).toBe(404)
     expect((await press(FOREIGN_STAGE, CONTRACT, protocolId)).status).toBe(404)
     expect(await bypass(() => prisma.invoice.count({ where: { organizationId: OTHER } }))).toBe(0)
+  })
+
+  /** A contract in force with one signed protocol, as the fixtures above make them. */
+  const contractWithProtocol = (
+    id: string,
+    contract: Record<string, unknown>,
+    protocol: Record<string, unknown>,
+    lines: Array<{ name: string; unitPrice: number; section: "one_time" | "monthly" }>,
+  ) =>
+    bypass(async () => {
+      await prisma.contract.create({
+        data: { id, organizationId: ORG, contractNumber: id, title: "Abunə müqaviləsi", status: "active", currency: "AZN", companyId: "co-schedule", createdBy: AUTHOR, startDate: new Date("2026-06-01"), ...contract },
+      })
+      await prisma.contractDocument.create({
+        data: {
+          id: `pp-${id}`, organizationId: ORG, contractId: id, kind: "price_protocol", number: 1, status: "signed", signedAt: new Date("2026-06-01"),
+          documentDate: new Date("2026-06-01"), validFrom: new Date("2026-06-01"), currency: "AZN", vatRate: 0, paymentDays: 10,
+          subtotal: 0, vatAmount: 0, totalAmount: 0, ...protocol,
+          lines: { create: lines.map((line, position) => ({ organizationId: ORG, position, name: line.name, unit: "ay", quantity: 1, unitPrice: line.unitPrice, amount: line.unitPrice, section: line.section })) },
+        },
+      })
+    })
+
+  it("a protocol billed monthly with no schedule: the press takes the month with its lines, the job does not add them again, and a later press leaves them out", async () => {
+    const MIXED = "ctr-schedule-mixed"
+    await contractWithProtocol(MIXED, {}, { billingDay: 10 }, [
+      { name: "Quraşdırma", unitPrice: 1000, section: "one_time" },
+      { name: "Abunə", unitPrice: 200, section: "monthly" },
+    ])
+    const names = (invoice: { items: Array<{ name: string }> }) => invoice.items.map((i) => i.name)
+    as(AUTHOR, "manager")
+
+    clock("2027-02-06T09:00:00Z")
+    expect((await pressInvoice(MIXED)).status).toBe(201)
+    expect(names((await invoicesOf(MIXED)).at(-1))).toEqual(["Quraşdırma", "Abunə"])
+    expect(await billedMonth(`pp-${MIXED}`)).toBe("2027-02")
+
+    // the protocol's day: February is already invoiced
+    clock("2027-02-10T03:00:00Z")
+    await runJob()
+    expect(await monthlyOf(MIXED)).toHaveLength(0)
+    expect(await invoicesOf(MIXED)).toHaveLength(1)
+
+    // a second press this month: what is not the job's, without the month's lines
+    expect((await pressInvoice(MIXED)).status).toBe(201)
+    expect(names((await invoicesOf(MIXED)).at(-1))).toEqual(["Quraşdırma"])
+
+    // March is the job's — once
+    clock("2027-03-10T03:00:00Z")
+    await runJob()
+    const march = await monthlyOf(MIXED)
+    expect(march.map((i: { title: string }) => i.title)).toEqual(["Abunə müqaviləsi — 03.2027"])
+    expect(names(march[0])).toEqual(["Abunə"])
+  })
+
+  it("nothing is invoiced for a month before the contract starts", async () => {
+    const FUTURE = "ctr-schedule-future"
+    // signed in March to start on 1 May; its protocol's prices hold from the day it was made
+    await contractWithProtocol(FUTURE, { startDate: new Date("2027-05-01") }, { billingDay: 1, validFrom: new Date("2027-03-15"), signedAt: new Date("2027-03-15"), documentDate: new Date("2027-03-15") }, [
+      { name: "Abunə", unitPrice: 300, section: "monthly" },
+    ])
+    clock("2027-04-01T03:00:00Z")
+    await runJob()
+    clock("2027-04-30T21:00:00Z")
+    await runJob()
+    expect(await invoicesOf(FUTURE)).toHaveLength(0)
+    expect(await billedMonth(`pp-${FUTURE}`)).toBeNull()
+
+    clock("2027-05-01T03:00:00Z")
+    await runJob()
+    expect((await monthlyOf(FUTURE)).map((i: { title: string }) => i.title)).toEqual(["Abunə müqaviləsi — 05.2027"])
+  })
+
+  it("a contract that renews by itself keeps its monthly invoice: the protocol that ran to its last day runs on with it", async () => {
+    const AUTO = "ctr-schedule-auto"
+    await contractWithProtocol(
+      AUTO,
+      { endDate: new Date("2027-05-31"), valueAmount: 6000, autoRenew: true, autoRenewMonths: 12, autoRenewNoticeDays: 30 },
+      { billingDay: 1, validTo: new Date("2027-05-31"), billedMonth: "2027-05" },
+      [{ name: "Abunə", unitPrice: 500, section: "monthly" }],
+    )
+    await bypass(async () => {
+      // a draft whose last day a person set, and a cancelled protocol of the first term: neither follows the contract
+      await prisma.contractDocument.create({
+        data: { id: "pp-auto-own-day", organizationId: ORG, contractId: AUTO, kind: "price_protocol", number: 2, status: "draft", documentDate: new Date("2027-05-01"), validFrom: new Date("2027-05-01"), validTo: new Date("2027-08-31"), currency: "AZN", vatRate: 0, subtotal: 0, vatAmount: 0, totalAmount: 0 },
+      })
+      await prisma.contractDocument.create({
+        data: { id: "pp-auto-cancelled", organizationId: ORG, contractId: AUTO, kind: "price_protocol", number: 3, status: "cancelled", documentDate: new Date("2026-06-01"), validFrom: new Date("2026-06-01"), validTo: new Date("2027-05-31"), currency: "AZN", vatRate: 0, subtotal: 0, vatAmount: 0, totalAmount: 0 },
+      })
+    })
+    const lastDay = async (id: string) => (await bypass(() => prisma.contractDocument.findUniqueOrThrow({ where: { id }, select: { validTo: true } }))).validTo?.toISOString().slice(0, 10) ?? null
+
+    // its last day: nothing moves
+    clock("2027-05-31T21:00:00Z")
+    await runJob()
+    expect(await lastDay(`pp-${AUTO}`)).toBe("2027-05-31")
+
+    // the day after: the next term — and June's invoice in the same run
+    clock("2027-06-01T00:05:00Z")
+    await runJob()
+    const contract = await bypass(() => prisma.contract.findUniqueOrThrow({ where: { id: AUTO }, select: { status: true, endDate: true, autoRenewCount: true } }))
+    expect(contract).toMatchObject({ status: "active", autoRenewCount: 1 })
+    expect(contract.endDate.toISOString().slice(0, 10)).toBe("2028-05-31")
+    expect(await lastDay(`pp-${AUTO}`)).toBe("2028-05-31")
+    expect(await lastDay("pp-auto-own-day")).toBe("2027-08-31")
+    expect(await lastDay("pp-auto-cancelled")).toBe("2027-05-31")
+    expect((await monthlyOf(AUTO)).map((i: { title: string }) => i.title)).toEqual(["Abunə müqaviləsi — 06.2027"])
+
+    // and the month after, as before the renewal
+    clock("2027-07-01T03:00:00Z")
+    await runJob()
+    expect((await monthlyOf(AUTO)).map((i: { title: string }) => i.title)).toEqual(["Abunə müqaviləsi — 06.2027", "Abunə müqaviləsi — 07.2027"])
+  })
+
+  it("two presses at once make one act for an invoice", async () => {
+    as(AUTHOR, "manager")
+    const invoice = (await invoicesOf(RACE)).at(-1)
+    const makeAct = () =>
+      call(documents.POST(req(`/api/v1/contracts/${RACE}/documents`, "POST", { kind: "acceptance_act", invoiceId: invoice.id }), { params: Promise.resolve({ id: RACE }) }))
+    const both = await Promise.all([makeAct(), makeAct()])
+    expect(both.map((r) => r.status).sort()).toEqual([200, 201])
+    // the second press is answered with the first one's act
+    expect(both.find((r) => r.status === 200)?.body).toMatchObject({ existing: true, data: { id: both.find((r) => r.status === 201)?.body.data.id } })
+    expect(await bypass(() => prisma.contractDocument.count({ where: { contractId: RACE, kind: "acceptance_act", invoiceId: invoice.id } }))).toBe(1)
+  })
+
+  it("one organization's failure does not stop the job for the others, and the job says how many failed", async () => {
+    const BROKEN = "org-schedule-broken"
+    await contractWithProtocol("ctr-schedule-after", {}, { billingDay: 1 }, [{ name: "Abunə", unitPrice: 100, section: "monthly" }])
+    await bypass(async () => {
+      await prisma.organization.create({ data: { id: BROKEN, name: "Tenant broken", slug: BROKEN, modules: WITH_FINANCE } })
+      // a contract past its last day: the expiry pass will write to it — and that write fails
+      await prisma.contract.create({ data: { id: "ctr-schedule-broken", organizationId: BROKEN, contractNumber: "B-1", title: "Sınıq", status: "active", currency: "AZN", startDate: new Date("2026-01-01"), endDate: new Date("2026-12-31") } })
+    })
+    sql(scratch!.adminDb, `CREATE FUNCTION fail_broken_org() RETURNS trigger AS $fn$ BEGIN IF NEW."organizationId" = '${BROKEN}' THEN RAISE EXCEPTION 'this organization''s row does not write'; END IF; RETURN NEW; END $fn$ LANGUAGE plpgsql;
+CREATE TRIGGER fail_broken_org BEFORE UPDATE ON "contracts" FOR EACH ROW EXECUTE FUNCTION fail_broken_org()`)
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined)
+    try {
+      clock("2027-08-01T03:00:00Z")
+      const run = await runJob()
+      expect(run).toMatchObject({ failedOrganizations: 1 })
+      // whichever organization came first, the healthy one got its passes: August is invoiced
+      expect((await monthlyOf("ctr-schedule-after")).map((i: { title: string }) => i.title)).toContain("Abunə müqaviləsi — 08.2027")
+      expect((await bypass(() => prisma.contract.findUniqueOrThrow({ where: { id: "ctr-schedule-broken" }, select: { status: true } }))).status).toBe("active")
+      expect(errors.mock.calls.some((args) => String(args[0]).includes(BROKEN))).toBe(true)
+    } finally {
+      errors.mockRestore()
+      sql(scratch!.adminDb, `DROP TRIGGER fail_broken_org ON "contracts"; DROP FUNCTION fail_broken_org()`)
+    }
   })
 })

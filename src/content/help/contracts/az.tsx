@@ -22,7 +22,7 @@ export default function ContractsHelpAz() {
     <div className="space-y-6">
       <HelpScenario
         persona="Satış, hüquq və ya əməliyyat üzrə işləyirsiniz"
-        goal="Müştəri müqavilələrini bir yerdə toplamaq, statuslarına və bitmə tarixlərinə görə izləmək, yeni müqavilə yaratmaq və hər birinə faktura, fayl və tarixçə ilə tez baxmaq"
+        goal="Müştəri müqavilələrini bir yerdə toplamaq, statuslarına və bitmə tarixlərinə görə izləmək, yeni müqavilə yaratmaq və hər birinə hesab-faktura, fayl və tarixçə ilə tez baxmaq"
       >
         Səhifəyə <HelpKey>Müqavilələr</HelpKey> bölməsindən çatırsınız. Bütün müqavilələr, teqlər və
         fayllar yalnız sizin təşkilatınıza aiddir. Səhifədə görünən hər şey — statistika kartları,
@@ -39,12 +39,13 @@ export default function ContractsHelpAz() {
           hesab-fakturaları görənlər görür). Saxlanmış görünüşlər, teqlər və ətraflı filtrlər sadə görünüşdə gizlidir.
         </p>
         <p>
-          Bölmənin menyusunda üç bənd var: <strong>Müqavilələr</strong>, <strong>Şablonlar və bəndlər</strong>,{" "}
-          <strong>Analitika</strong>. Qalan səhifələr tam görünüşdə açılır.
+          Bölmənin menyusunda bunlar qalır: <strong>Müqavilələr</strong>, <strong>Kontragentlər</strong>,{" "}
+          <strong>Şablonlar və bəndlər</strong>, <strong>Müddətlər və öhdəliklər</strong> və <strong>Analitika</strong>;
+          administrator <strong>Bizim rekvizitlər</strong>i də görür. Qalan səhifələr tam görünüşdə açılır.
         </p>
         <HelpCallout kind="tip" label="Tam görünüşü necə yandırmalı">
           Administrator siyahının altındakı <HelpKey>Bölmənin görünüşü</HelpKey> düyməsini basır və «Sadə görünüş»ü
-          söndürür. Kartın bütün blokları, doqquz menyu bəndi və mərhələli razılaşma zənciri qayıdır. Dəyişəndə heç
+          söndürür. Kartın bütün blokları, bütün menyu və mərhələli razılaşdırma zənciri qayıdır. Dəyişəndə heç
           bir məlumat silinmir.
         </HelpCallout>
       </HelpSection>
@@ -55,8 +56,8 @@ export default function ContractsHelpAz() {
           izahı durur. Sağ yuxarıda dörd idarəetmə var: <HelpKey>XLSX İxrac</HelpKey>,{" "}
           <HelpKey>Şablondan yeni</HelpKey> və <HelpKey>Yeni müqavilə</HelpKey> düymələri, üstəlik
           yardım («?») düyməsi. Altda altı statistika kartı sıralanır: <strong>Cəmi</strong>,{" "}
-          <strong>Aktiv</strong>, <strong>Ümumi məbləğ</strong>, <strong>MRR</strong>,{" "}
-          <strong>Ort. dəyər</strong> və <strong>Tezliklə bitəcək</strong>.
+          <strong>Qüvvədədir</strong>, <strong>Ümumi məbləğ</strong>, <strong>Aylıq gəlir</strong>,{" "}
+          <strong>Orta məbləğ</strong> və <strong>Tezliklə bitəcək</strong>.
         </p>
         <p>
           Kartların altında status filtr düymələri (yalnız mövcud statuslar göstərilir, hər birində
@@ -66,13 +67,13 @@ export default function ContractsHelpAz() {
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Cəmi">Filtrlərə uyğun gələn bütün müqavilələrin sayı.</HelpDef>
-          <HelpDef term="Aktiv">Statusu «Aktiv» və ya «İmzalandı» olan müqavilələrin sayı.</HelpDef>
-          <HelpDef term="Ümumi məbləğ">Aktiv və imzalanmış müqavilələrin pul dəyərinin cəmi (₼ ilə göstərilir).</HelpDef>
-          <HelpDef term="MRR">Aylıq təkrarlanan gəlir — aktiv müqavilələrin dəyəri müddətə (aylara) bölünüb cəmlənir.</HelpDef>
-          <HelpDef term="Ort. dəyər">Aktiv müqavilələrin orta pul dəyəri.</HelpDef>
+          <HelpDef term="Qüvvədədir">Statusu «Qüvvədədir» və ya «İmzalanıb» olan müqavilələrin sayı.</HelpDef>
+          <HelpDef term="Ümumi məbləğ">Qüvvədə olan və imzalanmış müqavilələrin məbləği — hər valyuta üzrə ayrıca: məzənnə yoxdur, valyutalar toplanmır.</HelpDef>
+          <HelpDef term="Aylıq gəlir">Qüvvədə olan hər müqavilənin məbləği onun aylarla müddətinə bölünür; yekun hər valyuta üzrə ayrıca verilir.</HelpDef>
+          <HelpDef term="Orta məbləğ">Qüvvədə olan müqavilələrin orta məbləği — hər valyuta üzrə ayrıca.</HelpDef>
           <HelpDef term="Tezliklə bitəcək">Yaxın 90 gün ərzində bitəcək (hələ bitməyən) müqavilələrin sayı.</HelpDef>
-          <HelpDef term="Status">Müqavilənin dövrü: Qaralama → Göndərildi → İmzalandı → Aktiv → Bitir → Bitib/Yeniləndi (təsdiq mərhələləri də var: Təsdiqlənmə gözlənilir, Təsdiqləndi, Rədd edildi).</HelpDef>
-          <HelpDef term="Teq">Müqavilələri qruplaşdırmaq üçün öz adı və rəngi olan etiket (məs. NDA, Prioritet, Yenilənmə).</HelpDef>
+          <HelpDef term="Status">Müqavilənin dövrü: Qaralama → Razılaşdırılır → Razılaşdırılıb → imzadan sonra Qüvvədədir → Bitib və ya Uzadılıb. Rədd edilib, Ləğv edilib və Xitam verilib statusları da var.</HelpDef>
+          <HelpDef term="Teq">Müqavilələri qruplaşdırmaq üçün öz adı və rəngi olan etiket (məs. NDA, Prioritet, Uzadılma).</HelpDef>
           <HelpDef term="Kənarlaşma">Müqavilə bəndinin standartdan fərqi — AI risk qiymətləndirməsi tərəfindən qaldırılan açıq işarə; siyahıda kiçik rəngli nişanla görünür.</HelpDef>
         </dl>
         <p>
@@ -88,7 +89,7 @@ export default function ContractsHelpAz() {
         <HelpStep n={1}>
           <p>
             Yalnız bir statusu görmək üçün yuxarıdakı status filtr düymələrindən birini basın (məs.{" "}
-            <HelpKey>Aktiv</HelpKey> və ya <HelpKey>İmzalandı</HelpKey>). Hamısına qayıtmaq üçün{" "}
+            <HelpKey>Qüvvədədir</HelpKey> və ya <HelpKey>İmzalanıb</HelpKey>). Hamısına qayıtmaq üçün{" "}
             <HelpKey>Hamısı</HelpKey> düyməsini seçin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
@@ -109,7 +110,7 @@ export default function ContractsHelpAz() {
         <HelpStep n={3}>
           <p>
             Sıranı dəyişmək üçün sağdakı çeşidləmə açılan siyahısından seçim edin:{" "}
-            <HelpKey>Ən yenilər</HelpKey>, <HelpKey>Ən köhnələr</HelpKey>, <HelpKey>Məbləğ ↓ / ↑</HelpKey>,{" "}
+            <HelpKey>Ən yenilər</HelpKey>, <HelpKey>Ən köhnələr</HelpKey>, <HelpKey>Məbləğ ↓</HelpKey> / <HelpKey>Məbləğ ↑</HelpKey>,{" "}
             <HelpKey>Bitmə tarixinə görə</HelpKey> və ya <HelpKey>Şirkətə görə</HelpKey>.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
@@ -166,7 +167,7 @@ export default function ContractsHelpAz() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: AI (semantik) axtarış">
+      <HelpSection title="Addım-addım: AI axtarış (mənaya görə axtarış)">
         <HelpStep n={1}>
           <p>
             Açar sözlər yerinə məna ilə axtarmaq üçün ulduz ikonalı <HelpKey>AI Axtarış</HelpKey>{" "}
@@ -190,7 +191,7 @@ export default function ContractsHelpAz() {
         </HelpStep>
         <HelpCallout kind="warning">
           <p>
-            Ağıllı axtarışı admin yandırır: <HelpKey>Parametrlər</HelpKey> → <HelpKey>AI avtomatlaşdırma</HelpKey>{" "}
+            AI axtarışı administrator yandırır: <HelpKey>Parametrlər</HelpKey> → <HelpKey>AI Avtomatlaşdırma</HelpKey>{" "}
             → <strong>Kopaylot</strong> bloku → «Müqavilələr: mənaya görə axtarış». Söndürülü olanda
             panelin altında harada yandırıldığı yazılır. Yeni və ya dəyişdirilmiş müqavilə növbəti
             axtarışda və ya bir saat ərzində axtarışa düşür. Voyage açarı yoxdursa və ya aylıq AI limiti
@@ -216,11 +217,11 @@ export default function ContractsHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            <strong>Tərəflər</strong> addımında qarşı tərəfin VÖEN-ini yazıb <HelpKey>VÖEN ilə doldur</HelpKey> basın.
+            <strong>Tərəflər</strong> addımında qarşı tərəfin VÖEN-ini yazıb <HelpKey>Doldur və yoxla</HelpKey> basın.
             Bizim tərəf «Müqavilələr → Bizim rekvizitlər»dən gəlir; doldurulmayıbsa, «Doldur» düyməsi onları elə bu pəncərənin içində açır. Bank hesabını siyahıdan seçin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Vergi reyestrindən ad, hüquqi ünvan, direktor, ƏDV ödəyicisi olub-olmadığı gəlir. Şirkət CRM-də artıq
+            Vergi reyestrindən ad, hüquqi ünvan və direktor gəlir, CRM isə şirkəti dərhal vergi orqanında yoxlayır: fəaliyyət, ƏDV, riskli siyahı, 12 ayda dəyişikliklər, borc. Bu, qadağa yox, xəbərdarlıqdır — istənilən cavabla müqaviləni davam etdirmək olar. Şirkət CRM-də artıq
             varsa, kartındakı bank rekvizitləri də dolur. Bankı bir dəfə yazıb «Şirkət kartında saxla» qeyd
             etsəniz, növbəti müqavilədə özü dolacaq. Kartın adı heç vaxt dəyişdirilmir.
           </HelpCallout>
@@ -229,24 +230,24 @@ export default function ContractsHelpAz() {
           <p>
             <strong>Şərtlər</strong> addımı «Müqavilə haqqında» bloku ilə başlayır: <strong>nömrə</strong> (sıra ilə
             təklif olunur, öz nömrənizi yaza bilərsiniz), <strong>müqavilənin tarixi</strong>,{" "}
-            <strong>son tarix</strong> və <strong>məbləğ ilə valyuta</strong>. Məbləğ sövdələşmədən, müddət şablondan
+            <strong>bitmə tarixi</strong> və <strong>məbləğ ilə valyuta</strong>. Məbləğ sövdələşmədən, müddət şablondan
             gəlir; hamısını dəyişə bilərsiniz. Aşağıda yalnız şablonun öz sahələri qalır (məsələn, predmet, təhvil
             müddəti). Tərəflərin rekvizitləri avtomatik dolur.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             «N sahədən M-i doldu» yazısı və boş qalan sahələrin siyahısı. Boş məcburi sahə ilə müqavilə yaradılmır.
             Şablonun mətnində məbləğ göstərilirsə, məbləğ sahəsinin yanında ulduz durur. Qiymət protokolla müəyyən
-            edilirsə, məbləği boş saxlamaq olar; müddətsiz müqavilədə son tarix boş qalır.
+            edilirsə, məbləği boş saxlamaq olar; müddətsiz müqavilədə bitmə tarixi boş qalır.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
           <p>
-            <strong>Yoxlama</strong> addımında müqavilənin mətnini oxuyun və <HelpKey>Qaralama kimi saxla</HelpKey>{" "}
-            və ya <HelpKey>Təsdiqə göndər</HelpKey> basın.
+            <strong>Yoxlama</strong> addımında müqavilənin mətnini oxuyun və <HelpKey>Qaralama kimi yadda saxla</HelpKey>{" "}
+            və ya <HelpKey>Razılaşdırmaya göndər</HelpKey> basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Mətnin sonunda «Tərəflərin rekvizitləri» bölməsi durur. Müqavilə qaralama kimi yaradılır və kartı
-            açılır; «Təsdiqə göndər» seçilibsə, kartda təsdiq zəncirini seçmək pəncərəsi özü açılır.
+            açılır; «Razılaşdırmaya göndər» seçilibsə, kartda razılaşdırma zəncirini seçmək pəncərəsi özü açılır.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -328,7 +329,7 @@ export default function ContractsHelpAz() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: tez baxış paneli (faktura, tarixçə, fayllar, PDF)">
+      <HelpSection title="Addım-addım: tez baxış paneli (hesab-faktura, tarixçə, fayllar, PDF)">
         <HelpStep n={1}>
           <p>
             Cədvəldə müqavilə sətrinin sağındakı göz ikonalı (<HelpKey>Tez baxış</HelpKey>) düyməni basın.
@@ -345,7 +346,7 @@ export default function ContractsHelpAz() {
             fayllar bölmələrinə baxın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Fakturalar bölməsində bu müqaviləyə bağlı fakturalar (nömrə, məbləğ, status) sıralanır; heç
+            Hesab-fakturalar bölməsində bu müqaviləyə bağlı hesab-fakturalar (nömrə, məbləğ, status) sıralanır; heç
             nə yoxdursa «Əlaqəli hesab-faktura yoxdur» yazısı görünür. Tarixçə bölməsi hər dəyişikliyi —
             köhnə dəyər üstündən xətlə, yeni dəyər yaşıl rənglə — göstərir. Fayllar bölməsində yükləmə
             düyməsi var; üzərinə gəldikdə hər faylın yanında yüklə və sil ikonaları görünür.
@@ -354,11 +355,11 @@ export default function ContractsHelpAz() {
         <HelpStep n={3}>
           <p>
             Panelin altındakı düymələrdən istifadə edin: status qaralamadırsa{" "}
-            <HelpKey>Razılaşmaya göndər</HelpKey>, <HelpKey>PDF yüklə</HelpKey>,{" "}
+            <HelpKey>Razılaşdırmaya göndər</HelpKey>, <HelpKey>PDF yüklə</HelpKey>,{" "}
             <HelpKey>Müqaviləni redaktə et</HelpKey> və ya <HelpKey>Müqaviləni sil</HelpKey>.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            <HelpKey>Razılaşmaya göndər</HelpKey> mərhələ qurmaq üçün ayrıca pəncərə açır (hər mərhələnin
+            <HelpKey>Razılaşdırmaya göndər</HelpKey> mərhələ qurmaq üçün ayrıca pəncərə açır (hər mərhələnin
             adı mütləqdir, rol isə istəyə bağlı). <HelpKey>PDF yüklə</HelpKey> müqaviləni yeni
             vərəqdə hazırlayır. Redaktə formanı, silmə isə təsdiq pəncərəsini açır.
           </HelpCallout>
@@ -373,7 +374,8 @@ export default function ContractsHelpAz() {
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Brauzer hazırkı filtrlərə uyğun müqavilələrlə bir XLSX faylını yükləyir. Yəni nə görürsünüzsə,
-            onu da ixrac edirsiniz.
+            onu da ixrac edirsiniz. Fayldakı başlıqlar, növlər və statuslar interfeysinizin dilindədir. Siyahını
+            administrator və menecer ixrac edə bilər.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -390,7 +392,7 @@ export default function ContractsHelpAz() {
       <HelpCallout kind="security">
         <p>
           Bütün müqavilələr, teqlər və yüklənmiş fayllar təşkilatınızla məhdudlaşır — başqa təşkilatın
-          müqavilələrini görmürsünüz və axtarış, ixrac, fakturalar da yalnız sizin təşkilatınızın
+          müqavilələrini görmürsünüz və axtarış, ixrac, hesab-fakturalar da yalnız sizin təşkilatınızın
           məlumatları üzərində işləyir.
         </p>
       </HelpCallout>

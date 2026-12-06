@@ -9,7 +9,8 @@
  * Every signature here is a simple electronic one, and the card says so with a
  * tag and a hint: only ASAN İmza or SİMA stands in for a handwritten signature.
  */
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
+import { formatDateTime } from "@/lib/format-date"
 import { Download } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Hint, HintValue } from "@/components/hint"
@@ -40,6 +41,8 @@ export function EsignSignatureSheet({
   pdfUrl: string
 }) {
   const t = useTranslations("contracts")
+  // the moment of signing is written the way the app's language writes it, not the machine's (audit 2026-12-05)
+  const locale = useLocale()
   const signers = envelope.signers.filter((s) => s.role === "signer")
   const methodLabel = (method: string | null | undefined) =>
     method === "drawn"
@@ -91,7 +94,7 @@ export function EsignSignatureSheet({
                   )}
                 </div>
                 <div>
-                  {t("esignSignedAt")}: {new Date(signer.signedAt).toLocaleString()}
+                  {t("esignSignedAt")}: <span data-testid={`sheet-signed-at-${signer.id}`}>{formatDateTime(signer.signedAt, locale)}</span>
                 </div>
                 {signer.signedIpAddress && (
                   <div className="text-muted-foreground">

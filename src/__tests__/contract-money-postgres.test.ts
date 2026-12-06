@@ -137,7 +137,8 @@ CREATE POLICY tenant_isolation ON "${table}"
     documents = await import("@/app/api/v1/contracts/[id]/documents/route")
 
     await bypass(async () => {
-      for (const id of [ORG, OTHER]) await prisma.organization.create({ data: { id, name: `Tenant ${id}`, slug: id, modules: { crm: true, contracts: true, invoices: true } } })
+      // «Деньги по договору» is shown with «Финансы» — the module's own id, which the documents route asks for.
+      for (const id of [ORG, OTHER]) await prisma.organization.create({ data: { id, name: `Tenant ${id}`, slug: id, modules: { crm: true, contracts: true, finance: true } } })
       await prisma.user.create({ data: { id: MANAGER, organizationId: ORG, email: "m@money.test", name: "Menecer", passwordHash: "x", role: "manager" } })
       for (const [id, org, status, value] of [
         [MAIN, ORG, "active", 120_000], [RACE, ORG, "active", 1_000], [DRAFT, ORG, "draft", 5_000], [OTHERS, OTHER, "active", 9_000],
