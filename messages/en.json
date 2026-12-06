@@ -3976,6 +3976,10 @@
       "nextMakeDocumentsWhy": "The price annex, the invoice and the act in one press. The lines are entered once.",
       "nextMakeProtocolWhy": "The price annex in one press. The lines are entered once.",
       "btnMakeDocuments": "Create documents",
+      "nextWriteText": "The contract has no text yet. Add it — then send it for signature.",
+      "nextWriteTextWhy": "The prices are already in annex No. 1. Write the text in the editor or upload it from Word.",
+      "btnWriteText": "Write the text",
+      "errNoText": "The contract has no text — there is nothing to sign. Add the text first.",
       "trackLabel": "Where the contract stands",
       "step_draft": "Draft",
       "step_approved": "Approved",
@@ -27687,9 +27691,10 @@
     "dialog": {
       "linesNext": "You add the lines on the next screen — there they go into the «Every month» and «Once» blocks by themselves.",
       "title": "New Quote",
-      "quoteNumber": "Quote # *",
+      "quoteNumber": "Quote number",
+      "quoteNumberAuto": "automatic, e.g. KP-2026-001",
       "currency": "Currency",
-      "currencyTitle": "ISO-4217 three-letter code (e.g. AZN, USD, EUR)",
+      "currencyTitle": "The quote's currency. The default comes from Settings → Invoices",
       "validUntil": "Valid until",
       "lineItems": "Line items",
       "productName": "Product name",
@@ -27851,14 +27856,30 @@
     "trialDaysUnit": "days",
     "crmTitle": "When the customer agrees",
     "crmContract": "Contract draft for",
-    "crmNoteOnce": "Press «Mark accepted» and the CRM creates a contract draft for this amount.",
-    "crmNoteTerm": "The one-time part and {months} months of subscription. Press «Mark accepted» and the CRM creates a contract draft for this amount.",
-    "crmNoteNoTerm": "No term is chosen, so this is the one-time part and the first 12 months of subscription. Press «Mark accepted» and the CRM creates a contract draft for this amount.",
+    "crmNoteOnce": "Press «Customer accepted» and the CRM creates a contract draft for this amount.",
+    "crmNoteTerm": "The one-time part and {months} months of subscription. Press «Customer accepted» and the CRM creates a contract draft for this amount.",
+    "crmNoteNoTerm": "No term is chosen, so this is the one-time part and the first 12 months of subscription. Press «Customer accepted» and the CRM creates a contract draft for this amount.",
     "crmProtocol": "The draft gets Annex No. 1 with prices — the lines the customer takes.",
     "crmProtocolMonthly": "The draft gets Annex No. 1 with prices: one-time and «every month» as separate sections. Once the contract and the annex are signed, the CRM makes the monthly invoice by itself.",
-    "crmProtocolMonthlyTrial": "The draft gets Annex No. 1 with prices: one-time and «every month» as separate sections. Once the contract and the annex are signed, the CRM makes the monthly invoice by itself — the first one after the {days}-day free trial."
+    "crmProtocolMonthlyTrial": "The draft gets Annex No. 1 with prices: one-time and «every month» as separate sections. Once the contract and the annex are signed, the CRM makes the monthly invoice by itself — the first one after the {days}-day free trial.",
+    "crmTitleDone": "The customer agreed",
+    "crmContractDone": "Contract draft {number}",
+    "crmProtocolDone": "The contract holds annex No. 1 with the prices.",
+    "crmProtocolMonthlyDone": "The contract holds annex No. 1 with the prices: one-time and «every month» apart. Once the contract and the annex are signed, the CRM invoices each month by itself.",
+    "crmOpenContract": "Open the contract",
+    "crmContractGone": "The contract made from this quote has been deleted."
   },
   "quotesDetail": {
+    "acceptedBanner": "The customer agreed on {date}.",
+    "acceptedBannerContract": "The CRM made contract draft {number} with annex No. 1.",
+    "acceptedBannerNoContract": "The contract made from this quote has been deleted.",
+    "unsaved": "There are unsaved changes.",
+    "discard": "Discard changes",
+    "acceptDialog": {
+      "title": "Did the customer agree?",
+      "description": "The CRM creates a contract draft for the quote's amount and puts annex No. 1 with the prices in it. The quote does not change after that.",
+      "confirm": "Yes, create the contract"
+    },
     "versions": {
       "title": "Versions",
       "new": "New version",
@@ -27909,8 +27930,8 @@
       "markAs": {
         "sent": "Mark as sent",
         "viewed": "Mark as viewed",
-        "accepted": "Mark accepted",
-        "rejected": "Mark rejected",
+        "accepted": "Customer accepted",
+        "rejected": "Customer declined",
         "expired": "Mark expired"
       }
     },

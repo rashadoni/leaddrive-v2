@@ -53,8 +53,9 @@ export default function QuotesHelpAz() {
           <p>
             Pəncərə yalnız təklifin kimin üçün olduğunu və necə adlandığını soruşur:{" "}
             <strong>Müştəri (sövdələşmə)</strong> — istəyə görə, <strong>Müştəri adı (PDF)</strong>,{" "}
-            <strong>Təklif №</strong> (mütləqdir, məsələn KP-2026-001), <strong>Valyuta</strong>{" "}
-            (üç hərf — AZN, USD, EUR; əvvəlcə təşkilatınızın valyutası durur),{" "}
+            <strong>Təklifin nömrəsi</strong> (yazmaya bilərsiniz — CRM növbətini qoyacaq, məsələn
+            KP-2026-001), <strong>Valyuta</strong> (siyahıdan; əvvəlcə «Ayarlar → Hesab-fakturalar»da
+            seçilən valyuta durur),{" "}
             <strong>Etibarlılıq tarixi</strong> və <strong>Qeydlər</strong>.
           </p>
         </HelpStep>
