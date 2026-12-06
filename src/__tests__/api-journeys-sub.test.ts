@@ -8,7 +8,7 @@ import { NextRequest } from "next/server"
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     organization: { findFirst: vi.fn() },
-    journey: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+    journey: { findFirst: vi.fn(), findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     journeyEnrollment: {
       findFirst: vi.fn(),
       findMany: vi.fn(),
@@ -25,6 +25,7 @@ vi.mock("@/lib/prisma", () => ({
       deleteMany: vi.fn(),
     },
     $transaction: vi.fn(),
+    $queryRaw: vi.fn(),
   },
 }))
 
@@ -183,9 +184,21 @@ describe("Journey Enroll — POST /api/v1/journeys/enroll", () => {
     expect(res.status).toBe(404)
   })
 
+  it("refuses a journey that is not switched on, before touching the target", async () => {
+    vi.mocked(getOrgId).mockResolvedValue("org-1")
+    vi.mocked(prisma.journey.findFirst).mockResolvedValue({ id: "j1", status: "draft", steps: [{ id: "s1", stepOrder: 1 }] } as any)
+    vi.mocked(prisma.lead.findFirst).mockResolvedValue({ id: "l1" } as any)
+
+    const res = await enrollPOST(jsonReq("http://localhost/api/v1/journeys/enroll", { journeyId: "j1", leadId: "l1" }))
+    expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe("JOURNEY_NOT_ACTIVE")
+    expect(prisma.journeyEnrollment.create).not.toHaveBeenCalled()
+    expect(processEnrollmentStep).not.toHaveBeenCalled()
+  })
+
   it("returns 409 when already enrolled", async () => {
     vi.mocked(getOrgId).mockResolvedValue("org-1")
-    vi.mocked(prisma.journey.findFirst).mockResolvedValue({ id: "j1", steps: [{ id: "s1", stepOrder: 1 }] } as any)
+    vi.mocked(prisma.journey.findFirst).mockResolvedValue({ id: "j1", status: "active", steps: [{ id: "s1", stepOrder: 1 }] } as any)
     vi.mocked(prisma.journeyEnrollment.findFirst).mockResolvedValue({ id: "e1" } as any)
 
     const res = await enrollPOST(jsonReq("http://localhost/api/v1/journeys/enroll", { journeyId: "j1", leadId: "l1" }))
@@ -194,7 +207,7 @@ describe("Journey Enroll — POST /api/v1/journeys/enroll", () => {
 
   it("does not enroll a lead that is outside the authenticated tenant", async () => {
     vi.mocked(getOrgId).mockResolvedValue("org-1")
-    vi.mocked(prisma.journey.findFirst).mockResolvedValue({ id: "j1", steps: [{ id: "s1", stepOrder: 1 }] } as any)
+    vi.mocked(prisma.journey.findFirst).mockResolvedValue({ id: "j1", status: "active", steps: [{ id: "s1", stepOrder: 1 }] } as any)
     vi.mocked(prisma.lead.findFirst).mockResolvedValue(null)
 
     const res = await enrollPOST(jsonReq("http://localhost/api/v1/journeys/enroll", {
@@ -220,7 +233,7 @@ describe("Journey Enroll — POST /api/v1/journeys/enroll", () => {
       email: "manager@example.com",
       name: "Manager",
     } as any)
-    vi.mocked(prisma.journey.findFirst).mockResolvedValue({ id: "j1", steps: [{ id: "s1", stepOrder: 1 }] } as any)
+    vi.mocked(prisma.journey.findFirst).mockResolvedValue({ id: "j1", status: "active", steps: [{ id: "s1", stepOrder: 1 }] } as any)
     vi.mocked(prisma.journeyEnrollment.findFirst).mockResolvedValue(null)
     vi.mocked(prisma.journeyEnrollment.create).mockResolvedValue({ id: "e1" } as any)
     vi.mocked(prisma.journey.updateMany).mockResolvedValue({ count: 1 } as any)
@@ -235,7 +248,7 @@ describe("Journey Enroll — POST /api/v1/journeys/enroll", () => {
 
   it("maps the partial unique-index race to 409", async () => {
     vi.mocked(getOrgId).mockResolvedValue("org-1")
-    vi.mocked(prisma.journey.findFirst).mockResolvedValue({ id: "j1", steps: [{ id: "s1", stepOrder: 1 }] } as any)
+    vi.mocked(prisma.journey.findFirst).mockResolvedValue({ id: "j1", status: "active", steps: [{ id: "s1", stepOrder: 1 }] } as any)
     vi.mocked(prisma.journeyEnrollment.findFirst).mockResolvedValue(null)
     vi.mocked(prisma.journeyEnrollment.create).mockRejectedValue({ code: "P2002" })
 
@@ -490,6 +503,7 @@ describe("Journey Process — POST /api/v1/journeys/process", () => {
     vi.clearAllMocks()
     vi.mocked(requireCronAuth).mockReturnValue(null)
     vi.mocked(prisma.organization.findFirst).mockResolvedValue({ id: "org-1" } as any)
+    vi.mocked(prisma.journey.findMany).mockResolvedValue([] as any)
   })
 
   it("returns the cron auth error before scanning enrollments", async () => {
@@ -497,7 +511,8 @@ describe("Journey Process — POST /api/v1/journeys/process", () => {
     const req = new NextRequest("http://localhost/api/v1/journeys/process", { method: "POST" })
     const res = await processPOST(req)
     expect(res.status).toBe(401)
-    expect(prisma.journeyEnrollment.findMany).not.toHaveBeenCalled()
+    expect(prisma.$queryRaw).not.toHaveBeenCalled()
+    expect(prisma.journey.findMany).not.toHaveBeenCalled()
   })
 
   it("re-enters the owning tenant, re-reads the row, and dispatches the claimed engine", async () => {
@@ -511,30 +526,22 @@ describe("Journey Process — POST /api/v1/journeys/process", () => {
       contactId: null,
       enrolledAt: new Date("2026-08-10T00:00:00Z"),
     }
-    vi.mocked(prisma.journeyEnrollment.findMany).mockResolvedValue([discovered] as any)
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([discovered] as any)
     vi.mocked(prisma.journeyEnrollment.findFirst).mockResolvedValue(discovered as any)
 
     const req = new NextRequest("http://localhost/api/v1/journeys/process", { method: "POST" })
     const res = await processPOST(req)
 
     expect(res.status).toBe(200)
-    expect(prisma.journeyEnrollment.findMany).toHaveBeenCalledWith({
-      where: {
-        status: "active",
-        nextActionAt: { lte: expect.any(Date) },
-        currentStepId: { not: null },
-        OR: [
-          { processingLeaseUntil: null },
-          { processingLeaseUntil: { lte: expect.any(Date) } },
-        ],
-      },
-      orderBy: [
-        { nextActionAt: "asc" },
-        { enrolledAt: "asc" },
-        { id: "asc" },
-      ],
-      take: expect.any(Number),
-    })
+    // Due, unclaimed participants of journeys that are not paused, oldest due first.
+    const [sql] = vi.mocked(prisma.$queryRaw).mock.calls[0] as unknown as [TemplateStringsArray]
+    const text = sql.join("?")
+    expect(text).toContain(`e."status" = 'active'`)
+    expect(text).toContain(`e."nextActionAt" <= ?`)
+    expect(text).toContain(`e."currentStepId" IS NOT NULL`)
+    expect(text).toContain(`e."processingLeaseUntil" IS NULL OR e."processingLeaseUntil" <= ?`)
+    expect(text).toContain(`j."status" <> 'paused'`)
+    expect(text).toContain(`ORDER BY e."nextActionAt" ASC, e."enrolledAt" ASC, e."id" ASC`)
     expect(prisma.journeyEnrollment.findFirst).toHaveBeenCalledWith({
       where: {
         id: "enr-1",
@@ -561,7 +568,7 @@ describe("Journey Process — POST /api/v1/journeys/process", () => {
       contactId: null,
       enrolledAt: new Date("2026-08-10T00:00:00Z"),
     }
-    vi.mocked(prisma.journeyEnrollment.findMany).mockResolvedValue([discovered] as any)
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([discovered] as any)
     vi.mocked(prisma.journeyEnrollment.findFirst).mockResolvedValue(discovered as any)
     vi.mocked(prisma.organization.findFirst).mockResolvedValue(null)
     vi.mocked(prisma.journeyEnrollment.updateMany).mockResolvedValue({ count: 1 } as any)
@@ -604,7 +611,7 @@ describe("Journey Process — POST /api/v1/journeys/process", () => {
       journeyId: "journey-2",
     }
     const discovered = [...orgOne, orgTwo]
-    vi.mocked(prisma.journeyEnrollment.findMany).mockResolvedValue(discovered as any)
+    vi.mocked(prisma.$queryRaw).mockResolvedValue(discovered as any)
     vi.mocked(prisma.journeyEnrollment.findFirst).mockImplementation(async ({ where }: any) =>
       discovered.find((row) => row.id === where.id) as any,
     )

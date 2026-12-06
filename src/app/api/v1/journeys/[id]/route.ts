@@ -2,12 +2,16 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
+import { journeyJsonColumns } from "@/lib/journeys/json-columns"
 import { validateOutboundWebhookUrl } from "@/lib/integrations/webhook-url-guard"
+import { replaceJourneySteps } from "@/lib/journeys/replace-steps"
 
 const MAX_JOURNEY_STEPS = 100
 const MAX_JOURNEY_WEBHOOKS = 10
 
 const stepSchema = z.object({
+  /** The step as saved; a step without one (or with an id not of this journey) is new. */
+  id: z.string().max(128).optional(),
   stepType: z.string(),
   stepOrder: z.number().int(),
   config: z.any().default({}),
@@ -104,38 +108,37 @@ export const PUT = withRlsAuth("journeys", "write", async (req, { orgId }, { par
   }
 
   try {
+    const before = await prisma.journey.findFirst({
+      where: { id, organizationId: orgId },
+      select: { status: true, activatedAt: true, triggerType: true },
+    })
+    if (!before) return NextResponse.json({ error: "Not found" }, { status: 404 })
+    // Switched on (or on without ever having been armed, or its trigger changed while on): its
+    // trigger reads only what happens from now on (src/lib/journeys/auto-enroll.ts).
+    const willBeActive = (journeyData.status ?? before.status) === "active"
+    const switchingOn = journeyData.status === "active" && (before.status !== "active" || !before.activatedAt)
+    const triggerChanged = journeyData.triggerType !== undefined && journeyData.triggerType !== before.triggerType
+    const armed = willBeActive && (switchingOn || triggerChanged)
+      ? { activatedAt: new Date(), autoEnrollCursorAt: null, autoEnrollCursorId: null }
+      : {}
+
     if (steps !== undefined) {
-      // Parent update and destructive child replacement are one atomic unit.
-      // A failed createMany must roll back deleteMany so a malformed/transient
-      // write can never leave a live journey with all of its steps removed.
+      // Parent update and step replacement are one atomic unit. Steps keep their ids (and so their
+      // participants and counts); participants on a removed step move to the step after it.
       const replaced = await prisma.$transaction(async (tx) => {
         const result = await tx.journey.updateMany({
           where: { id, organizationId: orgId },
-          data: { ...journeyData, updatedAt: new Date() },
+          data: { ...journeyJsonColumns(journeyData), ...armed, updatedAt: new Date() },
         })
         if (result.count === 0) return false
-
-        await tx.journeyStep.deleteMany({ where: { journeyId: id } })
-        if (steps.length > 0) {
-          await tx.journeyStep.createMany({
-            data: steps.map(s => ({
-              journeyId: id,
-              stepType: s.stepType,
-              stepOrder: s.stepOrder,
-              config: s.config || {},
-              yesNextStepId: s.yesNextStepId || null,
-              noNextStepId: s.noNextStepId || null,
-              splitPaths: s.splitPaths || null,
-            })),
-          })
-        }
+        await replaceJourneySteps(tx, orgId, id, steps)
         return true
       })
       if (!replaced) return NextResponse.json({ error: "Not found" }, { status: 404 })
     } else {
       const result = await prisma.journey.updateMany({
         where: { id, organizationId: orgId },
-        data: journeyData,
+        data: { ...journeyJsonColumns(journeyData), ...armed },
       })
       if (result.count === 0) return NextResponse.json({ error: "Not found" }, { status: 404 })
     }

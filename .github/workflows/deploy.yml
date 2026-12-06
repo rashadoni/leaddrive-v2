@@ -538,6 +538,14 @@ jobs:
           CAMPAIGN_ATTRIBUTION_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           CAMPAIGN_ATTRIBUTION_DB_GATE: required
 
+      - name: Journeys database gate
+        # Same gate as in pr-checks: «Цепочки» run by themselves — events
+        # enroll once, the pause holds, honest step outcomes (see the test's header).
+        run: npx vitest run src/__tests__/journeys-run-themselves-postgres.test.ts
+        env:
+          JOURNEYS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          JOURNEYS_DB_GATE: required
+
       - name: Loyalty WhatsApp database gate
         # Same gate as in pr-checks: a member's points in WhatsApp, told once,
         # STOP honoured, the card link (see the test's header).

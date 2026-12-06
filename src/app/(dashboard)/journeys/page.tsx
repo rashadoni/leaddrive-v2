@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils"
 import { PageDescription } from "@/components/page-description"
 import { DidYouKnow } from "@/components/did-you-know"
 import dynamic from "next/dynamic"
+import { readStepProblem, TASK_ASSIGNEE_OWNER } from "@/lib/journeys/journey-steps"
 
 const JourneyFlowEditor = dynamic(() => import("@/components/journey-flow-editor").then(m => ({ default: m.JourneyFlowEditor })), { ssr: false })
 
@@ -32,10 +33,18 @@ interface JourneyStep {
   config: any
   statsEntered: number
   statsCompleted: number
+  statsSkipped?: number
+  statsFailed?: number
+  yesNextStepId?: string | null
+  noNextStepId?: string | null
+  splitPaths?: unknown
 }
 
 type EditableJourneyStep = Pick<JourneyStep, "stepType" | "config"> &
-  Partial<Pick<JourneyStep, "statsEntered" | "statsCompleted">>
+  Partial<Pick<JourneyStep, "id" | "statsEntered" | "statsCompleted" | "statsSkipped" | "statsFailed" | "yesNextStepId" | "noNextStepId" | "splitPaths">>
+
+/** Triggers that start the journey by themselves (src/lib/journeys/auto-enroll.ts). */
+const AUTO_TRIGGERS = ["lead_created", "contact_created", "deal_stage_change"]
 
 interface Journey {
   id: string
@@ -52,6 +61,8 @@ interface Journey {
   goalConditions?: any
   exitOnGoal?: boolean
   maxEnrollmentDays?: number
+  activatedAt?: string | null
+  triggerConditions?: { stage?: string; stageLabel?: string } | null
   steps?: JourneyStep[]
 }
 
@@ -168,6 +179,14 @@ function EnrollmentTable({ journeyId }: { journeyId: string }) {
     active: "bg-green-100 text-green-700",
     paused: "bg-yellow-100 text-yellow-700",
     completed: "bg-muted text-muted-foreground",
+    failed: "bg-red-100 text-red-700",
+  }
+  const statusWords: Record<string, string> = {
+    active: t("enrollmentActive"),
+    paused: t("enrollmentPaused"),
+    completed: t("enrollmentCompleted"),
+    failed: t("enrollmentFailed"),
+    cancelled: t("enrollmentCancelled"),
   }
 
   return (
@@ -178,12 +197,23 @@ function EnrollmentTable({ journeyId }: { journeyId: string }) {
       <div className="space-y-2 max-h-48 overflow-y-auto">
         {enrollments.map((e: any) => (
           <div key={e.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/50 text-sm">
-            <div className="flex items-center gap-2">
-              <Badge className={`text-[10px] ${statusColors[e.status] || "bg-muted"}`}>{e.status}</Badge>
-              <span className="text-xs text-muted-foreground">
-                {e.leadId ? t("enrollLeadId", { id: e.leadId.slice(0, 8) }) : e.contactId ? t("enrollContactId", { id: e.contactId.slice(0, 8) }) : "—"}
-              </span>
-              {e.exitReason && <span className="text-[10px] text-muted-foreground">({e.exitReason})</span>}
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <div className="flex items-center gap-2">
+                <Badge className={`text-[10px] ${statusColors[e.status] || "bg-muted"}`}>{statusWords[e.status] || e.status}</Badge>
+                <span className="truncate text-xs">
+                  {e.name || (e.leadId ? t("enrollLeadId", { id: e.leadId.slice(0, 8) }) : e.contactId ? t("enrollContactId", { id: e.contactId.slice(0, 8) }) : "—")}
+                </span>
+              </div>
+              {(() => {
+                const problem = readStepProblem(e.lastError)
+                if (!problem) return null
+                return (
+                  <span data-testid="enrollment-problem" className="text-[11px] text-red-700 dark:text-red-400">
+                    {t("lastNotReached", { reason: t(`problem_${problem.problem}` as any) })}
+                    {problem.detail ? ` — ${problem.detail}` : ""}
+                  </span>
+                )
+              })()}
             </div>
             <div className="flex items-center gap-1">
               {e.status === "active" && (
@@ -232,6 +262,11 @@ export default function JourneysPage() {
   const [flowView, setFlowView] = useState(false)
   const [newStepType, setNewStepType] = useState("send_email")
   const [newStepConfig, setNewStepConfig] = useState<any>({})
+  // The step being changed in place; null — a new step goes to the end.
+  const [editingIndex, setEditingIndex] = useState<number | null>(null)
+  const [people, setPeople] = useState<{ id: string; name: string | null; email: string }[]>([])
+  const [waTemplates, setWaTemplates] = useState<{ name: string; language?: string }[]>([])
+  const [enrollError, setEnrollError] = useState("")
   const [enrollOpen, setEnrollOpen] = useState<Journey | null>(null)
   const [enrollLeadId, setEnrollLeadId] = useState("")
   const [enrolling, setEnrolling] = useState(false)
@@ -300,8 +335,8 @@ export default function JourneysPage() {
     fetchJourneys()
   }
 
-  const toggleStatus = async (journey: Journey) => {
-    const newStatus = journey.status === "active" ? "paused" : "active"
+  const toggleStatus = async (journey: Journey, status?: "active" | "paused") => {
+    const newStatus = status ?? (journey.status === "active" ? "paused" : "active")
     await fetch(`/api/v1/journeys/${journey.id}`, {
       method: "PUT",
       headers: {
@@ -315,20 +350,64 @@ export default function JourneysPage() {
 
   function openSteps(journey: Journey) {
     setStepsJourney(journey)
+    // Each step keeps its id and links: saved back, it keeps its participants and counts.
     const existingSteps = [...(journey.steps || [])]
       .sort((a, b) => a.stepOrder - b.stepOrder)
-      .map(s => ({ stepType: s.stepType, config: s.config || {}, statsEntered: s.statsEntered, statsCompleted: s.statsCompleted }))
+      .map(s => ({
+        id: s.id,
+        stepType: s.stepType,
+        config: s.config || {},
+        statsEntered: s.statsEntered,
+        statsCompleted: s.statsCompleted,
+        statsSkipped: s.statsSkipped,
+        statsFailed: s.statsFailed,
+        yesNextStepId: s.yesNextStepId,
+        noNextStepId: s.noNextStepId,
+        splitPaths: s.splitPaths,
+      }))
     setSteps(existingSteps)
   }
 
+  // Who a task step can be given to, and the WhatsApp templates a step can fall back to.
+  useEffect(() => {
+    if (!addStepOpen) return
+    if (newStepType === "create_task" && people.length === 0) {
+      fetch("/api/v1/users/assignable").then(r => r.json()).then(json => {
+        if (json.success) setPeople(json.data || [])
+      }).catch(() => {})
+    }
+    if (newStepType === "send_whatsapp" && waTemplates.length === 0) {
+      fetch("/api/v1/whatsapp/templates?status=APPROVED").then(r => r.json()).then(json => {
+        if (json.success) setWaTemplates(json.data?.templates || json.data || [])
+      }).catch(() => {})
+    }
+  }, [addStepOpen, newStepType])
+
   function openAddStep() {
+    setEditingIndex(null)
     setNewStepType("send_email")
     setNewStepConfig({})
     setAddStepOpen(true)
   }
 
+  function openEditStep(index: number) {
+    const step = steps[index]
+    setEditingIndex(index)
+    setNewStepType(step.stepType)
+    setNewStepConfig({ ...step.config })
+    setAddStepOpen(true)
+  }
+
   function confirmAddStep() {
-    setSteps(prev => [...prev, { stepType: newStepType, config: { ...newStepConfig } }])
+    if (editingIndex !== null) {
+      // Changed in place: same position, same id — its type may change, its counts stay with it.
+      setSteps(prev => prev.map((step, index) => index === editingIndex
+        ? { ...step, stepType: newStepType, config: { ...newStepConfig } }
+        : step))
+    } else {
+      setSteps(prev => [...prev, { stepType: newStepType, config: { ...newStepConfig } }])
+    }
+    setEditingIndex(null)
     setAddStepOpen(false)
   }
 
@@ -348,7 +427,15 @@ export default function JourneysPage() {
         },
         body: JSON.stringify({
           name: stepsJourney.name,
-          steps: steps.map((s, i) => ({ stepType: s.stepType, stepOrder: i + 1, config: s.config })),
+          steps: steps.map((s, i) => ({
+            ...(s.id ? { id: s.id } : {}),
+            stepType: s.stepType,
+            stepOrder: i + 1,
+            config: s.config,
+            yesNextStepId: s.yesNextStepId ?? null,
+            noNextStepId: s.noNextStepId ?? null,
+            splitPaths: s.splitPaths ?? null,
+          })),
         }),
       })
       setStepsJourney(null)
@@ -385,8 +472,9 @@ export default function JourneysPage() {
   async function handleEnroll() {
     if (!enrollOpen || !selectedLead) return
     setEnrolling(true)
+    setEnrollError("")
     try {
-      await fetch("/api/v1/journeys/enroll", {
+      const res = await fetch("/api/v1/journeys/enroll", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -394,6 +482,11 @@ export default function JourneysPage() {
         },
         body: JSON.stringify({ journeyId: enrollOpen.id, leadId: selectedLead.id }),
       })
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}))
+        setEnrollError(json.code === "JOURNEY_NOT_ACTIVE" ? t("enrollNeedsActive") : json.error || tc("failedToSave"))
+        return
+      }
       setEnrollOpen(null)
       setSelectedLead(null)
       setLeadSearch("")
@@ -490,9 +583,11 @@ export default function JourneysPage() {
                 {journey.description && (
                   <p className="text-sm text-muted-foreground mb-2 line-clamp-1">{journey.description}</p>
                 )}
-                <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                   <span className="flex items-center gap-1">
                     <Target className="h-3 w-3 text-orange-500" /> {triggerLabels[journey.triggerType] || journey.triggerType}
+                    {journey.triggerType === "deal_stage_change" && (journey.triggerConditions?.stageLabel || journey.triggerConditions?.stage)
+                      ? ` → ${journey.triggerConditions?.stageLabel || journey.triggerConditions?.stage}` : ""}
                   </span>
                   <span className="flex items-center gap-1">
                     <UserPlus className="h-3 w-3" /> {t("entered")}: {journey.entryCount}
@@ -511,6 +606,20 @@ export default function JourneysPage() {
                     </div>
                   )}
                 </div>
+                {journey.status === "active" && AUTO_TRIGGERS.includes(journey.triggerType) && (
+                  journey.activatedAt ? (
+                    <p data-testid="journey-auto" className="mt-1.5 text-xs text-green-700 dark:text-green-400">
+                      {t("autoSince", { date: new Date(journey.activatedAt).toLocaleDateString() })}
+                    </p>
+                  ) : (
+                    <p data-testid="journey-not-armed" className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-yellow-800 dark:text-yellow-300">
+                      {t("notArmed")}
+                      <Button size="sm" variant="outline" className="h-6 text-[11px] px-2" onClick={() => toggleStatus(journey, "active")}>
+                        {t("armButton")}
+                      </Button>
+                    </p>
+                  )
+                )}
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <Button size="sm" variant="outline" className="gap-1 text-xs h-8" onClick={() => openSteps(journey)}>
@@ -519,7 +628,14 @@ export default function JourneysPage() {
                 <Button size="sm" variant="outline" className="gap-1 text-xs h-8" onClick={() => { setEditData(journey); setShowForm(true) }}>
                   <Pencil className="h-3 w-3" /> {t("edit")}
                 </Button>
-                <Button size="sm" variant="outline" className="gap-1 text-xs h-8" onClick={() => { setEnrollOpen(journey); setSelectedLead(null); setLeadSearch("") }}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1 text-xs h-8"
+                  disabled={journey.status !== "active"}
+                  title={journey.status !== "active" ? t("enrollNeedsActive") : undefined}
+                  onClick={() => { setEnrollOpen(journey); setSelectedLead(null); setLeadSearch(""); setEnrollError("") }}
+                >
                   <UserPlus className="h-3 w-3" /> {t("enrollLead")}
                 </Button>
                 <Button
@@ -529,7 +645,7 @@ export default function JourneysPage() {
                   onClick={() => toggleStatus(journey)}
                 >
                   {journey.status === "active" ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-                  {journey.status === "active" ? t("pause") : t("statusActive")}
+                  {journey.status === "active" ? t("pause") : t("switchOn")}
                 </Button>
                 <Button
                   size="sm"
@@ -572,7 +688,9 @@ export default function JourneysPage() {
                   size="sm"
                   variant="outline"
                   className="gap-1 text-xs h-7"
-                  onClick={() => { setEnrollOpen(stepsJourney); setSelectedLead(null); setLeadSearch("") }}
+                  disabled={stepsJourney.status !== "active"}
+                  title={stepsJourney.status !== "active" ? t("enrollNeedsActive") : undefined}
+                  onClick={() => { setEnrollOpen(stepsJourney); setSelectedLead(null); setLeadSearch(""); setEnrollError("") }}
                 >
                   <UserPlus className="h-3 w-3" /> {t("enrollLead")}
                 </Button>
@@ -689,15 +807,10 @@ export default function JourneysPage() {
                         <span className="font-semibold text-sm">{index + 1}. {info.label}</span>
                         <div className="flex items-center gap-1">
                           <button
-                            onClick={() => {
-                              setNewStepType(step.stepType)
-                              setNewStepConfig({ ...step.config })
-                              // Replace: remove old, open edit
-                              removeStep(index)
-                              setAddStepOpen(true)
-                            }}
+                            onClick={() => openEditStep(index)}
                             className="p-1 rounded hover:bg-muted text-muted-foreground"
                             title={t("edit")}
+                            aria-label={t("edit")}
                           >
                             <Pencil className="h-3 w-3" />
                           </button>
@@ -709,6 +822,11 @@ export default function JourneysPage() {
                       {summary && <p className="text-xs text-muted-foreground">{summary}</p>}
                       <p className="text-[11px] text-muted-foreground mt-1">
                         {t("entered")}: {step.statsEntered ?? 0} · {t("passed")}: {step.statsCompleted ?? 0}
+                        {((step.statsSkipped ?? 0) + (step.statsFailed ?? 0)) > 0 && (
+                          <span className="text-red-700 dark:text-red-400" title={t("hintNotReached")}>
+                            {" · "}{t("notReached")}: {(step.statsSkipped ?? 0) + (step.statsFailed ?? 0)}
+                          </span>
+                        )}
                       </p>
                     </div>
                   </div>
@@ -751,9 +869,9 @@ export default function JourneysPage() {
       )}
 
       {/* ===== ADD STEP DIALOG ===== */}
-      <Dialog open={addStepOpen} onOpenChange={setAddStepOpen}>
+      <Dialog open={addStepOpen} onOpenChange={open => { setAddStepOpen(open); if (!open) setEditingIndex(null) }}>
         <DialogHeader>
-          <DialogTitle>{t("addStepNumber", { number: steps.length + 1 })}</DialogTitle>
+          <DialogTitle>{editingIndex !== null ? t("editStepNumber", { number: editingIndex + 1 }) : t("addStepNumber", { number: steps.length + 1 })}</DialogTitle>
         </DialogHeader>
         <DialogContent>
           {/* Step type grid */}
@@ -947,6 +1065,31 @@ export default function JourneysPage() {
                     rows={2}
                   />
                 </div>
+                <div className="grid grid-cols-[1fr_120px] gap-2">
+                  <div>
+                    <Label htmlFor="journey-task-assignee" className="text-xs text-muted-foreground">{t("taskAssigneeLabel")}</Label>
+                    <Select
+                      id="journey-task-assignee"
+                      value={newStepConfig.assignee || TASK_ASSIGNEE_OWNER}
+                      onChange={e => setNewStepConfig((c: any) => ({ ...c, assignee: e.target.value }))}
+                    >
+                      <option value={TASK_ASSIGNEE_OWNER}>{t("taskAssigneeOwner")}</option>
+                      {people.map(person => <option key={person.id} value={person.id}>{person.name || person.email}</option>)}
+                    </Select>
+                  </div>
+                  <div>
+                    <Label htmlFor="journey-task-due" className="text-xs text-muted-foreground">{t("taskDueLabel")}</Label>
+                    <Input
+                      id="journey-task-due"
+                      type="number"
+                      min={0}
+                      max={365}
+                      value={newStepConfig.dueDays ?? 1}
+                      onChange={e => setNewStepConfig((c: any) => ({ ...c, dueDays: Math.max(0, parseInt(e.target.value) || 0) }))}
+                    />
+                  </div>
+                </div>
+                <p className="text-[11px] text-muted-foreground">{t("taskAssigneeHint")}</p>
               </>
             )}
 
@@ -959,19 +1102,43 @@ export default function JourneysPage() {
                   placeholder={t("messagePlaceholder")}
                   rows={3}
                 />
+                <p className="mt-1 text-[11px] text-muted-foreground">{t("telegramHint")}</p>
               </div>
             )}
 
             {newStepType === "send_whatsapp" && (
-              <div>
-                <Label className="text-xs text-muted-foreground">{t("whatsappMsgLabel")}</Label>
-                <Textarea
-                  value={newStepConfig.message || ""}
-                  onChange={e => setNewStepConfig((c: any) => ({ ...c, message: e.target.value }))}
-                  placeholder={t("messagePlaceholder")}
-                  rows={3}
-                />
-              </div>
+              <>
+                <div>
+                  <Label className="text-xs text-muted-foreground">{t("whatsappMsgLabel")}</Label>
+                  <Textarea
+                    value={newStepConfig.message || ""}
+                    onChange={e => setNewStepConfig((c: any) => ({ ...c, message: e.target.value }))}
+                    placeholder={t("messagePlaceholder")}
+                    rows={3}
+                  />
+                  <p className="mt-1 text-[11px] text-muted-foreground">{t("whatsappTextHint")}</p>
+                </div>
+                <div>
+                  <Label htmlFor="journey-wa-template" className="text-xs text-muted-foreground">{t("whatsappTemplateLabel")}</Label>
+                  <Select
+                    id="journey-wa-template"
+                    value={newStepConfig.templateName || ""}
+                    onChange={e => setNewStepConfig((c: any) => {
+                      const chosen = waTemplates.find(template => template.name === e.target.value)
+                      const next = { ...c, templateName: e.target.value || undefined, languageCode: chosen?.language || undefined }
+                      if (!e.target.value) { delete next.templateName; delete next.languageCode }
+                      return next
+                    })}
+                  >
+                    <option value="">{t("whatsappTemplateDefault")}</option>
+                    {waTemplates.map(template => (
+                      <option key={`${template.name}:${template.language || ""}`} value={template.name}>
+                        {template.name}{template.language ? ` (${template.language})` : ""}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              </>
             )}
 
             {newStepType === "update_field" && (
@@ -998,8 +1165,8 @@ export default function JourneysPage() {
           </div>
         </DialogContent>
         <DialogFooter>
-          <Button variant="outline" onClick={() => setAddStepOpen(false)}>{tc("cancel")}</Button>
-          <Button onClick={confirmAddStep}>{tc("add")}</Button>
+          <Button variant="outline" onClick={() => { setAddStepOpen(false); setEditingIndex(null) }}>{tc("cancel")}</Button>
+          <Button onClick={confirmAddStep}>{editingIndex !== null ? tc("save") : tc("add")}</Button>
         </DialogFooter>
       </Dialog>
 
@@ -1012,6 +1179,12 @@ export default function JourneysPage() {
           <p className="text-sm text-muted-foreground mb-3">
             {t("title")}: <strong>{enrollOpen?.name}</strong>
           </p>
+
+          {enrollError && (
+            <p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
+              {enrollError}
+            </p>
+          )}
 
           {/* Selected lead chip */}
           {selectedLead && (
