@@ -135,10 +135,13 @@ export function ContractWizard({
   dealId,
   companyId: forCompany = null,
   contactId: forContact = null,
+  templateId: forTemplate = null,
 }: {
   dealId: string | null
   companyId?: string | null
   contactId?: string | null
+  /** `?template=<id>` — «Новый договор по шаблону» right after the template is saved: it is chosen already. */
+  templateId?: string | null
 }) {
   const t = useTranslations("contractWizard")
   const tb = useTranslations("companyBank")
@@ -233,7 +236,8 @@ export function ContractWizard({
         const data = json.data as Context
         setCtx(data)
         // The organization's own template first; a new organization starts from a ready-made one.
-        setTemplateId(data.templates[0]?.id ?? (data.starters?.[0] ? `${STARTER_PREFIX}${data.starters[0].key}` : BLANK_TEMPLATE))
+        const named = forTemplate && data.templates.some((x) => x.id === forTemplate) ? forTemplate : null
+        setTemplateId(named ?? data.templates[0]?.id ?? (data.starters?.[0] ? `${STARTER_PREFIX}${data.starters[0].key}` : BLANK_TEMPLATE))
         setOurBank(data.ourBanks[0]?.id ?? "")
         setNumber(data.suggestedNumber ?? "")
         setDate(data.today ?? new Date().toISOString().slice(0, 10))
@@ -261,7 +265,7 @@ export function ContractWizard({
     }
     // Loaded once for a deal and a language. Not on `t`: a new translator must not
     // load the start again and put the number, the dates and the template back.
-  }, [dealId, forCompany, forContact, lang])
+  }, [dealId, forCompany, forContact, forTemplate, lang])
 
   // ── What was picked on step 1 ──────────────────────────────────────────
   const starterKey = templateId.startsWith(STARTER_PREFIX) ? templateId.slice(STARTER_PREFIX.length) : null
@@ -1256,7 +1260,17 @@ export function ContractWizard({
 }
 
 /** The page around the wizard: back to the list, the title, one line on what happens. */
-export function ContractWizardScreen({ dealId, companyId = null, contactId = null }: { dealId: string | null; companyId?: string | null; contactId?: string | null }) {
+export function ContractWizardScreen({
+  dealId,
+  companyId = null,
+  contactId = null,
+  templateId = null,
+}: {
+  dealId: string | null
+  companyId?: string | null
+  contactId?: string | null
+  templateId?: string | null
+}) {
   const t = useTranslations("contractWizard")
   return (
     <div className="space-y-4">
@@ -1274,7 +1288,7 @@ export function ContractWizardScreen({ dealId, companyId = null, contactId = nul
         </h1>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
-      <ContractWizard dealId={dealId} companyId={companyId} contactId={contactId} />
+      <ContractWizard dealId={dealId} companyId={companyId} contactId={contactId} templateId={templateId} />
     </div>
   )
 }
