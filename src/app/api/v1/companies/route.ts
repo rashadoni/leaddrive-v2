@@ -72,6 +72,9 @@ const COMPANY_LIST_SORTS: Record<string, Prisma.CompanyOrderByWithRelationInput[
 
 const COMPANY_STATUSES = new Set(["active", "inactive", "prospect"])
 
+/** The categories the companies screen lists and counts (suppliers have their own screen). */
+const LISTED_CATEGORIES = ["client", "partner", "prospect", "inactive"]
+
 /** Pickers across the app ask for up to 500 companies; nothing asks for more. */
 const LEGACY_MAX_LIMIT = 500
 
@@ -125,7 +128,13 @@ export const GET = withRlsAuth("companies", "read", async (req, auth) => {
       const scoreSort = sortKey === "hot_cold" || sortKey === "cold_hot" || sortKey === "score"
       const sort = (scoreSort && !isFieldVisible(fieldPerms, role, "leadScore") ? undefined : COMPANY_LIST_SORTS[sortKey])
         ?? COMPANY_LIST_SORTS.name_asc
-      const [companies, total, byStatus] = await Promise.all([
+      // How many companies each category holds for this reader — the screen's
+      // category choice shows them, so a company moved to «Partner» can be found.
+      const categoriesWhere = (await applyRecordFilter(orgId, userId, role, "company", {
+        organizationId: orgId,
+        category: { in: LISTED_CATEGORIES },
+      })) as Prisma.CompanyWhereInput
+      const [companies, total, byStatus, byCategory] = await Promise.all([
         prisma.company.findMany({
           where,
           skip,
@@ -136,7 +145,11 @@ export const GET = withRlsAuth("companies", "read", async (req, auth) => {
         }),
         prisma.company.count({ where }),
         prisma.company.groupBy({ by: ["status"], where: tabsWhere, _count: { _all: true } }),
+        prisma.company.groupBy({ by: ["category"], where: categoriesWhere, _count: { _all: true } }),
       ])
+      // Every category the screen can switch to, with zero for an empty one.
+      const categoryCounts: Record<string, number> = Object.fromEntries(LISTED_CATEGORIES.map((c) => [c, 0]))
+      for (const row of byCategory) categoryCounts[row.category] = row._count._all
       const statusCounts: Record<string, number> = {}
       for (const row of byStatus) statusCounts[row.status] = row._count._all
       const allCount = Object.values(statusCounts).reduce((n, c) => n + c, 0)
@@ -150,6 +163,7 @@ export const GET = withRlsAuth("companies", "read", async (req, auth) => {
           search,
           statusCounts,
           allCount,
+          categoryCounts,
         },
       })
     }

@@ -2,13 +2,11 @@
 
 /**
  * Companies — help article (English).
- * Split from the shared "list-power" article; covers ONLY the Companies page:
- * status badges, search/sort, bulk actions, cards, the detail modal.
+ * Covers ONLY the Companies list page: statuses, categories, search/sort,
+ * bulk actions, cards.
  *
- * NOTE (fix): a card click opens <LeadDetailModal>, whose tabs are
- * Details / Contacts / Deals / Activity / Contracts / Tickets. There is NO
- * "Timeline" or "Pricing/Scoring" tab and NO funnel / customer-days KPI block
- * here — those live on the separate full /companies/[id] page (its own article).
+ * A card click opens the company's page /companies/[id] (its own article).
+ * The former quick-view panel is gone (2026-12-06).
  */
 import {
   HelpScenario,
@@ -26,9 +24,9 @@ export default function CompaniesHelpEn() {
         persona="a sales or account manager running the customer base"
         goal="find customer companies, update their status, make bulk changes, and open company details"
       >
-        The Companies page loads only your organization's companies in the «client»
-        category. From here you can add a new company, edit existing ones, or delete them —
-        ordinary user permission is enough.
+        The Companies page shows your organization's companies one category at a time:
+        «Clients» first, the others in the category list next to the search box. From here you can
+        add a new company, edit existing ones, or delete them.
       </HelpScenario>
 
       <HelpSection title="What's on the page">
@@ -56,9 +54,11 @@ export default function CompaniesHelpEn() {
             policy is set, it shows as «SLA: …».
           </HelpDef>
           <HelpDef term="Category">
-            A grouping changed in the bulk bar: <strong>Client</strong>, <strong>Partner</strong>,{" "}
-            <strong>Prospect</strong>, or <strong>Inactive</strong>. It is a separate field from the
-            status badge.
+            The company's group: <strong>Clients</strong>, <strong>Partners</strong>,{" "}
+            <strong>Prospects</strong>, or <strong>Inactive</strong>. The category list sits next to
+            the search box and shows how many companies each one holds. The page shows one category
+            at a time; a company's category is changed in the bulk bar. It is a separate field from
+            the status badge.
           </HelpDef>
         </dl>
       </HelpSection>
@@ -129,18 +129,17 @@ export default function CompaniesHelpEn() {
         <HelpStep n={1}>
           <p>
             Click the status badge on the card (<strong>Active</strong> / <strong>Prospect</strong> /{" "}
-            <strong>Inactive</strong>). This is an inline-editable field that doesn't open the card.
+            <strong>Inactive</strong>). This field is edited right on the card.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The badge turns into a dropdown; choosing a new status updates the card in place without
-            opening it (clicking the card body, in contrast, opens the detail panel).
+            The badge turns into a dropdown; choosing a new status updates the card in place.
           </HelpCallout>
         </HelpStep>
         <HelpCallout kind="warning">
           <p>
             The status badge is separate from the card body. Clicking the badge changes the status;
-            clicking empty space on the card opens the <strong>detail panel</strong>. If you click the
-            wrong spot, just close the panel.
+            clicking the rest of the card opens the <strong>company's page</strong>. If you click the
+            wrong spot, go back with the «back» arrow.
           </p>
         </HelpCallout>
       </HelpSection>
@@ -186,68 +185,42 @@ export default function CompaniesHelpEn() {
         </HelpCallout>
       </HelpSection>
 
-      <HelpSection title="Step by step: open the company quick-view panel">
+      <HelpSection title="Step by step: open a company">
         <HelpStep n={1}>
-          <p>Click the body of any card (anywhere outside the checkbox, status badge, and edit buttons).</p>
+          <p>Click a company card (anywhere outside the checkbox, the status badge, and the edit buttons).</p>
           <HelpCallout kind="see" label="What you'll see">
-            The company quick-view panel opens. At the top are the company name, the website (if any),
-            and a lead-status badge; below them is a row of section tabs:{" "}
-            <HelpKey>Details</HelpKey>, <HelpKey>Contacts</HelpKey>, <HelpKey>Deals</HelpKey>,{" "}
-            <HelpKey>Activity</HelpKey>, <HelpKey>Contracts</HelpKey>, and <HelpKey>Tickets</HelpKey>.
+            The company's page opens: figures, requisites and the tabs{" "}
+            <HelpKey>Overview</HelpKey>, <HelpKey>Contacts</HelpKey>, <HelpKey>Deals</HelpKey>,{" "}
+            <HelpKey>Timeline</HelpKey>, <HelpKey>Calls</HelpKey> and others.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Look at the default <HelpKey>Details</HelpKey> tab.
+            On the <HelpKey>Contacts</HelpKey> tab press <HelpKey>Add contact</HelpKey> to create a
+            new person in this company, or <HelpKey>Link an existing contact</HelpKey> to find someone
+            already in the CRM.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            At the top are the <strong>Funnel status</strong> pills (New / Contacted / Qualified /
-            Converted / Rejected / Cancelled) — clicking one changes the status. Below them are the
-            score bar (letter grade A–F, HOT/WARM/COLD, and score/100), the filled-in{" "}
-            <strong>Contact</strong> and <strong>Business</strong> fields, an{" "}
-            <strong>About company</strong> note, and a four-cell quick stats row at the bottom (key
-            people, deals, contracts, letter grade).
+            The contact appears in the company's list. <HelpKey>Remove from company</HelpKey> unlinks
+            the contact — the contact itself stays in the CRM.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Switch to the other tabs: <HelpKey>Contacts</HelpKey>, <HelpKey>Deals</HelpKey>,{" "}
-            <HelpKey>Activity</HelpKey>, <HelpKey>Contracts</HelpKey>, <HelpKey>Tickets</HelpKey>.
+            On the <HelpKey>Deals</HelpKey> tab, <HelpKey>New deal</HelpKey> creates a deal for this
+            company; on the <HelpKey>Timeline</HelpKey> tab, <HelpKey>Record</HelpKey> saves a note,
+            a call, an email or a meeting.
           </p>
-          <HelpCallout kind="see" label="What you'll see">
-            Each tab lists what's linked to this company; when empty, you get messages like «No
-            contacts», «No deals», «No contracts». On the <strong>Activity</strong> tab you can add a
-            note/call/email/meeting with <HelpKey>Record</HelpKey>.
-          </HelpCallout>
         </HelpStep>
-        <HelpStep n={4}>
-          <p>
-            Use the four action buttons at the very bottom of the panel:{" "}
-            <HelpKey>Contracts</HelpKey> (jump to this company's contracts),{" "}
-            <HelpKey>Edit</HelpKey> (go to the company's full page),{" "}
-            <HelpKey>Deactivate</HelpKey>, and <HelpKey>Delete</HelpKey>.
-          </p>
-          <HelpCallout kind="see" label="What you'll see">
-            <HelpKey>Edit</HelpKey> closes the panel and takes you to the company's{" "}
-            <strong>full profile page</strong> (/companies/[id]); <HelpKey>Deactivate</HelpKey> and{" "}
-            <HelpKey>Delete</HelpKey> ask for confirmation first.
-          </HelpCallout>
-        </HelpStep>
-        <HelpCallout kind="warning">
-          <p>
-            This quick-view panel is <strong>not the full company page</strong>. Its tabs are only
-            Details / Contacts / Deals / Activity / Contracts / Tickets. Deeper analytics — timeline,
-            scoring, funnel and customer-days metrics — live on the{" "}
-            <strong>company's full page</strong>: get there with the <HelpKey>Edit</HelpKey> button (it
-            has its own help article).
-          </p>
+        <HelpCallout kind="tip">
+          <p>The company's page has its own help article — the help button next to the company name.</p>
         </HelpCallout>
       </HelpSection>
 
       <HelpSection title="Step by step: quick edit or delete from the card">
         <HelpStep n={1}>
           <p>
-            For a quick edit or delete without opening the panel, use the pencil
+            For a quick edit or delete without opening the company's page, use the pencil
             (<HelpKey>Edit</HelpKey>) or trash (<HelpKey>Delete</HelpKey>) icons in the card's
             bottom-right corner. These buttons are usually semi-transparent and become fully visible on
             hover.
@@ -268,7 +241,7 @@ export default function CompaniesHelpEn() {
 
       <HelpCallout kind="security">
         <p>
-          This page shows only your organization's companies in the «client» category — other tenants'
+          This page shows only your organization's companies — other tenants'
           data is never visible. Status, category, edit, and delete operations are scoped to your
           organization on the server.
         </p>

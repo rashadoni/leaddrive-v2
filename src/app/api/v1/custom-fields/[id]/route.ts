@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { withRls } from "@/lib/with-rls"
+import { OWN_FIELD_DESCRIPTION_MAX } from "@/lib/custom-fields/own-fields"
 
 const updateCustomFieldSchema = z.object({
   entityType: z.string().min(1).optional(),
@@ -13,6 +14,7 @@ const updateCustomFieldSchema = z.object({
   isRecommended: z.boolean().optional(),
   adminOnly: z.boolean().optional(),
   defaultValue: z.string().optional(),
+  description: z.string().trim().max(OWN_FIELD_DESCRIPTION_MAX).nullable().optional().transform((value) => value === undefined ? undefined : value || null),
   isActive: z.boolean().optional(),
 })
 

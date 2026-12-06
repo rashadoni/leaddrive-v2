@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
+import { useCategoryLabel } from "@/lib/status-labels"
 
 interface ContactFormProps {
   open: boolean
@@ -14,11 +15,17 @@ interface ContactFormProps {
   onSaved: () => void
   initialData?: Record<string, any>
   orgId?: string
+  /**
+   * The form was opened from a company's page: the new contact is that
+   * company's, and the company is shown as text instead of a list to pick from.
+   */
+  lockedCompany?: { id: string; name: string }
 }
 
-export function ContactForm({ open, onOpenChange, onSaved, initialData, orgId }: ContactFormProps) {
+export function ContactForm({ open, onOpenChange, onSaved, initialData, orgId, lockedCompany }: ContactFormProps) {
   const t = useTranslations("forms")
   const tc = useTranslations("common")
+  const categoryLabel = useCategoryLabel("common", ["vip", "partner", "prospect", "regular", "inactive"])
   const isEdit = !!initialData?.id
   const [form, setForm] = useState({
     fullName: initialData?.fullName || "",
@@ -55,14 +62,14 @@ export function ContactForm({ open, onOpenChange, onSaved, initialData, orgId }:
   }, [open, initialData])
 
   useEffect(() => {
-    if (open && orgId) {
+    if (open && orgId && !lockedCompany) {
       fetch("/api/v1/companies?limit=500", {
         headers: { "x-organization-id": orgId },
       }).then(r => r.json()).then(j => {
         if (j.success) setCompanies(j.data.companies.map((c: any) => ({ id: c.id, name: c.name })))
       }).catch(() => {})
     }
-  }, [open, orgId])
+  }, [open, orgId, lockedCompany])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -75,7 +82,9 @@ export function ContactForm({ open, onOpenChange, onSaved, initialData, orgId }:
         headers: { "Content-Type": "application/json", ...(orgId ? { "x-organization-id": orgId } : {} as Record<string, string>) },
         body: JSON.stringify({
           ...form,
-          companyId: form.companyId || undefined,
+          // «No company» on an existing contact takes it out of its company:
+          // leaving the key out kept the old company for ever.
+          companyId: lockedCompany?.id || form.companyId || (isEdit ? null : undefined),
           preferredLanguage: form.preferredLanguage || null,
         }),
       })
@@ -110,38 +119,46 @@ export function ContactForm({ open, onOpenChange, onSaved, initialData, orgId }:
                 <Label htmlFor="source">{tc("source")}</Label>
                 <Select value={form.source} onChange={e => update("source", e.target.value)}>
                   <option value="">{tc("select")}</option>
-                  <option value="website">Website</option>
+                  <option value="website">{tc("website")}</option>
                   <option value="referral">{tc("referral")}</option>
                   <option value="cold_call">{tc("coldCall")}</option>
                   <option value="linkedin">{tc("linkedin")}</option>
                   <option value="event">{tc("event")}</option>
                   <option value="sms">SMS</option>
-                  <option value="social">Social</option>
+                  <option value="social">{tc("social")}</option>
                   <option value="other">{tc("other")}</option>
                 </Select>
               </div>
             </div>
             <div>
               <Label htmlFor="companyId">{tc("company")}</Label>
-              <Select value={form.companyId} onChange={e => update("companyId", e.target.value)}>
-                <option value="">{tc("noCompany")}</option>
-                {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </Select>
+              {lockedCompany ? (
+                <p id="companyId" className="mt-1 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm font-medium">{lockedCompany.name}</p>
+              ) : (
+                <Select id="companyId" value={form.companyId} onChange={e => update("companyId", e.target.value)}>
+                  <option value="">{tc("noCompany")}</option>
+                  {/* A company the list did not bring (a partner, or past the first 500) still shows as chosen. */}
+                  {form.companyId && !companies.some(c => c.id === form.companyId) && (
+                    <option value={form.companyId}>{initialData?.company?.name || initialData?.companyName || "…"}</option>
+                  )}
+                  {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </Select>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label htmlFor="brand">Brand</Label>
-                <Input id="brand" value={form.brand} onChange={e => update("brand", e.target.value)} placeholder="Product brand" />
+                <Label htmlFor="brand">{tc("brand")}</Label>
+                <Input id="brand" value={form.brand} onChange={e => update("brand", e.target.value)} />
               </div>
               <div>
-                <Label htmlFor="category">Category</Label>
+                <Label htmlFor="category">{tc("category")}</Label>
                 <Select value={form.category} onChange={e => update("category", e.target.value)}>
                   <option value="">{tc("select")}</option>
-                  <option value="vip">VIP</option>
-                  <option value="regular">Regular</option>
-                  <option value="partner">Partner</option>
-                  <option value="prospect">Prospect</option>
-                  <option value="inactive">Inactive</option>
+                  <option value="vip">{categoryLabel("vip")}</option>
+                  <option value="regular">{categoryLabel("regular")}</option>
+                  <option value="partner">{categoryLabel("partner")}</option>
+                  <option value="prospect">{categoryLabel("prospect")}</option>
+                  <option value="inactive">{categoryLabel("inactive")}</option>
                 </Select>
               </div>
             </div>

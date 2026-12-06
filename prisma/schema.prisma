@@ -1709,6 +1709,8 @@ model Contact {
   // contact.findFirst({ where: { organizationId, email } }) — previously fell back to the
   // organizationId-only index and filtered email in-memory per org.
   @@index([organizationId, email])
+  // The «Новый контакт» trigger of journeys reads contacts created after its cursor.
+  @@index([organizationId, createdAt])
   @@map("contacts")
 }
 
@@ -1873,6 +1875,8 @@ model Deal {
   @@index([campaignId])
   @@index([pipelineId])
   @@unique([organizationId, code])
+  // The «Смена стадии сделки» trigger of journeys reads deals moved after its cursor.
+  @@index([organizationId, stageChangedAt])
   @@map("deals")
 }
 
@@ -1983,6 +1987,8 @@ model Lead {
   @@index([organizationId, phoneWhatsApp])
   @@index([organizationId, customerStage])
   @@index([organizationId, pipelineId])
+  // The «Новый лид» trigger of journeys reads leads created after its cursor.
+  @@index([organizationId, createdAt])
   @@map("leads")
 }
 
@@ -3801,6 +3807,12 @@ model Journey {
   exitOnGoal        Boolean  @default(true)
   maxEnrollmentDays Int? // Auto-exit after N days
   createdBy         String?
+  /// When the journey was last switched on; its trigger enrolls only what happens after it.
+  /// NULL — switched on before triggers ran (2026-12-06): starts nobody until switched on again.
+  activatedAt        DateTime?
+  /// How far the trigger has read: time, then id for ties (src/lib/journeys/auto-enroll.ts).
+  autoEnrollCursorAt DateTime?
+  autoEnrollCursorId String?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -3825,6 +3837,10 @@ model JourneyStep {
   splitPaths     Json? // A/B split: [{ percentage: 50, nextStepId: "..." }]
   statsEntered   Int      @default(0)
   statsCompleted Int      @default(0)
+  /// Did not reach the customer: no address, refused the channel, nothing to send with.
+  statsSkipped   Int      @default(0)
+  /// The provider refused or the step broke.
+  statsFailed    Int      @default(0)
   createdAt      DateTime @default(now())
 
   @@index([journeyId])
@@ -3848,6 +3864,11 @@ model JourneyEnrollment {
   // Goal tracking (Phase 4)
   goalReachedAt  DateTime?
   exitReason     String? // "completed" | "goal_reached" | "max_days" | "manual" | "condition_exit"
+  /// The event that enrolled it (lead:<id>, contact:<id>, deal:<id>:<ms>); unique per journey
+  /// (partial index journey_enrollments_trigger_unique, not visible here).
+  triggerKey     String?
+  /// What the last step that did not reach the customer said.
+  lastError      String?
 
   @@index([organizationId])
   @@index([invoiceId])
@@ -4789,6 +4810,9 @@ model CustomField {
   /// Only an administrator changes the value; everyone else sees it locked.
   adminOnly      Boolean  @default(false)
   defaultValue   String?
+  /// «Зачем это поле» — the administrator's one sentence: under ⓘ beside the field, and the words of
+  /// the warning when a recommended field is saved empty. Up to 300 characters.
+  description    String?
   sortOrder      Int      @default(0)
   isActive       Boolean  @default(true)
   createdAt      DateTime @default(now())

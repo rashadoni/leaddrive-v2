@@ -22,6 +22,8 @@ interface JourneyFormData {
   goalTarget: number | ""
   exitOnGoal: boolean
   maxEnrollmentDays: number | ""
+  /** «Смена стадии сделки»: the stage it must reach (its name as deals store it, and its label). */
+  triggerConditions: { stage?: string; stageLabel?: string }
 }
 
 interface Segment {
@@ -34,7 +36,10 @@ interface JourneyFormProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSaved: () => void
-  initialData?: Partial<JourneyFormData> & { id?: string }
+  initialData?: Partial<Omit<JourneyFormData, "triggerConditions">> & {
+    id?: string
+    triggerConditions?: JourneyFormData["triggerConditions"] | null
+  }
   orgId?: string
 }
 
@@ -119,11 +124,13 @@ export function JourneyForm({ open, onOpenChange, onSaved, initialData, orgId }:
     goalTarget: "",
     exitOnGoal: true,
     maxEnrollmentDays: "",
+    triggerConditions: {},
   })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const [showGoals, setShowGoals] = useState(false)
   const [segments, setSegments] = useState<Segment[]>([])
+  const [stages, setStages] = useState<{ name: string; displayName: string }[]>([])
 
   // Fetch segments
   useEffect(() => {
@@ -134,6 +141,25 @@ export function JourneyForm({ open, onOpenChange, onSaved, initialData, orgId }:
       .then((r) => r.json())
       .then((json) => {
         if (json.success) setSegments(json.data?.segments || json.data || [])
+      })
+      .catch(() => {})
+    fetch("/api/v1/pipelines", {
+      headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>,
+    })
+      .then((r) => r.json())
+      .then((json) => {
+        if (!json.success) return
+        const seen = new Set<string>()
+        const list: { name: string; displayName: string }[] = []
+        for (const pipeline of json.data || []) {
+          for (const stage of pipeline.stages || []) {
+            const key = String(stage.name || "").toLowerCase()
+            if (!key || seen.has(key)) continue
+            seen.add(key)
+            list.push({ name: stage.name, displayName: stage.displayName || stage.name })
+          }
+        }
+        setStages(list)
       })
       .catch(() => {})
   }, [open, orgId])
@@ -153,6 +179,8 @@ export function JourneyForm({ open, onOpenChange, onSaved, initialData, orgId }:
           goalTarget: (initialData as any)?.goalTarget || "",
           exitOnGoal: (initialData as any)?.exitOnGoal !== false,
           maxEnrollmentDays: (initialData as any)?.maxEnrollmentDays || "",
+          triggerConditions: ((initialData as any)?.triggerConditions && typeof (initialData as any).triggerConditions === "object")
+            ? (initialData as any).triggerConditions : {},
         })
         setShowGoals(!!(initialData as any)?.goalType)
         setStep("form")
@@ -169,6 +197,7 @@ export function JourneyForm({ open, onOpenChange, onSaved, initialData, orgId }:
           goalTarget: "",
           exitOnGoal: true,
           maxEnrollmentDays: "",
+          triggerConditions: {},
         })
         setShowGoals(false)
       }
@@ -204,7 +233,11 @@ export function JourneyForm({ open, onOpenChange, onSaved, initialData, orgId }:
         description: form.description,
         status: form.status,
         triggerType: form.triggerType,
-        segmentId: form.segmentId || null,
+        // The segment lets contacts in (contact and deal triggers); a lead journey has none.
+        segmentId: form.triggerType === "lead_created" ? null : form.segmentId || null,
+        triggerConditions: form.triggerType === "deal_stage_change" && form.triggerConditions.stage
+          ? { stage: form.triggerConditions.stage, stageLabel: form.triggerConditions.stageLabel || form.triggerConditions.stage }
+          : null,
       }
 
       if (showGoals && form.goalType) {
@@ -335,9 +368,33 @@ export function JourneyForm({ open, onOpenChange, onSaved, initialData, orgId }:
                   </Select>
                 </div>
               </div>
+              <p data-testid="journey-trigger-hint" className="-mt-2 text-[11px] text-muted-foreground">
+                {form.triggerType === "manual" ? t("triggerHintManual") : t("triggerHintAuto")}
+              </p>
 
-              {/* Segment filter */}
-              <div>
+              {form.triggerType === "deal_stage_change" && (
+                <div>
+                  <Label htmlFor="journey-deal-stage" className="text-sm font-medium">{t("dealStageLabel")}</Label>
+                  <Select
+                    id="journey-deal-stage"
+                    value={form.triggerConditions.stage || ""}
+                    onChange={(e) => {
+                      const stage = stages.find((item) => item.name === e.target.value)
+                      update("triggerConditions", stage ? { stage: stage.name, stageLabel: stage.displayName } : {})
+                    }}
+                    className="mt-1.5"
+                  >
+                    <option value="">{t("dealStageAny")}</option>
+                    {form.triggerConditions.stage && !stages.some((item) => item.name === form.triggerConditions.stage) && (
+                      <option value={form.triggerConditions.stage}>{form.triggerConditions.stageLabel || form.triggerConditions.stage}</option>
+                    )}
+                    {stages.map((stage) => <option key={stage.name} value={stage.name}>{stage.displayName}</option>)}
+                  </Select>
+                </div>
+              )}
+
+              {/* Segment filter: contacts only — a lead journey lets every new lead in. */}
+              {form.triggerType !== "lead_created" && <div>
                 <Label className="text-sm font-medium flex items-center gap-1">
                   <Filter className="h-3.5 w-3.5" /> {t("audienceSegment")}
                 </Label>
@@ -354,7 +411,7 @@ export function JourneyForm({ open, onOpenChange, onSaved, initialData, orgId }:
                   ))}
                 </Select>
                 <p className="text-[11px] text-muted-foreground mt-1">{t("segmentHint")}</p>
-              </div>
+              </div>}
 
               {/* Description */}
               <div>
