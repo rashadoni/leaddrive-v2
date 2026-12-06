@@ -243,6 +243,16 @@ async function main() {
     await settle(page)
     const links = await page.$$eval('a[href^="/loyalty"]', (as) => [...new Set(as.map((a) => `${a.getAttribute('href')} «${(a.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40)}»`))])
     observe('menu', `links into the module on the builder screen: ${links.join(' · ')}`)
+    // The first visit as a new owner sees it: the guided tour stands over the screen.
+    const tour = await page.getByTestId('tour-overlay').count()
+    observe('first visit', tour ? 'a guided tour opens over the builder by itself on the first visit' : 'no tour on the first visit')
+    await shoot(page, '01-builder-first-visit')
+    // The rest of the walk clicks through the screen: the tours count as seen, as after a person closes them.
+    await page.evaluate((userId) => localStorage.setItem(`leaddrive_tours_${userId}`, JSON.stringify(['loyalty', 'loyaltyBuilder'])), f.admin.id)
+    await page.reload({ timeout: 180000 })
+    await page.getByText(say('slice2.loyaltyBuilder.title')).first().waitFor({ timeout: 180000 })
+    await settle(page)
+    assert.equal(await page.getByTestId('tour-overlay').count(), 0, 'the tour is still over the screen')
     await shoot(page, '01-builder-empty')
     return { links }
   })
@@ -305,9 +315,9 @@ async function main() {
   })
 
   await step('the member portal is switched on from the builder', async () => {
-    await page.locator('[data-crm-tab]', { hasText: say('slice2.loyaltyBuilder.tabOverview') }).first().click({ timeout: 60000 })
     const toggle = page.getByRole('switch', { name: say('slice2.loyaltyBuilder.memberPortalTitle') })
     try {
+      await page.locator('[data-crm-tab]', { hasText: say('slice2.loyaltyBuilder.tabOverview') }).first().click({ timeout: 60000 })
       await toggle.waitFor({ timeout: 60000 })
       if ((await toggle.getAttribute('aria-checked')) !== 'true') await toggle.click()
       await page.waitForFunction(() => true, null, { timeout: 2000 })
@@ -348,12 +358,16 @@ async function main() {
       const posText = await page.locator('main').innerText()
       observe('POS redeem', /mükafat|xərclə|istifadə et|redeem/i.test(posText) ? 'the POS screen mentions spending/rewards' : 'the POS screen offers no way to spend points or give a reward at the till')
       await page.getByRole('button', { name: say('slice2.loyaltyPos.awardBtn') }).click()
-      await page.getByText(say('slice2.loyaltyPos.awardedTitle')).waitFor({ timeout: 60000 })
+      await page.getByText(say('slice2.loyaltyPos.awardedTitle'), { exact: true }).waitFor({ timeout: 60000 })
       await shoot(page, '09-pos-awarded')
     } catch (error) {
       uiFallback('the POS credits a purchase to a customer by their member number', error)
-      const award = await api('/api/v1/loyalty-accounts/award', { method: 'POST', body: { contactId: f.regular.id, points: 120 } })
-      assert.ok(award.status < 300, JSON.stringify(award.json))
+      // The screen may have credited it already: never credit the same purchase twice.
+      const made = (await api(`/api/v1/loyalty-accounts?q=${encodeURIComponent('Aynur')}`)).json?.members ?? []
+      if (!made.some((a) => a.contactId === f.regular.id && a.points > 0)) {
+        const award = await api('/api/v1/loyalty-accounts/award', { method: 'POST', body: { contactId: f.regular.id, points: 120 } })
+        assert.ok(award.status < 300, JSON.stringify(award.json))
+      }
     }
     const accounts = (await api(`/api/v1/loyalty-accounts?q=${encodeURIComponent('Aynur')}`)).json
     const account = (accounts?.members ?? []).find((a) => a.contactId === f.regular.id)
