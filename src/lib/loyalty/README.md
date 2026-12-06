@@ -35,6 +35,11 @@ Key entry points:
   turned `settings.loyaltyGuard.rewardCode` off. Any new way of giving a reward
   or crediting a purchase goes through these — see CLAUDE.md, «Касса лояльности
   и защита карты».
+- **The customer's own card** (`self-join.ts` — pure rules, `self-join-store.ts` —
+  reads and writes, `self-join-limits.ts` — numbers a browser may import). The
+  company's join link `/k/join/<token>`: name and WhatsApp number, a code to that
+  number, the member's card. One number — one card, the joining gift once. See
+  CLAUDE.md, «Клиент получает карту сам».
 
 ## ⚠️ Client-safe boundary
 
@@ -61,7 +66,7 @@ import { earnPreview } from "@/lib/loyalty/preview"
   `leaddrive-loyalty-app`, consumes the public `portal-*` APIs).
 - **Models** (`prisma/schema.prisma`): `LoyaltyAccount`, `LoyaltyTransaction`,
   `LoyaltyTier`, `LoyaltyEarnRule`, `LoyaltyReward`, `LoyaltyRedemption`,
-  `LoyaltyTillCode`, `LoyaltyWhatsAppMessage`, `PromoCode`, `PromoCodeRedemption`.
+  `LoyaltyTillCode`, `LoyaltyJoinCode`, `LoyaltyWhatsAppMessage`, `PromoCode`, `PromoCodeRedemption`.
 - **Registration:** module `"loyalty"` in `src/lib/modules.ts`; route gate in
   `src/lib/permissions.ts` (`ROUTE_MODULE_MAP`); nav in `src/lib/nav-items.ts`;
   feature flags `loyalty` + `loyalty_portal` on `Organization.features`.

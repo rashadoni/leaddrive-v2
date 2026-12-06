@@ -347,6 +347,45 @@ async function main() {
     observe('protection', `«${say('slice2.loyaltyGuard.switchLabel')}» is on for a new company; a code can be sent from this server: ${guardSettings.codeAvailable ? 'yes' : 'no (no WhatsApp sender in this environment)'}; staff credits per card in 24 hours: ${guardSettings.awardLimit}`)
   })
 
+  await step('the customer gets the card themselves: the administrator opens the join link, the phone shows it', async () => {
+    const before = (await api('/api/v1/loyalty-accounts/join/settings')).json?.data
+    assert.equal(before?.enabled, false, `the join link must be closed for a new company: ${JSON.stringify(before)}`)
+    assert.match(before?.url ?? '', /\/k\/join\/[^/]+$/)
+    const path = new URL(before.url).pathname
+    const phone = await newContext({ viewport: PHONE, isMobile: true, hasTouch: true })
+    const join = watch(await phone.newPage())
+    // Closed: the printed QR opens nothing.
+    await join.goto(path, { timeout: 180000 })
+    await join.locator('[data-testid=loyalty-join-gone]').waitFor({ timeout: 120000 })
+
+    const card = page.locator('[data-testid=loyalty-join-card]')
+    await card.waitFor({ timeout: 60000 })
+    await card.scrollIntoViewIfNeeded()
+    await card.locator('[data-testid=loyalty-join-switch]').click()
+    await card.locator('[data-testid=loyalty-join-url]').waitFor({ timeout: 60000 })
+    assert.equal((await card.locator('[data-testid=loyalty-join-url]').innerText()).trim(), before.url)
+    await shoot(page, '06c-builder-join-link')
+
+    await join.goto(path, { timeout: 180000 })
+    await join.locator('[data-testid=loyalty-join]').waitFor({ timeout: 120000 })
+    await settle(join)
+    await join.screenshot({ path: `${OUT}/06d-join-page-iphone.png` })
+    const after = (await api('/api/v1/loyalty-accounts/join/settings')).json?.data
+    if (after?.codeAvailable) {
+      await join.locator('[data-testid=join-name]').fill('Səbinə')
+      await join.locator('[data-testid=join-phone]').fill('050 765 43 21')
+      await join.locator('[data-testid=join-send]').click()
+      await join.locator('[data-testid=join-code-step], [data-testid=join-error]').first().waitFor({ timeout: 60000 })
+      observe('self-join', 'a code was asked from the join page on this server')
+    } else {
+      // This environment has no WhatsApp sender: the page says so before anyone types, and sends nothing.
+      await join.locator('[data-testid=join-unavailable]').waitFor({ timeout: 60000 })
+      assert.equal(await join.locator('[data-testid=join-send]').isDisabled(), true)
+      observe('self-join', 'no WhatsApp sender here: the join page says a code cannot be sent and its button is off')
+    }
+    await phone.close()
+  })
+
   // ── the till ───────────────────────────────────────────────────────────
   await step('the POS finds a customer by phone number (what a cashier would try first)', async () => {
     await page.goto('/loyalty/pos', { timeout: 180000 })
