@@ -9,3 +9,6 @@
 85825720ddd656c6440430ab7eb919170362fcf2:src/__tests__/identity-mobile-recovery-http.test.ts:generic-api-key:55
 85825720ddd656c6440430ab7eb919170362fcf2:src/__tests__/identity-mobile-recovery-http.test.ts:generic-api-key:59
 85825720ddd656c6440430ab7eb919170362fcf2:src/__tests__/identity-mobile-recovery-http.test.ts:generic-api-key:64
+
+# Synthetic NEXTAUTH_SECRET of the loyalty till database test, before its gitleaks:allow marker.
+7eb2c40277480eba35309912db246dca9ff62934:src/__tests__/loyalty-till-postgres.test.ts:generic-api-key:44

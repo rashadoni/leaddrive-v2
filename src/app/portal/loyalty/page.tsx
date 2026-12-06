@@ -53,6 +53,8 @@ interface LoyaltyData {
   history: HistoryRow[]
   promoCodes: PromoRow[]
   rewards: RewardRow[]
+  /** Claimed here, not collected yet — the till hands them over. */
+  waiting?: Array<{ id: string; name: string; pointsSpent: number }>
 }
 
 /** Benefits JSON is free-form — coerce to a string[] for display. */
@@ -262,6 +264,24 @@ export default function PortalLoyaltyPage() {
         >
           {redeemMsg.text}
         </div>
+      )}
+      {(data.waiting?.length ?? 0) > 0 && (
+        <Card data-testid="portal-loyalty-waiting">
+          <CardContent className="p-5">
+            <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold">
+              <Gift className="h-4 w-4 text-primary" /> {t("waitingTitle")}
+            </h2>
+            <p className="mb-3 text-xs text-muted-foreground">{t("waitingHint")}</p>
+            <ul className="space-y-2">
+              {data.waiting!.map((w) => (
+                <li key={w.id} className="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm">
+                  <span className="min-w-0 font-medium">{w.name}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{t("waitingSpent", { points: w.pointsSpent.toLocaleString() })}</span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
       )}
       {data.rewards.length > 0 && (
         <Card>

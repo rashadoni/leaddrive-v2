@@ -8,6 +8,11 @@
  * (/loyalty-accounts/resolve), then award points for a purchase
  * (/loyalty-accounts/award). Camera is optional — manual entry always works,
  * so the page is usable on any device/browser.
+ *
+ * Owner 2026-12-06 («Касса», «Защита карты»): the cashier sends what the
+ * customer PAID and the server works the points out; points typed by hand are
+ * an administrator's, with a reason. Rewards are handed over in the block
+ * below the purchase (`TillRewards`), confirmed by the customer's WhatsApp code.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
@@ -16,6 +21,7 @@ import { MotionCard } from "@/components/ui/motion"
 import { ScanLine, Camera, X, Check, RefreshCw, Gift, AlertCircle } from "lucide-react"
 import type { PreviewEarnRule, PreviewTier } from "@/lib/loyalty/preview"
 import { suggestPosAward } from "@/lib/loyalty/ux"
+import { TillRewards, type TillGuard } from "@/components/loyalty/till-rewards"
 
 interface Member {
   accountId: string | null
@@ -47,6 +53,9 @@ export default function LoyaltyPosPage() {
   const [points, setPoints] = useState("")
   const [purchaseAmount, setPurchaseAmount] = useState("")
   const [manualOverride, setManualOverride] = useState(false)
+  const [manualReason, setManualReason] = useState("")
+  const [guard, setGuard] = useState<TillGuard | null>(null)
+  const [tillVersion, setTillVersion] = useState(0)
   const [awarding, setAwarding] = useState(false)
   const [awarded, setAwarded] = useState<{ awarded: number; balance: number; tier: string | null; tierChanged: boolean } | null>(null)
 
@@ -91,8 +100,10 @@ export default function LoyaltyPosPage() {
         const j = await r.json()
         if (!r.ok) throw new Error(j.error === "ambiguous_code" ? t("errorAmbiguous") : j.error === "stale_card" ? t("errorStaleCard") : j.error === "Member not found" ? t("errorNotFound") : j.error || tc("errorGeneric"))
         setMember(j.member)
+        setGuard(null)
         setPurchaseAmount("")
         setManualOverride(false)
+        setManualReason("")
         setPoints("")
       } catch (e) {
         setMember(null)
@@ -192,19 +203,40 @@ export default function LoyaltyPosPage() {
       setError(t("errorPoints"))
       return
     }
+    if (manualOverride && !manualReason.trim()) {
+      setError(t("errorReason"))
+      return
+    }
     setAwarding(true)
     setError(null)
     try {
       const r = await fetch("/api/v1/loyalty-accounts/award", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ contactId: member.contactId, points: n, reason: "POS purchase" }),
+        // The till names what the customer paid; the server works the points out.
+        body: JSON.stringify(
+          manualOverride
+            ? { contactId: member.contactId, points: n, reason: manualReason.trim() }
+            : { contactId: member.contactId, purchaseAmount: Number(purchaseAmount) },
+        ),
       })
       const j = await r.json()
-      if (!r.ok) throw new Error(j.error || tc("errorGeneric"))
+      if (!r.ok) {
+        const known: Record<string, string> = {
+          AWARD_LIMIT: t("errorAwardLimit", { limit: j.awardLimit ?? 5 }),
+          ADMIN_ONLY: t("errorAdminOnly"),
+          NO_EARN_RULE: t("errorNoMatchingRule"),
+          REASON_REQUIRED: t("errorReason"),
+          BAD_AMOUNT: t("errorAmount"),
+        }
+        throw new Error(known[j.code] ?? j.error ?? tc("errorGeneric"))
+      }
       setAwarded({ awarded: j.awarded ?? n, balance: j.points, tier: j.tier, tierChanged: !!j.tierChanged })
       setMember({ ...member, accountId: j.accountId, points: j.points, tier: j.tier })
       setPoints("")
+      setPurchaseAmount("")
+      setManualReason("")
+      setTillVersion((version) => version + 1)
     } catch (e) {
       setError(e instanceof Error ? e.message : tc("errorGeneric"))
     } finally {
@@ -219,6 +251,8 @@ export default function LoyaltyPosPage() {
     setPoints("")
     setPurchaseAmount("")
     setManualOverride(false)
+    setManualReason("")
+    setGuard(null)
     setError(null)
     setAwarded(null)
   }
@@ -373,14 +407,16 @@ export default function LoyaltyPosPage() {
               </p>
               {suggested.ruleName && <p className="mt-1 text-xs text-muted-foreground">{t("matchedRule", { rule: suggested.ruleName })}</p>}
             </div>
-            <button
-              type="button"
-              onClick={() => setManualOverride(!manualOverride)}
-              className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-            >
-              {manualOverride ? t("hideManualOverride") : t("showManualOverride")}
-            </button>
-            {manualOverride && (
+            {guard?.admin && (
+              <button
+                type="button"
+                onClick={() => setManualOverride(!manualOverride)}
+                className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              >
+                {manualOverride ? t("hideManualOverride") : t("showManualOverride")}
+              </button>
+            )}
+            {guard?.admin && manualOverride && (
               <div className="space-y-2 rounded-lg border border-border p-3">
                 <label className="block text-xs font-medium">{t("manualAwardLabel")}</label>
                 <input
@@ -392,16 +428,42 @@ export default function LoyaltyPosPage() {
                   placeholder={t("awardPlaceholder")}
                   className="w-full px-3 py-2 border border-input rounded-md text-sm font-mono"
                 />
+                <label className="block text-xs font-medium">{t("manualReasonLabel")}</label>
+                <input
+                  value={manualReason}
+                  onChange={(e) => setManualReason(e.target.value)}
+                  placeholder={t("manualReasonPlaceholder")}
+                  maxLength={200}
+                  className="w-full px-3 py-2 border border-input rounded-md text-sm"
+                />
+                <p className="text-xs text-muted-foreground">{t("manualAdminNote")}</p>
               </div>
+            )}
+            {guard && !guard.awardAllowed && (
+              <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200" data-testid="till-award-limit">
+                {t("errorAwardLimit", { limit: guard.awardLimit })}
+              </p>
             )}
             <button
               onClick={award}
-              disabled={awarding || (!manualOverride && (!purchaseAmount || suggested.points <= 0)) || (manualOverride && !points)}
+              disabled={awarding || (guard !== null && !guard.awardAllowed) || (!manualOverride && (!purchaseAmount || suggested.points <= 0)) || (manualOverride && (!points || !manualReason.trim()))}
               className="inline-flex w-full items-center justify-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:opacity-90 disabled:opacity-50" data-crm-button="default"
             >
-              <Gift className="w-4 h-4" /> {awarding ? tc("saving") : t("awardBtn")}
+              <Gift className="w-4 h-4" />{" "}
+              {awarding
+                ? tc("saving")
+                : !manualOverride && suggested.points > 0
+                  ? t("awardBtnPoints", { points: suggested.points.toLocaleString() })
+                  : t("awardBtn")}
             </button>
           </div>
+
+          <TillRewards
+            contactId={member.contactId}
+            refreshKey={tillVersion}
+            onPoints={(next) => setMember((current) => (current ? { ...current, points: next } : current))}
+            onGuard={setGuard}
+          />
 
           <button onClick={reset} className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 border border-border rounded-md text-sm hover:bg-muted">
             <RefreshCw className="w-4 h-4" /> {t("nextMember")}

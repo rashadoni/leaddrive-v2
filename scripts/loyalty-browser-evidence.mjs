@@ -335,6 +335,18 @@ async function main() {
     await shoot(page, '06-builder-ready')
   })
 
+  await step("the card's protection is on by default, and the builder says what it does", async () => {
+    const guardSettings = (await api('/api/v1/loyalty-accounts/till/settings')).json?.data
+    assert.equal(guardSettings?.rewardCode, true, JSON.stringify(guardSettings))
+    assert.equal(guardSettings?.mayChange, true)
+    const card = page.locator('[data-testid=loyalty-guard-card]')
+    await card.waitFor({ timeout: 60000 })
+    await card.scrollIntoViewIfNeeded()
+    assert.equal(await card.getByRole('switch').getAttribute('aria-checked'), 'true')
+    await shoot(page, '06b-builder-card-protection')
+    observe('protection', `«${say('slice2.loyaltyGuard.switchLabel')}» is on for a new company; a code can be sent from this server: ${guardSettings.codeAvailable ? 'yes' : 'no (no WhatsApp sender in this environment)'}; staff credits per card in 24 hours: ${guardSettings.awardLimit}`)
+  })
+
   // ── the till ───────────────────────────────────────────────────────────
   await step('the POS finds a customer by phone number (what a cashier would try first)', async () => {
     await page.goto('/loyalty/pos', { timeout: 180000 })
@@ -369,8 +381,10 @@ async function main() {
       await page.getByText(say('slice2.loyaltyPos.suggestedPoints')).first().waitFor({ timeout: 30000 })
       await shoot(page, '08-pos-member-found')
       const posText = await page.locator('main').innerText()
-      observe('POS redeem', /mükafat|xərclə|istifadə et|redeem/i.test(posText) ? 'the POS screen mentions spending/rewards' : 'the POS screen offers no way to spend points or give a reward at the till')
-      await page.getByRole('button', { name: say('slice2.loyaltyPos.awardBtn') }).click()
+      await page.locator('[data-testid=till-rewards]').waitFor({ timeout: 60000 })
+      observe('POS redeem', /mükafat/i.test(posText) || (await page.locator('[data-testid=till-rewards]').count()) > 0 ? 'the POS screen has a «hand over a reward» block under the purchase' : 'the POS screen offers no way to spend points or give a reward at the till')
+      // A cashier's screen has no «points by hand»: only the amount. (The seeded user is an administrator and sees the link.)
+      await page.getByRole('button', { name: say('slice2.loyaltyPos.awardBtnPoints').replace('{points}', '120') }).click()
       await page.getByText(say('slice2.loyaltyPos.awardedTitle'), { exact: true }).waitFor({ timeout: 60000 })
       await shoot(page, '09-pos-awarded')
     } catch (error) {
@@ -378,7 +392,7 @@ async function main() {
       // The screen may have credited it already: never credit the same purchase twice.
       const made = (await api(`/api/v1/loyalty-accounts?q=${encodeURIComponent('Aynur')}`)).json?.members ?? []
       if (!made.some((a) => a.contactId === f.regular.id && a.points > 0)) {
-        const award = await api('/api/v1/loyalty-accounts/award', { method: 'POST', body: { contactId: f.regular.id, points: 120 } })
+        const award = await api('/api/v1/loyalty-accounts/award', { method: 'POST', body: { contactId: f.regular.id, purchaseAmount: 120 } })
         assert.ok(award.status < 300, JSON.stringify(award.json))
       }
     }
@@ -388,6 +402,21 @@ async function main() {
     state.accountId = account.id
     assert.ok(account.points > 0, `no points after the award: ${JSON.stringify(account)}`)
     observe('enrolment', `the customer became a member only at the first award at the till (account created then); balance now ${account.points}`)
+    // The till sent the amount, not the points: the server worked them out and kept what was paid.
+    const db = await adminDb()
+    try {
+      const rows = await db.loyaltyTransaction.findMany({ where: { loyaltyAccountId: account.id, type: 'earn' }, select: { delta: true, reason: true, purchaseAmount: true, purchaseCurrency: true, createdBy: true } })
+      assert.equal(rows.length, 1, JSON.stringify(rows))
+      assert.equal(Number(rows[0].purchaseAmount), 120, JSON.stringify(rows[0]))
+      assert.ok(rows[0].purchaseCurrency && rows[0].createdBy, JSON.stringify(rows[0]))
+      observe('purchase', `the purchase is kept on the operation: ${Number(rows[0].purchaseAmount)} ${rows[0].purchaseCurrency} → ${rows[0].delta} points, by the cashier's account`)
+    } finally {
+      await db.$disconnect()
+    }
+    // Points by hand need a reason even from an administrator.
+    const byHand = await api('/api/v1/loyalty-accounts/award', { method: 'POST', body: { contactId: f.regular.id, points: 500 } })
+    assert.equal(byHand.status, 400, JSON.stringify(byHand.json))
+    assert.equal(byHand.json?.code, 'REASON_REQUIRED')
     return { points: account.points }
   })
 
@@ -467,7 +496,67 @@ async function main() {
     const after = (await api(`/api/v1/loyalty-accounts/${state.accountId}`)).json
     const pointsAfter = after?.account?.points
     assert.equal(pointsAfter, pointsBefore - state.reward.pointsCost, `points ${pointsBefore} → ${pointsAfter}`)
-    observe('redeem', `the portal took ${state.reward.pointsCost} points (${pointsBefore} → ${pointsAfter}); what the staff sees of it is on the member page`)
+    state.pointsAfterClaim = pointsAfter
+    // The claim waits for the till — it is not «fulfilled» behind the cashier's back any more.
+    await portalPage.locator('[data-testid=portal-loyalty-waiting]').waitFor({ timeout: 60000 })
+    await shoot(portalPage, '13a-portal-reward-waits')
+    const tillView = (await api(`/api/v1/loyalty-accounts/till?contactId=${f.regular.id}`)).json
+    assert.equal(tillView?.waiting?.length, 1, JSON.stringify(tillView?.waiting))
+    state.waitingId = tillView.waiting[0].id
+    observe('redeem', `the portal took ${state.reward.pointsCost} points (${pointsBefore} → ${pointsAfter}) and the reward now WAITS for the till: the cashier sees it on the customer`)
+  })
+
+  await step('the cashier finds the customer and hands the waiting reward over', async () => {
+    const guardView = (await api(`/api/v1/loyalty-accounts/till?contactId=${f.regular.id}`)).json?.guard
+    // Without the customer's code nobody but an administrator hands it over — asked straight of the server.
+    const noCode = await api('/api/v1/loyalty-accounts/till/issue', { method: 'POST', body: { contactId: f.regular.id, redemptionId: state.waitingId } })
+    assert.equal(noCode.status, 400, JSON.stringify(noCode.json))
+    assert.equal(noCode.json?.code, 'CODE_REQUIRED')
+    const guessed = await api('/api/v1/loyalty-accounts/till/issue', { method: 'POST', body: { contactId: f.regular.id, redemptionId: state.waitingId, code: '000000' } })
+    assert.equal(guessed.status, 422, JSON.stringify(guessed.json))
+    try {
+      await page.goto('/loyalty/pos', { timeout: 180000 })
+      await page.getByPlaceholder(say('slice2.loyaltyPos.manualPlaceholder')).fill('050 123 45 67')
+      await page.getByRole('button', { name: say('slice2.loyaltyPos.find') }).click()
+      const waiting = page.locator('[data-testid=till-waiting]')
+      await waiting.waitFor({ timeout: 60000 })
+      await settle(page)
+      await shoot(page, '13b-pos-reward-waiting')
+      await waiting.getByRole('button', { name: say('slice2.loyaltyPos.rewardGiveBtn'), exact: true }).click()
+      if (guardView?.codeAvailable) {
+        // A code went to the customer's WhatsApp; this run cannot read it, so the code step is only shown.
+        await page.locator('[data-testid=till-code-step]').waitFor({ timeout: 60000 })
+        await shoot(page, '13c-pos-code-step')
+        await page.getByRole('button', { name: say('slice2.loyaltyPos.rewardWithoutCodeLink') }).click()
+      }
+      const noCodeBox = page.locator('[data-testid=till-no-code]')
+      await noCodeBox.waitFor({ timeout: 60000 })
+      await shoot(page, '13d-pos-no-code-administrator')
+      await noCodeBox.getByRole('button', { name: say('slice2.loyaltyPos.rewardWithoutCodeBtn') }).click()
+      await page.locator('[data-testid=till-reward-done]').waitFor({ timeout: 60000 })
+      await settle(page)
+      await shoot(page, '13e-pos-reward-handed-over')
+    } catch (error) {
+      uiFallback('the cashier finds the customer and hands the waiting reward over', error)
+      const still = (await api(`/api/v1/loyalty-accounts/till?contactId=${f.regular.id}`)).json
+      if (still?.waiting?.length) {
+        const handed = await api('/api/v1/loyalty-accounts/till/issue', { method: 'POST', body: { contactId: f.regular.id, redemptionId: state.waitingId, withoutCode: true } })
+        assert.ok(handed.status < 300, JSON.stringify(handed.json))
+      }
+    }
+    const after = (await api(`/api/v1/loyalty-accounts/till?contactId=${f.regular.id}`)).json
+    assert.equal(after?.waiting?.length, 0, JSON.stringify(after?.waiting))
+    // The points were spent when the reward was claimed — not a second time at the till.
+    assert.equal(after?.points, state.pointsAfterClaim, `points ${state.pointsAfterClaim} → ${after?.points}`)
+    const db = await adminDb()
+    try {
+      const claim = await db.loyaltyRedemption.findUnique({ where: { id: state.waitingId }, select: { status: true, origin: true, issuedBy: true, confirmation: true } })
+      assert.deepEqual({ status: claim?.status, origin: claim?.origin, confirmation: claim?.confirmation }, { status: 'fulfilled', origin: 'portal', confirmation: 'admin' })
+      assert.ok(claim?.issuedBy, 'the hand-over does not say who did it')
+    } finally {
+      await db.$disconnect()
+    }
+    observe('till reward', `a reward is handed over at the till with the code sent to the customer's WhatsApp (${guardView?.phone ?? 'no number'}); in this run no code could be delivered, so the administrator handed it over without one — recorded as «admin» with their name; without a code the server refuses (HTTP 400), a guessed code too (HTTP 422)`)
   })
 
   await step('the redemption is visible to staff on the member page', async () => {

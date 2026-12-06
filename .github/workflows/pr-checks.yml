@@ -468,6 +468,19 @@ jobs:
           LOYALTY_WHATSAPP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           LOYALTY_WHATSAPP_DB_GATE: required
 
+      - name: Loyalty till database gate
+        # The till and the card's protection on a real Postgres: the server
+        # works the points out from what the customer paid and keeps the
+        # amount, points by hand are an administrator's, a card is credited
+        # five times in 24 hours (also with two tills at once), a reward is
+        # handed over only with the code sent to the customer's WhatsApp (a
+        # hash is stored, five wrong tries spend it, two taps hand over one),
+        # a portal claim waits for the till, and another organization does none.
+        run: npx vitest run src/__tests__/loyalty-till-postgres.test.ts
+        env:
+          LOYALTY_TILL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          LOYALTY_TILL_DB_GATE: required
+
       - name: Voice line numbers database gate
         # Number -> organization on a real Postgres: a call finds its client by
         # the number dialled and then by the call, a number nobody holds stays

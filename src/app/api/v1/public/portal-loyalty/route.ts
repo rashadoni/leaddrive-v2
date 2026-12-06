@@ -197,7 +197,7 @@ export async function GET() {
       let soldOut = false
       if (r.stockLimit !== null) {
         const used = await prisma.loyaltyRedemption.count({
-          where: { organizationId: orgId, loyaltyRewardId: r.id },
+          where: { organizationId: orgId, loyaltyRewardId: r.id, status: { not: "cancelled" } },
         })
         soldOut = used >= r.stockLimit
       }
@@ -210,6 +210,15 @@ export async function GET() {
         soldOut,
       })
     }
+
+    // Rewards the member claimed here and has not collected yet: the till hands them over.
+    const waitingRows: Array<{ id: string; pointsSpent: number; createdAt: Date; reward: { name: string } }> =
+      await prisma.loyaltyRedemption.findMany({
+        where: { organizationId: orgId, contactId, status: "pending" },
+        orderBy: { createdAt: "asc" },
+        select: { id: true, pointsSpent: true, createdAt: true, reward: { select: { name: true } } },
+      })
+    const waiting = waitingRows.map((row) => ({ id: row.id, name: row.reward.name, pointsSpent: row.pointsSpent, createdAt: row.createdAt }))
 
     return NextResponse.json({
       success: true,
@@ -243,6 +252,7 @@ export async function GET() {
         history,
         promoCodes,
         rewards,
+        waiting,
       },
     })
   })

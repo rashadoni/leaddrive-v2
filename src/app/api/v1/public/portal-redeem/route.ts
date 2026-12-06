@@ -6,17 +6,22 @@
  * A portal member spends `reward.pointsCost` redeemable points to claim a
  * LoyaltyReward. Identity (contactId) comes ONLY from the portal-token JWT —
  * NEVER the body — so a member can only redeem against their own account
- * (no impersonation). Reuses the slice-1 `redeemPoints` CAS (same as the admin
- * redeem): debits `points` only, never lifetime/tier; CAS-retries against a
- * concurrent redeem. Enforces `stockLimit` inside the txn, writes a
- * `LoyaltyRedemption` (the tenant's fulfilment record) + a 'redeem' txn.
+ * (no impersonation). The points are spent now, on the locked account and
+ * reward rows (`claimReward`, the same transaction the till uses): `points`
+ * only, never lifetime/tier; `stockLimit` holds under two claims at once.
+ *
+ * Owner 2026-12-06 («Касса», «Защита карты»): the claim WAITS (`pending`) — it
+ * used to be written `fulfilled` at once, and the till never learned about it.
+ * The cashier now sees it on the member and hands it over there, with the
+ * customer's WhatsApp code; an administrator can cancel a claim nobody came
+ * for, and the points go back.
  */
 import { NextResponse } from "next/server"
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { runWithTenant } from "@/lib/rls-context"
 import { getPortalUser } from "@/lib/portal-auth"
-import { redeemPoints } from "@/lib/loyalty/points-engine"
+import { claimReward } from "@/lib/loyalty/till"
 
 /** Org.features is a JSON string OR native string[] — normalize. */
 function parseFeatures(raw: unknown): string[] {
@@ -31,7 +36,6 @@ function parseFeatures(raw: unknown): string[] {
   return Array.isArray(raw) ? (raw as string[]) : []
 }
 
-const MAX_RETRIES = 3
 
 export async function POST(req: Request) {
   const user = await getPortalUser()
@@ -60,104 +64,31 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Loyalty portal not enabled" }, { status: 403 })
     }
 
-    const reward = await prisma.loyaltyReward.findFirst({
-      where: { id: rewardId, organizationId: orgId, isActive: true },
-      select: { id: true, name: true, pointsCost: true, stockLimit: true },
-    })
-    if (!reward) {
-      return NextResponse.json({ error: "Reward not found or inactive" }, { status: 404 })
-    }
-
-    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-      const account = await prisma.loyaltyAccount.findFirst({
-        where: { organizationId: orgId, contactId },
-        select: { id: true, points: true, lifetimePoints: true },
-      })
-      if (!account) {
-        return NextResponse.json(
-          { error: "insufficient_points", available: 0, needed: reward.pointsCost },
-          { status: 400 },
-        )
-      }
-
-      const result = redeemPoints({
-        current: { points: account.points, lifetimePoints: account.lifetimePoints },
-        points: reward.pointsCost,
-      })
-      if (!result.ok) {
-        return NextResponse.json(
-          { error: "insufficient_points", available: account.points, needed: reward.pointsCost },
-          { status: 400 },
-        )
-      }
-
-      try {
-        const out = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-          // Serialize concurrent redeems of the SAME reward: lock its row for the
-          // txn so the stockLimit count→insert below is atomic per reward. Without
-          // it, two racing redeems can both read used < limit and both insert,
-          // overshooting the cap by one. Only matters when stockLimit is set.
-          if (reward.stockLimit !== null) {
-            await tx.$queryRaw`SELECT 1 FROM "loyalty_rewards" WHERE "id" = ${reward.id} AND "organizationId" = ${orgId} FOR UPDATE`
-            const used = await tx.loyaltyRedemption.count({
-              where: { organizationId: orgId, loyaltyRewardId: reward.id },
-            })
-            if (used >= reward.stockLimit) return { soldOut: true as const }
-          }
-          const cas = await tx.loyaltyAccount.updateMany({
-            where: {
-              id: account.id,
-              organizationId: orgId,
-              points: account.points,
-              lifetimePoints: account.lifetimePoints,
-            },
-            data: {
-              points: { increment: result.delta }, // result.delta is negative
-              lifetimePoints: { increment: result.lifetimeDelta }, // 0
-            },
-          })
-          if (cas.count === 0) return { lostCas: true as const }
-          const txn = await tx.loyaltyTransaction.create({
-            data: {
-              organizationId: orgId,
-              loyaltyAccountId: account.id,
-              type: result.type,
-              delta: result.delta,
-              lifetimeDelta: result.lifetimeDelta,
-              reason: `Redeemed: ${reward.name}`.slice(0, 500),
-            },
-            select: { id: true },
-          })
-          const redemption = await tx.loyaltyRedemption.create({
-            data: {
-              organizationId: orgId,
-              contactId,
-              loyaltyRewardId: reward.id,
-              pointsSpent: reward.pointsCost,
-              status: "fulfilled",
-              transactionId: txn.id,
-            },
-            select: { id: true },
-          })
-          return { redemptionId: redemption.id, nextPoints: result.next.points }
-        })
-
-        if ("soldOut" in out) {
-          return NextResponse.json({ error: "out_of_stock" }, { status: 400 })
+    try {
+      const out = await prisma.$transaction((tx: Prisma.TransactionClient) =>
+        claimReward(tx, rewardId, { orgId, contactId, origin: "portal", now: new Date() }),
+      )
+      if (!out.ok) {
+        if (out.reason === "insufficient") {
+          return NextResponse.json({ error: "insufficient_points", available: out.available, needed: out.needed }, { status: 400 })
         }
-        if ("lostCas" in out) continue // retry
-        return NextResponse.json({
-          success: true,
-          redemptionId: out.redemptionId,
-          remainingPoints: out.nextPoints,
-          reward: { name: reward.name, pointsSpent: reward.pointsCost },
-        })
-      } catch (err) {
-        console.error("[portal-redeem] error:", err)
-        return NextResponse.json({ error: "Failed to redeem" }, { status: 500 })
+        if (out.reason === "no_account") {
+          return NextResponse.json({ error: "insufficient_points", available: 0, needed: null }, { status: 400 })
+        }
+        if (out.reason === "sold_out") return NextResponse.json({ error: "out_of_stock" }, { status: 400 })
+        return NextResponse.json({ error: "Reward not found or inactive" }, { status: 404 })
       }
+      return NextResponse.json({
+        success: true,
+        redemptionId: out.redemptionId,
+        remainingPoints: out.points,
+        /** The reward waits at the till: the cashier hands it over there. */
+        status: "pending",
+        reward: { name: out.rewardName, pointsSpent: out.pointsSpent },
+      })
+    } catch (err) {
+      console.error("[portal-redeem] error:", err)
+      return NextResponse.json({ error: "Failed to redeem" }, { status: 500 })
     }
-
-    return NextResponse.json({ error: "Concurrent modification — try again" }, { status: 409 })
   })
 }
