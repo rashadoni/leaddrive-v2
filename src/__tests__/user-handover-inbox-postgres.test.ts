@@ -28,6 +28,13 @@
  *    here whose role may work leads, and nobody's role changes; an administrator — nobody else — can
  *    make one of the others a seller from the dialog. Once a seller exists only sellers are offered
  *    and accepted. Another organization's people are never offered and never accepted.
+ *  - The person behind a conversation's lead is in «Контакты» too (owner 2026-12-07: «созданный лид
+ *    в омни канале не попадает в контакты»; lib/inbox/lead-contact). A new person gets a card at
+ *    once — read back through the contact list the owner looked at — with the phone in the contact
+ *    base's spelling, in his company if the base has it, and an Instagram conversation becomes his.
+ *    Somebody already in the base, under any spelling of the number or by e-mail, gets no second
+ *    card, and neither does a second press or turning the lead into a deal. A reached contact limit
+ *    costs the card, not the lead. Another organization's contacts are neither found nor touched.
  *
  * Set USER_HANDOVER_INBOX_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55498:5432 postgres:16
@@ -88,7 +95,7 @@ vi.mock("@/lib/api-auth", () => {
 
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
-const RLS_TABLES = ["social_conversations", "web_chat_sessions", "channel_messages", "conversation_participants", "leads", "tickets", "audit_logs", "whatsapp_history_chunks"]
+const RLS_TABLES = ["social_conversations", "web_chat_sessions", "channel_messages", "conversation_participants", "leads", "tickets", "audit_logs", "whatsapp_history_chunks", "contacts", "companies", "deals"]
 
 const ORG = "org-handover"
 const OTHER = "org-handover-other"
@@ -180,6 +187,8 @@ type Chat = { id: string; assignedUserId: string | null; status: string; aiPause
   let bulk!: typeof import("@/app/api/v1/inbox/conversations/bulk/route")
   let users!: typeof import("@/app/api/v1/users/[id]/route")
   let handoff!: typeof import("@/app/api/v1/inbox/conversations/[id]/convert-to-lead/route")
+  let contactList!: typeof import("@/app/api/v1/contacts/route")
+  let leadToDeal!: typeof import("@/app/api/v1/leads/[id]/convert/route")
   let createdDb = false
   let createdRole = false
 
@@ -242,6 +251,8 @@ type Chat = { id: string; assignedUserId: string | null; status: string; aiPause
     bulk = await import("@/app/api/v1/inbox/conversations/bulk/route")
     users = await import("@/app/api/v1/users/[id]/route")
     handoff = await import("@/app/api/v1/inbox/conversations/[id]/convert-to-lead/route")
+    contactList = await import("@/app/api/v1/contacts/route")
+    leadToDeal = await import("@/app/api/v1/leads/[id]/convert/route")
 
     await bypass(async () => {
       for (const id of [ORG, OTHER]) await prisma.organization.create({ data: { id, name: id, slug: id } })
@@ -985,6 +996,216 @@ type Chat = { id: string; assignedUserId: string | null; status: string; aiPause
       ])
       expect((await give(C_THIRD, MANAGER)).status).toBe(201)
       expect(await leadsOf(C_THIRD)).toEqual([{ id: expect.any(String), assignedTo: MANAGER, organizationId: SOLO }])
+    })
+  })
+
+  describe("the person behind a conversation's lead is in «Контакты» too", () => {
+    const BASE = "org-ho-lead-contact"
+    const NEXT_DOOR = "org-ho-lead-contact-next"
+    const CHIEF = "user-lc-chief"
+    const SALES = "user-lc-sales"
+    const ZEYTUN = "company-lc-zeytun"
+    const KNOWN = "contact-lc-known" // in the base already, by a number written with spaces
+    const BY_MAIL = "contact-lc-mail" // in the base already, known by e-mail only
+    const WA_CUSTOMER = "contact-lc-wa" // the WhatsApp webhook's own card
+    const NEIGHBOUR = "contact-lc-neighbour" // another organization's, with the new person's number
+    const C_NEW = "conv-lc-new" // Instagram, nobody's yet
+    const C_SPELLED = "conv-lc-spelled" // Instagram; the number of KNOWN, typed the local way
+    const C_MAIL = "conv-lc-mail" // Instagram; BY_MAIL's e-mail, a number nobody holds
+    const C_WA = "conv-lc-wa" // WhatsApp: its messages carry the customer
+    const C_TG = "conv-lc-tg" // Telegram, nobody's yet
+    const C_FULL = "conv-lc-full" // Instagram, when the plan has no room for a contact
+
+    type Card = { id: string; fullName: string; phone: string | null; email: string | null; source: string | null; company: { id: string; name: string } | null }
+    type Answer = { lead: { id: string; phone: string | null }; created: boolean; contact: { id: string; fullName: string } | null; contactState: string }
+
+    const give = async (conversation: string, person: Record<string, unknown>): Promise<{ status: number; data: Answer }> => {
+      const res = await handoff.POST(
+        request(`/api/v1/inbox/conversations/${conversation}/convert-to-lead`, "POST", { assignedTo: SALES, ...person }),
+        idCtx(conversation),
+      )
+      return { status: res.status, data: (await res.json()).data as Answer }
+    }
+    /** «Контакты» as the screen reads it — the list the owner did not find the person in. */
+    const contactsOnScreen = async (): Promise<Card[]> => {
+      const res = await contactList.GET(request("/api/v1/contacts?limit=100"), undefined as never)
+      expect(res.status).toBe(200)
+      return (await res.json()).data.contacts as Card[]
+    }
+    const cardsStored = (organizationId: string) => bypass<Array<{ id: string; fullName: string; phone: string | null }>>(() =>
+      prisma.contact.findMany({ where: { organizationId }, select: { id: true, fullName: true, phone: true }, orderBy: { id: "asc" } }))
+    const conversationRow = (id: string) => bypass<{ contactId: string | null; metadata: unknown; status: string }>(() =>
+      prisma.socialConversation.findUniqueOrThrow({ where: { id }, select: { contactId: true, metadata: true, status: true } }))
+    const messageCustomers = (conversationId: string) => bypass<Array<{ contactId: string | null; leadId: string | null }>>(() =>
+      prisma.channelMessage.findMany({ where: { conversationId }, select: { contactId: true, leadId: true } }))
+
+    beforeAll(async () => {
+      await bypass(async () => {
+        for (const id of [BASE, NEXT_DOOR]) await prisma.organization.create({ data: { id, name: id, slug: id, maxContacts: 500 } })
+        await prisma.user.create({ data: { id: CHIEF, organizationId: BASE, email: `${CHIEF}@example.test`, name: "Rəşad", role: "admin", passwordHash: "x" } })
+        await prisma.user.create({ data: { id: SALES, organizationId: BASE, email: `${SALES}@example.test`, name: "Aysel", role: "sales", passwordHash: "x" } })
+        await prisma.company.create({ data: { id: ZEYTUN, organizationId: BASE, name: "Zeytun Pharmaceuticals", status: "active" } })
+        await prisma.contact.createMany({
+          data: [
+            { id: KNOWN, organizationId: BASE, fullName: "Nərmin Quliyeva", phone: "+994 55 111 22 33" },
+            { id: BY_MAIL, organizationId: BASE, fullName: "Fərid Məmmədov", email: "Farid@Example.test" },
+            { id: WA_CUSTOMER, organizationId: BASE, fullName: "WhatsApp +994707770011", phone: "+994707770011", source: "whatsapp" },
+            // The same number as the person C_NEW's lead names — in somebody else's base.
+            { id: NEIGHBOUR, organizationId: NEXT_DOOR, fullName: "Qonşunun müştərisi", phone: "+994503591133" },
+          ],
+        })
+        const conversation = (id: string, platform: string, extra: Record<string, unknown> = {}) => ({
+          id, organizationId: BASE, platform, externalId: `${platform}-${id}`, contactName: `sender-${id}`,
+          lastMessage: "Qiymət neçədir?", lastMessageAt: hoursAgo(1), ...extra,
+        })
+        await prisma.socialConversation.createMany({
+          data: [
+            conversation(C_NEW, "instagram"),
+            conversation(C_SPELLED, "instagram"),
+            conversation(C_MAIL, "instagram"),
+            conversation(C_WA, "whatsapp", { contactId: WA_CUSTOMER }),
+            conversation(C_TG, "telegram"),
+            conversation(C_FULL, "instagram"),
+          ],
+        })
+        await prisma.channelMessage.createMany({
+          data: [C_NEW, C_SPELLED, C_MAIL, C_WA, C_TG, C_FULL].map((id) => ({
+            id: `m-${id}`, organizationId: BASE, conversationId: id,
+            channelType: id === C_WA ? "whatsapp" : id === C_TG ? "telegram" : "instagram",
+            direction: "inbound", from: `sender-${id}`, to: "business", body: "Qiymət neçədir?",
+            createdAt: hoursAgo(1), metadata: {}, ...(id === C_WA ? { contactId: WA_CUSTOMER } : {}),
+          })),
+        })
+      })
+    })
+
+    it("a new person gets a card at once — in his company, under the base's spelling of the number — and the conversation becomes his", async () => {
+      as(BASE, CHIEF)
+      expect((await contactsOnScreen()).map((card) => card.fullName)).not.toContain("Toğrul Əyyubbəyli")
+
+      const made = await give(C_NEW, {
+        contactName: "Toğrul Əyyubbəyli", phone: "+994 50 359 11 33", email: "togrul@example.test",
+        companyName: "zeytun pharmaceuticals",
+      })
+      expect(made.status).toBe(201)
+      expect(made.data.contactState).toBe("created")
+
+      const card = (await contactsOnScreen()).find((row) => row.fullName === "Toğrul Əyyubbəyli")
+      expect(card).toMatchObject({
+        id: made.data.contact?.id,
+        phone: "+994503591133",
+        email: "togrul@example.test",
+        source: "instagram",
+        company: { id: ZEYTUN, name: "Zeytun Pharmaceuticals" },
+      })
+      // The lead keeps the number as it was typed; only the card is written the base's way.
+      expect(made.data.lead.phone).toBe("+994 50 359 11 33")
+
+      // An Instagram conversation says whose it is on its own row — where «Ayır» can undo it.
+      const row = await conversationRow(C_NEW)
+      expect(row.contactId).toBe(card!.id)
+      expect(row.metadata).toMatchObject({ contactLink: { contactId: card!.id, by: CHIEF, via: "lead" } })
+      expect(await messageCustomers(C_NEW)).toEqual([{ contactId: null, leadId: made.data.lead.id }])
+
+      // No company was invented, and the neighbour's card with the same number is not ours to find.
+      expect(await bypass(() => prisma.company.count({ where: { organizationId: BASE } }))).toBe(1)
+      expect(await cardsStored(NEXT_DOOR)).toEqual([{ id: NEIGHBOUR, fullName: "Qonşunun müştərisi", phone: "+994503591133" }])
+    })
+
+    it("a second press on the same conversation, and turning the lead into a deal, make no second card", async () => {
+      as(BASE, CHIEF)
+      const before = await cardsStored(BASE)
+      const card = before.find((row) => row.fullName === "Toğrul Əyyubbəyli")!
+
+      const again = await give(C_NEW, { contactName: "Toğrul Əyyubbəyli", phone: "+994 50 359 11 33" })
+      expect(again.status).toBe(200)
+      expect(again.data.created).toBe(false)
+      expect(again.data.contactState).toBe("linked")
+      expect(again.data.contact).toEqual({ id: card.id, fullName: "Toğrul Əyyubbəyli" })
+      expect(await cardsStored(BASE)).toEqual(before)
+
+      // The lead says «+994 50 359 11 33», the card «+994503591133»: the conversion has to see one person.
+      const res = await leadToDeal.POST(
+        request(`/api/v1/leads/${again.data.lead.id}/convert`, "POST", { dealTitle: "Toğrul — SMM", createCompany: false }),
+        idCtx(again.data.lead.id),
+      )
+      expect(res.status).toBe(201)
+      const converted = (await res.json()).data as { contact: { id: string }; deal: { id: string } }
+      expect(converted.contact.id).toBe(card.id)
+      expect(await cardsStored(BASE)).toEqual(before)
+      const deal = await bypass<{ contactId: string | null }>(() =>
+        prisma.deal.findUniqueOrThrow({ where: { id: converted.deal.id }, select: { contactId: true } }))
+      expect(deal.contactId).toBe(card.id)
+    })
+
+    it("somebody already in the base gets no second card — whatever way the number is typed, or by e-mail — and no conversation is merged for it", async () => {
+      as(BASE, CHIEF)
+      const before = await cardsStored(BASE)
+
+      // The base holds «+994 55 111 22 33»; the manager types it the local way.
+      const spelled = await give(C_SPELLED, { contactName: "Nermin", phone: "055 111 22 33" })
+      expect(spelled.status).toBe(201)
+      expect(spelled.data.contactState).toBe("existing")
+      expect(spelled.data.contact).toEqual({ id: KNOWN, fullName: "Nərmin Quliyeva" })
+
+      // A number nobody holds, an e-mail somebody does (letter case apart).
+      const mailed = await give(C_MAIL, { contactName: "Farid M.", phone: "+994 70 222 33 44", email: "farid@example.test" })
+      expect(mailed.status).toBe(201)
+      expect(mailed.data.contactState).toBe("existing")
+      expect(mailed.data.contact).toEqual({ id: BY_MAIL, fullName: "Fərid Məmmədov" })
+
+      // Nobody was added or renamed, and whose conversation this is stays the manager's call.
+      expect(await cardsStored(BASE)).toEqual(before)
+      for (const id of [C_SPELLED, C_MAIL]) {
+        const row = await conversationRow(id)
+        expect(row.contactId, id).toBeNull()
+        expect(row.metadata, id).not.toHaveProperty("contactLink")
+        expect(row.status, id).toBe("resolved")
+      }
+    })
+
+    it("a WhatsApp conversation already has its customer: his card is the lead's, as it is", async () => {
+      as(BASE, CHIEF)
+      const before = await cardsStored(BASE)
+      const made = await give(C_WA, { contactName: "Sevda Hüseynova", phone: "+994 70 777 00 11" })
+      expect(made.status).toBe(201)
+      expect(made.data.contactState).toBe("linked")
+      expect(made.data.contact).toEqual({ id: WA_CUSTOMER, fullName: "WhatsApp +994707770011" })
+      expect(await cardsStored(BASE)).toEqual(before)
+    })
+
+    it("on a channel that finds its customer by itself the card is made and the conversation is left as it was", async () => {
+      as(BASE, CHIEF)
+      const made = await give(C_TG, { contactName: "Orxan Vəliyev", phone: "+49 151 1234 5678", companyName: "Heç kimin tanımadığı MMC" })
+      expect(made.status).toBe(201)
+      expect(made.data.contactState).toBe("created")
+      const card = (await contactsOnScreen()).find((row) => row.fullName === "Orxan Vəliyev")
+      // A foreign number keeps all its digits; a company the base does not know is not created for a lead.
+      expect(card).toMatchObject({ id: made.data.contact?.id, phone: "+4915112345678", source: "telegram", company: null })
+      expect(await bypass(() => prisma.company.count({ where: { organizationId: BASE } }))).toBe(1)
+      const row = await conversationRow(C_TG)
+      expect(row.contactId).toBeNull()
+      expect(row.metadata).not.toHaveProperty("contactLink")
+      expect(await messageCustomers(C_TG)).toEqual([{ contactId: null, leadId: made.data.lead.id }])
+    })
+
+    it("a reached contact limit costs the card, not the lead — and the answer says so", async () => {
+      as(BASE, CHIEF)
+      const before = await cardsStored(BASE)
+      await bypass(() => prisma.organization.update({ where: { id: BASE }, data: { maxContacts: before.length } }))
+      try {
+        const made = await give(C_FULL, { contactName: "Limitdən sonra", phone: "+994 51 444 55 66" })
+        expect(made.status).toBe(201)
+        expect(made.data.contactState).toBe("limit")
+        expect(made.data.contact).toBeNull()
+        expect(await cardsStored(BASE)).toEqual(before)
+        const lead = await bypass<{ assignedTo: string | null; contactName: string } | null>(() =>
+          prisma.lead.findUnique({ where: { id: made.data.lead.id }, select: { assignedTo: true, contactName: true } }))
+        expect(lead).toEqual({ assignedTo: SALES, contactName: "Limitdən sonra" })
+        expect((await conversationRow(C_FULL)).contactId).toBeNull()
+      } finally {
+        await bypass(() => prisma.organization.update({ where: { id: BASE }, data: { maxContacts: 500 } }))
+      }
     })
   })
 })

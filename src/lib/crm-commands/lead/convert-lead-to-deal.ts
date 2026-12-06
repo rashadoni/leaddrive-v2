@@ -20,6 +20,7 @@ import {
 } from "../schemas/lead"
 import { dispatchDealCreatedEffects } from "../deal/effects"
 import { withDealEvents } from "@/lib/deals/deal-events"
+import { leadPhoneSpellings } from "@/lib/inbox/lead-contact"
 
 const OMNICHANNEL_LEAD_SOURCES = new Set([
   "facebook",
@@ -249,15 +250,20 @@ export async function convertLeadToDealCommand(
       companyId = company.id
     }
 
+    // The lead's number in every spelling a contact may hold it under: a lead made from a
+    // conversation already has its card in «Контакты», written «+994…» whatever the manager typed
+    // (src/lib/inbox/lead-contact.ts), and a second card for the same person must not appear here.
+    const phoneSpellings = leadPhoneSpellings(lead.phone)
     const existingContact = lead.email || lead.phone
       ? await tx.contact.findFirst({
           where: {
             organizationId: orgId,
             OR: [
               ...(lead.email ? [{ email: { equals: lead.email, mode: "insensitive" as const } }] : []),
-              ...(lead.phone ? [{ phone: lead.phone }] : []),
+              ...(phoneSpellings.length > 0 ? [{ phone: { in: phoneSpellings } }] : []),
             ],
           },
+          orderBy: { createdAt: "asc" },
         })
       : null
     const contact = existingContact ?? await tx.contact.create({

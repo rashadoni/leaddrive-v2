@@ -1895,7 +1895,7 @@ export default function InboxV2Page() {
             : null,
         }),
       })
-      const json = await readJsonSafely<{ error?: string; code?: string }>(leadRes)
+      const json = await readJsonSafely<{ error?: string; code?: string; data?: { contactState?: string } }>(leadRes)
       if (!leadRes.ok) {
         if (json?.code === "profile_url_source_mismatch") {
           toast.error(t("leadProfileSourceMismatch"))
@@ -1904,7 +1904,15 @@ export default function InboxV2Page() {
         toast.error(json?.error || t("convertToLeadFailed"))
         return
       }
-      toast.success(t("convertedToLead"))
+      // The person is in «Контакты» too (lib/inbox/lead-contact): say whether this made the card,
+      // found one, or could not make it.
+      const contactState = json?.data?.contactState
+      toast.success(t("convertedToLead"), contactState === "created"
+        ? { description: t("leadContactCreated") }
+        : contactState === "existing" || contactState === "linked"
+          ? { description: t("leadContactExisting") }
+          : undefined)
+      if (contactState === "limit") toast.warning(t("leadContactLimit"))
       setLeadAssignmentOpen(false)
       await fetchInbox()
       setSelected(null)
