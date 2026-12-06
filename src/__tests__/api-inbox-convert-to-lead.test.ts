@@ -50,11 +50,22 @@ vi.mock("@/lib/api-auth", () => {
   }
 })
 
+// Who may take the lead is proven on a real database (user-handover-inbox-postgres.test.ts); here
+// the lists are given and the assignee is whoever `prisma.user.findFirst` returns.
 vi.mock("@/lib/inbox/sales-assignment", () => ({
-  getSalesAssignmentCandidates: vi.fn().mockResolvedValue([
-    { id: "seller-1", name: "Kenan", activeLeadCount: 1, recommended: true },
-    { id: "seller-2", name: "Aysel", activeLeadCount: 3, recommended: false },
-  ]),
+  getLeadAssignmentOptions: vi.fn().mockResolvedValue({
+    candidates: [
+      { id: "seller-1", name: "Kenan", activeLeadCount: 1, recommended: true },
+      { id: "seller-2", name: "Aysel", activeLeadCount: 3, recommended: false },
+    ],
+    standIns: [],
+    promotable: [],
+  }),
+  findLeadAssignee: vi.fn(async (
+    db: { user: { findFirst: (args: unknown) => Promise<unknown> } },
+    organizationId: string,
+    id: string,
+  ) => db.user.findFirst({ where: { id, organizationId } })),
 }))
 
 import {

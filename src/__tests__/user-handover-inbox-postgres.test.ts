@@ -23,6 +23,11 @@
  *    imported history, under the caller's own organization and hidden numbers. A conversation whose
  *    last word came with the history does not wait for an answer, and one with nothing in it but
  *    what WhatsApp did not hand over is not shown at all.
+ *  - A conversation's lead when nobody holds the «Sales» role (owner 2026-12-06: the dialog said «add
+ *    a seller first» and the lead could not be made). It is offered to the people already working
+ *    here whose role may work leads, and nobody's role changes; an administrator — nobody else — can
+ *    make one of the others a seller from the dialog. Once a seller exists only sellers are offered
+ *    and accepted. Another organization's people are never offered and never accepted.
  *
  * Set USER_HANDOVER_INBOX_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55498:5432 postgres:16
@@ -174,6 +179,7 @@ type Chat = { id: string; assignedUserId: string | null; status: string; aiPause
   let history!: typeof import("@/app/api/v1/inbox/thread/route")
   let bulk!: typeof import("@/app/api/v1/inbox/conversations/bulk/route")
   let users!: typeof import("@/app/api/v1/users/[id]/route")
+  let handoff!: typeof import("@/app/api/v1/inbox/conversations/[id]/convert-to-lead/route")
   let createdDb = false
   let createdRole = false
 
@@ -235,6 +241,7 @@ type Chat = { id: string; assignedUserId: string | null; status: string; aiPause
     history = await import("@/app/api/v1/inbox/thread/route")
     bulk = await import("@/app/api/v1/inbox/conversations/bulk/route")
     users = await import("@/app/api/v1/users/[id]/route")
+    handoff = await import("@/app/api/v1/inbox/conversations/[id]/convert-to-lead/route")
 
     await bypass(async () => {
       for (const id of [ORG, OTHER]) await prisma.organization.create({ data: { id, name: id, slug: id } })
@@ -824,5 +831,160 @@ type Chat = { id: string; assignedUserId: string | null; status: string; aiPause
     const opened = await history.GET(request(`/api/v1/inbox/thread?conversationId=${CALLS}`), undefined as never)
     expect(opened.status).toBe(200)
     expect((await opened.json()).data.messages.map((m: { id: string }) => m.id).sort()).toEqual(["m-ho-calls-1", "m-ho-calls-2"])
+  })
+
+  describe("a conversation's lead in an organization with nobody in the Sales role", () => {
+    const SOLO = "org-ho-no-seller"
+    const BOSS = "user-ns-boss"
+    const MANAGER = "user-ns-manager"
+    const HELPER = "user-ns-helper" // support: cannot work leads
+    const WATCHER = "user-ns-watcher" // viewer
+    const GONE = "user-ns-gone" // a seller switched off
+    const REVIEWER = "user-ns-reviewer"
+    const C_FIRST = "conv-ns-first"
+    const C_SECOND = "conv-ns-second"
+    const C_THIRD = "conv-ns-third"
+
+    type Offered = { id: string; name: string; activeLeadCount: number; recommended: boolean; role?: string }
+    type Options = {
+      candidates: Offered[]
+      standIns: Offered[]
+      promotable: Array<{ id: string; name: string; role: string }>
+      recommendedAssigneeId: string | null
+    }
+    const options = async (conversation = C_FIRST): Promise<Options> => {
+      const res = await handoff.GET(request(`/api/v1/inbox/conversations/${conversation}/convert-to-lead`), idCtx(conversation))
+      expect(res.status).toBe(200)
+      return (await res.json()).data as Options
+    }
+    const give = (conversation: string, assignedTo: string) => handoff.POST(
+      request(`/api/v1/inbox/conversations/${conversation}/convert-to-lead`, "POST", {
+        assignedTo, contactName: "Günel Həsənova", phone: "+994 50 123 45 67",
+      }),
+      idCtx(conversation),
+    )
+    const leadsOf = (conversation: string) => bypass<Array<{ id: string; assignedTo: string | null; organizationId: string }>>(() => prisma.lead.findMany({
+      where: { organizationId: SOLO, notes: { contains: conversation } },
+      select: { id: true, assignedTo: true, organizationId: true },
+    }))
+    const roleOf = async (id: string) =>
+      (await bypass<{ role: string }>(() => prisma.user.findUniqueOrThrow({ where: { id }, select: { role: true } }))).role
+
+    beforeAll(async () => {
+      await bypass(async () => {
+        await prisma.organization.create({ data: { id: SOLO, name: "Fanum", slug: SOLO } })
+        const people: Array<[string, string, string, Record<string, unknown>?]> = [
+          [BOSS, "admin", "Rəşad"],
+          [MANAGER, "manager", "Aynur"],
+          [HELPER, "support", "Samir"],
+          [WATCHER, "viewer", "Vüqar"],
+          [GONE, "sales", "Elçin", { isActive: false }],
+          [REVIEWER, "reviewer", "Auditor"],
+        ]
+        for (const [id, role, name, extra] of people) {
+          await prisma.user.create({ data: { id, organizationId: SOLO, email: `${id}@example.test`, name, role, passwordHash: "x", ...extra } })
+        }
+        await prisma.socialConversation.createMany({
+          data: [C_FIRST, C_SECOND, C_THIRD].map((id) => ({
+            id, organizationId: SOLO, platform: "instagram", externalId: `ig-${id}`, contactName: "gunel.h",
+            lastMessage: "Qiymət neçədir?", lastMessageAt: hoursAgo(1),
+          })),
+        })
+        await prisma.channelMessage.createMany({
+          data: [C_FIRST, C_SECOND, C_THIRD].map((id) => ({
+            id: `m-${id}`, organizationId: SOLO, conversationId: id, channelType: "instagram", direction: "inbound",
+            from: `ig-${id}`, to: "business", body: "Qiymət neçədir?", createdAt: hoursAgo(1), metadata: {},
+          })),
+        })
+        // The manager already works two leads; a closed one is not load.
+        await prisma.lead.createMany({
+          data: [
+            { id: "lead-ns-1", organizationId: SOLO, contactName: "A", assignedTo: MANAGER, status: "new" },
+            { id: "lead-ns-2", organizationId: SOLO, contactName: "B", assignedTo: MANAGER, status: "contacted" },
+            { id: "lead-ns-3", organizationId: SOLO, contactName: "C", assignedTo: BOSS, status: "lost" },
+          ],
+        })
+      })
+    })
+
+    it("offers the people who already work here and may work leads — and nobody's role changes", async () => {
+      as(SOLO, MANAGER, "manager")
+      const seen = await options()
+      expect(seen.candidates).toEqual([])
+      // Least loaded first, each with the role they keep. Not the support agent, the viewer, the
+      // switched-off seller, the outside reviewer — and nobody from the organization next door,
+      // which has sellers of its own.
+      expect(seen.standIns).toEqual([
+        { id: BOSS, name: "Rəşad", activeLeadCount: 0, recommended: false, role: "admin" },
+        { id: MANAGER, name: "Aynur", activeLeadCount: 2, recommended: false, role: "manager" },
+      ])
+      // Two people to choose from: the person choosing decides.
+      expect(seen.recommendedAssigneeId).toBeNull()
+      // A manager cannot change roles, so nobody is offered to be made a seller.
+      expect(seen.promotable).toEqual([])
+
+      // Somebody who cannot work a lead is not given one, nor is another organization's seller.
+      for (const refused of [HELPER, WATCHER, GONE, REVIEWER, COLLEAGUE]) {
+        const res = await give(C_FIRST, refused)
+        expect(res.status, refused).toBe(400)
+        expect((await res.json()).code).toBe("invalid_assignee")
+      }
+      expect(await leadsOf(C_FIRST)).toEqual([])
+
+      const res = await give(C_FIRST, BOSS)
+      expect(res.status).toBe(201)
+      expect(await leadsOf(C_FIRST)).toEqual([{ id: expect.any(String), assignedTo: BOSS, organizationId: SOLO }])
+      expect(await roleOf(BOSS)).toBe("admin")
+      const conversation = await bypass<{ status: string; metadata: unknown }>(() =>
+        prisma.socialConversation.findUniqueOrThrow({ where: { id: C_FIRST }, select: { status: true, metadata: true } }))
+      expect(conversation.status).toBe("resolved")
+      expect(conversation.metadata).toMatchObject({ salesAssigneeId: BOSS, salesAssignedBy: MANAGER })
+    })
+
+    it("an administrator — nobody else — makes one of the staff a seller, and then only sellers are offered", async () => {
+      as(SOLO, BOSS)
+      expect((await options(C_SECOND)).promotable).toEqual([
+        { id: HELPER, name: "Samir", role: "support" },
+        { id: WATCHER, name: "Vüqar", role: "viewer" },
+      ])
+
+      // The dialog's «make a seller» is the ordinary user update: a manager is refused there.
+      as(SOLO, MANAGER, "manager")
+      const denied = await users.PUT(request(`/api/v1/users/${HELPER}`, "PUT", { role: "sales" }), idCtx(HELPER))
+      expect(denied.status).toBe(403)
+      expect(await roleOf(HELPER)).toBe("support")
+
+      as(SOLO, BOSS)
+      const made = await users.PUT(request(`/api/v1/users/${HELPER}`, "PUT", { role: "sales" }), idCtx(HELPER))
+      expect(made.status).toBe(200)
+      expect(await roleOf(HELPER)).toBe("sales")
+
+      const seen = await options(C_SECOND)
+      expect(seen.candidates).toEqual([{ id: HELPER, name: "Samir", activeLeadCount: 0, recommended: true }])
+      expect(seen.standIns).toEqual([])
+      expect(seen.promotable).toEqual([])
+      expect(seen.recommendedAssigneeId).toBe(HELPER)
+
+      // With a seller to offer, the administrator is no longer a stand-in.
+      const refused = await give(C_SECOND, BOSS)
+      expect(refused.status).toBe(400)
+      expect(await leadsOf(C_SECOND)).toEqual([])
+      expect((await give(C_SECOND, HELPER)).status).toBe(201)
+      expect(await leadsOf(C_SECOND)).toEqual([{ id: expect.any(String), assignedTo: HELPER, organizationId: SOLO }])
+    })
+
+    it("a seller marked unavailable is not recommended, but the lead can still go to him or to a stand-in", async () => {
+      await bypass(() => prisma.user.update({ where: { id: HELPER }, data: { isAvailable: false } }))
+      as(SOLO, BOSS)
+      const seen = await options(C_THIRD)
+      expect(seen.candidates).toEqual([])
+      expect(seen.standIns.map((person) => [person.id, person.role, person.activeLeadCount])).toEqual([
+        [BOSS, "admin", 1],
+        [HELPER, "sales", 1],
+        [MANAGER, "manager", 2],
+      ])
+      expect((await give(C_THIRD, MANAGER)).status).toBe(201)
+      expect(await leadsOf(C_THIRD)).toEqual([{ id: expect.any(String), assignedTo: MANAGER, organizationId: SOLO }])
+    })
   })
 })
