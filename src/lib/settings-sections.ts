@@ -88,7 +88,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     ],
     scopes: ["settings", "inbox", "voip", "social"],
   },
-  { id: "smtp", tKey: "smtp", pages: ["/settings/smtp-settings"], apis: ["/api/v1/settings/smtp"], scopes: ["settings"] },
+  { id: "smtp", tKey: "smtp", pages: ["/settings/smtp-settings"], apis: ["/api/v1/settings/smtp", "/api/v1/settings/company-mail"], scopes: ["settings"] },
   {
     id: "integrations",
     tKey: "integrations",

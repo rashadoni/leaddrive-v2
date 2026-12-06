@@ -111,7 +111,7 @@ vi.mock("@/lib/prisma", async () => {
 // first question (lib/email-sender), tested on Postgres in campaign-send-safety.
 vi.mock("@/lib/email-sender", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/email-sender")>()),
-  emailSenderStatus: vi.fn(async () => ({ ready: true, via: "platform", fromName: "Org", fromEmail: "news@mail.test" })),
+  emailSenderStatus: vi.fn(async () => ({ ready: true, via: "domain", fromName: "Org", fromEmail: "news@org.test", replyTo: "news@org.test" })),
 }))
 vi.mock("@/lib/email", () => ({
   sendEmail: vi.fn(async (opts: { to: string; campaignId?: string; organizationId?: string }) => {

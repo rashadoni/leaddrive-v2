@@ -131,6 +131,7 @@ model Organization {
   contractLetters            ContractLetter[]
   contactIdentityDocuments   ContactIdentityDocument[]
   counterpartyTaxChecks      CounterpartyTaxCheck[]
+  mailDomain                 OrgMailDomain?
   invoicePayments            InvoicePayment[]
   recurringInvoices          RecurringInvoice[]
   budgetPlans                BudgetPlan[]
@@ -1743,6 +1744,34 @@ model CounterpartyTaxCheck {
 
   @@unique([organizationId, voen])
   @@map("counterparty_tax_checks")
+}
+
+/// The company's own mail domain (owner 2026-12-05, mockup «Почта компании» — «Давай»; src/lib/company-mail).
+/// Campaigns leave only from it, and every other letter of the organization leaves from it once it is
+/// verified. One domain per organization, and one organization per domain across the whole platform: the
+/// transactional provider's account is shared, so a domain proven by DNS must never send for a second tenant.
+model OrgMailDomain {
+  id               String       @id @default(cuid())
+  organizationId   String       @unique
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// Lower case, no trailing dot — unique across all organizations (DB index, under RLS too).
+  domain           String       @unique
+  /// The provider's id of the domain (Resend); null while the claim is being made.
+  providerDomainId String?      @unique
+  fromEmail        String
+  fromName         String
+  replyTo          String
+  /// pending | verified | failed — DB CHECK.
+  status           String       @default("pending")
+  /// The DNS records to add, as the provider gave them, with what was last seen of each.
+  records          Json         @default("[]")
+  createdBy        String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @default(now()) @updatedAt
+  checkedAt        DateTime?
+  verifiedAt       DateTime?
+
+  @@map("org_mail_domains")
 }
 
 model ContactEvent {

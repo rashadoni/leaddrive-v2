@@ -52,6 +52,9 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // e-mail, with nothing to switch off — and no «Settings» section of one switch on everyone's
   // notification preferences.
   ai_budget: "settings",
+  // The company mail got connected, stopped working or was given up (COMPANY_MAIL_NOTIFICATION_ENTITY,
+  // src/lib/company-mail/notification.ts) — for the administrators, under the always-on module, as above.
+  mail_domain: "settings",
   task:           "tasks",
   deal:           "deals",       // → sales group (LEGACY_MODULE_MAP deals→sales)
   lead:           "leads",       // → sales group (LEGACY_MODULE_MAP leads→sales)

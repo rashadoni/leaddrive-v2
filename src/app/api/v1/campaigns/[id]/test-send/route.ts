@@ -68,7 +68,10 @@ export const POST = withRlsAuth("campaigns", "write", async (_req, auth, { param
       organizationId: orgId,
       sentBy: auth.userId,
       transactional: true,
+      // The test shows the letter as the customer gets it: from the company's own address, or not at all.
+      companyMailOnly: true,
     })
+    if (result.error === MAIL_NOT_CONNECTED.code) return NextResponse.json({ ...MAIL_NOT_CONNECTED }, { status: 422 })
     if (!result.success) {
       return NextResponse.json({ error: result.error || "The test letter was not sent.", code: "TEST_NOT_SENT" }, { status: 502 })
     }

@@ -9,7 +9,10 @@
  * reader, `sendEmail` with its opt-out check and click tracking, the one-click
  * unsubscribe route and the A/B winner job. The campaign wizard's routes too:
  * its context, the «who gets it» preview, the test to oneself, and the letter
- * it writes as words, drawn by the send.
+ * it writes as words, drawn by the send. And «Почта компании» (owner 2026-12-05,
+ * «Только своя почта» → «Да, через домен»): the settings routes and the schedule's
+ * checks, with Resend's Domains API and public DNS stood in — a campaign leaves only
+ * from the company's proven domain, even on a host whose shared sender works.
  *
  * Set CAMPAIGN_SEND_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55502:5432 postgres:16
@@ -62,17 +65,24 @@ vi.mock("@/lib/sms", () => ({
   }),
 }))
 
-const notices = vi.hoisted(() => ({ list: [] as { title: string; message: string }[] }))
+const notices = vi.hoisted(() => ({ list: [] as { title: string; message: string; userId?: string; entityType?: string; email?: boolean }[] }))
 vi.mock("@/lib/notifications", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/notifications")>()
   return {
     ...actual,
-    createNotification: vi.fn(async (args: { title: string; message: string }) => {
-      notices.list.push({ title: args.title, message: args.message })
+    createNotification: vi.fn(async (args: { title: string; message: string; userId?: string; entityType?: string; email?: boolean }) => {
+      notices.list.push({ title: args.title, message: args.message, userId: args.userId, entityType: args.entityType, email: args.email })
       return null
     }),
   }
 })
+
+/** Public DNS, stood in: the records a registrar has published, by `type name`. */
+const dns = vi.hoisted(() => ({ visible: new Set<string>() }))
+vi.mock("@/lib/company-mail/dns-check", () => ({
+  lookAtRecords: vi.fn(async (records: { type: string; name: string }[]) =>
+    records.map((record) => ({ ...record, seen: dns.visible.has(`${record.type} ${record.name}`) ? "found" : "missing" }))),
+}))
 
 const ROOT = process.cwd()
 const ORG = "org-mail"
@@ -95,15 +105,68 @@ function schemaWithoutEmbeddings(): string {
 
 /* ─── Resend, stood in ───────────────────────────────────────────────── */
 
-type Letter = { to: string; subject: string; html: string; headers: Record<string, string> }
-const resend = vi.hoisted(() => ({ letters: [] as Letter[] }))
+type Letter = { to: string; from: string; replyTo: string | null; subject: string; html: string; headers: Record<string, string> }
+type ProviderRecord = { record: string; name: string; type: string; value: string; priority?: number; status: string }
+type ProviderDomain = { id: string; name: string; region: string; status: string; records: ProviderRecord[] }
+const resend = vi.hoisted(() => ({
+  letters: [] as Letter[],
+  /** Domains at the provider, by id. */
+  domains: new Map<string, ProviderDomain>(),
+  /** Names another account of the provider already holds. */
+  heldElsewhere: new Set<string>(),
+  /** What the provider answers when asked to verify: its records proven, or not yet. */
+  verifies: true,
+  calls: [] as string[],
+  seq: 0,
+}))
+
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
 
 async function fakeResend(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url)
-  if (url.href !== "https://api.resend.com/emails") throw new Error(`unexpected fetch ${url.href}`)
-  const body = JSON.parse(String(init?.body)) as { to: string; subject: string; html: string; headers?: Record<string, string> }
-  resend.letters.push({ to: body.to, subject: body.subject, html: body.html, headers: body.headers ?? {} })
-  return new Response(JSON.stringify({ id: `re_${resend.letters.length}` }), { status: 200, headers: { "content-type": "application/json" } })
+  const method = (init?.method || "GET").toUpperCase()
+  if (url.origin !== "https://api.resend.com") throw new Error(`unexpected fetch ${url.href}`)
+  resend.calls.push(`${method} ${url.pathname}`)
+  if (url.pathname === "/emails" && method === "POST") {
+    const body = JSON.parse(String(init?.body)) as { to: string; from: string; reply_to?: string; subject: string; html: string; headers?: Record<string, string> }
+    resend.letters.push({ to: body.to, from: body.from, replyTo: body.reply_to ?? null, subject: body.subject, html: body.html, headers: body.headers ?? {} })
+    return json(200, { id: `re_${resend.letters.length}` })
+  }
+  if (url.pathname === "/domains" && method === "POST") {
+    const body = JSON.parse(String(init?.body)) as { name: string; region: string }
+    if (resend.heldElsewhere.has(body.name)) return json(403, { name: "validation_error", message: `The domain ${body.name} has already been registered.` })
+    const domain: ProviderDomain = {
+      id: `dom_${++resend.seq}`,
+      name: body.name,
+      region: body.region,
+      status: "not_started",
+      records: [
+        { record: "DKIM", name: "resend._domainkey", type: "TXT", value: `p=MIGfMA0GCSq${resend.seq}`, status: "not_started" },
+        { record: "SPF", name: "send", type: "MX", value: `feedback-smtp.${body.region}.amazonses.com`, priority: 10, status: "not_started" },
+        { record: "SPF", name: "send", type: "TXT", value: "v=spf1 include:amazonses.com ~all", status: "not_started" },
+      ],
+    }
+    resend.domains.set(domain.id, domain)
+    return json(201, domain)
+  }
+  const match = url.pathname.match(/^\/domains\/([^/]+)(\/verify)?$/)
+  const domain = match ? resend.domains.get(decodeURIComponent(match[1])) : undefined
+  if (match && !domain) return json(404, { name: "not_found", message: "Domain not found" })
+  if (domain && match![2] && method === "POST") {
+    if (resend.verifies) {
+      domain.status = "verified"
+      for (const record of domain.records) record.status = "verified"
+    } else {
+      domain.status = "pending"
+    }
+    return json(200, { object: "domain", id: domain.id })
+  }
+  if (domain && method === "GET") return json(200, domain)
+  if (domain && method === "DELETE") {
+    resend.domains.delete(domain.id)
+    return json(200, { object: "domain", id: domain.id, deleted: true })
+  }
+  throw new Error(`unexpected fetch ${method} ${url.href}`)
 }
 
 const request = (method: string, url: string, body?: unknown) => new NextRequest(`http://localhost:3000${url}`, {
@@ -134,6 +197,14 @@ pgDescribe("campaign sends on a real Postgres", () => {
     prismaCli(["db", "execute", "--url", adminUrl!, "--stdin"], process.env, `DROP DATABASE IF EXISTS "${scratch!.name}" WITH (FORCE)`)
     prismaCli(["db", "execute", "--url", adminUrl!, "--stdin"], process.env, `CREATE DATABASE "${scratch!.name}"`)
     prismaCli(["db", "push", "--schema", schemaWithoutEmbeddings(), "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.url })
+    // `db push` knows no CHECK: the company mail's come from its migration, as written there.
+    const mailMigration = readFileSync(path.join(ROOT, "prisma/migrations/20270122090000_org_mail_domains/migration.sql"), "utf8")
+    const checks = [...mailMigration.matchAll(/CONSTRAINT "(org_mail_domains_\w+_check)" (CHECK \(.*\)),?$/gm)]
+    expect(checks.map((check) => check[1]).sort()).toEqual([
+      "org_mail_domains_domain_check", "org_mail_domains_from_check", "org_mail_domains_status_check", "org_mail_domains_verified_check",
+    ])
+    prismaCli(["db", "execute", "--url", scratch!.url, "--stdin"], process.env,
+      checks.map((check) => `ALTER TABLE "org_mail_domains" ADD CONSTRAINT "${check[1]}" ${check[2]};`).join("\n"))
     prisma = (await import("@/lib/prisma")).prisma
     bypass = (await import("@/lib/rls-context")).runWithRlsBypass
     send = (await import("@/app/api/v1/campaigns/[id]/send/route")).POST
@@ -150,6 +221,17 @@ pgDescribe("campaign sends on a real Postgres", () => {
         data: { id: ORG, name: "Kafe Bakı", slug: "kafe-mail", settings: { language: "ru" }, modules: { crm: true, marketing: true, settings: true } },
       })
       await prisma.user.create({ data: { id: "user-leyla", organizationId: ORG, email: "leyla@kafe.test", name: "Leyla Həsənova", passwordHash: "-", role: "admin" } })
+      // The café's own domain, proven: its campaigns leave from salam@kafe.test, replies go to the manager.
+      await prisma.orgMailDomain.create({
+        data: {
+          organizationId: ORG, domain: "kafe.test", providerDomainId: "dom_kafe", fromEmail: "salam@kafe.test", fromName: "Kafe Bakı",
+          replyTo: "menecer@kafe.test", status: "verified", verifiedAt: new Date(), checkedAt: new Date(), records: [],
+        },
+      })
+      resend.domains.set("dom_kafe", {
+        id: "dom_kafe", name: "kafe.test", region: "eu-west-1", status: "verified",
+        records: [{ record: "DKIM", name: "resend._domainkey", type: "TXT", value: "p=KAFE", status: "verified" }],
+      })
       const company = await prisma.company.create({ data: { organizationId: ORG, name: "Nərgiz MMC" } })
       await prisma.contact.createMany({
         data: [
@@ -200,6 +282,7 @@ pgDescribe("campaign sends on a real Postgres", () => {
 
   beforeEach(() => {
     resend.letters = []
+    resend.calls = []
     sms.sent = []
     notices.list = []
     vi.stubGlobal("fetch", vi.fn(fakeResend))
@@ -241,6 +324,10 @@ pgDescribe("campaign sends on a real Postgres", () => {
     // list. Bela has no tag — before, a segment read only six conditions and she got it.
     expect(addresses()).toEqual(["anar@x.test", "shared@x.test"])
     const anar = resend.letters.find((letter) => letter.to === "anar@x.test")!
+    // From the café's own proven address, not the platform's shared one; answers go where it said.
+    expect(anar.from).toBe('"Kafe Bakı" <salam@kafe.test>')
+    expect(anar.replyTo).toBe("menecer@kafe.test")
+    expect(resend.letters.every((letter) => letter.from === anar.from)).toBe(true)
     expect(anar.subject).toBe("Yeni menyu, Anar")
     expect(anar.html).toContain("Salam, Anar (Nərgiz MMC)!")
     expect(anar.html).toContain("Leyla Həsənova,")
@@ -430,18 +517,16 @@ pgDescribe("campaign sends on a real Postgres", () => {
     return { status: res.status, body: await res.json() }
   }
 
-  /** The platform sender and any host mailbox taken away for one case. */
-  async function withoutMail<T>(run: () => Promise<T>): Promise<T> {
-    const names = ["RESEND_API_KEY", "POSTMARK_SERVER_TOKEN", "EMAIL_FROM_ADDRESS", "SMTP_USER"] as const
-    const saved = names.map((name) => [name, process.env[name]] as const)
-    for (const name of names) delete process.env[name]
+  /**
+   * The café's domain not proven for one case — still waiting for its records — while the platform's shared
+   * sender is configured and would take any letter: a campaign must not leave through it.
+   */
+  async function withDomainPending<T>(run: () => Promise<T>): Promise<T> {
+    await bypass(() => prisma.orgMailDomain.update({ where: { organizationId: ORG }, data: { status: "pending" } }))
     try {
       return await run()
     } finally {
-      for (const [name, value] of saved) {
-        if (value === undefined) delete process.env[name]
-        else process.env[name] = value
-      }
+      await bypass(() => prisma.orgMailDomain.update({ where: { organizationId: ORG }, data: { status: "verified" } }))
     }
   }
 
@@ -449,7 +534,7 @@ pgDescribe("campaign sends on a real Postgres", () => {
     const res = await wizardContext(request("GET", "/api/v1/campaigns/wizard"))
     expect(res.status).toBe(200)
     const { data } = await res.json()
-    expect(data.sender).toEqual({ ready: true, via: "platform", fromName: "Kafe Bakı", fromEmail: "news@mail.test" })
+    expect(data.sender).toEqual({ ready: true, via: "domain", fromName: "Kafe Bakı", fromEmail: "salam@kafe.test", replyTo: "menecer@kafe.test" })
     expect(data.locale).toBe("ru")
     expect(data.company).toMatchObject({ companyName: "Kafe Bakı" })
     expect(data.me).toEqual({ email: "leyla@kafe.test", name: "Leyla Həsənova" })
@@ -461,8 +546,11 @@ pgDescribe("campaign sends on a real Postgres", () => {
     ])
     expect(data.templates.map((template: { name: string }) => template.name)).toContain("Offer")
 
-    const lost = await withoutMail(async () => (await (await wizardContext(request("GET", "/api/v1/campaigns/wizard"))).json()).data.sender)
-    expect(lost).toEqual({ ready: false, via: null, fromName: "Kafe Bakı", fromEmail: null })
+    const waiting = await withDomainPending(async () => (await (await wizardContext(request("GET", "/api/v1/campaigns/wizard"))).json()).data.sender)
+    expect(waiting).toEqual({
+      ready: false, via: null, fromName: "Kafe Bakı", fromEmail: null,
+      connection: { status: "pending", domain: "kafe.test", fromEmail: "salam@kafe.test" },
+    })
   })
 
   it("«who gets it» counts the people the send then reaches — and a wizard letter goes as the wizard drew it", async () => {
@@ -522,9 +610,10 @@ pgDescribe("campaign sends on a real Postgres", () => {
     }
   })
 
-  it("without mail nothing leaves: no letter, the campaign stays a draft, the test is refused too", async () => {
+  it("without the company's own domain nothing leaves — not even through the platform's working sender", async () => {
     const row = await wizardCampaign()
-    await withoutMail(async () => {
+    expect(process.env.RESEND_API_KEY && process.env.EMAIL_FROM_ADDRESS).toBeTruthy()
+    await withDomainPending(async () => {
       const res = await sendNow(row.id)
       expect(res.status).toBe(422)
       expect((await res.json()).code).toBe("MAIL_NOT_CONNECTED")
@@ -533,6 +622,7 @@ pgDescribe("campaign sends on a real Postgres", () => {
       expect((await test.json()).code).toBe("MAIL_NOT_CONNECTED")
     })
     expect(resend.letters).toHaveLength(0)
+    expect(resend.calls).toEqual([])
     expect(await statusOf(row.id)).toBe("draft")
     // Before, such a send finished «sent» with nobody reached and told everyone it went.
     expect(notices.list).toHaveLength(0)
@@ -563,5 +653,223 @@ pgDescribe("campaign sends on a real Postgres", () => {
     expect(after?.status).toBe("draft")
     expect(after?.totalSent).toBe(0)
     expect(await bypass(() => prisma.emailLog.count({ where: { campaignId: row.id } }))).toBe(0)
+    expect(letter.from).toBe('"Kafe Bakı" <salam@kafe.test>')
+  })
+
+  /* ─── «Почта компании» ─────────────────────────────────────────────── */
+
+  describe("the company's own mail domain", () => {
+    const SHOP = "org-shop"
+    const asAdmin = () => {
+      session.current = { user: { id: "user-samir", organizationId: SHOP, role: "admin", email: "samir@dukan.test", name: "Samir Quliyev" } }
+    }
+    let mail!: typeof import("@/app/api/v1/settings/company-mail/route")
+    let checkNow!: typeof import("@/app/api/v1/settings/company-mail/check/route").POST
+    let mailTest!: typeof import("@/app/api/v1/settings/company-mail/test/route").POST
+    let runChecks!: typeof import("@/lib/company-mail/store").runCompanyMailChecks
+    let sendEmail!: typeof import("@/lib/email").sendEmail
+    let asTenant!: typeof import("@/lib/rls-context").runWithTenant
+
+    beforeAll(async () => {
+      mail = await import("@/app/api/v1/settings/company-mail/route")
+      checkNow = (await import("@/app/api/v1/settings/company-mail/check/route")).POST
+      mailTest = (await import("@/app/api/v1/settings/company-mail/test/route")).POST
+      runChecks = (await import("@/lib/company-mail/store")).runCompanyMailChecks
+      sendEmail = (await import("@/lib/email")).sendEmail
+      asTenant = (await import("@/lib/rls-context")).runWithTenant
+      await bypass(async () => {
+        await prisma.organization.create({
+          data: { id: SHOP, name: "Dükan", slug: "dukan-mail", settings: { language: "ru" }, modules: { crm: true, marketing: true, settings: true } },
+        })
+        await prisma.user.createMany({
+          data: [
+            { id: "user-samir", organizationId: SHOP, email: "samir@dukan.test", name: "Samir Quliyev", passwordHash: "-", role: "admin" },
+            { id: "user-nigar", organizationId: SHOP, email: "nigar@dukan.test", name: "Nigar Əliyeva", passwordHash: "-", role: "manager" },
+          ],
+        })
+        await prisma.contact.create({ data: { id: "c-rashid", organizationId: SHOP, fullName: "Rəşid", email: "rashid@y.test" } })
+      })
+    }, 60_000)
+
+    beforeEach(() => {
+      asAdmin()
+      dns.visible = new Set()
+      resend.verifies = true
+    })
+
+    const read = async (res: Response) => ({ status: res.status, body: await res.json() })
+    const connect = async (body: unknown) => read(await mail.POST(request("POST", "/api/v1/settings/company-mail", body)))
+    const shopRow = () => bypass(() => prisma.orgMailDomain.findUnique({ where: { organizationId: SHOP } }))
+    const shopCampaign = (id: string) => bypass(() => prisma.campaign.create({
+      data: {
+        id, organizationId: SHOP, name: `Açılış ${id}`, type: "email", status: "draft", subject: "Açılış, {{client_name}}",
+        templateId: null, recipientMode: "all", createdBy: "user-samir", flowData: { wizard: true, emailLetter: WIZARD_LETTER },
+      } as never,
+    }))
+
+    it("refuses an address it could never prove — before the mail service hears of it", async () => {
+      const free = await connect({ fromEmail: "dukan@gmail.com" })
+      expect(free.status).toBe(422)
+      expect(free.body).toMatchObject({ code: "FREE_MAIL_DOMAIN", domain: "gmail.com" })
+      // The platform's own sender and its site: no tenant writes as LeadDrive.
+      expect((await connect({ fromEmail: "news@mail.test" })).body.code).toBe("RESERVED_DOMAIN")
+      expect((await connect({ fromEmail: "salam@app.test" })).body.code).toBe("RESERVED_DOMAIN")
+      expect((await connect({ fromEmail: "salam@dukan" })).status).toBe(400)
+      // The café proved kafe.test: the shop cannot send as it, whatever DNS might say.
+      const taken = await connect({ fromEmail: "news@kafe.test" })
+      expect(taken.status).toBe(409)
+      expect(taken.body).toMatchObject({ code: "DOMAIN_TAKEN", domain: "kafe.test" })
+      expect(resend.calls).toEqual([])
+
+      // A domain another account of the mail service holds is never adopted.
+      resend.heldElsewhere.add("rival.test")
+      const held = await connect({ fromEmail: "salam@rival.test" })
+      expect(held.status).toBe(409)
+      expect(held.body).toMatchObject({ code: "DOMAIN_TAKEN", domain: "rival.test" })
+      expect(resend.calls).toEqual(["POST /domains"])
+      expect(await shopRow()).toBeNull()
+
+      // A manager reads the page but does not connect the company's mail.
+      session.current = { user: { id: "user-nigar", organizationId: SHOP, role: "manager", email: "nigar@dukan.test", name: "Nigar Əliyeva" } }
+      expect((await connect({ fromEmail: "salam@dukan.test" })).status).toBe(403)
+      expect(await shopRow()).toBeNull()
+    })
+
+    it("address → three records → the schedule proves them, tells the administrators, and campaigns leave from the shop", async () => {
+      // Spaces go, the domain is written small; the part before «@» stays as typed.
+      const connected = await connect({ fromEmail: " salam@Dukan.TEST ", fromName: "Dükan" })
+      expect(connected.status).toBe(200)
+      expect(connected.body.data.mail).toMatchObject({
+        state: "records", status: "pending", domain: "dukan.test", fromEmail: "salam@dukan.test", fromName: "Dükan", replyTo: "salam@dukan.test",
+      })
+      expect(connected.body.data.mail.records.map((r: { type: string; name: string; seen: string }) => `${r.type} ${r.name} ${r.seen}`))
+        .toEqual(["TXT resend._domainkey unchecked", "MX send unchecked", "TXT send unchecked"])
+      const atProvider = [...resend.domains.values()].find((domain) => domain.name === "dukan.test")!
+      expect(atProvider.region).toBe("eu-west-1")
+      expect((await shopRow())?.providerDomainId).toBe(atProvider.id)
+
+      // Not proven yet: the campaign and the test letter are refused although the shared sender works…
+      const opening = await shopCampaign("camp-shop-1")
+      const early = await sendNow(opening.id)
+      expect(early.status).toBe(422)
+      expect((await early.json()).code).toBe("MAIL_NOT_CONNECTED")
+      expect((await mailTest(request("POST", "/api/v1/settings/company-mail/test"))).status).toBe(422)
+      expect(resend.letters).toHaveLength(0)
+      // …while an ordinary letter still reaches the customer the old way, under the shop's name.
+      await asTenant(SHOP, () => sendEmail({ to: "rashid@y.test", subject: "Sifariş", html: "<p>Sifariş</p>", organizationId: SHOP }))
+      expect(resend.letters.map((letter) => letter.from)).toEqual(['"Dükan" <news@mail.test>'])
+      resend.letters = []
+
+      // Two records of three are published: the page names the missing one; the mail service is not asked.
+      dns.visible = new Set(["TXT resend._domainkey", "TXT send"])
+      resend.calls = []
+      const partial = await read(await checkNow(request("POST", "/api/v1/settings/company-mail/check")))
+      expect(partial.status).toBe(200)
+      expect(partial.body.data.mail.status).toBe("pending")
+      expect(partial.body.data.mail.records.map((r: { seen: string }) => r.seen)).toEqual(["found", "missing", "found"])
+      expect(resend.calls).toEqual([])
+
+      // The third appears while nobody looks. The schedule finds it; the mail service proves the domain; the
+      // administrator hears it once — the manager does not.
+      dns.visible.add("MX send")
+      notices.list = []
+      const later = new Date(Date.now() + 11 * 60_000)
+      expect(await runChecks(later)).toMatchObject({ looked: 1, connected: 1, stopped: 0, released: 0 })
+      expect(resend.calls).toContain(`POST /domains/${atProvider.id}/verify`)
+      expect(notices.list.filter((notice) => notice.entityType === "mail_domain")).toEqual([
+        expect.objectContaining({ userId: "user-samir", title: "Почта компании подключена", email: true }),
+      ])
+      // Within ten minutes nothing is looked at again, and nobody is told twice.
+      notices.list = []
+      expect(await runChecks(new Date(later.getTime() + 60_000))).toMatchObject({ looked: 0, connected: 0 })
+      expect(notices.list).toHaveLength(0)
+      const live = await read(await mail.GET(request("GET", "/api/v1/settings/company-mail")))
+      expect(live.body.data.mail).toMatchObject({ state: "live", status: "verified" })
+
+      // Replies go to the sales mailbox from now on.
+      const reply = await read(await mail.PATCH(request("PATCH", "/api/v1/settings/company-mail", { replyTo: "satis@Dukan.test" })))
+      expect(reply.body.data.mail.replyTo).toBe("satis@dukan.test")
+      expect((await mail.PATCH(request("PATCH", "/api/v1/settings/company-mail", { replyTo: "not an address" }))).status).toBe(400)
+
+      // The campaign leaves now — from the shop's own address, answers to the sales mailbox.
+      const sent = await sendNow(opening.id)
+      expect(sent.status).toBe(200)
+      expect(resend.letters.map((letter) => [letter.to, letter.from, letter.replyTo])).toEqual([
+        ["rashid@y.test", '"Dükan" <salam@dukan.test>', "satis@dukan.test"],
+      ])
+      // Every other letter of the shop leaves from it too; one that routes its replies elsewhere keeps its own.
+      resend.letters = []
+      await asTenant(SHOP, () => sendEmail({ to: "rashid@y.test", subject: "Bilet", html: "<p>Bilet</p>", organizationId: SHOP, replyTo: "ticket-7@reply.test" }))
+      expect(resend.letters.map((letter) => [letter.from, letter.replyTo])).toEqual([['"Dükan" <salam@dukan.test>', "ticket-7@reply.test"]])
+      // The test letter: to the administrator who pressed, from the shop's address.
+      resend.letters = []
+      const test = await read(await mailTest(request("POST", "/api/v1/settings/company-mail/test")))
+      expect(test).toMatchObject({ status: 200, body: { data: { to: "samir@dukan.test" } } })
+      expect(resend.letters.map((letter) => [letter.to, letter.from])).toEqual([["samir@dukan.test", '"Dükan" <salam@dukan.test>']])
+
+      // A record is removed. The daily look hears it from the mail service, the administrator is told,
+      // and campaigns stop until it is back.
+      atProvider.status = "failed"
+      for (const record of atProvider.records) record.status = "failed"
+      dns.visible = new Set()
+      notices.list = []
+      const nextDay = new Date(later.getTime() + 25 * 60 * 60_000)
+      // The café's domain is due its daily look too, and the mail service still vouches for it.
+      expect(await runChecks(nextDay)).toMatchObject({ looked: 2, stopped: 1, connected: 0 })
+      expect(notices.list.filter((notice) => notice.entityType === "mail_domain").map((notice) => [notice.userId, notice.title]))
+        .toEqual([["user-samir", "Почта компании не работает"]])
+      expect((await bypass(() => prisma.orgMailDomain.findUnique({ where: { organizationId: ORG } })))?.status).toBe("verified")
+      resend.letters = []
+      const stopped = await sendNow((await shopCampaign("camp-shop-2")).id)
+      expect(stopped.status).toBe(422)
+      expect(resend.letters).toHaveLength(0)
+
+      // «Отключить почту»: gone at the mail service and here.
+      const off = await read(await mail.DELETE(request("DELETE", "/api/v1/settings/company-mail")))
+      expect(off.body.data.mail).toEqual({ state: "none" })
+      expect(resend.domains.has(atProvider.id)).toBe(false)
+      expect(await shopRow()).toBeNull()
+    })
+
+    it("an A/B test waits while the shop's mail is not connected, instead of failing the rest of the audience", async () => {
+      expect(await shopRow()).toBeNull()
+      const row = await bypass(() => prisma.campaign.create({
+        data: {
+          id: "camp-shop-ab", organizationId: SHOP, name: "AB", type: "email", status: "ab_testing", isAbTest: true,
+          testDurationHours: 4, sentAt: new Date(Date.now() - 5 * 3_600_000), subject: "Açılış", recipientMode: "all", createdBy: "user-samir",
+        } as never,
+      }))
+      const summary = await runWinners()
+      expect(summary).toMatchObject({ due: 1, skipped: 1, sent: 0, failed: 0 })
+      expect((await bypass(() => prisma.campaign.findFirst({ where: { id: row.id } })))?.status).toBe("ab_testing")
+      expect(resend.letters).toHaveLength(0)
+      await bypass(() => prisma.campaign.delete({ where: { id: row.id } }))
+    })
+
+    it("a claim that never got its records is given up after two weeks — at the mail service too", async () => {
+      const claimed = await connect({ fromEmail: "info@dukan.test" })
+      expect(claimed.status).toBe(200)
+      const row = (await shopRow())!
+      await bypass(() => prisma.orgMailDomain.update({ where: { id: row.id }, data: { createdAt: new Date(Date.now() - 15 * 24 * 60 * 60_000) } }))
+      notices.list = []
+      expect(await runChecks()).toMatchObject({ released: 1 })
+      expect(await shopRow()).toBeNull()
+      expect(resend.domains.has(row.providerDomainId!)).toBe(false)
+      expect(notices.list.map((notice) => notice.title)).toEqual(["Подключение почты отменено"])
+      // The domain is free again.
+      expect((await connect({ fromEmail: "info@dukan.test" })).status).toBe(200)
+      await read(await mail.DELETE(request("DELETE", "/api/v1/settings/company-mail")))
+    })
+
+    it("the table itself refuses a sender outside its domain and a «verified» nobody proved", async () => {
+      const row = (data: Record<string, unknown>) => bypass(() => prisma.orgMailDomain.create({
+        data: { organizationId: SHOP, domain: "dukan.test", fromEmail: "salam@dukan.test", fromName: "Dükan", replyTo: "salam@dukan.test", ...data } as never,
+      }))
+      await expect(row({ fromEmail: "salam@evil.test" })).rejects.toThrow(/org_mail_domains_from_check/)
+      await expect(row({ status: "verified" })).rejects.toThrow(/org_mail_domains_verified_check/)
+      await expect(row({ domain: "Dukan.test" })).rejects.toThrow(/org_mail_domains_domain_check/)
+      await expect(row({ status: "live" })).rejects.toThrow(/org_mail_domains_status_check/)
+      expect(await shopRow()).toBeNull()
+    })
   })
 })

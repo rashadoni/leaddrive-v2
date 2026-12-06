@@ -296,10 +296,9 @@ export const TOUR_DEFINITIONS: Record<string, TourDef> = {
   ]},
   smtpSettings: { steps: [
     { targetId: "smtp-header", titleKey: "headerTitle", descKey: "headerDesc" },
-    { targetId: "smtp-managed-email", titleKey: "managedTitle", descKey: "managedDesc" },
-    { targetId: "smtp-presets", titleKey: "presetsTitle", descKey: "presetsDesc" },
-    { targetId: "smtp-credentials", titleKey: "credentialsTitle", descKey: "credentialsDesc" },
-    { targetId: "smtp-test-email", titleKey: "testTitle", descKey: "testDesc" },
+    { targetId: "company-mail-card", titleKey: "cardTitle", descKey: "cardDesc" },
+    { targetId: "company-mail-faq", titleKey: "faqTitle", descKey: "faqDesc" },
+    { targetId: "smtp-advanced", titleKey: "advancedTitle", descKey: "advancedDesc" },
   ]},
   leadRules: { steps: [
     { targetId: "lead-rules-header", titleKey: "headerTitle", descKey: "headerDesc" },

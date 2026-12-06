@@ -667,6 +667,8 @@ export async function sendCampaignLetter(args: {
     templateId: args.templateId,
     ...(recipient.kind === "lead" ? { leadId: recipient.id } : { contactId: recipient.id }),
     variantId: args.variantId,
+    // A campaign leaves only from the company's verified domain (owner 2026-12-05: «Только своя почта»).
+    companyMailOnly: true,
   })
   if (result.success && recipient.kind !== "lead") {
     trackContactEvent(orgId, recipient.id, "email_sent", { campaignId: campaign.id, ...(args.variantId ? { variantId: args.variantId } : {}) }).catch(() => {})
