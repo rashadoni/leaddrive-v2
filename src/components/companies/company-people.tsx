@@ -130,7 +130,11 @@ export function CompanyPeople({
     setFound(null)
   }
 
+  // The form is a sibling of the card, not inside it: a card has `backdrop-blur`, which makes it
+  // the containing block of a fixed element — the dialog drew inside the card, cut by its edges
+  // (seen on production 2026-12-07; jsdom lays nothing out and could not show it).
   return (
+    <>
     <Card className="border-none shadow-sm bg-card" data-testid="company-people">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -228,14 +232,15 @@ export function CompanyPeople({
           </div>
         )}
       </CardContent>
-
-      <ContactForm
-        open={addOpen}
-        onOpenChange={setAddOpen}
-        onSaved={() => { void onChanged() }}
-        orgId={orgId}
-        lockedCompany={company}
-      />
     </Card>
+
+    <ContactForm
+      open={addOpen}
+      onOpenChange={setAddOpen}
+      onSaved={() => { void onChanged() }}
+      orgId={orgId}
+      lockedCompany={company}
+    />
+    </>
   )
 }
