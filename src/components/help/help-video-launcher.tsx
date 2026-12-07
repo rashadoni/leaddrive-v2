@@ -415,8 +415,8 @@ export function HelpVideoLauncher() {
                       data-testid={`help-video-film-${film.slug}`}
                       className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition ${
                         current
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border bg-background text-foreground hover:bg-muted"
+                          ? "crm-choice-selected border-input bg-muted font-semibold text-foreground shadow-[inset_0_0_0_1px_hsl(var(--input))]"
+                          : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
                       }`}
                     >
                       {current ? <Play className="h-3 w-3 fill-current" /> : <span className="tabular-nums">{index + 1}.</span>}

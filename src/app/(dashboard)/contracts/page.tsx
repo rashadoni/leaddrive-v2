@@ -782,7 +782,7 @@ export default function ContractsPage() {
           )}>
             {isExpiring && <AlertTriangle className="h-3 w-3" />}
             {formatDate(item.endDate, locale)}
-            {isExpiring && <span className="text-[10px]" data-testid="contract-days-left">({ts("termLeft", { days })})</span>}
+            {isExpiring && days !== null && <span className="text-[10px]" data-testid="contract-days-left">({ts("termLeft", { days })})</span>}
             {mark && (
               <span
                 className={cn(
