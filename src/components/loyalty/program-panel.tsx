@@ -31,6 +31,7 @@ function moneyText(figure: MoneyFigure, locale: string): string {
 
 export function ProgramPanel() {
   const t = useTranslations("slice2.loyaltyPanel")
+  const to = useTranslations("slice2.loyaltyOverview")
   const locale = useLocale()
   const [days, setDays] = useState<SummaryPeriod>(30)
   const [data, setData] = useState<Summary | null>(null)
@@ -277,7 +278,7 @@ export function ProgramPanel() {
                         <tr key={row.accountId} className="border-t border-border">
                           <td className="py-1.5">
                             <Link href={`/loyalty/accounts/${row.accountId}`} className="hover:underline">{row.name}</Link>
-                            {row.tier && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[11px]">{row.tier}</span>}
+                            {row.tier && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[11px]">{to.has(`tierLabels.${row.tier}`) ? to(`tierLabels.${row.tier}`) : row.tier}</span>}
                           </td>
                           <td className="py-1.5 text-right tabular-nums">{row.visits}</td>
                           <td className="py-1.5 text-right tabular-nums">{row.spent ? moneyText(row.spent, locale) : "—"}</td>

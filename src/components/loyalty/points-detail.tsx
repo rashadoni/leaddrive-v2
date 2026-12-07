@@ -99,10 +99,9 @@ function tierColor(tier: string | null): string {
   return TIER_COLORS[tier ?? "unassigned"] ?? TIER_COLORS.unassigned
 }
 
-function formatPoints(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`
-  return n.toLocaleString("en")
+// Whole points, grouped as the till writes them («1 200»): «1.2K» read as English on the az and ru panels.
+function formatPoints(n: number, locale: string): string {
+  return loyaltyNumber(Math.round(n), locale)
 }
 
 
@@ -202,7 +201,7 @@ export function LoyaltyPointsDetail() {
                   <TrendingUp className="w-3 h-3 text-green-600" /> {t("kpiEarned30d")}
                 </p>
                 <p className="text-2xl font-bold mt-0.5 text-green-600">
-                  +{formatPoints(data.thirtyDayTotals.earn)}
+                  +{formatPoints(data.thirtyDayTotals.earn, locale)}
                 </p>
               </MotionCard>
               <MotionCard className="p-3 border border-border rounded-lg">
@@ -210,7 +209,7 @@ export function LoyaltyPointsDetail() {
                   <TrendingDown className="w-3 h-3 text-blue-600" /> {t("kpiRedeemed30d")}
                 </p>
                 <p className="text-2xl font-bold mt-0.5 text-blue-600">
-                  −{formatPoints(data.thirtyDayTotals.redeem)}
+                  −{formatPoints(data.thirtyDayTotals.redeem, locale)}
                 </p>
               </MotionCard>
               <MotionCard className="p-3 border border-border rounded-lg">
@@ -218,7 +217,7 @@ export function LoyaltyPointsDetail() {
                   <Activity className="w-3 h-3" /> {t("kpiExpired30d")}
                 </p>
                 <p className="text-2xl font-bold mt-0.5 text-slate-500">
-                  −{formatPoints(data.thirtyDayTotals.expire)}
+                  −{formatPoints(data.thirtyDayTotals.expire, locale)}
                 </p>
               </MotionCard>
               <MotionCard className="p-3 border border-border rounded-lg">
@@ -330,7 +329,7 @@ export function LoyaltyPointsDetail() {
                               </span>
                             </div>
                             <span className="text-xs text-muted-foreground">
-                              {t("lifetime", { points: formatPoints(tier.totalLifetimePoints) })}
+                              {t("lifetime", { points: formatPoints(tier.totalLifetimePoints, locale) })}
                             </span>
                           </div>
                           <div className="w-full h-1.5 bg-muted rounded overflow-hidden">
@@ -387,10 +386,10 @@ export function LoyaltyPointsDetail() {
                               </div>
                               <div className="text-right shrink-0">
                                 <p className="font-mono text-sm font-semibold">
-                                  {formatPoints(a.lifetimePoints)}
+                                  {formatPoints(a.lifetimePoints, locale)}
                                 </p>
                                 <p className="text-xs text-muted-foreground">
-                                  {t("available", { points: formatPoints(a.points) })}
+                                  {t("available", { points: formatPoints(a.points, locale) })}
                                 </p>
                               </div>
                             </div>
