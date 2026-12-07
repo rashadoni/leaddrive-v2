@@ -53,7 +53,13 @@ export function isAutoLeadConfigured(configEnabled: boolean, features: string[])
     )
 }
 
-export function InboxAgentEditor() {
+export function InboxAgentEditor({ rulesOnly = false }: {
+  /**
+   * Only the rules for every channel (see InboxAgentEditorView `rulesOnly`). Saving then sends none of
+   * the words — they are edited per channel on the same page, and a stale copy here must not undo them.
+   */
+  rulesOnly?: boolean
+} = {}) {
   const { data: session, status } = useSession()
   const t = useTranslations("settings")
   const orgId = session?.user?.organizationId
@@ -163,17 +169,20 @@ export function InboxAgentEditor() {
       setSaving(false)
       return
     }
-    const payload = {
-      configName: "Inbox AI Agent",
-      agentType: "inbox",
-      isActive: true,
+    const words = rulesOnly ? {} : {
       systemPrompt: agent.systemPrompt,
       knowledgeBase: agent.knowledgeBase,
       replyLanguage: agent.replyLanguage || null,
       model: agent.model,
       temperature: agent.temperature,
-      escalationEnabled: agent.escalationEnabled,
       greeting: agent.greeting,
+    }
+    const payload = {
+      configName: "Inbox AI Agent",
+      agentType: "inbox",
+      isActive: true,
+      ...words,
+      escalationEnabled: agent.escalationEnabled,
       autoLeadEnabled: agent.autoLeadEnabled,
       autoAssignSales: agent.autoAssignSales,
       autonomousBacklogEnabled: agent.autonomousBacklogEnabled,
@@ -256,6 +265,7 @@ export function InboxAgentEditor() {
       error={error}
       onSave={save}
       importing={importing}
+      rulesOnly={rulesOnly}
       onExport={exportAgent}
       onImport={() => importInputRef.current?.click()}
       importSlot={

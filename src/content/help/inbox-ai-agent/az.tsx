@@ -1,222 +1,58 @@
 "use client"
 
 /**
- * Inbox AI agent — help article (Azerbaijani).
- * Yalnız Tənzimləmələr → Kommunikasiya qrupunun AI agent bölməsini
- * (AI agent: Omni-channel) əhatə edir: dörd kart — persona redaktoru
- * , kanallar üzrə "AI vs agent" matrisi, 24-saatlıq
- * avto-xatırlatma və operatora eskalasiya açar sözləri.
- * İnboksun özü (söhbət siyahısı) bura DAXİL DEYİL.
+ * «AI agent» help (Azerbaijani) — the one page since 2026-12-07: who answers each channel, its
+ * rules and knowledge, how it learns, and the rules for every channel (components/inbox-learning).
  */
-import {
-  HelpScenario,
-  HelpSection,
-  HelpStep,
-  HelpCallout,
-  HelpKey,
-  HelpDef,
-} from "@/components/help/help-content"
+import { HelpScenario, HelpSection, HelpStep, HelpCallout, HelpKey, HelpDef } from "@/components/help/help-content"
 
 export default function InboxaiagentHelpAz() {
   return (
     <div className="space-y-6">
-      <HelpScenario
-        persona="İnboksa cavabdeh administrator və ya kommunikasiya komandasının rəhbərisiniz"
-        goal="Gələn sosial mesajlara AI-ın hansı xarakterlə, hansı kanallarda cavab verdiyini tənzimləmək, susan müştərini geri qaytarmaq və lazım gələndə söhbəti operatora ötürmək"
-      >
-        Səhifə <HelpKey>AI agent: Omni-channel</HelpKey> adlanır və yalnız İnboks (kommunikasiya)
-        modulunun AI parametrlərinə aiddir — biletlərə və ya satışa keçmir, çünki hər modul qrupunun
-        öz ayrıca agenti var. Burada gördüyünüz hər şey yalnız sizin təşkilatınıza tətbiq olunur.
-        Səhifə dörd müstəqil kartdan ibarətdir; hər kart öz parametrini ayrıca yadda saxlayır.
+      <HelpScenario persona="Siz müştərilərlə yazışmaya cavabdeh olan administratorsunuz" goal="Hər kanalda kimin cavab verdiyini seçmək, AI-ı əməkdaşlarınız kimi cavab verməyə öyrətmək və hazır olanda kanalı ona vermək">
+        Yazışma AI-ı haqqında hər şey bir səhifədədir: <HelpKey>Omni-Channel › AI agent</HelpKey>. Yuxarıda kanallarınızın kartları var: Instagram, WhatsApp, Facebook, Telegram. Kanal seçin — aşağıdakı hər şey ona aiddir.
       </HelpScenario>
 
       <HelpSection title="Səhifədə nə var">
-        <p>
-          Başlıqda bənövşəyi qığılcım ikonası ilə <HelpKey>AI agent: Omni-channel</HelpKey> adı, altında
-          isə qısa izah durur. Aşağıda yuxarıdan-aşağıya dörd kart var:{" "}
-          <strong>AI agentin personası</strong>, <strong>Kanallar üzrə AI cavablar</strong>,{" "}
-          <strong>Avto-xatırlatma (24 saat sükut)</strong> və <strong>Operatora eskalasiya</strong>.
-          AI-ın kanalda cavab verib-verməməsini bir şey həll edir — matrisdə həmin kanalın{" "}
-          <HelpKey>AI</HelpKey> rejimi. Başqa açar yoxdur.
-        </p>
         <dl className="rounded-md border p-3">
-          <HelpDef term="AI agentin personası">
-            AI-ın xarakteri (sistem promptu), modeli, temperaturu, salamlaması və insana ötürmə davranışı.
-          </HelpDef>
-          <HelpDef term="Kanallar üzrə AI cavablar">
-            Hər kanal üçün kimin cavab verdiyini seçən matris: <HelpKey>Agent</HelpKey> (insan) yoxsa{" "}
-            <HelpKey>AI</HelpKey>. Yalnız dəstəklənən kanallar dəyişdirilə bilir; qalanları «tezliklə»
-            nişanı ilə qeyri-aktiv görünür.
-          </HelpDef>
-          <HelpDef term="Avto-xatırlatma (24 saat sükut)">
-            Müştəri sizin cavabınızdan sonra 24 saat susarsa, sistem onu dialoqa qaytarmaq üçün bir dəfə
-            mülayim xatırlatma göndərir (yalnız 09:00–21:00 Bakı vaxtı, dialoqa bir dəfə).
-          </HelpDef>
-          <HelpDef term="Operatora eskalasiya">
-            Açar sözlər siyahısı. Gələn mesajda bu sözlərdən biri olarsa, AI cavab vermir — dialoq
-            operatora ötürülür və komanda bildiriş alır.
-          </HelpDef>
+          <HelpDef term="Kim cavab verir">Kanalda bir seçim: «Əməkdaşlar», «AI öyrənir» və ya «AI cavab verir». Başqa açar yoxdur — burada nə seçilibsə, o işləyir.</HelpDef>
+          <HelpDef term="Hazırlıq">AI öyrənərkən müştərilərin suallarına səssizcə cavab yazmağa çalışır və öz cavabını əməkdaşın cavabı ilə müqayisə edir. Dairə neçə sualda eyni cavab verəcəyini göstərir.</HelpDef>
+          <HelpDef term="Xarakter">AI necə danışır. Birinci sətir — özünüzün yazdığınız «Sizin qaydalarınız»; aşağıda AI-ın əməkdaşların cavablarından öyrəndikləri: ton, müraciət, uzunluq, dil.</HelpDef>
+          <HelpDef term="Biliklər">AI nə bilir. Birinci sətir — «Şirkət haqqında mətn»; aşağıda qiymətlər, xidmətlər, tez-tez verilən suallara cavablar, ünvanlar. Yazışmalardan gələn qiymətləri AI müştərilərə yalnız «Təsdiqlə»-dən sonra deyir.</HelpDef>
         </dl>
-        <p>
-          Kartların hər birinin sağ alt küncündə öz yadda-saxlama düyməsi var; uğurla saxlananda qısa{" "}
-          <strong>Yadda saxlanıldı</strong> / <strong>Saxlanıldı</strong> təsdiqi yanır. TikTok kanalı
-          qoşulmayıbsa, avto-xatırlatma və eskalasiya kartları «Hələ TikTok kanalı qoşulmayıb» kimi
-          xəbərdarlıq göstərir.
-        </p>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: AI-ı aç və xarakterini yaz">
+      <HelpSection title="Ümumi mətn və kanalın mətni">
+        <p>«Sizin qaydalarınız» və «Şirkət haqqında mətn» ümumi ola bilər — <HelpKey>bütün kanallar</HelpKey> nişanı — və ya kanalın özünün — <HelpKey>yalnız bu kanal</HelpKey>. Ümumi mətn öz mətni olmayan bütün kanallarda işləyir: onu dəyişdiniz — hamısını dəyişdiniz. <HelpKey>Bu kanal üçün ayrıca yaz</HelpKey> ümumi mətnin surətini çıxarır və sonra onu digər kanallara toxunmadan dəyişmək olar. <HelpKey>Ümumi mətnə qayıt</HelpKey> kanalın öz mətnini silir.</p>
+        <p>Əlavə etdiyiniz və ya dəyişdiyiniz bilik üçün <HelpKey>Bütün kanallarda istifadə et</HelpKey> seçə bilərsiniz — onda onu hər kanalın AI-ı alacaq, siyahılarda isə «bütün kanallar» nişanı ilə görünəcək.</p>
+      </HelpSection>
+
+      <HelpSection title="Addım-addım: öyrənmədən AI cavablarına qədər">
         <HelpStep n={1}>
-          <p>
-            <strong>Kanallar üzrə AI cavablar</strong> kartında lazım olan kanal üçün{" "}
-            <HelpKey>AI</HelpKey> rejimini seçin.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Rejim dərhal dəyişir, ayrıca saxlama düyməsi yoxdur. Bu andan AI həmin kanalın yeni
-            mesajlarına cavab verir.
-          </HelpCallout>
+          <p>Yuxarıda kanal seçin və «Kim cavab verir» blokunda <HelpKey>AI öyrənir</HelpKey> düyməsini basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">AI dərhal son 21 günün yazışmasını oxuyur. Müştərilərə əvvəlki kimi əməkdaşlar cavab verir, AI onlara yazmır.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>
-            <HelpKey>Sistem promptu (xarakter və qaydalar)</HelpKey> sahəsində AI-ın necə danışacağını
-            yazın — məsələn dili, tonu və qaydaları. Boş buraxsanız, standart prompt işləyir.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Çoxsətirli mətn sahəsində nümunə ipucu görünür: «Sən AAC ayaqqabı mağazasının nəzakətli
-            köməkçisisən. Azərbaycanca qısa cavab ver…».
-          </HelpCallout>
+          <p>«Xarakter»-də «Sizin qaydalarınız»-ı, «Biliklər»-də «Şirkət haqqında mətn»-i yazın — və ya boş saxlayın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Öz qaydalarınız olmadan AI standart qaydalarla cavab verir. Yazılan qaydalar onları əvəz edir.</HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
-          <p>
-            <HelpKey>Model</HelpKey> açılan siyahısından modeli seçin və yanındakı{" "}
-            <HelpKey>Temperatur (yaradıcılıq)</HelpKey> sürgüsü ilə yaradıcılığı tənzimləyin.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Modellər üç variantdır: «Haiku — sürətli və ucuz», «Sonnet — balans» və «Opus — ən ağıllı».
-            Temperatur etiketinin yanında cari qiymət (0.0–1.0) göstərilir və sürgünü çəkdikcə dərhal
-            yenilənir.
-          </HelpCallout>
+          <p>«AI harada fərqli cavab verərdi»-ni yoxlayın və qiymətləri təsdiqləyin.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">«Əməkdaşın cavabını yadda saxla» AI-ı öyrədir; qiymətlər və endirimlər «Təsdiqlə»-ni gözləyir.</HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
-          <p>
-            İstəyə bağlı olaraq <HelpKey>Salamlama (ilk mesaj)</HelpKey> sahəsinə ilk avtomatik mesajı
-            yazın və <HelpKey>İnsana ötür</HelpKey> açarının vəziyyətini seçin.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Salamlama sahəsində «Salam! AAC-yə xoş gəldiniz.» nümunəsi var. «İnsana ötür» açarının altında
-            «Şikayət / insan istəyi / qaytarma zamanı AI operatoru çağırır» izahı durur (standart olaraq
-            açıqdır).
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={5}>
-          <p>
-            Kartın altındakı <HelpKey>Personanı yadda saxla</HelpKey> düyməsini basın.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Düymə saxlanarkən fırlanan ikona göstərir, sonra yanında yaşıl <strong>Yadda saxlanıldı</strong>{" "}
-            təsdiqi (işarə ilə) bir neçə saniyə görünür. Xəta olarsa, düymənin üstündə qırmızı «Dəyişikliklər
-            yadda saxlanmadı» mesajı çıxır.
-          </HelpCallout>
+          <p>Hazırlıq yüksək olanda <HelpKey>AI cavab verir</HelpKey> düyməsini basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Pəncərə soruşacaq: əvvəlcə əməkdaş üçün qaralama, yoxsa birbaşa müştərilərə. Hazırlıq hədəfdən aşağı olanda qaralama daha təhlükəsizdir.</HelpCallout>
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: kanal üzrə cavab verən tərəfi seç">
-        <HelpStep n={1}>
-          <p>
-            İkinci kartda — <strong>Kanallar üzrə AI cavablar</strong> — dəyişmək istədiyiniz kanalın
-            sətrini tapın (məs. TikTok). Hər sətirdə kanal adı, altında konfiqurasiya adı və sağda açılan
-            siyahı var.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Dəstəklənməyən kanalların yanında boz <HelpKey>tezliklə</HelpKey> nişanı durur və onların açılan
-            siyahısı qeyri-aktiv (basılmayan) olur. Heç bir kanal qurulmayıbsa, «Konfiqurasiya edilmiş kanal
-            yoxdur» mətni göstərilir.
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={2}>
-          <p>
-            Sağdakı açılan siyahıdan <HelpKey>Agent</HelpKey> (insan cavab verir) və ya <HelpKey>AI</HelpKey>
-            {" "}(AI cavab verir) seçin.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Seçim dərhal yadda saxlanır — ayrıca düymə yoxdur. <HelpKey>AI</HelpKey> seçildikdə açılan
-            siyahının mətni bənövşəyi rəngə keçir. Saxlama anında siyahı bir anlıq qeyri-aktiv olur; xəta
-            olarsa, seçim əvvəlki dəyərinə qayıdır.
-          </HelpCallout>
-        </HelpStep>
-        <HelpCallout kind="warning">
-          <p>
-            Kanalın <HelpKey>AI</HelpKey> rejimi yeganə açardır: AI dərhal cavab verməyə başlayır. Susması
-            üçün <HelpKey>İnsan</HelpKey> və ya <HelpKey>Öyrənmə</HelpKey> seçin.
-          </p>
-        </HelpCallout>
+      <HelpSection title="Aşağıdakı bükülü bloklar">
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Bu kanalın əlavə ayarları">AI nə vaxt cavab verir (həmişə, yalnız iş vaxtı və ya yalnız ondan kənar), kanalın iş saatları, cavab dili, salam və Telegram-da qaralamalar.</HelpDef>
+          <HelpDef term="Bütün kanallar üçün qaydalar">Yazışmanın əməkdaşa ötürülməsi, yazışmadan lid və tapşırıqlar, cavabsız qalmış köhnə yazışmalar, 24 saat susqunluqdan sonra xatırlatma, AI-ın cavab vermədiyi sözlər və bilik bazası.</HelpDef>
+        </dl>
+        <HelpCallout kind="warning"><p>Model, «temperatur», yazışma payı və «ehtiyatlılıq» artıq göstərilmir: onların əvvəlki dəyərləri işləməyə davam edir. Kanalda köhnə yazışma payı və ya ehtiyatlılıq qalıbsa, «Bu kanalın əlavə ayarları»-nda sarı sətir və «Hamısına cavab versin» düyməsi olacaq.</p></HelpCallout>
       </HelpSection>
-
-      <HelpSection title="Addım-addım: 24 saatlıq avto-xatırlatmanı qur">
-        <HelpStep n={1}>
-          <p>
-            Üçüncü kartda — <strong>Avto-xatırlatma (24 saat sükut)</strong> — yuxarıdakı{" "}
-            <HelpKey>Avto-xatırlatmanı aktiv et</HelpKey> açarını açın.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Açarın altında dəyişməz qaydalar göstərilir: «Hər dialoqa bir xatırlatma · 24 saat sükutdan sonra
-            · yalnız 09:00–21:00 (Bakı)». Açar bağlı qalarkən aşağıdakı mətn sahəsi və düymə qeyri-aktivdir.
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={2}>
-          <p>
-            <HelpKey>Xatırlatma mətni</HelpKey> sahəsinə göndəriləcək mesajı yazın (boş buraxsanız standart
-            mətn istifadə olunur), sonra <HelpKey>Yadda saxla</HelpKey> düyməsini basın.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Mətn sahəsində «Salam! 👋 Sualınız hələ də aktualdırsa…» nümunəsi var və altında «Boş buraxsanız,
-            defolt mətn istifadə olunacaq» qeydi durur. Saxlanandan sonra düymə qısa müddət{" "}
-            <strong>Saxlanıldı</strong> təsdiqinə keçir. TikTok kanalı yoxdursa, «Hələ TikTok kanalı
-            qoşulmayıb — xatırladılacaq kimsə yoxdur» xəbərdarlığı göstərilir.
-          </HelpCallout>
-        </HelpStep>
-      </HelpSection>
-
-      <HelpSection title="Addım-addım: operatora eskalasiya açar sözlərini təyin et">
-        <HelpStep n={1}>
-          <p>
-            Dördüncü kartda — <strong>Operatora eskalasiya</strong> — <HelpKey>Açar sözlər (vergüllə
-            ayrılmış)</HelpKey> sahəsinə AI-ın cavab verməməli olduğu sözləri vergüllə ayıraraq yazın.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Sahədə nümunə ipucu var: «şikayət, menecer, operator, complaint». Altında «AI belə mesajları
-            ötürür — operator cavab verir» izahı durur.
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={2}>
-          <p>
-            <HelpKey>Yadda saxla</HelpKey> düyməsini basın.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Saxlama zamanı sözlər avtomatik təmizlənir — təkrarlananlar silinir və artıq boşluqlar atılır,
-            sonra düymə qısa <strong>Saxlanıldı</strong> təsdiqinə keçir. TikTok kanalı qoşulmayıbsa,
-            sarı «Hələ TikTok kanalı qoşulmayıb» xəbərdarlığı göstərilir.
-          </HelpCallout>
-        </HelpStep>
-      </HelpSection>
-
-      <HelpCallout kind="tip">
-        <p>
-          Dörd kart bir-birini tamamlayır: persona <em>necə</em> cavab verildiyini, matris <em>harada</em>{" "}
-          (hansı kanalda) cavab verildiyini, avto-xatırlatma susan müştərini geri qaytarmağı, eskalasiya isə
-          AI-ın <em>nə vaxt</em> susub işi insana verməsini idarə edir. Hər kartı ayrıca yadda saxlayın —
-          birində dəyişiklik digərini avtomatik saxlamır.
-        </p>
-      </HelpCallout>
-
-      <HelpCallout kind="security">
-        <p>
-          Bütün bu parametrlər təşkilatınızla məhdudlaşır — persona, kanal rejimləri, xatırlatma mətni və
-          eskalasiya sözləri yalnız sizin tenant-ınıza tətbiq olunur və başqa təşkilatın inboksuna təsir
-          etmir. Eskalasiya açar sözləri və avto-xatırlatma hazırda TikTok kanalına bağlıdır; kanal
-          qoşulmayanadək onlar saxlanılsa da real fəaliyyət göstərmir.
-        </p>
-      </HelpCallout>
     </div>
   )
 }

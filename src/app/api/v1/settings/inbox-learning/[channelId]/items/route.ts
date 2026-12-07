@@ -14,10 +14,10 @@ export const POST = withRlsSessionAuth<Ctx>(async (req, auth, { params }) => {
   const body = await readJsonRequestWithinLimit(req, 16 * 1024)
   if (!body.ok) return NextResponse.json({ error: "Invalid request" }, { status: body.reason === "too_large" ? 413 : 400 })
   const input = (body.value && typeof body.value === "object" ? body.value : {}) as Record<string, unknown>
-  const result = await createItem({ organizationId: auth.orgId, channelConfigId: channelId, userId: auth.userId ?? null, type: input.type, title: input.title, body: input.body })
+  const result = await createItem({ organizationId: auth.orgId, channelConfigId: channelId, userId: auth.userId ?? null, type: input.type, title: input.title, body: input.body, allChannels: input.allChannels })
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status })
   await logAudit(auth.orgId, "inbox_learning_item_created", "inboxLearnedItem", result.item.id, result.item.title, {
-    userId: auth.userId, newValue: { channelConfigId: channelId, type: result.item.type },
+    userId: auth.userId, newValue: { channelConfigId: channelId, type: result.item.type, allChannels: result.item.allChannels },
   }).catch(() => {})
   return NextResponse.json({ data: { item: result.item } }, { status: 201 })
 })

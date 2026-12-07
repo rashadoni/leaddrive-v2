@@ -10,7 +10,7 @@ export default function InboxAiTrainingHelpAz() {
       tocTitle="Ekranda nə haradadır"
       intro={
         <>
-          Bölmə <HelpKey>Omni-Channel → AI-ın öyrədilməsi</HelpKey>. Kanal öyrənmədə olarkən əməkdaşlar cavab verir,
+          Öyrənmə <HelpKey>Omni-Channel → AI agent</HelpKey> səhifəsinin bir hissəsidir. Kanal öyrənmədə olarkən əməkdaşlar cavab verir,
           AI isə səssizcə onların cavablarını oxuyur və öyrənir: necə yazırlar (xarakter) və nə deyirlər (biliklər).
           Müştərilər heç nə hiss etmir.
         </>
@@ -28,9 +28,7 @@ export default function InboxAiTrainingHelpAz() {
                 haqqında hər şey açılacaq.
               </p>
               <p>
-                Başlamaq üçün kanalı seçin və <HelpKey>Öyrənməyə başla</HelpKey> düyməsini basın. Eyni ayar{" "}
-                <HelpKey>AI agent → Hər kanalda kim cavab verir</HelpKey> bölməsində, <HelpKey>Öyrənmə</HelpKey>{" "}
-                variantıdır. AI dərhal son 21 günün yazışmalarını oxuyacaq.
+                Başlamaq üçün kanalı seçin və «Kim cavab verir» blokunda <HelpKey>AI öyrənir</HelpKey> düyməsini basın — bu, kanalın bir ayarıdır. AI dərhal son 21 günün yazışmasını oxuyacaq.
               </p>
             </>
           ),
@@ -156,11 +154,11 @@ export default function InboxAiTrainingHelpAz() {
           body: (
             <>
               <p>
-                Hazırlığın altında <HelpKey>Kanalı AI-a ötür</HelpKey> düyməsi. İki variant:{" "}
+                «Kim cavab verir» blokunda <HelpKey>AI cavab verir</HelpKey> düyməsini basın. İki variant:{" "}
                 <HelpKey>AI qaralama yazır, əməkdaş göndərir</HelpKey> — təhlükəsiz ilk addım, və{" "}
                 <HelpKey>AI özü cavab verir</HelpKey>. Cavabı bilmirsə və ya şikayət görürsə, söhbəti əməkdaşa ötürür.
               </p>
-              <p><HelpKey>Öyrənməyə qaytar</HelpKey> kanalı öyrənməyə qaytarır; öyrənilənlər saxlanılır.</p>
+              <p>Kanalı öyrənməyə qaytarmaq — orada, <HelpKey>AI öyrənir</HelpKey>; öyrənilənlər saxlanılır.</p>
             </>
           ),
         },

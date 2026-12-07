@@ -23,6 +23,15 @@ const SAMPLES_READ = 400
 
 export type ChannelMode = "learning" | "human" | "draft" | "ai"
 
+/**
+ * The rows a channel reads: its own, and the knowledge written for every channel
+ * («Bütün kanallarda istifadə et») on any channel of the same organisation.
+ */
+export function ofChannel(channelConfigId: string) {
+  // Under AND, so a caller that adds an OR of its own does not replace this one.
+  return { AND: [{ OR: [{ channelConfigId }, { allChannels: true }] }] }
+}
+
 export function channelMode(settings: unknown, channelType: string): ChannelMode {
   const s = (settings && typeof settings === "object" ? settings : {}) as Record<string, unknown>
   const raw = typeof s.replyMode === "string" ? s.replyMode : undefined
@@ -62,7 +71,7 @@ export async function listLearningChannels(organizationId: string): Promise<Chan
     const [samples, items] = await Promise.all([
       samplesOf(organizationId, c.id),
       prisma.inboxLearnedItem.findMany({
-        where: { organizationId, channelConfigId: c.id, kind: "knowledge", removedAt: null },
+        where: { organizationId, kind: "knowledge", removedAt: null, ...ofChannel(c.id) },
         select: { status: true },
       }),
     ])
@@ -101,6 +110,8 @@ export type LearnedItemView = {
   edited: boolean
   approvedAt: string | null
   from: { conversationId: string; messageId: string | null; name: string } | null
+  /** «Bütün kanallar»: the AI uses it on every channel, wherever it was written. */
+  allChannels: boolean
 }
 
 export type DifferenceView = {
@@ -222,7 +233,7 @@ export async function channelLearningDetail(organizationId: string, channelConfi
       select: { id: true, contactName: true },
     }),
     prisma.inboxLearnedItem.findMany({
-      where: { organizationId, channelConfigId, removedAt: null },
+      where: { organizationId, removedAt: null, ...ofChannel(channelConfigId) },
       orderBy: [{ kind: "asc" }, { lastSeenAt: "desc" }],
     }),
     prisma.inboxLearningSample.findMany({
@@ -280,6 +291,7 @@ export async function channelLearningDetail(organizationId: string, channelConfi
 function itemView(row: {
   id: string; kind: string; type: string; title: string; body: string; status: string; alternatives: unknown; source: string
   seenCount: number; lastSeenAt: Date; editedAt: Date | null; approvedAt: Date | null; sourceConversationId: string | null; sourceMessageId: string | null
+  allChannels?: boolean
 }, names: Map<string, string>): LearnedItemView {
   return {
     id: row.id,
@@ -297,13 +309,14 @@ function itemView(row: {
     from: row.sourceConversationId
       ? { conversationId: row.sourceConversationId, messageId: row.sourceMessageId, name: names.get(row.sourceConversationId) || "" }
       : null,
+    allChannels: row.kind === "knowledge" && row.allChannels === true,
   }
 }
 
 /* ─────────────── changes a person makes ─────────────── */
 
 export type ItemChange =
-  | { action: "edit"; title?: string; body?: string; type?: string }
+  | { action: "edit"; title?: string; body?: string; type?: string; allChannels?: boolean }
   | { action: "approve" }
   | { action: "choose"; index: number }
   | { action: "remove" }
@@ -315,6 +328,8 @@ const clean = (value: unknown, max: number) => (typeof value === "string" ? valu
 
 export async function createItem(params: {
   organizationId: string; channelConfigId: string; userId: string | null; type: unknown; title: unknown; body: unknown
+  /** «Bütün kanallarda istifadə et». */
+  allChannels?: unknown
 }): Promise<ChangeResult> {
   const channel = await prisma.channelConfig.findFirst({
     where: { id: params.channelConfigId, organizationId: params.organizationId, channelType: { in: [...LEARNING_CHANNEL_TYPES] } },
@@ -330,7 +345,7 @@ export async function createItem(params: {
   const row = await prisma.inboxLearnedItem.create({
     data: {
       organizationId: params.organizationId, channelConfigId: channel.id, kind: "knowledge", type, title, body, status: "active",
-      source: "manual", seenCount: 0, lastSeenAt: now, editedById: params.userId, editedAt: now,
+      source: "manual", seenCount: 0, lastSeenAt: now, editedById: params.userId, editedAt: now, allChannels: params.allChannels === true,
       ...(needsConfirmation(type, `${title}\n${body}`) ? { approvedById: params.userId, approvedAt: now } : {}),
     },
   })
@@ -380,8 +395,9 @@ export async function saveApprovedAnswer(params: {
 export async function changeItem(params: {
   organizationId: string; channelConfigId: string; itemId: string; userId: string | null; change: ItemChange
 }): Promise<ChangeResult> {
+  // A row written for every channel is shown — and so changed — on every channel.
   const row = await prisma.inboxLearnedItem.findFirst({
-    where: { id: params.itemId, organizationId: params.organizationId, channelConfigId: params.channelConfigId },
+    where: { id: params.itemId, organizationId: params.organizationId, ...ofChannel(params.channelConfigId) },
   })
   if (!row) return { ok: false, status: 404, error: "item_not_found" }
   const now = new Date()
@@ -412,6 +428,7 @@ export async function changeItem(params: {
     // A person's edit is the company's word: what they saved is what the AI states, a price included.
     data = {
       title, body, type, editedById: params.userId, editedAt: now,
+      ...(row.kind === "knowledge" && typeof change.allChannels === "boolean" ? { allChannels: change.allChannels } : {}),
       ...(row.kind === "knowledge" ? { status: "active", alternatives: Prisma.DbNull } : {}),
       ...(row.kind === "knowledge" && needsConfirmation(type, `${title}\n${body}`) ? { approvedById: params.userId, approvedAt: now } : {}),
     }

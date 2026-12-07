@@ -4134,10 +4134,14 @@ model InboxLearnedItem {
   approvedAt           DateTime?
   /// Removed by a person: kept so learning does not bring it back, and so «Вернуть» can.
   removedAt            DateTime?
+  /// «Bütün kanallarda istifadə et» (owner 2026-12-07): a fact the AI uses on every channel of the
+  /// organisation, not only the one it was written on (channelConfigId). Knowledge only (CHECK).
+  allChannels          Boolean       @default(false)
   createdAt            DateTime      @default(now())
   updatedAt            DateTime      @updatedAt
 
   @@index([organizationId, channelConfigId, kind])
+  @@index([organizationId, allChannels])
   @@map("inbox_learned_items")
 }
 

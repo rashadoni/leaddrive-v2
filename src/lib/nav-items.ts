@@ -530,8 +530,9 @@ export const navItems: NavItem[] = [
   // Comments under the company's posts and reels (owner 2026-11-22): people write the reel's word
   // under the reel, not in Direct. Grouped by post, answered here (lib/inbox/comments-board).
   { module: "omnichannel", href: "/inbox/comments", icon: MessageCircle, tKey: "inboxCommentsNav", group: "Communication" },
-  // Its training (owner 2026-11-15): the AI learns from how the team answers on a channel.
-  { module: "omnichannel", href: "/inbox/ai-training", icon: GraduationCap, tKey: "aiTrainingNav", group: "Communication", addon: "ai" },
+  // Its training (owner 2026-11-15) is part of the one «AI agent» page since 2026-12-07 (owner:
+  // «зачем это если есть обучение»); the old address forwards there.
+  { module: "omnichannel", href: "/inbox/ai-training", icon: GraduationCap, tKey: "aiTrainingNav", group: "Communication", addon: "ai", partOf: "/inbox/ai-agent" },
 
   // ── Org-level / cross-cutting settings ────────────────────────────────────
   // These nine used to exist ONLY as cards on the /settings hub. That made the
