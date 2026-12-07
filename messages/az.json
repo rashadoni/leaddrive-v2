@@ -8019,7 +8019,7 @@
   },
   "customFields": {
     "title": "Xüsusi sahələr",
-    "pageDescription": "Companies, Contacts, Deals və Leads-ə öz sahələrinizi əlavə edin. Formalarda görünür və workflow şərtlərində istifadə oluna bilər.",
+    "pageDescription": "Şirkətlərə, kontaktlara, sövdələşmələrə və lidlərə öz sahələrinizi əlavə edin. Formalarda görünür və avtomatlaşdırma şərtlərində istifadə oluna bilər.",
     "add": "Sahə əlavə et",
     "adminOnly": "Yalnız administrator xüsusi sahələri idarə edə bilər. Siz mövcud olanları görə bilərsiniz.",
     "filterByEntity": "Obyektə görə filtr",

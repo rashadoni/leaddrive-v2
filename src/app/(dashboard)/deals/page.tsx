@@ -21,6 +21,7 @@ import { HelpButton } from "@/components/help/help-button"
 import { DealsAnalytics } from "@/components/deals/deals-analytics"
 import { cn } from "@/lib/utils"
 import { STAGE_COLORS } from "@/lib/constants"
+import { createDateFormatter } from "@/lib/format-date"
 import { useLocale } from "next-intl"
 import { DidYouKnow } from "@/components/did-you-know"
 import { InlineTitleCell, InlineTextCell, InlineDateCell, InlineCustomFieldCell } from "@/components/tasks/inline-tasks-table"
@@ -367,7 +368,10 @@ export default function DealsPage() {
   // The groups come from the server over every deal the filters match; a group's
   // deals are read when it is opened, a page at a time.
   const grouped = tab === "list" && groupBy !== ""
-  const [groups, setGroups] = useState<GroupRow[] | null>(null)
+  // The groups remember the column they were read for: between choosing another column and its answer, the old
+  // groups (people, stages) must not be drawn as the new column's — an owner's id read as a month broke the page.
+  const [groupsState, setGroupsState] = useState<{ column: string; list: GroupRow[] } | null>(null)
+  const groups = groupsState && groupsState.column === groupBy ? groupsState.list : null
   const [groupsTotal, setGroupsTotal] = useState(0)
   const [groupsCapped, setGroupsCapped] = useState(false)
   const [groupsError, setGroupsError] = useState(false)
@@ -406,16 +410,16 @@ export default function DealsPage() {
   openGroupsRef.current = openGroups
   /** Reads the groups again; `keepOpen` — after an edit, the groups the person opened stay open. */
   const fetchGroups = useCallback(async (keepOpen: boolean) => {
-    if (!grouped) { setGroups(null); return }
+    if (!grouped) { setGroupsState(null); return }
     const seq = ++groupSeq.current
     setGroupsError(false)
     try {
       const res = await fetch(`/api/v1/deals?${listQuery}&groupBy=${encodeURIComponent(groupBy)}`, { headers: orgHeaders() })
       const json = await res.json()
       if (seq !== groupSeq.current) return
-      if (!res.ok || !json.success) { setGroupsError(true); setGroups([]); return }
+      if (!res.ok || !json.success) { setGroupsError(true); setGroupsState({ column: groupBy, list: [] }); return }
       const list: GroupRow[] = json.data.groups
-      setGroups(list)
+      setGroupsState({ column: groupBy, list })
       setGroupsTotal(json.data.total)
       setGroupsCapped(json.data.capped === true)
       // A few groups open at once; many start closed, so the screen is not one long list again.
@@ -426,7 +430,7 @@ export default function DealsPage() {
       setGroupRows({})
       for (const key of open) void loadGroupRows(key)
     } catch {
-      if (seq === groupSeq.current) { setGroupsError(true); setGroups([]) }
+      if (seq === groupSeq.current) { setGroupsError(true); setGroupsState({ column: groupBy, list: [] }) }
     }
   }, [grouped, listQuery, groupBy, orgHeaders, loadGroupRows])
   useEffect(() => { if (pipelinesLoaded) void fetchGroups(false) }, [fetchGroups, pipelinesLoaded])
@@ -785,7 +789,8 @@ export default function DealsPage() {
   }
 
   // A group or a filter value in words: the stage's name, the person, the month; «not set» said as such.
-  const monthFormat = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" })
+  // Not Intl directly: Chrome has no Azerbaijani month names and wrote «2026 M10».
+  const monthFormat = createDateFormatter(locale, { month: "long", year: "numeric", timeZone: "UTC" })
   function groupLabel(column: string, key: string, label: string | null): string {
     const def = isOwnColumn(column) ? ownFieldOf(column) : null
     if (key === "") {
@@ -795,7 +800,7 @@ export default function DealsPage() {
       return tlf("notSet")
     }
     if (column === "stage") return getStageLabel(key)
-    if (column === "expectedClose") return monthFormat.format(new Date(`${key}-01T00:00:00Z`))
+    if (column === "expectedClose") return /^\d{4}-\d{2}$/.test(key) ? monthFormat.format(`${key}-01T00:00:00Z`) : key
     if (def?.fieldType === "boolean") return key === "true" ? tlf("yes") : tlf("no")
     if (column === "owner" || column === "company") return label ?? tlf("unknown")
     return key
