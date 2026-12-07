@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { isFullPhone, PhoneInput } from "@/components/ui/phone-input"
 import { ContactSpecialtyInput } from "@/components/mtm/contact-specialty-input"
 import { MtmOrganizationPicker, type MtmOrganizationOption } from "@/components/mtm/organization-picker"
 import { Select } from "@/components/ui/select"
@@ -151,6 +152,10 @@ export function MtmContactCreateDialog({
       setError(t("categoryFieldRequired", { field: localized(missingCategoryField.labels, locale) }))
       return
     }
+    if (shows("phone") && form.phone.trim() && !isFullPhone(form.phone)) {
+      setError(t("phoneInvalid"))
+      return
+    }
 
     setSaving(true)
     setError("")
@@ -265,7 +270,7 @@ export function MtmContactCreateDialog({
                 <MtmOrganizationPicker id="contact-create-workplace-search" labelId="contact-create-workplace-label" value={organization} onChange={(next) => { setOrganization(next); setError("") }} disabled={saving} />
               </div>
               <div className="space-y-1.5"><Label htmlFor="contact-create-job-title">{t("jobTitle")}</Label><Input id="contact-create-job-title" value={form.jobTitle} onChange={(event) => update("jobTitle", event.target.value)} placeholder={t(`jobTitlePlaceholder.${form.type}`)} /></div>
-              {shows("phone") ? <div className="space-y-1.5"><Label htmlFor="contact-create-phone">{t("phone")}</Label><Input id="contact-create-phone" value={form.phone} onChange={(event) => update("phone", event.target.value)} inputMode="tel" autoComplete="tel" placeholder="+994 50 000 00 00" /></div> : null}
+              {shows("phone") ? <div className="space-y-1.5"><Label htmlFor="contact-create-phone">{t("phone")}</Label><PhoneInput id="contact-create-phone" value={form.phone} onValueChange={(phone) => update("phone", phone)} autoComplete="tel" placeholder="+994500000000" /></div> : null}
             </div>
           </section>
 

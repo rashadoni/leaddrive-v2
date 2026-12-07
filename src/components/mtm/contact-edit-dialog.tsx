@@ -18,6 +18,7 @@ import { ContactSpecialtyInput } from "@/components/mtm/contact-specialty-input"
 import { contactFieldVisibility } from "@/lib/mtm/contact-field-visibility"
 import { contactClassOptions } from "@/lib/mtm/contact-classes"
 import { Label } from "@/components/ui/label"
+import { isFullPhone, PhoneInput } from "@/components/ui/phone-input"
 import { Select } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -178,6 +179,17 @@ function formFromContact(contact: EditableMtmContact): FormState {
   }
 }
 
+const PHONE_FIELDS = [
+  "phone",
+  "mobilePhone",
+  "workPhone",
+  "homePhone",
+  "messengerPhone",
+  "viberPhone",
+  "whatsappPhone",
+  "telegramPhone",
+] as const
+
 function changedFields(form: FormState, contact: EditableMtmContact): ContactPatch {
   const initial = formFromContact(contact)
   const patch: ContactPatch = {}
@@ -299,6 +311,13 @@ export function MtmContactEditDialog({
   const shows = useMemo(() => contactFieldVisibility(hiddenFields), [hiddenFields])
   const requiredFieldSet = useMemo(() => new Set(configuredRequiredFields), [configuredRequiredFields])
   const isRequired = (field: MtmContactRequiredField) => requiredFieldSet.has(field)
+  const phoneFieldLabel = (field: (typeof PHONE_FIELDS)[number]): string => {
+    if (field === "viberPhone") return "Viber"
+    if (field === "whatsappPhone") return "WhatsApp"
+    if (field === "telegramPhone") return "Telegram"
+    return t(field)
+  }
+
   const requiredFieldLabel = (field: MtmContactRequiredField): string => {
     const keys: Record<MtmContactRequiredField, string> = {
       firstName: "firstName",
@@ -360,6 +379,13 @@ export function MtmContactEditDialog({
     }
     if (requestMode && reason.trim().length < 3) {
       setError(t("reasonError"))
+      return
+    }
+    // Only a number someone typed now is held to «+» and digits: an older value
+    // that was never touched goes nowhere, so it is not refused here.
+    const badPhone = PHONE_FIELDS.find((key) => typeof patch[key] === "string" && !isFullPhone(patch[key] as string))
+    if (badPhone) {
+      setError(t("phoneInvalid", { field: phoneFieldLabel(badPhone) }))
       return
     }
 
@@ -538,42 +564,42 @@ export function MtmContactEditDialog({
               ) : null}
               {shows("phone") ? (
                 <Field id="contact-phone" label={t("phone")} required={isRequired("phone")}>
-                  <Input id="contact-phone" type="tel" value={form.phone} onChange={(event) => update("phone", event.target.value)} maxLength={500} required={isRequired("phone")} />
+                  <PhoneInput id="contact-phone" value={form.phone} onValueChange={(phone) => update("phone", phone)} required={isRequired("phone")} />
                 </Field>
               ) : null}
               {shows("mobilePhone") ? (
                 <Field id="contact-mobile-phone" label={t("mobilePhone")} required={isRequired("mobilePhone")}>
-                  <Input id="contact-mobile-phone" type="tel" value={form.mobilePhone} onChange={(event) => update("mobilePhone", event.target.value)} maxLength={500} required={isRequired("mobilePhone")} />
+                  <PhoneInput id="contact-mobile-phone" value={form.mobilePhone} onValueChange={(phone) => update("mobilePhone", phone)} required={isRequired("mobilePhone")} />
                 </Field>
               ) : null}
               {shows("workPhone") ? (
                 <Field id="contact-work-phone" label={t("workPhone")} required={isRequired("workPhone")}>
-                  <Input id="contact-work-phone" type="tel" value={form.workPhone} onChange={(event) => update("workPhone", event.target.value)} maxLength={500} required={isRequired("workPhone")} />
+                  <PhoneInput id="contact-work-phone" value={form.workPhone} onValueChange={(phone) => update("workPhone", phone)} required={isRequired("workPhone")} />
                 </Field>
               ) : null}
               {shows("homePhone") ? (
                 <Field id="contact-home-phone" label={t("homePhone")}>
-                  <Input id="contact-home-phone" type="tel" value={form.homePhone} onChange={(event) => update("homePhone", event.target.value)} maxLength={500} />
+                  <PhoneInput id="contact-home-phone" value={form.homePhone} onValueChange={(phone) => update("homePhone", phone)} />
                 </Field>
               ) : null}
               {shows("messengerPhone") ? (
                 <Field id="contact-messenger-phone" label={t("messengerPhone")} required={isRequired("messengerPhone")}>
-                  <Input id="contact-messenger-phone" type="tel" value={form.messengerPhone} onChange={(event) => update("messengerPhone", event.target.value)} maxLength={500} required={isRequired("messengerPhone")} />
+                  <PhoneInput id="contact-messenger-phone" value={form.messengerPhone} onValueChange={(phone) => update("messengerPhone", phone)} required={isRequired("messengerPhone")} />
                 </Field>
               ) : null}
               {shows("viberPhone") ? (
                 <Field id="contact-viber-phone" label="Viber">
-                  <Input id="contact-viber-phone" type="tel" value={form.viberPhone} onChange={(event) => update("viberPhone", event.target.value)} maxLength={500} />
+                  <PhoneInput id="contact-viber-phone" value={form.viberPhone} onValueChange={(phone) => update("viberPhone", phone)} />
                 </Field>
               ) : null}
               {shows("whatsappPhone") ? (
                 <Field id="contact-whatsapp-phone" label="WhatsApp">
-                  <Input id="contact-whatsapp-phone" type="tel" value={form.whatsappPhone} onChange={(event) => update("whatsappPhone", event.target.value)} maxLength={500} />
+                  <PhoneInput id="contact-whatsapp-phone" value={form.whatsappPhone} onValueChange={(phone) => update("whatsappPhone", phone)} />
                 </Field>
               ) : null}
               {shows("telegramPhone") ? (
                 <Field id="contact-telegram-phone" label="Telegram">
-                  <Input id="contact-telegram-phone" type="tel" value={form.telegramPhone} onChange={(event) => update("telegramPhone", event.target.value)} maxLength={500} />
+                  <PhoneInput id="contact-telegram-phone" value={form.telegramPhone} onValueChange={(phone) => update("telegramPhone", phone)} />
                 </Field>
               ) : null}
             </FormSection>

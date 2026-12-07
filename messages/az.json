@@ -14300,6 +14300,7 @@
     }
   },
   "mtmContactWorkplace": {
+    "phoneInvalid": "Nömrəni ölkə kodu ilə yazın: «+» və rəqəmlər, məsələn +994501234567.",
     "hint": {
       "workplacePrimary": "Əsas iş yeri kartın başlığında göstərilir və vizit onunla planlaşdırılır. Əvvəlki əsas iş yeri artıq əsas olmayacaq.",
       "workplacePrimaryEnded": "Bitmə tarixi olan iş yeri əsas ola bilməz.",
@@ -14344,6 +14345,7 @@
     "endWorkplace": "İş yerini bitir"
   },
   "mtmContactEdit": {
+    "phoneInvalid": "«{field}»: nömrəni ölkə kodu ilə yazın — «+» və rəqəmlər, məsələn +994501234567.",
     "hint": {
       "save": "Dəyişiklikləri dərhal saxlayır. Kimin nəyi dəyişdiyi kartın «Dəyişiklik tarixçəsi»nə yazılır.",
       "submitRequest": "Düzəlişlərinizi səbəblə birlikdə rəhbərə göndərir. Kart yalnız onun təsdiqindən sonra dəyişəcək.",
@@ -33726,6 +33728,7 @@
     "objectTypes": {"PHARMACY": "Aptek", "CLINIC": "Klinika", "STORE": "Satış nöqtəsi"}
   },
   "mtmContactCreate": {
+    "phoneInvalid": "Nömrəni ölkə kodu ilə yazın: «+» və rəqəmlər, məsələn +994501234567.",
     "specialtyChoose": "Göstərilməyib",
     "title": "Yeni müştəri",
     "description": "Şəxsi yaradın və əsas iş yerini dərhal göstərin.",

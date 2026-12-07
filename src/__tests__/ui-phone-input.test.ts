@@ -16,6 +16,7 @@ describe("typedPhone — the sign-in number as it is typed", () => {
 
   it("reads a leading 00 as «+» and leaves an empty field empty", () => {
     expect(typedPhone("00994501234567")).toBe("+994501234567")
+    expect(typedPhone("+00994501234567")).toBe("+994501234567")
     expect(typedPhone("+")).toBe("+")
     expect(typedPhone("")).toBe("")
     expect(typedPhone("abc")).toBe("")

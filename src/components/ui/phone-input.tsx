@@ -14,9 +14,16 @@ export const MAX_PHONE_DIGITS = 15
 
 export function typedPhone(raw: string): string {
   let digits = raw.replace(/\D/g, "")
-  if (!raw.trimStart().startsWith("+") && digits.startsWith("00")) digits = digits.slice(2)
+  // No country code starts with 0, so «00» is «+» even typed digit by digit after the «+»
+  // the field puts there on focus.
+  if (digits.startsWith("00")) digits = digits.slice(2)
   digits = digits.slice(0, digits.startsWith("994") ? AZ_PHONE_DIGITS : MAX_PHONE_DIGITS)
   return digits ? `+${digits}` : raw.includes("+") ? "+" : ""
+}
+
+/** A whole number as the field leaves it: «+», a country code, 7–15 digits in all. */
+export function isFullPhone(value: string): boolean {
+  return /^\+[1-9]\d{6,14}$/.test(value.trim())
 }
 
 type PhoneInputProps = Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "type"> & {

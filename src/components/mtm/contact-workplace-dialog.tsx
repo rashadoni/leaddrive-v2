@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { isFullPhone, PhoneInput } from "@/components/ui/phone-input"
 import { MtmOrganizationPicker, type MtmOrganizationOption } from "@/components/mtm/organization-picker"
 import { Textarea } from "@/components/ui/textarea"
 
@@ -136,6 +137,11 @@ export function MtmContactWorkplaceDialog({
       setError(t("reasonRequired"))
       return
     }
+    // A number written before the field took only «+» and digits is left as it was.
+    if (form.phone.trim() && form.phone.trim() !== (workplace?.phone ?? "").trim() && !isFullPhone(form.phone)) {
+      setError(t("phoneInvalid"))
+      return
+    }
 
     const payload = {
       ...(workplace ? { id: workplace.id, expectedUpdatedAt: workplace.updatedAt } : {}),
@@ -223,7 +229,7 @@ export function MtmContactWorkplaceDialog({
             <div className="grid gap-1.5"><Label htmlFor="workplace-job-title">{t("jobTitle")}</Label><Input id="workplace-job-title" value={form.jobTitle} onChange={(event) => update("jobTitle", event.target.value)} maxLength={500} /></div>
             <div className="grid gap-1.5"><Label htmlFor="workplace-department">{t("department")}</Label><Input id="workplace-department" value={form.department} onChange={(event) => update("department", event.target.value)} maxLength={500} /></div>
             <div className="grid gap-1.5"><Label htmlFor="workplace-room">{t("room")}</Label><Input id="workplace-room" value={form.room} onChange={(event) => update("room", event.target.value)} maxLength={500} /></div>
-            <div className="grid gap-1.5"><Label htmlFor="workplace-phone">{t("phone")}</Label><Input id="workplace-phone" type="tel" value={form.phone} onChange={(event) => update("phone", event.target.value)} maxLength={500} /></div>
+            <div className="grid gap-1.5"><Label htmlFor="workplace-phone">{t("phone")}</Label><PhoneInput id="workplace-phone" value={form.phone} onValueChange={(phone) => update("phone", phone)} /></div>
             <div className="grid gap-1.5"><Label htmlFor="workplace-started-on">{t("startedOn")}</Label><Input id="workplace-started-on" type="date" value={form.startedOn} onChange={(event) => update("startedOn", event.target.value)} /></div>
             <div className="grid gap-1.5"><Label htmlFor="workplace-ended-on">{t("endedOn")}</Label><Input id="workplace-ended-on" type="date" value={form.endedOn} onChange={(event) => { update("endedOn", event.target.value); if (event.target.value) update("isPrimary", false) }} /></div>
             <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border px-3 text-sm font-medium sm:col-span-2">
