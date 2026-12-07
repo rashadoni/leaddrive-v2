@@ -34,7 +34,8 @@ export default function GlobalError({
   return (
     // The server has no cookie here and the client does, so the two disagree by
     // design; suppressing the warning is the point, not a workaround.
-    <html lang={copy.locale} suppressHydrationWarning>
+    // translate="no": the same reason as the root layout — a translated page is what crashed.
+    <html lang={copy.locale} translate="no" suppressHydrationWarning>
       <body>
         <div style={{ padding: "2rem", textAlign: "center" }}>
           <h2>{copy.title}</h2>
