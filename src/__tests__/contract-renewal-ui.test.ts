@@ -81,6 +81,12 @@ describe("the line under the header", () => {
     await banner(contract({ endDate: inDays(40), autoRenew: false }))
     expect(q("renewal-ending")).not.toBeNull()
   })
+  it("a contract being terminated is not «ending — renew» and is not offered «Продлить» (2026-12-07)", async () => {
+    const c = contract({ endDate: inDays(40), terminationDate: inDays(14) })
+    await banner(c)
+    expect(q("renewal-ending")).toBeNull()
+    expect(canRenew(c)).toBe(false)
+  })
   it("earlier than that, nothing", async () => {
     await banner(contract({ endDate: inDays(120) }))
     expect(container.textContent).toBe("")

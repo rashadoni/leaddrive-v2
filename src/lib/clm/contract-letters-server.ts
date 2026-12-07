@@ -76,7 +76,7 @@ export async function letterSetting(orgId: string, row: LetterContractRow): Prom
     marks: { signature, stamp },
     parties: {
       our: { name: settings.ourName, director: settings.ourDirector, title: settings.ourDirectorTitle },
-      counterparty: { name: row.company?.name ?? row.contact?.fullName ?? "—", director: row.company?.director ?? null },
+      counterparty: { name: row.company?.name ?? row.contact?.fullName ?? "—", director: row.company?.director ?? null, person: !row.company && Boolean(row.contact) },
     },
     lang: (LANGS.includes(locale) ? locale : "ru") as LetterLang,
   }
