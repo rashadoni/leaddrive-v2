@@ -143,7 +143,7 @@ export function reportClientError(error: unknown, boundary: ClientErrorBoundary)
     const body = clientErrorBody(error, boundary, { host: window.location.host, pathname: window.location.pathname })
     // text/plain: a simple request, no preflight; delivered even if the person leaves at once.
     if (!navigator.sendBeacon?.(CLIENT_ERROR_URI, new Blob([body], { type: "text/plain" }))) {
-      void fetch(CLIENT_ERROR_URI, { method: "POST", body, keepalive: true, headers: { "content-type": "text/plain" } }).catch(() => {})
+      void fetch(CLIENT_ERROR_URI, { method: "POST", body, keepalive: true, headers: { "content-type": "text/plain" }, signal: AbortSignal.timeout(10_000) }).catch(() => {})
     }
   } catch {
     /* the report must never break the error page */
