@@ -417,11 +417,11 @@ function statements(migration: string): string[] {
     const first = await define({ entityType: "deal", fieldLabel: "Çatdırılma tarixi", fieldType: "date" })
     // The same words again: that name is taken in deals, so this one gets «_2».
     const second = await define({ entityType: "deal", fieldLabel: "Çatdırılma tarixi", fieldType: "date" })
-    expect([first.body.data.fieldName, second.body.data.fieldName]).toEqual(["catdirilma_tarixi", "catdirilma_tarixi_2"])
+    expect([first.body.data.fieldName, second.body.data.fieldName]).toEqual(["chatdirilma_tarixi", "chatdirilma_tarixi_2"])
     // Another object has its own names.
-    expect((await define({ entityType: "contact", fieldLabel: "Çatdırılma tarixi", fieldType: "date" })).body.data.fieldName).toBe("catdirilma_tarixi")
+    expect((await define({ entityType: "contact", fieldLabel: "Çatdırılma tarixi", fieldType: "date" })).body.data.fieldName).toBe("chatdirilma_tarixi")
     // An API client may still name it; a name that is taken is a refusal, not a 500.
-    const taken = await define({ entityType: "deal", fieldName: "catdirilma_tarixi", fieldLabel: "Başqa", fieldType: "text" })
+    const taken = await define({ entityType: "deal", fieldName: "chatdirilma_tarixi", fieldLabel: "Başqa", fieldType: "text" })
     expect(taken.status).toBe(409)
     expect(taken.body.code).toBe("FIELD_NAME_TAKEN")
   })

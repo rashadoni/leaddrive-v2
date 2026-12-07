@@ -8,8 +8,8 @@ import { fieldNameFromLabel } from "@/lib/list-columns"
 const createCustomFieldSchema = z.object({
   entityType: z.string().min(1),
   // The name integrations read. A person never types it (owner 2026-12-07: «пользователю обычному трудно будет
-  // понимать»): without it the server spells it from the label, «Çatdırılma tarixi» → catdirilma_tarixi, and takes
-  // the next free one of this object (catdirilma_tarixi_2). An API client may still name it.
+  // понимать»): without it the server spells it from the label, «Çatdırılma tarixi» → chatdirilma_tarixi, and takes
+  // the next free one of this object (chatdirilma_tarixi_2). An API client may still name it.
   fieldName: z.string().min(1).max(200).optional(),
   fieldLabel: z.string().min(1).max(200),
   fieldType: z.string().min(1),
