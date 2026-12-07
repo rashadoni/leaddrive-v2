@@ -16,6 +16,8 @@
  *    from the wording keeps its text and its version number. Deleting is the administrator's, as everywhere in
  *    the module: a manager hides and edits, and is refused.
  *  - Someone who only reads contracts changes none of it.
+ *  - A template of the organization's own may share its name with another — the same Word contract loaded twice,
+ *    even by two people in the same second (until 2026-12-07 the second was refused in English).
  *
  * Set CONTRACT_TEMPLATE_LIBRARY_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55499:5432 postgres:16
@@ -269,6 +271,21 @@ CREATE POLICY tenant_isolation ON "${table}"
     expect(own.body.data.starterKey).toBeNull()
     // hiding the ready-made template is no longer the way: the wording is hidden as a template of the organization's own
     expect(await hide(true)).toMatchObject({ status: 409, body: { code: "HAS_OWN_WORDING", variantId: wording } })
+  })
+
+  it("a template of the organization's own may share its name: the same Word contract loaded twice is saved twice, at once too (2026-12-07)", async () => {
+    as(MANAGER, "manager")
+    const name = "Mebel Hazırlanması və Quraşdırılması Müqaviləsi"
+    const body = { name, clauses: [{ id: "c1", title: "1", body: "Mətn" }], variables: [] }
+    const first = await save(body)
+    const second = await save(body)
+    expect([first.status, second.status]).toEqual([201, 201])
+    expect(second.body.data.slug).toBe(`${first.body.data.slug}-2`)
+    // two people saving it in the same second both get it
+    const both = await Promise.all([save(body), save(body)])
+    expect(both.map((r) => r.status)).toEqual([201, 201])
+    const rows: Array<{ slug: string }> = await bypass(() => prisma.contractTemplate.findMany({ where: { organizationId: ORG, name }, select: { slug: true } }))
+    expect(new Set(rows.map((row) => row.slug)).size).toBe(4)
   })
 
   it("another organization neither sees nor opens the wording, and may have a wording of its own", async () => {

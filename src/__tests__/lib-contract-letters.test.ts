@@ -127,6 +127,13 @@ describe("the words", () => {
     expect(letterNumber("XS/2026-0042", 12)).toBe("XS/2026-0042-B12")
   })
 
+  it("a letter to a person names them as they are — «quotes» are for a company's name (2026-12-07)", () => {
+    const person = { ...parties, counterparty: { name: "Kənan İsmayılov", director: null, person: true } }
+    expect(letterText(contract, person, { kind: "claim", letterDate: d("2026-12-02"), claimText: "x" }, 1, "az").to).toEqual(["Kimə: Kənan İsmayılov"])
+    expect(letterText(contract, person, { kind: "claim", letterDate: d("2026-12-02"), claimText: "x" }, 1, "ru").to).toEqual(["Кому: Kənan İsmayılov"])
+    expect(letterText(contract, person, { kind: "claim", letterDate: d("2026-12-02"), claimText: "x" }, 1, "en").to).toEqual(["To: Kənan İsmayılov"])
+  })
+
   it("«Напомнить клиенту» starts the claim with the deadline the other side missed", () => {
     expect(claimFromDeadline(" Müştəri ERP-yə giriş verir ", d("2026-11-28"), "ru")).toBe("Не выполнено обязательство «Müştəri ERP-yə giriş verir» со сроком 28.11.2026.")
     expect(claimFromDeadline("Giriş", d("2026-11-28"), "az")).toBe("28.11.2026 tarixinədək icra edilməli olan «Giriş» öhdəliyi icra olunmayıb.")

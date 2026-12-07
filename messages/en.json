@@ -31733,6 +31733,7 @@
     "createFirst": "Create your first form",
     "inactive": "Inactive",
     "questions": "questions",
+    "questionsTitle": "Questions",
     "submissions": "submissions",
     "formName": "Form name",
     "formNameHint": "Use a name people can recognize in the request list, for example the contract type or request scenario.",

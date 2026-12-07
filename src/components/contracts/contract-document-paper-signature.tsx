@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Hint } from "@/components/hint"
+import { formatDate } from "@/lib/format-date"
 
 const ACCEPT = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
 const KNOWN_ERRORS = new Set([
@@ -37,7 +38,7 @@ function localToday(now = new Date()): string {
 
 /** Document dates are calendar days stored at 00:00 UTC. */
 export function documentDayLabel(iso: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(iso))
+  return formatDate(iso, locale, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" })
 }
 
 export function DocumentPaperSignatureButton({

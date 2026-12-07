@@ -40,7 +40,8 @@ export interface LetterContract {
 export interface LetterParties {
   /** `title`: the signer's position as «Настройки → Счета» names it; none — the word for a director. */
   our: { name: string; director: string | null; title?: string | null }
-  counterparty: { name: string; director: string | null }
+  /** `person`: the other side is a natural person (a contract by FİN) — a name, not a company in «quotes». */
+  counterparty: { name: string; director: string | null; person?: boolean }
 }
 
 /** What a person chose. */
@@ -149,6 +150,11 @@ function quoted(name: string): string {
   return /[«»"“”„]/.test(name) ? name : `«${name}»`
 }
 
+/** Who the letter is to: a company's name in «quotes», a person's name as it is («Kimə: Kənan İsmayılov»). */
+function addressee(cp: LetterParties["counterparty"]): string {
+  return cp.person ? cp.name : quoted(cp.name)
+}
+
 export interface LetterText {
   /** Who it is to: the other side's name and its director. */
   to: string[]
@@ -206,7 +212,7 @@ export function letterText(contract: LetterContract, parties: LetterParties, inp
       },
     }
     return {
-      to: [`Кому: ${quoted(cp.name)}`, ...(cp.director ? [`Директору: ${cp.director}`] : [])],
+      to: [`Кому: ${addressee(cp)}`, ...(cp.director ? [`Директору: ${cp.director}`] : [])],
       numberLine: number,
       subject: words[input.kind].subject,
       paragraphs: words[input.kind].paragraphs,
@@ -242,7 +248,7 @@ export function letterText(contract: LetterContract, parties: LetterParties, inp
       },
     }
     return {
-      to: [`To: ${quoted(cp.name)}`, ...(cp.director ? [`Attn.: ${cp.director}, Director`] : [])],
+      to: [`To: ${addressee(cp)}`, ...(cp.director ? [`Attn.: ${cp.director}, Director`] : [])],
       numberLine: number,
       subject: words[input.kind].subject,
       paragraphs: words[input.kind].paragraphs,
@@ -278,7 +284,7 @@ export function letterText(contract: LetterContract, parties: LetterParties, inp
     },
   }
   return {
-    to: [`Kimə: ${quoted(cp.name)}`, ...(cp.director ? [`Direktor: ${cp.director}`] : [])],
+    to: [`Kimə: ${addressee(cp)}`, ...(cp.director ? [`Direktor: ${cp.director}`] : [])],
     numberLine: number,
     subject: words[input.kind].subject,
     paragraphs: words[input.kind].paragraphs,

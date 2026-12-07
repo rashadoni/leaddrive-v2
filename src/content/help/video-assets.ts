@@ -7,10 +7,16 @@ export interface HelpVideoEntry {
   slug: string
   routes: readonly string[]
   helpSlugs?: readonly HelpSlug[]
+  /**
+   * More films of the same screen, played from its one card: the screen's own film first, then these, as a list
+   * under the player (owner 2026-12-07, «Да, снимай»: the contract card is five films, not one long one). Each is an
+   * entry of its own with no route, so it opens only from this list or by its slug.
+   */
+  more?: readonly string[]
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261207-loyalty-guides-ru-en"
+const HELP_VIDEO_ASSET_VERSION = "20261207-contracts-and-loyalty"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -51,24 +57,35 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "pipelines", routes: ["/settings/pipelines"] },
   { slug: "quotas", routes: ["/settings/quotas"] },
   { slug: "territories", routes: ["/settings/territories"] },
-  // Contracts (filmed 2026-12-03 on the demo's furniture maker; the way from a Word file to a signed contract re-filmed
-  // 2026-12-07, owner: «реально делай примеры и сохраняй»): the templates make one from a contract signed in Word, the
-  // wizard makes contract 2026-023 with «Sahil Residence» from it, its card makes the documents and records the paper
-  // signature, and «Bizim rekvizitlər» gets the signature and the stamp. Each example is real and stays on the demo
-  // stand. The list and the deadlines page keep their 2026-12-03 films. Lifecycle, request and analytics have no film
-  // of their own yet: their own routes keep them silent.
+  // Contracts (re-filmed 2026-12-07, owner: «Сделай видеогайды по всем разделам модуля договоров… Да, снимай»): every
+  // screen of the module, on real examples made on the demo stand and kept there; the WhatsApp code and the tax check
+  // are imitated, nothing goes to a real person. A screen with more to show than one short film plays a list of them.
   { slug: "contracts", routes: ["/contracts"] },
-  { slug: "contract-new", routes: ["/contracts/new"] },
-  { slug: "contract-detail", routes: ["/contracts/*"] },
+  { slug: "contract-new", routes: ["/contracts/new"], more: ["contract-new-person"] },
+  { slug: "contract-new-person", routes: [] },
+  {
+    slug: "contract-detail",
+    routes: ["/contracts/*"],
+    more: ["contract-signing", "contract-documents", "contract-changes", "contract-ending"],
+  },
+  { slug: "contract-signing", routes: [] },
+  { slug: "contract-documents", routes: [] },
+  { slug: "contract-changes", routes: [] },
+  { slug: "contract-ending", routes: [] },
   { slug: "contract-milestones", routes: ["/contracts/milestones"], helpSlugs: ["contracts-milestones"] },
   { slug: "contract-lifecycle", routes: ["/contracts/lifecycle"], helpSlugs: ["contracts-lifecycle"] },
-  { slug: "contract-templates", routes: ["/contracts/templates"] },
-  // Counterparties have no film yet: their own route keeps it silent instead of the card's.
+  { slug: "contract-templates", routes: ["/contracts/templates"], more: ["contract-template-word"] },
+  { slug: "contract-template-word", routes: [] },
   { slug: "contract-counterparties", routes: ["/contracts/counterparties"] },
   { slug: "contract-requisites", routes: ["/contracts/requisites"] },
   { slug: "intake-forms", routes: ["/settings/intake-forms"] },
   { slug: "contract-request", routes: ["/contracts/request"], helpSlugs: ["contracts-request"] },
   { slug: "contract-analytics", routes: ["/contracts/analytics"], helpSlugs: ["contracts-analytics"] },
+  {
+    slug: "contract-approval-rules",
+    routes: ["/settings/approval-rules", "/settings/approval-delegates"],
+    helpSlugs: ["approval-rules", "approval-delegates"],
+  },
   { slug: "cdp-insights", routes: ["/cdp/insights"] },
   { slug: "cdp-merge-queue", routes: ["/cdp/merge-queue"] },
   { slug: "campaigns", routes: ["/campaigns"] },
@@ -192,7 +209,14 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "boards-mine": "My Work",
   "boards-teams": "Teams & Users",
   "contract-analytics": "Contract Analytics",
+  "contract-approval-rules": "Approval Rules & Delegates",
+  "contract-changes": "Changes After Signing",
   "contract-detail": "Contract Card",
+  "contract-documents": "Documents & Money",
+  "contract-ending": "Renewal & Ending",
+  "contract-new-person": "Contract with a Person",
+  "contract-signing": "Signing",
+  "contract-template-word": "Template from Word",
   "contract-milestones": "Deadlines & Obligations",
   "contract-new": "New Contract",
   "contract-lifecycle": "Contract Lifecycle",
@@ -333,6 +357,17 @@ export function getHelpVideoForSlug(
   return entry && isHelpVideoAvailable(entry, locale) ? entry : null
 }
 
+/**
+ * The films of the screen a film belongs to, in order — the screen's own film, then its `more` — of those recorded in
+ * this language. A film that is no screen's and has no list is a list of one.
+ */
+export function getHelpVideoPlaylist(entry: HelpVideoEntry, locale: HelpVideoLocale): HelpVideoEntry[] {
+  const head = entry.more ? entry : HELP_VIDEO_ENTRIES.find((other) => other.more?.includes(entry.slug)) ?? entry
+  return [head.slug, ...(head.more ?? [])]
+    .map((slug) => HELP_VIDEO_ENTRIES.find((other) => other.slug === slug))
+    .filter((film): film is HelpVideoEntry => Boolean(film && isHelpVideoAvailable(film, locale)))
+}
+
 export function getHelpVideoAsset(entry: HelpVideoEntry, locale: HelpVideoLocale) {
   if (!isHelpVideoAvailable(entry, locale)) {
     throw new Error(`Help video ${entry.slug}.${locale} has no recorded asset`)
@@ -386,6 +421,14 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "contract-analytics": { az: "Müqavilə analitikası", ru: "Аналитика договоров" },
   "contract-counterparties": { az: "Qarşı tərəflər", ru: "Контрагенты" },
   "contract-requisites": { az: "Bizim rekvizitlər", ru: "Наши реквизиты" },
+  "contract-new-person": { az: "Fiziki şəxslə müqavilə", ru: "Договор с физлицом" },
+  "contract-signing": { az: "İmza", ru: "Подпись" },
+  "contract-documents": { az: "Sənədlər və pul", ru: "Документы и деньги" },
+  "contract-changes": { az: "İmzadan sonra dəyişikliklər", ru: "Изменения после подписи" },
+  "contract-ending": { az: "Uzadılma və müqavilənin sonu", ru: "Продление и конец договора" },
+  "contract-template-word": { az: "Word faylından şablon", ru: "Шаблон из Word" },
+  "intake-forms": { az: "Qəbul formaları", ru: "Формы приёма" },
+  "contract-approval-rules": { az: "Razılaşdırma qaydaları", ru: "Правила согласования" },
   quotes: { az: "Kommersiya təklifləri", ru: "Коммерческие предложения" },
 }
 

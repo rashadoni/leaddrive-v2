@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Hint } from "@/components/hint"
 import { OPEN_RENEWAL_STATUSES, RENEWAL_BANNER_DAYS, daysUntilEnd, isRenewable, renewalDefaults } from "@/lib/clm/contract-renewal"
+import { formatDate } from "@/lib/format-date"
 
 export interface RenewalLink { id: string; contractNumber: string; status: string }
 export interface RenewalContract {
@@ -34,6 +35,8 @@ export interface RenewalContract {
   currency: string | null
   renewalSource?: RenewalLink | null
   renewedAs?: RenewalLink[] | null
+  /** A termination is recorded (src/lib/clm/contract-closing.ts): the contract ends on that day, nobody renews it. */
+  terminationDate?: string | null
 }
 
 /** The amount the window offers: one term's, never the total a contract gathered over its automatic renewals. */
@@ -43,15 +46,19 @@ function offeredAmount(contract: RenewalContract): string {
 }
 
 const dayLabel = (iso: string, locale: string) =>
-  new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(iso))
+  formatDate(iso, locale, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" })
 
 export function openRenewal(contract: RenewalContract): RenewalLink | null {
   return (contract.renewedAs ?? []).find((r) => (OPEN_RENEWAL_STATUSES as readonly string[]).includes(r.status)) ?? null
 }
 
-/** «Продлить» is offered on a contract in force or ended, with no renewal already open. */
+/**
+ * «Продлить» is offered on a contract in force or ended, with no renewal already open and no termination recorded:
+ * one being terminated ends on its termination day (2026-12-07: the card still said «ends in 85 days — Renew» under
+ * the termination banner; the list's «ending soon» already left it out). Withdraw the termination to renew it.
+ */
 export function canRenew(contract: RenewalContract): boolean {
-  return isRenewable(contract.status) && !openRenewal(contract)
+  return isRenewable(contract.status) && !openRenewal(contract) && !contract.terminationDate
 }
 
 export function ContractRenewalBanner({ contract, onRenew, canRenew: mayRenew = true }: {
@@ -88,7 +95,7 @@ export function ContractRenewalBanner({ contract, onRenew, canRenew: mayRenew = 
         <span>{t("renewal.inProgress")} <Link href={`/contracts/${open.id}`} className="text-primary hover:underline">{open.contractNumber}</Link></span>
       </div>,
     )
-  } else if (contract.status === "active" && contract.endDate && !contract.autoRenew) {
+  } else if (contract.status === "active" && contract.endDate && !contract.autoRenew && !contract.terminationDate) {
     // A contract that renews by itself is not running out: «ends in N days — renew» would say the
     // opposite of its own clause. Its card asks instead whether to let it renew.
     const days = daysUntilEnd(contract.endDate)

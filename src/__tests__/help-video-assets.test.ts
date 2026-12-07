@@ -4,6 +4,7 @@ import {
   getHelpVideoAsset,
   getHelpVideoForPath,
   getHelpVideoForSlug,
+  getHelpVideoPlaylist,
   isHelpVideoBlockedByVoiceover,
   resolveHelpVideoRouteEntry,
   type HelpVideoLocale,
@@ -45,8 +46,8 @@ describe("help video availability", () => {
       expect(getHelpVideoForPath("/boards/mine", locale)?.slug).toBe("boards-mine")
       expect(getHelpVideoForPath("/boards/teams", locale)?.slug).toBe("boards-teams")
       expect(getHelpVideoForPath("/boards/team/cmx6msa81002nkpn6mqkeyuev", locale)?.slug).toBe("boards-teams")
-      // Contracts since 2026-12-03: the list, the wizard, one contract (and its documents), the templates and one
-      // template's sheet, the deadlines; lifecycle has its own address and no film, so it stays silent.
+      // Contracts: the list, the wizard, one contract (and its documents), the templates and one template's sheet, the
+      // deadlines, «Bizim rekvizitlər» — in every language since 2026-12-03 (re-filmed in az 2026-12-07).
       expect(getHelpVideoForPath("/contracts", locale)?.slug).toBe("contracts")
       expect(getHelpVideoForPath("/contracts/new", locale)?.slug).toBe("contract-new")
       expect(getHelpVideoForPath("/contracts/cmx7fnozm00fxkpeweuraqvia", locale)?.slug).toBe("contract-detail")
@@ -55,14 +56,22 @@ describe("help video availability", () => {
       expect(getHelpVideoForPath("/contracts/templates/new", locale)?.slug).toBe("contract-templates")
       expect(getHelpVideoForPath("/contracts/templates/cmxcbhg8h001zkp9yckhn8dmc", locale)?.slug).toBe("contract-templates")
       expect(getHelpVideoForPath("/contracts/milestones", locale)?.slug).toBe("contract-milestones")
-      expect(getHelpVideoForPath("/contracts/lifecycle", locale)).toBeNull()
-      // Prod walk 2026-12-04: the counterparties and «Bizim rekvizitlər» showed the contract card's film, «/contracts/*»
-      // answering for them. Their own routes, recorded or not, own their sub-pages too. «Bizim rekvizitlər» has its own
-      // film since 2026-12-07; the counterparties still have none.
-      expect(getHelpVideoForPath("/contracts/counterparties", locale)).toBeNull()
-      expect(getHelpVideoForPath("/contracts/counterparties/company/cmx8w06mi00dhkpqmajyhw7c6", locale)).toBeNull()
-      expect(getHelpVideoForPath("/contracts/counterparties/person/cmx8w06mi00dhkpqmajyhw7c6", locale)).toBeNull()
       expect(getHelpVideoForPath("/contracts/requisites", locale)?.slug).toBe("contract-requisites")
+      // Prod walk 2026-12-04: the counterparties and «Bizim rekvizitlər» showed the contract card's film, «/contracts/*»
+      // answering for them. Their own routes, recorded or not, own their sub-pages too: since 2026-12-07 the
+      // counterparties, the lifecycle, the analytics, the requests and the approval rules have their own films in az;
+      // in ru and en they stay silent instead of playing the card's film.
+      const azOnly = (path: string, slug: string) =>
+        expect(getHelpVideoForPath(path, locale)?.slug ?? null).toBe(locale === "az" ? slug : null)
+      azOnly("/contracts/counterparties", "contract-counterparties")
+      azOnly("/contracts/counterparties/company/cmx8w06mi00dhkpqmajyhw7c6", "contract-counterparties")
+      azOnly("/contracts/counterparties/person/cmx8w06mi00dhkpqmajyhw7c6", "contract-counterparties")
+      azOnly("/contracts/lifecycle", "contract-lifecycle")
+      azOnly("/contracts/analytics", "contract-analytics")
+      azOnly("/contracts/request", "contract-request")
+      azOnly("/settings/intake-forms", "intake-forms")
+      azOnly("/settings/approval-rules", "contract-approval-rules")
+      azOnly("/settings/approval-delegates", "contract-approval-rules")
       expect(getHelpVideoForSlug("contracts-milestones", locale)?.slug).toBe("contract-milestones")
       expect(getHelpVideoForPath("/settings/sales-forecast", locale)?.slug).toBe("sales-forecast-settings")
       expect(getHelpVideoForPath("/settings/lead-rules", locale)?.slug).toBe("lead-rules")
@@ -74,8 +83,8 @@ describe("help video availability", () => {
     // so an unrecorded one used to render a card whose <video> 404'd into
     // "Video hələ yüklənməyib". (/leads was the reported case; it has a guide
     // since 2026-07-29, so the assertion moved to still-unrecorded sections.)
-    // /contracts has its film since 2026-12-03; its analytics screen is still registered without one.
-    for (const path of ["/campaign-roi", "/mtm/map", "/contracts/analytics", "/reports", "/companies"]) {
+    // /contracts has its film since 2026-12-03 and its analytics screen since 2026-12-07 (az).
+    for (const path of ["/campaign-roi", "/mtm/map", "/reports", "/companies"]) {
       expect(resolveHelpVideoRouteEntry(path)).not.toBeNull() // still registered…
       expect(getHelpVideoForPath(path, "az")).toBeNull() // …but not offered
       expect(getHelpVideoForPath(path, "en")).toBeNull()
@@ -113,11 +122,31 @@ describe("help video availability", () => {
   it("refuses to build asset URLs for a locale that was never recorded", () => {
     const entry = resolveHelpVideoRouteEntry("/contracts/analytics")!
 
-    expect(() => getHelpVideoAsset(entry, "az")).toThrow(/no recorded asset/)
+    expect(() => getHelpVideoAsset(entry, "az")).not.toThrow()
+    expect(() => getHelpVideoAsset(entry, "en")).toThrow(/no recorded asset/)
   })
 
   it("does not auto-open the dashboard video on dashboard routes", () => {
     expect(getHelpVideoForPath("/dashboard", "en")).toBeNull()
+  })
+})
+
+describe("a screen's films (2026-12-07: the contract card is five short films)", () => {
+  it("lists the screen's own film first, then its others, from the screen or from any of them", () => {
+    const card = ["contract-detail", "contract-signing", "contract-documents", "contract-changes", "contract-ending"]
+    for (const slug of card) expect(getHelpVideoPlaylist(getHelpVideoForSlug(slug, "az")!, "az").map((film) => film.slug)).toEqual(card)
+    expect(getHelpVideoPlaylist(getHelpVideoForSlug("contract-new", "az")!, "az").map((film) => film.slug)).toEqual(["contract-new", "contract-new-person"])
+    expect(getHelpVideoPlaylist(getHelpVideoForSlug("contract-templates", "az")!, "az").map((film) => film.slug)).toEqual(["contract-templates", "contract-template-word"])
+  })
+  it("keeps only what is recorded in the language, and a film of no list is a list of one", () => {
+    expect(getHelpVideoPlaylist(getHelpVideoForSlug("contract-detail", "ru")!, "ru").map((film) => film.slug)).toEqual(["contract-detail"])
+    expect(getHelpVideoPlaylist(getHelpVideoForSlug("contract-milestones", "az")!, "az").map((film) => film.slug)).toEqual(["contract-milestones"])
+  })
+  it("a film of a list has no address of its own: the card's route plays the card's film", () => {
+    for (const slug of ["contract-signing", "contract-documents", "contract-changes", "contract-ending", "contract-new-person", "contract-template-word"]) {
+      expect(getHelpVideoForSlug(slug, "az")?.routes).toEqual([])
+    }
+    expect(getHelpVideoForPath("/contracts/cmx7fnozm00fxkpeweuraqvia", "az")?.slug).toBe("contract-detail")
   })
 })
 
@@ -134,7 +163,11 @@ describe("help video assets", () => {
     expect(formatHelpVideoTitle("contract-detail", "ru")).toBe("Карточка договора")
     expect(formatHelpVideoTitle("contract-detail", "en")).toBe("Contract Card")
     expect(formatHelpVideoTitle("contract-detail")).toBe("Contract Card")
-    for (const slug of ["contracts", "contract-new", "contract-milestones", "contract-templates"]) {
+    for (const slug of [
+      "contracts", "contract-new", "contract-milestones", "contract-templates", "contract-new-person", "contract-signing",
+      "contract-documents", "contract-changes", "contract-ending", "contract-template-word", "intake-forms",
+      "contract-approval-rules",
+    ]) {
       for (const locale of ["az", "ru"] as const) expect(formatHelpVideoTitle(slug, locale)).not.toBe(formatHelpVideoTitle(slug, "en"))
     }
     expect(formatHelpVideoTitle("campaign-roi", "az")).toBe("Campaign ROI")
@@ -158,10 +191,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261207-loyalty-guides-ru-en",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261207-contracts-and-loyalty",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261207-loyalty-guides-ru-en",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261207-contracts-and-loyalty",
     )
   })
 

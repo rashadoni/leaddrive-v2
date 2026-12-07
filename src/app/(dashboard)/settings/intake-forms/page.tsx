@@ -334,7 +334,7 @@ export default function IntakeFormsPage() {
             {/* Questions */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label className="text-base font-semibold">{t("questions")}</Label>
+                <Label className="text-base font-semibold">{t("questionsTitle")}</Label>
                 <Button variant="outline" size="sm" onClick={addQuestion}>
                   <Plus className="h-3.5 w-3.5 mr-1" /> {t("addQuestion")}
                 </Button>

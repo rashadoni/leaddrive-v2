@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Hint } from "@/components/hint"
 import { formatSignerPhone, signerEmail } from "@/lib/esign/signer-contact"
+import { formatDateTime, formatTime } from "@/lib/format-date"
 
 /** A signer as the routes return one (src/lib/esign/signer-view.ts). */
 export interface SignerView {
@@ -90,8 +91,8 @@ function stamp(value: string | null | undefined, locale: string): string {
   const today = new Date()
   const sameDay = date.toDateString() === today.toDateString()
   return sameDay
-    ? date.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })
-    : date.toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+    ? formatTime(date, locale, { hour: "2-digit", minute: "2-digit" })
+    : formatDateTime(date, locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
 }
 
 /** The rows of the send window. */
@@ -332,13 +333,13 @@ export function SignerLine({
         {address && <p className="break-words text-muted-foreground">{address}</p>}
         {signer.signedAt ? (
           <p className="text-muted-foreground" data-testid={`signer-signed-${signer.id}`}>
-            {t("esignSignedAt")}: {new Date(signer.signedAt).toLocaleString(locale)}
+            {t("esignSignedAt")}: {formatDateTime(signer.signedAt, locale)}
             {" · "}
             {signer.code ? t("esignCodeConfirmed", { phone: signer.code.phoneMasked }) : t("esignNoCode")}
           </p>
         ) : signer.declinedAt ? (
           <p className="text-destructive">
-            {t("esignDeclinedAt")}: {new Date(signer.declinedAt).toLocaleString(locale)}
+            {t("esignDeclinedAt")}: {formatDateTime(signer.declinedAt, locale)}
           </p>
         ) : (
           waiting && (

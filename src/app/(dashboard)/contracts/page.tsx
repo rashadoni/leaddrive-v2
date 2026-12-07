@@ -770,7 +770,9 @@ export default function ContractsPage() {
         const days = daysUntilExpiry(item.endDate)
         // A contract that renews by itself is not running out: no warning, a mark instead.
         const mark = contractRenewalMark(item)
-        const isExpiring = days !== null && days > 0 && days <= 90 && mark !== "auto"
+        // The same rule as the «90 gündə bitən» tab and figure: a draft, a cancelled or a terminated contract is not
+        // «running out» (2026-12-07: the list warned «55 gün qalıb» on a cancelled contract the tab did not count).
+        const isExpiring = isContractExpiringSoon(item)
         const isExpired = days !== null && days <= 0
         return (
           <div className={cn(
@@ -780,7 +782,7 @@ export default function ContractsPage() {
           )}>
             {isExpiring && <AlertTriangle className="h-3 w-3" />}
             {formatDate(item.endDate, locale)}
-            {isExpiring && <span className="text-[10px]" data-testid="contract-days-left">({ts("termLeft", { days })})</span>}
+            {isExpiring && days !== null && <span className="text-[10px]" data-testid="contract-days-left">({ts("termLeft", { days })})</span>}
             {mark && (
               <span
                 className={cn(

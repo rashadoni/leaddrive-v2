@@ -190,6 +190,52 @@ describe("GET /api/v1/contract-templates", () => {
 // ════════════════════════════════════════════════════════════════════════════
 
 describe("POST /api/v1/contract-templates", () => {
+  // The slug the page does not name is taken free: the route reads the slugs already taken.
+  beforeEach(() => {
+    vi.mocked(prisma.contractTemplate.findMany).mockResolvedValue([] as any)
+  })
+
+  it("a second template with the same name gets the next free slug, and a race on it takes the one after (2026-12-07)", async () => {
+    const body = JSON.stringify({ name: "Mebel Hazırlanması", clauses: [{ id: "cl-1", title: "1", body: "Mətn" }], variables: [] })
+    vi.mocked(prisma.contractTemplate.findMany)
+      .mockResolvedValueOnce([{ slug: "mebel-haz-rlanmas" }] as any)
+      .mockResolvedValueOnce([{ slug: "mebel-haz-rlanmas" }, { slug: "mebel-haz-rlanmas-2" }] as any)
+    vi.mocked(prisma.contractTemplate.create)
+      .mockRejectedValueOnce(Object.assign(new Error("Unique constraint failed"), { code: "P2002", meta: { target: ["organizationId", "slug"] } }))
+      .mockResolvedValueOnce(SAMPLE_TEMPLATE as any)
+    const res = await tmplPOST(makeReq("http://localhost:3000/api/v1/contract-templates", { method: "POST", body }))
+    expect(res.status).toBe(201)
+    const slugs = vi.mocked(prisma.contractTemplate.create).mock.calls.map((call) => (call[0] as any).data.slug)
+    expect(slugs).toEqual(["mebel-haz-rlanmas-2", "mebel-haz-rlanmas-3"])
+    // only the organization's own slugs are read
+    expect((vi.mocked(prisma.contractTemplate.findMany).mock.calls[0][0] as any).where).toMatchObject({ organizationId: "org-1", slug: { startsWith: "mebel-haz-rlanmas" } })
+  })
+
+  it("the race is recognized when the error does not name the index — as it comes under the tenant wrapper (CI, 2026-12-07)", async () => {
+    const body = JSON.stringify({ name: "Mebel Hazırlanması", clauses: [{ id: "cl-1", title: "1", body: "Mətn" }], variables: [] })
+    vi.mocked(prisma.contractTemplate.findMany)
+      .mockResolvedValueOnce([{ slug: "mebel-haz-rlanmas" }] as any)
+      .mockResolvedValueOnce([{ slug: "mebel-haz-rlanmas" }, { slug: "mebel-haz-rlanmas-2" }] as any)
+    vi.mocked(prisma.contractTemplate.create)
+      .mockRejectedValueOnce(Object.assign(new Error("Unique constraint failed"), { code: "P2002", meta: { modelName: "ContractTemplate" } }))
+      .mockResolvedValueOnce(SAMPLE_TEMPLATE as any)
+    const res = await tmplPOST(makeReq("http://localhost:3000/api/v1/contract-templates", { method: "POST", body }))
+    expect(res.status).toBe(201)
+    expect(vi.mocked(prisma.contractTemplate.create).mock.calls.map((call) => (call[0] as any).data.slug)).toEqual(["mebel-haz-rlanmas-2", "mebel-haz-rlanmas-3"])
+  })
+
+  it("a slug the request names itself is not changed: taken, it is refused", async () => {
+    vi.mocked(prisma.contractTemplate.create).mockRejectedValueOnce(Object.assign(new Error("Unique constraint failed"), { code: "P2002", meta: { target: ["organizationId", "slug"] } }))
+    const res = await tmplPOST(makeReq("http://localhost:3000/api/v1/contract-templates", {
+      method: "POST",
+      body: JSON.stringify({ name: "X", slug: "taken", clauses: [{ id: "cl-1", title: "1", body: "Mətn" }], variables: [] }),
+    }))
+    expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe("SLUG_TAKEN")
+    expect(vi.mocked(prisma.contractTemplate.create)).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(prisma.contractTemplate.findMany)).not.toHaveBeenCalled()
+  })
+
   it("returns 401 when no orgId", async () => {
     vi.mocked(getOrgId).mockResolvedValue(null as any)
     const res = await tmplPOST(makeReq("http://localhost:3000/api/v1/contract-templates", {
