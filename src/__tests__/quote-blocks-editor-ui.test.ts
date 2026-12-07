@@ -152,7 +152,8 @@ describe("the quote page in blocks", () => {
     expect(tidy(optional().textContent)).toContain(o.onRequest)
     expect(tidy(row().textContent)).toContain(q.optionalDiscountNote)
     // Options are still counted nowhere: the totals and the contract's sum are what they were.
-    expect(totals()).toBe(before)
+    expect(totals().split(q.wholeDiscount)[0]).toBe(before.split(q.wholeDiscount)[0])
+    expect(totals()).toContain("2 070,00 AZN")
     expect(editorTermsBody(state.terms)).toMatchObject({ optionalDiscountPct: 10, monthlyDiscountPct: null, discountAmount: "0", discountPct: null })
 
     // Its own percent, then «No» clears it.
@@ -183,6 +184,62 @@ describe("the quote page in blocks", () => {
     expect(tidy(section(o.block.month)!.textContent)).toContain("скидка −16,00 AZN")
     expect(tidy(section(o.block.once)!.textContent)).toContain("150,00 AZN")
     expect(editorTermsBody(state.terms)).toMatchObject({ monthlyDiscountPct: 10, discountAmount: "0", discountPct: null })
+  })
+
+  it("the own percent keeps what is typed: «50» is typed key by key, and no button lights on its way (owner 2026-12-07)", async () => {
+    await render()
+    const monthly = () => section(o.block.month)!
+    const own = () => monthly().querySelector<HTMLInputElement>(`[aria-label="${q.discountOwn}"]`)!
+    // «5» is also a button: the field used to empty itself here and light «5%».
+    await type(own(), "5")
+    expect(own().value).toBe("5")
+    expect(buttonIn(monthly(), "5%").className).not.toContain("crm-choice-selected")
+    await type(own(), "50")
+    expect(own().value).toBe("50")
+    expect(tidy(monthly().textContent)).toContain("80,00 AZN / мес")
+    expect(editorTermsBody(state.terms)).toMatchObject({ monthlyDiscountPct: 50 })
+    // A comma is a decimal mark, letters are not taken, nothing past 100.
+    await type(own(), "12,5x")
+    expect(own().value).toBe("12.5")
+    await type(own(), "150")
+    expect(own().value).toBe("100")
+    // A button clears the own field and lights itself.
+    await click(buttonIn(monthly(), "10%"))
+    expect(own().value).toBe("")
+    expect(buttonIn(monthly(), "10%").className).toContain("crm-choice-selected")
+  })
+
+  it("one discount for the whole quote goes on every block, the options too; blocks changed one by one show as different", async () => {
+    const lines = [...SAVED.slice(0, 2), { id: "o1", productName: "1C inteqrasiyası", quantity: "1", unitPrice: "350", optional: true }, SAVED[2]].map(editorLineOf)
+    await render(lines)
+    const whole = () => container.querySelector<HTMLElement>('[data-testid="quote-whole-discount"]')!
+    expect(tidy(whole().textContent)).toContain(q.wholeDiscount)
+    expect(buttonIn(whole(), q.discountNone).className).toContain("crm-choice-selected")
+
+    await type(whole().querySelector<HTMLInputElement>('[data-testid="quote-whole-discount-own"]')!, "50")
+    expect(editorTermsBody(state.terms)).toMatchObject({ discountAmount: "0", discountPct: "50", monthlyDiscountPct: 50, yearlyDiscountPct: 50, optionalDiscountPct: 50 })
+    expect(tidy(section(o.block.month)!.textContent)).toContain("80,00 AZN / мес")
+    expect(tidy(section(o.block.once)!.textContent)).toContain("75,00 AZN")
+    expect(tidy(section(q.optionalTitle)!.querySelector('[data-testid="option-offered-price"]')!.textContent)).toBe("175,00 AZN")
+    // The struck price stands above the offered one, not beside it: side by side they ran past the block's edge.
+    expect(section(q.optionalTitle)!.querySelector('[data-testid="option-full-price"]')!.className).toContain("block")
+    // Each block's own field shows the percent the whole row put there.
+    expect(section(o.block.month)!.querySelector<HTMLInputElement>(`[aria-label="${q.discountOwn}"]`)!.value).toBe("50")
+
+    // One block changed on its own: the whole row lights nothing and says the blocks differ.
+    await click(buttonIn(section(o.block.month)!, "10%"))
+    expect([...whole().querySelectorAll("button")].filter((b) => b.className.includes("crm-choice-selected"))).toEqual([])
+    expect(tidy(whole().textContent)).toContain(q.wholeDiscountMixed)
+    expect(whole().querySelector<HTMLInputElement>('[data-testid="quote-whole-discount-own"]')!.value).toBe("")
+
+    // A button of the whole row puts one percent everywhere again; «No» clears them all.
+    await click(buttonIn(whole(), "15%"))
+    expect(editorTermsBody(state.terms)).toMatchObject({ discountPct: "15", monthlyDiscountPct: 15, yearlyDiscountPct: 15, optionalDiscountPct: 15 })
+    expect(buttonIn(whole(), "15%").className).toContain("crm-choice-selected")
+    await click(buttonIn(whole(), q.discountNone))
+    expect(editorTermsBody(state.terms)).toMatchObject({ discountAmount: "0", discountPct: null, monthlyDiscountPct: null, yearlyDiscountPct: null, optionalDiscountPct: null })
+    // The totals are the plain ones again.
+    expect(totals()).toContain("2 070,00 AZN")
   })
 
   it("a product picked from the catalog goes to its own block with everything it says about selling", async () => {
