@@ -59,6 +59,9 @@ export interface QuotePdfInput {
     sentAt: Date | null
     acceptedAt: Date | null
     deal: { name: string; company?: { name: string } | null } | null
+    /** Who the quote is for when no deal stands behind it (src/lib/cpq/quote-customer.ts). */
+    company?: { name: string } | null
+    contact?: { fullName: string } | null
     /** Who made the quote: the customer's contact at the seller. */
     creator?: { name: string | null; email: string | null } | null
     lineItems: Array<{
@@ -346,19 +349,24 @@ function fmtDate(d: Date): string {
 
 /**
  * Resolve the PDF buyer lines. Precedence:
- *   typed customerName (trimmed, non-empty) → linked deal's company →
- *   `<Deal>: <name>` → "—". Manual name fully overrides the deal lines.
+ *   typed customerName (trimmed, non-empty) → the quote's own company and person (the company, then the
+ *   person it is addressed to; a private person alone) → linked deal's company →
+ *   `<Deal>: <name>` → "—". Manual name fully overrides the lines below it.
  * Pure + exported so the precedence is unit-testable without rendering a PDF.
  */
 export function resolveBuyerName(
   quote: {
     customerName?: string | null
+    company?: { name?: string | null } | null
+    contact?: { fullName?: string | null } | null
     deal?: { name?: string | null; company?: { name?: string | null } | null } | null
   },
   dealLabel = "Deal",
 ): string[] {
   const manualName = quote.customerName?.trim()
   if (manualName) return [manualName]
+  const own = [quote.company?.name?.trim(), quote.contact?.fullName?.trim()].filter((line): line is string => Boolean(line))
+  if (own.length > 0) return own
   const lines: string[] = []
   if (quote.deal?.company?.name) lines.push(quote.deal.company.name)
   if (quote.deal?.name) lines.push(`${dealLabel}: ${quote.deal.name}`)

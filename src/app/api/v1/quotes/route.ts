@@ -27,6 +27,9 @@ import { z } from "zod"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { suggestQuoteNumber } from "@/lib/cpq/quote-number"
+import { QUOTE_CUSTOMER_INCLUDE, resolveQuoteCustomer } from "@/lib/cpq/quote-customer"
+import { checkPermission } from "@/lib/permissions"
+import { orgRoleAccess } from "@/lib/role-access-server"
 import { asNonNegative, asPositive, lineItemSchema, quoteTermsProblem, quoteTermsShape, resolveQuoteLines, rollUpQuoteBlocks } from "@/lib/cpq/line-input"
 
 const createQuoteSchema = z
@@ -35,6 +38,9 @@ const createQuoteSchema = z
     quoteNumber: z.string().trim().min(1).max(50).optional(),
     version: z.number().int().min(1).max(1000).optional(),
     dealId: z.string().min(1).max(50).nullable().optional(),
+    /** Who the quote is for when no deal stands behind it (src/lib/cpq/quote-customer.ts). */
+    companyId: z.string().min(1).max(50).nullable().optional(),
+    contactId: z.string().min(1).max(50).nullable().optional(),
     validUntil: z.string().datetime().nullable().optional(),
     currency: z.string().min(3).max(3).optional(),
     discountAmount: z.union([z.number(), z.string()]).nullable().optional(),
@@ -104,7 +110,9 @@ export const GET = withRlsAuth("offers", "read", async (req, { orgId }) => {
           rejectedAt: true,
           createdAt: true,
           updatedAt: true,
-          deal: { select: { id: true, name: true } },
+          deal: { select: { id: true, name: true, company: { select: { name: true } } } },
+          customerName: true,
+          ...QUOTE_CUSTOMER_INCLUDE,
           creator: { select: { id: true, name: true } },
           _count: { select: { lineItems: true } },
           // trackingToken: NOT exposed in list responses (capability).
@@ -121,7 +129,7 @@ export const GET = withRlsAuth("offers", "read", async (req, { orgId }) => {
   }
 })
 
-export const POST = withRlsAuth("offers", "write", async (req, { orgId, userId }) => {
+export const POST = withRlsAuth("offers", "write", async (req, { orgId, userId, role }) => {
   let body: unknown
   try {
     body = await req.json()
@@ -138,20 +146,21 @@ export const POST = withRlsAuth("offers", "write", async (req, { orgId, userId }
   }
   const input = parsed.data
 
-  // Cross-tenant guard — if a dealId is supplied, it MUST belong to the
-  // caller's org. Without this, a malicious caller could attach a quote
-  // to another tenant's deal by guessing the ID.
-  if (input.dealId) {
-    const deal = await prisma.deal.findFirst({
-      where: { id: input.dealId, organizationId: orgId },
-      select: { id: true },
-    })
-    if (!deal) {
-      return NextResponse.json(
-        { error: "Deal not found in this tenant" },
-        { status: 404 },
-      )
-    }
+  // Who the quote is for — a deal, or a company or a person (src/lib/cpq/quote-customer.ts). Whoever
+  // is named MUST belong to the caller's org: without this, a crafted request could attach a quote to
+  // another tenant's deal, company or person by guessing the id.
+  const roleAccess = orgRoleAccess(orgId)
+  const customer = await resolveQuoteCustomer(prisma, {
+    organizationId: orgId,
+    existing: { dealId: null, companyId: null, contactId: null },
+    named: { dealId: input.dealId, companyId: input.companyId, contactId: input.contactId },
+    may: {
+      companies: checkPermission(role, "companies", "read", roleAccess),
+      contacts: checkPermission(role, "contacts", "read", roleAccess),
+    },
+  })
+  if (!customer.ok) {
+    return NextResponse.json({ error: customer.error, code: customer.code }, { status: customer.status })
   }
 
   // Cross-tenant guard — reject any line-item productId that doesn't belong to
@@ -183,7 +192,7 @@ export const POST = withRlsAuth("offers", "write", async (req, { orgId, userId }
             organizationId: orgId,
             quoteNumber: typedNumber ?? await suggestQuoteNumber(tx, orgId, new Date()),
             version: input.version ?? 1,
-            dealId: input.dealId ?? null,
+            ...customer.links,
             status: "draft",
             validUntil: input.validUntil ? new Date(input.validUntil) : null,
             currency: input.currency ?? "AZN",

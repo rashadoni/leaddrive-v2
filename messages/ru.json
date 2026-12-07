@@ -27993,7 +27993,7 @@
     "empty": "Предложений пока нет",
     "emptyFiltered": "Попробуйте изменить фильтры.",
     "emptyHint": "Начните с предложения на основе сделки — нажмите «Новое предложение».",
-    "standalone": "без сделки",
+    "standalone": "клиент не выбран",
     "status": {
       "all": "Все",
       "draft": "Черновик",
@@ -28006,7 +28006,7 @@
     "col": {
       "forMonths": "за {months} мес.",
       "number": "№ предложения",
-      "deal": "Сделка",
+      "deal": "Клиент",
       "status": "Статус",
       "lines": "Позиции",
       "total": "Итого",
@@ -28038,10 +28038,9 @@
       "cancel": "Отмена",
       "creating": "Создание…",
       "createDraft": "Создать черновик",
-      "customer": "Клиент (сделка)",
-      "customerPlaceholder": "Привязать сделку…",
+      "customer": "Клиент",
       "customerName": "Имя клиента (для PDF)",
-      "customerNamePlaceholder": "напр. ACME Corp — переопределяет сделку",
+      "customerNamePlaceholder": "напр. ACME Corp — если в PDF нужно написать иначе",
       "errRequired": "Укажите номер предложения",
       "created": "Предложение создано",
       "errFailed": "Не удалось создать предложение"
@@ -28199,6 +28198,25 @@
     "crmOpenContract": "Открыть договор",
     "crmContractGone": "Договор, созданный из этого предложения, удалён."
   },
+  "quoteCustomer": {
+    "placeholder": "Найдите компанию, человека или сделку…",
+    "hint": "Начните писать имя — поиск идёт по компаниям, людям и сделкам.",
+    "clear": "Убрать клиента",
+    "privatePerson": "физлицо",
+    "nothingFound": "«{query}» не найдено. Сначала добавьте его в «Контакты» или «Компании».",
+    "nobodyYet": "Пока нет ни компаний, ни людей, ни сделок.",
+    "group": {
+      "company": "Компании",
+      "person": "Люди",
+      "deal": "Сделки"
+    },
+    "chosen": {
+      "company": "Компания",
+      "personOf": "Человек · {company}",
+      "privatePerson": "Физлицо — без компании",
+      "deal": "Сделка · {name}"
+    }
+  },
   "quotesDetail": {
     "acceptedBanner": "Клиент согласился {date}.",
     "acceptedBannerBy": "Клиент согласился {date} — {who}.",
@@ -28210,7 +28228,7 @@
       "tab_whatsapp": "В WhatsApp",
       "tab_link": "Только ссылка",
       "to": "Кому",
-      "toHintPerson": "{name} — контакт сделки. Можно вписать другой адрес.",
+      "toHintPerson": "{name} — контакт клиента. Можно вписать другой адрес.",
       "toHintNone": "Впишите адрес почты клиента.",
       "subject": "Тема",
       "message": "Текст письма",
@@ -28309,10 +28327,9 @@
     "backToQuotes": "К списку предложений",
     "allQuotes": "Все предложения",
     "linkedToDeal": "Привязано к сделке:",
-    "customer": "Клиент (сделка)",
-    "customerPlaceholder": "Привязать сделку…",
+    "customer": "Клиент",
     "customerName": "Имя клиента (для PDF)",
-    "customerNamePlaceholder": "напр. ACME Corp — переопределяет сделку",
+    "customerNamePlaceholder": "напр. ACME Corp — если в PDF нужно написать иначе",
     "status": {
       "draft": "Черновик",
       "sent": "Отправлено",

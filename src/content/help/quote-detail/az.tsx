@@ -47,7 +47,7 @@ export default function quotedetailHelpAz() {
           <HelpKey>Yenidən göndər</HelpKey> düyməsi.
         </p>
         <p>
-          Aşağıda müştəri bloku (sövdələşmə və PDF üçün müştəri adı), sonra təklifin özü: solda
+          Aşağıda müştəri bloku (təklif kimədir və PDF üçün müştəri adı), sonra təklifin özü: solda
           sətirləri olan bloklar və <strong>Sətir əlavə et</strong> sahəsi, sağda{" "}
           <strong>Müştəri üçün yekun</strong> və <strong>Müştəri razılaşanda</strong> kartları.
           Onların altında — <strong>Etibarlılıq tarixi</strong>, <strong>Qeydlər</strong> və{" "}
@@ -77,12 +77,13 @@ export default function quotedetailHelpAz() {
             CRM-in müqavilə qaralamasını yaradacağı məbləğ və təklifin tarixləri: yaradılıb,
             göndərilib, baxılıb, qəbul və ya rədd edilib.
           </HelpDef>
-          <HelpDef term="Müştəri (sövdələşmə)">
-            Təklifi sövdələşməyə bağlayır; PDF-də müştəri kimi həmin sövdələşmənin şirkəti çap
-            olunur.
+          <HelpDef term="Müştəri">
+            Təklif kimə ünvanlanıb: şirkət, şəxs və ya sövdələşmə. Adını yazmağa başlayın — sahə üç
+            siyahıda birdən axtarır. Şirkətin şəxsi — təklif şirkət üçündür, ona ünvanlanıb;
+            şirkətsiz şəxs — fiziki şəxsdir. Sahənin altında kimin seçildiyi yazılıb.
           </HelpDef>
           <HelpDef term="Müştəri adı (PDF)">
-            Sərbəst mətn. Doldurulubsa, PDF-də şirkətin və sövdələşmənin yerinə o çap olunur.
+            Sərbəst mətn. Doldurulubsa, PDF-də seçilmiş müştərinin yerinə o çap olunur.
           </HelpDef>
         </dl>
       </HelpSection>
@@ -209,12 +210,13 @@ export default function quotedetailHelpAz() {
       <HelpSection title="Addım-addım: müştəri və status keçidləri">
         <HelpStep n={1}>
           <p>
-            Müştəri blokunda <HelpKey>Müştəri (sövdələşmə)</HelpKey> sahəsində sövdələşmə seçin və
-            ya <HelpKey>Müştəri adı (PDF)</HelpKey> sahəsinə ad yazın, sonra yadda saxlayın.
+            Müştəri blokunda <HelpKey>Müştəri</HelpKey> sahəsində şirkəti, şəxsi və ya sövdələşməni
+            tapın və ya <HelpKey>Müştəri adı (PDF)</HelpKey> sahəsinə ad yazın, sonra yadda saxlayın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Yadda saxlandıqdan sonra başlıqda «Sövdələşməyə bağlıdır:» sətri görünür. Müştəri adı
-            doldurulubsa, PDF-də o çap olunur.
+            Yadda saxlandıqdan sonra başlıqda müştərinin adı, sövdələşmə seçilibsə həm də
+            «Sövdələşməyə bağlıdır:» sətri görünür. «Müştəriyə göndər» pəncərəsi seçilmiş şəxsin
+            e-poçtunu və nömrəsini özü qoyur. Müştəri adı doldurulubsa, PDF-də o çap olunur.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>

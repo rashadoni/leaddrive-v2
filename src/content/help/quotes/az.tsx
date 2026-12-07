@@ -52,7 +52,7 @@ export default function QuotesHelpAz() {
         <HelpStep n={2}>
           <p>
             Pəncərə yalnız təklifin kimin üçün olduğunu və necə adlandığını soruşur:{" "}
-            <strong>Müştəri (sövdələşmə)</strong> — istəyə görə, <strong>Müştəri adı (PDF)</strong>,{" "}
+            <strong>Müştəri</strong> (şirkət, şəxs və ya sövdələşmə) — istəyə görə, <strong>Müştəri adı (PDF)</strong>,{" "}
             <strong>Təklifin nömrəsi</strong> (yazmaya bilərsiniz — CRM növbətini qoyacaq, məsələn
             KP-2026-001), <strong>Valyuta</strong> (siyahıdan; əvvəlcə «Ayarlar → Hesab-fakturalar»da
             seçilən valyuta durur),{" "}
@@ -77,8 +77,8 @@ export default function QuotesHelpAz() {
 
       <HelpSection title="Təkliflər siyahısı">
         <p>
-          Siyahıda nömrə (versiya qeydi ilə, məsələn v2), sövdələşmə, status, sətirlərin sayı,
-          yekun, etibarlılıq tarixi və yaradılma tarixi var. Siyahının üstündə nömrə, sövdələşmə
+          Siyahıda nömrə (versiya qeydi ilə, məsələn v2), müştəri, status, sətirlərin sayı,
+          yekun, etibarlılıq tarixi və yaradılma tarixi var. Siyahının üstündə nömrə, müştəri
           və qeydlər üzrə axtarış və status düymələri var: <HelpKey>Hamısı</HelpKey>,{" "}
           <HelpKey>Qaralama</HelpKey>, <HelpKey>Göndərildi</HelpKey>, <HelpKey>Baxıldı</HelpKey>,{" "}
           <HelpKey>Qəbul edildi</HelpKey>, <HelpKey>Rədd edildi</HelpKey>,{" "}

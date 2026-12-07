@@ -1616,6 +1616,8 @@ model Company {
   deals           Deal[]
   activities      Activity[]
   contracts       Contract[]
+  /// Commercial offers made out to this company (Quote.companyId).
+  quotes          Quote[]
   invoices        Invoice[]
   pricingProfiles PricingProfile[]
   projects        Project[]
@@ -1684,6 +1686,8 @@ model Contact {
   invoices   Invoice[]
   tickets    Ticket[]
   contracts  Contract[]
+  /// Commercial offers made out to this person (Quote.contactId).
+  quotes     Quote[]
   events     ContactEvent[]
   callLogs   CallLog[]
   /// The person's identity document, when a contract was made with them as a private person (src/lib/contacts/person-document-store.ts).
@@ -22690,6 +22694,15 @@ model Quote {
   dealId String?
   deal   Deal?   @relation(fields: [dealId], references: [id], onDelete: SetNull)
 
+  /// Who the quote is for when no deal stands behind it (owner 2026-12-07: «кп может быть и
+  /// конкретному человеку и компании так как может запросить физ лицо»; src/lib/cpq/quote-customer.ts).
+  /// A company, a person, or a person of a company — then `companyId` is that person's company, set by
+  /// the server. A quote tied to a deal carries neither: its customer is the deal's.
+  companyId String?
+  company   Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  contactId String?
+  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
   /// State machine: draft → sent → viewed → accepted | rejected | expired.
   /// Validation enforced at the route layer in slice-2; DB stores the
   /// string verbatim with a CHECK constraint added in the migration.
@@ -22786,6 +22799,8 @@ model Quote {
   @@unique([organizationId, quoteNumber, version], map: "quotes_org_number_version_uniq")
   @@index([organizationId, status], map: "quotes_org_status_idx")
   @@index([organizationId, dealId], map: "quotes_org_dealId_idx")
+  @@index([organizationId, companyId], map: "quotes_org_companyId_idx")
+  @@index([organizationId, contactId], map: "quotes_org_contactId_idx")
   @@map("quotes")
 }
 

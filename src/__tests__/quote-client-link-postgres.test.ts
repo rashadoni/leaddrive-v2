@@ -21,6 +21,19 @@
  *  - The manager's own «Клиент согласился» makes the same contract and stands in the same history.
  *  - The database itself refuses an event of an unknown kind and a channel on anything but a sending.
  *
+ * And who a quote is for (owner 2026-12-07: «кп может быть и конкретному человеку и компании так как может
+ * запросить физ лицо»; src/lib/cpq/quote-customer.ts):
+ *
+ *  - The «Customer» field finds companies, people and deals of this organization by name, and nobody else's.
+ *  - A quote made out to a company names it on the card, on the customer's page and in the list, and the
+ *    send form offers the company's only contact; made out to a person of a company it keeps both, the
+ *    company read from the person's own card; made out to a deal it keeps the deal alone.
+ *  - A deal together with a company, and anybody of another organization, are refused and change nothing;
+ *    a save that repeats what the quote holds changes nothing either, whatever became of the person since.
+ *  - An accepted quote of a private person makes a contract with that person; of a company or of a
+ *    company's person — with the company.
+ *  - The database itself refuses a deal together with a company or a person.
+ *
  * Set QUOTE_CLIENT_LINK_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55499:5432 postgres:16
  *   QUOTE_CLIENT_LINK_TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55499/postgres
@@ -86,7 +99,8 @@ vi.mock("@/lib/mobile-auth", async () => {
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const MIGRATION = "20270124090000_quote_client_link"
-const RLS_TABLES = ["quotes", "quote_events", "contracts", "notifications", "audit_logs"]
+const CUSTOMER_MIGRATION = "20270127090000_quote_customer_company_person"
+const RLS_TABLES = ["quotes", "quote_events", "contracts", "notifications", "audit_logs", "companies", "contacts", "deals"]
 
 const ORG = "org-quote-link"
 const OTHER = "org-quote-link-other"
@@ -129,7 +143,16 @@ function migrationChecks(): string[] {
     .join("\n")
   const statements = text.split(";").map((statement) => statement.trim()).filter((statement) => /^ALTER TABLE "quote_events" ADD CONSTRAINT/.test(statement))
   if (statements.length !== 2) throw new Error(`expected the migration's two ADD CONSTRAINT statements, found ${statements.length}`)
-  return statements
+  // «One customer at a time» — the CHECK of the migration that let a quote name a company or a person.
+  const customer = readFileSync(path.join(ROOT, "prisma/migrations", CUSTOMER_MIGRATION, "migration.sql"), "utf8")
+    .split("\n")
+    .filter((line) => !line.trim().startsWith("--"))
+    .join("\n")
+    .split(";")
+    .map((statement) => statement.trim())
+    .filter((statement) => /^ALTER TABLE "quotes" ADD CONSTRAINT "quotes_one_customer_check"/.test(statement))
+  if (customer.length !== 1) throw new Error(`expected the customer migration's one CHECK, found ${customer.length}`)
+  return [...statements, ...customer]
 }
 
 ;(scratch ? describe : describe.skip)("a quote goes to its customer as a link, on a real Postgres", () => {
@@ -144,10 +167,17 @@ function migrationChecks(): string[] {
   let pagePdf!: typeof import("@/app/api/v1/public/quotes/[token]/pdf/route")
   let bell!: typeof import("@/app/api/v1/notifications/route")
   let link!: typeof import("@/lib/cpq/client-link")
+  let customers!: typeof import("@/app/api/v1/quotes/customers/route")
   let createdDb = false
   let createdRole = false
   let dealId = ""
   let companyId = ""
+  /** «Oyuncaq mağazası» and its only person, a private person with no company, and another organization's two. */
+  let shopId = ""
+  let azadId = ""
+  let leylaId = ""
+  let foreignCompanyId = ""
+  let foreignPersonId = ""
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const bypass = (fn: () => Promise<unknown>): Promise<any> => rls.runWithRlsBypass(fn) as Promise<any>
@@ -227,6 +257,7 @@ function migrationChecks(): string[] {
     pagePdf = await import("@/app/api/v1/public/quotes/[token]/pdf/route")
     bell = await import("@/app/api/v1/notifications/route")
     link = await import("@/lib/cpq/client-link")
+    customers = await import("@/app/api/v1/quotes/customers/route")
 
     await bypass(async () => {
       await prisma.organization.create({
@@ -244,6 +275,11 @@ function migrationChecks(): string[] {
       const contact = await prisma.contact.create({ data: { organizationId: ORG, fullName: "Aynur Həsənova", email: "aynur@numune.test", phone: "+994501234567", companyId } })
       const deal = await prisma.deal.create({ data: { organizationId: ORG, name: "Numune — kameralar", stage: "PROPOSAL", companyId, contactId: contact.id, assignedTo: SELLER } })
       dealId = deal.id
+      shopId = (await prisma.company.create({ data: { organizationId: ORG, name: "Oyuncaq mağazası" } })).id
+      azadId = (await prisma.contact.create({ data: { organizationId: ORG, fullName: "Azad Gülmuradov", phone: "+994554757547", companyId: shopId } })).id
+      leylaId = (await prisma.contact.create({ data: { organizationId: ORG, fullName: "Leyla Kərimova", email: "leyla@example.test", phone: "+994701112233" } })).id
+      foreignCompanyId = (await prisma.company.create({ data: { organizationId: OTHER, name: "Oyuncaq dünyası (digər)" } })).id
+      foreignPersonId = (await prisma.contact.create({ data: { organizationId: OTHER, fullName: "Azad Digərov", companyId: foreignCompanyId } })).id
     })
   }, 300_000)
 
@@ -602,5 +638,204 @@ function migrationChecks(): string[] {
     await refused(() => prisma.quoteEvent.create({ data: { organizationId: ORG, quoteId: made.id, kind: "opened", channel: "email" } }), "quote_events_channel_check")
     await refused(() => prisma.quoteEvent.create({ data: { organizationId: ORG, quoteId: made.id, kind: "sent", channel: "fax" } }), "quote_events_channel_check")
     expect(await events(made.id)).toEqual([])
+  })
+
+  // ── Who a quote is for: a company, a person, or a deal (src/lib/cpq/quote-customer.ts) ─────────────
+
+  /** A quote with no deal and no typed name — only what `extra` names. */
+  const quoteFor = (number: string, who: Record<string, unknown>) => newQuote(number, { dealId: undefined, customerName: undefined, ...who })
+  const links = async (quoteId: string) => {
+    const row = await stored(quoteId)
+    return [row.dealId, row.companyId, row.contactId]
+  }
+  const patch = async (quoteId: string, body: unknown) => answer(await quote.PATCH(request(`/api/v1/quotes/${quoteId}`, "PATCH", body), id(quoteId)))
+  const find = async (q: string) => answer(await customers.GET(request(`/api/v1/quotes/customers?q=${encodeURIComponent(q)}`, "GET"), undefined as never))
+
+  it("the «Customer» field finds this organization's companies, people and deals by name — and nobody else's", async () => {
+    as(SELLER)
+    const shop = await find("oyuncaq")
+    expect(shop.status, JSON.stringify(shop.body)).toBe(200)
+    expect(shop.body.data.companies).toEqual([{ id: shopId, name: "Oyuncaq mağazası" }])
+    // A person is found by their own name and by their company's.
+    expect(shop.body.data.people).toEqual([{ id: azadId, fullName: "Azad Gülmuradov", company: { id: shopId, name: "Oyuncaq mağazası" } }])
+    expect(shop.body.data.deals).toEqual([])
+
+    const azad = await find("AZAD")
+    expect(azad.body.data.people.map((person: { id: string }) => person.id)).toEqual([azadId])
+    expect(azad.body.data.companies).toEqual([])
+
+    const leyla = await find("leyla")
+    expect(leyla.body.data.people).toEqual([{ id: leylaId, fullName: "Leyla Kərimova", company: null }])
+
+    const deals = await find("numune")
+    expect(deals.body.data.deals).toEqual([{ id: dealId, name: "Numune — kameralar", company: { name: CUSTOMER } }])
+
+    // Opened with nothing typed, the list is not empty — and holds only this organization's own.
+    const everything = await find("")
+    const seen = JSON.stringify(everything.body.data)
+    expect(everything.body.data.companies.map((company: { id: string }) => company.id).sort()).toEqual([companyId, shopId].sort())
+    expect(everything.body.data.people.map((person: { fullName: string }) => person.fullName).sort()).toEqual(["Aynur Həsənova", "Azad Gülmuradov", "Leyla Kərimova"])
+    expect(seen).not.toContain("digər")
+    expect(seen).not.toContain(foreignCompanyId)
+    expect(seen).not.toContain(foreignPersonId)
+    // No phone, no e-mail: the list is names only.
+    expect(seen).not.toContain("994554757547")
+    expect(seen).not.toContain("leyla@example.test")
+
+    as(OUTSIDER)
+    const theirs = await find("oyuncaq")
+    expect(theirs.body.data.companies).toEqual([{ id: foreignCompanyId, name: "Oyuncaq dünyası (digər)" }])
+    expect(JSON.stringify(theirs.body.data)).not.toContain(shopId)
+  })
+
+  it("a quote made out to a company names it everywhere and offers its only contact; to a person it keeps the person's company; to a deal — the deal alone", async () => {
+    const made = await quoteFor("KP-WHO-1", { companyId: shopId })
+    expect(await links(made.id)).toEqual([null, shopId, null])
+
+    as(SELLER)
+    const card = await answer(await quote.GET(request(`/api/v1/quotes/${made.id}`, "GET"), id(made.id)))
+    expect([card.body.quote.company, card.body.quote.contact, card.body.quote.deal]).toEqual([{ id: shopId, name: "Oyuncaq mağazası" }, null, null])
+    // The send panel has somebody to write to: the company's only person, with their number.
+    const form = await sendForm(made.id)
+    expect(form.body.data.person).toEqual({ name: "Azad Gülmuradov", email: null, phone: "+994554757547" })
+    expect(form.body.data.whatsappMessage).toContain("Azad")
+    // The list names the customer, not «no deal».
+    const list = await answer(await quotes.GET(request("/api/v1/quotes?limit=200", "GET"), undefined as never))
+    const row = list.body.quotes.find((one: { id: string }) => one.id === made.id)
+    expect([row.company, row.contact, row.deal]).toEqual([{ id: shopId, name: "Oyuncaq mağazası" }, null, null])
+
+    // The customer's own page and the PDF they download say who the offer is for.
+    expect((await sendIt(made.id, { channel: "link" })).status).toBe(200)
+    as(null)
+    expect((await openPage(made.token)).body.data.customer).toBe("Oyuncaq mağazası")
+
+    // To a person of a company: both are kept, and the company is the person's own, whatever the request says.
+    as(SELLER)
+    const toPerson = await patch(made.id, { dealId: null, contactId: azadId, companyId: null })
+    expect(toPerson.status, JSON.stringify(toPerson.body)).toBe(200)
+    expect(await links(made.id)).toEqual([null, shopId, azadId])
+    expect([toPerson.body.quote.company.name, toPerson.body.quote.contact.fullName]).toEqual(["Oyuncaq mağazası", "Azad Gülmuradov"])
+
+    // To a private person: the person alone, and the page names them.
+    expect((await patch(made.id, { dealId: null, contactId: leylaId, companyId: null })).status).toBe(200)
+    expect(await links(made.id)).toEqual([null, null, leylaId])
+    expect((await sendForm(made.id)).body.data.person).toEqual({ name: "Leyla Kərimova", email: "leyla@example.test", phone: "+994701112233" })
+    as(null)
+    expect((await openPage(made.token)).body.data.customer).toBe("Leyla Kərimova")
+
+    // To a deal: the deal alone — as a tab opened before this day would send it.
+    as(SELLER)
+    expect((await patch(made.id, { dealId })).status).toBe(200)
+    expect(await links(made.id)).toEqual([dealId, null, null])
+    expect((await sendForm(made.id)).body.data.person.name).toBe("Aynur Həsənova")
+    as(null)
+    expect((await openPage(made.token)).body.data.customer).toBe(CUSTOMER)
+
+    // Back to a company: the deal is dropped. A new version keeps who the quote is for.
+    as(SELLER)
+    expect((await patch(made.id, { dealId: null, companyId: shopId, contactId: null })).status).toBe(200)
+    expect(await links(made.id)).toEqual([null, shopId, null])
+    const next = await answer(await versions.POST(request(`/api/v1/quotes/${made.id}/versions`, "POST"), id(made.id)))
+    expect(next.status, JSON.stringify(next.body)).toBe(201)
+    expect(await links(next.body.data.id)).toEqual([null, shopId, null])
+  })
+
+  it("a deal together with a company, and anybody of another organization, are refused; a save that repeats the quote's own customer changes nothing", async () => {
+    const made = await quoteFor("KP-WHO-2", { contactId: azadId })
+    expect(await links(made.id)).toEqual([null, shopId, azadId])
+
+    as(SELLER)
+    const both = await patch(made.id, { dealId, companyId: shopId })
+    expect([both.status, both.body.code]).toEqual([400, "CUSTOMER_AMBIGUOUS"])
+    const theirCompany = await patch(made.id, { dealId: null, companyId: foreignCompanyId, contactId: null })
+    expect([theirCompany.status, theirCompany.body.code]).toEqual([404, "COMPANY_NOT_FOUND"])
+    const theirPerson = await patch(made.id, { dealId: null, contactId: foreignPersonId })
+    expect([theirPerson.status, theirPerson.body.code]).toEqual([404, "CONTACT_NOT_FOUND"])
+    expect(await links(made.id)).toEqual([null, shopId, azadId])
+    // Neither does a new quote take somebody else's.
+    const crafted = await answer(await quotes.POST(request("/api/v1/quotes", "POST", { quoteNumber: "KP-WHO-2X", contactId: foreignPersonId }), undefined as never))
+    expect([crafted.status, crafted.body.code]).toEqual([404, "CONTACT_NOT_FOUND"])
+    expect(await bypass(() => prisma.quote.count({ where: { quoteNumber: "KP-WHO-2X" } }))).toBe(0)
+
+    // The person has since moved to another company. The card still holds what the quote was made out to,
+    // and saving anything else beside it is not refused and does not re-read the person's card.
+    await bypass(() => prisma.contact.update({ where: { id: azadId }, data: { companyId } }))
+    try {
+      const saved = await patch(made.id, { notes: "Qiymət yenilənib", dealId: null, companyId: shopId, contactId: azadId })
+      expect(saved.status, JSON.stringify(saved.body)).toBe(200)
+      expect(await links(made.id)).toEqual([null, shopId, azadId])
+      // A tab opened before this day knows only the deal — and says «no deal»: the customer stays.
+      expect((await patch(made.id, { notes: "Köhnə vərəq", dealId: null })).status).toBe(200)
+      expect(await links(made.id)).toEqual([null, shopId, azadId])
+    } finally {
+      await bypass(() => prisma.contact.update({ where: { id: azadId }, data: { companyId: shopId } }))
+    }
+
+    // Taking the customer off is said too.
+    expect((await patch(made.id, { dealId: null, companyId: null, contactId: null })).status).toBe(200)
+    expect(await links(made.id)).toEqual([null, null, null])
+    expect((await sendForm(made.id)).body.data.person).toBeNull()
+
+    // Another organization can attach nothing to this quote and cannot read it.
+    as(OUTSIDER)
+    expect((await patch(made.id, { companyId: foreignCompanyId })).status).toBe(404)
+    expect(await links(made.id)).toEqual([null, null, null])
+  })
+
+  it("an accepted quote of a private person makes a contract with that person; of a company or a company's person — with the company", async () => {
+    const contractOf = async (quoteId: string) => {
+      const found = await bypass(() => prisma.contract.findMany({ where: { spawnedFromQuoteId: quoteId }, select: { companyId: true, contactId: true, dealId: true, title: true, createdBy: true } }))
+      expect(found).toHaveLength(1)
+      return found[0]
+    }
+
+    // A private person says «Согласен» on their own page.
+    const personal = await quoteFor("KP-WHO-3", { contactId: leylaId })
+    expect((await sendIt(personal.id, { channel: "link" })).status).toBe(200)
+    as(null)
+    await openPage(personal.token)
+    const agreed = await reply(personal.token, { action: "accept", name: "Leyla Kərimova" })
+    expect(agreed.status, JSON.stringify(agreed.body)).toBe(200)
+    const withPerson = await contractOf(personal.id)
+    expect([withPerson.companyId, withPerson.contactId, withPerson.dealId, withPerson.createdBy]).toEqual([null, leylaId, null, SELLER])
+    expect(withPerson.title).toBe("Visitor Analytics — abunə, Quraşdırma və sazlama — Leyla Kərimova")
+
+    // A company's quote, accepted by the manager's own button.
+    const company = await quoteFor("KP-WHO-4", { companyId: shopId })
+    as(SELLER)
+    expect((await patch(company.id, { status: "accepted" })).status).toBe(200)
+    const withCompany = await contractOf(company.id)
+    expect([withCompany.companyId, withCompany.contactId]).toEqual([shopId, null])
+    expect(withCompany.title).toBe("Visitor Analytics — abunə, Quraşdırma və sazlama — Oyuncaq mağazası")
+
+    // A person of a company: the contract is the company's, not a private person's.
+    const addressed = await quoteFor("KP-WHO-5", { contactId: azadId })
+    as(SELLER)
+    expect((await patch(addressed.id, { status: "accepted" })).status).toBe(200)
+    const withTheirCompany = await contractOf(addressed.id)
+    expect([withTheirCompany.companyId, withTheirCompany.contactId]).toEqual([shopId, null])
+
+    // The typed name still prints as typed — and no longer decides the counterparty when a card is chosen.
+    const renamed = await quoteFor("KP-WHO-6", { companyId: shopId, customerName: CUSTOMER })
+    as(SELLER)
+    expect((await patch(renamed.id, { status: "accepted" })).status).toBe(200)
+    const printed = await contractOf(renamed.id)
+    expect(printed.companyId).toBe(shopId)
+    expect(printed.title).toBe(`Visitor Analytics — abunə, Quraşdırma və sazlama — ${CUSTOMER}`)
+  })
+
+  it("the database refuses a deal together with a company or a person", async () => {
+    const made = await quoteFor("KP-WHO-7", { companyId: shopId })
+    const write = (data: Record<string, unknown>) =>
+      bypass(() => prisma.quote.update({ where: { id: made.id }, data })).then(
+        () => null,
+        (error: unknown) => String(error),
+      )
+    expect(await write({ dealId })).toContain("quotes_one_customer_check")
+    expect(await write({ dealId, companyId: null, contactId: azadId })).toContain("quotes_one_customer_check")
+    expect(await links(made.id)).toEqual([null, shopId, null])
+    // A company and its person together are one customer.
+    expect(await write({ contactId: azadId })).toBeNull()
+    expect(await links(made.id)).toEqual([null, shopId, azadId])
   })
 })

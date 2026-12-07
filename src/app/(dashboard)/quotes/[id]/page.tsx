@@ -37,7 +37,8 @@ import { ArrowLeft, Trash2, Loader2, Save, Send, Eye, CheckCircle2, XCircle, Dow
 import { toast } from "sonner"
 import { QUOTE_TRANSITIONS, type QuoteStatus } from "@/lib/cpq/types"
 import { HelpButton } from "@/components/help/help-button"
-import { DealCombobox, type DealOption } from "@/components/cpq/deal-combobox"
+import { QuoteCustomerPicker } from "@/components/cpq/quote-customer-picker"
+import { quoteAddressee, quoteBuyerName, quoteCustomerChoiceOf, quoteCustomerLinksOf, type QuoteCustomerChoice } from "@/lib/cpq/quote-customer"
 import { QuoteBlocksEditor } from "@/components/cpq/quote-blocks-editor"
 import { editorLineOf, editorLinesBody, editorTermsBody, editorTermsOf, type EditorLine, type EditorTerms } from "@/lib/cpq/editor"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
@@ -90,6 +91,9 @@ interface Quote {
   rejectedAt: string | null
   createdAt: string
   deal: { id: string; name: string; company: { name: string } | null } | null
+  /** Who the quote is for when no deal stands behind it (src/lib/cpq/quote-customer.ts). */
+  company?: { id: string; name: string } | null
+  contact?: { id: string; fullName: string } | null
   lineItems: LineItem[]
   // The token of the customer's own page, `/q/<token>` (src/lib/cpq/client-link.ts).
   // Null on quotes created before the token existed, until the send panel is opened.
@@ -148,12 +152,13 @@ function fmtDateTime(d: string | null, locale: string): string {
 }
 
 /** The save body of what the page holds — what «Save» sends, and what tells the page it has unsaved changes. */
-function editBodyOf(input: { notes: string; validUntil: string; lines: EditorLine[]; dealId: string | null; customerName: string; terms: EditorTerms }): Record<string, unknown> {
+function editBodyOf(input: { notes: string; validUntil: string; lines: EditorLine[]; customer: QuoteCustomerChoice | null; customerName: string; terms: EditorTerms }): Record<string, unknown> {
   return {
     notes: input.notes.trim() || null,
     validUntil: input.validUntil ? new Date(input.validUntil).toISOString() : null,
     lineItems: editorLinesBody(input.lines),
-    dealId: input.dealId,
+    // A deal, or a company or a person — all three are said, so «nobody» is said too.
+    ...quoteCustomerLinksOf(input.customer),
     customerName: input.customerName.trim() || null,
     ...editorTermsBody(input.terms),
   }
@@ -186,8 +191,7 @@ export default function QuoteDetailPage() {
   const [terms, setTerms] = useState<EditorTerms>(() => editorTermsOf({}))
   const [notes, setNotes] = useState("")
   const [validUntil, setValidUntil] = useState("")
-  const [dealId, setDealId] = useState<string | null>(null)
-  const [dealLabel, setDealLabel] = useState("")
+  const [customer, setCustomer] = useState<QuoteCustomerChoice | null>(null)
   const [customerName, setCustomerName] = useState("")
 
   const fetchQuote = useCallback(async () => {
@@ -202,14 +206,13 @@ export default function QuoteDetailPage() {
       setTerms(editorTermsOf(q))
       setNotes(q.notes || "")
       setValidUntil(q.validUntil ? q.validUntil.slice(0, 10) : "")
-      setDealId(q.deal?.id ?? null)
-      setDealLabel(q.deal?.company?.name ?? q.deal?.name ?? "")
+      setCustomer(quoteCustomerChoiceOf(q))
       setCustomerName(q.customerName ?? "")
       setSavedBody(JSON.stringify(editBodyOf({
         notes: q.notes || "",
         validUntil: q.validUntil ? q.validUntil.slice(0, 10) : "",
         lines: q.lineItems.map(editorLineOf),
-        dealId: q.deal?.id ?? null,
+        customer: quoteCustomerChoiceOf(q),
         customerName: q.customerName ?? "",
         terms: editorTermsOf(q),
       })))
@@ -224,7 +227,7 @@ export default function QuoteDetailPage() {
     fetchQuote()
   }, [fetchQuote])
 
-  const editBody = editBodyOf({ notes, validUntil, lines, dealId, customerName, terms })
+  const editBody = editBodyOf({ notes, validUntil, lines, customer, customerName, terms })
   const dirty = quote !== null && TRANSITIONS[quote.status].length > 0 && savedBody !== "" && JSON.stringify(editBody) !== savedBody
 
   async function handleSave() {
@@ -343,7 +346,8 @@ export default function QuoteDetailPage() {
 
   const allowed = TRANSITION_ORDER.filter((to) => TRANSITIONS[quote.status].includes(to))
   const isTerminal = allowed.length === 0
-  const buyer = quote.customerName?.trim() || quote.deal?.company?.name || null
+  const buyer = quoteBuyerName(quote)
+  const addressee = quoteAddressee(quote)
   const history = quote.history ?? []
   const onItsWay = quote.status === "sent" || quote.status === "viewed"
   const canSend = canWriteOffers && (quote.status === "draft" || onItsWay)
@@ -368,6 +372,7 @@ export default function QuoteDetailPage() {
           {(buyer || quote.deal) && (
             <p className="text-sm text-muted-foreground mt-1">
               {buyer && <span className="font-medium text-foreground">{buyer}</span>}
+              {buyer && addressee && addressee !== buyer && <span data-testid="quote-addressee"> · {addressee}</span>}
               {buyer && quote.deal && " · "}
               {quote.deal && (
                 <>
@@ -502,14 +507,8 @@ export default function QuoteDetailPage() {
       {/* Who it is for and until when — one row, so the offer itself starts on the first screen */}
       <div className="grid gap-4 rounded-xl border border-border bg-card p-4 md:grid-cols-3">
         <div className="min-w-0">
-          <Label>{t("customer")}</Label>
-          <DealCombobox
-            value={dealLabel}
-            placeholder={t("customerPlaceholder")}
-            onSelect={(d: DealOption) => { setDealId(d.id); setDealLabel(d.company?.name ?? d.name) }}
-            onClear={() => { setDealId(null); setDealLabel("") }}
-            disabled={isTerminal}
-          />
+          <Label htmlFor="quote-customer">{t("customer")}</Label>
+          <QuoteCustomerPicker id="quote-customer" value={customer} onChange={setCustomer} disabled={isTerminal} />
         </div>
         <div className="min-w-0">
           <Label htmlFor="quote-customer-name">{t("customerName")}</Label>

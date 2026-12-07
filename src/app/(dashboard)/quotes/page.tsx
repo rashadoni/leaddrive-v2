@@ -24,6 +24,7 @@ import { Plus, Loader2, Search, FileText } from "lucide-react"
 import { toast } from "sonner"
 import { QuoteCreateDialog } from "@/components/cpq/quote-create-dialog"
 import { HelpButton } from "@/components/help/help-button"
+import { quoteAddressee, quoteBuyerName } from "@/lib/cpq/quote-customer"
 
 interface QuoteRow {
   id: string
@@ -37,7 +38,10 @@ interface QuoteRow {
   validUntil: string | null
   notes: string | null
   createdAt: string
-  deal: { id: string; name: string } | null
+  deal: { id: string; name: string; company?: { name: string } | null } | null
+  customerName?: string | null
+  company?: { id: string; name: string } | null
+  contact?: { id: string; fullName: string } | null
   creator: { id: string; name: string } | null
   _count: { lineItems: number }
 }
@@ -107,6 +111,8 @@ export default function QuotesPage() {
         return (
           q.quoteNumber.toLowerCase().includes(s) ||
           q.deal?.name.toLowerCase().includes(s) ||
+          quoteBuyerName(q)?.toLowerCase().includes(s) ||
+          q.contact?.fullName.toLowerCase().includes(s) ||
           q.notes?.toLowerCase().includes(s)
         )
       })
@@ -196,17 +202,22 @@ export default function QuotesPage() {
                     {q.version > 1 && <span className="ml-1 text-xs text-muted-foreground">v{q.version}</span>}
                   </td>
                   <td className="px-4 py-2 text-muted-foreground">
-                    {q.deal ? (
-                      <Link
-                        href={`/deals/${q.deal.id}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="hover:text-foreground hover:underline"
-                      >
-                        {q.deal.name}
-                      </Link>
-                    ) : (
-                      <span className="text-muted-foreground/60">{t("standalone")}</span>
+                    {/* Who it is for: the buyer, then the person it is addressed to or the deal behind it. */}
+                    {quoteBuyerName(q) && <span className="text-foreground">{quoteBuyerName(q)}</span>}
+                    {quoteAddressee(q) && quoteAddressee(q) !== quoteBuyerName(q) && <span> · {quoteAddressee(q)}</span>}
+                    {q.deal && (
+                      <>
+                        {quoteBuyerName(q) && " · "}
+                        <Link
+                          href={`/deals/${q.deal.id}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="hover:text-foreground hover:underline"
+                        >
+                          {q.deal.name}
+                        </Link>
+                      </>
                     )}
+                    {!quoteBuyerName(q) && !q.deal && <span className="text-muted-foreground/60">{t("standalone")}</span>}
                   </td>
                   <td className="px-4 py-2">
                     <Badge className={STATUS_TINT[q.status]}>{t(`status.${q.status}` as never)}</Badge>
