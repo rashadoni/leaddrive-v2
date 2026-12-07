@@ -25,12 +25,13 @@ import { toast } from "sonner"
 import { QuoteCreateDialog } from "@/components/cpq/quote-create-dialog"
 import { HelpButton } from "@/components/help/help-button"
 import { quoteAddressee, quoteBuyerName } from "@/lib/cpq/quote-customer"
+import { QUOTE_STATUS_TINT, quoteMoney, type QuoteStatus } from "@/lib/cpq/quote-status-tint"
 
 interface QuoteRow {
   id: string
   quoteNumber: string
   version: number
-  status: "draft" | "sent" | "viewed" | "accepted" | "rejected" | "expired"
+  status: QuoteStatus
   currency: string
   subtotal: string
   totalAmount: string
@@ -46,25 +47,11 @@ interface QuoteRow {
   _count: { lineItems: number }
 }
 
-/** Visual mapping for status badges. Tints match the lifecycle: draft is neutral,
- * sent/viewed are in-flight (blue/yellow), accepted is green, rejected/expired are red/gray. */
-const STATUS_TINT: Record<QuoteRow["status"], string> = {
-  draft: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
-  sent: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
-  viewed: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300",
-  accepted: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300",
-  rejected: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300",
-  expired: "bg-zinc-200 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-500",
-}
+const STATUS_TINT = QUOTE_STATUS_TINT
 
 const STATUS_VALUES = ["all", "draft", "sent", "viewed", "accepted", "rejected", "expired"] as const
 
-/** In the CRM's language, as the quote page writes it — not the browser's («2,442.60» beside «2 442,60»). */
-function fmtMoney(amount: string, currency: string, locale: string): string {
-  const n = Number(amount)
-  if (!Number.isFinite(n)) return `${amount} ${currency}`
-  return `${n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
-}
+const fmtMoney = quoteMoney
 
 function fmtDate(d: string | null, locale: string): string {
   if (!d) return "—"
