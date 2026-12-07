@@ -85,6 +85,20 @@ export const USER_HIDEABLE_MODULE_IDS: readonly UserHideableId[] = [
 const HIDEABLE = new Set<string>(USER_HIDEABLE_MODULE_IDS)
 
 /**
+ * What a new person's card starts with hidden: Təchizat (procurement) is given
+ * to a person, not to everyone (owner, 2026-12-07: «Təchizat должен быть скрыт
+ * для всех; если кому-то я не добавляю — ему не должно показываться»). The admin
+ * ticks it on the card for whoever buys. Every other module starts shown, as
+ * before.
+ *
+ * At Zeytun it had reached 13 people nobody gave it to: their cards were set up
+ * before the company had Təchizat, with everything but their own area hidden,
+ * and a deny list cannot hide what did not exist yet. The migration
+ * 20270127090000_user_hidden_procurement hid it from every restricted card.
+ */
+export const NEW_USER_HIDDEN_MODULES: readonly UserHideableId[] = ["procurement"]
+
+/**
  * Admins are never restricted: the mask is something an admin sets, and an
  * admin who could hide modules from another admin (or from themselves) could
  * leave the tenant with nobody able to reach what was hidden. Superadmin
