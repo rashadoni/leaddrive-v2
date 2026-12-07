@@ -10,7 +10,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261207-contract-guides"
+const HELP_VIDEO_ASSET_VERSION = "20261207-loyalty-guides"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -73,6 +73,10 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "cdp-merge-queue", routes: ["/cdp/merge-queue"] },
   { slug: "campaigns", routes: ["/campaigns"] },
   { slug: "segments", routes: ["/segments"] },
+  // Loyalty (filmed 2026-12-07 on the demo's furniture showroom, owner: «сделай подробные гайды по видео»): the builder
+  // sets up the programme (quick start, a reward, a promo code, card protection, the points rate), the till records two
+  // real purchases — a new customer and one paying with a promo code and points — and hands over a reward, the
+  // dashboard reads the day. Each example stays on the demo stand. Azerbaijani ships first; Russian and English follow.
   { slug: "loyalty-builder", routes: ["/loyalty/builder"] },
   { slug: "loyalty-dashboard", routes: ["/loyalty/dashboard"] },
   { slug: "loyalty-tiers", routes: ["/loyalty/tiers"] },
