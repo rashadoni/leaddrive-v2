@@ -32110,6 +32110,13 @@
     }
   },
   "voice": {
+    "resumedAfterReload": "Страница обновилась — продолжаю разговор",
+    "modeChanged": "Режим сменён — продолжаю",
+    "resumeTap": "Страница обновилась. Нажмите, чтобы продолжить разговор",
+    "orbResume": "Продолжить",
+    "silenceAssistant": "Хватит",
+    "blockVoiceInterrupt": "Не перебивать голосом",
+    "allowVoiceInterrupt": "Перебивать голосом",
     "noiseSuppressionOff": "Браузер не включил шумоподавление для этого микрофона.",
     "audioMode": {
       "legend": "Где вы находитесь",

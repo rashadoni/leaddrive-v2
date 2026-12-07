@@ -21,6 +21,7 @@ const deps = vi.hoisted(() => ({
   updateMany: vi.fn<(args: SessionUpdateArgs) => Promise<{ count: number }>>(async () => ({ count: 1 })),
   settleVoiceSeconds: vi.fn(async () => {}),
   logAudit: vi.fn(async () => {}),
+  turnCreate: vi.fn(async (_args: { data: { toolName: string; text: string } }) => ({ id: "turn-1" })),
 }))
 
 vi.mock("@/lib/with-rls", () => ({
@@ -30,6 +31,7 @@ vi.mock("@/lib/with-rls", () => ({
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     voiceSession: { findFirst: deps.findFirst, updateMany: deps.updateMany },
+    voiceSessionTurn: { create: deps.turnCreate },
     // Конец разговора закрывает и его незавершённый черновик (2026-11-05).
     aiActionIntent: { findMany: deps.intentFindMany, updateMany: vi.fn(async () => ({ count: 1 })) },
     aiActionIntentEvent: { create: vi.fn(async () => ({ id: "event-1" })) },
@@ -61,6 +63,14 @@ function request(elapsedSeconds = 20) {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ voiceSessionId: "voice-session-1", elapsedSeconds }),
+  })
+}
+
+function withReason(reason: unknown) {
+  return new NextRequest("http://localhost/api/v1/ai/voice/session/end", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ voiceSessionId: "voice-session-1", elapsedSeconds: 20, reason }),
   })
 }
 
@@ -213,5 +223,32 @@ describe("voice session end settlement", () => {
     deps.findFirst.mockResolvedValueOnce(session("gemini:connected:nonce"))
     await POST(withUsage({ ...silent, textIn: 500 }))
     expect(deps.settleVoiceSeconds.mock.lastCall).toHaveLength(5)
+  })
+  it("records why the conversation ended, so a failed demo can be read afterwards", async () => {
+    // 2026-12-07: a client demo broke and the server had thrown the reason away.
+    await POST(withReason("page_unload"))
+    expect(deps.turnCreate).toHaveBeenLastCalledWith({
+      data: expect.objectContaining({
+        voiceSessionId: "voice-session-1",
+        role: "tool",
+        toolName: "voice_session_end",
+        text: 'page_unload {"seconds":30}',
+      }),
+    })
+    expect(deps.logAudit).toHaveBeenLastCalledWith(
+      "org-1", "voice_session_ended", "voice_session", "voice-session-1", undefined,
+      expect.objectContaining({ newValue: expect.objectContaining({ reason: "page_unload" }) }),
+    )
+  })
+
+  it.each([undefined, "", "DROP TABLE", "x".repeat(41), 7])("names a missing or odd reason unknown (%s)", async (reason) => {
+    await POST(withReason(reason))
+    expect(deps.turnCreate.mock.lastCall?.[0].data.text).toMatch(/^unknown /)
+  })
+
+  it("still closes the conversation when the record of its reason cannot be written", async () => {
+    deps.turnCreate.mockRejectedValueOnce(new Error("db down"))
+    const response = await POST(withReason("user"))
+    expect(await response.json()).toEqual({ data: { billedSeconds: 30 } })
   })
 })

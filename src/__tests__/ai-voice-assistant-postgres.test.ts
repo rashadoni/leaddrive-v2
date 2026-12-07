@@ -608,8 +608,16 @@ pgDescribe("the voice assistant without a microphone, on a real Postgres", () =>
     const ended = await endRoute.POST(post("/api/v1/ai/voice/session/end", {
       voiceSessionId: session,
       elapsedSeconds: 12,
+      reason: "page_unload",
     }))
     expect(ended.status).toBe(200)
+    // Почему разговор кончился, остаётся в базе (2026-12-07: показ клиенту
+    // сорвался, а причину сервер выбрасывал). Маршрут глотает сбой этой записи —
+    // поэтому проверяется сама строка, а не ответ.
+    expect(await bypass(() => prisma.voiceSessionTurn.findMany({
+      where: { voiceSessionId: session, toolName: "voice_session_end" },
+      select: { role: true, text: true },
+    }))).toEqual([{ role: "tool", text: expect.stringMatching(/^page_unload \{"seconds":\d+\}$/) }])
 
     expect((await storedIntent(draft.id)).state).toBe("cancelled")
     expect(await lifecycleEvents(draft.id)).toEqual([

@@ -4,6 +4,7 @@ import dynamic from "next/dynamic"
 import { useEffect, useState } from "react"
 import { useSession } from "next-auth/react"
 import { createPortal } from "react-dom"
+import { peekConsoleResume } from "@/lib/ai/voice/console-resume"
 import { Mic } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { VoiceInlineStatus } from "@/components/ai/voice-inline-status"
@@ -72,6 +73,30 @@ export function VoiceOrb({
   const [loadFailed, setLoadFailed] = useState(false)
   const [inlineHost, setInlineHost] = useState<HTMLElement | null>(null)
   const [inlineHostVisible, setInlineHostVisible] = useState(false)
+
+  /**
+   * Разговор, оборванный перезагрузкой этой вкладки, продолжается сам: деплой
+   * посреди показа клиенту или ссылка мимо роутера больше не требуют снова
+   * нажимать микрофон. Консоль сама решит, включать ли звук сразу или ждать
+   * «Продолжить» (console-resume.ts).
+   */
+  useEffect(() => {
+    if (!allowed || armed) return
+    let storage: Storage | null = null
+    try {
+      storage = window.sessionStorage
+    } catch {
+      return
+    }
+    if (!peekConsoleResume(storage, Date.now())) return
+    let cancelled = false
+    void loadConsole().then((ok) => {
+      if (!cancelled && ok) setArmed(true)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [allowed, armed])
 
   useEffect(() => {
     if (status !== "authenticated") return

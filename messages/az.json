@@ -32106,6 +32106,13 @@
     }
   },
   "voice": {
+    "resumedAfterReload": "Səhifə yeniləndi — söhbəti davam etdirirəm",
+    "modeChanged": "Rejim dəyişdi — davam edirəm",
+    "resumeTap": "Səhifə yeniləndi. Söhbəti davam etdirmək üçün basın",
+    "orbResume": "Davam et",
+    "silenceAssistant": "Bəsdir",
+    "blockVoiceInterrupt": "Səslə sözümü kəsmə",
+    "allowVoiceInterrupt": "Səslə kəsməyə icazə ver",
     "noiseSuppressionOff": "Brauzer bu mikrofon üçün səs-küyün azaldılmasını aktiv etmədi.",
     "audioMode": {
       "legend": "Harada olduğunuz",
