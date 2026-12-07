@@ -23,8 +23,22 @@ describe("zeytun transcript recovery", () => {
       { spoken: `Mezim forte 3 qutu${TRANSCRIPT_LINE_MARK}`, quantity: 3, unit: "qutu" },
       { spoken: `Bisakodil 15 qutu${TRANSCRIPT_LINE_MARK}`, quantity: 15, unit: "qutu" },
     ])
-    // Never a 1C product on a line the transcript gave: a manager picks it.
+    // Never a 1C product on a line the transcript gave as words: a manager picks it.
     expect(lines!.slice(1).every((line) => !("externalId" in line))).toBe(true)
+  })
+
+  // Plan task 17: the second reader may have settled the product (zeytun-order-reader.ts).
+  it("carries the product the reader settled, and counts a line the order has by that product", () => {
+    const held = [{ spokenText: "Ketonal ampula 10 qutu", productName: "Ketonal 2 ml № 10", externalId: KETONAL, quantity: 10, unit: "qutu" }]
+    expect(recoveredOrderLines(held, [
+      { name: "Кетонал ампулы", quantity: 10, unit: "qutu", externalId: KETONAL },   // another spelling, the same product
+      { name: "Mezim forte", quantity: 3, unit: "qutu", externalId: MEZIM },
+      { name: "Bisakodil", quantity: 15, unit: "qutu", externalId: null },
+    ], () => null)).toEqual([
+      { spoken: "Ketonal ampula 10 qutu", quantity: 10, unit: "qutu", externalId: KETONAL },
+      { spoken: `Mezim forte 3 qutu${TRANSCRIPT_LINE_MARK}`, quantity: 3, unit: "qutu", externalId: MEZIM },
+      { spoken: `Bisakodil 15 qutu${TRANSCRIPT_LINE_MARK}`, quantity: 15, unit: "qutu" },
+    ])
   })
 
   it("has nothing to add when the order already holds every line, and builds one for a call without an order", () => {
@@ -80,5 +94,25 @@ describe("zeytun transcript recovery", () => {
     expect(await geminiTranscriptReader(async () => null, fetcher)("x", "org-zeytun")).toBeNull()
     const failing = (async () => new Response("no", { status: 429 })) as unknown as typeof fetch
     expect(await geminiTranscriptReader(async () => ({ apiKey: "k" }), failing)("x", "org-zeytun")).toBeNull()
+  })
+
+  // 2026-12-07, measured on the line stand's transcripts: left to itself the model thought 17 s over a
+  // four-line order and gave no answer in 90 s to a dictation of 19 products; the reader waits 20 s.
+  it("asks for short thinking by name, and once more without it when the model calls the request malformed", async () => {
+    expect(transcriptOrderRequest("x").generationConfig).toMatchObject({ thinkingConfig: { thinkingLevel: "low" } })
+    const bodies: { generationConfig: Record<string, unknown> }[] = []
+    const refusing = (async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)))
+      return bodies.length === 1 ? new Response("{}", { status: 400 })
+        : new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"lines":[{"name":"Smekta","quantity":4,"unit":"qutu"}]}' }] } }] }))
+    }) as unknown as typeof fetch
+    expect(await geminiTranscriptReader(async () => ({ apiKey: "k" }), refusing)("Müştəri: Smekta dörd qutu", "org-zeytun"))
+      .toEqual([{ name: "Smekta", quantity: 4, unit: "qutu" }])
+    expect(bodies.map((body) => "thinkingConfig" in body.generationConfig)).toEqual([true, false])
+    // The rest of the request is the same: the schema, the transcript.
+    expect({ ...bodies[0].generationConfig, thinkingConfig: undefined }).toEqual({ ...bodies[1].generationConfig, thinkingConfig: undefined })
+    // A second refusal is no answer; it is not asked a third time.
+    const always = (async () => new Response("{}", { status: 400 })) as unknown as typeof fetch
+    expect(await geminiTranscriptReader(async () => ({ apiKey: "k" }), always)("x", "org-zeytun")).toBeNull()
   })
 })
