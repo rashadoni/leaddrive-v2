@@ -23,7 +23,7 @@ export default function ContractsanalyticsHelpEn() {
     <div className="space-y-6">
       <HelpScenario
         persona="You're a contract owner, sales-ops, or manager"
-        goal="See the health of your contract portfolio at a glance — how many are live, total value, how long cycles take, what's renewing, and which deviations are open"
+        goal="See the state of all your contracts at a glance — how many are in force, for what amount, how long it takes to get to signature, what's renewing, and which departures from standard clauses are open"
       >
         Reach the page via <HelpKey>Contracts</HelpKey> → <HelpKey>Analytics</HelpKey>. Every figure is
         computed <strong>on the server</strong> and scoped to your organization only — this is a
@@ -34,29 +34,29 @@ export default function ContractsanalyticsHelpEn() {
       <HelpSection title="What's on the page">
         <p>
           The header shows the title <HelpKey>Contract Analytics</HelpKey> (with a chart icon) and the
-          subtitle «Server-computed aggregates: cycle time, renewal rate, value cohorts, approval
-          funnel, and deviation risk». Below it sits a date-filter bar: <strong>From</strong> and{" "}
+          subtitle «Across all contracts: time to signature, how many are renewed, when they end, where approval
+          stalls, and departures from standard clauses». Below it sits a date-filter bar: <strong>From</strong> and{" "}
           <strong>To</strong> date fields, the <HelpKey>Apply</HelpKey>, <HelpKey>Reset</HelpKey>, and{" "}
           <HelpKey>Export XLSX</HelpKey> buttons, and on the right the last computation time
           («Generated at: …»).
         </p>
         <p>
           Under that, six KPI cards line up in a row, followed by four chart cards (laid out two by
-          two): <strong>Expiry cohorts</strong>, <strong>By contract type</strong>,{" "}
-          <strong>Approval funnel</strong>, and <strong>Deviation risk</strong>. While data loads a
+          two): <strong>Ending by quarter</strong>, <strong>By contract type</strong>,{" "}
+          <strong>Contracts by status</strong>, and <strong>Departures from standard clauses</strong>. While data loads a
           spinner shows in the center; if loading fails a red error bar appears.
         </p>
         <dl className="rounded-md border p-3">
-          <HelpDef term="Live contracts">The count of currently live (active) contracts.</HelpDef>
-          <HelpDef term="Total value">The aggregated monetary value of contracts (shown in compact format).</HelpDef>
-          <HelpDef term="MRR">Monthly recurring value; the card carries a «Monthly recurring value» sub-label.</HelpDef>
-          <HelpDef term="Avg cycle time">Average days from contract create to sign («Create → sign»); shows «—» when there's no data.</HelpDef>
+          <HelpDef term="Contracts in force">How many contracts are in force right now.</HelpDef>
+          <HelpDef term="Total amount">The amount of the contracts in force — for each currency separately: there are no exchange rates, currencies are never added together.</HelpDef>
+          <HelpDef term="Monthly revenue">The contract amount divided by its months — also for each currency separately.</HelpDef>
+          <HelpDef term="Average time to signature">Average days from contract create to sign («Create → sign»); shows «—» when there's no data.</HelpDef>
           <HelpDef term="Renewal rate">Percentage of contracts renewed; the card's sub-label shows renewed/total (e.g. 4/5), or «No final-state data» when none.</HelpDef>
-          <HelpDef term="Open deviations">Count of open deviation flags; the sub-label adds «N expiring in 30d».</HelpDef>
-          <HelpDef term="Expiry cohorts">Value of contracts expiring per quarter over the next 12 months — a bar chart.</HelpDef>
-          <HelpDef term="By contract type">Breakdown of live contracts by type — a horizontal mini bar chart plus a table below (Type / Count / Value).</HelpDef>
-          <HelpDef term="Approval funnel">Colored bars showing how many contracts sit in each status (Draft, Pending approval, Approved, Active, Renewing, Renewed, Expired, Terminated, Rejected, Cancelled).</HelpDef>
-          <HelpDef term="Deviation risk">Open deviations split by severity: Critical, Warning, Info.</HelpDef>
+          <HelpDef term="Departures from standard clauses">Count of open departures; the sub-label adds «N ending within 30 days» (that is about contracts).</HelpDef>
+          <HelpDef term="Ending by quarter">How many contracts end in each quarter of the next 12 months — a bar chart.</HelpDef>
+          <HelpDef term="By contract type">Contracts in force broken down by type — a horizontal mini bar chart plus a table below (Type / Count / Value).</HelpDef>
+          <HelpDef term="Contracts by status">Colored bars showing how many contracts sit in each status (Draft, Pending Approval, Approved, In force, Renewing, Renewed, Expired, Terminated, Rejected, Cancelled).</HelpDef>
+          <HelpDef term="Departures from standard clauses (card)">Open departures split by severity: Critical, Warning, Info.</HelpDef>
         </dl>
       </HelpSection>
 
@@ -67,8 +67,10 @@ export default function ContractsanalyticsHelpEn() {
             across your whole organization.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            First a brief spinner in the center, then six KPI cards (Live contracts, Total value, MRR,
-            Avg cycle time, Renewal rate, Open deviations) and four chart cards. «Generated at:
+            First a brief spinner in the center, then six KPI cards (Contracts in force, Total amount, Monthly revenue,
+            Average time to signature, Renewal rate, Departures from standard clauses) and four chart cards. When the
+            contracts are in more than one currency, a line under the cards reads «Each currency is counted on its own:
+            there are no exchange rates.» «Generated at:
             &lt;time&gt;» appears at the top right.
           </HelpCallout>
         </HelpStep>
@@ -95,46 +97,45 @@ export default function ContractsanalyticsHelpEn() {
       <HelpSection title="Step by step: read the charts">
         <HelpStep n={1}>
           <p>
-            Look at the <strong>Expiry cohorts (next 12 months)</strong> card — it shows which contract
-            value expires in upcoming quarters.
+            Look at the <strong>Ending by quarter (next 12 months)</strong> card — it shows how many
+            contracts end in the upcoming quarters.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            Each bar represents a period (quarter); hovering a bar shows a «Value» tooltip. If nothing
+            Each bar represents a period (quarter); hovering a bar shows a «Contracts» tooltip — their number and the amounts for each currency. If nothing
             expires in the next 12 months, the card reads «No contracts expiring in the next 12
             months.»
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Look at the <strong>By contract type (live)</strong> card — live contracts broken down by
+            Look at the <strong>By contract type (in force)</strong> card — contracts in force broken down by
             type.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             A horizontal mini bar chart, with a <strong>Type</strong> / <strong>Count</strong> /{" "}
             <strong>Value</strong> table below it. Each row begins with a small dot matching the
-            type's color. If there are none, it reads «No live contracts.»
+            type's color. If there are none, it reads «No contracts in force.»
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Look at the <strong>Approval funnel</strong> card — contracts distributed across statuses.
+            Look at the <strong>Contracts by status</strong> card — contracts distributed across statuses.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            A colored badge per status (Draft, Pending approval, Approved, Active, Renewing, Renewed,
+            A colored badge per status (Draft, Pending Approval, Approved, In force, Renewing, Renewed,
             Expired, etc.), a bar showing its share of the total, and the exact count on the right. If
             there are no contracts in any status, it reads «No contracts in any status.»
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
           <p>
-            Look at the <strong>Deviation risk (open flags)</strong> card — the severity of open
-            deviations.
+            Look at the <strong>Departures from standard clauses</strong> card — the severity of open
+            departures.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             Three rows: <strong>Critical</strong> (red), <strong>Warning</strong> (amber), and{" "}
-            <strong>Info</strong> (blue), each with a proportion bar and count; a «N total open flags»
-            line below. If there are no open flags, a green check icon appears with «No open deviation
-            flags.»
+            <strong>Info</strong> (blue), each with a proportion bar and count; a «N open departures in total»
+            line below. If there are none, a green check icon appears with «No open departures.»
           </HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -156,7 +157,8 @@ export default function ContractsanalyticsHelpEn() {
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The browser starts downloading an Excel (.xlsx) file — the computed analytics figures, not
-            the deviation charts. The file reflects the current date filter.
+            the charts. Sheet names, headers, contract types and statuses in it are in your interface language, and
+            amounts are given for each currency separately. The file reflects the current date filter.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -164,7 +166,7 @@ export default function ContractsanalyticsHelpEn() {
       <HelpCallout kind="tip">
         <p>
           A «—» or «No final-state data» is not an error — there simply isn't enough contract history to
-          compute that metric yet (for example, no contract has reached a renewal/expiry milestone).
+          compute that metric yet (for example, no contract has been renewed or has expired yet).
           These figures fill in on their own as contracts move through their lifecycle.
         </p>
       </HelpCallout>

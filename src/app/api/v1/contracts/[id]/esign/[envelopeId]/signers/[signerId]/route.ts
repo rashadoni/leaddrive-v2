@@ -29,15 +29,13 @@ import { deliverSigningInvitations } from "@/lib/esign/invitation-delivery"
 import { maskSignerPhone, readSignerContact, signerCountryCode } from "@/lib/esign/signer-contact"
 import { MANUAL_REMINDER_GAP_MS, SIGNER_VIEW_SELECT, signerView, type SignerRow } from "@/lib/esign/signer-view"
 import { signingCodeAvailable, signingSender } from "@/lib/esign/whatsapp-delivery"
+import { signingBaseUrl } from "@/lib/esign/signing-base-url"
 
 type Params = { params: Promise<{ id: string; envelopeId: string; signerId: string }> }
 
-function baseUrl(req: NextRequest): string {
-  if (process.env.NEXT_PUBLIC_BASE_URL) return process.env.NEXT_PUBLIC_BASE_URL.replace(/\/$/, "")
-  const proto = req.headers.get("x-forwarded-proto") ?? "https"
-  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "localhost:3000"
-  return `${proto}://${host}`
-}
+// The signing link's host: configuration first, the request only as the last resort
+// (src/lib/esign/signing-base-url.ts).
+const baseUrl = signingBaseUrl
 
 const OPEN_ENVELOPE = ["sent", "in_progress"]
 const WAITING_SIGNER = ["sent", "viewed"]

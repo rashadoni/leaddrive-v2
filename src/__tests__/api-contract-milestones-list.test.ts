@@ -7,8 +7,8 @@
  *   - All queries carry organizationId (org-scoped, no cross-tenant leak)
  *   - Default response shape: data[], pagination{total,page,pageSize,totalPages}
  *   - ?status= filter forwarded to Prisma where
- *   - ?overdue=true → dueAt < now AND status NOT IN (completed, cancelled)
- *   - ?upcoming=N  → dueAt in [now, now+N days] AND status NOT IN (completed, cancelled)
+ *   - ?overdue=true → due day before today AND status NOT IN (completed, cancelled)
+ *   - ?upcoming=N  → due day in [today, today+N days] AND status NOT IN (completed, cancelled)
  *   - overdue supersedes upcoming when both set
  *   - ownerName joined from User.name (batch, not N+1)
  *   - pagination: page + pageSize params respected; totalPages computed
@@ -54,6 +54,8 @@ const auth401 = new NextResponse(JSON.stringify({ error: "Unauthorized" }), { st
 const auth403 = new NextResponse(JSON.stringify({ error: "Forbidden" }), { status: 403 })
 
 const NOW = new Date("2026-06-07T10:00:00Z")
+// Overdue and upcoming are counted in days (UTC), as the screen and the reminder count them.
+const TODAY = new Date("2026-06-07T00:00:00Z")
 
 function makeMilestone(overrides: Partial<{
   id: string; contractId: string; contractNumber: string; contractTitle: string;
@@ -190,7 +192,7 @@ describe("GET /api/v1/contract-milestones", () => {
     await GET(makeReq("http://localhost/api/v1/contract-milestones?overdue=true&status=in_progress"))
 
     const where = vi.mocked(prisma.contractMilestone.findMany).mock.calls[0][0]?.where
-    expect(where).toMatchObject({ dueAt: { lt: NOW } })
+    expect(where?.dueAt).toEqual({ lt: TODAY })
     expect(where?.AND).toContainEqual({ status: "in_progress" })
     expect(where?.AND).toContainEqual({ status: { notIn: ["completed", "cancelled"] } })
   })
@@ -207,13 +209,15 @@ describe("GET /api/v1/contract-milestones", () => {
 
   // ── overdue filter ────────────────────────────────────────────────────────
 
-  it("?overdue=true sets dueAt < now AND status notIn terminal statuses", async () => {
+  it("?overdue=true sets the due day before today AND status notIn terminal statuses", async () => {
     vi.mocked(requireAuth).mockResolvedValue(authRead)
 
     await GET(makeReq("http://localhost/api/v1/contract-milestones?overdue=true"))
 
     const where = vi.mocked(prisma.contractMilestone.findMany).mock.calls[0][0]?.where
-    expect(where).toMatchObject({ organizationId: "org-1", dueAt: { lt: NOW } })
+    expect(where).toMatchObject({ organizationId: "org-1" })
+    // toEqual, not toMatchObject: a Date inside toMatchObject matches any other Date
+    expect(where?.dueAt).toEqual({ lt: TODAY })
     // Terminal statuses now live in AND so a chosen status can narrow the same
     // query instead of replacing it. Asserted by behaviour, not by shape: the
     // previous version pinned the object layout and broke on a fix that changed
@@ -233,6 +237,19 @@ describe("GET /api/v1/contract-milestones", () => {
     expect(body.data[0].isOverdue).toBe(true)
   })
 
+  it("a deadline due today is not overdue — the whole day, as on the screen and in the reminder", async () => {
+    vi.mocked(requireAuth).mockResolvedValue(authRead)
+    vi.mocked(prisma.contractMilestone.count).mockResolvedValue(2)
+    vi.mocked(prisma.contractMilestone.findMany).mockResolvedValue([
+      // a deadline's day is stored as its midnight: at 10:00 that moment is already behind
+      makeMilestone({ id: "ms-today", status: "pending", dueAt: TODAY }),
+      makeMilestone({ id: "ms-yesterday", status: "pending", dueAt: new Date("2026-06-06T00:00:00Z") }),
+    ])
+
+    const body = await (await GET(makeReq())).json()
+    expect(body.data.map((m: { isOverdue: boolean }) => m.isOverdue)).toEqual([false, true])
+  })
+
   it("computes isOverdue:false on completed rows even if dueAt is in the past", async () => {
     vi.mocked(requireAuth).mockResolvedValue(authRead)
     const pastDue = new Date(NOW.getTime() - 24 * 60 * 60 * 1000)
@@ -247,16 +264,14 @@ describe("GET /api/v1/contract-milestones", () => {
 
   // ── upcoming filter ────────────────────────────────────────────────────────
 
-  it("?upcoming=30 sets dueAt gte:now lte:now+30d AND status notIn terminal", async () => {
+  it("?upcoming=30 takes the due days from today to the 30th day after it AND status notIn terminal", async () => {
     vi.mocked(requireAuth).mockResolvedValue(authRead)
 
     await GET(makeReq("http://localhost/api/v1/contract-milestones?upcoming=30"))
 
     const where = vi.mocked(prisma.contractMilestone.findMany).mock.calls[0][0]?.where
-    const expected30d = new Date(NOW.getTime() + 30 * 24 * 60 * 60 * 1000)
-    expect(where).toMatchObject({
-      dueAt: { gte: NOW, lte: expected30d },
-    })
+    // today's deadline is upcoming, not overdue; the 30th day is in, whole
+    expect(where?.dueAt).toEqual({ gte: TODAY, lt: new Date("2026-07-08T00:00:00Z") })
     expect(where?.AND).toContainEqual({ status: { notIn: ["completed", "cancelled"] } })
   })
 
@@ -266,9 +281,8 @@ describe("GET /api/v1/contract-milestones", () => {
     await GET(makeReq("http://localhost/api/v1/contract-milestones?overdue=true&upcoming=14"))
 
     const where = vi.mocked(prisma.contractMilestone.findMany).mock.calls[0][0]?.where
-    // overdue branch: dueAt lt NOW — not a gte/lte range
-    expect(where).toMatchObject({ dueAt: { lt: NOW } })
-    expect(where?.dueAt).not.toHaveProperty("gte")
+    // overdue branch: the due day before today — not a range
+    expect(where?.dueAt).toEqual({ lt: TODAY })
   })
 
   // ── pagination ────────────────────────────────────────────────────────────

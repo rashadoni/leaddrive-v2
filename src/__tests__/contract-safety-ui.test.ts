@@ -114,6 +114,51 @@ describe("a signed contract", () => {
   })
 })
 
+describe("the last day of a contract", () => {
+  it("emptied in the form is sent as «no last day», not left out — left out, the old day stayed", async () => {
+    const onSaved = await open(contract({ status: "draft" }))
+    expect(field("endDate").value).toBe("2026-12-31")
+    await type("endDate", "")
+    await save()
+    expect(puts).toHaveLength(1)
+    expect(puts[0]).toHaveProperty("endDate", null)
+    // the first day was not touched and goes as it stood
+    expect(puts[0].startDate).toBe("2026-01-01")
+    expect(onSaved).toHaveBeenCalledTimes(1)
+  })
+
+  it("left as it was, or moved, goes as a day", async () => {
+    await open(contract({ status: "draft" }))
+    await save()
+    expect(puts[0].endDate).toBe("2026-12-31")
+    await type("endDate", "2027-06-30")
+    await save()
+    expect(puts[1].endDate).toBe("2027-06-30")
+  })
+
+  it("a contract that never had one stays without it", async () => {
+    await open(contract({ status: "draft", endDate: null }))
+    await type("title", "Yeni ad")
+    await save()
+    expect(puts[0]).toMatchObject({ title: "Yeni ad", endDate: null })
+  })
+
+  it("a new contract with no last day does not send one at all", async () => {
+    const posts: Array<Record<string, unknown>> = []
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "POST") posts.push(JSON.parse(String(init.body)))
+      return { ok: true, status: 200, json: async () => ({ success: true, data: [] }) } as Response
+    }))
+    await act(async () => root.render(createElement(ContractForm, { open: true, onOpenChange: vi.fn(), onSaved: vi.fn() } as never)))
+    await flush()
+    await type("contractNumber", "DG-9")
+    await type("title", "Yeni müqavilə")
+    await save()
+    expect(posts).toHaveLength(1)
+    expect(posts[0]).not.toHaveProperty("endDate")
+  })
+})
+
 it("a taken number is said in words", async () => {
   replies = [{ status: 409, json: { code: "CONTRACT_NUMBER_TAKEN" } }]
   await open(contract({ status: "draft" }))

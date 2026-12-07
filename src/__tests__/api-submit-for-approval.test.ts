@@ -39,6 +39,12 @@ vi.mock("@/lib/prisma", () => ({
     },
     auditLog: {
       create: vi.fn().mockResolvedValue({}),
+      // who sent the contract for approval (approval-submitter.ts): nobody on record here
+      findFirst: vi.fn().mockResolvedValue(null),
+    },
+    // the full view: approval rules apply (the simple view leaves them out — contract-safety-postgres.test.ts)
+    organization: {
+      findUnique: vi.fn().mockResolvedValue({ settings: { contracts: { simpleView: false } } }),
     },
     user: {
       findMany: vi.fn().mockResolvedValue([]),
@@ -122,6 +128,7 @@ function makeParams(id: string) {
 function setupTxMock(pendingStagesInTx: number = 0) {
   vi.mocked(prisma.$transaction).mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => {
     const tx = {
+      auditLog: { create: vi.fn().mockResolvedValue({}) }, // the submit's journal row, in the transaction
       $queryRaw: vi.fn().mockResolvedValue([]),  // FOR UPDATE lock — always succeeds
       contractApprovalStage: {
         count: vi.fn().mockResolvedValue(pendingStagesInTx),  // in-tx idempotency guard
@@ -178,6 +185,7 @@ describe("POST /api/v1/contracts/:id/submit-for-approval", () => {
 
     vi.mocked(prisma.$transaction).mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => {
       const tx = {
+        auditLog: { create: vi.fn().mockResolvedValue({}) }, // the submit's journal row, in the transaction
         $queryRaw: vi.fn().mockResolvedValue([]),
         contractApprovalStage: {
           count: vi.fn().mockResolvedValue(0),
@@ -217,6 +225,7 @@ describe("POST /api/v1/contracts/:id/submit-for-approval", () => {
 
     vi.mocked(prisma.$transaction).mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => {
       const tx = {
+        auditLog: { create: vi.fn().mockResolvedValue({}) }, // the submit's journal row, in the transaction
         $queryRaw: vi.fn().mockResolvedValue([]),
         contractApprovalStage: {
           count: vi.fn().mockResolvedValue(0),
@@ -426,6 +435,7 @@ describe("POST /api/v1/contracts/:id/submit-for-approval", () => {
     let createdStages: unknown[] = []
     vi.mocked(prisma.$transaction).mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => {
       const tx = {
+        auditLog: { create: vi.fn().mockResolvedValue({}) }, // the submit's journal row, in the transaction
         $queryRaw: vi.fn().mockResolvedValue([]),
         contractApprovalStage: {
           count: vi.fn().mockResolvedValue(0),
@@ -524,6 +534,7 @@ describe("POST /api/v1/contracts/:id/submit-for-approval", () => {
     // (CAS miss — concurrent submit already advanced the contract status).
     vi.mocked(prisma.$transaction).mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => {
       const tx = {
+        auditLog: { create: vi.fn().mockResolvedValue({}) }, // the submit's journal row, in the transaction
         $queryRaw: vi.fn().mockResolvedValue([]),
         contractApprovalStage: {
           count: vi.fn().mockResolvedValue(0),       // idempotency guard passes
@@ -563,6 +574,7 @@ describe("POST /api/v1/contracts/:id/submit-for-approval", () => {
     // locked row read inside the tx returns a body with an unresolved variable.
     vi.mocked(prisma.$transaction).mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => {
       const tx = {
+        auditLog: { create: vi.fn().mockResolvedValue({}) }, // the submit's journal row, in the transaction
         $queryRaw: vi.fn().mockResolvedValue([]),
         contractApprovalStage: {
           count: vi.fn().mockResolvedValue(0),
@@ -761,6 +773,7 @@ describe("POST /api/v1/contracts/:id/approvals/:order — concurrent contract-po
     // stages findMany (fresh re-read) → stage CAS → contract updateMany miss.
     vi.mocked(prisma.$transaction).mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => {
       const tx = {
+        auditLog: { create: vi.fn().mockResolvedValue({}) }, // the submit's journal row, in the transaction
         $queryRaw: vi.fn().mockResolvedValue([]),  // FOR UPDATE lock — succeeds
         contractApprovalStage: {
           // findMany called AFTER stage CAS write (post-write re-read)

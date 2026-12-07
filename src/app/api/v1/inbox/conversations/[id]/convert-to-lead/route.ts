@@ -10,6 +10,13 @@ import { withInboxSessionWrite } from "@/lib/inbox/route-auth"
 import { findLeadAssignee, getLeadAssignmentOptions } from "@/lib/inbox/sales-assignment"
 import { findSmmPipeline } from "@/lib/pipeline-routing"
 import { extractPhoneNumber } from "@/lib/inbox/customer-phone"
+import { ensureLeadContact } from "@/lib/inbox/lead-contact"
+import { isContactLinkablePlatform } from "@/lib/inbox/contact-link-platforms"
+import { createRestActorContext } from "@/lib/crm-commands/actor-context"
+import {
+  dispatchCollectedCommandEffects,
+  type CrmCommandPostCommitEffect,
+} from "@/lib/crm-commands/execution-context"
 
 const optionalText = (max: number) => z.string().max(max).optional().nullable()
 const httpUrl = z.string().max(1000).refine((value) => {
@@ -47,6 +54,7 @@ type MessageIdentity = {
   body: string
   direction?: string
   createdAt?: Date
+  contactId?: string | null
   metadata: unknown
 }
 
@@ -264,7 +272,7 @@ export const GET = withRlsAuth("inbox", "read", withConversationChannelAccess(as
   })
 }))
 
-export const POST = withInboxSessionWrite(withConversationChannelAccess(async (req, { orgId, userId }, { params }: { params: Promise<{ id: string }> }) => {
+export const POST = withInboxSessionWrite(withConversationChannelAccess(async (req, { orgId, userId, role }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
   const parsed = convertSchema.safeParse(await req.json())
   if (!parsed.success) {
@@ -276,6 +284,9 @@ export const POST = withInboxSessionWrite(withConversationChannelAccess(async (r
     return NextResponse.json({ error: "Invalid sales assignee", code: "invalid_assignee" }, { status: 400 })
   }
 
+  // What the contact command owes the outside world (journal, automations, webhooks) starts after
+  // the handoff's transaction has committed, never inside it.
+  const contactEffects: CrmCommandPostCommitEffect[] = []
   try {
     const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${orgId}:${id}:convert-to-lead`}))`
@@ -285,12 +296,13 @@ export const POST = withInboxSessionWrite(withConversationChannelAccess(async (r
           id: true,
           platform: true,
           externalId: true,
+          contactId: true,
           contactName: true,
           metadata: true,
           messages: {
             orderBy: { createdAt: "desc" },
             take: 40,
-            select: { from: true, body: true, direction: true, createdAt: true, metadata: true },
+            select: { from: true, body: true, direction: true, createdAt: true, contactId: true, metadata: true },
           },
         },
       })
@@ -362,6 +374,25 @@ export const POST = withInboxSessionWrite(withConversationChannelAccess(async (r
             },
           })
 
+      // The person is in «Контакты» as well, once (lib/inbox/lead-contact).
+      const leadContact = await ensureLeadContact(tx, {
+        actor: createRestActorContext({
+          organizationId: orgId,
+          userId,
+          role,
+          requestId: req.headers.get("x-request-id"),
+        }),
+        conversation,
+        lead: leadData,
+        postCommitEffects: contactEffects,
+      })
+      // A card born from this very conversation is its customer. Instagram and Messenger keep that on
+      // the conversation, where «Ayır» undoes it; the other channels find their customer by phone.
+      const tiedContactId = leadContact.state === "created" && leadContact.contact
+        && isContactLinkablePlatform(conversation.platform)
+        ? leadContact.contact.id
+        : null
+
       await tx.channelMessage.updateMany({
         where: { organizationId: orgId, conversationId: conversation.id },
         data: { leadId: lead.id },
@@ -373,17 +404,22 @@ export const POST = withInboxSessionWrite(withConversationChannelAccess(async (r
           closedAt: new Date(),
           folderId: null,
           snoozedUntil: null,
+          ...(tiedContactId ? { contactId: tiedContactId } : {}),
           metadata: {
             ...metadata,
             qualificationLeadId: lead.id,
             salesAssigneeId: seller.id,
             salesAssignedBy: userId,
             salesAssignedAt: new Date().toISOString(),
+            ...(tiedContactId
+              ? { contactLink: { contactId: tiedContactId, by: userId, at: new Date().toISOString(), via: "lead" } }
+              : {}),
           } as Prisma.InputJsonValue,
         },
       })
-      return { lead, created }
+      return { lead, created, leadContact }
     })
+    void dispatchCollectedCommandEffects(contactEffects)
 
     logAudit(orgId, result.created ? "create" : "update", "lead", result.lead.id, result.lead.contactName, {
       newValue: {
@@ -401,6 +437,9 @@ export const POST = withInboxSessionWrite(withConversationChannelAccess(async (r
       data: {
         lead: result.lead,
         created: result.created,
+        // Whose card the person has in «Контакты», and whether this handoff made it.
+        contact: result.leadContact.contact,
+        contactState: result.leadContact.state,
         seller: { id: seller.id, name: seller.name || seller.email },
       },
     }, { status: result.created ? 201 : 200 })

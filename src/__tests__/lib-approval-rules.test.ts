@@ -431,4 +431,19 @@ describe("applyApprovalRules", () => {
     const result = applyApprovalRules(STAGES_3, [rule], CONTRACT_BASE)
     expect(result).toHaveLength(3)
   })
+
+  // The submit route tells a submitted stage from one a rule added by the object, not by the label
+  // (audit 2026-12-05): a submitter's stage labelled like the rule's mandatory one must not pass for it.
+  it("submitted stages come back as the same objects; a stage a rule adds is a new one, even under the same label", () => {
+    const submitted: StageSpec[] = [{ label: "Legal" }, { label: "CFO", assigneeUserId: "user-friend" }]
+    const rule = makeRule({
+      actions: [{ actionType: "add_stage", stageLabel: "CFO", assigneeUserId: "user-cfo", assigneeRole: null, atPosition: null, sortOrder: 0 }],
+    })
+    const result = applyApprovalRules(submitted, [rule], CONTRACT_BASE)
+    const fromSubmitter = result.filter((stage) => submitted.includes(stage))
+    const fromRule = result.filter((stage) => !submitted.includes(stage))
+    expect(fromSubmitter).toEqual(submitted)
+    // the rule's own CFO stage is there beside the submitter's, with the rule's approver
+    expect(fromRule).toEqual([expect.objectContaining({ label: "CFO", assigneeUserId: "user-cfo" })])
+  })
 })

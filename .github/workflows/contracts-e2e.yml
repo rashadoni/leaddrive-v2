@@ -47,7 +47,7 @@ jobs:
     name: Contracts authenticated browser and database
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       CI: 'true'
       NODE_ENV: development

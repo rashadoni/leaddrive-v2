@@ -41,6 +41,17 @@ describe("what a change to the terms means", () => {
     expect(changedTerms(current, { currency: "USD", startDate: "2026-02-01" })).toEqual(["currency", "startDate"])
     expect(changedTerms(current, { endDate: null })).toEqual(["endDate"])
   })
+  it("the other side and the number are terms; an empty choice of the form is not a change", () => {
+    const current = { valueAmount: 1, currency: "AZN", startDate: null, endDate: null, contractNumber: "DG-1", companyId: "co-1", contactId: null }
+    // the form sends every field back: what it did not change is not a term changed
+    expect(changedTerms(current, { contractNumber: "DG-1", companyId: "co-1", contactId: "" })).toEqual([])
+    expect(changedTerms(current, { companyId: "" })).toEqual([])
+    expect(changedTerms(current, { companyId: "co-2" })).toEqual(["companyId"])
+    expect(changedTerms(current, { companyId: null })).toEqual(["companyId"])
+    expect(changedTerms(current, { contactId: null })).toEqual([])
+    expect(changedTerms(current, { contactId: "ct-1" })).toEqual(["contactId"])
+    expect(changedTerms(current, { contractNumber: "DG-2", valueAmount: 2 })).toEqual(["contractNumber", "valueAmount"])
+  })
 })
 
 describe("the contract number", () => {

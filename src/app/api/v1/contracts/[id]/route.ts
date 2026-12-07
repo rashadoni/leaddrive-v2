@@ -6,12 +6,23 @@ import { PAGE_SIZE } from "@/lib/constants"
 import { normalizeContractRow, decimalToNumber } from "@/lib/prisma-decimal"
 import { CONTRACT_STATUSES } from "@/lib/contract-lifecycle/types"
 import { upsertRenewalAlerts } from "@/lib/contract-lifecycle/upsert-renewal-alerts"
+import { moveProtocolsWithContractEnd } from "@/lib/clm/protocol-term"
 import { withRlsAuth } from "@/lib/with-rls"
 import { nonNegativeFinancialAmountSchema } from "@/lib/validation/numeric"
 import { SIGNED_COPY_PURPOSE, paperSignerUserId } from "@/lib/clm/paper-signature"
 import { TERMINATION_COPY_PURPOSE } from "@/lib/clm/contract-closing"
 import { releaseRenewalSource } from "@/lib/clm/contract-renewal"
-import { changedTerms, deleteRefusal, isContractNumberTaken, isSignedContract, needsReapproval, returnToDraftForReapproval } from "@/lib/clm/contract-safety"
+import {
+  changedTerms,
+  deleteBlockedBy,
+  deleteDraftInvoices,
+  deleteRefusal,
+  isContractNumberTaken,
+  isSignedContract,
+  needsReapproval,
+  returnToDraftForReapproval,
+  type DeleteBlocker,
+} from "@/lib/clm/contract-safety"
 
 const updateContractSchema = z.object({
   contractNumber: z.string().optional(),
@@ -138,7 +149,9 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth, { params }
 export const PUT = withRlsAuth("contracts", "write", async (req, auth, { params }: { params: Promise<{ id: string }> }) => {
   const orgId = auth.orgId
   const { id } = await params
-  const body = await req.json()
+  // A body that is not JSON is the caller's mistake: 400, not a 500 from the parser.
+  const body = await req.json().catch(() => undefined)
+  if (body === undefined) return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 })
   const parsed = updateContractSchema.safeParse(body)
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
 
@@ -195,7 +208,8 @@ export const PUT = withRlsAuth("contracts", "write", async (req, auth, { params 
     }
 
     // «Опасные места» (src/lib/clm/contract-safety.ts): approved terms do not change past approval,
-    // signed terms change only by an administrator.
+    // signed terms change only by an administrator. The other side and the number are terms too
+    // (contract-safety-rules.ts, ContractTerm).
     const terms = changedTerms(oldContract, parsed.data)
     const reapprove = terms.length > 0 && needsReapproval(oldContract)
     if (reapprove && parsed.data.confirmReapproval !== true) {
@@ -231,11 +245,21 @@ export const PUT = withRlsAuth("contracts", "write", async (req, auth, { params 
     let updateCount = 0
     try {
     ;({ updateCount } = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      // The last day moves under the contract's row lock, read there: the prices that ran until the
+      // old one follow it (src/lib/clm/protocol-term.ts).
+      let before: { endDate: Date | null } | null = null
+      if (scalarPayload.endDate !== undefined) {
+        await tx.$queryRaw`SELECT id FROM "contracts" WHERE id = ${id} AND "organizationId" = ${orgId} FOR UPDATE`
+        before = await tx.contract.findFirst({ where: { id, organizationId: orgId }, select: { endDate: true } })
+      }
       const result = await tx.contract.updateMany({
         where: { id, organizationId: orgId, status: oldContract.status },
         data: scalarPayload,
       })
       if (result.count === 0) return { updateCount: 0 }
+      if (before) {
+        await moveProtocolsWithContractEnd(tx, { orgId, contractId: id, oldEnd: before.endDate, newEnd: scalarPayload.endDate ?? null })
+      }
       if (reapprove) {
         returnedToDraft = await returnToDraftForReapproval(tx, { orgId, contractId: id, reason: "contract_changed", actorUserId: auth.userId ?? null, at: new Date() })
       }
@@ -301,6 +325,22 @@ export const PUT = withRlsAuth("contracts", "write", async (req, auth, { params 
     const oldEnd = oldContract.endDate?.toISOString().split("T")[0] || ""
     const newEnd = updated?.endDate?.toISOString().split("T")[0] || ""
     if (oldEnd !== newEnd) changes.endDate = { old: oldEnd, new: newEnd }
+    // The other side by name, old → new: an id says nothing to whoever reads the journal.
+    if (changes.companyId || changes.contactId) {
+      const partyName = async (companyId: string | null, contactId: string | null): Promise<string> => {
+        if (companyId) return (await prisma.company.findFirst({ where: { id: companyId, organizationId: orgId }, select: { name: true } }))?.name ?? companyId
+        if (contactId) return (await prisma.contact.findFirst({ where: { id: contactId, organizationId: orgId }, select: { fullName: true } }))?.fullName ?? contactId
+        return ""
+      }
+      try {
+        changes.counterparty = {
+          old: await partyName(oldContract.companyId, oldContract.contactId),
+          new: await partyName(updated?.companyId ?? null, updated?.contactId ?? null),
+        }
+      } catch {
+        // the ids are in the journal either way
+      }
+    }
 
     if (Object.keys(changes).length > 0) {
       await prisma.auditLog.create({
@@ -317,10 +357,9 @@ export const PUT = withRlsAuth("contracts", "write", async (req, auth, { params 
       }).catch(() => {}) // non-critical
     }
 
-    // Re-schedule renewal alerts whenever endDate is part of the update
-    // payload (even if unchanged — upsert is idempotent). This also handles
-    // the case where endDate is moved forward/backward.
-    if ("endDate" in parsed.data && updated) {
+    // The reminders count from the last day, so they are rescheduled only when it really moved: saving the
+    // form with the same date used to bring back reminders that were already sent or withdrawn.
+    if (changes.endDate && updated) {
       upsertRenewalAlerts(orgId, id, updated.endDate ?? null).catch((err) =>
         console.error("[contracts PUT] upsertRenewalAlerts failed:", err),
       )
@@ -346,31 +385,48 @@ export const DELETE = withRlsAuth("contracts", "delete", async (_req, auth, { pa
     if (locked) return NextResponse.json({ error: locked, code: locked, status: contract.status }, { status: 409 })
     // Guarded on what was read: a contract signed in the meantime is not deleted either. A deleted
     // renewal draft gives its source back: «Продлевается» → «Активный» (contract-renewal.ts).
-    const deleted = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-      const result = await tx.contract.deleteMany({
-        where: { id, organizationId: orgId, status: contract.status, signedAt: null },
+    //
+    // Under the contract's lock (audit 2026-12-05): the delete cascades to the chain documents, their
+    // e-sign envelopes and scans, and unlinks the invoices. A signed protocol or act, or an invoice that
+    // went out, keeps the contract (contract-safety.ts, deleteBlockedBy); its never-sent draft invoices
+    // go with it. The journal row is written in the same transaction and names who deleted.
+    class DeleteRefused extends Error {
+      constructor(readonly code: DeleteBlocker | "CONTRACT_STATE_CHANGED") { super(code) }
+    }
+    let draftInvoices = 0
+    try {
+      await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        await tx.$queryRaw`SELECT id FROM "contracts" WHERE id = ${id} AND "organizationId" = ${orgId} FOR UPDATE`
+        const held = await deleteBlockedBy(tx, orgId, id)
+        if (held.blocker) throw new DeleteRefused(held.blocker)
+        // An invoice sent between the read above and this delete is not a draft any more: roll back.
+        draftInvoices = await deleteDraftInvoices(tx, orgId, held.draftInvoiceIds)
+        if (draftInvoices !== held.draftInvoiceIds.length) throw new DeleteRefused("CONTRACT_HAS_INVOICES")
+        const result = await tx.contract.deleteMany({
+          where: { id, organizationId: orgId, status: contract.status, signedAt: null },
+        })
+        if (result.count === 0) throw new DeleteRefused("CONTRACT_STATE_CHANGED")
+        await releaseRenewalSource(tx, { orgId, contractId: id, sourceId: contract.renewalSourceContractId ?? null })
+        await tx.auditLog.create({
+          data: {
+            organizationId: orgId,
+            ...(auth.userId ? { userId: auth.userId } : {}),
+            action: "delete",
+            entityType: "contract",
+            entityId: id,
+            entityName: contract.title,
+            // Plain JSON: the row carries dates and decimals, and this write now decides the delete.
+            oldValue: JSON.parse(JSON.stringify(contract)),
+            newValue: { draftInvoicesDeleted: draftInvoices },
+          },
+        })
       })
-      if (result.count === 0) return false
-      await releaseRenewalSource(tx, { orgId, contractId: id, sourceId: contract.renewalSourceContractId ?? null })
-      return true
-    })
-    if (!deleted) return NextResponse.json({ error: "CONTRACT_STATE_CHANGED", code: "CONTRACT_STATE_CHANGED" }, { status: 409 })
-
-    // Log deletion
-    if (contract) {
-      await prisma.auditLog.create({
-        data: {
-          organizationId: orgId,
-          action: "delete",
-          entityType: "contract",
-          entityId: id,
-          entityName: contract.title,
-          oldValue: contract as any,
-        },
-      }).catch(() => {})
+    } catch (e) {
+      if (e instanceof DeleteRefused) return NextResponse.json({ error: e.code, code: e.code }, { status: 409 })
+      throw e
     }
 
-    return NextResponse.json({ success: true, data: { deleted: id } })
+    return NextResponse.json({ success: true, data: { deleted: id, draftInvoicesDeleted: draftInvoices } })
   } catch (e) {
     console.error(e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

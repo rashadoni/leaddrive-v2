@@ -18,6 +18,8 @@ import { CompanyContracts } from "@/components/contracts/company-contracts"
  * on real React in jsdom with the server stood in by `fetch`.
  */
 const sent: Array<{ url: string; method: string; body: unknown }> = []
+// what the server cannot read just now (a 500) — files, the timeline
+const down = new Set<"files" | "timeline">()
 let container: HTMLDivElement
 let root: Root
 
@@ -27,10 +29,13 @@ beforeEach(() => {
   document.body.appendChild(container)
   root = createRoot(container)
   sent.length = 0
+  down.clear()
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET"
     sent.push({ url, method, body: init?.body })
     const json = (data: unknown, status = 200) => ({ ok: status < 400, status, json: async () => data }) as Response
+    if (url.endsWith("/files") && method === "GET" && down.has("files")) return json({ success: false, error: "boom" }, 500)
+    if (url.endsWith("/timeline") && down.has("timeline")) return json({ success: false, error: "boom" }, 500)
     if (url.endsWith("/files") && method === "GET") {
       return json({ success: true, data: [
         { id: "f1", fileName: "a.pdf", originalName: "XS-2026-0042 imzalı.pdf", fileSize: 240_000, purpose: "signed_copy", createdAt: "2026-10-03T09:00:00Z" },
@@ -93,6 +98,40 @@ describe("the history of a contract", () => {
     expect(text).toContain('signedAll {"document":"docProtocol {\\"number\\":1}"}')
     expect(text).toContain('invoiceIssued {"number":"2026-118","amount":"2360.00 AZN"}')
     expect(onLatest.mock.calls[0][0]).toContain("deadlineDoneNext")
+  })
+})
+
+// Audit 2026-12-05: a read that failed is not «nothing here».
+describe("files and history that could not be read", () => {
+  const $ = (id: string) => container.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+  const click = async (el: Element | null) => { await act(async () => (el as HTMLElement).click()); await flush() }
+
+  it("files say so instead of «no files», and read again on «Повторить»", async () => {
+    down.add("files")
+    const onCount = vi.fn()
+    await act(async () => root.render(createElement(ContractFiles, { contractId: "c-1", canWrite: true, canDelete: true, onCount })))
+    await flush()
+    expect($("contract-files-load-failed")?.textContent).toContain("loadFailed")
+    expect(container.textContent).not.toContain("empty")
+    // nobody was told «0 files»
+    expect(onCount).not.toHaveBeenCalled()
+    down.clear()
+    await click($("contract-files-retry"))
+    expect($("contract-files-load-failed")).toBeNull()
+    expect($("contract-file-f1")).not.toBeNull()
+    expect(onCount).toHaveBeenLastCalledWith(2)
+  })
+
+  it("the history says so instead of «nothing happened», and reads again on «Повторить»", async () => {
+    down.add("timeline")
+    await act(async () => root.render(createElement(ContractHistory, { contractId: "c-1" })))
+    await flush()
+    expect($("contract-history-load-failed")?.textContent).toContain("loadFailed")
+    expect(container.textContent).not.toContain("empty")
+    down.clear()
+    await click($("contract-history-retry"))
+    expect($("contract-history-load-failed")).toBeNull()
+    expect($("contract-history")?.textContent).toContain("signedAll")
   })
 })
 

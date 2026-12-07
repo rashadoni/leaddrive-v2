@@ -256,11 +256,14 @@ export function ContractClosingBanner({
   state,
   info,
   onChanged,
+  canWrite = true,
 }: {
   contractId: string
   state: ContractClosingState
   info: ContractClosingInfo | null
   onChanged: () => void
+  /** False for someone who may only read contracts: the line is shown without «Отменить расторжение». */
+  canWrite?: boolean
 }) {
   const t = useTranslations("contracts")
   const locale = useLocale()
@@ -280,6 +283,9 @@ export function ContractClosingBanner({
       if (!res.ok) return void toast.error(refusal(json))
       toast.success(t("closing.withdrawnToast"))
       onChanged()
+    } catch {
+      // the request did not reach the server: said in words, the banner stays as it was
+      toast.error(refusal({}))
     } finally {
       setWithdrawing(false)
     }
@@ -317,12 +323,14 @@ export function ContractClosingBanner({
       <span className="flex items-start gap-2"><CalendarX className="mt-0.5 h-4 w-4 shrink-0" />{t("closing.bannerScheduled", { date })}{reason}{note}{by}</span>
       <span className="flex items-center gap-2">
         {agreement}
-        <Hint text={t("closing.withdrawHint")}>
-          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={withdraw} disabled={withdrawing} data-testid="closing-withdraw">
-            {withdrawing && <Loader2 className="h-3 w-3 mr-1 animate-spin" />}
-            {t("closing.withdraw")}
-          </Button>
-        </Hint>
+        {canWrite && (
+          <Hint text={t("closing.withdrawHint")}>
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={withdraw} disabled={withdrawing} data-testid="closing-withdraw">
+              {withdrawing && <Loader2 className="h-3 w-3 mr-1 animate-spin" />}
+              {t("closing.withdraw")}
+            </Button>
+          </Hint>
+        )}
       </span>
     </div>
   )
@@ -340,6 +348,8 @@ export function ContractReopenButton({ contractId, onDone }: { contractId: strin
       if (!res.ok) return void toast.error(refusal(json))
       toast.success(t("closing.reopenedToast"))
       onDone()
+    } catch {
+      toast.error(refusal({}))
     } finally {
       setBusy(false)
     }

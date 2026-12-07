@@ -9,7 +9,7 @@
  *   - the «Продлить договор» window: the new dates and amount, filled in; it makes a draft.
  */
 import Link from "next/link"
-import { useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
 import { CalendarClock, Loader2, RefreshCw } from "lucide-react"
@@ -54,7 +54,12 @@ export function canRenew(contract: RenewalContract): boolean {
   return isRenewable(contract.status) && !openRenewal(contract)
 }
 
-export function ContractRenewalBanner({ contract, onRenew }: { contract: RenewalContract; onRenew: () => void }) {
+export function ContractRenewalBanner({ contract, onRenew, canRenew: mayRenew = true }: {
+  contract: RenewalContract
+  onRenew: () => void
+  /** False for someone who may only read contracts: the line still says when it ends, without «Продлить». */
+  canRenew?: boolean
+}) {
   const t = useTranslations("contracts")
   const locale = useLocale()
   const open = openRenewal(contract)
@@ -91,7 +96,7 @@ export function ContractRenewalBanner({ contract, onRenew }: { contract: Renewal
       lines.push(
         <div key="ending" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200" data-testid="renewal-ending">
           <span className="flex items-center gap-2"><CalendarClock className="h-4 w-4 shrink-0" />{t("renewal.endsIn", { date: dayLabel(contract.endDate, locale), days })}</span>
-          <Button size="sm" className="h-7 text-xs" onClick={onRenew} data-testid="renewal-banner-renew"><RefreshCw className="h-3 w-3 mr-1" />{t("renewal.renew")}</Button>
+          {mayRenew && <Button size="sm" className="h-7 text-xs" onClick={onRenew} data-testid="renewal-banner-renew"><RefreshCw className="h-3 w-3 mr-1" />{t("renewal.renew")}</Button>}
         </div>,
       )
     }
@@ -129,14 +134,20 @@ export function ContractRenewDialog({
   const [error, setError] = useState<React.ReactNode>(null)
   const [saving, setSaving] = useState(false)
 
+  // The page opens the window by its prop, so «opened again» is read here: the dates, the amount and an old
+  // refusal of the last time do not wait for the person (audit 2026-12-05).
+  useEffect(() => {
+    if (!open) return
+    const d = renewalDefaults(contract)
+    setStartDate(d.startDate); setEndDate(d.endDate)
+    setValue(offeredAmount(contract))
+    setError(null)
+    // only the opening itself: a contract read again while the window is open must not wipe what was typed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+
   const close = (next: boolean) => {
     if (saving) return
-    if (next) {
-      const d = renewalDefaults(contract)
-      setStartDate(d.startDate); setEndDate(d.endDate)
-      setValue(offeredAmount(contract))
-      setError(null)
-    }
     onOpenChange(next)
   }
 

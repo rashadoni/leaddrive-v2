@@ -162,14 +162,14 @@ const BILLED_CONTRACT_STATUSES = ["active", "renewing"]
  * many were made. Runs with RLS bypass, as the finance job does; each write in its tenant's scope.
  */
 export async function issueMonthlyContractInvoices(orgId: string, now: Date): Promise<number> {
-  const protocols: Array<ProtocolRow & { contractId: string; billingDay: number | null; billedMonth: string | null; paymentDays: number }> = await prisma.contractDocument.findMany({
+  const protocols: Array<ProtocolRow & { contractId: string; billingDay: number | null; billedMonth: string | null; paymentDays: number; contract: { startDate: Date | null } }> = await prisma.contractDocument.findMany({
     where: {
       organizationId: orgId,
       kind: "price_protocol",
       status: { not: "cancelled" },
       contract: { status: { in: BILLED_CONTRACT_STATUSES } },
     },
-    select: { id: true, contractId: true, number: true, status: true, validFrom: true, validTo: true, documentDate: true, billingDay: true, billedMonth: true, paymentDays: true },
+    select: { id: true, contractId: true, number: true, status: true, validFrom: true, validTo: true, documentDate: true, billingDay: true, billedMonth: true, paymentDays: true, contract: { select: { startDate: true } } },
   })
   // The protocol whose prices hold today, per contract — an older one stops billing when a newer one is signed.
   const byContract = new Map<string, typeof protocols>()
@@ -180,6 +180,10 @@ export async function issueMonthlyContractInvoices(orgId: string, now: Date): Pr
     if (!active?.signed) continue
     const protocol = active.protocol
     if (!protocol.billingDay) continue
+    // Nothing is owed for a month before the contract starts: one signed in December to start on 1 January
+    // gets its first invoice in January, though its protocol's prices hold from the day it was made.
+    const startsAt = protocol.contract.startDate
+    if (startsAt && startsAt.getTime() > now.getTime()) continue
     // One monthly invoice per contract and month: a protocol an amendment made from the middle of a month does
     // not invoice the month its predecessor already did (src/lib/clm/contract-amendment-server.ts).
     const billed = list.reduce<string | null>((max, p) => (p.billedMonth && (!max || p.billedMonth > max) ? p.billedMonth : max), null)
