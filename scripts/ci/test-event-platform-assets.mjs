@@ -1629,7 +1629,7 @@ const firstPm2Delete = serverDeploy.indexOf('pm2 delete "$process_id"', handoffM
 const durableClientPrep = serverDeploy.indexOf("prepare_event_platform_recovery_state", artifactIdentity)
 const pilotQuiesce = serverDeploy.indexOf("quiesce_event_platform_pilot", durableClientPrep)
 const standaloneReplacement = serverDeploy.indexOf(
-  'safe_remove_tree "$APP_DIR/.next/standalone"',
+  "\nreplace_standalone_from_artifact\n",
   pilotQuiesce,
 )
 const pilotBackup = serverDeploy.indexOf("backup_event_platform_pilot_database", standaloneReplacement)
