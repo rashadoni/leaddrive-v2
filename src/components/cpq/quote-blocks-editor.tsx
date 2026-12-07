@@ -9,7 +9,7 @@
  * Everything shown here is counted from what is typed (src/lib/cpq/editor.ts), by the same rule the
  * routes save with, so the totals do not wait for «Save».
  */
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import { ChevronDown, ChevronUp, Minus, Plus, Trash2 } from "lucide-react"
@@ -55,6 +55,49 @@ interface QuoteBlocksEditorProps {
 }
 
 const PERCENT_CHOICES = ["5", "10", "15"]
+
+/**
+ * «No / 5% / 10% / 15% / your own» — the discount of a block that takes a percent only.
+ *
+ * The own field keeps what is typed in it. It used to show the stored percent unless it equalled a
+ * button, so typing «50» died on its first key: «5» is a button, the field emptied and «5%» lit up
+ * (owner 2026-12-07). A button lights only while the own field is empty.
+ * `mixed` — the whole quote's row when its blocks disagree: nothing is lit.
+ */
+function PercentDiscount({ value, onChange, disabled, mixed = false, testId }: { value: string; onChange: (value: string) => void; disabled?: boolean; mixed?: boolean; testId?: string }) {
+  const t = useTranslations("quoteBlocks")
+  const [own, setOwn] = useState(() => (PERCENT_CHOICES.includes(value) ? "" : value))
+  // A value set from outside — a button, «Cancel changes», the whole-quote row — is shown as it is.
+  useEffect(() => {
+    setOwn((typed) => (typed === value ? typed : PERCENT_CHOICES.includes(value) || value === "" || mixed ? "" : value))
+  }, [value, mixed])
+  const pick = (next: string) => { setOwn(""); onChange(next) }
+  return (
+    <>
+      <Button type="button" size="sm" variant={!mixed && !own && !value ? "selected" : "outline"} disabled={disabled} onClick={() => pick("")}>{t("discountNone")}</Button>
+      {PERCENT_CHOICES.map((pct) => (
+        <Button key={pct} type="button" size="sm" variant={!mixed && !own && value === pct ? "selected" : "outline"} disabled={disabled} onClick={() => pick(pct)}>{pct}%</Button>
+      ))}
+      <Input
+        type="text"
+        inputMode="decimal"
+        className="h-8 w-24"
+        aria-label={t("discountOwn")}
+        placeholder={t("discountOwn")}
+        data-testid={testId}
+        value={own}
+        disabled={disabled}
+        onChange={(e) => {
+          // Digits and one decimal mark, never past 100: what the routes take.
+          let next = e.target.value.replace(",", ".").replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1")
+          if (Number(next) > 100) next = "100"
+          setOwn(next)
+          onChange(next)
+        }}
+      />
+    </>
+  )
+}
 
 export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, currency, disabled, children, accepted }: QuoteBlocksEditorProps) {
   const t = useTranslations("quoteBlocks")
@@ -153,8 +196,9 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
           <p className={`whitespace-nowrap text-right text-sm font-semibold tabular-nums md:pt-2.5 ${line.priceOnRequest ? "col-span-2" : ""}`}>
             {line.priceOnRequest ? to("onRequest") : offered && offered.discount > 0 ? (
               <>
-                <s className="mr-2 font-normal text-muted-foreground" data-testid="option-full-price">{money(offered.gross)}</s>
-                <span data-testid="option-offered-price">{money(offered.net)}</span>
+                {/* One above the other: side by side the two sums ran past the block's edge (owner 2026-12-07). */}
+                <s className="block text-xs font-normal text-muted-foreground" data-testid="option-full-price">{money(offered.gross)}</s>
+                <span className="block" data-testid="option-offered-price">{money(offered.net)}</span>
               </>
             ) : money(lineSumOf(line))}
           </p>
@@ -224,19 +268,6 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
     return parts.join(" · ")
   }
 
-  /** «No / 5% / 10% / 15% / your own» — the discount of a block that takes a percent only. */
-  function percentDiscount(pctValue: string, setPct: (value: string) => void) {
-    return (
-      <>
-        <Button type="button" size="sm" variant={!pctValue ? "selected" : "outline"} disabled={disabled} onClick={() => setPct("")}>{t("discountNone")}</Button>
-        {PERCENT_CHOICES.map((pct) => (
-          <Button key={pct} type="button" size="sm" variant={pctValue === pct ? "selected" : "outline"} disabled={disabled} onClick={() => setPct(pct)}>{pct}%</Button>
-        ))}
-        <Input type="number" min={0} max={100} step="0.01" className="h-8 w-24" aria-label={t("discountOwn")} placeholder={t("discountOwn")} value={PERCENT_CHOICES.includes(pctValue) ? "" : pctValue} disabled={disabled} onChange={(e) => setPct(e.target.value)} />
-      </>
-    )
-  }
-
   function renderBlock(key: BillingPeriod) {
     const own = lines.filter((line) => blockOf(line) === key)
     if (own.length === 0) return null
@@ -261,7 +292,7 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
                 <Input type="number" min={0} step="0.01" className="h-8 w-28" aria-label={t("blockDiscount")} value={terms.onceDiscountValue} disabled={disabled} onChange={(e) => patchTerms({ onceDiscountValue: e.target.value })} placeholder={terms.onceDiscountMode === "pct" ? "5" : "100"} />
               )}
             </>
-          ) : percentDiscount(pctValue, setPct)}
+          ) : <PercentDiscount value={pctValue} onChange={setPct} disabled={disabled} />}
           {figuresNote(figures) && <span className="ml-auto text-sm text-muted-foreground">{figuresNote(figures)}</span>}
         </div>
       </section>
@@ -269,6 +300,20 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
   }
 
   const optionalLines = lines.filter((line) => blockOf(line) === "optional")
+  // One discount for the whole quote (owner 2026-12-07: «нет общей одной скидки»): one percent written into every
+  // block's own discount — once, monthly, yearly and the options. Nothing new is stored, so the PDF, the
+  // customer's page and the contract read it as they read the blocks. Blocks that differ light no button.
+  const samePercent = (value: string) => (Number(value) > 0 ? String(Number(value)) : "")
+  const blockPercents = [
+    terms.onceDiscountMode === "amount" ? `amount:${terms.onceDiscountValue}` : terms.onceDiscountMode === "pct" ? samePercent(terms.onceDiscountValue) : "",
+    samePercent(terms.monthlyDiscountPct),
+    samePercent(terms.yearlyDiscountPct),
+    samePercent(terms.optionalDiscountPct),
+  ]
+  const wholeMixed = blockPercents.some((value) => value !== blockPercents[0])
+  const wholeValue = wholeMixed ? "" : blockPercents[0]
+  const setWhole = (value: string) =>
+    patchTerms({ onceDiscountMode: value ? "pct" : "none", onceDiscountValue: value, monthlyDiscountPct: value, yearlyDiscountPct: value, optionalDiscountPct: value })
   // «By agreement» has no price to discount: the row appears once some option has one (or to clear a saved percent).
   const optionalDiscountShown = optionalLines.some((line) => !line.priceOnRequest) || Number(terms.optionalDiscountPct) > 0
   const vatOn = Number(terms.vatPct) > 0
@@ -289,7 +334,7 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
             {optionalDiscountShown && (
               <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4" data-testid="optional-block-discount">
                 <span className="text-sm text-muted-foreground">{t("blockDiscount")}</span>
-                {percentDiscount(terms.optionalDiscountPct, (value) => patchTerms({ optionalDiscountPct: value }))}
+                <PercentDiscount value={terms.optionalDiscountPct} onChange={(value) => patchTerms({ optionalDiscountPct: value })} disabled={disabled} />
                 {blocks.optionalDiscountPct > 0 && <span className="ml-auto text-sm text-muted-foreground">{t("optionalDiscountNote")}</span>}
               </div>
             )}
@@ -330,6 +375,16 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
             {BLOCK_KEYS.every((key) => blocks[key].lineCount === 0) && <p className="text-muted-foreground">{t("totalsEmpty")}</p>}
           </dl>
           <p className="mt-2 text-xs text-muted-foreground">{vatOn ? t("withVat", { pct: plain(Number(terms.vatPct)) }) : t("withoutVat")}</p>
+
+          {lines.length > 0 && (
+            <div className="mt-4 border-t border-border pt-4" data-testid="quote-whole-discount">
+              <p className="mb-2 text-sm font-medium">{t("wholeDiscount")}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <PercentDiscount value={wholeValue} mixed={wholeMixed} onChange={setWhole} disabled={disabled} testId="quote-whole-discount-own" />
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">{wholeMixed ? t("wholeDiscountMixed") : t("wholeDiscountHint")}</p>
+            </div>
+          )}
 
           {blocks.hasRecurring && (
             <div className="mt-4 border-t border-border pt-4">
