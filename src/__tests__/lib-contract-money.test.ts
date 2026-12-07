@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { contractMoney, invoiceRefusal, nextInvoiceAmount, type MoneyInvoice } from "@/lib/clm/contract-money"
+import { contractMoney, invoiceNowRefusal, invoiceRefusal, nextInvoiceAmount, type MoneyInvoice } from "@/lib/clm/contract-money"
 import { contractListStats, currencyFiguresText } from "@/lib/contract-lifecycle/list-stats"
 
 /** «Деньги по договору» (src/lib/clm/contract-money.ts), as the mock shows them. */
@@ -58,6 +58,44 @@ describe("the next invoice without a price protocol", () => {
   it("is not made on a contract that never took effect", () => {
     for (const status of ["draft", "pending_approval", "rejected", "cancelled"]) expect(invoiceRefusal(status)).toBe("CONTRACT_NOT_IN_FORCE")
     for (const status of ["approved", "active", "renewing", "expired", "terminated", "renewed"]) expect(invoiceRefusal(status)).toBeNull()
+  })
+})
+
+// Owner 2026-12-07: after «Создать документы» the card's main button made a second invoice for the same 18 000 —
+// with a price protocol «Выставить счёт» invoiced its lines on every press.
+describe("whether «Выставить счёт» makes an invoice now", () => {
+  const inForce = { status: "active", valueAmount: 18_000, currency: "AZN" }
+  const oneTime = { lineCount: 3, scheduled: false, monthly: false, total: 18_000 }
+
+  it("a protocol of one-time lines is invoiced once: the pack's draft already holds it", () => {
+    expect(invoiceNowRefusal({ contract: inForce, protocol: oneTime, invoices: [] })).toBeNull()
+    expect(invoiceNowRefusal({ contract: inForce, protocol: oneTime, invoices: [inv("draft", 18_000)] })).toBe("FULLY_INVOICED")
+    expect(invoiceNowRefusal({ contract: inForce, protocol: oneTime, invoices: [inv("sent", 18_000)] })).toBe("FULLY_INVOICED")
+  })
+  it("and a cent short of a round value is the same invoice, not room for another", () => {
+    const short = { ...oneTime, total: 17_999.99 }
+    expect(invoiceNowRefusal({ contract: inForce, protocol: short, invoices: [inv("draft", 17_999.99)] })).toBe("FULLY_INVOICED")
+  })
+  it("a cancelled invoice frees it, and one in another currency is not set against it", () => {
+    expect(invoiceNowRefusal({ contract: inForce, protocol: oneTime, invoices: [inv("cancelled", 18_000), inv("refunded", 18_000)] })).toBeNull()
+    expect(invoiceNowRefusal({ contract: inForce, protocol: oneTime, invoices: [inv("sent", 18_000, 0, { currency: "USD" })] })).toBeNull()
+  })
+  it("a part invoiced by hand leaves the protocol to be invoiced, as before; the whole value does not", () => {
+    expect(invoiceNowRefusal({ contract: inForce, protocol: oneTime, invoices: [inv("sent", 5_000)] })).toBeNull()
+    expect(invoiceNowRefusal({ contract: inForce, protocol: { ...oneTime, total: 20_000 }, invoices: [inv("sent", 18_000)] })).toBe("FULLY_INVOICED")
+  })
+  it("a protocol with monthly lines is invoiced month after month — not twice in a month the job already took", () => {
+    const monthly = { lineCount: 1, scheduled: false, monthly: true, total: 1_000 }
+    expect(invoiceNowRefusal({ contract: inForce, protocol: monthly, invoices: [inv("sent", 1_000), inv("draft", 1_000)] })).toBeNull()
+    expect(invoiceNowRefusal({ contract: inForce, protocol: { ...monthly, monthTaken: true }, invoices: [inv("sent", 1_000)] })).toBe("MONTH_ALREADY_INVOICED")
+  })
+  it("a schedule with nothing monthly sends one to its shares; a contract not in force is never invoiced", () => {
+    expect(invoiceNowRefusal({ contract: inForce, protocol: { lineCount: 0, scheduled: true, monthly: false, total: 0 }, invoices: [] })).toBe("USE_PAYMENT_SCHEDULE")
+    expect(invoiceNowRefusal({ contract: { ...inForce, status: "draft" }, protocol: oneTime, invoices: [] })).toBe("CONTRACT_NOT_IN_FORCE")
+  })
+  it("without a protocol it is what is left of the value", () => {
+    expect(invoiceNowRefusal({ contract: inForce, protocol: null, invoices: [inv("sent", 10_000)] })).toBeNull()
+    expect(invoiceNowRefusal({ contract: inForce, protocol: null, invoices: [inv("sent", 10_000), inv("draft", 8_000)] })).toBe("FULLY_INVOICED")
   })
 })
 

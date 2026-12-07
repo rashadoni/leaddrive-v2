@@ -136,6 +136,8 @@ export type NextAction =
   | "paper"
   | "show_signing"
   | "create_invoice"
+  /** Open the draft invoice waiting to be sent — it is sent from the invoice itself. */
+  | "open_invoice"
   | "show_documents"
   /** A contract that renews by itself, near its last day to object: leave it, or say no. */
   | "keep_auto_renewal"
@@ -192,6 +194,13 @@ export function nextStepOf(input: {
    * signature or approval without text, so writing it comes first.
    */
   hasText?: boolean | null
+  /**
+   * The contract's invoices as the document chain reads them (null or absent: not read yet, or not seen). A draft
+   * waits to be sent — that is the one thing to do, not another invoice; and «Выставить счёт» is offered only when
+   * the route would make one (src/lib/clm/contract-money.ts `invoiceNowRefusal`; owner 2026-12-07: after «Создать
+   * документы» the main button made a second invoice for the same 18 000).
+   */
+  invoice?: { draft: boolean; refusal: "CONTRACT_NOT_IN_FORCE" | "USE_PAYMENT_SCHEDULE" | "FULLY_INVOICED" | "MONTH_ALREADY_INVOICED" | null } | null
 }): NextStep | null {
   const { stage, isAdmin, canWrite, canInvoice } = input
   if (canWrite && input.hasText === false && (stage === "draft" || stage === "approved")) {
@@ -232,6 +241,10 @@ export function nextStepOf(input: {
         }
         return { text: "nextDeadlineSoon", why: theirs ? "nextTheirSoonWhy" : "nextOurSoonWhy", actions: ["show_deadlines"] }
       }
+      if (canInvoice && input.invoice?.draft) return { text: "nextSendInvoice", why: "nextSendInvoiceWhy", actions: ["open_invoice", "show_documents"] }
+      if (canInvoice && input.invoice?.refusal === "FULLY_INVOICED") return { text: "nextAllInvoiced", why: "nextAllInvoicedWhy", actions: ["show_documents"] }
+      if (canInvoice && input.invoice?.refusal === "MONTH_ALREADY_INVOICED") return { text: "nextMonthInvoiced", why: "nextMonthInvoicedWhy", actions: ["show_documents"] }
+      if (canInvoice && input.invoice?.refusal === "USE_PAYMENT_SCHEDULE") return { text: "nextActive", why: "nextUseScheduleWhy", actions: ["show_documents"] }
       if (canInvoice) return { text: "nextActive", why: "nextActiveWhy", actions: ["create_invoice", "show_documents"] }
       return { text: "nextActive", why: "nextActiveWhy", actions: ["show_documents"] }
     default:

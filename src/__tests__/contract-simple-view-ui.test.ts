@@ -135,6 +135,25 @@ describe("«what to do now»", () => {
     expect(onAction).toHaveBeenCalledWith("send_for_signature")
   })
 
+  // Owner 2026-12-07: after «Создать документы» and the signature the main button made a second invoice for 18 000.
+  it("a contract in force with the pack's draft invoice: «open the invoice» names it, and no «issue an invoice»", async () => {
+    const onAction = vi.fn()
+    const step = nextStepOf({ stage: "active", ...director, invoice: { draft: true, refusal: "FULLY_INVOICED" } })
+    await render(createElement(ContractNextStep, { ...props("active", director), step, values: { name: "INV-2026-00002" }, onAction }))
+    expect(q("contract-next-text")?.textContent).toContain("nextSendInvoice")
+    expect(q("contract-next-text")?.textContent).toContain("INV-2026-00002")
+    expect(q("next-create_invoice")).toBeNull()
+    expect(q("next-open_invoice")?.textContent).toContain("btnOpenInvoice")
+    await click(q("next-open_invoice"))
+    expect(onAction).toHaveBeenCalledWith("open_invoice")
+
+    // everything invoiced and sent: nothing to issue, the documents to look at
+    await render(createElement(ContractNextStep, { ...props("active", director), step: nextStepOf({ stage: "active", ...director, invoice: { draft: false, refusal: "FULLY_INVOICED" } }) }))
+    expect(q("contract-next-text")?.textContent).toContain("nextAllInvoiced")
+    expect(q("next-create_invoice")).toBeNull()
+    expect(q("next-show_documents")).not.toBeNull()
+  })
+
   it("a manager's draft: «ask the director», and no way to send it for signature themselves", async () => {
     const onAction = vi.fn()
     await render(createElement(ContractNextStep, { ...props("draft", manager), onAction }))

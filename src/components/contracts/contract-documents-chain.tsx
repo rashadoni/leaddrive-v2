@@ -15,7 +15,7 @@ import { FileDown, FilePlus2, Layers, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Hint } from "@/components/hint"
 import { moneyText } from "@/lib/clm/contract-documents"
-import type { ContractMoney } from "@/lib/clm/contract-money"
+import type { ContractMoney, InvoiceNowRefusal } from "@/lib/clm/contract-money"
 import { ContractMoneySummary } from "@/components/contracts/contract-money-summary"
 import { PACK_STATUSES } from "@/lib/clm/document-pack"
 
@@ -54,12 +54,22 @@ interface ChainData {
   invoices: InvoiceRow[] | null
   /** «Деньги по договору»; null for those who do not see invoices. */
   money?: ContractMoney | null
+  /** The draft invoice waiting to be sent, and why «Выставить счёт» would make none; null for those who do not see invoices. */
+  nextInvoice?: NextInvoice | null
+}
+
+/** What the card's next step offers about invoices (src/lib/clm/contract-money.ts `invoiceNowRefusal`). */
+export interface NextInvoice {
+  draft: { id: string; invoiceNumber: string } | null
+  refusal: InvoiceNowRefusal | null
 }
 
 /** What the chain holds of «Создать документы»: a protocol that is not cancelled, an invoice that counts. */
 export interface ChainSummary {
   protocol: boolean
   invoice: boolean
+  /** null — this person does not see invoices. */
+  nextInvoice: NextInvoice | null
 }
 
 const day = (iso: string | null) => (iso ? new Date(iso).toISOString().slice(0, 10).split("-").reverse().join(".") : "…")
@@ -116,6 +126,7 @@ export function ContractDocumentsChain({
           onSummary?.({
             protocol: loaded.documents.some((d) => d.kind === "price_protocol" && d.status !== "cancelled"),
             invoice: (loaded.invoices ?? []).some((inv) => inv.status !== "cancelled" && inv.status !== "refunded"),
+            nextInvoice: loaded.nextInvoice ?? null,
           })
         }
       })
