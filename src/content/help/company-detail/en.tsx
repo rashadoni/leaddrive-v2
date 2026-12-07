@@ -111,6 +111,11 @@ export default function CompanydetailHelpEn() {
             WON, LOST — color-coded), its value (amount + currency) on the right, and the created date.
             Clicking a row opens that deal's page. If empty it shows «No deals».
           </HelpCallout>
+          <HelpCallout kind="tip">
+            Next to «Deals» is the <HelpKey>Leads</HelpKey> tab: the leads linked to this company, and a{" "}
+            <HelpKey>New lead</HelpKey> button that puts the company into the form. People who can see leads
+            see this tab.
+          </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>

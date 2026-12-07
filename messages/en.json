@@ -1742,6 +1742,37 @@
     "lateCallbacksDelayHoursMinutes": "{hours} h {minutes} min",
     "lateCallbacksNeverCalled": "never called"
   },
+  "companyPicker": {
+    "placeholder": "Start typing the name",
+    "searching": "Searching…",
+    "noMatches": "No such company. The name will stay as text.",
+    "noCompanies": "No companies yet",
+    "change": "Choose another",
+    "notLinked": "Not linked to a company card — pick it from the list if it already exists.",
+    "sameNameExists": "“{name}” already exists — pick it from the list to link it."
+  },
+  "leadCompany": {
+    "link": "Link",
+    "change": "Change",
+    "unlink": "Unlink",
+    "title": "Lead's company",
+    "explain": "Choose a company from the CRM — the lead shows on its page, and on conversion the deal and the contact get exactly this company.",
+    "pick": "Company",
+    "create": "Create company “{name}”",
+    "cancel": "Cancel",
+    "save": "Link",
+    "failed": "Could not save. Please try again.",
+    "createFailed": "Could not create the company.",
+    "companyGone": "This company was not found — it may have been deleted. Choose another.",
+    "forbidden": "You may not change the lead's company or create companies.",
+    "dealCompany": "Deal's company",
+    "willCreate": "Company “{name}” will be created (or taken, if one with this name exists).",
+    "withoutCompany": "No company",
+    "tab": "Leads",
+    "companyLeads": "Leads ({count})",
+    "newLead": "New lead",
+    "noLeads": "No lead is linked to this company yet."
+  },
   "companyPeople": {
     "title": "Company contacts",
     "add": "Add contact",

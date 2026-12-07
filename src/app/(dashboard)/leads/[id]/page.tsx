@@ -12,6 +12,8 @@ import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "
 import { toast } from "sonner"
 import { LeadForm } from "@/components/lead-form"
 import { LeadConvertDialog } from "@/components/lead-convert-dialog"
+import Link from "next/link"
+import { LeadCompanyLink } from "@/components/leads/lead-company-link"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { ColorStatCard } from "@/components/color-stat-card"
 import { Input } from "@/components/ui/input"
@@ -66,6 +68,8 @@ interface Lead {
   id: string
   contactName: string
   companyName: string | null
+  /** The linked company card (src/lib/leads/lead-company.ts). */
+  company?: { id: string; name: string } | null
   email: string | null
   phone: string | null
   phoneWhatsApp: string | null
@@ -781,9 +785,12 @@ export default function LeadDetailPage() {
                     {priorityLabels[lead.priority] || lead.priority}
                   </Badge>
                 </div>
-                {lead.companyName && (
+                {(lead.company || lead.companyName) && (
                   <p className="text-sm text-muted-foreground flex items-center gap-1 mt-0.5">
-                    <Building2 className="h-3.5 w-3.5" /> {lead.companyName}
+                    <Building2 className="h-3.5 w-3.5" />
+                    {lead.company
+                      ? <Link href={`/companies/${lead.company.id}`} className="hover:text-primary hover:underline">{lead.company.name}</Link>
+                      : lead.companyName}
                   </p>
                 )}
                 {lead.email && (
@@ -1075,7 +1082,9 @@ export default function LeadDetailPage() {
             email: isVisible("email") ? lead.email : null,
             phone: isVisible("phone") ? lead.phone : null,
           }}
-          company={lead.companyName ? { name: lead.companyName } : null}
+          company={lead.company
+            ? { name: lead.company.name, href: `/companies/${lead.company.id}` }
+            : lead.companyName ? { name: lead.companyName } : null}
         />
       </CollapsibleSection>
 
@@ -1093,7 +1102,14 @@ export default function LeadDetailPage() {
             <div className="flex items-center gap-2">
               <Building2 className="h-4 w-4 text-muted-foreground flex-shrink-0" />
               <span className="text-muted-foreground">{t("modalCompany")}:</span>
-              <span className="font-medium">{lead.companyName || "---"}</span>
+              <LeadCompanyLink
+                leadId={lead.id}
+                orgId={orgId ? String(orgId) : undefined}
+                companyName={lead.companyName}
+                company={lead.company ?? null}
+                editable={isEditable("companyName")}
+                onChanged={fetchLead}
+              />
             </div>
             {isVisible("email") && (
               <div className="flex items-center gap-2">

@@ -17,6 +17,7 @@ import {
 } from "../execution-context"
 import { CrmCommandError, notFoundError, staleWriteError, validationError } from "../errors"
 import { requireWritableFields } from "../field-permissions"
+import { readLinkableCompany, requireCompanyLinkWritable } from "@/lib/leads/lead-company"
 import { updateLeadCommandSchema, type UpdateLeadCommandInput } from "../schemas/lead"
 
 const VOICE_UPDATE_FIELDS = new Set([
@@ -175,6 +176,13 @@ export async function updateLeadCommand(
       fieldPermissions,
       role,
     )
+  }
+
+  // The link and the text move together: a linked card writes its name (src/lib/leads/lead-company.ts).
+  if (input.companyId !== undefined) requireCompanyLinkWritable(fieldPermissions, role)
+  if (input.companyId) {
+    const company = await readLinkableCompany(db, actor, input.companyId)
+    input.companyName = company.name
   }
 
   const regularWritableData = { ...input }

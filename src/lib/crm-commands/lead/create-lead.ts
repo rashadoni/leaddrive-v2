@@ -16,6 +16,7 @@ import {
 } from "../execution-context"
 import { validationError } from "../errors"
 import { requireWritableFields } from "../field-permissions"
+import { readLinkableCompany, requireCompanyLinkWritable } from "@/lib/leads/lead-company"
 import { createLeadCommandSchema, type CreateLeadCommandInput } from "../schemas/lead"
 
 export interface LeadDuplicateCandidate {
@@ -162,6 +163,10 @@ export async function createLeadCommand(
     fieldPermissions,
     role,
   ) as CreateLeadCommandInput
+  if (input.companyId) requireCompanyLinkWritable(fieldPermissions, role)
+  const linkedCompany = input.companyId
+    ? await readLinkableCompany(db, actor, input.companyId)
+    : null
 
   let assignedTo = userId
   if (input.assignedTo) {
@@ -197,7 +202,8 @@ export async function createLeadCommand(
     data: {
       organizationId: orgId,
       contactName: input.contactName,
-      companyName: input.companyName,
+      companyName: linkedCompany?.name ?? input.companyName,
+      companyId: linkedCompany?.id ?? null,
       email: input.email || null,
       phone: input.phone,
       phoneWhatsApp: input.phoneWhatsApp,

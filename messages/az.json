@@ -1742,6 +1742,37 @@
     "lateCallbacksDelayHoursMinutes": "{hours} saat {minutes} dəq",
     "lateCallbacksNeverCalled": "zəng edilməyib"
   },
+  "companyPicker": {
+    "placeholder": "Adını yazmağa başlayın",
+    "searching": "Axtarılır…",
+    "noMatches": "Belə şirkət yoxdur. Ad mətn kimi qalacaq.",
+    "noCompanies": "Hələ şirkət yoxdur",
+    "change": "Başqasını seç",
+    "notLinked": "Şirkət kartı ilə bağlı deyil — artıq varsa, siyahıdan seçin.",
+    "sameNameExists": "«{name}» şirkəti artıq var — bağlamaq üçün siyahıdan seçin."
+  },
+  "leadCompany": {
+    "link": "Bağla",
+    "change": "Dəyiş",
+    "unlink": "Ayır",
+    "title": "Lidin şirkəti",
+    "explain": "CRM-dən şirkət seçin — lid onun səhifəsində görünəcək, konvertasiyada isə sövdələşmə və kontakt məhz bu şirkəti alacaq.",
+    "pick": "Şirkət",
+    "create": "«{name}» şirkətini yarat",
+    "cancel": "Ləğv et",
+    "save": "Bağla",
+    "failed": "Yadda saxlamaq alınmadı. Yenidən cəhd edin.",
+    "createFailed": "Şirkəti yaratmaq alınmadı.",
+    "companyGone": "Bu şirkət tapılmadı — bəlkə silinib. Başqasını seçin.",
+    "forbidden": "Lidin şirkətini dəyişmək və ya şirkət yaratmaq hüququnuz yoxdur.",
+    "dealCompany": "Sövdələşmənin şirkəti",
+    "willCreate": "«{name}» şirkəti yaradılacaq (belə adda şirkət varsa, o götürüləcək).",
+    "withoutCompany": "Şirkətsiz",
+    "tab": "Lidlər",
+    "companyLeads": "Lidlər ({count})",
+    "newLead": "Yeni lid",
+    "noLeads": "Bu şirkətlə hələ heç bir lid bağlı deyil."
+  },
   "companyPeople": {
     "title": "Şirkətin kontaktları",
     "add": "Kontakt əlavə et",
