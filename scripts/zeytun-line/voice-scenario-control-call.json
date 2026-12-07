@@ -140,10 +140,6 @@
     ],
     "reply": [
       {
-        "match": "Enterol[^|]{0,60}(10|on)",
-        "label": "назвал записанный товар с количеством (Enterol 10)"
-      },
-      {
         "match": "Pr[eo]biotik|Probiocsin",
         "label": "сразу сказал про Prebiotik Kids (нет такого или уточнение)"
       },

@@ -40,14 +40,6 @@ export const UTTERANCE_WAIT_MS = 800
 const KEPT_PER_CALL = 4, KEPT_FOR_MS = 15 * 60_000, KEPT_CALLS = 200
 /** A lookup with no new phrase reuses the phrase before it (another product of it) this long. */
 const BATCH_REUSE_MS = 30_000
-/**
- * «Переслушать» (owner 2026-12-07, call 6841a2bb: «kampaniyada olan məhsullar» reached the model as
- * «Tamponiada», and it answered that it only takes orders). Before it says it did not understand, the
- * agent asks the line's search `heard:` and gets what this recognizer made of the caller's last
- * phrases: the last two, said within the last half minute, each cut to what a candidate name carries.
- */
-export const HEARD_PREFIX = /^\s*heard\s*:/iu
-const HEARD_AGAIN_PHRASES = 2, HEARD_AGAIN_FOR_MS = 30_000, HEARD_AGAIN_CHARS = 240
 /** Recognitions in flight for the whole process; a phrase over it is not heard. */
 const MAX_IN_FLIGHT = 8
 /** The key file is looked at again after this long: put in place or removed, it takes effect without a restart. */
@@ -339,12 +331,6 @@ export interface ZeytunSecondEar {
   pharmacyHeard(callId: string): string[]
   /** Whether the call has had a product lookup yet: before it, the caller is still saying who is calling. */
   lookedUp(callId: string): boolean
-  /**
-   * What the caller's last phrases said, oldest first (at most HEARD_AGAIN_PHRASES), waiting up to
-   * UTTERANCE_WAIT_MS for a phrase still being recognized. A reading of its own: the lookups' memory of
-   * which phrases they have used is not touched.
-   */
-  lastSaid(callId: string): Promise<string[]>
 }
 
 export function createZeytunSecondEar(options: {
@@ -398,17 +384,6 @@ export function createZeytunSecondEar(options: {
     },
     pharmacyHeard: (callId) => [...(calls.get(callId)?.pharmacy ?? [])],
     lookedUp: (callId) => (calls.get(callId)?.lastLookup ?? 0) > 0,
-    async lastSaid(callId) {
-      const now = clock()
-      const memory = calls.get(callId)
-      if (!memory) return []
-      memory.touched = now
-      const last = memory.utterances.filter((utterance) => now - utterance.at < HEARD_AGAIN_FOR_MS).slice(-HEARD_AGAIN_PHRASES)
-      const pending = last.filter((utterance) => !utterance.settled)
-      const deadline = pending.length ? Math.max(...pending.map((utterance) => utterance.at + UTTERANCE_WAIT_MS)) : now
-      if (deadline > now) await Promise.race([Promise.all(pending.map((utterance) => utterance.done)), sleep(deadline - now)])
-      return last.flatMap((utterance) => utterance.text ? [utterance.text.slice(0, HEARD_AGAIN_CHARS)] : [])
-    },
     async heardFor(callId) {
       const now = clock()
       const memory = calls.get(callId)
