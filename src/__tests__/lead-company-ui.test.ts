@@ -212,6 +212,19 @@ describe("linking a lead's company on its page", () => {
     expect(byTestId("lead-company-begin")).toBeNull()
   })
 
+  it("opens its window over the whole page, not inside the card it sits in", async () => {
+    // fanumsec 2026-12-07: the link lives in the «Lead information» card, whose backdrop blur made
+    // the fixed window open inside the card.
+    await act(async () => {
+      root.render(createElement("div", { "data-crm-card": "" },
+        createElement(LeadCompanyLink, { leadId: "lead-1", orgId: "org-1", editable: true, onChanged, company: null, companyName: "Nur" })))
+    })
+    await click(byTestId("lead-company-begin"))
+    const dialog = document.querySelector("[role=dialog]")
+    expect(dialog, "the window is open").toBeTruthy()
+    expect(dialog!.closest("[data-crm-card]")).toBeNull()
+  })
+
   it("links an existing card chosen from the list", async () => {
     await renderLink({ companyName: "Nur" })
     await click(byTestId("lead-company-begin"))
