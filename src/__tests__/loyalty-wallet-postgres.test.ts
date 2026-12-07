@@ -370,7 +370,10 @@ function migrationChecks(): string[] {
 
     // In the same second as the card's last change (a fast till after the customer added it): an HTTP date has
     // whole seconds, and the phone must not read «not modified». (Found by the deploy gate on 2026-12-07.)
-    const sameSecond = new Date(Math.floor(before.walletChangedAt!.getTime() / 1000) * 1000 + 999)
+    // Never later than the real clock: the sync stamps the row with this moment, and a stamp ahead of the clock
+    // makes the next real write look older than the sync — on a runner fast enough to still be inside that second
+    // the next case then found nothing to check (deploy gate, 2026-12-07, twice).
+    const sameSecond = new Date(Math.min(Date.now(), Math.floor(before.walletChangedAt!.getTime() / 1000) * 1000 + 999))
     const moved = await sync.runLoyaltyWalletSync({ push: pusher, now: sameSecond })
     expect(moved).toMatchObject({ checked: 1, google: 1, apple: 1, pushed: 1, failed: 0 })
     const patch = google.calls.find((row) => row.method === "PATCH" && row.path.startsWith("/loyaltyObject/"))!
