@@ -315,6 +315,29 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
     expect([after.managerNotice, after.pharmacyReceipt]).toEqual([null, null])
   })
 
+  // Plan task 17 (owner 2026-12-07): the second reader settles a line's 1C product where the call does;
+  // such a line comes priced and resolved, still marked as read from the transcript, and the rest as words.
+  it("writes a line the reader settled with its 1C product, and one it did not as words for a manager", async () => {
+    const { recoveredOrderLines, TRANSCRIPT_LINE_MARK } = await import("@/lib/voice-agent/pharmacy/zeytun-transcript-recovery")
+    await save(app as unknown as PrismaClient, { organizationId: ZEYTUN, providerCallId: callId(8), callStartedAt: "2026-10-24T06:42:00.000Z",
+      callerPhoneE164: PHONE, identification: "test_call", catalog: CATALOG, lines: LIST.slice(1, 2), seq: 1, final: true })
+    const held = await admin.pharmacyPhoneOrderLine.findMany({ where: { order: { providerCallId: callId(8) } }, orderBy: { position: "asc" } })
+    const merged = recoveredOrderLines(held, [
+      { name: "Ketonal ampula", quantity: 5, unit: "qutu", externalId: KETONAL },   // the order has it
+      { name: "Noşpa ampula", quantity: 3, unit: "qutu", externalId: NOSPA },       // the reader's product
+      { name: "Smekta", quantity: 4, unit: "qutu", externalId: null }], () => null)
+    const saved = await save(app as unknown as PrismaClient, { organizationId: ZEYTUN, providerCallId: callId(8),
+      callStartedAt: "2026-10-24T06:42:00.000Z", callerPhoneE164: PHONE, identification: "test_call", catalog: CATALOG, lines: merged!, afterCall: true })
+    expect(saved).toMatchObject({ status: "saved", changed: true, notFound: [`Smekta 4 qutu${TRANSCRIPT_LINE_MARK}`] })
+    const order = await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { providerCallId: callId(8) }, include: { lines: { orderBy: { position: "asc" } } } })
+    expect(order.lines.map(line => [line.spokenText, line.quantity, line.externalId, line.status])).toEqual([
+      [LIST[1].spoken, 5, KETONAL, "resolved"],
+      [`Noşpa ampula 3 qutu${TRANSCRIPT_LINE_MARK}`, 3, NOSPA, "resolved"],
+      [`Smekta 4 qutu${TRANSCRIPT_LINE_MARK}`, 4, null, "not_found"]])
+    // 1C's price for the reader's product: the line is in the order's total like any other.
+    expect(order.lines[1].lineTotal?.toFixed(2)).toBe("37.50")
+  })
+
   it("numbers eight calls that end at once without a gap or a repeat", async () => {
     const results = await Promise.all(Array.from({ length: 8 }, (_, i) => saveCall(10 + i, [LIST[0]])))
     const numbers = results.map(result => result.number).sort()

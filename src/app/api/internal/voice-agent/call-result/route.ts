@@ -905,7 +905,7 @@ function announceLineOrderLater(organizationId: string, callId: string) {
 function recoverLineOrder(callId: string, transcription: string) {
   // Loaded here, not at the top: the line's host belongs to the line process, not to every result.
   void (async () => {
-    const [{ zeytunLineHost }, { geminiTranscriptReader }, gateway] = await Promise.all([
+    const [{ zeytunLineHost }, { geminiJsonText }, gateway] = await Promise.all([
       import("@/lib/voice-agent/pharmacy/zeytun-line-host"), import("@/lib/voice-agent/pharmacy/zeytun-transcript-recovery"),
       import("@/lib/ai/gateway")])
     const host = zeytunLineHost()
@@ -915,8 +915,9 @@ function recoverLineOrder(callId: string, transcription: string) {
       const access = await gateway.aiKeyOrRefusal(orgId, "gemini", "phone-line")
       return gateway.isAiUnavailable(access) ? null : access
     }
-    const result = await host.recoverOrderFromTranscript(callId, transcription, geminiTranscriptReader(keyFor))
-    if (result.status === "saved") console.log("[zeytun-line] transcript order", JSON.stringify(result))
+    const result = await host.recoverOrderFromTranscript(callId, transcription, geminiJsonText(keyFor))
+    // Every outcome but "nothing to do": a reading that gave no answer was silent until 2026-12-07.
+    if (!["skipped", "not_needed", "nothing_new"].includes(result.status)) console.log("[zeytun-line] transcript order", JSON.stringify(result))
   })().catch((error: unknown) => console.warn("[zeytun-line] transcript order failed", error instanceof Error ? error.name : typeof error))
 }
 

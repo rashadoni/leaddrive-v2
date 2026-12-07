@@ -335,9 +335,13 @@ export type InboundPilotDependencies = {
   waitlistCallbackReaches?: (config: LineGrant, call: InboundPilotOrderCall) => Promise<boolean>
   /** Stamps waiting-list products 1C has again; warmZeytunLine calls it after each catalog refresh. */
   markWaitlistArrivals?: (config: InboundPilotConfig) => Promise<number>
-  /** Task 1b (2026-11-06): lines the transcript has and an unfinished order of the call does not (zeytun-transcript-recovery.ts). */
+  /**
+   * Task 1b (2026-11-06): lines the transcript has and the call's order does not (zeytun-transcript-recovery.ts),
+   * read with their 1C product where the call settles it (zeytun-order-reader.ts). `generate` is one request
+   * to the text model for the order's organization: the answer's text, or null.
+   */
   recoverOrderFromTranscript?: (providerCallId: string, transcript: string,
-    read: (transcript: string, orgId: string) => Promise<{ name: string; quantity: number; unit: string }[] | null>) => Promise<{ status: string; added?: number }>
+    generate: (request: { contents: unknown; generationConfig: Record<string, unknown> }, orgId: string) => Promise<string | null>) => Promise<{ status: string; added?: number; resolved?: number }>
   clock?: () => number
 }
 export function inboundPilotDigest(config: InboundPilotConfig) {

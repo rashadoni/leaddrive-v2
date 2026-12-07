@@ -19,6 +19,7 @@ import { readLineSpeech } from "./zeytun-line-speech"
 import { learnNames, withPopular, type LearnedNames } from "./zeytun-learned-names"
 import { callPharmacy, lastPharmacyOrder } from "./zeytun-pharmacy-history"
 import { markWaitlistArrivals, pharmacyArrivals, recordCallWaitlist } from "./zeytun-waitlist"
+import { createOrderReader } from "./zeytun-order-reader"
 import { recoveredOrderLines, transcriptRecoveryNeeded } from "./zeytun-transcript-recovery"
 import { CALLBACK_MARKER, callbackMarker, callbackReaches, waitlistCallbackSettings } from "./zeytun-waitlist-callback"
 import { operatorPharmacies, parseOperatorPhones, ZEYTUN_OPERATOR_PHONES_FILE } from "./zeytun-operator-phones"
@@ -503,7 +504,7 @@ export function createInboundPilotHost(options: {
      * says the pharmacy ordered and its order lacks is added for a manager, from the
      * transcript — also to an order the call finished (2026-12-03, fast dictation).
      */
-    async recoverOrderFromTranscript(providerCallId, transcript, read) {
+    async recoverOrderFromTranscript(providerCallId, transcript, generate) {
       if (!options.orders || !transcript.trim()) return { status: "skipped" }
       const parsed = inboundPilotConfigSchema.safeParse(await this.loadConfig())
       if (!parsed.success || !isLineGrant(parsed.data) || !parsed.data.orderOrganizationId || !(await allowedOrganization(parsed.data))) {
@@ -523,9 +524,12 @@ export function createInboundPilotHost(options: {
       }))
       // A finished order too (2026-12-03): fast dictation loses products the assistant never confirmed.
       if (!transcriptRecoveryNeeded(order)) return { status: "not_needed" }
-      const lines = await read(transcript, orgId)
-      if (!lines?.length) return { status: "nothing_read" }
       const catalog = await this.loadCatalog(config)
+      // The second reader (plan task 17): each line with the 1C product the call settles, or as words.
+      const read = createOrderReader((request) => generate(request, orgId), (name) => catalog.search({ text: name }).candidates
+        .map((item) => ({ externalId: item.externalId, name: item.name, nameAz: item.nameAz ?? null })))
+      const lines = await read(transcript)
+      if (!lines?.length) return { status: "nothing_read" }
       const merged = recoveredOrderLines(order?.lines ?? [], lines,
         (name) => catalog.search({ text: name }).candidates[0]?.externalId ?? null)
       if (!merged) return { status: "nothing_new" }
@@ -536,7 +540,8 @@ export function createInboundPilotHost(options: {
         void options.announceOrder(orgId, providerCallId)
           .catch((error: unknown) => console.warn("[zeytun-line] transcript order notice failed", error instanceof Error ? error.name : typeof error))
       }
-      return { status: "saved", added: merged.length - (order?.lines.length ?? 0) }
+      const added = merged.slice(order?.lines.length ?? 0)
+      return { status: "saved", added: added.length, resolved: added.filter((line) => line.externalId).length }
     },
     /** Stamps the waiting list's products 1C has again (warmZeytunLine, after each catalog refresh). */
     async markWaitlistArrivals(config: InboundPilotConfig): Promise<number> {
