@@ -15,13 +15,20 @@ import { parseLiveUsage } from "@/lib/ai/voice/live-usage"
  * The close is a single guarded UPDATE off `status: "active"`, so a double
  * "end" (user clicks stop as the reaper fires) cannot refund twice.
  */
+/** Код причины из консоли — или «unknown», если пришло что-то кроме короткого кода. */
+function voiceEndReason(value: unknown): string {
+  return typeof value === "string" && /^[a-z0-9_]{1,40}$/.test(value) ? value : "unknown"
+}
+
 export const POST = withRlsAuth("ai", "read", async (req, auth) => {
   const body = await req.json().catch(() => null)
-  const { voiceSessionId, elapsedSeconds, usage } = (body ?? {}) as {
+  const { voiceSessionId, elapsedSeconds, usage, reason } = (body ?? {}) as {
     voiceSessionId?: unknown
     elapsedSeconds?: unknown
     /** Gemini Live's token counts, as the console added up its turns (live-usage.ts). */
     usage?: unknown
+    /** Why the console ended it: «user», «idle», «page_unload», «response_timeout»… */
+    reason?: unknown
   }
   const liveUsage = parseLiveUsage(usage)
   if (typeof voiceSessionId !== "string" || !voiceSessionId) {
@@ -86,9 +93,27 @@ export const POST = withRlsAuth("ai", "read", async (req, auth) => {
     if (liveUsage) await settleVoiceSeconds(auth.orgId, auth.userId, session.reservedSeconds, billed, session.startedAt, liveUsage)
     else await settleVoiceSeconds(auth.orgId, auth.userId, session.reservedSeconds, billed, session.startedAt)
 
+    // Почему кончился разговор — рядом с остальными его следами. Консоль слала
+    // причину всегда, а маршрут её выбрасывал: разбор показа 2026-12-07 пришлось
+    // собирать по журналу nginx. Только короткий код, никакого текста.
+    const endReason = voiceEndReason(reason)
+    try {
+      await prisma.voiceSessionTurn.create({
+        data: {
+          organizationId: auth.orgId,
+          voiceSessionId: session.id,
+          role: "tool",
+          toolName: "voice_session_end",
+          text: `${endReason} ${JSON.stringify({ seconds: billed })}`,
+        },
+      })
+    } catch {
+      // Пропавшая строка журнала не должна стоить человеку закрытия разговора.
+    }
+
     await logAudit(auth.orgId, "voice_session_ended", "voice_session", session.id, undefined, {
       userId: auth.userId,
-      newValue: { billedSeconds: billed, status: terminalStatus, cancelledDrafts },
+      newValue: { billedSeconds: billed, status: terminalStatus, cancelledDrafts, reason: endReason },
     })
 
     // Ответ не меняется: число отменённых черновиков нужно журналу, а не

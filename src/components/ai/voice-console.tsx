@@ -56,6 +56,16 @@ import {
   type VoiceAudioMode,
 } from "@/lib/ai/voice/audio-policy"
 import {
+  audioCanStartWithoutGesture,
+  clearConsoleResume,
+  continuationInstruction,
+  rememberLine,
+  withPendingTurn,
+  saveConsoleResume,
+  takeConsoleResume,
+  type ConsoleResumeLine,
+} from "@/lib/ai/voice/console-resume"
+import {
   isVoiceSection,
   voiceSectionFromLocation,
   voiceSectionNavItem,
@@ -301,6 +311,19 @@ async function settleVoiceSession(
   }
 }
 
+/** Хранилище вкладки, если браузер его даёт (приватное окно может не дать). */
+function tabStorage(): Storage | null {
+  if (typeof window === "undefined") return null
+  try {
+    return window.sessionStorage
+  } catch {
+    return null
+  }
+}
+
+/** С чем продолжить разговор на новом соединении. */
+type Continuation = Readonly<{ why: "reload" | "mode_change"; lines: readonly ConsoleResumeLine[] }>
+
 function voiceLanguage(locale: string): "en" | "ru" | "az" {
   const base = locale.split("-")[0]?.toLowerCase()
   return base === "en" || base === "ru" || base === "az" ? base : "az"
@@ -346,6 +369,9 @@ function ConsoleInner({
   const [transcriptionWarning, setTranscriptionWarning] = useState(false)
   const [micSilent, setMicSilent] = useState(false)
   const [audioMode, setAudioMode] = useState<VoiceAudioMode>(DEFAULT_VOICE_AUDIO_MODE)
+  // Страница перезагрузилась посреди разговора, а звук без нажатия браузер не
+  // включает: кнопка в шапке ждёт «Продолжить».
+  const [awaitingTap, setAwaitingTap] = useState(false)
   // The token mint reads the ref, not the state: it runs inside the start
   // sequence, where a state value captured at render time would be stale.
   const modeRef = useRef<VoiceAudioMode>(DEFAULT_VOICE_AUDIO_MODE)
@@ -399,6 +425,17 @@ function ConsoleInner({
   // модели в этом ходе не играет, а копится — на случай сбоя озвучки.
   const speechRelayRef = useRef<SpeechRelay | null>(null)
   const nativeTurnAudioRef = useRef<Float32Array[]>([])
+  // Последние реплики разговора — для продолжения после перезагрузки и после
+  // смены режима. Живут только в памяти вкладки и в её sessionStorage.
+  const resumeLinesRef = useRef<ConsoleResumeLine[]>([])
+  const assistantTurnTextRef = useRef("")
+  /** Слова человека с прошлой закрытой реплики — для пересказа после разрыва. */
+  const userTurnTextRef = useRef("")
+  const pendingContinuationRef = useRef<Continuation | null>(null)
+  // «Хватит»: остаток этого ответа не звучит, до конца хода.
+  const silencedTurnRef = useRef(false)
+  // Когда человек договорил (по счёту Google) — от этого меряется первый звук.
+  const userEndedAtRef = useRef<number | null>(null)
   const nativeVoiceThisTurnRef = useRef(false)
   const micMeterRef = useRef<{ context: AudioContext; timer: number; source: MediaStreamAudioSourceNode } | null>(null)
   const generationRef = useRef(0)
@@ -449,6 +486,16 @@ function ConsoleInner({
     if (!active) return
     trace("voice_audio_event", { event: phase }, `phase_${phase}`)
   }, [active, phase, trace])
+
+  // Сколько человек ждал первого звука после своей фразы — главная цифра
+  // жалобы «отвечает поздно». В журнал идёт только число, до 100 мс.
+  const markFirstAudio = useCallback(() => {
+    const endedAt = userEndedAtRef.current
+    if (endedAt === null) return
+    userEndedAtRef.current = null
+    const waited = Math.max(0, Math.min(60_000, Math.round((Date.now() - endedAt) / 100) * 100))
+    trace("voice_audio_event", { event: "first_audio" }, `first_audio_ms_${waited}`)
+  }, [trace])
 
   const callTool = useCallback(async (tool: VoiceToolName, filter: unknown): Promise<string> => {
     const current = sessionRef.current
@@ -766,6 +813,11 @@ function ConsoleInner({
   }, [clearAssistantSilenceTimer, clearResponseWatchdog, clearUtteranceWatchdog, stopMicMeter])
 
   const stop = useCallback(async (reason: string, stopNotice?: string) => {
+    if (reason === "user") {
+      clearConsoleResume(tabStorage())
+      pendingContinuationRef.current = null
+      setAwaitingTap(false)
+    }
     const current = sessionRef.current
     const expectedGeneration = generationRef.current
     generationRef.current += 1
@@ -946,6 +998,7 @@ function ConsoleInner({
       const wasConfirmedSpeech = confirmedSpeechActiveRef.current
       confirmationGateRef.current.userSpeech(transcript.text, Date.now())
       transcriptDraftRef.current = `${transcriptDraftRef.current}${transcript.text}`.slice(-TRANSCRIPT_PREVIEW_LIMIT)
+      userTurnTextRef.current = `${userTurnTextRef.current}${transcript.text}`.slice(-1_000)
       setTranscriptionWarning(false)
       if (transcript.finished) {
         if (wasConfirmedSpeech) {
@@ -955,6 +1008,8 @@ function ConsoleInner({
         clearUtteranceWatchdog()
         const text = transcriptDraftRef.current.trim()
         setLastTranscript(text ? text.slice(0, TRANSCRIPT_PREVIEW_LIMIT) : null)
+        resumeLinesRef.current = rememberLine(resumeLinesRef.current, "user", userTurnTextRef.current)
+        userTurnTextRef.current = ""
         transcriptDraftRef.current = ""
         if (lostSpeechDuringReconnectRef.current && !reconnectingRef.current && liveSessionRef.current) {
           lostSpeechDuringReconnectRef.current = false
@@ -992,6 +1047,7 @@ function ConsoleInner({
     if (voiceActivity === "start") {
       clearAssistantSilenceTimer()
     } else if (voiceActivity === "end") {
+      userEndedAtRef.current = Date.now()
       armAssistantSilenceTimer()
       // The user is done; what the orb shows until the assistant reacts is
       // "thinking", not "still hearing you".
@@ -1000,6 +1056,10 @@ function ConsoleInner({
 
     if (message.serverContent?.interrupted) {
       trace("voice_audio_event", { event: "provider_interrupted" }, "provider_interrupted")
+      resumeLinesRef.current = withPendingTurn(resumeLinesRef.current, assistantTurnTextRef.current, userTurnTextRef.current)
+      assistantTurnTextRef.current = ""
+      userTurnTextRef.current = ""
+      silencedTurnRef.current = false
       audioPipelineRef.current?.playbackNode.port.postMessage({ type: "interrupt", generation })
       speechRelayRef.current?.interrupt()
       nativeTurnAudioRef.current = []
@@ -1038,7 +1098,17 @@ function ConsoleInner({
     const relay = speechRelayRef.current
     const relayed = Boolean(relay?.speaking) && !nativeVoiceThisTurnRef.current
     const spokenText = message.serverContent?.outputTranscription?.text
-    if (relayed && spokenText) relay!.addText(spokenText)
+    if (spokenText) {
+      // Помощник начал отвечать: сказанное человеком до этого — его реплика.
+      if (!assistantTurnTextRef.current && userTurnTextRef.current.trim()) {
+        resumeLinesRef.current = rememberLine(resumeLinesRef.current, "user", userTurnTextRef.current)
+        userTurnTextRef.current = ""
+      }
+      assistantTurnTextRef.current = `${assistantTurnTextRef.current}${spokenText}`.slice(-1_000)
+    }
+    // «Хватит»: остаток ответа не звучит — ни озвучкой, ни голосом модели.
+    if (silencedTurnRef.current) decodedParts = []
+    if (relayed && spokenText && !silencedTurnRef.current) relay!.addText(spokenText)
     if (decodedParts.length > 0 && relayed) {
       // Модель отвечает, но звучит озвучка: собственный звук копится на случай
       // сбоя. Говорящим помощник станет с первым звуком озвучки (onAudio).
@@ -1052,6 +1122,7 @@ function ConsoleInner({
         nativeTurnAudioRef.current.push(...decodedParts)
       }
     } else if (decodedParts.length > 0) {
+      if (!playbackActiveRef.current) markFirstAudio()
       confirmedSpeechActiveRef.current = false
       clearUtteranceWatchdog()
       playbackActiveRef.current = true
@@ -1092,6 +1163,10 @@ function ConsoleInner({
       toolBudgetRef.current.endTurn()
       // Договорить остаток ответа; следующий ход озвучка снова ведёт сама.
       speechRelayRef.current?.endTurn()
+      resumeLinesRef.current = withPendingTurn(resumeLinesRef.current, assistantTurnTextRef.current, userTurnTextRef.current)
+      assistantTurnTextRef.current = ""
+      userTurnTextRef.current = ""
+      silencedTurnRef.current = false
       nativeTurnAudioRef.current = []
       nativeVoiceThisTurnRef.current = false
       // The model has answered whatever the user just said, so that utterance
@@ -1147,6 +1222,7 @@ function ConsoleInner({
     clearResponseWatchdog,
     clearUtteranceWatchdog,
     failConversation,
+    markFirstAudio,
     runToolCalls,
     t,
     trace,
@@ -1165,6 +1241,7 @@ function ConsoleInner({
       )
     }
     const speaking = () => {
+      if (!playbackActiveRef.current) markFirstAudio()
       playbackActiveRef.current = true
       confirmationGateRef.current.setAssistantSpeaking(true, Date.now())
       setIsSpeaking(true)
@@ -1186,7 +1263,7 @@ function ConsoleInner({
         }
       },
     })
-  }, [trace])
+  }, [markFirstAudio, trace])
 
   const prepareAudio = useCallback(async (
     stream: MediaStream,
@@ -1410,7 +1487,7 @@ function ConsoleInner({
   }, [])
   tryDeferredReconnectRef.current = tryDeferredReconnect
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (continuation?: Continuation) => {
     const generation = generationRef.current + 1
     generationRef.current = generation
     setError(null)
@@ -1534,6 +1611,20 @@ function ConsoleInner({
       lastActivityRef.current = Date.now()
       setActive(true)
       setPhase("processing")
+      resumeLinesRef.current = continuation ? [...continuation.lines] : []
+      assistantTurnTextRef.current = ""
+      userTurnTextRef.current = ""
+      silencedTurnRef.current = false
+      if (continuation) {
+        // Продолжение, а не новый разговор: модели — что говорили до разрыва,
+        // человеку — строка, почему помощник сам ожил.
+        connected.sendRealtimeInput({
+          text: continuationInstruction(continuation.why, continuation.lines, voiceLanguage(locale)),
+        })
+        armResponseWatchdog()
+        setNotice(continuation.why === "reload" ? t("resumedAfterReload") : t("modeChanged"))
+        return
+      }
       // Здороваться — раз в день, а не на каждом нажатии (владелец 2026-11-09:
       // «каждый раз после нажатия… начинает здороваться, это триггерит»).
       // Повторный запуск в тот же день сразу слушает.
@@ -1640,8 +1731,66 @@ function ConsoleInner({
   useEffect(() => {
     if (!autoStart || armedOnce.current) return
     armedOnce.current = true
+    // Разговор, оборванный перезагрузкой этой вкладки, продолжается сам. Читает
+    // запись только кнопка в шапке: консоль страницы /ai/voice не включается сама.
+    const pending = variant === "orb" ? takeConsoleResume(tabStorage(), Date.now()) : null
+    if (pending) {
+      setAudioMode(pending.audioMode)
+      modeRef.current = pending.audioMode
+      const continuation: Continuation = { why: "reload", lines: pending.lines }
+      if (audioCanStartWithoutGesture()) {
+        void start(continuation)
+      } else {
+        pendingContinuationRef.current = continuation
+        setAwaitingTap(true)
+      }
+      return
+    }
     void start()
-  }, [autoStart, start])
+  }, [autoStart, start, variant])
+
+  /** «Продолжить» после перезагрузки: нажатие и есть то, что разрешает звук. */
+  const continueAfterReload = useCallback(() => {
+    const continuation = pendingContinuationRef.current
+    pendingContinuationRef.current = null
+    setAwaitingTap(false)
+    void start(continuation ?? undefined)
+  }, [start])
+
+  /**
+   * Сменить, можно ли перебивать голосом, посреди разговора.
+   *
+   * Режим зашит в токен разговора (браузер не повышает себе права), поэтому
+   * смена — это новое соединение. Человек этого не замечает: разговор
+   * продолжается с последними репликами, как после перезагрузки.
+   */
+  const switchAudioMode = useCallback(async (next: VoiceAudioMode) => {
+    chooseAudioMode(next)
+    if (!sessionRef.current) return
+    const lines = withPendingTurn(resumeLinesRef.current, assistantTurnTextRef.current, userTurnTextRef.current)
+    await stop("mode_change").catch(() => {})
+    void start({ why: "mode_change", lines })
+  }, [chooseAudioMode, start, stop])
+
+  /**
+   * «Хватит» — оборвать ответ, не заканчивая разговор.
+   *
+   * Нужно прежде всего в режиме «не перебивать голосом»: там голос человека
+   * ответ не останавливает. Остаток этого хода не звучит; модель договаривает
+   * его про себя, и следующий ответ уже слышен.
+   */
+  const silenceAssistant = useCallback(() => {
+    const generation = generationRef.current
+    silencedTurnRef.current = true
+    audioPipelineRef.current?.playbackNode.port.postMessage({ type: "interrupt", generation })
+    speechRelayRef.current?.interrupt()
+    nativeTurnAudioRef.current = []
+    playbackActiveRef.current = false
+    confirmationGateRef.current.setAssistantSpeaking(false, Date.now())
+    setIsSpeaking(false)
+    setPhase("listening")
+    trace("voice_audio_event", { event: "user_silenced" }, "user_silenced")
+  }, [trace])
 
   useEffect(() => {
     const tearDown = () => {
@@ -1656,20 +1805,41 @@ function ConsoleInner({
         new Blob([JSON.stringify({
           voiceSessionId: current.voiceSessionId,
           elapsedSeconds,
+          reason: "page_unload",
           usage: liveUsageRef.current,
         })], { type: "application/json" }),
       )
       if (accepted !== true) void settleVoiceSession(current, startedAtRef.current, "page_unload", liveUsageRef.current)
     }
-    window.addEventListener("pagehide", tearDown)
+    // Страница уходит посреди разговора (перезагрузка, деплой, ссылка мимо
+    // роутера) — запомнить, с чем продолжить. Только здесь, а не при снятии
+    // компонента: снимается он при выходе из аккаунта, и там продолжать нельзя.
+    const leavePage = () => {
+      if (sessionRef.current) {
+        const lines = withPendingTurn(resumeLinesRef.current, assistantTurnTextRef.current, userTurnTextRef.current)
+        saveConsoleResume(tabStorage(), { savedAt: Date.now(), lines, audioMode: modeRef.current })
+      }
+      tearDown()
+    }
+    window.addEventListener("pagehide", leavePage)
     return () => {
-      window.removeEventListener("pagehide", tearDown)
+      window.removeEventListener("pagehide", leavePage)
       tearDown()
     }
   }, [closeMedia])
 
+  // Строка «продолжаю разговор» посреди живого разговора: видна несколько
+  // секунд, потом под кнопкой снова только состояние.
+  useEffect(() => {
+    if (!active || !notice) return
+    const timer = window.setTimeout(() => setNotice(null), 6_000)
+    return () => window.clearTimeout(timer)
+  }, [active, notice])
+
   const hearingSignal = phase === "user_speaking" || (phase === "listening" && signalActive)
-  const label = error
+  const label = awaitingTap
+    ? t("resumeTap")
+    : error
     ? error
     : starting
       ? t("connecting")
@@ -1686,7 +1856,7 @@ function ConsoleInner({
   if (variant === "orb") {
     const tone = error
       ? "bg-destructive shadow-destructive/40"
-      : starting
+      : starting || awaitingTap
         ? "bg-amber-500 shadow-amber-500/40"
         : !active
           // Готов к разговору — цветом CRM, а не серым: серый кружок в шапке
@@ -1700,7 +1870,11 @@ function ConsoleInner({
                 ? "bg-amber-500 shadow-amber-500/40"
                 : "bg-emerald-500 shadow-emerald-500/50"
     const inline = Boolean(orbPortalTarget)
-    const showInlineMessage = Boolean(error || notice || micSilent || transcriptionWarning || noiseSuppressionOff)
+    // Пока идёт разговор, под кнопкой всегда есть две кнопки со словами — режим
+    // перебивания и «Хватит», — поэтому строка под ней видна и без сообщения.
+    const showInlineMessage = Boolean(
+      error || notice || micSilent || transcriptionWarning || noiseSuppressionOff || active || awaitingTap,
+    )
     const orbControl = (
       <div
         ref={orbControlRef}
@@ -1710,7 +1884,9 @@ function ConsoleInner({
       >
         <button
           type="button"
-          onClick={() => void (starting || sessionRef.current ? stop("user") : start())}
+          onClick={() => void (awaitingTap
+            ? continueAfterReload()
+            : starting || sessionRef.current ? stop("user") : start())}
           data-testid="voice-assistant-launcher"
           data-placement={inline ? "inline" : "floating"}
           aria-label={label}
@@ -1723,25 +1899,49 @@ function ConsoleInner({
             // В шапке — кнопка со словом: значок без подписи не читается.
             inline ? "h-9 gap-1.5 px-3.5 text-sm font-semibold shadow-sm" : "h-14 w-14",
             tone,
-            starting ? "animate-pulse" : "",
+            starting || awaitingTap ? "animate-pulse" : "",
           ].join(" ")}>
             <Mic className={inline ? "h-4 w-4" : "h-5 w-5"} />
             {inline && (
               <span data-testid="voice-assistant-launcher-label">
-                {active || starting ? t("orbStop") : t("orbLabel")}
+                {awaitingTap ? t("orbResume") : active || starting ? t("orbStop") : t("orbLabel")}
               </span>
             )}
           </span>
         </button>
-        {(error || notice || active || micSilent || transcriptionWarning || noiseSuppressionOff) && (() => {
+        {(error || notice || active || micSilent || transcriptionWarning || noiseSuppressionOff || awaitingTap) && (() => {
           const tone = error ? "bg-destructive text-destructive-foreground" : "bg-background text-muted-foreground"
           const statusText = (
             <>
               <span className="block">{label}</span>
+              {!error && active && notice && <span className="mt-0.5 block max-w-[15rem] text-foreground">{notice}</span>}
               {!error && lastTranscript && <span data-sentry-mask className="mt-0.5 block max-w-[15rem] truncate text-foreground">{t("heard", { text: lastTranscript })}</span>}
               {!error && micSilent && <span className="mt-0.5 block max-w-[15rem] text-amber-700 dark:text-amber-300">{t("micSilent")}</span>}
               {!error && noiseSuppressionOff && <span className="mt-0.5 block max-w-[15rem] text-amber-700 dark:text-amber-300">{t("noiseSuppressionOff")}</span>}
               {!error && transcriptionWarning && <span className="mt-0.5 block max-w-[15rem] text-amber-700 dark:text-amber-300">{t("transcriptionUnavailable")}</span>}
+              {active && !error && (
+                <span className="mt-1 flex flex-wrap items-center justify-center gap-1" data-testid="voice-orb-controls">
+                  {isSpeaking && (
+                    <button
+                      type="button"
+                      onClick={silenceAssistant}
+                      data-testid="voice-silence-assistant"
+                      className="rounded border bg-background px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted"
+                    >
+                      {t("silenceAssistant")}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void switchAudioMode(audioMode === "noisy" ? "auto" : "noisy")}
+                    data-testid="voice-orb-audio-mode"
+                    data-mode={audioMode}
+                    className="rounded border bg-background px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted"
+                  >
+                    {audioMode === "noisy" ? t("allowVoiceInterrupt") : t("blockVoiceInterrupt")}
+                  </button>
+                </span>
+              )}
             </>
           )
           // In-flow placement: the visible line is portalled under the button

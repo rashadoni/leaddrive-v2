@@ -32143,6 +32143,13 @@
     }
   },
   "voice": {
+    "resumedAfterReload": "The page reloaded — continuing the conversation",
+    "modeChanged": "Mode changed — continuing",
+    "resumeTap": "The page reloaded. Press to continue the conversation",
+    "orbResume": "Continue",
+    "silenceAssistant": "Enough",
+    "blockVoiceInterrupt": "Don’t interrupt by voice",
+    "allowVoiceInterrupt": "Allow interrupting by voice",
     "noiseSuppressionOff": "Your browser did not switch on noise suppression for this microphone.",
     "audioMode": {
       "legend": "Where you are",
