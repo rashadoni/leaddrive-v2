@@ -2051,6 +2051,13 @@ class ZeytunInboundBridge:
         self.cancel_answer = None
         self.model_turn_text = ""
         self.cancel_asked_this_turn = False
+        # What the caller said, as Live heard it (time, text), and when the agent's last turn ended:
+        # after the closing, the station decides whether the caller ordered more (adds_to_order).
+        self.heard_log = collections.deque(maxlen=self.HEARD_LOG_SIZE)
+        self.turn_done_at = None
+        # One save in flight to the CRM at a time: two first saves of a call sent side by side would
+        # both create its order (the CRM's create is not a lock), and the second would fail.
+        self.send_lock = threading.Lock()
         # Set by the core: called with the phrase once the CRM took the transfer.
         self.on_transfer = None
         # Set by the core: the station journal (zeytun_cancel status=...).
@@ -2932,16 +2939,23 @@ class ZeytunInboundBridge:
             number = self.order_number
             self.last_lines = list(args.get("lines") or [])
         kept = self.spool is not None and self.spool.keep(self.call_id, seq, args)
-        if kept and number is not None:
+        # Owner's call 2026-12-07: «долго отвечает». The model hears an ordinary save as "recorded", with no
+        # number (save_order), so the first one need not wait for the CRM either: kept on disk, it is answered
+        # at once and sent behind the reply. Only the final save waits — it is the one with the number.
+        if kept and (number is not None or args.get("final") is not True):
             try:
                 threading.Thread(target=self._send_order, args=(seq, args, kept),
                                  name="zeytun-order-send", daemon=True).start()
-                return {"status": "saved", "orderNumber": number}
+                return {"status": "saved", "orderNumber": number} if number is not None else {"status": "queued"}
             except Exception:
                 pass
         return self._send_order(seq, args, kept)
 
     def _send_order(self, seq, args, kept):
+        with self.send_lock:
+            return self._send_order_now(seq, args, kept)
+
+    def _send_order_now(self, seq, args, kept):
         try:
             value = self.request({"action": "order", "callId": self.call_id, "seq": seq, **args})
         except Exception as error:
@@ -2967,6 +2981,41 @@ class ZeytunInboundBridge:
         joined = " ".join(words)
         return any(word in cls.CANCEL_YES for word in words) or "ləğv edin" in joined or "ləğv olsun" in joined
 
+    # Owner's call 2026-12-07 (6841a2bb): after «Sağ olun, xoş günlər!» his «Çox sağ olun» reached the model
+    # as «Kreon»; it looked Kreon up, the lookup reopened the closed call, and he was asked how many boxes.
+    # Two prompt rules lost 4 stand calls of 4 to a product-like word after the closing. The station decides:
+    # after its closing, a lookup reopens the order only when the caller's words carry a quantity or ask to
+    # add («Bir də Salbutamol», «Kreon beş qutu», «əlavə edin»); a word with neither is a goodbye, and the
+    # call ends. A product named after the goodbye with no quantity is the price: the caller calls again.
+    ORDER_MORE_WORDS = frozenset((
+        "bir", "iki", "üç", "dörd", "beş", "altı", "yeddi", "səkkiz", "doqquz", "on", "iyirmi", "otuz", "qırx",
+        "əlli", "yüz", "qutu", "qutusu", "ədəd", "paket", "flakon", "ampula", "əlavə", "unutdum", "yazın", "yaz",
+        "yazaq", "qeyd", "həm", "один", "два", "три", "четыре", "пять", "десять", "добавьте", "добавь", "ещё", "еще",
+    ))
+    HEARD_LOG_SIZE = 24
+    # How long before the agent's turn ended a caller's words still count as said after it: a caller
+    # starts answering while the closing's last words play.
+    AFTER_TURN_GRACE_SECONDS = 1.5
+    AFTER_CLOSING_WAIT_SECONDS = 0.8
+
+    @classmethod
+    def adds_to_order(cls, text):
+        """The caller's words after the closing order something more: a number or a word that asks to add."""
+        words = re.findall(r"\w+", (text or "").lower())
+        return any(word.isdigit() or word in cls.ORDER_MORE_WORDS for word in words)
+
+    def caller_after_turn(self, wait=None):
+        """What the caller said since the agent's last turn ended, waiting briefly for recognition to catch up;
+        None when Live has given no words for it."""
+        deadline = time.monotonic() + (self.AFTER_CLOSING_WAIT_SECONDS if wait is None else wait)
+        while True:
+            with self.lock:
+                since = (self.turn_done_at or 0) - self.AFTER_TURN_GRACE_SECONDS
+                said = " ".join(text for at, text in self.heard_log if at >= since).strip()
+            if said or time.monotonic() >= deadline:
+                return said or None
+            time.sleep(0.05)
+
     def note_content(self, content):
         """Follow the agent's words and the caller's answer to CANCEL_QUESTION."""
         spoken = []
@@ -2989,6 +3038,10 @@ class ZeytunInboundBridge:
                     self.cancel_answer = ""
             if isinstance(heard, dict) and isinstance(heard.get("text"), str) and self.cancel_answer is not None:
                 self.cancel_answer = (self.cancel_answer + " " + heard["text"])[-500:]
+            if isinstance(heard, dict) and isinstance(heard.get("text"), str) and heard["text"].strip():
+                self.heard_log.append((time.monotonic(), heard["text"][:300]))
+            if content.get("turnComplete") is True:
+                self.turn_done_at = time.monotonic()
             if content.get("turnComplete") is True or content.get("interrupted") is True:
                 self.model_turn_text = ""
                 self.cancel_asked_this_turn = False

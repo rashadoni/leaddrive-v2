@@ -28,7 +28,8 @@ def build(source, bridge):
             "                ws.send_json(lean_note or self._language_turn_event())\n")
     replace("        self.is_demo_call = False\n", "        self.is_demo_call = False\n        self.pharmacy_preview = False\n        self.pharmacy_bridge = None\n"
             "        self.pharmacy_whatsapp = False\n        self.pharmacy_filler_only = False\n"
-            "        self.pharmacy_farewell_spoke = 0.0\n        self.pharmacy_closing_reopened_seq = -1\n")
+            "        self.pharmacy_farewell_spoke = 0.0\n        self.pharmacy_closing_reopened_seq = -1\n"
+            "        self.pharmacy_closing_deciding = False\n")
     start = text.index("        # Started before the prompt fetch so the two CRM round-trips overlap;")
     end = text.index("        ws = None\n", start)
     normal = text[start:end]
@@ -225,13 +226,41 @@ def build(source, bridge):
         return 3.5 if self.pharmacy_farewell_spoke >= 1.2 else 1.0
 
     def _pharmacy_reopen_after_closing(self, event):
-        # A product lookup after the closing: the caller ordered something more. The call is no longer
-        # closing: the model writes the line, and the closing it says when the caller is done ends the call.
+        # A product lookup after the closing. Owner's call 2026-12-07 (6841a2bb): his «Çox sağ olun» reached
+        # the model as «Kreon», the lookup reopened the call, and he was asked how many boxes. Whether the
+        # caller ordered more is decided here, on what they said (ZeytunInboundBridge.adds_to_order), off the
+        # event thread: recognition of the phrase may still be on its way.
         calls = (event.get("toolCall") or {}).get("functionCalls") if isinstance(event.get("toolCall"), dict) else None
         if not isinstance(calls, list) or not any(isinstance(call, dict) and call.get("name") == "search_pharmacy_catalog"
                                                   for call in calls):
             return
         with self.state_lock:
+            if (self.closed or self.hangup_started or self.closing_response_seq is None
+                    or self.pharmacy_closing_deciding):
+                return
+            self.pharmacy_closing_deciding = True
+        threading.Thread(target=self._pharmacy_decide_after_closing, name="zeytun-closing-decide",
+                         daemon=True).start()
+
+    def _pharmacy_decide_after_closing(self):
+        said = self.pharmacy_bridge.caller_after_turn() if self.pharmacy_bridge is not None else None
+        # No words from Live at all: unknown, and a real order is worth more than a hang-up a few seconds
+        # sooner — the call is reopened, as before 2026-12-07.
+        if said is not None and not ZeytunInboundBridge.adds_to_order(said):
+            with self.state_lock:
+                self.pharmacy_closing_deciding = False
+                if self.closed or self.hangup_started or self.closing_response_seq is None:
+                    return
+            latency("zeytun_closing", self.call_id, status="goodbye_kept", words=len(said.split()))
+            self._end_call_at_deadline("farewell")
+            return
+        self._pharmacy_reopen_closing(heard=said is not None)
+
+    def _pharmacy_reopen_closing(self, heard):
+        # The caller ordered something more. The call is no longer closing: the model writes the line,
+        # and the closing it says when the caller is done ends the call.
+        with self.state_lock:
+            self.pharmacy_closing_deciding = False
             if self.closed or self.hangup_started or self.closing_response_seq is None:
                 return
             self.closing_response_seq = None
@@ -239,7 +268,7 @@ def build(source, bridge):
             self.pharmacy_farewell_spoke = 0.0
             # The reply that carried the closing is still the open item: it is not read as a closing again.
             self.pharmacy_closing_reopened_seq = self.gemini_response_seq
-        latency("zeytun_closing", self.call_id, status="reopened")
+        latency("zeytun_closing", self.call_id, status="reopened", heard=heard)
 
     def _pharmacy_note_audio(self, filler):
         # "Aha." and "Hmm... bir saniyə." are the station's own clips: they open
