@@ -22,6 +22,7 @@ import { CompanyForm } from "@/components/company-form"
 import { DealForm } from "@/components/deal-form"
 import { CompanyPeople } from "@/components/companies/company-people"
 import { CompanyActivityNote } from "@/components/companies/company-activity-note"
+import { CompanyLeads, useCompanyLeads } from "@/components/companies/company-leads"
 import { useStageLabel } from "@/lib/status-labels"
 import { pipelineText } from "@/lib/companies/pipeline-text"
 import { useFieldPermissions } from "@/hooks/use-field-permissions"
@@ -105,7 +106,7 @@ import { HelpButton } from "@/components/help/help-button"
 import { canonicalDealStage } from "@/lib/deal-stage-normalization"
 
 /** The tabs a link may open by name («?tab=contacts»); «contracts» also needs the module. */
-const LINKABLE_TABS = ["contacts", "deals", "timeline"]
+const LINKABLE_TABS = ["contacts", "deals", "leads", "timeline"]
 
 /** The company's status in the reader's words, not the stored code («active» in an English badge, audit 2026-12-03). */
 const COMPANY_STATUS_KEYS: Record<string, string> = { active: "statusActive", prospect: "statusProspect", inactive: "statusInactive" }
@@ -139,6 +140,8 @@ export default function CompanyDetailPage() {
   const [callHistory, setCallHistory] = useState<any[]>([])
   const [callsLoading, setCallsLoading] = useState(false)
   const orgId = session?.user?.organizationId
+  const tlc = useTranslations("leadCompany")
+  const { leads: companyLeads, reload: reloadCompanyLeads } = useCompanyLeads(String(params.id), orgId ? String(orgId) : undefined)
   const { isVisible, isEditable } = useFieldPermissions("company")
   // A new deal from this page is this company's. One object for as long as the
   // company is the same: the form starts over whenever its initial data changes.
@@ -305,6 +308,9 @@ export default function CompanyDetailPage() {
           <TabsTrigger value="overview" className="rounded-md text-sm">{t("tabOverview")} <InfoHint text={t("hintTabOverview")} size={12} className="ml-1" /></TabsTrigger>
           <TabsTrigger value="contacts" className="rounded-md text-sm">{t("tabContacts")} ({company.contacts?.length || 0}) <InfoHint text={t("hintTabContacts")} size={12} className="ml-1" /></TabsTrigger>
           <TabsTrigger value="deals" className="rounded-md text-sm">{t("tabDeals")} ({company.deals?.length || 0}) <InfoHint text={t("hintTabDeals")} size={12} className="ml-1" /></TabsTrigger>
+          {companyLeads ? (
+            <TabsTrigger value="leads" className="rounded-md text-sm" data-testid="company-tab-leads">{tlc("tab")} ({companyLeads.length})</TabsTrigger>
+          ) : null}
           {contractsAvailable && (
             <TabsTrigger value="contracts" className="rounded-md text-sm" data-testid="company-tab-contracts">{tcc("tab")} ({contractRows?.length ?? 0})</TabsTrigger>
           )}
@@ -379,6 +385,18 @@ export default function CompanyDetailPage() {
             onChanged={refresh}
           />
         </TabsContent>
+
+        {/* Leads linked to this company (src/lib/leads/lead-company.ts) */}
+        {companyLeads ? (
+          <TabsContent value="leads">
+            <CompanyLeads
+              company={{ id: company.id, name: company.name }}
+              leads={companyLeads}
+              orgId={orgId ? String(orgId) : undefined}
+              onChanged={reloadCompanyLeads}
+            />
+          </TabsContent>
+        ) : null}
 
         {/* Deals */}
         <TabsContent value="deals">

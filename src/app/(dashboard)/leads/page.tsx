@@ -41,6 +41,7 @@ interface Lead {
   id: string
   contactName: string
   companyName: string | null
+  company?: { id: string; name: string } | null
   email: string | null
   phone: string | null
   source: string | null

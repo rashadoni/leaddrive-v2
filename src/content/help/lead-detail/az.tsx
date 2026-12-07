@@ -242,6 +242,38 @@ export default function LeadDetailHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Addım-addım: lidi şirkətə bağla">
+        <HelpStep n={1}>
+          <p>
+            «Lid haqqında məlumat» kartında şirkət yalnız adla yazılıbsa, yanında <HelpKey>Bağla</HelpKey>
+            düyməsi olur. Ona basın və adı yazmağa başlayın — CRM uyğun şirkətləri göstərəcək.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            Siyahıdan şirkəti seçin və <HelpKey>Bağla</HelpKey> düyməsinə basın. Belə şirkət hələ yoxdursa,
+            <HelpKey>«…» şirkətini yarat</HelpKey> düyməsinə basın — o, «Şirkətlər» bölməsində görünəcək.
+            Şirkətin adı onun səhifəsinə keçid olacaq, lid isə onun «Lidlər» bölməsində görünəcək.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Eyni şirkəti lidin formasında da seçmək olar: «Şirkət» sahəsi ada görə axtarır. Şirkəti dəyişmək
+            və ya ayırmaq üçün <HelpKey>Dəyiş</HelpKey> və <HelpKey>Ayır</HelpKey> keçidləri var; ayırdıqdan
+            sonra ad mətn kimi qalır.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Konvertasiya pəncərəsində «Sövdələşmənin şirkəti» bəndi var. Orada lidin şirkəti artıq seçilib;
+            onu siyahıdan başqası ilə əvəz etmək, yeni ad yazmaq və ya <HelpKey>Şirkətsiz</HelpKey> qeyd
+            etmək olar.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            Sövdələşmə və kontakt məhz seçilmiş şirkəti alacaq. Yeni adı CRM əvvəlcə şirkətlər arasında axtarır
+            və yalnız belə şirkət olmadıqda yenisini yaradır.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Addım-addım: lidi çevir, redaktə et və ya sil">
         <HelpStep n={1}>
           <p>

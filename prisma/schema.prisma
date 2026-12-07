@@ -1612,6 +1612,7 @@ model Company {
   slaPolicyId String?
   slaPolicy   SlaPolicy? @relation(fields: [slaPolicyId], references: [id], onDelete: SetNull)
 
+  leads           Lead[]
   contacts        Contact[]
   deals           Deal[]
   activities      Activity[]
@@ -1940,6 +1941,10 @@ model Lead {
   organization           Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   contactName            String
   companyName            String?
+  /// The company card this lead is about (src/lib/leads/lead-company.ts). `companyName` stays: a web
+  /// form or the inbox writes only the name, and the name is kept when the link is taken off.
+  companyId              String?
+  company                Company?         @relation(fields: [companyId], references: [id], onDelete: SetNull)
   email                  String?
   phone                  String? // primary — used for SMS / voice calls
   phoneWhatsApp          String? // dedicated WhatsApp number (may equal `phone`)
@@ -1987,6 +1992,7 @@ model Lead {
   @@index([organizationId, phoneWhatsApp])
   @@index([organizationId, customerStage])
   @@index([organizationId, pipelineId])
+  @@index([organizationId, companyId])
   // The «Новый лид» trigger of journeys reads leads created after its cursor.
   @@index([organizationId, createdAt])
   @@map("leads")
