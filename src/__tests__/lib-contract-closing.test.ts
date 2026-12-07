@@ -4,6 +4,7 @@ import {
   parseCalendarDay,
   planCancellation,
   planTermination,
+  terminationOfferOf,
 } from "@/lib/clm/contract-closing"
 
 /** The rules of ending a contract (src/lib/clm/contract-closing.ts). */
@@ -66,4 +67,25 @@ describe("cancellation", () => {
 it("a calendar day is a real one", () => {
   expect(parseCalendarDay("2026-12-01")).toEqual({ ok: true, date: day("2026-12-01"), day: "2026-12-01" })
   for (const raw of ["", "01.12.2026", "2026-13-01", "1899-01-01", null]) expect(parseCalendarDay(raw)).toEqual({ ok: false })
+})
+
+describe("terminationOfferOf — a proposal to end it by agreement, still waiting (owner 2026-12-07)", () => {
+  const inForce = { status: "active", endDate: new Date("2027-10-02"), terminationDate: null }
+  const now = new Date("2026-12-02T09:00:00Z")
+  it("offers the letter's day while it has not passed and nothing is on record", () => {
+    expect(terminationOfferOf(inForce, { number: 3, effectiveDate: new Date("2027-01-01") }, now)).toEqual({ letterNumber: 3, date: "2027-01-01" })
+    // its own day is still a day to agree on
+    expect(terminationOfferOf(inForce, { number: 3, effectiveDate: new Date("2026-12-02") }, now)?.date).toBe("2026-12-02")
+    // the day after the last day is the latest a termination makes sense
+    expect(terminationOfferOf(inForce, { number: 3, effectiveDate: new Date("2027-10-03") }, now)?.date).toBe("2027-10-03")
+  })
+  it("offers nothing for a stale proposal, a contract out of force or one already ending, or a day after its end", () => {
+    expect(terminationOfferOf(inForce, null, now)).toBeNull()
+    expect(terminationOfferOf(inForce, { number: 3, effectiveDate: null }, now)).toBeNull()
+    expect(terminationOfferOf(inForce, { number: 3, effectiveDate: new Date("2026-12-01") }, now)).toBeNull()
+    expect(terminationOfferOf({ ...inForce, status: "terminated" }, { number: 3, effectiveDate: new Date("2027-01-01") }, now)).toBeNull()
+    expect(terminationOfferOf({ ...inForce, terminationDate: new Date("2027-01-01") }, { number: 3, effectiveDate: new Date("2027-01-01") }, now)).toBeNull()
+    expect(terminationOfferOf(inForce, { number: 3, effectiveDate: new Date("2027-10-04") }, now)).toBeNull()
+    expect(terminationOfferOf({ ...inForce, status: "renewing" }, { number: 3, effectiveDate: new Date("2027-01-01") }, now)?.letterNumber).toBe(3)
+  })
 })

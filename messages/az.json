@@ -3607,7 +3607,8 @@
         "CONFLICT": "Pəncərə açıq olarkən müqavilə dəyişib. Səhifəni yeniləyin və yenidən cəhd edin.",
         "USER_REQUIRED": "Bunu etmək üçün daxil olun.",
         "FAILED": "Yadda saxlamaq alınmadı. Yenidən cəhd edin."
-      }
+      },
+      "noteFromLetter": "{number} nömrəli məktub əsasında"
     },
     "paperSignErrors": {
       "ADMIN_REQUIRED_FOR_DRAFT": "Qaralamanı imzalanmış kimi yalnız administrator qeyd edə bilər. Əvvəlcə razılaşdırmaya göndərin.",
@@ -4225,7 +4226,10 @@
       "debtUnread": "Oxumaq alınmadı",
       "debtUnreadSub": "Hesablar və ödənişlər yüklənmədi. Aşağıdakı sənədlər blokunda «Yenidən cəhd et» düyməsini basın.",
       "nextSignProtocol": "Müqavilə qüvvədədir, qiymətlər əlavəsi hələ imzalanmayıb.",
-      "nextSignProtocolWhy": "İmzalanana qədər aylıq hesab yazılmır. Onu «Sənədlər və pul» bölməsində imzaya göndərin; qaçırılan ayları CRM sonra özü qaralama kimi yazacaq."
+      "nextSignProtocolWhy": "İmzalanana qədər aylıq hesab yazılmır. Onu «Sənədlər və pul» bölməsində imzaya göndərin; qaçırılan ayları CRM sonra özü qaralama kimi yazacaq.",
+      "nextTerminationOffer": "Müştəri {name} nömrəli məktub üzrə xitama razılığı imzaladı?",
+      "nextTerminationOfferWhy": "Bəli isə, {date} tarixindən xitamı qeyd edin: tarix və səbəb artıq doldurulub, imzalanmış məktubu əlavə edin. Razılıq olmayana qədər müqavilə qüvvədədir.",
+      "btnTerminateByLetter": "Müştəri razıdır — xitam ver"
     },
     "fileDeleteConfirm": "Fayl silinsin?",
     "milestonesOpenCount": "{count} açıq",
@@ -31071,7 +31075,11 @@
     "marksSignatureOnly": "PDF imza ilə gedəcək. Möhür yüklənməyib.",
     "marksNone": "İmza və möhür yüklənməyib — məktub imzalayanın adı ilə, amma imzasız və möhürsüz gedəcək.",
     "marksUpload": "«Bizim rekvizitlər»də yükləyin",
-    "marksAskAdmin": "Administratordan onları yükləməyi xahiş edin."
+    "marksAskAdmin": "Administratordan onları yükləməyi xahiş edin.",
+    "afterTerminates": "müqaviləyə {date} tarixindən xitam veriləcək — o günədək kartda geri almaq olar; ",
+    "afterAgreement": "müştəri razılığı imzalayanda kartda bu tarixlə «Xitam ver» düyməsi görünəcək; ",
+    "terminationScheduledToast": "Müqaviləyə {date} tarixindən xitam veriləcək. O günədək kartda geri almaq olar.",
+    "terminatedToast": "Müqaviləyə xitam verildi: məktubdakı gün artıq gəlib."
   },
   "companyContracts": {
     "tab": "Müqavilələr",

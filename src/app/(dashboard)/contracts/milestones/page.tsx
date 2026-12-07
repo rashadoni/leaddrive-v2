@@ -69,6 +69,9 @@ interface Person { id: string; name: string | null; email: string; opens: boolea
 interface AddForm { label: string; contractId: string; dueAt: string; party: "ours" | "counterparty"; ownerUserId: string }
 
 const GROUPS: DeadlineGroup[] = ["overdue", "week", "month", "later", "waiting"]
+/** The route's largest page, and how many pages are read at most (10 000 open deadlines). */
+const DEADLINES_PAGE = 200
+const DEADLINES_MAX_PAGES = 50
 const AS_OPEN_DAY = { status: "pending", repeat: null, eventText: null, eventAt: null, afterEventDays: null, afterEventWorkingDays: false, remindDaysBefore: null }
 const SELECT = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
 
@@ -100,19 +103,29 @@ export default function ContractDeadlinesPage() {
 
   const load = useCallback(async () => {
     setFailed(false)
-    const read = async (url: string) => {
+    const answer = async (url: string) => {
       const res = await fetch(url)
       const json = await res.json().catch(() => null)
       if (!res.ok || !json?.success) throw new Error(String(res.status))
-      return json.data
+      return json
+    }
+    const read = async (url: string) => (await answer(url)).data
+    // Every open deadline, page by page (the route gives 200 at a time): the page used to read the first 200 and
+    // stay silent about the rest (owner 2026-12-07, «пофикси»).
+    const readAdded = async (): Promise<Row[]> => {
+      const url = (page: number) => `/api/v1/contract-milestones?open=1&pageSize=${DEADLINES_PAGE}&page=${page}`
+      const first = await answer(url(1))
+      const pages = Math.min(Number(first.pagination?.totalPages) || 1, DEADLINES_MAX_PAGES)
+      const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, i) => read(url(i + 2))))
+      return [first.data, ...rest].flat() as Row[]
     }
     try {
       // Both lists are read whole: «Мои» and «откуда» are counted and filtered here, so the buttons carry numbers.
       const [added, own] = await Promise.all([
-        read("/api/v1/contract-milestones?open=1&pageSize=200"),
+        readAdded(),
         read("/api/v1/contract-milestones/automatic"),
       ])
-      setRows(added as Row[])
+      setRows(added)
       setAuto((own.rows ?? []) as AutoDeadlineRow[])
       setInvoicesShown(own.invoices === true)
       setContracts((own.contracts ?? []) as DeadlineContractOption[])

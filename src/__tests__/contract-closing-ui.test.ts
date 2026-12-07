@@ -121,6 +121,22 @@ describe("«Расторгнуть договор»", () => {
     expect(onDone).toHaveBeenCalledTimes(1)
   })
 
+  // Owner 2026-12-07: the other side agreed to the letter proposing to end it — the window starts from the letter.
+  it("opened from the letter: its day, «by agreement» and the letter's number are already there, and are sent", async () => {
+    reply = { status: 200, json: { success: true, data: { scheduled: true } } }
+    await act(async () => root.render(createElement(ContractTerminateDialog, {
+      open: true, onOpenChange: vi.fn(), contractId: "ctr-1", endDate: "2027-12-31T00:00:00.000Z", onDone: vi.fn(),
+      preset: { date: "2027-01-01", reason: "mutual_agreement", note: "По письму № XS-1-B2" },
+    })))
+    expect(field("termination-date").value).toBe("2027-01-01")
+    expect((field("termination-reason") as unknown as HTMLSelectElement).value).toBe("mutual_agreement")
+    expect(field("termination-note").value).toBe("По письму № XS-1-B2")
+    expect(q("terminate-consequence")?.textContent).toBe('closing.scheduledNote{"date":"01.01.2027"}')
+    await submit("terminate-form")
+    const body = sent[0].body as FormData
+    expect([body.get("terminationDate"), body.get("reason"), body.get("note")]).toEqual(["2027-01-01", "mutual_agreement", "По письму № XS-1-B2"])
+  })
+
   it("a refusal is said in words and the window stays", async () => {
     reply = { status: 409, json: { code: "ALREADY_SCHEDULED" } }
     const onDone = await open()

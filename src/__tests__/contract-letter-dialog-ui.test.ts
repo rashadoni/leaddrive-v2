@@ -148,6 +148,30 @@ describe("«Письмо клиенту»", () => {
     expect(claim.value).toBe("Не оплачен счёт № 2026-031 со сроком оплаты 28.11.2026.")
   })
 
+  // Owner 2026-12-07, «пофикси»: a letter about termination ends the contract — the dialog says how before it goes.
+  it("a notice says the contract ends on its day and how to take it back; a proposal says the card will ask", async () => {
+    await open({ kind: "termination_notice" })
+    // ten working days after today
+    expect(q("letter-after")!.textContent).toMatch(/afterTerminates\{"date":"\d{2}\.\d{2}\.\d{4}"\}/)
+    expect(q("letter-after")!.textContent).not.toContain("afterAgreement")
+    responses["POST /api/v1/contracts/ctr-1/letters"] = { body: { success: true, data: { letterId: "l-3", number: 3, email: null, autoRenewalStopped: false, termination: { date: "2026-12-21", immediate: false } } } }
+    await click(q("letter-via-paper"))
+    await click(q("letter-send"))
+    expect(toast.success).toHaveBeenCalledWith('terminationScheduledToast{"date":"21.12.2026"}')
+
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    await open({ kind: "termination_agreement" })
+    expect(q("letter-after")!.textContent).toContain("afterAgreement")
+    expect(q("letter-after")!.textContent).not.toContain("afterTerminates")
+  })
+
+  it("a notice to a contract whose termination is already on record says nothing of ending it", async () => {
+    responses["GET /api/v1/contracts/ctr-1/letters"] = { body: { success: true, data: { suggestion: suggestion({ contract: { ...suggestion().contract, terminationDate: "2027-01-01T00:00:00.000Z" } }), letters: [] } } }
+    await open({ kind: "termination_notice" })
+    expect(q("letter-after")!.textContent).not.toContain("afterTerminates")
+  })
+
   it("says what is wrong before sending, and the server's refusal in words", async () => {
     await open({ kind: "claim" })
     await click(q("letter-send"))

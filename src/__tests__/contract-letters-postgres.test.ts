@@ -111,6 +111,7 @@ const CONTRACT = "ctr-letters-main"
 const DRAFT = "ctr-letters-draft"
 const NO_END = "ctr-letters-open-ended"
 const FOREIGN = "ctr-letters-foreign"
+const ENDING = "ctr-letters-ending"
 
 function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
   const result = spawnSync(process.execPath, [PRISMA_CLI, ...args], { input, encoding: "utf8", env, timeout: 240_000, maxBuffer: 16 * 1024 * 1024 })
@@ -162,6 +163,8 @@ function migrationChecks(): string[] {
   let letters!: typeof import("@/app/api/v1/contracts/[id]/letters/route")
   let preview!: typeof import("@/app/api/v1/contracts/[id]/letters/preview/route")
   let timeline!: typeof import("@/app/api/v1/contracts/[id]/timeline/route")
+  let contractRoute!: typeof import("@/app/api/v1/contracts/[id]/route")
+  let terminate!: typeof import("@/app/api/v1/contracts/[id]/terminate/route")
   let invoiceSettings!: typeof import("@/app/api/v1/settings/invoice/route")
   let marks!: typeof import("@/app/api/v1/settings/invoice/marks/[kind]/route")
   let upsertRenewalAlerts!: typeof import("@/lib/contract-lifecycle/upsert-renewal-alerts").upsertRenewalAlerts
@@ -209,6 +212,8 @@ function migrationChecks(): string[] {
     letters = await import("@/app/api/v1/contracts/[id]/letters/route")
     preview = await import("@/app/api/v1/contracts/[id]/letters/preview/route")
     timeline = await import("@/app/api/v1/contracts/[id]/timeline/route")
+    contractRoute = await import("@/app/api/v1/contracts/[id]/route")
+    terminate = await import("@/app/api/v1/contracts/[id]/terminate/route")
     invoiceSettings = await import("@/app/api/v1/settings/invoice/route")
     marks = await import("@/app/api/v1/settings/invoice/marks/[kind]/route")
     upsertRenewalAlerts = (await import("@/lib/contract-lifecycle/upsert-renewal-alerts")).upsertRenewalAlerts
@@ -231,6 +236,7 @@ function migrationChecks(): string[] {
         [DRAFT, ORG, "draft", "XS/2026-0043", "2027-10-02"],
         [NO_END, ORG, "active", "XS/2026-0044", null],
         [FOREIGN, OTHER, "active", "X-1", "2027-10-02"],
+        [ENDING, ORG, "active", "XS/2026-0045", "2027-10-02"],
       ] as const) {
         await prisma.contract.create({
           data: {
@@ -346,12 +352,18 @@ function migrationChecks(): string[] {
     mail.fail = true
     try {
       const failed = await send({ kind: "termination_notice", lang: "en", via: "email", to: "office@kaspi.test", days: 3 })
-      expect(failed).toMatchObject({ status: 200, body: { data: { number: 3, email: "failed" } } })
+      // the notice ends the contract on its day, even though the e-mail did not go: the PDF is there to send another way,
+      // and the card withdraws the termination until then
+      expect(failed).toMatchObject({ status: 200, body: { data: { number: 3, email: "failed", termination: { date: "2026-12-07", immediate: false } } } })
     } finally {
       mail.fail = false
     }
     expect((await rows())[2]).toMatchObject({ kind: "termination_notice", emailStatus: "failed", days: 3 })
     expect((await rows())[2].effectiveDate.toISOString()).toBe("2026-12-07T00:00:00.000Z")
+    const ending = await bypass(() => prisma.contract.findFirst({ where: { id: CONTRACT }, select: { status: true, terminationDate: true, terminationReason: true, closedBy: true, closeNote: true } }))
+    expect(ending).toMatchObject({ status: "active", terminationReason: "our_initiative", closedBy: AUTHOR })
+    expect(ending.terminationDate.toISOString()).toBe("2026-12-07T00:00:00.000Z")
+    expect(ending.closeNote).toContain("XS/2026-0042-B3")
   })
 
   it("two letters at once get two numbers; the preview stores nothing", async () => {
@@ -370,6 +382,54 @@ function migrationChecks(): string[] {
     expect(res.headers.get("content-disposition")).toContain('filename="XS-2026-0042-B6.pdf"')
     expect(Buffer.from(await res.arrayBuffer()).subarray(0, 5).toString()).toBe("%PDF-")
     expect((await rows()).length).toBe(count)
+  })
+
+  it("a letter about termination ends the contract: a notice schedules it, a proposal by agreement waits on the card for the other side (owner 2026-12-07)", async () => {
+    as(AUTHOR, "manager")
+    const card = async () => (await call(contractRoute.GET(req(`/api/v1/contracts/${ENDING}`, "GET"), { params: Promise.resolve({ id: ENDING }) }))).body.data
+    const state = () => bypass(() => prisma.contract.findFirst({ where: { id: ENDING }, select: { status: true, terminationDate: true, terminationReason: true } }))
+    const form = (fields: Record<string, string>) => {
+      const body = new FormData()
+      for (const [k, v] of Object.entries(fields)) body.set(k, v)
+      return new NextRequest(`http://localhost:3000/api/v1/contracts/${ENDING}/terminate`, { method: "POST", body })
+    }
+    expect((await card()).terminationOffer).toBeNull()
+
+    // a proposal to end it by agreement: nothing ends until the other side agrees — the card offers it with its day
+    const proposal = await send({ kind: "termination_agreement", lang: "ru", via: "paper", effectiveDate: "2027-01-01" }, ENDING)
+    expect(proposal).toMatchObject({ status: 200, body: { data: { number: 1, termination: null } } })
+    expect(await state()).toMatchObject({ status: "active", terminationDate: null })
+    expect((await card()).terminationOffer).toEqual({ letterNumber: 1, date: "2027-01-01", letter: "XS/2026-0045-B1" })
+    // its day passed without an answer: the proposal is stale, the card stops asking
+    clock("2027-01-02T09:00:00Z")
+    expect((await card()).terminationOffer).toBeNull()
+    clock("2026-12-02T09:00:00Z")
+
+    // they agreed: «Расторгнуть с этой даты» is the ordinary termination, and the offer is gone
+    const agreed = await call(terminate.POST(form({ terminationDate: "2027-01-01", reason: "mutual_agreement", note: "По письму № XS/2026-0045-B1" }), { params: Promise.resolve({ id: ENDING }) }))
+    expect(agreed).toMatchObject({ status: 200, body: { data: { scheduled: true, terminationDate: "2027-01-01" } } })
+    expect((await card()).terminationOffer).toBeNull()
+
+    // a notice while a termination is on record schedules nothing more
+    const again = await send({ kind: "termination_notice", lang: "ru", via: "paper", days: 5 }, ENDING)
+    expect(again).toMatchObject({ status: 200, body: { data: { number: 2, termination: null } } })
+    expect((await state()).terminationDate.toISOString()).toBe("2027-01-01T00:00:00.000Z")
+
+    // withdrawn; a notice whose day falls after the contract's own end schedules nothing — it runs out first
+    expect((await call(terminate.DELETE(req(`/api/v1/contracts/${ENDING}/terminate`, "DELETE"), { params: Promise.resolve({ id: ENDING }) }))).status).toBe(200)
+    const late = await send({ kind: "termination_notice", lang: "ru", via: "paper", days: 365 }, ENDING)
+    expect(late).toMatchObject({ status: 200, body: { data: { number: 3, termination: null } } })
+    expect(await state()).toMatchObject({ status: "active", terminationDate: null })
+
+    // a notice dated back so far that its day has come ends the contract at once, as the letter says
+    const pastDue = await send({ kind: "termination_notice", lang: "ru", via: "paper", days: 3, letterDate: "2026-11-20" }, ENDING)
+    expect(pastDue).toMatchObject({ status: 200, body: { data: { number: 4, termination: { date: "2026-11-25", immediate: true } } } })
+    const done = await state()
+    expect(done).toMatchObject({ status: "terminated", terminationReason: "our_initiative" })
+    expect(done.terminationDate.toISOString()).toBe("2026-11-25T00:00:00.000Z")
+    const audit = await bypass(() => prisma.auditLog.findMany({ where: { entityId: ENDING, organizationId: ORG }, orderBy: { createdAt: "asc" } }))
+    expect(audit.map((a: { newValue: { reason?: string } }) => a.newValue?.reason)).toContain("terminated")
+    expect(audit.find((a: { newValue: { reason?: string } }) => a.newValue?.reason === "terminated").newValue).toMatchObject({ letterNumber: 4, terminationReason: "our_initiative" })
   })
 
   // Who may send is `withRlsAuth("contracts", "write")`, the same gate as every contract route: not this suite's to prove.

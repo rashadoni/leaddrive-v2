@@ -52,6 +52,8 @@ interface Suggestion {
     autoRenew: boolean
     autoRenewNoticeDays: number | null
     noticeDeadline: string | null
+    /** A termination already on record (absent from a server before 2026-12-07). */
+    terminationDate?: string | null
   }
   parties: LetterParties
   lang: LetterLang
@@ -235,9 +237,15 @@ export function ContractLetterDialog({
       })
       const json = await res.json().catch(() => null)
       if (!res.ok || !json?.success) return setError(refusal(json))
-      const data = json.data as { email: "sent" | "failed" | null; autoRenewalStopped: boolean }
+      const data = json.data as { email: "sent" | "failed" | null; autoRenewalStopped: boolean; termination?: { date: string; immediate: boolean } | null }
       if (data.email === "failed") toast.error(t("emailFailedToast"))
       else toast.success(data.email === "sent" ? t("sentToast", { to: to.trim() }) : t("paperToast"))
+      // the notice ended the contract on its day: say so, with how to take it back
+      if (data.termination) {
+        toast.success(data.termination.immediate
+          ? t("terminatedToast")
+          : t("terminationScheduledToast", { date: letterDay(asDay(data.termination.date)) }))
+      }
       onOpenChange(false)
       onSent()
     } catch {
@@ -250,6 +258,11 @@ export function ContractLetterDialog({
   const close = (next: boolean) => { if (busy) return; onOpenChange(next) }
   const choice = (on: boolean) => (on ? "selected" : "outline") as "selected" | "outline"
   const stopsAutoRenewal = kind === "non_renewal" && Boolean(contract?.autoRenew)
+  // A notice of termination schedules it on its day — unless one is on record, or the contract runs out first.
+  const endsOn = kind === "termination_notice" && !suggestion?.contract.terminationDate && dates?.effectiveDate &&
+    (!contract?.endDate || dates.effectiveDate.getTime() <= contract.endDate.getTime() + 86_400_000)
+    ? dates.effectiveDate
+    : null
 
   return (
     <Dialog open={open} onOpenChange={close} widthClassName="max-w-5xl" maxHeightClassName="max-h-[92vh]">
@@ -341,7 +354,10 @@ export function ContractLetterDialog({
                 </div>
                 <p className="rounded-md bg-muted px-3 py-2.5 text-sm leading-relaxed" data-testid="letter-after">
                   <span className="font-semibold">{t("afterTitle")}</span>{" "}
-                  {stopsAutoRenewal ? t("afterStops") : ""}{t("afterHistory")}
+                  {stopsAutoRenewal ? t("afterStops") : ""}
+                  {endsOn ? t("afterTerminates", { date: letterDay(endsOn) }) : ""}
+                  {kind === "termination_agreement" ? t("afterAgreement") : ""}
+                  {t("afterHistory")}
                 </p>
                 {kind === "non_renewal" && dates.late && <p className="text-sm text-amber-700 dark:text-amber-300" data-testid="letter-late">{t("lateWarning", { deadline: letterDay(dates.deadline!) })}</p>}
               </div>

@@ -9,7 +9,10 @@
  * Only a contract in force (active, renewing): 409 CONTRACT_NOT_IN_FORCE otherwise. Under the contract's lock the
  * letter gets its number, its text is frozen, its PDF is filed with the contract (purpose «letter»), and a
  * refusal to renew a contract that renews by itself stops that — as «Не продлевать» on the card does, with the
- * same who and when. The e-mail goes after the commit: it may fail, and the letter is then on record as not
+ * same who and when; a notice of termination schedules the termination on the day the letter names, as
+ * «Расторгнуть договор» does, withdrawable on the card until then (owner 2026-12-07, «пофикси»). A proposal to end
+ * it by agreement does not: the other side has to agree first, and the card then offers it with the day filled in
+ * (`terminationOffer` on GET /contracts/:id). The e-mail goes after the commit: it may fail, and the letter is then on record as not
  * delivered (the history says so), with its PDF to send another way. Nothing is sent to anyone on «paper».
  */
 import { NextResponse } from "next/server"
@@ -28,6 +31,9 @@ import { sendEmail } from "@/lib/email"
 import { upsertRenewalAlerts } from "@/lib/contract-lifecycle/upsert-renewal-alerts"
 import { generateContractLetterPdf } from "@/lib/clm/contract-letter-pdf"
 import { letterDates, letterPlainText, letterProblem, letterText, type LetterLang } from "@/lib/clm/contract-letters"
+import { planTermination } from "@/lib/clm/contract-closing"
+import { EnvelopeVoidConflict } from "@/lib/clm/void-open-envelopes"
+import { TerminationConflict, recordTermination } from "@/lib/clm/contract-termination-server"
 import {
   LETTER_STATUSES,
   letterBodySchema,
@@ -108,11 +114,15 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
   let stored: string | null = null
   try {
     const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-      const locked = await tx.$queryRaw<Array<{ status: string; autoRenew: boolean; endDate: Date | null }>>`
-        SELECT status, "autoRenew", "endDate" FROM "contracts" WHERE id = ${id} AND "organizationId" = ${orgId} FOR UPDATE`
+      const locked = await tx.$queryRaw<Array<{ status: string; autoRenew: boolean; endDate: Date | null; terminationDate: Date | null }>>`
+        SELECT status, "autoRenew", "endDate", "terminationDate" FROM "contracts" WHERE id = ${id} AND "organizationId" = ${orgId} FOR UPDATE`
       const current = locked[0]
-      // What was read is what is written about: a status, an end or an auto-renewal changed meanwhile is another decision.
-      if (!current || current.status !== row.status || current.autoRenew !== row.autoRenew || current.endDate?.getTime() !== row.endDate?.getTime()) {
+      // What was read is what is written about: a status, an end, an auto-renewal or a termination changed meanwhile
+      // is another decision.
+      if (
+        !current || current.status !== row.status || current.autoRenew !== row.autoRenew ||
+        current.endDate?.getTime() !== row.endDate?.getTime() || current.terminationDate?.getTime() !== row.terminationDate?.getTime()
+      ) {
         throw new Conflict("The contract changed concurrently")
       }
       const last = await tx.contractLetter.aggregate({ where: { organizationId: orgId, contractId: id }, _max: { number: true } })
@@ -171,6 +181,35 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
         if (moved.count !== 1) throw new Conflict("The contract changed concurrently")
       }
 
+      // A notice of termination: the contract ends on the day the letter names — scheduled as «Расторгнуть договор»
+      // schedules it (or at once, for a letter dated so far back that the day has come). Not when a termination is
+      // already on record, nor when the day falls after the contract's own end: it runs out first.
+      const ends = chosen.input.kind === "termination_notice" && !row.terminationDate && userId && dates.effectiveDate
+        ? planTermination(
+          { status: row.status, endDate: row.endDate, terminationDate: null },
+          { terminationDate: dates.effectiveDate.toISOString().slice(0, 10), reason: "our_initiative", note: `${text.subject} ${text.numberLine}` },
+          now,
+        )
+        : null
+      const termination = ends?.ok
+        ? {
+          day: ends.day,
+          immediate: ends.immediate,
+          ...(await recordTermination(tx, {
+            orgId,
+            contractId: id,
+            title: row.title,
+            fromStatus: row.status,
+            plan: ends,
+            userId: userId!,
+            now,
+            letter: { id: letter.id, number: n },
+            ipAddress: req.headers.get("x-forwarded-for"),
+            userAgent: req.headers.get("user-agent"),
+          })),
+        }
+        : null
+
       await tx.auditLog.create({
         data: {
           organizationId: orgId,
@@ -187,10 +226,11 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
             number: n,
             via: body.via,
             ...(stopsAutoRenewal ? { autoRenewalStopped: true } : {}),
+            ...(termination ? { terminationDate: termination.day } : {}),
           },
         },
       })
-      return { letterId: letter.id, n, text, pdf, stopsAutoRenewal }
+      return { letterId: letter.id, n, text, pdf, stopsAutoRenewal, termination }
     })
 
     if (result.stopsAutoRenewal) {
@@ -210,11 +250,18 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
 
     return NextResponse.json({
       success: true,
-      data: { letterId: result.letterId, number: result.n, email, autoRenewalStopped: result.stopsAutoRenewal },
+      data: {
+        letterId: result.letterId,
+        number: result.n,
+        email,
+        autoRenewalStopped: result.stopsAutoRenewal,
+        // the notice scheduled the termination (or made it, for a day already come)
+        termination: result.termination ? { date: result.termination.day, immediate: result.termination.immediate } : null,
+      },
     })
   } catch (e) {
     if (stored) await unlink(stored).catch(() => {})
-    if (e instanceof Conflict) return refuse("CONFLICT", 409)
+    if (e instanceof Conflict || e instanceof TerminationConflict || e instanceof EnvelopeVoidConflict) return refuse("CONFLICT", 409)
     console.error("[contracts/:id/letters POST]", e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
