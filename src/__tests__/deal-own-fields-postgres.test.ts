@@ -411,4 +411,18 @@ function statements(migration: string): string[] {
     expect(await dealCount(OTHER)).toBe(0)
     expect((await redefine(fieldIds.units, { fieldLabel: "Özgə" })).status).toBe(404)
   })
+
+  it("nobody types the name integrations read: the server spells it from the label, the next free one of that object", async () => {
+    as(ADMIN, "admin")
+    const first = await define({ entityType: "deal", fieldLabel: "Çatdırılma tarixi", fieldType: "date" })
+    // The same words again: that name is taken in deals, so this one gets «_2».
+    const second = await define({ entityType: "deal", fieldLabel: "Çatdırılma tarixi", fieldType: "date" })
+    expect([first.body.data.fieldName, second.body.data.fieldName]).toEqual(["catdirilma_tarixi", "catdirilma_tarixi_2"])
+    // Another object has its own names.
+    expect((await define({ entityType: "contact", fieldLabel: "Çatdırılma tarixi", fieldType: "date" })).body.data.fieldName).toBe("catdirilma_tarixi")
+    // An API client may still name it; a name that is taken is a refusal, not a 500.
+    const taken = await define({ entityType: "deal", fieldName: "catdirilma_tarixi", fieldLabel: "Başqa", fieldType: "text" })
+    expect(taken.status).toBe(409)
+    expect(taken.body.code).toBe("FIELD_NAME_TAKEN")
+  })
 })

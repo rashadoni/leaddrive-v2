@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
 import { OWN_FIELD_DESCRIPTION_MAX, requirementFlags, requirementOf, type OwnFieldRequirement } from "@/lib/custom-fields/own-fields"
+import { fieldNameFromLabel } from "@/lib/list-columns"
 
 interface CustomFieldFormData {
   fieldName: string
@@ -33,9 +34,11 @@ interface CustomFieldFormProps {
     id?: string; options?: unknown; isRequired?: boolean; isRecommended?: boolean; description?: string | null
   }
   orgId?: string
+  /** Fields already defined, so the name shown for integrations is the one the server will give. */
+  existingFields?: readonly { entityType: string; fieldName: string }[]
 }
 
-export function CustomFieldForm({ open, onOpenChange, onSaved, initialData, orgId }: CustomFieldFormProps) {
+export function CustomFieldForm({ open, onOpenChange, onSaved, initialData, orgId, existingFields = [] }: CustomFieldFormProps) {
   const tf = useTranslations("forms")
   const tc = useTranslations("common")
   const isEdit = !!initialData?.id
@@ -90,7 +93,8 @@ export function CustomFieldForm({ open, onOpenChange, onSaved, initialData, orgI
           ...(orgId ? { "x-organization-id": orgId } : {} as Record<string, string>),
         },
         body: JSON.stringify({
-          fieldName: form.fieldName,
+          // A new field's name for integrations is spelled by the server from the label; an existing one keeps its own.
+          ...(isEdit ? { fieldName: form.fieldName } : {}),
           fieldLabel: form.fieldLabel,
           entityType: form.entityType,
           fieldType: form.fieldType,
@@ -125,17 +129,18 @@ export function CustomFieldForm({ open, onOpenChange, onSaved, initialData, orgI
         <DialogContent>
           {error && <div className="text-sm text-red-500 bg-red-50 dark:bg-red-900/20 p-2 rounded mb-3">{error}</div>}
           <div className="grid gap-4">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label htmlFor="fieldName">{tf("fieldName")} *</Label>
-                <Input id="fieldName" value={form.fieldName} onChange={(e) => update("fieldName", e.target.value)} placeholder="custom_source" required />
-                <p className="mt-1 text-xs text-muted-foreground">{tf("fieldNameHint")}</p>
-              </div>
-              <div>
-                <Label htmlFor="fieldLabel">{tf("displayLabel")} *</Label>
-                <Input id="fieldLabel" value={form.fieldLabel} onChange={(e) => update("fieldLabel", e.target.value)} placeholder="Lead Source" required />
-                <p className="mt-1 text-xs text-muted-foreground">{tf("displayLabelHint")}</p>
-              </div>
+            <div>
+              <Label htmlFor="fieldLabel">{tf("displayLabel")} *</Label>
+              <Input id="fieldLabel" value={form.fieldLabel} onChange={(e) => update("fieldLabel", e.target.value)} required />
+              <p className="mt-1 text-xs text-muted-foreground">{tf("displayLabelHint")}</p>
+              {(isEdit ? form.fieldName : form.fieldLabel.trim()) && (
+                <p className="mt-1 text-xs text-muted-foreground" data-field-api-name>
+                  {tf("fieldApiName")}{" "}
+                  <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">
+                    {isEdit ? form.fieldName : fieldNameFromLabel(form.fieldLabel, existingFields.filter((f) => f.entityType === form.entityType).map((f) => f.fieldName))}
+                  </code>
+                </p>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>

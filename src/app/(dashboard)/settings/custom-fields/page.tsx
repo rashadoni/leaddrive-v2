@@ -317,6 +317,7 @@ export default function CustomFieldsPage() {
             : undefined
         }
         orgId={orgId ? String(orgId) : undefined}
+        existingFields={fields}
       />
     </div>
   )
