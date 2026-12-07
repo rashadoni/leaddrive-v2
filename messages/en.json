@@ -30559,7 +30559,10 @@
       "contract_milestone_reminder": "Contract deadline reminder",
       "contract_monthly_invoice": "Monthly contract invoice drafted"
     },
-    "saveError": "Failed to save — try again"
+    "saveError": "Failed to save — try again",
+    "emailTitle": "Emails",
+    "taskEmails": "Task emails",
+    "taskEmailsHint": "An email comes when you are given a new task, a task is handed to you, or a promise to a customer is written down after a call. Switched off, no email — the notifications stay in the list and in popups."
   },
   "contractTemplates": {
     "addStandardField": "Add a standard field",

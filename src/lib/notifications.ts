@@ -14,6 +14,7 @@ import { shouldPush, type NotificationPrefs } from "@/lib/notifications/prefs"
 import { getOrgModuleContext } from "@/lib/api-auth"
 import type { Role } from "@/lib/permissions"
 import { sendEmail } from "@/lib/email"
+import { recipientWantsTaskEmails } from "@/lib/notifications/task-emails"
 import { APP_URL } from "@/lib/domains"
 import {
   MTM_LOCATION_REQUEST_NOTIFICATION_ENTITY,
@@ -288,6 +289,8 @@ export async function createNotification({
             select: { email: true },
           })
           if (!recipient?.email) return
+          // A person may switch off mail about tasks; the bell and push stay (task-emails.ts).
+          if (entityType === "task" && !(await recipientWantsTaskEmails(userId))) return
           const link = `${APP_URL}${deriveNotificationUrl(entityType, entityId)}`
           await sendEmail({
             to: recipient.email,

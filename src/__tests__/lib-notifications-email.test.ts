@@ -79,6 +79,60 @@ describe("a notification that also has to reach a mailbox", () => {
     expect(mocks.sendEmail).not.toHaveBeenCalled()
   })
 
+  // Zeytun, 2026-12-07: Nazrin switched off mail about tasks (task-emails.ts).
+  it("keeps a task out of the mailbox of a person who switched task emails off — the bell row stays", async () => {
+    mocks.findPreference.mockResolvedValue({ data: { taskEmails: false } })
+
+    await createNotification({
+      organizationId: "org-1",
+      userId: "nazrin",
+      title: "Yeni tapşırıq",
+      message: "Tapşırıq yaradıldı: «Müştəri müraciəti»",
+      entityType: "task",
+      entityId: "task-7",
+      email: true,
+    })
+
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(mocks.createNotificationRow).toHaveBeenCalledTimes(1)
+    expect(mocks.sendEmail).not.toHaveBeenCalled()
+  })
+
+  it("the task switch is about tasks only: a lead handed to her still reaches her mailbox", async () => {
+    mocks.findPreference.mockResolvedValue({ data: { taskEmails: false } })
+
+    await createNotification({
+      organizationId: "org-1",
+      userId: "nazrin",
+      title: "Вам назначен лид",
+      message: "«Qobustone»",
+      entityType: "lead",
+      entityId: "lead-9",
+      email: true,
+    })
+
+    await vi.waitFor(() => expect(mocks.sendEmail).toHaveBeenCalledTimes(1))
+  })
+
+  it("mails the task when her switch is on or cannot be read", async () => {
+    mocks.findPreference.mockResolvedValueOnce({ data: { taskEmails: true } })
+    mocks.findPreference.mockRejectedValueOnce(new Error("connection lost"))
+
+    for (const entityId of ["task-8", "task-9"]) {
+      await createNotification({
+        organizationId: "org-1",
+        userId: "nazrin",
+        title: "Yeni tapşırıq",
+        message: "Tapşırıq yaradıldı",
+        entityType: "task",
+        entityId,
+        email: true,
+      })
+    }
+
+    await vi.waitFor(() => expect(mocks.sendEmail).toHaveBeenCalledTimes(2))
+  })
+
   it("still records the notification when the mail transport is down", async () => {
     mocks.sendEmail.mockRejectedValue(new Error("smtp unavailable"))
 

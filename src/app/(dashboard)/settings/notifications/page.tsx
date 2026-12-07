@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl"
 import { Card, CardContent } from "@/components/ui/card"
 import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
-import { Bell, ChevronDown, ChevronRight, AlertCircle } from "lucide-react"
+import { Bell, ChevronDown, ChevronRight, AlertCircle, Mail } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { HelpButton } from "@/components/help/help-button"
@@ -27,12 +27,15 @@ interface SectionRow {
 
 interface PrefsData {
   sections: SectionRow[]
+  /** The person's one switch for mail about tasks (src/lib/notifications/task-emails.ts). */
+  taskEmails?: boolean
 }
 
 export default function NotificationsSettingsPage() {
   const t = useTranslations("settingsNotifications")
   useAutoTour("notificationsSettings")
   const [sections, setSections] = useState<SectionRow[]>([])
+  const [taskEmails, setTaskEmails] = useState(true)
   const [loading, setLoading] = useState(true)
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
 
@@ -41,7 +44,9 @@ export default function NotificationsSettingsPage() {
       const res = await fetch("/api/v1/users/me/notification-preferences")
       const json = await res.json()
       if (json.success) {
-        setSections((json.data as PrefsData).sections)
+        const data = json.data as PrefsData
+        setSections(data.sections)
+        setTaskEmails(data.taskEmails !== false)
       }
     } catch (err) {
       console.error("[notification-prefs fetch]", err)
@@ -64,6 +69,21 @@ export default function NotificationsSettingsPage() {
       }
       return next
     })
+  }
+
+  const handleTaskEmailsToggle = async (newValue: boolean) => {
+    setTaskEmails(newValue)
+    try {
+      const res = await fetch("/api/v1/users/me/notification-preferences", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ taskEmails: newValue }),
+      })
+      if (!res.ok) throw new Error(String(res.status))
+    } catch {
+      setTaskEmails(!newValue)
+      toast.error(t("saveError"))
+    }
   }
 
   const handleSectionPushToggle = async (sectionKey: string, newValue: boolean) => {
@@ -173,6 +193,30 @@ export default function NotificationsSettingsPage() {
         <p className="text-sm text-muted-foreground mt-1">{t("description")}</p>
         <p className="text-xs text-muted-foreground mt-1 italic">{t("listAlwaysShown")}</p>
       </div>
+
+      <Card data-testid="task-emails-card">
+        <CardContent className="pt-4 pb-4">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-3">{t("emailTitle")}</p>
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-start gap-3 flex-1 min-w-0">
+              <Mail className="mt-0.5 h-4 w-4 flex-shrink-0 text-muted-foreground" />
+              <div className="flex-1 min-w-0">
+                <Label htmlFor="task-emails-switch" className="text-sm font-semibold leading-none">
+                  {t("taskEmails")}
+                </Label>
+                <p className="text-xs text-muted-foreground mt-1">{t("taskEmailsHint")}</p>
+              </div>
+            </div>
+            <Switch
+              id="task-emails-switch"
+              checked={taskEmails}
+              onCheckedChange={handleTaskEmailsToggle}
+              aria-label={t("taskEmails")}
+              className="flex-shrink-0 mt-1"
+            />
+          </div>
+        </CardContent>
+      </Card>
 
       {sections.length === 0 ? (
         <Card data-tour-id="notifications-groups">

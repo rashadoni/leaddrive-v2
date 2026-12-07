@@ -30555,7 +30555,10 @@
       "contract_milestone_reminder": "Müqavilə üzrə müddət xatırlatması",
       "contract_monthly_invoice": "Müqavilə üzrə aylıq hesab-faktura yaradıldı"
     },
-    "saveError": "Yadda saxlamaq alınmadı — yenidən cəhd edin"
+    "saveError": "Yadda saxlamaq alınmadı — yenidən cəhd edin",
+    "emailTitle": "E-poçt məktubları",
+    "taskEmails": "Tapşırıqlar barədə məktublar",
+    "taskEmailsHint": "Sizə yeni tapşırıq veriləndə, tapşırıq sizə ötürüləndə və ya zəngdən sonra müştəriyə verilən söz yazılanda e-poçtunuza məktub gəlir. Söndürsəniz, məktub gəlməyəcək — bildirişlər siyahıda və açılan pəncərələrdə qalacaq."
   },
   "contractTemplates": {
     "addStandardField": "Standart sahə əlavə et",
