@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { NextRequest, NextResponse } from "next/server"
 
 const mocks = vi.hoisted(() => ({
@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   createNotification: vi.fn(),
   deliverNotificationPush: vi.fn(),
   transaction: vi.fn(),
+  runQuoteSilenceReminders: vi.fn(),
 }))
 
 vi.mock("@/lib/prisma", () => ({
@@ -27,6 +28,7 @@ vi.mock("@/lib/prisma", () => ({
 }))
 vi.mock("@/lib/cron-auth", () => ({ requireCronAuth: mocks.requireCronAuth }))
 vi.mock("@/lib/rls-context", () => ({ runWithRlsBypass: mocks.runWithRlsBypass }))
+vi.mock("@/lib/cpq/client-link", () => ({ runQuoteSilenceReminders: mocks.runQuoteSilenceReminders }))
 vi.mock("@/lib/cron/job-lease", () => ({ withJobLease: mocks.withJobLease }))
 vi.mock("@/lib/notifications", () => ({
   createNotification: mocks.createNotification,
@@ -41,8 +43,17 @@ function request(search = "") {
   })
 }
 
+// The tick also rings quote reminders when the clock's minute ends in 3 (route.ts), so a test that
+// reads the response pins the clock instead of taking whatever minute the runner is in: on main the
+// «delivered reminder» case was red in every tenth minute and stopped a deploy (2026-12-06).
+const QUIET_MINUTE = new Date("2026-12-06T21:05:30.000Z")
+const QUOTE_MINUTE = new Date("2026-12-06T21:13:30.000Z")
+
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.useFakeTimers({ toFake: ["Date"] })
+  vi.setSystemTime(QUIET_MINUTE)
+  mocks.runQuoteSilenceReminders.mockResolvedValue({ reminded: 2 })
   mocks.requireCronAuth.mockReturnValue(null)
   mocks.taskFindMany.mockResolvedValue([])
   mocks.taskUpdate.mockResolvedValue({ id: "task-1" })
@@ -57,6 +68,10 @@ beforeEach(() => {
     _options: unknown,
     work: () => Promise<unknown>,
   ) => ({ status: "completed", value: await work() }))
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe("POST /api/cron/commitment-escalation", () => {
@@ -188,6 +203,33 @@ describe("POST /api/cron/commitment-escalation", () => {
       userId: "sales-1",
       entityId: "task-1",
     }))
+  })
+
+  it("rings quote reminders in the tenth minute, and a failure there costs the tick nothing", async () => {
+    vi.setSystemTime(QUOTE_MINUTE)
+
+    const ringing = await POST(request())
+    await expect(ringing.json()).resolves.toEqual({
+      success: true,
+      data: {
+        notified: 0, escalated: 0, scanned: 0,
+        reminders: { scanned: 0, reminded: 0, skipped: 0 },
+        quotes: { reminded: 2 },
+      },
+    })
+    expect(mocks.runQuoteSilenceReminders).toHaveBeenCalledTimes(1)
+
+    mocks.runQuoteSilenceReminders.mockRejectedValueOnce(new Error("boom"))
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {})
+    const failed = await POST(request())
+    expect(failed.status).toBe(200)
+    await expect(failed.json()).resolves.toMatchObject({ data: { quotes: { reminded: 0 } } })
+    errorLog.mockRestore()
+
+    vi.setSystemTime(QUIET_MINUTE)
+    mocks.runQuoteSilenceReminders.mockClear()
+    await POST(request())
+    expect(mocks.runQuoteSilenceReminders).not.toHaveBeenCalled()
   })
 
   it("rolls the stamp back when durable notification creation fails", async () => {
