@@ -32,7 +32,7 @@ import jsPDF from "jspdf"
 import { registerUnicodeFont } from "@/lib/pdf/unicode-font"
 import { locales } from "@/i18n/routing"
 import type { Prisma } from "@prisma/client"
-import { BLOCK_KEYS, blockOf, quoteBlocks, type BlockFigures } from "@/lib/cpq/blocks"
+import { BLOCK_KEYS, blockOf, optionalLineFigures, quoteBlocks, type BlockFigures } from "@/lib/cpq/blocks"
 import { readPriceTiers, tierRanges, type BillingPeriod } from "@/lib/products/offer"
 
 export interface QuotePdfInput {
@@ -50,6 +50,7 @@ export interface QuotePdfInput {
     totalAmount: Prisma.Decimal | string
     monthlyDiscountPct?: Prisma.Decimal | string | null
     yearlyDiscountPct?: Prisma.Decimal | string | null
+    optionalDiscountPct?: Prisma.Decimal | string | null
     vatPct?: Prisma.Decimal | string | null
     termMonths?: number | null
     trialDays?: number | null
@@ -170,6 +171,8 @@ const WORDS: Record<QuotePdfLang, {
   blockTotal: Record<BillingPeriod, string>
   optionalTitle: string
   notInTotal: string
+  /** Under the options: the block's discount has no sum of its own — it is inside each option's amount. */
+  optionalDiscount: (pct: string) => string
   onRequest: string
   vat: (pct: string) => string
   forMonths: (months: number) => string
@@ -205,6 +208,7 @@ const WORDS: Record<QuotePdfLang, {
     blockTotal: { month: "Aylıq cəmi", year: "İllik cəmi", once: "Birdəfəlik cəmi" },
     optionalTitle: "İstəyinizə görə",
     notInTotal: "yekuna daxil deyil",
+    optionalDiscount: (pct) => `Endirim ${pct}% — məbləğlərdə nəzərə alınıb`,
     onRequest: "razılaşma ilə",
     vat: (pct) => `ƏDV ${pct}%`,
     forMonths: (months) => `${months} ay üçün`,
@@ -240,6 +244,7 @@ const WORDS: Record<QuotePdfLang, {
     blockTotal: { month: "Итого в месяц", year: "Итого в год", once: "Итого один раз" },
     optionalTitle: "По вашему желанию",
     notInTotal: "в итог не входит",
+    optionalDiscount: (pct) => `Скидка ${pct}% — учтена в суммах`,
     onRequest: "по договорённости",
     vat: (pct) => `НДС ${pct}%`,
     forMonths: (months) => `За ${months} мес.`,
@@ -275,6 +280,7 @@ const WORDS: Record<QuotePdfLang, {
     blockTotal: { month: "Total per month", year: "Total per year", once: "One-time total" },
     optionalTitle: "Optional",
     notInTotal: "not included in the total",
+    optionalDiscount: (pct) => `Discount ${pct}% — included in the amounts`,
     onRequest: "by agreement",
     vat: (pct) => `VAT ${pct}%`,
     forMonths: (months) => `For ${months} months`,
@@ -552,10 +558,20 @@ export function generateQuotePdf(input: QuotePdfInput): Uint8Array {
       once: { amount: quote.discountAmount, pct: quote.discountPct },
       month: { pct: quote.monthlyDiscountPct },
       year: { pct: quote.yearlyDiscountPct },
+      optional: { pct: quote.optionalDiscountPct },
     },
     vatPct: quote.vatPct,
     termMonths: quote.termMonths,
   })
+  // An option under the optional block's discount prints what the customer is offered: its own
+  // discount and the block's in the discount column, the offered sum in the amount column — so
+  // quantity × price − discount = amount holds on every row, as in the editor and on the link.
+  const shownOf = (line: PdfLine): { discount: number; total: number } => {
+    const own = toNumber(line.lineDiscountAmount)
+    if (line.priceOnRequest || blockOf(line) !== "optional") return { discount: own, total: toNumber(line.lineTotal) }
+    const offered = optionalLineFigures(line.lineTotal, blocks.optionalDiscountPct)
+    return { discount: Math.round((own + offered.discount) * 100) / 100, total: offered.net }
+  }
   const linesOf = (key: BillingPeriod | "optional") => sortedLines.filter((line) => blockOf(line) === key)
   const optionalLines = linesOf("optional")
   // A quote that is one one-time block with nothing optional prints as it always did:
@@ -568,7 +584,7 @@ export function generateQuotePdf(input: QuotePdfInput): Uint8Array {
   const showUnit = pricedLines.some((line) => unitText(line) !== "")
   // The discount column only when some line has one — a column of zeros
   // takes room the item names need.
-  const showDiscount = pricedLines.some((line) => toNumber(line.lineDiscountAmount) > 0.0001)
+  const showDiscount = pricedLines.some((line) => shownOf(line).discount > 0.0001)
   const table = layoutQuoteTable(doc, FONT, {
     left: margin,
     right: pageWidth - margin,
@@ -579,9 +595,9 @@ export function generateQuotePdf(input: QuotePdfInput): Uint8Array {
       { key: "qty", header: w.qty, values: pricedLines.map((l) => fmtQty(l.quantity)) },
       { key: "price", header: `${w.price}, ${currency}`, values: pricedLines.map((l) => fmtNumber(l.unitPrice)) },
       ...(showDiscount
-        ? [{ key: "discount" as const, header: `${w.discount}, ${currency}`, values: pricedLines.map((l) => fmtNumber(l.lineDiscountAmount)) }]
+        ? [{ key: "discount" as const, header: `${w.discount}, ${currency}`, values: pricedLines.map((l) => fmtNumber(shownOf(l).discount)) }]
         : []),
-      { key: "total", header: `${w.amount}, ${currency}`, values: pricedLines.map((l) => fmtNumber(l.lineTotal)), boldValues: true },
+      { key: "total", header: `${w.amount}, ${currency}`, values: pricedLines.map((l) => fmtNumber(shownOf(l).total)), boldValues: true },
     ],
   })
   const size = table.fontSize
@@ -641,8 +657,8 @@ export function generateQuotePdf(input: QuotePdfInput): Uint8Array {
           unit: unitText(line),
           qty: fmtQty(line.quantity),
           price: fmtNumber(line.unitPrice),
-          discount: fmtNumber(line.lineDiscountAmount),
-          total: fmtNumber(line.lineTotal),
+          discount: fmtNumber(shownOf(line).discount),
+          total: fmtNumber(shownOf(line).total),
         }
         for (const col of table.columns) {
           doc.setFont(FONT, col.key === "total" ? "bold" : "normal")
@@ -770,6 +786,14 @@ export function generateQuotePdf(input: QuotePdfInput): Uint8Array {
     if (optionalLines.length > 0) {
       blockTitle(w.optionalTitle, w.notInTotal)
       drawRows(optionalLines, true)
+      if (optionalLines.some((line) => !line.priceOnRequest && optionalLineFigures(line.lineTotal, blocks.optionalDiscountPct).discount > 0)) {
+        y += 2
+        if (y + 8 > bottomLimit) newPage()
+        doc.setFont(FONT, "normal")
+        doc.setFontSize(10)
+        doc.text(w.optionalDiscount(blocks.optionalDiscountPct.toFixed(2)), pageWidth - margin - 2, y, { align: "right" })
+        y += 5.5
+      }
       y += 6
     }
 

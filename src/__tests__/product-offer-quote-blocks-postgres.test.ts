@@ -24,6 +24,9 @@
  *  - A deal's amount from its lines counts a monthly product over twelve months, as a quote does.
  *  - The database itself refuses what the routes never write: steps missing from a stepped product, a price on a
  *    line «by agreement», a term of zero months.
+ *  - The optional block takes a discount as the others do (owner 2026-12-07, his first quote): saved, shown on the
+ *    customer's page as each option's price before and after it, copied into a new version; «by agreement» gets
+ *    none; no total of the quote moves, and the contract an accepted quote makes still takes no option.
  *
  * Set PRODUCT_OFFER_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55499:5432 postgres:16
@@ -87,6 +90,7 @@ vi.mock("@/lib/mobile-auth", () => ({ getMobileAuth: vi.fn(() => null) }))
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const MIGRATION = "20270120090000_product_offer_quote_blocks"
+const OPTIONAL_DISCOUNT_MIGRATION = "20270128090000_quote_optional_discount"
 const RLS_TABLES = ["products", "quotes", "audit_logs"]
 
 const ORG = "org-offer"
@@ -123,14 +127,14 @@ CREATE POLICY tenant_isolation ON "${table}"
   USING ("organizationId" = current_setting('app.org_id', true) OR current_setting('app.rls_bypass', true) = 'on')
   WITH CHECK ("organizationId" = current_setting('app.org_id', true) OR current_setting('app.rls_bypass', true) = 'on');`
 }
-/** The migration's own `ADD CONSTRAINT` statements, as written: `db push` makes the columns and knows no CHECK. */
-function migrationChecks(): string[] {
-  const text = readFileSync(path.join(ROOT, "prisma/migrations", MIGRATION, "migration.sql"), "utf8")
+/** The migrations' own `ADD CONSTRAINT` statements, as written: `db push` makes the columns and knows no CHECK. */
+function migrationChecks(migration = MIGRATION, expected = 3): string[] {
+  const text = readFileSync(path.join(ROOT, "prisma/migrations", migration, "migration.sql"), "utf8")
     .split("\n")
     .filter((line) => !line.trim().startsWith("--"))
     .join("\n")
   const statements = text.split(";").map((statement) => statement.trim()).filter((statement) => /ADD CONSTRAINT/.test(statement))
-  if (statements.length !== 3) throw new Error(`expected the migration's three ADD CONSTRAINT statements, found ${statements.length}`)
+  if (statements.length !== expected) throw new Error(`expected ${migration}'s ${expected} ADD CONSTRAINT statements, found ${statements.length}`)
   return statements
 }
 
@@ -145,6 +149,8 @@ function migrationChecks(): string[] {
   let pdf!: typeof import("@/app/api/v1/quotes/[id]/pdf/route")
   let dealLines!: typeof import("@/app/api/v1/deals/[id]/line-items/route")
   let billing!: typeof import("@/lib/clm/contract-billing")
+  let versions!: typeof import("@/app/api/v1/quotes/[id]/versions/route")
+  let clientLink!: typeof import("@/lib/cpq/client-link")
   let createdDb = false
   let createdRole = false
 
@@ -192,7 +198,7 @@ function migrationChecks(): string[] {
     sql(adminUrl!, `CREATE DATABASE "${scratch!.name}"`)
     createdDb = true
     cli(["db", "push", "--schema", schemaWithoutEmbeddings(), "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb })
-    sql(scratch!.adminDb, [...RLS_TABLES.map(tenantPolicy), ...migrationChecks().map((statement) => `${statement};`)].join("\n"))
+    sql(scratch!.adminDb, [...RLS_TABLES.map(tenantPolicy), ...[...migrationChecks(), ...migrationChecks(OPTIONAL_DISCOUNT_MIGRATION, 1)].map((statement) => `${statement};`)].join("\n"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
 
     prisma = (await import("@/lib/prisma")).prisma
@@ -204,6 +210,8 @@ function migrationChecks(): string[] {
     pdf = await import("@/app/api/v1/quotes/[id]/pdf/route")
     dealLines = await import("@/app/api/v1/deals/[id]/line-items/route")
     billing = await import("@/lib/clm/contract-billing")
+    versions = await import("@/app/api/v1/quotes/[id]/versions/route")
+    clientLink = await import("@/lib/cpq/client-link")
 
     await bypass(async () => {
       await prisma.organization.create({ data: { id: ORG, name: "Nümunə Analitika", slug: ORG, modules: { crm: true, sales: true } } })
@@ -526,5 +534,72 @@ function migrationChecks(): string[] {
     )
     await refused(() => prisma.quote.update({ where: { id: quoteId }, data: { termMonths: 0 } }), "quotes_term_months_check")
     await refused(() => prisma.quote.update({ where: { id: quoteId }, data: { vatPct: "101" } }), "quotes_vat_pct_check")
+  })
+  it("the optional block takes a discount: saved, on the customer's page per option, in a new version — and no total or contract moves", async () => {
+    as(ORG, SELLER)
+    // His first quote (2026-12-07): a monthly subscription, and as options 1C integration 250 and setup 30 × 150.
+    const lineItems = [
+      { productId: cameraId, productName: "Müştəri analitikası", productType: "subscription", quantity: 8, unitPrice: 20, billingPeriod: "month", unit: "kamera", priceTiers: CAMERA_STEPS },
+      { productName: "1C inteqrasiyası", productType: "service", quantity: 1, unitPrice: 250, billingPeriod: "once", unit: "filial", optional: true },
+      { productName: "İmplementasiya Visitor analytics", productType: "service", quantity: 30, unitPrice: 150, billingPeriod: "once", unit: "filial", optional: true },
+      { productId: integrationId, productName: "Xüsusi hesabatlar", billingPeriod: "once", unitPrice: 0, priceOnRequest: true },
+    ]
+    const created = await createQuote({ quoteNumber: "Q-OFFER-OPT", currency: "AZN", customerName: "Fanumsec müştərisi", lineItems })
+    expect(created.status, JSON.stringify(created.body)).toBe(201)
+    const id = created.body.quote.id as string
+    const plain = await storedQuote(id)
+    // 160 a month for twelve months; the options are in no total.
+    expect(plain).toMatchObject({ subtotal: 160, total: 1920 })
+
+    // A percent outside 0–100 is refused and nothing is written.
+    expect((await changeQuote(id, { optionalDiscountPct: 101 })).status).toBe(400)
+    const changed = await changeQuote(id, { optionalDiscountPct: 10 })
+    expect(changed.status, JSON.stringify(changed.body)).toBe(200)
+    const row = await bypass(() => prisma.quote.findUnique({ where: { id } }))
+    expect(Number(row.optionalDiscountPct)).toBe(10)
+    // The quote's two numbers are what they were: options stay outside every sum.
+    expect(await storedQuote(id)).toEqual(plain)
+    // The card's GET hands the screen the saved percent.
+    const card = await answer(await quote.GET(request(`/api/v1/quotes/${id}`, "GET"), params(id)))
+    expect(Number(card.body.quote.optionalDiscountPct)).toBe(10)
+
+    // The customer's page: each priced option before and after the discount, «by agreement» without one.
+    expect((await changeQuote(id, { status: "sent" })).status).toBe(200)
+    const page = await clientLink.loadClientQuote(row.trackingToken, { countOpen: false })
+    expect(page.state).toBe("ok")
+    if (page.state !== "ok") return
+    expect(page.view.optionalDiscountPct).toBe(10)
+    expect(page.view.optional.map((line) => [line.name, line.fullTotal, line.total, line.onRequest])).toEqual([
+      ["1C inteqrasiyası", 250, 225, false],
+      ["İmplementasiya Visitor analytics", 4500, 4050, false],
+      ["Xüsusi hesabatlar", null, 0, true],
+    ])
+    expect(page.view.total).toBe(1920)
+    // The PDF the customer downloads from the same link is made.
+    const file = await clientLink.clientQuotePdf(row.trackingToken, "az")
+    expect(Buffer.from(file!.pdf).subarray(0, 5).toString("latin1")).toBe("%PDF-")
+
+    // A new version carries the discount over.
+    const next = await answer(await versions.POST(request(`/api/v1/quotes/${id}/versions`, "POST"), params(id)))
+    expect(next.status, JSON.stringify(next.body)).toBe(201)
+    const copy = await bypass(() => prisma.quote.findUnique({ where: { id: next.body.data.id } }))
+    expect({ pct: Number(copy.optionalDiscountPct), total: Number(copy.totalAmount) }).toEqual({ pct: 10, total: 1920 })
+
+    // «No» clears it.
+    expect((await changeQuote(next.body.data.id, { optionalDiscountPct: null })).status).toBe(200)
+    expect((await bypass(() => prisma.quote.findUnique({ where: { id: next.body.data.id } }))).optionalDiscountPct).toBeNull()
+
+    // Accepted: the contract's protocol takes the subscription alone — no option, discounted or not.
+    for (const status of ["sent", "accepted"]) expect((await changeQuote(next.body.data.id, { status })).status, status).toBe(200)
+    const contract = await bypass(() => prisma.contract.findFirst({ where: { organizationId: ORG, spawnedFromQuoteId: next.body.data.id } }))
+    expect(Number(contract.valueAmount)).toBe(1920)
+    const [protocol] = await bypass(() => prisma.contractDocument.findMany({ where: { contractId: contract.id }, include: { lines: true } }))
+    expect(protocol.lines.map((line: Record<string, unknown>) => line.name)).toEqual(["Müştəri analitikası"])
+
+    // And the database refuses a percent the routes never write.
+    await bypass(async () => {
+      const failure = await prisma.quote.update({ where: { id }, data: { optionalDiscountPct: "101" } }).then(() => null, (error: unknown) => String(error))
+      expect(failure).toContain("quotes_optional_discount_pct_check")
+    })
   })
 })

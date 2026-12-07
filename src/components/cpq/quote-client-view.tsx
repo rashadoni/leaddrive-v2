@@ -39,6 +39,8 @@ const WORDS: Record<ClientLocale, {
   step: (from: string, price: string, firstPrice: string) => string
   lineDiscount: string
   discount: string
+  /** Beside the optional block's discount: it has no sum of its own, the lines above already carry it. */
+  inPrices: string
   vat: (pct: string) => string
   vatOnTop: string
   totalOver: (months: number, withVat: boolean) => string
@@ -101,6 +103,7 @@ const WORDS: Record<ClientLocale, {
     step: (from, price, firstPrice) => `${from} ədəddən — ${firstPrice} əvəzinə ${price}`,
     lineDiscount: "endirimlə",
     discount: "Endirim",
+    inPrices: "qiymətlərdə nəzərə alınıb",
     vat: (pct) => `ƏDV ${pct} %`,
     vatOnTop: "əlavə olunur",
     totalOver: (months, withVat) => `${months} ay üçün cəmi${withVat ? ", ƏDV ilə" : ""}`,
@@ -163,6 +166,7 @@ const WORDS: Record<ClientLocale, {
     step: (from, price, firstPrice) => `от ${from} — ${price} вместо ${firstPrice}`,
     lineDiscount: "со скидкой",
     discount: "Скидка",
+    inPrices: "учтена в ценах",
     vat: (pct) => `НДС ${pct} %`,
     vatOnTop: "сверху",
     totalOver: (months, withVat) => `Всего за ${months} мес.${withVat ? ", с НДС" : ""}`,
@@ -225,6 +229,7 @@ const WORDS: Record<ClientLocale, {
     step: (from, price, firstPrice) => `from ${from} — ${price} instead of ${firstPrice}`,
     lineDiscount: "discounted",
     discount: "Discount",
+    inPrices: "included in the prices",
     vat: (pct) => `VAT ${pct}%`,
     vatOnTop: "on top",
     totalOver: (months, withVat) => `Total for ${months} months${withVat ? ", VAT included" : ""}`,
@@ -304,7 +309,14 @@ function Line({ line, currency, locale }: { line: ClientQuoteLine; currency: str
         {detail && <div className="mt-0.5 text-[13px] leading-normal text-[#5F6B7A]">{detail}</div>}
         {line.description && <div className="mt-0.5 break-words text-[13px] leading-normal text-[#5F6B7A]">{line.description}</div>}
       </div>
-      <div className="shrink-0 whitespace-nowrap text-[15px] tabular-nums">{line.onRequest ? <span className="text-sm text-[#5F6B7A]">{w.onRequest}</span> : money(line.total, currency, locale)}</div>
+      <div className="shrink-0 whitespace-nowrap text-right text-[15px] tabular-nums">
+        {line.onRequest ? <span className="text-sm text-[#5F6B7A]">{w.onRequest}</span> : (
+          <>
+            {line.fullTotal !== null && <s className="block text-[13px] text-[#5F6B7A]" data-quote-line-full="">{money(line.fullTotal, currency, locale)}</s>}
+            {money(line.total, currency, locale)}
+          </>
+        )}
+      </div>
     </div>
   )
 }
@@ -506,6 +518,12 @@ export function QuoteClientView({ token }: { token: string }) {
                   <div className="mt-3 border-t border-[#EEF0F3]">
                     {view.optional.map((line, index) => <Line key={index} line={line} currency={view.currency} locale={locale} />)}
                   </div>
+                  {view.optionalDiscountPct ? (
+                    <div className="flex justify-between gap-4 border-t border-[#EEF0F3] pt-3 text-sm text-[#5F6B7A]" data-quote-optional-discount="">
+                      <span>{w.discount} {count(view.optionalDiscountPct, locale)} %</span>
+                      <span>{w.inPrices}</span>
+                    </div>
+                  ) : null}
                 </section>
               )}
             </div>

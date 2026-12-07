@@ -193,6 +193,7 @@ export const POST = withRlsAuth("offers", "write", async (req, { orgId, userId }
             totalAmount: rolled.totalAmount,
             monthlyDiscountPct: input.monthlyDiscountPct != null ? input.monthlyDiscountPct.toString() : null,
             yearlyDiscountPct: input.yearlyDiscountPct != null ? input.yearlyDiscountPct.toString() : null,
+            optionalDiscountPct: input.optionalDiscountPct != null && Number(input.optionalDiscountPct) > 0 ? input.optionalDiscountPct.toString() : null,
             vatPct: input.vatPct != null && Number(input.vatPct) > 0 ? input.vatPct.toString() : null,
             termMonths: input.termMonths ?? null,
             trialDays: input.trialDays ?? null,

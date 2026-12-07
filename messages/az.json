@@ -28163,6 +28163,7 @@
     "discountOwn": "Özünüz, %",
     "empty": "Təklifdə hələ sətir yoxdur. Aşağıda kataloqdan məhsul tapın — sətir özü lazımi bloka düşəcək.",
     "optionalTitle": "Müştərinin istəyi ilə",
+    "optionalDiscountNote": "müştəri qiymətləri endirimlə görəcək",
     "addTitle": "Sətir əlavə et",
     "addPlaceholder": "Kataloqda tapın və ya özünüz yazın…",
     "addCustom": "Öz sətrini əlavə et",
