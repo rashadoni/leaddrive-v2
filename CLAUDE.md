@@ -270,6 +270,15 @@
   писал только в консоль её браузера. «Xəta baş verdi» у кого-то — сначала
   `grep client_error /var/lib/leaddrive-v2-logs/error.log`; кадр стека указывает
   в минифицированный файл релиза — читать его на проде по строке и столбцу.
+- **Браузер CRM не переводит** (2026-12-07): `<html translate="no">` и
+  `<meta name="google" content="notranslate">` в корневом макете, `translate="no"`
+  у `global-error.tsx`. Первая же строка `client_error` из случая выше:
+  `NotFoundError`, «Failed to execute 'removeChild'… not a child of this node» в
+  удалении текстового узла react-dom — автоперевод Chrome оборачивает каждый
+  текст в `<font>`, и React падает на первом же тексте, который убирает. Язык
+  CRM меняется её собственным переключателем (az/ru/en). Не снимать; новый
+  `<html>` в `src/app` — с `translate="no"` (стережёт
+  `no-browser-translation-ui.test.ts`, он же воспроизводит падение).
 - Приложение — PWA: после деплоя пользователи могут видеть старый UI из кэша
   service worker'а — это не баг деплоя (лечится жёстким обновлением).
 - Шаги «Verify … scheduler» дёргают на проде `cron-trigger.sh`. У него локальный

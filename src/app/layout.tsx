@@ -119,10 +119,18 @@ export default async function RootLayout({
   // Field UX audit 2026-09-05 (W-03): the document language drives screen
   // readers, hyphenation and spell-check, so it follows the request locale
   // (x-locale from the proxy, ru/az/en) instead of a hard-coded "en".
+  //
+  // translate="no" and the "notranslate" meta keep the browser's own page
+  // translation off. Chrome translates by wrapping every text node in <font>
+  // tags; React then removes a text node that is no longer where it left it
+  // and the whole page falls into the error screen («Xəta baş verdi»,
+  // NotFoundError on removeChild). Zeytun, 2026-12-07: a sales colleague could
+  // not open /boards at all. The CRM is translated by its own language switch.
 
   return (
-    <html lang={locale} suppressHydrationWarning>
+    <html lang={locale} translate="no" suppressHydrationWarning>
       <head>
+        <meta name="google" content="notranslate" />
         {basemapProvider ? <meta name={BASEMAP_PROVIDER_META} content={basemapProvider} /> : null}
       </head>
       <body className="font-sans antialiased">
