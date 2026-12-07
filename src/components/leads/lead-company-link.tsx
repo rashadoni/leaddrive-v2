@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { createPortal } from "react-dom"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Building2, Link2, Plus } from "lucide-react"
@@ -30,6 +31,11 @@ export function LeadCompanyLink({ leadId, orgId, companyName, company, editable,
   const [text, setText] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+  // The link sits inside the «Lead information» card, whose backdrop blur makes it the box a fixed
+  // dialog is placed in: rendered there, the window opened inside the card (fanumsec, 2026-12-07).
+  // The dialog goes to <body>.
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null)
+  useEffect(() => { setPortalTarget(document.body) }, [])
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -136,6 +142,7 @@ export function LeadCompanyLink({ leadId, orgId, companyName, company, editable,
         {!open && error && <span className="text-xs text-red-600">{error}</span>}
       </span>
 
+      {portalTarget && createPortal(
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Building2 className="h-5 w-5" /> {t("title")}</DialogTitle>
@@ -159,7 +166,9 @@ export function LeadCompanyLink({ leadId, orgId, companyName, company, editable,
           <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t("cancel")}</Button>
           <Button type="button" onClick={save} disabled={!chosen || busy} data-testid="lead-company-save">{t("save")}</Button>
         </DialogFooter>
-      </Dialog>
+      </Dialog>,
+      portalTarget,
+      )}
     </>
   )
 }

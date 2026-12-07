@@ -64,7 +64,7 @@ interface CompanyDetail {
   externalRemovedAt: string | null
   createdAt: string
   contacts: Array<{ id: string; fullName: string; position: string | null; email: string | null; phone: string | null }>
-  deals: Array<{ id: string; name: string; stage: string; valueAmount: number; currency: string; createdAt: string }>
+  deals: Array<{ id: string; name: string; stage: string; valueAmount: number | string; currency: string; createdAt: string }>
   activities: Array<{ id: string; type: string; subject: string | null; createdAt: string }>
 }
 
@@ -423,7 +423,7 @@ export default function CompanyDetailPage() {
                     </div>
                     <div className="text-right">
                       <span className="font-semibold text-primary">
-                        {deal.valueAmount > 0 ? `${deal.valueAmount.toLocaleString()} ${deal.currency}` : "—"}
+                        {Number(deal.valueAmount) > 0 ? `${Number(deal.valueAmount).toLocaleString()} ${deal.currency}` : "—"}
                       </span>
                       <p className="text-xs text-muted-foreground mt-0.5">{formatDate(deal.createdAt, locale)}</p>
                     </div>
