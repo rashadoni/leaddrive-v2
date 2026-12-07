@@ -13,51 +13,11 @@
  * requests of gemini-3.8-flash a call, cents). Recordings and the snapshot are the client's and the
  * owner's material: keep them out of Git.
  */
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process"
-import { randomUUID } from "node:crypto"
 import { readFileSync } from "node:fs"
-import { homedir } from "node:os"
-import { dirname, join } from "node:path"
-import { createInterface } from "node:readline"
-import { fileURLToPath } from "node:url"
 
-import { createOrderReader, ORDER_READER_MODEL, type ReaderLookup } from "../../src/lib/voice-agent/pharmacy/zeytun-order-reader"
-import { loadCatalog, type Json } from "./stand-crm"
-
-const HERE = dirname(fileURLToPath(import.meta.url))
-
-class RemoteGemini {
-  private child: ChildProcessWithoutNullStreams
-  private pending = new Map<string, (value: { ms: number; json?: Json; error?: string }) => void>()
-  requests = 0
-  ms = 0
-  constructor(private maxRequests: number) {
-    const script = readFileSync(join(HERE, "dialog-gemini-remote.mjs")).toString("base64")
-    const key = process.env.LEADDRIVE_PROD_SSH_KEY ?? join(homedir(), ".ssh/leaddrive_prod_2026_09_09")
-    const host = process.env.LEADDRIVE_PROD_HOST ?? "root@13.140.132.245"
-    this.child = spawn("ssh", ["-o", "BatchMode=yes", "-i", key, host,
-      `node --input-type=module -e "$(printf %s '${script}' | base64 -d)"`], { stdio: ["pipe", "pipe", "pipe"] })
-    this.child.stderr.on("data", (chunk) => process.stderr.write(`[prod] ${chunk}`))
-    createInterface({ input: this.child.stdout }).on("line", (line) => {
-      const value = JSON.parse(line) as { id: string; ms: number; json?: Json; error?: string }
-      this.pending.get(value.id)?.(value)
-      this.pending.delete(value.id)
-    })
-  }
-  async text(body: unknown): Promise<string | null> {
-    if (++this.requests > this.maxRequests) throw new Error(`more than --max-requests ${this.maxRequests} model requests`)
-    const id = randomUUID()
-    const answer = await new Promise<{ ms: number; json?: Json; error?: string }>((resolve) => {
-      this.pending.set(id, resolve)
-      this.child.stdin.write(`${JSON.stringify({ id, model: ORDER_READER_MODEL, body })}\n`)
-    })
-    this.ms += answer.ms
-    if (answer.error) { process.stderr.write(`[reader] ${answer.error}\n`); return null }
-    const parts = ((answer.json?.candidates as { content?: { parts?: { text?: string }[] } }[] | undefined)?.[0]?.content?.parts ?? [])
-    return parts.map((part) => part.text ?? "").join("") || null
-  }
-  close() { this.child.stdin.end() }
-}
+import { createOrderReader, type ReaderLookup } from "../../src/lib/voice-agent/pharmacy/zeytun-order-reader"
+import { RemoteGemini } from "./remote-text-model"
+import { loadCatalog } from "./stand-crm"
 
 type Recording = { transcript: string[]; finalChecks?: { label: string; ok: boolean }[]
   crm: { action: string; body: { query?: { text?: string } }; answer?: { candidates?: { externalId: string; name: string; nameAz?: string | null }[] } }[] }
@@ -119,7 +79,7 @@ async function main() {
     const voice = recording.finalChecks?.length ? `${recording.finalChecks.filter((check) => check.ok).length}/${recording.finalChecks.length}` : "—"
     console.log(`| ${label} | ${voice} | ${found}/${scenario.final.length} | ${resolved} | ${wrong.join("; ") || "—"} | ${extra.join("; ") || "—"} |`)
   }
-  console.log(`\nЗапросов к модели: ${gemini.requests}, ${(gemini.ms / 1000).toFixed(1)} с на все.`)
+  console.log(`\nЗапросов к модели: ${gemini.requests}, ${(gemini.ms / 1000).toFixed(1)} с на все; токенов: ${gemini.inputTokens} на входе, ${gemini.outputTokens} на выходе.`)
   gemini.close()
 }
 
