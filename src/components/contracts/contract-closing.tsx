@@ -69,20 +69,31 @@ export function ContractTerminateDialog({
   contractId,
   endDate,
   onDone,
+  preset = null,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   contractId: string
   endDate: string | null
   onDone: () => void
+  /**
+   * The day, reason and comment to start from — «Расторгнуть с этой даты» after the other side agreed to the letter
+   * proposing it. The person may still change them. Mount it again (a new `key`) for another preset.
+   */
+  preset?: { date: string; reason: string; note: string } | null
 }) {
   const t = useTranslations("contracts")
   const tc = useTranslations("common")
   const locale = useLocale()
   const refusal = useRefusal()
-  const [date, setDate] = useState(localToday())
-  const [reason, setReason] = useState<string>("mutual_agreement")
-  const [note, setNote] = useState("")
+  const start = {
+    date: preset?.date ?? localToday(),
+    reason: preset && (TERMINATION_REASON_CODES as readonly string[]).includes(preset.reason) ? preset.reason : "mutual_agreement",
+    note: preset?.note ?? "",
+  }
+  const [date, setDate] = useState(start.date)
+  const [reason, setReason] = useState<string>(start.reason)
+  const [note, setNote] = useState(start.note)
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -94,7 +105,7 @@ export function ContractTerminateDialog({
     ? t("closing.scheduledNote", { date: dayLabel(`${date}T00:00:00Z`, locale) })
     : t("closing.immediateNote")
 
-  const reset = () => { setDate(localToday()); setReason("mutual_agreement"); setNote(""); setFile(null); setError(null) }
+  const reset = () => { setDate(start.date); setReason(start.reason); setNote(start.note); setFile(null); setError(null) }
   const close = (next: boolean) => { if (saving) return; if (!next) reset(); onOpenChange(next) }
 
   const submit = async (e: FormEvent) => {

@@ -150,6 +150,8 @@ export type NextAction =
   | "show_deadlines"
   /** «Создать документы»: the price protocol, the invoice and the act at once (src/lib/clm/document-pack.ts). */
   | "make_documents"
+  /** The other side agreed to the letter proposing to end it: «Расторгнуть договор» with the letter's day filled in. */
+  | "terminate_by_letter"
   /** Open the text editor: the contract has no text yet. */
   | "write_text"
 
@@ -206,6 +208,12 @@ export function nextStepOf(input: {
    * draft, and until it is signed nothing is invoiced monthly — so a contract in force asks for it before «Выставить счёт».
    */
   protocolToSign?: boolean
+  /**
+   * A letter proposing to end the contract by agreement went out and its day has not come (owner 2026-12-07,
+   * «пофикси»; `terminationOfferOf`, src/lib/clm/contract-closing.ts). The contract ends only when the other side
+   * agrees, so the one thing to do is to record that — before deadlines and invoices of a contract that is ending.
+   */
+  terminationOffer?: boolean
 }): NextStep | null {
   const { stage, isAdmin, canWrite, canInvoice } = input
   if (canWrite && input.hasText === false && (stage === "draft" || stage === "approved")) {
@@ -234,6 +242,9 @@ export function nextStepOf(input: {
     case "signing":
       return { text: "nextSigning", why: "nextSigningWhy", actions: ["show_signing"] }
     case "active":
+      if (input.terminationOffer && canWrite) {
+        return { text: "nextTerminationOffer", why: "nextTerminationOfferWhy", actions: ["terminate_by_letter"] }
+      }
       if (input.autoRenewDecide && canWrite) {
         return { text: "nextAutoRenew", why: "nextAutoRenewWhy", actions: ["keep_auto_renewal", "stop_auto_renewal", "letter_non_renewal"] }
       }

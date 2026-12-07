@@ -37,6 +37,8 @@ export async function loadLetterContract(orgId: string, contractId: string) {
       createdAt: true,
       autoRenew: true,
       autoRenewNoticeDays: true,
+      // a notice of termination schedules it — unless a termination is already on record
+      terminationDate: true,
       company: { select: { name: true, director: true, email: true } },
       contact: { select: { fullName: true, email: true } },
     },
@@ -104,6 +106,8 @@ export function letterSuggestion(
       autoRenew: row.autoRenew,
       autoRenewNoticeDays: row.autoRenewNoticeDays,
       noticeDeadline: row.autoRenew && row.endDate ? noticeDeadline(row.endDate, row.autoRenewNoticeDays)?.toISOString() ?? null : null,
+      // a termination already on record: a notice then schedules nothing more
+      terminationDate: row.terminationDate?.toISOString() ?? null,
     },
     parties: setting.parties,
     lang: setting.lang,

@@ -27,7 +27,8 @@ import { runtimePublicUploadDirectory } from "@/lib/runtime-paths"
 import { sealTenantFile } from "@/lib/crypto/tenant-file-encryption"
 import { upsertRenewalAlerts } from "@/lib/contract-lifecycle/upsert-renewal-alerts"
 import { signedCopyExtension } from "@/lib/clm/paper-signature"
-import { EnvelopeVoidConflict, voidOpenEnvelopes } from "@/lib/clm/void-open-envelopes"
+import { EnvelopeVoidConflict } from "@/lib/clm/void-open-envelopes"
+import { TerminationConflict, recordTermination } from "@/lib/clm/contract-termination-server"
 import { TERMINATION_COPY_PURPOSE, canWithdrawTermination, planTermination } from "@/lib/clm/contract-closing"
 
 class Conflict extends Error {}
@@ -81,19 +82,6 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
   try {
     const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       await tx.$queryRaw`SELECT id FROM "contracts" WHERE id = ${id} AND "organizationId" = ${orgId} FOR UPDATE`
-      const moved = await tx.contract.updateMany({
-        where: { id, organizationId: orgId, status: contract.status, terminationDate: null },
-        data: {
-          ...(plan.immediate ? { status: "terminated" } : {}),
-          terminationDate: plan.date,
-          terminationReason: plan.reason,
-          closeNote: plan.note,
-          closedBy: userId,
-          closedAt: now,
-        },
-      })
-      if (moved.count !== 1) throw new Conflict("The contract changed concurrently")
-
       const agreement = stored
         ? await tx.contractFile.create({
           data: {
@@ -109,40 +97,18 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
           select: { id: true },
         })
         : null
-
-      // An ending contract is renewed no more.
-      const superseded = await tx.contractRenewalAlert.updateMany({
-        where: { contractId: id, organizationId: orgId, status: "pending" },
-        data: { status: "superseded" },
-      })
-      const voidedEnvelopes = plan.immediate
-        ? await voidOpenEnvelopes(tx, {
-          orgId,
-          contractId: id,
-          scope: "all",
-          reason: "contract_terminated",
-          actorUserId: userId,
-          at: now,
-          ipAddress: req.headers.get("x-forwarded-for"),
-          userAgent: req.headers.get("user-agent"),
-        })
-        : 0
-
-      await logAudit(orgId, "update", "contract", id, contract.title, {
-        oldValue: plan.immediate ? { status: { old: contract.status, new: "terminated" } } : { terminationDate: null },
-        newValue: {
-          ...(plan.immediate ? { status: "terminated" } : {}),
-          reason: plan.immediate ? "terminated" : "termination_scheduled",
-          terminationDate: plan.day,
-          terminationReason: plan.reason,
-          note: plan.note,
-          fileId: agreement?.id ?? null,
-          supersededRenewalAlerts: superseded.count,
-          voidedEnvelopes,
-        },
+      return recordTermination(tx, {
+        orgId,
+        contractId: id,
+        title: contract.title,
+        fromStatus: contract.status,
+        plan,
         userId,
-      }, tx)
-      return { status: plan.immediate ? "terminated" : contract.status }
+        now,
+        agreementFileId: agreement?.id ?? null,
+        ipAddress: req.headers.get("x-forwarded-for"),
+        userAgent: req.headers.get("user-agent"),
+      })
     })
 
     return NextResponse.json({
@@ -151,7 +117,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
     })
   } catch (e) {
     if (stored) await unlink(stored.filePath).catch(() => {})
-    if (e instanceof Conflict || e instanceof EnvelopeVoidConflict) return refuse("CONFLICT", 409)
+    if (e instanceof TerminationConflict || e instanceof EnvelopeVoidConflict) return refuse("CONFLICT", 409)
     console.error("[contracts/:id/terminate POST]", e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }

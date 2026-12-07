@@ -97,3 +97,22 @@ export function canWithdrawTermination(
       contract.terminationDate.getTime() > startOfUtcDay(now).getTime(),
   )
 }
+
+/**
+ * A proposal to end the contract by agreement — the letter «О расторжении по соглашению сторон» — still waiting for
+ * the other side (owner 2026-12-07, «пофикси»: the letter went out and the card said nothing). The card offers
+ * «Расторгнуть с этой даты» with the letter's day while that day has not passed and nothing is on record yet: the
+ * proposal is only the other side's signature away. A proposal whose day has passed is stale; the menu still ends
+ * the contract on any day. The newest such letter is the one that counts.
+ */
+export function terminationOfferOf(
+  contract: { status: string; endDate: Date | null; terminationDate: Date | null },
+  letter: { number: number; effectiveDate: Date | null } | null,
+  now: Date = new Date(),
+): { letterNumber: number; date: string } | null {
+  if (!letter?.effectiveDate) return null
+  if (!(TERMINABLE_STATUSES as readonly string[]).includes(contract.status) || contract.terminationDate) return null
+  if (letter.effectiveDate.getTime() < startOfUtcDay(now).getTime()) return null
+  if (contract.endDate && letter.effectiveDate.getTime() > contract.endDate.getTime() + 86_400_000) return null
+  return { letterNumber: letter.number, date: letter.effectiveDate.toISOString().slice(0, 10) }
+}

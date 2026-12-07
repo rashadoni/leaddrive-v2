@@ -315,4 +315,30 @@ describe("«Сроки и обязательства» of all contracts", () => 
     expect(rowIds()).toContain("notice:c-2")
     expect(toastError.mock.calls.flat().join(" ")).not.toContain("Failed to fetch")
   })
+
+  it("reads every open deadline, not the first 200: the route's pages are read to the last (owner 2026-12-07, «пофикси»)", async () => {
+    // 450 open deadlines: three pages of the route's 200
+    const many = Array.from({ length: 450 }, (_, i) => ({
+      ...base, id: `d-${i}`, label: `Срок ${i}`, dueAt: at(10 + (i % 300)), ownerUserId: "u-me", ownerName: "Aytən Quliyeva", createdByName: null, foundByAi: false,
+    }))
+    const answering = globalThis.fetch
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.startsWith("/api/v1/contract-milestones?")) {
+        sent.push({ url, method: "GET", body: null })
+        const params = new URL(url, "http://x").searchParams
+        const page = Number(params.get("page") ?? "1")
+        const size = Number(params.get("pageSize"))
+        const data = many.slice((page - 1) * size, page * size)
+        return { ok: true, status: 200, json: async () => ({ success: true, data, pagination: { total: many.length, page, pageSize: size, totalPages: Math.ceil(many.length / size) } }) } as Response
+      }
+      return answering(url, init)
+    }))
+    await mount()
+    const reads = sent.filter((x) => x.url.startsWith("/api/v1/contract-milestones?")).map((x) => new URL(x.url, "http://x").searchParams.get("page"))
+    expect(reads.sort()).toEqual(["1", "2", "3"])
+    // the last page's deadline is on the page with the first one
+    expect(rowIds()).toContain("d-0")
+    expect(rowIds()).toContain("d-449")
+    expect(rowIds().filter((id) => id.startsWith("d-"))).toHaveLength(450)
+  })
 })

@@ -254,6 +254,8 @@ export default function ContractDetailPage() {
   const [deleteOpen, setDeleteOpen] = useState(false)
   // «Расторгнуть договор» / «Отменить договор» (src/components/contracts/contract-closing.tsx)
   const [terminateOpen, setTerminateOpen] = useState(false)
+  // «Расторгнуть с этой даты» from a letter the other side agreed to: the window opens with its day and reason.
+  const [terminatePreset, setTerminatePreset] = useState<{ date: string; reason: string; note: string } | null>(null)
   // «Продлить» (src/components/contracts/contract-renewal.tsx); the renewal e-mail links here with ?renew=1.
   const [renewOpen, setRenewOpen] = useState(false)
   const searchParams = useSearchParams()
@@ -1425,6 +1427,7 @@ export default function ContractDetailPage() {
     documents: chainSummary === null ? null : chainSummary.protocol || chainSummary.invoice ? "some" : "none",
     hasText: Boolean(contract.renderedBody?.trim()),
     protocolToSign: Boolean(chainSummary?.protocolToSign),
+    terminationOffer: Boolean(contract.terminationOffer),
     invoice: chainSummary?.nextInvoice
       ? { draft: Boolean(chainSummary.nextInvoice.draft), refusal: chainSummary.nextInvoice.refusal }
       : null,
@@ -1514,6 +1517,14 @@ export default function ContractDetailPage() {
     if (action === "remind_client") return deadlines?.urgent ? remindAbout(deadlines.urgent) : setLetterSeed({ kind: "claim" })
     if (action === "show_deadlines") return openSimpleSection("simple-deadlines")
     if (action === "make_documents") return setPackOpen(true)
+    if (action === "terminate_by_letter" && contract.terminationOffer) {
+      setTerminatePreset({
+        date: contract.terminationOffer.date,
+        reason: "mutual_agreement",
+        note: t("closing.noteFromLetter", { number: contract.terminationOffer.letter }),
+      })
+      return setTerminateOpen(true)
+    }
     if (action === "write_text") return router.push(`/contracts/${contract.id}/editor`)
     // Nothing without text goes to the director or to a signer: there would be nothing to sign.
     if ((action === "send_for_signature" || action === "ask_approval") && !contract.renderedBody?.trim()) return void toast.error(ts("errNoText"))
@@ -1849,10 +1860,12 @@ export default function ContractDetailPage() {
         onSent={() => { setLettersSent((n) => n + 1); void fetchContract() }}
       />
       <ContractTerminateDialog
+        key={`terminate-${terminatePreset?.date ?? "menu"}`}
         open={terminateOpen}
-        onOpenChange={setTerminateOpen}
+        onOpenChange={(next) => { setTerminateOpen(next); if (!next) setTerminatePreset(null) }}
         contractId={contract.id}
         endDate={contract.endDate ?? null}
+        preset={terminatePreset}
         onDone={() => { void fetchContract(); void fetchEnvelopes() }}
       />
       <ContractCancelDialog
@@ -1914,6 +1927,9 @@ export default function ContractDetailPage() {
                     // the draft invoice the step asks to send: its number
                     : nextStep?.text === "nextSendInvoice"
                     ? { name: chainSummary?.nextInvoice?.draft?.invoiceNumber ?? "" }
+                    // the letter proposing to end it, and its day
+                    : nextStep?.text === "nextTerminationOffer" && contract.terminationOffer
+                    ? { name: contract.terminationOffer.letter, date: cardDay(contract.terminationOffer.date) }
                     : {
                       name: signingSummary.waitingFor,
                       // a contract that renews by itself: the last day to object, days to it, and the end it will get

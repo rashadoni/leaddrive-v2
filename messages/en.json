@@ -3607,7 +3607,8 @@
         "CONFLICT": "The contract changed meanwhile. Reload the page and try again.",
         "USER_REQUIRED": "Sign in to do this.",
         "FAILED": "Couldn't save. Try again."
-      }
+      },
+      "noteFromLetter": "Per letter No. {number}"
     },
     "paperSignErrors": {
       "ADMIN_REQUIRED_FOR_DRAFT": "Only an administrator can record a draft as signed. Send it for approval first.",
@@ -4225,7 +4226,10 @@
       "debtUnread": "Could not be read",
       "debtUnreadSub": "Invoices and payments did not load. Press “Try again” in the documents block below.",
       "nextSignProtocol": "The contract is in force; its price appendix is not signed yet.",
-      "nextSignProtocolWhy": "Until it is signed, no monthly invoice is made. Send it for signing in «Documents and money»; CRM then makes the months it missed itself, as drafts."
+      "nextSignProtocolWhy": "Until it is signed, no monthly invoice is made. Send it for signing in «Documents and money»; CRM then makes the months it missed itself, as drafts.",
+      "nextTerminationOffer": "Has the client signed their consent to the termination in letter No. {name}?",
+      "nextTerminationOfferWhy": "If so, record the termination from {date}: the day and the reason are filled in, attach the signed letter. Until they agree, the contract stays in force.",
+      "btnTerminateByLetter": "They agreed — terminate"
     },
     "fileDeleteConfirm": "Delete the file?",
     "milestonesOpenCount": "{count} open",
@@ -31075,7 +31079,11 @@
     "marksSignatureOnly": "The PDF goes with the signature. No stamp is uploaded.",
     "marksNone": "No signature or stamp is uploaded — the letter goes with the signer's name, without a signature or a stamp.",
     "marksUpload": "Upload in «Our details»",
-    "marksAskAdmin": "Ask an administrator to upload them."
+    "marksAskAdmin": "Ask an administrator to upload them.",
+    "afterTerminates": "the contract is terminated from {date} — this can be withdrawn on the card until then; ",
+    "afterAgreement": "once the client signs their consent, the card offers «Terminate» from that date; ",
+    "terminationScheduledToast": "The contract will be terminated from {date}. It can be withdrawn on the card until then.",
+    "terminatedToast": "The contract is terminated: the day in the letter has already come."
   },
   "companyContracts": {
     "tab": "Contracts",

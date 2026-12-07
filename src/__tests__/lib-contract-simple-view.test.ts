@@ -164,6 +164,17 @@ describe("the one thing to do now", () => {
     expect(nextStepOf({ stage: "active", ...sales, protocolToSign: true })?.text).toBe("nextActive")
   })
 
+  // Owner 2026-12-07, «пофикси»: a letter proposing to end the contract by agreement went out — the card asks whether
+  // the other side agreed, before anything else about a contract that is ending.
+  it("a proposal to end it by agreement, still open, comes first on a contract in force", () => {
+    expect(nextStepOf({ stage: "active", ...director, terminationOffer: true, autoRenewDecide: true, deadline: { party: "counterparty", state: "overdue" }, invoice: { draft: true, refusal: null } }))
+      .toMatchObject({ text: "nextTerminationOffer", why: "nextTerminationOfferWhy", actions: ["terminate_by_letter"] })
+    // someone who cannot write contracts is not asked to end it
+    expect(nextStepOf({ stage: "active", ...sales, terminationOffer: true })?.text).toBe("nextActive")
+    // only a contract in force
+    expect(nextStepOf({ stage: "signing", ...director, terminationOffer: true })?.text).toBe("nextSigning")
+  })
+
   it("a director's own draft: filed, then approved, in that order — and nothing is approved that was not filed", async () => {
     const calls: string[] = []
     const file = vi.fn(async () => { calls.push("file"); return true })

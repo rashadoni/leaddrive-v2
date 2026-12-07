@@ -10,7 +10,8 @@ import { moveProtocolsWithContractEnd } from "@/lib/clm/protocol-term"
 import { withRlsAuth } from "@/lib/with-rls"
 import { nonNegativeFinancialAmountSchema } from "@/lib/validation/numeric"
 import { SIGNED_COPY_PURPOSE, paperSignerUserId } from "@/lib/clm/paper-signature"
-import { TERMINATION_COPY_PURPOSE } from "@/lib/clm/contract-closing"
+import { TERMINATION_COPY_PURPOSE, TERMINABLE_STATUSES, terminationOfferOf } from "@/lib/clm/contract-closing"
+import { letterNumber } from "@/lib/clm/contract-letters"
 import { releaseRenewalSource } from "@/lib/clm/contract-renewal"
 import {
   changedTerms,
@@ -133,13 +134,24 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth, { params }
       })()
       : null
 
+    // A proposal to end it by agreement still open: the card offers «Расторгнуть с этой даты» (contract-closing.ts).
+    const proposal = (TERMINABLE_STATUSES as readonly string[]).includes(contract.status) && !contract.terminationDate
+      ? await prisma.contractLetter.findFirst({
+        where: { organizationId: orgId, contractId: id, kind: "termination_agreement" },
+        orderBy: { number: "desc" },
+        select: { number: true, effectiveDate: true },
+      })
+      : null
+    const offer = terminationOfferOf(contract, proposal)
+    const terminationOffer = offer ? { ...offer, letter: letterNumber(contract.contractNumber, offer.letterNumber) } : null
+
     // «Не продлевать»: who turned the auto-renewal off (src/lib/clm/contract-auto-renewal.ts).
     const autoRenewStopper = contract.autoRenewStoppedBy
       ? await prisma.user.findFirst({ where: { id: contract.autoRenewStoppedBy, organizationId: orgId }, select: { name: true, email: true } })
       : null
     const autoRenewStoppedByName = autoRenewStopper?.name || autoRenewStopper?.email || null
 
-    return NextResponse.json({ success: true, data: { ...normalizeContractRow(contract), history, paperSignature, closing, autoRenewStoppedByName } })
+    return NextResponse.json({ success: true, data: { ...normalizeContractRow(contract), history, paperSignature, closing, autoRenewStoppedByName, terminationOffer } })
   } catch (e) {
     console.error(e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
