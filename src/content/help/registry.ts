@@ -602,11 +602,11 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "inbox-ai-agent": {
-    title: { en: "Inbox AI agent", ru: "ИИ-агент инбокса", az: "Gələnlər süni intellekt agenti" },
+    title: { en: "AI agent", ru: "ИИ-агент", az: "AI agent" },
     subtitle: {
-      en: "Configure the AI persona, auto-reply, follow-up, and escalation for the inbox.",
-      ru: "Настройте ИИ-персону, автоответ, фолоу-ап и эскалацию для инбокса.",
-      az: "Gələnlər üçün süni intellekt personasını, avtocavabı, təqibi və eskalasiyanı qurun.",
+      en: "Who answers each channel, what the AI says and knows, how it learns — on one page.",
+      ru: "Кто отвечает на каждом канале, что ИИ говорит и знает, как он учится — на одной странице.",
+      az: "Hər kanalda kim cavab verir, AI nə deyir və nə bilir, necə öyrənir — bir səhifədə.",
     },
     content: {
       en: lazy(() => import("./inbox-ai-agent/en")),

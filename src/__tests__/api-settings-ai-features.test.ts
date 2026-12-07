@@ -77,11 +77,12 @@ describe("isToggleableFeatureFlag", () => {
     }
   })
 
-  it("accepts the Omnichannel and Support master switches", () => {
+  it("accepts the Support master switch and no longer writes the Omnichannel one", () => {
     for (const flag of MODULE_AI_TOGGLE_FLAGS) {
       expect(isToggleableFeatureFlag(flag), flag).toBe(true)
     }
-    expect(isToggleableFeatureFlag("aiAutoReply")).toBe(true)
+    // Removed 2026-12-07: whether the inbox AI answers is the channel's one choice.
+    expect(isToggleableFeatureFlag("aiAutoReply")).toBe(false)
     expect(isToggleableFeatureFlag("supportAiDisabled")).toBe(true)
   })
 

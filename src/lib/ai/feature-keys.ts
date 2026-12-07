@@ -5,7 +5,6 @@
  * switches: the `ai` add-on grants access, while these flags decide whether a
  * module is currently allowed to run AI.
  */
-export const OMNICHANNEL_AI_FEATURE = "aiAutoReply" as const
 /**
  * Support AI predates its switch and is already live for existing tenants.
  * Store an explicit opt-out so deploying the gate does not silently turn the

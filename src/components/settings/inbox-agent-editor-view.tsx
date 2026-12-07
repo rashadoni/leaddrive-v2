@@ -42,7 +42,6 @@ export interface InboxAgent {
 
 /** The parts of the card a caller may wrap — the demo marks them for its guide. */
 export type InboxAgentEditorField =
-  | "master"
   | "prompt"
   | "knowledge"
   /** Model, reply language and temperature: the row under the knowledge base. */
@@ -55,8 +54,6 @@ export type InboxAgentEditorField =
 export interface InboxAgentEditorViewProps {
   agent: InboxAgent
   onAgentChange: (patch: Partial<InboxAgent>) => void
-  aiOn: boolean
-  onAiOnChange: (on: boolean) => void
   boards: ReadonlyArray<{ id: string; name: string }>
   qualificationBoardId: string
   onQualificationBoardChange: (id: string) => void
@@ -73,6 +70,13 @@ export interface InboxAgentEditorViewProps {
   readOnly?: boolean
   /** Text areas as tall as their text: no box scrolling inside the page. */
   fitContent?: boolean
+  /**
+   * «Bütün kanallar üçün qaydalar» on the one AI agent page (owner 2026-12-07): only the rules that
+   * hold for every channel — hand-off, leads and tasks, the backlog — and Save. The words (rules,
+   * knowledge, greeting, language) are edited per channel on that page; the model, temperature and
+   * the export/import of the whole card are not shown there.
+   */
+  rulesOnly?: boolean
   decorate?: (field: InboxAgentEditorField, node: ReactNode) => ReactNode
 }
 
@@ -98,8 +102,6 @@ function useFitHeight(ref: RefObject<HTMLTextAreaElement | null>, value: string,
 export function InboxAgentEditorView({
   agent,
   onAgentChange,
-  aiOn,
-  onAiOnChange,
   boards,
   qualificationBoardId,
   onQualificationBoardChange,
@@ -113,8 +115,12 @@ export function InboxAgentEditorView({
   importSlot,
   readOnly,
   fitContent = false,
-  decorate = asIs,
+  rulesOnly = false,
+  decorate: outer = asIs,
 }: InboxAgentEditorViewProps) {
+  const hiddenInRules = new Set<InboxAgentEditorField>(["prompt", "knowledge", "settings", "greeting"])
+  const decorate = (field: InboxAgentEditorField, node: ReactNode) =>
+    rulesOnly && hiddenInRules.has(field) ? null : outer(field, node)
   const t = useTranslations("settings")
   const promptRef = useRef<HTMLTextAreaElement>(null)
   const knowledgeRef = useRef<HTMLTextAreaElement>(null)
@@ -123,24 +129,15 @@ export function InboxAgentEditorView({
   const fitClass = fitContent ? "overflow-hidden resize-none" : undefined
 
   return (
-    <div className="border border-border rounded-lg bg-card p-4 space-y-5">
-      <div className="flex items-start gap-2">
-        <Bot className="h-5 w-5 text-violet-500 mt-0.5 shrink-0" />
-        <div>
-          <h2 className="font-semibold">{t("personaTitle")}</h2>
-          <p className="text-sm text-muted-foreground">{t("personaDesc")}</p>
-        </div>
-      </div>
-
-      {/* Master switch — the org-level aiAutoReply flag the engine self-gates on. */}
-      {decorate("master",
-        <div className="flex items-center justify-between rounded-lg border border-border p-3 bg-muted/30">
-          <div className="pr-3">
-            <Label className="font-medium">{t("aiMasterToggle")}</Label>
-            <p className="text-xs text-muted-foreground">{t("aiMasterHint")}</p>
+    <div className={cn(rulesOnly ? "space-y-5" : "border border-border rounded-lg bg-card p-4 space-y-5")}>
+      {!rulesOnly && (
+        <div className="flex items-start gap-2">
+          <Bot className="h-5 w-5 text-violet-500 mt-0.5 shrink-0" />
+          <div>
+            <h2 className="font-semibold">{t("personaTitle")}</h2>
+            <p className="text-sm text-muted-foreground">{t("personaDesc")}</p>
           </div>
-          <Switch checked={aiOn} onCheckedChange={onAiOnChange} />
-        </div>,
+        </div>
       )}
 
       <div className="space-y-4">
@@ -369,7 +366,7 @@ export function InboxAgentEditorView({
               what the engine appends to the prompt, so the same words produce a
               different assistant. The whole card travels as one file, with a
               checksum, so a partial transfer fails instead of passing quietly. */}
-          <div className="ml-auto flex items-center gap-2">
+          {!rulesOnly && <div className="ml-auto flex items-center gap-2">
             <Button type="button" variant="outline" onClick={onExport} className="gap-1.5">
               <Download className="h-4 w-4" /> {t("exportBtn")}
             </Button>
@@ -378,7 +375,7 @@ export function InboxAgentEditorView({
               {t("importBtn")}
             </Button>
             {importSlot}
-          </div>
+          </div>}
         </div>,
       )}
     </div>

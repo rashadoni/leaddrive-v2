@@ -22,9 +22,15 @@ import {
 import type { ChannelDetail, ChannelSummary, DifferenceView, LearnedItemView, LearningProgress } from "@/lib/inbox/learning/service"
 import { startVisibleInterval } from "@/lib/client/visible-interval"
 import { PriceListDialog } from "@/components/inbox-learning/price-list-dialog"
+import { AgentWordsCard, ChannelExtras, CommonRules, ModeChooser, useChannelAgent } from "@/components/inbox-learning/agent-panel"
 
 /**
- * «Обучение ИИ» (owner 2026-11-15, by the approved mock-up — «Давай»). One channel at a time: how
+ * «AI agent» — one page (owner 2026-12-07, by the approved mock-up: «Давай»): who answers each
+ * channel, what its AI says and knows, and how it learns. It was two pages — «AI agent» with its own
+ * text fields and per-page agents, and «Обучение ИИ» — and the owner could not tell which one counts.
+ * The agent's own words now stand as rows of the channel's lists (components/inbox-learning/agent-panel).
+ *
+ * Training (owner 2026-11-15, by the approved mock-up — «Давай»). One channel at a time: how
  * ready its AI is, where it would have answered differently, the prices waiting for «Подтвердить»,
  * its character and its knowledge — every row editable, removable, and linked to the conversation it
  * came from. One page scroll; only the thin section bar stays on screen.
@@ -66,6 +72,7 @@ export function AiTrainingScreen() {
   const [flash, setFlash] = useState<string | null>(null)
   const [handover, setHandover] = useState(false)
   const [busy, setBusy] = useState(false)
+  const agent = useChannelAgent(selected ?? "")
   const wantedItem = useRef<string | null>(null)
 
   const loadChannels = useCallback(async () => {
@@ -177,7 +184,7 @@ export function AiTrainingScreen() {
     if (ok) setRemoved((r) => r.filter((x) => x.id !== item.id))
   }
 
-  const addItem = async (input: { type: string; title: string; body: string }) => {
+  const addItem = async (input: { type: string; title: string; body: string; allChannels: boolean }) => {
     const json = await call(`/api/v1/settings/inbox-learning/${encodeURIComponent(selected!)}/items`, { method: "POST", body: JSON.stringify(input) })
     if (!json) { toast.error(t("saveFailed")); return }
     toast.success(t("toastAdded"))
@@ -234,9 +241,9 @@ export function AiTrainingScreen() {
       <div>
         <div className="text-xs text-muted-foreground">{t("breadcrumb")}</div>
         <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <GraduationCap className="h-6 w-6 text-primary" />
+          <Sparkles className="h-6 w-6 text-primary" />
           {t("title")}
-          <HelpButton slug="inbox-ai-training" variant="label" />
+          <HelpButton slug="inbox-ai-agent" variant="label" />
         </h1>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
@@ -252,25 +259,21 @@ export function AiTrainingScreen() {
       )}
 
       {channel && detail && detail.channel.id === channel.id && (
-        channel.mode === "human" && detail.readiness.compared === 0 && items.length === 0 ? (
-          <StartCard channel={channel} busy={busy} onStart={() => setMode("learning")} />
-        ) : (
           <>
-            <div className="grid gap-4 lg:grid-cols-2">
-              <ReadinessCard
-                channel={channel}
-                readiness={detail.readiness}
-                progress={detail.progress}
-                busy={busy}
-                onHandover={() => setHandover(true)}
-                onMode={setMode}
-              />
-              {channel.mode === "learning" || detail.differences.length > 0 ? (
-                <DifferencesCard differences={detail.differences} onResolve={resolveSample} onJumpWaiting={() => jump("learning-waiting")} />
-              ) : (
-                <TryCard key={channel.id} channelId={channel.id} onSaved={refresh} />
-              )}
-            </div>
+            {/* «AI cavab verir» asks first — draft or straight to customers (HandoverDialog). */}
+            <ModeChooser channel={channel} busy={busy} onPick={(mode) => { if (mode === "ai") setHandover(true); else void setMode(mode) }} />
+            {channel.mode === "human" && detail.readiness.compared === 0 && items.length === 0 ? (
+              <StartCard channel={channel} />
+            ) : (
+              <div className="grid gap-4 lg:grid-cols-2">
+                <ReadinessCard channel={channel} readiness={detail.readiness} progress={detail.progress} />
+                {channel.mode === "learning" || detail.differences.length > 0 ? (
+                  <DifferencesCard differences={detail.differences} onResolve={resolveSample} onJumpWaiting={() => jump("learning-waiting")} />
+                ) : (
+                  <TryCard key={channel.id} channelId={channel.id} onSaved={refresh} />
+                )}
+              </div>
+            )}
 
             {/* Sticks to the very top of the scrolling <main>: a negative top equal to main's padding
                 (p-3 / sm:p-4 / lg:p-8), or the cards showed through the padding band above it. The
@@ -326,6 +329,7 @@ export function AiTrainingScreen() {
               />
               <TryCard key={`${channel.id}-compact`} channelId={channel.id} compact onSaved={refresh} />
               <div className="grid gap-3 md:grid-cols-2">
+                <AgentWordsCard kind="rules" agent={agent} />
                 {TRAIT_TYPES.map((type) => traits.find((x) => x.type === type)).filter((x): x is LearnedItemView => Boolean(x)).filter(matches).map((item) => (
                   <ItemCard
                     key={item.id}
@@ -378,6 +382,7 @@ export function AiTrainingScreen() {
                 </div>
               </div>
               <div className="grid gap-3 md:grid-cols-2">
+                <AgentWordsCard kind="knowledge" agent={agent} />
                 {adding && <NewItemCard onSave={addItem} onCancel={() => setAdding(false)} />}
                 {removed.filter((r) => r.kind === "knowledge").map((item) => (
                   <RemovedRow key={item.id} item={item} onRestore={() => restoreItem(item)} />
@@ -404,8 +409,10 @@ export function AiTrainingScreen() {
                 )}
               </div>
             </section>
+
+            <ChannelExtras key={channel.id} agent={agent} />
+            <CommonRules />
           </>
-        )
       )}
       {channel && (!detail || detail.channel.id !== channel.id) && (
         <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{t("loading")}</div>
@@ -546,13 +553,10 @@ function Trend({ points }: { points: Readiness["trend"] }) {
   )
 }
 
-function ReadinessCard({ channel, readiness: r, progress, busy, onHandover, onMode }: {
+function ReadinessCard({ channel, readiness: r, progress }: {
   channel: ChannelSummary
   readiness: Readiness
   progress: LearningProgress
-  busy: boolean
-  onHandover: () => void
-  onMode: (mode: "learning" | "agent" | "ai" | "draft") => void
 }) {
   const t = useTranslations("aiTraining")
   const ready = r.percent !== null
@@ -571,9 +575,6 @@ function ReadinessCard({ channel, readiness: r, progress, busy, onHandover, onMo
           <div className="min-w-0">
             <h2 className="text-base font-semibold">{channel.mode === "human" ? t("stoppedTitle") : channel.mode === "draft" ? t("draftTitle") : t("aiTitle")}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{channel.mode === "human" ? t("stoppedText") : t("aiText")}</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button variant="outline" disabled={busy} onClick={() => onMode("learning")}><GraduationCap className="mr-1 h-4 w-4" />{channel.mode === "human" ? t("resumeLearning") : t("backToLearning")}</Button>
-            </div>
           </div>
         </div>
       </div>
@@ -649,11 +650,7 @@ function ReadinessCard({ channel, readiness: r, progress, busy, onHandover, onMo
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4">
-        <Button disabled={busy} onClick={onHandover}><Sparkles className="mr-1 h-4 w-4" />{t("handover")}</Button>
-        <Button variant="outline" disabled={busy} onClick={() => onMode("agent")}>{t("stop")}</Button>
-        <span className="text-xs text-muted-foreground">{t("silentNote")}</span>
-      </div>
+      <p className="mt-4 border-t pt-4 text-xs text-muted-foreground">{t("silentNote")} {t("handoverWhere")}</p>
     </div>
   )
 }
@@ -717,7 +714,7 @@ function ProgressBlock({ progress: p }: { progress: LearningProgress }) {
   )
 }
 
-function StartCard({ channel, busy, onStart }: { channel: ChannelSummary; busy: boolean; onStart: () => void }) {
+function StartCard({ channel }: { channel: ChannelSummary }) {
   const t = useTranslations("aiTraining")
   return (
     <div className="flex flex-col items-center gap-3 rounded-2xl border bg-card px-5 py-9 text-center shadow-sm">
@@ -732,7 +729,7 @@ function StartCard({ channel, busy, onStart }: { channel: ChannelSummary; busy: 
           </div>
         ))}
       </div>
-      <Button variant="brand" disabled={busy} onClick={onStart}><GraduationCap className="mr-1 h-4 w-4" />{t("start")}</Button>
+      <p className="text-sm font-medium text-violet-700 dark:text-violet-300">{t("startPick")}</p>
       <p className="text-xs text-muted-foreground">{t("startCost")}</p>
     </div>
   )
@@ -930,7 +927,7 @@ function ItemCard({ item, flash, editing, onEdit, onCancel, onSave, onApprove, o
   editing: boolean
   onEdit: () => void
   onCancel: () => void
-  onSave: (body: { title: string; body: string; type?: string }) => void
+  onSave: (body: { title: string; body: string; type?: string; allChannels?: boolean }) => void
   onApprove?: () => void
   onChoose?: (index: number) => void
   onRemove: () => void
@@ -952,6 +949,7 @@ function ItemCard({ item, flash, editing, onEdit, onCancel, onSave, onApprove, o
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{trait ? t("traitBadge") : t(`type_${item.type}` as never)}</span>
+        {item.allChannels && <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-700 dark:bg-violet-900/40 dark:text-violet-300">{t("wordsShared")}</span>}
         {item.status === "pending" && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">{t("pendingBadge")}</span>}
         {item.status === "conflict" && <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-medium text-orange-700 dark:bg-orange-900/40 dark:text-orange-300">{t("conflictBadge")}</span>}
         {item.status === "active" && item.approvedAt && !trait && (
@@ -1025,10 +1023,11 @@ function ItemCard({ item, flash, editing, onEdit, onCancel, onSave, onApprove, o
 
 function ItemEditForm({ item, onSave, onCancel }: {
   item: LearnedItemView
-  onSave: (body: { title: string; body: string; type?: string }) => void
+  onSave: (body: { title: string; body: string; type?: string; allChannels?: boolean }) => void
   onCancel: () => void
 }) {
   const t = useTranslations("aiTraining")
+  const [allChannels, setAllChannels] = useState(item.allChannels)
   const [title, setTitle] = useState(item.title)
   const [body, setBody] = useState(item.body)
   const [type, setType] = useState(item.type)
@@ -1052,16 +1051,31 @@ function ItemEditForm({ item, onSave, onCancel }: {
       />
       {item.type === "phrases" && <span className="text-xs text-muted-foreground">{t("phrasesHint")}</span>}
       {waiting && <span className="text-xs text-muted-foreground">{t("editConfirms")}</span>}
+      {!trait && <AllChannelsBox id={`all-${item.id}`} checked={allChannels} onChange={setAllChannels} />}
       <div className="flex gap-2">
-        <Button size="sm" onClick={() => onSave({ title, body, ...(trait ? {} : { type }) })}>{waiting ? t("saveAndConfirm") : t("save")}</Button>
+        <Button size="sm" onClick={() => onSave({ title, body, ...(trait ? {} : { type, allChannels }) })}>{waiting ? t("saveAndConfirm") : t("save")}</Button>
         <Button size="sm" variant="outline" onClick={onCancel}>{t("cancel")}</Button>
       </div>
     </div>
   )
 }
 
-function NewItemCard({ onSave, onCancel }: { onSave: (input: { type: string; title: string; body: string }) => void; onCancel: () => void }) {
+function AllChannelsBox({ id, checked, onChange }: { id: string; checked: boolean; onChange: (on: boolean) => void }) {
   const t = useTranslations("aiTraining")
+  return (
+    <label htmlFor={id} className="flex items-start gap-2 text-sm">
+      <input id={id} type="checkbox" className="mt-0.5 h-4 w-4 accent-violet-600" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span>
+        <span className="block font-medium">{t("allChannelsLabel")}</span>
+        <span className="block text-xs text-muted-foreground">{t("allChannelsHint")}</span>
+      </span>
+    </label>
+  )
+}
+
+function NewItemCard({ onSave, onCancel }: { onSave: (input: { type: string; title: string; body: string; allChannels: boolean }) => void; onCancel: () => void }) {
+  const t = useTranslations("aiTraining")
+  const [allChannels, setAllChannels] = useState(false)
   const [type, setType] = useState("qa")
   const [title, setTitle] = useState("")
   const [body, setBody] = useState("")
@@ -1073,8 +1087,9 @@ function NewItemCard({ onSave, onCancel }: { onSave: (input: { type: string; tit
       </Select>
       <Input id="new-learned-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("newTitlePlaceholder")} aria-label={t("fieldTitle")} />
       <Textarea id="new-learned-body" value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("newBodyPlaceholder")} rows={3} aria-label={t("fieldBody")} />
+      <AllChannelsBox id="new-learned-all" checked={allChannels} onChange={setAllChannels} />
       <div className="flex gap-2">
-        <Button size="sm" disabled={!title.trim() || !body.trim()} onClick={() => onSave({ type, title, body })}>{t("addConfirm")}</Button>
+        <Button size="sm" disabled={!title.trim() || !body.trim()} onClick={() => onSave({ type, title, body, allChannels })}>{t("addConfirm")}</Button>
         <Button size="sm" variant="outline" onClick={onCancel}>{t("cancel")}</Button>
       </div>
     </div>

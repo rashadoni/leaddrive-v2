@@ -94,6 +94,7 @@ const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const MIGRATION = path.join(ROOT, "prisma/migrations/20261219090000_inbox_ai_training/migration.sql")
 const MIGRATION_SKIP = path.join(ROOT, "prisma/migrations/20261219100000_inbox_ai_training_skip/migration.sql")
+const MIGRATION_SHARED = path.join(ROOT, "prisma/migrations/20270131100000_inbox_shared_knowledge/migration.sql")
 const ORG = "org-learning"
 const OTHER = "org-learning-other"
 const CHANNEL = "cfg-ig-learning"
@@ -134,7 +135,7 @@ function schemaWithoutEmbeddings(): string {
     createdDb = true
     cli(["db", "push", "--schema", schemaWithoutEmbeddings(), "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb })
     // Both tables as production gets them: from their migration, with RLS.
-    sql(scratch!.adminDb, `DROP TABLE "inbox_learning_samples"; DROP TABLE "inbox_learned_items";\n${readFileSync(MIGRATION, "utf8")}\n${readFileSync(MIGRATION_SKIP, "utf8")}`)
+    sql(scratch!.adminDb, `DROP TABLE "inbox_learning_samples"; DROP TABLE "inbox_learned_items";\n${readFileSync(MIGRATION, "utf8")}\n${readFileSync(MIGRATION_SKIP, "utf8")}\n${readFileSync(MIGRATION_SHARED, "utf8")}`)
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
 
     prisma = (await import("@/lib/prisma")).prisma
@@ -377,6 +378,43 @@ function schemaWithoutEmbeddings(): string {
     await inOrg(() => prisma.inboxLearnedItem.updateMany({ where: { id: waiting.id, organizationId: ORG }, data: { status: "conflict" } }))
     const disputed = await inOrg(() => blocks.learnedPromptBlocks({ organizationId: ORG, channelConfigId: FULL }))
     expect(disputed.knowledge).not.toContain("- Педикюр: 30 ₼")
+  })
+
+  it("gives knowledge marked «Bütün kanallarda» to every channel's AI, and an unmarked row to its own only", async () => {
+    // Owner 2026-12-07, the one «AI agent» page: a person can mark a fact for every channel.
+    const A = "cfg-ig-shared-a"
+    const B = "cfg-wa-shared-b"
+    await bypass(() => prisma.channelConfig.createMany({
+      data: [
+        { id: A, organizationId: ORG, channelType: "instagram", configName: "shared.a", settings: { replyMode: "learning" } },
+        { id: B, organizationId: ORG, channelType: "whatsapp", configName: "shared.b", settings: { replyMode: "learning" } },
+      ],
+    }))
+    const shared = await inOrg(() => service.createItem({ organizationId: ORG, channelConfigId: A, userId: null, type: "place", title: "Ünvan", body: "Nizami küç. 10", allChannels: true }))
+    const own = await inOrg(() => service.createItem({ organizationId: ORG, channelConfigId: A, userId: null, type: "qa", title: "Yalnız A", body: "Instagram-a xas" }))
+    expect(shared.ok && own.ok).toBe(true)
+
+    const onB = await inOrg(() => blocks.learnedPromptBlocks({ organizationId: ORG, channelConfigId: B }))
+    expect(onB.knowledge).toContain("Nizami küç. 10")
+    expect(onB.knowledge).not.toContain("Instagram-a xas")
+    const detailB = await inOrg(() => service.channelLearningDetail(ORG, B))
+    expect(detailB?.items.map((i) => [i.title, i.allChannels])).toEqual([["Ünvan", true]])
+
+    // Channel B may edit the shared row, and unmarking it gives it back to the channel it came from.
+    const sharedId = (shared as { item: { id: string } }).item.id
+    expect(await inOrg(() => service.changeItem({ organizationId: ORG, channelConfigId: B, itemId: sharedId, userId: null, change: { action: "edit", title: "Ünvan", body: "Nizami küç. 12", allChannels: false } })))
+      .toMatchObject({ ok: true, item: { allChannels: false } })
+    expect((await inOrg(() => blocks.learnedPromptBlocks({ organizationId: ORG, channelConfigId: B }))).knowledge).not.toContain("Nizami")
+    expect((await inOrg(() => blocks.learnedPromptBlocks({ organizationId: ORG, channelConfigId: A }))).knowledge).toContain("Nizami küç. 12")
+
+    // Another organization's channel never gets it, and a trait can never be shared (CHECK).
+    await inOrg(() => prisma.inboxLearnedItem.updateMany({ where: { id: sharedId, organizationId: ORG }, data: { allChannels: true } }))
+    await rls.runWithTenant(OTHER, async () => {
+      expect((await blocks.learnedPromptBlocks({ organizationId: OTHER, channelConfigId: B })).knowledge).toBe("")
+    })
+    await expect(inOrg(() => prisma.inboxLearnedItem.create({
+      data: { organizationId: ORG, channelConfigId: A, kind: "trait", type: "tone", title: "Ton", body: "x", status: "active", allChannels: true },
+    }))).rejects.toThrow()
   })
 
   it("gives a reconnected channel back its own conversations, and nobody else's", async () => {

@@ -9,7 +9,7 @@ import { changeItem, type ItemChange } from "@/lib/inbox/learning/service"
 type Ctx = { params: Promise<{ channelId: string; itemId: string }> }
 
 const changeSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("edit"), title: z.string().max(400).optional(), body: z.string().max(4000).optional(), type: z.string().max(40).optional() }).strict(),
+  z.object({ action: z.literal("edit"), title: z.string().max(400).optional(), body: z.string().max(4000).optional(), type: z.string().max(40).optional(), allChannels: z.boolean().optional() }).strict(),
   z.object({ action: z.literal("approve") }).strict(),
   z.object({ action: z.literal("choose"), index: z.number().int().min(0).max(50) }).strict(),
   z.object({ action: z.literal("restore") }).strict(),
@@ -37,7 +37,7 @@ async function apply(auth: { orgId: string; userId?: string | null }, channelId:
   const result = await changeItem({ organizationId: auth.orgId, channelConfigId: channelId, itemId, userId: auth.userId ?? null, change })
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status })
   await logAudit(auth.orgId, `inbox_learning_item_${change.action}`, "inboxLearnedItem", itemId, result.item.title, {
-    userId: auth.userId ?? undefined, newValue: { status: result.item.status, type: result.item.type },
+    userId: auth.userId ?? undefined, newValue: { status: result.item.status, type: result.item.type, allChannels: result.item.allChannels },
   }).catch(() => {})
   return NextResponse.json({ data: { item: result.item } })
 }

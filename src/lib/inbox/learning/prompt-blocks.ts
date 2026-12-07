@@ -29,7 +29,9 @@ export async function learnedPromptBlocks(params: {
       channelConfigId = conversation?.channelConfigId ?? null
     }
     if (!channelConfigId) return NONE
-    const channelRows = { organizationId: params.organizationId, channelConfigId, removedAt: null }
+    // The channel's own rows and the knowledge written for every channel («Bütün kanallar»).
+    // Under AND, so a query that adds an OR of its own (below) does not replace this one.
+    const channelRows = { organizationId: params.organizationId, removedAt: null, AND: [{ OR: [{ channelConfigId }, { allChannels: true }] }] }
     const read = {
       orderBy: [{ lastSeenAt: "desc" }, { id: "asc" }],
       select: { kind: true, type: true, title: true, body: true, status: true, source: true, approvedAt: true, removedAt: true },

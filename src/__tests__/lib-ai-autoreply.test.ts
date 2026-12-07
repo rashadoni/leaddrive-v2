@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
 /**
- * Channel-agnostic AI auto-reply (Slice 3). The safety-critical guarantee: maybeAiAutoReply does
- * NOTHING (no LLM call, no send) unless the org explicitly opted into the `aiAutoReply` feature.
+ * Channel-agnostic AI auto-reply (Slice 3). Whether it runs at all is the channel's one choice
+ * («AI cavab verir», settings.replyMode), checked by every caller; there is no organisation switch.
  */
 vi.mock("@/lib/prisma", () => ({
   prisma: {
@@ -1289,18 +1289,20 @@ describe("generateChannelAiReply", () => {
   })
 })
 
-describe("maybeAiAutoReply — feature-flag gate (safety)", () => {
-  it("does NOTHING when the org hasn't opted into aiAutoReply — no model call, no send", async () => {
-    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ features: ["chatbotAutoReply"] } as never) // no aiAutoReply
+describe("maybeAiAutoReply — who answers is the channel's one choice", () => {
+  it("does not read an organisation-wide switch: a channel set to AI gets past it with no flag", async () => {
+    // Owner 2026-12-07: «AI cavab verir» on the channel and the AI stayed silent — the old
+    // `aiAutoReply` flag was off. The callers gate on the channel's replyMode; nothing sits above it.
+    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ features: [] } as never)
+    vi.mocked(prisma.socialConversation.findFirst).mockResolvedValue({ assignedTo: "human-1" } as never)
     const send = vi.fn()
     const r = await maybeAiAutoReply({
       orgId: "o1", channelConfigId: "c1", platform: "facebook", conversationId: "cv1",
       pageId: "PAGE", externalId: "psid", userMessage: "salam", senderName: "X", send,
     })
-    expect(r.skipped).toBe("flag_off")
+    // It reached the next rule (a person owns this conversation) instead of stopping at a flag.
+    expect(r.skipped).toBe("assigned_to_human")
     expect(send).not.toHaveBeenCalled()
-    expect(anthropicCreate).not.toHaveBeenCalled()
-    expect(prisma.channelMessage.create).not.toHaveBeenCalled()
   })
 
   it("does not generate or send when a human owns the conversation", async () => {

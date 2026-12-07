@@ -10,7 +10,7 @@ export default function InboxAiTrainingHelpEn() {
       tocTitle="What is where on the screen"
       intro={
         <>
-          Section <HelpKey>Omni-Channel → AI training</HelpKey>. While a channel is in training your team answers,
+          Training is part of the <HelpKey>Omni-Channel → AI agent</HelpKey> page. While a channel is in training your team answers,
           and the AI silently reads their answers and learns how they write (character) and what they say
           (knowledge). Customers notice nothing.
         </>
@@ -27,9 +27,7 @@ export default function InboxAiTrainingHelpEn() {
                 and its readiness. Click a card to open everything about that channel below.
               </p>
               <p>
-                To begin, pick a channel and press <HelpKey>Start training</HelpKey>. The same setting is in{" "}
-                <HelpKey>AI Agent → Who replies on each channel</HelpKey>, option <HelpKey>Training</HelpKey>. The AI
-                reads the last 21 days of conversations at once.
+                To begin, pick a channel and in «Who answers» press <HelpKey>AI learns</HelpKey> — it is the channel’s one setting. The AI reads the last 21 days of conversations at once.
               </p>
             </>
           ),
@@ -154,12 +152,12 @@ export default function InboxAiTrainingHelpEn() {
           body: (
             <>
               <p>
-                <HelpKey>Hand the channel to the AI</HelpKey> under readiness offers two ways:{" "}
+                In «Who answers» press <HelpKey>AI answers</HelpKey>; it offers two ways:{" "}
                 <HelpKey>The AI writes a draft, your team sends it</HelpKey> — a safe first step — and{" "}
                 <HelpKey>The AI answers on its own</HelpKey>. When it does not know or sees a complaint, it hands the
                 conversation to your team.
               </p>
-              <p><HelpKey>Back to training</HelpKey> returns the channel to training; what was learned is kept.</p>
+              <p>To return the channel to training, press <HelpKey>AI learns</HelpKey> there; what was learned is kept.</p>
             </>
           ),
         },

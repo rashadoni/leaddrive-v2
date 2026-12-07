@@ -29,7 +29,7 @@ export function useConversationLearning(conversationId: string | null | undefine
 }
 
 const trainingLink = (data: ConversationLearning, item?: string) =>
-  `/inbox/ai-training?channel=${encodeURIComponent(data.channelConfigId)}${item ? `&item=${encodeURIComponent(item)}` : ""}`
+  `/inbox/ai-agent?channel=${encodeURIComponent(data.channelConfigId)}${item ? `&item=${encodeURIComponent(item)}` : ""}`
 
 export function ConversationLearningBanner({ data }: { data: ConversationLearning | null }) {
   const t = useTranslations("aiTraining")

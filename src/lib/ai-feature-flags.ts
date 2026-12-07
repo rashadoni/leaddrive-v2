@@ -24,10 +24,7 @@ import {
   INBOX_QUALIFICATION_FLAG,
   INBOX_QUALIFICATION_BOARD_PREFIX,
 } from "@/lib/chatbot-engine"
-import {
-  OMNICHANNEL_AI_FEATURE,
-  SUPPORT_AI_DISABLED_FEATURE,
-} from "@/lib/ai/feature-keys"
+import { SUPPORT_AI_DISABLED_FEATURE } from "@/lib/ai/feature-keys"
 
 /**
  * AI automation toggles surfaced in Settings → AI automation. The
@@ -79,7 +76,6 @@ export type AiAutomationFlag = (typeof AI_AUTOMATION_FLAGS)[number]
 
 /** Inbox toggles that share the same endpoint but are not `ai_*` names. */
 export const INBOX_TOGGLE_FLAGS = [
-  OMNICHANNEL_AI_FEATURE,
   "chatbotAutoReply",
   INBOX_QUALIFICATION_FLAG,
 ] as const

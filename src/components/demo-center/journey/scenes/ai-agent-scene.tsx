@@ -79,8 +79,6 @@ export function AiAgentScene({ snapshot, reviewMode, dispatch, hint }: DemoScene
       <InboxAgentEditorView
         agent={AI_AGENT_DEMO_AGENT}
         onAgentChange={showOnly}
-        aiOn
-        onAiOnChange={showOnly}
         boards={[]}
         qualificationBoardId=""
         onQualificationBoardChange={showOnly}
