@@ -1529,7 +1529,9 @@ assert.ok(
     && !githubDeploy.includes("deployment: false")
     && !githubDeploy.includes("secrets.NEXTAUTH_SECRET")
     && githubDeploy.includes("BUILD_ONLY_NEXTAUTH_SECRET")
-    && (githubDeploy.match(/Remove checkout credential before repository code/g) ?? []).length === 2,
+    // One per job that checks out the target and runs its code: the two
+    // halves of the quality gates (checks-db, checks-unit) and the build.
+    && (githubDeploy.match(/Remove checkout credential before repository code/g) ?? []).length === 3,
   "historical bootstrap code must be rejected before approval and receive neither a live auth secret nor checkout credential",
 )
 const downloadedArtifactVerificationStart = deployJob.indexOf("Verify downloaded SHA-bound artifact")

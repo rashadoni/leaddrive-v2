@@ -155,6 +155,8 @@ describe("pr-checks static-checks is redundant on a main push", () => {
       "Upload ERP test report",
     ])
     expect(deploy).toContain("npm run lint:pii-columns")
-    expect(stepNames(jobBlock(deploy, "checks"))).toContain("Unit tests vs baseline (BLOCKING)")
+    // Since 2026-12-07 the deploy's gates run in two halves as well; the full
+    // suite is in checks-unit (deploy-checks-halves.test.ts holds the split).
+    expect(stepNames(jobBlock(deploy, "checks-unit"))).toContain("Unit tests vs baseline (BLOCKING)")
   })
 })

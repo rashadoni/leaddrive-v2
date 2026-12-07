@@ -79,7 +79,10 @@ function evaluate(value: string, ctx: Context): string | boolean {
 }
 
 type Queue = { group: string; cancel: boolean }
-type Kind = "checks" | "build" | "deploy"
+// Since 2026-12-07 the gates run in two halves side by side (checks-db,
+// checks-unit; deploy-checks-halves.test.ts), each with a queue of its own.
+type Kind = "checks-db" | "checks-unit" | "build" | "deploy"
+const CHECKS = ["checks-db", "checks-unit"] as const
 
 function queueOf(jobName: Kind, ctx: Context): Queue {
   const { group, cancel } = concurrencyOf(jobName)
@@ -96,8 +99,9 @@ const dispatch = (mode: string): Context => ({
   inputs: { deployment_mode: mode, bootstrap_resume_sha: mode === "recovery-bootstrap-resume" ? RESUME_SHA : "" },
 })
 
-// Median durations of the successful jobs on 2026-09-21, in minutes.
-const MINUTES: Record<Kind, number> = { checks: 10.5, build: 17.9, deploy: 7.3 }
+// Median durations of the successful jobs on 2026-09-21, in minutes. The
+// checks were one job then; each half is modelled with its time.
+const MINUTES: Record<Kind, number> = { "checks-db": 10.5, "checks-unit": 10.5, build: 17.9, deploy: 7.3 }
 
 // Every push to main that started «Deploy to Production» on 2026-09-21, UTC.
 const PUSHES_2026_09_21 = (
@@ -173,14 +177,14 @@ function replay(pushes: number[], queues: (run: number, kind: Kind) => Queue) {
     }
     const done = finished.get(job.run) ?? new Set<Kind>()
     finished.set(job.run, done.add(job.kind))
-    if (done.has("checks") && done.has("build") && !dropped.has(job.run)) {
+    if (CHECKS.every((half) => done.has(half)) && done.has("build") && !dropped.has(job.run)) {
       enter(now, { run: job.run, kind: "deploy", cancelled: false })
     }
   }
 
   pushes.forEach((time, run) =>
     at(time, () => {
-      enter(time, { run, kind: "checks", cancelled: false })
+      for (const half of CHECKS) enter(time, { run, kind: half, cancelled: false })
       enter(time, { run, kind: "build", cancelled: false })
     }),
   )
@@ -204,19 +208,23 @@ const sharedChecksQueue = (_run: number, kind: Kind): Queue =>
   kind === "deploy" ? { group: "production-deploy", cancel: false } : { group: `prod-${kind}-refs/heads/main`, cancel: false }
 
 // A merge waits at most for the build already running, then its own build (its
-// checks run alongside and are shorter), then its deploy.
-const BOUND = MINUTES.build + Math.max(MINUTES.build, MINUTES.checks) + MINUTES.deploy
+// checks run alongside), then its deploy.
+const BOUND = MINUTES.build + Math.max(MINUTES.build, ...CHECKS.map((half) => MINUTES[half])) + MINUTES.deploy
 
 describe("deploy.yml queue settings", () => {
-  it("keeps the bootstrap-resume queues exactly as they were", () => {
+  it("keeps a bootstrap resume in queues of its own that nothing cancels", () => {
     const resume = dispatch("recovery-bootstrap-resume")
-    expect(queueOf("checks", resume)).toEqual({ group: `prod-bootstrap-resume-checks-${RESUME_SHA}`, cancel: false })
+    for (const half of CHECKS) {
+      expect(queueOf(half, resume), half).toEqual({ group: `prod-bootstrap-resume-${half}-${RESUME_SHA}`, cancel: false })
+    }
     expect(queueOf("build", resume)).toEqual({ group: `prod-bootstrap-resume-build-${RESUME_SHA}`, cancel: false })
   })
 
   it("still lets a manual re-deploy supersede what is running, as before", () => {
     for (const mode of ["normal", "recovery-bootstrap"]) {
-      expect(queueOf("checks", dispatch(mode)), mode).toEqual({ group: "prod-checks-refs/heads/main", cancel: true })
+      for (const half of CHECKS) {
+        expect(queueOf(half, dispatch(mode)), `${mode} ${half}`).toEqual({ group: `prod-${half}-refs/heads/main`, cancel: true })
+      }
       expect(queueOf("build", dispatch(mode)), mode).toEqual({ group: "prod-build-refs/heads/main", cancel: true })
     }
   })
@@ -224,9 +232,21 @@ describe("deploy.yml queue settings", () => {
   it("never lets a push cancel a build or checks already running, and gives each push its own checks", () => {
     expect(queueOf("build", push(1))).toEqual({ group: "prod-build-refs/heads/main", cancel: false })
     expect(queueOf("build", push(2)).group).toBe(queueOf("build", push(1)).group)
-    expect(queueOf("checks", push(1)).cancel).toBe(false)
-    expect(queueOf("checks", push(2)).group).not.toBe(queueOf("checks", push(1)).group)
+    for (const half of CHECKS) {
+      expect(queueOf(half, push(1)).cancel, half).toBe(false)
+      expect(queueOf(half, push(2)).group, half).not.toBe(queueOf(half, push(1)).group)
+    }
     expect(queueOf("deploy", push(1))).toEqual({ group: "production-deploy", cancel: false })
+  })
+
+  it("never puts the two halves of one run in one queue", () => {
+    // In one group the second half would wait for the first — or, on a
+    // manual re-deploy, cancel it — and the run would never deploy.
+    const contexts = [push(1), dispatch("normal"), dispatch("recovery-bootstrap"), dispatch("recovery-bootstrap-resume")]
+    for (const ctx of contexts) {
+      const [db, unit] = CHECKS.map((half) => queueOf(half, ctx).group)
+      expect(db, JSON.stringify(ctx)).not.toBe(unit)
+    }
   })
 })
 
