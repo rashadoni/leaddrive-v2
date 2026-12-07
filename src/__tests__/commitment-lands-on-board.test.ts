@@ -14,6 +14,8 @@ const businessHoursFindFirst = vi.hoisted(() => vi.fn())
 const leadFindFirst = vi.hoisted(() => vi.fn())
 const pipelineFindFirst = vi.hoisted(() => vi.fn())
 const createNotification = vi.hoisted(() => vi.fn())
+const preferenceFindUnique = vi.hoisted(() => vi.fn())
+const sendEmail = vi.hoisted(() => vi.fn(async () => {}))
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
@@ -31,10 +33,11 @@ vi.mock("@/lib/prisma", () => ({
     businessHours: { findFirst: businessHoursFindFirst },
     lead: { findFirst: leadFindFirst },
     pipeline: { findFirst: pipelineFindFirst },
+    userPreference: { findUnique: preferenceFindUnique },
   },
 }))
 vi.mock("@/lib/notifications", () => ({ createNotification }))
-vi.mock("@/lib/email", () => ({ sendEmail: vi.fn(async () => {}) }))
+vi.mock("@/lib/email", () => ({ sendEmail }))
 
 import { recordCallCommitment } from "@/lib/commitments/record-call-commitment"
 
@@ -89,6 +92,7 @@ describe("where a promise from a call lands", () => {
     businessHoursFindFirst.mockResolvedValue({ timezone: "Asia/Baku" })
     leadFindFirst.mockResolvedValue({ pipelineId: null })
     pipelineFindFirst.mockResolvedValue(null)
+    preferenceFindUnique.mockResolvedValue(null)
     orgFindFirst.mockResolvedValue({
       features: ["inboxLeadQualification", "salesBoard:div-1"],
     })
@@ -396,5 +400,20 @@ describe("where a promise from a call lands", () => {
     const days = (due.getTime() - undated.callAt.getTime()) / 86_400_000
     expect(days).toBe(5)
     expect(taskCreate.mock.calls[0][0].data.description).toContain("5 günlük")
+  })
+  // Zeytun, 2026-12-07: the person's switch for mail about tasks (task-emails.ts)
+  // covers this mail too; the bell still tells her.
+  it("mails the promise to the seller — unless she switched task emails off", async () => {
+    userFindFirst.mockResolvedValue({ email: "seller@example.com", name: "Seller" })
+    await recordCallCommitment(call())
+    expect(sendEmail).toHaveBeenCalledTimes(1)
+
+    sendEmail.mockClear()
+    createNotification.mockClear()
+    taskFindFirst.mockResolvedValue(null)
+    preferenceFindUnique.mockResolvedValue({ data: { taskEmails: false } })
+    await recordCallCommitment({ ...call(), callId: "call-2" })
+    expect(createNotification).toHaveBeenCalledTimes(1)
+    expect(sendEmail).not.toHaveBeenCalled()
   })
 })

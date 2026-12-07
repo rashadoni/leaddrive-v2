@@ -2536,6 +2536,22 @@ id и проваливало всех участников; ожидание п�
   `procurement-orders-postgres.test.ts`.
 - Письмом закупки не уведомляют: `notifyProcurement` его не просит.
 
+## Письма о задачах выключает сам человек — `src/lib/notifications/task-emails.ts` (2026-12-07)
+
+Назрин (Зейтун): «у меня и так много мейлов… где отключить»; владелец: «Да, делай». Письмо о задаче (новая задача
+тебе, задача передана тебе, обещание клиенту после звонка) уходило всегда: «Настройки уведомлений» управляли только
+всплывающими. Теперь там карточка «Письма на почту» с одним выключателем «Письма о задачах»
+(`UserPreference.data.taskEmails`, нет значения — включено).
+
+- **Выключатель гасит только письмо**: строка в колокольчике и всплывающее остаются.
+- `createNotification` спрашивает его перед каждым письмом об `entityType: "task"`; письмо об обещании после звонка
+  (`record-call-commitment.ts`) — тоже. **Новый путь, который пишет человеку о задаче на почту, спрашивает
+  `recipientWantsTaskEmails`.** Чтение не удалось — письмо уходит, как до выключателя.
+- Сохраняет `PUT /api/v1/users/me/notification-preferences` с `{ taskEmails }`, остальные настройки человека не трогаются.
+- Стерегут случай «she switches off mail about tasks» в `task-watcher-postgres.test.ts` (настоящие маршруты;
+  гейт в `static-checks` и в деплое), `notification-settings-task-emails-ui.test.ts`, `lib-notifications-email.test.ts`,
+  `commitment-lands-on-board.test.ts`, `api-notification-preferences.test.ts`.
+
 ## Финансовые уведомления: адресат — настройка организации
 
 До 2026-10-07 `telegram-notify.ts` и ночной `finance-deadline-job.ts` брали бота

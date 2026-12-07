@@ -13,7 +13,9 @@
  *    or it is hers to do; «Tapşırığı verən» stays what the maker picked;
  *  - a message on the task reaches her, and so does its close — unless she
  *    closed it herself;
- *  - a watcher who left follows nothing new; cleared, nobody does.
+ *  - a watcher who left follows nothing new; cleared, nobody does;
+ *  - she switches off mail about tasks (2026-12-07, «у меня и так много мейлов»):
+ *    the bell still tells her, her mailbox gets nothing; a colleague's still does.
  *
  * Runs in the same database gate as the task import (TASK_EXTERNAL_IMPORT_*).
  */
@@ -42,6 +44,11 @@ const scratch = vi.hoisted(() => {
 })
 
 const session = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
+const mail = vi.hoisted(() => ({ sent: [] as string[] }))
+vi.mock("@/lib/email", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/email")>()),
+  sendEmail: async (message: { to: string }) => { mail.sent.push(message.to); return { success: true } },
+}))
 vi.mock("@/lib/auth", () => ({ auth: async () => session.current }))
 vi.mock("@/lib/mobile-auth", async () => {
   const { makeMobileAuthMock } = await import("./mocks/mobile-auth")
@@ -88,6 +95,7 @@ pgDescribe("the watcher of every board task on a real Postgres", () => {
   let tasks!: typeof import("@/app/api/v1/tasks/route")
   let task!: typeof import("@/app/api/v1/tasks/[id]/route")
   let comments!: typeof import("@/app/api/v1/tasks/[id]/comments/route")
+  let preferences!: typeof import("@/app/api/v1/users/me/notification-preferences/route")
 
   const as = (id: string, role: string, organizationId = ORG) => {
     session.current = { user: { id, organizationId, role, email: `${id}@watcher.test`, name: id } }
@@ -124,6 +132,7 @@ pgDescribe("the watcher of every board task on a real Postgres", () => {
     tasks = await import("@/app/api/v1/tasks/route")
     task = await import("@/app/api/v1/tasks/[id]/route")
     comments = await import("@/app/api/v1/tasks/[id]/comments/route")
+    preferences = await import("@/app/api/v1/users/me/notification-preferences/route")
     await bypass(async () => {
       for (const [id, slug] of [[ORG, "watcher"], [OTHER_ORG, "watcher-other"]]) {
         await prisma.organization.create({ data: { id, name: slug, slug, modules: { crm: true, tasks: true } } })
@@ -254,5 +263,35 @@ pgDescribe("the watcher of every board task on a real Postgres", () => {
     expect(await followers(await makeTask())).toEqual([])
     const org = await bypass(() => prisma.organization.findUniqueOrThrow({ where: { id: ORG }, select: { settings: true } }))
     expect(org.settings).not.toHaveProperty("taskWatcherId")
+  })
+  it("she switches off mail about tasks: the bell still tells her, her mailbox gets nothing; a colleague's still does", async () => {
+    const setTaskEmails = (taskEmails: boolean) => call(preferences.PUT(request("PUT", "/api/v1/users/me/notification-preferences", { taskEmails })))
+    as("nazrin", "admin")
+    const off = await setTaskEmails(false)
+    expect(off.status, JSON.stringify(off.body)).toBe(200)
+    expect((await call(preferences.GET(request("GET", "/api/v1/users/me/notification-preferences")))).body.data.taskEmails).toBe(false)
+    mail.sent.length = 0
+
+    as("rashida", "sales")
+    const given = await makeTask({ assignedTo: "nazrin" })
+    await makeTask({ assignedTo: "aytan" })
+    const handed = await makeTask({ assignedTo: "aytan" })
+    const moved = await call(task.PATCH(request("PATCH", `/api/v1/tasks/${handed}`, { assignedTo: "nazrin" }), params(handed)))
+    expect(moved.status, JSON.stringify(moved.body)).toBe(200)
+    await settle()
+    // The bell tells her of both — a task given to her and one handed to her.
+    expect(await noticesFor("nazrin", given)).toHaveLength(1)
+    expect((await noticesFor("nazrin", handed)).map((n: { title: string }) => n.title)).toContain("Sizə tapşırıq təyin olundu")
+    // Her mailbox gets neither; the two tasks given to Aytan still reach his.
+    expect(mail.sent.sort()).toEqual(["aytan@watcher.test", "aytan@watcher.test"])
+
+    // Switched back on, the next task given to her is mailed again.
+    as("nazrin", "admin")
+    expect((await setTaskEmails(true)).status).toBe(200)
+    mail.sent.length = 0
+    as("rashida", "sales")
+    await makeTask({ assignedTo: "nazrin" })
+    await settle()
+    expect(mail.sent).toEqual(["nazrin@watcher.test"])
   })
 })

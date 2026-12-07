@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { createNotification } from "@/lib/notifications"
 import { sendEmail } from "@/lib/email"
+import { recipientWantsTaskEmails } from "@/lib/notifications/task-emails"
 import { buildCommitmentTask } from "@/lib/commitments/call-commitment"
 import { resolveSalesBoardSlot } from "@/lib/tasks/sales-board"
 import { commitmentDueDays } from "@/lib/tasks/call-task-settings"
@@ -277,7 +278,8 @@ export async function recordCallCommitment(input: {
       where: { id: persisted.assigneeId, organizationId: input.organizationId },
       select: { email: true, name: true },
     })
-    if (assignee?.email) {
+    // The person may have switched off mail about tasks; the bell above still tells her (task-emails.ts).
+    if (assignee?.email && await recipientWantsTaskEmails(persisted.assigneeId)) {
       const when = draft.statedByCustomer
         ? `Müştərinin dediyi vaxt: ${draft.dueDate.toISOString()}`
         : `Son tarix (standart): ${draft.dueDate.toISOString()}`
