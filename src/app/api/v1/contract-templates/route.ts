@@ -151,7 +151,6 @@ export const POST = withRls(async (req, { orgId, session }) => {
     })
     return freeTemplateSlug(base, new Set(taken.map((row) => row.slug)))
   }
-  const slugTaken = (e: any) => e?.code === "P2002" && String(Array.isArray(e?.meta?.target) ? e.meta.target.join(",") : e?.meta?.target ?? "").includes("slug")
 
   try {
     if (starter) {
@@ -183,7 +182,16 @@ export const POST = withRls(async (req, { orgId, session }) => {
         })
         break
       } catch (e) {
-        if (slug || attempt >= 4 || !slugTaken(e)) throw e
+        if (slug || attempt >= 4 || (e as { code?: unknown })?.code !== "P2002") throw e
+        // Which unique index refused is not in the error under the tenant wrapper (`meta.target` came empty in CI,
+        // 2026-12-07): ask the table. A wording of this ready-made template saved meanwhile is the refusal;
+        // otherwise it was the address, and the next free one is taken.
+        if (starter) {
+          const mine = await prisma.contractTemplate.findFirst({ where: { organizationId: orgId, starterKey: starter.key }, select: { id: true } })
+          if (mine) {
+            return NextResponse.json({ error: "The organization already has its own wording of this template", code: "STARTER_VARIANT_EXISTS", variantId: mine.id }, { status: 409 })
+          }
+        }
       }
     }
 
