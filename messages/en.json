@@ -37277,7 +37277,7 @@
     "secMoneySummary": "Invoices: {invoices} · approvals",
     "secSale": "Sale",
     "secSaleHint": "What is sold, the offers sent, the terms of the deal and its MEDDPICC score",
-    "secSaleSummary": "Products: {items} · offers: {offers}",
+    "secSaleSummary": "Products: {items} · quotes: {offers}",
     "sectionsLabel": "Sections of the deal",
     "sendInvoice": "Send invoice",
     "sendInvoiceAgain": "Send the invoice again",
@@ -38597,5 +38597,17 @@
     "groupsFailed": "Could not read the groups. Try again.",
     "moreInGroup": "{count, plural, one {Show # more} other {Show # more}}",
     "groupsCapped": "More than 20 000 deals match: the groups count the first 20 000. Narrow the list with a filter."
+  },
+  "dealQuotes": {
+    "part": "Quotes",
+    "oldOffers": "Old offers",
+    "hint": "This deal's quotes. Click a quote to open it.",
+    "new": "New quote",
+    "loading": "Loading quotes…",
+    "loadFailed": "Couldn't load the quotes.",
+    "empty": "No quotes for this deal yet.",
+    "emptyCanCreate": "No quotes for this deal yet — press «New quote», the deal is chosen already.",
+    "validUntil": "valid until {date}",
+    "noValidUntil": "no expiry set"
   }
 }

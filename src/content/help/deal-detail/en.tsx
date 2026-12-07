@@ -81,7 +81,7 @@ export default function dealdetailHelpEn() {
 
       <HelpSection title={"Step by step: open the details"}>
         <HelpStep n={1}>
-          <p>Click a section. <HelpKey>Customer</HelpKey> holds the company and contact, team and roles, competitors. <HelpKey>Sale</HelpKey> holds products, offers, terms and MEDDPICC. <HelpKey>Money and purchasing</HelpKey> holds invoices, purchases for the deal and customer approvals. <HelpKey>History</HelpKey> holds the feed, stages and files.</p>
+          <p>Click a section. <HelpKey>Customer</HelpKey> holds the company and contact, team and roles, competitors. <HelpKey>Sale</HelpKey> holds products, this deal's quotes, terms and MEDDPICC. Its <HelpKey>New quote</HelpKey> button makes a quote already tied to the deal. <HelpKey>Money and purchasing</HelpKey> holds invoices, purchases for the deal and customer approvals. <HelpKey>History</HelpKey> holds the feed, stages and files.</p>
           <HelpCallout kind="see" label={"What you'll see"}>The section opens across the full width under the row. Its parts with counters are on top, <HelpKey>Collapse</HelpKey> is on the right. Nothing inside scrolls apart from the page.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>

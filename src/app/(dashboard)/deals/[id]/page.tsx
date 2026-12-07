@@ -49,6 +49,7 @@ import { DealProcurementTab } from "@/components/deals/deal-procurement-tab"
 import { DealFiles } from "@/components/deals/deal-files"
 import { DealChangeApprovals } from "@/components/deals/deal-change-approvals"
 import { OffersTab } from "@/components/deals/offers-tab"
+import { DealQuotes } from "@/components/deals/deal-quotes"
 import { InvoicesTab } from "@/components/deals/invoices-tab"
 import { DealCompetitorsSection, DealContactRolesSection, DealTeamSection, type DealCompetitor } from "@/components/deals/deal-people"
 import { DealStageTrack, type TrackStage } from "@/components/deals/overview/deal-stage-track"
@@ -364,6 +365,7 @@ export default function DealDetailPage() {
   const tf = useTranslations("dealFiles")
   const ta = useTranslations("dealApprovals")
   const tof = useTranslations("ownFields")
+  const tdq = useTranslations("dealQuotes")
   // The «Purchasing» part exists only for a tenant with the procurement module
   // and a person who may read purchase requests — the gates of its API.
   const sessionUser = session?.user as { id?: string; role?: string; plan?: string; addons?: string[]; modules?: Record<string, boolean> } | undefined
@@ -392,6 +394,8 @@ export default function DealDetailPage() {
   const [timelineKey, setTimelineKey] = useState(0)
   const [moneyKey, setMoneyKey] = useState(0)
   const [offersCount, setOffersCount] = useState(0)
+  // The deal's КП (`Quote`). `offersCount` counts the old offers (`Offer`), shown only on a deal that has them.
+  const [quotesCount, setQuotesCount] = useState(0)
   const [invoices, setInvoices] = useState<InvoiceLike[]>([])
   const [tasks, setTasks] = useState<PlannedTask[]>([])
   const [completedTasks, setCompletedTasks] = useState(0)
@@ -458,8 +462,9 @@ export default function DealDetailPage() {
     const read = async (url: string) => {
       try { const res = await fetch(url, { headers }); return res.ok ? await res.json() : null } catch { return null }
     }
-    const [offersJson, invoicesJson, tasksJson, doneJson, rivalsJson, ownFieldsJson] = await Promise.all([
+    const [offersJson, quotesJson, invoicesJson, tasksJson, doneJson, rivalsJson, ownFieldsJson] = await Promise.all([
       read(`/api/v1/deals/${id}/offers`),
+      may("offers", "read") ? read(`/api/v1/quotes?dealId=${encodeURIComponent(id)}&limit=1`) : null,
       canSeeInvoices ? read(`/api/v1/invoices?dealId=${id}&limit=100`) : null,
       read(`/api/v1/tasks?relatedType=deal&relatedId=${id}&open=1&sort=due&limit=20`),
       read(`/api/v1/tasks?relatedType=deal&relatedId=${id}&status=completed&limit=1`),
@@ -468,6 +473,7 @@ export default function DealDetailPage() {
     ])
     setOwnFields(readOwnFieldsAccess(ownFieldsJson))
     setOffersCount(Array.isArray(offersJson?.data) ? offersJson.data.length : offersJson?.data?.offers?.length || 0)
+    setQuotesCount(typeof quotesJson?.total === "number" ? quotesJson.total : 0)
     setInvoices(invoicesJson?.data?.invoices || [])
     setTasks(tasksJson?.data?.tasks || [])
     setCompletedTasks(doneJson?.data?.total || 0)
@@ -777,7 +783,7 @@ export default function DealDetailPage() {
       id: "sale",
       label: td("secSale"),
       icon: <Package />,
-      summary: td("secSaleSummary", { items: lineCount, offers: offersCount }),
+      summary: td("secSaleSummary", { items: lineCount, offers: quotesCount + offersCount }),
       hint: td("secSaleHint"),
       parts: [
         // Product lines — the deal's amount is their sum (src/lib/deals/line-items.ts).
@@ -785,9 +791,21 @@ export default function DealDetailPage() {
         { id: "items", label: tl("title"), count: lineCount, keepMounted: true, render: () => (
           <DealLineItems key={linesKey} dealId={id} orgId={orgId} onSaved={fetchDeal} onCountChange={setLineCount} />
         ) },
-        { id: "offers", label: t("offers"), count: offersCount, render: () => (
+        ...(may("offers", "read") ? [{ id: "quotes", label: tdq("part"), count: quotesCount, render: () => (
+          <DealQuotes
+            dealId={id}
+            dealName={deal.name}
+            companyName={deal.company?.name}
+            currency={deal.currency}
+            orgId={orgId}
+            canCreate={may("offers", "write")}
+            onCountChange={setQuotesCount}
+          />
+        ) }] : []),
+        // The old offers (`Offer`): the menu has none of them any more, so only a deal that has some shows them.
+        ...(offersCount > 0 ? [{ id: "offers", label: tdq("oldOffers"), count: offersCount, render: () => (
           <OffersTab dealId={id} orgId={orgId} companyId={deal.company?.id} contactId={deal.contactId} contactEmail={deal.contact?.email} currency={deal.currency} valueAmount={deal.valueAmount} />
-        ) },
+        ) }] : []),
         ...(may("contracts", "read") ? [{ id: "contracts", label: tcw("dealPart"), render: () => (
           <DealContracts dealId={id} canCreate={may("contracts", "write")} />
         ) }] : []),
