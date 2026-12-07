@@ -143,6 +143,23 @@ describe("«Зачем это поле» in the deal form", () => {
     expect(closed).toEqual([false])
   })
 
+  it("the warning comes into view: «Создать» is at the bottom of a long form, the warning at its top", async () => {
+    // Recording the deals guide (2026-12-07): the button changed to «Заполнить» / «Сохранить так» and the sentence
+    // naming the field stayed scrolled away above.
+    const shown: Element[] = []
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) { shown.push(this) }
+    try {
+      await render()
+      await type(document.querySelector<HTMLInputElement>("#name"), "Akkord")
+      expect(shown).toEqual([])
+      await submit()
+      expect(shown.some((el) => el.contains(warning()))).toBe(true)
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
+  })
+
   it("«Заполнить» takes the person to the field; a filled field leaves the warning", async () => {
     await render()
     await type(document.querySelector<HTMLInputElement>("#name"), "Akkord")
