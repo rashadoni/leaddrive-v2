@@ -62,7 +62,9 @@ export default function DealsHelpEn() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Fill in the fields and confirm with <HelpKey>Save</HelpKey>.
+            Fill in the fields and confirm with <HelpKey>Save</HelpKey>. The company is found by name:
+            start typing and pick it in the list under the field; if there is none, use{" "}
+            <HelpKey>Create company «…»</HelpKey> at the bottom of the list.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The form closes, the new deal appears immediately in the table /

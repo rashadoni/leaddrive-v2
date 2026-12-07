@@ -62,7 +62,9 @@ export default function DealsHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Sahələri doldurub <HelpKey>Saxla</HelpKey> ilə təsdiqləyin.
+            Sahələri doldurub <HelpKey>Saxla</HelpKey> ilə təsdiqləyin. Şirkəti adı ilə axtarırsınız:
+            yazmağa başlayın və sahənin altındakı siyahıdan seçin; belə şirkət yoxdursa — siyahının altında{" "}
+            <HelpKey>«…» şirkətini yarat</HelpKey>.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Forma bağlanır, yeni sövdələşmə dərhal cədvəldə / Kanban

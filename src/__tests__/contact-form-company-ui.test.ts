@@ -18,25 +18,41 @@ import { ContactForm } from "@/components/contact-form"
  * of the request, and the server keeps what it is not told about — a contact could never be taken
  * out of its company. And a contact whose company the list did not bring (a partner, or past the
  * first 500) showed «No company» while still being in one.
+ *
+ * Since 2026-12-07 the field is the company search (`CompanyPicker`), not a list of the first 500:
+ * the chosen card sits in the field by name, «×» takes it out, typing finds another, and a name no
+ * company has can be made into one right here.
  */
 const sent: Array<{ url: string; method: string; body: Record<string, unknown> | null }> = []
 let container: HTMLDivElement
 let root: Root
 
 const tick = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
-const select = () => document.querySelector<HTMLSelectElement>("select#companyId")!
+const field = () => document.querySelector<HTMLInputElement>("input#companyId")
+const chosen = () => document.querySelector('[data-testid="company-picker-selected"]')?.textContent?.trim() ?? null
+const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) })
+async function typeCompany(text: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
+  await act(async () => {
+    field()!.focus()
+    setter.call(field(), text)
+    field()!.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+  await wait(320)
+}
+async function pick(name: string) {
+  const option = Array.from(document.querySelectorAll('[data-testid="company-picker-option"]')).find((node) => node.textContent?.includes(name))
+  expect(option, `«${name}» in the list`).toBeTruthy()
+  await act(async () => { option!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true })) })
+}
+async function unchoose() {
+  await act(async () => { document.querySelector<HTMLButtonElement>('[data-testid="company-picker-selected"] button')!.click() })
+}
 const submit = async () => {
   await act(async () => {
     document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
   })
   await tick()
-}
-async function choose(value: string) {
-  const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!
-  await act(async () => {
-    setter.call(select(), value)
-    select().dispatchEvent(new Event("change", { bubbles: true }))
-  })
 }
 async function render(initialData?: Record<string, unknown>) {
   await act(async () => {
@@ -57,8 +73,13 @@ beforeEach(() => {
       const method = init?.method ?? "GET"
       sent.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : null })
       const json = (data: unknown) => ({ ok: true, status: 200, json: async () => data }) as Response
+      if (url === "/api/v1/companies" && method === "POST") {
+        return json({ success: true, data: { id: "co-new", name: "Yeni Şirkət MMC" } })
+      }
       if (url.startsWith("/api/v1/companies")) {
-        return json({ success: true, data: { companies: [{ id: "co-a", name: "Nur Ticarət" }, { id: "co-b", name: "Bakı Market" }] } })
+        const search = new URL(url, "http://x").searchParams.get("search")?.toLowerCase() ?? ""
+        const all = [{ id: "co-a", name: "Nur Ticarət" }, { id: "co-b", name: "Bakı Market" }]
+        return json({ success: true, data: { companies: all.filter((row) => row.name.toLowerCase().includes(search)) } })
       }
       return json({ success: true, data: {} })
     }),
@@ -74,9 +95,10 @@ afterEach(async () => {
 describe("the company in the contact form", () => {
   it("«No company» on an existing contact takes it out of its company", async () => {
     await render({ id: "c-1", fullName: "Aynur Məmmədova", companyId: "co-a", company: { id: "co-a", name: "Nur Ticarət" } })
-    expect(select().value).toBe("co-a")
+    expect(chosen()).toBe("Nur Ticarət")
 
-    await choose("")
+    await unchoose()
+    expect(chosen()).toBeNull()
     await submit()
 
     const saved = sent.find((request) => request.method === "PUT")!
@@ -90,15 +112,18 @@ describe("the company in the contact form", () => {
     expect(sent.find((request) => request.method === "PUT")!.body).toHaveProperty("companyId", "co-a")
 
     sent.length = 0
-    await choose("co-b")
+    // Another company: «×» opens the field, typing finds it.
+    await unchoose()
+    await typeCompany("Bakı")
+    await pick("Bakı Market")
+    expect(chosen()).toBe("Bakı Market")
     await submit()
     expect(sent.find((request) => request.method === "PUT")!.body).toHaveProperty("companyId", "co-b")
   })
 
   it("shows a company the list did not bring as chosen, by its name", async () => {
     await render({ id: "c-2", fullName: "Rəşad Həsənov", companyId: "co-partner", company: { id: "co-partner", name: "Tərəfdaş MMC" } })
-    expect(select().value).toBe("co-partner")
-    expect(select().selectedOptions[0].textContent).toBe("Tərəfdaş MMC")
+    expect(chosen()).toBe("Tərəfdaş MMC")
 
     await submit()
     expect(sent.find((request) => request.method === "PUT")!.body).toHaveProperty("companyId", "co-partner")
@@ -117,6 +142,51 @@ describe("the company in the contact form", () => {
     const created = sent.find((request) => request.method === "POST")!
     expect(created.url).toBe("/api/v1/contacts")
     expect(created.body).not.toHaveProperty("companyId")
+  })
+
+  it("finds the company by a part of its name instead of a list of the first 500", async () => {
+    await render()
+    // Nothing is asked of the server until the field is used.
+    expect(sent.filter((request) => request.url.startsWith("/api/v1/companies"))).toHaveLength(0)
+    await typeCompany("nur")
+    const asked = sent.filter((request) => request.url.startsWith("/api/v1/companies")).at(-1)!
+    expect(asked.url).toContain("search=nur")
+    expect(asked.url).not.toContain("limit=500")
+    const options = Array.from(document.querySelectorAll('[data-testid="company-picker-option"]')).map((node) => node.textContent)
+    expect(options).toEqual(["Nur Ticarət"])
+  })
+
+  it("a name no company has is made into a company here, and the new contact goes into it", async () => {
+    await render()
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
+    await act(async () => {
+      const name = document.querySelector<HTMLInputElement>("input#fullName")!
+      setter.call(name, "Yeni Kontakt")
+      name.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    await typeCompany("Yeni Şirkət MMC")
+    expect(document.querySelectorAll('[data-testid="company-picker-option"]')).toHaveLength(0)
+    const create = document.querySelector('[data-testid="company-picker-create"]')!
+    expect(create.textContent).toContain("Yeni Şirkət MMC")
+    await act(async () => { create.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true })) })
+    await tick()
+
+    const made = sent.find((request) => request.method === "POST" && request.url === "/api/v1/companies")!
+    expect(made.body).toEqual({ name: "Yeni Şirkət MMC" })
+    expect(chosen()).toBe("Yeni Şirkət MMC")
+
+    await submit()
+    const contact = sent.find((request) => request.method === "POST" && request.url === "/api/v1/contacts")!
+    expect(contact.body).toHaveProperty("companyId", "co-new")
+  })
+
+  it("a name typed and not chosen links nothing, and the field says so", async () => {
+    await render({ id: "c-1", fullName: "Aynur Məmmədova" })
+    await typeCompany("Bakı")
+    await act(async () => { field()!.blur() })
+    expect(document.querySelector('[data-testid="company-picker-unlinked"]')).not.toBeNull()
+    await submit()
+    expect(sent.find((request) => request.method === "PUT")!.body).toHaveProperty("companyId", null)
   })
 
   it("says its labels in the reader's language, not in English", async () => {

@@ -215,9 +215,14 @@ export default function ContactdetailHelpEn() {
           <HelpCallout kind="see" label="What you'll see">
             An «Edit» form opens, prefilled with the current values: <strong>Full Name *</strong>,{" "}
             <strong>Email</strong>, <strong>Phone</strong>, extra phone numbers, <strong>Position</strong>,{" "}
-            <strong>Department</strong>, <strong>Company</strong> (dropdown), <strong>Source</strong>,{" "}
+            <strong>Department</strong>, <strong>Company</strong>, <strong>Source</strong>,{" "}
             <strong>Brand</strong> and <strong>Category</strong>.
           </HelpCallout>
+          <p>
+            The company is searched for, not scrolled to: start typing its name and pick it in the list under
+            the field. The cross in the field takes the company off. If there is no such company yet, the list
+            ends with <HelpKey>Create company «…»</HelpKey> — it is made and goes straight into the field.
+          </p>
         </HelpStep>
         <HelpStep n={2}>
           <p>

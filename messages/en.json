@@ -1743,6 +1743,12 @@
     "lateCallbacksNeverCalled": "never called"
   },
   "companyPicker": {
+    "create": "Create company “{name}”",
+    "creating": "Creating…",
+    "createFailed": "Could not create the company.",
+    "createForbidden": "You may not create companies.",
+    "noMatchesCreate": "No such company yet.",
+    "notChosen": "No company chosen — pick one from the list or create it.",
     "placeholder": "Start typing the name",
     "searching": "Searching…",
     "noMatches": "No such company. The name will stay as text.",

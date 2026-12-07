@@ -8,6 +8,14 @@ import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
 import { useCategoryLabel } from "@/lib/status-labels"
+import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
+
+/** The company the contact opens with: its card, or its id with the name the list row carried. */
+function initialCompanyOf(initialData?: Record<string, any>): PickedCompany | null {
+  const id = initialData?.company?.id ?? initialData?.companyId
+  if (!id) return null
+  return { id, name: initialData?.company?.name ?? initialData?.companyName ?? "…" }
+}
 
 interface ContactFormProps {
   open: boolean
@@ -25,6 +33,7 @@ interface ContactFormProps {
 export function ContactForm({ open, onOpenChange, onSaved, initialData, orgId, lockedCompany }: ContactFormProps) {
   const t = useTranslations("forms")
   const tc = useTranslations("common")
+  const tcp = useTranslations("companyPicker")
   const categoryLabel = useCategoryLabel("common", ["vip", "partner", "prospect", "regular", "inactive"])
   const isEdit = !!initialData?.id
   const [form, setForm] = useState({
@@ -32,14 +41,15 @@ export function ContactForm({ open, onOpenChange, onSaved, initialData, orgId, l
     email: initialData?.email || "",
     phone: initialData?.phone || "",
     position: initialData?.position || "",
-    companyId: initialData?.companyId || "",
     source: initialData?.source || "",
     brand: initialData?.brand || "",
     category: initialData?.category || "",
     portalAccessEnabled: initialData?.portalAccessEnabled || false,
     preferredLanguage: initialData?.preferredLanguage || "",
   })
-  const [companies, setCompanies] = useState<Array<{ id: string; name: string }>>([])
+  // The company is searched for, not picked from the first 500 (src/components/companies/company-picker.tsx).
+  const [company, setCompany] = useState<PickedCompany | null>(initialCompanyOf(initialData))
+  const [companyText, setCompanyText] = useState("")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
 
@@ -50,26 +60,17 @@ export function ContactForm({ open, onOpenChange, onSaved, initialData, orgId, l
         email: initialData?.email || "",
         phone: initialData?.phone || "",
         position: initialData?.position || "",
-        companyId: initialData?.companyId || "",
         source: initialData?.source || "",
         brand: initialData?.brand || "",
         category: initialData?.category || "",
         portalAccessEnabled: initialData?.portalAccessEnabled || false,
         preferredLanguage: initialData?.preferredLanguage || "",
       })
+      setCompany(initialCompanyOf(initialData))
+      setCompanyText("")
       setError("")
     }
   }, [open, initialData])
-
-  useEffect(() => {
-    if (open && orgId && !lockedCompany) {
-      fetch("/api/v1/companies?limit=500", {
-        headers: { "x-organization-id": orgId },
-      }).then(r => r.json()).then(j => {
-        if (j.success) setCompanies(j.data.companies.map((c: any) => ({ id: c.id, name: c.name })))
-      }).catch(() => {})
-    }
-  }, [open, orgId, lockedCompany])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -84,7 +85,7 @@ export function ContactForm({ open, onOpenChange, onSaved, initialData, orgId, l
           ...form,
           // «No company» on an existing contact takes it out of its company:
           // leaving the key out kept the old company for ever.
-          companyId: lockedCompany?.id || form.companyId || (isEdit ? null : undefined),
+          companyId: lockedCompany?.id || company?.id || (isEdit ? null : undefined),
           preferredLanguage: form.preferredLanguage || null,
         }),
       })
@@ -135,14 +136,16 @@ export function ContactForm({ open, onOpenChange, onSaved, initialData, orgId, l
               {lockedCompany ? (
                 <p id="companyId" className="mt-1 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm font-medium">{lockedCompany.name}</p>
               ) : (
-                <Select id="companyId" value={form.companyId} onChange={e => update("companyId", e.target.value)}>
-                  <option value="">{tc("noCompany")}</option>
-                  {/* A company the list did not bring (a partner, or past the first 500) still shows as chosen. */}
-                  {form.companyId && !companies.some(c => c.id === form.companyId) && (
-                    <option value={form.companyId}>{initialData?.company?.name || initialData?.companyName || "…"}</option>
-                  )}
-                  {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </Select>
+                <CompanyPicker
+                  id="companyId"
+                  orgId={orgId}
+                  selected={company}
+                  onSelect={setCompany}
+                  text={companyText}
+                  onTextChange={setCompanyText}
+                  unlinkedHint={tcp("notChosen")}
+                  allowCreate
+                />
               )}
             </div>
             <div className="grid grid-cols-2 gap-3">
