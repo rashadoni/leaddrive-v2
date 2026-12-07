@@ -14304,6 +14304,7 @@
     }
   },
   "mtmContactWorkplace": {
+    "phoneInvalid": "Write the number with its country code: «+» and digits, e.g. +994501234567.",
     "hint": {
       "workplacePrimary": "The main workplace is shown at the top of the card and used when planning a visit. The previous main workplace stops being main.",
       "workplacePrimaryEnded": "A workplace with an end date cannot be the main one.",
@@ -14348,6 +14349,7 @@
     "endWorkplace": "End workplace"
   },
   "mtmContactEdit": {
+    "phoneInvalid": "«{field}»: write the number with its country code — «+» and digits, e.g. +994501234567.",
     "hint": {
       "save": "Saves the changes at once. Who changed what is written to the card's “Change history”.",
       "submitRequest": "Sends your edits with the reason to a manager. The card changes only once they approve.",
@@ -33730,6 +33732,7 @@
     "objectTypes": {"PHARMACY": "Pharmacy", "CLINIC": "Clinic", "STORE": "Retail outlet"}
   },
   "mtmContactCreate": {
+    "phoneInvalid": "Write the number with its country code: «+» and digits, e.g. +994501234567.",
     "specialtyChoose": "Not set",
     "title": "New client",
     "description": "Create a person and assign their primary workplace in one step.",
