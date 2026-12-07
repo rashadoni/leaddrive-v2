@@ -58,6 +58,7 @@ vi.mock("@/components/did-you-know", () => ({ DidYouKnow: () => null }))
 vi.mock("@/components/info-hint", () => ({ InfoHint: () => null }))
 
 import DealsPage from "@/app/(dashboard)/deals/page"
+import { monthKey } from "@/lib/deals/list-filters"
 import type { SavedView } from "@/components/saved-view-bar"
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -125,6 +126,14 @@ const rowsText = () => Array.from(document.querySelectorAll<HTMLTableRowElement>
 const words = (el: Element) => Array.from(el.children).map((c) => c.textContent?.replace(/\s+/g, " ").trim()).filter(Boolean).join(" ")
 
 const OWNER = (d: (typeof DEALS)[number]) => d.assignedTo ?? ""
+/** Close dates the grouping by month reads; the list itself does not need them. */
+let closes: Record<string, string> = {}
+/** While set, the answer to «group by close month» waits for it — the moment the screen is between two groupings. */
+let monthGroupsHeld: Promise<void> | null = null
+const keyOf = (groupBy: string, d: (typeof DEALS)[number]) =>
+  groupBy === "owner" ? OWNER(d)
+    : groupBy === "expectedClose" ? monthKey(closes[d.id] ?? null)
+      : String((d.customFields as Record<string, unknown>).project_type ?? "")
 function answer(url: URL) {
   const cf = url.searchParams.get("cf") ? JSON.parse(url.searchParams.get("cf")!) as Record<string, { values?: string[]; min?: string }> : {}
   let list = DEALS.filter((d) => {
@@ -135,15 +144,14 @@ function answer(url: URL) {
   })
   const groupBy = url.searchParams.get("groupBy")
   if (groupBy) {
-    const keyOf = (d: (typeof DEALS)[number]) => groupBy === "owner" ? OWNER(d) : String((d.customFields as Record<string, unknown>).project_type ?? "")
-    const keys = [...new Set(list.map(keyOf))].sort((a, b) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)))
+    const keys = [...new Set(list.map((d) => keyOf(groupBy, d)))].sort((a, b) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)))
     return json({ success: true, data: { groupBy, total: list.length, capped: false, groups: keys.map((key) => {
-      const mine = list.filter((d) => keyOf(d) === key)
+      const mine = list.filter((d) => keyOf(groupBy, d) === key)
       return { key, label: groupBy === "owner" && key ? "Лейла Мамедова" : null, count: mine.length, sums: [{ currency: "AZN", amount: mine.reduce((n, d) => n + d.valueAmount, 0) }] }
     }) } })
   }
   const inGroup = url.searchParams.get("inGroup")
-  if (inGroup === "owner") list = list.filter((d) => OWNER(d) === url.searchParams.get("groupKey"))
+  if (inGroup) list = list.filter((d) => keyOf(inGroup, d) === url.searchParams.get("groupKey"))
   return json({ success: true, data: { deals: list, total: list.length, page: 1, limit: 50 } })
 }
 
@@ -154,6 +162,8 @@ beforeEach(() => {
   asked = []
   sent = []
   views = [view()]
+  closes = {}
+  monthGroupsHeld = null
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     const method = (init?.method || "GET").toUpperCase()
@@ -165,6 +175,7 @@ beforeEach(() => {
     if (url.startsWith("/api/v1/deals?")) {
       const parsed = new URL(url, "http://localhost")
       asked.push(parsed)
+      if (parsed.searchParams.get("groupBy") === "expectedClose" && monthGroupsHeld) await monthGroupsHeld
       return answer(parsed)
     }
     if (url.startsWith("/api/v1/saved-views") && method === "GET") return json({ success: true, data: views })
@@ -244,6 +255,57 @@ describe("the deals list grouped and filtered by column", () => {
     const patch = sent.find((s) => s.method === "PATCH")!
     expect(patch.body.filters).toEqual({ ...view().filters, groupBy: "owner", columnFilters: { value: { min: "100" } } })
     expect(document.querySelector("[data-view-changed]")).toBeNull()
+  })
+
+  /**
+   * 2026-12-07, error.log: «RangeError: Invalid time value» on /deals, the page replaced by «Xəta baş verdi».
+   * The choice of grouping changes at once and its groups arrive later; in between the owners' groups were
+   * drawn under «Месяц закрытия», and an owner's id was read as a month.
+   */
+  it("switching to the close month while the owners' groups are on screen keeps the page", async () => {
+    closes = { d1: "2027-03-15T00:00:00.000Z" }
+    const thrown: unknown[] = []
+    const onError = (event: ErrorEvent) => { thrown.push(event.error); event.preventDefault() }
+    window.addEventListener("error", onError)
+    try {
+      await openList()
+      await choose(document.querySelector<HTMLSelectElement>("#deals-group-by")!, "owner")
+      expect(rowsText()[0]).toBe("# Лейла Мамедова 1 сделка 12 000 AZN")
+
+      let release!: () => void
+      monthGroupsHeld = new Promise<void>((resolve) => { release = resolve })
+      await choose(document.querySelector<HTMLSelectElement>("#deals-group-by")!, "expectedClose")
+      // Between the two groupings: the page is there, and no owner is passed off as a month.
+      expect(thrown).toEqual([])
+      expect(document.querySelector("#deals-group-by")).not.toBeNull()
+      expect(rowsText()).toEqual([])
+
+      await act(async () => { release() })
+      await flush()
+      expect(rowsText()).toEqual([
+        "# март 2027 г. 1 сделка 12 000 AZN",
+        "Внедрение CRM",
+        `# ${lf.noDate} 1 сделка 3 000 AZN`,
+        "Поддержка на год",
+      ])
+      expect(thrown).toEqual([])
+    } finally {
+      window.removeEventListener("error", onError)
+    }
+  })
+
+  it("a close month that is not YYYY-MM is named as it is, not a broken page", async () => {
+    // A year past 9999 (a typo in the date) is what the server's monthKey turns into «+020270».
+    closes = { d1: "+020270-03-15T00:00:00.000Z" }
+    expect(monthKey(closes.d1)).toBe("+020270")
+    await openList()
+    await choose(document.querySelector<HTMLSelectElement>("#deals-group-by")!, "expectedClose")
+    expect(rowsText()).toEqual([
+      "# +020270 1 сделка 12 000 AZN",
+      "Внедрение CRM",
+      `# ${lf.noDate} 1 сделка 3 000 AZN`,
+      "Поддержка на год",
+    ])
   })
 
   it("a view with a grouping and filters opens grouped and filtered", async () => {

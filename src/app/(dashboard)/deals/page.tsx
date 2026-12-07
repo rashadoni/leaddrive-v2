@@ -367,7 +367,11 @@ export default function DealsPage() {
   // The groups come from the server over every deal the filters match; a group's
   // deals are read when it is opened, a page at a time.
   const grouped = tab === "list" && groupBy !== ""
-  const [groups, setGroups] = useState<GroupRow[] | null>(null)
+  // The groups remember the column they were read for. The choice changes at once and the new groups
+  // arrive later: drawn under the new column in between, an owner's id or a stage named a month
+  // (2026-12-07, error.log: RangeError «Invalid time value» on /deals, the page gone).
+  const [groupsRead, setGroupsRead] = useState<{ column: string; list: GroupRow[] } | null>(null)
+  const groups = groupsRead && groupsRead.column === groupBy ? groupsRead.list : null
   const [groupsTotal, setGroupsTotal] = useState(0)
   const [groupsCapped, setGroupsCapped] = useState(false)
   const [groupsError, setGroupsError] = useState(false)
@@ -406,16 +410,16 @@ export default function DealsPage() {
   openGroupsRef.current = openGroups
   /** Reads the groups again; `keepOpen` — after an edit, the groups the person opened stay open. */
   const fetchGroups = useCallback(async (keepOpen: boolean) => {
-    if (!grouped) { setGroups(null); return }
+    if (!grouped) { setGroupsRead(null); return }
     const seq = ++groupSeq.current
     setGroupsError(false)
     try {
       const res = await fetch(`/api/v1/deals?${listQuery}&groupBy=${encodeURIComponent(groupBy)}`, { headers: orgHeaders() })
       const json = await res.json()
       if (seq !== groupSeq.current) return
-      if (!res.ok || !json.success) { setGroupsError(true); setGroups([]); return }
+      if (!res.ok || !json.success) { setGroupsError(true); setGroupsRead({ column: groupBy, list: [] }); return }
       const list: GroupRow[] = json.data.groups
-      setGroups(list)
+      setGroupsRead({ column: groupBy, list })
       setGroupsTotal(json.data.total)
       setGroupsCapped(json.data.capped === true)
       // A few groups open at once; many start closed, so the screen is not one long list again.
@@ -426,7 +430,7 @@ export default function DealsPage() {
       setGroupRows({})
       for (const key of open) void loadGroupRows(key)
     } catch {
-      if (seq === groupSeq.current) { setGroupsError(true); setGroups([]) }
+      if (seq === groupSeq.current) { setGroupsError(true); setGroupsRead({ column: groupBy, list: [] }) }
     }
   }, [grouped, listQuery, groupBy, orgHeaders, loadGroupRows])
   useEffect(() => { if (pipelinesLoaded) void fetchGroups(false) }, [fetchGroups, pipelinesLoaded])
@@ -795,7 +799,12 @@ export default function DealsPage() {
       return tlf("notSet")
     }
     if (column === "stage") return getStageLabel(key)
-    if (column === "expectedClose") return monthFormat.format(new Date(`${key}-01T00:00:00Z`))
+    if (column === "expectedClose") {
+      // A month is `YYYY-MM`; a key that is not one is shown as it is — a label never breaks the page.
+      const month = /^(\d{4,6})-(\d{2})$/.exec(key)
+      const first = month ? new Date(Date.UTC(Number(month[1]), Number(month[2]) - 1, 1)) : null
+      return first && !Number.isNaN(first.getTime()) ? monthFormat.format(first) : key
+    }
     if (def?.fieldType === "boolean") return key === "true" ? tlf("yes") : tlf("no")
     if (column === "owner" || column === "company") return label ?? tlf("unknown")
     return key
