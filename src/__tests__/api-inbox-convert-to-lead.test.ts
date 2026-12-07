@@ -68,10 +68,20 @@ vi.mock("@/lib/inbox/sales-assignment", () => ({
   ) => db.user.findFirst({ where: { id, organizationId } })),
 }))
 
+// Whose card the lead's person gets in «Контакты» is proven on a real database as well (the same
+// file): here the answer is given, and the route is checked for what it does with it.
+vi.mock("@/lib/inbox/lead-contact", () => ({
+  ensureLeadContact: vi.fn().mockResolvedValue({
+    state: "existing",
+    contact: { id: "contact-held", fullName: "Edited customer" },
+  }),
+}))
+
 import {
   GET,
   POST,
 } from "@/app/api/v1/inbox/conversations/[id]/convert-to-lead/route"
+import { ensureLeadContact } from "@/lib/inbox/lead-contact"
 import { prisma } from "@/lib/prisma"
 import { getOrgId, getSession } from "@/lib/api-auth"
 
@@ -224,6 +234,17 @@ describe("Inbox conversation → lead handoff", () => {
     }), context)
 
     expect(response.status).toBe(201)
+    // The person the lead names is looked up in «Контакты» inside the same transaction, as the
+    // user who pressed the button, and the answer says whose card it is.
+    expect(ensureLeadContact).toHaveBeenCalledWith(db.__tx, expect.objectContaining({
+      actor: expect.objectContaining({ organizationId: "org-1", userId: "marketing-1", role: "manager", source: "rest" }),
+      lead: expect.objectContaining({ contactName: "Edited customer", phone: "+994501234567", email: "customer@example.com" }),
+    }))
+    const answer = (await response.json()).data
+    expect(answer.contact).toEqual({ id: "contact-held", fullName: "Edited customer" })
+    expect(answer.contactState).toBe("existing")
+    // A card that was already there is not tied to the conversation by this.
+    expect(db.__tx.socialConversation.update.mock.calls[0][0].data).not.toHaveProperty("contactId")
     expect(db.__tx.lead.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         organizationId: "org-1",

@@ -107,7 +107,7 @@ export async function createContactCommand(
   const orgId = actor.organizationId
   const db = execution?.transaction ?? prisma
 
-  const limitCheck = await checkContactLimit(orgId)
+  const limitCheck = await checkContactLimit(orgId, db)
   if (!limitCheck.allowed) throw forbiddenError(limitCheck.message ?? "Contact limit reached")
 
   const requested: CreateContactCommandInput = { ...parsed.data }
