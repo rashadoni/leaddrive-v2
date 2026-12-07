@@ -18,7 +18,10 @@ import { orgStageVocabulary } from "@/lib/deal-stage-vocabulary"
 import { createRestActorContext } from "@/lib/crm-commands/actor-context"
 import { CrmCommandError } from "@/lib/crm-commands/errors"
 import { createDealCommand } from "@/lib/crm-commands/deal/create-deal"
-import { ownFieldProblemOf } from "@/lib/custom-fields/own-fields-store"
+import { loadOwnFields, ownFieldProblemOf } from "@/lib/custom-fields/own-fields-store"
+import { Prisma as PrismaRuntime } from "@prisma/client"
+import { columnFiltersWhere, columnPermissionField, groupFilter, groupableColumn, readColumnFilters } from "@/lib/deals/list-filters"
+import { dealListGroups } from "@/lib/deals/list-groups"
 
 /** What the deals screen's board and list show — and nothing else (`view=list`). */
 const DEAL_LIST_SELECT = {
@@ -141,6 +144,36 @@ export const GET = withRls(async (req, { orgId, session }) => {
         : hasOffer === "false"
           ? { offers: { none: {} } }
           : {}),
+    }
+    // Filters by column and grouping (src/lib/deals/list-filters.ts) — the list screen only.
+    const columnFilters = listView ? readColumnFilters(searchParams.get("cf")) : {}
+    const groupBy = listView ? searchParams.get("groupBy") || "" : ""
+    // The deals of one group: the list's filters and that group's value — both, not one for the other.
+    const inGroup = listView ? searchParams.get("inGroup") || "" : ""
+    if (Object.keys(columnFilters).length > 0 || groupBy || inGroup) {
+      const ownDefs = await loadOwnFields(prisma, orgId, "deal")
+      const parts = columnFiltersWhere(columnFilters, ownDefs, visible, PrismaRuntime.AnyNull)
+      if (inGroup) {
+        const permission = columnPermissionField(inGroup)
+        const groupPart = groupableColumn(inGroup, ownDefs) && (!permission || visible(permission))
+          ? columnFiltersWhere({ [inGroup]: groupFilter(inGroup, searchParams.get("groupKey") ?? "") }, ownDefs, visible, PrismaRuntime.AnyNull)
+          : []
+        if (groupPart.length === 0) return NextResponse.json({ error: "This column cannot group the list", code: "NOT_GROUPABLE" }, { status: 400 })
+        parts.push(...groupPart)
+      }
+      if (parts.length > 0) where = { ...where, AND: [...(Array.isArray(where.AND) ? where.AND : []), ...parts] }
+      if (groupBy) {
+        const permission = columnPermissionField(groupBy)
+        if (!groupableColumn(groupBy, ownDefs) || (permission && !visible(permission))) {
+          return NextResponse.json({ error: "This column cannot group the list", code: "NOT_GROUPABLE" }, { status: 400 })
+        }
+        where = await applyRecordFilter(orgId, session?.userId || "", role, "deal", where)
+        const [{ groups, capped }, total] = await Promise.all([
+          dealListGroups(orgId, where, groupBy, ownDefs, visible("valueAmount")),
+          prisma.deal.count({ where }),
+        ])
+        return NextResponse.json({ success: true, data: { groupBy, groups, total, capped } })
+      }
     }
     where = await applyRecordFilter(orgId, session?.userId || "", role, "deal", where)
 

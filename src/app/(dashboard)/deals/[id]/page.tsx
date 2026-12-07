@@ -63,6 +63,8 @@ import { checkPermission, type Role } from "@/lib/permissions"
 import { hasModule } from "@/lib/modules"
 import { STAGE_COLORS } from "@/lib/constants"
 import { formatDate } from "@/lib/format-date"
+import { readStageSteps, readStepTicks, stageStepStates, ownStepField } from "@/lib/deals/stage-steps"
+import { StageStepsGuide } from "@/components/deals/overview/stage-steps-guide"
 import {
   billedInvoices, buildNextSteps, daysUntil, nextStage, paymentSummary, splitStages, stageKind, stageTiming, unmetRules,
   type InvoiceLike, type StageRule,
@@ -103,6 +105,8 @@ interface Deal {
   salesChannel: string | null
   /** Values of the organisation's own fields, `{ fieldName: value }`. */
   customFields?: unknown
+  /** Steps of a stage ticked by hand (src/lib/deals/stage-steps.ts). */
+  stageStepTicks?: unknown
   /** «Код и название сделки» (src/lib/deals/deal-naming.ts): the code, and the note that ends a name assembled by the rule. */
   code?: string | null
   nameNote?: string | null
@@ -336,7 +340,7 @@ function AiPredictionCard({ dealId, orgId }: { dealId: string; orgId?: string })
 }
 
 // ── Main page ──
-interface PipelineStageRow { id?: string; name: string; displayName: string; color: string; isWon?: boolean | null; isLost?: boolean | null }
+interface PipelineStageRow { id?: string; name: string; displayName: string; color: string; isWon?: boolean | null; isLost?: boolean | null; steps?: unknown }
 
 type InlinePanel =
   | { kind: "guard"; stage: string; messages: string[] }
@@ -399,6 +403,10 @@ export default function DealDetailPage() {
   const [copyError, setCopyError] = useState("")
   const ownFieldProblemText = useOwnFieldProblemText()
   const [pipelineStages, setPipelineStages] = useState<PipelineStageRow[]>([])
+  // «Шаги этапа»: which step is being ticked, and why a tick did not go through.
+  const [stepBusy, setStepBusy] = useState<string | null>(null)
+  const [stepError, setStepError] = useState("")
+  const tst = useTranslations("stageSteps")
   const [pipelineName, setPipelineName] = useState("")
   // What is open on the page: one section, the chosen part of each, one form
   // of «What to do now», one panel under the stages, and Da Vinci.
@@ -657,6 +665,42 @@ export default function DealDetailPage() {
   const summary = paymentSummary(invoices, now)
   // How long it stands where it stands: a number on the current stage, the dates under the cursor.
   const timing = stageTiming({ createdAt: deal.createdAt, stageChangedAt: deal.stageChangedAt, kind, now })
+  // The steps of the stage the deal stands on — only while it is open.
+  const stageSteps = kind === "open"
+    ? stageStepStates(
+        readStageSteps(pipelineStages.find(s => s.name === deal.stage)?.steps),
+        {
+          contactId: deal.contactId, companyId: deal.company?.id ?? null, valueAmount: deal.valueAmount,
+          expectedClose: deal.expectedClose, customFields: (deal.customFields ?? {}) as Record<string, unknown>,
+        },
+        readStepTicks(deal.stageStepTicks),
+      )
+    : []
+  const stepFieldLabel = (field: string): string => {
+    const own = ownStepField(field)
+    if (own !== null) return ownFields.fields.find(f => f.fieldName === own)?.fieldLabel ?? own
+    return tst(`field_${field}` as "field_contactId")
+  }
+  const tickStep = async (stepId: string, done: boolean) => {
+    setStepBusy(stepId)
+    setStepError("")
+    try {
+      const res = await fetch(`/api/v1/deals/${id}/stage-steps`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify({ stepId, done }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.success) { setStepError(tst("tickFailed")); return }
+      setDeal(prev => (prev ? { ...prev, stageStepTicks: json.data.ticks } : prev))
+    } catch { setStepError(tst("tickFailed")) }
+    finally { setStepBusy(null) }
+  }
+  const fillStepField = (field: string) => {
+    if (ownStepField(field) !== null) openSection("sale", "ownFields")
+    else if (field === "contactId") openForm("contact:set")
+    else setEditOpen(true)
+  }
   const stageBadge = timing.closed
     ? (timing.daysInWork === 0 ? td("stageClosedSameDay") : td("stageClosedIn", { days: timing.daysInWork }))
     : (timing.daysOnStage === 0 ? td("stageToday") : td("stageDays", { days: timing.daysOnStage }))
@@ -985,6 +1029,18 @@ export default function DealDetailPage() {
           />
         )}
       </div>
+
+      {/* ── What the organisation wrote to do on this stage ── */}
+      <StageStepsGuide
+        stageLabel={stageLabels[deal.stage] || deal.stage}
+        steps={stageSteps}
+        canTick={canWrite}
+        busyStepId={stepBusy}
+        error={stepError}
+        fieldLabel={stepFieldLabel}
+        onTick={(stepId, done) => void tickStep(stepId, done)}
+        onFill={fillStepField}
+      />
 
       {/* ── Four numbers; each leads to where it is worked on ── */}
       <div data-tour-id="deal-kpi-chips" className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
