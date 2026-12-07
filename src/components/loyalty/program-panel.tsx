@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button"
 import type { MoneyFigure, ProgramSummary, SummaryPeriod } from "@/lib/loyalty/program-summary"
 import type { ProgramEvent } from "@/lib/loyalty/program-summary-store"
 import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
+import { tillMoney } from "@/components/loyalty/till-money"
 import { formatDate, formatDateTime } from "@/lib/format-date"
 
 type Summary = ProgramSummary & { events: ProgramEvent[] }
@@ -25,8 +26,9 @@ type Summary = ProgramSummary & { events: ProgramEvent[] }
 const PERIODS: SummaryPeriod[] = [7, 30, 90]
 const DATE_LOCALE: Record<string, string> = { az: "az-AZ", ru: "ru-RU", en: "en-GB" }
 
+// Money as the till writes it — «572,40 ₼», not «572,4 AZN» (found filming the loyalty guides, 2026-12-07).
 function moneyText(figure: MoneyFigure, locale: string): string {
-  return `${loyaltyNumber(figure.amount, locale, { maximumFractionDigits: 2 })} ${figure.currency}`
+  return tillMoney(figure.amount, figure.currency, locale)
 }
 
 export function ProgramPanel() {
@@ -86,6 +88,10 @@ export function ProgramPanel() {
         return t("evExpire", { points })
       case "joined":
         return t("evJoined")
+      case "till_points":
+        return t("evTillPoints", { points })
+      case "till_cancel":
+        return event.points > 0 ? t("evTillCancelBack", { points }) : t("evTillCancelOff", { points })
     }
   }
 

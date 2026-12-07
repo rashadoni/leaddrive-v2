@@ -184,7 +184,30 @@ export const GET = withRls(async (_req, { orgId }) => {
       }
     }
 
-    const recentTxns = txns.slice(0, RECENT_TX_COUNT)
+    // The latest movements name their customer: the list printed the account id's last eight characters
+    // («zlmbdito»), which nobody can read (found filming the loyalty guides, 2026-12-07).
+    const recentRows = txns.slice(0, RECENT_TX_COUNT)
+    const recentAccountIds = [...new Set(recentRows.map((t) => t.loyaltyAccountId))]
+    const recentAccounts =
+      recentAccountIds.length > 0
+        ? ((await prisma.loyaltyAccount.findMany({
+            where: { organizationId: orgId, id: { in: recentAccountIds } },
+            select: { id: true, contactId: true },
+          })) as Array<{ id: string; contactId: string }>)
+        : []
+    const missingContactIds = [...new Set(recentAccounts.map((a) => a.contactId).filter((id) => !contactById.has(id)))]
+    if (missingContactIds.length > 0) {
+      const more = await prisma.contact.findMany({
+        where: { organizationId: orgId, id: { in: missingContactIds } },
+        select: { id: true, fullName: true, email: true },
+      })
+      for (const c of more) contactById.set(c.id, { fullName: c.fullName, email: c.email })
+    }
+    const contactOfAccount = new Map(recentAccounts.map((a) => [a.id, a.contactId]))
+    const recentTxns = recentRows.map((t) => {
+      const c = contactById.get(contactOfAccount.get(t.loyaltyAccountId) ?? "")
+      return { ...t, memberName: c ? c.fullName?.trim() || c.email || null : null }
+    })
 
     return NextResponse.json({
       totalAccounts,

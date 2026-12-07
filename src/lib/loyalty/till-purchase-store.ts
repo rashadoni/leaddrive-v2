@@ -13,6 +13,7 @@ import { prisma } from "@/lib/prisma"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { organizationTimezone } from "@/lib/ticketing/customer-locale"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
+import { TILL_CANCEL_BACK_REASON, TILL_CANCEL_REASON, TILL_POINTS_REASON } from "@/lib/loyalty/display-text"
 import { validatePromoApplication } from "./promo-validator"
 import { calculateDiscount } from "./discount-calculator"
 import { acquirePromoCodeLock } from "./redemption-helpers"
@@ -371,7 +372,7 @@ export async function commitTillPurchase(input: CommitInput): Promise<CommitOutc
             type: "redeem",
             delta: -spent,
             lifetimeDelta: 0,
-            reason: "Paid with points at the till",
+            reason: TILL_POINTS_REASON,
             createdBy: userId,
           },
           select: { id: true },
@@ -514,7 +515,7 @@ export async function cancelTillPurchase(input: { orgId: string; userId: string;
           type: "adjustment_credit",
           delta: purchase.pointsSpent,
           lifetimeDelta: 0,
-          reason: "Till purchase cancelled: points paid back",
+          reason: TILL_CANCEL_BACK_REASON,
           createdBy: userId,
         },
       })
@@ -527,7 +528,7 @@ export async function cancelTillPurchase(input: { orgId: string; userId: string;
           type: "adjustment_debit",
           delta: -purchase.pointsEarned,
           lifetimeDelta: 0,
-          reason: "Till purchase cancelled",
+          reason: TILL_CANCEL_REASON,
           createdBy: userId,
         },
       })

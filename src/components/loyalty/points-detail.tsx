@@ -53,6 +53,8 @@ interface Txn {
   type: string
   delta: number
   createdAt: string
+  /** The customer's name; null when the contact has none or is gone. */
+  memberName: string | null
 }
 
 interface OverviewResponse {
@@ -421,9 +423,12 @@ export function LoyaltyPointsDetail() {
                           ? t(`txnTypeLabels.${tx.type}`)
                           : tx.type.replace("_", " ")}
                       </span>
-                      <span className="font-mono text-xs text-muted-foreground shrink-0 truncate">
-                        {tx.loyaltyAccountId.slice(-8)}
-                      </span>
+                      <Link
+                        href={`/loyalty/accounts/${tx.loyaltyAccountId}`}
+                        className="min-w-0 truncate text-xs text-muted-foreground hover:underline"
+                      >
+                        {tx.memberName ?? t("unknownMember")}
+                      </Link>
                       <span
                         className={`font-mono font-semibold ml-auto shrink-0 ${
                           tx.delta > 0

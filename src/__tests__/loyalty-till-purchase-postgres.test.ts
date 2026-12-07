@@ -192,6 +192,7 @@ function migrationChecks(): string[] {
   let resolveRoute!: typeof import("@/app/api/v1/loyalty-accounts/resolve/route")
   let redeemRoute!: typeof import("@/app/api/v1/loyalty-accounts/[id]/redeem/route")
   let summaryRoute!: typeof import("@/app/api/v1/loyalty-overview/summary/route")
+  let overviewRoute!: typeof import("@/app/api/v1/loyalty-overview/route")
   let createdDb = false
   let createdRole = false
   let keys = 0
@@ -260,6 +261,7 @@ function migrationChecks(): string[] {
     resolveRoute = await import("@/app/api/v1/loyalty-accounts/resolve/route")
     redeemRoute = await import("@/app/api/v1/loyalty-accounts/[id]/redeem/route")
     summaryRoute = await import("@/app/api/v1/loyalty-overview/summary/route")
+    overviewRoute = await import("@/app/api/v1/loyalty-overview/route")
 
     await bypass(async () => {
       const settings = { language: "az", timezone: "Asia/Baku", invoice: { defaultCurrency: "AZN" } }
@@ -469,6 +471,16 @@ function migrationChecks(): string[] {
     // The list says who cancelled it.
     const listed = (await operations()).body.operations.find((row: { id: string }) => row.id === purchase.id)
     expect(listed).toMatchObject({ cancelledBy: "Aynur", cancelledAt: expect.any(String) })
+    // The panel says what these were — the till's payment with points and its cancellation, not points moved by hand
+    // with the server's English reason in quotes (found filming the loyalty guides, 2026-12-07).
+    const events = (await call(summaryRoute.GET as never, "GET", "/api/v1/loyalty-overview/summary?days=30")).body.data.events as Array<{ kind: string; member: { contactId: string }; points: number }>
+    const mine = events.filter((event) => event.member.contactId === A.contact)
+    expect(mine.filter((event) => event.kind === "till_cancel").map((event) => event.points).sort((a, b) => a - b)).toEqual([-41, 200])
+    expect(mine.filter((event) => event.kind === "till_points").map((event) => event.points)).toEqual([-200])
+    expect(mine.filter((event) => event.kind === "debit_by_hand" || event.kind === "credit_by_hand")).toEqual([])
+    // «Points in detail» names the customer of each latest movement, not the account id's last eight characters.
+    const recent = (await call(overviewRoute.GET as never, "GET", "/api/v1/loyalty-overview")).body.recentTransactions as Array<{ memberName: string | null }>
+    expect(recent.slice(0, 2).map((row) => row.memberName)).toEqual([`Üzv ${A.contact}`, `Üzv ${A.contact}`])
 
     // An administrator cancels another cashier's purchase.
     const bought = await buy({ contactId: B.contact, amount: 7 })
