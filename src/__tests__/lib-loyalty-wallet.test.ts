@@ -14,7 +14,7 @@ import path from "node:path"
 import JSZip from "jszip"
 import { beforeAll, describe, expect, it } from "vitest"
 import {
-  appleAuthToken, companyInitials, faceFingerprint, logoKey, readLogoKey, rewardLine, walletColor, type WalletCardFace,
+  appleAuthToken, companyInitials, faceFingerprint, logoKey, nextChangeAt, readLogoKey, rewardLine, walletColor, type WalletCardFace,
 } from "@/lib/loyalty/wallet/card-face"
 import { googleClassId, googleLoyaltyClass, googleLoyaltyObject, googleObjectId, googleSaveUrl } from "@/lib/loyalty/wallet/google"
 import { applePassJson, buildPkpass, passManifest } from "@/lib/loyalty/wallet/apple-pass"
@@ -74,6 +74,16 @@ describe("the card's face", () => {
     expect(readLogoKey(key, ENV)).toBe("org_kofe_1")
     expect(readLogoKey(`org_other_1${key.slice(key.indexOf("."))}`, ENV)).toBeNull()
     expect(readLogoKey("org_kofe_1.forged", ENV)).toBeNull()
+  })
+
+  it("a change is stamped in a later second than the one before: an HTTP date has whole seconds", () => {
+    const at = (iso: string) => new Date(iso)
+    expect(nextChangeAt(null, at("2026-12-07T10:00:00.250Z"))).toEqual(at("2026-12-07T10:00:00.250Z"))
+    // Same second as the previous change: moved to the next one, or the phone reads «not modified».
+    expect(nextChangeAt(at("2026-12-07T10:00:00.100Z"), at("2026-12-07T10:00:00.900Z"))).toEqual(at("2026-12-07T10:00:01.000Z"))
+    expect(nextChangeAt(at("2026-12-07T10:00:00.100Z"), at("2026-12-07T10:00:03.400Z"))).toEqual(at("2026-12-07T10:00:03.400Z"))
+    // A clock that went back still moves forward.
+    expect(nextChangeAt(at("2026-12-07T10:00:05.000Z"), at("2026-12-07T10:00:04.000Z"))).toEqual(at("2026-12-07T10:00:06.000Z"))
   })
 
   it("the phone decides the wallet: an iPhone sees Apple's, Android — Google's", () => {

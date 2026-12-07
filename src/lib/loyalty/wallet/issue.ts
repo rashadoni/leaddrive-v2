@@ -8,7 +8,7 @@
 import { prisma } from "@/lib/prisma"
 import { runWithTenant } from "@/lib/rls-context"
 import { accountForCardToken } from "../member-card"
-import { appleAuthToken, faceFingerprint, type WalletCardFace } from "./card-face"
+import { appleAuthToken, faceFingerprint, nextChangeAt, type WalletCardFace } from "./card-face"
 import { loadWalletFace, walletAccount, type WalletAccountRow } from "./card-face-store"
 import { appleWalletConfig, googleWalletConfig } from "./config"
 import { buildPkpass } from "./apple-pass"
@@ -45,7 +45,7 @@ async function recordIssued(account: WalletAccountRow, face: WalletCardFace, wal
         walletFingerprint: fingerprint,
         walletSyncedAt: now,
         updatedAt: now,
-        walletChangedAt: sameFace && account.walletChangedAt ? account.walletChangedAt : now,
+        walletChangedAt: sameFace && account.walletChangedAt ? account.walletChangedAt : nextChangeAt(account.walletChangedAt, now),
       },
     })
     if (written.count === 0) {

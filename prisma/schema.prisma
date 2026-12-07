@@ -1840,6 +1840,8 @@ model Deal {
   /// src/lib/custom-fields/own-fields.ts — types, the required star and the
   /// administrator's lock are checked there.
   customFields    Json         @default("{}")
+  /// Steps of a stage ticked by hand: {stepId: ISO moment} (src/lib/deals/stage-steps.ts).
+  stageStepTicks  Json         @default("{}")
   /// The deal's code («AZE-02291»), issued once from the organisation's own
   /// counter when «Код и название сделки» assigns codes; never changes after.
   /// src/lib/deals/deal-naming.ts.
@@ -3112,6 +3114,8 @@ model PipelineStage {
   isLost         Boolean   @default(false)
   isActive       Boolean   @default(true)
   createdAt      DateTime  @default(now())
+  /// What a manager does on this stage: [{id, text, field|null}] (src/lib/deals/stage-steps.ts).
+  steps          Json      @default("[]")
 
   validationRules StageValidationRule[]
 

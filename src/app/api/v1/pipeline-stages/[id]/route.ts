@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { withRls } from "@/lib/with-rls"
+import { withRlsAuth } from "@/lib/with-rls"
 
-export const PATCH = withRls(async (req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
+export const PATCH = withRlsAuth("settings", "write", async (req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
 
   const stage = await prisma.pipelineStage.findFirst({
@@ -29,7 +29,7 @@ export const PATCH = withRls(async (req, { orgId }, { params }: { params: Promis
   return NextResponse.json({ success: true, data: updated })
 })
 
-export const DELETE = withRls(async (_req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
+export const DELETE = withRlsAuth("settings", "write", async (_req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
 
   const stage = await prisma.pipelineStage.findFirst({

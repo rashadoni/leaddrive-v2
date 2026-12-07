@@ -260,6 +260,32 @@ export default function DealsHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Step by step: stage steps, grouping and a filter by column">
+        <HelpStep n={1}>
+          <p>
+            Under the stage track is the <HelpKey>On the stage «…»</HelpKey> block: what to do on this stage, so many done of so many. An administrator writes the steps in Settings → Pipelines. Tick an ordinary step yourself — for example «Call the decision maker». A step with a field ticks itself when the field is filled; beside it is a <HelpKey>Fill in</HelpKey> button. The deal can move on with steps left unticked.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            On the «List» tab choose <HelpKey>Group by</HelpKey>: stage, owner, company, close month, or an own field of the «list» or «yes/no» kind. A group shows how many deals and the sum in each currency apart; a click folds it.
+          </p>
+          <HelpCallout kind="see" label="What you will see">
+            Groups count every deal, not the page that is loaded: the group «Leyla» holds all her deals, even 300 of them.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Click a column's name to open its filter. A list offers its values with how many deals each; an amount and a date — «from / to»; text — «contains». For example: «Region: Baku, Ganja» or «Deal value: from 5,000». The filters in force stand in a row above the table; each comes off with its cross.
+          </p>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>
+            The grouping and the filters are kept in a view, like the columns: <HelpKey>Save to this view</HelpKey>.
+          </p>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Step by step: Da Vinci AI analysis">
         <HelpStep n={1}>
           <p>

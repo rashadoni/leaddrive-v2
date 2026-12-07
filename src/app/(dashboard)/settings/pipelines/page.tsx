@@ -16,6 +16,8 @@ import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { HelpButton } from "@/components/help/help-button"
 import { useStageLabel } from "@/lib/status-labels"
+import { StageStepsEditor, useStepFieldOptions } from "@/components/deals/stage-steps-editor"
+import { readStageSteps } from "@/lib/deals/stage-steps"
 
 interface PipelineStage {
   id: string
@@ -26,6 +28,8 @@ interface PipelineStage {
   sortOrder: number
   isWon: boolean
   isLost: boolean
+  /** What a manager does on this stage (src/lib/deals/stage-steps.ts). */
+  steps?: unknown
 }
 
 interface ValidationRule {
@@ -164,6 +168,23 @@ export default function PipelinesSettingsPage() {
   const [creatingSt, setCreatingSt] = useState(false)
 
   const headers: Record<string, string> = orgId ? { "x-organization-id": orgId } : {} as Record<string, string>
+  const tst = useTranslations("stageSteps")
+
+  // The deal's own fields a step can wait for («Сам, когда заполнено поле»).
+  const [stepOwnFields, setStepOwnFields] = useState<{ fieldName: string; fieldLabel: string }[]>([])
+  useEffect(() => {
+    if (!session) return
+    fetch("/api/v1/deals/own-fields", { headers })
+      .then(res => (res.ok ? res.json() : null))
+      .then(json => { if (Array.isArray(json?.data?.fields)) setStepOwnFields(json.data.fields) })
+      .catch(() => { /* steps by hand and by standard fields still work */ })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.user?.id, session?.user?.organizationId])
+  const stepFieldOptions = useStepFieldOptions(stepOwnFields)
+  const stepsSaved = (stageId: string, steps: unknown) => {
+    setStages(prev => prev.map(s => (s.id === stageId ? { ...s, steps } : s)))
+    setPipelines(prev => prev.map(p => ({ ...p, stages: (p.stages || []).map((s: PipelineStage) => (s.id === stageId ? { ...s, steps } : s)) })))
+  }
 
   const fetchPipelines = async () => {
     try {
@@ -604,6 +625,11 @@ export default function PipelinesSettingsPage() {
                         {stage.isLost && <Badge className="ml-2 text-[9px] h-4 bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400">{tc("lost").toUpperCase()}</Badge>}
                       </div>
                       <Badge variant="outline" className="text-[10px]">{stage.probability}%</Badge>
+                      {readStageSteps(stage.steps).length > 0 && (
+                        <Badge data-stage-steps-badge className="text-[10px] bg-sky-50 text-sky-700 dark:bg-sky-900/20 dark:text-sky-300">
+                          {tst("stepsCount", { count: readStageSteps(stage.steps).length })}
+                        </Badge>
+                      )}
                       {stageRules.length > 0 && (
                         <Badge className="text-[10px] bg-amber-50 text-amber-700 dark:bg-amber-900/20 dark:text-amber-400">
                           <Shield className="h-3 w-3 mr-0.5" /> {stageRules.length} {t("rules")}
@@ -653,6 +679,16 @@ export default function PipelinesSettingsPage() {
                       className="overflow-hidden"
                     >
                       <div className="border-t px-4 py-3 space-y-2">
+                        <StageStepsEditor
+                          stageId={stage.id}
+                          initial={stage.steps}
+                          fieldOptions={stepFieldOptions}
+                          headers={headers}
+                          onSaved={steps => stepsSaved(stage.id, steps)}
+                        />
+                        <p className="pt-2 text-xs font-semibold">
+                          {tst("rulesTitle")} <span className="font-normal text-muted-foreground">— {tst("rulesTitleHint")}</span>
+                        </p>
                         {isLoadingRules ? (
                           <div className="flex items-center justify-center py-4">
                             <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
