@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useTranslations } from "next-intl"
 import { useStageLabel } from "@/lib/status-labels"
 import { Button } from "@/components/ui/button"
@@ -400,11 +400,19 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
     })
   }
 
+  // The warning and the refusal stand at the top of the form, and «Создать» is at its bottom: on a long form the person
+  // pressed the button and saw only the buttons change (recording the deals guide, 2026-12-07). Bring them into view.
+  const noticeRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (emptyWorth.length > 0 || error) noticeRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" })
+  }, [emptyWorth, error])
+
   return (
     <Dialog open={open} onOpenChange={next => (next ? onOpenChange(true) : requestClose())}>
       <DialogHeader><DialogTitle>{isEdit ? t("editDeal") : t("newDeal")}</DialogTitle></DialogHeader>
       <DialogContent>
         <form id="deal-form" onSubmit={handleSubmit}>
+          <div ref={noticeRef}>
           {emptyWorth.length > 0 && (
             <div role="alert" data-own-worth-warning className="mb-4 flex gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-3 text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -419,6 +427,7 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
             </div>
           )}
           {error && <div className="text-sm text-red-500 bg-red-50 dark:bg-red-900/20 p-2 rounded mb-3">{error}</div>}
+          </div>
           <div className="grid gap-4">
             {isEdit && (
               <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm">

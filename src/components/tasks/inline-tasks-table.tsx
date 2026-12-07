@@ -15,7 +15,7 @@
  * per-cell loading indicators, column visibility toggle.
  */
 
-import { Fragment, useState, useRef, useEffect, useMemo, KeyboardEvent, type ReactNode } from "react"
+import { Fragment, useState, useRef, useEffect, useLayoutEffect, useMemo, KeyboardEvent, type ReactNode } from "react"
 import { useTranslations, useLocale } from "next-intl"
 import { formatDate as formatDateI18n } from "@/lib/format-date"
 import { cn } from "@/lib/utils"
@@ -1288,6 +1288,28 @@ export function InlineSelectCell({ value, options, labels, badgeClasses, onSave,
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  // A list's last rows sit at the bottom of a scrolling table, which clips anything below it: the menu of the
+  // deals list's next-to-last row showed two of its four choices (recording the deals guide, 2026-12-07). Such a menu
+  // opens upwards when there is more room above it than below, inside whatever clips it.
+  const [upwards, setUpwards] = useState(false)
+  useLayoutEffect(() => {
+    if (!open) { setUpwards(false); return }
+    const menu = menuRef.current
+    const anchor = containerRef.current
+    if (!menu || !anchor) return
+    let clip: Element | null = anchor.parentElement
+    while (clip && clip !== document.body) {
+      const style = getComputedStyle(clip)
+      if (style.overflowY !== "visible" || style.overflowX !== "visible") break
+      clip = clip.parentElement
+    }
+    const box = anchor.getBoundingClientRect()
+    const bounds = clip && clip !== document.body ? clip.getBoundingClientRect() : { top: 0, bottom: window.innerHeight }
+    const below = bounds.bottom - box.bottom
+    const above = box.top - bounds.top
+    setUpwards(menu.offsetHeight > below && above > below)
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -1333,7 +1355,7 @@ export function InlineSelectCell({ value, options, labels, badgeClasses, onSave,
         {saving && <Loader2 className="h-3 w-3 animate-spin" />}
       </button>
       {open && (
-        <div className="absolute z-50 mt-1 min-w-[160px] rounded-lg border border-border bg-popover shadow-md py-1">
+        <div ref={menuRef} data-inline-select-menu={upwards ? "up" : "down"} className={cn("absolute z-50 min-w-[160px] rounded-lg border border-border bg-popover shadow-md py-1", upwards ? "bottom-full mb-1" : "mt-1")}>
           {placeholder && (
             <button
               type="button"
