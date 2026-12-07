@@ -146,6 +146,8 @@ async function fakeMeta(input: RequestInfo | URL, init?: RequestInit): Promise<R
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const MIGRATION = "20270119090000_loyalty_whatsapp_card"
+/** Widens the message kinds by «reward_ready» (the panel's «Напомнить в WhatsApp»): its CHECK replaces the first one. */
+const REMINDERS_MIGRATION = "20270130090000_loyalty_reward_reminders"
 const RLS_TABLES = [
   "contacts", "channel_configs", "channel_preferences", "whatsapp_templates", "loyalty_accounts",
   "loyalty_transactions", "loyalty_tiers", "loyalty_rewards", "loyalty_redemptions", "loyalty_whatsapp_messages",
@@ -190,11 +192,17 @@ CREATE POLICY tenant_isolation ON "${table}"
 }
 /** The migration's CHECKs, as ALTERs on top of `db push`, which knows none of them. */
 function migrationChecks(): string[] {
-  const text = readFileSync(path.join(ROOT, "prisma/migrations", MIGRATION, "migration.sql"), "utf8")
+  const checks = new Map<string, string>()
+  for (const migration of [MIGRATION, REMINDERS_MIGRATION]) for (const [name, statement] of checksOf(migration)) checks.set(name, statement)
+  if (checks.size !== 4) throw new Error(`expected the migrations' four CHECKs, found ${checks.size}`)
+  return [...checks.values()]
+}
+function checksOf(migration: string): Array<[string, string]> {
+  const text = readFileSync(path.join(ROOT, "prisma/migrations", migration, "migration.sql"), "utf8")
     .split("\n")
     .filter((line) => !line.trim().startsWith("--"))
     .join("\n")
-  const checks: string[] = []
+  const checks: Array<[string, string]> = []
   for (const match of text.matchAll(/CONSTRAINT "((?:loyalty_whatsapp_messages|loyalty_accounts)_\w+_check)" CHECK \(/g)) {
     let depth = 0
     let end = match.index! + match[0].length - 1
@@ -203,9 +211,8 @@ function migrationChecks(): string[] {
       else if (text[end] === ")" && --depth === 0) break
     }
     const table = match[1].startsWith("loyalty_whatsapp_messages") ? "loyalty_whatsapp_messages" : "loyalty_accounts"
-    checks.push(`ALTER TABLE "${table}" ADD CONSTRAINT "${match[1]}" ${text.slice(match.index! + match[0].length - "CHECK (".length, end + 1)}`)
+    checks.push([match[1], `ALTER TABLE "${table}" ADD CONSTRAINT "${match[1]}" ${text.slice(match.index! + match[0].length - "CHECK (".length, end + 1)}`])
   }
-  if (checks.length !== 4) throw new Error(`expected the migration's four CHECKs, found ${checks.length}`)
   return checks
 }
 
@@ -226,6 +233,9 @@ const at = (minutes: number) => new Date(T0.getTime() + minutes * 60_000)
   let memberRoute!: typeof import("@/app/api/v1/loyalty-accounts/[id]/whatsapp-card/route")
   let publicRoute!: typeof import("@/app/api/v1/public/loyalty-card/[token]/route")
   let resolveRoute!: typeof import("@/app/api/v1/loyalty-accounts/resolve/route")
+  let remindersRoute!: typeof import("@/app/api/v1/loyalty-overview/reminders/route")
+  let awayRoute!: typeof import("@/app/api/v1/loyalty-overview/away/route")
+  let summaryRoute!: typeof import("@/app/api/v1/loyalty-overview/summary/route")
   let createdDb = false
   let createdRole = false
   let ip = 0
@@ -293,6 +303,9 @@ const at = (minutes: number) => new Date(T0.getTime() + minutes * 60_000)
     memberRoute = await import("@/app/api/v1/loyalty-accounts/[id]/whatsapp-card/route")
     publicRoute = await import("@/app/api/v1/public/loyalty-card/[token]/route")
     resolveRoute = await import("@/app/api/v1/loyalty-accounts/resolve/route")
+    remindersRoute = await import("@/app/api/v1/loyalty-overview/reminders/route")
+    awayRoute = await import("@/app/api/v1/loyalty-overview/away/route")
+    summaryRoute = await import("@/app/api/v1/loyalty-overview/summary/route")
 
     await bypass(async () => {
       await prisma.organization.create({ data: { id: ORG, name: "Kofe Bağı", slug: ORG, settings: { language: "az", timezone: "Asia/Baku" } } })
@@ -647,5 +660,137 @@ const at = (minutes: number) => new Date(T0.getTime() + minutes * 60_000)
     const before = sentTo(A.phone).length
     await run(at(182))
     expect(sentTo(A.phone).slice(before)).toEqual([expect.objectContaining({ template: "ld_loyalty_points_added", language: "ru", body: ["Kofe Bağı", "4", expect.any(String)] })])
+  })
+  it("«Напомнить в WhatsApp»: who gets it and who not, once per 14 days, two presses send once, the dearest reward in stock", async () => {
+    const DAY = 86_400_000
+    const now = Date.now()
+    await bypass(async () => {
+      // Only this case's members have points.
+      await prisma.loyaltyAccount.updateMany({ where: { organizationId: ORG }, data: { points: 0 } })
+      // «Çay» 200 is in stock; «Tort» 350 is sold out (its only claim is taken).
+      await prisma.loyaltyReward.create({ data: { organizationId: ORG, name: "Çay", pointsCost: 200 } })
+      const tort = await prisma.loyaltyReward.create({ data: { organizationId: ORG, name: "Tort", pointsCost: 350, stockLimit: 1 } })
+      const people: Array<[string, string | null, number, Record<string, unknown>]> = [
+        ["r1", "+994501110001", 400, {}],
+        ["r2", "+994501110002", 160, {}],
+        ["r3", "+994501110003", 400, {}], // STOP
+        ["r4", null, 400, {}], // no phone
+        ["r5", "+994501110005", 400, { whatsappNoticesOffAt: new Date(now) }], // turned off on the card
+        ["r6", "+994501110006", 100, {}], // not enough for anything
+        ["r7", "+994501110007", 400, { rewardReminderAt: new Date(now - 3 * DAY) }], // reminded three days ago
+      ]
+      for (const [id, phone, points, extra] of people) {
+        await prisma.contact.create({ data: { id: `ct-${id}`, organizationId: ORG, fullName: `Üzv ${id}`, phone } })
+        await prisma.loyaltyAccount.create({ data: { id: `acc-${id}`, organizationId: ORG, contactId: `ct-${id}`, points, lifetimePoints: points, ...extra } })
+      }
+      await prisma.channelPreference.create({ data: { organizationId: ORG, contactId: "ct-r3", channel: "whatsapp", isOptedIn: false, optOutReason: "whatsapp_inbound_stop" } })
+      await prisma.loyaltyRedemption.create({ data: { organizationId: ORG, contactId: "ct-r1", loyaltyRewardId: tort.id, pointsSpent: 350, status: "pending" } })
+    })
+
+    // A reader neither sees the plan nor presses; the panel does not offer it to them.
+    as(ORG, SALES, "sales")
+    expect((await call(remindersRoute.GET as never, "GET", "/api/v1/loyalty-overview/reminders")).status).toBe(403)
+    expect((await call(remindersRoute.POST as never, "POST", "/api/v1/loyalty-overview/reminders")).status).toBe(403)
+    expect((await call(summaryRoute.GET as never, "GET", "/api/v1/loyalty-overview/summary")).body.data.mayRemind).toBe(false)
+
+    // The first look submits the reminder text in the company's language; nothing goes before Meta approves it.
+    as(ORG, ADMIN, "admin")
+    expect((await call(summaryRoute.GET as never, "GET", "/api/v1/loyalty-overview/summary")).body.data.mayRemind).toBe(true)
+    const submittedBefore = meta.submitted.length
+    const pending = await call(remindersRoute.GET as never, "GET", "/api/v1/loyalty-overview/reminders")
+    expect(pending.status).toBe(200)
+    expect(pending.body.data).toMatchObject({ refusal: "TEMPLATE_PENDING", template: { status: "PENDING" }, canClaim: 6, ready: 2 })
+    expect(meta.submitted.slice(submittedBefore)).toEqual([{ waba: "waba-kofe", name: "ld_loyalty_reward_ready", category: "UTILITY", language: "ru" }])
+    const sentBefore = meta.sent.length
+    expect(await call(remindersRoute.POST as never, "POST", "/api/v1/loyalty-overview/reminders")).toMatchObject({ status: 422, body: { code: "TEMPLATE_PENDING" } })
+    expect(meta.sent.length).toBe(sentBefore)
+    // Looking again does not submit it twice.
+    await call(remindersRoute.GET as never, "GET", "/api/v1/loyalty-overview/reminders")
+    expect(meta.submitted.filter((row) => row.name === "ld_loyalty_reward_ready")).toHaveLength(1)
+
+    // Meta approves: two members are written to, and the plan says why the others are not.
+    meta.templates.get("waba-kofe")!.get("ld_loyalty_reward_ready|ru")!.status = "APPROVED"
+    const plan = await call(remindersRoute.GET as never, "GET", "/api/v1/loyalty-overview/reminders")
+    expect(plan.body.data).toMatchObject({
+      refusal: null,
+      canClaim: 6,
+      ready: 2,
+      notReached: { noPhone: 1, stopped: 1, turnedOff: 1, recent: 1 },
+      gapDays: 14,
+    })
+
+    // Two presses at once: each member is reminded once.
+    const [first, second] = await Promise.all([
+      call(remindersRoute.POST as never, "POST", "/api/v1/loyalty-overview/reminders"),
+      call(remindersRoute.POST as never, "POST", "/api/v1/loyalty-overview/reminders"),
+    ])
+    expect(first.status).toBe(200)
+    expect(second.status).toBe(200)
+    expect(first.body.data.sent + second.body.data.sent).toBe(2)
+    const reminders = meta.sent.slice(sentBefore)
+    expect(reminders.map((row) => [row.to, row.template, row.language, row.body])).toEqual(
+      expect.arrayContaining([
+        ["994501110001", "ld_loyalty_reward_ready", "ru", ["Kofe Bağı", "400", "Çay"]],
+        ["994501110002", "ld_loyalty_reward_ready", "ru", ["Kofe Bağı", "160", "Pulsuz kofe"]],
+      ]),
+    )
+    expect(reminders).toHaveLength(2)
+    expect(reminders.find((row) => row.to === "994501110001")!.button).toBe(cardLink.cardToken("acc-r1", 1))
+    expect(await messages("acc-r1")).toEqual([
+      { kind: "reward_ready", points: 0, balance: 400, status: "sent", reason: null, waMessageId: expect.any(String), channelConfigId: NUMBER },
+    ])
+
+    // Pressed again: nobody is due for fourteen days.
+    const again = await call(remindersRoute.POST as never, "POST", "/api/v1/loyalty-overview/reminders")
+    expect(again).toMatchObject({ status: 200, body: { data: { sent: 0, failed: 0, left: 0 } } })
+    expect(meta.sent.length).toBe(sentBefore + 2)
+
+    // Another organization: its press reaches none of these members.
+    as(OTHER, OUTSIDER, "admin")
+    const theirs = await call(remindersRoute.GET as never, "GET", "/api/v1/loyalty-overview/reminders")
+    expect(theirs.body.data).toMatchObject({ refusal: "NO_REWARD", canClaim: 0 })
+    expect((await call(remindersRoute.POST as never, "POST", "/api/v1/loyalty-overview/reminders")).status).toBe(409)
+    expect(meta.sent.length).toBe(sentBefore + 2)
+  })
+
+  it("«Показать список»: who stopped coming, the most recent first; a cancelled till purchase is not a visit", async () => {
+    const DAY = 86_400_000
+    const now = Date.now()
+    const visit = (accountId: string, daysAgo: number, orgId = ORG) =>
+      bypass(() => prisma.loyaltyTransaction.create({
+        data: { organizationId: orgId, loyaltyAccountId: accountId, type: "earn", delta: 5, createdBy: ADMIN, createdAt: new Date(now - daysAgo * DAY) },
+      }))
+    await visit("acc-r1", 40)
+    await visit("acc-r6", 35)
+    await visit("acc-r2", 5)
+    // r7 came 45 days ago; its purchase two days ago was cancelled — still away.
+    await visit("acc-r7", 45)
+    const cancelled = await visit("acc-r7", 2)
+    await bypass(() => prisma.loyaltyTillPurchase.create({
+      data: {
+        organizationId: ORG, loyaltyAccountId: "acc-r7", contactId: "ct-r7", requestKey: "away-cancelled", amount: 5, currency: "AZN",
+        paidAmount: 5, pointsEarned: 5, earnTransactionId: cancelled.id, createdBy: ADMIN, cancelledBy: ADMIN, cancelledAt: new Date(now - DAY),
+      },
+    }))
+    // An invoice's points (referenceId) are not a visit either.
+    await bypass(() => prisma.loyaltyTransaction.create({
+      data: { organizationId: ORG, loyaltyAccountId: "acc-r6", type: "earn", delta: 5, referenceId: "inv-1", createdBy: ADMIN, createdAt: new Date(now - DAY) },
+    }))
+    await visit(X.account, 60, OTHER)
+
+    as(ORG, SALES, "sales")
+    const list = await call(awayRoute.GET as never, "GET", "/api/v1/loyalty-overview/away")
+    expect(list.status).toBe(200)
+    expect(list.body.data.total).toBe(3)
+    expect(list.body.data.members.map((row: { accountId: string; name: string }) => [row.accountId, row.name])).toEqual([
+      ["acc-r6", "Üzv r6"],
+      ["acc-r1", "Üzv r1"],
+      ["acc-r7", "Üzv r7"],
+    ])
+    expect(JSON.stringify(list.body)).not.toContain("99450111")
+
+    as(OTHER, OUTSIDER, "admin")
+    const theirs = await call(awayRoute.GET as never, "GET", "/api/v1/loyalty-overview/away")
+    expect(theirs.body.data.members.map((row: { accountId: string }) => row.accountId)).toEqual([X.account])
   })
 })
