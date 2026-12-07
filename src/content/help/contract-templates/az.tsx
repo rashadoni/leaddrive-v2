@@ -57,7 +57,7 @@ export default function contracttemplatesHelpAz() {
         <dl className="rounded-md border p-3">
           <HelpDef term="Şablon">Adlı müqavilə planı — müqavilə növü, isteğe bağlı standart müddət (ay), bənd bloklarının siyahısı və dəyişənlər toplusunu birləşdirir.</HelpDef>
           <HelpDef term="Bənd (şablon daxilində)">Müqavilə mətninin bir bölməsi: başlıq və mətn. Hər müqavilədə fərqli olacaq yerə mətnə sahə qoyulur — o, lövhəcik kimi görünür. Bənd yalnız suala «bəli» və ya «xeyr» cavabında göstərilə bilər.</HelpDef>
-          <HelpDef term="Sahə">Mətndə boşluq. Yaşıl sahəni CRM özü yazır — tərəflərin rekvizitlərini «Bizim rekvizitlər»dən və kontragentin kartından, nömrəni, tarixi, məbləği və müddəti müqavilənin özündən. Sarı sahə şablonun sualıdır: müqavilə yaradılanda menecerdən soruşulur (mətn, rəqəm, tarix və ya «bəli / xeyr»).</HelpDef>
+          <HelpDef term="Sahə">Mətndə boşluq. Yaşıl sahəni CRM özü yazır — tərəflərin rekvizitlərini «Bizim rekvizitlər»dən və qarşı tərəfin kartından, nömrəni, tarixi, məbləği və müddəti müqavilənin özündən. Sarı sahə şablonun sualıdır: müqavilə yaradılanda menecerdən soruşulur (mətn, rəqəm, tarix və ya «bəli / xeyr»).</HelpDef>
           <HelpDef term="Sual">Menecerin «Yeni müqavilə» pəncərəsinin «Şərtlər» addımında özü yazdığı cavab: məsələn, hansı xidmət göstərilir və ya ödənişə neçə gün verilir. Hazır şablonların sualları artıq var — istənilən sualı dəyişmək və ya silmək olar.</HelpDef>
           <HelpDef term="Versiya">Hər yadda saxlama versiyanı artırır (v1, v2, …). Siyahıda sonuncu versiya göstərilir.</HelpDef>
           <HelpDef term="Kitabxana bəndi">Ayrı-ayrı, idarə olunan hüquqi paraqraf — risk səviyyəsi, status, kateqoriya, tətbiq olunan hüquq, sahib və əsas bəndlə əlaqəsi ilə.</HelpDef>
@@ -184,7 +184,7 @@ export default function contracttemplatesHelpAz() {
         <HelpCallout kind="tip">
           <p>
             Tərəflərin rekvizitlərini və imzalarını yazmaq lazım deyil: CRM onları müqavilənin sonunda özü əlavə edir —
-            «Bizim rekvizitlər»dən və kontragentin kartından.
+            «Bizim rekvizitlər»dən və qarşı tərəfin kartından.
           </p>
         </HelpCallout>
       </HelpSection>
@@ -211,7 +211,7 @@ export default function contracttemplatesHelpAz() {
             <strong>Bu müqavilədə siz kimsiniz?</strong> Mətndə «Bizim rekvizitlər»dəki adınız, VÖEN-iniz və ya hesabınız
             varsa, CRM tərəfinizi özü tanıyacaq və nəyə görə tanıdığını deyəcək. Yoxdursa, özünüz seçin — məsələn,
             «İcraçı» və ya «Sifarişçi». Sizin tərəfin sahələrini CRM «Bizim rekvizitlər»dən, digər tərəfinkini
-            kontragentin kartından dolduracaq.
+            qarşı tərəfin kartından dolduracaq.
           </p>
           <HelpCallout kind="tip" label="Rekvizitlər boşdur?">
             Administrator onları elə orada doldurar: <HelpKey>Rekvizitləri doldur</HelpKey> düyməsi onları yanda açır,

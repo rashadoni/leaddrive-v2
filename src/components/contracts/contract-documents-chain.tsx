@@ -68,6 +68,8 @@ export interface NextInvoice {
 export interface ChainSummary {
   protocol: boolean
   invoice: boolean
+  /** A price protocol waits for signature and none is signed — a renewal's copied prices, say: nothing is invoiced monthly until it is. */
+  protocolToSign: boolean
   /** null — this person does not see invoices. */
   nextInvoice: NextInvoice | null
 }
@@ -126,6 +128,9 @@ export function ContractDocumentsChain({
           onSummary?.({
             protocol: loaded.documents.some((d) => d.kind === "price_protocol" && d.status !== "cancelled"),
             invoice: (loaded.invoices ?? []).some((inv) => inv.status !== "cancelled" && inv.status !== "refunded"),
+            protocolToSign:
+              loaded.documents.some((d) => d.kind === "price_protocol" && (d.status === "draft" || d.status === "in_signing")) &&
+              !loaded.documents.some((d) => d.kind === "price_protocol" && d.status === "signed"),
             nextInvoice: loaded.nextInvoice ?? null,
           })
         }

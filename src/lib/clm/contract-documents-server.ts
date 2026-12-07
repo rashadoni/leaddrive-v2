@@ -103,33 +103,47 @@ export function lineRow(row: { productId: string | null; name: string; unit: str
   }
 }
 
+/** The contract as its documents read it — one select for the routes and for a transaction (contract-amendment-server.ts). */
+export const CONTRACT_FOR_DOCUMENTS_SELECT = {
+  id: true,
+  contractNumber: true,
+  title: true,
+  status: true,
+  currency: true,
+  valueAmount: true,
+  dealId: true,
+  companyId: true,
+  endDate: true,
+  signedAt: true,
+  createdAt: true,
+  company: { select: { name: true, director: true } },
+  // a contract with a private person (owner 2026-12-02) names them, and they sign for themselves
+  contact: { select: { fullName: true } },
+} as const
+
 export async function loadContractForDocuments(orgId: string, contractId: string) {
-  return prisma.contract.findFirst({
-    where: { id: contractId, organizationId: orgId },
-    select: {
-      id: true,
-      contractNumber: true,
-      title: true,
-      status: true,
-      currency: true,
-      valueAmount: true,
-      dealId: true,
-      companyId: true,
-      endDate: true,
-      signedAt: true,
-      createdAt: true,
-      company: { select: { name: true, director: true } },
-      // a contract with a private person (owner 2026-12-02) names them, and they sign for themselves
-      contact: { select: { fullName: true } },
-    },
-  })
+  return prisma.contract.findFirst({ where: { id: contractId, organizationId: orgId }, select: CONTRACT_FOR_DOCUMENTS_SELECT })
 }
 
-type ContractForDocuments = NonNullable<Awaited<ReturnType<typeof loadContractForDocuments>>>
+/** What of the contract a document's text names. */
+export interface FactsContract {
+  contractNumber: string
+  title: string
+  signedAt: Date | null
+  createdAt: Date
+  company: { name: string; director: string | null } | null
+  contact: { fullName: string } | null
+}
+
+export interface InvoiceSettingsRead {
+  ourName: string
+  ourDirector: string | null
+  ourDirectorTitle: string | null
+  defaultVatRate: number
+}
 
 /** Our side as «Settings → Invoices» names it, and the VAT rate new documents start with. */
-export async function loadInvoiceSettings(orgId: string): Promise<{ ourName: string; ourDirector: string | null; ourDirectorTitle: string | null; defaultVatRate: number }> {
-  const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { name: true, settings: true } })
+export function invoiceSettingsOf(org: { name: string; settings: unknown } | null): InvoiceSettingsRead {
   const settings = (org?.settings ?? {}) as Record<string, unknown>
   const inv = (settings.invoice ?? {}) as Record<string, unknown>
   const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null)
@@ -139,9 +153,18 @@ export async function loadInvoiceSettings(orgId: string): Promise<{ ourName: str
   return { ourName: text(inv.companyName) ?? org?.name ?? "", ourDirector: signer.name, ourDirectorTitle: signer.title, defaultVatRate: rate }
 }
 
+export async function loadInvoiceSettings(orgId: string): Promise<InvoiceSettingsRead> {
+  const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { name: true, settings: true } })
+  return invoiceSettingsOf(org)
+}
+
+/**
+ * The facts a document's text names, as they are today. A document out for signing or signed prints the ones it
+ * was frozen with instead (`factsToPrint`, src/lib/clm/document-snapshot.ts).
+ */
 export function documentFacts(
   doc: { kind: string; number: number; documentDate: Date; validFrom: Date | null; validTo: Date | null; vatRate: unknown; invoice?: { invoiceNumber: string } | null },
-  contract: ContractForDocuments,
+  contract: FactsContract,
   settings: { ourName: string; ourDirector: string | null },
 ): DocumentFacts {
   return {

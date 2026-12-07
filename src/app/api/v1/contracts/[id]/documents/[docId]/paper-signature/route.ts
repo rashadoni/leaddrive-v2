@@ -7,7 +7,8 @@
  * ≤ 10 MB). One transaction, under the contract row's lock:
  *   - an invitation to e-sign this document still out is voided (reason "signed_on_paper"), its links die;
  *   - the document is signed: status, the day on paper, `signedBy` = "paper:<userId>", and its text frozen as
- *     the CRM had it (signedBody + hash) — compare-and-set on what was read, so an edit or a second click loses;
+ *     the CRM had it (signedBody + hash) with the facts it names (signedFacts, src/lib/clm/document-snapshot.ts)
+ *     — compare-and-set on what was read, so an edit or a second click loses;
  *   - the scan, sealed with the organization's key, is a contract file of purpose "document_copy" naming the
  *     document; it is not deleted;
  *   - a signed amendment acts (src/lib/clm/contract-amendment-server.ts): the next protocol or the last day;
@@ -41,6 +42,7 @@ import {
 } from "@/lib/clm/contract-documents-server"
 import { amendmentReadiness, applySignedAmendment, documentLayoutOf } from "@/lib/clm/contract-amendment-server"
 import { documentSigningRefusal } from "@/lib/clm/document-pack"
+import { documentSnapshot } from "@/lib/clm/document-snapshot"
 
 class Conflict extends Error {}
 /** The contract's status does not let this document be signed (document-pack.ts, documentSigningRefusal). */
@@ -100,7 +102,8 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
   // The text as the CRM has it, in the organization's language — what the paper was printed from.
   const lang: DocLang = organizationLocale(organization?.settings)
   const lines = doc.lines.map(lineRow)
-  const body = documentSigningText(documentFacts(doc, contract, settings), lines, doc.currency, lang, await documentLayoutOf(orgId, doc, lines, lang))
+  const facts = documentFacts(doc, contract, settings)
+  const body = documentSigningText(facts, lines, doc.currency, lang, await documentLayoutOf(orgId, doc, lines, lang))
   const contentHash = createHash("sha256").update(body).digest("hex")
 
   const uploadDir = runtimePublicUploadDirectory("contracts")
@@ -131,7 +134,8 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
       // after the void above, and nobody could edit it while it was frozen.
       const signed = await tx.contractDocument.updateMany({
         where: { id: docId, contractId, organizationId: orgId, status: "draft", ...(doc.status === "draft" ? { updatedAt: doc.updatedAt } : {}) },
-        data: { status: "signed", signedAt: signedAt.date, signedBy: `${PAPER_SIGNED_BY_PREFIX}${userId}`, signedBody: body, contentHash },
+        // The facts the text was built from stay with it: the signed copy prints them, not later requisites.
+        data: { status: "signed", signedAt: signedAt.date, signedBy: `${PAPER_SIGNED_BY_PREFIX}${userId}`, signedBody: body, contentHash, signedFacts: documentSnapshot(facts) },
       })
       if (signed.count !== 1) throw new Conflict("The document changed concurrently")
 

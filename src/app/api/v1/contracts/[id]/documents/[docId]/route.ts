@@ -41,6 +41,7 @@ import {
 } from "@/lib/clm/payment-schedule"
 import { CHANGE_KINDS, MAX_CLAUSE_CHARS } from "@/lib/clm/contract-amendment"
 import { DOCUMENT_COPY_PURPOSE, paperSignerUserId } from "@/lib/clm/paper-signature"
+import { factsToPrint } from "@/lib/clm/document-snapshot"
 import { amendableProtocol, amendmentBase, amendmentReadiness, openLinesAmendment } from "@/lib/clm/contract-amendment-server"
 
 type Params = { params: Promise<{ id: string; docId: string }> }
@@ -50,6 +51,7 @@ async function loadDocument(orgId: string, contractId: string, docId: string) {
     where: { id: docId, contractId, organizationId: orgId },
     select: {
       ...DOCUMENT_SELECT,
+      signedFacts: true,
       lines: { orderBy: { position: "asc" }, select: LINE_SELECT },
       paymentStages: { orderBy: { position: "asc" }, select: STAGE_SELECT },
       // Signed on paper: its scan (…/paper-signature).
@@ -128,12 +130,15 @@ export const GET = withRlsAuth("contracts", "read", async (_req, { orgId, role }
       loadInvoiceSettings(orgId),
     ])
     if (!doc || !contract) return NextResponse.json({ error: "Not found" }, { status: 404 })
+    // The snapshot is read, not shown as a field: `facts` below is what the document names.
+    const { signedFacts, ...row } = doc
     return NextResponse.json({
       success: true,
       data: {
-        ...documentRow(doc),
+        ...documentRow(row),
         lines: doc.lines.map(lineView(doc.kind)),
-        facts: documentFacts(doc, contract, settings),
+        // Out for signing or signed: the facts its text was frozen with (src/lib/clm/document-snapshot.ts).
+        facts: factsToPrint({ status: doc.status, signedFacts }, documentFacts(doc, contract, settings)),
         contract: { id: contract.id, contractNumber: contract.contractNumber, title: contract.title, status: contract.status },
         schedule: await scheduleView(orgId, contractId, doc, role),
         // `amendment` is the relation (the amendment a protocol came from); the editor's view is its own key.

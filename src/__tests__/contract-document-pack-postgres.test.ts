@@ -17,6 +17,9 @@
  *  - Once the contract is in force, «Выставить счёт» makes no second invoice for the pack's lines — not one press,
  *    not two at once — and the chain tells the card to send the pack's draft instead (owner 2026-12-07: the card's
  *    main button made a second invoice for the same 18 000). A cancelled invoice frees the lines again.
+ *  - A protocol signed on paper or sent by link keeps the facts its text was frozen with: after «Наши реквизиты»,
+ *    the counterparty's card and the contract's number change, its PDF and its card still name the parties that
+ *    signed; a draft names today's (owner 2026-12-07, «5. изменяй»; src/lib/clm/document-snapshot.ts).
  *
  * Set CONTRACT_DOCUMENT_PACK_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55499:5432 postgres:16
@@ -75,6 +78,18 @@ vi.mock("@/lib/api-auth", () => {
   }
 })
 vi.mock("@/lib/mobile-auth", () => ({ getMobileAuth: vi.fn(() => null) }))
+// The real PDF is drawn; the facts it was drawn from are kept to be read.
+const printed = vi.hoisted(() => ({ facts: [] as Array<{ contractNumber: string; contractDate: Date; our: { name: string; director: string | null }; counterparty: { name: string; director: string | null } }> }))
+vi.mock("@/lib/clm/contract-document-pdf", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/clm/contract-document-pdf")>()
+  return {
+    ...actual,
+    generateContractDocumentPdf: vi.fn((input: Parameters<typeof actual.generateContractDocumentPdf>[0]) => {
+      printed.facts.push(input.facts)
+      return actual.generateContractDocumentPdf(input)
+    }),
+  }
+})
 
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
@@ -126,6 +141,8 @@ CREATE POLICY tenant_isolation ON "${table}"
   let documentEsign!: typeof import("@/app/api/v1/contracts/[id]/documents/[docId]/esign/route")
   let createInvoice!: typeof import("@/app/api/v1/contracts/[id]/create-invoice/route")
   let docs!: typeof import("@/app/api/v1/contracts/[id]/documents/route")
+  let oneDocument!: typeof import("@/app/api/v1/contracts/[id]/documents/[docId]/route")
+  let documentPdf!: typeof import("@/app/api/v1/contracts/[id]/documents/[docId]/pdf/route")
   let createdDb = false
   let createdRole = false
 
@@ -181,6 +198,8 @@ CREATE POLICY tenant_isolation ON "${table}"
     documentEsign = await import("@/app/api/v1/contracts/[id]/documents/[docId]/esign/route")
     createInvoice = await import("@/app/api/v1/contracts/[id]/create-invoice/route")
     docs = await import("@/app/api/v1/contracts/[id]/documents/route")
+    oneDocument = await import("@/app/api/v1/contracts/[id]/documents/[docId]/route")
+    documentPdf = await import("@/app/api/v1/contracts/[id]/documents/[docId]/pdf/route")
 
     await bypass(async () => {
       await prisma.organization.create({ data: { id: ORG, name: "Nümunə Texnologiya", slug: ORG, modules: { crm: true, contracts: true, finance: true }, settings: { invoice: { companyName: "Nümunə Texnologiya MMC", defaultTaxRate: 0.18 } } } })
@@ -454,5 +473,90 @@ CREATE POLICY tenant_isolation ON "${table}"
     await under("approved")
     expect((await onPaper()).status).toBe(200)
     expect((await untouched()).status).toBe("signed")
+  })
+
+  it("a signed or sent protocol prints the parties and the contract it was signed with, not today's requisites; a draft prints today's", async () => {
+    asManager()
+    process.env.ESIGN_SECRET = "document-pack-test-secret-at-least-32-chars" // gitleaks:allow — synthetic test key
+    const SNAP = "ctr-pack-snapshot"
+    const ids = { paper: "pp-snap-paper", link: "pp-snap-link", draft: "pp-snap-draft" }
+    const settingsBefore = (await bypass(() => prisma.organization.findUniqueOrThrow({ where: { id: ORG }, select: { settings: true } }))).settings
+    await bypass(async () => {
+      await prisma.company.create({ data: { id: "co-pack-snapshot", organizationId: ORG, name: "Kaspi Logistika MMC", director: "Elçin Məmmədov" } })
+      await prisma.contract.create({
+        data: {
+          id: SNAP, organizationId: ORG, contractNumber: "XS/2026-0042", title: "Xidmət müqaviləsi", status: "active", companyId: "co-pack-snapshot",
+          currency: "AZN", signedAt: new Date("2026-11-20T00:00:00Z"), endDate: new Date("2027-12-31T00:00:00Z"),
+        },
+      })
+      for (const [i, id] of Object.values(ids).entries()) {
+        await prisma.contractDocument.create({
+          data: {
+            id, organizationId: ORG, contractId: SNAP, kind: "price_protocol", number: i + 1, status: "draft", documentDate: new Date("2026-12-01T00:00:00Z"),
+            currency: "AZN", vatRate: 0.18, subtotal: 970, vatAmount: 174.6, totalAmount: 1144.6,
+            lines: { create: [{ organizationId: ORG, position: 0, name: "Texniki dəstək", unit: "ay", quantity: 1, unitPrice: 970, amount: 970 }] },
+          },
+        })
+      }
+    })
+    const params = (docId: string) => ({ params: Promise.resolve({ id: SNAP, docId }) })
+    const url = (docId: string, tail = "") => `http://localhost:3000/api/v1/contracts/${SNAP}/documents/${docId}${tail}`
+
+    // one signed on paper, one out for signing by link, one left a draft
+    const form = new FormData()
+    form.set("signedAt", "2026-12-01")
+    form.set("file", new File([new Uint8Array(Buffer.from("%PDF-1.7\n%%EOF"))], "protokol.pdf", { type: "application/pdf" }))
+    expect((await paper.POST(new NextRequest(url(ids.paper, "/paper-signature"), { method: "POST", body: form }), params(ids.paper))).status).toBe(200)
+    const sent = await documentEsign.POST(
+      new NextRequest(url(ids.link, "/esign"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ signers: [{ fullName: "Elçin Məmmədov", email: "elchin@example.az" }] }),
+      }),
+      params(ids.link),
+    )
+    expect(sent.status).toBe(201)
+
+    const frozen = await bypass(() => prisma.contractDocument.findMany({ where: { contractId: SNAP }, orderBy: { number: "asc" }, select: { id: true, status: true, signedBody: true, signedFacts: true } }))
+    expect(frozen.map((d: { status: string }) => d.status)).toEqual(["signed", "in_signing", "draft"])
+    for (const doc of frozen.slice(0, 2)) {
+      // the snapshot is written with the text, and the text names what the snapshot keeps
+      expect(doc.signedFacts).toMatchObject({ v: 1, contractNumber: "XS/2026-0042", our: { name: "Nümunə Texnologiya MMC" }, counterparty: { name: "Kaspi Logistika MMC", director: "Elçin Məmmədov" } })
+      expect(doc.signedBody).toContain("Nümunə Texnologiya MMC")
+      expect(doc.signedBody).toContain("Kaspi Logistika MMC")
+    }
+    expect(frozen[2].signedFacts).toBeNull()
+
+    // after signing: our requisites, the counterparty's card and the contract's number change
+    await bypass(async () => {
+      await prisma.organization.update({ where: { id: ORG }, data: { settings: { invoice: { companyName: "Yeni Ad MMC", defaultTaxRate: 0.18 } } } })
+      await prisma.company.update({ where: { id: "co-pack-snapshot" }, data: { name: "Kaspi Logistics LLC", director: "Yeni Direktor" } })
+      await prisma.contract.update({ where: { id: SNAP }, data: { contractNumber: "XS/2026-0042-A" } })
+    })
+
+    const print = async (docId: string, signed: boolean) => {
+      printed.facts.length = 0
+      const res = await documentPdf.GET(new NextRequest(url(docId, `/pdf${signed ? "?signed=1" : ""}`)), params(docId))
+      expect(res.status).toBe(200)
+      expect(Buffer.from(await res.arrayBuffer()).subarray(0, 4).toString()).toBe("%PDF")
+      expect(printed.facts).toHaveLength(1)
+      const [facts] = printed.facts
+      return { contractNumber: facts.contractNumber, contractDate: facts.contractDate.toISOString().slice(0, 10), our: facts.our.name, counterparty: facts.counterparty }
+    }
+    const asSigned = { contractNumber: "XS/2026-0042", contractDate: "2026-11-20", our: "Nümunə Texnologiya MMC", counterparty: { name: "Kaspi Logistika MMC", director: "Elçin Məmmədov" } }
+    expect(await print(ids.paper, true)).toEqual(asSigned)
+    expect(await print(ids.link, false)).toEqual(asSigned)
+    expect(await print(ids.draft, false)).toEqual({
+      contractNumber: "XS/2026-0042-A", contractDate: "2026-11-20", our: "Yeni Ad MMC", counterparty: { name: "Kaspi Logistics LLC", director: "Yeni Direktor" },
+    })
+
+    // the card reads the same facts, and does not hand out the stored snapshot itself
+    const card = async (docId: string) => (await (await oneDocument.GET(new NextRequest(url(docId)), params(docId))).json()).data
+    const signedCard = await card(ids.paper)
+    expect(signedCard.facts).toMatchObject({ contractNumber: "XS/2026-0042", our: { name: "Nümunə Texnologiya MMC" }, counterparty: { name: "Kaspi Logistika MMC" } })
+    expect(signedCard).not.toHaveProperty("signedFacts")
+    expect((await card(ids.draft)).facts).toMatchObject({ contractNumber: "XS/2026-0042-A", our: { name: "Yeni Ad MMC" }, counterparty: { name: "Kaspi Logistics LLC" } })
+
+    await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { settings: settingsBefore } }))
   })
 })

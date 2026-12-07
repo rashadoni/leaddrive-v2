@@ -8,8 +8,11 @@ import { describe, it, expect } from "vitest"
 import {
   azOrdinal,
   hasSections,
+  addMonths,
   monthDue,
+  monthDueAt,
   monthLabel,
+  monthsOwed,
   nextBillingDate,
   paymentTermsText,
   protocolLayout,
@@ -142,6 +145,38 @@ describe("the monthly invoice", () => {
     expect(monthDue(at("2026-12-20T00:10:00Z"), 5, "2026-11")).toBe("2026-12")
     expect(monthDue(at("2026-12-20T00:10:00Z"), 5, "2026-12")).toBeNull()
     expect(monthDue(at("2027-01-05T06:00:00Z"), 5, "2026-12")).toBe("2027-01")
+  })
+
+  // Owner 2026-12-07: a month the job missed is invoiced after, as a draft, the way subscription billing backdates.
+  it("owes every month of the term it has not invoiced — the ones it missed too — oldest first", () => {
+    const owed = (now: string, billingDay: number, billedMonth: string | null, firstDay: string, lastDay: string | null = null) =>
+      monthsOwed({ now: at(now), billingDay, billedMonth, firstDay: at(firstDay), lastDay: lastDay ? at(lastDay) : null })
+    // signed in September for a term from July: July, August and September at once
+    expect(owed("2027-09-20T09:00:00Z", 5, null, "2027-07-01T00:00:00Z")).toEqual(["2027-07", "2027-08", "2027-09"])
+    // before September's day: July and August only
+    expect(owed("2027-09-04T09:00:00Z", 5, null, "2027-07-01T00:00:00Z")).toEqual(["2027-07", "2027-08"])
+    // after the last taken month only — a month a person cancelled is behind it and stays theirs
+    expect(owed("2027-09-20T09:00:00Z", 5, "2027-08", "2027-07-01T00:00:00Z")).toEqual(["2027-09"])
+    expect(owed("2027-09-20T09:00:00Z", 5, "2027-09", "2027-07-01T00:00:00Z")).toEqual([])
+    // a free trial marks its months taken: nothing until the month after
+    expect(owed("2027-01-21T09:00:00Z", 21, "2026-12", "2026-12-07T00:00:00Z")).toEqual(["2027-01"])
+    // a contract that starts after its day in that month is invoiced for it on its first day, as before
+    expect(owed("2027-03-14T09:00:00Z", 1, null, "2027-03-15T00:00:00Z")).toEqual([])
+    expect(owed("2027-03-15T09:00:00Z", 1, null, "2027-03-15T00:00:00Z")).toEqual(["2027-03"])
+    // not past the contract's last day: a month whose day falls after it is not owed
+    expect(owed("2028-01-01T03:00:00Z", 1, "2027-10", "2027-01-01T00:00:00Z", "2027-12-31T00:00:00Z")).toEqual(["2027-11", "2027-12"])
+    expect(owed("2027-12-20T03:00:00Z", 25, "2027-11", "2027-01-01T00:00:00Z", "2027-12-20T00:00:00Z")).toEqual([])
+    // a year back at most
+    expect(owed("2027-08-01T03:00:00Z", 1, null, "2025-01-01T00:00:00Z")).toEqual([
+      "2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06", "2027-07", "2027-08",
+    ])
+  })
+
+  it("counts months across the year and names each month's day", () => {
+    expect(addMonths("2026-12", 1)).toBe("2027-01")
+    expect(addMonths("2027-01", -2)).toBe("2026-11")
+    expect(monthDueAt("2027-02", 5, at("2026-06-01T00:00:00Z")).toISOString().slice(0, 10)).toBe("2027-02-05")
+    expect(monthDueAt("2027-02", 5, at("2027-02-17T00:00:00Z")).toISOString().slice(0, 10)).toBe("2027-02-17")
   })
 
   it("the screen names the next day", () => {

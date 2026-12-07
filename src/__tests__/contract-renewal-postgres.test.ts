@@ -194,6 +194,20 @@ const dayText = (d: Date) => d.toISOString().slice(0, 10)
       await prisma.contract.create({ data: { ...inForce, id: ENDED, contractNumber: "DG-9", title: "Köhnə", status: "expired", startDate: utcDay(-400), endDate: utcDay(-35), signedAt: utcDay(-400) } })
       await prisma.contract.create({ data: { ...inForce, id: DRAFT, contractNumber: "DG-10", title: "Qaralama", status: "draft" } })
       await prisma.contract.create({ data: { ...inForce, id: ORPHAN, contractNumber: "DG-11", title: "Sahibsiz", status: "active", startDate: utcDay(-335), endDate: utcDay(30), signedAt: utcDay(-335) } })
+      // ACTIVE's prices: a signed protocol billed monthly on the 5th, with a one-time line beside it
+      await prisma.contractDocument.create({
+        data: {
+          id: "pp-renew-active", organizationId: ORG, contractId: ACTIVE, kind: "price_protocol", number: 1, status: "signed", signedAt: utcDay(-325),
+          documentDate: utcDay(-325), validFrom: utcDay(-325), validTo: utcDay(40), currency: "AZN", vatRate: 0.18, billingDay: 5, paymentDays: 15,
+          subtotal: 1500, vatAmount: 270, totalAmount: 1770,
+          lines: {
+            create: [
+              { organizationId: ORG, position: 0, name: "Quraşdırma", unit: "xidmət", quantity: 1, unitPrice: 1000, amount: 1000, section: "one_time" },
+              { organizationId: ORG, position: 1, name: "Dəstək", unit: "ay", quantity: 1, unitPrice: 500, amount: 500, section: "monthly" },
+            ],
+          },
+        },
+      })
       for (const [contractId, days] of [[ACTIVE, 60], [ACTIVE, 30], [ORPHAN, 30]] as const) {
         await prisma.contractRenewalAlert.create({ data: { organizationId: ORG, contractId, daysBeforeExpiry: days, dueAt: utcDay(-1), status: "pending" } })
       }
@@ -243,6 +257,24 @@ const dayText = (d: Date) => d.toISOString().slice(0, 10)
     expect(dayText(renewal.startDate)).toBe(start)
     expect(dayText(renewal.endDate)).toBe(end)
     expect(await bypass(() => prisma.contractVersion.count({ where: { contractId: res.body.data.id } }))).toBe(1)
+    // Its prices come along (owner 2026-12-07): the old protocol as the renewal's draft Əlavə №1, for the new dates
+    expect(res.body.data.priceProtocol).toBe(true)
+    const protocols = await bypass(() => prisma.contractDocument.findMany({
+      where: { contractId: res.body.data.id },
+      select: { kind: true, number: true, status: true, validFrom: true, validTo: true, billingDay: true, paymentDays: true, vatRate: true, totalAmount: true, lines: { orderBy: { position: "asc" }, select: { name: true, unitPrice: true, section: true } } },
+    }))
+    expect(protocols).toHaveLength(1)
+    expect(protocols[0]).toMatchObject({ kind: "price_protocol", number: 1, status: "draft", billingDay: 5, paymentDays: 15 })
+    expect(dayText(protocols[0].validFrom)).toBe(start)
+    expect(dayText(protocols[0].validTo)).toBe(end)
+    expect(Number(protocols[0].vatRate)).toBe(0.18)
+    expect(Number(protocols[0].totalAmount)).toBe(1770)
+    expect(protocols[0].lines.map((l: { name: string; unitPrice: unknown; section: string }) => [l.name, Number(l.unitPrice), l.section])).toEqual([
+      ["Quraşdırma", 1000, "one_time"],
+      ["Dəstək", 500, "monthly"],
+    ])
+    // the old protocol is not touched
+    expect(await bypass(() => prisma.contractDocument.count({ where: { contractId: ACTIVE, status: "signed" } }))).toBe(1)
     expect(await status(ACTIVE)).toBe("renewing")
     const audit = await bypass(() => prisma.auditLog.findMany({ where: { entityId: ACTIVE }, select: { userId: true, newValue: true } }))
     expect(audit).toEqual([expect.objectContaining({ userId: MANAGER, newValue: expect.objectContaining({ reason: "renewal_created", renewalContractId: res.body.data.id }) })])

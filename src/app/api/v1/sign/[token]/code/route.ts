@@ -27,6 +27,7 @@ import {
   SIGNING_CODE_RESEND_MS,
   SIGNING_CODE_TTL_MS,
   codeSendDecision,
+  signingCodesSpent,
   newSigningCode,
   signingCodeHash,
   type CodeState,
@@ -75,17 +76,20 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     let claim:
       | { kind: "conflict" }
       | { kind: "refused"; reason: "too_soon" | "too_many"; retryAfterSeconds: number }
+      | { kind: "spent" }
       | { kind: "claimed"; code: string; phone: string }
     try {
       claim = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-        const locked = await tx.$queryRaw<Array<CodeState & { phone: string | null; tokenHash: string | null; status: string }>>`
-          SELECT "codeHash", "codeExpiresAt", "codeSentAt", "codeAttempts", "codeSendCount", "codeWindowStartedAt", "phone", "tokenHash", "status"
+        const locked = await tx.$queryRaw<Array<CodeState & { codeSendTotal: number; phone: string | null; tokenHash: string | null; status: string }>>`
+          SELECT "codeHash", "codeExpiresAt", "codeSentAt", "codeAttempts", "codeSendCount", "codeWindowStartedAt", "codeSendTotal", "phone", "tokenHash", "status"
           FROM "esign_signers" WHERE id = ${signer.id} FOR UPDATE
         `
         const row = locked[0]
         if (!row || !row.phone || row.tokenHash !== signer.tokenHash || !["sent", "viewed"].includes(row.status)) {
           return { kind: "conflict" } as const
         }
+        // Ten codes for one signer in all: past them only a fresh link from the sender sends more.
+        if (signingCodesSpent(row.codeSendTotal)) return { kind: "spent" } as const
         const decision = codeSendDecision(row, now)
         if (!decision.ok) return { kind: "refused", reason: decision.reason, retryAfterSeconds: decision.retryAfterSeconds } as const
         const code = newSigningCode()
@@ -98,6 +102,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
             codeAttempts: 0,
             codeSendCount: decision.sendCount,
             codeWindowStartedAt: decision.windowStartedAt,
+            codeSendTotal: row.codeSendTotal + 1,
           },
         })
         return { kind: "claimed", code, phone: row.phone } as const
@@ -108,6 +113,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     }
 
     if (claim.kind === "conflict") return NextResponse.json({ error: "Already processed" }, { status: 409 })
+    if (claim.kind === "spent") {
+      return NextResponse.json({ error: "No more codes for this link — ask the sender for a new one", code: "CODE_LIMIT_REACHED" }, { status: 429 })
+    }
     if (claim.kind === "refused") {
       return NextResponse.json(
         {

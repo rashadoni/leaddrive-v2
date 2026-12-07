@@ -359,8 +359,10 @@ function migrationChecks(): string[] {
     expect(sent.status).toBe(201)
     const token = String(sent.body.data.signingLinks[0].signingLink).split("/sign/")[1]
     expect(mail.sent.map((m) => m.to)).toContain("elchin@kaspi.test")
-    const frozen = await bypass(() => prisma.contractDocument.findUniqueOrThrow({ where: { id: linesAmendment }, select: { status: true, signedBody: true } }))
+    const frozen = await bypass(() => prisma.contractDocument.findUniqueOrThrow({ where: { id: linesAmendment }, select: { status: true, signedBody: true, signedFacts: true } }))
     expect(frozen.status).toBe("in_signing")
+    // the facts the text names are frozen with it (src/lib/clm/document-snapshot.ts)
+    expect(frozen.signedFacts).toMatchObject({ v: 1, kind: "amendment", number: 1, contractNumber: "XS/2026-0042", our: { name: "Tenant org-amend" }, counterparty: { name: "Kaspi Logistika MMC" } })
     expect(frozen.signedBody).toContain("ƏLAVƏ RAZILAŞMA № 1")
     expect(frozen.signedBody).toContain("— «Texniki dəstək»: 1 ay × 1 120,00 AZN = 1 120,00 AZN (əvvəl: 1 ay × 970,00 AZN = 970,00 AZN);")
     expect(frozen.signedBody).toContain("— çıxarılır: «Hesabat modulu».")
@@ -386,6 +388,13 @@ function migrationChecks(): string[] {
       ["Sistemin quraşdırılması", 4800, 1, "one_time"], ["Texniki dəstək", 1120, 1, "monthly"], ["Mobil tətbiq", 100, 2, "monthly"],
     ])
     expect(Number(next.totalAmount)).toBe(7221.6) // (4800 + 1120 + 200) × 1.18
+    // born signed, it keeps the facts it names as of the signing: later requisites do not reprint it
+    const born = await bypass(() => prisma.contractDocument.findUniqueOrThrow({ where: { id: next.id }, select: { signedFacts: true } }))
+    expect(born.signedFacts).toMatchObject({
+      v: 1, kind: "price_protocol", number: 2, contractNumber: "XS/2026-0042", contractDate: "2026-10-03T00:00:00.000Z",
+      documentDate: "2026-12-12T00:00:00.000Z", validFrom: "2027-01-01T00:00:00.000Z", validTo: "2027-10-02T00:00:00.000Z",
+      our: { name: "Tenant org-amend" }, counterparty: { name: "Kaspi Logistika MMC" }, invoiceNumber: null, vatRate: 0.18,
+    })
 
     const contract = await bypass(() => prisma.contract.findUniqueOrThrow({ where: { id: CONTRACT }, select: { status: true, endDate: true } }))
     expect(contract).toMatchObject({ status: "active" })
@@ -493,9 +502,14 @@ function migrationChecks(): string[] {
     // both protocols ended with the contract on 02.10.2027; the term is now to 02.10.2028
     expect((await protocols()).map((p: { validTo: Date | null }) => p.validTo?.toISOString().slice(0, 10) ?? null)).toEqual(["2028-10-02", "2028-10-02"])
 
+    // the job stood since February: the months it missed come as drafts too, one each, up to November
     clock("2027-11-05T03:00:00Z")
-    expect(await bypass(() => billing.issueMonthlyContractInvoices(ORG, new Date()))).toBe(1)
-    const november = (await monthlyInvoices()).at(-1)
+    expect(await bypass(() => billing.issueMonthlyContractInvoices(ORG, new Date()))).toBe(9)
+    const titles = (await monthlyInvoices()).map((i: { title: string }) => i.title)
+    for (const month of ["03", "04", "05", "06", "07", "08", "09", "10", "11"]) {
+      expect(titles.filter((t: string) => t === `Xidmət müqaviləsi — ${month}.2027`)).toHaveLength(1)
+    }
+    const november = (await monthlyInvoices()).find((i: { title: string }) => i.title === "Xidmət müqaviləsi — 11.2027")
     expect(november.title).toBe("Xidmət müqaviləsi — 11.2027")
     expect(Number(november.totalAmount)).toBe(1557.6)
 

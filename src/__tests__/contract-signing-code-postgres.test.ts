@@ -673,6 +673,31 @@ const isCheck = (statement: string) => /ADD CONSTRAINT[\s\S]*\bCHECK\b/.test(sta
     expect((await signer(second.id)).status).toBe("viewed")
   })
 
+  // Owner 2026-12-07: five codes an hour without an end let whoever holds the link guess on for weeks.
+  it("ten codes in all, then the page asks for a fresh link — and the sender's «Напомнить» starts the count again", async () => {
+    const quietHour = { codeSentAt: new Date(Date.now() - 61_000), codeWindowStartedAt: null, codeSendCount: 0 }
+    await bypass(() => prisma.esignSigner.update({ where: { id: second.id }, data: { ...quietHour, codeSendTotal: 9 } }))
+    expect((await askCode(second.token)).status).toBe(200)
+    expect(await signer(second.id)).toMatchObject({ codeSendTotal: 10 })
+    await bypass(() => prisma.esignSigner.update({ where: { id: second.id }, data: quietHour }))
+    const sentBefore = meta.length
+    const spent = await askCode(second.token)
+    expect(spent.status).toBe(429)
+    expect(spent.body.code).toBe("CODE_LIMIT_REACHED")
+    expect(meta.length).toBe(sentBefore) // no eleventh message to anybody's phone
+
+    // «Напомнить» (allowed again after three hours): a fresh link, and codes again
+    await bypass(() => prisma.esignSigner.update({ where: { id: second.id }, data: { manualRemindedAt: new Date(Date.now() - 4 * 3_600_000) } }))
+    as(ADMIN)
+    const url = `/api/v1/contracts/${CONTRACT_2}/esign/${second.envelopeId}/signers/${second.id}`
+    const reminded = await signerRoute.POST(json(url, "POST"), { params: Promise.resolve({ id: CONTRACT_2, envelopeId: second.envelopeId, signerId: second.id }) })
+    expect(reminded.status).toBe(200)
+    second.token = tokenOf((await reminded.json()).data.signingLink)
+    expect(await signer(second.id)).toMatchObject({ codeSendTotal: 0 })
+    await bypass(() => prisma.esignSigner.update({ where: { id: second.id }, data: quietHour }))
+    expect((await askCode(second.token)).status).toBe(200)
+  })
+
   it("a corrected number takes the code with it; a signer left with no number signs by the link alone", async () => {
     const url = `/api/v1/contracts/${CONTRACT_2}/esign/${second.envelopeId}/signers/${second.id}`
     const ctx = () => ({ params: Promise.resolve({ id: CONTRACT_2, envelopeId: second.envelopeId, signerId: second.id }) })

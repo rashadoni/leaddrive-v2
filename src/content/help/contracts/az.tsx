@@ -39,7 +39,7 @@ export default function ContractsHelpAz() {
           hesab-fakturaları görənlər görür). Saxlanmış görünüşlər, teqlər və ətraflı filtrlər sadə görünüşdə gizlidir.
         </p>
         <p>
-          Bölmənin menyusunda bunlar qalır: <strong>Müqavilələr</strong>, <strong>Kontragentlər</strong>,{" "}
+          Bölmənin menyusunda bunlar qalır: <strong>Müqavilələr</strong>, <strong>Qarşı tərəflər</strong>,{" "}
           <strong>Şablonlar və bəndlər</strong>, <strong>Müddətlər və öhdəliklər</strong> və <strong>Analitika</strong>;
           administrator <strong>Bizim rekvizitlər</strong>i də görür. Qalan səhifələr tam görünüşdə açılır.
         </p>

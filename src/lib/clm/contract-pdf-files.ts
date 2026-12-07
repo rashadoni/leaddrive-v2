@@ -12,6 +12,7 @@ import { generateContractDocumentPdf } from "@/lib/clm/contract-document-pdf"
 import type { SignatureSheet } from "@/lib/clm/signature-sheet"
 import { DOCUMENT_SELECT, LINE_SELECT, STAGE_SELECT, documentFacts, lineRow, loadContractForDocuments, loadInvoiceSettings } from "@/lib/clm/contract-documents-server"
 import { documentLayoutOf } from "@/lib/clm/contract-amendment-server"
+import { factsToPrint } from "@/lib/clm/document-snapshot"
 
 export type PdfFile = { ok: true; bytes: Uint8Array; filename: string } | { ok: false; status: number; error: string }
 
@@ -179,7 +180,12 @@ export async function buildDocumentPdfFile(
   const [doc, contract, settings] = await Promise.all([
     prisma.contractDocument.findFirst({
       where: { id: docId, contractId, organizationId: orgId, ...(opts.visibleStatuses ? { status: { in: opts.visibleStatuses } } : {}) },
-      select: { ...DOCUMENT_SELECT, lines: { orderBy: { position: "asc" }, select: LINE_SELECT }, paymentStages: { orderBy: { position: "asc" }, select: STAGE_SELECT } },
+      select: {
+        ...DOCUMENT_SELECT,
+        signedFacts: true,
+        lines: { orderBy: { position: "asc" }, select: LINE_SELECT },
+        paymentStages: { orderBy: { position: "asc" }, select: STAGE_SELECT },
+      },
     }),
     loadContractForDocuments(orgId, contractId),
     loadInvoiceSettings(orgId),
@@ -217,7 +223,9 @@ export async function buildDocumentPdfFile(
     }
   }
   const bytes = generateContractDocumentPdf({
-    facts: documentFacts(doc, contract, settings),
+    // Out for signing or signed: the parties, contract number and date the text was frozen with, not today's
+    // requisites (src/lib/clm/document-snapshot.ts). A draft, and a document signed before snapshots, print today's.
+    facts: factsToPrint(doc, documentFacts(doc, contract, settings)),
     lines: docLines,
     currency: doc.currency,
     lang,

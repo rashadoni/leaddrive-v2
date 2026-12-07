@@ -201,6 +201,11 @@ export function nextStepOf(input: {
    * документы» the main button made a second invoice for the same 18 000).
    */
   invoice?: { draft: boolean; refusal: "CONTRACT_NOT_IN_FORCE" | "USE_PAYMENT_SCHEDULE" | "FULLY_INVOICED" | "MONTH_ALREADY_INVOICED" | null } | null
+  /**
+   * A price protocol waits for signature and none is signed (owner 2026-12-07): a renewal brings the old prices as a
+   * draft, and until it is signed nothing is invoiced monthly — so a contract in force asks for it before «Выставить счёт».
+   */
+  protocolToSign?: boolean
 }): NextStep | null {
   const { stage, isAdmin, canWrite, canInvoice } = input
   if (canWrite && input.hasText === false && (stage === "draft" || stage === "approved")) {
@@ -242,6 +247,7 @@ export function nextStepOf(input: {
         return { text: "nextDeadlineSoon", why: theirs ? "nextTheirSoonWhy" : "nextOurSoonWhy", actions: ["show_deadlines"] }
       }
       if (canInvoice && input.invoice?.draft) return { text: "nextSendInvoice", why: "nextSendInvoiceWhy", actions: ["open_invoice", "show_documents"] }
+      if (canWrite && input.protocolToSign) return { text: "nextSignProtocol", why: "nextSignProtocolWhy", actions: ["show_documents"] }
       if (canInvoice && input.invoice?.refusal === "FULLY_INVOICED") return { text: "nextAllInvoiced", why: "nextAllInvoicedWhy", actions: ["show_documents"] }
       if (canInvoice && input.invoice?.refusal === "MONTH_ALREADY_INVOICED") return { text: "nextMonthInvoiced", why: "nextMonthInvoicedWhy", actions: ["show_documents"] }
       if (canInvoice && input.invoice?.refusal === "USE_PAYMENT_SCHEDULE") return { text: "nextActive", why: "nextUseScheduleWhy", actions: ["show_documents"] }

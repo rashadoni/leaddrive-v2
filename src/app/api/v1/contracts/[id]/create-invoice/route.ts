@@ -9,7 +9,9 @@
  *     invoices and invoices its monthly lines here — nothing else left → 409 USE_PAYMENT_SCHEDULE;
  *     the monthly lines of a protocol with a billing day are the finance job's too
  *     (src/lib/clm/contract-billing.ts), so this press takes the month the way the job does: a month
- *     already invoiced leaves the monthly lines out — nothing else to invoice → 409 MONTH_ALREADY_INVOICED;
+ *     already invoiced leaves the monthly lines out — nothing else to invoice → 409 MONTH_ALREADY_INVOICED; a month
+ *     whose invoice was cancelled, refunded or deleted is free again (`contractMonthTaken`, 2026-12-07), and the
+ *     invoice made with the monthly lines says which month it is for (`billingMonth`);
  *     a protocol of one-time lines only is invoiced ONCE (owner 2026-12-07: after «Создать документы»
  *     the card's main button made a second invoice for the same 18 000) — once the counting invoices
  *     reach its total or the contract's value → 409 FULLY_INVOICED (`invoiceNowRefusal`, the rule the
@@ -45,7 +47,7 @@ import { generateInvoiceNumber } from "@/lib/invoice-number"
 import { calculateDueDate, calculateInvoiceTotals, calculateItemTotal } from "@/lib/invoice-calculations"
 import { activeProtocol, toNumber, type ProtocolRow } from "@/lib/clm/contract-documents"
 import { scheduleInChain } from "@/lib/clm/contract-amendment"
-import { contractBilledMonth } from "@/lib/clm/contract-amendment-server"
+import { contractMonthTaken } from "@/lib/clm/contract-billing"
 import { billingMonth } from "@/lib/clm/payment-schedule"
 import { countsTowardsValue, invoiceNowRefusal, invoiceRefusal, nextInvoiceAmount } from "@/lib/clm/contract-money"
 import { normalizeInvoiceRow, normalizeInvoiceItemRow } from "@/lib/prisma-decimal"
@@ -265,21 +267,19 @@ export async function POST(
     // (issueMonth, contract-billing.ts): the month is taken before the invoice is written, and a month
     // any protocol of the contract already invoiced is not invoiced again.
     let fromLines = whole
+    let forMonth: string | null = null
     if (whole && jobLines.length > 0) {
       const month = billingMonth(issueDate)
-      const billed = await contractBilledMonth(tx, orgId, contractId)
-      const taken =
-        billed && billed >= month
-          ? 0
-          : (
-              await tx.contractDocument.updateMany({
-                where: { id: active!.protocol.id, organizationId: orgId, OR: [{ billedMonth: null }, { billedMonth: { lt: month } }] },
-                data: { billedMonth: month },
-              })
-            ).count
-      if (taken !== 1) {
+      if (await contractMonthTaken(tx, orgId, contractId, month)) {
         if (!withoutMonth) return { refused: "MONTH_ALREADY_INVOICED" } as const
         fromLines = withoutMonth
+      } else {
+        // The job's progress moves on to this month; a month given back (its invoice cancelled) is behind it already.
+        await tx.contractDocument.updateMany({
+          where: { id: active!.protocol.id, organizationId: orgId, OR: [{ billedMonth: null }, { billedMonth: { lt: month } }] },
+          data: { billedMonth: month },
+        })
+        forMonth = month
       }
     }
     // The number too: a second press waiting on the lock reads the first one's number.
@@ -303,6 +303,7 @@ export async function POST(
         invoiceNumber,
         title: contract.title,
         status: "draft",
+        ...(forMonth ? { billingMonth: forMonth } : {}),
         contractId: contract.id,
         companyId: contract.companyId ?? undefined,
         dealId: contract.dealId ?? undefined,

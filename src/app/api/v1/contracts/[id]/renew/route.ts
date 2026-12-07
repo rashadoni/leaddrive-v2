@@ -5,6 +5,9 @@
  * Makes the renewal DRAFT of an active, renewing or expired contract: the same parties, type,
  * currency, template and text, the dates and amount given, `renewalSourceContractId` → this one,
  * a number «<old>/<year>» made free, version 1 of its text. An active source becomes «Продлевается».
+ * The old contract's price protocol comes along as the renewal's draft Əlavə №1 for the new dates (owner
+ * 2026-12-07): until then the renewal had no prices, and once it took effect nothing invoiced it monthly.
+ * It is signed like any protocol; the finance job then invoices the months from the renewal's start.
  * One open renewal at a time: a second press answers 409 RENEWAL_EXISTS with the open one's id.
  * One transaction under the source's row lock; an audit row on each contract.
  */
@@ -17,6 +20,8 @@ import { createContractDraft } from "@/lib/clm/create-contract-draft"
 import { OPEN_RENEWAL_STATUSES, isRenewable, renewalNumberBase } from "@/lib/clm/contract-renewal"
 import { parseCalendarDay } from "@/lib/clm/contract-closing"
 import { nonNegativeFinancialAmountSchema } from "@/lib/validation/numeric"
+import { activeProtocol, documentTotals, lineAmount, toNumber } from "@/lib/clm/contract-documents"
+import { LINE_SELECT, lineRow } from "@/lib/clm/contract-documents-server"
 
 const bodySchema = z.object({
   startDate: z.string(),
@@ -93,6 +98,56 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
         where: { id: renewal.id },
         data: { renewalSourceContractId: id, ...(source.bodyHtml ? { bodyHtml: source.bodyHtml } : {}) },
       })
+      // Its prices: the protocol whose prices hold today, else the newest signed one — its lines, sections, VAT
+      // and monthly day, for the renewal's dates; not its payment schedule (the one-time part was the old term's).
+      const signedProtocols = await tx.contractDocument.findMany({
+        where: { organizationId: orgId, contractId: id, kind: "price_protocol", status: "signed" },
+        select: {
+          id: true, number: true, status: true, validFrom: true, validTo: true, documentDate: true,
+          currency: true, vatRate: true, billingDay: true, paymentDays: true,
+          lines: { orderBy: { position: "asc" }, select: LINE_SELECT },
+        },
+      })
+      const priceList = activeProtocol(signedProtocols, new Date())?.protocol ?? [...signedProtocols].sort((a, b) => b.number - a.number)[0]
+      let protocolCopied: { lines: number } | null = null
+      if (priceList && priceList.lines.length > 0) {
+        const lines = priceList.lines.map(lineRow)
+        const vatRate = toNumber(priceList.vatRate) ?? 0
+        const today = new Date()
+        today.setUTCHours(0, 0, 0, 0)
+        await tx.contractDocument.create({
+          data: {
+            organizationId: orgId,
+            contractId: renewal.id,
+            kind: "price_protocol",
+            number: 1,
+            status: "draft",
+            documentDate: today,
+            validFrom: start.date,
+            validTo: end.date,
+            currency: priceList.currency,
+            vatRate,
+            ...documentTotals(lines, vatRate),
+            billingDay: priceList.billingDay,
+            paymentDays: priceList.paymentDays,
+            createdBy: userId,
+            lines: {
+              create: lines.map((line, position) => ({
+                organizationId: orgId,
+                position,
+                productId: line.productId,
+                name: line.name,
+                unit: line.unit,
+                quantity: line.quantity,
+                unitPrice: line.unitPrice,
+                amount: lineAmount(line),
+                section: line.section ?? null,
+              })),
+            },
+          },
+        })
+        protocolCopied = { lines: lines.length }
+      }
       // An active source is «Продлевается»; an expired one stays as it is (a closed state).
       const movedSource = source.status === "active"
         ? (await tx.contract.updateMany({ where: { id, organizationId: orgId, status: "active" }, data: { status: "renewing" } })).count === 1
@@ -103,10 +158,13 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
         userId,
       }, tx)
       await logAudit(orgId, "create", "contract", renewal.id, renewal.title, {
-        newValue: { reason: "renewal_of", sourceContractId: id, sourceNumber: source.contractNumber, startDate: start.day, endDate: end.day },
+        newValue: {
+          reason: "renewal_of", sourceContractId: id, sourceNumber: source.contractNumber, startDate: start.day, endDate: end.day,
+          ...(protocolCopied ? { priceProtocol: { from: priceList!.number, lines: protocolCopied.lines } } : {}),
+        },
         userId,
       }, tx)
-      return { id: renewal.id, contractNumber: renewal.contractNumber }
+      return { id: renewal.id, contractNumber: renewal.contractNumber, priceProtocol: protocolCopied !== null }
     })
     return NextResponse.json({ success: true, data: created }, { status: 201 })
   } catch (e) {
