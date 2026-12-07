@@ -2481,7 +2481,7 @@
     "setDefault": "Set as default",
     "unsetDefault": "Remove default",
     "sharedBy": "Shared by {name}",
-    "changed": "Columns changed. Save the view, or they go back when the page reloads.",
+    "changed": "The view has changed. Save it, or the changes are lost when the page reloads.",
     "changedIn": "The view “{name}” has changed. Save it, or the changes are lost when the page reloads.",
     "saveInto": "Save to this view",
     "saveAsNew": "Save as a new view",
