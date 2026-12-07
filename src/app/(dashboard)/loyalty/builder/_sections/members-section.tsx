@@ -10,7 +10,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { MotionCard } from "@/components/ui/motion"
 import { tierColor } from "@/lib/loyalty/tier-colors"
 import {
@@ -21,6 +21,7 @@ import {
   ChevronRight,
   Users,
 } from "lucide-react"
+import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
 
 interface Member {
   id: string
@@ -37,6 +38,7 @@ const PAGE_SIZE = 25
 
 export function MembersSection() {
   const t = useTranslations("slice2.loyaltyMembers")
+  const locale = useLocale()
   const tc = useTranslations("slice2.common")
 
   const [members, setMembers] = useState<Member[]>([])
@@ -236,10 +238,10 @@ export function MembersSection() {
                       )}
                     </td>
                     <td className="px-3 py-2 text-right font-mono">
-                      {m.points.toLocaleString()}
+                      {loyaltyNumber(m.points, locale)}
                     </td>
                     <td className="py-2 pl-3 text-right font-mono text-muted-foreground">
-                      {m.lifetimePoints.toLocaleString()}
+                      {loyaltyNumber(m.lifetimePoints, locale)}
                     </td>
                     <td className="py-2 pl-3 text-right">
                       <div className="inline-flex items-center gap-1">

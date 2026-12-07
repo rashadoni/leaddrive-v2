@@ -20,6 +20,8 @@ import {
 } from "@/lib/loyalty/till-purchase"
 import { readTillTarget, tillTargetKey } from "@/lib/loyalty/till-guard"
 import { startOfDayIn } from "@/lib/loyalty/till-purchase-store"
+import { tillMoney } from "@/components/loyalty/till-money"
+import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
 
 describe("the rate «1 балл = 0,01 ₼»", () => {
   it("is read as a person types it, and refused when it is not a rate", () => {
@@ -151,5 +153,15 @@ describe("the till's day and the card", () => {
 
   it("the card shows the member number's last four", () => {
     expect(cardTail("cm7q4kd2xa")).toBe("D2XA")
+  })
+})
+
+describe("numbers on the Azerbaijani till", () => {
+  it("are written as everywhere in the CRM, not as a browser without Azerbaijani data prints them", () => {
+    // Chrome has no az number data: toLocaleString("az") printed «1,200» and «152.40» on the till (2026-12-07).
+    expect(loyaltyNumber(1200, "az")).toBe(loyaltyNumber(1200, "ru"))
+    expect(loyaltyNumber(1200, "az").replace(/\s/g, " ")).toBe("1 200")
+    expect(tillMoney(152.4, "AZN", "az").replace(/\s/g, " ")).toBe("152,40 ₼")
+    expect(tillMoney(152.4, "AZN", "en")).toBe("152.40 ₼")
   })
 })

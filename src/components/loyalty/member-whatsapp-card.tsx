@@ -15,6 +15,7 @@ import { useTranslations } from "next-intl"
 import { Loader2 } from "lucide-react"
 import { MotionCard } from "@/components/ui/motion"
 import { Button } from "@/components/ui/button"
+import { formatDateTime } from "@/lib/format-date"
 
 type Reach = "ok" | "no_phone" | "stopped" | "turned_off"
 
@@ -78,7 +79,7 @@ export function maskedCardLink(link: string): string {
 }
 
 function when(iso: string, locale: string): string {
-  return new Date(iso).toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+  return formatDateTime(iso, locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
 }
 
 export function MemberWhatsAppCard({ accountId, locale }: { accountId: string; locale: string }) {

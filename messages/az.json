@@ -25604,7 +25604,7 @@
     "loyaltyGuard": {
       "title": "Kartın qorunması",
       "switchLabel": "Mükafat veriləndə müştərinin kodu",
-      "switchHint": "Kassir mükafatı yalnız müştərinin WhatsApp-ına gələn 6 rəqəmli kodla verir. Kodu kassir bilmir, başqasının nömrəsini deyən və ya QR şəklini göstərən adam da ala bilmir.",
+      "switchHint": "Kassir mükafatı yalnız müştərinin WhatsApp-ına gələn 6 rəqəmli kodla verir; müştəri alışı xalla ödəyəndə də həmin kod lazımdır. Kodu kassir bilmir, başqasının nömrəsini deyən və ya QR şəklini göstərən adam da ala bilmir.",
       "savedOn": "Yadda saxlanıldı: mükafat kodla verilir.",
       "savedOff": "Yadda saxlanıldı: mükafat kodsuz verilir.",
       "saveFailed": "Yadda saxlamaq alınmadı.",
@@ -25838,6 +25838,7 @@
       "noTier": "Səviyyə yoxdur",
       "nextTier": "{tier} səviyyəsinə — {points} xal.",
       "lastVisit": "Son alış — {when}.",
+      "lastVisitDays": "{days, plural, =0 {bu gün} =1 {dünən} other {# gün əvvəl}}",
       "lastVisitNever": "Kartla hələ alış olmayıb.",
       "newMember": "Yeni müştəri: kart bu alışla açılacaq.",
       "otherClient": "Başqa müştəri",
@@ -26894,7 +26895,7 @@
         "apply": "Tətbiq et",
         "applied": "Tətbiq olunub",
         "applying": "Tətbiq olunur…",
-        "seedTiersNote": "Həmçinin Bronze→Diamond səviyyə nərdivanını qurur.",
+        "seedTiersNote": "Həmçinin «Bürünc»dən «Brilyant»a qədər səviyyə nərdivanını qurur.",
         "applyFailed": "Şablonu tətbiq etmək alınmadı."
       },
       "manageTitle": "Proqramı idarə edin",
@@ -27158,7 +27159,7 @@
     "loyaltyTiers": {
       "title": "Sadiqlik səviyyələri",
       "subtitle": "Sadiqlik səviyyələri pilləkəni. Üzvlər ümumi balları artdıqca yuxarı qalxır, yüksək səviyyələr isə əlavə bonus xal qazana bilər. Hər səviyyənin üzvlərə təyin olunmuş bir kodu var — istifadəyə başladıqdan sonra onu dəyişməyin.",
-      "seedDefaults": "Standart səviyyələri yarat (Bronze → Diamond)",
+      "seedDefaults": "Standart səviyyələri yarat (Bürünc → Brilyant)",
       "newTier": "Yeni səviyyə",
       "createTier": "Səviyyə yarat",
       "editTier": "Səviyyəni redaktə et",
@@ -27294,7 +27295,7 @@
       "emptyDesc": "Müştəriyə endirim vermək üçün kod yaradın.",
       "filterStatus": "Status:",
       "filterAll": "Hamısı",
-      "presetsTitle": "Presets ilə başlayın",
+      "presetsTitle": "Hazır nümunədən başlayın",
       "presets": {
         "tenPercent": "10% endirim",
         "welcome": "Salamlama endirimi",

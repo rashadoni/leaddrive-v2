@@ -14,6 +14,8 @@ import { useLocale, useTranslations } from "next-intl"
 import { Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { tillMoney } from "@/components/loyalty/till-money"
+import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
+import { formatDateTime, formatTime } from "@/lib/format-date"
 
 export interface TillOperationRow {
   kind: "purchase" | "reward"
@@ -94,7 +96,7 @@ export function TillOperations({
       if (!response.ok) {
         setNote({ ok: false, text: cancelError(t, json.code) })
       } else {
-        setNote({ ok: true, text: t("undone", { balance: Number(json.balance).toLocaleString(locale) }) })
+        setNote({ ok: true, text: t("undone", { balance: loyaltyNumber(Number(json.balance), locale) }) })
         onCancelled?.(row.contactId, json.balance)
       }
       void load()
@@ -107,17 +109,17 @@ export function TillOperations({
 
   const time = (iso: string) =>
     days === 1
-      ? new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })
-      : new Date(iso).toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+      ? formatTime(iso, locale, { hour: "2-digit", minute: "2-digit" })
+      : formatDateTime(iso, locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
 
   function what(row: TillOperationRow): string {
-    if (row.kind === "reward") return t("opReward", { name: row.rewardName ?? "", points: (row.pointsSpent ?? 0).toLocaleString(locale) })
+    if (row.kind === "reward") return t("opReward", { name: row.rewardName ?? "", points: loyaltyNumber(row.pointsSpent ?? 0, locale) })
     const money = tillMoney(row.paidAmount ?? 0, row.currency ?? "AZN", locale)
     if (row.cancelledAt) return t("opCancelled", { amount: tillMoney(row.amount ?? 0, row.currency ?? "AZN", locale) })
     const parts = [t("opPurchase", { amount: money })]
     if (row.promoCode) parts.push(t("opPromo", { code: row.promoCode }))
-    if (row.pointsSpent) parts.push(t("opSpent", { points: row.pointsSpent.toLocaleString(locale) }))
-    if (row.pointsEarned) parts.push(t("opEarned", { points: row.pointsEarned.toLocaleString(locale) }))
+    if (row.pointsSpent) parts.push(t("opSpent", { points: loyaltyNumber(row.pointsSpent, locale) }))
+    if (row.pointsEarned) parts.push(t("opEarned", { points: loyaltyNumber(row.pointsEarned, locale) }))
     return parts.join(" · ")
   }
 

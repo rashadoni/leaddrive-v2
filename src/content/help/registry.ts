@@ -59,6 +59,7 @@ export type HelpSlug =
   | "loyalty-tiers"
   | "loyalty-earn-rules"
   | "loyalty-promo-codes"
+  | "loyalty-pos"
   | "cdp-insights"
   | "cdp-merge-queue"
   | "ai-scoring"
@@ -843,16 +844,29 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "loyalty-dashboard": {
-    title: { en: "Loyalty overview", ru: "Обзор лояльности", az: "Sadiqlik proqramı icmalı" },
+    title: { en: "Loyalty dashboard", ru: "Панель лояльности", az: "Sadiqlik paneli" },
     subtitle: {
-      en: "Read program health: KPI cards, tier distribution, top members, recent transactions.",
-      ru: "Читаем здоровье программы: KPI, уровни, топ-участники, последние транзакции.",
-      az: "Proqramın sağlamlığı: KPI kartları, səviyyə paylanması, top üzvlər, son əməliyyatlar.",
+      en: "How the program is going: who came and came back, sales on cards, what to do now and the till's operations.",
+      ru: "Как идёт программа: кто пришёл и вернулся, продажи по картам, что сделать сейчас и операции кассы.",
+      az: "Proqram necə gedir: kim gəldi və qayıtdı, kartla satışlar, indi nə etmək lazımdır və kassa əməliyyatları.",
     },
     content: {
       en: lazy(() => import("./loyalty-dashboard/en")),
       ru: lazy(() => import("./loyalty-dashboard/ru")),
       az: lazy(() => import("./loyalty-dashboard/az")),
+    },
+  },
+  "loyalty-pos": {
+    title: { en: "Loyalty till", ru: "Касса лояльности", az: "Loyallıq kassası" },
+    subtitle: {
+      en: "Find the customer, type the amount — a promo code and points if needed; the program works out the rest.",
+      ru: "Найдите клиента, введите сумму — при желании промокод и баллы; остальное посчитает программа.",
+      az: "Müştərini tapın, məbləği yazın — istəsəniz promokod və xal; qalanını proqram hesablayacaq.",
+    },
+    content: {
+      en: lazy(() => import("./loyalty-pos/en")),
+      ru: lazy(() => import("./loyalty-pos/ru")),
+      az: lazy(() => import("./loyalty-pos/az")),
     },
   },
   "loyalty-tiers": {

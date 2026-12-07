@@ -9937,7 +9937,7 @@
     "items": {
       "pointsPerDollar": {
         "name": "Points per purchase",
-        "description": "Earn 1 point for every $1 spent — scales with the member's tier multiplier."
+        "description": "Earn 1 point for every 1 ₼ spent — scales with the member's tier multiplier."
       },
       "welcomeBonus": {
         "name": "Welcome bonus",
@@ -25608,7 +25608,7 @@
     "loyaltyGuard": {
       "title": "Card protection",
       "switchLabel": "Customer's code when a reward is handed over",
-      "switchHint": "The cashier hands a reward over only with the six-digit code sent to the customer's WhatsApp. The cashier does not know it, and neither does someone naming another person's number or showing a screenshot of their QR.",
+      "switchHint": "The cashier hands a reward over only with the six-digit code sent to the customer's WhatsApp; the same code is needed when the customer pays for a purchase with points. The cashier does not know it, and neither does someone naming another person's number or showing a screenshot of their QR.",
       "savedOn": "Saved: rewards are handed over with a code.",
       "savedOff": "Saved: rewards are handed over without a code.",
       "saveFailed": "Could not save.",
@@ -25842,6 +25842,7 @@
       "noTier": "No tier",
       "nextTier": "{points} pts to {tier}.",
       "lastVisit": "Last purchase — {when}.",
+      "lastVisitDays": "{days, plural, =0 {today} =1 {yesterday} one {# day ago} other {# days ago}}",
       "lastVisitNever": "No purchases on the card yet.",
       "newMember": "New member: the card opens with this purchase.",
       "otherClient": "Another customer",

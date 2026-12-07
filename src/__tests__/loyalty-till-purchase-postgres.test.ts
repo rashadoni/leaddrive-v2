@@ -556,6 +556,8 @@ function migrationChecks(): string[] {
     const byCard = await find("7Q4KD2XA")
     expect(byCard).toMatchObject({ status: 200, body: { member: { contactId: A.contact, phone: null, cardTail: "D2XA" } } })
     expect(JSON.stringify(byCard.body)).not.toContain("1234567")
+    // As the card prints it and the till's hint says: in two halves.
+    expect(await find("7Q4K D2XA")).toMatchObject({ status: 200, body: { member: { contactId: A.contact } } })
   })
 
   it("another organization quotes, buys and cancels nothing of ours; the database refuses money that does not add up", async () => {

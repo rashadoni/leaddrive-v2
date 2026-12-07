@@ -11,9 +11,10 @@
  * what it answers and never offers a button the server would refuse.
  */
 import { useCallback, useEffect, useRef, useState } from "react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { Check, Gift, Loader2, ShieldCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
 
 interface RewardOption {
   id: string
@@ -89,6 +90,7 @@ export function TillRewards({
   onGuard?: (guard: TillGuard) => void
 }) {
   const t = useTranslations("slice2.loyaltyPos")
+  const locale = useLocale()
   const [state, setState] = useState<TillState | null>(null)
   const [failed, setFailed] = useState(false)
   const [step, setStep] = useState<Step>({ at: "idle" })
@@ -276,8 +278,8 @@ export function TillRewards({
           <Check className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
           <p>
             {done.returned
-              ? t("rewardCancelled", { name: done.name, points: done.spent.toLocaleString(), balance: done.points.toLocaleString() })
-              : t("rewardDone", { name: done.name, points: done.spent.toLocaleString(), balance: done.points.toLocaleString() })}
+              ? t("rewardCancelled", { name: done.name, points: loyaltyNumber(done.spent, locale), balance: loyaltyNumber(done.points, locale) })
+              : t("rewardDone", { name: done.name, points: loyaltyNumber(done.spent, locale), balance: loyaltyNumber(done.points, locale) })}
           </p>
         </div>
       )}
@@ -298,7 +300,7 @@ export function TillRewards({
               <div key={claim.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3">
                 <div className="min-w-0">
                   <p className="text-sm font-medium">{claim.rewardName}</p>
-                  <p className="text-xs text-muted-foreground">{t("rewardWaitingSpent", { points: claim.pointsSpent.toLocaleString() })}</p>
+                  <p className="text-xs text-muted-foreground">{t("rewardWaitingSpent", { points: loyaltyNumber(claim.pointsSpent, locale) })}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {guard.admin && (
@@ -320,7 +322,7 @@ export function TillRewards({
         <div className={embedded ? "grid gap-3 sm:grid-cols-2 xl:grid-cols-3" : "space-y-2"} data-testid="till-reward-list">
           {state.rewards.map((reward) => {
             const target: Target = { kind: "reward", id: reward.id, name: reward.name, cost: reward.pointsCost }
-            const blocked = reward.soldOut ? t("rewardSoldOut") : !reward.affordable ? t("rewardMissing", { points: reward.missing.toLocaleString() }) : null
+            const blocked = reward.soldOut ? t("rewardSoldOut") : !reward.affordable ? t("rewardMissing", { points: loyaltyNumber(reward.missing, locale) }) : null
             return (
               <div
                 key={reward.id}
@@ -333,7 +335,7 @@ export function TillRewards({
                 <div className="min-w-0">
                   <p className="text-sm font-medium">{reward.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {t("rewardCost", { points: reward.pointsCost.toLocaleString() })}
+                    {t("rewardCost", { points: loyaltyNumber(reward.pointsCost, locale) })}
                     {blocked ? ` · ${blocked}` : ""}
                   </p>
                 </div>
@@ -375,7 +377,7 @@ export function TillRewards({
           />
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={busy || code.length !== 6}>
-              {busy ? t("rewardGiving") : t("rewardConfirmBtn", { points: step.target.cost.toLocaleString() })}
+              {busy ? t("rewardGiving") : t("rewardConfirmBtn", { points: loyaltyNumber(step.target.cost, locale) })}
             </Button>
             <Button type="button" variant="outline" disabled={busy || resendIn > 0} onClick={() => void sendCode(step.target)}>
               {resendIn > 0 ? t("rewardResendIn", { seconds: resendIn }) : t("rewardResend")}
@@ -416,7 +418,7 @@ export function TillRewards({
 
       {step.at === "confirm" && (
         <div className="space-y-3 rounded-lg bg-muted/70 p-3 text-sm" data-testid="till-confirm">
-          <p className="font-medium">{t("rewardConfirmPlain", { name: step.target.name, points: step.target.cost.toLocaleString() })}</p>
+          <p className="font-medium">{t("rewardConfirmPlain", { name: step.target.name, points: loyaltyNumber(step.target.cost, locale) })}</p>
           <div className="flex flex-wrap gap-2">
             <Button disabled={busy} onClick={() => void issue(step.target, {})}>
               {busy ? t("rewardGiving") : t("rewardGiveBtn")}
@@ -430,7 +432,7 @@ export function TillRewards({
 
       {step.at === "cancel" && (
         <div className="space-y-3 rounded-lg bg-muted/70 p-3 text-sm" data-testid="till-cancel">
-          <p className="font-medium">{t("rewardCancelConfirm", { name: step.target.name, points: step.target.cost.toLocaleString() })}</p>
+          <p className="font-medium">{t("rewardCancelConfirm", { name: step.target.name, points: loyaltyNumber(step.target.cost, locale) })}</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="destructive" disabled={busy} onClick={() => void cancelClaim(step.target)}>
               {t("rewardCancelBtn")}

@@ -27,6 +27,7 @@ import {
 } from "lucide-react"
 import { buildLoyaltyInsights, type LoyaltyInsightsResult } from "@/lib/loyalty/ux"
 import { timeAgo } from "@/lib/loyalty/display-text"
+import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
 
 interface TierBucket {
   tier: string
@@ -101,7 +102,7 @@ function tierColor(tier: string | null): string {
 function formatPoints(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`
-  return n.toLocaleString()
+  return n.toLocaleString("en")
 }
 
 
@@ -193,7 +194,7 @@ export function LoyaltyPointsDetail() {
                   <User className="w-3 h-3" /> {t("kpiMembers")}
                 </p>
                 <p className="text-2xl font-bold mt-0.5">
-                  {data.totalAccounts.toLocaleString()}
+                  {loyaltyNumber(data.totalAccounts, locale)}
                 </p>
               </MotionCard>
               <MotionCard className="p-3 border border-border rounded-lg">
@@ -225,7 +226,7 @@ export function LoyaltyPointsDetail() {
                   <Activity className="w-3 h-3" /> {t("kpiTransactions")}
                 </p>
                 <p className="text-2xl font-bold mt-0.5">
-                  {data.thirtyDayTotals.totalTransactions.toLocaleString()}
+                  {loyaltyNumber(data.thirtyDayTotals.totalTransactions, locale)}
                 </p>
               </MotionCard>
             </div>
@@ -322,7 +323,7 @@ export function LoyaltyPointsDetail() {
                                   : tier.tier}
                               </span>
                               <span className="text-sm font-mono shrink-0">
-                                {tier.accountCount.toLocaleString()}
+                                {loyaltyNumber(tier.accountCount, locale)}
                               </span>
                               <span className="text-xs text-muted-foreground">
                                 {pct.toFixed(0)}%
@@ -434,7 +435,7 @@ export function LoyaltyPointsDetail() {
                         }`}
                       >
                         {tx.delta > 0 ? "+" : ""}
-                        {tx.delta.toLocaleString()}
+                        {loyaltyNumber(tx.delta, locale)}
                       </span>
                       <span className="text-xs text-muted-foreground shrink-0 w-14 text-right">
                         {timeAgo(tx.createdAt, locale)}

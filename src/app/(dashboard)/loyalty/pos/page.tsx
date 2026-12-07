@@ -23,9 +23,12 @@ import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
 import { AlertCircle, Check, Loader2, ScanLine, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { HelpButton } from "@/components/help/help-button"
 import { TillRewards, type TillGuard } from "@/components/loyalty/till-rewards"
 import { TillOperations, cancelError } from "@/components/loyalty/till-operations"
 import { tillMoney } from "@/components/loyalty/till-money"
+import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
+import { formatDate } from "@/lib/format-date"
 import { getCurrencySymbol } from "@/lib/currency"
 
 interface Member {
@@ -477,7 +480,7 @@ export default function LoyaltyTillPage() {
       }
       setMember((current) => (current ? { ...current, points: json.balance } : current))
       if (member) void refreshMember(member.contactId)
-      setStatus(t("undone", { balance: Number(json.balance).toLocaleString(locale) }))
+      setStatus(t("undone", { balance: loyaltyNumber(Number(json.balance), locale) }))
       setStep({ at: "form" })
       setRewardsVersion((version) => version + 1)
       setOpsVersion((version) => version + 1)
@@ -493,7 +496,7 @@ export default function LoyaltyTillPage() {
       case "PROMO_REFUSED":
         return json.promo && json.promo.status === "refused" ? promoWords(json.promo) : t("promoNotFound")
       case "POINTS_TOO_MANY":
-        return t("payPointsTooMany", { max: (json.pointsMax ?? 0).toLocaleString(locale) })
+        return t("payPointsTooMany", { max: loyaltyNumber(json.pointsMax ?? 0, locale) })
       case "POINTS_TOO_FEW":
         return t("payPointsTooFew")
       case "POINTS_NO_RATE":
@@ -536,12 +539,12 @@ export default function LoyaltyTillPage() {
   function lastVisitWords(iso: string | null): string {
     if (!iso) return t("lastVisitNever")
     const days = Math.round((Date.now() - new Date(iso).getTime()) / 86_400_000)
-    const words = new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-days, "day")
-    return t("lastVisit", { when: words })
+    // Not Intl.RelativeTimeFormat: Chrome has no Azerbaijani data and said «today» on the az till.
+    return t("lastVisit", { when: t("lastVisitDays", { days: Math.max(0, days) }) })
   }
 
   function doneLine(done: Done): string {
-    const values = { spent: done.spent.toLocaleString(locale), earned: done.earned.toLocaleString(locale), balance: done.balance.toLocaleString(locale) }
+    const values = { spent: loyaltyNumber(done.spent, locale), earned: loyaltyNumber(done.earned, locale), balance: loyaltyNumber(done.balance, locale) }
     if (done.spent > 0 && done.earned > 0) return t("doneSpentEarned", values)
     if (done.spent > 0) return t("doneSpent", values)
     if (done.earned > 0) return t("doneEarned", values)
@@ -560,7 +563,10 @@ export default function LoyaltyTillPage() {
           </h1>
           <p className="mt-1.5 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
-        {session?.user?.name && <span className="text-sm text-muted-foreground">{t("cashier", { name: session.user.name })}</span>}
+        <div className="flex items-center gap-3">
+          {session?.user?.name && <span className="text-sm text-muted-foreground">{t("cashier", { name: session.user.name })}</span>}
+          <HelpButton slug="loyalty-pos" variant="label" />
+        </div>
       </header>
 
       {rulesReady === false && (
@@ -640,7 +646,7 @@ export default function LoyaltyTillPage() {
                 </div>
                 {/* On a phone the card is one line, as in the mockup: the till's form must fit above the bottom bar. */}
                 <div className="text-[13px] text-muted-foreground lg:hidden" data-testid="till-member-line">
-                  {[member.tierName ? `${member.tierName}${member.tierMultiplier !== 1 ? ` ×${member.tierMultiplier.toLocaleString(locale)}` : ""}` : null, t("pointsCount", { points: member.points.toLocaleString(locale) })]
+                  {[member.tierName ? `${member.tierName}${member.tierMultiplier !== 1 ? ` ×${loyaltyNumber(member.tierMultiplier, locale)}` : ""}` : null, t("pointsCount", { points: loyaltyNumber(member.points, locale) })]
                     .filter(Boolean)
                     .join(" · ")}
                 </div>
@@ -652,7 +658,7 @@ export default function LoyaltyTillPage() {
             <div className="grid grid-cols-2 gap-2.5 max-lg:hidden">
               <div className="rounded-lg bg-muted/60 p-3">
                 <div className="text-xs text-muted-foreground">{t("balance")}</div>
-                <div className="text-2xl font-extrabold tabular-nums" data-testid="till-balance">{member.points.toLocaleString(locale)}</div>
+                <div className="text-2xl font-extrabold tabular-nums" data-testid="till-balance">{loyaltyNumber(member.points, locale)}</div>
                 {pointsMoney !== null && member.points > 0 && (
                   <div className="text-xs text-muted-foreground">{t("balanceMoney", { money: tillMoney(pointsMoney, member.currency, locale) })}</div>
                 )}
@@ -661,14 +667,14 @@ export default function LoyaltyTillPage() {
                 <div className="text-xs text-muted-foreground">{t("tier")}</div>
                 <div className="truncate text-lg font-extrabold">{member.tierName ?? t("noTier")}</div>
                 {member.tierName && member.tierMultiplier !== 1 && (
-                  <div className="text-xs text-muted-foreground">{t("tierMultiplier", { multiplier: member.tierMultiplier.toLocaleString(locale) })}</div>
+                  <div className="text-xs text-muted-foreground">{t("tierMultiplier", { multiplier: loyaltyNumber(member.tierMultiplier, locale) })}</div>
                 )}
               </div>
             </div>
             <p className="text-[13px] leading-5 text-muted-foreground max-lg:hidden">
               {member.accountId === null
                 ? t("newMember")
-                : [member.nextTier ? t("nextTier", { tier: member.nextTier.name, points: member.nextTier.pointsToGo.toLocaleString(locale) }) : null, lastVisitWords(member.lastVisitAt)]
+                : [member.nextTier ? t("nextTier", { tier: member.nextTier.name, points: loyaltyNumber(member.nextTier.pointsToGo, locale) }) : null, lastVisitWords(member.lastVisitAt)]
                     .filter(Boolean)
                     .join(" ")}
             </p>
@@ -783,12 +789,12 @@ export default function LoyaltyTillPage() {
                             {t("promoOk", {
                               code: promoOk.code,
                               discount: promoOk.discountType === "percentage"
-                                ? t("promoPercent", { value: promoOk.discountValue.toLocaleString(locale) })
+                                ? t("promoPercent", { value: loyaltyNumber(promoOk.discountValue, locale) })
                                 : t("promoFixed", { money: money(promoOk.discountValue) }),
                               money: money(promoOk.discount),
                             })}
                             {promoOk.validUntil
-                              ? ` ${t("promoUntil", { date: new Date(promoOk.validUntil).toLocaleDateString(locale, { day: "numeric", month: "long" }) })}`
+                              ? ` ${t("promoUntil", { date: formatDate(promoOk.validUntil, locale, { day: "numeric", month: "long" }) })}`
                               : ""}
                           </p>
                         )}
@@ -824,11 +830,11 @@ export default function LoyaltyTillPage() {
                               />
                               <span>
                                 {t("payPointsUnit", { money: money(quote?.pointsValue ?? 0) })}
-                                {quote ? ` · ${t("payPointsMax", { max: quote.pointsMax.toLocaleString(locale) })}` : ""}
+                                {quote ? ` · ${t("payPointsMax", { max: loyaltyNumber(quote.pointsMax, locale) })}` : ""}
                               </span>
                               {quote?.pointsProblem === "too_many" && (
                                 <span className="basis-full text-xs font-semibold text-red-700 dark:text-red-300">
-                                  {t("payPointsTooMany", { max: quote.pointsMax.toLocaleString(locale) })}
+                                  {t("payPointsTooMany", { max: loyaltyNumber(quote.pointsMax, locale) })}
                                 </span>
                               )}
                               {quote?.pointsProblem === "too_few" && <span className="basis-full text-xs font-semibold text-red-700 dark:text-red-300">{t("payPointsTooFew")}</span>}
@@ -848,7 +854,7 @@ export default function LoyaltyTillPage() {
                           <div className="flex flex-col gap-2.5 max-lg:hidden">
                             <Row label={t("sumPurchase")} value={amount !== null ? money(amount) : "—"} />
                             {promoOk && quote && <Row label={t("sumPromo", { code: promoOk.code })} value={`−${money(quote.promoDiscount)}`} />}
-                            {quote && quote.pointsSpent > 0 && <Row label={t("sumPoints", { points: quote.pointsSpent.toLocaleString(locale) })} value={`−${money(quote.pointsValue)}`} />}
+                            {quote && quote.pointsSpent > 0 && <Row label={t("sumPoints", { points: loyaltyNumber(quote.pointsSpent, locale) })} value={`−${money(quote.pointsValue)}`} />}
                           </div>
                           <div className="flex items-baseline justify-between border-t border-border pt-2.5 max-lg:border-t-0 max-lg:pt-0">
                             <b className="text-[15px]">{t("sumPay")}</b>
@@ -858,14 +864,14 @@ export default function LoyaltyTillPage() {
                           </div>
                           <div className="flex justify-between text-sm font-semibold text-green-800 dark:text-green-300">
                             <span>{t("sumEarn")}</span>
-                            <span data-testid="till-earn">{quote ? t("sumEarnPoints", { points: quote.earn.points.toLocaleString(locale) }) : "—"}</span>
+                            <span data-testid="till-earn">{quote ? t("sumEarnPoints", { points: loyaltyNumber(quote.earn.points, locale) }) : "—"}</span>
                           </div>
                           {quote && (
                             <p className="text-xs leading-[18px] text-muted-foreground max-lg:hidden">
                               {quote.earn.points > 0 && quote.earn.ruleName
                                 ? t("sumRule", { rule: quote.earn.ruleName }) +
                                   (quote.earn.multiplier !== 1 && member.tierName
-                                    ? ` ${t("sumTier", { tier: member.tierName, multiplier: quote.earn.multiplier.toLocaleString(locale) })}`
+                                    ? ` ${t("sumTier", { tier: member.tierName, multiplier: loyaltyNumber(quote.earn.multiplier, locale) })}`
                                     : "")
                                 : quote.pay > 0
                                   ? t("sumNoRule")
@@ -897,7 +903,7 @@ export default function LoyaltyTillPage() {
                                 if (code.length === 6) void commit({ code })
                               }}
                             >
-                              <p className="text-sm font-semibold">{t("codeTitle", { points: quote.pointsSpent.toLocaleString(locale) })}</p>
+                              <p className="text-sm font-semibold">{t("codeTitle", { points: loyaltyNumber(quote.pointsSpent, locale) })}</p>
                               <p className="text-sm text-muted-foreground">{t("codeSent", { phone: step.sentTo })}</p>
                               <input
                                 value={code}
