@@ -876,7 +876,7 @@ jobs:
         # Same gate as in pr-checks: the code from the organisation's counter,
         # the name assembled by its rule, ten deals at once, a copy of a deal
         # and an own field's «why» (see the tests' headers).
-        run: npx vitest run src/__tests__/deal-code-name-postgres.test.ts src/__tests__/deal-copy-postgres.test.ts
+        run: npx vitest run src/__tests__/deal-code-name-postgres.test.ts src/__tests__/deal-copy-postgres.test.ts src/__tests__/stage-steps-postgres.test.ts src/__tests__/deal-list-groups-postgres.test.ts
         env:
           DEAL_CODE_NAME_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           DEAL_CODE_NAME_DB_GATE: required

@@ -22,6 +22,7 @@ import { readHint } from "./helpers/hint"
 type Messages = { [key: string]: string | Messages }
 const ru = JSON.parse(readFileSync("messages/ru.json", "utf8")) as Messages
 const copy = ru.dealPage as Record<string, string>
+const stepsCopy = ru.stageSteps as Record<string, string>
 
 const stable = vi.hoisted(() => ({
   session: { data: { user: { id: "u-leyla", role: "admin", organizationId: "org-1", plan: "enterprise", modules: { crm: true, sales: true, procurement: true } } }, status: "authenticated" },
@@ -100,6 +101,9 @@ let world: {
   rules: Record<string, Array<{ fieldName: string; ruleType: string; ruleValue?: string; errorMessage: string }>>
   /** What the server answers to a stage move: nothing special, or a refusal. */
   refuseStage: null | Array<{ field: string; message: string }>
+  /** «Шаги этапа» the administrator wrote for NEGOTIATION, and the deal's ticks. */
+  steps: Array<{ id: string; text: string; field: string | null }>
+  ticks: Record<string, string>
 }
 let sent: Array<{ method: string; url: string; body: Record<string, unknown> }>
 let container: HTMLDivElement
@@ -113,7 +117,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 10, 21, 15, 0, 0))
   Element.prototype.scrollIntoView = () => {}
   vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => { run(0); return 0 })
-  world = { deal: ownerDeal(), invoices: [ownerInvoice()], tasks: [], rules: {}, refuseStage: null }
+  world = { deal: ownerDeal(), invoices: [ownerInvoice()], tasks: [], rules: {}, refuseStage: null, steps: [], ticks: {} }
   sent = []
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
     const url = String(input)
@@ -127,9 +131,14 @@ beforeEach(() => {
       if (body.contactId) world.deal.contact = { id: String(body.contactId), fullName: "Aysel Mammadova", position: "Satınalma", email: "aysel@zeytun.az", phone: "+994501112233", avatar: null }
       return json(world.deal)
     }
-    if (url === "/api/v1/deals/deal-1") return json(world.deal)
+    if (url === "/api/v1/deals/deal-1") return json({ ...world.deal, stageStepTicks: world.ticks })
+    if (url === "/api/v1/deals/deal-1/stage-steps" && method === "POST") {
+      if (body.done) world.ticks[String(body.stepId)] = "2026-11-21T11:00:00.000Z"
+      else delete world.ticks[String(body.stepId)]
+      return json({ ticks: world.ticks })
+    }
     if (url === "/api/v1/deals/deal-1/copy" && method === "POST") return json({ id: "deal-2", name: world.deal.name, code: null, lines: 0 }, 201)
-    if (url === "/api/v1/pipelines/p1") return json({ name: "Продажи", stages: STAGES })
+    if (url === "/api/v1/pipelines/p1") return json({ name: "Продажи", stages: STAGES.map((s) => (s.name === "NEGOTIATION" ? { ...s, steps: world.steps } : s)) })
     if (url.startsWith("/api/v1/pipeline-stages/") && url.endsWith("/rules")) return json(world.rules[url.split("/")[4]] || [])
     if (url.startsWith("/api/v1/invoices?")) return json({ invoices: world.invoices })
     if (url === "/api/v1/invoices/inv-60/payments" && method === "POST") {
@@ -421,5 +430,56 @@ describe("how long it stands, and a copy of it (the Dynamics 365 review, 2026-12
     await press(button(copy.copyGo, panel))
     expect(sent).toEqual([{ method: "POST", url: "/api/v1/deals/deal-1/copy", body: {} }])
     expect(push).toHaveBeenCalledWith("/deals/deal-2")
+  })
+})
+
+describe("«Шаги этапа» — what the organisation wrote to do on the deal's stage", () => {
+  const STEPS = [
+    { id: "hand111111", text: "Позвонить ЛПР и подтвердить бюджет", field: null },
+    { id: "hand222222", text: "Отправить клиенту КП ссылкой", field: null },
+    { id: "field33333", text: "Указать дату закрытия", field: "expectedClose" },
+  ]
+  const guide = () => container.querySelector('[data-testid="deal-stage-steps"]')
+  const box = (stepId: string) => container.querySelector(`[data-stage-step="${stepId}"] input[type="checkbox"]`) as HTMLInputElement
+
+  it("shows the stage's steps with how many are done; a tick is sent and counted", async () => {
+    world.deal.stage = "NEGOTIATION"
+    world.steps = STEPS
+    world.ticks = { hand111111: "2026-11-20T09:00:00.000Z" }
+    await open()
+    expect(guide()?.textContent).toContain("На этапе «Переговоры»")
+    expect(text("[data-stage-steps-count]")).toBe("сделано 1 из 3")
+    expect(box("hand111111").checked).toBe(true)
+    expect(box("hand222222").checked).toBe(false)
+    // A field step has no box: it is done by its field, and offers to fill it.
+    expect(container.querySelector('[data-stage-step="field33333"] input')).toBeNull()
+    expect(container.querySelector('[data-stage-step-fill="expectedClose"]')?.textContent).toBe("Заполнить «Дата закрытия»")
+    expect(guide()?.textContent).toContain(stepsCopy.advice)
+
+    await press(box("hand222222"))
+    expect(sent).toEqual([{ method: "POST", url: "/api/v1/deals/deal-1/stage-steps", body: { stepId: "hand222222", done: true } }])
+    expect(text("[data-stage-steps-count]")).toBe("сделано 2 из 3")
+    expect(box("hand222222").checked).toBe(true)
+  })
+
+  it("a filled field ticks its step by itself", async () => {
+    world.deal.stage = "NEGOTIATION"
+    world.deal.expectedClose = new Date(2026, 11, 20).toISOString()
+    world.steps = STEPS
+    await open()
+    expect(container.querySelector('[data-stage-step="field33333"]')?.getAttribute("data-done")).toBe("true")
+    expect(text("[data-stage-steps-count]")).toBe("сделано 1 из 3")
+  })
+
+  it("a stage without steps, and a closed deal, show no block", async () => {
+    world.deal.stage = "PROPOSAL"
+    world.steps = STEPS
+    await open()
+    expect(guide()).toBeNull()
+    act(() => root.unmount())
+    root = createRoot(container)
+    world.deal.stage = "WON"
+    await open()
+    expect(guide()).toBeNull()
   })
 })

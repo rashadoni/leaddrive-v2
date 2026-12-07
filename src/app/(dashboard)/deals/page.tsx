@@ -11,6 +11,8 @@ import { Handshake, Plus, BarChart3, Columns3, List, Lock, Sparkles, X, Loader2,
 import { EntityBulkBar } from "@/components/entity-bulk-bar"
 import { UserPicker } from "@/components/user-picker"
 import { SavedViewBar, type SavedView } from "@/components/saved-view-bar"
+import { ActiveFilters, ColumnFilterPopover, FilterableHead, GroupHeaderRow, useSumsText, type FilterOption, type GroupRow } from "@/components/deals/list-filters"
+import { columnFilterKind, groupableColumn, readColumnFilters, type ColumnFilter } from "@/lib/deals/list-filters"
 import { DealForm } from "@/components/deal-form"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { useAutoTour } from "@/components/tour/tour-provider"
@@ -101,6 +103,8 @@ export default function DealsPage() {
   const tc = useTranslations("common")
   const tlc = useTranslations("listColumns")
   const tdn = useTranslations("dealNaming")
+  const tlf = useTranslations("listFilters")
+  const sumsText = useSumsText()
   const ownProblemText = useOwnFieldProblemText()
   const ownValueText = useOwnValueText()
   const stageLabel = useStageLabel()
@@ -146,9 +150,23 @@ export default function DealsPage() {
   const [columns, setColumns] = useState<string[] | null>(null)
   const [savedColumns, setSavedColumns] = useState<string[] | null>(null)
   const [columnsOpen, setColumnsOpen] = useState(false)
+  // Filters by column and the grouping of the list (src/lib/deals/list-filters.ts):
+  // what is in force, and what the applied view holds — they differ → the bar offers to save.
+  const [columnFilters, setColumnFilters] = useState<Record<string, ColumnFilter>>({})
+  const [savedFilters, setSavedFilters] = useState<Record<string, ColumnFilter>>({})
+  const [groupBy, setGroupBy] = useState("")
+  const [savedGroupBy, setSavedGroupBy] = useState("")
+  /** Words for the values a filter was set with: a chip says «Leyla, Murad», not two ids. */
+  const [filterLabels, setFilterLabels] = useState<Record<string, Record<string, string>>>({})
+  const [filterOpen, setFilterOpen] = useState<{ column: string; anchor: HTMLElement } | null>(null)
   const currentFiltersSnapshot = useMemo(
-    () => ({ sortBy, search, stageFilter, offerFilter, tab, selectedPipelineId, ...(columns ? { columns } : {}) }),
-    [sortBy, search, stageFilter, offerFilter, tab, selectedPipelineId, columns],
+    () => ({
+      sortBy, search, stageFilter, offerFilter, tab, selectedPipelineId,
+      ...(columns ? { columns } : {}),
+      ...(Object.keys(columnFilters).length ? { columnFilters } : {}),
+      ...(groupBy ? { groupBy } : {}),
+    }),
+    [sortBy, search, stageFilter, offerFilter, tab, selectedPipelineId, columns, columnFilters, groupBy],
   )
   const applySavedView = useCallback((view: SavedView) => {
     const f = view.filters as Record<string, unknown>
@@ -162,6 +180,13 @@ export default function DealsPage() {
     const chosen = readColumns(f.columns)
     setColumns(chosen)
     setSavedColumns(chosen)
+    // A view saved before filters and grouping existed shows the whole list, ungrouped.
+    const filters = readColumnFilters(f.columnFilters)
+    setColumnFilters(filters)
+    setSavedFilters(filters)
+    const grouping = typeof f.groupBy === "string" ? f.groupBy : ""
+    setGroupBy(grouping)
+    setSavedGroupBy(grouping)
   }, [])
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleteName, setDeleteName] = useState("")
@@ -215,8 +240,10 @@ export default function DealsPage() {
       if (stageFilter !== "all") q.set("stage", stageFilter)
       if (offerFilter !== "all") q.set("hasOffer", offerFilter === "with" ? "true" : "false")
     }
+    // Filters by column belong to the list; the board keeps its own.
+    if (tab === "list" && Object.keys(columnFilters).length > 0) q.set("cf", JSON.stringify(columnFilters))
     return q.toString()
-  }, [boardFiltered, sortBy, selectedPipelineId, debouncedSearch, stageFilter, offerFilter])
+  }, [boardFiltered, sortBy, selectedPipelineId, debouncedSearch, stageFilter, offerFilter, tab, columnFilters])
 
   const orgHeaders = useCallback(
     (): Record<string, string> => (orgId ? { "x-organization-id": String(orgId) } : {}),
@@ -248,9 +275,22 @@ export default function DealsPage() {
   )
   const shownColumns = useMemo(() => visibleColumns(columnCatalog, columns), [columnCatalog, columns])
   const columnsChanged = !sameColumns(columns ?? DEAL_DEFAULT_COLUMNS, savedColumns ?? DEAL_DEFAULT_COLUMNS)
-  const pendingColumns = useMemo(
-    () => (columnsChanged ? { columns: columns ?? [...DEAL_DEFAULT_COLUMNS] } : null),
-    [columnsChanged, columns],
+  const sameFilters = (a: Record<string, ColumnFilter>, b: Record<string, ColumnFilter>) => {
+    const key = (f: Record<string, ColumnFilter>) => JSON.stringify(Object.keys(f).sort().map((k) => [k, f[k]]))
+    return key(a) === key(b)
+  }
+  const filtersChanged = !sameFilters(columnFilters, savedFilters)
+  const groupingChanged = groupBy !== savedGroupBy
+  // What «Сохранить в этот вид» writes: only what changed, so another part of the view stays as it was.
+  const pendingView = useMemo(
+    () => (columnsChanged || filtersChanged || groupingChanged
+      ? {
+          ...(columnsChanged ? { columns: columns ?? [...DEAL_DEFAULT_COLUMNS] } : {}),
+          ...(filtersChanged ? { columnFilters } : {}),
+          ...(groupingChanged ? { groupBy } : {}),
+        }
+      : null),
+    [columnsChanged, columns, filtersChanged, columnFilters, groupingChanged, groupBy],
   )
   const ownFieldOf = (columnId: string): OwnFieldDef | null => {
     const name = ownColumnField(columnId)
@@ -323,6 +363,113 @@ export default function DealsPage() {
     }
   }
 
+  // ── Groups of the list (src/lib/deals/list-groups.ts) ──
+  // The groups come from the server over every deal the filters match; a group's
+  // deals are read when it is opened, a page at a time.
+  const grouped = tab === "list" && groupBy !== ""
+  const [groups, setGroups] = useState<GroupRow[] | null>(null)
+  const [groupsTotal, setGroupsTotal] = useState(0)
+  const [groupsCapped, setGroupsCapped] = useState(false)
+  const [groupsError, setGroupsError] = useState(false)
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set())
+  const [groupRows, setGroupRows] = useState<Record<string, { deals: Deal[]; total: number; loading: boolean }>>({})
+  const groupSeq = useRef(0)
+  const groupQuery = useCallback((key: string, offset: number) => {
+    const q = new URLSearchParams(listQuery)
+    q.set("inGroup", groupBy)
+    q.set("groupKey", key)
+    q.set("offset", String(offset))
+    q.set("limit", String(DEALS_PAGE))
+    return q.toString()
+  }, [listQuery, groupBy])
+  const loadGroupRows = useCallback(async (key: string, append = false) => {
+    const seq = groupSeq.current
+    setGroupRows(prev => ({ ...prev, [key]: { deals: prev[key]?.deals ?? [], total: prev[key]?.total ?? 0, loading: true } }))
+    try {
+      const offset = append ? (groupRowsRef.current[key]?.deals.length ?? 0) : 0
+      const res = await fetch(`/api/v1/deals?${groupQuery(key, offset)}`, { headers: orgHeaders() })
+      const json = await res.json()
+      if (seq !== groupSeq.current) return
+      setGroupRows(prev => {
+        const before = append ? prev[key]?.deals ?? [] : []
+        const seen = new Set(before.map(d => d.id))
+        const deals = json.success ? [...before, ...json.data.deals.filter((d: Deal) => !seen.has(d.id))] : before
+        return { ...prev, [key]: { deals, total: json.success ? json.data.total : before.length, loading: false } }
+      })
+    } catch {
+      if (seq === groupSeq.current) setGroupRows(prev => ({ ...prev, [key]: { deals: prev[key]?.deals ?? [], total: prev[key]?.total ?? 0, loading: false } }))
+    }
+  }, [groupQuery, orgHeaders])
+  const groupRowsRef = useRef(groupRows)
+  groupRowsRef.current = groupRows
+  const openGroupsRef = useRef(openGroups)
+  openGroupsRef.current = openGroups
+  /** Reads the groups again; `keepOpen` — after an edit, the groups the person opened stay open. */
+  const fetchGroups = useCallback(async (keepOpen: boolean) => {
+    if (!grouped) { setGroups(null); return }
+    const seq = ++groupSeq.current
+    setGroupsError(false)
+    try {
+      const res = await fetch(`/api/v1/deals?${listQuery}&groupBy=${encodeURIComponent(groupBy)}`, { headers: orgHeaders() })
+      const json = await res.json()
+      if (seq !== groupSeq.current) return
+      if (!res.ok || !json.success) { setGroupsError(true); setGroups([]); return }
+      const list: GroupRow[] = json.data.groups
+      setGroups(list)
+      setGroupsTotal(json.data.total)
+      setGroupsCapped(json.data.capped === true)
+      // A few groups open at once; many start closed, so the screen is not one long list again.
+      const open = keepOpen
+        ? new Set([...openGroupsRef.current].filter(key => list.some(g => g.key === key)))
+        : new Set(list.length <= 8 ? list.map(g => g.key) : [])
+      setOpenGroups(open)
+      setGroupRows({})
+      for (const key of open) void loadGroupRows(key)
+    } catch {
+      if (seq === groupSeq.current) { setGroupsError(true); setGroups([]) }
+    }
+  }, [grouped, listQuery, groupBy, orgHeaders, loadGroupRows])
+  useEffect(() => { if (pipelinesLoaded) void fetchGroups(false) }, [fetchGroups, pipelinesLoaded])
+  const toggleGroup = (key: string) => {
+    const open = new Set(openGroups)
+    if (open.has(key)) open.delete(key)
+    else {
+      open.add(key)
+      if (!groupRows[key]) void loadGroupRows(key)
+    }
+    setOpenGroups(open)
+  }
+  /** After an edit: the list, and the groups with what is open in them. */
+  const refreshList = () => {
+    void fetchDeals()
+    if (grouped) void fetchGroups(true)
+  }
+
+  // The values a column offers to filter by — the column's groups under the other filters.
+  const loadFilterOptions = async (column: string): Promise<FilterOption[] | null> => {
+    const others = Object.fromEntries(Object.entries(columnFilters).filter(([key]) => key !== column))
+    const q = new URLSearchParams(listQuery)
+    if (Object.keys(others).length) q.set("cf", JSON.stringify(others))
+    else q.delete("cf")
+    q.set("groupBy", column)
+    try {
+      const res = await fetch(`/api/v1/deals?${q.toString()}`, { headers: orgHeaders() })
+      const json = await res.json()
+      if (!res.ok || !json.success) return null
+      return (json.data.groups as GroupRow[]).map(g => ({ key: g.key, label: groupLabel(column, g.key, g.label), count: g.count }))
+    } catch { return null }
+  }
+  const setColumnFilter = (column: string, filter: ColumnFilter | null, labels?: Record<string, string>) => {
+    setColumnFilters(prev => {
+      const next = { ...prev }
+      if (filter) next[column] = filter
+      else delete next[column]
+      return next
+    })
+    if (labels) setFilterLabels(prev => ({ ...prev, [column]: { ...(prev[column] ?? {}), ...labels } }))
+    setFilterOpen(null)
+  }
+
   // Auth.js replaces the session object on every token refresh; only another
   // person needs the pipelines again.
   useEffect(() => { if (userId) fetchPipelines() }, [userId])
@@ -355,11 +502,11 @@ export default function DealsPage() {
       const labelKey = action === "delete" ? "bulkDeletedToast" : action === "update_stage" ? "bulkStageToast" : "bulkReassignToast"
       toast.success(t(labelKey, { count: selectedDealIds.size }))
       setSelectedDealIds(new Set())
-      fetchDeals()
+      refreshList()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Bulk action failed")
       // Part of a chunked action may have gone through: show what is there now.
-      fetchDeals()
+      refreshList()
     }
   }
 
@@ -390,7 +537,7 @@ export default function DealsPage() {
         toast.error(msg)
         throw Object.assign(new Error(msg), { handled: true })
       }
-      fetchDeals()
+      refreshList()
     } catch (err: any) {
       if (!err?.handled) toast.error("Network error — change not saved")
       throw err
@@ -637,6 +784,42 @@ export default function DealsPage() {
     return s?.color || STAGE_COLORS.LEAD
   }
 
+  // A group or a filter value in words: the stage's name, the person, the month; «not set» said as such.
+  const monthFormat = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" })
+  function groupLabel(column: string, key: string, label: string | null): string {
+    const def = isOwnColumn(column) ? ownFieldOf(column) : null
+    if (key === "") {
+      if (column === "owner") return tlf("noOwner")
+      if (column === "company") return tlf("noCompany")
+      if (column === "expectedClose") return tlf("noDate")
+      return tlf("notSet")
+    }
+    if (column === "stage") return getStageLabel(key)
+    if (column === "expectedClose") return monthFormat.format(new Date(`${key}-01T00:00:00Z`))
+    if (def?.fieldType === "boolean") return key === "true" ? tlf("yes") : tlf("no")
+    if (column === "owner" || column === "company") return label ?? tlf("unknown")
+    return key
+  }
+  // A filter in force, as its chip says it.
+  const filterChipText = (column: string, filter: ColumnFilter): string => {
+    const name = isOwnColumn(column) ? ownFieldOf(column)?.fieldLabel ?? column : columnLabel(column)
+    let what: string
+    if ("empty" in filter) what = tlf("notSet")
+    else if ("values" in filter) {
+      const words = filter.values.map(v => filterLabels[column]?.[v] ?? (column === "owner" || column === "company" ? null : groupLabel(column, v, null)))
+      what = words.every(Boolean) ? (words as string[]).join(", ") : tlf("valuesCount", { count: filter.values.length })
+    } else if ("contains" in filter) what = `«${filter.contains}»`
+    else {
+      const kind = columnFilterKind(column, ownAccess.fields)
+      const show = (v?: string) => (v === undefined ? "" : kind === "date" ? formatDay(v) : Number(v).toLocaleString(locale))
+      what = filter.min !== undefined && filter.max !== undefined
+        ? tlf("between", { from: show(filter.min), to: show(filter.max) })
+        : filter.min !== undefined ? tlf("fromOnly", { from: show(filter.min) }) : tlf("toOnly", { to: show(filter.max) })
+    }
+    return `${name}: ${what}`
+  }
+  const formatDay = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString(locale, { timeZone: "UTC" })
+
   if (loading) {
     return (
       <div className={"space-y-6"}>
@@ -651,6 +834,309 @@ export default function DealsPage() {
     { mode: "kanban"    as const, Icon: Columns3,  label: tc("kanban"),    tourId: "deals-kanban" },
     { mode: "list"      as const, Icon: List,      label: tc("list"),      tourId: undefined },
   ]
+
+  // One row of the table — the same in the plain list and inside a group.
+  const renderDealRow = (deal: Deal) => (
+    <tr
+      key={deal.id}
+      className={cn(
+        "border-b border-border last:border-0 transition-colors hover:bg-muted/50 group",
+        selectedDealIds.has(deal.id) && "bg-primary/[0.04]",
+      )}
+    >
+      {/* Bulk-select cell */}
+      <td className="px-3 py-3" onClick={e => e.stopPropagation()}>
+        <button
+          type="button"
+          onClick={() => toggleDealSelect(deal.id)}
+          aria-label={tc("selectRow")}
+          className="p-0.5 rounded hover:bg-muted"
+        >
+          {selectedDealIds.has(deal.id)
+            ? <CheckSquare className="h-4 w-4 text-primary" />
+            : <Square className="h-4 w-4 text-muted-foreground" />}
+        </button>
+      </td>
+      {/* Name (click → /deals/[id], double-click → rename inline) */}
+      <td className="px-4 py-3">
+        <div className="font-medium text-foreground">
+          <InlineTitleCell
+            value={deal.name}
+            onSave={(v) => inlineUpdate(deal.id, { name: v })}
+            onOpen={() => router.push(`/deals/${deal.id}`)}
+            readOnly={namesByRule}
+          />
+        </div>
+      </td>
+      {shownColumns.map((id) => {
+        switch (id) {
+          case "company":
+            return (
+              <td key={id} className="px-4 py-3 text-muted-foreground">
+                {deal.company?.name || "—"}
+              </td>
+            )
+          case "value":
+            // Inline editable number — validates NaN/empty.
+            return (
+              <td key={id} className="px-4 py-3 text-right tabular-nums text-foreground whitespace-nowrap">
+                <div className="inline-flex items-center gap-1 justify-end">
+                  <InlineTextCell
+                    value={String(deal.valueAmount)}
+                    inputType="number"
+                    placeholder="0"
+                    onSave={(v) => inlineUpdateNumber(deal.id, "valueAmount", v, { min: 0, max: 999999999 })}
+                  />
+                  <span className="text-xs text-muted-foreground">{deal.currency}</span>
+                </div>
+              </td>
+            )
+          case "stage":
+            return (
+              <td key={id} className="px-4 py-3">
+                <InlineStageCell
+                  value={deal.stage}
+                  stages={STAGES}
+                  getColor={getStageColor}
+                  getLabel={getStageLabel}
+                  onSave={(v) => inlineUpdate(deal.id, { stage: v })}
+                />
+              </td>
+            )
+          case "probability":
+            // Inline editable 0-100 — validates + clamps.
+            return (
+              <td key={id} className="px-4 py-3 text-center">
+                <div className={cn(
+                  "inline-flex items-center text-sm font-medium tabular-nums",
+                  deal.probability >= 70 ? "text-emerald-600 dark:text-emerald-400" :
+                  deal.probability >= 40 ? "text-amber-600 dark:text-amber-400" :
+                  "text-muted-foreground"
+                )}>
+                  <InlineTextCell
+                    value={String(deal.probability)}
+                    inputType="number"
+                    placeholder="0"
+                    onSave={(v) => inlineUpdateNumber(deal.id, "probability", v, { min: 0, max: 100, allowZero: true })}
+                  />
+                  <span>%</span>
+                </div>
+              </td>
+            )
+          case "meddpicc":
+            return (
+              <td key={id} className="px-4 py-3">
+                <MeddpiccChips meddpicc={deal.meddpicc} />
+              </td>
+            )
+          case "offers":
+            return (
+              <td key={id} className="px-4 py-3">
+                <span className={cn(
+                  "inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium",
+                  (deal._count?.offers ?? 0) > 0
+                    ? "bg-orange-100 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300"
+                    : "bg-muted text-muted-foreground",
+                )}>
+                  <FileText className="h-3 w-3" />
+                  {(deal._count?.offers ?? 0) > 0
+                    ? t("offerCount", { count: deal._count?.offers ?? 0 })
+                    : t("offerNone")}
+                </span>
+              </td>
+            )
+          case "expectedClose":
+            return (
+              <td key={id} className="px-4 py-3 text-muted-foreground text-sm">
+                <InlineDateCell
+                  value={deal.expectedClose}
+                  status=""
+                  onSave={(v) => inlineUpdate(deal.id, { expectedClose: v })}
+                />
+              </td>
+            )
+          case "owner":
+            return <td key={id} className="px-4 py-3 text-muted-foreground">{deal.assignedToName || "—"}</td>
+          case "createdAt":
+            return <td key={id} className="px-4 py-3 text-muted-foreground text-sm whitespace-nowrap">{new Date(deal.createdAt).toLocaleDateString(locale)}</td>
+          case "stageChangedAt":
+            return (
+              <td key={id} className="px-4 py-3 text-muted-foreground text-sm whitespace-nowrap">
+                {deal.stageChangedAt ? new Date(deal.stageChangedAt).toLocaleDateString(locale) : "—"}
+              </td>
+            )
+          case "code":
+            return (
+              <td key={id} className="px-4 py-3 text-sm font-semibold tabular-nums whitespace-nowrap" data-deal-code-cell>
+                {deal.code || "—"}
+              </td>
+            )
+          default: {
+            // One of the organisation's own fields: edited in place by whoever
+            // may change it, read by everyone else.
+            const def = ownFieldOf(id)
+            if (!def) return null
+            const value = (deal.customFields ?? {})[def.fieldName] ?? null
+            const mayChange = ownAccess.editable && (!def.adminOnly || ownAccess.mayChangeLocked)
+            return (
+              <td key={id} data-own-cell={def.fieldName} className={cn("px-4 py-3 text-sm", def.fieldType === "number" && "text-right tabular-nums")}>
+                {mayChange && def.fieldType === "date" ? (
+                  // «completed»: a day of the organisation's own is a fact, not a deadline — never red.
+                  <InlineDateCell
+                    value={typeof value === "string" ? value : null}
+                    status="completed"
+                    onSave={(v) => inlineUpdate(deal.id, { customFields: { [def.fieldName]: v } })}
+                  />
+                ) : mayChange ? (
+                  <InlineCustomFieldCell
+                    def={{ ...def, isActive: true }}
+                    value={value}
+                    onSave={(v) => inlineUpdate(deal.id, { customFields: { [def.fieldName]: v === "" ? null : v } })}
+                  />
+                ) : (
+                  <span className="text-muted-foreground">{ownValueText(def, value as OwnFieldValue | null) ?? "—"}</span>
+                )}
+              </td>
+            )
+          }
+        }
+      })}
+      {/* Actions */}
+      <td className="px-4 py-3 text-right" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center gap-0.5 justify-end opacity-50 hover:opacity-100 focus-within:opacity-100 transition-opacity">
+          <button
+            onClick={(e) => { e.stopPropagation(); setEditDeal(deal); setFormOpen(true) }}
+            className="p-1.5 rounded-md hover:bg-muted transition-colors"
+            title={t("editDeal")}
+          >
+            <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
+          </button>
+          <button
+            onClick={(e) => { e.stopPropagation(); setDeleteId(deal.id); setDeleteName(deal.name) }}
+            className="p-1.5 rounded-md hover:bg-muted transition-colors"
+            title={t("deleteDealBtn")}
+          >
+            <Trash2 className="h-3.5 w-3.5 text-[#FF4D00]" />
+          </button>
+        </div>
+      </td>
+    </tr>
+  )
+
+  // One card of the phone list — the same in the plain list and inside a group.
+  const renderDealCard = (deal: Deal) => {
+    const probColor = deal.probability >= 70
+      ? "text-emerald-600 dark:text-emerald-400"
+      : deal.probability >= 40
+      ? "text-amber-600 dark:text-amber-400"
+      : "text-muted-foreground"
+    const stageColor = getStageColor(deal.stage)
+    const isSelected = selectedDealIds.has(deal.id)
+    return (
+      <div
+        key={deal.id}
+        className={cn(
+          "rounded-xl border border-border bg-card p-3 shadow-[0_1px_3px_rgba(0,0,0,0.05)]",
+          isSelected && "ring-1 ring-primary/40 bg-primary/[0.04]",
+        )}
+      >
+        <div className="flex items-start gap-2">
+          {/* Bulk select — 44px touch target via padding */}
+          <button
+            type="button"
+            onClick={() => toggleDealSelect(deal.id)}
+            aria-label={tc("selectRow")}
+            className="flex h-11 w-6 items-center justify-center -ml-1 shrink-0"
+          >
+            {isSelected
+              ? <CheckSquare className="h-4 w-4 text-primary" />
+              : <Square className="h-4 w-4 text-muted-foreground" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => router.push(`/deals/${deal.id}`)}
+            className="flex-1 min-w-0 text-left"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="text-base font-medium leading-snug break-words flex-1">{deal.name}</h3>
+              <div className="text-right shrink-0">
+                <div className="text-base font-semibold tabular-nums whitespace-nowrap">
+                  {deal.valueAmount.toLocaleString()} <span className="text-xs text-muted-foreground">{deal.currency}</span>
+                </div>
+                <div className={cn("text-xs font-medium tabular-nums", probColor)}>
+                  {deal.probability}%
+                </div>
+              </div>
+            </div>
+            {deal.company?.name && (
+              <div className="text-xs text-muted-foreground mt-0.5">{deal.company.name}</div>
+            )}
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted">
+                <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: stageColor }} />
+                <span className="font-medium">{getStageLabel(deal.stage)}</span>
+              </span>
+              {deal.expectedClose && (
+                <span className="inline-flex items-center gap-1 text-muted-foreground">
+                  <Calendar className="h-3 w-3" />
+                  {new Date(deal.expectedClose).toLocaleDateString(locale)}
+                </span>
+              )}
+              <span className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium",
+                (deal._count?.offers ?? 0) > 0
+                  ? "bg-orange-100 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300"
+                  : "bg-muted text-muted-foreground",
+              )}>
+                <FileText className="h-3 w-3" />
+                {(deal._count?.offers ?? 0) > 0
+                  ? t("offerCount", { count: deal._count?.offers ?? 0 })
+                  : t("offerNone")}
+              </span>
+            </div>
+            {(() => {
+              // A phone card keeps its own layout; what the person added to the
+              // table — the owner, the code and the organisation's own fields — follows it.
+              const extra: { id: string; label: string; text: string }[] = []
+              for (const id of shownColumns) {
+                if (extra.length >= 4) break
+                if (id === "owner" && deal.assignedToName) extra.push({ id, label: columnLabel(id), text: deal.assignedToName })
+                if (id === "code" && deal.code) extra.push({ id, label: columnLabel(id), text: deal.code })
+                const def = isOwnColumn(id) ? ownFieldOf(id) : null
+                const text = def ? ownValueText(def, ((deal.customFields ?? {})[def.fieldName] ?? null) as OwnFieldValue | null) : null
+                if (def && text) extra.push({ id, label: def.fieldLabel, text })
+              }
+              return extra.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs" data-card-columns>
+                  {extra.map((item) => (
+                    <span key={item.id} className="text-muted-foreground">{item.label}: <span className="text-foreground">{item.text}</span></span>
+                  ))}
+                </div>
+              )
+            })()}
+          </button>
+          <div className="flex flex-col gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => { setEditDeal(deal); setFormOpen(true) }}
+              aria-label={t("editDeal")}
+              className="h-11 w-11 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+            >
+              <Pencil className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => { setDeleteId(deal.id); setDeleteName(deal.name) }}
+              aria-label={t("deleteDealBtn")}
+              className="h-11 w-11 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className={"space-y-5"}>
@@ -1036,10 +1522,15 @@ export default function DealsPage() {
           currentFilters={currentFiltersSnapshot}
           onApply={applySavedView}
           onDefaultLoad={applySavedView}
-          pendingChange={pendingColumns}
-          onRevert={() => setColumns(savedColumns)}
-          onViewSaved={(view) => setSavedColumns(readColumns((view.filters as Record<string, unknown> | null)?.columns))}
-          onCleared={() => setSavedColumns(null)}
+          pendingChange={pendingView}
+          onRevert={() => { setColumns(savedColumns); setColumnFilters(savedFilters); setGroupBy(savedGroupBy) }}
+          onViewSaved={(view) => {
+            const f = (view.filters as Record<string, unknown> | null) ?? {}
+            setSavedColumns(readColumns(f.columns))
+            setSavedFilters(readColumnFilters(f.columnFilters))
+            setSavedGroupBy(typeof f.groupBy === "string" ? f.groupBy : "")
+          }}
+          onCleared={() => { setSavedColumns(null); setSavedFilters({}); setSavedGroupBy("") }}
           trailing={<ColumnChooserButton count={shownColumns.length + 1} open={columnsOpen} onToggle={() => setColumnsOpen((open) => !open)} />}
         />
         {columnsOpen && (
@@ -1056,127 +1547,78 @@ export default function DealsPage() {
           />
         )}
 
+        {/* Grouping and the filters in force (src/lib/deals/list-filters.ts) */}
+        <div className="flex flex-wrap items-center gap-2" data-list-grouping>
+          <label htmlFor="deals-group-by" className="text-xs text-muted-foreground">{tlf("groupBy")}</label>
+          <select
+            id="deals-group-by"
+            value={groupBy}
+            onChange={(e) => setGroupBy(e.target.value)}
+            className="h-8 rounded-md border border-input bg-card px-2 text-xs"
+          >
+            <option value="">{tlf("noGrouping")}</option>
+            {["stage", "owner", "company", "expectedClose"].map(id => (
+              <option key={id} value={id}>{id === "expectedClose" ? tlf("byCloseMonth") : columnLabel(id)}</option>
+            ))}
+            {ownAccess.fields.filter(f => groupableColumn(`own:${f.fieldName}`, ownAccess.fields)).map(f => (
+              <option key={f.fieldName} value={`own:${f.fieldName}`}>{f.fieldLabel}</option>
+            ))}
+          </select>
+          <div className="min-w-0 flex-1 basis-[260px]">
+            <ActiveFilters
+              chips={Object.entries(columnFilters).map(([column, filter]) => ({ column, text: filterChipText(column, filter) }))}
+              onRemove={(column) => setColumnFilter(column, null)}
+              onClear={() => { setColumnFilters({}); setFilterOpen(null) }}
+              total={grouped ? groupsTotal : total}
+            />
+          </div>
+        </div>
+        {filterOpen && (() => {
+          const kind = columnFilterKind(filterOpen.column, ownAccess.fields)
+          if (!kind) return null
+          const own = isOwnColumn(filterOpen.column) ? ownFieldOf(filterOpen.column) : null
+          return (
+            <ColumnFilterPopover
+              key={filterOpen.column}
+              anchor={filterOpen.anchor}
+              columnLabel={own ? own.fieldLabel : columnLabel(filterOpen.column)}
+              kind={kind}
+              current={columnFilters[filterOpen.column]}
+              loadOptions={() => loadFilterOptions(filterOpen.column)}
+              canBeEmpty={!!own || filterOpen.column === "expectedClose" || filterOpen.column === "stageChangedAt"}
+              onApply={(filter, labels) => setColumnFilter(filterOpen.column, filter, labels)}
+              onClose={() => setFilterOpen(null)}
+            />
+          )
+        })()}
+
         {/* Mobile stacked-card view (#18) — shown below md:. Tap → /deals/[id]. */}
         <div className="md:hidden space-y-2">
-          {filteredDeals.length === 0 ? (
+          {grouped ? (
+            (groups ?? []).map(group => {
+              const open = openGroups.has(group.key)
+              const rows = groupRows[group.key]
+              return (
+                <div key={group.key} className="space-y-2" data-group-card={group.key}>
+                  <button type="button" aria-expanded={open} onClick={() => toggleGroup(group.key)} className="flex w-full flex-wrap items-center gap-x-2 rounded-lg bg-muted/50 px-3 py-2 text-left text-sm">
+                    <span className="font-semibold">{groupLabel(groupBy, group.key, group.label)}</span>
+                    <span className="text-xs text-muted-foreground">{tlf("dealsCount", { count: group.count })}</span>
+                    {sumsText(group.sums) && <span className="ml-auto text-xs font-semibold tabular-nums">{sumsText(group.sums)}</span>}
+                  </button>
+                  {open && (rows?.deals ?? []).map(renderDealCard)}
+                  {open && rows && !rows.loading && rows.deals.length < rows.total && (
+                    <Button variant="ghost" size="sm" className="w-full" onClick={() => void loadGroupRows(group.key, true)}>{tlf("moreInGroup", { count: rows.total - rows.deals.length })}</Button>
+                  )}
+                </div>
+              )
+            })
+          ) : filteredDeals.length === 0 ? (
             <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
               <Handshake className="h-8 w-8 mx-auto mb-2 opacity-50" />
               {t("noDeals")}
             </div>
           ) : (
-            filteredDeals.map((deal) => {
-              const probColor = deal.probability >= 70
-                ? "text-emerald-600 dark:text-emerald-400"
-                : deal.probability >= 40
-                ? "text-amber-600 dark:text-amber-400"
-                : "text-muted-foreground"
-              const stageColor = getStageColor(deal.stage)
-              const isSelected = selectedDealIds.has(deal.id)
-              return (
-                <div
-                  key={deal.id}
-                  className={cn(
-                    "rounded-xl border border-border bg-card p-3 shadow-[0_1px_3px_rgba(0,0,0,0.05)]",
-                    isSelected && "ring-1 ring-primary/40 bg-primary/[0.04]",
-                  )}
-                >
-                  <div className="flex items-start gap-2">
-                    {/* Bulk select — 44px touch target via padding */}
-                    <button
-                      type="button"
-                      onClick={() => toggleDealSelect(deal.id)}
-                      aria-label={tc("selectRow")}
-                      className="flex h-11 w-6 items-center justify-center -ml-1 shrink-0"
-                    >
-                      {isSelected
-                        ? <CheckSquare className="h-4 w-4 text-primary" />
-                        : <Square className="h-4 w-4 text-muted-foreground" />}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => router.push(`/deals/${deal.id}`)}
-                      className="flex-1 min-w-0 text-left"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="text-base font-medium leading-snug break-words flex-1">{deal.name}</h3>
-                        <div className="text-right shrink-0">
-                          <div className="text-base font-semibold tabular-nums whitespace-nowrap">
-                            {deal.valueAmount.toLocaleString()} <span className="text-xs text-muted-foreground">{deal.currency}</span>
-                          </div>
-                          <div className={cn("text-xs font-medium tabular-nums", probColor)}>
-                            {deal.probability}%
-                          </div>
-                        </div>
-                      </div>
-                      {deal.company?.name && (
-                        <div className="text-xs text-muted-foreground mt-0.5">{deal.company.name}</div>
-                      )}
-                      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted">
-                          <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: stageColor }} />
-                          <span className="font-medium">{getStageLabel(deal.stage)}</span>
-                        </span>
-                        {deal.expectedClose && (
-                          <span className="inline-flex items-center gap-1 text-muted-foreground">
-                            <Calendar className="h-3 w-3" />
-                            {new Date(deal.expectedClose).toLocaleDateString(locale)}
-                          </span>
-                        )}
-                        <span className={cn(
-                          "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium",
-                          (deal._count?.offers ?? 0) > 0
-                            ? "bg-orange-100 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300"
-                            : "bg-muted text-muted-foreground",
-                        )}>
-                          <FileText className="h-3 w-3" />
-                          {(deal._count?.offers ?? 0) > 0
-                            ? t("offerCount", { count: deal._count?.offers ?? 0 })
-                            : t("offerNone")}
-                        </span>
-                      </div>
-                      {(() => {
-                        // A phone card keeps its own layout; what the person added to the
-                        // table — the owner, the code and the organisation's own fields — follows it.
-                        const extra: { id: string; label: string; text: string }[] = []
-                        for (const id of shownColumns) {
-                          if (extra.length >= 4) break
-                          if (id === "owner" && deal.assignedToName) extra.push({ id, label: columnLabel(id), text: deal.assignedToName })
-                          if (id === "code" && deal.code) extra.push({ id, label: columnLabel(id), text: deal.code })
-                          const def = isOwnColumn(id) ? ownFieldOf(id) : null
-                          const text = def ? ownValueText(def, ((deal.customFields ?? {})[def.fieldName] ?? null) as OwnFieldValue | null) : null
-                          if (def && text) extra.push({ id, label: def.fieldLabel, text })
-                        }
-                        return extra.length > 0 && (
-                          <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs" data-card-columns>
-                            {extra.map((item) => (
-                              <span key={item.id} className="text-muted-foreground">{item.label}: <span className="text-foreground">{item.text}</span></span>
-                            ))}
-                          </div>
-                        )
-                      })()}
-                    </button>
-                    <div className="flex flex-col gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => { setEditDeal(deal); setFormOpen(true) }}
-                        aria-label={t("editDeal")}
-                        className="h-11 w-11 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => { setDeleteId(deal.id); setDeleteName(deal.name) }}
-                        aria-label={t("deleteDealBtn")}
-                        className="h-11 w-11 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )
-            })
+            filteredDeals.map(renderDealCard)
           )}
         </div>
 
@@ -1225,12 +1667,25 @@ export default function DealsPage() {
                           def ? (def.fieldType === "number" ? "text-right min-w-[120px]" : "text-left min-w-[140px]") : DEAL_COLUMN_HEAD[id],
                         )}
                       >
-                        {def ? (
-                          <span className="inline-flex items-center gap-1" title={locked ? tlc("lockedCell") : undefined}>
-                            {def.fieldLabel}
-                            {locked && <Lock className="h-3 w-3" aria-label={tlc("lockedCell")} />}
-                          </span>
-                        ) : columnLabel(id)}
+                        {(() => {
+                          const label = def ? (
+                            <span className="inline-flex items-center gap-1" title={locked ? tlc("lockedCell") : undefined}>
+                              {def.fieldLabel}
+                              {locked && <Lock className="h-3 w-3" aria-label={tlc("lockedCell")} />}
+                            </span>
+                          ) : columnLabel(id)
+                          if (!columnFilterKind(id, ownAccess.fields)) return label
+                          return (
+                            <FilterableHead
+                              testId={id}
+                              label={label}
+                              name={def ? def.fieldLabel : columnLabel(id)}
+                              active={!!columnFilters[id]}
+                              open={filterOpen?.column === id}
+                              onToggle={(anchor) => setFilterOpen(filterOpen?.column === id ? null : { column: id, anchor })}
+                            />
+                          )
+                        })()}
                       </th>
                     )
                   })}
@@ -1238,7 +1693,40 @@ export default function DealsPage() {
                 </tr>
               </thead>
               <tbody>
-                {filteredDeals.length === 0 ? (
+                {grouped ? (
+                  groups === null ? null : groups.length === 0 ? (
+                    <tr>
+                      <td colSpan={shownColumns.length + 3} className="px-4 py-12 text-center text-muted-foreground">
+                        {groupsError ? tlf("groupsFailed") : t("noDeals")}
+                      </td>
+                    </tr>
+                  ) : groups.flatMap(group => {
+                    const open = openGroups.has(group.key)
+                    const rows = groupRows[group.key]
+                    return [
+                      <GroupHeaderRow
+                        key={`g:${group.key}`}
+                        groupKey={group.key}
+                        colSpan={shownColumns.length + 3}
+                        label={groupLabel(groupBy, group.key, group.label)}
+                        count={group.count}
+                        sumsText={sumsText(group.sums)}
+                        open={open}
+                        onToggle={() => toggleGroup(group.key)}
+                      />,
+                      ...(open ? (rows?.deals ?? []).map(renderDealRow) : []),
+                      ...(open && rows && (rows.loading || rows.deals.length < rows.total) ? [
+                        <tr key={`m:${group.key}`} className="border-b border-border">
+                          <td colSpan={shownColumns.length + 3} className="px-4 py-2 text-center">
+                            {rows.loading
+                              ? <Loader2 className="mx-auto h-4 w-4 animate-spin text-muted-foreground" />
+                              : <Button variant="ghost" size="sm" onClick={() => void loadGroupRows(group.key, true)}>{tlf("moreInGroup", { count: rows.total - rows.deals.length })}</Button>}
+                          </td>
+                        </tr>,
+                      ] : []),
+                    ]
+                  })
+                ) : filteredDeals.length === 0 ? (
                   <tr>
                     <td colSpan={shownColumns.length + 3} className="px-4 py-12 text-center text-muted-foreground">
                       <Handshake className="h-8 w-8 mx-auto mb-2 opacity-50" />
@@ -1246,197 +1734,15 @@ export default function DealsPage() {
                     </td>
                   </tr>
                 ) : (
-                  filteredDeals.map(deal => (
-                    <tr
-                      key={deal.id}
-                      className={cn(
-                        "border-b border-border last:border-0 transition-colors hover:bg-muted/50 group",
-                        selectedDealIds.has(deal.id) && "bg-primary/[0.04]",
-                      )}
-                    >
-                      {/* Bulk-select cell */}
-                      <td className="px-3 py-3" onClick={e => e.stopPropagation()}>
-                        <button
-                          type="button"
-                          onClick={() => toggleDealSelect(deal.id)}
-                          aria-label={tc("selectRow")}
-                          className="p-0.5 rounded hover:bg-muted"
-                        >
-                          {selectedDealIds.has(deal.id)
-                            ? <CheckSquare className="h-4 w-4 text-primary" />
-                            : <Square className="h-4 w-4 text-muted-foreground" />}
-                        </button>
-                      </td>
-                      {/* Name (click → /deals/[id], double-click → rename inline) */}
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-foreground">
-                          <InlineTitleCell
-                            value={deal.name}
-                            onSave={(v) => inlineUpdate(deal.id, { name: v })}
-                            onOpen={() => router.push(`/deals/${deal.id}`)}
-                            readOnly={namesByRule}
-                          />
-                        </div>
-                      </td>
-                      {shownColumns.map((id) => {
-                        switch (id) {
-                          case "company":
-                            return (
-                              <td key={id} className="px-4 py-3 text-muted-foreground">
-                                {deal.company?.name || "—"}
-                              </td>
-                            )
-                          case "value":
-                            // Inline editable number — validates NaN/empty.
-                            return (
-                              <td key={id} className="px-4 py-3 text-right tabular-nums text-foreground whitespace-nowrap">
-                                <div className="inline-flex items-center gap-1 justify-end">
-                                  <InlineTextCell
-                                    value={String(deal.valueAmount)}
-                                    inputType="number"
-                                    placeholder="0"
-                                    onSave={(v) => inlineUpdateNumber(deal.id, "valueAmount", v, { min: 0, max: 999999999 })}
-                                  />
-                                  <span className="text-xs text-muted-foreground">{deal.currency}</span>
-                                </div>
-                              </td>
-                            )
-                          case "stage":
-                            return (
-                              <td key={id} className="px-4 py-3">
-                                <InlineStageCell
-                                  value={deal.stage}
-                                  stages={STAGES}
-                                  getColor={getStageColor}
-                                  getLabel={getStageLabel}
-                                  onSave={(v) => inlineUpdate(deal.id, { stage: v })}
-                                />
-                              </td>
-                            )
-                          case "probability":
-                            // Inline editable 0-100 — validates + clamps.
-                            return (
-                              <td key={id} className="px-4 py-3 text-center">
-                                <div className={cn(
-                                  "inline-flex items-center text-sm font-medium tabular-nums",
-                                  deal.probability >= 70 ? "text-emerald-600 dark:text-emerald-400" :
-                                  deal.probability >= 40 ? "text-amber-600 dark:text-amber-400" :
-                                  "text-muted-foreground"
-                                )}>
-                                  <InlineTextCell
-                                    value={String(deal.probability)}
-                                    inputType="number"
-                                    placeholder="0"
-                                    onSave={(v) => inlineUpdateNumber(deal.id, "probability", v, { min: 0, max: 100, allowZero: true })}
-                                  />
-                                  <span>%</span>
-                                </div>
-                              </td>
-                            )
-                          case "meddpicc":
-                            return (
-                              <td key={id} className="px-4 py-3">
-                                <MeddpiccChips meddpicc={deal.meddpicc} />
-                              </td>
-                            )
-                          case "offers":
-                            return (
-                              <td key={id} className="px-4 py-3">
-                                <span className={cn(
-                                  "inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium",
-                                  (deal._count?.offers ?? 0) > 0
-                                    ? "bg-orange-100 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300"
-                                    : "bg-muted text-muted-foreground",
-                                )}>
-                                  <FileText className="h-3 w-3" />
-                                  {(deal._count?.offers ?? 0) > 0
-                                    ? t("offerCount", { count: deal._count?.offers ?? 0 })
-                                    : t("offerNone")}
-                                </span>
-                              </td>
-                            )
-                          case "expectedClose":
-                            return (
-                              <td key={id} className="px-4 py-3 text-muted-foreground text-sm">
-                                <InlineDateCell
-                                  value={deal.expectedClose}
-                                  status=""
-                                  onSave={(v) => inlineUpdate(deal.id, { expectedClose: v })}
-                                />
-                              </td>
-                            )
-                          case "owner":
-                            return <td key={id} className="px-4 py-3 text-muted-foreground">{deal.assignedToName || "—"}</td>
-                          case "createdAt":
-                            return <td key={id} className="px-4 py-3 text-muted-foreground text-sm whitespace-nowrap">{new Date(deal.createdAt).toLocaleDateString(locale)}</td>
-                          case "stageChangedAt":
-                            return (
-                              <td key={id} className="px-4 py-3 text-muted-foreground text-sm whitespace-nowrap">
-                                {deal.stageChangedAt ? new Date(deal.stageChangedAt).toLocaleDateString(locale) : "—"}
-                              </td>
-                            )
-                          case "code":
-                            return (
-                              <td key={id} className="px-4 py-3 text-sm font-semibold tabular-nums whitespace-nowrap" data-deal-code-cell>
-                                {deal.code || "—"}
-                              </td>
-                            )
-                          default: {
-                            // One of the organisation's own fields: edited in place by whoever
-                            // may change it, read by everyone else.
-                            const def = ownFieldOf(id)
-                            if (!def) return null
-                            const value = (deal.customFields ?? {})[def.fieldName] ?? null
-                            const mayChange = ownAccess.editable && (!def.adminOnly || ownAccess.mayChangeLocked)
-                            return (
-                              <td key={id} data-own-cell={def.fieldName} className={cn("px-4 py-3 text-sm", def.fieldType === "number" && "text-right tabular-nums")}>
-                                {mayChange && def.fieldType === "date" ? (
-                                  // «completed»: a day of the organisation's own is a fact, not a deadline — never red.
-                                  <InlineDateCell
-                                    value={typeof value === "string" ? value : null}
-                                    status="completed"
-                                    onSave={(v) => inlineUpdate(deal.id, { customFields: { [def.fieldName]: v } })}
-                                  />
-                                ) : mayChange ? (
-                                  <InlineCustomFieldCell
-                                    def={{ ...def, isActive: true }}
-                                    value={value}
-                                    onSave={(v) => inlineUpdate(deal.id, { customFields: { [def.fieldName]: v === "" ? null : v } })}
-                                  />
-                                ) : (
-                                  <span className="text-muted-foreground">{ownValueText(def, value as OwnFieldValue | null) ?? "—"}</span>
-                                )}
-                              </td>
-                            )
-                          }
-                        }
-                      })}
-                      {/* Actions */}
-                      <td className="px-4 py-3 text-right" onClick={e => e.stopPropagation()}>
-                        <div className="flex items-center gap-0.5 justify-end opacity-50 hover:opacity-100 focus-within:opacity-100 transition-opacity">
-                          <button
-                            onClick={(e) => { e.stopPropagation(); setEditDeal(deal); setFormOpen(true) }}
-                            className="p-1.5 rounded-md hover:bg-muted transition-colors"
-                            title={t("editDeal")}
-                          >
-                            <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
-                          </button>
-                          <button
-                            onClick={(e) => { e.stopPropagation(); setDeleteId(deal.id); setDeleteName(deal.name) }}
-                            className="p-1.5 rounded-md hover:bg-muted transition-colors"
-                            title={t("deleteDealBtn")}
-                          >
-                            <Trash2 className="h-3.5 w-3.5 text-[#FF4D00]" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
+                  filteredDeals.map(renderDealRow)
                 )}
               </tbody>
             </table>
           </div>
-          {filteredDeals.length > 0 && (
+          {grouped && groupsCapped && (
+            <div className="px-4 py-2 border-t border-border bg-amber-50 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">{tlf("groupsCapped")}</div>
+          )}
+          {!grouped && filteredDeals.length > 0 && (
             <div className="px-4 py-2 border-t border-border bg-muted/30 text-xs text-muted-foreground">
               {total}{total !== boardTotal ? ` / ${boardTotal}` : ""} {t("totalDeals", { count: total }).replace(/\d+\s*/, "")}
             </div>
@@ -1474,7 +1780,7 @@ export default function DealsPage() {
 
       {/* Следующие сделки по тому же запросу — доска и список показывают
           их порциями по DEALS_PAGE, а не обрезают на двухсотой. */}
-      {tab !== "analytics" && deals.length < total && (
+      {tab !== "analytics" && !grouped && deals.length < total && (
         <div className="flex flex-col items-center gap-2">
           <span className="text-xs text-muted-foreground">{tc("shownOf", { shown: deals.length, total })}</span>
           <Button variant="outline" onClick={() => { void loadMoreDeals() }} disabled={loadingMore}>

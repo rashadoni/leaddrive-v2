@@ -262,6 +262,32 @@ export default function DealsHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Addım-addım: mərhələnin addımları, qruplaşdırma və sütun üzrə filtr">
+        <HelpStep n={1}>
+          <p>
+            Mərhələ zolağının altında <HelpKey>«…» mərhələsində</HelpKey> bloku var: bu mərhələdə nə etməli, neçəsindən neçəsi edilib. Addımları administrator «Parametrlər → Satış mərhələləri» bölməsində yazır. Adi addımı özünüz işarələyin — məsələn, «Qərar verən şəxslə danışmaq». Sahəli addım sahə dolanda özü qeyd olunur; yanında <HelpKey>Doldur</HelpKey> düyməsi var. Sövdələşməni işarələnməmiş addımlarla da irəli keçirmək olar.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            «Siyahı» vərəqində <HelpKey>Qruplaşdır</HelpKey> seçin: mərhələ, məsul şəxs, şirkət, bağlanma ayı və ya «siyahı», «bəli/xeyr» tipli öz sahəniz üzrə. Qrupda sövdələşmələrin sayı və hər valyuta üzrə ayrıca məbləğ görünür; qrup klikləməklə yığılır.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Qruplar yüklənmiş səhifəni yox, bütün sövdələşmələri sayır: «Leyla» qrupunda onun bütün sövdələşmələri olacaq, 300 olsa belə.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Sütunun adına klikləyin — filtr açılacaq. Siyahıda dəyərlər sövdələşmə sayı ilə işarələnir, məbləğ və tarixdə — «başlanğıc / son», mətndə — «daxildir». Məsələn: «Region: Bakı, Gəncə» və ya «Sövdələşmə dəyəri: 5 000-dən». Aktiv filtrlər cədvəlin üstündə bir sıra durur, hər biri xaç işarəsi ilə götürülür.
+          </p>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>
+            Qruplaşdırma və filtrlər sütunlar kimi görünüşdə saxlanılır: <HelpKey>Bu görünüşə saxla</HelpKey>.
+          </p>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Addım-addım: Da Vinci AI təhlili">
         <HelpStep n={1}>
           <p>
