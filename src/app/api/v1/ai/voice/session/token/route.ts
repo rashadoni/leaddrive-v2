@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { NextResponse } from "next/server"
-import { consoleSpeechConfig } from "@/lib/ai/voice/console-speech"
+import { consoleSpeaksLineVoice } from "@/lib/ai/voice/console-speech"
 import { z } from "zod"
 import { withRlsAuth } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
@@ -109,7 +109,7 @@ export const POST = withRlsAuth("ai", "read", async (req, auth) => {
       // actions the server then refuses.
       writesEnabled: voiceWritesEnabled(),
       // Голос линии: вкладка озвучивает текст ответа (console-speech.ts).
-      speechRelay: consoleSpeechConfig() !== null,
+      speechRelay: consoleSpeaksLineVoice(),
     })
 
     const finalized = await prisma.voiceSession.updateMany({

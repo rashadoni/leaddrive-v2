@@ -4,6 +4,7 @@ import {
   CONSOLE_SPEECH_VOICE,
   consoleSpeechChunks,
   consoleSpeechConfig,
+  consoleSpeaksLineVoice,
   consoleSpeechRequest,
   consoleSpeechStyle,
 } from "@/lib/ai/voice/console-speech"
@@ -62,10 +63,20 @@ describe("console speech: the phone line's voice", () => {
     expect(consoleSpeechChunks({ usageMetadata: {} })).toEqual([])
   })
 
-  it("asks Live for the text of its own answers only when the line's voice speaks them", () => {
+  it("asks Live for the text of its own answers: a reload retells it, whichever voice speaks", () => {
     const base = { locale: "az", firstName: "Rəşad", allowedSections: ["leads"] }
-    expect(geminiLiveConfig(base)).not.toHaveProperty("outputAudioTranscription")
+    expect(geminiLiveConfig(base).outputAudioTranscription).toEqual({})
     expect(geminiLiveConfig({ ...base, speechRelay: true }).outputAudioTranscription).toEqual({})
+  })
+
+  // 2026-12-07 владелец выбрал собственный голос Live: озвучка линии давала
+  // первый звук через 1,5–2,3 с против 0,6–0,9 с.
+  it("speaks in Live's own voice unless the line's voice is asked for and has its key", () => {
+    const vertex = { VOICE_TTS_VERTEX_PROJECT: "leaddrive-voice", VOICE_TTS_VERTEX_KEY: CONFIG.key }
+    expect(consoleSpeaksLineVoice(vertex)).toBe(false)
+    expect(consoleSpeaksLineVoice({ ...vertex, VOICE_CONSOLE_LINE_VOICE: "0" })).toBe(false)
+    expect(consoleSpeaksLineVoice({ VOICE_CONSOLE_LINE_VOICE: "1" })).toBe(false)
+    expect(consoleSpeaksLineVoice({ ...vertex, VOICE_CONSOLE_LINE_VOICE: "1" })).toBe(true)
   })
 })
 
