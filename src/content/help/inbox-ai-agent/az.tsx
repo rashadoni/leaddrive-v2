@@ -4,7 +4,7 @@
  * Inbox AI agent — help article (Azerbaijani).
  * Yalnız Tənzimləmələr → Kommunikasiya qrupunun AI agent bölməsini
  * (AI agent: Omni-channel) əhatə edir: dörd kart — persona redaktoru
- * + əsas açar, kanallar üzrə "AI vs agent" matrisi, 24-saatlıq
+ * , kanallar üzrə "AI vs agent" matrisi, 24-saatlıq
  * avto-xatırlatma və operatora eskalasiya açar sözləri.
  * İnboksun özü (söhbət siyahısı) bura DAXİL DEYİL.
  */
@@ -36,17 +36,12 @@ export default function InboxaiagentHelpAz() {
           isə qısa izah durur. Aşağıda yuxarıdan-aşağıya dörd kart var:{" "}
           <strong>AI agentin personası</strong>, <strong>Kanallar üzrə AI cavablar</strong>,{" "}
           <strong>Avto-xatırlatma (24 saat sükut)</strong> və <strong>Operatora eskalasiya</strong>.
-          AI-ın bir kanalda real cavab verməsi üçün üç şərt birlikdə lazımdır: persona kartındakı əsas
-          açar açıq olsun, matrisdə həmin kanal <HelpKey>AI</HelpKey> rejiminə qoyulsun və (istəyə bağlı)
-          xarakter yazılsın.
+          AI-ın kanalda cavab verib-verməməsini bir şey həll edir — matrisdə həmin kanalın{" "}
+          <HelpKey>AI</HelpKey> rejimi. Başqa açar yoxdur.
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="AI agentin personası">
             AI-ın xarakteri (sistem promptu), modeli, temperaturu, salamlaması və insana ötürmə davranışı.
-            Yuxarısında AI-ın ümumiyyətlə cavab verib-verməyəcəyini idarə edən əsas açar var.
-          </HelpDef>
-          <HelpDef term="AI avtomatik cavab verir">
-            Əsas açar. Bağlı olsa, matrisdə hər hansı kanal «AI» seçilsə belə AI cavab vermir.
           </HelpDef>
           <HelpDef term="Kanallar üzrə AI cavablar">
             Hər kanal üçün kimin cavab verdiyini seçən matris: <HelpKey>Agent</HelpKey> (insan) yoxsa{" "}
@@ -73,12 +68,12 @@ export default function InboxaiagentHelpAz() {
       <HelpSection title="Addım-addım: AI-ı aç və xarakterini yaz">
         <HelpStep n={1}>
           <p>
-            Birinci kartda — <strong>AI agentin personası</strong> — yuxarıdakı{" "}
-            <HelpKey>AI avtomatik cavab verir</HelpKey> açarını açın.
+            <strong>Kanallar üzrə AI cavablar</strong> kartında lazım olan kanal üçün{" "}
+            <HelpKey>AI</HelpKey> rejimini seçin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Açarın altındakı «Əsas açar. AI aşağıdakı matrisdə «AI» seçilmiş kanallarda cavab verir»
-            ipucusu durur. Açar dərhal vəziyyətini dəyişir; saxlamaq üçün ayrıca düymə lazım deyil.
+            Rejim dərhal dəyişir, ayrıca saxlama düyməsi yoxdur. Bu andan AI həmin kanalın yeni
+            mesajlarına cavab verir.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -151,10 +146,8 @@ export default function InboxaiagentHelpAz() {
         </HelpStep>
         <HelpCallout kind="warning">
           <p>
-            Kartın altındakı kiçik bot ikonalı qeyd xatırladır: «AI rejimi təşkilatda AI-assistentin aktiv
-            olmasını tələb edir (əks halda gələn mesajlar agenti gözləyir)». Yəni kanalı{" "}
-            <HelpKey>AI</HelpKey>-ya qoymaqdan əvvəl birinci kartdakı <HelpKey>AI avtomatik cavab verir</HelpKey>
-            {" "}əsas açarı açıq olmalıdır.
+            Kanalın <HelpKey>AI</HelpKey> rejimi yeganə açardır: AI dərhal cavab verməyə başlayır. Susması
+            üçün <HelpKey>İnsan</HelpKey> və ya <HelpKey>Öyrənmə</HelpKey> seçin.
           </p>
         </HelpCallout>
       </HelpSection>

@@ -37,7 +37,6 @@ import {
 } from "@/lib/inbox/company-phone-policy"
 import { normalizeChatbotText } from "@/lib/chatbot-engine"
 import { randomUUID } from "crypto"
-import { featureFlagsToArray } from "@/lib/modules"
 import {
   composeInboxAgentInstruction,
   composeInboxAgentRules,
@@ -73,8 +72,8 @@ const AI_MAX_REPLIES_PER_HOUR = Number(process.env.AI_MAX_REPLIES_PER_HOUR) || 1
  *
  * Generalises the WhatsApp "Da Vinci" pattern: a per-conversation AI assistant (session state in
  * AiChatSession/AiChatMessage) that answers briefly + hands off to a human via the [ESCALATE] marker.
- * The CALLER decides whether to run it (feature-flag `aiAutoReply`, and only when the rules-bot didn't
- * own the message) and is responsible for SENDING the reply via the channel's send path + recording the
+ * The CALLER decides whether to run it (the channel is set to «AI cavab verir», and only when the
+ * rules-bot didn't own the message) and is responsible for SENDING the reply via the channel's send path + recording the
  * outbound ChannelMessage with `metadata.autoReply` (so it surfaces in the "Чат-бот" inbox view).
  *
  * Scope (slice-1): reply generation + [ESCALATE] hand-off only. The WhatsApp ticket/complaint
@@ -979,9 +978,8 @@ export type AiAutoReplySendOutcome =
   | { ok: true; externalId?: string | null }
 
 /**
- * Orchestrate AI auto-reply for a webhook: gate on the `aiAutoReply` org feature (OFF by default),
- * generate a reply, send it via the caller's channel `send`, and record the outbound ChannelMessage
- * with `metadata.autoReply` (→ surfaces in the "Чат-бот" inbox view). Fail-soft. Call ONLY when the
+ * Orchestrate AI auto-reply for a webhook on a channel set to «AI cavab verir»: generate a reply,
+ * send it via the caller's channel `send`, and record the outbound ChannelMessage with `metadata.autoReply` (→ surfaces in the "Чат-бот" inbox view). Fail-soft. Call ONLY when the
  * rules-bot did NOT take ownership of the message.
  */
 export async function maybeAiAutoReply(opts: {
@@ -1022,10 +1020,9 @@ export async function maybeAiAutoReply(opts: {
     return result
   }
   try {
-    const org = await prisma.organization.findUnique({ where: { id: opts.orgId }, select: { features: true } })
-    if (!featureFlagsToArray(org?.features).includes("aiAutoReply")) {
-      return { replied: false, escalated: false, skipped: "flag_off" }
-    }
+    // Who answers is the channel's one choice (settings.replyMode, checked by every caller). There is
+    // no organisation-wide switch above it any more (owner 2026-12-07: «AI cavab verir» on the
+    // channel and the AI stays silent was the old `aiAutoReply` flag, off in another tab).
     const owner = await prisma.socialConversation.findFirst({
       where: { id: opts.conversationId, organizationId: opts.orgId },
       select: { assignedTo: true, autoReplyOffAt: true },

@@ -42,7 +42,6 @@ export interface InboxAgent {
 
 /** The parts of the card a caller may wrap — the demo marks them for its guide. */
 export type InboxAgentEditorField =
-  | "master"
   | "prompt"
   | "knowledge"
   /** Model, reply language and temperature: the row under the knowledge base. */
@@ -55,8 +54,6 @@ export type InboxAgentEditorField =
 export interface InboxAgentEditorViewProps {
   agent: InboxAgent
   onAgentChange: (patch: Partial<InboxAgent>) => void
-  aiOn: boolean
-  onAiOnChange: (on: boolean) => void
   boards: ReadonlyArray<{ id: string; name: string }>
   qualificationBoardId: string
   onQualificationBoardChange: (id: string) => void
@@ -98,8 +95,6 @@ function useFitHeight(ref: RefObject<HTMLTextAreaElement | null>, value: string,
 export function InboxAgentEditorView({
   agent,
   onAgentChange,
-  aiOn,
-  onAiOnChange,
   boards,
   qualificationBoardId,
   onQualificationBoardChange,
@@ -131,17 +126,6 @@ export function InboxAgentEditorView({
           <p className="text-sm text-muted-foreground">{t("personaDesc")}</p>
         </div>
       </div>
-
-      {/* Master switch — the org-level aiAutoReply flag the engine self-gates on. */}
-      {decorate("master",
-        <div className="flex items-center justify-between rounded-lg border border-border p-3 bg-muted/30">
-          <div className="pr-3">
-            <Label className="font-medium">{t("aiMasterToggle")}</Label>
-            <p className="text-xs text-muted-foreground">{t("aiMasterHint")}</p>
-          </div>
-          <Switch checked={aiOn} onCheckedChange={onAiOnChange} />
-        </div>,
-      )}
 
       <div className="space-y-4">
         {decorate("prompt",

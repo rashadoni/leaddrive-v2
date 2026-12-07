@@ -6,7 +6,6 @@ import { maybeAiAutoReply, selectUncoveredAiInboundBatch } from "@/lib/social/ai
 import { holdsAutomaticReply } from "@/lib/inbox/whatsapp-reply-hold"
 import { chatOrdersSetting } from "@/lib/pharmacy-orders/whatsapp-orders/setting"
 
-const AI_FEATURE = "aiAutoReply"
 const PROVIDER_WINDOW_MS = 23 * 60 * 60 * 1000
 const PROVIDER_WINDOW_CHANNELS = new Set(["facebook", "instagram", "whatsapp"])
 const SUPPORTED_CHANNELS = new Set([
@@ -138,14 +137,10 @@ export async function runAutonomousInboxAgent(
 
   const organizations = await db.organization.findMany({
     where: { id: { in: [...agents.keys()] }, isActive: true },
-    select: { id: true, features: true },
+    select: { id: true },
   })
 
   for (const organization of organizations) {
-    if (!Array.isArray(organization.features) || !organization.features.includes(AI_FEATURE)) {
-      increment(result.skipped, "feature-off")
-      continue
-    }
     const agent = agents.get(organization.id)
     if (!agent) continue
 

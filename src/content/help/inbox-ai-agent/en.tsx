@@ -3,7 +3,7 @@
 /**
  * Inbox AI agent — help article (English).
  * Covers only Settings → Communication group's AI agent section
- * (AI agent: Omni-channel): four cards — persona editor + master switch,
+ * (AI agent: Omni-channel): four cards — persona editor,
  * per-channel "AI vs agent" matrix, 24h auto-follow-up, and escalate
  * keywords. The inbox itself (conversation list) is NOT in scope.
  */
@@ -34,18 +34,12 @@ export default function InboxaiagentHelpEn() {
           The heading shows <HelpKey>AI agent: Omni-channel</HelpKey> with a violet sparkle icon and a short
           description below. Underneath are four cards, top to bottom: <strong>AI agent persona</strong>,{" "}
           <strong>AI replies per channel</strong>, <strong>Auto-follow-up (24h silence)</strong>, and{" "}
-          <strong>Escalate to a human</strong>. For the AI to actually answer a channel, three things must
-          line up: the master switch on the persona card is on, that channel is set to <HelpKey>AI</HelpKey>
-          {" "}in the matrix, and (optionally) a character is written.
+          <strong>Escalate to a human</strong>. Whether the AI answers a channel is one choice: that
+          channel set to <HelpKey>AI</HelpKey> in the matrix. There is no other switch.
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="AI agent persona">
-            The AI's character (system prompt), model, temperature, greeting, and hand-off behavior. At the
-            top sits the master switch that decides whether the AI answers at all.
-          </HelpDef>
-          <HelpDef term="AI answers automatically">
-            The master switch. If it's off, the AI won't reply even where a channel is set to "AI" in the
-            matrix.
+            The AI's character (system prompt), model, temperature, greeting, and hand-off behavior.
           </HelpDef>
           <HelpDef term="AI replies per channel">
             A matrix choosing who answers each channel: <HelpKey>Agent</HelpKey> (a human) or{" "}
@@ -71,12 +65,12 @@ export default function InboxaiagentHelpEn() {
       <HelpSection title="Step by step: turn the AI on and write its character">
         <HelpStep n={1}>
           <p>
-            On the first card — <strong>AI agent persona</strong> — turn on the{" "}
-            <HelpKey>AI answers automatically</HelpKey> switch at the top.
+            In the <strong>AI replies per channel</strong> card, set the channel to{" "}
+            <HelpKey>AI</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            Below the switch is the hint "Master switch. AI replies on channels set to 'AI' in the matrix
-            below." The switch changes state immediately; no separate save is needed for it.
+            The mode changes at once; there is no separate save. From then on the AI answers new messages on
+            that channel.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -149,10 +143,8 @@ export default function InboxaiagentHelpEn() {
         </HelpStep>
         <HelpCallout kind="warning">
           <p>
-            A small note with a bot icon at the bottom of the card reminds you: "AI mode needs the org AI
-            assistant enabled (otherwise incoming just waits for an agent)." In other words, before setting a
-            channel to <HelpKey>AI</HelpKey>, the <HelpKey>AI answers automatically</HelpKey> master switch on
-            the first card must be on.
+            A channel's <HelpKey>AI</HelpKey> mode is the only switch: the AI starts answering at once. To keep
+            it silent, choose <HelpKey>Human</HelpKey> or <HelpKey>Training</HelpKey>.
           </p>
         </HelpCallout>
       </HelpSection>

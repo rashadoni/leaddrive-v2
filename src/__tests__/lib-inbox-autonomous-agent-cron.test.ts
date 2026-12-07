@@ -427,10 +427,12 @@ describe("autonomous Inbox backlog sweep", () => {
     expect(result.skipped).toEqual({ "delivery-unknown": 1 })
   })
 
-  it("does nothing when the tenant master AI feature is off", async () => {
+  it("has no organisation-wide switch above the channel: a channel set to AI is swept", async () => {
+    // Owner 2026-12-07: the old `aiAutoReply` flag kept a channel set to «AI cavab verir» silent.
+    // Whether the AI answers is the channel's one choice now; the organisation's features are not read.
     const db = dbFixture()
     db.organization.findMany.mockResolvedValue([{ id: "org-1", features: [] }])
-    const reply = vi.fn()
+    const reply = vi.fn().mockResolvedValue({ replied: true, escalated: false })
 
     const result = await runAutonomousInboxAgent(db as never, {
       now: new Date("2026-07-28T10:00:00.000Z"),
@@ -438,8 +440,8 @@ describe("autonomous Inbox backlog sweep", () => {
       reply,
     })
 
-    expect(reply).not.toHaveBeenCalled()
-    expect(result.organizations).toBe(0)
-    expect(result.skipped).toEqual({ "feature-off": 1 })
+    expect(reply).toHaveBeenCalled()
+    expect(result.organizations).toBe(1)
+    expect(result.skipped["feature-off"]).toBeUndefined()
   })
 })

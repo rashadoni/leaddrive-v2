@@ -93,8 +93,6 @@ function viewProps(overrides: Record<string, unknown> = {}) {
   return {
     agent: AGENT,
     onAgentChange: vi.fn(),
-    aiOn: true,
-    onAiOnChange: vi.fn(),
     boards: [],
     qualificationBoardId: "",
     onQualificationBoardChange: vi.fn(),
@@ -140,7 +138,7 @@ describe("the AI agent card as a view", () => {
       expect(textarea.className).toContain("overflow-hidden")
     }
     const marked = [...container.querySelectorAll("[data-field]")].map((node) => node.getAttribute("data-field"))
-    expect(marked).toEqual(["master", "prompt", "knowledge", "settings", "greeting", "escalation", "autonomy", "actions"])
+    expect(marked).toEqual(["prompt", "knowledge", "settings", "greeting", "escalation", "autonomy", "actions"])
     // The model, reply language and temperature row is the one marked «settings».
     expect(container.querySelector('[data-field="settings"]')!.querySelectorAll("select")).toHaveLength(2)
   })
