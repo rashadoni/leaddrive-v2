@@ -125,6 +125,19 @@ export function faceFingerprint(face: WalletCardFace): string {
   return createHash("sha256").update(JSON.stringify(shown)).digest("hex")
 }
 
+/**
+ * When a card's face changed, for Apple. An iPhone asks again with the
+ * `Last-Modified` it was given, and an HTTP date has whole seconds: a second
+ * change inside the same second would read «not modified», and the phone would
+ * keep the older card (customer adds the card, cashier credits it a moment
+ * later). So a change is always stamped in a later second than the previous one.
+ */
+export function nextChangeAt(previous: Date | null, now: Date): Date {
+  if (!previous) return now
+  const nextSecond = (Math.floor(previous.getTime() / 1000) + 1) * 1000
+  return now.getTime() >= nextSecond ? now : new Date(nextSecond)
+}
+
 const WALLET_CONTEXT = "loyalty-wallet:v1"
 
 function walletSecret(env: Partial<Record<string, string | undefined>>): string | null {

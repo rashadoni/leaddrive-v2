@@ -17,7 +17,7 @@
  */
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
-import { faceFingerprint } from "./card-face"
+import { faceFingerprint, nextChangeAt } from "./card-face"
 import { loadWalletFace, walletAccount } from "./card-face-store"
 import { appleWalletConfig, googleWalletConfig } from "./config"
 import { googleUpdateCard } from "./google"
@@ -80,7 +80,7 @@ export async function runLoyaltyWalletSync(
             walletFingerprint: fingerprint,
             walletSyncedAt: now,
             updatedAt: now,
-            ...(toApple ? { walletChangedAt: now } : {}),
+            ...(toApple ? { walletChangedAt: nextChangeAt(account.walletChangedAt, now) } : {}),
           },
         }),
       )
