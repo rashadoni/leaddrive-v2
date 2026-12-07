@@ -30,16 +30,22 @@ interface TicketFormInitialData {
   status?: string
   contactId?: string
   companyId?: string
-  /** The ticket's company card, when the caller has it; otherwise the field names it by its id. */
-  company?: { id: string; name: string } | null
+  /**
+   * The ticket's company as the caller has it: its card, or only its name (the tickets list carries the
+   * name as a string). Without either the field names the company by its id.
+   */
+  company?: { id: string; name: string } | string | null
+  companyName?: string | null
   assignedTo?: string
   complaintMeta?: unknown
 }
 
 /** The company the ticket opens with: its card, or its id with the name read by the field. */
 function initialCompanyOf(initialData?: TicketFormInitialData): PickedCompany | null {
-  const id = initialData?.company?.id ?? initialData?.companyId
-  return id ? { id, name: initialData?.company?.name ?? "" } : null
+  const card = typeof initialData?.company === "object" ? initialData.company : null
+  const id = card?.id ?? initialData?.companyId
+  const name = card?.name ?? (typeof initialData?.company === "string" ? initialData.company : null) ?? initialData?.companyName ?? ""
+  return id ? { id, name } : null
 }
 
 interface OptionItem {
