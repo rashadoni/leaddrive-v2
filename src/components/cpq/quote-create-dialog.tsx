@@ -26,24 +26,31 @@ interface QuoteCreateDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onCreated: (quoteId: string) => void
+  /** Who the quote is for when the window opens — a deal's page opens it on that deal. */
+  initialCustomer?: QuoteCustomerChoice | null
+  /** The currency it starts in, when the opener knows better than the organisation (a deal's own). */
+  initialCurrency?: string | null
 }
 
-export function QuoteCreateDialog({ open, onOpenChange, onCreated }: QuoteCreateDialogProps) {
+export function QuoteCreateDialog({ open, onOpenChange, onCreated, initialCustomer, initialCurrency }: QuoteCreateDialogProps) {
   const t = useTranslations("quotes")
-  const [customer, setCustomer] = useState<QuoteCustomerChoice | null>(null)
+  // `undefined` — nobody chosen in this window yet: the field shows what the opener passed (a deal's page,
+  // its deal); a choice, «nobody» included, takes over.
+  const [chosen, setCustomer] = useState<QuoteCustomerChoice | null | undefined>(undefined)
+  const customer = chosen === undefined ? initialCustomer ?? null : chosen
   const [customerName, setCustomerName] = useState("")
   const [quoteNumber, setQuoteNumber] = useState("")
   // A new quote starts in the organisation's currency.
-  const { currency, setCurrency, resetCurrency } = useCurrencyField()
+  const { currency, setCurrency, resetCurrency } = useCurrencyField(initialCurrency)
   const [validUntil, setValidUntil] = useState("")
   const [notes, setNotes] = useState("")
   const [saving, setSaving] = useState(false)
 
   function reset() {
-    setCustomer(null)
+    setCustomer(undefined)
     setCustomerName("")
     setQuoteNumber("")
-    resetCurrency()
+    resetCurrency(initialCurrency)
     setValidUntil("")
     setNotes("")
   }

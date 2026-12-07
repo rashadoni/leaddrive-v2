@@ -81,7 +81,7 @@ export default function dealdetailHelpAz() {
 
       <HelpSection title={"Addım-addım: təfərrüatları açmaq"}>
         <HelpStep n={1}>
-          <p>Bölməyə klikləyin. <HelpKey>Müştəri</HelpKey> bölməsində şirkət və kontakt, komanda və rollar, rəqiblər var. <HelpKey>Satış</HelpKey> bölməsində məhsullar, təkliflər, şərtlər və MEDDPICC var. <HelpKey>Pul və təchizat</HelpKey> bölməsində hesab-fakturalar, sövdələşmə üçün alışlar və müştəri təsdiqləri var. <HelpKey>Tarixçə</HelpKey> bölməsində lent, mərhələlər və fayllar var.</p>
+          <p>Bölməyə klikləyin. <HelpKey>Müştəri</HelpKey> bölməsində şirkət və kontakt, komanda və rollar, rəqiblər var. <HelpKey>Satış</HelpKey> bölməsində məhsullar, bu sövdələşmənin kommersiya təklifləri, şərtlər və MEDDPICC var. Oradakı <HelpKey>Yeni təklif</HelpKey> düyməsi artıq sövdələşməyə bağlı təklif yaradır. <HelpKey>Pul və təchizat</HelpKey> bölməsində hesab-fakturalar, sövdələşmə üçün alışlar və müştəri təsdiqləri var. <HelpKey>Tarixçə</HelpKey> bölməsində lent, mərhələlər və fayllar var.</p>
           <HelpCallout kind="see" label={"Ekranda görəcəksiniz"}>Bölmə sıranın altında tam enində açılır. Yuxarıda bölmənin hissələri sayğaclarla, sağda <HelpKey>Yığ</HelpKey> düyməsi durur. İçəridə heç nə səhifədən ayrı sürüşmür.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>

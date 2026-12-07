@@ -9208,6 +9208,7 @@
     "entityTypeHint": "Sahənin harada görünəcəyini seçin. Kontakt sahəsi sövdələşmə və ya şirkət formasında görünməyəcək.",
     "fieldName": "Sahə adı",
     "fieldNameHint": "Daxili API adı. Kiçik hərflər, rəqəmlər və alt xətt istifadə edin; inteqrasiyalar bu sahəni istifadə etdikdən sonra dəyişməyin.",
+    "fieldApiName": "İnteqrasiyalar üçün ad (CRM özü verir):",
     "fieldType": "Sahə növü",
     "fieldTypeHint": "İstifadəçilərin bu məlumatı necə daxil edib filtrləyəcəyinə uyğun növü seçin.",
     "fieldTypeBoolean": "Bəli/Xeyr",
@@ -38602,5 +38603,17 @@
     "groupsFailed": "Qrupları oxumaq alınmadı. Yenidən cəhd edin.",
     "moreInGroup": "Daha {count} göstər",
     "groupsCapped": "Filtrlərə 20 000-dən çox sövdələşmə uyğun gəlir: qruplar ilk 20 000-i sayır. Siyahını filtrlə daraldın."
+  },
+  "dealQuotes": {
+    "part": "Kommersiya təklifləri",
+    "oldOffers": "Köhnə təkliflər",
+    "hint": "Bu sövdələşmənin kommersiya təklifləri. Açmaq üçün təklifin üzərinə basın.",
+    "new": "Yeni təklif",
+    "loading": "Təkliflər yüklənir…",
+    "loadFailed": "Təklifləri yükləmək alınmadı.",
+    "empty": "Bu sövdələşmə üzrə hələ kommersiya təklifi yoxdur.",
+    "emptyCanCreate": "Bu sövdələşmə üzrə hələ kommersiya təklifi yoxdur — «Yeni təklif» basın, sövdələşmə artıq seçilmiş olacaq.",
+    "validUntil": "{date} tarixinədək qüvvədədir",
+    "noValidUntil": "müddət göstərilməyib"
   }
 }
