@@ -31,6 +31,7 @@ import {
 import { CURRENCY_SYMBOLS } from "@/lib/constants"
 import { useCurrencyField } from "@/lib/use-org-default-currency"
 import { HelpButton } from "@/components/help/help-button"
+import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
 
 interface RecurringInvoice {
   id: string
@@ -61,11 +62,6 @@ interface RecurringInvoiceItem {
   quantity: number
   unitPrice: number
   discount: number
-}
-
-interface Company {
-  id: string
-  name: string
 }
 
 const emptyItem = (): RecurringInvoiceItem => ({
@@ -101,7 +97,9 @@ export default function RecurringInvoicesPage() {
 
   const [rules, setRules] = useState<RecurringInvoice[]>([])
   const [loading, setLoading] = useState(true)
-  const [companies, setCompanies] = useState<Company[]>([])
+  // The company is searched for, not picked from the first 500 (src/components/companies/company-picker.tsx).
+  const [picked, setPicked] = useState<PickedCompany | null>(null)
+  const [companyText, setCompanyText] = useState("")
   const [dialogOpen, setDialogOpen] = useState(false)
   const [form, setForm] = useState(defaultForm)
   // A new rule starts in the organisation's currency, not the browser's "USD".
@@ -137,26 +135,11 @@ export default function RecurringInvoicesPage() {
     }
   }, [headers])
 
-  const fetchCompanies = useCallback(async () => {
-    try {
-      const res = await fetch("/api/v1/companies?limit=500", {
-        headers: headers(),
-      })
-      const json = await res.json()
-      if (json.success) {
-        setCompanies(json.data?.companies ?? json.data ?? [])
-      }
-    } catch {
-      // ignore
-    }
-  }, [headers])
-
   useEffect(() => {
     if (session) {
       fetchRules()
-      fetchCompanies()
     }
-  }, [session?.user?.id, session?.user?.organizationId, fetchRules, fetchCompanies])
+  }, [session?.user?.id, session?.user?.organizationId, fetchRules])
 
   const handleCreate = async () => {
     setSaving(true)
@@ -187,6 +170,8 @@ export default function RecurringInvoicesPage() {
       if (res.ok) {
         setDialogOpen(false)
         setForm(defaultForm)
+        setPicked(null)
+        setCompanyText("")
         resetCurrency()
         setItems([emptyItem()])
         fetchRules()
@@ -565,20 +550,16 @@ export default function RecurringInvoicesPage() {
 
             {/* Company */}
             <div className="space-y-1">
-              <Label>{t("company")}</Label>
-              <Select
-                value={form.companyId}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, companyId: e.target.value }))
-                }
-              >
-                <option value="">{t("selectCompany")}</option>
-                {companies.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
+              <Label htmlFor="recurring-company">{t("company")}</Label>
+              <CompanyPicker
+                id="recurring-company"
+                orgId={orgId}
+                selected={picked}
+                onSelect={(next) => { setPicked(next); setForm((f) => ({ ...f, companyId: next?.id ?? "" })) }}
+                text={companyText}
+                onTextChange={setCompanyText}
+                allowCreate
+              />
             </div>
 
             {/* Frequency + Interval */}

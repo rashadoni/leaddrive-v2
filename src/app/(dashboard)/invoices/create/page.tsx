@@ -16,6 +16,7 @@ import { toast } from "sonner"
 import { CURRENCY_SYMBOLS } from "@/lib/constants"
 import { useCurrencyField } from "@/lib/use-org-default-currency"
 import { HelpButton } from "@/components/help/help-button"
+import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
 
 interface InvoiceItem {
   id: string
@@ -31,12 +32,6 @@ interface InvoiceItem {
 interface CustomColumn {
   key: string
   label: string
-}
-
-interface Company {
-  id: string
-  name: string
-  voen?: string | null
 }
 
 interface Contact {
@@ -69,15 +64,15 @@ export default function CreateInvoicePage() {
   const orgId = (session?.user as { organizationId?: string })?.organizationId
 
   // Client section
-  const [companies, setCompanies] = useState<Company[]>([])
   const [contacts, setContacts] = useState<Contact[]>([])
   const [deals, setDeals] = useState<Deal[]>([])
   const [contracts, setContracts] = useState<Array<{ id: string; contractNumber: string; title: string; status?: string; startDate?: string; endDate?: string }>>([])
   const [selectedContract, setSelectedContract] = useState("")
   const [products, setProducts] = useState<Product[]>([])
   const [company, setCompany] = useState("")
+  // The company is searched for, not picked from the first 500 (src/components/companies/company-picker.tsx).
+  const [picked, setPicked] = useState<PickedCompany | null>(null)
   const [companySearch, setCompanySearch] = useState("")
-  const [showCompanyDropdown, setShowCompanyDropdown] = useState(false)
   const [contact, setContact] = useState("")
   const [deal, setDeal] = useState("")
 
@@ -141,21 +136,11 @@ export default function CreateInvoicePage() {
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement
-      if (!target.closest("[data-dropdown-company]")) setShowCompanyDropdown(false)
       if (!target.closest("[data-dropdown-products]")) setShowProductDropdown(false)
     }
     document.addEventListener("mousedown", handleClick)
     return () => document.removeEventListener("mousedown", handleClick)
   }, [])
-
-  // Fetch companies on mount
-  useEffect(() => {
-    if (!orgId) return
-    fetch("/api/v1/companies?limit=500", { headers })
-      .then((res) => res.json())
-      .then((json) => setCompanies(json.data?.companies || json.companies || []))
-      .catch(console.error)
-  }, [orgId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fetch deals when company changes
   useEffect(() => {
@@ -472,45 +457,22 @@ export default function CreateInvoicePage() {
             <CardContent className="px-4 pb-4">
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <Label className="text-xs">{t("company") || "Company"} *</Label>
-                  <div className="relative" data-dropdown-company>
-                    <Input
-                      placeholder={t("selectCompany") || "Search company..."}
-                      value={companySearch}
-                      onChange={(e) => {
-                        setCompanySearch(e.target.value)
-                        setShowCompanyDropdown(true)
-                        if (!e.target.value) { setCompany(""); setContacts([]); setContact("") }
-                      }}
-                      onFocus={() => setShowCompanyDropdown(true)}
-                      className="h-8 text-sm"
-                    />
-                    {showCompanyDropdown && companySearch && (
-                      <div className="absolute z-50 w-full mt-1 bg-popover border border-border rounded-md shadow-lg max-h-48 overflow-y-auto">
-                        {companies
-                          .filter((c) => c.name.toLowerCase().includes(companySearch.toLowerCase()))
-                          .slice(0, 15)
-                          .map((c) => (
-                            <button
-                              key={c.id}
-                              className={`w-full text-left px-3 py-2 hover:bg-accent text-sm ${company === c.id ? "bg-accent font-medium" : ""}`}
-                              onClick={() => {
-                                setCompany(c.id)
-                                setCompanySearch(c.name)
-                                // The buyer's VÖEN comes from its company card; it can still be edited below.
-                                setVoen(c.voen || "")
-                                setShowCompanyDropdown(false)
-                              }}
-                            >
-                              {c.name}
-                            </button>
-                          ))}
-                        {companies.filter((c) => c.name.toLowerCase().includes(companySearch.toLowerCase())).length === 0 && (
-                          <div className="px-3 py-2 text-sm text-muted-foreground">No companies found</div>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                  <Label htmlFor="invoice-company" className="text-xs">{t("company") || "Company"} *</Label>
+                  <CompanyPicker
+                    id="invoice-company"
+                    orgId={orgId ? String(orgId) : undefined}
+                    selected={picked}
+                    onSelect={(next) => {
+                      setPicked(next)
+                      setCompany(next?.id ?? "")
+                      if (!next) { setContacts([]); setContact("") }
+                    }}
+                    text={companySearch}
+                    onTextChange={setCompanySearch}
+                    // The buyer's VÖEN comes from its company card; it can still be edited below.
+                    onDetails={(card) => setVoen(typeof card.voen === "string" ? card.voen : "")}
+                    allowCreate
+                  />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">{t("recipientContact") || "Contact"}</Label>

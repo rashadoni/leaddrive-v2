@@ -89,12 +89,12 @@ export default function InvoicesRecurringHelpAz() {
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            İstəyə bağlı <strong>Şirkət</strong> açılan siyahısından alıcı şirkəti seçin (standart:
-            «Şirkət seçin»). Sonra <strong>Tezlik</strong> və <strong>İnterval sayı</strong> ilə
+            İstəyə bağlı alıcı <strong>Şirkət</strong>i göstərin: adını yazmağa başlayın və sahənin altındakı
+            siyahıdan seçin; belə şirkət yoxdursa — <HelpKey>«…» şirkətini yarat</HelpKey>. Sonra <strong>Tezlik</strong> və <strong>İnterval sayı</strong> ilə
             ritmi qurun.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Şirkət siyahısı təşkilatınızın şirkətləri ilə dolur. Tezlik açılanında beş seçim var:{" "}
+            Sahə təşkilatınızın şirkətləri arasında axtarır. Tezlik açılanında beş seçim var:{" "}
             <strong>Gündəlik</strong>, <strong>Həftəlik</strong>, <strong>Aylıq</strong>,{" "}
             <strong>Rüblük</strong>, <strong>İllik</strong>. İnterval sayı yalnız rəqəm qəbul edir
             (minimum 1).
@@ -262,7 +262,7 @@ export default function InvoicesRecurringHelpAz() {
         <p>
           Bütün təkrarlanan qaydalar və onların hazırladığı hesab-fakturalar təşkilatınızla
           məhdudlaşır — yalnız öz tenant-ınızın şirkətlərini alıcı kimi seçə bilərsiniz və başqa
-          təşkilatın qaydalarını görmürsünüz. Şirkət açılan siyahısı təşkilatınızın şirkətlərindən gəlir.
+          təşkilatın qaydalarını görmürsünüz. Şirkət sahəsi təşkilatınızın şirkətləri arasında axtarır.
         </p>
       </HelpCallout>
     </div>

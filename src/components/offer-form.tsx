@@ -12,6 +12,7 @@ import { useTranslations } from "next-intl"
 import { Plus, Trash2, Package, ChevronDown } from "lucide-react"
 import { CURRENCY_SYMBOLS } from "@/lib/constants"
 import { useCurrencyField } from "@/lib/use-org-default-currency"
+import { CompanyPicker } from "@/components/companies/company-picker"
 
 interface OfferItem {
   id: string
@@ -20,11 +21,6 @@ interface OfferItem {
   quantity: number
   unitPrice: number
   discount: number
-}
-
-interface Company {
-  id: string
-  name: string
 }
 
 interface Contact {
@@ -65,6 +61,10 @@ export function OfferForm({ open, onOpenChange, onSaved, initialData, orgId, dea
   const [title, setTitle] = useState("")
   const [clientMode, setClientMode] = useState<"crm" | "manual">("crm")
   const [companyId, setCompanyId] = useState("")
+  // The company is searched for, not picked from the first 500 (src/components/companies/company-picker.tsx).
+  // An empty name is read from the card by the field.
+  const [companyName, setCompanyName] = useState("")
+  const [companyText, setCompanyText] = useState("")
   const [contactId, setContactId] = useState("")
   const [selectedDealId, setSelectedDealId] = useState("")
   const [clientName, setClientName] = useState("")
@@ -82,7 +82,6 @@ export function OfferForm({ open, onOpenChange, onSaved, initialData, orgId, dea
   ])
 
   // Lookups
-  const [companies, setCompanies] = useState<Company[]>([])
   const [contacts, setContacts] = useState<Contact[]>([])
   const [products, setProducts] = useState<Product[]>([])
   const [deals, setDeals] = useState<DealOption[]>([])
@@ -96,10 +95,6 @@ export function OfferForm({ open, onOpenChange, onSaved, initialData, orgId, dea
   useEffect(() => {
     if (!open || !orgId) return
     const headers: Record<string, string> = { "x-organization-id": String(orgId) }
-    fetch("/api/v1/companies?limit=500", { headers })
-      .then((r) => r.json())
-      .then((j) => { if (j.success) setCompanies(j.data.companies || j.data || []) })
-      .catch(() => {})
     fetch("/api/v1/products?limit=500", { headers })
       .then((r) => r.json())
       .then((j) => { if (j.success) setProducts(j.data.products || j.data || []) })
@@ -131,6 +126,7 @@ export function OfferForm({ open, onOpenChange, onSaved, initialData, orgId, dea
     if (!linkedDeal) return
     setClientMode("crm")
     setCompanyId(linkedDeal.company?.id || "")
+    setCompanyName(linkedDeal.company?.name || "")
     setContactId(linkedDeal.contactId || "")
   }, [deals, selectedDealId])
 
@@ -142,6 +138,8 @@ export function OfferForm({ open, onOpenChange, onSaved, initialData, orgId, dea
       setType(initialData.type || "commercial")
       setTitle(initialData.title || "")
       setCompanyId(initialData.companyId || "")
+      setCompanyName(initialData.company?.name || "")
+      setCompanyText("")
       setContactId(initialData.contactId || "")
       setSelectedDealId(initialData.dealId || dealId || "")
       setClientName(initialData.clientName || "")
@@ -170,6 +168,8 @@ export function OfferForm({ open, onOpenChange, onSaved, initialData, orgId, dea
       setType("commercial")
       setTitle("")
       setCompanyId("")
+      setCompanyName("")
+      setCompanyText("")
       setContactId("")
       setSelectedDealId(dealId || "")
       setClientName("")
@@ -339,6 +339,7 @@ export function OfferForm({ open, onOpenChange, onSaved, initialData, orgId, dea
                   if (linkedDeal) {
                     setClientMode("crm")
                     setCompanyId(linkedDeal.company?.id || "")
+                    setCompanyName(linkedDeal.company?.name || "")
                     setContactId(linkedDeal.contactId || "")
                   }
                 }}
@@ -372,13 +373,16 @@ export function OfferForm({ open, onOpenChange, onSaved, initialData, orgId, dea
                 {clientMode === "crm" ? (
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <Label>{t("selectCompany")}</Label>
-                      <Select value={companyId} onChange={(e) => { setCompanyId(e.target.value); setContactId("") }}>
-                        <option value="">—</option>
-                        {companies.map((c) => (
-                          <option key={c.id} value={c.id}>{c.name}</option>
-                        ))}
-                      </Select>
+                      <Label htmlFor="offer-company">{t("selectCompany")}</Label>
+                      <CompanyPicker
+                        id="offer-company"
+                        orgId={orgId}
+                        selected={companyId ? { id: companyId, name: companyName } : null}
+                        onSelect={(picked) => { setCompanyId(picked?.id ?? ""); setCompanyName(picked?.name ?? ""); setContactId("") }}
+                        text={companyText}
+                        onTextChange={setCompanyText}
+                        allowCreate
+                      />
                     </div>
                     <div>
                       <Label>{t("contactPerson")}</Label>

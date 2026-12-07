@@ -11,12 +11,7 @@ import { Plus, Trash2, Loader2, Building2, FileText, ShoppingCart, Calculator } 
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { DEFAULT_CURRENCY, CURRENCY_SYMBOLS } from "@/lib/constants"
-
-interface Company {
-  id: string
-  name: string
-  voen?: string | null
-}
+import { CompanyPicker } from "@/components/companies/company-picker"
 
 interface Product {
   id: string
@@ -79,7 +74,6 @@ export function OfferForm({
 }) {
   const t = useTranslations("offers")
   const [saving, setSaving] = useState(false)
-  const [companies, setCompanies] = useState<Company[]>([])
   const [products, setProducts] = useState<Product[]>([])
   const [loadingData, setLoadingData] = useState(true)
 
@@ -94,6 +88,10 @@ export function OfferForm({
     offer?.companyId ? "crm" : "manual"
   )
   const [selectedCompanyId, setSelectedCompanyId] = useState(offer?.companyId || defaultCompanyId || "")
+  // The company is searched for, not picked from the first 500 (src/components/companies/company-picker.tsx);
+  // its name comes from its card (the effect below), so the field and the client name agree.
+  const [companyName, setCompanyName] = useState("")
+  const [companyText, setCompanyText] = useState("")
   const [clientName, setClientName] = useState(offer?.clientName || "")
   const [voen, setVoen] = useState(offer?.voen || "")
   const [contactPerson, setContactPerson] = useState(offer?.contactPerson || "")
@@ -112,11 +110,7 @@ export function OfferForm({
 
   useEffect(() => {
     const h: Record<string, string> = orgId ? { "x-organization-id": orgId } : {} as Record<string, string>
-    Promise.all([
-      fetch("/api/v1/companies?limit=500", { headers: h }).then(r => r.json()),
-      fetch("/api/v1/products", { headers: h }).then(r => r.json()),
-    ]).then(([cRes, pRes]) => {
-      if (cRes.success) setCompanies(cRes.data?.companies || cRes.data || [])
+    fetch("/api/v1/products", { headers: h }).then(r => r.json()).then((pRes) => {
       if (pRes.success) setProducts(pRes.data || [])
     }).catch(() => {}).finally(() => setLoadingData(false))
   }, [orgId])
@@ -141,16 +135,19 @@ export function OfferForm({
     }).catch(() => {})
   }, [dealId, offer?.id, orgId])
 
-  // Auto-fill from company when selected
+  // Auto-fill from the chosen company's card: its name and VÖEN (only the fields this reader may see).
   useEffect(() => {
-    if (clientSource === "crm" && selectedCompanyId) {
-      const company = companies.find(c => c.id === selectedCompanyId)
-      if (company) {
-        setClientName(company.name)
-        if (company.voen) setVoen(company.voen)
-      }
-    }
-  }, [selectedCompanyId, companies, clientSource])
+    if (clientSource !== "crm" || !selectedCompanyId) return
+    const h: Record<string, string> = orgId ? { "x-organization-id": orgId } : {} as Record<string, string>
+    let live = true
+    fetch(`/api/v1/companies/${encodeURIComponent(selectedCompanyId)}`, { headers: h }).then(r => r.json()).then((res) => {
+      if (!live || !res?.success || !res.data) return
+      setCompanyName(res.data.name || "")
+      setClientName(res.data.name || "")
+      if (res.data.voen) setVoen(res.data.voen)
+    }).catch(() => {})
+    return () => { live = false }
+  }, [selectedCompanyId, clientSource, orgId])
 
   const addItem = () => {
     setItems([...items, {
@@ -290,16 +287,18 @@ export function OfferForm({
 
             {clientSource === "crm" ? (
               <div className="space-y-3">
-                <Select
-                  value={selectedCompanyId}
-                  onChange={e => setSelectedCompanyId(e.target.value)}
-                  label={t("selectCompany")}
-                >
-                  <option value="">— {t("selectCompany")} —</option>
-                  {companies.map(c => (
-                    <option key={c.id} value={c.id}>{c.name}{c.voen ? ` (${c.voen})` : ""}</option>
-                  ))}
-                </Select>
+                <div>
+                  <Label htmlFor="deal-offer-company" className="text-xs text-muted-foreground">{t("selectCompany")}</Label>
+                  <CompanyPicker
+                    id="deal-offer-company"
+                    orgId={orgId}
+                    selected={selectedCompanyId ? { id: selectedCompanyId, name: companyName } : null}
+                    onSelect={(picked) => { setSelectedCompanyId(picked?.id ?? ""); setCompanyName(picked?.name ?? "") }}
+                    text={companyText}
+                    onTextChange={setCompanyText}
+                    allowCreate
+                  />
+                </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <Label className="text-xs text-muted-foreground">VÖEN</Label>

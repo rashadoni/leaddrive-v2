@@ -14,6 +14,9 @@ interface FoundCompany extends PickedCompany {
   city?: string | null
 }
 
+/** The chosen company's card as `GET /api/v1/companies/[id]` gives it — fields the reader may not see are left out. */
+export type PickedCompanyCard = PickedCompany & { voen?: string | null } & Record<string, unknown>
+
 interface CompanyPickerProps {
   id?: string
   orgId?: string | null
@@ -32,6 +35,11 @@ interface CompanyPickerProps {
    * (`POST /api/v1/companies`, the server's own rights) and chosen. For forms that keep only a link.
    */
   allowCreate?: boolean
+  /**
+   * The chosen company's card, read after a pick or a create — for forms that fill from it (the buyer's
+   * VÖEN of an invoice or a quote). Not called for the company the form opens with.
+   */
+  onDetails?: (card: PickedCompanyCard) => void
 }
 
 /**
@@ -42,7 +50,7 @@ interface CompanyPickerProps {
  * The list is drawn under the field, not floating over it: the field lives inside dialogs whose body
  * scrolls, and a floating list there is cut by the scroll box.
  */
-export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChange, placeholder, disabled, unlinkedHint, allowCreate }: CompanyPickerProps) {
+export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChange, placeholder, disabled, unlinkedHint, allowCreate, onDetails }: CompanyPickerProps) {
   const t = useTranslations("companyPicker")
   const [open, setOpen] = useState(false)
   const [found, setFound] = useState<FoundCompany[]>([])
@@ -50,6 +58,33 @@ export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChang
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState("")
   const seq = useRef(0)
+  // A form that knows only the id of its company (a ticket, an invoice) passes an empty name: the card names it.
+  const [resolved, setResolved] = useState<PickedCompany | null>(null)
+  const headers = (): Record<string, string> => (orgId ? { "x-organization-id": String(orgId) } : {})
+  const readCard = async (companyId: string): Promise<PickedCompanyCard | null> => {
+    try {
+      const res = await fetch(`/api/v1/companies/${encodeURIComponent(companyId)}`, { headers: headers() })
+      const body = await res.json().catch(() => null)
+      return res.ok && body?.data?.id ? (body.data as PickedCompanyCard) : null
+    } catch {
+      return null
+    }
+  }
+  const choose = (company: PickedCompany) => {
+    onSelect(company)
+    onTextChange(company.name)
+    setOpen(false)
+    if (onDetails) void readCard(company.id).then((card) => { if (card) onDetails(card) })
+  }
+
+  const unnamedId = selected && !selected.name ? selected.id : null
+  useEffect(() => {
+    if (!unnamedId || resolved?.id === unnamedId) return
+    let live = true
+    void readCard(unnamedId).then((card) => { if (live && card) setResolved({ id: card.id, name: card.name }) })
+    return () => { live = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unnamedId, orgId])
 
   const create = async (name: string) => {
     setCreating(true)
@@ -65,9 +100,7 @@ export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChang
         setCreateError(res.status === 403 ? t("createForbidden") : t("createFailed"))
         return
       }
-      onSelect({ id: body.data.id, name: body.data.name ?? name })
-      onTextChange(body.data.name ?? name)
-      setOpen(false)
+      choose({ id: body.data.id, name: body.data.name ?? name })
     } catch {
       setCreateError(t("createFailed"))
     } finally {
@@ -98,20 +131,21 @@ export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChang
   }, [open, selected, text, orgId])
 
   if (selected) {
+    const shownName = selected.name || (resolved?.id === selected.id ? resolved.name : "…")
     return (
       <div
         className="flex h-9 items-center gap-2 rounded-md border border-input bg-muted/40 px-3 text-sm"
         data-testid="company-picker-selected"
       >
         <Building2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 truncate font-medium">{selected.name}</span>
+        <span className="min-w-0 flex-1 truncate font-medium">{shownName}</span>
         {!disabled && (
           <button
             type="button"
             className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
             title={t("change")}
             aria-label={t("change")}
-            onClick={() => { onTextChange(selected.name); onSelect(null); setOpen(true) }}
+            onClick={() => { onTextChange(selected.name || (resolved?.id === selected.id ? resolved.name : "")); onSelect(null); setOpen(true) }}
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -152,9 +186,7 @@ export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChang
                 // mousedown, not click: the field's blur would close the list before the click lands.
                 onMouseDown={(event) => {
                   event.preventDefault()
-                  onSelect({ id: company.id, name: company.name })
-                  onTextChange(company.name)
-                  setOpen(false)
+                  choose({ id: company.id, name: company.name })
                 }}
               >
                 <Building2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -180,7 +212,7 @@ export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChang
       {createError && <p className="mt-1 text-xs text-red-600" role="alert">{createError}</p>}
       {typed && !open && (
         <p className="mt-1 text-xs text-muted-foreground" data-testid="company-picker-unlinked">
-          {exact ? t("sameNameExists", { name: exact.name }) : unlinkedHint ?? t("notLinked")}
+          {exact ? t("sameNameExists", { name: exact.name }) : unlinkedHint ?? (allowCreate ? t("notChosen") : t("notLinked"))}
         </p>
       )}
     </div>

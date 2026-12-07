@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { motion, AnimatePresence } from "framer-motion"
 import { X } from "lucide-react"
 import { CURRENCY_SYMBOLS, getCurrencySymbol } from "@/lib/constants"
+import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
 
 interface ProjectFormProps {
   open: boolean
@@ -25,6 +26,8 @@ interface ProjectFormProps {
     color: string
     managerId?: string
     companyId?: string
+    /** The project's company card, when the caller has it; otherwise the field names it by its id. */
+    company?: { id: string; name: string } | null
     dealId?: string
     currency: string
     tags: string[]
@@ -53,7 +56,9 @@ export function ProjectForm({ open, onClose, onSaved, editData }: ProjectFormPro
   const [saving, setSaving] = useState(false)
 
   const [users, setUsers] = useState<{ id: string; name: string }[]>([])
-  const [companies, setCompanies] = useState<{ id: string; name: string }[]>([])
+  // The company is searched for, not picked from the first 500 (src/components/companies/company-picker.tsx).
+  const [company, setCompany] = useState<PickedCompany | null>(null)
+  const [companyText, setCompanyText] = useState("")
   const [deals, setDeals] = useState<{ id: string; name: string }[]>([])
 
   const statusLabels: Record<string, string> = {
@@ -69,9 +74,6 @@ export function ProjectForm({ open, onClose, onSaved, editData }: ProjectFormPro
     const h = { "x-organization-id": String(orgId) }
     fetch("/api/v1/users", { headers: h }).then(r => r.json()).then(j => {
       if (j.success) setUsers((j.data?.users || j.data || []).map((u: any) => ({ id: u.id, name: u.name || u.email })))
-    }).catch(() => {})
-    fetch("/api/v1/companies?limit=500", { headers: h }).then(r => r.json()).then(j => {
-      if (j.success) setCompanies((j.data?.companies || j.data || []).map((c: any) => ({ id: c.id, name: c.name })))
     }).catch(() => {})
     fetch("/api/v1/deals?limit=500", { headers: h }).then(r => r.json()).then(j => {
       if (j.success) setDeals((j.data?.deals || j.data || []).map((d: any) => ({ id: d.id, name: d.name || d.title })))
@@ -90,6 +92,9 @@ export function ProjectForm({ open, onClose, onSaved, editData }: ProjectFormPro
       setFormColor(editData.color || "#6366f1")
       setFormManagerId(editData.managerId || "")
       setFormCompanyId(editData.companyId || "")
+      const companyId = editData.company?.id ?? editData.companyId
+      setCompany(companyId ? { id: companyId, name: editData.company?.name ?? "" } : null)
+      setCompanyText("")
       setFormDealId(editData.dealId || "")
       setFormCurrency(editData.currency || "USD")
       setFormTags(editData.tags || [])
@@ -98,6 +103,7 @@ export function ProjectForm({ open, onClose, onSaved, editData }: ProjectFormPro
       setFormName(""); setFormDesc(""); setFormStatus("planning"); setFormPriority("medium")
       setFormStartDate(""); setFormEndDate(""); setFormBudget(""); setFormColor("#6366f1")
       setFormManagerId(""); setFormCompanyId(""); setFormDealId(""); setFormCurrency("USD")
+      setCompany(null); setCompanyText("")
       setFormTags([]); setFormTagInput("")
     }
   }, [editData, open])
@@ -113,8 +119,11 @@ export function ProjectForm({ open, onClose, onSaved, editData }: ProjectFormPro
         startDate: formStartDate || undefined, endDate: formEndDate || undefined,
         budget: formBudget ? parseFloat(formBudget) : undefined,
         color: formColor,
-        managerId: formManagerId || null, companyId: formCompanyId || null,
-        dealId: formDealId || null, currency: formCurrency, tags: formTags,
+        // An edit clears with null; a new project leaves the key out — its schema takes no null, and a
+        // project without a manager, company or deal was refused (400) and the form closed nothing.
+        managerId: formManagerId || (editData ? null : undefined),
+        companyId: formCompanyId || (editData ? null : undefined),
+        dealId: formDealId || (editData ? null : undefined), currency: formCurrency, tags: formTags,
       }
       const url = editData ? `/api/v1/projects/${editData.id}` : "/api/v1/projects"
       const method = editData ? "PUT" : "POST"
@@ -190,11 +199,16 @@ export function ProjectForm({ open, onClose, onSaved, editData }: ProjectFormPro
                 </select>
               </div>
               <div>
-                <label className="text-sm font-medium mb-1 block">{t("company")}</label>
-                <select value={formCompanyId} onChange={e => setFormCompanyId(e.target.value)} className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm">
-                  <option value="">— {t("selectCompany")} —</option>
-                  {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
+                <label htmlFor="project-company" className="text-sm font-medium mb-1 block">{t("company")}</label>
+                <CompanyPicker
+                  id="project-company"
+                  orgId={orgId ? String(orgId) : undefined}
+                  selected={company}
+                  onSelect={(picked) => { setCompany(picked); setFormCompanyId(picked?.id ?? "") }}
+                  text={companyText}
+                  onTextChange={setCompanyText}
+                  allowCreate
+                />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
