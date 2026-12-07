@@ -13,14 +13,18 @@ import {
   type SummaryPeriod,
   type VisitRow,
 } from "./program-summary"
+import { NOT_A_CANCELLED_PURCHASE } from "./till-purchase-store"
 
 const DAY_MS = 86_400_000
 /** A café with a busy till still fits; past this the oldest days of the previous period are what goes. */
 const VISIT_ROWS_CAP = 60_000
 const EVENTS = 15
 
-/** A till credit: the staff, not an invoice or a deal. */
-const STAFF_EARN = { type: "earn", referenceId: null, createdBy: { not: null } } as const
+/**
+ * A till credit: the staff, not an invoice or a deal — and not a till purchase
+ * that was cancelled (2026-12-07): it was neither a visit nor a sale.
+ */
+const STAFF_EARN = { type: "earn", referenceId: null, createdBy: { not: null }, ...NOT_A_CANCELLED_PURCHASE } as const
 
 export async function loadProgramSummary(orgId: string, days: SummaryPeriod, now: Date = new Date()): Promise<ProgramSummary> {
   const since = new Date(now.getTime() - 2 * days * DAY_MS)

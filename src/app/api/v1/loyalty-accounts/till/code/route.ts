@@ -1,5 +1,9 @@
 /**
- * POST /api/v1/loyalty-accounts/till/code  body: { contactId, rewardId | redemptionId }
+ * POST /api/v1/loyalty-accounts/till/code  body: { contactId, rewardId | redemptionId | pointsPayment }
+ *
+ * `pointsPayment: N` — the customer pays N points of a purchase (owner 2026-12-07,
+ * «Касса делает всё»): spending points at the till is confirmed like a reward.
+ * The till's staff send it — whoever writes loyalty, and the Sales role.
  *
  * Send the customer the code that confirms a reward (owner 2026-12-06, «Защита
  * карты»). It goes to the number on the customer's card in the CRM — never to
@@ -28,14 +32,18 @@ import {
   tillTargetKey,
 } from "@/lib/loyalty/till-guard"
 import { lockCodeRow, memberCodePhone, targetProblem, tillPolicy } from "@/lib/loyalty/till"
+import { mayOperateTill } from "@/lib/loyalty/till-purchase"
 
-export const POST = withRlsAuth("loyalty", "write", async (req: NextRequest, auth) => {
+export const POST = withRlsAuth("loyalty", "read", async (req: NextRequest, auth) => {
   const orgId = auth.orgId
-  const body = (await req.json().catch(() => null)) as { contactId?: unknown; rewardId?: unknown; redemptionId?: unknown } | null
+  if (!mayOperateTill(auth.role)) {
+    return NextResponse.json({ error: "Only the till's staff do this", code: "NOT_TILL_STAFF" }, { status: 403 })
+  }
+  const body = (await req.json().catch(() => null)) as { contactId?: unknown; rewardId?: unknown; redemptionId?: unknown; pointsPayment?: unknown } | null
   const contactId = typeof body?.contactId === "string" ? body.contactId.trim() : ""
   const target = readTillTarget(body)
   if (!contactId || !target) {
-    return NextResponse.json({ error: "`contactId` and one of `rewardId` / `redemptionId` are required" }, { status: 400 })
+    return NextResponse.json({ error: "`contactId` and one of `rewardId` / `redemptionId` / `pointsPayment` are required" }, { status: 400 })
   }
 
   const policy = await tillPolicy(orgId)

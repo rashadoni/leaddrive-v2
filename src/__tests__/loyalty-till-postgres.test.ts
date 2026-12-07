@@ -131,6 +131,7 @@ const OTHER = "org-other"
 const ADMIN = "user-kofe-admin"
 const CASHIER = "user-kofe-cashier"
 const SALES = "user-kofe-sales"
+const SUPPORT = "user-kofe-support"
 const OUTSIDER = "user-other-admin"
 
 type Member = { contact: string; account: string | null; phone: string | null }
@@ -302,6 +303,7 @@ function migrationChecks(): string[] {
       await prisma.user.create({ data: { id: ADMIN, organizationId: ORG, email: "a@kofe.test", name: "Rəşad", passwordHash: "x", role: "admin" } })
       await prisma.user.create({ data: { id: CASHIER, organizationId: ORG, email: "l@kofe.test", name: "Leyla", passwordHash: "x", role: "manager" } })
       await prisma.user.create({ data: { id: SALES, organizationId: ORG, email: "s@kofe.test", name: "Satış", passwordHash: "x", role: "sales" } })
+      await prisma.user.create({ data: { id: SUPPORT, organizationId: ORG, email: "d@kofe.test", name: "Dəstək", passwordHash: "x", role: "support" } })
       await prisma.user.create({ data: { id: OUTSIDER, organizationId: OTHER, email: "o@other.test", name: "Digər", passwordHash: "x", role: "admin" } })
       // The codes go from LeadDrive's own number, for every company.
       await prisma.channelConfig.create({
@@ -416,11 +418,13 @@ function migrationChecks(): string[] {
   })
 
   it("the till's view: what the customer can be handed, and what the protection asks for", async () => {
-    as(ORG, SALES, "sales")
-    // A reader sees the till's view but cannot ask for a code or hand anything over.
+    // A reader (Support) sees the till's view but cannot ask for a code or hand anything over. Sales works the
+    // till since 2026-12-07 («Касса делает всё»): see loyalty-till-purchase-postgres.test.ts.
+    as(ORG, SUPPORT, "support")
     expect((await till(A.contact)).status).toBe(200)
-    expect((await askCode({ contactId: A.contact, rewardId: KOFE })).status).toBe(403)
-    expect((await issue({ contactId: A.contact, rewardId: KOFE, withoutCode: true })).status).toBe(403)
+    expect(await askCode({ contactId: A.contact, rewardId: KOFE })).toMatchObject({ status: 403, body: { code: "NOT_TILL_STAFF" } })
+    expect(await issue({ contactId: A.contact, rewardId: KOFE, withoutCode: true })).toMatchObject({ status: 403, body: { code: "NOT_TILL_STAFF" } })
+    expect(await award({ contactId: A.contact, purchaseAmount: 10 })).toMatchObject({ status: 403, body: { code: "NOT_TILL_STAFF" } })
 
     cashier()
     const view = await till(A.contact)

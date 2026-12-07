@@ -4,7 +4,8 @@
  * Staff scans a membership QR → we identify the member. Resolve by exact
  * contactId or the 8-char member-number suffix; READ-ONLY (a member with no
  * account → accountId null + 0 points, never creates); ambiguous suffix → 409;
- * unknown → 404.
+ * unknown → 404. A phone is searched only by someone who may see customers'
+ * phones (owner 2026-12-07, «Касса делает всё»).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { NextResponse } from "next/server"
@@ -20,10 +21,22 @@ vi.mock("@/lib/api-auth", () => ({
   requireAuth: vi.fn(),
   isAuthError: vi.fn().mockImplementation((r: unknown) => r instanceof NextResponse),
 }))
+vi.mock("@/lib/field-filter", () => ({
+  getFieldPermissions: vi.fn().mockResolvedValue({}),
+  isFieldVisible: vi.fn((permissions: Record<string, string>, _role: string, field: string) => permissions[field] !== "hidden"),
+}))
+vi.mock("@/lib/loyalty/till", () => ({
+  tillPolicy: vi.fn().mockResolvedValue({ country: "AZ" }),
+  memberCodePhone: vi.fn((phone: string | null) => phone),
+}))
+vi.mock("@/lib/loyalty/till-purchase-store", () => ({
+  tillMemberCard: vi.fn().mockResolvedValue({ cardTail: "D2XA", phone: null }),
+}))
 
 import { POST } from "@/app/api/v1/loyalty-accounts/resolve/route"
 import { prisma } from "@/lib/prisma"
 import { requireAuth } from "@/lib/api-auth"
+import { getFieldPermissions } from "@/lib/field-filter"
 
 const AUTH = { orgId: "org-1", userId: "user-1", role: "admin" }
 const CONTACT = { id: "cmABCDEFGH12345678", fullName: "Jane Doe", email: "j@x.com" }
@@ -40,6 +53,7 @@ function mkReq(body?: unknown) {
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(requireAuth).mockResolvedValue(AUTH as never)
+  vi.mocked(getFieldPermissions).mockResolvedValue({})
   vi.mocked(prisma.loyaltyAccount.findFirst).mockResolvedValue(ACCOUNT as never)
 })
 
@@ -115,6 +129,27 @@ describe("POST /api/v1/loyalty-accounts/resolve", () => {
     const r = await POST(mkReq({ code: typed }), {} as never)
     expect(r.status).toBe(200)
     expect(JSON.stringify(vi.mocked(prisma.$queryRaw).mock.calls.at(-1))).toContain("501234567")
+  })
+
+  it("does not search by phone for someone the company hides phones from", async () => {
+    vi.mocked(getFieldPermissions).mockResolvedValue({ phone: "hidden" })
+    vi.mocked(prisma.contact.findFirst).mockResolvedValue(null as never)
+    const r = await POST(mkReq({ code: "050 123 45 67" }), {} as never)
+    expect(r.status).toBe(422)
+    expect((await r.json()).error).toBe("phone_search_off")
+    // No query that would say whose number it is.
+    expect(prisma.$queryRaw).not.toHaveBeenCalled()
+  })
+
+  it("the card is still found for someone the company hides phones from", async () => {
+    vi.mocked(getFieldPermissions).mockResolvedValue({ phone: "hidden" })
+    vi.mocked(prisma.contact.findFirst)
+      .mockResolvedValueOnce(null as never)
+      .mockResolvedValueOnce(CONTACT as never)
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: CONTACT.id }] as never)
+    const r = await POST(mkReq({ code: "7Q4KD2XA" }), {} as never)
+    expect(r.status).toBe(200)
+    expect((await r.json()).member.contactId).toBe(CONTACT.id)
   })
 
   it("two cards with one phone are not guessed between", async () => {

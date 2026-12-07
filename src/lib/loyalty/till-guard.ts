@@ -56,17 +56,31 @@ export function isLoyaltyAdmin(role: string | null | undefined): boolean {
   return role === "admin" || role === "superadmin"
 }
 
-/** What a live code confirms. A code asked for one reward does not hand over another. */
-export type TillTarget = { kind: "reward"; rewardId: string } | { kind: "waiting"; redemptionId: string }
+/**
+ * What a live code confirms. A code asked for one reward does not hand over
+ * another; a code asked for paying 200 points pays exactly 200 (owner
+ * 2026-12-07, «Касса делает всё»: paying part of a purchase with points spends
+ * the member's points just as a reward does).
+ */
+export type TillTarget =
+  | { kind: "reward"; rewardId: string }
+  | { kind: "waiting"; redemptionId: string }
+  | { kind: "points"; points: number }
 
 export function tillTargetKey(target: TillTarget): string {
+  if (target.kind === "points") return `points:${target.points}`
   return target.kind === "reward" ? `reward:${target.rewardId}` : `waiting:${target.redemptionId}`
 }
 
-/** `{ rewardId }` or `{ redemptionId }` from a request body — exactly one of them. */
-export function readTillTarget(body: { rewardId?: unknown; redemptionId?: unknown } | null | undefined): TillTarget | null {
+/** `{ rewardId }`, `{ redemptionId }` or `{ pointsPayment }` from a request body — exactly one of them. */
+export function readTillTarget(
+  body: { rewardId?: unknown; redemptionId?: unknown; pointsPayment?: unknown } | null | undefined,
+): TillTarget | null {
   const rewardId = typeof body?.rewardId === "string" ? body.rewardId.trim() : ""
   const redemptionId = typeof body?.redemptionId === "string" ? body.redemptionId.trim() : ""
+  const named = body?.pointsPayment !== undefined && body?.pointsPayment !== null
+  const points = typeof body?.pointsPayment === "number" && Number.isInteger(body.pointsPayment) && body.pointsPayment > 0 ? body.pointsPayment : null
+  if (named) return points !== null && !rewardId && !redemptionId ? { kind: "points", points } : null
   if (rewardId && !redemptionId) return { kind: "reward", rewardId }
   if (redemptionId && !rewardId) return { kind: "waiting", redemptionId }
   return null

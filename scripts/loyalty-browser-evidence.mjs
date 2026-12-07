@@ -389,7 +389,7 @@ async function main() {
   // ── the till ───────────────────────────────────────────────────────────
   await step('the POS finds a customer by phone number (what a cashier would try first)', async () => {
     await page.goto('/loyalty/pos', { timeout: 180000 })
-    await page.getByPlaceholder(say('slice2.loyaltyPos.manualPlaceholder')).waitFor({ timeout: 180000 })
+    await page.locator('#till-find').waitFor({ timeout: 180000 })
     await settle(page)
     await shoot(page, '07-pos-empty')
     // The number as a person says it and as the card stores it — both find the same customer.
@@ -410,24 +410,26 @@ async function main() {
     observe('POS lookup', 'the whole phone number finds the customer in any spelling; a part of it finds nobody')
   })
 
-  await step('the POS credits a purchase to a customer found by phone', async () => {
+  await step('the POS records a purchase for a customer found by phone', async () => {
     const code = '050 123 45 67'
     try {
-      await page.getByPlaceholder(say('slice2.loyaltyPos.manualPlaceholder')).fill(code)
-      await page.getByRole('button', { name: say('slice2.loyaltyPos.find') }).click()
-      await page.getByText(f.regular.fullName).first().waitFor({ timeout: 60000 })
-      await page.getByPlaceholder(say('slice2.loyaltyPos.purchaseAmountPlaceholder')).fill('120')
-      await page.getByText(say('slice2.loyaltyPos.suggestedPoints')).first().waitFor({ timeout: 30000 })
+      // «Касса делает всё» (2026-12-07): the cashier types the bill only; the summary is the server's quote.
+      await page.locator('#till-find').fill(code)
+      await page.getByRole('button', { name: say('slice2.loyaltyTill.find'), exact: true }).click()
+      await page.locator('[data-testid=till-member]').getByText(f.regular.fullName).first().waitFor({ timeout: 60000 })
+      await page.locator('#till-amount').fill('120')
+      await page.locator('[data-testid=till-earn]', { hasText: '+' }).waitFor({ timeout: 30000 })
+      await settle(page)
       await shoot(page, '08-pos-member-found')
-      const posText = await page.locator('main').innerText()
-      await page.locator('[data-testid=till-rewards]').waitFor({ timeout: 60000 })
-      observe('POS redeem', /mükafat/i.test(posText) || (await page.locator('[data-testid=till-rewards]').count()) > 0 ? 'the POS screen has a «hand over a reward» block under the purchase' : 'the POS screen offers no way to spend points or give a reward at the till')
-      // A cashier's screen has no «points by hand»: only the amount. (The seeded user is an administrator and sees the link.)
-      await page.getByRole('button', { name: say('slice2.loyaltyPos.awardBtnPoints').replace('{points}', '120') }).click()
-      await page.getByText(say('slice2.loyaltyPos.awardedTitle'), { exact: true }).waitFor({ timeout: 60000 })
+      observe('POS redeem', (await page.locator('[data-testid=till-tab-reward]').count()) > 0 ? 'the POS screen has a «hand over a reward» tab beside the purchase' : 'the POS screen offers no way to give a reward at the till')
+      // No «points by hand» at the till: only the bill.
+      await page.locator('[data-testid=till-commit]').click()
+      await page.locator('[data-testid=till-done]').waitFor({ timeout: 60000 })
+      await settle(page)
       await shoot(page, '09-pos-awarded')
+      observe('POS purchase', `after «Провести»: ${(await page.locator('[data-testid=till-done]').innerText()).replace(/\s+/g, ' ').slice(0, 160)}`)
     } catch (error) {
-      uiFallback('the POS credits a purchase to a customer found by phone', error)
+      uiFallback('the POS records a purchase for a customer found by phone', error)
       // The screen may have credited it already: never credit the same purchase twice.
       const made = (await api(`/api/v1/loyalty-accounts?q=${encodeURIComponent('Aynur')}`)).json?.members ?? []
       if (!made.some((a) => a.contactId === f.regular.id && a.points > 0)) {
@@ -449,6 +451,13 @@ async function main() {
       assert.equal(Number(rows[0].purchaseAmount), 120, JSON.stringify(rows[0]))
       assert.ok(rows[0].purchaseCurrency && rows[0].createdBy, JSON.stringify(rows[0]))
       observe('purchase', `the purchase is kept on the operation: ${Number(rows[0].purchaseAmount)} ${rows[0].purchaseCurrency} → ${rows[0].delta} points, by the cashier's account`)
+      // The screen records a till purchase (the API fallback above credits by the old route and makes none).
+      const purchases = await db.loyaltyTillPurchase.findMany({ where: { loyaltyAccountId: account.id }, select: { amount: true, paidAmount: true, pointsEarned: true, cancelledAt: true } })
+      if (purchases.length) {
+        assert.equal(purchases.length, 1, JSON.stringify(purchases))
+        assert.equal(Number(purchases[0].paidAmount), 120, JSON.stringify(purchases[0]))
+        assert.equal(purchases[0].pointsEarned, rows[0].delta, JSON.stringify(purchases[0]))
+      }
     } finally {
       await db.$disconnect()
     }
@@ -555,8 +564,9 @@ async function main() {
     assert.equal(guessed.status, 422, JSON.stringify(guessed.json))
     try {
       await page.goto('/loyalty/pos', { timeout: 180000 })
-      await page.getByPlaceholder(say('slice2.loyaltyPos.manualPlaceholder')).fill('050 123 45 67')
-      await page.getByRole('button', { name: say('slice2.loyaltyPos.find') }).click()
+      await page.locator('#till-find').fill('050 123 45 67')
+      await page.getByRole('button', { name: say('slice2.loyaltyTill.find'), exact: true }).click()
+      await page.locator('[data-testid=till-tab-reward]').click({ timeout: 60000 })
       const waiting = page.locator('[data-testid=till-waiting]')
       await waiting.waitFor({ timeout: 60000 })
       await settle(page)

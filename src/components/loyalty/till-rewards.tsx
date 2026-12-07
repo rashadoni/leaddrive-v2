@@ -77,7 +77,10 @@ export function TillRewards({
   refreshKey,
   onPoints,
   onGuard,
+  embedded = false,
 }: {
+  /** Drawn inside the till's «Выдать награду» tab: no frame or title of its own, rewards as cards. */
+  embedded?: boolean
   contactId: string
   /** Changes when the till credited points: the list is read again. */
   refreshKey: number
@@ -254,11 +257,13 @@ export function TillRewards({
   const empty = state.rewards.length === 0 && state.waiting.length === 0
 
   return (
-    <section className="space-y-3 rounded-lg border border-border p-4" data-testid="till-rewards">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <Gift className="h-4 w-4 text-primary" /> {t("rewardTitle")}
-        </h2>
+    <section className={embedded ? "space-y-3" : "space-y-3 rounded-lg border border-border p-4"} data-testid="till-rewards">
+      <div className={`flex flex-wrap items-center gap-2 ${embedded ? "justify-end" : "justify-between"}`}>
+        {!embedded && (
+          <h2 className="flex items-center gap-2 text-sm font-semibold">
+            <Gift className="h-4 w-4 text-primary" /> {t("rewardTitle")}
+          </h2>
+        )}
         {guard.rewardCode && (
           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground" data-testid="till-code-on">
             <ShieldCheck className="h-3.5 w-3.5" /> {t("rewardCodeOn")}
@@ -312,12 +317,19 @@ export function TillRewards({
       )}
 
       {state.rewards.length > 0 && (
-        <div className="space-y-2" data-testid="till-reward-list">
+        <div className={embedded ? "grid gap-3 sm:grid-cols-2 xl:grid-cols-3" : "space-y-2"} data-testid="till-reward-list">
           {state.rewards.map((reward) => {
             const target: Target = { kind: "reward", id: reward.id, name: reward.name, cost: reward.pointsCost }
             const blocked = reward.soldOut ? t("rewardSoldOut") : !reward.affordable ? t("rewardMissing", { points: reward.missing.toLocaleString() }) : null
             return (
-              <div key={reward.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3">
+              <div
+                key={reward.id}
+                className={
+                  embedded
+                    ? `flex flex-col gap-2 rounded-xl border border-border p-4 ${blocked ? "bg-muted/40" : ""}`
+                    : "flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3"
+                }
+              >
                 <div className="min-w-0">
                   <p className="text-sm font-medium">{reward.name}</p>
                   <p className="text-xs text-muted-foreground">

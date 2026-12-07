@@ -476,7 +476,11 @@ jobs:
         # handed over only with the code sent to the customer's WhatsApp (a
         # hash is stored, five wrong tries spend it, two taps hand over one),
         # a portal claim waits for the till, and another organization does none.
-        run: npx vitest run src/__tests__/loyalty-till-postgres.test.ts
+        # A purchase at the till (2026-12-07, «Касса делает всё»): the promo code
+        # and points at the company's rate off the bill, points earned on what was
+        # paid, points paid only with the customer's code, one purchase per tap,
+        # a cancel within 30 minutes that gives everything back.
+        run: npx vitest run src/__tests__/loyalty-till-postgres.test.ts src/__tests__/loyalty-till-purchase-postgres.test.ts
         env:
           LOYALTY_TILL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           LOYALTY_TILL_DB_GATE: required
