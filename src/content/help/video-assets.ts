@@ -16,7 +16,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261207-contracts-and-loyalty"
+const HELP_VIDEO_ASSET_VERSION = "20261208-deal-guides"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -55,6 +55,10 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "forecast-waterfall", routes: ["/forecast/waterfall"] },
   { slug: "forecast-velocity", routes: ["/forecast/velocity"] },
   { slug: "pipelines", routes: ["/settings/pipelines"] },
+  // Deals after the Dynamics 365 changes (filmed 2026-12-07 on the demo's furniture maker, in az, ru and en): the
+  // company's own fields and the deal's code and name rule got their first films.
+  { slug: "custom-fields", routes: ["/settings/custom-fields"], helpSlugs: ["custom-fields"] },
+  { slug: "deal-naming", routes: ["/settings/deal-naming"] },
   { slug: "quotas", routes: ["/settings/quotas"] },
   { slug: "territories", routes: ["/settings/territories"] },
   // Contracts (re-filmed 2026-12-07, owner: «Сделай видеогайды по всем разделам модуля договоров… Да, снимай»): every
@@ -205,6 +209,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "cdp-insights": "CDP Insights",
   "cdp-merge-queue": "CDP Merge Queue",
   "deal-detail": "Deal Page",
+  "deal-naming": "Deal Code and Name",
   "board-view": "Board",
   "boards-mine": "My Work",
   "boards-teams": "Teams & Users",
@@ -430,6 +435,11 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "intake-forms": { az: "Qəbul formaları", ru: "Формы приёма" },
   "contract-approval-rules": { az: "Razılaşdırma qaydaları", ru: "Правила согласования" },
   quotes: { az: "Kommersiya təklifləri", ru: "Коммерческие предложения" },
+  deals: { az: "Sövdələşmələr", ru: "Сделки" },
+  "deal-detail": { az: "Sövdələşmənin səhifəsi", ru: "Страница сделки" },
+  pipelines: { az: "Satış mərhələləri", ru: "Воронки" },
+  "custom-fields": { az: "Xüsusi sahələr", ru: "Пользовательские поля" },
+  "deal-naming": { az: "Sövdələşmənin kodu və adı", ru: "Код и название сделки" },
 }
 
 export function formatHelpVideoTitle(slug: string, locale: HelpVideoLocale = "en") {
