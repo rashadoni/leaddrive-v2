@@ -25,6 +25,7 @@ import {
 import { accessibleNavItems, orgFromSession } from "@/lib/nav-items"
 import {
   roleIgnoresModuleMask,
+  NEW_USER_HIDDEN_MODULES,
   tenantHideableModules,
   USER_HIDEABLE_MODULE_IDS,
 } from "@/lib/user-module-access"
@@ -226,7 +227,7 @@ export function UserFormDialog({
   const [form, setForm] = useState<UserFormData>({
     name: "", email: "", password: "", role: "viewer",
     phone: "", department: "", isActive: true,
-    maxTickets: 20, preferredLanguage: "", hiddenModules: [], hiddenChannelConfigIds: [], settingsSections: [],
+    maxTickets: 20, preferredLanguage: "", hiddenModules: [...NEW_USER_HIDDEN_MODULES], hiddenChannelConfigIds: [], settingsSections: [],
   })
   // Modules the tenant has, as the sidebar names them. Read off the admin's own
   // session: admins are never restricted, so theirs is the tenant's full set.
@@ -312,7 +313,8 @@ export function UserFormDialog({
         isActive: editUser?.isActive ?? true,
         maxTickets: editUser?.maxTickets || 20,
         preferredLanguage: editUser?.preferredLanguage || "",
-        hiddenModules: editUser?.hiddenModules || [],
+        // A new card starts without Təchizat (NEW_USER_HIDDEN_MODULES); an existing one shows what it has.
+        hiddenModules: editUser ? editUser.hiddenModules || [] : [...NEW_USER_HIDDEN_MODULES],
         hiddenChannelConfigIds: editUser?.hiddenChannelConfigIds || [],
         settingsSections: editUser?.settingsSections || [],
       })

@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
 import { findSalesPipeline } from "@/lib/pipeline-routing"
+import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
 
 interface SalesAssignee {
   id: string
@@ -27,6 +28,8 @@ interface LeadFormInitialData {
   id?: string
   contactName?: string
   companyName?: string | null
+  /** The linked company card (src/lib/leads/lead-company.ts). */
+  company?: PickedCompany | null
   email?: string | null
   phone?: string | null
   phoneWhatsApp?: string | null
@@ -84,6 +87,8 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
     pipelineId: initialData?.pipelineId || "",
     notes: initialData?.notes || "",
   })
+  const initialCompany = initialData?.company ?? null
+  const [company, setCompany] = useState<PickedCompany | null>(initialCompany)
   const [salesAssignees, setSalesAssignees] = useState<SalesAssignee[]>([])
   const [pipelines, setPipelines] = useState<LeadPipeline[]>([])
   const [loadingPipelines, setLoadingPipelines] = useState(false)
@@ -113,6 +118,7 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
         pipelineId: initialData?.pipelineId || "",
         notes: initialData?.notes || "",
       })
+      setCompany(initialData?.company ?? null)
       setError("")
     }
   }, [open, initialData])
@@ -181,10 +187,15 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
     setSaving(true)
     setError("")
     try {
+      // The link is sent only when it changed: a role that may not edit the company keeps saving
+      // the rest of the lead, and «×» on a linked card sends null — the text stays, the link goes.
+      // A new lead sends the card it was opened with (the company page's «Новый лид»).
+      const sendCompany = isEdit ? (company?.id ?? null) !== (initialCompany?.id ?? null) : Boolean(company)
       const payload = {
         ...form,
         estimatedValue: parseFloat(form.estimatedValue) || undefined,
         assignedTo: isEdit ? undefined : form.assignedTo || undefined,
+        ...(sendCompany && !onSubmit ? { companyId: company?.id ?? null } : {}),
       }
       if (onSubmit) {
         await onSubmit(payload)
@@ -217,7 +228,22 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
           <div className="grid gap-4">
             <div className="grid grid-cols-2 gap-3">
               <div><Label>{tc("name")} *</Label><Input value={form.contactName} onChange={e => u("contactName", e.target.value)} required /></div>
-              <div><Label>{tc("company")}</Label><Input value={form.companyName} onChange={e => u("companyName", e.target.value)} /></div>
+              <div>
+                <Label htmlFor="lead-company">{tc("company")}</Label>
+                {onSubmit ? (
+                  // The mention→lead route takes the company as text only.
+                  <Input id="lead-company" value={form.companyName} onChange={e => u("companyName", e.target.value)} />
+                ) : (
+                  <CompanyPicker
+                    id="lead-company"
+                    orgId={orgId}
+                    selected={company}
+                    onSelect={setCompany}
+                    text={form.companyName}
+                    onTextChange={(value) => u("companyName", value)}
+                  />
+                )}
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div><Label>{tc("email")}</Label><Input type="email" value={form.email} onChange={e => u("email", e.target.value)} /></div>

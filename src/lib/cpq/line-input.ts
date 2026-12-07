@@ -70,18 +70,21 @@ export const lineItemSchema = z
 
 export type LineItemInput = z.infer<typeof lineItemSchema>
 
-/** The quote's own terms — the same five fields on create and on update. */
+/** The quote's own terms — the same six fields on create and on update. */
 export const quoteTermsShape = {
   monthlyDiscountPct: numIn.nullable().optional(),
   yearlyDiscountPct: numIn.nullable().optional(),
+  /** The optional block's discount: lowers the price each option shows, enters no total. */
+  optionalDiscountPct: numIn.nullable().optional(),
   vatPct: numIn.nullable().optional(),
   termMonths: z.number().int().min(1).max(MAX_TERM_MONTHS).nullable().optional(),
   trialDays: z.number().int().min(1).max(MAX_TRIAL_DAYS).nullable().optional(),
 }
 
-export function quoteTermsProblem(q: { monthlyDiscountPct?: unknown; yearlyDiscountPct?: unknown; vatPct?: unknown }): string | null {
+export function quoteTermsProblem(q: { monthlyDiscountPct?: unknown; yearlyDiscountPct?: unknown; optionalDiscountPct?: unknown; vatPct?: unknown }): string | null {
   if (!asPercent(q.monthlyDiscountPct)) return "monthlyDiscountPct must be between 0 and 100"
   if (!asPercent(q.yearlyDiscountPct)) return "yearlyDiscountPct must be between 0 and 100"
+  if (!asPercent(q.optionalDiscountPct)) return "optionalDiscountPct must be between 0 and 100"
   if (!asPercent(q.vatPct)) return "vatPct must be between 0 and 100"
   return null
 }
@@ -144,6 +147,7 @@ export interface QuoteTerms {
   discountPct?: NumIn | null
   monthlyDiscountPct?: NumIn | null
   yearlyDiscountPct?: NumIn | null
+  optionalDiscountPct?: NumIn | null
   vatPct?: NumIn | null
   termMonths?: number | null
 }
@@ -156,6 +160,7 @@ export function rollUpQuoteBlocks(lines: readonly BlockLine[], terms: QuoteTerms
       once: { amount: terms.discountAmount, pct: terms.discountPct },
       month: { pct: terms.monthlyDiscountPct },
       year: { pct: terms.yearlyDiscountPct },
+      optional: { pct: terms.optionalDiscountPct },
     },
     vatPct: terms.vatPct,
     termMonths: terms.termMonths,

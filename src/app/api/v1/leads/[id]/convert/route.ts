@@ -26,14 +26,15 @@ export const POST = withRlsAuth(
       return NextResponse.json({ success: true, data: result }, { status: 201 })
     } catch (error) {
       if (error instanceof CrmCommandError) {
+        const code = typeof error.safeDetails?.publicCode === "string" ? error.safeDetails.publicCode : error.code
         if (error.status === 403) {
           return NextResponse.json(
-            { error: "Forbidden", message: error.message, code: error.code },
+            { error: "Forbidden", message: error.message, code },
             { status: error.status },
           )
         }
         return NextResponse.json(
-          { error: error.message, code: error.code },
+          { error: error.message, code },
           { status: error.status },
         )
       }

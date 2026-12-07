@@ -79,6 +79,7 @@ interface Quote {
   totalAmount: string
   monthlyDiscountPct?: string | null
   yearlyDiscountPct?: string | null
+  optionalDiscountPct?: string | null
   vatPct?: string | null
   termMonths?: number | null
   trialDays?: number | null

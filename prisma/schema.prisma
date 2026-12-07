@@ -489,7 +489,9 @@ model Organization {
   loyaltyRedemptions               LoyaltyRedemption[]
   loyaltyWhatsAppMessages          LoyaltyWhatsAppMessage[]
   loyaltyTillCodes                 LoyaltyTillCode[]
+  loyaltyTillPurchases             LoyaltyTillPurchase[]
   loyaltyJoinCodes                 LoyaltyJoinCode[]
+  loyaltyWalletDevices             LoyaltyWalletDevice[]
   unifiedProfiles                  UnifiedProfile[]
   profileSources                   ProfileSource[]
   profileMergeCandidates           ProfileMergeCandidate[]
@@ -1612,6 +1614,7 @@ model Company {
   slaPolicyId String?
   slaPolicy   SlaPolicy? @relation(fields: [slaPolicyId], references: [id], onDelete: SetNull)
 
+  leads           Lead[]
   contacts        Contact[]
   deals           Deal[]
   activities      Activity[]
@@ -1944,6 +1947,10 @@ model Lead {
   organization           Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   contactName            String
   companyName            String?
+  /// The company card this lead is about (src/lib/leads/lead-company.ts). `companyName` stays: a web
+  /// form or the inbox writes only the name, and the name is kept when the link is taken off.
+  companyId              String?
+  company                Company?         @relation(fields: [companyId], references: [id], onDelete: SetNull)
   email                  String?
   phone                  String? // primary — used for SMS / voice calls
   phoneWhatsApp          String? // dedicated WhatsApp number (may equal `phone`)
@@ -1991,6 +1998,7 @@ model Lead {
   @@index([organizationId, phoneWhatsApp])
   @@index([organizationId, customerStage])
   @@index([organizationId, pipelineId])
+  @@index([organizationId, companyId])
   // The «Новый лид» trigger of journeys reads leads created after its cursor.
   @@index([organizationId, createdAt])
   @@map("leads")
@@ -14823,6 +14831,7 @@ model PromoCode {
   updatedAt        DateTime     @updatedAt
 
   redemptions PromoCodeRedemption[]
+  tillPurchases LoyaltyTillPurchase[]
 
   @@unique([organizationId, code])
   @@index([organizationId, isActive])
@@ -14920,6 +14929,16 @@ model LoyaltyAccount {
   /// The member made this card themselves, at the company's join link, with
   /// their number confirmed by a code (src/lib/loyalty/self-join.ts).
   selfJoinedAt           DateTime?
+  /// A Google Wallet «add» link was given out for this card (src/lib/loyalty/wallet).
+  walletGoogleAt         DateTime?
+  /// The Apple Wallet pass was downloaded for this card.
+  walletAppleAt          DateTime?
+  /// What the wallets were last told (a hash of the card's face) and when.
+  walletFingerprint      String?
+  walletSyncedAt         DateTime?
+  /// When the card's face last changed — Apple asks «what changed since».
+  walletChangedAt        DateTime?
+  walletDevices          LoyaltyWalletDevice[]
   /// Last time the card link was opened (at most one write a minute).
   cardOpenedAt           DateTime?
   /// The member turned WhatsApp notices about points off on the card.
@@ -14936,6 +14955,7 @@ model LoyaltyAccount {
   transactions     LoyaltyTransaction[]
   whatsappMessages LoyaltyWhatsAppMessage[]
   tillCodes        LoyaltyTillCode[]
+  tillPurchases    LoyaltyTillPurchase[]
 
   @@unique([organizationId, contactId])
   @@index([organizationId, tier])
@@ -15011,6 +15031,10 @@ model LoyaltyTransaction {
   purchaseCurrency String?
   /// Reverse side of LoyaltyRedemption.transaction (a 'redeem' txn ↔ its fulfilment record).
   redemptions      LoyaltyRedemption[]
+  /// The till purchase this earn belongs to — a cancelled purchase's earn is not a visit or a sale.
+  tillPurchaseEarn  LoyaltyTillPurchase? @relation("TillPurchaseEarn")
+  /// The till purchase this spending of points paid part of.
+  tillPurchaseSpend LoyaltyTillPurchase? @relation("TillPurchaseSpend")
 
   @@index([loyaltyAccountId, createdAt])
   @@index([organizationId, type])
@@ -15216,13 +15240,32 @@ model LoyaltyJoinCode {
   @@map("loyalty_join_codes")
 }
 
+/// An iPhone that keeps a company's loyalty card in Apple Wallet and asked to
+/// hear when it changes (Apple's pass web service, src/lib/loyalty/wallet/apple-service.ts).
+model LoyaltyWalletDevice {
+  id               String         @id @default(cuid())
+  organizationId   String
+  organization     Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  loyaltyAccountId String
+  loyaltyAccount   LoyaltyAccount @relation(fields: [loyaltyAccountId], references: [id], onDelete: Cascade)
+  deviceLibraryId  String
+  pushToken        String
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@unique([deviceLibraryId, loyaltyAccountId], map: "loyalty_wallet_devices_device_account_uniq")
+  @@index([organizationId], map: "loyalty_wallet_devices_org_idx")
+  @@index([loyaltyAccountId], map: "loyalty_wallet_devices_account_idx")
+  @@map("loyalty_wallet_devices")
+}
+
 model LoyaltyTillCode {
   id                  String         @id @default(cuid())
   organizationId      String
   organization        Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   loyaltyAccountId    String
   loyaltyAccount      LoyaltyAccount @relation(fields: [loyaltyAccountId], references: [id], onDelete: Cascade)
-  /// What the live code confirms: `reward:<rewardId>` or `waiting:<redemptionId>`.
+  /// What the live code confirms: `reward:<rewardId>`, `waiting:<redemptionId>` or `points:<n>` (paying N points at the till).
   target              String?
   codeHash            String?
   codeExpiresAt       DateTime?
@@ -15237,6 +15280,54 @@ model LoyaltyTillCode {
 
   @@unique([organizationId, loyaltyAccountId], map: "loyalty_till_codes_account_uniq")
   @@map("loyalty_till_codes")
+}
+
+/// A purchase at the loyalty till (owner 2026-12-07, mockup «Касса делает всё» — «Давай»):
+/// what the bill was, what the promo code and the points took off it, what the customer
+/// paid and earned, and the rows that moved the points. One per `requestKey`, so a second
+/// tap of «Провести» is the same purchase. Cancelled by its cashier (or an administrator)
+/// within 30 minutes: the points go back by adjustments, the promo code's use is freed.
+/// src/lib/loyalty/till-purchase.ts
+model LoyaltyTillPurchase {
+  id                String              @id @default(cuid())
+  organizationId    String
+  organization      Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  loyaltyAccountId  String
+  loyaltyAccount    LoyaltyAccount      @relation(fields: [loyaltyAccountId], references: [id], onDelete: Cascade)
+  contactId         String
+  /// Made by the till screen once per purchase; a repeat of the same key answers the first purchase.
+  requestKey        String
+  /// The bill before anything was taken off it.
+  amount            Decimal             @db.Decimal(12, 2)
+  currency          String
+  promoCodeId       String?
+  promoCode         PromoCode?          @relation(fields: [promoCodeId], references: [id], onDelete: SetNull)
+  /// The code as the cashier typed it, kept when the code itself is deleted.
+  promoCodeText     String?
+  promoDiscount     Decimal             @default(0) @db.Decimal(12, 2)
+  /// The promo code's use, deleted when the purchase is cancelled so the use is given back.
+  promoRedemptionId String?
+  pointsSpent       Int                 @default(0)
+  /// What the points paid, at the company's rate at the time.
+  pointsValue       Decimal             @default(0) @db.Decimal(12, 2)
+  /// amount − promoDiscount − pointsValue (DB CHECK): what the customer paid, and what earned.
+  paidAmount        Decimal             @db.Decimal(12, 2)
+  pointsEarned      Int                 @default(0)
+  earnTransactionId  String?            @unique
+  earnTransaction    LoyaltyTransaction? @relation("TillPurchaseEarn", fields: [earnTransactionId], references: [id], onDelete: SetNull)
+  spendTransactionId String?            @unique
+  spendTransaction   LoyaltyTransaction? @relation("TillPurchaseSpend", fields: [spendTransactionId], references: [id], onDelete: SetNull)
+  /// How a payment with points was confirmed: `code` / `admin` / `off` (DB CHECK); null without points.
+  confirmation      String?
+  createdBy         String
+  createdAt         DateTime            @default(now())
+  cancelledBy       String?
+  cancelledAt       DateTime?
+
+  @@unique([organizationId, requestKey], map: "loyalty_till_purchases_request_uniq")
+  @@index([organizationId, createdAt], map: "loyalty_till_purchases_org_created_idx")
+  @@index([loyaltyAccountId, createdAt], map: "loyalty_till_purchases_account_created_idx")
+  @@map("loyalty_till_purchases")
 }
 
 // G1: Unified Customer Profile (Phase 6 Block B slice 1).
@@ -22739,6 +22830,9 @@ model Quote {
   /// lines `totalAmount` is the value over the term (12 months when `termMonths` is null).
   monthlyDiscountPct Decimal? @db.Decimal(5, 2)
   yearlyDiscountPct  Decimal? @db.Decimal(5, 2)
+  /// The optional block's discount, percent (2026-12-07): lowers the price each option shows.
+  /// Options are counted in no total, so this changes neither `subtotal` nor `totalAmount`.
+  optionalDiscountPct Decimal? @db.Decimal(5, 2)
   /// VAT added on top of every block, percent. NULL — prices are final as written.
   vatPct             Decimal? @db.Decimal(5, 2)
   /// The term the offer is made for, months. NULL — open-ended.

@@ -19,7 +19,7 @@ import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { ProductCombobox, type CatalogProduct } from "@/components/cpq/product-combobox"
-import { BLOCK_KEYS, blockOf, type BlockFigures } from "@/lib/cpq/blocks"
+import { BLOCK_KEYS, blockOf, optionalLineFigures, type BlockFigures } from "@/lib/cpq/blocks"
 import { isDecimalLineType } from "@/lib/cpq/line-types"
 import { BILLING_PERIODS, MAX_UNIT_LENGTH, type BillingPeriod } from "@/lib/products/offer"
 import {
@@ -90,6 +90,8 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
     const open = openDetails.has(line.key)
     const decimal = isDecimalLineType(line.productType)
     const unit = line.unit.trim()
+    // An option under the optional block's discount shows both prices: as written, and as offered.
+    const offered = blockOf(line) === "optional" && !line.priceOnRequest ? optionalLineFigures(lineSumOf(line), blocks.optionalDiscountPct) : null
     return (
       <li key={line.key} className="border-t border-border py-4 first:border-t-0 first:pt-0 last:pb-0">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:grid-cols-[minmax(0,1fr)_15rem_8rem] md:items-start">
@@ -149,7 +151,12 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
           )}
 
           <p className={`whitespace-nowrap text-right text-sm font-semibold tabular-nums md:pt-2.5 ${line.priceOnRequest ? "col-span-2" : ""}`}>
-            {line.priceOnRequest ? to("onRequest") : money(lineSumOf(line))}
+            {line.priceOnRequest ? to("onRequest") : offered && offered.discount > 0 ? (
+              <>
+                <s className="mr-2 font-normal text-muted-foreground" data-testid="option-full-price">{money(offered.gross)}</s>
+                <span data-testid="option-offered-price">{money(offered.net)}</span>
+              </>
+            ) : money(lineSumOf(line))}
           </p>
         </div>
 
@@ -217,6 +224,19 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
     return parts.join(" · ")
   }
 
+  /** «No / 5% / 10% / 15% / your own» — the discount of a block that takes a percent only. */
+  function percentDiscount(pctValue: string, setPct: (value: string) => void) {
+    return (
+      <>
+        <Button type="button" size="sm" variant={!pctValue ? "selected" : "outline"} disabled={disabled} onClick={() => setPct("")}>{t("discountNone")}</Button>
+        {PERCENT_CHOICES.map((pct) => (
+          <Button key={pct} type="button" size="sm" variant={pctValue === pct ? "selected" : "outline"} disabled={disabled} onClick={() => setPct(pct)}>{pct}%</Button>
+        ))}
+        <Input type="number" min={0} max={100} step="0.01" className="h-8 w-24" aria-label={t("discountOwn")} placeholder={t("discountOwn")} value={PERCENT_CHOICES.includes(pctValue) ? "" : pctValue} disabled={disabled} onChange={(e) => setPct(e.target.value)} />
+      </>
+    )
+  }
+
   function renderBlock(key: BillingPeriod) {
     const own = lines.filter((line) => blockOf(line) === key)
     if (own.length === 0) return null
@@ -241,15 +261,7 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
                 <Input type="number" min={0} step="0.01" className="h-8 w-28" aria-label={t("blockDiscount")} value={terms.onceDiscountValue} disabled={disabled} onChange={(e) => patchTerms({ onceDiscountValue: e.target.value })} placeholder={terms.onceDiscountMode === "pct" ? "5" : "100"} />
               )}
             </>
-          ) : (
-            <>
-              <Button type="button" size="sm" variant={!pctValue ? "selected" : "outline"} disabled={disabled} onClick={() => setPct("")}>{t("discountNone")}</Button>
-              {PERCENT_CHOICES.map((pct) => (
-                <Button key={pct} type="button" size="sm" variant={pctValue === pct ? "selected" : "outline"} disabled={disabled} onClick={() => setPct(pct)}>{pct}%</Button>
-              ))}
-              <Input type="number" min={0} max={100} step="0.01" className="h-8 w-24" aria-label={t("discountOwn")} placeholder={t("discountOwn")} value={PERCENT_CHOICES.includes(pctValue) ? "" : pctValue} disabled={disabled} onChange={(e) => setPct(e.target.value)} />
-            </>
-          )}
+          ) : percentDiscount(pctValue, setPct)}
           {figuresNote(figures) && <span className="ml-auto text-sm text-muted-foreground">{figuresNote(figures)}</span>}
         </div>
       </section>
@@ -257,6 +269,8 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
   }
 
   const optionalLines = lines.filter((line) => blockOf(line) === "optional")
+  // «By agreement» has no price to discount: the row appears once some option has one (or to clear a saved percent).
+  const optionalDiscountShown = optionalLines.some((line) => !line.priceOnRequest) || Number(terms.optionalDiscountPct) > 0
   const vatOn = Number(terms.vatPct) > 0
   const trialOn = Number(terms.trialDays) > 0
 
@@ -272,6 +286,13 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
               <p className="whitespace-nowrap text-sm text-muted-foreground">{to("notInTotal")}</p>
             </div>
             <ul>{optionalLines.map(renderLine)}</ul>
+            {optionalDiscountShown && (
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4" data-testid="optional-block-discount">
+                <span className="text-sm text-muted-foreground">{t("blockDiscount")}</span>
+                {percentDiscount(terms.optionalDiscountPct, (value) => patchTerms({ optionalDiscountPct: value }))}
+                {blocks.optionalDiscountPct > 0 && <span className="ml-auto text-sm text-muted-foreground">{t("optionalDiscountNote")}</span>}
+              </div>
+            )}
           </section>
         )}
 

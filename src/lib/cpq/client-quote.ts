@@ -12,7 +12,7 @@
  * What the customer is never told: the refusal's reason on record, internal ids, other versions' prices,
  * the deal, who else opened the page.
  */
-import { blockOf, quoteBlocks, type BlockFigures } from "@/lib/cpq/blocks"
+import { blockOf, optionalLineFigures, quoteBlocks, type BlockFigures } from "@/lib/cpq/blocks"
 import { quoteBuyerName } from "@/lib/cpq/quote-customer"
 
 export type ClientLocale = "az" | "ru" | "en"
@@ -70,7 +70,9 @@ export interface ClientQuoteLine {
   unit: string | null
   unitPrice: number
   total: number
-  /** The line carries its own discount: `total` is less than quantity × price. */
+  /** An option under the optional block's discount: what it cost before it. `total` is the offered price. */
+  fullTotal: number | null
+  /** The line carries a discount — its own or its block's: `total` is less than quantity × price. */
   discounted: boolean
   /** The price depends on the quantity and a step past the first was reached: «from 10 — 49 instead of 59». */
   step: { from: number; price: number; firstPrice: number } | null
@@ -104,6 +106,8 @@ export interface ClientQuoteView {
   note: string | null
   blocks: ClientQuoteBlock[]
   optional: ClientQuoteLine[]
+  /** The optional block's discount, percent — only when it lowered some option's price. */
+  optionalDiscountPct: number | null
   vatPct: number
   termMonths: number | null
   countedMonths: number
@@ -151,11 +155,13 @@ function reachedStep(priceTiers: unknown, quantity: number): ClientQuoteLine["st
   return { from: reached.from, price: reached.price, firstPrice: steps[0].price }
 }
 
-function lineOf(line: ClientQuoteSourceLine): ClientQuoteLine {
+/** `optionalPct` — the optional block's discount, for a line that stands in that block. */
+function lineOf(line: ClientQuoteSourceLine, optionalPct = 0): ClientQuoteLine {
   const quantity = num(line.quantity)
   const unitPrice = num(line.unitPrice)
-  const total = num(line.lineTotal)
   const onRequest = line.priceOnRequest === true
+  const offered = optionalLineFigures(line.lineTotal ?? 0, onRequest ? 0 : optionalPct)
+  const total = offered.discount > 0 ? offered.net : num(line.lineTotal)
   return {
     name: line.productName,
     description: text(line.description),
@@ -163,6 +169,7 @@ function lineOf(line: ClientQuoteSourceLine): ClientQuoteLine {
     unit: text(line.unit),
     unitPrice,
     total,
+    fullTotal: offered.discount > 0 ? offered.gross : null,
     discounted: !onRequest && Math.round(quantity * unitPrice * 100) > Math.round(total * 100),
     step: onRequest ? null : reachedStep(line.priceTiers, quantity),
     onRequest,
@@ -198,6 +205,7 @@ export function buildClientQuoteView(input: {
     discountPct: NumIn
     monthlyDiscountPct?: NumIn
     yearlyDiscountPct?: NumIn
+    optionalDiscountPct?: NumIn
     vatPct?: NumIn
     termMonths?: number | null
     trialDays?: number | null
@@ -217,13 +225,17 @@ export function buildClientQuoteView(input: {
       once: { amount: quote.discountAmount, pct: quote.discountPct },
       month: { pct: quote.monthlyDiscountPct },
       year: { pct: quote.yearlyDiscountPct },
+      optional: { pct: quote.optionalDiscountPct },
     },
     vatPct: quote.vatPct,
     termMonths: quote.termMonths,
   })
+  const optional = quote.lineItems
+    .filter((line) => blockOf({ billingPeriod: line.billingPeriod, optional: line.optional, priceOnRequest: line.priceOnRequest }) === "optional")
+    .map((line) => lineOf(line, figures.optionalDiscountPct))
   const block = (key: "month" | "year" | "once", of: BlockFigures): ClientQuoteBlock => ({
     key,
-    lines: quote.lineItems.filter((line) => blockOf({ billingPeriod: line.billingPeriod, optional: line.optional, priceOnRequest: line.priceOnRequest }) === key).map(lineOf),
+    lines: quote.lineItems.filter((line) => blockOf({ billingPeriod: line.billingPeriod, optional: line.optional, priceOnRequest: line.priceOnRequest }) === key).map((line) => lineOf(line)),
     gross: of.gross,
     discount: of.discount,
     discountPct: of.discountPct,
@@ -246,7 +258,8 @@ export function buildClientQuoteView(input: {
     daysLeft: daysLeft(lastDay, input.today),
     note: text(quote.notes),
     blocks: ([["month", figures.month], ["year", figures.year], ["once", figures.once]] as const).map(([key, of]) => block(key, of)).filter((item) => item.lines.length > 0),
-    optional: quote.lineItems.filter((line) => blockOf({ billingPeriod: line.billingPeriod, optional: line.optional, priceOnRequest: line.priceOnRequest }) === "optional").map(lineOf),
+    optional,
+    optionalDiscountPct: optional.some((line) => line.fullTotal !== null) ? figures.optionalDiscountPct : null,
     vatPct: figures.vatPct,
     termMonths: figures.termMonths,
     countedMonths: figures.countedMonths,

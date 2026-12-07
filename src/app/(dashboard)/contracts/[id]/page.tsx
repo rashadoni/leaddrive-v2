@@ -1424,6 +1424,9 @@ export default function ContractDetailPage() {
     deadline: deadlines?.urgent ?? null,
     documents: chainSummary === null ? null : chainSummary.protocol || chainSummary.invoice ? "some" : "none",
     hasText: Boolean(contract.renderedBody?.trim()),
+    invoice: chainSummary?.nextInvoice
+      ? { draft: Boolean(chainSummary.nextInvoice.draft), refusal: chainSummary.nextInvoice.refusal }
+      : null,
   })
   const letterInForce = contract.status === "active" || contract.status === "renewing"
   /** A claim about a deadline the other side missed — from the card's step or the deadline's own row. */
@@ -1516,6 +1519,10 @@ export default function ContractDetailPage() {
     if (action === "show_signing") return openSimpleSection("simple-sign")
     if (action === "show_documents") return openSimpleSection("simple-docs")
     if (action === "create_invoice") return void handleCreateInvoice()
+    if (action === "open_invoice") {
+      const draft = chainSummary?.nextInvoice?.draft
+      return draft ? router.push(`/invoices/${draft.id}`) : openSimpleSection("simple-docs")
+    }
     if (action === "send_for_signature" && contract.status !== "draft") return openEsignDialog()
     if ((action === "send_for_signature" || action === "ask_approval") && blockedByUnresolved()) return
     setNextBusy(action)
@@ -1903,6 +1910,9 @@ export default function ContractDetailPage() {
                   // a deadline the step names: what, its day, and days late or left
                   nextStep && deadlines?.urgent && ["nextTheirOverdue", "nextOurOverdue", "nextDeadlineSoon"].includes(nextStep.text)
                     ? { name: deadlines.urgent.label, date: deadlines.urgent.due, days: Math.abs(deadlines.urgent.days) }
+                    // the draft invoice the step asks to send: its number
+                    : nextStep?.text === "nextSendInvoice"
+                    ? { name: chainSummary?.nextInvoice?.draft?.invoiceNumber ?? "" }
                     : {
                       name: signingSummary.waitingFor,
                       // a contract that renews by itself: the last day to object, days to it, and the end it will get

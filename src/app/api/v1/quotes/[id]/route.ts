@@ -232,6 +232,7 @@ export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId,
       const percent = (value: number | string | null) => (value != null && Number(value) > 0 ? value.toString() : null)
       if (input.monthlyDiscountPct !== undefined) data.monthlyDiscountPct = percent(input.monthlyDiscountPct)
       if (input.yearlyDiscountPct !== undefined) data.yearlyDiscountPct = percent(input.yearlyDiscountPct)
+      if (input.optionalDiscountPct !== undefined) data.optionalDiscountPct = percent(input.optionalDiscountPct)
       if (input.vatPct !== undefined) data.vatPct = percent(input.vatPct)
       if (input.termMonths !== undefined) data.termMonths = input.termMonths
       if (input.trialDays !== undefined) data.trialDays = input.trialDays

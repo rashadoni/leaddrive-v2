@@ -2,7 +2,9 @@
  * A contract's document chain (src/lib/clm/contract-documents.ts).
  *
  * GET  — the price protocols and acceptance acts, the contract's invoices
- *        with whether each has an act, and the protocol whose prices hold today.
+ *        with whether each has an act, and the protocol whose prices hold today;
+ *        `nextInvoice` — the draft invoice waiting to be sent, and why «Выставить
+ *        счёт» would make none now (src/lib/clm/contract-money.ts `invoiceNowRefusal`).
  * POST { kind: "price_protocol", source?: "auto" | "deal" | "previous" | "empty" }
  *        — a draft protocol, numbered Əlavə №N. «auto» copies the latest
  *        protocol when there is one, else the deal's product lines.
@@ -42,7 +44,8 @@ import {
   loadInvoiceSettings,
 } from "@/lib/clm/contract-documents-server"
 import { toNumber } from "@/lib/clm/contract-documents"
-import { contractMoney } from "@/lib/clm/contract-money"
+import { contractMoney, invoiceNowRefusal } from "@/lib/clm/contract-money"
+import { protocolForRefusal, protocolInvoiceOf } from "@/lib/clm/next-invoice-server"
 import { CHANGE_KINDS, type ChangeKind } from "@/lib/clm/contract-amendment"
 import { amendableProtocol, openLinesAmendment } from "@/lib/clm/contract-amendment-server"
 import { readerHasModule } from "@/lib/org-module-check"
@@ -100,6 +103,19 @@ export const GET = withRlsAuth("contracts", "read", async (_req, auth, { params 
         }))
       : null
     const acts = rows.filter((d: { kind: unknown; status: unknown }) => d.kind === "acceptance_act" && d.status !== "cancelled") as Array<{ invoiceId: string | null; id: string; status: string }>
+    // What the card's «Что сделать сейчас» offers about invoices: the oldest draft waits to be sent, and «Выставить
+    // счёт» is offered only when the route would make one (`invoiceNowRefusal` — the rule it refuses by).
+    const draftInvoice = invoiceRows?.find((inv) => inv.status === "draft") ?? null
+    const nextInvoice = invoiceRows
+      ? {
+          draft: draftInvoice ? { id: draftInvoice.id, invoiceNumber: draftInvoice.invoiceNumber } : null,
+          refusal: invoiceNowRefusal({
+            contract: { status: contract.status, valueAmount: toNumber(contract.valueAmount), currency: contract.currency },
+            protocol: protocolForRefusal(await protocolInvoiceOf(orgId, contractId)),
+            invoices: invoiceRows,
+          }),
+        }
+      : null
     return NextResponse.json({
       success: true,
       data: {
@@ -117,6 +133,8 @@ export const GET = withRlsAuth("contracts", "read", async (_req, auth, { params 
         money: invoiceRows
           ? contractMoney({ valueAmount: toNumber(contract.valueAmount), currency: contract.currency }, invoiceRows)
           : null,
+        // null for those who do not see invoices.
+        nextInvoice,
       },
     })
   } catch (e) {

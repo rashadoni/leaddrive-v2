@@ -14,6 +14,7 @@ import { signerCountryCode, signerPhone } from "@/lib/esign/signer-contact"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { redeemPoints } from "./points-engine"
 import { suggestPosAward, type PosSuggestion } from "./ux"
+import { readTillSetting } from "./till-purchase"
 import type { PreviewEarnRule, PreviewTier } from "./preview"
 import {
   AWARD_WINDOW_MS,
@@ -27,6 +28,8 @@ type Tx = Prisma.TransactionClient
 
 export interface TillPolicy {
   guard: LoyaltyGuardSetting
+  /** Money one point pays at the till («0.01»), or null — points pay only for rewards. */
+  pointValue: string | null
   locale: string
   /** Country code a local number is read with («050…» → +994 on Baku time), or null. */
   country: string | null
@@ -39,6 +42,7 @@ export async function tillPolicy(orgId: string): Promise<TillPolicy> {
   })
   return {
     guard: readLoyaltyGuardSetting(organization?.settings),
+    pointValue: readTillSetting(organization?.settings).pointValue,
     locale: organizationLocale(organization?.settings),
     country: signerCountryCode(organizationTimezone(organization?.settings)),
   }
@@ -210,7 +214,17 @@ export async function targetProblem(
   orgId: string,
   contactId: string,
   target: TillTarget,
-): Promise<null | "no_account" | "reward_gone" | "sold_out" | "not_waiting" | { reason: "insufficient"; available: number; needed: number }> {
+): Promise<null | "no_account" | "reward_gone" | "sold_out" | "not_waiting" | "no_rate" | { reason: "insufficient"; available: number; needed: number }> {
+  if (target.kind === "points") {
+    const [account, organization]: [{ points: number } | null, { settings: unknown } | null] = await Promise.all([
+      prisma.loyaltyAccount.findFirst({ where: { organizationId: orgId, contactId }, select: { points: true } }),
+      prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } }),
+    ])
+    if (!account) return "no_account"
+    if (!readTillSetting(organization?.settings).pointValue) return "no_rate"
+    if (account.points < target.points) return { reason: "insufficient", available: account.points, needed: target.points }
+    return null
+  }
   if (target.kind === "waiting") {
     const waiting = await prisma.loyaltyRedemption.findFirst({
       where: { id: target.redemptionId, organizationId: orgId, contactId, status: "pending" },

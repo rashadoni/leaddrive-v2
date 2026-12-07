@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { blockOf, previewLineTotal, quoteBlocks, toCents } from "@/lib/cpq/blocks"
+import { blockOf, optionalLineFigures, previewLineTotal, quoteBlocks, toCents } from "@/lib/cpq/blocks"
 import { lineItemSchema, quoteTermsProblem, resolveQuoteLines, rollUpQuoteBlocks } from "@/lib/cpq/line-input"
 
 const CAMERA = [
@@ -79,6 +79,24 @@ describe("a quote in blocks", () => {
     const blocks = quoteBlocks({ lines: [{ billingPeriod: "month", optional: true, lineTotal: "999" }] })
     expect(blocks.month.lineCount).toBe(0)
     expect(blocks.contractValue).toBe(0)
+  })
+
+  it("the optional block's discount lowers each option on its own, in cents, and enters no total", () => {
+    const lines = [...OFFER, { billingPeriod: "once", optional: true, lineTotal: "250" }, { billingPeriod: "month", optional: true, lineTotal: "4500" }]
+    const plain = quoteBlocks({ lines, vatPct: 18, termMonths: 12 })
+    const discounted = quoteBlocks({ lines, vatPct: 18, termMonths: 12, discounts: { optional: { pct: 10 } } })
+    expect(discounted.optionalDiscountPct).toBe(10)
+    expect({ ...discounted, optionalDiscountPct: 0 }).toEqual(plain)
+    expect(optionalLineFigures("250", 10)).toEqual({ gross: 250, discount: 25, net: 225 })
+    expect(optionalLineFigures("4500", "12.5")).toEqual({ gross: 4500, discount: 562.5, net: 3937.5 })
+    // 0.285 × 10 % rounds half-up per line; nothing below zero, nothing past 100 %.
+    expect(optionalLineFigures("0.285", 10)).toEqual({ gross: 0.29, discount: 0.03, net: 0.26 })
+    expect(optionalLineFigures("100", 250)).toEqual({ gross: 100, discount: 100, net: 0 })
+    expect(optionalLineFigures("100", null)).toEqual({ gross: 100, discount: 0, net: 100 })
+    expect(quoteTermsProblem({ optionalDiscountPct: 101 })).toBe("optionalDiscountPct must be between 0 and 100")
+    expect(quoteTermsProblem({ optionalDiscountPct: "15" })).toBeNull()
+    // The two numbers the quote stores do not move.
+    expect(rollUpQuoteBlocks(lines, { optionalDiscountPct: 50 })).toMatchObject({ subtotal: rollUpQuoteBlocks(lines, {}).subtotal, totalAmount: rollUpQuoteBlocks(lines, {}).totalAmount })
   })
 
   it("counts in whole cents", () => {

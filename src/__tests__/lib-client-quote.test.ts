@@ -131,6 +131,24 @@ describe("what the customer page shows", () => {
     expect(byAgreement.discounted).toBe(false)
   })
 
+  it("the optional block's discount: each option shows its price before and after it, the totals do not move (2026-12-07)", () => {
+    const before = view()
+    expect(before.optionalDiscountPct).toBeNull()
+    expect(before.optional[0]).toMatchObject({ total: 400, fullTotal: null, discounted: false })
+    const v = view({ optionalDiscountPct: "12.5" })
+    expect(v.optionalDiscountPct).toBe(12.5)
+    // 400 − 12.5 % = 350; the price per unit stays as written, the line says it is discounted.
+    expect(v.optional[0]).toMatchObject({ name: "Обучение", unitPrice: 400, total: 350, fullTotal: 400, discounted: true })
+    // «By agreement» has no price to take a discount from.
+    expect(v.optional[1]).toMatchObject({ onRequest: true, total: 0, fullTotal: null, discounted: false })
+    // Options are in no total, and the paid blocks are not touched.
+    expect(v.total).toBe(before.total)
+    expect(v.blocks).toEqual(before.blocks)
+    // Only «by agreement» among the options: a saved percent changes nothing, and the page does not mention it.
+    const onlyAgreement = view({ optionalDiscountPct: 10, lineItems: [{ productName: "Интеграция с 1С", description: null, quantity: 1, unitPrice: 0, lineTotal: 0, billingPeriod: "once", priceOnRequest: true }] })
+    expect(onlyAgreement.optionalDiscountPct).toBeNull()
+  })
+
   it("names the customer, the seller and the manager from what the organization keeps — never an empty string", () => {
     const v = view()
     expect(v.customer).toBe("Nümunə MMC")

@@ -17,9 +17,9 @@ export default function LoyaltyDashboardHelpAz() {
 
       <HelpSection title="Rəqəmlər nə deməkdir">
         <dl className="rounded-md border p-3">
-          <HelpDef term="Gəliş">Kassirin karta xal yazdığı gün. Bir gündə iki alış — bir gəliş. Ödənilmiş hesaba və ya qazanılmış sövdələşməyə görə xal gəliş sayılmır.</HelpDef>
+          <HelpDef term="Gəliş">Kassirin karta xal yazdığı gün. Bir gündə iki alış — bir gəliş. Ödənilmiş hesaba və ya qazanılmış sövdələşməyə görə xal gəliş sayılmır, ləğv edilmiş alış da.</HelpDef>
           <HelpDef term="Təkrar">Müştəri gəlib, ondan əvvəl başqa bir gündə artıq gəlişi olub.</HelpDef>
-          <HelpDef term="Kartla satış">Kassirin kassada yazdığı alış məbləğləri. Kassa məbləği 6 dekabr 2026-dan yadda saxlayır; əvvəl yalnız xalları saxlayırdı. Fərqli valyutalar toplanmır.</HelpDef>
+          <HelpDef term="Kartla satış">Müştərilərin kassada ödədiyi məbləğ — promokod və xalla ödənişdən sonra. Ləğv edilmiş alış sayılmır. Kassa məbləği 6 dekabr 2026-dan yadda saxlayır; əvvəl yalnız xalları saxlayırdı. Fərqli valyutalar toplanmır.</HelpDef>
           <HelpDef term="Orta çek">Kartla satış məbləğli alışların sayına bölünür.</HelpDef>
           <HelpDef term="Verilən hədiyyələr">Dövrdə kassada verilən hədiyyələr — verildiyi gün.</HelpDef>
           <HelpDef term="Yoxlayın">Bir sutkada beş və daha çox dəfə xal yazılan kart və müştəri kodu olmadan verilən hədiyyələr. Bu mütləq sui-istifadə deyil — amma baxmağa dəyər.</HelpDef>
@@ -50,6 +50,10 @@ export default function LoyaltyDashboardHelpAz() {
         <HelpStep n={6}>
           <p>Səviyyələr və xalların ətraflı məbləğləri «Xallar ətraflı» vərəqindədir.</p>
           <HelpCallout kind="see" label="Nə görəcəksiniz">Səviyyələr üzrə bölgü, toplanmış xallara görə ən yaxşılar, 30 gündə yazılan, çıxılan və müddəti bitən xallar, xal hərəkətləri lenti.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={7}>
+          <p>Kassada nə olub — «Kassa əməliyyatları» vərəqində: bu gün, 7 və ya 30 gün.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Hər alış — hansı müştəri, məbləğ, promokod, neçə xal çıxılıb və yazılıb, kim keçirib; verilən hədiyyələr. Ləğv edilmiş alışın üstündən xətt çəkilib, yanında — kim ləğv edib. Kassir öz alışını 30 dəqiqə ərzində ləğv edir, administrator — istənilən alışı həmin 30 dəqiqədə.</HelpCallout>
         </HelpStep>
       </HelpSection>
 

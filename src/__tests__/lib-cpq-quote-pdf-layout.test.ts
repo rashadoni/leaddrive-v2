@@ -327,6 +327,36 @@ describe("quote PDF in blocks", () => {
     expect(texts).toContain("169.92 AZN")
   })
 
+  it("the optional block's discount lowers each option's amount, says so under the options, and moves no total (2026-12-07)", () => {
+    const options = offer({
+      optionalDiscountPct: "10",
+      lineItems: [
+        ...offer().lineItems,
+        { productName: "1C inteqrasiyası (filial)", description: null, quantity: "1", unitPrice: "250", lineDiscountAmount: "0", lineDiscountPct: null, lineTotal: "250", sortOrder: 3, billingPeriod: "once", unit: "filial", optional: true },
+        { productName: "İmplementasiya Visitor analytics", description: null, quantity: "30", unitPrice: "150", lineDiscountAmount: "0", lineDiscountPct: null, lineTotal: "4500", sortOrder: 4, billingPeriod: "once", unit: "filial", optional: true },
+      ],
+    })
+    const runs = render("az", options)
+    const texts = runs.map((r) => r.text)
+    // quantity × price − discount = amount on each option's row: 250 − 25 = 225; 4 500 − 450 = 4 050.
+    expect(texts).toContain("Endirim, AZN")
+    for (const value of ["25,00", "225,00", "450,00", "4 050,00"]) expect(texts, value).toContain(value)
+    expect(texts).not.toContain("4 500,00")
+    expect(texts).toContain("Endirim 10.00% — məbləğlərdə nəzərə alınıb")
+    // The blocks that are paid are as they were.
+    expect(texts).toContain("188,80 AZN")
+    expect(texts).toContain("177,00 AZN")
+    expect(texts).toContain("2 442,60 AZN")
+    // «By agreement» has no price, and gets no discount: nothing but its words on its row.
+    const byAgreement = runs.find((r) => r.text === "razılaşma ilə")!
+    expect(runs.filter((r) => Math.abs(r.y - byAgreement.y) < 0.5).map((r) => r.text)).toEqual(["1", "1C inteqrasiyası", "razılaşma ilə"])
+    for (const lang of ["az", "ru", "en"]) {
+      const all = render(lang, options)
+      expect(crowded(all, 2), lang).toEqual([])
+      for (const run of all) expect((run.x + widthPt(run)) / PT_PER_MM, `${lang}: ${run.text}`).toBeLessThanOrEqual(210 - 10)
+    }
+  })
+
   it("does not multiply by a term the quote does not name", () => {
     const texts = render("ru", offer({ termMonths: null })).map((r) => r.text)
     expect(texts.filter((t) => t.startsWith("За "))).toEqual([])

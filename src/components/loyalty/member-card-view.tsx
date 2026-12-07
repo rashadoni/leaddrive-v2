@@ -47,6 +47,11 @@ type Words = {
   loading: string
   joinedNew: string
   joinedBack: string
+  walletApple: string
+  walletGoogle: string
+  walletHint: string
+  walletBusy: string
+  walletFailed: string
 }
 
 const WORDS: Record<CardLocale, Words> = {
@@ -84,6 +89,11 @@ const WORDS: Record<CardLocale, Words> = {
     loading: "Kart açılır…",
     joinedNew: "Kartınız hazırdır. Bu səhifəni yadda saxlayın — kassada QR-i göstərəcəksiniz.",
     joinedBack: "Bu nömrənin artıq kartı var — budur.",
+    walletApple: "Apple Wallet-a əlavə et",
+    walletGoogle: "Google Wallet-a əlavə et",
+    walletHint: "Kart telefonunuzda bank kartlarının yanında olacaq, balans özü yenilənəcək.",
+    walletBusy: "Açılır…",
+    walletFailed: "Alınmadı. Bir az sonra yenidən cəhd edin.",
   },
   ru: {
     cardLabel: "Бонусная карта",
@@ -119,6 +129,11 @@ const WORDS: Record<CardLocale, Words> = {
     loading: "Открываем карту…",
     joinedNew: "Ваша карта готова. Сохраните эту страницу — на кассе покажете QR.",
     joinedBack: "У этого номера карта уже была — вот она.",
+    walletApple: "Добавить в Apple Wallet",
+    walletGoogle: "Добавить в Google Wallet",
+    walletHint: "Карта будет в телефоне рядом с банковскими, баланс обновится сам.",
+    walletBusy: "Открываем…",
+    walletFailed: "Не получилось. Попробуйте чуть позже.",
   },
   en: {
     cardLabel: "Rewards card",
@@ -154,6 +169,11 @@ const WORDS: Record<CardLocale, Words> = {
     loading: "Opening your card…",
     joinedNew: "Your card is ready. Keep this page — you will show the QR at the till.",
     joinedBack: "This number already had a card — here it is.",
+    walletApple: "Add to Apple Wallet",
+    walletGoogle: "Add to Google Wallet",
+    walletHint: "The card sits in your phone next to your bank cards, and the balance updates by itself.",
+    walletBusy: "Opening…",
+    walletFailed: "That did not work. Please try again a little later.",
   },
 }
 
@@ -171,7 +191,68 @@ function when(iso: string, locale: CardLocale): string {
   }
 }
 
-export function MemberCardView({ token }: { token: string }) {
+type Phone = "ios" | "android" | "other"
+
+/** Which wallet this phone has: an iPhone shows Apple's, Android — Google's, a computer — both. */
+export function phoneOf(userAgent: string, touchPoints = 0): Phone {
+  if (/iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && touchPoints > 1)) return "ios"
+  if (/Android/.test(userAgent)) return "android"
+  return "other"
+}
+
+/** «Добавить в Apple / Google Wallet» under the QR (owner 2026-12-07, «Сразу оба»). */
+function WalletButtons({ token, wallets, w, go }: { token: string; wallets: CardData["wallets"]; w: Words; go: (url: string) => void }) {
+  const [phone, setPhone] = useState<Phone>("other")
+  const [google, setGoogle] = useState<"idle" | "busy" | "failed">("idle")
+
+  useEffect(() => {
+    setPhone(phoneOf(navigator.userAgent, navigator.maxTouchPoints ?? 0))
+  }, [])
+
+  const showApple = wallets.apple && phone !== "android"
+  const showGoogle = wallets.google && phone !== "ios"
+  if (!showApple && !showGoogle) return null
+
+  const addToGoogle = async () => {
+    if (google === "busy") return
+    setGoogle("busy")
+    try {
+      const response = await fetch(`/api/v1/public/loyalty-card/${encodeURIComponent(token)}/wallet/google`, { cache: "no-store" })
+      const body = (await response.json().catch(() => null)) as { data?: { url?: string } } | null
+      const url = body?.data?.url
+      if (!response.ok || !url || !url.startsWith("https://pay.google.com/")) return setGoogle("failed")
+      go(url)
+      setGoogle("idle")
+    } catch {
+      setGoogle("failed")
+    }
+  }
+
+  const button = "flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-black px-4 text-[15px] font-semibold text-white"
+  return (
+    <section className="flex flex-col gap-2" data-testid="loyalty-card-wallets">
+      {showApple && (
+        <a href={`/api/v1/public/loyalty-card/${encodeURIComponent(token)}/wallet/apple`} className={button} data-testid="loyalty-card-wallet-apple">
+          {w.walletApple}
+        </a>
+      )}
+      {showGoogle && (
+        <button type="button" onClick={() => void addToGoogle()} disabled={google === "busy"} className={`${button} disabled:opacity-70`} data-testid="loyalty-card-wallet-google">
+          {google === "busy" ? w.walletBusy : w.walletGoogle}
+        </button>
+      )}
+      {google === "failed" ? (
+        <p role="alert" className="text-center text-[13px] text-[#92400E]" data-testid="loyalty-card-wallet-failed">{w.walletFailed}</p>
+      ) : (
+        <p className="text-center text-[13px] leading-[18px] text-[#5F6B7A]">{w.walletHint}</p>
+      )}
+    </section>
+  )
+}
+
+const goTo = (url: string) => window.location.assign(url)
+
+export function MemberCardView({ token, go = goTo }: { token: string; go?: (url: string) => void }) {
   const [load, setLoad] = useState<Load>({ state: "loading" })
   const [lang, setLang] = useState<CardLocale | null>(null)
   const [open, setOpen] = useState<number | null>(0)
@@ -323,6 +404,8 @@ export function MemberCardView({ token }: { token: string }) {
               </div>
               <p className="text-[13.5px] leading-5 text-[#5F6B7A]">{w.qrHint}</p>
             </section>
+
+            {!load.card.sample && load.card.wallets && <WalletButtons token={token} wallets={load.card.wallets} w={w} go={go} />}
 
             {load.card.rewards.length > 0 && (
               <section className="rounded-2xl border border-[#EAEAEA] bg-white py-2">

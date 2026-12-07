@@ -10,6 +10,10 @@
  *     the monthly lines of a protocol with a billing day are the finance job's too
  *     (src/lib/clm/contract-billing.ts), so this press takes the month the way the job does: a month
  *     already invoiced leaves the monthly lines out — nothing else to invoice → 409 MONTH_ALREADY_INVOICED;
+ *     a protocol of one-time lines only is invoiced ONCE (owner 2026-12-07: after «Создать документы»
+ *     the card's main button made a second invoice for the same 18 000) — once the counting invoices
+ *     reach its total or the contract's value → 409 FULLY_INVOICED (`invoiceNowRefusal`, the rule the
+ *     card's next step reads too);
  *   - without one: one line for what is LEFT of contract.valueAmount after every
  *     invoice of the contract in its currency that counts (drafts included;
  *     cancelled and refunded do not) — owner 2026-11-26, «Деньги по договору»:
@@ -43,7 +47,7 @@ import { activeProtocol, toNumber, type ProtocolRow } from "@/lib/clm/contract-d
 import { scheduleInChain } from "@/lib/clm/contract-amendment"
 import { contractBilledMonth } from "@/lib/clm/contract-amendment-server"
 import { billingMonth } from "@/lib/clm/payment-schedule"
-import { countsTowardsValue, invoiceRefusal, nextInvoiceAmount } from "@/lib/clm/contract-money"
+import { countsTowardsValue, invoiceNowRefusal, invoiceRefusal, nextInvoiceAmount } from "@/lib/clm/contract-money"
 import { normalizeInvoiceRow, normalizeInvoiceItemRow } from "@/lib/prisma-decimal"
 import { pushInvoiceToErp } from "@/lib/integrations/erp/provider"
 import { Prisma } from "@prisma/client"
@@ -241,6 +245,22 @@ export async function POST(
       where: { contractId, organizationId: orgId },
       select: { status: true, totalAmount: true, currency: true },
     })
+    const counting = existing.map((i) => ({ status: i.status, totalAmount: toNumber(i.totalAmount) ?? 0, currency: i.currency }))
+    // A protocol of one-time lines is invoiced once (owner 2026-12-07) — the rule the card's «Что сделать сейчас»
+    // reads too (src/lib/clm/contract-money.ts `invoiceNowRefusal`, src/lib/clm/next-invoice-server.ts).
+    if (whole) {
+      const refusedNow = invoiceNowRefusal({
+        contract: { status: contract.status, valueAmount: toNumber(contract.valueAmount), currency: contract.currency },
+        protocol: {
+          lineCount: protocolLines.length,
+          scheduled,
+          monthly: protocolLines.some((line: ProtocolLine) => line.section === "monthly"),
+          total: Number(whole.money.totalAmount),
+        },
+        invoices: counting,
+      })
+      if (refusedNow) return { refused: refusedNow } as const
+    }
     // One monthly invoice per contract and month, whoever makes it — this press or the finance job
     // (issueMonth, contract-billing.ts): the month is taken before the invoice is written, and a month
     // any protocol of the contract already invoiced is not invoiced again.
@@ -266,10 +286,7 @@ export async function POST(
     const invoiceNumber = await generateInvoiceNumber(orgId, tx)
     let lineAmount = contractValue
     if (!fromProtocol) {
-      const next = nextInvoiceAmount(
-        { valueAmount: toNumber(contract.valueAmount), currency: contract.currency },
-        existing.map((i) => ({ status: i.status, totalAmount: toNumber(i.totalAmount) ?? 0, currency: i.currency })),
-      )
+      const next = nextInvoiceAmount({ valueAmount: toNumber(contract.valueAmount), currency: contract.currency }, counting)
       if (!next.ok) return { refused: next.code } as const
       // The left-over in Decimal arithmetic; with nothing counted yet, the value itself, exactly.
       const counted = existing.filter((i) => countsTowardsValue(i, contract.currency))

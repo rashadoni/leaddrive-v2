@@ -557,8 +557,9 @@ jobs:
       - name: Loyalty till database gate
         # Same gate as in pr-checks: the till works the points out from the
         # purchase, a reward is handed over with the customer's WhatsApp code,
-        # the card's daily limit (see the test's header).
-        run: npx vitest run src/__tests__/loyalty-till-postgres.test.ts
+        # the card's daily limit, and a purchase at the till with its promo code,
+        # points and cancel (see the tests' headers).
+        run: npx vitest run src/__tests__/loyalty-till-postgres.test.ts src/__tests__/loyalty-till-purchase-postgres.test.ts
         env:
           LOYALTY_TILL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           LOYALTY_TILL_DB_GATE: required
@@ -570,6 +571,14 @@ jobs:
         env:
           LOYALTY_JOIN_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           LOYALTY_JOIN_DB_GATE: required
+
+      - name: Loyalty wallet database gate
+        # Same gate as in pr-checks: the card in Apple Wallet and Google Wallet,
+        # the phone's registration and the balance that follows (see the test's header).
+        run: npx vitest run src/__tests__/loyalty-wallet-postgres.test.ts
+        env:
+          LOYALTY_WALLET_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          LOYALTY_WALLET_DB_GATE: required
 
       - name: Voice line numbers database gate
         # Same gate as in pr-checks: number -> organization (see the test's header).
@@ -640,7 +649,7 @@ jobs:
       - name: CRM list view database gate
         # Same gate as in pr-checks: the contacts, companies and deals lists
         # searched and paged on the server (see the test's header).
-        run: npx vitest run src/__tests__/crm-list-view-postgres.test.ts
+        run: npx vitest run src/__tests__/crm-list-view-postgres.test.ts src/__tests__/lead-company-link-postgres.test.ts
         env:
           CRM_LIST_VIEW_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           CRM_LIST_VIEW_DB_GATE: required

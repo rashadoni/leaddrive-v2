@@ -136,6 +136,49 @@ describe("the quote as the customer reads it", () => {
     expect(posts()).toEqual([])
   })
 
+  it("an option under the block's discount shows its price before and after it; the total does not move (2026-12-07)", async () => {
+    const withOptions = (pct: number | null) =>
+      buildClientQuoteView({
+        state: "open",
+        locale: "ru",
+        today: "2026-12-06",
+        quote: {
+          quoteNumber: "KP-2026-001",
+          version: 1,
+          currency: "AZN",
+          customerName: "Nümunə MMC",
+          validUntil: null,
+          sentAt: null,
+          notes: null,
+          discountAmount: 0,
+          discountPct: null,
+          optionalDiscountPct: pct,
+          lineItems: [
+            { productName: "Visitor Analytics", description: null, quantity: 30, unitPrice: 180, lineTotal: 5400, billingPeriod: "month" },
+            { productName: "1C inteqrasiyası", description: null, quantity: 1, unitPrice: 250, lineTotal: 250, billingPeriod: "once", optional: true },
+            { productName: "Интеграция с 1С", description: null, quantity: 1, unitPrice: 0, lineTotal: 0, billingPeriod: "once", priceOnRequest: true },
+          ],
+        },
+        organization: { name: "LeadDrive MMC", settings: {} },
+        manager: null,
+        answer: null,
+      })
+    await open(withOptions(10))
+    const options = container.querySelector('[data-quote-block="optional"]')!
+    const digits = (el: Element | null) => (el?.textContent ?? "").replace(/\s/g, "")
+    expect([...options.querySelectorAll("s[data-quote-line-full]")].map(digits)).toEqual(["250,00₼"])
+    expect(digits(options)).toContain("225,00₼")
+    expect(digits(options.querySelector("[data-quote-optional-discount]"))).toBe("Скидка10%учтенавценах")
+    const total = digits(q("quote-client-total"))
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    replies = {}
+    await open(withOptions(null))
+    expect(container.querySelector("[data-quote-optional-discount]")).toBeNull()
+    expect(container.querySelector("s[data-quote-line-full]")).toBeNull()
+    expect(digits(q("quote-client-total"))).toBe(total)
+  })
+
   it("reads in the customer's own language when they switch, and the PDF follows", async () => {
     await open(view())
     expect(container.firstElementChild!.getAttribute("lang")).toBe("ru")
