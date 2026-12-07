@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Hint } from "@/components/hint"
+import { formatDate } from "@/lib/format-date"
 
 export const TERMINATION_REASON_CODES = ["mutual_agreement", "our_initiative", "counterparty_initiative", "breach", "other"] as const
 const ACCEPT = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
@@ -41,7 +42,7 @@ function localToday(now = new Date()): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
 }
 function dayLabel(iso: string | Date, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(iso))
+  return formatDate(iso, locale, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" })
 }
 function isoDay(d: Date): string {
   return d.toISOString().slice(0, 10)

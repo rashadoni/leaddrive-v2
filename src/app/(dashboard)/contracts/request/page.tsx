@@ -59,6 +59,8 @@ type Submission = {
     status: string
   } | null
   submittedBy?: string | null
+  /** who sent it, by name — the id is not for the screen */
+  submittedByName?: string | null
 }
 
 // ─── Submissions Queue (admin/manager) ────────────────────────────────────────
@@ -142,7 +144,7 @@ function SubmissionsQueue() {
               </p>
               <p className="text-xs text-muted-foreground mt-0.5">
                 {formatDateTime(s.submittedAt, locale)}
-                {s.submittedBy && <span className="ml-2">· {s.submittedBy}</span>}
+                {s.submittedByName && <span className="ml-2" data-testid={`request-sender-${s.id}`}>· {s.submittedByName}</span>}
               </p>
             </div>
             <div className="flex items-center gap-3 shrink-0">

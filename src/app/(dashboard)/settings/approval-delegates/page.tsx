@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useCallback } from "react"
 import { useSession } from "next-auth/react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
+import { formatDate as formatDay } from "@/lib/format-date"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -41,6 +42,7 @@ type OrgUser = {
 export default function ApprovalDelegatesPage() {
   const { data: session } = useSession()
   const t = useTranslations("approvalDelegates")
+  const locale = useLocale()
   const tc = useTranslations("common")
   useAutoTour("approvalDelegates")
   const orgId = session?.user?.organizationId
@@ -143,12 +145,9 @@ export default function ApprovalDelegatesPage() {
     }
   }
 
+  // In the CRM's language, not the browser's: «22 Dec 2026» stood on an Azerbaijani page (2026-12-07).
   function formatDate(iso: string) {
-    return new Date(iso).toLocaleDateString(undefined, {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    })
+    return formatDay(iso, locale, { year: "numeric", month: "short", day: "numeric" })
   }
 
   function isActive(d: Delegate) {

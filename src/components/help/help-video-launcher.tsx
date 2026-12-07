@@ -16,6 +16,7 @@ import {
   getHelpVideoAsset,
   getHelpVideoForPath,
   getHelpVideoForSlug,
+  getHelpVideoPlaylist,
   isHelpVideoAvailable,
   normalizeHelpVideoLocale,
   type HelpVideoEntry,
@@ -45,6 +46,8 @@ const LABELS = {
     unavailableBody:
       "Bu bölmə üçün mətn təlimatı artıq mövcuddur. Video faylı əlavə ediləndə burada oynadılacaq.",
     unavailableHint: "Hələlik Sənəd/Sorğu düyməsindəki addım-addım təlimatdan istifadə edin.",
+    films: (n: number) => `${n} video`,
+    playlist: "Bu bölmənin videoları",
   },
   en: {
     eyebrow: "Video tutorial",
@@ -61,6 +64,8 @@ const LABELS = {
     unavailableBody:
       "The written step-by-step guide for this section is already available. When the video file is added, it will play here.",
     unavailableHint: "For now, open Help and follow the text tutorial.",
+    films: (n: number) => `${n} videos`,
+    playlist: "Videos for this section",
   },
   ru: {
     eyebrow: "Видео-инструкция",
@@ -77,6 +82,8 @@ const LABELS = {
     unavailableBody:
       "Текстовая пошаговая инструкция для этого раздела уже доступна. Когда видео-файл будет добавлен, он откроется здесь.",
     unavailableHint: "Пока откройте «Справка» и следуйте текстовому туториалу.",
+    films: (n: number) => `${n} видео`,
+    playlist: "Видео этого раздела",
   },
 } as const
 
@@ -130,6 +137,10 @@ export function HelpVideoLauncher() {
   } | null>(null)
   const manualEntry = manualEntryState?.pathname === pathname ? manualEntryState.entry : null
   const entry = manualEntry ?? routeEntry
+  // A screen may have several films (HelpVideoEntry.more): its card is the screen's, the player plays one of them.
+  const playlist = useMemo(() => (entry ? getHelpVideoPlaylist(entry, locale) : []), [entry, locale])
+  const screen = playlist[0] ?? entry
+  const [chosenFilm, setChosenFilm] = useState<{ key: string; slug: string } | null>(null)
   const [sessionMode, setSessionMode] = useState<{ key: string; mode: VideoMode } | null>(null)
   const [posterFailedKey, setPosterFailedKey] = useState<string | null>(null)
   const [videoFailedKey, setVideoFailedKey] = useState<string | null>(null)
@@ -141,9 +152,15 @@ export function HelpVideoLauncher() {
   // Re-check availability instead of trusting `entry`: a manually opened entry
   // outlives a mid-session locale switch, and the target locale may not be
   // recorded — getHelpVideoAsset() throws on those.
-  const assets = entry && isHelpVideoAvailable(entry, locale) ? getHelpVideoAsset(entry, locale) : null
-  const title = entry ? formatHelpVideoTitle(entry.slug, locale) : labels.title
-  const currentStorageKey = entry ? storageKey(entry, locale) : null
+  const assets = screen && isHelpVideoAvailable(screen, locale) ? getHelpVideoAsset(screen, locale) : null
+  const title = screen ? formatHelpVideoTitle(screen.slug, locale) : labels.title
+  const currentStorageKey = screen ? storageKey(screen, locale) : null
+  const playing =
+    (chosenFilm?.key === currentStorageKey ? playlist.find((film) => film.slug === chosenFilm.slug) : undefined) ??
+    playlist.find((film) => film.slug === entry?.slug) ??
+    screen
+  const playingAssets = playing && isHelpVideoAvailable(playing, locale) ? getHelpVideoAsset(playing, locale) : null
+  const playingTitle = playing ? formatHelpVideoTitle(playing.slug, locale) : title
   const storedMode = useSyncExternalStore(
     subscribeToStoredState,
     () => modeFromStorage(currentStorageKey),
@@ -151,7 +168,7 @@ export function HelpVideoLauncher() {
   )
   const mode = sessionMode?.key === currentStorageKey ? sessionMode.mode : storedMode
   const posterFailed = posterFailedKey === currentStorageKey
-  const videoUnavailable = videoFailedKey === currentStorageKey
+  const videoUnavailable = videoFailedKey === `${currentStorageKey}:${playing?.slug}`
 
   useEffect(() => {
     function handleOpen(event: Event) {
@@ -160,14 +177,15 @@ export function HelpVideoLauncher() {
       if (!nextEntry) return
 
       setManualEntryState({ entry: nextEntry, pathname })
-      setSessionMode({ key: storageKey(nextEntry, locale), mode: "expanded" })
+      setChosenFilm(null)
+      setSessionMode({ key: storageKey(getHelpVideoPlaylist(nextEntry, locale)[0] ?? nextEntry, locale), mode: "expanded" })
     }
 
     window.addEventListener("leaddrive:open-help-video", handleOpen)
     return () => window.removeEventListener("leaddrive:open-help-video", handleOpen)
   }, [locale, pathname, routeEntry])
 
-  if (!entry || !assets || mode === "hidden") {
+  if (!entry || !screen || !assets || !playing || !playingAssets || mode === "hidden") {
     return null
   }
 
@@ -209,7 +227,7 @@ export function HelpVideoLauncher() {
   }
 
   function markVideoFailed() {
-    if (currentStorageKey) setVideoFailedKey(currentStorageKey)
+    if (currentStorageKey && playing) setVideoFailedKey(`${currentStorageKey}:${playing.slug}`)
   }
 
   function expand() {
@@ -261,7 +279,14 @@ export function HelpVideoLauncher() {
                 <Video className="h-3.5 w-3.5" />
                 <span>{labels.eyebrow}</span>
               </div>
-              <p className="mt-0.5 line-clamp-1 break-words text-sm font-semibold leading-5">{title || labels.title}</p>
+              <p className="mt-0.5 line-clamp-1 break-words text-sm font-semibold leading-5">
+                {title || labels.title}
+                {playlist.length > 1 && (
+                  <span className="ml-2 font-normal text-muted-foreground" data-testid="help-video-film-count">
+                    · {labels.films(playlist.length)}
+                  </span>
+                )}
+              </p>
               <p className="mt-0.5 line-clamp-1 hidden text-xs text-muted-foreground sm:block">{labels.subtitle}</p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
@@ -325,7 +350,7 @@ export function HelpVideoLauncher() {
               <span>{labels.eyebrow}</span>
             </div>
             <h2 className="line-clamp-2 break-words text-sm font-semibold leading-5">
-              {title || labels.title}
+              {playingTitle || labels.title}
             </h2>
           </div>
           {/* Closing the player returns to the section's card — it never hides
@@ -364,16 +389,44 @@ export function HelpVideoLauncher() {
           </div>
         ) : (
           <video
-            key={`${entry.slug}.${locale}`}
+            key={`${playing.slug}.${locale}`}
             className="aspect-video max-h-[70vh] w-full bg-zinc-950"
             controls
             autoPlay
             playsInline
             preload="metadata"
-            poster={posterFailed ? undefined : assets.posterSrc}
-            src={assets.videoSrc}
+            poster={posterFailed && playing.slug === screen.slug ? undefined : playingAssets.posterSrc}
+            src={playingAssets.videoSrc}
             onError={markVideoFailed}
           />
+        )}
+        {playlist.length > 1 && (
+          <nav className="border-t px-4 py-3" aria-label={labels.playlist} data-testid="help-video-playlist">
+            <p className="mb-2 text-xs font-medium text-muted-foreground">{labels.playlist}</p>
+            <ol className="flex flex-wrap gap-2">
+              {playlist.map((film, index) => {
+                const current = film.slug === playing.slug
+                return (
+                  <li key={film.slug}>
+                    <button
+                      type="button"
+                      onClick={() => currentStorageKey && setChosenFilm({ key: currentStorageKey, slug: film.slug })}
+                      aria-current={current ? "true" : undefined}
+                      data-testid={`help-video-film-${film.slug}`}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition ${
+                        current
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-background text-foreground hover:bg-muted"
+                      }`}
+                    >
+                      {current ? <Play className="h-3 w-3 fill-current" /> : <span className="tabular-nums">{index + 1}.</span>}
+                      {formatHelpVideoTitle(film.slug, locale)}
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+          </nav>
         )}
       </div>
     </div>

@@ -248,6 +248,17 @@ describe("filters ask the server with what is on screen after the click", () => 
     expect(document.body.textContent).not.toContain("Xidmət müqaviləsi")
     expect(q("contract-days-left")?.textContent).toMatch(/^\(termLeft\{"days":4[01]\}\)$/)
   })
+
+  it("a draft or a cancelled contract is not «running out»: no days-left warning, as the tab does not count it", async () => {
+    const soon = new Date(Date.now() + 40 * DAY + 3_600_000).toISOString()
+    listAnswer = () => listed([
+      row({ id: "c-d", title: "Qaralama", status: "draft", endDate: soon }),
+      row({ id: "c-x", title: "Ləğv edilmiş", status: "cancelled", endDate: soon }),
+    ])
+    await mount()
+    expect(document.body.textContent).toContain("Ləğv edilmiş")
+    expect(q("contract-days-left")).toBeNull()
+  })
 })
 
 describe("a button the server would refuse is not drawn", () => {

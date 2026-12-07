@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Hint } from "@/components/hint"
+import { formatDate } from "@/lib/format-date"
 
 export interface PaperSignatureInfo {
   signedAt: string
@@ -40,7 +41,7 @@ function localToday(now = new Date()): string {
 
 /** Contract dates are calendar days stored at 00:00 UTC. */
 function dayLabel(iso: string | Date, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(iso))
+  return formatDate(iso, locale, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" })
 }
 
 export function canRecordPaperSignature(status: string, role: string | null | undefined): boolean {

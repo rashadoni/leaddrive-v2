@@ -27,6 +27,7 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { moneyText } from "@/lib/clm/contract-documents"
 import { contractTypeLabel } from "@/lib/clm/contract-type-label"
+import { formatTime } from "@/lib/format-date"
 import {
   BarChart,
   Bar,
@@ -280,7 +281,7 @@ export default function ContractAnalyticsPage() {
         </div>
         {data?.generatedAt && (
           <span className="text-xs text-muted-foreground ml-auto">
-            {t("generatedAt")}: {new Date(data.generatedAt).toLocaleTimeString(locale)}
+            {t("generatedAt")}: {formatTime(data.generatedAt, locale)}
           </span>
         )}
       </MotionCard>

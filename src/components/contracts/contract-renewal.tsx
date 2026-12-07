@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Hint } from "@/components/hint"
 import { OPEN_RENEWAL_STATUSES, RENEWAL_BANNER_DAYS, daysUntilEnd, isRenewable, renewalDefaults } from "@/lib/clm/contract-renewal"
+import { formatDate } from "@/lib/format-date"
 
 export interface RenewalLink { id: string; contractNumber: string; status: string }
 export interface RenewalContract {
@@ -43,7 +44,7 @@ function offeredAmount(contract: RenewalContract): string {
 }
 
 const dayLabel = (iso: string, locale: string) =>
-  new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(iso))
+  formatDate(iso, locale, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" })
 
 export function openRenewal(contract: RenewalContract): RenewalLink | null {
   return (contract.renewedAs ?? []).find((r) => (OPEN_RENEWAL_STATUSES as readonly string[]).includes(r.status)) ?? null
