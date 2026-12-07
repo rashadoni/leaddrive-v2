@@ -9212,6 +9212,7 @@
     "entityTypeHint": "Choose where the field appears. A contact field will not show on deal or company forms.",
     "fieldName": "Field name",
     "fieldNameHint": "Internal API name. Use lowercase letters, numbers, and underscores; avoid changing it after integrations use the field.",
+    "fieldApiName": "Name for integrations (set by the CRM):",
     "fieldType": "Field type",
     "fieldTypeHint": "Pick the type that matches how users should enter and filter this data.",
     "fieldTypeBoolean": "Yes/No",

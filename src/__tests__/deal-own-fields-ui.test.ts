@@ -340,12 +340,18 @@ describe("defining a field", () => {
   it("one choice of level and one of who changes the value — sent as the three flags", async () => {
     stable.session.data.user.role = "admin"
     const onSaved = vi.fn()
-    await render(createElement(CustomFieldForm, { open: true, onOpenChange: () => {}, onSaved, orgId: "org-1" }))
+    await render(createElement(CustomFieldForm, {
+      open: true, onOpenChange: () => {}, onSaved, orgId: "org-1",
+      existingFields: [{ entityType: "contact", fieldName: "kod_v_uchetnoy_sisteme" }, { entityType: "deal", fieldName: "kod_v_uchetnoy_sisteme" }],
+    }))
     expect(Array.from(select("requirement").options).map((o) => o.textContent)).toEqual([forms.fillOptional, forms.fillRecommended, forms.fillRequired])
     expect(Array.from(select("adminOnly").options).map((o) => o.textContent)).toEqual([forms.whoChangesEveryone, forms.whoChangesAdmin])
 
-    await type(document.querySelector<HTMLInputElement>("#fieldName")!, "erp_code")
+    // Nobody types the name integrations read: the form has no such field, it only shows the name the server will
+    // give — spelled from the label and the next free one among this object's fields (owner 2026-12-07).
+    expect(document.querySelector("#fieldName")).toBeNull()
     await type(document.querySelector<HTMLInputElement>("#fieldLabel")!, "Код в учётной системе")
+    expect(document.querySelector("[data-field-api-name]")!.textContent).toContain("kod_v_uchetnoy_sisteme_2")
     await type(select("requirement"), "recommended")
     await type(select("adminOnly"), "admin")
     await act(async () => { document.querySelector<HTMLFormElement>("form")!.requestSubmit() })
@@ -353,7 +359,8 @@ describe("defining a field", () => {
 
     expect(sent).toHaveLength(1)
     expect(sent[0]).toMatchObject({ method: "POST", url: "/api/v1/custom-fields" })
-    expect(sent[0].body).toMatchObject({ fieldName: "erp_code", isRequired: false, isRecommended: true, adminOnly: true })
+    expect(sent[0].body).toMatchObject({ fieldLabel: "Код в учётной системе", isRequired: false, isRecommended: true, adminOnly: true })
+    expect(sent[0].body).not.toHaveProperty("fieldName")
     expect(onSaved).toHaveBeenCalledTimes(1)
   })
 
@@ -362,12 +369,13 @@ describe("defining a field", () => {
       open: true, onOpenChange: () => {}, onSaved: () => {}, orgId: "org-1",
       initialData: { id: "f-1", fieldName: "project_type", fieldLabel: "Тип проекта", entityType: "deal", fieldType: "select", options: "A, B", isRequired: true, isRecommended: false, adminOnly: true },
     }))
+    expect(document.querySelector("[data-field-api-name]")!.textContent).toContain("project_type")
     expect(select("requirement").value).toBe("required")
     expect(select("adminOnly").value).toBe("admin")
     await type(select("requirement"), "optional")
     await act(async () => { document.querySelector<HTMLFormElement>("form")!.requestSubmit() })
     await flush()
     expect(sent[0]).toMatchObject({ method: "PUT", url: "/api/v1/custom-fields/f-1" })
-    expect(sent[0].body).toMatchObject({ isRequired: false, isRecommended: false, adminOnly: true })
+    expect(sent[0].body).toMatchObject({ fieldName: "project_type", isRequired: false, isRecommended: false, adminOnly: true })
   })
 })

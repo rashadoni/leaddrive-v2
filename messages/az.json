@@ -9208,6 +9208,7 @@
     "entityTypeHint": "Sahənin harada görünəcəyini seçin. Kontakt sahəsi sövdələşmə və ya şirkət formasında görünməyəcək.",
     "fieldName": "Sahə adı",
     "fieldNameHint": "Daxili API adı. Kiçik hərflər, rəqəmlər və alt xətt istifadə edin; inteqrasiyalar bu sahəni istifadə etdikdən sonra dəyişməyin.",
+    "fieldApiName": "İnteqrasiyalar üçün ad (CRM özü verir):",
     "fieldType": "Sahə növü",
     "fieldTypeHint": "İstifadəçilərin bu məlumatı necə daxil edib filtrləyəcəyinə uyğun növü seçin.",
     "fieldTypeBoolean": "Bəli/Xeyr",
