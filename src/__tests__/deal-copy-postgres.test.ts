@@ -265,9 +265,13 @@ CREATE POLICY tenant_isolation ON "${table}"
     const after = await dealRow(source)
     expect(after).toMatchObject({ stage: "PROPOSAL", assignedTo: SALES, code: before.code })
     expect(after.lineItems).toHaveLength(2)
-    // The copy is in the journal as a new deal.
-    const journal = await bypass(() => prisma.auditLog.findMany({ where: { organizationId: ORG, entityId: copied.body.data.id, action: "create" } }))
-    expect(journal).toHaveLength(1)
+    // The copy is in the journal as a new deal. The journal row is a deal-created effect written after
+    // the answer (crm-commands/deal/effects, not awaited), so it is waited for, not read at once: read
+    // at once it was there on some runs and not on others (PR #1957, 2026-12-07).
+    await vi.waitFor(async () => {
+      const journal = await bypass(() => prisma.auditLog.findMany({ where: { organizationId: ORG, entityId: copied.body.data.id, action: "create" } }))
+      expect(journal).toHaveLength(1)
+    }, { timeout: 5_000, interval: 50 })
   })
 
   it("a locked own field goes over only for an administrator", async () => {
