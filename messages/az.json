@@ -2481,7 +2481,7 @@
     "setDefault": "Default kimi təyin et",
     "unsetDefault": "Default'u ləğv et",
     "sharedBy": "{name} tərəfindən paylaşıldı",
-    "changed": "Sütunlar dəyişdi. Görünüşü saxlayın, əks halda səhifə yenilənəndə əvvəlki kimi olacaq.",
+    "changed": "Görünüş dəyişdi. Saxlayın, əks halda səhifə yenilənəndə dəyişikliklər itəcək.",
     "changedIn": "«{name}» görünüşü dəyişdi. Saxlayın, əks halda səhifə yenilənəndə dəyişikliklər itəcək.",
     "saveInto": "Bu görünüşə saxla",
     "saveAsNew": "Yeni görünüş kimi saxla",
