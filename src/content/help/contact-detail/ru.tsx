@@ -215,9 +215,14 @@ export default function ContactdetailHelpRu() {
           <HelpCallout kind="see" label="Что вы увидите">
             Откроется форма «Редактировать», предзаполненная текущими значениями: <strong>Полное имя *</strong>,{" "}
             <strong>Email</strong>, <strong>Телефон</strong>, дополнительные телефоны, <strong>Должность</strong>,{" "}
-            <strong>Отдел</strong>, <strong>Компания</strong> (выпадающий список), <strong>Источник</strong>,{" "}
+            <strong>Отдел</strong>, <strong>Компания</strong>, <strong>Источник</strong>,{" "}
             <strong>Бренд</strong> и <strong>Категория</strong>.
           </HelpCallout>
+          <p>
+            Компанию не листают, а ищут: начните печатать название и выберите её в списке под полем. Убрать
+            компанию — крестик в поле. Если такой компании ещё нет, внизу списка будет{" "}
+            <HelpKey>Создать компанию «…»</HelpKey> — она создастся и сразу встанет в поле.
+          </p>
         </HelpStep>
         <HelpStep n={2}>
           <p>

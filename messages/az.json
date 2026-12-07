@@ -1743,6 +1743,12 @@
     "lateCallbacksNeverCalled": "zəng edilməyib"
   },
   "companyPicker": {
+    "create": "«{name}» şirkətini yarat",
+    "creating": "Yaradılır…",
+    "createFailed": "Şirkəti yaratmaq alınmadı.",
+    "createForbidden": "Şirkət yaratmaq hüququnuz yoxdur.",
+    "noMatchesCreate": "Belə şirkət hələ yoxdur.",
+    "notChosen": "Şirkət seçilməyib — siyahıdan seçin və ya yaradın.",
     "placeholder": "Adını yazmağa başlayın",
     "searching": "Axtarılır…",
     "noMatches": "Belə şirkət yoxdur. Ad mətn kimi qalacaq.",

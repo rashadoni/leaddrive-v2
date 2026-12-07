@@ -137,10 +137,12 @@ import { HelpButton } from "@/components/help/help-button"
 import { HealthScoreBadge, type HealthScoreFactors } from "@/components/proactive/health-score-badge"
 import { ActiveAlertsPanel } from "@/components/proactive/active-alerts-panel"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
+import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
 
 export default function ContactDetailPage() {
   const t = useTranslations("contacts")
   const tc = useTranslations("common")
+  const tcp = useTranslations("companyPicker")
   const recReason = useDavinciReason()
   const productCategoryLabel = useCategoryLabel("products", ["service", "product", "addon", "consulting"])
   const contactCategoryLabel = useCategoryLabel("common", ["vip", "regular", "partner", "prospect", "inactive"])
@@ -248,7 +250,9 @@ export default function ContactDetailPage() {
     companyId: "", isActive: true, phones: [] as string[],
   })
   const [saving, setSaving] = useState(false)
-  const [companies, setCompanies] = useState<{ id: string; name: string }[]>([])
+  // The company is searched for, not picked from the first 500 (src/components/companies/company-picker.tsx).
+  const [editCompany, setEditCompany] = useState<PickedCompany | null>(null)
+  const [editCompanyText, setEditCompanyText] = useState("")
 
   const fetchContact = async () => {
     try {
@@ -284,17 +288,9 @@ export default function ContactDetailPage() {
       isActive: contact.isActive,
       phones: contact.phones || [],
     })
+    setEditCompany(contact.company ? { id: contact.company.id, name: contact.company.name } : null)
+    setEditCompanyText("")
     setShowEdit(true)
-    // Fetch companies for dropdown
-    fetch("/api/v1/companies?limit=500", {
-      headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>,
-    })
-      .then(r => r.json())
-      .then(json => {
-        const list = json.data?.companies || json.data || []
-        setCompanies(Array.isArray(list) ? list.map((c: any) => ({ id: c.id, name: c.name })) : [])
-      })
-      .catch(() => {})
   }
 
   const handleSave = async () => {
@@ -785,14 +781,17 @@ export default function ContactDetailPage() {
             </div>
             <div>
               <Label className="text-sm font-medium">{tc("company")}</Label>
-              <Select value={editData.companyId} onChange={e => setEditData(d => ({ ...d, companyId: e.target.value }))} className="mt-1">
-                <option value="">{tc("noCompany")}</option>
-                {/* A company the list did not bring (a partner, or past the first 500) still shows as chosen. */}
-                {editData.companyId && !companies.some(c => c.id === editData.companyId) && (
-                  <option value={editData.companyId}>{contact.company?.name || "…"}</option>
-                )}
-                {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </Select>
+              <div className="mt-1" data-testid="contact-edit-company">
+                <CompanyPicker
+                  orgId={orgId ? String(orgId) : undefined}
+                  selected={editCompany}
+                  onSelect={(picked) => { setEditCompany(picked); setEditData(d => ({ ...d, companyId: picked?.id ?? "" })) }}
+                  text={editCompanyText}
+                  onTextChange={setEditCompanyText}
+                  unlinkedHint={tcp("notChosen")}
+                  allowCreate
+                />
+              </div>
             </div>
             <div>
               <Label className="text-sm font-medium">{tc("source")}</Label>
