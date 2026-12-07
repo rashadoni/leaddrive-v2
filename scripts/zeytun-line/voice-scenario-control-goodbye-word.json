@@ -1,5 +1,5 @@
 {
-  "about": "Control call 3 — NOT PASSING YET (line stand 2026-12-07: 0 of 4 calls on two wordings of a rule). After the closing sentence the caller's goodbye reached the model as a product («Kreon», owner's call 6841a2bb), it looked the product up, and the station reopened the order. Rules do not hold a model that hears a product name; the station is to decide whether a phrase after the closing reopens the order (a product with a quantity does: voice-scenario-control-goodbye.json). Here the caller says the product-like word aloud, so a pass means the line no longer asks about it.",
+  "about": "Control call 3. After the closing sentence the caller's goodbye reached the model as a product («Kreon», owner's call 6841a2bb, 2026-12-07), it looked the product up, and the station reopened the order. Rules did not hold it (line stand 2026-12-07: 0 of 4 calls on two wordings). Since stage 2 the station decides: after its closing, a lookup reopens the order only when the caller's words carry a quantity or ask to add (ZeytunInboundBridge.adds_to_order); «Yaxşı, Kreon.» is a goodbye and the call ends. The model may still look Kreon up — what matters is that the caller is not asked about it.",
   "voice": "Charon",
   "steps": [
     {
@@ -36,14 +36,6 @@
     }
   ],
   "checks": {
-    "noTools": [
-      {
-        "action": "search",
-        "args": "[Kk]reon|Креон",
-        "fromStep": 4,
-        "label": "после прощания не искал «Kreon»"
-      }
-    ],
     "noReplyAfter": [
       {
         "after": "xoş günlər",

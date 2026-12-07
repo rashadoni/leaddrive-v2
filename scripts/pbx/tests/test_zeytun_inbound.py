@@ -604,6 +604,27 @@ class TransportTests(unittest.TestCase):
         for text in no:
             self.assertFalse(bridge_module.ZeytunInboundBridge.cancel_confirmed(text), text)
 
+    def test_words_after_the_closing_that_order_more(self):
+        # Owner's call 2026-12-07 (6841a2bb): «Çox sağ olun» heard as «Kreon» after the closing reopened the call.
+        more = ["Bir də Salbutamol.", "Kreon beş qutu", "Bisakodil də 4 qutu əlavə edin.", "Unutdum, Nospa",
+                "Ещё Нурофен", "Smekta on paket"]
+        goodbye = ["Yaxşı, Kreon.", "Çox sağ olun, xoş günlər!", "Sağ olun", "Xudahafiz", "Hələlik", "", None,
+                   "Tamam, Kreon"]
+        for text in more:
+            self.assertTrue(bridge_module.ZeytunInboundBridge.adds_to_order(text), text)
+        for text in goodbye:
+            self.assertFalse(bridge_module.ZeytunInboundBridge.adds_to_order(text), text)
+
+    def test_what_the_caller_said_after_the_agents_turn(self):
+        bridge = bridge_module.ZeytunInboundBridge(URL, "t" * 48, CALL, lambda body: {})
+        bridge.note_content({"inputTranscription": {"text": "Enterol on qutu"}})
+        time.sleep(1.6)  # said well before the agent's turn ended: not after it
+        bridge.note_content({"outputTranscription": {"text": "Sağ olun, xoş günlər!"}, "turnComplete": True})
+        self.assertIsNone(bridge.caller_after_turn(wait=0.1))
+        bridge.note_content({"inputTranscription": {"text": "Yaxşı,"}})
+        bridge.note_content({"inputTranscription": {"text": " Kreon."}})
+        self.assertEqual(bridge.caller_after_turn(wait=0.1), "Yaxşı,  Kreon.")
+
     def test_the_spoken_reply_logs_its_script_never_its_words(self):
         self.assertEqual(bridge_module.zeytun_script("Adefa, 5 qutu. Daha?"), "latin")
         self.assertEqual(bridge_module.zeytun_script("Sifarişiniz qəbul olundu."), "az")
@@ -1332,6 +1353,19 @@ class OrderSpoolTests(unittest.TestCase):
     def silent(body):
         raise urllib.error.URLError("timed out")
 
+    def settled(self, within=2.0):
+        """The saves sent behind the reply have reached the CRM (or been left for the spool)."""
+        time.sleep(0.05)  # the sender thread has taken the lock
+        self.assertTrue(self.bridge.send_lock.acquire(timeout=within))
+        self.bridge.send_lock.release()
+
+    def first_save(self):
+        """An ordinary first save, answered at once (2026-12-07), and its number once the CRM gave it."""
+        self.bridge._save_order({"lines": self.LINE})
+        until = time.monotonic() + 2
+        while self.bridge.order_number is None and time.monotonic() < until:
+            time.sleep(0.01)
+
     def test_a_save_the_crm_did_not_answer_is_kept_and_delivered_later(self):
         self.crm = self.silent
         self.assertEqual(self.bridge._save_order({"lines": self.LINE}), {"status": "queued"})
@@ -1348,12 +1382,16 @@ class OrderSpoolTests(unittest.TestCase):
         self.assertEqual(self.logs[-1][2]["orderNumber"], "TS-1031")
 
     def test_an_answered_save_leaves_nothing_behind(self):
+        self.assertEqual(self.bridge._save_order({"lines": self.LINE, "final": True})["status"], "saved")
+        self.assertEqual(self.kept(), [])
         self.assertEqual(self.bridge._save_order({"lines": self.LINE})["status"], "saved")
+        self.settled()
         self.assertEqual(self.kept(), [])
 
     def test_after_the_first_save_a_kept_list_is_answered_without_waiting_for_the_crm(self):
         # Owner, 2026-10-30: «долго принимает заказ» — each line's save held the reply.
-        self.assertEqual(self.bridge._save_order({"lines": self.LINE})["orderNumber"], "TS-1031")
+        self.first_save()
+        self.assertEqual(self.bridge.order_number, "TS-1031")
         gate, sent = threading.Event(), threading.Event()
         def slow(body):
             gate.wait(2)
@@ -1374,7 +1412,7 @@ class OrderSpoolTests(unittest.TestCase):
         self.assertEqual(self.kept(), [])
 
     def test_a_list_sent_behind_the_reply_that_the_crm_missed_is_left_for_the_spool(self):
-        self.bridge._save_order({"lines": self.LINE})
+        self.first_save()
         sent = threading.Event()
         def silent(body):
             sent.set()
@@ -1389,12 +1427,54 @@ class OrderSpoolTests(unittest.TestCase):
         self.assertEqual(self.posts[-1]["seq"], 2)
         self.assertEqual(self.kept(), [])
 
-    def test_the_first_save_and_a_save_without_a_disk_still_wait_for_the_crm(self):
-        self.crm = self.silent
+    def test_the_first_ordinary_save_is_answered_without_waiting_for_the_crm(self):
+        # Owner's call 2026-12-07: «долго отвечает». The model hears an ordinary save as "recorded", with no
+        # number: the first one is kept on disk, answered at once, and sent behind the reply.
+        gate, sent = threading.Event(), threading.Event()
+        def slow(body):
+            gate.wait(2)
+            sent.set()
+            return self.SAVED
+        self.crm = slow
+        started = time.monotonic()
         self.assertEqual(self.bridge._save_order({"lines": self.LINE}), {"status": "queued"})
+        self.assertLess(time.monotonic() - started, 0.5)
+        self.assertEqual(self.bridge.save_order({"lines": self.LINE})["status"], "recorded")
+        self.assertEqual(self.kept(), [CALL + ".json"])
+        gate.set()
+        self.assertTrue(sent.wait(2))
+        until = time.monotonic() + 2
+        while (self.kept() or self.bridge.order_number is None) and time.monotonic() < until:
+            time.sleep(0.01)
+        self.assertEqual(self.kept(), [])
+        self.assertEqual(self.bridge.order_number, "TS-1031")
+
+    def test_first_saves_go_to_the_crm_one_at_a_time(self):
+        # Two first saves sent side by side would both create the call's order (the CRM's create is no lock).
+        inside, most, lock = [0], [0], threading.Lock()
+        def counting(body):
+            with lock:
+                inside[0] += 1
+                most[0] = max(most[0], inside[0])
+            time.sleep(0.15)
+            with lock:
+                inside[0] -= 1
+            return self.SAVED
+        self.crm = counting
+        for _ in range(3):
+            self.assertEqual(self.bridge._save_order({"lines": self.LINE})["status"] in ("queued", "saved"), True)
+        until = time.monotonic() + 3
+        while self.kept() and time.monotonic() < until:
+            time.sleep(0.02)
+        self.assertEqual(self.kept(), [])
+        self.assertEqual(most[0], 1)
+
+    def test_the_final_save_and_a_save_without_a_disk_still_wait_for_the_crm(self):
+        self.crm = self.silent
+        self.assertEqual(self.bridge._save_order({"lines": self.LINE, "final": True}), {"status": "queued"})
         self.assertIsNone(self.bridge.order_number)
         self.crm = lambda body: self.SAVED
-        self.bridge._save_order({"lines": self.LINE})
+        self.assertEqual(self.bridge._save_order({"lines": self.LINE, "final": True})["orderNumber"], "TS-1031")
         self.bridge.spool = None
         self.crm = self.silent
         self.assertEqual(self.bridge._save_order({"lines": self.LINE}), {"status": "not_saved"})
@@ -1425,7 +1505,11 @@ class OrderSpoolTests(unittest.TestCase):
         def refused(body):
             raise urllib.error.HTTPError(URL, 403, "Forbidden", {}, None)
         self.crm = refused
-        self.assertEqual(self.bridge._save_order({"lines": self.LINE}), {"status": "not_saved"})
+        self.assertEqual(self.bridge._save_order({"lines": self.LINE, "final": True}), {"status": "not_saved"})
+        self.assertEqual(self.kept(), [])
+        # An ordinary save the CRM refuses behind the reply is settled too, not resent.
+        self.assertEqual(self.bridge._save_order({"lines": self.LINE}), {"status": "queued"})
+        self.settled()
         self.assertEqual(self.kept(), [])
 
     def test_without_a_disk_the_model_is_never_told_queued(self):
@@ -3250,6 +3334,9 @@ class ProductAfterFarewellTests(StationClipCutTests):
         session.closing_keys = (self.core.closing_words("Sağ olun, xoş günlər!").replace(" ", ""),)
         self.hung = []
         session._end_call_at_deadline = lambda reason: self.hung.append(reason)
+        # What Live heard the caller say after the agent's last turn (ZeytunInboundBridge.caller_after_turn).
+        self.heard = None
+        session.pharmacy_bridge.caller_after_turn = lambda: self.heard
         session.call_started = time.monotonic()
         threading.Thread(target=session._call_deadline_loop, args=(600,), daemon=True).start()
 
@@ -3260,9 +3347,11 @@ class ProductAfterFarewellTests(StationClipCutTests):
             time.sleep(0.05)
         self.assertTrue(self.session.closing_said)
 
-    def the_caller_says(self, seconds):
+    def the_caller_says(self, seconds, words=None):
         """The caller speaks for this long after the closing, as the core's own gate reports it."""
         session = self.session
+        if words is not None:
+            self.heard = words
         with session.state_lock:
             session.customer_seq += 1
             session.local_speech_active = True
@@ -3272,6 +3361,12 @@ class ProductAfterFarewellTests(StationClipCutTests):
     def looked_up(self, name="search_pharmacy_catalog"):
         self.session._handle_gemini_event({"toolCall": {"functionCalls": [
             {"id": "call-1", "name": name, "args": {"query": {"text": "Salbutamol"}}}]}}, self.ws)
+
+    def decided(self, status, within=1.0):
+        until = time.monotonic() + within
+        while time.monotonic() < until and status not in self.statuses("zeytun_closing"):
+            time.sleep(0.02)
+        return status in self.statuses("zeytun_closing")
 
     def test_a_closing_nobody_answers_ends_the_call_two_seconds_later(self):
         # Owner, 2026-11-30 («Да, 2 секунды»): time for a person to begin a phrase; 0.8 s was none.
@@ -3288,10 +3383,10 @@ class ProductAfterFarewellTests(StationClipCutTests):
         self.the_closing_is_heard()
         time.sleep(1.5)
         self.assertEqual(self.hung, [])
-        self.the_caller_says(1.8)
+        self.the_caller_says(1.8, "Bisakodil də dörd qutu əlavə edin.")
         time.sleep(1.2)
         self.looked_up()
-        self.assertIn("reopened", self.statuses("zeytun_closing"))
+        self.assertTrue(self.decided("reopened"))
         time.sleep(3.2)
         self.assertEqual(self.hung, [])
         self.answer("Bisakodil, dörd qutu. Daha? ")
@@ -3321,10 +3416,10 @@ class ProductAfterFarewellTests(StationClipCutTests):
     def test_a_product_looked_up_after_the_closing_reopens_the_call_until_the_next_closing(self):
         session = self.session
         self.the_closing_is_heard()
-        self.the_caller_says(1.8)
+        self.the_caller_says(1.8, "Bir də Salbutamol, beş qutu.")
         time.sleep(1.2)
         self.looked_up()  # the model's first sign of work on the phrase
-        self.assertIn("reopened", self.statuses("zeytun_closing"))
+        self.assertTrue(self.decided("reopened"))
         self.assertFalse(session.closing_said)
         time.sleep(3.2)
         self.assertEqual(self.hung, [])  # the reply that carried the closing is not read as a closing again
@@ -3337,6 +3432,28 @@ class ProductAfterFarewellTests(StationClipCutTests):
         self.the_closing_is_heard()
         time.sleep(3.2)
         self.assertEqual(self.hung, ["farewell"])
+
+    def test_a_goodbye_heard_as_a_product_ends_the_call(self):
+        # Owner's call 2026-12-07 (6841a2bb): his «Çox sağ olun» after the closing reached the model as «Kreon»;
+        # it looked Kreon up, the call reopened, and he was asked how many boxes. No quantity, nothing to add: a goodbye.
+        session = self.session
+        self.the_closing_is_heard()
+        self.the_caller_says(0.9, "Yaxşı, Kreon.")
+        self.looked_up()
+        self.assertTrue(self.decided("goodbye_kept"))
+        self.assertEqual(self.hung, ["farewell"])
+        self.assertNotIn("reopened", self.statuses("zeytun_closing"))
+        self.assertIsNotNone(session.closing_response_seq)
+
+    def test_a_lookup_after_the_closing_with_no_words_heard_reopens_as_before(self):
+        # Live gave no words for the phrase: unknown, and an order is worth more than a hang-up a little sooner.
+        self.the_closing_is_heard()
+        self.the_caller_says(1.8)
+        self.looked_up()
+        self.assertTrue(self.decided("reopened"))
+        self.assertEqual(self.hung, [])
+        self.assertEqual([f.get("heard") for e, f in self.events if e == "zeytun_closing" and f.get("status") == "reopened"],
+                         [False])
 
     def test_only_a_product_lookup_reopens_a_closed_call(self):
         self.the_closing_is_heard()
@@ -4404,7 +4521,8 @@ class ArtifactTests(unittest.TestCase):
             "_pharmacy_swap_loop", "_pharmacy_swap_turns", "_pharmacy_swap", "_pharmacy_turn_settled_locked",
             "_pharmacy_drop_spare", "_pharmacy_prepare_spare", "_pharmacy_swap_quiet_locked",
             "_pharmacy_note_audio", "_pharmacy_release_unanswered_boundary",
-            "_pharmacy_farewell_wait", "_pharmacy_reopen_after_closing"})
+            "_pharmacy_farewell_wait", "_pharmacy_reopen_after_closing", "_pharmacy_decide_after_closing",
+            "_pharmacy_reopen_closing"})
         # A lookup or save the model calls after an interruption is progress,
         # not a wedged session; a pharmacy call gets the core's 5 s ceiling.
         # A pharmacy call's CRM record keeps what the caller heard; any other
@@ -4421,7 +4539,13 @@ class ArtifactTests(unittest.TestCase):
         reopen = ast.unparse(new_methods["_pharmacy_reopen_after_closing"])
         self.assertIn("call.get('name') == 'search_pharmacy_catalog'", reopen)
         self.assertIn("self.closing_response_seq is None", reopen)
-        self.assertIn("self.pharmacy_closing_reopened_seq = self.gemini_response_seq", reopen)
+        # Whether the caller ordered more is decided on their words, off the event thread (2026-12-07).
+        self.assertIn("target=self._pharmacy_decide_after_closing", reopen)
+        decide = ast.unparse(new_methods["_pharmacy_decide_after_closing"])
+        self.assertIn("not ZeytunInboundBridge.adds_to_order(said)", decide)
+        self.assertIn("self._end_call_at_deadline('farewell')", decide)
+        self.assertIn("self.pharmacy_closing_reopened_seq = self.gemini_response_seq",
+                      ast.unparse(new_methods["_pharmacy_reopen_closing"]))
         self.assertEqual(ast.unparse(new_methods["_pharmacy_farewell_wait"]).count("return 3.5 if self.pharmacy_farewell_spoke >= 1.2 else 1.0"), 1)
         # A rebuilt session that says nothing: the relay is told when the core waits for one.
         self.assertIn("rebuilt=lambda: bool(self.fresh_recovery_waiting_for_audio and (not (self.closed or self.hangup_started)))",

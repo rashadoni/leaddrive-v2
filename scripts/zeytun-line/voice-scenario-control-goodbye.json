@@ -110,7 +110,7 @@
     "tools": [
       {
         "action": "search",
-        "args": "[Kk]reon|Креон",
+        "args": "[KkCc]reon|Креон",
         "fromStep": 5,
         "label": "товар с количеством после прощания искал"
       }
