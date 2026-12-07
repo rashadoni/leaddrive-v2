@@ -80,7 +80,9 @@ export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChang
     const mine = ++seq.current
     setLoading(true)
     const timer = setTimeout(() => {
-      const q = new URLSearchParams({ view: "list", limit: "8" })
+      // Every category: the list endpoint without one hides partners and suppliers (they have their own
+      // screens), and a contact or deal at a partner is ordinary.
+      const q = new URLSearchParams({ view: "list", limit: "8", category: "all" })
       if (text.trim()) q.set("search", text.trim())
       fetch(`/api/v1/companies?${q.toString()}`, { headers: orgId ? { "x-organization-id": String(orgId) } : {} })
         .then((res) => res.json().then((body) => ({ ok: res.ok, body })))

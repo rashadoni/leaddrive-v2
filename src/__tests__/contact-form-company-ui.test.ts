@@ -152,6 +152,8 @@ describe("the company in the contact form", () => {
     const asked = sent.filter((request) => request.url.startsWith("/api/v1/companies")).at(-1)!
     expect(asked.url).toContain("search=nur")
     expect(asked.url).not.toContain("limit=500")
+    // Partners and suppliers are companies too: the list endpoint hides them unless asked for every category.
+    expect(asked.url).toContain("category=all")
     const options = Array.from(document.querySelectorAll('[data-testid="company-picker-option"]')).map((node) => node.textContent)
     expect(options).toEqual(["Nur Ticarət"])
   })
