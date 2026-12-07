@@ -596,3 +596,28 @@ describe("agent card — what the form sends for labels and colour", () => {
     expect(drawn).not.toMatch(/mtmForms\.|common\.|\{\w+\}/)
   })
 })
+
+describe("agent card — whom the employee reports to", () => {
+  // Owner 2026-12-07, adding an employee: «в списке и агенты показываются».
+  const team = [
+    { id: "bm", name: "Bayram", role: "MANAGER", status: "ACTIVE", managerId: null },
+    { id: "tn", name: "Elina", role: "SUPERVISOR", status: "ACTIVE", managerId: "bm" },
+    { id: "boss", name: "Togrul", role: "ADMIN", status: "ACTIVE", managerId: null },
+    { id: "rep", name: "Orxan", role: "AGENT", status: "ACTIVE", managerId: "tn" },
+    { id: "gone", name: "Former", role: "MANAGER", status: "INACTIVE", managerId: null },
+    { id: "agent-1", name: "Field Agent", role: "AGENT", status: "ACTIVE", managerId: null },
+  ]
+  const offered = () => [...container.querySelectorAll<HTMLOptionElement>("#managerId option")].map((option) => option.textContent)
+
+  it("offers only the active leaders to a new employee, never the agents", async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ success: true, data: { agents: team } }) })
+    await show(null)
+    expect(offered()).toEqual(["— Без менеджера —", "Bayram", "Elina", "Togrul"])
+  })
+
+  it("does not offer a manager the people under him", async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ success: true, data: { agents: team } }) })
+    await show({ ...CARD, id: "bm", name: "Bayram", role: "MANAGER" })
+    expect(offered()).toEqual(["— Без менеджера —", "Togrul"])
+  })
+})

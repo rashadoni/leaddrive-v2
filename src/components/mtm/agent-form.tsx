@@ -13,6 +13,7 @@ import { MtmAgentClientPicker, announceDoctorChanges, doctorChangesLabel, type A
 import { ConfirmDialog } from "@/components/delete-confirm-dialog"
 import { changeAgentDoctors } from "@/lib/mtm/assign-agent-doctors"
 import { cn } from "@/lib/utils"
+import { accessManagerOptions } from "@/lib/mtm/access-roster"
 import {
   MTM_AGENT_MAP_COLORS,
   MTM_AGENT_MAP_COLOR_KEYS,
@@ -59,6 +60,9 @@ export interface MtmAgentFormData {
 interface ManagerOption {
   id: string
   name: string
+  role: string
+  status: string
+  managerId?: string | null
 }
 
 /** Why the label just typed was not added: the card would hold too many, the label is too long, or the text cannot be a label. */
@@ -630,9 +634,10 @@ export function MtmAgentForm({ open, onOpenChange, onSaved, initialData, orgId }
             </div>
             <div>
               <Label htmlFor="managerId">{tf("manager")}</Label>
-              <Select value={form.managerId} onChange={e => update("managerId", e.target.value)}>
+              <Select id="managerId" value={form.managerId} onChange={e => update("managerId", e.target.value)}>
                 <option value="">{tf("noManager")}</option>
-                {managers.filter(m => m.id !== initialData?.id).map(m => (
+                {/* Leaders only, never this card or anyone under it (owner 2026-12-07: agents were offered too). */}
+                {accessManagerOptions(initialData?.id ?? "", managers).map(m => (
                   <option key={m.id} value={m.id}>{m.name}</option>
                 ))}
               </Select>

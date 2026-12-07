@@ -110,13 +110,18 @@ export function accessTeamOf(cardId: string, cards: readonly AccessCard[]): stri
 
 /**
  * Who `cardId` may report to, for the «reports to» select of its row (owner
- * 2026-12-03: role and manager are set on this page, not only in «Agentlər»):
+ * 2026-12-03: role and manager are set on this page, not only in «Agentlər»)
+ * and of the agent card form (owner 2026-12-07: «в списке и агенты
+ * показываются»):
  * the ACTIVE leaders — whole organization, manager, supervisor — never the card
  * itself nor anyone under it (the server refuses a cycle; offering one would
  * only produce a refusal). The current manager stays offered whatever its
  * role, so the select shows what the card holds today.
  */
-export function accessManagerOptions(cardId: string, cards: readonly AccessCard[]): Array<{ id: string; name: string }> {
+/** The fields `accessManagerOptions` reads; the agent card form passes its own card list. */
+export type ManagerCandidate = Pick<AccessCard, "id" | "name" | "role" | "status" | "managerId">
+
+export function accessManagerOptions(cardId: string, cards: readonly ManagerCandidate[]): Array<{ id: string; name: string }> {
   const below = new Set<string>([cardId])
   for (let grew = true; grew;) {
     grew = false
