@@ -139,11 +139,12 @@ jobs:
     #
     # Pull requests only. On a push to main this job proves nothing that
     # deploy.yml is not already proving on the identical commit: its
-    # "Quality & security gates" job runs every gate below — the four
-    # event-platform gates, lint:pii-columns inside "Run security gates", and
-    # check-test-baseline — and then several more. Running both meant one of
-    # the three shared leaddrive-ci runners sat busy for ~14 minutes per merge
-    # while other sessions' pull requests queued behind it.
+    # "Quality & security gates" jobs (`checks-db`, `checks-unit`) run every
+    # gate below — the four event-platform gates, lint:pii-columns inside
+    # "Run security gates", and check-test-baseline — and then several more.
+    # Running both meant one of the three shared leaddrive-ci runners sat busy
+    # for ~14 minutes per merge while other sessions' pull requests queued
+    # behind it.
     #
     # `typecheck` deliberately keeps running on push: it is the one gate
     # deploy.yml does not perform, so dropping it would let a type regression
@@ -207,10 +208,10 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Cache node_modules
-        # The same key as deploy.yml's `checks`, so a pull request restores the
-        # node_modules that main's deploy already saved for this lockfile (a
-        # pull request can read main's caches; main never reads a pull
-        # request's). Restore took 9 s there against 4.7 min of `npm ci`.
+        # The same key as deploy.yml's `checks-db` and `checks-unit`, so a pull
+        # request restores the node_modules that main's deploy already saved for
+        # this lockfile (a pull request can read main's caches; main never reads
+        # a pull request's). Restore took 9 s there against 4.7 min of `npm ci`.
         # A package.json edited without its lockfile is still caught: the
         # `typecheck` job and the production build always run a fresh `npm ci`.
         uses: actions/cache@v5
@@ -237,7 +238,7 @@ jobs:
         # Generating the client for this schema takes ~4 min. The output is
         # fully determined by the schema and the Prisma version pinned in the
         # lockfile, so both are the key; any change to either regenerates.
-        # deploy.yml's `checks` saves the same key from main.
+        # deploy.yml's `checks-db` and `checks-unit` save the same key from main.
         uses: actions/cache@v5
         id: cache-prisma-client
         with:
@@ -1383,7 +1384,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Cache node_modules
-        # The key static-checks-db and deploy.yml's `checks` use.
+        # The key static-checks-db and deploy.yml's checks halves use.
         uses: actions/cache@v5
         id: cache-deps
         with:

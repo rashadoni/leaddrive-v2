@@ -172,16 +172,21 @@ jobs:
           esac
 
   # ── Stage 1: quality / security / tests ─────────────────────────────
-  checks:
-    name: Quality & security gates
+  # Two halves side by side and a summary, the shape of `static-checks` in
+  # pr-checks.yml: checks-db runs every database gate, checks-unit the suites
+  # that need none, and `checks` is green only when both are. `deploy` waits
+  # for `checks`; `build` still waits for nothing (see its header).
+  checks-db:
+    name: Quality & security gates — database
     # Recovery promotes an already verified, SHA-bound artifact. Running the
     # regular gates in that path only wastes runners and, more importantly,
     # must never create a concurrent build while production is being restored.
+    # The same guard stands on checks-unit and on the `checks` summary.
     if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') }}
     needs: [dispatch_input_preflight, resume_build_admission]
     runs-on: ubuntu-24.04
-    # The same cap as `static-checks` in pr-checks.yml, which runs the same
-    # full unit suite as this job's last step. At 15 minutes the job had been
+    # The cap's history, from when one `checks` job ran every gate and the
+    # full unit suite. At 15 minutes the job had been
     # finishing in 12:43–13:18 all day and on 2026-10-09 (run 37937179476)
     # went over while the suite was still running: GitHub cancelled the job,
     # the deploy was skipped, and a merge that was green everywhere did not
@@ -197,6 +202,19 @@ jobs:
     # cancelled at 45:13 and 45:17 with the unit suite still running, the
     # next push missed the cache again, and no merge reached production
     # until the cap moved. It follows static-checks again, to 60.
+    # 2026-12-07: the single job outgrew 60 as well. Successful runs took 34,
+    # 43, 51 and 57 min that day, and run 47773460022 (bc940fac9) was
+    # cancelled at 60:00 inside «Unit tests vs baseline»: Prisma generate
+    # 615 s, the 83 database gates 33 min, the unit suite 890 s and not done.
+    # Five deploys in a row were skipped on green code. Split the way
+    # static-checks was on 2026-11-27: the database gates here, the unit
+    # suite in checks-unit, side by side. On that run's own step times this
+    # half takes ~44 min (setup with a cold Prisma client 11, gates 33) and
+    # checks-unit ~28. The cap stays 60: raising it is the owner's call
+    # (CLAUDE.md «CI и деньги»). If this half nears it, split the gates
+    # further — every one of them shares event_platform_test, which the
+    # migration gate below prepares, so a second database half needs its own
+    # migration gate first.
     timeout-minutes: 60
     services:
       event-platform-postgres:
@@ -226,7 +244,7 @@ jobs:
       # build is only worth finishing if its own run's gates finish too (see
       # the header). Read-only CI work, no production side effects. A manual
       # re-deploy still shares one slot and supersedes, as before.
-      group: ${{ github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'recovery-bootstrap-resume' && format('prod-bootstrap-resume-checks-{0}', inputs.bootstrap_resume_sha) || github.event_name == 'push' && format('prod-checks-{0}-run-{1}', github.ref, github.run_id) || format('prod-checks-{0}', github.ref) }}
+      group: ${{ github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'recovery-bootstrap-resume' && format('prod-bootstrap-resume-checks-db-{0}', inputs.bootstrap_resume_sha) || github.event_name == 'push' && format('prod-checks-db-{0}-run-{1}', github.ref, github.run_id) || format('prod-checks-db-{0}', github.ref) }}
       cancel-in-progress: ${{ github.event_name != 'push' && !(github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'recovery-bootstrap-resume') }}
 
     steps:
@@ -367,7 +385,11 @@ jobs:
         # ~4 min saved per run with an unchanged schema. Saved here from main,
         # so pull requests (static-checks, same key) restore it too. Only these
         # gates use it: the `build` job below generates its own client, and
-        # nothing from this cache reaches the production artifact.
+        # nothing from this cache reaches the production artifact. Both halves
+        # use the key; whichever succeeds first saves it, so a push that changes
+        # the schema leaves the client for the next push even when the other
+        # half is red or still running (before 2026-12-07 only a fully green
+        # 57-minute job saved it — see the timeout note on checks-db).
         uses: actions/cache@v5
         id: cache-prisma-client
         with:
@@ -729,6 +751,7 @@ jobs:
         env:
           DEMO_SOCIAL_CONNECT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           DEMO_SOCIAL_CONNECT_DB_GATE: required
+
       - name: WhatsApp ad referral database gate
         # First-touch ad attribution on a real Postgres: a redelivery, a
         # second ad and another tenant's row must all leave it alone.
@@ -736,6 +759,7 @@ jobs:
         env:
           WHATSAPP_AD_REFERRAL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           WHATSAPP_AD_REFERRAL_DB_GATE: required
+
       - name: Demo assistant voice budget database gate
         # Same gate as in pr-checks: the guide's voice minutes are claimed
         # atomically before Google is asked, so requests arriving together
@@ -1206,6 +1230,180 @@ jobs:
           LEGACY_RUNTIME_DATABASE_URL: postgresql://event_app:event-app-password@127.0.0.1:5432/event_platform_test
           LEGACY_VERIFY_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
 
+  checks-unit:
+    name: Quality & security gates — unit
+    # The scoped security, MTM/auth/i18n and voice suites and the full unit
+    # suite against its baseline. No database: every test that wants one reads
+    # its own *_TEST_DATABASE_URL, and only checks-db's steps set those —
+    # exactly as static-checks-unit in pr-checks.yml runs the same suite
+    # against the same test-baseline.json without Postgres. Same admission
+    # and recovery guard as checks-db: it checks out and runs the target's code.
+    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') }}
+    needs: [dispatch_input_preflight, resume_build_admission]
+    runs-on: ubuntu-24.04
+    # Measured 2026-12-07 inside the single job: the suite 625–944 s, Prisma
+    # generate up to 615 s on a schema change, the scoped suites ~1.5 min.
+    # 60, as checks-db and static-checks-unit: a budget for a hang, not a
+    # speed target.
+    timeout-minutes: 60
+    concurrency:
+      # Every push gets a checks slot of its own, and nothing cancels it: a
+      # build is only worth finishing if its own run's gates finish too (see
+      # the header). Read-only CI work, no production side effects. A manual
+      # re-deploy still shares one slot and supersedes, as before.
+      group: ${{ github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'recovery-bootstrap-resume' && format('prod-bootstrap-resume-checks-unit-{0}', inputs.bootstrap_resume_sha) || github.event_name == 'push' && format('prod-checks-unit-{0}-run-{1}', github.ref, github.run_id) || format('prod-checks-unit-{0}', github.ref) }}
+      cancel-in-progress: ${{ github.event_name != 'push' && !(github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'recovery-bootstrap-resume') }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ env.DEPLOY_TARGET_SHA }}
+          # Use strings: numeric 0 is falsy in Actions expressions and would
+          # silently fall through to shallow depth 1.
+          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'recovery-bootstrap-resume' && '0' || '1' }}
+
+      - name: Validate workflow-dispatch deployment mode
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          DEPLOYMENT_MODE: ${{ inputs.deployment_mode }}
+        run: |
+          set -euo pipefail
+          case "$DEPLOYMENT_MODE" in
+            normal|recovery-bootstrap|recovery-bootstrap-resume) ;;
+            *)
+              echo "::error::deployment_mode must be normal, recovery-bootstrap, or recovery-bootstrap-resume"
+              exit 1
+              ;;
+          esac
+
+      - name: Authorize manually dispatched normal target
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'normal' }}
+        env:
+          BOOTSTRAP_RESUME_SHA: ${{ inputs.bootstrap_resume_sha }}
+        run: |
+          set -euo pipefail
+          [ -z "$BOOTSTRAP_RESUME_SHA" ] || {
+            echo "::error::bootstrap_resume_sha is valid only for recovery-bootstrap-resume"
+            exit 1
+          }
+          [ "$GITHUB_REF" = "refs/heads/main" ] || {
+            echo "::error::manual normal deployment may only be dispatched from main"
+            exit 1
+          }
+          git fetch --no-tags --depth=1 origin refs/heads/main
+          CURRENT_MAIN_SHA="$(git rev-parse FETCH_HEAD)"
+          TARGET_SHA="$(git rev-parse HEAD)"
+          [ "$GITHUB_SHA" = "$CURRENT_MAIN_SHA" ] \
+            && [ "$TARGET_SHA" = "$CURRENT_MAIN_SHA" ] \
+            && [ "$DEPLOY_TARGET_SHA" = "$CURRENT_MAIN_SHA" ] || {
+            echo "::error::manual normal deployment must rebuild the exact current main artifact"
+            exit 1
+          }
+
+      - name: Authorize recovery-bootstrap target
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.deployment_mode == 'recovery-bootstrap' || inputs.deployment_mode == 'recovery-bootstrap-resume') }}
+        env:
+          DEPLOYMENT_MODE: ${{ inputs.deployment_mode }}
+          RECOVERY_SHA: ${{ inputs.recovery_sha }}
+          BOOTSTRAP_RESUME_SHA: ${{ inputs.bootstrap_resume_sha }}
+        run: |
+          set -euo pipefail
+          [ "$GITHUB_REF" = "refs/heads/main" ] || {
+            echo "::error::recovery bootstrap may only be dispatched from main"
+            exit 1
+          }
+          # A resume target may be an older main ancestor. Do not re-shallow
+          # the full checkout here: that would make its true ancestry appear
+          # unreachable and reject a legitimate exact-SHA continuation.
+          if [ "$DEPLOYMENT_MODE" = recovery-bootstrap-resume ]; then
+            git fetch --no-tags origin refs/heads/main
+          else
+            git fetch --no-tags --depth=1 origin refs/heads/main
+          fi
+          CURRENT_MAIN_SHA="$(git rev-parse FETCH_HEAD)"
+          TARGET_SHA="$(git rev-parse HEAD)"
+          [[ "$TARGET_SHA" =~ ^[0-9a-f]{40}$ ]] \
+            && [ "$TARGET_SHA" = "$DEPLOY_TARGET_SHA" ] || {
+            echo "::error::checked-out recovery target does not match its requested SHA"
+            exit 1
+          }
+          case "$DEPLOYMENT_MODE" in
+            recovery-bootstrap)
+              [ -z "$RECOVERY_SHA$BOOTSTRAP_RESUME_SHA" ] \
+                && [ "$GITHUB_SHA" = "$CURRENT_MAIN_SHA" ] \
+                && [ "$TARGET_SHA" = "$CURRENT_MAIN_SHA" ] || {
+                  echo "::error::initial recovery-bootstrap must build the exact current main artifact without a resume SHA"
+                  exit 1
+                }
+              ;;
+            recovery-bootstrap-resume)
+              [ -z "$RECOVERY_SHA" ] \
+                && [[ "$BOOTSTRAP_RESUME_SHA" =~ ^[0-9a-f]{40}$ ]] \
+                && [ "$TARGET_SHA" = "$BOOTSTRAP_RESUME_SHA" ] \
+                && git merge-base --is-ancestor "$TARGET_SHA" "$CURRENT_MAIN_SHA" || {
+                  echo "::error::bootstrap resume must rebuild an exact SHA reachable from current main and may not use recovery_sha"
+                  exit 1
+                }
+              ;;
+            *) echo "::error::unsupported recovery bootstrap mode"; exit 1 ;;
+          esac
+
+      - name: Remove checkout credential before repository code
+        # checkout temporarily needs the read-only token for the ancestry fetch
+        # above. No repository-controlled install, test, or build process may
+        # inherit that credential afterward.
+        run: |
+          git config --local --unset-all http.https://github.com/.extraheader || true
+          git config --local --unset-all credential.helper || true
+          if git config --local --get-regexp '^(http\..*extraheader|credential\.helper)$' >/dev/null; then
+            echo "::error::checkout credential remained after authorization"
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Cache node_modules
+        uses: actions/cache@v5
+        id: cache-deps
+        with:
+          path: node_modules
+          key: deps-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            deps-${{ runner.os }}-
+
+      - name: Install dependencies
+        if: steps.cache-deps.outputs.cache-hit != 'true'
+        # A deps-cache miss means a new lockfile, so the Prisma client cache
+        # below misses too: @prisma/client's postinstall would generate the
+        # client here and «Generate Prisma client» again (12–15 min each on
+        # GitHub's AWS-hosted runners). Nothing before that step uses it.
+        env:
+          PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
+        run: npm ci
+
+      - name: Cache generated Prisma client
+        # ~4 min saved per run with an unchanged schema. Saved here from main,
+        # so pull requests (static-checks, same key) restore it too. Only these
+        # gates use it: the `build` job below generates its own client, and
+        # nothing from this cache reaches the production artifact. Both halves
+        # use the key; whichever succeeds first saves it, so a push that changes
+        # the schema leaves the client for the next push even when the other
+        # half is red or still running (before 2026-12-07 only a fully green
+        # 57-minute job saved it — see the timeout note on checks-db).
+        uses: actions/cache@v5
+        id: cache-prisma-client
+        with:
+          path: node_modules/.prisma/client
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('prisma/schema.prisma', 'package-lock.json') }}
+
+      - name: Generate Prisma client
+        if: steps.cache-prisma-client.outputs.cache-hit != 'true'
+        run: npx prisma generate
+
       - name: Run security gates
         run: |
           npm run lint:pii-columns
@@ -1262,6 +1460,34 @@ jobs:
         # because the deploy workflow ran only the scoped suites above.
         run: node scripts/check-test-baseline.mjs
 
+  checks:
+    name: Quality & security gates
+    # The job `deploy` waits for, under the name
+    # scripts/event-platform/inventory-admission.mjs requires of a release
+    # run. It runs nothing itself: it is green only when both halves above
+    # are `success`, as `static-checks` is in pr-checks.yml. `deploy` asks
+    # for `success`, so a skipped `checks` never deploys; `always()` is there
+    # so a red or cancelled half ends in a red job that names it rather than
+    # in a silent skip. Its condition is the halves' own, so a recovery run
+    # or a refused admission skips all three, as it skipped the single job
+    # before.
+    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') }}
+    needs: [dispatch_input_preflight, resume_build_admission, checks-db, checks-unit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Both halves passed
+        env:
+          DB_RESULT: ${{ needs.checks-db.result }}
+          UNIT_RESULT: ${{ needs.checks-unit.result }}
+        run: |
+          echo "checks-db: $DB_RESULT"
+          echo "checks-unit: $UNIT_RESULT"
+          if [ "$DB_RESULT" != success ] || [ "$UNIT_RESULT" != success ]; then
+            echo "::error::Quality & security gates pass only when checks-db and checks-unit both succeed (got db=$DB_RESULT, unit=$UNIT_RESULT)"
+            exit 1
+          fi
+
   # ── Stage 2 + 3: external build + SHA-bound artifact publication ───
   # A main ancestor is operationally eligible for an exact resume but is not
   # automatically entitled to observe current CI secrets. The protected
@@ -1313,8 +1539,9 @@ jobs:
   build:
     name: Production build & publish artifact
     # A recovery dispatch is intentionally build-free: it promotes the staged
-    # artifact below. Keep this guard in sync with `checks` so recovery cannot
-    # accidentally spawn a second build alongside the atomic restore.
+    # artifact below. Keep this guard in sync with `checks-db`, `checks-unit`
+    # and the `checks` summary so recovery cannot accidentally spawn a second
+    # build alongside the atomic restore.
     if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') }}
     needs: [dispatch_input_preflight, resume_build_admission]
     # Deliberately NOT `needs: [checks]`. The compile itself depends on nothing
