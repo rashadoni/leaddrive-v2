@@ -368,7 +368,10 @@ function migrationChecks(): string[] {
     // Another company's card moves too, and was never given to a wallet.
     await credit("acc-other-w", OTHER, 50)
 
-    const moved = await sync.runLoyaltyWalletSync({ push: pusher })
+    // In the same second as the card's last change (a fast till after the customer added it): an HTTP date has
+    // whole seconds, and the phone must not read «not modified». (Found by the deploy gate on 2026-12-07.)
+    const sameSecond = new Date(Math.floor(before.walletChangedAt!.getTime() / 1000) * 1000 + 999)
+    const moved = await sync.runLoyaltyWalletSync({ push: pusher, now: sameSecond })
     expect(moved).toMatchObject({ checked: 1, google: 1, apple: 1, pushed: 1, failed: 0 })
     const patch = google.calls.find((row) => row.method === "PATCH" && row.path.startsWith("/loyaltyObject/"))!
     expect((patch.body as { loyaltyPoints: { balance: { int: number } } }).loyaltyPoints.balance.int).toBe(105)
