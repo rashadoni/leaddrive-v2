@@ -131,7 +131,19 @@ export async function makeDocumentPack(
   const contract = await prisma.contract.findFirst({ where: { id: input.contractId, organizationId: orgId }, select: CONTRACT_SELECT })
   if (!contract) return { ok: false, code: "NOT_FOUND" }
   const settings = await loadInvoiceSettings(orgId)
-  const lines = packDocumentLines(input.lines)
+  // A line keeps its product only when it is a product of this organization, as the document's own PUT does
+  // (…/documents/[docId]): the id comes from the request, and a foreign one was written into the protocol and the
+  // invoice — the invoice item's link reads the other organization's product by id.
+  const asked = packDocumentLines(input.lines)
+  const productIds = [...new Set(asked.map((line) => line.productId).filter((id): id is string => Boolean(id)))]
+  const ownProducts = productIds.length
+    ? new Set(
+        (await prisma.product.findMany({ where: { organizationId: orgId, id: { in: productIds } }, select: { id: true } })).map(
+          (product: { id: string }) => product.id,
+        ),
+      )
+    : new Set<string>()
+  const lines = asked.map((line) => ({ ...line, productId: line.productId && ownProducts.has(line.productId) ? line.productId : null }))
   const vatRate = settings.defaultVatRate
   const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
   const actDate = input.actDate ?? defaultActDate(now)

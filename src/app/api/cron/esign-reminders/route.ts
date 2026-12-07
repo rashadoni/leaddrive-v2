@@ -5,10 +5,12 @@
  * Protected by x-cron-secret (same pattern as renewal-alerts, mtm-cleanup, etc.)
  *
  * Logic:
- *  1. Find pending signers: status in (sent, viewed), envelope not expired/completed/
+ *  1. Find pending signers: role signer — a copy recipient never signs, so nobody reminds them «to sign» —
+ *     status in (sent, viewed), envelope not expired/completed/
  *     voided/declined, remindersSent < MAX_REMINDERS, and due for a reminder
  *     (lastRemindedAt is null AND sentAt older than REMINDER_INTERVAL_DAYS,
- *      OR lastRemindedAt older than REMINDER_INTERVAL_DAYS).
+ *      OR lastRemindedAt older than REMINDER_INTERVAL_DAYS). «Due» is asked of the database, so the batch
+ *     is cut among those who are due and not before them.
  *  2. Respect sequential signing order: skip signers who are still waiting for
  *     an earlier signer (same logic as the sign POST route).
  *  3. Re-issue a fresh HMAC token (overwrite tokenHash → old link dies, new link works).
@@ -78,13 +80,23 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    // Fetch candidates: pending signers with a non-terminal envelope.
-    // We filter remindersSent < MAX_REMINDERS and timing at the app layer
-    // (some DBs handle nullable comparisons awkwardly in Prisma).
+    // Fetch candidates: pending signers with a non-terminal envelope who are due. The timing is in the
+    // query — five hundred signers reminded yesterday must not fill the batch ahead of one due today —
+    // and checked again below, as before.
     const candidates = await prisma.esignSigner.findMany({
       where: {
         status: { in: SIGNER_REMINDABLE },
+        role: "signer",
         remindersSent: { lt: MAX_REMINDERS },
+        AND: [
+          {
+            OR: [
+              { lastRemindedAt: { lte: intervalCutoff } },
+              { lastRemindedAt: null, envelope: { sentAt: { lte: intervalCutoff } } },
+              { lastRemindedAt: null, envelope: { sentAt: null }, createdAt: { lte: intervalCutoff } },
+            ],
+          },
+        ],
         envelope: {
           status: { notIn: ENVELOPE_TERMINAL },
           // Only remind for envelopes that are not yet expired
@@ -113,6 +125,12 @@ export async function POST(req: NextRequest) {
     for (const signer of candidates) {
       const envelope = signer.envelope
 
+      // Only who has to sign is reminded: a copy recipient stays «sent» for ever and was reminded three times.
+      if (signer.role !== "signer") {
+        results.skipped++
+        continue
+      }
+
       // Timing check: must be due for a reminder
       const sentAt = envelope.sentAt ?? signer.createdAt
       const lastRemindedAt = signer.lastRemindedAt
@@ -125,26 +143,23 @@ export async function POST(req: NextRequest) {
       }
 
       // Order check: skip if this signer is still waiting for an earlier signer.
-      // Only role=signer can be blocked; cc/copy are always eligible.
-      if (signer.role === "signer") {
-        let earlierUnsigned = 0
-        try {
-          earlierUnsigned = await prisma.esignSigner.count({
-            where: {
-              envelopeId: signer.envelopeId,
-              role: "signer",
-              order: { lt: signer.order },
-              status: { not: "signed" },
-            },
-          })
-        } catch {
-          results.errors++
-          continue
-        }
-        if (earlierUnsigned > 0) {
-          results.skipped++
-          continue
-        }
+      let earlierUnsigned = 0
+      try {
+        earlierUnsigned = await prisma.esignSigner.count({
+          where: {
+            envelopeId: signer.envelopeId,
+            role: "signer",
+            order: { lt: signer.order },
+            status: { not: "signed" },
+          },
+        })
+      } catch {
+        results.errors++
+        continue
+      }
+      if (earlierUnsigned > 0) {
+        results.skipped++
+        continue
       }
 
       // Re-issue a fresh HMAC token. exp = envelope.expiresAt (if set) or

@@ -175,6 +175,9 @@ export default function ContractDeadlinesPage() {
         toast.success(json.data.status === "completed" ? t("doneOnce") : t("doneMonthly", { date: json.data.dueAt ? day(json.data.dueAt) : "—" }))
       }
       await load()
+    } catch {
+      // no answer at all (the network): said in words, the row stays as it was
+      toast.error(t("errSave"))
     } finally {
       setBusy(null)
     }
@@ -199,6 +202,8 @@ export default function ContractDeadlinesPage() {
       }
       setDeciding(null)
       await load()
+    } catch {
+      toast.error(tp("decideFailed"))
     } finally {
       setBusy(null)
     }

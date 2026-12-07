@@ -3,10 +3,17 @@
  *
  * GET /api/v1/contracts/export
  *
- * Auth: requireAuth(contracts, "read") + org-scoped.
+ * Auth: the right to EXPORT contracts (withRlsAuth, scope «contracts») + org-scoped — a role that only reads
+ * contracts does not take the whole list away as a file.
  * Accepts the SAME filters as GET /api/v1/contracts (the repository list):
  *   search, status, type, tagIds (comma-separated), hasDeviations,
  *   valueMin, valueMax, startFrom, startTo, endFrom, endTo
+ *
+ * Language: the file is written in the language of the person exporting —
+ * `?lang=ru|az|en`, else the interface language (the NEXT_LOCALE cookie), else
+ * Russian. The sheet name, the headings, the contract type and the status are
+ * words, never codes: type and status are the words the list shows
+ * (`contracts.type*`, `contracts.status*` of the message catalog).
  *
  * Row cap: 10 000 rows to avoid memory blowup.
  *
@@ -16,17 +23,81 @@
  * software can format it.
  *
  * Columns per row:
- *   Contract Number, Title, Company, Type, Status,
- *   Value, Currency, Start Date, End Date, Tags
+ *   contract number, name, company (or the private person), type, status,
+ *   amount, currency, start date, end date, tags
  */
-import { NextResponse } from "next/server"
+import { NextResponse, type NextRequest } from "next/server"
 import ExcelJS from "exceljs"
 import { prisma } from "@/lib/prisma"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { withRlsAuth } from "@/lib/with-rls"
 import { isContractStatus } from "@/lib/contract-lifecycle/state-machine"
+import { contractTypeLabel } from "@/lib/clm/contract-type-label"
+import ruMessages from "../../../../../../messages/ru.json"
+import enMessages from "../../../../../../messages/en.json"
+import azMessages from "../../../../../../messages/az.json"
 
 const EXPORT_ROW_CAP = 10_000
+
+const CATALOGS = { ru: ruMessages, az: azMessages, en: enMessages } as const
+type Lang = keyof typeof CATALOGS
+
+/** The words only this file has: the sheet, its headings and the note of a capped file. */
+const TEXT: Record<Lang, {
+  sheet: string; number: string; name: string; company: string; type: string; status: string
+  amount: string; currency: string; startDate: string; endDate: string; tags: string
+  capped: (rows: number) => string
+}> = {
+  ru: {
+    sheet: "Договоры", number: "Договор №", name: "Название", company: "Компания", type: "Вид договора",
+    status: "Статус", amount: "Сумма", currency: "Валюта", startDate: "Дата начала", endDate: "Дата окончания",
+    tags: "Теги", capped: (rows) => `[В файле первые ${rows} строк — сузьте отбор]`,
+  },
+  az: {
+    sheet: "Müqavilələr", number: "Müqavilə №", name: "Ad", company: "Şirkət", type: "Müqavilə növü",
+    status: "Status", amount: "Məbləğ", currency: "Valyuta", startDate: "Başlanğıc tarixi", endDate: "Bitmə tarixi",
+    tags: "Teqlər", capped: (rows) => `[Faylda ilk ${rows} sətir var — filtri daraldın]`,
+  },
+  en: {
+    sheet: "Contracts", number: "Contract #", name: "Name", company: "Company", type: "Contract type",
+    status: "Status", amount: "Amount", currency: "Currency", startDate: "Start date", endDate: "End date",
+    tags: "Tags", capped: (rows) => `[The file holds the first ${rows} rows — narrow the filters]`,
+  },
+}
+
+/** Status code → its key in the `contracts` namespace: the word the list and the card show. */
+const STATUS_KEYS: Record<string, string> = {
+  draft: "statusDraft",
+  pending_approval: "statusPendingApproval",
+  approved: "statusApproved",
+  active: "statusActive",
+  renewing: "statusRenewing",
+  renewed: "statusRenewed",
+  expired: "statusExpired",
+  terminated: "statusTerminated",
+  rejected: "statusRejected",
+  cancelled: "statusCancelled",
+}
+
+const isLang = (value: string | null | undefined): value is Lang => value === "ru" || value === "az" || value === "en"
+
+/** `?lang=` wins, then the language the CRM is shown in, then Russian (the default locale). */
+function exportLang(req: NextRequest, query: string | null): Lang {
+  if (isLang(query)) return query
+  const cookie = req.cookies.get("NEXT_LOCALE")?.value
+  if (isLang(cookie)) return cookie
+  const header = req.headers.get("x-locale")
+  return isLang(header) ? header : "ru"
+}
+
+/** A word of the `contracts` namespace; a key the catalog does not have gives the key back. */
+function contractsWord(lang: Lang) {
+  const words = CATALOGS[lang].contracts as unknown as Record<string, unknown>
+  return (key: string): string => {
+    const word = words[key]
+    return typeof word === "string" ? word : key
+  }
+}
 
 function parseDate(raw: string | null): Date | undefined {
   if (!raw) return undefined
@@ -39,10 +110,13 @@ function fmtDate(d: Date | null | undefined): string {
   return d.toISOString().slice(0, 10)
 }
 
-export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
+export const GET = withRlsAuth("contracts", "export", async (req, auth) => {
   const orgId = auth.orgId
 
   const { searchParams } = new URL(req.url)
+  const lang = exportLang(req, searchParams.get("lang"))
+  const text = TEXT[lang]
+  const word = contractsWord(lang)
 
   const search = searchParams.get("search") || ""
   const status = searchParams.get("status") || undefined
@@ -140,18 +214,18 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
     wb.creator = "LeadDrive CLM"
     wb.created = new Date()
 
-    const ws = wb.addWorksheet("Contracts")
+    const ws = wb.addWorksheet(text.sheet)
     ws.columns = [
-      { header: "Contract Number", key: "contractNumber", width: 20 },
-      { header: "Title", key: "title", width: 36 },
-      { header: "Company", key: "company", width: 28 },
-      { header: "Type", key: "type", width: 20 },
-      { header: "Status", key: "status", width: 18 },
-      { header: "Value", key: "value", width: 16 },
-      { header: "Currency", key: "currency", width: 10 },
-      { header: "Start Date", key: "startDate", width: 14 },
-      { header: "End Date", key: "endDate", width: 14 },
-      { header: "Tags", key: "tags", width: 28 },
+      { header: text.number, key: "contractNumber", width: 20 },
+      { header: text.name, key: "title", width: 36 },
+      { header: text.company, key: "company", width: 28 },
+      { header: text.type, key: "type", width: 28 },
+      { header: text.status, key: "status", width: 18 },
+      { header: text.amount, key: "value", width: 16 },
+      { header: text.currency, key: "currency", width: 10 },
+      { header: text.startDate, key: "startDate", width: 16 },
+      { header: text.endDate, key: "endDate", width: 16 },
+      { header: text.tags, key: "tags", width: 28 },
     ]
     ws.getRow(1).font = { bold: true }
 
@@ -163,8 +237,9 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
         title: c.title,
         // a contract with a private person names them in the same column
         company: c.company?.name ?? c.contact?.fullName ?? "",
-        type: c.type ?? "",
-        status: c.status,
+        // the words the list shows; a type or status the catalog does not know stays as written
+        type: c.type ? contractTypeLabel(word, c.type) : "",
+        status: STATUS_KEYS[c.status] ? word(STATUS_KEYS[c.status]) : c.status,
         value,
         currency: c.currency ?? "",
         startDate: fmtDate(c.startDate),
@@ -176,7 +251,7 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
     // Note row if row cap was hit
     if (contracts.length === EXPORT_ROW_CAP) {
       const noteRow = ws.addRow({
-        contractNumber: `[Export capped at ${EXPORT_ROW_CAP} rows — refine filters]`,
+        contractNumber: text.capped(EXPORT_ROW_CAP),
         title: "", company: "", type: "", status: "",
         value: "", currency: "", startDate: "", endDate: "", tags: "",
       })

@@ -23,6 +23,12 @@
  * NEVER return: tokenHash, other signers' data, org data, signaturePayload
  * from other signers.
  *
+ * Every refusal carries a machine `code` the signing page turns into words (2026-12-05):
+ * LINK_EXPIRED / LINK_INVALID for the link, ENVELOPE_COMPLETED / _VOIDED / _DECLINED / _EXPIRED for an
+ * envelope that is over (src/lib/esign/signing-session.ts), and for the POST NOT_A_SIGNER,
+ * ALREADY_SIGNED, ALREADY_DECLINED, NOT_YOUR_TURN. The link that signed keeps reading: its GET
+ * carries `copyToken`, the right to download the signer's own copy.
+ *
  * The confirmation code (owner 2026-12-01, «Подпись с кодом в WhatsApp»): a
  * signer whose envelope was sent with a number signs only with the six digits
  * sent to that number by POST …/sign/[token]/code. The check, the count of
@@ -33,7 +39,9 @@ import { createHash } from "crypto"
 import { NextRequest, NextResponse } from "next/server"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
-import { verifyAndLoad } from "@/lib/esign/signing-session"
+import { endedEnvelopeCode, signerStateCode, spentTokenHash, verifyAndLoad } from "@/lib/esign/signing-session"
+import { signingNoticeRecipients } from "@/lib/esign/notice-recipients"
+import { voidOtherContractEnvelopes } from "@/lib/clm/envelope-guards"
 import { canEnvelopeTransition, deriveEnvelopeStatus } from "@/lib/esign/state-machine"
 import { validateSignaturePayload } from "@/lib/esign/signature-validator"
 import { buildAuditEvent } from "@/lib/esign/audit-event-builder"
@@ -71,23 +79,14 @@ export async function GET(
 
   const { signer, envelope, contract, signingBody, document } = loaded
 
-  // State guard: envelope must not be terminal
-  const terminalEnvelopeStatuses: EnvelopeStatus[] = ["completed", "voided", "expired"]
-  if (terminalEnvelopeStatuses.includes(envelope.status as EnvelopeStatus)) {
-    return NextResponse.json(
-      { error: `This signing session is no longer active (envelope ${envelope.status})` },
-      { status: 410 }
-    )
-  }
-
+  // An envelope that is over — completed, voided, declined, expired — was answered 410 with its
+  // code by verifyAndLoad: there is no signing session to display.
+  //
   // Note: terminal signer statuses (signed/declined/expired) are NOT rejected here.
-  // A returning signer who already signed/declined should see their terminal state
+  // A returning signer who already signed should see their terminal state
   // (the response carries status; we just skip view-tracking). Only the view-tracking
   // block below is gated on pending/sent — terminal signers fall through to the
   // load-data return.
-  //
-  // The envelope terminal check above (completed/voided/expired) still returns 410
-  // because there is no meaningful signing session to display in that case.
 
   const now = new Date()
   const ip = req.headers.get("x-forwarded-for") ?? req.headers.get("x-real-ip") ?? null
@@ -219,6 +218,10 @@ export async function GET(
         renderedBody: signingBody,
       },
       canSignNow,
+      // The signer who already signed, while others have not: «download my copy», as the POST gives it.
+      ...(signer.status === "signed" && process.env.ESIGN_SECRET
+        ? { copyToken: issueCopyToken(process.env.ESIGN_SECRET, { eid: envelope.id, sid: signer.id }, now) }
+        : {}),
     },
   })
   })
@@ -241,7 +244,7 @@ export async function POST(
   // may submit a signature payload. CC/copy can still GET/view the document.
   if (signer.role !== "signer") {
     return NextResponse.json(
-      { error: "Only signers may submit a signature" },
+      { error: "Only signers may submit a signature", code: "NOT_A_SIGNER" },
       { status: 403 }
     )
   }
@@ -249,20 +252,20 @@ export async function POST(
   // State guard: signer must be sent or viewed
   const signerSignable: SignerStatus[] = ["sent", "viewed"]
   if (!signerSignable.includes(signer.status as SignerStatus)) {
-    const isTerminal = ["signed", "declined", "expired"].includes(signer.status)
+    const code = signerStateCode(signer.status)
     return NextResponse.json(
-      { error: `Cannot sign from status "${signer.status}"` },
-      { status: isTerminal ? 409 : 409 }
+      { error: `Cannot sign from status "${signer.status}"`, ...(code ? { code } : {}) },
+      { status: 409 }
     )
   }
 
-  // State guard: envelope must be sent or in_progress
+  // State guard: envelope must be sent or in_progress. One that is over was answered 410 with its
+  // code by verifyAndLoad; what is left here is an envelope not sent yet.
   const envelopeSignable: EnvelopeStatus[] = ["sent", "in_progress"]
   if (!envelopeSignable.includes(envelope.status as EnvelopeStatus)) {
-    const isTerminal = ["completed", "declined", "voided", "expired"].includes(envelope.status)
     return NextResponse.json(
       { error: `Envelope is not in a signable state (${envelope.status})` },
-      { status: isTerminal ? 410 : 409 }
+      { status: 409 }
     )
   }
 
@@ -285,7 +288,7 @@ export async function POST(
     }
     if (earlierUnsigned > 0) {
       return NextResponse.json(
-        { error: "Waiting for earlier signers", code: "OUT_OF_ORDER" },
+        { error: "Waiting for earlier signers", code: "NOT_YOUR_TURN" },
         { status: 409 }
       )
     }
@@ -371,6 +374,15 @@ export async function POST(
   for (let attempt = 0; attempt <= 3; attempt++) {
     try {
       const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        // ── The rows this signature decides, locked in the order their other writers take them:
+        // the contract (send, paper signature, termination hold it while they void envelopes), the
+        // signer, the envelope. Two signers finishing together each read the other as still unsigned
+        // and both concluded «not complete» — the envelope stayed in progress with every signature
+        // on it (audit 2026-12-05). Now the second reads what the first committed.
+        await tx.$queryRaw`SELECT id FROM "contracts" WHERE id = ${contract.id} AND "organizationId" = ${contract.organizationId} FOR UPDATE`
+        await tx.$queryRaw`SELECT id FROM "esign_signers" WHERE id = ${signer.id} FOR UPDATE`
+        await tx.$queryRaw`SELECT id FROM "esign_envelopes" WHERE id = ${envelope.id} FOR UPDATE`
+
         // ── The confirmation code, on the locked row ─────────────────────────
         let confirmedPhone: string | null = null
         if (typedCodeHash) {
@@ -435,6 +447,10 @@ export async function POST(
             signers: { select: { id: true, role: true, status: true } },
           },
         })
+        // Voided, declined or completed while this request waited for the locks: nothing is signed.
+        if (freshEnvelope && freshEnvelope.status !== "sent" && freshEnvelope.status !== "in_progress") {
+          return { conflict: true } as const
+        }
 
         // ── CAS: transition signer (FIX 2 — race/replay backstop)
         // The where clause includes the verified tokenHash + eligible status;
@@ -452,8 +468,10 @@ export async function POST(
             signaturePayload: sigValidation.payload as unknown as Prisma.InputJsonValue,
             signedIpAddress: ip,
             signedUserAgent: ua,
-            // FIX 2: Clear tokenHash on terminal transition → link is single-use
-            tokenHash: null,
+            // FIX 2: the link is single-use — its hash is replaced on the terminal transition, so
+            // no write can match it again. The mark left in its place lets this very link read on
+            // (the signer's copy, how the envelope stands): signing-session.ts, spentTokenHash.
+            tokenHash: signer.tokenHash ? spentTokenHash("signed", signer.tokenHash) : null,
             // The code is spent with the signature it confirmed.
             ...(typedCodeHash
               ? { codeVerifiedAt: now, codeChannel: "whatsapp", codePhone: confirmedPhone, codeHash: null, codeExpiresAt: null }
@@ -593,6 +611,18 @@ export async function POST(
           if (nextContractStatus === "active" && freshContract.status === "approved") {
             await completeRenewalSource(tx, { orgId: contract.organizationId, contractId: contract.id })
           }
+          // The contract is signed through this envelope: any other invitation to sign it is moot,
+          // as after a paper signature (src/lib/clm/envelope-guards.ts). Its links die here.
+          await voidOtherContractEnvelopes(tx, {
+            orgId: contract.organizationId,
+            contractId: contract.id,
+            keepEnvelopeId: envelope.id,
+            reason: "contract_signed",
+            actorUserId: null,
+            at: now,
+            ipAddress: ip,
+            userAgent: ua,
+          })
 
           // ── FIX C: Mint canonical signed ContractVersion from the BOUND body.
           //
@@ -672,7 +702,16 @@ export async function POST(
       })
 
       if (result.conflict) {
-        return NextResponse.json({ error: "Already processed" }, { status: 409 })
+        // Somebody got there first — this signer in another tab, or the sender who withdrew the
+        // envelope. The page is told which, from the rows as they now stand.
+        const [signerNow, envelopeNow] = await Promise.all([
+          prisma.esignSigner.findFirst({ where: { id: signer.id }, select: { status: true } }).catch(() => null),
+          prisma.esignEnvelope.findFirst({ where: { id: envelope.id }, select: { status: true } }).catch(() => null),
+        ])
+        const code =
+          (signerNow && signerNow.status !== signer.status ? signerStateCode(signerNow.status) : null) ??
+          (envelopeNow ? endedEnvelopeCode(envelopeNow.status) : null)
+        return NextResponse.json({ error: "Already processed", ...(code ? { code } : {}) }, { status: 409 })
       }
       if ("code" in result && result.code) {
         const refused = result.code as Exclude<CodeCheck, { ok: true }>
@@ -725,46 +764,41 @@ export async function POST(
     })
   }
 
-  // Best-effort: notify the contract owner on envelope completion.
+  // Best-effort: tell the organization the envelope is completed — the contract's author while that
+  // person works here, otherwise its administrators and managers (signingNoticeRecipients): a
+  // contract with no author used to be signed in silence.
   // NEVER block the public sign response on a notification error.
-  if (envelopeCompleted && document && contract.createdBy) {
-    // A protocol or act fully signed: tell whoever made the contract; the
-    // contract's own alerts («contract.signed») are not for a document.
+  if (envelopeCompleted) {
     const subject = envelope.subject
-    const author = contract.createdBy
-    void (async () => {
-      const localeOf = await recipientLocales(contract.organizationId, [author])
-      const notice = contractEventNotice(localeOf(author), "document_signed", { contract: contract.title, subject })
-      await createNotification({
-        organizationId: contract.organizationId,
-        userId: author,
-        type: "success",
-        title: notice.title,
-        message: notice.message,
-        entityType: "contract",
-        entityId: contract.id,
-      })
-    })().catch(() => {})
-  } else if (envelopeCompleted && contract.createdBy) {
     ;(async () => {
       try {
-        const localeOf = await recipientLocales(contract.organizationId, [contract.createdBy!])
-        const notice = contractEventNotice(localeOf(contract.createdBy!), "signed", { contract: contract.title })
-        await createNotification({
-          organizationId: contract.organizationId,
-          userId: contract.createdBy!,
-          type: "success",
-          title: notice.title,
-          message: notice.message,
-          entityType: "contract",
-          entityId: contract.id,
-          kind: "contract.signed",
-        })
+        const recipients = await signingNoticeRecipients(contract.organizationId, contract.createdBy)
+        const localeOf = await recipientLocales(contract.organizationId, recipients)
+        await Promise.allSettled(
+          recipients.map((recipient) => {
+            // A protocol or act fully signed is not the contract signed: the contract's own alerts
+            // («contract.signed») are not for a document.
+            const notice = document
+              ? contractEventNotice(localeOf(recipient), "document_signed", { contract: contract.title, subject })
+              : contractEventNotice(localeOf(recipient), "signed", { contract: contract.title })
+            return createNotification({
+              organizationId: contract.organizationId,
+              userId: recipient,
+              type: "success",
+              title: notice.title,
+              message: notice.message,
+              entityType: "contract",
+              entityId: contract.id,
+              ...(document ? {} : { kind: "contract.signed" }),
+            })
+          }),
+        )
       } catch {
         // Best-effort: suppress all errors
       }
 
       // Slack/Teams alert — best-effort, after in-app notification
+      if (document) return
       try {
         await sendContractAlert(contract.organizationId, "contract.signed", {
           contractNumber: contract.contractNumber,

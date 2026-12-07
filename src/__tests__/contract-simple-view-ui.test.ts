@@ -93,6 +93,15 @@ describe("the four figures", () => {
     expect(q("tile-debt")?.textContent).not.toContain("0,00")
   })
 
+  it("money that could not be read says so — neither «…» for ever nor a dash that reads as «no debt» (audit 2026-12-05)", async () => {
+    await render(createElement(ContractSimpleTiles, { ...base, canSeeMoney: true, money: null, moneyKnown: false, moneyFailed: true }))
+    expect(q("tile-debt")?.textContent).toContain("debtUnread")
+    expect(q("tile-debt")?.textContent).toContain("debtUnreadSub")
+    expect(q("tile-debt")?.textContent).not.toContain("…")
+    expect(q("tile-debt")?.textContent).not.toContain("—")
+    expect(q("tile-debt")?.textContent).not.toContain("debtNone")
+  })
+
   it("a person who does not see invoices is shown three figures, not a fourth with a dash", async () => {
     await render(createElement(ContractSimpleTiles, { ...base, canSeeMoney: false, money: null }))
     expect(q("tile-debt")).toBeNull()

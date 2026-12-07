@@ -75,6 +75,14 @@ describe("the signature sheet in the contract card", () => {
     expect(text.match(/esignSignedFromIp/g)).toHaveLength(1)
   })
 
+  it("writes the moment of signing the way the app's language does — day first — not the machine's", async () => {
+    await renderSheet()
+    const at = container.querySelector('[data-testid="sheet-signed-at-s1"]')!.textContent ?? ""
+    // Azerbaijani: «25.11.2026 …», never the machine's «11/25/2026, 6:42:00 AM»
+    expect(at).toMatch(/^25\.11\.2026\b/)
+    expect(at).not.toMatch(/AM|PM|11\/25/)
+  })
+
   it("marks every signature as simple and explains on hover what that means", async () => {
     await renderSheet()
     const tags = [...sheet().querySelectorAll("span")].filter((el) => el.textContent === "esignSimpleSignature")

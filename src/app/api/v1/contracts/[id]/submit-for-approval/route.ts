@@ -63,6 +63,9 @@ import {
   ApprovalRulesCapError,
   type StageSpec,
 } from "@/lib/contract-lifecycle/approval-rules"
+import { APPROVAL_ASSIGNEE_ROLES, APPROVAL_SUBMIT_STATUS } from "@/lib/contract-lifecycle/approval-submitter"
+import { contractsSimpleViewOf } from "@/lib/clm/simple-view"
+import { runWithRlsBypass } from "@/lib/rls-context"
 
 /** Thrown inside the $transaction when a contract-state conflict is detected.
  *  Throwing (not returning) ensures the ENTIRE transaction rolls back — including
@@ -90,10 +93,16 @@ const MAX_TOTAL_STAGES = 25
 
 // ─── Schema — parallel (new) shape ────────────────────────────────────────────
 
+/**
+ * A stage is assigned to a role of the CRM (approval-submitter.ts): any other word — «director», «member» —
+ * is a role nobody carries, and such a stage could be decided only by an administrator.
+ */
+const assigneeRoleSchema = z.enum(APPROVAL_ASSIGNEE_ROLES, "assigneeRole must be one of: admin, manager, sales, support")
+
 /** A single approver within a level. */
 const approverSchema = z.object({
   assigneeUserId: z.string().optional(),
-  assigneeRole: z.string().optional(),
+  assigneeRole: assigneeRoleSchema.optional(),
 }).strict()
 
 /** A level in the parallel schema (has `approvers` array). */
@@ -122,7 +131,7 @@ const parallelSubmitSchema = z.object({
 const flatStageSchema = z.object({
   label: z.string().min(1, "Stage label is required").max(100),
   assigneeUserId: z.string().optional(),
-  assigneeRole: z.string().optional(),
+  assigneeRole: assigneeRoleSchema.optional(),
   /** SLA for this stage in hours (positive integer, optional). */
   slaHours: z.number().int().positive().optional(),
 }).strict()
@@ -170,6 +179,13 @@ interface ResolvedStageRow {
   status: "pending"
   parallelMode: string
   quorumThreshold: number | null
+}
+
+/** 400 for stages that do not parse; a role that is not a CRM role says so in a code the screen reads. */
+function invalidStages(error: z.ZodError): NextResponse {
+  const issue = error.issues[0]
+  const role = issue.path[issue.path.length - 1] === "assigneeRole"
+  return NextResponse.json({ error: issue.message, ...(role ? { code: "ASSIGNEE_ROLE_INVALID" } : {}) }, { status: 400 })
 }
 
 export const POST = withRlsAuth(undefined, undefined, async (req, session, { params }: { params: Promise<{ id: string }> }) => {
@@ -220,7 +236,7 @@ export const POST = withRlsAuth(undefined, undefined, async (req, session, { par
   if (isParallelShape) {
     const parsed = parallelSubmitSchema.safeParse(body)
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
+      return invalidStages(parsed.error)
     }
 
     // Validate quorum constraints for each level
@@ -255,7 +271,7 @@ export const POST = withRlsAuth(undefined, undefined, async (req, session, { par
     // Legacy flat shape — each flat stage becomes a level with 1 approver, mode "all"
     const parsed = flatSubmitSchema.safeParse(body)
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
+      return invalidStages(parsed.error)
     }
 
     levels = parsed.data.stages.map((s) => ({
@@ -325,7 +341,21 @@ export const POST = withRlsAuth(undefined, undefined, async (req, session, { par
     // level as a StageSpec (with single-assignee shape — rules don't reach
     // into per-approver rows). The rules operate on the level label, which is
     // the canonical unit. The per-level approver list is carried through unchanged.
-    const activeRules = await prisma.contractApprovalRule.findMany({
+    //
+    // Not in the simple view (CLAUDE.md, «Простой вид договоров»: «Правила согласования … в простом виде не
+    // применяются»). The rules were applied whatever the view: the one-press flow sends one stage, a rule
+    // added another, and the contract waited in approval at a stage the simple card does not show. The
+    // setting is the organization's (src/lib/clm/simple-view.ts; absent — on); unreadable — the rules apply.
+    let simpleView = false
+    try {
+      const organization: { settings: unknown } | null = await runWithRlsBypass(() =>
+        prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } }),
+      )
+      simpleView = organization ? contractsSimpleViewOf(organization.settings) : false
+    } catch {
+      simpleView = false
+    }
+    const activeRules = simpleView ? [] : await prisma.contractApprovalRule.findMany({
       where: {
         organizationId: orgId,
         isActive: true,
@@ -344,7 +374,7 @@ export const POST = withRlsAuth(undefined, undefined, async (req, session, { par
 
     // Convert levels → StageSpec[] for rule evaluation (rules see label + one approver).
     // After rule application, rebuild levels (rule-added levels are single-approver, mode all).
-    let baseStagesForRules: StageSpec[] = levels.map((l) => ({
+    const baseStagesForRules: StageSpec[] = levels.map((l) => ({
       label: l.label,
       // For the rule engine, pass the first approver as the stage assignee.
       // Rules only use label for add/skip actions; assignee resolution is post-rules.
@@ -354,13 +384,12 @@ export const POST = withRlsAuth(undefined, undefined, async (req, session, { par
     }))
 
     // Also need to carry the full level state for reconstruction after rule application.
-    // We index by label (note: if two levels share the same label, rules treat them identically —
-    // skip_stage removes ALL matching labels, consistent with existing behavior).
-    const levelsByLabel = new Map<string, LevelSpec>()
-    for (const l of levels) {
-      // Last-wins for duplicate labels (matches skip_stage semantics)
-      levelsByLabel.set(l.label, l)
-    }
+    // By the stage object itself, not by its label: applyApprovalRules hands the submitted stages back
+    // as the same objects and makes new ones for the stages a rule adds (approval-rules.ts). Matched by
+    // label, a submitter's stage named like a rule's mandatory stage took its place — with the
+    // submitter's approver in it (audit 2026-12-05).
+    const levelOfSpec = new Map<StageSpec, LevelSpec>()
+    baseStagesForRules.forEach((spec, index) => levelOfSpec.set(spec, levels[index]))
 
     let finalStageSpecs: StageSpec[]
     try {
@@ -380,10 +409,10 @@ export const POST = withRlsAuth(undefined, undefined, async (req, session, { par
     }
 
     // Reconstruct finalLevels from finalStageSpecs:
-    // - If the label existed in the original levels map → use the original level's approvers/mode/quorum
-    // - If the label is new (rule-added) → single-approver level with mode "all"
+    // - A submitted stage → the original level's approvers/mode/quorum
+    // - A stage a rule added → single-approver level with mode "all", the rule's approver
     const finalLevels: LevelSpec[] = finalStageSpecs.map((spec) => {
-      const original = levelsByLabel.get(spec.label)
+      const original = levelOfSpec.get(spec)
       if (original) {
         return { ...original, slaHours: spec.slaHours ?? original.slaHours ?? null }
       }
@@ -606,11 +635,11 @@ export const POST = withRlsAuth(undefined, undefined, async (req, session, { par
         // A normal return would COMMIT those preceding writes despite the 409.
         throw new SubmitConflictError("Contract state changed concurrently, retry")
       }
-    })
 
-    // Audit log — non-critical
-    await prisma.auditLog
-      .create({
+      // The journal row of the submit, in the same transaction: it is the record of WHO sent the
+      // contract for approval, and the decision route refuses that person their own contract
+      // (approval-submitter.ts). Written after the transaction and «non-critical», it could be missing.
+      await tx.auditLog.create({
         data: {
           organizationId: orgId,
           userId,
@@ -620,7 +649,7 @@ export const POST = withRlsAuth(undefined, undefined, async (req, session, { par
           entityName: contract.title,
           oldValue: { status: contract.status },
           newValue: {
-            status: "pending_approval",
+            status: APPROVAL_SUBMIT_STATUS,
             levels: finalLevels.map((l, i) => ({
               order: i + 1,
               label: l.label,
@@ -633,7 +662,7 @@ export const POST = withRlsAuth(undefined, undefined, async (req, session, { par
           },
         },
       })
-      .catch(() => {})
+    })
 
     // Notify first-level assignees — best-effort, never fails the submit.
     try {

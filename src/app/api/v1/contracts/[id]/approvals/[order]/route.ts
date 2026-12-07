@@ -20,12 +20,17 @@
  *   stageId.
  *
  * Authorization:
+ *   • The route asks for the right to READ contracts; who may decide is the stage's own rule below.
+ *     An assigned approver decides even when their role does not edit contracts (a sales or support
+ *     person named on a stage got 403 from the wrapper and the stage waited for an administrator).
+ *   • A person who is not an administrator does not decide a stage of a contract they themselves
+ *     sent for approval: 403 OWN_CONTRACT_APPROVAL (src/lib/contract-lifecycle/approval-submitter.ts).
  *   • If the stage has assigneeUserId set  → only that user may decide
  *     (superadmin and admin are exempt — they can unblock any stage).
  *     Also allows the originalAssigneeUserId (delegate returning early).
  *   • If the stage has assigneeRole set    → user's role must match
  *     (again, admin/superadmin are always exempt).
- *   • If neither is set                   → any admin or manager may decide.
+ *   • If neither is set                   → any admin, or a manager who edits contracts, may decide.
  *   • Superadmin bypasses all checks.
  *
  * CAS (3-hardened):
@@ -49,6 +54,8 @@ import { sendContractAlert } from "@/lib/integrations/contract-alerts"
 import type { ApprovalStageState } from "@/lib/contract-lifecycle/types"
 import { contractEventNotice } from "@/lib/contract-lifecycle/notification-text"
 import { recipientLocales } from "@/lib/contract-lifecycle/recipient-locales"
+import { approvalSubmitterOf, mayDecideOwnSubmission } from "@/lib/contract-lifecycle/approval-submitter"
+import { checkPermission } from "@/lib/permissions"
 
 const decideSchema = z.object({
   decision: z.enum(["approve", "reject"]),
@@ -81,6 +88,8 @@ function isAuthorizedForStage(
   },
   userId: string,
   role: string,
+  /** Does this person's role edit contracts? Only an unassigned stage asks. */
+  editsContracts: boolean,
 ): boolean {
   // Superadmin and admin bypass all assignee constraints
   if (role === "superadmin" || role === "admin") return true
@@ -94,15 +103,23 @@ function isAuthorizedForStage(
 
   if (stage.assigneeRole && stage.assigneeRole !== role) return false
 
-  // Neither assigneeUserId nor assigneeRole set → require at least manager
-  if (!stage.assigneeUserId && !stage.assigneeRole && role !== "manager") return false
+  // Neither assigneeUserId nor assigneeRole set → a manager who edits contracts, as before the
+  // route asked only for the right to read them.
+  if (!stage.assigneeUserId && !stage.assigneeRole) return role === "manager" && editsContracts
 
   return true
 }
 
-export const POST = withRlsAuth(undefined, undefined, async (req, session, { params }: { params: Promise<{ id: string; order: string }> }) => {
+export const POST = withRlsAuth("contracts", "read", async (req, session, { params }: { params: Promise<{ id: string; order: string }> }) => {
   const { orgId, userId, role } = session
   const { id, order: orderStr } = await params
+
+  // An API key is the organization's credential, not a person on a stage: it decides only with the
+  // write scope this route required before it asked for «read».
+  if (session.principalType === "api_key" && !((session as { scopes?: string[] }).scopes ?? []).includes("write:contracts")) {
+    return NextResponse.json({ error: "Forbidden", message: "API key missing scope: write:contracts" }, { status: 403 })
+  }
+  const editsContracts = checkPermission(role, "contracts", "write")
 
   const stageOrder = parseInt(orderStr, 10)
   if (!Number.isInteger(stageOrder) || stageOrder < 1) {
@@ -127,7 +144,7 @@ export const POST = withRlsAuth(undefined, undefined, async (req, session, { par
     // ── Pre-flight auth check (outside tx): contract existence + status ────────
     const contract = await prisma.contract.findFirst({
       where: { id, organizationId: orgId },
-      select: { id: true, title: true, contractNumber: true, status: true },
+      select: { id: true, title: true, contractNumber: true, status: true, createdBy: true },
     })
     if (!contract) {
       return NextResponse.json({ error: "Not found" }, { status: 404 })
@@ -183,7 +200,7 @@ export const POST = withRlsAuth(undefined, undefined, async (req, session, { par
         )
       }
       // Auth check on the specifically requested stage
-      if (!isAuthorizedForStage(found, userId, role)) {
+      if (!isAuthorizedForStage(found, userId, role, editsContracts)) {
         return NextResponse.json(
           { error: "You are not the assigned approver for this stage" },
           { status: 403 },
@@ -197,7 +214,7 @@ export const POST = withRlsAuth(undefined, undefined, async (req, session, { par
       )
 
       const authorizedPending = pendingAtOrder.filter(
-        (s: (typeof pendingAtOrder)[number]) => isAuthorizedForStage(s, userId, role),
+        (s: (typeof pendingAtOrder)[number]) => isAuthorizedForStage(s, userId, role, editsContracts),
       )
 
       if (authorizedPending.length === 0) {
@@ -216,6 +233,16 @@ export const POST = withRlsAuth(undefined, undefined, async (req, session, { par
         )
       }
       actedStage = authorizedPending[0]
+    }
+
+    // Their own contract: whoever sent it for approval does not approve (or reject) it — an
+    // administrator may. Nothing is written on a refusal.
+    const submittedBy = await approvalSubmitterOf(prisma, orgId, id)
+    if (!mayDecideOwnSubmission({ userId, role, submittedBy })) {
+      return NextResponse.json(
+        { error: "You sent this contract for approval yourself: another person decides it", code: "OWN_CONTRACT_APPROVAL" },
+        { status: 403 },
+      )
     }
 
     const actedStageId = actedStage.id
@@ -437,14 +464,23 @@ export const POST = withRlsAuth(undefined, undefined, async (req, session, { par
         // We do NOT throw here — level undecided is a normal state.
       }
 
-      return { conflict: false, result } as const
+      // Who must act next, for the notice after the commit: the pending stages of the level the
+      // chain just moved to.
+      const nextStages: Array<{ assigneeUserId: string | null; assigneeRole: string | null }> =
+        result.levelComplete && result.nextPendingOrder !== null && !result.chainApproved && !result.chainRejected
+          ? dbStages
+              .filter((s: (typeof dbStages)[number]) => s.order === result.nextPendingOrder && s.status === "pending")
+              .map((s: (typeof dbStages)[number]) => ({ assigneeUserId: s.assigneeUserId ?? null, assigneeRole: s.assigneeRole ?? null }))
+          : []
+
+      return { conflict: false, result, nextStages } as const
     })
 
     if (txResult.conflict) {
       return NextResponse.json({ error: txResult.error }, { status: 409 })
     }
 
-    const { result } = txResult
+    const { result, nextStages } = txResult
 
     // Audit log — non-critical
     await prisma.auditLog
@@ -470,14 +506,64 @@ export const POST = withRlsAuth(undefined, undefined, async (req, session, { par
       })
       .catch(() => {})
 
-    // Notify admins + managers on chain close (approved or rejected)
+    // The chain moved to its next level: the people who must act on it are told — the assigned
+    // user, everyone active of the assigned role, and for a stage with nobody named the admins and
+    // managers, as the first level is told at submit. Before 2026-12-05 only the first level heard of
+    // a contract waiting for it. Best-effort: a notice never fails a decision that is committed.
+    if (nextStages.length > 0) {
+      try {
+        type NextStage = { assigneeUserId: string | null; assigneeRole: string | null }
+        const waitingStages: NextStage[] = nextStages
+        const userIds = waitingStages.map((s) => s.assigneeUserId).filter((v): v is string => Boolean(v))
+        const roles = [...new Set(waitingStages.filter((s) => !s.assigneeUserId).map((s) => s.assigneeRole ?? ""))]
+        const namedRoles = roles.filter(Boolean)
+        const anyUnassigned = roles.includes("")
+        const roleFilter = [...new Set([...namedRoles, ...(anyUnassigned ? ["admin", "manager"] : [])])]
+        const people: Array<{ id: string }> = await prisma.user.findMany({
+          where: {
+            organizationId: orgId,
+            isActive: true,
+            OR: [
+              ...(userIds.length > 0 ? [{ id: { in: userIds } }] : []),
+              ...(roleFilter.length > 0 ? [{ role: { in: roleFilter } }] : []),
+            ],
+          },
+          select: { id: true },
+        })
+        // not the person who just decided: the contract is in front of them
+        const nextIds = people.map((p) => p.id).filter((pid) => pid !== userId)
+        const localeOf = await recipientLocales(orgId, nextIds)
+        await Promise.allSettled(
+          nextIds.map((rid) =>
+            createNotification({
+              organizationId: orgId,
+              userId: rid,
+              type: "info",
+              ...contractEventNotice(localeOf(rid), "approval_requested", { contract: contract.title }),
+              entityType: "contract",
+              entityId: id,
+              kind: "contract.approval_requested",
+            }),
+          ),
+        )
+      } catch {
+        // best-effort
+      }
+    }
+
+    // Notify admins + managers on chain close (approved or rejected) — and the contract's author and
+    // whoever sent it for approval, when they are neither: they are the ones waiting for the answer.
     if (result.chainApproved || result.chainRejected) {
+      const waiting = [contract.createdBy, submittedBy].filter((v): v is string => Boolean(v))
       const recipients = await prisma.user
         .findMany({
           where: {
             organizationId: orgId,
-            role: { in: ["admin", "manager"] },
             isActive: true,
+            OR: [
+              { role: { in: ["admin", "manager"] } },
+              ...(waiting.length > 0 ? [{ id: { in: waiting } }] : []),
+            ],
           },
           select: { id: true },
         })

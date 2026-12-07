@@ -32,6 +32,8 @@ let container: HTMLDivElement
 let root: Root
 const sent: Array<{ url: string; method: string; body: Record<string, unknown> | null }> = []
 let responses: Record<string, unknown> = {}
+// requests that get no answer at all — the network, not a refusal
+const broken = new Set<string>()
 
 beforeEach(() => {
   ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -41,12 +43,14 @@ beforeEach(() => {
   sent.length = 0
   push.mockReset()
   responses = {}
+  broken.clear()
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? "GET"
       const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null
       sent.push({ url, method, body })
+      if (broken.has(`${method} ${url.split("?")[0]}`)) throw new TypeError("Failed to fetch")
       const reply = responses[`${method} ${url.split("?")[0]}`]
       if (reply === undefined) return { ok: false, status: 404, json: async () => ({}) } as Response
       return { ok: true, status: 200, json: async () => reply } as Response
@@ -156,6 +160,58 @@ describe("the document chain in the contract card", () => {
     expect(container.textContent).toContain("INV-2026-00002")
   })
 
+  it("a chain that could not be read says so, tells the card, and reads again on «Повторить» (audit 2026-12-05)", async () => {
+    const onMoney = vi.fn()
+    const onLoadFailed = vi.fn()
+    // no reply set: the server answers 404
+    await act(async () => root.render(createElement(ContractDocumentsChain, { contractId: "ctr-1", canWrite: true, canInvoice: true, onMoney, onLoadFailed })))
+    await flush()
+    expect(q("contract-documents-chain-failed")?.textContent).toContain("chainLoadFailed")
+    expect(q("chain-contract")).toBeNull()
+    // a failed read is not «no money»
+    expect(onLoadFailed).toHaveBeenCalledTimes(1)
+    expect(onMoney).not.toHaveBeenCalled()
+
+    responses["GET /api/v1/contracts/ctr-1/documents"] = chainData()
+    await click(q("contract-documents-chain-retry"))
+    expect(q("contract-documents-chain-failed")).toBeNull()
+    expect(q("chain-contract")).not.toBeNull()
+    // read: the card now knows there is no money to show, which is not the same as «could not be read»
+    expect(onMoney).toHaveBeenCalledWith(null)
+  })
+
+  it("a protocol that could not be made for want of an answer says so and frees the button", async () => {
+    responses["GET /api/v1/contracts/ctr-1/documents"] = chainData()
+    broken.add("POST /api/v1/contracts/ctr-1/documents")
+    await act(async () => root.render(createElement(ContractDocumentsChain, { contractId: "ctr-1", canWrite: true, canInvoice: true })))
+    await flush()
+    await click(q("chain-make-protocol"))
+    expect(container.textContent).toContain("errCreate")
+    expect(push).not.toHaveBeenCalled()
+    expect((q("chain-make-protocol") as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it("a month the contract already has an invoice for, and a second amendment of prices, are refused in words — not as «could not create»", async () => {
+    responses["GET /api/v1/contracts/ctr-1/documents"] = chainData({
+      documents: [{ id: "pp-1", kind: "price_protocol", number: 1, status: "signed", documentDate: "2026-11-25T00:00:00Z", validFrom: "2026-11-25T00:00:00Z", validTo: null, invoiceId: null, currency: "AZN", totalAmount: 0, invoice: null }],
+      activeProtocol: { id: "pp-1", number: 1, signed: true },
+    })
+    responses["POST /api/v1/contracts/ctr-1/create-invoice"] = { error: "This month is already invoiced", code: "MONTH_ALREADY_INVOICED" }
+    responses["POST /api/v1/contracts/ctr-1/documents"] = { error: "An amendment of lines is not signed yet", code: "AMENDMENT_OPEN", number: 2 }
+    await act(async () => root.render(createElement(ContractDocumentsChain, { contractId: "ctr-1", canWrite: true, canInvoice: true })))
+    await flush()
+
+    await click(q("chain-make-invoice"))
+    expect(container.textContent).toContain("errMonthAlreadyInvoiced")
+    expect(container.textContent).not.toContain("errInvoice")
+
+    await click(q("chain-make-amendment"))
+    expect(container.textContent).toContain("errAmendmentOpen")
+    expect(container.textContent).not.toContain("errCreate")
+    expect(push).not.toHaveBeenCalled()
+    expect((q("chain-make-invoice") as HTMLButtonElement).disabled).toBe(false)
+  })
+
   it("someone who may not write sees the chain without the buttons", async () => {
     responses["GET /api/v1/contracts/ctr-1/documents"] = chainData()
     await act(async () => root.render(createElement(ContractDocumentsChain, { contractId: "ctr-1", canWrite: false, canInvoice: false })))
@@ -236,6 +292,83 @@ describe("a protocol's page", () => {
     expect(q("add-line")).toBeNull()
     expect([...container.querySelectorAll('[data-testid="document-lines"] input')].every((i) => (i as HTMLInputElement).disabled)).toBe(true)
     expect(q("document-pdf")).not.toBeNull()
+  })
+
+  // Audit 2026-12-05: what was typed into a protocol is not lost silently — not to a stray click, not to the network.
+  const inDialog = (text: string) => [...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === text) ?? null
+  const dialogSays = (text: string) => [...document.body.querySelectorAll("[role='dialog']")].some((el) => el.textContent?.includes(text))
+
+  it("the link back asks before unsaved lines are lost, and goes at once when nothing was typed", async () => {
+    const passed: boolean[] = []
+    const recordLink = (e: Event) => {
+      if (!(e.target as Element | null)?.closest?.("a[href]")) return
+      passed.push(!e.defaultPrevented)
+      e.preventDefault()
+    }
+    window.addEventListener("click", recordLink)
+    try {
+      responses["GET /api/v1/contracts/ctr-1/documents/pp-1"] = protocolDoc()
+      await act(async () => root.render(createElement(ContractDocumentEditor, { contractId: "ctr-1", docId: "pp-1" })))
+      await flush()
+      const back = () => container.querySelector('a[href="/contracts/ctr-1"]')
+      await click(back())
+      expect(passed).toEqual([true])
+      expect(dialogSays("leaveTitle")).toBe(false)
+
+      await click(q("add-line"))
+      await click(back())
+      // held back: the click never reached the window, and the page asks
+      expect(passed).toEqual([true])
+      expect(dialogSays("leaveTitle")).toBe(true)
+      expect(push).not.toHaveBeenCalled()
+      await click(inDialog("cancel"))
+      expect(dialogSays("leaveTitle")).toBe(false)
+      expect(container.querySelectorAll('[data-testid="document-lines"] tbody tr').length).toBeGreaterThan(1)
+
+      await click(back())
+      await click(inDialog("leaveConfirm"))
+      expect(push).toHaveBeenCalledWith("/contracts/ctr-1")
+    } finally {
+      window.removeEventListener("click", recordLink)
+    }
+  })
+
+  it("a save that got no answer says so and leaves the lines as typed", async () => {
+    responses["GET /api/v1/contracts/ctr-1/documents/pp-1"] = protocolDoc()
+    broken.add("PUT /api/v1/contracts/ctr-1/documents/pp-1")
+    await act(async () => root.render(createElement(ContractDocumentEditor, { contractId: "ctr-1", docId: "pp-1" })))
+    await flush()
+    await click(q("add-line"))
+    const rows = container.querySelectorAll('[data-testid="document-lines"] tbody tr')
+    const [name] = [...rows[rows.length - 1].querySelectorAll("input")] as HTMLInputElement[]
+    await setValue(name, "Çatdırılma")
+    await click(q("document-save"))
+    expect(container.textContent).toContain("errSave")
+    expect(container.textContent).not.toContain("saved")
+    const after = container.querySelectorAll('[data-testid="document-lines"] tbody tr')
+    expect(([...after[after.length - 1].querySelectorAll("input")] as HTMLInputElement[])[0].value).toBe("Çatdırılma")
+    expect((q("document-save") as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it("«Отменить документ?» has two buttons that cannot be confused, and a cancel that did not happen says so", async () => {
+    responses["GET /api/v1/contracts/ctr-1/documents/pp-1"] = protocolDoc()
+    await act(async () => root.render(createElement(ContractDocumentEditor, { contractId: "ctr-1", docId: "pp-1" })))
+    await flush()
+    await click(q("document-cancel"))
+    const keep = document.body.querySelector('[data-testid="cancel-document-keep"]') as HTMLElement
+    const confirm = () => document.body.querySelector('[data-testid="cancel-document-confirm"]') as HTMLElement
+    expect(keep.textContent).toBe("cancelDocKeep")
+    expect(confirm().textContent).toBe("cancelDocConfirm")
+
+    // the server did not cancel it (no reply set → 404): the dialog stays and says so, nobody is sent away
+    await click(confirm())
+    expect(document.body.querySelector('[data-testid="cancel-document-error"]')?.textContent).toBe("errSave")
+    expect(push).not.toHaveBeenCalled()
+
+    responses["DELETE /api/v1/contracts/ctr-1/documents/pp-1"] = { success: true }
+    await click(confirm())
+    expect(sent.filter((s) => s.method === "DELETE")).toHaveLength(2)
+    expect(push).toHaveBeenCalledWith("/contracts/ctr-1")
   })
 })
 

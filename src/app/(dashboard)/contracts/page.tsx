@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useMemo, useCallback } from "react"
+import { useEffect, useRef, useState, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useTranslations, useLocale } from "next-intl"
@@ -11,13 +11,12 @@ import { DataTable } from "@/components/data-table"
 import { ColorStatCard } from "@/components/color-stat-card"
 import Link from "next/link"
 import { ContractForm } from "@/components/contract-form"
-import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
+import { ConfirmDialog, DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { Select } from "@/components/ui/select"
 import { InfoHint } from "@/components/info-hint"
 import { PageDescription } from "@/components/page-description"
 import { DidYouKnow } from "@/components/did-you-know"
-import { FileText, Plus, Pencil, Trash2, AlertTriangle, Clock, TrendingUp, Building2, History, X, Upload, Download, File, Loader2, Handshake, User, Receipt, CheckSquare, FileDown, Layers, Sparkles, Search, Eye, Lock, MoreHorizontal, ArrowUpDown } from "lucide-react"
-import { Hint } from "@/components/hint"
+import { FileText, Plus, Pencil, Trash2, AlertTriangle, Clock, TrendingUp, Building2, History, X, Download, File, Loader2, Handshake, User, Receipt, CheckSquare, FileDown, Layers, Sparkles, Search, Eye, MoreHorizontal, ArrowUpDown } from "lucide-react"
 import {
   Dialog,
   DialogContent,
@@ -40,27 +39,10 @@ import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/compone
 import { useContractsSimpleView } from "@/lib/clm/use-contracts-simple-view"
 import { cardAmount } from "@/lib/clm/simple-card"
 import { useOrgModules } from "@/lib/client/use-org-modules"
-
-interface AuditEntry {
-  id: string
-  action: string
-  oldValue: any
-  newValue: any
-  createdAt: string
-  userId?: string
-}
-
-interface ContractFile {
-  id: string
-  fileName: string
-  originalName: string
-  fileSize: number
-  mimeType: string
-  createdAt: string
-  /** "signed_copy" — the scan behind «Подписан на бумаге», "termination_copy" — the signed
-   *  termination agreement; the server refuses to delete either. */
-  purpose?: string
-}
+import { checkPermission, type Role } from "@/lib/permissions"
+import { amountWithCurrency, approvalRefusalKey, deleteRefusalKey } from "@/lib/clm/screen-refusals"
+import { ApproverRoleSelect } from "@/components/contracts/approver-role-select"
+import { ContractFiles, ContractHistory } from "@/components/contracts/contract-files-history"
 
 interface ContractTag {
   id: string
@@ -87,7 +69,6 @@ interface Contract {
   notes?: string
   createdAt: string
   updatedAt: string
-  history?: AuditEntry[]
   tags?: ContractTag[]
   /** CLM Slice 4c: open (flagged) deviation flags for list indicator */
   deviationFlags?: { id: string; severity: string }[]
@@ -120,6 +101,22 @@ function daysUntilExpiry(endDate?: string): number | null {
 interface ApprovalStageInput { label: string; assigneeRole: string }
 const defaultApprovalStage = (): ApprovalStageInput => ({ label: "", assigneeRole: "" })
 
+/** What the server is asked to narrow the list by: the tags and the «advanced filters». */
+interface ListFilters {
+  tagIds: string[]
+  valueMin: string
+  valueMax: string
+  startFrom: string
+  startTo: string
+  endFrom: string
+  endTo: string
+  type: string
+  hasDeviations: boolean
+}
+/** An invoice's statuses, as «Счета» names them (`invoices.status.*`). */
+const INVOICE_STATUSES = new Set(["draft", "sent", "viewed", "partially_paid", "paid", "overdue", "cancelled", "refunded"])
+const NO_FILTERS: ListFilters = { tagIds: [], valueMin: "", valueMax: "", startFrom: "", startTo: "", endFrom: "", endTo: "", type: "", hasDeviations: false }
+
 export default function ContractsPage() {
   const { data: session } = useSession()
   // what this organization has besides Contracts (audit 2026-12-03, «договоры без других модулей»)
@@ -129,11 +126,28 @@ export default function ContractsPage() {
   const router = useRouter()
   const t = useTranslations("contracts")
   const tc = useTranslations("common")
+  const tInvoices = useTranslations("invoices")
+  const tFiles = useTranslations("contractFiles")
   const locale = useLocale()
+  // What this person may do here — the same reading as the card and the server (src/lib/permissions.ts):
+  // a button the server would refuse is not drawn (audit 2026-12-05).
+  const userRole = session?.user?.role as string | undefined
+  const canWriteContracts = Boolean(userRole && checkPermission(userRole as Role, "contracts", "write"))
+  const canDeleteContracts = Boolean(userRole && checkPermission(userRole as Role, "contracts", "delete"))
+  // The list's export asks for the right to export (2026-12-05): sales and support read contracts and do not export them.
+  const canExportContracts = Boolean(userRole && checkPermission(userRole as Role, "contracts", "export"))
   const [contracts, setContracts] = useState<Contract[]>([])
   useAutoTour("contracts")
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
+  /** The last read of the list failed: that is not «no contracts» (audit 2026-12-05). */
+  const [listFailed, setListFailed] = useState(false)
+  /** The list was read at least once: a later failure keeps the rows already read on screen. */
+  const [listRead, setListRead] = useState(false)
+  /** The rows on screen were asked with tags or advanced filters: «nothing found», not «no contracts yet». */
+  const [listNarrowed, setListNarrowed] = useState(false)
+  /** Only the freshest read of the list is applied. */
+  const listReads = useRef(0)
   const [showForm, setShowForm] = useState(false)
   // «Простой вид договоров» (src/lib/clm/simple-view.ts): the organization's switch.
   const ts = useTranslations("contracts.simple")
@@ -164,9 +178,12 @@ export default function ContractsPage() {
   const [sortBy, setSortBy] = useState("date_desc")
   const [detailContract, setDetailContract] = useState<Contract | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
-  const [detailFiles, setDetailFiles] = useState<ContractFile[]>([])
-  const [uploading, setUploading] = useState(false)
   const [detailInvoices, setDetailInvoices] = useState<any[]>([])
+  /** The quick view's invoices could not be read — not «no invoices». */
+  const [detailInvoicesFailed, setDetailInvoicesFailed] = useState(false)
+  const [detailFileCount, setDetailFileCount] = useState<number | null>(null)
+  /** Only the answer for the contract opened last fills the quick view. */
+  const detailReads = useRef(0)
   const orgId = session?.user?.organizationId
 
   // Tags (CLM Slice 4b-1)
@@ -177,6 +194,7 @@ export default function ContractsPage() {
   const [newTagColor, setNewTagColor] = useState("")
   const [tagCreating, setTagCreating] = useState(false)
   const [tagError, setTagError] = useState<string | null>(null)
+  const [tagToDelete, setTagToDelete] = useState<ContractTag | null>(null)
 
   // Advanced filters (CLM Slice 4b-1 + 4c)
   const [advancedOpen, setAdvancedOpen] = useState(false)
@@ -263,29 +281,24 @@ export default function ContractsPage() {
     [activeFilter, selectedTagIds, filterValueMin, filterValueMax, filterStartFrom, filterStartTo, filterEndFrom, filterEndTo, filterType, filterHasDeviations, sortBy],
   )
 
-  const applySavedView = useCallback((view: SavedView) => {
+  // A saved view asks the server with ITS filters — handed to the read itself, not left to a state that has
+  // not settled yet (the list used to be read with the filters of before the click; audit 2026-12-05).
+  const applySavedView = (view: SavedView) => {
     const f = view.filters as Record<string, unknown>
+    const over: Partial<ListFilters> = {}
     if (typeof f.status === "string") setActiveFilter(f.status)
-    if (Array.isArray(f.tagIds)) setSelectedTagIds(f.tagIds as string[])
-    if (typeof f.valueMin === "string") setFilterValueMin(f.valueMin)
-    if (typeof f.valueMax === "string") setFilterValueMax(f.valueMax)
-    if (typeof f.startFrom === "string") setFilterStartFrom(f.startFrom)
-    if (typeof f.startTo === "string") setFilterStartTo(f.startTo)
-    if (typeof f.endFrom === "string") setFilterEndFrom(f.endFrom)
-    if (typeof f.endTo === "string") setFilterEndTo(f.endTo)
-    if (typeof f.type === "string") setFilterType(f.type)
-    if (typeof f.hasDeviations === "boolean") setFilterHasDeviations(f.hasDeviations)
+    if (Array.isArray(f.tagIds)) { over.tagIds = f.tagIds as string[]; setSelectedTagIds(over.tagIds) }
+    if (typeof f.valueMin === "string") { over.valueMin = f.valueMin; setFilterValueMin(f.valueMin) }
+    if (typeof f.valueMax === "string") { over.valueMax = f.valueMax; setFilterValueMax(f.valueMax) }
+    if (typeof f.startFrom === "string") { over.startFrom = f.startFrom; setFilterStartFrom(f.startFrom) }
+    if (typeof f.startTo === "string") { over.startTo = f.startTo; setFilterStartTo(f.startTo) }
+    if (typeof f.endFrom === "string") { over.endFrom = f.endFrom; setFilterEndFrom(f.endFrom) }
+    if (typeof f.endTo === "string") { over.endTo = f.endTo; setFilterEndTo(f.endTo) }
+    if (typeof f.type === "string") { over.type = f.type; setFilterType(f.type) }
+    if (typeof f.hasDeviations === "boolean") { over.hasDeviations = f.hasDeviations; setFilterHasDeviations(f.hasDeviations) }
     if (typeof f.sort === "string") setSortBy(f.sort)
-    // Trigger a re-fetch after state settles
-    setTimeout(() => fetchContracts(), 0)
-  }, []) // fetchContracts is stable across renders (no deps change it)
-
-  const [activeViewId, setActiveViewId] = useState<string | null>(null)
-
-  const handleApplySavedView = useCallback((view: SavedView) => {
-    setActiveViewId(view.id)
-    applySavedView(view)
-  }, [applySavedView])
+    void fetchContracts(over)
+  }
 
   // ── New-from-template dialog state ───────────────────────────────────────
   interface TemplateOption { id: string; name: string; variables: any[]; defaultContractType: string }
@@ -401,7 +414,11 @@ export default function ContractsPage() {
       const json = await res.json()
       if (!res.ok) {
         const missing = json.missingVars?.length > 0 ? ` (${t("missingVars")}: ${json.missingVars.join(", ")})` : ""
-        setFromTemplateError((json.error || t("fromTemplateGenerateFailed")) + missing)
+        setFromTemplateError(
+          json.code === "CONTRACT_NUMBER_TAKEN"
+            ? t("safety.numberTaken", { number: fromTemplateContractNumber.trim() })
+            : t("fromTemplateGenerateFailed") + missing,
+        )
         return
       }
       setFromTemplateOpen(false)
@@ -444,8 +461,9 @@ export default function ContractsPage() {
           })),
         }),
       })
-      const json = await res.json()
-      if (!json.success) { setApprovalError(json.error || t("approvalSubmitError")); return }
+      const json = await res.json().catch(() => null)
+      // the refusal in words, never the server's English sentence
+      if (!res.ok || !json?.success) { setApprovalError(t(approvalRefusalKey(json?.code) as never)); return }
       setApprovalOpen(false)
       setApprovalStages([defaultApprovalStage()])
       // Refresh both the panel and the list
@@ -485,41 +503,68 @@ export default function ContractsPage() {
     other: t("typeOther"),
   }
 
-  const fieldLabels: Record<string, string> = {
-    contractNumber: t("number"),
-    title: t("name"),
-    companyId: t("company"),
-    type: t("type"),
-    status: t("status"),
-    startDate: t("startDate"),
-    endDate: t("endDate"),
-    valueAmount: t("amount"),
-    currency: t("currency"),
-    notes: t("notes"),
-  }
-
-  const fetchContracts = async () => {
+  /**
+   * Reads the list. `over` is what the caller has just changed: a click sets its state AND hands the new value
+   * here, so the server is asked with the filters on screen, not with those of the render before (audit
+   * 2026-12-05: a tag chip did not narrow the list, «clear» and a saved view read it with the old filters).
+   * Only the freshest read is applied; a read that failed says so instead of leaving «no contracts».
+   */
+  const fetchContracts = async (over: Partial<ListFilters> = {}) => {
+    const f: ListFilters = {
+      tagIds: selectedTagIds,
+      valueMin: filterValueMin,
+      valueMax: filterValueMax,
+      startFrom: filterStartFrom,
+      startTo: filterStartTo,
+      endFrom: filterEndFrom,
+      endTo: filterEndTo,
+      type: filterType,
+      hasDeviations: filterHasDeviations,
+      ...over,
+    }
+    const read = ++listReads.current
     try {
       const params = new URLSearchParams({ limit: "500" })
-      if (selectedTagIds.length > 0) params.set("tagIds", selectedTagIds.join(","))
-      if (filterValueMin) params.set("valueMin", filterValueMin)
-      if (filterValueMax) params.set("valueMax", filterValueMax)
-      if (filterStartFrom) params.set("startFrom", filterStartFrom)
-      if (filterStartTo) params.set("startTo", filterStartTo)
-      if (filterEndFrom) params.set("endFrom", filterEndFrom)
-      if (filterEndTo) params.set("endTo", filterEndTo)
-      if (filterType) params.set("type", filterType)
-      if (filterHasDeviations) params.set("hasDeviations", "true")
+      if (f.tagIds.length > 0) params.set("tagIds", f.tagIds.join(","))
+      if (f.valueMin) params.set("valueMin", f.valueMin)
+      if (f.valueMax) params.set("valueMax", f.valueMax)
+      if (f.startFrom) params.set("startFrom", f.startFrom)
+      if (f.startTo) params.set("startTo", f.startTo)
+      if (f.endFrom) params.set("endFrom", f.endFrom)
+      if (f.endTo) params.set("endTo", f.endTo)
+      if (f.type) params.set("type", f.type)
+      if (f.hasDeviations) params.set("hasDeviations", "true")
+      const narrowed = [...params.keys()].length > 1
 
       const res = await fetch(`/api/v1/contracts?${params.toString()}`, {
         headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>,
       })
-      const json = await res.json()
-      if (json.success) {
-        setContracts(json.data.contracts)
-        setTotal(json.data.total)
-      }
-    } catch (err) { console.error(err) } finally { setLoading(false) }
+      const json = await res.json().catch(() => null)
+      if (read !== listReads.current) return
+      if (!res.ok || !json?.success || !Array.isArray(json.data?.contracts)) throw new Error("load")
+      setContracts(json.data.contracts)
+      setTotal(json.data.total)
+      setListNarrowed(narrowed)
+      setListFailed(false)
+      setListRead(true)
+    } catch {
+      if (read === listReads.current) setListFailed(true)
+    } finally {
+      if (read === listReads.current) setLoading(false)
+    }
+  }
+
+  /** «Сбросить»: every filter off — the server's, the status tab and the search — and the list read again. */
+  const resetFilters = () => {
+    setSelectedTagIds([])
+    setFilterValueMin(""); setFilterValueMax("")
+    setFilterStartFrom(""); setFilterStartTo("")
+    setFilterEndFrom(""); setFilterEndTo("")
+    setFilterType("")
+    setFilterHasDeviations(false)
+    setActiveFilter("all")
+    setListSearch("")
+    void fetchContracts(NO_FILTERS)
   }
 
   const fetchOrgTags = async () => {
@@ -533,26 +578,39 @@ export default function ContractsPage() {
 
   useEffect(() => { fetchContracts(); fetchOrgTags() }, [session?.user?.id, session?.user?.organizationId])
 
+  /**
+   * Opens the quick view. The answer is applied only if this contract is still the one opened last: a slow
+   * answer for the row clicked before used to fill the panel of the row clicked after (audit 2026-12-05).
+   * Files and the history read themselves (the card's own components).
+   */
   async function openDetail(contract: Contract) {
+    const read = ++detailReads.current
     setDetailContract(contract)
     setDetailLoading(true)
-    setDetailFiles([])
     setDetailInvoices([])
-    try {
-      const headers = orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>
-      const [contractRes, filesRes, invoicesRes] = await Promise.all([
-        fetch(`/api/v1/contracts/${contract.id}`, { headers }),
-        fetch(`/api/v1/contracts/${contract.id}/files`, { headers }),
-        // invoices are the Finance module's: without it nothing is asked
-        financeOn ? fetch(`/api/v1/invoices?contractId=${contract.id}&limit=50`, { headers }) : Promise.resolve(null),
-      ])
-      const contractJson = await contractRes.json()
-      if (contractJson.success) setDetailContract(contractJson.data)
-      const filesJson = await filesRes.json()
-      if (filesJson.success) setDetailFiles(filesJson.data)
-      const invoicesJson = invoicesRes ? await invoicesRes.json() : null
+    setDetailInvoicesFailed(false)
+    setDetailFileCount(null)
+    const headers = orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>
+    const [contractJson, invoicesJson] = await Promise.all([
+      fetch(`/api/v1/contracts/${contract.id}`, { headers }).then((res) => (res.ok ? res.json() : null)).catch(() => null),
+      // invoices are the Finance module's: without it nothing is asked
+      financeOn
+        ? fetch(`/api/v1/invoices?contractId=${contract.id}&limit=50`, { headers }).then((res) => (res.ok ? res.json() : null)).catch(() => null)
+        : Promise.resolve(undefined),
+    ])
+    if (read !== detailReads.current) return
+    // the row of the list stays on the panel when the contract itself could not be read again
+    if (contractJson?.success && contractJson.data) setDetailContract(contractJson.data)
+    if (invoicesJson !== undefined) {
       if (invoicesJson?.success) setDetailInvoices(invoicesJson.data?.invoices || invoicesJson.data || [])
-    } catch (err) { console.error(err) } finally { setDetailLoading(false) }
+      else setDetailInvoicesFailed(true)
+    }
+    setDetailLoading(false)
+  }
+
+  const closeDetail = () => {
+    detailReads.current += 1
+    setDetailContract(null)
   }
 
   const handleCreateTag = async () => {
@@ -571,8 +629,7 @@ export default function ContractsPage() {
         headers,
         body: JSON.stringify(body),
       })
-      const json = await res.json()
-      if (!res.ok) { setTagError(json.error || t("tagCreateError")); return }
+      if (!res.ok) { setTagError(t(res.status === 409 ? "tagCreateDuplicate" : "tagCreateError")); return }
       toast.success(t("tagCreateSuccess"))
       setNewTagName("")
       setNewTagColor("")
@@ -584,60 +641,19 @@ export default function ContractsPage() {
     }
   }
 
-  const handleDeleteTag = async (tagId: string, tagName: string) => {
-    if (!confirm(t("tagDeleteConfirm", { name: tagName }))) return
-    try {
-      const headers: Record<string, string> = orgId ? { "x-organization-id": String(orgId) } : {}
-      await fetch(`/api/v1/contract-tags/${tagId}`, { method: "DELETE", headers })
-      toast.success(t("tagDeleteSuccess"))
-      setSelectedTagIds(prev => prev.filter(id => id !== tagId))
-      await fetchOrgTags()
-      fetchContracts()
-    } catch { /* non-fatal */ }
-  }
-
-  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file || !detailContract) return
-    setUploading(true)
-    try {
-      const formData = new FormData()
-      formData.append("file", file)
-      const res = await fetch(`/api/v1/contracts/${detailContract.id}/files`, {
-        method: "POST",
-        headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>,
-        body: formData,
-      })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error || "Upload failed")
-      setDetailFiles(prev => [json.data, ...prev])
-    } catch (err: any) {
-      toast.error(err.message)
-    } finally {
-      setUploading(false)
-      e.target.value = ""
-    }
-  }
-
-  async function handleFileDelete(fileId: string) {
-    if (!detailContract || !confirm(t("fileDeleteConfirm"))) return
-    try {
-      const res = await fetch(`/api/v1/contracts/${detailContract.id}/files/${fileId}`, {
-        method: "DELETE",
-        headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>,
-      })
-      if (!res.ok) {
-        toast.error(tc("errorDeleteFailed"))
-        return
-      }
-      setDetailFiles(prev => prev.filter(f => f.id !== fileId))
-    } catch (err) { console.error(err) }
-  }
-
-  function formatFileSize(bytes: number): string {
-    if (bytes < 1024) return bytes + " B"
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB"
-    return (bytes / (1024 * 1024)).toFixed(1) + " MB"
+  // The tag is gone only when the server said so: the window stays open with the refusal in words, and the
+  // tag stays in the list (it used to be «deleted» on screen whatever the server answered; audit 2026-12-05).
+  const handleDeleteTag = async () => {
+    const tag = tagToDelete
+    if (!tag) return
+    const headers: Record<string, string> = orgId ? { "x-organization-id": String(orgId) } : {}
+    const res = await fetch(`/api/v1/contract-tags/${tag.id}`, { method: "DELETE", headers }).catch(() => null)
+    if (!res?.ok) throw new Error(t("tagDeleteError"))
+    toast.success(t("tagDeleteSuccess"))
+    const tagIds = selectedTagIds.filter(id => id !== tag.id)
+    setSelectedTagIds(tagIds)
+    await fetchOrgTags()
+    void fetchContracts({ tagIds })
   }
 
   const handleDelete = async () => {
@@ -645,13 +661,15 @@ export default function ContractsPage() {
     const res = await fetch(`/api/v1/contracts/${deleteId}`, {
       method: "DELETE",
       headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>,
-    })
-    if (!res.ok) {
-      // A signed contract is terminated or cancelled, not deleted (src/lib/clm/contract-safety.ts).
-      const json = await res.json().catch(() => ({}))
-      throw new Error(json?.code === "CONTRACT_DELETE_LOCKED" ? t("safety.deleteLocked") : tc("errorDeleteFailed"))
+    }).catch(() => null)
+    if (!res?.ok) {
+      // A signed contract is terminated or cancelled, not deleted (src/lib/clm/contract-safety.ts); one with
+      // signed documents or invoices stays too — each refusal in its own words.
+      const json = res ? await res.json().catch(() => ({})) : {}
+      const key = deleteRefusalKey(json?.code)
+      throw new Error(key ? t(key as never) : tc("errorDeleteFailed"))
     }
-    fetchContracts()
+    void fetchContracts()
   }
 
   // Filter + sort
@@ -715,7 +733,7 @@ export default function ContractsPage() {
       key: "valueAmount", label: t("amount"), sortable: true, hint: t("hintColAmount"),
       render: (item: any) => (
         <span className="font-medium tabular-nums whitespace-nowrap">
-          {item.valueAmount ? `${item.valueAmount.toLocaleString()} ${item.currency}` : <span className="text-muted-foreground/40">—</span>}
+          {item.valueAmount ? amountWithCurrency(cardAmount(Number(item.valueAmount), locale), item.currency) : <span className="text-muted-foreground/40">—</span>}
         </span>
       ),
     },
@@ -762,7 +780,7 @@ export default function ContractsPage() {
           )}>
             {isExpiring && <AlertTriangle className="h-3 w-3" />}
             {formatDate(item.endDate, locale)}
-            {isExpiring && <span className="text-[10px]">({days}d)</span>}
+            {isExpiring && <span className="text-[10px]" data-testid="contract-days-left">({ts("termLeft", { days })})</span>}
             {mark && (
               <span
                 className={cn(
@@ -786,15 +804,22 @@ export default function ContractsPage() {
             onClick={(e) => { e.stopPropagation(); openDetail(item) }}
             className="p-1.5 rounded hover:bg-muted"
             title={t("quickView")}
+            aria-label={t("quickView")}
+            data-testid={`contract-row-view-${item.id}`}
           >
             <Eye className="h-3.5 w-3.5 text-muted-foreground" />
           </button>
-          <button onClick={() => { setEditData(item); setShowForm(true) }} className="p-1.5 rounded hover:bg-muted" title={t("editContract")}>
-            <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
-          </button>
-          <button onClick={() => { setDeleteId(item.id); setDeleteName(item.title) }} className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-900/20" title={t("deleteContract")}>
-            <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-red-500" />
-          </button>
+          {/* what the server would refuse is not drawn: editing needs the right to write, deleting — to delete */}
+          {canWriteContracts && (
+            <button onClick={() => { setEditData(item); setShowForm(true) }} className="p-1.5 rounded hover:bg-muted" title={t("editContract")} aria-label={t("editContract")} data-testid={`contract-row-edit-${item.id}`}>
+              <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
+            </button>
+          )}
+          {canDeleteContracts && (
+            <button onClick={() => { setDeleteId(item.id); setDeleteName(item.title) }} className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-900/20" title={t("deleteContract")} aria-label={t("deleteContract")} data-testid={`contract-row-delete-${item.id}`}>
+              <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-red-500" />
+            </button>
+          )}
         </div>
       ),
     },
@@ -907,6 +932,19 @@ export default function ContractsPage() {
     )
   }
 
+  // The list was never read: an error with «Повторить», not six zeroes and «Создать первый договор».
+  if (!loading && listFailed && !listRead) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
+        <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4" data-testid="contracts-load-failed">
+          <p className="text-sm text-destructive">{t("listLoadFailed")}</p>
+          <Button variant="outline" onClick={() => { setLoading(true); void fetchContracts() }} data-testid="contracts-load-retry">{t("retry")}</Button>
+        </div>
+      </div>
+    )
+  }
+
   if (loading) {
     return (
       <div className="space-y-6">
@@ -928,11 +966,13 @@ export default function ContractsPage() {
           <>
             {/* A phone (below md): «New contract», help and «More» on one line; the rest of the buttons are in «More». */}
             <span className="contents md:hidden">
-              <Button asChild data-testid="contracts-new-phone">
-                <Link href="/contracts/new">
-                  <Plus className="h-4 w-4 mr-1" /> {t("newContract")}
-                </Link>
-              </Button>
+              {canWriteContracts && (
+                <Button asChild data-testid="contracts-new-phone">
+                  <Link href="/contracts/new">
+                    <Plus className="h-4 w-4 mr-1" /> {t("newContract")}
+                  </Link>
+                </Button>
+              )}
               <HelpButton slug="contracts" variant="icon" />
               <Popover>
                 <PopoverTrigger asChild>
@@ -941,12 +981,14 @@ export default function ContractsPage() {
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent align="end" className="w-60 p-1.5" data-testid="contracts-more-menu">
-                  <PopoverClose asChild>
-                    <a href={exportHref} download className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent">
-                      <Download className="h-4 w-4 text-muted-foreground" /> {t("exportXlsx")}
-                    </a>
-                  </PopoverClose>
-                  {!simple && (
+                  {canExportContracts && (
+                    <PopoverClose asChild>
+                      <a href={exportHref} download className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent">
+                        <Download className="h-4 w-4 text-muted-foreground" /> {t("exportXlsx")}
+                      </a>
+                    </PopoverClose>
+                  )}
+                  {!simple && canWriteContracts && (
                     <PopoverClose asChild>
                       <button type="button" onClick={openFromTemplate} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent">
                         <Layers className="h-4 w-4 text-muted-foreground" /> {t("newFromTemplate")}
@@ -977,27 +1019,32 @@ export default function ContractsPage() {
             </span>
             <span className="hidden md:contents">
             <HelpButton slug="contracts" variant="label" />
-            <a
-              href={exportHref}
-              download
-              className="inline-flex items-center gap-1.5 text-sm h-9 px-3 rounded-md border border-input bg-background hover:bg-accent hover:text-accent-foreground transition-colors font-medium"
-              title={t("exportXlsx")}
-            >
-              <Download className="h-4 w-4" />
-              {t("exportXlsx")}
-            </a>
+            {canExportContracts && (
+              <a
+                href={exportHref}
+                download
+                className="inline-flex items-center gap-1.5 text-sm h-9 px-3 rounded-md border border-input bg-background hover:bg-accent hover:text-accent-foreground transition-colors font-medium"
+                title={t("exportXlsx")}
+                data-testid="contracts-export"
+              >
+                <Download className="h-4 w-4" />
+                {t("exportXlsx")}
+              </a>
+            )}
             {/* One way to make a contract in the simple view: the wizard. */}
-            {!simple && (
-              <Button variant="outline" onClick={openFromTemplate}>
+            {!simple && canWriteContracts && (
+              <Button variant="outline" onClick={openFromTemplate} data-testid="contracts-from-template">
                 <Layers className="h-4 w-4 mr-1" /> {t("newFromTemplate")}
               </Button>
             )}
             {/* A new contract is made by the wizard (template → parties by VÖEN → terms → check); the form stays for editing. */}
-            <Button asChild data-tour-id="contracts-new">
-              <Link href="/contracts/new">
-                <Plus className="h-4 w-4 mr-1" /> {t("newContract")}
-              </Link>
-            </Button>
+            {canWriteContracts && (
+              <Button asChild data-tour-id="contracts-new" data-testid="contracts-new">
+                <Link href="/contracts/new">
+                  <Plus className="h-4 w-4 mr-1" /> {t("newContract")}
+                </Link>
+              </Button>
+            )}
             </span>
           </>
         }
@@ -1098,7 +1145,7 @@ export default function ContractsPage() {
         <SavedViewBar
           entityType="contracts"
           currentFilters={currentFiltersSnapshot}
-          onApply={handleApplySavedView}
+          onApply={applySavedView}
           onDefaultLoad={applySavedView}
         />
       )}
@@ -1110,9 +1157,14 @@ export default function ContractsPage() {
           {orgTags.map(tag => (
             <button
               key={tag.id}
-              onClick={() => setSelectedTagIds(prev =>
-                prev.includes(tag.id) ? prev.filter(id => id !== tag.id) : [...prev, tag.id]
-              )}
+              // the chip narrows the list at once: the server is asked with the tags as they are after the click
+              onClick={() => {
+                const tagIds = selectedTagIds.includes(tag.id) ? selectedTagIds.filter(id => id !== tag.id) : [...selectedTagIds, tag.id]
+                setSelectedTagIds(tagIds)
+                void fetchContracts({ tagIds })
+              }}
+              aria-pressed={selectedTagIds.includes(tag.id)}
+              data-testid={`contract-tag-chip-${tag.id}`}
               className={cn(
                 "text-xs px-2.5 py-1 rounded-full border transition-colors",
                 selectedTagIds.includes(tag.id)
@@ -1130,8 +1182,9 @@ export default function ContractsPage() {
           ))}
           {selectedTagIds.length > 0 && (
             <button
-              onClick={() => { setSelectedTagIds([]); setTimeout(() => fetchContracts(), 0) }}
+              onClick={() => { setSelectedTagIds([]); void fetchContracts({ tagIds: [] }) }}
               className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
+              data-testid="contract-tags-clear"
             >
               <X className="h-3 w-3" /> {t("advancedFiltersClear")}
             </button>
@@ -1159,12 +1212,16 @@ export default function ContractsPage() {
             </span>
           )}
         </button>
-        <button
-          onClick={() => setTagManageOpen(prev => !prev)}
-          className="text-xs text-muted-foreground hover:text-foreground underline"
-        >
-          {t("tagManageTitle")}
-        </button>
+        {/* tags are made by those who write contracts (and removed by those who delete) */}
+        {canWriteContracts && (
+          <button
+            onClick={() => setTagManageOpen(prev => !prev)}
+            className="text-xs text-muted-foreground hover:text-foreground underline"
+            data-testid="contract-tags-manage"
+          >
+            {t("tagManageTitle")}
+          </button>
+        )}
         {advancedActiveCount > 0 && (
           <button
             onClick={() => {
@@ -1173,9 +1230,10 @@ export default function ContractsPage() {
               setFilterEndFrom(""); setFilterEndTo("")
               setFilterType("")
               setFilterHasDeviations(false)
-              setTimeout(() => fetchContracts(), 0)
+              void fetchContracts({ ...NO_FILTERS, tagIds: selectedTagIds })
             }}
             className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
+            data-testid="contract-advanced-clear"
           >
             <X className="h-3 w-3" /> {t("advancedFiltersClear")}
           </button>
@@ -1259,8 +1317,8 @@ export default function ContractsPage() {
       )}
 
       {/* Tag management panel */}
-      {!simple && tagManageOpen && (
-        <div className="p-4 border rounded-lg bg-muted/20 space-y-3">
+      {!simple && tagManageOpen && canWriteContracts && (
+        <div className="p-4 border rounded-lg bg-muted/20 space-y-3" data-testid="contract-tags-panel">
           <h3 className="text-sm font-semibold">{t("tagManageTitle")}</h3>
           <div className="flex flex-wrap gap-2">
             {orgTags.length === 0 && <p className="text-xs text-muted-foreground">{t("tagNone")}</p>}
@@ -1268,13 +1326,16 @@ export default function ContractsPage() {
               <div key={tag.id} className="flex items-center gap-1 text-xs px-2 py-1 rounded-full border bg-background">
                 {tag.color && <span className="w-2.5 h-2.5 rounded-full inline-block shrink-0" style={{ backgroundColor: tag.color }} />}
                 <span>{tag.name}</span>
-                <button
-                  onClick={() => handleDeleteTag(tag.id, tag.name)}
-                  className="ml-1 text-muted-foreground hover:text-destructive"
-                  aria-label={t("tagChipAriaRemove")}
-                >
-                  <X className="h-3 w-3" />
-                </button>
+                {canDeleteContracts && (
+                  <button
+                    onClick={() => setTagToDelete(tag)}
+                    className="ml-1 text-muted-foreground hover:text-destructive"
+                    aria-label={t("tagChipAriaRemove")}
+                    data-testid={`contract-tag-delete-${tag.id}`}
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -1302,7 +1363,7 @@ export default function ContractsPage() {
               {tagCreating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : t("tagCreateBtn")}
             </Button>
           </div>
-          {tagError && <p className="text-xs text-destructive">{tagError}</p>}
+          {tagError && <p role="alert" className="text-xs text-destructive">{tagError}</p>}
         </div>
       )}
 
@@ -1390,7 +1451,7 @@ export default function ContractsPage() {
                           )}
                           {r.valueAmount && (
                             <p className="text-xs text-muted-foreground">
-                              {r.valueAmount.toLocaleString()} {r.currency}
+                              {amountWithCurrency(cardAmount(Number(r.valueAmount), locale), r.currency)}
                             </p>
                           )}
                         </div>
@@ -1404,25 +1465,46 @@ export default function ContractsPage() {
         </div>
       )}
 
+      {/* A later read that failed keeps the rows already read — and says they may be out of date. */}
+      {listFailed && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive" data-testid="contracts-refresh-failed">
+          <span className="min-w-0 flex-1">{t("listRefreshFailed")}</span>
+          <Button variant="outline" size="sm" onClick={() => void fetchContracts()} data-testid="contracts-load-retry">{t("retry")}</Button>
+        </div>
+      )}
+
       <DataTable columns={columns as any} data={filtered as any} searchPlaceholder={t("searchLabelExtended")} searchKey="title" onRowClick={(row: any) => router.push(`/contracts/${row.id}`)}
         searchValue={listSearch}
         onSearchChange={setListSearch}
         mobileToolbar={phoneToolbar}
         mobileCardRender={(item) => phoneCard(item as unknown as Contract)}
         emptyContent={
-          contracts.length === 0 ? (
+          contracts.length === 0 && !listNarrowed ? (
             // A new organization's first look at the module: what to do, not «No data» (prod walk 2026-12-04).
             <div className="mx-auto flex max-w-sm flex-col items-center gap-3" data-testid="contracts-first">
               <FileText className="h-8 w-8" aria-hidden />
               <div className="text-base font-semibold text-foreground">{ts("firstTitle")}</div>
-              <p className="text-sm">{ts("firstText")}</p>
-              <Button asChild>
-                <Link href="/contracts/new">
-                  <Plus className="h-4 w-4 mr-1" /> {ts("firstButton")}
-                </Link>
-              </Button>
+              {/* the way to the first contract is for those who can make one */}
+              {canWriteContracts && (
+                <>
+                  <p className="text-sm">{ts("firstText")}</p>
+                  <Button asChild>
+                    <Link href="/contracts/new">
+                      <Plus className="h-4 w-4 mr-1" /> {ts("firstButton")}
+                    </Link>
+                  </Button>
+                </>
+              )}
             </div>
-          ) : undefined
+          ) : (
+            // There ARE contracts — just none under these filters: say that and offer the way back
+            // (it used to read as a new organization's «Создать первый договор»; audit 2026-12-05).
+            <div className="mx-auto flex max-w-sm flex-col items-center gap-3" data-testid="contracts-none-found">
+              <Search className="h-8 w-8" aria-hidden />
+              <p className="text-sm">{t("listNoneFound")}</p>
+              <Button variant="outline" onClick={resetFilters} data-testid="contracts-filters-reset">{t("listFiltersReset")}</Button>
+            </div>
+          )
         }
       />
 
@@ -1479,6 +1561,14 @@ export default function ContractsPage() {
         itemName={deleteName}
       />
 
+      <ConfirmDialog
+        open={!!tagToDelete}
+        onOpenChange={(open) => { if (!open) setTagToDelete(null) }}
+        onConfirm={handleDeleteTag}
+        title={t("tagDeleteTitle")}
+        description={tagToDelete ? t("tagDeleteConfirm", { name: tagToDelete.name }) : undefined}
+      />
+
       {/* Submit-for-approval dialog */}
       <Dialog open={approvalOpen} onOpenChange={setApprovalOpen} widthClassName="max-w-md">
         <DialogHeader>
@@ -1498,8 +1588,7 @@ export default function ContractsPage() {
                 </div>
                 <div className="flex-1 space-y-1">
                   <Label className="text-xs text-muted-foreground">{t("approvalStageRole")}</Label>
-                  <Input value={stage.assigneeRole} onChange={e => updateStage(idx, "assigneeRole", e.target.value)}
-                    placeholder={t("approvalStageRolePlaceholder")} className="h-8 text-sm" />
+                  <ApproverRoleSelect value={stage.assigneeRole} onChange={(role) => updateStage(idx, "assigneeRole", role)} />
                 </div>
                 {approvalStages.length > 1 && (
                   <button type="button" onClick={() => removeStage(idx)}
@@ -1515,7 +1604,7 @@ export default function ContractsPage() {
                 <Plus className="h-3 w-3" /> {t("addStage")}
               </button>
             )}
-            {approvalError && <p className="text-sm text-destructive">{approvalError}</p>}
+            {approvalError && <p role="alert" className="text-sm text-destructive" data-testid="approval-error">{approvalError}</p>}
           </div>
         </DialogContent>
         <DialogFooter className="gap-2">
@@ -1596,7 +1685,7 @@ export default function ContractsPage() {
                   <Input
                     value={fromTemplateContractNumber}
                     onChange={e => setFromTemplateContractNumber(e.target.value)}
-                    placeholder="məs. GT-CSR-CNT-260056"
+                    placeholder={t("fromTemplateNumberPlaceholder")}
                     className="h-8 text-sm"
                   />
                   <p className="text-xs text-muted-foreground">{t("fromTemplateContractNumberHint")}</p>
@@ -1669,7 +1758,7 @@ export default function ContractsPage() {
                       min="0"
                       value={fromTemplateValueAmount}
                       onChange={e => setFromTemplateValueAmount(e.target.value)}
-                      placeholder="məs. 3569.40"
+                      placeholder={t("fromTemplateValuePlaceholder")}
                       className="h-8 text-sm"
                     />
                   </div>
@@ -1701,12 +1790,12 @@ export default function ContractsPage() {
 
       {/* Detail Panel */}
       {detailContract && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={() => setDetailContract(null)}>
-          <div data-crm-dialog="" className="w-full max-w-lg border-l border-border bg-card text-card-foreground shadow-xl h-full overflow-y-auto" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={closeDetail}>
+          <div data-crm-dialog="" data-testid="contract-quick-view" className="w-full max-w-lg border-l border-border bg-card text-card-foreground shadow-xl h-full overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div data-crm-dialog-content="" className="min-h-full p-6">
               <div data-crm-dialog-header="" className="flex items-center justify-between -mx-6 -mt-6 mb-4 px-6 py-4">
                 <h2 className="text-lg font-bold">{t("title")} #{detailContract.contractNumber}</h2>
-                <button onClick={() => setDetailContract(null)} className="p-1 hover:bg-muted rounded"><X className="h-5 w-5" /></button>
+                <button onClick={closeDetail} className="p-1 hover:bg-muted rounded" aria-label={tc("close")} data-testid="contract-quick-view-close"><X className="h-5 w-5" /></button>
               </div>
 
               <div className="space-y-4">
@@ -1742,7 +1831,7 @@ export default function ContractsPage() {
                   </div>
                   <div className="bg-card text-card-foreground border border-border rounded-lg p-3">
                     <div className="text-muted-foreground text-xs">{t("amount")}</div>
-                    <div className="font-bold mt-1">{detailContract.valueAmount ? `${detailContract.valueAmount.toLocaleString()} ${detailContract.currency}` : "—"}</div>
+                    <div className="font-bold mt-1">{detailContract.valueAmount ? amountWithCurrency(cardAmount(Number(detailContract.valueAmount), locale), detailContract.currency) : "—"}</div>
                   </div>
                   <div className="bg-card text-card-foreground border border-border rounded-lg p-3">
                     <div className="text-muted-foreground text-xs">{t("startDate")} — {t("endDate")}</div>
@@ -1764,7 +1853,9 @@ export default function ContractsPage() {
                       <Receipt className="h-4 w-4" /> {t("invoices")} ({detailInvoices.length})
                     </h4>
                     {detailLoading ? (
-                      <div className="text-sm text-muted-foreground animate-pulse">...</div>
+                      <div className="text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-label={t("loading")} /></div>
+                    ) : detailInvoicesFailed ? (
+                      <p role="alert" className="text-sm text-destructive" data-testid="quick-view-invoices-failed">{t("invoicesLoadFailed")}</p>
                     ) : detailInvoices.length > 0 ? (
                       <div className="space-y-2">
                         {detailInvoices.map((inv: any) => (
@@ -1773,19 +1864,22 @@ export default function ContractsPage() {
                             <div className="flex-1 min-w-0">
                               <div className="font-medium">{inv.invoiceNumber || inv.number || "—"}</div>
                               <div className="text-xs text-muted-foreground">
-                                {inv.totalAmount ? `${inv.totalAmount.toLocaleString()} ${inv.currency || "₼"}` : "—"}
+                                {inv.totalAmount ? amountWithCurrency(cardAmount(Number(inv.totalAmount), locale), inv.currency) : "—"}
                                 {inv.issueDate && ` · ${formatDate(inv.issueDate, locale)}`}
                               </div>
                             </div>
-                            <span className={cn(
-                              "text-[10px] px-2 py-0.5 rounded-full font-medium",
-                              inv.status === "paid" ? "bg-green-100 text-green-700" :
-                              inv.status === "overdue" ? "bg-red-100 text-red-600" :
-                              inv.status === "sent" ? "bg-blue-100 text-blue-700" :
-                              "bg-muted text-muted-foreground"
-                            )}>
-                              {inv.status || "draft"}
-                            </span>
+                            {/* the status in words, as the documents chain says it — not the code from the base */}
+                            {(!inv.status || INVOICE_STATUSES.has(inv.status)) && (
+                              <span className={cn(
+                                "text-[10px] px-2 py-0.5 rounded-full font-medium",
+                                inv.status === "paid" ? "bg-green-100 text-green-700" :
+                                inv.status === "overdue" ? "bg-red-100 text-red-600" :
+                                inv.status === "sent" ? "bg-blue-100 text-blue-700" :
+                                "bg-muted text-muted-foreground"
+                              )} data-testid={`quick-view-invoice-status-${inv.id}`}>
+                                {tInvoices(`status.${inv.status || "draft"}` as never)}
+                              </span>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -1798,103 +1892,30 @@ export default function ContractsPage() {
                   </div>
                 )}
 
-                {/* History */}
-                <div className="rounded-lg border border-border bg-card text-card-foreground p-4">
+                {/* History — the contract's facts in words, the same component the card uses; the audit log's
+                    «update» and field names are not shown (audit 2026-12-05). */}
+                <div className="rounded-lg border border-border bg-card text-card-foreground p-4" data-testid="quick-view-history">
                   <h4 className="text-sm font-semibold flex items-center gap-1.5 mb-3">
                     <History className="h-4 w-4" /> {t("history")}
                   </h4>
-                  {detailLoading ? (
-                    <div className="text-sm text-muted-foreground animate-pulse">...</div>
-                  ) : detailContract.history && detailContract.history.length > 0 ? (
-                    <div className="space-y-3">
-                      {detailContract.history.map((entry: AuditEntry) => (
-                        <div key={entry.id} className="border-l-2 border-primary/20 pl-3 text-sm">
-                          <div className="flex items-center justify-between">
-                            <span className="font-medium">
-                              {entry.action}
-                            </span>
-                            <span className="text-xs text-muted-foreground">
-                              {new Date(entry.createdAt).toLocaleString(undefined, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
-                            </span>
-                          </div>
-                          {entry.action === "update" && entry.oldValue && typeof entry.oldValue === "object" && (
-                            <div className="mt-1 space-y-0.5">
-                              {Object.entries(entry.oldValue as Record<string, { old: any; new: any }>).map(([field, val]) => (
-                                <div key={field} className="text-xs text-muted-foreground">
-                                  <span className="font-medium text-foreground">{fieldLabels[field] || field}:</span>{" "}
-                                  <span className="line-through text-red-400">{val.old || "—"}</span> → <span className="text-green-600">{val.new || "—"}</span>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">—</p>
-                  )}
+                  <ContractHistory key={detailContract.id} contractId={detailContract.id} />
                 </div>
 
-                {/* Files */}
-                <div className="rounded-lg border border-border bg-card text-card-foreground p-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <h4 className="text-sm font-semibold flex items-center gap-1.5">
-                      <File className="h-4 w-4" /> ({detailFiles.length})
-                    </h4>
-                    <label className={cn(
-                      "inline-flex items-center gap-1 text-xs px-3 py-1.5 rounded-md cursor-pointer transition-colors",
-                      "bg-primary text-primary-foreground hover:bg-primary/90",
-                      uploading && "opacity-50 pointer-events-none"
-                    )}>
-                      {uploading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}
-                      {uploading ? "..." : <Upload className="h-3 w-3" />}
-                      <input type="file" className="hidden" onChange={handleFileUpload} disabled={uploading}
-                        accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp,.txt,.csv" />
-                    </label>
-                  </div>
-                  {detailFiles.length > 0 ? (
-                    <div className="space-y-2">
-                      {detailFiles.map(f => (
-                        <div key={f.id} className="flex items-center gap-2 bg-muted/50 rounded-lg p-2.5 text-sm group">
-                          <File className="h-4 w-4 text-muted-foreground shrink-0" />
-                          <div className="flex-1 min-w-0">
-                            <div className="font-medium truncate">{f.originalName}</div>
-                            <div className="text-xs text-muted-foreground">{formatFileSize(f.fileSize)} · {formatDate(f.createdAt, locale)}</div>
-                          </div>
-                          <a
-                            href={`/uploads/contracts/${f.fileName}`}
-                            download={f.originalName}
-                            className="p-1 hover:bg-background rounded opacity-0 group-hover:opacity-100 transition-opacity"
-                          >
-                            <Download className="h-3.5 w-3.5 text-muted-foreground" />
-                          </a>
-                          {f.purpose === "signed_copy" || f.purpose === "termination_copy" || f.purpose === "document_copy" ? (
-                            <Hint text={f.purpose === "signed_copy" ? t("paperSignScanLocked") : f.purpose === "document_copy" ? t("documentScanLocked") : t("closing.agreementLocked")}>
-                              <span tabIndex={0} className="p-1" data-testid="signed-copy-lock">
-                                <Lock className="h-3.5 w-3.5 text-muted-foreground" />
-                              </span>
-                            </Hint>
-                          ) : (
-                            <button
-                              onClick={() => handleFileDelete(f.id)}
-                              className="p-1 hover:bg-red-50 dark:hover:bg-red-900/20 rounded opacity-0 group-hover:opacity-100 transition-opacity"
-                            >
-                              <Trash2 className="h-3.5 w-3.5 text-red-400" />
-                            </button>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">—</p>
-                  )}
+                {/* Files — the card's own block: a heading in words, «Добавить файл» with words, download and
+                    delete always in sight, a refusal said in words. */}
+                <div className="rounded-lg border border-border bg-card text-card-foreground p-4" data-testid="quick-view-files">
+                  <h4 className="text-sm font-semibold flex items-center gap-1.5 mb-3">
+                    <File className="h-4 w-4" /> {tFiles("sectionTitle")}{detailFileCount === null ? "" : ` (${detailFileCount})`}
+                  </h4>
+                  <ContractFiles key={detailContract.id} contractId={detailContract.id} canWrite={canWriteContracts} canDelete={canDeleteContracts} onCount={setDetailFileCount} />
                 </div>
 
                 <div className="flex flex-col gap-2 rounded-lg border border-border bg-card text-card-foreground p-4">
-                  {detailContract.status === "draft" && (
+                  {canWriteContracts && detailContract.status === "draft" && (
                     <Button
                       className="w-full"
                       onClick={() => { setApprovalError(null); setApprovalStages([defaultApprovalStage()]); setApprovalOpen(true) }}
+                      data-testid="quick-view-submit"
                     >
                       <CheckSquare className="h-4 w-4 mr-1" /> {t("submitForApproval")}
                     </Button>
@@ -1909,14 +1930,20 @@ export default function ContractsPage() {
                       <FileDown className="h-4 w-4 mr-1" /> {t("downloadPdf")}
                     </Button>
                   </a>
-                  <div className="flex gap-2">
-                    <Button variant="outline" className="flex-1" onClick={() => { setEditData(detailContract); setShowForm(true); setDetailContract(null) }}>
-                      <Pencil className="h-4 w-4 mr-1" /> {t("editContract")}
-                    </Button>
-                    <Button variant="destructive" className="flex-1" onClick={() => { setDeleteId(detailContract.id); setDeleteName(detailContract.title); setDetailContract(null) }}>
-                      <Trash2 className="h-4 w-4 mr-1" /> {t("deleteContract")}
-                    </Button>
-                  </div>
+                  {(canWriteContracts || canDeleteContracts) && (
+                    <div className="flex gap-2">
+                      {canWriteContracts && (
+                        <Button variant="outline" className="flex-1" onClick={() => { setEditData(detailContract); setShowForm(true); closeDetail() }} data-testid="quick-view-edit">
+                          <Pencil className="h-4 w-4 mr-1" /> {t("editContract")}
+                        </Button>
+                      )}
+                      {canDeleteContracts && (
+                        <Button variant="destructive" className="flex-1" onClick={() => { setDeleteId(detailContract.id); setDeleteName(detailContract.title); closeDetail() }} data-testid="quick-view-delete">
+                          <Trash2 className="h-4 w-4 mr-1" /> {t("deleteContract")}
+                        </Button>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

@@ -69,6 +69,7 @@ export function ContractDocumentsChain({
   canWrite,
   canInvoice,
   onMoney,
+  onLoadFailed,
   onSummary,
   onMakePack,
   fresh = [],
@@ -79,6 +80,8 @@ export function ContractDocumentsChain({
   canInvoice: boolean
   /** The contract's money as this block loaded it — the simple card's «debt» figure reads it instead of asking again. */
   onMoney?: (money: ContractMoney | null) => void
+  /** The chain could not be read: the card's money tile says so instead of «no debt». */
+  onLoadFailed?: () => void
   /** What the chain holds — the card's «Что сделать сейчас» offers «Создать документы» while it holds nothing. */
   onSummary?: (summary: ChainSummary) => void
   /** Opens the card's «Создать документы»; the chain offers it while it holds nothing (src/lib/clm/document-pack.ts). */
@@ -95,6 +98,7 @@ export function ContractDocumentsChain({
   const tInvoices = useTranslations("invoices")
   const router = useRouter()
   const [data, setData] = useState<ChainData | null>(null)
+  const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -104,7 +108,10 @@ export function ContractDocumentsChain({
       .then((json) => {
         const loaded = json?.success ? (json.data as ChainData) : null
         setData(loaded)
-        onMoney?.(loaded?.money ?? null)
+        setFailed(!loaded)
+        // a failed read is not «no money»: the tile is told apart (audit 2026-12-05)
+        if (loaded) onMoney?.(loaded.money ?? null)
+        else onLoadFailed?.()
         if (loaded) {
           onSummary?.({
             protocol: loaded.documents.some((d) => d.kind === "price_protocol" && d.status !== "cancelled"),
@@ -112,7 +119,11 @@ export function ContractDocumentsChain({
           })
         }
       })
-      .catch(() => setData(null))
+      .catch(() => {
+        setData(null)
+        setFailed(true)
+        onLoadFailed?.()
+      })
     // `onMoney` and `onSummary` are the page's state setters: stable, and a new identity must not load the chain again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contractId])
@@ -129,10 +140,16 @@ export function ContractDocumentsChain({
       })
       const json = await res.json().catch(() => null)
       if (!res.ok || !json?.success) {
-        setError(json?.code === "CONTRACT_NOT_IN_FORCE" ? t("errNotInForce") : t("errCreate"))
+        setError(
+          json?.code === "CONTRACT_NOT_IN_FORCE" ? t("errNotInForce")
+          : json?.code === "AMENDMENT_OPEN" ? t("errAmendmentOpen")
+          : t("errCreate"),
+        )
         return
       }
       router.push(`/contracts/${contractId}/documents/${json.data.id}`)
+    } catch {
+      setError(t("errCreate"))
     } finally {
       setBusy(null)
     }
@@ -149,16 +166,27 @@ export function ContractDocumentsChain({
           json?.code === "FULLY_INVOICED" ? t("errFullyInvoiced")
           : json?.code === "CONTRACT_NOT_IN_FORCE" ? t("errInvoiceNotInForce")
           : json?.code === "USE_PAYMENT_SCHEDULE" ? t("errUsePaymentSchedule")
+          : json?.code === "MONTH_ALREADY_INVOICED" ? t("errMonthAlreadyInvoiced")
           : t("errInvoice"),
         )
         return
       }
       router.push(`/invoices/${json.data.id}`)
+    } catch {
+      setError(t("errInvoice"))
     } finally {
       setBusy(null)
     }
   }
 
+  if (failed && !data) {
+    return (
+      <section className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-4 text-sm" data-testid="contract-documents-chain-failed">
+        <p role="alert" className="text-destructive">{t("chainLoadFailed")}</p>
+        <Button size="sm" variant="outline" onClick={load} data-testid="contract-documents-chain-retry">{t("retry")}</Button>
+      </section>
+    )
+  }
   if (!data) return null
 
   const statusLabel = (status: DocRow["status"]) => t(`status_${status}`)

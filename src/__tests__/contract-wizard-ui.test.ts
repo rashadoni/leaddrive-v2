@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, createElement } from "react"
+import { act, createElement, Fragment } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -61,6 +61,8 @@ let served: Record<string, unknown> = context
 let numberTaken = false
 /** The director the tax registry names; a test changes it between two checks. */
 let registryDirector = "Fərid Qəhrəmanov"
+/** Set by a test: the server fails on the preview or on the save with words of its own, and no code. */
+let serverBreaks: null | "preview" | "create" = null
 
 interface SentTerms { number: string | null; date: string | null; endDate: string | null; amount: number | null; currency: string | null; autoRenew?: { months: number; noticeDays: number } | null }
 
@@ -92,6 +94,7 @@ beforeEach(() => {
   served = context
   numberTaken = false
   registryDirector = "Fərid Qəhrəmanov"
+  serverBreaks = null
   push.mockReset()
   vi.stubGlobal(
     "fetch",
@@ -124,6 +127,7 @@ beforeEach(() => {
         served = { ...served, our: { ...context.our, voen: body?.companyVoen ?? null }, ourBanks: [{ id: "settings", label: `${body?.bankName} · ${body?.bankAccount}` }] }
         return json({ success: true, data: { ...invoiceSettings, ...body } })
       }
+      if (url === "/api/v1/contracts/wizard" && serverBreaks === (body?.preview ? "preview" : "create")) return json({ success: false, error: "Internal server error" }, 500)
       if (url === "/api/v1/contracts/wizard" && body?.preview) return json({ success: true, data: previewFor(body) })
       if (url === "/api/v1/contracts/wizard") return json({ success: true, data: { contract: { id: "ctr-1" }, company: { id: "co-kaspi" } } }, 201)
       return json({ error: "unexpected " + url }, 500)
@@ -418,6 +422,79 @@ describe("the contract wizard", () => {
     await toStepFour()
     await click(container.querySelector('[data-testid="wizard-send-approval"]')!)
     expect(push).toHaveBeenCalledWith("/contracts/ctr-1?approve=1")
+  })
+})
+
+// Audit 2026-12-05: what a person typed is not lost to a stray click, and the server's own English is not shown.
+describe("leaving the wizard, and a failure the server has no code for", () => {
+  const dialogSays = (text: string) => [...document.body.querySelectorAll("[role='dialog']")].some((el) => el.textContent?.includes(text))
+  const inDialog = (text: string) => [...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === text)!
+
+  it("a link away asks first once something was typed; an untouched wizard lets it go", async () => {
+    const passed: boolean[] = []
+    const recordLink = (e: Event) => {
+      if (!(e.target as Element | null)?.closest?.("a[href]")) return
+      passed.push(!e.defaultPrevented)
+      e.preventDefault()
+    }
+    window.addEventListener("click", recordLink)
+    try {
+      // the link stands where the page has it — outside the wizard itself
+      await act(async () => root.render(createElement(Fragment, null, createElement("a", { href: "/contracts", id: "away" }, "back"), createElement(ContractWizard, { dealId: "deal-1" }))))
+      await flush()
+      const away = () => container.querySelector("#away")!
+      // choosing a template is not typing: nothing to lose yet
+      await click(container.querySelector('[data-testid="wizard-template-tpl-1"]')!)
+      await click(away())
+      expect(passed).toEqual([true])
+      expect(dialogSays("leaveTitle")).toBe(false)
+
+      await click(button("next"))
+      await type("wizard-voen", "1307137771")
+      await click(away())
+      expect(passed).toEqual([true])
+      expect(dialogSays("leaveTitle")).toBe(true)
+      expect(push).not.toHaveBeenCalled()
+      await click(inDialog("cancel"))
+      expect(container.querySelector<HTMLInputElement>("#wizard-voen")!.value).toBe("1307137771")
+
+      await click(away())
+      await click(inDialog("leaveConfirm"))
+      expect(push).toHaveBeenCalledWith("/contracts")
+    } finally {
+      window.removeEventListener("click", recordLink)
+    }
+  })
+
+  it("the contract made, the wizard leaves by itself without asking", async () => {
+    await toStepFour()
+    await click(container.querySelector('[data-testid="wizard-save-draft"]')!)
+    expect(push).toHaveBeenCalledWith("/contracts/ctr-1")
+    expect(dialogSays("leaveTitle")).toBe(false)
+  })
+
+  it("a preview the server failed with its own words reads in ours", async () => {
+    serverBreaks = "preview"
+    await act(async () => root.render(createElement(ContractWizard, { dealId: "deal-1" })))
+    await flush()
+    await click(container.querySelector('[data-testid="wizard-template-tpl-1"]')!)
+    await click(button("next"))
+    await type("wizard-voen", "1307137771")
+    await click(container.querySelector('[data-testid="wizard-lookup"]')!)
+    // step 3 asks the server what the template still needs
+    await click(button("next"))
+    expect(sent.some((s) => s.url === "/api/v1/contracts/wizard" && s.body?.preview === true)).toBe(true)
+    expect(container.textContent).toContain("errPreview")
+    expect(container.textContent).not.toContain("Internal server error")
+  })
+
+  it("a save the server failed with its own words reads in ours, and the wizard stays", async () => {
+    await toStepFour()
+    serverBreaks = "create"
+    await click(container.querySelector('[data-testid="wizard-save-draft"]')!)
+    expect(container.textContent).toContain("errCreate")
+    expect(container.textContent).not.toContain("Internal server error")
+    expect(push).not.toHaveBeenCalled()
   })
 })
 

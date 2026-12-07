@@ -39,12 +39,13 @@ export default function ContractsHelpEn() {
           to those who see invoices). Saved views, tags and advanced filters are hidden in the simple view.
         </p>
         <p>
-          The section's menu has three entries: <strong>Contracts</strong>, <strong>Templates and clauses</strong>,{" "}
-          <strong>Analytics</strong>. The other pages open in the full view.
+          The section's menu keeps <strong>Contracts</strong>, <strong>Counterparties</strong>,{" "}
+          <strong>Templates and clauses</strong>, <strong>Deadlines &amp; obligations</strong> and <strong>Analytics</strong>;
+          an administrator also sees <strong>Our details</strong>. The other pages open in the full view.
         </p>
         <HelpCallout kind="tip" label="How to turn the full view on">
           An administrator clicks <HelpKey>View of the section</HelpKey> under the list and turns «Simple view» off.
-          Every block of the card, nine menu entries and the approval chain with stages come back. Nothing is
+          Every block of the card, the whole menu and the approval chain with stages come back. Nothing is
           deleted either way.
         </HelpCallout>
       </HelpSection>
@@ -54,8 +55,8 @@ export default function ContractsHelpEn() {
           The heading shows <HelpKey>Contracts</HelpKey> with the subtitle "Manage client contracts".
           Top-right holds four controls: <HelpKey>Export XLSX</HelpKey>,{" "}
           <HelpKey>New from template</HelpKey> and <HelpKey>New Contract</HelpKey> buttons, plus the
-          help ("?") button. Below are six stat cards: <strong>Total</strong>, <strong>Active</strong>,{" "}
-          <strong>Total Amount</strong>, <strong>MRR</strong>, <strong>Avg. Value</strong>, and{" "}
+          help ("?") button. Below are six stat cards: <strong>Total</strong>, <strong>In force</strong>,{" "}
+          <strong>Total Amount</strong>, <strong>Monthly revenue</strong>, <strong>Average amount</strong>, and{" "}
           <strong>Expiring soon</strong>.
         </p>
         <p>
@@ -66,12 +67,12 @@ export default function ContractsHelpEn() {
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Total">Count of all contracts that match your filters.</HelpDef>
-          <HelpDef term="Active">Count of contracts whose status is "Active" or "Signed".</HelpDef>
-          <HelpDef term="Total Amount">Combined monetary value of active and signed contracts (shown in ₼).</HelpDef>
-          <HelpDef term="MRR">Monthly recurring revenue — each active contract's value divided by its duration in months, summed.</HelpDef>
-          <HelpDef term="Avg. Value">Average monetary value of active contracts.</HelpDef>
+          <HelpDef term="In force">Count of contracts whose status is "In force" or "Signed".</HelpDef>
+          <HelpDef term="Total Amount">The amounts of contracts that are in force or signed — each currency on its own: there are no exchange rates, currencies are never added.</HelpDef>
+          <HelpDef term="Monthly revenue">Each contract in force has its amount divided by its duration in months; the total is given for each currency on its own.</HelpDef>
+          <HelpDef term="Average amount">Average amount of the contracts in force — each currency on its own.</HelpDef>
           <HelpDef term="Expiring soon">Count of contracts ending within the next 90 days (not yet expired).</HelpDef>
-          <HelpDef term="Status">The contract lifecycle: Draft → Sent → Signed → Active → Expiring → Expired/Renewed (approval stages also exist: Pending approval, Approved, Rejected).</HelpDef>
+          <HelpDef term="Status">The contract lifecycle: Draft → Pending Approval → Approved → In force once signed → Expired or Renewed. There are also Rejected, Cancelled and Terminated.</HelpDef>
           <HelpDef term="Tag">A named, colored label for grouping contracts (e.g. NDA, Priority, Renewal).</HelpDef>
           <HelpDef term="Deviation">A contract clause's departure from the standard — an open flag raised by AI risk scoring; shown in the list as a small colored badge.</HelpDef>
         </dl>
@@ -88,7 +89,7 @@ export default function ContractsHelpEn() {
         <HelpStep n={1}>
           <p>
             To see one status only, click one of the status filter buttons at the top (e.g.{" "}
-            <HelpKey>Active</HelpKey> or <HelpKey>Signed</HelpKey>). Click <HelpKey>All</HelpKey> to go
+            <HelpKey>In force</HelpKey> or <HelpKey>Signed</HelpKey>). Click <HelpKey>All</HelpKey> to go
             back to everything.
           </p>
           <HelpCallout kind="see" label="What you'll see">
@@ -111,7 +112,7 @@ export default function ContractsHelpEn() {
           <p>
             To change the order, pick from the sort dropdown on the right:{" "}
             <HelpKey>Newest first</HelpKey>, <HelpKey>Oldest first</HelpKey>,{" "}
-            <HelpKey>Amount ↓ / ↑</HelpKey>, <HelpKey>By expiry</HelpKey>, or{" "}
+            <HelpKey>Amount ↓</HelpKey> / <HelpKey>Amount ↑</HelpKey>, <HelpKey>By expiry date</HelpKey>, or{" "}
             <HelpKey>By company</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
@@ -154,7 +155,7 @@ export default function ContractsHelpEn() {
         <HelpStep n={3}>
           <p>
             For a finer filter, click <HelpKey>Advanced filters</HelpKey> and in the panel set a value
-            range (<HelpKey>Min amount</HelpKey>, <HelpKey>Max amount</HelpKey>), start and end date
+            range (<HelpKey>Min value</HelpKey>, <HelpKey>Max value</HelpKey>), start and end date
             ranges, a <HelpKey>Contract type</HelpKey>, optionally tick{" "}
             <HelpKey>Has open deviations</HelpKey>, then click <HelpKey>Apply</HelpKey>.
           </p>
@@ -166,7 +167,7 @@ export default function ContractsHelpEn() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Step by step: AI (semantic) search">
+      <HelpSection title="Step by step: AI search (search by meaning)">
         <HelpStep n={1}>
           <p>
             To search by meaning instead of keywords, click the sparkle-icon{" "}
@@ -190,7 +191,7 @@ export default function ContractsHelpEn() {
         </HelpStep>
         <HelpCallout kind="warning">
           <p>
-            An admin turns smart search on: <HelpKey>Settings</HelpKey> → <HelpKey>AI automation</HelpKey>{" "}
+            An administrator turns AI search on: <HelpKey>Settings</HelpKey> → <HelpKey>AI Automation</HelpKey>{" "}
             → the <strong>Copilot</strong> group → «Contracts: search by meaning». While it is off, the
             panel says where to turn it on. A new or changed contract is searchable from the next search
             or within the hour. Without a Voyage key, or with the monthly AI limit spent, the search goes
@@ -216,11 +217,11 @@ export default function ContractsHelpEn() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            On <strong>Parties</strong>, type the counterparty's VÖEN and click <HelpKey>Fill by VÖEN</HelpKey>. Our
+            On <strong>Parties</strong>, type the counterparty's VÖEN and click <HelpKey>Fill and check</HelpKey>. Our
             side comes from «Contracts → Our details»; if it is not filled in, «Fill in» opens it right inside that window. Pick the bank account from the list.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The tax registry gives the name, legal address, director and whether the company pays VAT. If the CRM
+            The tax registry gives the name, legal address and director, and the CRM checks the company with the tax service straight away: activity, VAT, the risky list, changes in 12 months, debt. It is a warning, not a ban — the contract can go on with any answer. If the CRM
             already has the company, its card's bank details fill in too. Type the bank once and tick «Save on the
             company card» — the next contract fills it by itself. The card's name is never changed.
           </HelpCallout>
@@ -259,15 +260,15 @@ export default function ContractsHelpEn() {
             individual straight away.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            Step <strong>Parties</strong> offers <strong>Company (VÖEN)</strong> or <strong>Individual (FİN)</strong>.
+            Step <strong>Parties</strong> offers <strong>Company (VÖEN)</strong> or <strong>Private person (FİN)</strong>.
             The ready-made «Supply» template is marked «companies only»: it is a contract between companies. The other
             six ready-made templates fit a person too.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Pick <HelpKey>Individual</HelpKey>. In «Find in the CRM» type a name, a phone or the whole FİN — all seven
-            signs — and press <HelpKey>Find</HelpKey>. Pick the person and the fields fill from their card. If they are
+            Pick <HelpKey>Private person</HelpKey>. In «Find in the CRM» type a name, a phone or the whole FİN — all seven
+            characters — and press <HelpKey>Find</HelpKey>. Pick the person and the fields fill from their card. If they are
             not in the CRM, type them in from the document: full name, kind of document, FİN, series and number, when
             and by whom it was issued, registration address and mobile.
           </p>
@@ -280,7 +281,7 @@ export default function ContractsHelpEn() {
           <HelpCallout kind="security" label="Where the document is kept">
             With «Save on the contact card» ticked, the document goes onto the person&apos;s card encrypted with your
             company&apos;s key, and the next contract fills it by itself. Lists and search show only the FİN&apos;s last
-            three signs. The contract&apos;s own text names the FİN, as it names a company&apos;s VÖEN.
+            three characters. The contract&apos;s own text names the FİN, as it names a company&apos;s VÖEN.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
@@ -374,7 +375,8 @@ export default function ContractsHelpEn() {
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The browser downloads an XLSX file containing the contracts that match your current filters
-            — what you see is what you export.
+            — what you see is what you export. Headers, types and statuses in the file are in the language of
+            your interface. An administrator and a manager can export the list.
           </HelpCallout>
         </HelpStep>
       </HelpSection>

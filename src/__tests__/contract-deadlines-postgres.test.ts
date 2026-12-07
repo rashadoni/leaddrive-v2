@@ -444,4 +444,70 @@ const dayText = (d: Date | string | null) => (d ? new Date(d).toISOString().slic
     expect(row("Akt üzləşdirməsi")).toMatchObject({ createdByName: "Menecer", foundByAi: false })
     expect(row("Sığorta polisinin surəti")).toMatchObject({ createdByName: "Menecer", foundByAi: true })
   })
+
+  it("the job reminds once a calendar day and only while the contract is in force; on its own day a deadline is «today», the day after — overdue", async () => {
+    await bypass(async () => {
+      await prisma.contract.create({ data: { id: "ctr-dl-draft", organizationId: ORG, contractNumber: "XS/2027-0001", title: "Qaralama", status: "draft", currency: "AZN" } })
+      await prisma.contract.create({ data: { id: "ctr-dl-closed", organizationId: ORG, contractNumber: "XS/2025-0009", title: "Xitam verilmiş", status: "terminated", currency: "AZN" } })
+      await prisma.contractMilestone.create({ data: { organizationId: ORG, contractId: CONTRACT, label: "Bu günün müddəti", dueAt: new Date("2027-03-10"), ownerUserId: LEYLA } })
+      await prisma.contractMilestone.create({ data: { organizationId: ORG, contractId: "ctr-dl-draft", label: "Qaralamanın müddəti", dueAt: new Date("2027-03-10"), ownerUserId: LEYLA } })
+      await prisma.contractMilestone.create({ data: { organizationId: ORG, contractId: "ctr-dl-closed", label: "Bağlanmış müqavilənin müddəti", dueAt: new Date("2027-03-01"), ownerUserId: LEYLA } })
+    })
+    const told = (needle: string) => outbox.bell.filter((n) => n.message?.includes(needle))
+    const pageOf = async (query: string) => {
+      const res = await call(page.GET(req(`/api/v1/contract-milestones?${query}&pageSize=200`, "GET"), { params: Promise.resolve({}) } as never))
+      return res.body.data as Array<{ label: string; isOverdue: boolean }>
+    }
+    as(MANAGER, "manager")
+
+    // the morning of its day: a reminder, not a warning — and the page lists it under «upcoming», not «overdue»
+    clock("2027-03-10T08:00:00Z")
+    outbox.bell.length = 0
+    await runCron()
+    expect(told("Bu günün müddəti").map((n) => [n.userId, n.type])).toEqual([[LEYLA, "info"]])
+    // a draft's deadlines have not started and a closed contract's are over: nobody is told
+    expect(told("Qaralamanın müddəti")).toHaveLength(0)
+    expect(told("Bağlanmış müqavilənin müddəti")).toHaveLength(0)
+    expect((await pageOf("overdue=true")).map((r) => r.label)).not.toContain("Bu günün müddəti")
+    expect((await pageOf("upcoming=7")).find((r) => r.label === "Bu günün müddəti")).toMatchObject({ isOverdue: false })
+
+    // the same day again: nothing
+    clock("2027-03-10T20:00:00Z")
+    outbox.bell.length = 0
+    await runCron()
+    expect(told("Bu günün müddəti")).toHaveLength(0)
+
+    // the next day, a second EARLIER than yesterday's run — under 24 hours, and still its day's reminder; now overdue
+    clock("2027-03-11T07:59:59Z")
+    outbox.bell.length = 0
+    await runCron()
+    expect(told("Bu günün müddəti").map((n) => [n.userId, n.type])).toEqual([[LEYLA, "warning"]])
+    expect((await pageOf("overdue=true")).find((r) => r.label === "Bu günün müddəti")).toMatchObject({ isOverdue: true })
+    expect((await pageOf("upcoming=7")).map((r) => r.label)).not.toContain("Bu günün müddəti")
+
+    // the draft is signed: its deadline is reminded from then on
+    await bypass(() => prisma.contract.update({ where: { id: "ctr-dl-draft" }, data: { status: "active" } }))
+    clock("2027-03-12T08:00:00Z")
+    outbox.bell.length = 0
+    await runCron()
+    expect(told("Qaralamanın müddəti").map((n) => n.userId)).toEqual([LEYLA])
+    expect(told("Bağlanmış müqavilənin müddəti")).toHaveLength(0)
+  })
+
+  it("a monthly deadline set on the 31st is due on 28 February and on 31 March again", async () => {
+    as(MANAGER, "manager")
+    const made = await create({ label: "Ayın son günü hesabat", dueAt: "2027-01-31", repeat: "monthly", ownerUserId: LEYLA })
+    expect(made.status).toBe(201)
+    const id = made.body.data.id
+    clock("2027-01-31T09:00:00Z")
+    expect(dayText((await step(id, "done")).body.data.dueAt)).toBe("2027-02-28")
+    clock("2027-02-28T09:00:00Z")
+    expect(dayText((await step(id, "done")).body.data.dueAt)).toBe("2027-03-31")
+    clock("2027-03-31T09:00:00Z")
+    expect(dayText((await step(id, "done")).body.data.dueAt)).toBe("2027-04-30")
+    // moved by hand to the 10th: that is its day from now on
+    expect((await patch(id, { dueAt: "2027-04-10" })).status).toBe(200)
+    clock("2027-04-10T09:00:00Z")
+    expect(dayText((await step(id, "done")).body.data.dueAt)).toBe("2027-05-10")
+  })
 })

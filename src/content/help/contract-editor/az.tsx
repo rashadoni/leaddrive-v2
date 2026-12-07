@@ -24,11 +24,11 @@ export default function ContractEditorHelpAz() {
         persona="Müqavilələrlə işləyən hüquqşünas, satış və ya əməliyyat işçisisiniz"
         goal="Müqavilə mətnini birbaşa brauzerdə yazmaq, formatlamaq, yer tutucu dəyişənləri doldurmaq və PDF kimi ixrac etmək"
       >
-        Bu səhifəyə müqavilə kartından — <HelpKey>Redaktə et</HelpKey> (mətn redaktoru)
+        Bu səhifəyə müqavilə kartından — <HelpKey>Redaktoru aç</HelpKey> (mətn redaktoru)
         düyməsi ilə çatırsınız; ünvanı <HelpKey>/contracts/&lt;id&gt;/editor</HelpKey> kimidir.
         Yazdığınız hər şey təşkilatınıza aiddir. <strong>Heç bir «Saxla» düyməsi yoxdur</strong>:
         dayanan kimi mətn avtomatik saxlanılır. Müqavilə artıq qəti statusdadırsa (məs. «İcra
-        olunub») və ya imzalama gedirsə, kətan yalnız-oxu olur — yuxarıda sarı zolaq bunu bildirir.
+        edilib») və ya imzalama gedirsə, kətan yalnız-oxu olur — yuxarıda sarı zolaq bunu bildirir.
       </HelpScenario>
 
       <HelpSection title="Səhifədə nə var">
@@ -36,7 +36,7 @@ export default function ContractEditorHelpAz() {
           Səhifə tam ekranlı redaktordur, üç hissədən ibarətdir. <strong>Yuxarı zolaqda</strong>{" "}
           sola ox (<HelpKey>Müqaviləyə qayıt</HelpKey>), müqavilənin başlığı, status nişanı,
           (varsa) sarı «doldurulmayıb» nişanı, saxlama göstəricisi, <HelpKey>Hazır</HelpKey>{" "}
-          düyməsi və üç nöqtəli <HelpKey>Əlavə əməliyyatlar</HelpKey> menyusu durur. Altda{" "}
+          düyməsi və üç nöqtəli <HelpKey>Digər əməliyyatlar</HelpKey> menyusu durur. Altda{" "}
           <strong>formatlama paneli</strong>, daha aşağıda isə üç panel var:{" "}
           <strong>Mündəricat</strong> (sol), <strong>mətn kətanı</strong> (mərkəz) və{" "}
           <strong>Dəyişənlər</strong> (sağ). Sol və sağ panellər yalnız geniş ekranda görünür;
@@ -58,7 +58,7 @@ export default function ContractEditorHelpAz() {
           </HelpDef>
           <HelpDef term="«doldurulmayıb» nişanı">
             Başlıqdakı sarı nişan və sağ paneldəki say — neçə dəyişənin hələ doldurulmadığını
-            göstərir. Doldurulmamış dəyişənlər «Təsdiqə göndər» əməliyyatını bloklayır.
+            göstərir. Doldurulmamış dəyişənlər «Razılaşdırmaya göndər» əməliyyatını bloklayır.
           </HelpDef>
           <HelpDef term="Formatlama paneli">
             Geri al/təkrarla, qalın/kursiv/altıxətli, başlıqlar, siyahılar, sitat, kod, ayırıcı,
@@ -159,7 +159,7 @@ export default function ContractEditorHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Sağ yuxarıdakı üç nöqtəli (<HelpKey>Əlavə əməliyyatlar</HelpKey>) menyunu açın. İçində{" "}
+            Sağ yuxarıdakı üç nöqtəli (<HelpKey>Digər əməliyyatlar</HelpKey>) menyunu açın. İçində{" "}
             <HelpKey>Müqaviləni aç</HelpKey>, <HelpKey>PDF ixrac et</HelpKey> və{" "}
             <HelpKey>.docx idxal et</HelpKey> var.
           </p>
@@ -205,7 +205,7 @@ export default function ContractEditorHelpAz() {
         <p>
           <HelpKey>.docx idxal et</HelpKey> <strong>cari mətni tamamilə əvəz edir</strong> (köhnə
           versiya tarixçədə qalır). Doldurulmamış dəyişənlər qalıbsa, müqaviləni{" "}
-          <strong>«Təsdiqə göndər»</strong> əməliyyatı bloklanır — əvvəlcə hamısını doldurun. Saxlama
+          <strong>«Razılaşdırmaya göndər»</strong> əməliyyatı bloklanır — əvvəlcə hamısını doldurun. Saxlama
           göstəricisi qırmızı «Saxlanılmadı» olarsa, çıxmazdan əvvəl problemi həll edin; əks halda son
           düzəlişlər itə bilər.
         </p>

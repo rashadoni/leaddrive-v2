@@ -15,7 +15,20 @@ import { InfoHint } from "@/components/info-hint"
 import { Hint } from "@/components/hint"
 import { EsignSignatureSheet } from "@/components/contract-esign-signature-sheet"
 import { ContractPaperSignatureButton, ContractPaperSignatureRow, type PaperSignatureInfo } from "@/components/contracts/contract-paper-signature"
-import { deleteRefusal } from "@/lib/clm/contract-safety-rules"
+import { deleteRefusal, signedTextRefusal } from "@/lib/clm/contract-safety-rules"
+import { getContractSignatureEligibilityError } from "@/lib/clm/signature-eligibility"
+import {
+  amendRefusalKey,
+  amountWithCurrency,
+  approvalRefusalKey,
+  deleteRefusalKey,
+  esignRefusalKey,
+  loadProblemOf,
+  type ContractLoadProblemKind,
+} from "@/lib/clm/screen-refusals"
+import { ContractLoadProblem } from "@/components/contracts/contract-load-problem"
+import { ApproverRoleSelect } from "@/components/contracts/approver-role-select"
+import { formatDate as formatDateIn } from "@/lib/format-date"
 import { ContractRenewButton, ContractRenewDialog, ContractRenewalBanner, canRenew, type RenewalContract } from "@/components/contracts/contract-renewal"
 import { ContractCancelDialog, ContractClosingBanner, ContractReopenButton, ContractTerminateDialog, canCancel, canTerminate, type ContractClosingInfo } from "@/components/contracts/contract-closing"
 import { ContractDocumentsChain, type ChainSummary } from "@/components/contracts/contract-documents-chain"
@@ -25,7 +38,7 @@ import { ContractDeadlines, type DeadlinesSummary } from "@/components/contracts
 import { ContractFiles, ContractHistory } from "@/components/contracts/contract-files-history"
 import { ContractLetterDialog, type LetterSeed } from "@/components/contracts/contract-letter-dialog"
 import { ContractNextStep, ContractSimpleSection, ContractSimpleTiles, ContractStageTrack, openSimpleSection } from "@/components/contracts/contract-simple-view"
-import { approveOwnDraft, cardDay, nextStepOf, signingSummaryOf, simpleStageOf, type NextAction } from "@/lib/clm/simple-card"
+import { approveOwnDraft, cardAmount, cardDay, nextStepOf, signingSummaryOf, simpleStageOf, type NextAction } from "@/lib/clm/simple-card"
 import { useContractsSimpleView } from "@/lib/clm/use-contracts-simple-view"
 import type { ContractMoney } from "@/lib/clm/contract-money"
 import { checkPermission, type Role } from "@/lib/permissions"
@@ -191,6 +204,8 @@ export default function ContractDetailPage() {
   const [money, setMoney] = useState<ContractMoney | null>(null)
   /** The document chain has reported the money once: before that the debt tile must not say «no invoices yet». */
   const [moneyRead, setMoneyRead] = useState(false)
+  /** The chain could not be read: the debt tile says so instead of «…» for ever (audit 2026-12-05). */
+  const [moneyFailed, setMoneyFailed] = useState(false)
   const [nextBusy, setNextBusy] = useState<NextAction | null>(null)
   const locale = useLocale()
 
@@ -233,6 +248,8 @@ export default function ContractDetailPage() {
   const { data: session, status: sessionStatus } = useSession()
   const [contract, setContract] = useState<any>(null)
   const [loading, setLoading] = useState(true)
+  // Why the page has no contract to show: not found, not this person's to see, or not read (audit 2026-12-05).
+  const [loadProblem, setLoadProblem] = useState<ContractLoadProblemKind | null>(null)
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   // «Расторгнуть договор» / «Отменить договор» (src/components/contracts/contract-closing.tsx)
@@ -617,9 +634,17 @@ export default function ContractDetailPage() {
       const res = await fetch(`/api/v1/contracts/${params.id}`, {
         headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>,
       })
-      const json = await res.json()
-      if (json.success && json.data) setContract(json.data)
-    } catch (err) { console.error(err) } finally {
+      const json = await res.json().catch(() => null)
+      if (res.ok && json?.success && json.data) {
+        setContract(json.data)
+        setLoadProblem(null)
+      } else {
+        // A card already on screen stays as it is; a page with nothing to show says why.
+        setLoadProblem(loadProblemOf(res.status))
+      }
+    } catch {
+      setLoadProblem(loadProblemOf(null))
+    } finally {
       setLoading(false)
     }
   }
@@ -949,8 +974,11 @@ export default function ContractDetailPage() {
       method: "DELETE",
       headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>,
     })
-    const json = await res.json()
-    if (!json.success) throw new Error(json.code === "CONTRACT_DELETE_LOCKED" ? t("safety.deleteLocked") : tc("errorDeleteFailed"))
+    const json = await res.json().catch(() => null)
+    if (!res.ok || !json?.success) {
+      const reason = deleteRefusalKey(json?.code)
+      throw new Error(reason ? t(reason as never) : tc("errorDeleteFailed"))
+    }
     router.push("/contracts")
   }
 
@@ -1035,9 +1063,10 @@ export default function ContractDetailPage() {
           })),
         }),
       })
-      const json = await res.json()
-      if (!json.success) {
-        setApprovalError(json.error || t("approvalSubmitError"))
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.success) {
+        // the refusal in our words, never the server's English (audit 2026-12-05)
+        setApprovalError(t(approvalRefusalKey(json?.code) as never))
         return
       }
       setApprovalOpen(false)
@@ -1061,15 +1090,16 @@ export default function ContractDetailPage() {
         headers,
         body: JSON.stringify({ decision, stageId }),
       })
-      const json = await res.json()
-      if (!json.success) {
-        // Surface the error non-destructively
-        setApprovalError(json.error || t("approvalSubmitError"))
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.success) {
+        // Surface the error non-destructively, in words: «you sent it yourself» is not «try again»
+        setApprovalError(t(approvalRefusalKey(json?.code, "approvalDecideError") as never))
         return
       }
+      setApprovalError(null)
       await fetchContract()
     } catch {
-      setApprovalError(t("approvalSubmitError"))
+      setApprovalError(t("approvalDecideError"))
     } finally {
       setApprovalActionLoading(null)
     }
@@ -1088,13 +1118,13 @@ export default function ContractDetailPage() {
       `/api/v1/contracts/${params.id}/versions?ids=${encodeURIComponent(`${diffFrom},${diffTo}`)}`,
       { headers: orgId ? { "x-organization-id": String(orgId) } : ({} as Record<string, string>) },
     )
-    if (!res.ok) return
-    const json = await res.json()
-    const fetched: ContractVersionWithBody[] = json.versions ?? []
+    const json = res.ok ? await res.json().catch(() => null) : null
+    const fetched: ContractVersionWithBody[] = json?.versions ?? []
 
     const fromVersion = fetched.find((v) => v.id === diffFrom)
     const toVersion = fetched.find((v) => v.id === diffTo)
-    if (!fromVersion || !toVersion) return
+    // a comparison that could not be made says so: the button did nothing at all (audit 2026-12-05)
+    if (!fromVersion || !toVersion) return void toast.error(t("versionsCompareFailed"))
 
     const aBody = fromVersion.renderedBody ?? ""
     const bBody = toVersion.renderedBody ?? ""
@@ -1157,9 +1187,9 @@ export default function ContractDetailPage() {
           })),
         }),
       })
-      const createJson = await createRes.json()
-      if (!createJson.success) {
-        setEsignError(createJson.code === "SIGNER_CONTACT" ? t(signerContactErrorKey(createJson.problem)) : (createJson.error || t("esignCreateError")))
+      const createJson = await createRes.json().catch(() => null)
+      if (!createRes.ok || !createJson?.success) {
+        setEsignError(createJson?.code === "SIGNER_CONTACT" ? t(signerContactErrorKey(createJson.problem)) : t(esignRefusalKey(createJson?.code, "esignCreateError") as never))
         return
       }
       const envelopeId = createJson.data.envelope.id
@@ -1169,9 +1199,9 @@ export default function ContractDetailPage() {
         method: "POST",
         headers,
       })
-      const sendJson = await sendRes.json()
-      if (!sendJson.success) {
-        setEsignError(sendJson.errorKey ? t(sendJson.errorKey) : (sendJson.error || t("esignSendError")))
+      const sendJson = await sendRes.json().catch(() => null)
+      if (!sendRes.ok || !sendJson?.success) {
+        setEsignError(sendJson?.errorKey === "esignNotConfigured" ? t("esignNotConfigured") : t(esignRefusalKey(sendJson?.code, "esignSendError") as never))
         return
       }
 
@@ -1226,7 +1256,7 @@ export default function ContractDetailPage() {
       })
       const json = await res.json()
       if (!json.success) {
-        setAmendError(json.error || t("amendError"))
+        setAmendError(t(amendRefusalKey(json.code) as never))
         return
       }
       setAmendOpen(false)
@@ -1308,10 +1338,21 @@ export default function ContractDetailPage() {
   }
 
   if (!contract) {
-    return <div className="text-center py-12 text-muted-foreground">{tc("noData")}</div>
+    return (
+      <ContractLoadProblem
+        kind={loadProblem ?? "not_found"}
+        onRetry={() => {
+          setLoading(true)
+          void fetchContract()
+        }}
+      />
+    )
   }
 
-  const formatDate = (d: string | null) => d ? new Date(d).toLocaleDateString() : "—"
+  // Dates and moments in the language of the app, not of the browser (audit 2026-12-05).
+  const formatDate = (d: string | null) => (d ? formatDateIn(d, locale, { day: "2-digit", month: "2-digit", year: "numeric" }) || "—" : "—")
+  const formatMoment = (d: string | null) =>
+    d ? formatDateIn(d, locale, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) || "—" : "—"
 
   // ── Create Invoice handler (Slice 7c) ────────────────────────────────────
   const handleCreateInvoice = async () => {
@@ -1339,7 +1380,9 @@ export default function ContractDetailPage() {
             ? tDocs("errInvoiceNotInForce")
             : json.code === "USE_PAYMENT_SCHEDULE"
               ? tDocs("errUsePaymentSchedule")
-              : t("createInvoiceError"))
+              : json.code === "MONTH_ALREADY_INVOICED"
+                ? tDocs("errMonthAlreadyInvoiced")
+                : t("createInvoiceError"))
       }
     } catch {
       toast.error(t("createInvoiceError"))
@@ -1352,6 +1395,17 @@ export default function ContractDetailPage() {
   const isAdminUser = userRole === "admin" || userRole === "superadmin"
   const canWriteContracts = Boolean(userRole && checkPermission(userRole as Role, "contracts", "write"))
   const canDeleteContracts = Boolean(userRole && checkPermission(userRole as Role, "contracts", "delete"))
+  // «Отправить на подпись» exists only where the server takes it: an approved contract, or one in force.
+  const signatureBlocked = getContractSignatureEligibilityError({ status: contract.status, signedAt: contract.signedAt ? new Date(contract.signedAt) : null }) !== null
+  const canSendForSignature = canWriteContracts && !signatureBlocked
+  /** What has to happen before this contract can go for signature, for someone who could send it. */
+  const signatureWaitKey: string | null = !canWriteContracts || !signatureBlocked || contract.paperSignature
+    ? null
+    : contract.status === "draft" || contract.status === "pending_approval" || contract.status === "rejected"
+      ? "esignWaitApproval"
+      : contract.status === "approved"
+        ? "esignWaitAlreadySigned"
+        : "esignWaitClosed"
   const signingSummary = signingSummaryOf({ envelopes, paperSignedOn: contract.paperSignature ? (contract.signedAt ?? null) : null })
   const simpleStage = simpleStageOf({ status: contract.status, envelopes })
   // Auto-renewal (src/lib/clm/contract-auto-renewal.ts): what the tiles say, and whether today's one thing is to decide.
@@ -1397,6 +1451,8 @@ export default function ContractDetailPage() {
     const json = await res.json().catch(() => null)
     return Boolean(res.ok && json?.success)
   }
+  // Why the last decision was refused, for the words of its toast: «you sent it yourself» is not «try again».
+  const lastDecision: { code: unknown } = { code: null }
   const decideApproval = async (decision: "approve" | "reject", reason?: string): Promise<boolean> => {
     const order = Number(contract.currentApprovalStage) || 1
     const res = await fetch(`/api/v1/contracts/${contract.id}/approvals/${order}`, {
@@ -1405,8 +1461,10 @@ export default function ContractDetailPage() {
       body: JSON.stringify({ decision, ...(reason ? { reason } : {}) }),
     })
     const json = await res.json().catch(() => null)
+    lastDecision.code = res.ok ? null : (json?.code ?? null)
     return Boolean(res.ok && json?.success)
   }
+  const decisionRefusal = (fallback: string) => (lastDecision.code === "OWN_CONTRACT_APPROVAL" ? t("approvalErrOwnContract") : fallback)
   /** A draft with a field still in braces goes nowhere: neither to the director nor to a signer. */
   const blockedByUnresolved = (): boolean => {
     const unresolved = findResidualVars(contract.renderedBody)
@@ -1471,13 +1529,13 @@ export default function ContractDetailPage() {
         const approved = await decideApproval("approve")
         await fetchContract()
         if (approved) toast.success(ts("approvedToast"))
-        else toast.error(ts("errApprove"))
+        else toast.error(decisionRefusal(ts("errApprove")))
       } else if (action === "send_for_signature") {
         // The director's own draft: the approval is filed and recorded as theirs, then the signing window opens.
         const outcome = await approveOwnDraft({ file: fileDirectorApproval, approve: () => decideApproval("approve") })
         await fetchContract()
         if (outcome === "not_filed") toast.error(ts("errAsk"))
-        else if (outcome === "not_approved") toast.error(ts("errApprove"))
+        else if (outcome === "not_approved") toast.error(decisionRefusal(ts("errApprove")))
         else openEsignDialog()
       }
     } catch {
@@ -1492,7 +1550,7 @@ export default function ContractDetailPage() {
       const returned = await decideApproval("reject", reason)
       await fetchContract()
       if (returned) toast.success(ts("returnedToast"))
-      else toast.error(ts("errReturn"))
+      else toast.error(decisionRefusal(ts("errReturn")))
     } catch {
       toast.error(ts("errReturn"))
     } finally {
@@ -1530,7 +1588,7 @@ export default function ContractDetailPage() {
           (owner 2026-12-01, mock «Договоры на телефоне»). From `sm` up it is one row, as before. */}
       <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4", simple && "max-sm:contents")}>
         <div className="flex min-w-0 flex-1 items-center gap-4">
-        <Button variant="ghost" size="icon" className="shrink-0" onClick={() => router.push("/contracts")}>
+        <Button variant="ghost" size="icon" className="shrink-0" aria-label={t("backToContracts")} onClick={() => router.push("/contracts")}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div className="min-w-0 flex-1">
@@ -1588,16 +1646,16 @@ export default function ContractDetailPage() {
         {/* Narrower buttons on a phone: «Yenilə», «Sənədə bax» and «…» fit one line of 302 px. */}
         <div className={cn("flex flex-wrap items-center gap-2 sm:shrink-0", simple && "max-sm:order-3 max-sm:[&_button]:px-3")} data-testid="contract-header-actions">
           {/* A contract in force or ended, with no renewal open, can be renewed. */}
-          {canRenew(contract as RenewalContract) && (
+          {canWriteContracts && canRenew(contract as RenewalContract) && (
             <ContractRenewButton onClick={() => setRenewOpen(true)} />
           )}
           {/* A rejected contract goes back to draft to be fixed and sent again. */}
-          {!simple && contract.status === "rejected" && (
+          {canWriteContracts && !simple && contract.status === "rejected" && (
             <ContractReopenButton contractId={contract.id} onDone={() => { void fetchContract() }} />
           )}
           {/* Primary CTA — only "Submit for Approval" earns the filled slot.
               In the simple view the one thing to do is the «what to do now» block below. */}
-          {canSubmitForApproval && !simple && (
+          {canWriteContracts && canSubmitForApproval && !simple && (
             <Button
               variant="default"
               onClick={() => {
@@ -1618,7 +1676,7 @@ export default function ContractDetailPage() {
           {/* Open editor — top-level for editable statuses (audit 2026-06-10:
               the core CLM action was buried in the ••• overflow while the
               read-only viewer owned a button). Stays in ••• too. */}
-          {!simple && ["draft", "pending_approval", "approved", "active", "renewing"].includes(contract.status) && (
+          {canWriteContracts && !simple && ["draft", "pending_approval", "approved", "active", "renewing"].includes(contract.status) && (
             <Button variant="outline" onClick={() => router.push(`/contracts/${contract.id}/editor`)}>
               <PenLine className="h-4 w-4 mr-1.5" /> {t("openEditor")}
             </Button>
@@ -1636,40 +1694,50 @@ export default function ContractDetailPage() {
             </Button>
           )}
 
-          {/* ••• overflow: Edit, Amend, Invoice, Delete */}
+          {/* ••• overflow: Edit, Amend, Invoice, Delete. Each item is drawn only for the person the server would
+              let do it (audit 2026-12-05); someone who may do none of them has no menu. */}
+          {(canWriteContracts || canInvoice || canDeleteContracts) && (
           <Popover>
             <PopoverTrigger asChild>
-              <Button variant="outline" size="icon" aria-label={t("moreActions")}>
+              <Button variant="outline" size="icon" aria-label={t("moreActions")} data-testid="contract-menu-open">
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-52 p-1.5">
+              {canWriteContracts && (
               <PopoverClose asChild>
                 <button
                   onClick={() => router.push(`/contracts/${contract.id}/editor`)}
+                  data-testid="contract-menu-editor"
                   className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent transition-colors"
                 >
                   <PenLine className="h-4 w-4 text-muted-foreground" /> {t("openEditor")}
                 </button>
               </PopoverClose>
-              {canAmend && (
+              )}
+              {/* the words of a signed contract are the administrator's to correct (contract-safety-rules.ts) */}
+              {canWriteContracts && canAmend && !signedTextRefusal({ status: contract.status, signedAt: contract.signedAt ?? null }, userRole ?? "") && (
                 <PopoverClose asChild>
                   <button
                     onClick={openAmendDialog}
+                    data-testid="contract-menu-amend"
                     className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent transition-colors"
                   >
                     <FilePen className="h-4 w-4 text-muted-foreground" /> {t("amendContract")}
                   </button>
                 </PopoverClose>
               )}
+              {canWriteContracts && (
               <PopoverClose asChild>
                 <button
                   onClick={() => setEditOpen(true)}
+                  data-testid="contract-menu-edit"
                   className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent transition-colors"
                 >
                   <Pencil className="h-4 w-4 text-muted-foreground" /> {tc("edit")}
                 </button>
               </PopoverClose>
+              )}
               {/* ── Create / View Invoice (finance users of an organization with Finance) ── */}
               {canInvoice && (
                 createdInvoiceId ? (
@@ -1694,8 +1762,8 @@ export default function ContractDetailPage() {
                   </PopoverClose>
                 )
               )}
-              <div className="my-1 h-px bg-border" />
-              {canTerminate(contract) && (
+              {(canWriteContracts || canDeleteContracts) && <div className="my-1 h-px bg-border" />}
+              {canWriteContracts && canTerminate(contract) && (
                 <PopoverClose asChild>
                   <button
                     onClick={() => setTerminateOpen(true)}
@@ -1706,7 +1774,7 @@ export default function ContractDetailPage() {
                   </button>
                 </PopoverClose>
               )}
-              {canCancel(contract) && (
+              {canWriteContracts && canCancel(contract) && (
                 <PopoverClose asChild>
                   <button
                     onClick={() => setCancelOpen(true)}
@@ -1717,7 +1785,7 @@ export default function ContractDetailPage() {
                   </button>
                 </PopoverClose>
               )}
-              {deleteRefusal({ status: contract.status, signedAt: contract.signedAt ?? null }) ? (
+              {!canDeleteContracts ? null : deleteRefusal({ status: contract.status, signedAt: contract.signedAt ?? null }) ? (
                 // A signed contract — or one ever in force — is terminated or cancelled, not deleted.
                 <Hint text={t("safety.deleteLocked")}>
                   <button
@@ -1732,6 +1800,7 @@ export default function ContractDetailPage() {
                 <PopoverClose asChild>
                   <button
                     onClick={() => setDeleteOpen(true)}
+                    data-testid="contract-menu-delete"
                     className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-destructive hover:bg-destructive/10 transition-colors"
                   >
                     <Trash2 className="h-4 w-4" /> {tc("delete")}
@@ -1740,6 +1809,7 @@ export default function ContractDetailPage() {
               )}
             </PopoverContent>
           </Popover>
+          )}
         </div>
       </div>
 
@@ -1754,11 +1824,12 @@ export default function ContractDetailPage() {
         }}
         info={(contract.closing as ContractClosingInfo | null) ?? null}
         onChanged={() => { void fetchContract() }}
+        canWrite={canWriteContracts}
       />
-      <ContractRenewalBanner contract={contract as RenewalContract} onRenew={() => setRenewOpen(true)} />
+      <ContractRenewalBanner contract={contract as RenewalContract} onRenew={() => setRenewOpen(true)} canRenew={canWriteContracts} />
       <ContractRenewDialog
         key={`renew-${contract.id}`}
-        open={renewOpen || (renewAsked && canRenew(contract as RenewalContract) && !renewDismissed)}
+        open={canWriteContracts && (renewOpen || (renewAsked && canRenew(contract as RenewalContract) && !renewDismissed))}
         onOpenChange={(next) => { setRenewOpen(next); if (!next) setRenewDismissed(true) }}
         contract={contract as RenewalContract}
       />
@@ -1819,6 +1890,7 @@ export default function ContractDetailPage() {
               amountTerms={amountTerms}
               signingKnown={envelopesRead || Boolean(contract.paperSignature)}
               moneyKnown={moneyRead}
+              moneyFailed={moneyFailed}
             />
           </div>
           <div className="order-1 sm:order-3">
@@ -1874,7 +1946,7 @@ export default function ContractDetailPage() {
             />
             <ColorStatCard
               label={tc("value")}
-              value={contract.valueAmount ? `${Number(contract.valueAmount).toLocaleString()} ${contract.currency || "USD"}` : "—"}
+              value={contract.valueAmount ? amountWithCurrency(cardAmount(Number(contract.valueAmount), locale), contract.currency) : "—"}
               icon={<DollarSign className="h-4 w-4" />}
               hint={t("hintColAmount")}
             />
@@ -1913,7 +1985,8 @@ export default function ContractDetailPage() {
           contractId={contract.id}
           canWrite={canWriteContracts}
           canInvoice={canInvoice}
-          onMoney={(next) => { setMoney(next); setMoneyRead(true) }}
+          onMoney={(next) => { setMoney(next); setMoneyRead(true); setMoneyFailed(false) }}
+          onLoadFailed={() => setMoneyFailed(true)}
           onSummary={setChainSummary}
           onMakePack={packOpen ? undefined : () => setPackOpen(true)}
           fresh={packMade}
@@ -2165,7 +2238,7 @@ export default function ContractDetailPage() {
                             )}
                             {stage.decidedAt && (
                               <span className="text-xs text-muted-foreground">
-                                {new Date(stage.decidedAt).toLocaleDateString()}
+                                {formatDate(stage.decidedAt)}
                               </span>
                             )}
                             <Badge
@@ -2316,14 +2389,13 @@ export default function ContractDetailPage() {
                   {lvl.approvers.map((approver, apprIdx) => (
                     <div key={apprIdx} className="flex items-center gap-2">
                       <div className="flex-1 space-y-0.5">
-                        <Label className="text-[10px] text-muted-foreground">
+                        <Label htmlFor={`approval-role-${lvlIdx}-${apprIdx}`} className="text-[10px] text-muted-foreground">
                           {t("approvalStageRole")}
                         </Label>
-                        <Input
+                        <ApproverRoleSelect
+                          id={`approval-role-${lvlIdx}-${apprIdx}`}
                           value={approver.assigneeRole}
-                          onChange={(e) => updateApprover(lvlIdx, apprIdx, e.target.value)}
-                          placeholder={t("approvalStageRolePlaceholder")}
-                          className="h-7 text-xs"
+                          onChange={(role) => updateApprover(lvlIdx, apprIdx, role)}
                         />
                       </div>
                       {lvl.approvers.length > 1 && (
@@ -2398,7 +2470,7 @@ export default function ContractDetailPage() {
           startDate: contract.startDate ? new Date(contract.startDate).toISOString().split("T")[0] : "",
           endDate: contract.endDate ? new Date(contract.endDate).toISOString().split("T")[0] : "",
           valueAmount: contract.valueAmount || 0,
-          currency: contract.currency || "USD",
+          currency: contract.currency || "",
           notes: contract.notes || "",
           signedAt: contract.signedAt ?? null,
         }}
@@ -2417,7 +2489,7 @@ export default function ContractDetailPage() {
       <ContractSimpleSection simple={simple} id="simple-text" order={6} title={ts("secText")} hint={ts("hintSecText")} summary={versions.length > 0 ? ts("sumText", { version: versions[0].versionNo }) : versionsRead ? ts("sumTextNone") : null}>
         {simple && (
           <div className="flex flex-wrap gap-2 px-3 pb-1 pt-1">
-            {["draft", "pending_approval", "approved", "active", "renewing"].includes(contract.status) && (
+            {canWriteContracts && ["draft", "pending_approval", "approved", "active", "renewing"].includes(contract.status) && (
               <Button variant="outline" size="sm" onClick={() => router.push(`/contracts/${contract.id}/editor`)}>
                 <PenLine className="h-4 w-4 mr-1.5" /> {t("openEditor")}
               </Button>
@@ -2455,11 +2527,14 @@ export default function ContractDetailPage() {
                       </Badge>
                     )}
                     <span className="text-muted-foreground text-xs">
-                      {new Date(v.createdAt).toLocaleDateString()}
+                      {formatDate(v.createdAt)}
                     </span>
-                    <span className="font-mono text-xs text-muted-foreground" title={v.contentHash}>
-                      {v.contentHash.slice(0, 12)}
-                    </span>
+                    {/* the text's fingerprint is for someone checking a signature — not for the simple card */}
+                    {!simple && (
+                      <span className="font-mono text-xs text-muted-foreground" title={v.contentHash} data-testid="version-hash">
+                        {v.contentHash.slice(0, 12)}
+                      </span>
+                    )}
                     {v.note && (
                       <span className="text-xs text-muted-foreground truncate max-w-[200px]" title={v.note}>
                         {v.note}
@@ -2650,7 +2725,7 @@ export default function ContractDetailPage() {
                 <p className="text-xs text-muted-foreground">
                   {t("aiRedlineModel")}: {aiRedline.model}
                   {aiRedline.costUsd ? ` · $${parseFloat(aiRedline.costUsd).toFixed(4)}` : ""}
-                  {" · "}{new Date(aiRedline.createdAt).toLocaleString()}
+                  {" · "}{formatMoment(aiRedline.createdAt)}
                 </p>
               </div>
             )}
@@ -2687,15 +2762,20 @@ export default function ContractDetailPage() {
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${envelopesLoading ? "animate-spin" : ""}`} />
               </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 text-xs"
-                onClick={openEsignDialog}
-              >
-                <Send className="h-3 w-3 mr-1" />
-                {t("esignSendForSignature")}
-              </Button>
+              {/* Drawn only where the server would take it (src/lib/clm/signature-eligibility.ts) and only for
+                  someone who edits contracts; otherwise the block says below what has to happen first. */}
+              {canSendForSignature && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  onClick={openEsignDialog}
+                  data-testid="esign-send-open"
+                >
+                  <Send className="h-3 w-3 mr-1" />
+                  {t("esignSendForSignature")}
+                </Button>
+              )}
               <ContractPaperSignatureButton
                 contractId={contract.id}
                 status={contract.status}
@@ -2709,6 +2789,9 @@ export default function ContractDetailPage() {
         <CardContent className="space-y-3">
           {contract.paperSignature && (
             <ContractPaperSignatureRow info={contract.paperSignature as PaperSignatureInfo} />
+          )}
+          {signatureWaitKey && (
+            <p className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground" data-testid="esign-wait">{t(signatureWaitKey as never)}</p>
           )}
           {envelopesLoading ? (
             <div className="animate-pulse h-8 bg-muted rounded" />
@@ -2731,13 +2814,13 @@ export default function ContractDetailPage() {
                   {/* Dates */}
                   <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
                     {env.sentAt && (
-                      <span>{t("esignSentAt")}: {new Date(env.sentAt).toLocaleString()}</span>
+                      <span>{t("esignSentAt")}: {formatMoment(env.sentAt)}</span>
                     )}
                     {env.completedAt && (
-                      <span>{t("esignCompletedAt")}: {new Date(env.completedAt).toLocaleString()}</span>
+                      <span>{t("esignCompletedAt")}: {formatMoment(env.completedAt)}</span>
                     )}
                     {env.expiresAt && !env.completedAt && (
-                      <span>{t("esignExpiresAt")}: {new Date(env.expiresAt).toLocaleDateString()}</span>
+                      <span>{t("esignExpiresAt")}: {formatDate(env.expiresAt)}</span>
                     )}
                   </div>
                   {/* Signers: where each stands, how each was reached, and what to do about one who has not signed */}
@@ -2905,9 +2988,11 @@ export default function ContractDetailPage() {
                   {t("deviationsSectionTitle")}
                   {openCount > 0 && (
                     <span className="text-xs font-normal text-destructive">
-                      ({criticalCount > 0 ? `${criticalCount} critical` : ""}
-                       {warningCount > 0  ? `${criticalCount > 0 ? ", " : ""}${warningCount} warning` : ""}
-                       {infoCount > 0     ? `${(criticalCount + warningCount) > 0 ? ", " : ""}${infoCount} info` : ""})
+                      ({[
+                        criticalCount > 0 ? `${severityLabel("critical")}: ${criticalCount}` : null,
+                        warningCount > 0 ? `${severityLabel("warning")}: ${warningCount}` : null,
+                        infoCount > 0 ? `${severityLabel("info")}: ${infoCount}` : null,
+                      ].filter(Boolean).join(", ")})
                     </span>
                   )}
                 </CardTitle>
@@ -3144,7 +3229,7 @@ export default function ContractDetailPage() {
                                           <tr key={s.id} className="border-b last:border-0">
                                             <td className="py-1 pr-2 text-muted-foreground">
                                               {s.label ?? (
-                                                `${new Date(s.periodStart).toLocaleDateString()} – ${new Date(s.periodEnd).toLocaleDateString()}`
+                                                `${formatDate(s.periodStart)} – ${formatDate(s.periodEnd)}`
                                               )}
                                             </td>
                                             <td className="py-1 pr-2 text-right font-mono">
@@ -3186,7 +3271,7 @@ export default function ContractDetailPage() {
                                           (s.entries ?? []).map((e: any) => (
                                             <tr key={e.id} className="border-b last:border-0">
                                               <td className="py-1 pr-2 text-muted-foreground">
-                                                {new Date(e.postedAt).toLocaleDateString()}
+                                                {formatDate(e.postedAt)}
                                               </td>
                                               <td className="py-1 pr-2 text-right font-mono">
                                                 {String(e.recognizedAmount)}
@@ -3257,7 +3342,7 @@ export default function ContractDetailPage() {
               {/* Meta: model + timestamp + token info */}
               <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
                 <span>{t("aiInsightsModel")}: <span className="font-mono">{aiExtraction.model}</span></span>
-                <span>{t("aiInsightsLastExtracted")}: {new Date(aiExtraction.createdAt).toLocaleString()}</span>
+                <span>{t("aiInsightsLastExtracted")}: {formatMoment(aiExtraction.createdAt)}</span>
                 {aiExtraction.promptTokens != null && aiExtraction.completionTokens != null && (
                   <span>
                     {t("aiInsightsTokens", {
@@ -3393,7 +3478,7 @@ export default function ContractDetailPage() {
               {/* Meta row */}
               <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
                 <span>{t("aiInsightsModel")}: <span className="font-mono">{aiRiskScore.model}</span></span>
-                <span>{t("aiInsightsLastExtracted")}: {new Date(aiRiskScore.createdAt).toLocaleString()}</span>
+                <span>{t("aiInsightsLastExtracted")}: {formatMoment(aiRiskScore.createdAt)}</span>
                 {aiRiskScore.deviationFlagsCreated != null && aiRiskScore.deviationFlagsCreated > 0 && (
                   <span className="text-amber-600 font-medium">
                     {t("aiRiskScoreFlagsCreated", { count: aiRiskScore.deviationFlagsCreated })}
@@ -3520,7 +3605,7 @@ export default function ContractDetailPage() {
                 className="mt-1 h-8 text-sm"
                 value={rrDesc}
                 onChange={(e) => setRrDesc(e.target.value)}
-                placeholder="e.g. Software license — Year 1"
+                placeholder={t("rrPoDescriptionPlaceholder")}
               />
             </div>
             <div>
@@ -3542,7 +3627,7 @@ export default function ContractDetailPage() {
                 className="mt-1 h-8 text-sm"
                 value={rrSsp}
                 onChange={(e) => setRrSsp(e.target.value)}
-                placeholder="e.g. 5000.00"
+                placeholder={t("rrPoSspPlaceholder")}
                 type="text"
                 inputMode="decimal"
               />

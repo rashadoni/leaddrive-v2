@@ -23,7 +23,7 @@ export default function ContractsanalyticsHelpAz() {
     <div className="space-y-6">
       <HelpScenario
         persona="Müqavilə üzrə məsul, satış əməliyyatları və ya rəhbər rolundasınız"
-        goal="Müqavilə portfelinin vəziyyətini bir baxışda görmək — neçə müqavilə canlıdır, ümumi dəyər nədir, dövriyyə nə qədər çəkir, nə yenilənir və hansı sapmalar açıqdır"
+        goal="Bütün müqavilələrin vəziyyətini bir baxışda görmək — neçəsi qüvvədədir, hansı məbləğə, imzaya qədər nə qədər vaxt keçir, nə uzadılır və hansı kənarlaşmalar açıqdır"
       >
         Səhifəyə <HelpKey>Müqavilələr</HelpKey> → <HelpKey>Analitika</HelpKey> yolu ilə çatırsınız.
         Bütün rəqəmlər <strong>serverdə</strong> hesablanır və yalnız sizin təşkilatınızın
@@ -34,29 +34,29 @@ export default function ContractsanalyticsHelpAz() {
       <HelpSection title="Səhifədə nə var">
         <p>
           Başlıqda <HelpKey>Müqavilə Analitikası</HelpKey> adı (yanında diaqram ikonası), altında
-          «Server hesablamaları: dövriyyə müddəti, yeniləmə faizi, dəyər kohortları, təsdiq hunisi və
-          sapmalar» izahı var. Bunun altında bir tarix-filtri zolağı durur: <strong>Başlanğıc</strong>{" "}
+          «Bütün müqavilələr üzrə: imzaya qədər nə qədər vaxt keçir, neçəsi uzadılır, nə vaxt bitirlər, razılaşdırma
+          harada ləngiyir və standart bəndlərdən kənarlaşmalar» izahı var. Bunun altında bir tarix-filtri zolağı durur: <strong>Başlanğıc</strong>{" "}
           və <strong>Bitiş</strong> tarix sahələri, <HelpKey>Tətbiq et</HelpKey>, <HelpKey>Sıfırla</HelpKey>{" "}
           və <HelpKey>XLSX İxrac</HelpKey> düymələri, sağ tərəfdə isə son hesablanma vaxtı
           («Yaradılıb: …») göstərilir.
         </p>
         <p>
           Aşağıda altı KPI kartı bir sırada gəlir, sonra dörd diaqram kartı (iki-iki düzülür):{" "}
-          <strong>Bitmə kohortları</strong>, <strong>Müqavilə növünə görə</strong>,{" "}
-          <strong>Təsdiq hunisi</strong> və <strong>Sapma riski</strong>. Məlumat yüklənərkən mərkəzdə
+          <strong>Rüblər üzrə bitən müqavilələr</strong>, <strong>Müqavilə növünə görə</strong>,{" "}
+          <strong>Statuslar üzrə müqavilələr</strong> və <strong>Standart bəndlərdən kənarlaşmalar</strong>. Məlumat yüklənərkən mərkəzdə
           fırlanan göstərici görünür; yüklənmə alınmasa qırmızı xəta zolağı çıxır.
         </p>
         <dl className="rounded-md border p-3">
-          <HelpDef term="Aktiv müqavilələr">Hazırda canlı (aktiv) müqavilələrin sayı.</HelpDef>
-          <HelpDef term="Ümumi dəyər">Müqavilələrin yığılmış pul dəyəri (qısa formatda göstərilir).</HelpDef>
-          <HelpDef term="Aylıq gəlir (MRR)">Təkrarlanan aylıq dəyər; kartın altında «Aylıq dəyər» izahı durur.</HelpDef>
-          <HelpDef term="Ort. dövriyyə müddəti">Müqavilənin yaradılışından imzasına qədər keçən orta gün sayı («Yaradılış → imza»); məlumat yoxdursa «—».</HelpDef>
-          <HelpDef term="Yeniləmə faizi">Yenilənmiş müqavilələrin faizi; kartın altında yenilənmiş/cəmi nisbəti (məs. 4/5), məlumat yoxdursa «Son status məlumatı yoxdur».</HelpDef>
-          <HelpDef term="Açıq sapmalar">Açıq sapma bayraqlarının sayı; kartın altında «N 30 gündə bitir» göstəricisi.</HelpDef>
-          <HelpDef term="Bitmə kohortları">Növbəti 12 ay üçün rüb (kvartal) üzrə bitən müqavilələrin dəyəri — sütunlu diaqram.</HelpDef>
-          <HelpDef term="Müqavilə növünə görə">Aktiv müqavilələrin növə görə bölgüsü — üfüqi sütunlu mini-diaqram + altında cədvəl (Növ / Say / Dəyər).</HelpDef>
-          <HelpDef term="Təsdiq hunisi">Hər statusda neçə müqavilə olduğunu göstərən rəngli zolaqlar (Qaralama, Təsdiq gözləyir, Təsdiqlənib, Aktiv, Yenilənir, Yenilənib, Bitib, Ləğv edilib, Rədd edilib, İmtina edilib).</HelpDef>
-          <HelpDef term="Sapma riski">Açıq sapmaların ağırlıq üzrə bölgüsü: Kritik, Xəbərdarlıq, Məlumat.</HelpDef>
+          <HelpDef term="Qüvvədə olan müqavilələr">Hazırda qüvvədə olan müqavilələrin sayı.</HelpDef>
+          <HelpDef term="Ümumi məbləğ">Qüvvədə olan müqavilələrin məbləği — hər valyuta üzrə ayrıca: məzənnə yoxdur, valyutalar toplanmır.</HelpDef>
+          <HelpDef term="Aylıq gəlir">Müqavilə məbləği onun aylarına bölünür — bu da hər valyuta üzrə ayrıca.</HelpDef>
+          <HelpDef term="İmzaya qədər orta müddət">Müqavilənin yaradılışından imzasına qədər keçən orta gün sayı («Yaradılış → imza»); məlumat yoxdursa «—».</HelpDef>
+          <HelpDef term="Uzadılma faizi">Uzadılmış müqavilələrin faizi; kartın altında uzadılmış/cəmi nisbəti (məs. 4/5), məlumat yoxdursa «Son status məlumatı yoxdur».</HelpDef>
+          <HelpDef term="Standartdan kənarlaşmalar">Açıq kənarlaşmaların sayı; kartın altında «N 30 gündə bitir» göstəricisi (bu, müqavilələr haqqındadır).</HelpDef>
+          <HelpDef term="Rüblər üzrə bitən müqavilələr">Növbəti 12 ayın hər rübündə neçə müqavilənin bitdiyi — sütunlu diaqram.</HelpDef>
+          <HelpDef term="Müqavilə növünə görə">Qüvvədə olan müqavilələrin növə görə bölgüsü — üfüqi sütunlu mini-diaqram + altında cədvəl (Növ / Say / Dəyər).</HelpDef>
+          <HelpDef term="Statuslar üzrə müqavilələr">Hər statusda neçə müqavilə olduğunu göstərən rəngli zolaqlar (Qaralama, Razılaşdırılır, Razılaşdırılıb, Qüvvədədir, Uzadılır, Uzadılıb, Bitib, Xitam verilib, Rədd edilib, Ləğv edilib).</HelpDef>
+          <HelpDef term="Standart bəndlərdən kənarlaşmalar (kart)">Açıq kənarlaşmaların ağırlıq üzrə bölgüsü: Kritik, Xəbərdarlıq, Məlumat.</HelpDef>
         </dl>
       </HelpSection>
 
@@ -67,9 +67,10 @@ export default function ContractsanalyticsHelpAz() {
             üzrə hesablanır.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Əvvəlcə mərkəzdə qısa müddət fırlanan yükləmə göstəricisi, sonra altı KPI kartı (Aktiv
-            müqavilələr, Ümumi dəyər, Aylıq gəlir, Ort. dövriyyə müddəti, Yeniləmə faizi, Açıq sapmalar)
-            və dörd diaqram kartı görünür. Sağ yuxarıda «Yaradılıb: &lt;vaxt&gt;» yazısı çıxır.
+            Əvvəlcə mərkəzdə qısa müddət fırlanan yükləmə göstəricisi, sonra altı KPI kartı (Qüvvədə olan
+            müqavilələr, Ümumi məbləğ, Aylıq gəlir, İmzaya qədər orta müddət, Uzadılma faizi, Standartdan kənarlaşmalar)
+            və dörd diaqram kartı görünür. Müqavilələr bir neçə valyutadadırsa, kartların altında «Hər valyuta ayrıca
+            sayılır: məzənnə yoxdur.» yazılır. Sağ yuxarıda «Yaradılıb: &lt;vaxt&gt;» yazısı çıxır.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -97,45 +98,45 @@ export default function ContractsanalyticsHelpAz() {
       <HelpSection title="Addım-addım: diaqramları oxu">
         <HelpStep n={1}>
           <p>
-            <strong>Bitmə kohortları (növbəti 12 ay)</strong> kartına baxın — bu, gələcək rüblərdə hansı
-            müqavilə dəyərinin bitəcəyini göstərir.
+            <strong>Rüblər üzrə bitən müqavilələr (növbəti 12 ay)</strong> kartına baxın — bu, gələcək rüblərdə
+            neçə müqavilənin bitəcəyini göstərir.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Hər sütun bir dövrü (rübü) təmsil edir; sütunun üstünə gəldikdə «Dəyər» tooltip-i çıxır.
+            Hər sütun bir dövrü (rübü) təmsil edir; sütunun üstünə gəldikdə «Müqavilələr» izahı çıxır — onların sayı və hər valyuta üzrə məbləğ.
             Növbəti 12 ayda bitən müqavilə yoxdursa, kartın içində «Növbəti 12 ayda bitən müqavilə
             yoxdur.» mətni görünür.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            <strong>Müqavilə növünə görə (aktiv)</strong> kartına baxın — aktiv müqavilələrin növə görə
+            <strong>Müqavilə növünə görə (qüvvədə olan)</strong> kartına baxın — qüvvədə olan müqavilələrin növə görə
             bölgüsü.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Üfüqi sütunlu mini-diaqram, altında isə <strong>Növ</strong> / <strong>Say</strong> /{" "}
             <strong>Dəyər</strong> sütunlu cədvəl. Hər sətrin əvvəlində növün rənginə uyğun kiçik
-            nöqtə durur. Aktiv müqavilə yoxdursa «Aktiv müqavilə yoxdur.» mətni göstərilir.
+            nöqtə durur. Belə müqavilə yoxdursa «Qüvvədə olan müqavilə yoxdur.» mətni göstərilir.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            <strong>Təsdiq hunisi</strong> kartına baxın — müqavilələrin statuslar üzrə paylanması.
+            <strong>Statuslar üzrə müqavilələr</strong> kartına baxın — müqavilələrin statuslar üzrə paylanması.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Hər status üçün rəngli nişan (Qaralama, Təsdiq gözləyir, Təsdiqlənib, Aktiv, Yenilənir,
-            Yenilənib, Bitib və s.), yanında ümumiyə nisbətini göstərən zolaq və sağda dəqiq say.
+            Hər status üçün rəngli nişan (Qaralama, Razılaşdırılır, Razılaşdırılıb, Qüvvədədir, Uzadılır,
+            Uzadılıb, Bitib və s.), yanında ümumiyə nisbətini göstərən zolaq və sağda dəqiq say.
             Heç bir statusda müqavilə yoxdursa «Heç bir statusda müqavilə yoxdur.» mətni çıxır.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
           <p>
-            <strong>Sapma riski (açıq bayraqlar)</strong> kartına baxın — açıq sapmaların ağırlığı.
+            <strong>Standart bəndlərdən kənarlaşmalar</strong> kartına baxın — açıq kənarlaşmaların ağırlığı.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Üç sıra: <strong>Kritik</strong> (qırmızı), <strong>Xəbərdarlıq</strong> (narıncı) və{" "}
             <strong>Məlumat</strong> (mavi), hər birinin yanında nisbət zolağı və say; altında «Cəmi N
-            açıq bayraq» yazısı. Heç bir açıq bayraq yoxdursa, yaşıl təsdiq ikonası ilə «Açıq sapma
-            bayrağı yoxdur.» göstərilir.
+            açıq kənarlaşma» yazısı. Açıq kənarlaşma yoxdursa, yaşıl işarə ikonası ilə «Açıq kənarlaşma
+            yoxdur.» göstərilir.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -156,8 +157,9 @@ export default function ContractsanalyticsHelpAz() {
             <HelpKey>XLSX İxrac</HelpKey> düyməsini (yanında yükləmə ikonası) basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Brauzer Excel (.xlsx) faylının yüklənməsini başladır — sapma diaqramları yox, hesablanmış
-            analitika rəqəmləri faylda olur. Fayl cari tarix filtrini əks etdirir.
+            Brauzer Excel (.xlsx) faylının yüklənməsini başladır — diaqramlar yox, hesablanmış
+            analitika rəqəmləri faylda olur. Vərəq adları, başlıqlar, müqavilə növləri və statuslar interfeysinizin
+            dilindədir, məbləğlər hər valyuta üzrə ayrıcadır. Fayl cari tarix filtrini əks etdirir.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -166,7 +168,7 @@ export default function ContractsanalyticsHelpAz() {
         <p>
           «—» işarəsi və ya «Son status məlumatı yoxdur» yazısı xəta deyil — sadəcə o metriki
           hesablamaq üçün kifayət qədər müqavilə tarixçəsi yoxdur (məsələn, hələ heç bir müqavilə
-          yeniləmə/bitmə mərhələsinə çatmayıb). Müqavilələr həyat dövrünü keçdikcə bu rəqəmlər özü
+          uzadılmayıb və ya bitməyib). Müqavilələr həyat dövrünü keçdikcə bu rəqəmlər özü
           dolacaq.
         </p>
       </HelpCallout>

@@ -37,11 +37,11 @@ describe("findContractsForRenewal", () => {
     vi.mocked(prisma.aiShadowAction.findMany).mockResolvedValue([])
   })
 
-  it("selects only active/renewing contracts for renewal proposals", async () => {
+  // Which contracts that leaves on real rows: contract-auto-renewal-postgres.test.ts.
+  it("proposes a renewal only for a contract that really runs out: in force, not renewing by its clause, not being terminated, no renewal drafted yet", async () => {
     await findContractsForRenewal("org-1", new Date("2026-07-03T00:00:00.000Z"))
 
     const call = vi.mocked(prisma.contract.findMany).mock.calls[0][0]
-    expect(call.where.status.in).toEqual(["active", "renewing"])
-    expect(call.where.status.notIn).toBeUndefined()
+    expect(call.where).toMatchObject({ organizationId: "org-1", status: "active", autoRenew: false, terminationDate: null })
   })
 })

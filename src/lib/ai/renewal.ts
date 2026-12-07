@@ -4,9 +4,9 @@ import { anthropicFor } from "@/lib/ai/gateway"
 import { PiiMasker } from "@/lib/ai/pii-masker"
 import { calculateAiCost } from "@/lib/ai/budget"
 import { decimalToNumber } from "@/lib/prisma-decimal"
+import { endingSoonWhere } from "@/lib/contract-lifecycle/list-stats"
 
 const RENEWAL_MODEL = "claude-haiku-4-5-20251001"
-const ELIGIBLE_RENEWAL_STATUSES = ["active", "renewing"]
 const WINDOW_DAYS_START = 28
 const WINDOW_DAYS_END = 32
 
@@ -24,7 +24,11 @@ async function fetchContractsInWindow(orgId: string, now: Date): Promise<Contrac
   return prisma.contract.findMany({
     where: {
       organizationId: orgId,
-      status: { in: ELIGIBLE_RENEWAL_STATUSES },
+      // Who is really running out (endingSoonWhere): not a contract that renews by itself, not one being
+      // terminated — and not one whose renewal is already drafted («renewing»): a second proposal for it
+      // would ask the client to renew what is being renewed.
+      ...endingSoonWhere(),
+      status: "active",
       endDate: { gte: windowStart, lte: windowEnd },
     },
     include: {

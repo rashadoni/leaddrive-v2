@@ -249,6 +249,20 @@ describe("a signed protocol: the payments", () => {
     expect(q("schedule-message")?.textContent).toBe("err_STAGE_INVOICED")
     expect(reads()).toBe(2)
   })
+
+  it("a share's invoice that got no answer from the server says so and frees the button (audit 2026-12-05)", async () => {
+    responses[`GET ${DOC_URL}`] = signedSchedule()
+    await act(async () => root.render(createElement(ContractDocumentEditor, { contractId: "ctr-1", docId: "pp-1" })))
+    await flush()
+    const answered = globalThis.fetch
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") throw new TypeError("Failed to fetch")
+      return answered(url, init)
+    }))
+    await click(q("stage-invoice-st-2"))
+    expect(q("schedule-message")?.textContent).toBe("err_generic")
+    expect((q("stage-invoice-st-2") as HTMLButtonElement).disabled).toBe(false)
+  })
 })
 
 describe("the general invoice of a contract whose protocol has a schedule", () => {
