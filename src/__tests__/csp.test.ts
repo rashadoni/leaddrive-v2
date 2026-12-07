@@ -242,6 +242,36 @@ describe("middleware CSP headers", () => {
     expect(seenKeys.filter((key) => key.startsWith("public:"))).toHaveLength(0)
   })
 
+  it("rate-limits a broken page's report in its own bucket (not the shared public one)", async () => {
+    const seenKeys: string[] = []
+    vi.mocked(checkRateLimit).mockImplementation((key: string) => {
+      seenKeys.push(key)
+      return !key.startsWith("client-error:")
+    })
+    const url = new URL("/api/v1/public/client-error", "http://zeytun.leaddrivecrm.org")
+    const req = new NextRequest(url, { method: "POST", headers: { host: "zeytun.leaddrivecrm.org", "x-real-ip": "10.0.0.3" } }) as RequestWithAuth
+    req.auth = null
+    const res = await authMiddleware(req)
+    expect(res.status).toBe(429)
+    expect(seenKeys).toContain("client-error:10.0.0.3")
+    expect(seenKeys.filter((key) => key.startsWith("public:"))).toHaveLength(0)
+  })
+
+  it("lets an accepted report through without a session and without the shared public bucket", async () => {
+    const seenKeys: string[] = []
+    vi.mocked(checkRateLimit).mockImplementation((key: string) => {
+      seenKeys.push(key)
+      return true
+    })
+    const url = new URL("/api/v1/public/client-error", "http://zeytun.leaddrivecrm.org")
+    const req = new NextRequest(url, { method: "POST", headers: { host: "zeytun.leaddrivecrm.org", "x-real-ip": "10.0.0.4" } }) as RequestWithAuth
+    req.auth = null
+    const res = await authMiddleware(req)
+    expect(res.status).toBe(200)
+    expect(seenKeys).toContain("client-error:10.0.0.4")
+    expect(seenKeys.filter((key) => key.startsWith("public:"))).toHaveLength(0)
+  })
+
   it("allows same-origin framing for the invoice preview", async () => {
     const res = await authMiddleware(
       makeReq({
