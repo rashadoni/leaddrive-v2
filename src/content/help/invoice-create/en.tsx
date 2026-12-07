@@ -74,8 +74,9 @@ export default function InvoiceCreateHelpEn() {
             field (marked with *).
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            As you type, a dropdown of matching companies appears (up to 15 results). If none match,
-            «No companies found» shows. Once a company is selected, the neighbouring{" "}
+            As you type, a list of matching companies appears under the field (up to 8). If there is no such
+            company yet, the list ends with <HelpKey>Create company «…»</HelpKey> — it is made, goes straight
+            into the field, and its VÖEN fills the buyer's details. Once a company is selected, the neighbouring{" "}
             <HelpKey>Contact Person</HelpKey> and <HelpKey>Deal</HelpKey> dropdowns become active and fill
             with that company's contacts and deals.
           </HelpCallout>

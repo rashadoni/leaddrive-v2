@@ -87,12 +87,12 @@ export default function InvoicesRecurringHelpEn() {
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Optionally pick the billed <strong>Company</strong> from the dropdown (default: «Select
-            Company»). Then set the cadence with <strong>Frequency</strong> and{" "}
+            Optionally set the billed <strong>Company</strong>: start typing its name and pick it in the list
+            under the field; if there is none, use <HelpKey>Create company «…»</HelpKey>. Then set the cadence with <strong>Frequency</strong> and{" "}
             <strong>Interval count</strong>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The company list is populated from your organization's companies. The Frequency dropdown
+            The field searches your organization's companies. The Frequency dropdown
             offers five choices: <strong>Daily</strong>, <strong>Weekly</strong>,{" "}
             <strong>Monthly</strong>, <strong>Quarterly</strong>, <strong>Yearly</strong>. Interval
             count accepts numbers only (minimum 1).
@@ -262,7 +262,7 @@ export default function InvoicesRecurringHelpEn() {
         <p>
           All recurring rules and the invoices they generate are scoped to your organization — you can
           only pick your own tenant's companies as the recipient and you never see another
-          organization's rules. The company dropdown is drawn from your organization's companies.
+          organization's rules. The company field searches your organization's companies.
         </p>
       </HelpCallout>
     </div>
