@@ -13,6 +13,7 @@
  * the deal, who else opened the page.
  */
 import { blockOf, optionalLineFigures, quoteBlocks, type BlockFigures } from "@/lib/cpq/blocks"
+import { quoteBuyerName } from "@/lib/cpq/quote-customer"
 
 export type ClientLocale = "az" | "ru" | "en"
 export const CLIENT_LOCALES: readonly ClientLocale[] = ["az", "ru", "en"]
@@ -210,6 +211,8 @@ export function buildClientQuoteView(input: {
     trialDays?: number | null
     lineItems: readonly ClientQuoteSourceLine[]
     deal?: { company?: { name: string | null } | null } | null
+    company?: { name: string | null } | null
+    contact?: { fullName: string | null } | null
   }
   organization: { name: string; settings?: unknown }
   manager: { name: string | null; email: string | null; phone: string | null } | null
@@ -248,7 +251,7 @@ export function buildClientQuoteView(input: {
     locale: input.locale,
     number: quote.quoteNumber,
     version: quote.version,
-    customer: text(quote.customerName) ?? text(quote.deal?.company?.name),
+    customer: quoteBuyerName(quote),
     currency: quote.currency,
     sentAt,
     lastDay,

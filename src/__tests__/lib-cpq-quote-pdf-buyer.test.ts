@@ -57,4 +57,19 @@ describe("resolveBuyerName", () => {
       }),
     ).toEqual(["Trimmed Name"])
   })
+
+  // The quote's own company and person (owner 2026-12-07, src/lib/cpq/quote-customer.ts).
+  it("a company's quote prints the company; addressed to its person — the company, then the person", () => {
+    expect(resolveBuyerName({ customerName: null, company: { name: "Oyuncaq mağazası" }, contact: null, deal: null })).toEqual(["Oyuncaq mağazası"])
+    expect(
+      resolveBuyerName({ customerName: "", company: { name: "Oyuncaq mağazası" }, contact: { fullName: "Azad Gülmuradov" }, deal: null }),
+    ).toEqual(["Oyuncaq mağazası", "Azad Gülmuradov"])
+  })
+
+  it("a private person's quote prints the person; the typed name still overrides both", () => {
+    expect(resolveBuyerName({ customerName: null, company: null, contact: { fullName: " Leyla Kərimova " }, deal: null })).toEqual(["Leyla Kərimova"])
+    expect(
+      resolveBuyerName({ customerName: "«Nümunə» MMC", company: { name: "Oyuncaq mağazası" }, contact: { fullName: "Azad Gülmuradov" } }),
+    ).toEqual(["«Nümunə» MMC"])
+  })
 })

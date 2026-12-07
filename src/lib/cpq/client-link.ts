@@ -50,6 +50,7 @@ import {
   type QuoteSendChannel,
   type QuoteSendRefusal,
 } from "@/lib/cpq/client-quote"
+import { QUOTE_CUSTOMER_INCLUDE, quoteBuyerName, quoteRecipientContactId } from "@/lib/cpq/quote-customer"
 
 export function appBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
   return (env.NEXT_PUBLIC_APP_URL || "https://app.leaddrivecrm.org").replace(/\/+$/, "")
@@ -58,7 +59,8 @@ export const quoteClientUrl = (token: string) => `${appBaseUrl()}${quoteClientPa
 
 const QUOTE_FOR_CLIENT = {
   lineItems: { orderBy: { sortOrder: "asc" as const } },
-  deal: { select: { name: true, contactId: true, company: { select: { name: true } } } },
+  deal: { select: { name: true, contactId: true, companyId: true, company: { select: { name: true } } } },
+  ...QUOTE_CUSTOMER_INCLUDE,
   creator: { select: { id: true, name: true, email: true, phone: true } },
   organization: { select: { name: true, logo: true, branding: true, settings: true } },
 } satisfies Prisma.QuoteInclude
@@ -206,7 +208,7 @@ export async function loadClientQuote(token: string, options: { countOpen: boole
       })
       if (first.count > 0) {
         await prisma.quoteEvent.create({ data: { organizationId: orgId, quoteId: quote.id, kind: "opened", createdAt: now } })
-        const customer = quote.customerName?.trim() || quote.deal?.company?.name || ""
+        const customer = quoteBuyerName(quote) ?? ""
         await tellSender({ organizationId: orgId, quoteId: quote.id, userId: sender?.id, kind: "quote.viewed", type: "info", title: NOTICE[locale].opened(quote.quoteNumber), message: customer || quote.quoteNumber })
       } else {
         await prisma.quote.updateMany({
@@ -317,7 +319,7 @@ export async function answerClientQuote(token: string, answer: ClientAnswer, now
         // The draft belongs to whoever sent the quote: they are the one who finishes the contract.
         return spawnContractFromQuote(tx, {
           orgId,
-          quote: { id: quote.id, quoteNumber: quote.quoteNumber, currency: quote.currency, dealId: quote.dealId, customerName: quote.customerName },
+          quote: { id: quote.id, quoteNumber: quote.quoteNumber, currency: quote.currency, dealId: quote.dealId, companyId: quote.companyId, contactId: quote.contactId, customerName: quote.customerName },
           lines: quote.lineItems.map(acceptedLineOf),
           terms: {
             discountAmount: quote.discountAmount.toString(),
@@ -364,7 +366,10 @@ export interface QuoteSendForm {
   link: string
   locale: ClientLocale
   seller: string
-  /** The deal's contact, when the reader may see contacts. */
+  /**
+   * Who to write to, when the reader may see contacts: the quote's own person, else the deal's contact,
+   * else the company's only contact (`quoteRecipientContactId`).
+   */
   person: { name: string | null; email: string | null; phone: string | null } | null
   subject: string
   message: string
@@ -398,8 +403,11 @@ export async function quoteSendForm(input: { orgId: string; quoteId: string; may
   const { quote, token } = found
   const locale = localeOf(quote.organization.settings)
   const seller = sellerOf(quote.organization).name
-  const contact = input.mayReadContacts && quote.deal?.contactId
-    ? await prisma.contact.findFirst({ where: { id: quote.deal.contactId, organizationId: input.orgId }, select: { fullName: true, email: true, phone: true } })
+  const recipientId = input.mayReadContacts
+    ? await quoteRecipientContactId(prisma, { organizationId: input.orgId, contactId: quote.contactId, companyId: quote.companyId, deal: quote.deal })
+    : null
+  const contact = recipientId
+    ? await prisma.contact.findFirst({ where: { id: recipientId, organizationId: input.orgId }, select: { fullName: true, email: true, phone: true } })
     : null
   const firstName = contact?.fullName?.trim().split(/\s+/)[0] || null
   const link = quoteClientUrl(token)
@@ -471,7 +479,7 @@ export async function sendQuoteToClient(input: {
         ...(sender?.email ? { replyTo: sender.email } : {}),
         organizationId: input.orgId,
         sentBy: input.userId,
-        ...(quote.deal?.contactId ? { contactId: quote.deal.contactId } : {}),
+        ...(quote.contactId ?? quote.deal?.contactId ? { contactId: (quote.contactId ?? quote.deal?.contactId) as string } : {}),
         ...(attachments.length > 0 ? { attachments } : {}),
         transactional: true,
       })

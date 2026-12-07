@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { generateQuotePdf, quotePdfLanguage } from "@/lib/cpq/quote-pdf"
 import { withRlsAuth } from "@/lib/with-rls"
+import { QUOTE_CUSTOMER_INCLUDE } from "@/lib/cpq/quote-customer"
 
 /**
  * S6 CPQ slice-3 piece-2 — Quote PDF download.
@@ -41,6 +42,7 @@ export const GET = withRlsAuth("offers", "read", async (req: NextRequest, auth, 
               company: { select: { name: true } },
             },
           },
+          ...QUOTE_CUSTOMER_INCLUDE,
           creator: { select: { name: true, email: true } },
         },
       }),

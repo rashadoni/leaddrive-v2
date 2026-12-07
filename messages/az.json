@@ -28159,7 +28159,7 @@
     "empty": "Hələ təklif yoxdur",
     "emptyFiltered": "Filtrləri dəyişməyə cəhd edin.",
     "emptyHint": "Sövdələşmə əsasında təkliflə başlayın — «Yeni təklif» düyməsini basın.",
-    "standalone": "sövdələşməsiz",
+    "standalone": "müştəri seçilməyib",
     "status": {
       "all": "Hamısı",
       "draft": "Qaralama",
@@ -28172,7 +28172,7 @@
     "col": {
       "forMonths": "{months} ay üçün",
       "number": "Təklif №",
-      "deal": "Sövdələşmə",
+      "deal": "Müştəri",
       "status": "Status",
       "lines": "Sətirlər",
       "total": "Cəmi",
@@ -28204,10 +28204,9 @@
       "cancel": "Ləğv et",
       "creating": "Yaradılır…",
       "createDraft": "Qaralama yarat",
-      "customer": "Müştəri (sövdələşmə)",
-      "customerPlaceholder": "Sövdələşmə bağla…",
+      "customer": "Müştəri",
       "customerName": "Müştəri adı (PDF)",
-      "customerNamePlaceholder": "məs. ACME Corp — sövdələşməni əvəz edir",
+      "customerNamePlaceholder": "məs. ACME MMC — PDF-də başqa cür yazılmalıdırsa",
       "errRequired": "Təklif nömrəsi tələb olunur",
       "created": "Təklif yaradıldı",
       "errFailed": "Təklif yaradıla bilmədi"
@@ -28366,6 +28365,25 @@
     "crmOpenContract": "Müqaviləni aç",
     "crmContractGone": "Bu təklifdən yaradılmış müqavilə silinib."
   },
+  "quoteCustomer": {
+    "placeholder": "Şirkət, şəxs və ya sövdələşmə axtarın…",
+    "hint": "Adını yazın — şirkətlər, şəxslər və sövdələşmələr arasında axtarılır.",
+    "clear": "Müştərini götür",
+    "privatePerson": "fiziki şəxs",
+    "nothingFound": "«{query}» tapılmadı. Əvvəlcə onu «Kontaktlar»a və ya «Şirkətlər»ə əlavə edin.",
+    "nobodyYet": "Hələ nə şirkət, nə şəxs, nə də sövdələşmə var.",
+    "group": {
+      "company": "Şirkətlər",
+      "person": "Şəxslər",
+      "deal": "Sövdələşmələr"
+    },
+    "chosen": {
+      "company": "Şirkət",
+      "personOf": "Şəxs · {company}",
+      "privatePerson": "Fiziki şəxs — şirkətsiz",
+      "deal": "Sövdələşmə · {name}"
+    }
+  },
   "quotesDetail": {
     "acceptedBanner": "Müştəri {date} razılaşıb.",
     "acceptedBannerBy": "Müştəri {date} razılaşıb — {who}.",
@@ -28377,7 +28395,7 @@
       "tab_whatsapp": "WhatsApp ilə",
       "tab_link": "Yalnız keçid",
       "to": "Kimə",
-      "toHintPerson": "{name} — sövdələşmənin kontaktı. Başqa ünvan da yaza bilərsiniz.",
+      "toHintPerson": "{name} — müştərinin kontaktı. Başqa ünvan da yaza bilərsiniz.",
       "toHintNone": "Müştərinin e-poçt ünvanını yazın.",
       "subject": "Mövzu",
       "message": "Məktubun mətni",
@@ -28476,10 +28494,9 @@
     "backToQuotes": "Təkliflərə qayıt",
     "allQuotes": "Bütün təkliflər",
     "linkedToDeal": "Sövdələşməyə bağlıdır:",
-    "customer": "Müştəri (sövdələşmə)",
-    "customerPlaceholder": "Sövdələşmə bağla…",
+    "customer": "Müştəri",
     "customerName": "Müştəri adı (PDF)",
-    "customerNamePlaceholder": "məs. ACME Corp — sövdələşməni əvəz edir",
+    "customerNamePlaceholder": "məs. ACME MMC — PDF-də başqa cür yazılmalıdırsa",
     "status": {
       "draft": "Qaralama",
       "sent": "Göndərildi",

@@ -28163,7 +28163,7 @@
     "empty": "No quotes yet",
     "emptyFiltered": "Try adjusting the filters.",
     "emptyHint": "Start with a quote built off a deal — click \"New Quote\".",
-    "standalone": "standalone",
+    "standalone": "no customer chosen",
     "status": {
       "all": "All",
       "draft": "Draft",
@@ -28176,7 +28176,7 @@
     "col": {
       "forMonths": "for {months} months",
       "number": "Quote #",
-      "deal": "Deal",
+      "deal": "Customer",
       "status": "Status",
       "lines": "Lines",
       "total": "Total",
@@ -28208,10 +28208,9 @@
       "cancel": "Cancel",
       "creating": "Creating…",
       "createDraft": "Create draft",
-      "customer": "Customer (deal)",
-      "customerPlaceholder": "Link a deal…",
+      "customer": "Customer",
       "customerName": "Customer name (PDF)",
-      "customerNamePlaceholder": "e.g. ACME Corp — overrides the linked deal",
+      "customerNamePlaceholder": "e.g. ACME Corp — if the PDF should print it differently",
       "errRequired": "Quote number is required",
       "created": "Quote created",
       "errFailed": "Failed to create quote"
@@ -28370,6 +28369,25 @@
     "crmOpenContract": "Open the contract",
     "crmContractGone": "The contract made from this quote has been deleted."
   },
+  "quoteCustomer": {
+    "placeholder": "Find a company, a person or a deal…",
+    "hint": "Start typing a name — companies, people and deals are searched.",
+    "clear": "Remove the customer",
+    "privatePerson": "private person",
+    "nothingFound": "“{query}” was not found. Add them to Contacts or Companies first.",
+    "nobodyYet": "No companies, people or deals yet.",
+    "group": {
+      "company": "Companies",
+      "person": "People",
+      "deal": "Deals"
+    },
+    "chosen": {
+      "company": "Company",
+      "personOf": "Person · {company}",
+      "privatePerson": "Private person — no company",
+      "deal": "Deal · {name}"
+    }
+  },
   "quotesDetail": {
     "acceptedBanner": "The customer agreed on {date}.",
     "acceptedBannerBy": "The customer agreed on {date} — {who}.",
@@ -28381,7 +28399,7 @@
       "tab_whatsapp": "By WhatsApp",
       "tab_link": "Link only",
       "to": "To",
-      "toHintPerson": "{name} — the deal's contact. You can type another address.",
+      "toHintPerson": "{name} — the customer's contact. You can type another address.",
       "toHintNone": "Type the customer's e-mail address.",
       "subject": "Subject",
       "message": "Message",
@@ -28480,10 +28498,9 @@
     "backToQuotes": "Back to quotes",
     "allQuotes": "All quotes",
     "linkedToDeal": "Linked to deal:",
-    "customer": "Customer (deal)",
-    "customerPlaceholder": "Link a deal…",
+    "customer": "Customer",
     "customerName": "Customer name (PDF)",
-    "customerNamePlaceholder": "e.g. ACME Corp — overrides the linked deal",
+    "customerNamePlaceholder": "e.g. ACME Corp — if the PDF should print it differently",
     "status": {
       "draft": "Draft",
       "sent": "Sent",

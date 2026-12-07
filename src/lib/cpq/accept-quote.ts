@@ -8,8 +8,8 @@
  * guarantee of one contract per quote — the second of two acceptances violates it and rolls back.
  *
  * Moved here from `src/app/api/v1/quotes/[id]/route.ts` as it was (see the history there for why each
- * step is what it is): counterparty from the deal's company, else the one company named as the quote
- * names its customer; the number the contract wizard would offer; the title from what was sold and to
+ * step is what it is): counterparty from the quote's own company or person (src/lib/cpq/quote-customer.ts),
+ * else the deal's company, else the one company named as the quote names its customer; the number the contract wizard would offer; the title from what was sold and to
  * whom; the term's last day; the protocol in the contract's two sections with the trial's first month
  * recorded as invoiced.
  */
@@ -25,7 +25,16 @@ type NumIn = number | string | { toString(): string } | null | undefined
 
 export interface AcceptedQuoteInput {
   orgId: string
-  quote: { id: string; quoteNumber: string; currency: string; dealId: string | null; customerName: string | null }
+  quote: {
+    id: string
+    quoteNumber: string
+    currency: string
+    dealId: string | null
+    /** Who the quote is for when no deal stands behind it. */
+    companyId?: string | null
+    contactId?: string | null
+    customerName: string | null
+  }
   lines: readonly AcceptedQuoteLine[]
   terms: {
     discountAmount?: NumIn
@@ -76,12 +85,22 @@ export async function spawnContractFromQuote(tx: Prisma.TransactionClient, input
         select: { companyId: true, company: { select: { name: true } } },
       })
     : null
-  // Who the quote is for, as it names them: the typed name first (it is what the PDF prints), else the
-  // deal's company. A quote without a deal still gets its counterparty when the typed name is exactly one
-  // company of this organization.
-  const customerName = quote.customerName?.trim() || deal?.company?.name || null
-  let companyId = deal?.companyId ?? null
-  if (!companyId && customerName) {
+  // The quote's own company and person, org-guarded like the deal: a stale id reads nobody else's card.
+  const ownCompany = quote.companyId
+    ? await tx.company.findFirst({ where: { id: quote.companyId, organizationId: orgId }, select: { id: true, name: true } })
+    : null
+  const ownPerson = quote.contactId
+    ? await tx.contact.findFirst({ where: { id: quote.contactId, organizationId: orgId }, select: { id: true, fullName: true } })
+    : null
+  // Who the quote is for, as it names them: the typed name first (it is what the PDF prints), else its
+  // own company, else its own person, else the deal's company. A quote that names nobody by a card
+  // still gets its counterparty when the typed name is exactly one company of this organization.
+  const customerName = quote.customerName?.trim() || ownCompany?.name || ownPerson?.fullName?.trim() || deal?.company?.name || null
+  let companyId = ownCompany?.id ?? deal?.companyId ?? null
+  // A private person — a person with no company behind them — is the counterparty themself, as in a
+  // contract made with a person in the contract's own form (Contract.contactId, companyId empty).
+  const personId = !companyId && ownPerson ? ownPerson.id : null
+  if (!companyId && !personId && customerName) {
     const namesakes = await tx.company.findMany({
       where: { organizationId: orgId, name: { equals: customerName, mode: "insensitive" } },
       select: { id: true },
@@ -106,6 +125,7 @@ export async function spawnContractFromQuote(tx: Prisma.TransactionClient, input
     data: {
       ...contractData,
       title: spawnedContractTitle(protocol.lines.map((line) => line.name), customerName) ?? contractData.title,
+      ...(personId ? { contactId: personId } : {}),
       contractNumber: await freeContractNumber(tx, orgId, offered),
       startDate: protocol.validFrom,
       ...(protocol.endDate ? { endDate: protocol.endDate } : {}),

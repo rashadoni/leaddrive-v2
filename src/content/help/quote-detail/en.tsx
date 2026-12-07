@@ -48,7 +48,7 @@ export default function quotedetailHelpEn() {
           customer opened it, and the <HelpKey>Send again</HelpKey> button.
         </p>
         <p>
-          Below is the customer block (the deal and the customer name for the PDF), then the quote
+          Below is the customer block (who the quote is for and the customer name for the PDF), then the quote
           itself: on the left the blocks with lines and the <strong>Add a line</strong> field, on
           the right the cards <strong>Total for the customer</strong> and{" "}
           <strong>When the customer agrees</strong>. Under them are <strong>Valid until</strong>,{" "}
@@ -80,11 +80,14 @@ export default function quotedetailHelpEn() {
             The sum the CRM will create the contract draft for, and the dates of the quote:
             created, sent, viewed, accepted or rejected.
           </HelpDef>
-          <HelpDef term="Customer (deal)">
-            Links the quote to a deal; the PDF prints the company of that deal as the customer.
+          <HelpDef term="Customer">
+            Who the quote is for: a company, a person or a deal. Start typing a name — the field
+            searches all three lists at once. A person of a company means the quote is for the
+            company and addressed to them; a person with no company is a private customer. Under the
+            field it says who is chosen.
           </HelpDef>
           <HelpDef term="Customer name (PDF)">
-            Free text. When filled in, the PDF prints it instead of the company and the deal.
+            Free text. When filled in, the PDF prints it instead of the chosen customer.
           </HelpDef>
         </dl>
       </HelpSection>
@@ -212,12 +215,14 @@ export default function quotedetailHelpEn() {
       <HelpSection title="Step by step: the customer and status transitions">
         <HelpStep n={1}>
           <p>
-            In the customer block pick a deal in the <HelpKey>Customer (deal)</HelpKey> field or
-            type a name into the <HelpKey>Customer name (PDF)</HelpKey> field, then save.
+            In the customer block find a company, a person or a deal in the{" "}
+            <HelpKey>Customer</HelpKey> field or type a name into the{" "}
+            <HelpKey>Customer name (PDF)</HelpKey> field, then save.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            After saving, the line «Linked to deal:» appears in the header. If the customer name
-            is filled in, the PDF prints it.
+            After saving, the header names the customer, and for a deal also shows the line «Linked
+            to deal:». The «Send to customer» window fills in the chosen person's e-mail and number
+            by itself. If the customer name is filled in, the PDF prints it.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>

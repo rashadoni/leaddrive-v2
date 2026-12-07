@@ -52,7 +52,7 @@ export default function QuotesHelpEn() {
         <HelpStep n={2}>
           <p>
             The window asks only who the quote is for and what it is called:{" "}
-            <strong>Customer (deal)</strong> — optional, <strong>Customer name (PDF)</strong>,{" "}
+            <strong>Customer</strong> (a company, a person or a deal) — optional, <strong>Customer name (PDF)</strong>,{" "}
             <strong>Quote number</strong> (you may leave it empty — the CRM gives the next one,
             for example KP-2026-001), <strong>Currency</strong> (from the list; the currency chosen
             in Settings → Invoices stands there first), <strong>Valid until</strong> and{" "}
@@ -77,9 +77,9 @@ export default function QuotesHelpEn() {
 
       <HelpSection title="The list of quotes">
         <p>
-          The list shows the number (with a version mark such as v2), the deal, the status, the
+          The list shows the number (with a version mark such as v2), the customer, the status, the
           number of lines, the total, the validity date and the creation date. Above the list are
-          a search by number, deal and notes, and the status buttons: <HelpKey>All</HelpKey>,{" "}
+          a search by number, customer and notes, and the status buttons: <HelpKey>All</HelpKey>,{" "}
           <HelpKey>Draft</HelpKey>, <HelpKey>Sent</HelpKey>, <HelpKey>Viewed</HelpKey>,{" "}
           <HelpKey>Accepted</HelpKey>, <HelpKey>Rejected</HelpKey>, <HelpKey>Expired</HelpKey>.
           Clicking a row opens the quote.

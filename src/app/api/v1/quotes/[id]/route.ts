@@ -39,6 +39,9 @@ import {
 } from "@/lib/cpq/state-machine"
 import { acceptedLineOf, spawnContractFromQuote } from "@/lib/cpq/accept-quote"
 import { quoteHistory } from "@/lib/cpq/client-link"
+import { QUOTE_CUSTOMER_INCLUDE, resolveQuoteCustomer } from "@/lib/cpq/quote-customer"
+import { checkPermission } from "@/lib/permissions"
+import { orgRoleAccess } from "@/lib/role-access-server"
 import {
   encryptForTenantBoundOrNull,
   softDecryptForTenantBound,
@@ -51,6 +54,9 @@ const patchSchema = z
   .object({
     status: z.enum(["draft", "sent", "viewed", "accepted", "rejected", "expired"]).optional(),
     dealId: z.string().min(1).max(50).nullable().optional(),
+    /** Who the quote is for when no deal stands behind it (src/lib/cpq/quote-customer.ts). */
+    companyId: z.string().min(1).max(50).nullable().optional(),
+    contactId: z.string().min(1).max(50).nullable().optional(),
     validUntil: z.string().datetime().nullable().optional(),
     notes: z.string().max(5000).nullable().optional(),
     customerName: z.string().max(200).nullable().optional(),
@@ -83,6 +89,7 @@ export const GET = withRlsAuth("offers", "read", async (_req, { orgId }, { param
       where: { id, organizationId: orgId },
       include: {
         deal: { select: { id: true, name: true, company: { select: { name: true } } } },
+        ...QUOTE_CUSTOMER_INCLUDE,
         creator: { select: { id: true, name: true } },
         lineItems: { orderBy: { sortOrder: "asc" } },
       },
@@ -123,7 +130,7 @@ export const GET = withRlsAuth("offers", "read", async (_req, { orgId }, { param
   }
 })
 
-export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId }, { params }: { params: Promise<{ id: string }> }) => {
+export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId, role }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
   let body: unknown
   try {
@@ -150,16 +157,20 @@ export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId 
     return NextResponse.json({ error: "Quote not found" }, { status: 404 })
   }
 
-  // Cross-tenant guard — a supplied dealId must belong to this org.
-  // null = unlink (allowed); undefined = leave unchanged.
-  if (input.dealId) {
-    const deal = await prisma.deal.findFirst({
-      where: { id: input.dealId, organizationId: orgId },
-      select: { id: true },
-    })
-    if (!deal) {
-      return NextResponse.json({ error: "Deal not found in this tenant" }, { status: 404 })
-    }
+  // Who the quote is for — a deal, or a company or a person (src/lib/cpq/quote-customer.ts). Whoever
+  // is named anew must be this organization's; null = nobody; undefined = leave unchanged.
+  const roleAccess = orgRoleAccess(orgId)
+  const customer = await resolveQuoteCustomer(prisma, {
+    organizationId: orgId,
+    existing: { dealId: existing.dealId, companyId: existing.companyId, contactId: existing.contactId },
+    named: { dealId: input.dealId, companyId: input.companyId, contactId: input.contactId },
+    may: {
+      companies: checkPermission(role, "companies", "read", roleAccess),
+      contacts: checkPermission(role, "contacts", "read", roleAccess),
+    },
+  })
+  if (!customer.ok) {
+    return NextResponse.json({ error: customer.error, code: customer.code }, { status: customer.status })
   }
 
   // State machine — only validate when status actually changes.
@@ -231,10 +242,10 @@ export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId 
       }
       if (input.notes !== undefined) data.notes = input.notes
       if (input.customerName !== undefined) data.customerName = input.customerName
-      if (input.dealId !== undefined) {
-        data.deal = input.dealId
-          ? { connect: { id: input.dealId } }
-          : { disconnect: true }
+      // The three links change in ONE statement: relation writes go one by one, and a deal set while the
+      // company is still there is what `quotes_one_customer_check` refuses.
+      if (customer.changed) {
+        await tx.quote.updateMany({ where: { id, organizationId: orgId }, data: customer.links })
       }
       if (input.rejectedReason !== undefined) {
         data.rejectedReason =
@@ -323,7 +334,7 @@ export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId 
             id,
             quoteNumber: existing.quoteNumber,
             currency: existing.currency,
-            dealId: existing.dealId,
+            ...customer.links,
             customerName: input.customerName !== undefined ? input.customerName : existing.customerName,
           },
           lines: (resolved ?? existing.lineItems).map(acceptedLineOf),
@@ -345,6 +356,7 @@ export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId 
         where: { id },
         include: {
           deal: { select: { id: true, name: true } },
+          ...QUOTE_CUSTOMER_INCLUDE,
           lineItems: { orderBy: { sortOrder: "asc" } },
         },
       })

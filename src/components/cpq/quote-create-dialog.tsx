@@ -3,7 +3,7 @@
 /**
  * S6 CPQ — Quote create dialog.
  *
- * Asks who the quote is for and what it is called, and creates the draft. The lines are written on
+ * Asks who the quote is for — a company, a person or a deal — and what it is called, and creates the draft. The lines are written on
  * the quote's own page, in blocks (src/components/cpq/quote-blocks-editor.tsx): the table this
  * window used to carry knew one price and one total, and a second line editor beside the real one
  * would have had to learn subscriptions, steps and «by agreement» all over again.
@@ -18,7 +18,8 @@ import { CURRENCY_SYMBOLS } from "@/lib/constants"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
 import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
-import { DealCombobox, type DealOption } from "@/components/cpq/deal-combobox"
+import { QuoteCustomerPicker } from "@/components/cpq/quote-customer-picker"
+import { quoteCustomerLinksOf, type QuoteCustomerChoice } from "@/lib/cpq/quote-customer"
 import { useCurrencyField } from "@/lib/use-org-default-currency"
 
 interface QuoteCreateDialogProps {
@@ -29,8 +30,7 @@ interface QuoteCreateDialogProps {
 
 export function QuoteCreateDialog({ open, onOpenChange, onCreated }: QuoteCreateDialogProps) {
   const t = useTranslations("quotes")
-  const [dealId, setDealId] = useState<string | null>(null)
-  const [dealLabel, setDealLabel] = useState("")
+  const [customer, setCustomer] = useState<QuoteCustomerChoice | null>(null)
   const [customerName, setCustomerName] = useState("")
   const [quoteNumber, setQuoteNumber] = useState("")
   // A new quote starts in the organisation's currency.
@@ -40,8 +40,7 @@ export function QuoteCreateDialog({ open, onOpenChange, onCreated }: QuoteCreate
   const [saving, setSaving] = useState(false)
 
   function reset() {
-    setDealId(null)
-    setDealLabel("")
+    setCustomer(null)
     setCustomerName("")
     setQuoteNumber("")
     resetCurrency()
@@ -59,7 +58,8 @@ export function QuoteCreateDialog({ open, onOpenChange, onCreated }: QuoteCreate
         notes: notes.trim() || null,
       }
       if (validUntil) body.validUntil = new Date(validUntil).toISOString()
-      if (dealId) body.dealId = dealId
+      // A deal, or a company or a person (src/lib/cpq/quote-customer.ts).
+      if (customer) Object.assign(body, quoteCustomerLinksOf(customer))
       if (customerName.trim()) body.customerName = customerName.trim()
       const res = await fetch("/api/v1/quotes", {
         method: "POST",
@@ -88,13 +88,8 @@ export function QuoteCreateDialog({ open, onOpenChange, onCreated }: QuoteCreate
       <DialogContent>
         <div className="space-y-4">
           <div>
-            <Label>{t("dialog.customer")}</Label>
-            <DealCombobox
-              value={dealLabel}
-              placeholder={t("dialog.customerPlaceholder")}
-              onSelect={(d: DealOption) => { setDealId(d.id); setDealLabel(d.company?.name ?? d.name) }}
-              onClear={() => { setDealId(null); setDealLabel("") }}
-            />
+            <Label htmlFor="qcustomer-pick">{t("dialog.customer")}</Label>
+            <QuoteCustomerPicker id="qcustomer-pick" value={customer} onChange={setCustomer} />
           </div>
 
           <div>
