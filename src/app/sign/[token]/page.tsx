@@ -61,10 +61,31 @@ interface ContractData {
 
 type PortalState =
   | { phase: "loading" }
-  | { phase: "error"; code: number; message: string }
+  | { phase: "error"; reason: ErrorReason }
   | { phase: "ready"; signer: SignerData; envelope: EnvelopeData; contract: ContractData; canSignNow: boolean; code: CodeData }
-  | { phase: "signed"; signed: SignedData }
-  | { phase: "declined" }
+  | { phase: "signed"; signed: SignedData; returning?: boolean }
+  | { phase: "completed"; copyToken: string | null }
+  | { phase: "declined"; returning?: boolean }
+
+/**
+ * Why the link shows no document (audit 2026-12-05): each ending has its own sentence — the page is
+ * read by the company's client, and «expired» said about a document everyone signed reads as a failure.
+ */
+type ErrorReason = "invalid" | "expired" | "voided" | "declined" | "load"
+
+/** What a refusal's code means for the whole page; null — it is about this one press only. */
+function endingOf(code: unknown, status: number): ErrorReason | "completed" | null {
+  if (code === "ENVELOPE_COMPLETED") return "completed"
+  if (code === "ENVELOPE_VOIDED") return "voided"
+  if (code === "ENVELOPE_DECLINED") return "declined"
+  if (code === "ENVELOPE_EXPIRED" || code === "LINK_EXPIRED") return "expired"
+  if (code === "LINK_INVALID") return "invalid"
+  if (typeof code === "string") return null
+  // an answer without a code: the link itself (401, 404, 410), else the server or the network
+  if (status === 410) return "expired"
+  if (status === 401 || status === 403 || status === 404) return "invalid"
+  return null
+}
 
 type SignMode = "typed" | "drawn"
 
@@ -81,8 +102,10 @@ function browserZone(): string {
 
 function DrawCanvas({
   onPathChange,
+  clearLabel,
 }: {
   onPathChange: (svgPath: string, width: number, height: number) => void
+  clearLabel: string
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const isDrawing = useRef(false)
@@ -176,7 +199,7 @@ function DrawCanvas({
         onClick={clearCanvas}
         className="text-sm text-zinc-500 hover:text-zinc-800 underline"
       >
-        Clear
+        {clearLabel}
       </button>
     </div>
   )
@@ -202,10 +225,11 @@ function DeclineDialog({
       <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 space-y-4">
         <h3 className="text-lg font-semibold text-zinc-900">{t("declineDialogTitle")}</h3>
         <div>
-          <label className="block text-sm font-medium text-zinc-700 mb-1">
+          <label htmlFor="sign-decline-reason" className="block text-sm font-medium text-zinc-700 mb-1">
             {t("declineReasonLabel")}
           </label>
           <textarea
+            id="sign-decline-reason"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder={t("declineReasonPlaceholder")}
@@ -267,19 +291,52 @@ export default function SignPortalPage() {
     return () => clearInterval(timer)
   }, [codeStep, resendAt, clock])
 
-  // Load on mount
+  /** A refusal's code decided the whole page (the envelope is over, the link is dead): true — nothing more to say. */
+  const endedBy = (json: { code?: unknown; copyToken?: unknown } | null, status: number): boolean => {
+    const ending = endingOf(json?.code, status)
+    if (!ending) return false
+    if (ending === "completed") setState({ phase: "completed", copyToken: typeof json?.copyToken === "string" ? json.copyToken : null })
+    else setState({ phase: "error", reason: ending })
+    return true
+  }
+  /** A refusal of one press, in words — never the server's English. */
+  const refusalText = (code: unknown): string => {
+    if (code === "NOT_A_SIGNER") return t("refusalNotSigner")
+    if (code === "NOT_YOUR_TURN" || code === "OUT_OF_ORDER") return t("waitingForEarlierSigners")
+    if (code === "ALREADY_SIGNED") return t("errorAlreadySigned")
+    if (code === "ALREADY_DECLINED") return t("errorAlreadyDeclined")
+    return t("errSign")
+  }
+
+  // Load on mount, and again on «try again»
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     if (!rawToken) return
+    let stale = false
     setState({ phase: "loading" })
 
     fetch(`/api/v1/sign/${encodeURIComponent(rawToken)}`)
       .then(async (res) => {
-        const json = await res.json()
-        if (!res.ok) {
-          setState({ phase: "error", code: res.status, message: json.error ?? "Error" })
+        const json = await res.json().catch(() => null)
+        if (stale) return
+        if (!res.ok || !json?.data) {
+          if (!endedBy(json, res.status)) setState({ phase: "error", reason: "load" })
           return
         }
         const { signer, envelope, contract, canSignNow, code: codeData } = json.data
+        // Whoever already answered sees their answer, not the form again.
+        if (signer.status === "signed") {
+          setState({
+            phase: "signed",
+            returning: true,
+            signed: { copyToken: typeof json.data.copyToken === "string" ? json.data.copyToken : null, completed: false, withCode: false, finalCopy: { whatsapp: false, email: false } },
+          })
+          return
+        }
+        if (signer.status === "declined") {
+          setState({ phase: "declined", returning: true })
+          return
+        }
         setState({
           phase: "ready",
           signer,
@@ -291,9 +348,12 @@ export default function SignPortalPage() {
         setTypedName(signer.fullName ?? "")
       })
       .catch(() => {
-        setState({ phase: "error", code: 0, message: "Network error" })
+        if (!stale) setState({ phase: "error", reason: "load" })
       })
-  }, [rawToken])
+    return () => {
+      stale = true
+    }
+  }, [rawToken, attempt])
 
   const handleDrawChange = useCallback(
     (svgPath: string, width: number, height: number) => {
@@ -341,7 +401,12 @@ export default function SignPortalPage() {
         setCodeStep("entry")
         return
       }
-      setSignError(json?.code === "CODE_TOO_MANY" ? t("codeTooMany") : json?.code === "CODE_NOT_SENT" ? t("codeNotSent") : (json?.error ?? t("errSign")))
+      if (json?.code === "ALREADY_SIGNED") {
+        setAttempt((n) => n + 1)
+        return
+      }
+      if (endedBy(json, res.status)) return
+      setSignError(json?.code === "CODE_TOO_MANY" ? t("codeTooMany") : json?.code === "CODE_NOT_SENT" ? t("codeNotSent") : refusalText(json?.code))
       setCodeStep((step) => (step === "sending" ? "idle" : step))
     } catch {
       setSignError(t("errNetwork"))
@@ -373,17 +438,23 @@ export default function SignPortalPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(needsCode ? { ...signature, code: digits } : signature),
       })
-      const json = await res.json()
-      if (!res.ok) {
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json) {
+        // signed in another tab a moment ago: the page reads itself again and shows the signer their copy
+        if (json?.code === "ALREADY_SIGNED") {
+          setAttempt((n) => n + 1)
+          return
+        }
+        if (endedBy(json, res.status)) return
         const refusal: Record<string, string> = {
-          CODE_WRONG: t("codeWrong", { left: json.attemptsLeft ?? 0 }),
+          CODE_WRONG: t("codeWrong", { left: json?.attemptsLeft ?? 0 }),
           CODE_EXPIRED: t("codeExpired"),
           CODE_LOCKED: t("codeLocked"),
           CODE_NONE: t("codeExpired"),
           CODE_REQUIRED: t("codeNeedsDigits"),
         }
-        setSignError(refusal[json.code as string] ?? json.error ?? t("errSign"))
-        if (json.code === "CODE_WRONG") setCode("")
+        setSignError(refusal[json?.code as string] ?? refusalText(json?.code))
+        if (json?.code === "CODE_WRONG") setCode("")
         return
       }
       setState({
@@ -411,10 +482,19 @@ export default function SignPortalPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason: reason || null }),
       })
-      const json = await res.json()
+      const json = await res.json().catch(() => null)
       if (!res.ok) {
         setDecliningOpen(false)
-        setSignError(json.error ?? t("errSign"))
+        if (json?.code === "ALREADY_SIGNED") {
+          setAttempt((n) => n + 1)
+          return
+        }
+        if (json?.code === "ALREADY_DECLINED") {
+          setState({ phase: "declined", returning: true })
+          return
+        }
+        if (endedBy(json, res.status)) return
+        setSignError(refusalText(json?.code))
         return
       }
       setState({ phase: "declined" })
@@ -440,14 +520,12 @@ export default function SignPortalPage() {
   }
 
   if (state.phase === "error") {
-    let msg: string
-    if (state.code === 410) msg = t("errorExpired")
-    else if (state.code === 409) {
-      // already signed or declined
-      msg = state.message.includes("signed") ? t("errorAlreadySigned") : t("errorAlreadyDeclined")
-    } else {
-      msg = t("errorInvalidToken")
-    }
+    const msg =
+      state.reason === "expired" ? t("errorExpired")
+        : state.reason === "voided" ? t("closedVoided")
+          : state.reason === "declined" ? t("closedDeclined")
+            : state.reason === "load" ? t("errorLoadFailed")
+              : t("errorInvalidToken")
 
     return (
       <div className="min-h-screen bg-zinc-50 flex items-center justify-center p-4">
@@ -457,7 +535,44 @@ export default function SignPortalPage() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
           </div>
-          <p className="text-zinc-700 text-base">{msg}</p>
+          <p className="text-zinc-700 text-base" data-testid={`sign-closed-${state.reason}`}>{msg}</p>
+          {/* the document may be fine and only the connection failed: the same link is read again */}
+          {state.reason === "load" && (
+            <button
+              type="button"
+              onClick={() => setAttempt((n) => n + 1)}
+              className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 rounded-lg text-sm transition-colors"
+              data-testid="sign-retry"
+            >
+              {t("tryAgain")}
+            </button>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  // Everyone has signed: the link has done its work — said so, with the signer's copy when the server offers it.
+  if (state.phase === "completed") {
+    return (
+      <div className="min-h-screen bg-zinc-50 flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white rounded-xl shadow-sm border border-zinc-200 p-8 text-center space-y-4" data-testid="sign-completed">
+          <div className="w-14 h-14 rounded-full bg-green-50 flex items-center justify-center mx-auto">
+            <svg className="w-7 h-7 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+            </svg>
+          </div>
+          <h2 className="text-xl font-semibold text-zinc-900">{t("completedTitle")}</h2>
+          <p className="text-zinc-600 text-sm">{state.copyToken ? t("completedWithCopy") : t("completedMessage")}</p>
+          {state.copyToken && (
+            <a
+              href={`/api/v1/sign/copy/${encodeURIComponent(state.copyToken)}?${new URLSearchParams({ tz: browserZone() }).toString()}`}
+              className="block w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 rounded-lg text-sm transition-colors"
+              data-testid="sign-download-copy"
+            >
+              {t("downloadCopy")}
+            </a>
+          )}
         </div>
       </div>
     )
@@ -472,9 +587,11 @@ export default function SignPortalPage() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
             </svg>
           </div>
-          <h2 className="text-xl font-semibold text-zinc-900">{t("successTitle")}</h2>
+          <h2 className="text-xl font-semibold text-zinc-900" data-testid={state.returning ? "sign-already-signed" : undefined}>
+            {state.returning ? t("alreadySignedTitle") : t("successTitle")}
+          </h2>
           <p className="text-zinc-600 text-sm" data-testid="sign-success-note">
-            {state.signed.withCode ? t("successWithCode") : t("successMessage")}
+            {state.returning ? t("alreadySignedMessage") : state.signed.withCode ? t("successWithCode") : t("successMessage")}
           </p>
           {/* The signer's own copy: the text they signed, with the signature sheet as it stands. */}
           {state.signed.copyToken && (
@@ -514,7 +631,9 @@ export default function SignPortalPage() {
             </svg>
           </div>
           <h2 className="text-xl font-semibold text-zinc-900">{t("declinedTitle")}</h2>
-          <p className="text-zinc-600 text-sm">{t("declinedMessage")}</p>
+          <p className="text-zinc-600 text-sm" data-testid={state.returning ? "sign-already-declined" : undefined}>
+            {state.returning ? t("alreadyDeclinedMessage") : t("declinedMessage")}
+          </p>
         </div>
       </div>
     )
@@ -611,10 +730,11 @@ export default function SignPortalPage() {
           {/* Typed mode */}
           {signMode === "typed" && (
             <div className="space-y-3">
-              <label className="block text-sm font-medium text-zinc-700">
+              <label htmlFor="sign-typed-name" className="block text-sm font-medium text-zinc-700">
                 {t("typeNameLabel")}
               </label>
               <input
+                id="sign-typed-name"
                 type="text"
                 value={typedName}
                 onChange={(e) => setTypedName(e.target.value)}
@@ -640,7 +760,7 @@ export default function SignPortalPage() {
           {signMode === "drawn" && (
             <div className="space-y-2">
               <p className="text-sm text-zinc-500">{t("drawCanvasHint")}</p>
-              <DrawCanvas onPathChange={handleDrawChange} />
+              <DrawCanvas onPathChange={handleDrawChange} clearLabel={t("clearDrawing")} />
             </div>
           )}
 

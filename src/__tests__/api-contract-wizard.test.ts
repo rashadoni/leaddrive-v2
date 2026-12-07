@@ -210,6 +210,9 @@ describe("POST /api/v1/contracts/wizard", () => {
     // version 1 pins the same text
     expect(tx.contractVersion.create.mock.calls[0][0].data).toMatchObject({ versionNo: 1, renderedBody: contract.renderedBody, source: "draft" })
     expect(vi.mocked(logAudit).mock.calls.map((c) => [c[1], c[2]])).toEqual([["create", "contract"], ["update", "company"]])
+    // the company's requisites changed from the wizard: the journal row names who did it
+    const companyRow = vi.mocked(logAudit).mock.calls.find((c) => c[2] === "company")!
+    expect(companyRow[5]).toMatchObject({ userId: "user-1", newValue: { via: "contract-wizard" } })
   })
 
   it("makes a new company card when the CRM has none, with the bank when asked", async () => {
@@ -228,6 +231,7 @@ describe("POST /api/v1/contracts/wizard", () => {
   it("the bell about the new card speaks the language of the screen it was made on", async () => {
     // Prod walk 2026-12-04: «Новая компания» in Russian over an Azerbaijani screen.
     db.company.findFirst.mockResolvedValue(null)
+    db.organization.findUnique.mockResolvedValue({ name: "Org", settings, modules: { crm: true, contracts: true } })
     const made = req({ preview: false, templateId: "tpl-1", dealId: "deal-1", counterparty: { ...counterparty, voen: "1700000001" }, typed: { predmet: "x" } })
     made.cookies.set("NEXT_LOCALE", "az")
     expect((await POST(made)).status).toBe(201)
@@ -236,7 +240,17 @@ describe("POST /api/v1/contracts/wizard", () => {
       title: "Yeni şirkət",
       message: expect.stringContaining("Kaspi Logistika» MMC» şirkəti əlavə olundu"),
       entityType: "company",
+      entityId: "co-new",
     })
+  })
+
+  it("in an organization with Contracts alone the bell about the new card is the contract's: a company's notice is shown to nobody there", async () => {
+    db.company.findFirst.mockResolvedValue(null)
+    db.organization.findUnique.mockResolvedValue({ name: "Org", settings, modules: { contracts: true } })
+    const made = req({ preview: false, templateId: "tpl-1", dealId: "deal-1", counterparty: { ...counterparty, voen: "1700000001" }, typed: { predmet: "x" } })
+    expect((await POST(made)).status).toBe(201)
+    await vi.waitFor(() => expect(vi.mocked(createNotification)).toHaveBeenCalled())
+    expect(vi.mocked(createNotification).mock.calls[0][0]).toMatchObject({ entityType: "contract", entityId: "ctr-1" })
   })
 
   it("without a deal the amount is the person's to fill, and named as such; the currency is the organization's", async () => {

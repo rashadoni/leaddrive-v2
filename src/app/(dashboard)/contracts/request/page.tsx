@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useCallback } from "react"
 import { useSession } from "next-auth/react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
+import { formatDateTime } from "@/lib/format-date"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -67,11 +68,14 @@ const STATUS_VARIANTS: Record<string, "default" | "secondary" | "outline" | "des
   processing: "secondary",
   completed: "outline",
   rejected:  "destructive",
+  // what the server writes when the request made its draft contract
+  contract_created: "outline",
 }
 
 function SubmissionsQueue() {
   const t = useTranslations("contractRequest")
   const tc = useTranslations("contracts")
+  const locale = useLocale()
   const [submissions, setSubmissions] = useState<Submission[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -82,14 +86,14 @@ function SubmissionsQueue() {
     try {
       const res = await fetch("/api/v1/contract-intake-submissions?limit=50")
       if (!res.ok) {
-        const json = await res.json().catch(() => ({}))
-        setError(json.error ?? t("loadError"))
+        // in our words — the server's English sentence is not for the screen
+        setError(t("queueLoadError"))
         return
       }
       const json = await res.json()
       setSubmissions(json.data?.submissions ?? [])
     } catch {
-      setError(t("loadError"))
+      setError(t("queueLoadError"))
     } finally {
       setLoading(false)
     }
@@ -107,8 +111,9 @@ function SubmissionsQueue() {
 
   if (error) {
     return (
-      <div className="rounded-md bg-destructive/10 text-destructive px-4 py-3 text-sm">
-        {error}
+      <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md bg-destructive/10 text-destructive px-4 py-3 text-sm" data-testid="request-queue-error">
+        <span className="min-w-0 flex-1">{error}</span>
+        <Button variant="outline" size="sm" onClick={() => void load()} data-testid="request-queue-retry">{tc("retry")}</Button>
       </div>
     )
   }
@@ -136,14 +141,17 @@ function SubmissionsQueue() {
                 )}
               </p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {new Date(s.submittedAt).toLocaleString()}
+                {formatDateTime(s.submittedAt, locale)}
                 {s.submittedBy && <span className="ml-2">· {s.submittedBy}</span>}
               </p>
             </div>
             <div className="flex items-center gap-3 shrink-0">
-              <Badge variant={STATUS_VARIANTS[s.status] ?? "secondary"}>
-                {STATUS_VARIANTS[s.status] ? t(`status_${s.status}`) : s.status}
-              </Badge>
+              {/* the status in words; a status this screen does not know is not printed as a code */}
+              {STATUS_VARIANTS[s.status] && (
+                <Badge variant={STATUS_VARIANTS[s.status]} data-testid={`request-status-${s.id}`}>
+                  {t(`status_${s.status}`)}
+                </Badge>
+              )}
               {s.contract && (
                 <Button variant="outline" size="sm" asChild>
                   <Link href={`/contracts/${s.contract.id}`}>
@@ -163,6 +171,7 @@ function SubmissionsQueue() {
 
 export default function ContractRequestPage() {
   const t = useTranslations("contractRequest")
+  const tc = useTranslations("contracts")
   const { data: session } = useSession()
   const role = (session?.user as { role?: string } | undefined)?.role ?? ""
   const isQueueViewer = role === "superadmin" || role === "admin" || role === "manager"
@@ -172,6 +181,8 @@ export default function ContractRequestPage() {
 
   const [forms, setForms] = useState<IntakeForm[]>([])
   const [loadingForms, setLoadingForms] = useState(true)
+  /** The forms could not be read: that is not «no forms» (audit 2026-12-05). */
+  const [formsFailed, setFormsFailed] = useState(false)
   const [selectedFormId, setSelectedFormId] = useState<string>("")
   const [selectedForm, setSelectedForm] = useState<IntakeForm | null>(null)
   const [responses, setResponses] = useState<Record<string, string>>({})
@@ -181,17 +192,19 @@ export default function ContractRequestPage() {
 
   const loadForms = useCallback(async () => {
     setLoadingForms(true)
+    setFormsFailed(false)
     try {
       const res = await fetch("/api/v1/contract-intake-forms?isActive=true")
-      if (!res.ok) throw new Error(await res.text())
+      if (!res.ok) throw new Error("load")
       const json = await res.json()
+      if (!Array.isArray(json?.data)) throw new Error("load")
       setForms(json.data)
     } catch {
-      setError(t("loadError"))
+      setFormsFailed(true)
     } finally {
       setLoadingForms(false)
     }
-  }, [t])
+  }, [])
 
   useEffect(() => { loadForms() }, [loadForms])
 
@@ -209,6 +222,12 @@ export default function ContractRequestPage() {
   async function handleSubmit() {
     if (!selectedForm) return
     setError(null)
+    // A required answer left empty is said here, by the question's own name — the server would say it in English.
+    const missing = selectedForm.questions.find((q) => q.required && !(responses[q.id] ?? "").trim())
+    if (missing) {
+      setError(t("requiredMissing", { label: missing.label }))
+      return
+    }
     setSubmitting(true)
     try {
       const res = await fetch(`/api/v1/contract-intake-forms/${selectedForm.id}/submit`, {
@@ -216,9 +235,9 @@ export default function ContractRequestPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ responses }),
       })
-      const json = await res.json()
-      if (!res.ok) {
-        setError(json.error ?? t("submitError"))
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.data) {
+        setError(t("submitError"))
         return
       }
       setResult(json.data)
@@ -264,7 +283,7 @@ export default function ContractRequestPage() {
     <div className="max-w-2xl mx-auto space-y-6">
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="icon" asChild>
-          <Link href="/contracts"><ArrowLeft className="h-4 w-4" /></Link>
+          <Link href="/contracts" aria-label={tc("backToContracts")}><ArrowLeft className="h-4 w-4" /></Link>
         </Button>
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
@@ -319,7 +338,7 @@ export default function ContractRequestPage() {
       {activeTab === "form" && (
         <>
           {error && (
-            <div className="rounded-md bg-destructive/10 text-destructive px-4 py-3 text-sm">
+            <div role="alert" className="rounded-md bg-destructive/10 text-destructive px-4 py-3 text-sm" data-testid="request-error">
               {error}
             </div>
           )}
@@ -327,6 +346,11 @@ export default function ContractRequestPage() {
           {loadingForms ? (
             <div className="flex items-center justify-center h-40">
               <Loader2 className="animate-spin text-muted-foreground h-6 w-6" />
+            </div>
+          ) : formsFailed ? (
+            <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md bg-destructive/10 text-destructive px-4 py-3 text-sm" data-testid="request-forms-error">
+              <span className="min-w-0 flex-1">{t("loadError")}</span>
+              <Button variant="outline" size="sm" onClick={() => void loadForms()} data-testid="request-forms-retry">{tc("retry")}</Button>
             </div>
           ) : forms.length === 0 ? (
             <Card>
@@ -358,7 +382,7 @@ export default function ContractRequestPage() {
                     <option value="">{t("selectFormPlaceholder")}</option>
                     {forms.map((f) => (
                       <option key={f.id} value={f.id}>
-                        {f.name}{f.contractType ? ` (${f.contractType})` : ""}
+                        {f.name}{f.contractType ? ` (${contractTypeLabel(tc, f.contractType)})` : ""}
                       </option>
                     ))}
                   </select>

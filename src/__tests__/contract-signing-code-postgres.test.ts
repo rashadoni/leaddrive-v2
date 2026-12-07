@@ -17,6 +17,11 @@
  *  - «Напомнить» and a corrected number re-issue the link (the old one dies), inside the signer's
  *    own organization only.
  *  - A host that cannot send a code does not ask for one.
+ *  - (audit 2026-12-05) The link that signed keeps reading — how things stand and the signer's copy —
+ *    and writes nothing twice; every refusal of the link carries a code the page has words for.
+ *    Sending the contract again supersedes the first invitation; two signers finishing in the same
+ *    instant complete the envelope; whoever is left to hear of a signature when the author is gone
+ *    is the organization's administrators and managers.
  *
  * Set CONTRACT_SIGNING_CODE_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55499:5432 postgres:16
@@ -111,10 +116,16 @@ const RLS_TABLES = ["contracts", "contract_versions", "esign_envelopes", "esign_
 const ORG = "org-sign"
 const OTHER = "org-sign-other"
 const ADMIN = "user-sign-admin"
+const MANAGER = "user-sign-manager"
+const LEFT = "user-sign-left" // wrote a contract and no longer works here
 const OTHER_ADMIN = "user-sign-other-admin"
 const CONTRACT = "ctr-sign-1" // counterparty with a number, our signer with an address
 const CONTRACT_2 = "ctr-sign-2" // reminders, a corrected number, a spent and an expired code
 const CONTRACT_3 = "ctr-sign-3" // a host that cannot send a code; a declined envelope
+const CONTRACT_4 = "ctr-sign-4" // sent twice; two signers finishing together
+const CONTRACT_5 = "ctr-sign-5" // its author has left
+const CONTRACT_6 = "ctr-sign-6" // no author was ever recorded
+const CONTRACT_7 = "ctr-sign-7" // signed and sent again in the same moment
 const BODY = "XİDMƏT MÜQAVİLƏSİ\n\n1. İcraçı Sifarişçiyə avadanlığa xidmət göstərir.\n2. Qiymət: 48 000,00 AZN."
 const SIGNATURE = { method: "typed", payload: { typedName: "Elçin Məmmədov", font: "dancing-script" } }
 
@@ -168,6 +179,8 @@ const isCheck = (statement: string) => /ADD CONSTRAINT[\s\S]*\bCHECK\b/.test(sta
   let delivery!: typeof import("@/lib/esign/invitation-delivery")
   let whatsapp!: typeof import("@/lib/esign/whatsapp-delivery")
   let copies!: typeof import("@/lib/esign/signed-copy")
+  let tokens!: typeof import("@/lib/esign/token-issuer")
+  let guards!: typeof import("@/lib/clm/envelope-guards")
   let createdDb = false
   let createdRole = false
 
@@ -214,6 +227,19 @@ const isCheck = (statement: string) => /ADD CONSTRAINT[\s\S]*\bCHECK\b/.test(sta
     const res = await signRoute.POST(json(`/api/v1/sign/${token}`, "POST", body), { params: Promise.resolve({ token }) })
     return { status: res.status, body: await res.json() }
   }
+  const open = async (token: string) => {
+    const res = await signRoute.GET(json(`/api/v1/sign/${token}`, "GET"), { params: Promise.resolve({ token }) })
+    return { status: res.status, body: await res.json() }
+  }
+  const decline = async (token: string, reason = "Şərtlər uyğun deyil") => {
+    const res = await declineRoute.POST(json(`/api/v1/sign/${token}/decline`, "POST", { reason }), { params: Promise.resolve({ token }) })
+    return { status: res.status, body: await res.json() }
+  }
+  /** Who was rung about this contract since `from`, sorted. */
+  const rung = (contractId: string, from = 0) =>
+    bell.sent.slice(from).filter((n) => n.entityId === contractId).map((n) => String(n.userId)).sort()
+  const envelopeRow = (id: string) =>
+    bypass(() => prisma.esignEnvelope.findUniqueOrThrow({ where: { id }, select: { status: true, voidReason: true, voidedBy: true } }))
   const askCode = async (token: string) => {
     const res = await codeRoute.POST(json(`/api/v1/sign/${token}/code`, "POST"), { params: Promise.resolve({ token }) })
     return { status: res.status, body: await res.json() }
@@ -258,15 +284,22 @@ const isCheck = (statement: string) => /ADD CONSTRAINT[\s\S]*\bCHECK\b/.test(sta
     delivery = await import("@/lib/esign/invitation-delivery")
     whatsapp = await import("@/lib/esign/whatsapp-delivery")
     copies = await import("@/lib/esign/signed-copy")
+    tokens = await import("@/lib/esign/token-issuer")
+    guards = await import("@/lib/clm/envelope-guards")
 
     await bypass(async () => {
       await prisma.organization.create({ data: { id: ORG, name: "Bakı Servis MMC", slug: ORG, modules: { crm: true, contracts: true }, settings: { language: "az" } } })
       await prisma.organization.create({ data: { id: OTHER, name: "Başqa MMC", slug: OTHER, modules: { crm: true, contracts: true } } })
       await prisma.user.create({ data: { id: ADMIN, organizationId: ORG, email: "admin@sign.test", name: "Admin Adminov", passwordHash: "x", role: "admin" } })
       await prisma.user.create({ data: { id: OTHER_ADMIN, organizationId: OTHER, email: "admin@other.test", name: "Other Admin", passwordHash: "x", role: "admin" } })
-      for (const [id, number] of [[CONTRACT, "2026-014"], [CONTRACT_2, "2026-015"], [CONTRACT_3, "2026-016"]]) {
+      await prisma.user.create({ data: { id: MANAGER, organizationId: ORG, email: "manager@sign.test", name: "Menecer Menecerov", passwordHash: "x", role: "manager" } })
+      await prisma.user.create({ data: { id: LEFT, organizationId: ORG, email: "left@sign.test", name: "Getmiş İşçi", passwordHash: "x", role: "manager", isActive: false } })
+      for (const [id, number, author] of [
+        [CONTRACT, "2026-014", ADMIN], [CONTRACT_2, "2026-015", ADMIN], [CONTRACT_3, "2026-016", ADMIN],
+        [CONTRACT_4, "2026-017", ADMIN], [CONTRACT_5, "2026-018", LEFT], [CONTRACT_6, "2026-019", null], [CONTRACT_7, "2026-020", ADMIN],
+      ] as const) {
         await prisma.contract.create({
-          data: { id, organizationId: ORG, contractNumber: number, title: "Xidmət müqaviləsi", status: "approved", renderedBody: BODY, createdBy: ADMIN },
+          data: { id, organizationId: ORG, contractNumber: number, title: "Xidmət müqaviləsi", status: "approved", renderedBody: BODY, createdBy: author },
         })
       }
     })
@@ -312,6 +345,7 @@ const isCheck = (statement: string) => /ADD CONSTRAINT[\s\S]*\bCHECK\b/.test(sta
   // ── sending ──────────────────────────────────────────────────────────────────────────────────
 
   let counterparty = { id: "", token: "" }
+  let counterpartyLink = "" // the signing link itself, kept after it has signed
   let ours = { id: "", token: "" }
   let envelopeId = ""
 
@@ -435,12 +469,54 @@ const isCheck = (statement: string) => /ADD CONSTRAINT[\s\S]*\bCHECK\b/.test(sta
     expect(res.body.data).toMatchObject({ envelopeCompleted: false, finalCopy: { whatsapp: true, email: false } })
     expect(typeof res.body.data.copyToken).toBe("string")
     const row = await signer(counterparty.id)
-    expect(row).toMatchObject({ status: "signed", codeChannel: "whatsapp", codePhone: "+994505550147", codeHash: null, codeExpiresAt: null, tokenHash: null, signedIpAddress: "185.81.80.12" })
+    expect(row).toMatchObject({ status: "signed", codeChannel: "whatsapp", codePhone: "+994505550147", codeHash: null, codeExpiresAt: null, signedIpAddress: "185.81.80.12" })
+    // the row keeps a mark of the link that signed — not a hash a signing link could match
+    expect(row.tokenHash).toBe(`signed:${counterparty.token.split(".")[1]}`)
     expect(row.codeVerifiedAt).toEqual(row.signedAt)
     const trail = await events(counterparty.id)
     expect(trail.slice(-2).map((e: { eventType: string }) => e.eventType)).toEqual(["signer_code_verified", "signer_signed"])
     expect(trail.at(-1).metadata).toMatchObject({ confirmedBy: "whatsapp_code" })
-    counterparty.token = res.body.data.copyToken // the signing token is dead; this one only reads
+    counterpartyLink = counterparty.token
+    counterparty.token = res.body.data.copyToken // the signing token no longer signs; this one only reads
+  })
+
+  it("the link that signed only reads: how things stand and the signer's copy — it signs, declines and asks for a code no more", async () => {
+    const before = await signer(counterparty.id)
+    const page = await open(counterpartyLink)
+    expect(page.status).toBe(200)
+    expect(page.body.data.signer).toMatchObject({ status: "signed" })
+    // the right to the signer's own copy, issued as the POST issued it
+    const copy = await copyRoute.GET(json(`/api/v1/sign/copy/${page.body.data.copyToken}`, "GET"), { params: Promise.resolve({ token: page.body.data.copyToken }) })
+    expect(copy.status).toBe(200)
+    expect(copy.headers.get("content-type")).toBe("application/pdf")
+    // a signer who has not signed is handed none
+    const waiting = await open(ours.token)
+    expect(waiting.status).toBe(200)
+    expect(waiting.body.data.copyToken).toBeUndefined()
+
+    const again = await sign(counterpartyLink, { ...SIGNATURE, code: "123456" })
+    expect(again.status).toBe(409)
+    expect(again.body.code).toBe("ALREADY_SIGNED")
+    const refused = await decline(counterpartyLink)
+    expect(refused.status).toBe(409)
+    expect(refused.body.code).toBe("ALREADY_SIGNED")
+    const code = await askCode(counterpartyLink)
+    expect(code.status).toBe(409)
+    expect(code.body.code).toBe("ALREADY_SIGNED")
+    // nothing moved: the same signature, the same moment, the same mark
+    expect(await signer(counterparty.id)).toEqual(before)
+  })
+
+  it("a link that is not ours, and one past its day, are told apart", async () => {
+    const bogus = await open(`${ours.token.split(".")[0]}.${"A".repeat(43)}`)
+    expect(bogus.status).toBe(401)
+    expect(bogus.body.code).toBe("LINK_INVALID")
+    const stale = tokens.issueToken({ claims: { eid: envelopeId, sid: ours.id, exp: Math.floor(Date.now() / 1000) - 60 }, secret: process.env.ESIGN_SECRET! })
+    const expired = await open(stale.token)
+    expect(expired.status).toBe(410)
+    expect(expired.body.code).toBe("LINK_EXPIRED")
+    expect((await sign(stale.token, SIGNATURE)).body.code).toBe("LINK_EXPIRED")
+    expect((await decline(stale.token)).body.code).toBe("LINK_EXPIRED")
   })
 
   // ── the signer's copy ────────────────────────────────────────────────────────────────────────
@@ -489,6 +565,23 @@ const isCheck = (statement: string) => /ADD CONSTRAINT[\s\S]*\bCHECK\b/.test(sta
       const sent = await bypass(() => prisma.esignAuditEvent.count({ where: { envelopeId, eventType: "signer_copy_sent" } }))
       expect(sent).toBe(2)
     }, { timeout: 15_000, interval: 100 })
+  })
+
+  it("once everybody signed, each signer's link says so and hands over the final copy; the author is told", async () => {
+    for (const link of [counterpartyLink, ours.token]) {
+      const page = await open(link)
+      expect(page.status).toBe(410)
+      expect(page.body.code).toBe("ENVELOPE_COMPLETED")
+      const copy = await copyRoute.GET(json(`/api/v1/sign/copy/${page.body.copyToken}`, "GET"), { params: Promise.resolve({ token: page.body.copyToken }) })
+      expect(copy.headers.get("content-disposition")).toContain('filename="2026-014-signed.pdf"')
+      // nothing of the document in the refusal
+      expect(JSON.stringify(page.body)).not.toContain("XİDMƏT")
+      const late = await sign(link, SIGNATURE)
+      expect(late.status).toBe(410)
+      expect(late.body.code).toBe("ENVELOPE_COMPLETED")
+    }
+    // the contract has an author who works here: the author, and nobody else
+    await vi.waitFor(() => expect(rung(CONTRACT)).toEqual([ADMIN]), { timeout: 15_000, interval: 100 })
   })
 
   it("the card's sheet says who confirmed by code and who signed by the link alone", async () => {
@@ -541,8 +634,9 @@ const isCheck = (statement: string) => /ADD CONSTRAINT[\s\S]*\bCHECK\b/.test(sta
     expect(mail.sent.at(-1)!.subject).toMatch(/^Xatırlatma:/)
     const fresh = tokenOf(body.data.signingLink)
     expect(fresh).not.toBe(second.token)
-    const open = (token: string) => signRoute.GET(json(`/api/v1/sign/${token}`, "GET"), { params: Promise.resolve({ token }) })
-    expect((await open(second.token)).status).toBe(401) // the link that went first no longer works
+    const first = await open(second.token) // the link that went first no longer works
+    expect(first.status).toBe(401)
+    expect(first.body.code).toBe("LINK_INVALID")
     expect((await open(fresh)).status).toBe(200)
     second.token = fresh
     expect((await events(second.id)).some((e: { eventType: string; actorType: string }) => e.eventType === "signer_reminded" && e.actorType === "user")).toBe(true)
@@ -633,10 +727,25 @@ const isCheck = (statement: string) => /ADD CONSTRAINT[\s\S]*\bCHECK\b/.test(sta
     expect(String(bell.sent.at(-1)!.title)).toContain("Nigar Əliyeva")
 
     // The signer declines instead: the envelope closes, with the event the old CHECK refused.
-    const declined = await declineRoute.POST(json(`/api/v1/sign/${token}/decline`, "POST", { reason: "Şərtlər uyğun deyil" }), { params: Promise.resolve({ token }) })
+    const rang = bell.sent.length
+    const declined = await decline(token)
     expect(declined.status).toBe(200)
     const envelope = await bypass(() => prisma.esignEnvelope.findUniqueOrThrow({ where: { id: res.envelopeId! }, select: { status: true } }))
     expect(envelope.status).toBe("declined")
+    expect(await bypass(() => prisma.esignAuditEvent.count({ where: { envelopeId: res.envelopeId!, eventType: "envelope_declined" } }))).toBe(1)
+    await vi.waitFor(() => expect(rung(CONTRACT_3, rang)).toEqual([ADMIN]), { timeout: 15_000, interval: 100 })
+
+    // A declined envelope is over for the page too, and the link that declined says which way.
+    const page = await open(token)
+    expect(page.status).toBe(410)
+    expect(page.body.code).toBe("ENVELOPE_DECLINED")
+    expect(page.body.copyToken).toBeUndefined()
+    const again = await decline(token)
+    expect(again.status).toBe(409)
+    expect(again.body.code).toBe("ALREADY_DECLINED")
+    const signed = await sign(token, SIGNATURE)
+    expect(signed.status).toBe(410)
+    expect(signed.body.code).toBe("ENVELOPE_DECLINED")
     expect(await bypass(() => prisma.esignAuditEvent.count({ where: { envelopeId: res.envelopeId!, eventType: "envelope_declined" } }))).toBe(1)
   })
 
@@ -668,5 +777,169 @@ const isCheck = (statement: string) => /ADD CONSTRAINT[\s\S]*\bCHECK\b/.test(sta
     await vi.waitFor(() => expect(mail.sent.length).toBe(mailed + 1), { timeout: 30_000, interval: 100 })
     expect(mail.sent.at(-1)).toMatchObject({ to: "nigar@example.test", attached: [true] })
     expect(meta.length).toBe(before)
+  })
+
+  // ── the contract's own envelopes: one invitation at a time, one signature per press ──────────
+
+  let fourth = { envelopeId: "", a: "", b: "", aId: "", bId: "" }
+
+  it("sending the contract again supersedes the first invitation: its link dies and says the document was withdrawn", async () => {
+    const first = await sendForSignature(CONTRACT_4, [{ fullName: "Elçin Məmmədov", email: "elchin@xezer.test" }])
+    expect(first.status).toBe(200)
+    const firstLink = tokenOf(first.links[0].signingLink)
+    expect((await open(firstLink)).status).toBe(200)
+
+    const again = await sendForSignature(CONTRACT_4, [
+      { fullName: "Elçin Məmmədov", email: "elchin@xezer.test", role: "signer", order: 1 },
+      { fullName: "Aysel Quliyeva", email: "aysel@bakiservis.test", role: "signer", order: 2 },
+    ])
+    expect(again.status).toBe(200)
+    fourth = { envelopeId: again.envelopeId!, a: tokenOf(again.links[0].signingLink), b: tokenOf(again.links[1].signingLink), aId: again.links[0].signerId, bId: again.links[1].signerId }
+
+    expect(await envelopeRow(first.envelopeId!)).toEqual({ status: "voided", voidReason: "superseded", voidedBy: ADMIN })
+    const trail = await bypass(() => prisma.esignAuditEvent.findMany({ where: { envelopeId: first.envelopeId!, eventType: "envelope_voided" }, select: { actorType: true, actorId: true, metadata: true } }))
+    expect(trail).toEqual([{ actorType: "user", actorId: ADMIN, metadata: { reason: "superseded", keptEnvelopeId: fourth.envelopeId } }])
+    // the first link: gone, and the page is told why — not «invalid link»
+    const page = await open(firstLink)
+    expect(page.status).toBe(410)
+    expect(page.body.code).toBe("ENVELOPE_VOIDED")
+    expect(JSON.stringify(page.body)).not.toContain("XİDMƏT")
+    const signed = await sign(firstLink, SIGNATURE)
+    expect(signed.status).toBe(410)
+    expect(signed.body.code).toBe("ENVELOPE_VOIDED")
+    expect((await signer(first.links[0].signerId)).status).not.toBe("signed")
+    // the second invitation is the one that can be signed, in its order
+    expect((await open(fourth.a)).status).toBe(200)
+    expect(await envelopeRow(fourth.envelopeId)).toMatchObject({ status: "in_progress" })
+    const early = await sign(fourth.b, SIGNATURE)
+    expect(early.status).toBe(409)
+    expect(early.body.code).toBe("NOT_YOUR_TURN")
+  })
+
+  it("a link pressed twice at once signs once; the signature that makes the contract active closes an envelope made and never sent", async () => {
+    // somebody prepared one more envelope and never sent it: until now it stayed «created» for ever
+    as(ADMIN)
+    const spare = await envelopes.POST(json(`/api/v1/contracts/${CONTRACT_4}/esign`, "POST", { signers: [{ fullName: "Nigar Əliyeva", email: "nigar@example.test" }] }), { params: Promise.resolve({ id: CONTRACT_4 }) })
+    const spareId = (await spare.json()).data.envelope.id as string
+    // it holds nobody's text — only the envelope out for signature does
+    expect(await bypass(() => guards.countInFlightEnvelopes(ORG, CONTRACT_4))).toBe(1)
+    expect(await envelopeRow(spareId)).toMatchObject({ status: "created" })
+
+    const signedEvents = (signerId: string) => bypass(() => prisma.esignAuditEvent.count({ where: { signerId, eventType: "signer_signed" } }))
+    const firstPair = await Promise.all([sign(fourth.a, SIGNATURE), sign(fourth.a, SIGNATURE)])
+    expect(firstPair.map((r) => r.status).sort()).toEqual([200, 409])
+    expect(firstPair.find((r) => r.status === 409)!.body.code).toBe("ALREADY_SIGNED")
+    expect(await signedEvents(fourth.aId)).toBe(1)
+    expect(await envelopeRow(fourth.envelopeId)).toMatchObject({ status: "in_progress" })
+
+    const mailed = mail.sent.length
+    const other = { method: "typed", payload: { typedName: "Aysel Quliyeva", font: "dancing-script" } }
+    const lastPair = await Promise.all([sign(fourth.b, other), sign(fourth.b, other)])
+    const won = lastPair.filter((r) => r.status === 200)
+    const lost = lastPair.filter((r) => r.status !== 200)
+    expect(won).toHaveLength(1)
+    expect(won[0].body.data.envelopeCompleted).toBe(true)
+    // the other press: this signer has signed, or — a moment later — the envelope is complete
+    expect([409, 410]).toContain(lost[0].status)
+    expect(["ALREADY_SIGNED", "ENVELOPE_COMPLETED"]).toContain(lost[0].body.code)
+    expect(await signedEvents(fourth.bId)).toBe(1)
+    expect(await envelopeRow(fourth.envelopeId)).toMatchObject({ status: "completed" })
+    expect(await bypass(() => prisma.esignAuditEvent.count({ where: { envelopeId: fourth.envelopeId, eventType: "envelope_completed" } }))).toBe(1)
+    expect(await bypass(() => prisma.contract.findUniqueOrThrow({ where: { id: CONTRACT_4 }, select: { status: true } }))).toEqual({ status: "active" })
+
+    // the envelope that was never sent is closed with it: the text is no longer held by it
+    expect(await envelopeRow(spareId)).toEqual({ status: "voided", voidReason: "contract_signed", voidedBy: "system" })
+    expect(await bypass(() => guards.countInFlightEnvelopes(ORG, CONTRACT_4))).toBe(0)
+    await vi.waitFor(() => expect(mail.sent.length).toBe(mailed + 2), { timeout: 30_000, interval: 100 })
+  })
+
+  it("a signature and a second sending at the same moment: one of them wins whole — never a signed contract beside a live second invitation", async () => {
+    const first = await sendForSignature(CONTRACT_7, [{ fullName: "Elçin Məmmədov", email: "elchin@xezer.test" }])
+    const firstLink = tokenOf(first.links[0].signingLink)
+    as(ADMIN)
+    const created = await envelopes.POST(json(`/api/v1/contracts/${CONTRACT_7}/esign`, "POST", { signers: [{ fullName: "Elçin Məmmədov", email: "elchin@xezer.test" }] }), { params: Promise.resolve({ id: CONTRACT_7 }) })
+    const secondId = (await created.json()).data.envelope.id as string
+    const mailed = mail.sent.length
+
+    const [signed, sent] = await Promise.all([
+      sign(firstLink, SIGNATURE),
+      sendRoute.POST(json(`/api/v1/contracts/${CONTRACT_7}/esign/${secondId}/send`, "POST", {}), { params: Promise.resolve({ id: CONTRACT_7, envelopeId: secondId }) }),
+    ])
+    const contract = await bypass(() => prisma.contract.findUniqueOrThrow({ where: { id: CONTRACT_7 }, select: { status: true } }))
+    const one = await envelopeRow(first.envelopeId!)
+    const two = await envelopeRow(secondId)
+    if (signed.status === 200) {
+      // the signature landed first: the contract is in force and the second invitation never went out
+      expect(sent.status).toBe(409)
+      expect(contract.status).toBe("active")
+      expect(one.status).toBe("completed")
+      expect(two).toEqual({ status: "voided", voidReason: "contract_signed", voidedBy: "system" })
+      await vi.waitFor(() => expect(mail.sent.length).toBe(mailed + 1), { timeout: 30_000, interval: 100 })
+    } else {
+      // the second sending landed first: the first invitation is withdrawn and nothing was signed
+      expect(sent.status).toBe(200)
+      expect([409, 410]).toContain(signed.status)
+      expect(signed.body.code).toBe("ENVELOPE_VOIDED")
+      expect(contract.status).toBe("approved")
+      expect(one).toEqual({ status: "voided", voidReason: "superseded", voidedBy: ADMIN })
+      expect(two.status).toBe("sent")
+      expect((await signer(first.links[0].signerId)).status).not.toBe("signed")
+    }
+    expect(await bypass(() => guards.countInFlightEnvelopes(ORG, CONTRACT_7))).toBe(signed.status === 200 ? 0 : 1)
+  })
+
+  // ── who hears of it when the author is gone ──────────────────────────────────────────────────
+
+  it("a contract whose author has left, or never had one: the signature and the refusal reach the administrators and managers", async () => {
+    const rang = bell.sent.length
+    const mailed = mail.sent.length
+    const left = await sendForSignature(CONTRACT_5, [{ fullName: "Elçin Məmmədov", email: "elchin@xezer.test" }])
+    expect((await sign(tokenOf(left.links[0].signingLink), SIGNATURE)).status).toBe(200)
+    await vi.waitFor(() => expect(rung(CONTRACT_5, rang)).toEqual([ADMIN, MANAGER].sort()), { timeout: 15_000, interval: 100 })
+    await vi.waitFor(() => expect(mail.sent.length).toBe(mailed + 2), { timeout: 30_000, interval: 100 }) // the invitation and the final copy
+
+    const nobody = await sendForSignature(CONTRACT_6, [{ fullName: "Elçin Məmmədov", email: "elchin@xezer.test" }])
+    expect((await decline(tokenOf(nobody.links[0].signingLink))).status).toBe(200)
+    await vi.waitFor(() => expect(rung(CONTRACT_6, rang)).toEqual([ADMIN, MANAGER].sort()), { timeout: 15_000, interval: 100 })
+    // never the one who left, and nobody of another organization
+    expect(bell.sent.slice(rang).some((n) => n.userId === LEFT || n.userId === OTHER_ADMIN)).toBe(false)
+  })
+
+  // ── the reminder job ─────────────────────────────────────────────────────────────────────────
+
+  it("the reminder job reminds who has to sign, never a copy recipient, and finds the one who is due behind five hundred who are not", async () => {
+    const cron = await import("@/app/api/cron/esign-reminders/route")
+    process.env.CRON_SECRET = "signing-code-cron-secret"
+    const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000)
+    const soon = new Date(Date.now() + 20 * 86_400_000)
+    await bypass(async () => {
+      await prisma.contract.create({ data: { id: "ctr-sign-remind", organizationId: ORG, contractNumber: "2026-030", title: "Xidmət müqaviləsi", status: "approved", renderedBody: BODY, createdBy: ADMIN } })
+      // An envelope sent a fortnight ago to five hundred signers, every one reminded an hour ago: none is due.
+      await prisma.esignEnvelope.create({ data: { id: "env-remind-crowd", organizationId: ORG, contractId: "ctr-sign-remind", subject: "Kütləvi", status: "sent", sentAt: daysAgo(14), expiresAt: soon } })
+      await prisma.esignSigner.createMany({
+        data: Array.from({ length: 500 }, (_, i) => ({
+          id: `sg-crowd-${i}`, organizationId: ORG, envelopeId: "env-remind-crowd", order: i + 1, fullName: `İmzalayan ${i}`, email: `crowd${i}@xezer.test`,
+          role: "signer", status: "sent", remindersSent: 1, lastRemindedAt: new Date(Date.now() - 3_600_000), createdAt: daysAgo(14),
+        })),
+      })
+      // Created after them, sent five days ago and never reminded: a signer who is due, and a copy recipient beside him.
+      await prisma.esignEnvelope.create({ data: { id: "env-remind-due", organizationId: ORG, contractId: "ctr-sign-remind", subject: "Müqavilə 2026-030", status: "sent", sentAt: daysAgo(5), expiresAt: soon } })
+      await prisma.esignSigner.create({ data: { id: "sg-due", organizationId: ORG, envelopeId: "env-remind-due", order: 1, fullName: "Elçin Məmmədov", email: "due@xezer.test", role: "signer", status: "sent", tokenHash: "old-hash-signer", createdAt: daysAgo(5) } })
+      await prisma.esignSigner.create({ data: { id: "sg-copy", organizationId: ORG, envelopeId: "env-remind-due", order: 2, fullName: "Mühasib", email: "copy@xezer.test", role: "cc", status: "sent", tokenHash: "old-hash-copy", createdAt: daysAgo(5) } })
+    })
+    const mailed = mail.sent.length
+
+    const res = await cron.POST(new NextRequest("http://localhost:3000/api/cron/esign-reminders", { method: "POST", headers: { "x-cron-secret": process.env.CRON_SECRET! } }))
+    expect(res.status).toBe(200)
+    expect((await res.json()).data).toMatchObject({ remindersSent: 1, errors: 0 })
+
+    const due = await signer("sg-due")
+    expect(due.remindersSent).toBe(1)
+    expect(due.lastRemindedAt).not.toBeNull()
+    expect(due.tokenHash).not.toBe("old-hash-signer")
+    // the copy recipient has nothing to sign: no reminder, and the link he was sent still works
+    expect(await signer("sg-copy")).toMatchObject({ remindersSent: 0, lastRemindedAt: null, tokenHash: "old-hash-copy" })
+    expect(mail.sent.slice(mailed).map((m) => m.to)).toEqual(["due@xezer.test"])
+    expect(await bypass(() => prisma.esignSigner.count({ where: { envelopeId: "env-remind-crowd", remindersSent: 1 } }))).toBe(500)
   })
 })

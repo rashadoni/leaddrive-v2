@@ -22,12 +22,12 @@ export default function ContractDetailHelpEn() {
     <div className="space-y-6">
       <HelpScenario
         persona="You work in sales, legal, or finance and are handling one specific contract"
-        goal="Open a contract record, read every section, and take the key actions: submit for approval, send for signature, amend, and track milestones and risk"
+        goal="Open a contract record, read every section, and take the key actions: submit for approval, send for signature, amend, and track deadlines and risk"
       >
         You reach this page by clicking a row in the contracts list (or a direct contract link). The
         back arrow (<HelpKey>←</HelpKey>) at top-left returns you to the list. All data and actions are
-        scoped to your organization; a few panels (Revenue Recognition, Create Invoice, Reindex) are
-        only visible to <strong>admin / superadmin / manager</strong> roles.
+        scoped to your organization; a few panels (Revenue Recognition, Issue an invoice, Reindex) are
+        only visible to <strong>an administrator and a manager</strong>.
       </HelpScenario>
 
       <HelpSection title="The simple view of the card">
@@ -51,7 +51,7 @@ export default function ContractDetailHelpEn() {
           </HelpCallout>
         </HelpStep>
         <HelpCallout kind="tip" label="Where the rest is">
-          Deviations, revenue recognition, AI analysis, the risk score, milestones and the approval chain with
+          Deviations, revenue recognition, AI analysis, the risk score and the approval chain with
           stages are hidden in the simple view. An administrator turns the full view on with{" "}
           <HelpKey>View of the section</HelpKey> on the contracts list. Everything below describes the full view.
         </HelpCallout>
@@ -61,7 +61,7 @@ export default function ContractDetailHelpEn() {
         <p>
           At the top there's a document icon, the contract title, the contract number below it, and a
           colored <strong>status badge</strong> (e.g. <em>Draft</em>, <em>Pending Approval</em>,{" "}
-          <em>Active</em>). If the contract was auto-spawned from an accepted quote, a green
+          <em>In force</em>). If the contract was auto-spawned from an accepted quote, a green
           "view source" chip appears under the number. Top-right holds the action buttons: when the
           status fits, <HelpKey>Submit for Approval</HelpKey>; <HelpKey>Open editor</HelpKey> for
           editing; <HelpKey>View document</HelpKey>; and a three-dot (<HelpKey>⋯</HelpKey>)
@@ -74,17 +74,17 @@ export default function ContractDetailHelpEn() {
           <strong>Version History</strong>, <strong>AI Redline</strong> (when 2+ versions exist),{" "}
           <strong>E-Signature</strong>, <strong>Deviations</strong>, <strong>Revenue Recognition</strong>{" "}
           (finance users), <strong>AI Insights</strong>, <strong>Risk Score vs Playbook</strong>,{" "}
-          <strong>AI Search Index</strong> (finance), and <strong>Milestones</strong>.
+          <strong>AI Search Index</strong> (finance), and <strong>Deadlines &amp; obligations</strong>.
         </p>
         <dl className="rounded-md border p-3">
-          <HelpDef term="Status badge">Shows the contract's stage (Draft, Pending Approval, Active, Expired, etc.) — repeated in the header and the Details card.</HelpDef>
+          <HelpDef term="Status badge">Shows the contract's status (Draft, Pending Approval, In force, Expired, etc.) — repeated in the header and the Details card.</HelpDef>
           <HelpDef term="Approval Chain">The stages a contract passes to be approved — appears only after you submit the contract for approval.</HelpDef>
           <HelpDef term="Version">A saved snapshot of the contract body (number, source, date, content hash). Amending and signing each create a new version.</HelpDef>
           <HelpDef term="AI Redline">An AI comparison of clause-level changes between two versions (added / removed / modified).</HelpDef>
           <HelpDef term="Envelope (E-Signature)">A signing package sent to signers — each signer carries its own status.</HelpDef>
-          <HelpDef term="Deviation">A contract clause that drifts from the standard (playbook) — a critical / warning / info flag.</HelpDef>
+          <HelpDef term="Deviation">A contract clause that drifts from the standard (playbook) — a mark: critical / warning / info.</HelpDef>
           <HelpDef term="Performance obligation (Revenue Recognition)">A deliverable under the contract and how its revenue is recognized (point in time, straight-line, milestone, usage-based).</HelpDef>
-          <HelpDef term="Milestone">A dated deliverable or payment point on the contract — with a status and an owner.</HelpDef>
+          <HelpDef term="Deadline">Who does what by when under the contract and who watches it — with a reminder to the person responsible.</HelpDef>
         </dl>
       </HelpSection>
 
@@ -104,7 +104,7 @@ export default function ContractDetailHelpEn() {
         <HelpStep n={2}>
           <p>
             In each stage type a <strong>label</strong> (e.g. "Manager, Legal, CFO"), optionally an{" "}
-            <strong>SLA hours</strong> value, and pick a <strong>mode</strong>:{" "}
+            <strong>SLA (h)</strong> value, and pick a <strong>mode</strong>:{" "}
             <HelpKey>All must approve</HelpKey>, <HelpKey>Any one approves</HelpKey>, or{" "}
             <HelpKey>Quorum</HelpKey>.
           </p>
@@ -211,7 +211,7 @@ export default function ContractDetailHelpEn() {
             or PNG up to 10 MB. Click <HelpKey>Mark as signed</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The contract becomes Active. The card shows «Signed on paper · recorded by …» and an{" "}
+            The contract becomes In force. The card shows «Signed on paper · recorded by …» and an{" "}
             <HelpKey>Open scan</HelpKey> button. Renewal reminders come 90, 60, 30, 14 and 7 days before the end date,
             and the day after it the contract becomes Expired. If the contract had been sent for e-signature, that
             invitation is cancelled and its links stop working. The scan can't be deleted from the contract's files.
@@ -221,12 +221,12 @@ export default function ContractDetailHelpEn() {
       <HelpSection title="Step by step: terminate, cancel, return to draft">
         <HelpStep n={1}>
           <p>
-            <strong>Terminate</strong> an active contract: the <HelpKey>…</HelpKey> menu in the header →{" "}
+            <strong>Terminate</strong> a contract in force: the <HelpKey>…</HelpKey> menu in the header →{" "}
             <HelpKey>Terminate contract</HelpKey>. Enter the first day the contract no longer applies, the reason, a
             comment and, if you have it, the scan of the termination agreement.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            Today or an earlier day — the contract is Terminated at once. A later day — it stays Active until then, with
+            Today or an earlier day — the contract is Terminated at once. A later day — it stays In force until then, with
             a «Terminated from …» line under the header and a <HelpKey>Withdraw termination</HelpKey> button; on that
             day the status changes by itself. Renewal reminders stop, and invitations to sign the contract, a protocol
             or an act are cancelled when the contract becomes Terminated.
@@ -257,7 +257,7 @@ export default function ContractDetailHelpEn() {
         <HelpStep n={1}>
           <p>
             90 days before the end, a line «Ends on … — in N days» with <HelpKey>Renew</HelpKey> appears under the header
-            of a contract in force; the same button is in the header of an active or expired contract, and the reminder
+            of a contract in force; the same button is in the header of a contract in force or an expired one, and the reminder
             e-mail has a link that opens this window.
           </p>
         </HelpStep>
@@ -268,8 +268,8 @@ export default function ContractDetailHelpEn() {
           </p>
           <HelpCallout kind="see" label="What you'll see">
             A draft of the new contract opens, with the same parties, text and terms and the number «old number/year». It
-            is approved and signed as usual. The old contract becomes «Renewing», and when the new one is «Active» —
-            «Renewed», and its reminders stop. Cancel or delete the renewal draft and the old one is «Active» again. An
+            is approved and signed as usual. The old contract becomes «Renewing», and when the new one is «In force» —
+            «Renewed», and its reminders stop. Cancel or delete the renewal draft and the old one is «In force» again. An
             expired contract stays «Expired» after its renewal.
           </HelpCallout>
         </HelpStep>
@@ -345,7 +345,7 @@ export default function ContractDetailHelpEn() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Click <HelpKey>Create an invoice</HelpKey> — lines and prices come from the protocol in force, VAT on top.
+            Click <HelpKey>Issue an invoice</HelpKey> — lines and prices come from the protocol in force, VAT on top.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             If an invoice's price differs from the protocol, a yellow warning shows both prices. Restore the price or record
@@ -380,19 +380,19 @@ export default function ContractDetailHelpEn() {
         <HelpStep n={1}>
           <p>
             Open the three-dot <HelpKey>⋯</HelpKey> menu at top-right and choose <HelpKey>Amend</HelpKey>.
-            (This option only shows in eligible statuses — draft, pending approval, active, approved,
-            signed.)
+            (This option only shows in eligible statuses — draft, pending approval, approved, signed,
+            in force.)
           </p>
           <HelpCallout kind="see" label="What you'll see">
             An "Amend Contract" dialog opens with the body field full of the current document. The note
             at the top explains: the current signed version is preserved in history, and the amendment
-            needs later approval and re-signing to become canonical.
+            takes effect only after it is approved and signed again.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
             Edit the <strong>Amended document</strong> body; optionally change the title or add a
-            one-line <strong>Change note</strong>. Then click <HelpKey>Save</HelpKey>.
+            one-line <strong>Change note</strong>. Then click <HelpKey>Save amendment</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             After saving the dialog closes and a new version (source: <em>amendment</em>) is added to
@@ -447,34 +447,40 @@ export default function ContractDetailHelpEn() {
           </p>
           <HelpCallout kind="see" label="What you'll see">
             An overall risk badge (low / medium / high) shows in the title, plus per-clause risk scores.
-            If new deviation flags were created, their count shows with a "See the Deviations panel
-            above" hint. The button stays disabled until extraction is complete.
+            If new deviation marks were created, their count shows with a hint to review the «Deviations»
+            block above. The button stays disabled until extraction is complete.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
             In the <strong>Deviations</strong> card, on each flagged clause click <HelpKey>Acknowledge</HelpKey>{" "}
-            or <HelpKey>Waive</HelpKey>. <HelpKey>Re-scan</HelpKey> refreshes the flags.
+            or <HelpKey>Waive</HelpKey>. <HelpKey>Re-scan</HelpKey> refreshes the marks.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            Clicking "Waive" opens a small dialog asking for a reason. After your decision the flag's
+            Clicking "Waive" opens a small dialog asking for a reason. After your decision the mark's
             status changes (flagged → acknowledged / waived). If there are no deviations, a "No
             deviations detected" message shows.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Step by step: track milestones (and view the document)">
+      <HelpSection title="Step by step: deadlines and obligations (and viewing the document)">
         <HelpStep n={1}>
           <p>
-            In the <strong>Milestones</strong> card click <HelpKey>Add milestone</HelpKey>, then type a{" "}
-            <strong>Label</strong> and <strong>Due date</strong> (required), optionally a description,
-            status, and owner, and confirm with <HelpKey>Save</HelpKey>.
+            In the <strong>Deadlines &amp; obligations</strong> section click <HelpKey>Add a deadline</HelpKey>. Write
+            what to do, pick whose obligation it is (us or the other side) and who of your people watches it, then
+            when: <HelpKey>A date</HelpKey>, <HelpKey>Every month</HelpKey> or <HelpKey>After an event</HelpKey>.
+            Choose how many days ahead to remind and click <HelpKey>Save deadline</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The new milestone appears in the card; a past-due, uncompleted milestone gets a red{" "}
-            <em>Overdue</em> badge. Each milestone has <HelpKey>Mark complete</HelpKey>,{" "}
-            <HelpKey>Edit</HelpKey>, and <HelpKey>Delete</HelpKey> buttons.
+            The deadline appears in the section; an overdue one is marked «N d overdue». <HelpKey>Done</HelpKey>{" "}
+            closes a dated deadline, and moves a monthly one to the next month, leaving it open. An «after an event»
+            deadline has no date until you click <HelpKey>It happened</HelpKey> — then the CRM works out the day
+            itself. The reminder goes to the person responsible, in the bell and by e-mail — the chosen number of days
+            ahead and then every day until the deadline is marked; if nobody watches it, to the administrators. Each
+            deadline has <HelpKey>Edit</HelpKey> and <HelpKey>Delete deadline</HelpKey>. If AI reading of contracts is
+            on, <HelpKey>Find deadlines in the text with AI</HelpKey> offers deadlines from the text — only the ones
+            you add yourself get onto the list.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -491,10 +497,10 @@ export default function ContractDetailHelpEn() {
 
       <HelpCallout kind="tip">
         <p>
-          Finance users (admin / superadmin / manager) also see the <strong>Revenue Recognition</strong>{" "}
+          An administrator and a manager also see the <strong>Revenue Recognition</strong>{" "}
           panel: there you add a performance obligation (description, recognition method, period, and
           milestones if needed) with <HelpKey>Add obligation</HelpKey>, and refresh the schedule with{" "}
-          <HelpKey>Recalculate allocation</HelpKey>. The same users get <HelpKey>Create Invoice</HelpKey>{" "}
+          <HelpKey>Recalculate allocation</HelpKey>. The same users get <HelpKey>Issue an invoice</HelpKey>{" "}
           in the ⋯ menu and <HelpKey>Reindex for AI Search</HelpKey> in the{" "}
           <strong>AI Search Index</strong> panel.
         </p>
@@ -502,9 +508,10 @@ export default function ContractDetailHelpEn() {
 
       <HelpCallout kind="warning">
         <p>
-          <HelpKey>Delete Contract</HelpKey> in the ⋯ menu is irreversible and takes everything tied to
-          the contract (versions, envelopes, milestones) with it. If you only want to pause the
-          contract, edit its status or cancel the approval/signature flow instead of deleting.
+          <HelpKey>Delete Contract</HelpKey> in the ⋯ menu is there only for an unsigned draft, a rejected or a
+          cancelled contract, and deleting cannot be undone. A signed contract is not deleted: one in force is
+          terminated (<HelpKey>Terminate contract</HelpKey>), and one that has not taken effect is cancelled
+          (<HelpKey>Cancel contract</HelpKey>) — the reason stays in the history.
         </p>
       </HelpCallout>
 
@@ -512,8 +519,8 @@ export default function ContractDetailHelpEn() {
         <p>
           All contract data is scoped to your organization — you cannot see or change another organization's
           contract. For approval, only matching-role or assigned users see the approve/reject buttons,
-          and the server re-checks every decision. Revenue Recognition, Create Invoice, and Reindex are
-          open only to admin / superadmin / manager roles.
+          and the server re-checks every decision. Revenue Recognition, issuing an invoice and Reindex are
+          open only to an administrator and a manager.
         </p>
       </HelpCallout>
     </div>

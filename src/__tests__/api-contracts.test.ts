@@ -49,6 +49,11 @@ function makeParams(id: string): { params: Promise<{ id: string }> } {
   return { params: Promise.resolve({ id }) }
 }
 
+/** The cross-tenant guard's lookups of the company (select id) — not the journal's reads of its name. */
+function fkGuardLookups(): unknown[] {
+  return vi.mocked(prisma.company.findFirst).mock.calls.filter((call: unknown[]) => (call[0] as { select?: { id?: boolean } })?.select?.id === true)
+}
+
 /** Happy-path auth result (admin with contracts module enabled) */
 const AUTH_OK = { orgId: "org-1", userId: "u-1", role: "admin", email: "a@b.com", name: "Admin" }
 
@@ -74,6 +79,15 @@ beforeEach(() => {
         deleteMany: vi.mocked(prisma.contract.deleteMany),
         count: vi.mocked(prisma.contract.count),
       },
+      // DELETE runs under the contract's row lock and asks what keeps the contract: signed chain
+      // documents and invoices that went out (contract-safety.ts). Nothing of either here; the
+      // refusals themselves are proven on real Postgres (contract-safety-postgres.test.ts).
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      contractDocument: { count: vi.fn().mockResolvedValue(0) },
+      invoice: { findMany: vi.fn().mockResolvedValue([]), deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+      paymentRegistryEntry: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+      // the delete's journal row is written inside the transaction
+      auditLog: { create: vi.mocked(prisma.auditLog.create) },
     }
     return cb(txPrisma)
   })
@@ -680,8 +694,9 @@ describe("PUT /api/v1/contracts/:id", () => {
       makeParams("c1"),
     )
     expect(res.status).toBe(200)
-    // company.findFirst must NOT have been called (no lookup for null/clear)
-    expect(prisma.company.findFirst).not.toHaveBeenCalled()
+    // No FK-guard lookup for null/clear. The journal reads the old company's NAME afterwards
+    // (select name) — that is a different question and not what this case is about.
+    expect(fkGuardLookups()).toHaveLength(0)
   })
 
   it("FIX 1: same-org FK on PUT → proceeds normally", async () => {
@@ -702,7 +717,16 @@ describe("PUT /api/v1/contracts/:id", () => {
       makeParams("c1"),
     )
     expect(res.status).toBe(200)
-    expect(prisma.company.findFirst).toHaveBeenCalledOnce()
+    expect(fkGuardLookups()).toHaveLength(1)
+  })
+
+  it("a body that is not JSON is the caller's mistake: 400, and nothing is written", async () => {
+    const res = await PUT(
+      makeReq("http://localhost:3000/api/v1/contracts/c1", { method: "PUT", body: "{not json", headers: { "content-type": "application/json" } }),
+      makeParams("c1"),
+    )
+    expect(res.status).toBe(400)
+    expect(prisma.contract.updateMany).not.toHaveBeenCalled()
   })
 
   it("returns 500 on unexpected error", async () => {

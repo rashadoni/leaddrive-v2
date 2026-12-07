@@ -2,7 +2,9 @@
  * A contract's document chain (src/lib/clm/contract-documents.ts).
  *
  * GET  — the price protocols and acceptance acts, the contract's invoices
- *        with whether each has an act, and the protocol whose prices hold today.
+ *        with whether each has an act, and the protocol whose prices hold today;
+ *        `nextInvoice` — the draft invoice waiting to be sent, and why «Выставить
+ *        счёт» would make none now (src/lib/clm/contract-money.ts `invoiceNowRefusal`).
  * POST { kind: "price_protocol", source?: "auto" | "deal" | "previous" | "empty" }
  *        — a draft protocol, numbered Əlavə №N. «auto» copies the latest
  *        protocol when there is one, else the deal's product lines.
@@ -11,16 +13,19 @@
  *        open act is returned instead of a second one.
  * POST { kind: "amendment", changeKind? }
  *        — a draft amendment of a contract in force (src/lib/clm/contract-amendment.ts).
- *        Without a kind: of lines when a signed protocol holds today — its
- *        lines copied, each pointing at the line it may change — else of a
- *        clause. From the first day of next month.
+ *        Without a kind: of lines when the contract has a signed protocol — the
+ *        newest one's lines copied, each pointing at the line it may change —
+ *        else of a clause. From the first day of next month, not before that
+ *        protocol's own start. One amendment of lines at a time: while one is
+ *        a draft or out for signature, a second is 409 AMENDMENT_OPEN (asked
+ *        for by kind) or, without a kind, an amendment of a clause.
  */
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
-import { checkPermission } from "@/lib/permissions"
+import { checkPermission, type Role } from "@/lib/permissions"
 import {
   activeProtocol,
   documentTotals,
@@ -39,13 +44,24 @@ import {
   loadInvoiceSettings,
 } from "@/lib/clm/contract-documents-server"
 import { toNumber } from "@/lib/clm/contract-documents"
-import { contractMoney } from "@/lib/clm/contract-money"
+import { contractMoney, invoiceNowRefusal } from "@/lib/clm/contract-money"
+import { protocolForRefusal, protocolInvoiceOf } from "@/lib/clm/next-invoice-server"
 import { CHANGE_KINDS, type ChangeKind } from "@/lib/clm/contract-amendment"
-import { amendableProtocol } from "@/lib/clm/contract-amendment-server"
+import { amendableProtocol, openLinesAmendment } from "@/lib/clm/contract-amendment-server"
+import { readerHasModule } from "@/lib/org-module-check"
 
 type Params = { params: Promise<{ id: string }> }
 
-export const GET = withRlsAuth("contracts", "read", async (_req, { orgId, role }, { params }: Params) => {
+/**
+ * Whether this person sees invoices here: the right to read them AND «Финансы» on for them — the organization
+ * has the module and it is not hidden on their card (as ../debt and ./timeline ask). The right alone was not
+ * enough: every role's matrix carries it, whether or not the organization has the module.
+ */
+const seesInvoices = async (auth: { orgId: string; role: string; hiddenModules?: string[] }) =>
+  checkPermission(auth.role as Role, "invoices", "read") && (await readerHasModule(auth, "finance"))
+
+export const GET = withRlsAuth("contracts", "read", async (_req, auth, { params }: Params) => {
+  const { orgId } = auth
   const { id: contractId } = await params
   try {
     const contract = await loadContractForDocuments(orgId, contractId)
@@ -56,7 +72,7 @@ export const GET = withRlsAuth("contracts", "read", async (_req, { orgId, role }
         orderBy: [{ kind: "asc" }, { number: "desc" }],
         select: { ...DOCUMENT_SELECT, _count: { select: { lines: true } } },
       }),
-      checkPermission(role, "invoices", "read")
+      (await seesInvoices(auth))
         ? prisma.invoice.findMany({
             where: { organizationId: orgId, contractId },
             orderBy: { createdAt: "asc" },
@@ -87,6 +103,19 @@ export const GET = withRlsAuth("contracts", "read", async (_req, { orgId, role }
         }))
       : null
     const acts = rows.filter((d: { kind: unknown; status: unknown }) => d.kind === "acceptance_act" && d.status !== "cancelled") as Array<{ invoiceId: string | null; id: string; status: string }>
+    // What the card's «Что сделать сейчас» offers about invoices: the oldest draft waits to be sent, and «Выставить
+    // счёт» is offered only when the route would make one (`invoiceNowRefusal` — the rule it refuses by).
+    const draftInvoice = invoiceRows?.find((inv) => inv.status === "draft") ?? null
+    const nextInvoice = invoiceRows
+      ? {
+          draft: draftInvoice ? { id: draftInvoice.id, invoiceNumber: draftInvoice.invoiceNumber } : null,
+          refusal: invoiceNowRefusal({
+            contract: { status: contract.status, valueAmount: toNumber(contract.valueAmount), currency: contract.currency },
+            protocol: protocolForRefusal(await protocolInvoiceOf(orgId, contractId)),
+            invoices: invoiceRows,
+          }),
+        }
+      : null
     return NextResponse.json({
       success: true,
       data: {
@@ -104,6 +133,8 @@ export const GET = withRlsAuth("contracts", "read", async (_req, { orgId, role }
         money: invoiceRows
           ? contractMoney({ valueAmount: toNumber(contract.valueAmount), currency: contract.currency }, invoiceRows)
           : null,
+        // null for those who do not see invoices.
+        nextInvoice,
       },
     })
   } catch (e) {
@@ -112,13 +143,21 @@ export const GET = withRlsAuth("contracts", "read", async (_req, { orgId, role }
   }
 })
 
+/** The invoice's act that is not cancelled: an invoice has one act. */
+const openAct = (db: Prisma.TransactionClient | typeof prisma, orgId: string, contractId: string, invoiceId: string) =>
+  db.contractDocument.findFirst({
+    where: { organizationId: orgId, contractId, kind: "acceptance_act", invoiceId, status: { not: "cancelled" } },
+    select: { ...DOCUMENT_SELECT },
+  })
+
 const bodySchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("price_protocol"), source: z.enum(["auto", "deal", "previous", "empty"]).default("auto") }),
   z.object({ kind: z.literal("acceptance_act"), invoiceId: z.string().min(1).max(64) }),
   z.object({ kind: z.literal("amendment"), changeKind: z.enum(CHANGE_KINDS).optional() }),
 ])
 
-export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userId, role }, { params }: Params) => {
+export const POST = withRlsAuth("contracts", "write", async (req, auth, { params }: Params) => {
+  const { orgId, userId } = auth
   const { id: contractId } = await params
   const parsed = bodySchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
@@ -147,7 +186,13 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
       if (contract.status !== "active" && contract.status !== "renewing") {
         return NextResponse.json({ error: "The contract is not in force", code: "CONTRACT_NOT_IN_FORCE", status: contract.status }, { status: 409 })
       }
-      const protocol = input.changeKind === undefined || input.changeKind === "lines" ? await amendableProtocol(prisma, orgId, contractId, today) : null
+      // Two amendments of lines open at once would both start from the same protocol, and the one signed
+      // second would bring back the prices the first changed. The term or a clause can still be amended.
+      const open = input.changeKind === "text" || input.changeKind === "term" ? null : await openLinesAmendment(prisma, orgId, contractId)
+      if (open && input.changeKind === "lines") {
+        return NextResponse.json({ error: "An amendment of lines is not signed yet", code: "AMENDMENT_OPEN", number: open.number }, { status: 409 })
+      }
+      const protocol = !open && (input.changeKind === undefined || input.changeKind === "lines") ? await amendableProtocol(prisma, orgId, contractId, today) : null
       const changeKind: ChangeKind = input.changeKind ?? (protocol ? "lines" : "text")
       const nextMonth = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1))
       if (changeKind === "lines" && protocol) {
@@ -155,10 +200,12 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
         vatRate = toNumber(protocol.vatRate) ?? vatRate
         currency = protocol.currency
       }
+      // New prices cannot start before the prices they change do.
+      const baseStart = changeKind === "lines" ? protocol?.validFrom ?? null : null
       amendment = {
         changeKind,
         baseDocumentId: changeKind === "lines" ? protocol?.id ?? null : null,
-        validFrom: nextMonth,
+        validFrom: baseStart && baseStart.getTime() > nextMonth.getTime() ? baseStart : nextMonth,
         baseLineIds: changeKind === "lines" && protocol ? protocol.lines.map((l: { id: string }) => l.id) : [],
       }
     } else if (input.kind === "price_protocol") {
@@ -184,7 +231,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
         lines = linesFromDeal(items)
       }
     } else {
-      if (!checkPermission(role, "invoices", "read")) {
+      if (!(await seesInvoices(auth))) {
         return NextResponse.json({ error: "No right to read invoices", code: "INVOICES_READ_DENIED" }, { status: 403 })
       }
       const invoice = await prisma.invoice.findFirst({
@@ -206,10 +253,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
       if (invoice.status === "cancelled" || invoice.status === "refunded") {
         return NextResponse.json({ error: "The invoice is cancelled", code: "INVOICE_CANCELLED" }, { status: 409 })
       }
-      const open = await prisma.contractDocument.findFirst({
-        where: { organizationId: orgId, contractId, kind: "acceptance_act", invoiceId: invoice.id, status: { not: "cancelled" } },
-        select: { ...DOCUMENT_SELECT },
-      })
+      const open = await openAct(prisma, orgId, contractId, invoice.id)
       if (open) return NextResponse.json({ success: true, existing: true, data: documentRow(open) })
       lines = linesFromInvoice(invoice.items)
       vatRate = invoice.includeVat ? invoice.taxRate : 0
@@ -218,14 +262,24 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
     }
 
     const totals = documentTotals(lines, vatRate)
-    const created = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    const outcome = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       // One number per contract and kind: two people pressing at once wait here.
       await tx.$queryRaw`SELECT id FROM "contracts" WHERE id = ${contractId} AND "organizationId" = ${orgId} FOR UPDATE`
+      // What was asked before the lock is asked again under it: of two presses at once the second finds
+      // the first one's act — or its amendment of lines — and makes no second one.
+      if (invoiceId) {
+        const existing = await openAct(tx, orgId, contractId, invoiceId)
+        if (existing) return { existing } as const
+      }
+      if (amendment?.changeKind === "lines") {
+        const open = await openLinesAmendment(tx, orgId, contractId)
+        if (open) return { amendmentOpen: open } as const
+      }
       const taken = await tx.contractDocument.findMany({
         where: { organizationId: orgId, contractId, kind: input.kind },
         select: { number: true },
       })
-      return tx.contractDocument.create({
+      const created = await tx.contractDocument.create({
         data: {
           organizationId: orgId,
           contractId,
@@ -259,7 +313,13 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
         },
         select: DOCUMENT_SELECT,
       })
+      return { created } as const
     })
+    if ("existing" in outcome) return NextResponse.json({ success: true, existing: true, data: documentRow(outcome.existing) })
+    if ("amendmentOpen" in outcome) {
+      return NextResponse.json({ error: "An amendment of lines is not signed yet", code: "AMENDMENT_OPEN", number: outcome.amendmentOpen.number }, { status: 409 })
+    }
+    const { created } = outcome
     logAudit(orgId, "create", "contract_document", created.id, `${input.kind} ${created.number}`, {
       newValue: { contractId, kind: input.kind, number: created.number, invoiceId, lines: lines.length, ...(amendment ? { changeKind: amendment.changeKind } : {}) },
       ...(userId ? { userId } : {}),

@@ -42,6 +42,11 @@ Key entry points:
   CLAUDE.md, «Клиент получает карту сам».
 - **The dashboard's numbers** (`program-summary.ts` — pure, `program-summary-store.ts`
   — loads). What a visit, a return, sales and a reward are for «Как идёт программа».
+- **The card in the phone's wallet** (`wallet/`): `card-face.ts` — what both wallets
+  show (pure), `google.ts` — Google Wallet class, card and save link, `apple-pass.ts`
+  — the signed .pkpass, `apple-service.ts` — Apple's device web service, `apns.ts` —
+  the update push, `sync.ts` — the minute sync, `config.ts` — the platform's keys.
+  Setup — `docs/loyalty-wallet-setup.md`; rules — CLAUDE.md, «Карта в кошельке телефона».
 
 ## ⚠️ Client-safe boundary
 

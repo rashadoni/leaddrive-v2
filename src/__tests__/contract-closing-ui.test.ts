@@ -13,6 +13,7 @@ vi.mock("next-intl", () => ({
   },
 }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+import { toast } from "sonner"
 
 import {
   ContractCancelDialog,
@@ -42,6 +43,8 @@ beforeEach(() => {
   document.body.appendChild(container)
   root = createRoot(container)
   sent.length = 0
+  vi.mocked(toast.error).mockReset()
+  vi.mocked(toast.success).mockReset()
   reply = { status: 200, json: { success: true, data: {} } }
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const body = init?.body instanceof FormData ? init.body : init?.body ? JSON.parse(String(init.body)) : null
@@ -188,6 +191,39 @@ describe("the line under the header", () => {
       onChanged: vi.fn(),
     })))
     expect(q("closing-banner")).toBeNull()
+  })
+})
+
+// Audit 2026-12-05: a request that got no answer at all is said in words, and the button is free again.
+describe("no answer from the server", () => {
+  const offline = () => vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch") }))
+
+  it("«Отменить расторжение» says it did not happen and changes nothing", async () => {
+    offline()
+    const onChanged = vi.fn()
+    await act(async () => root.render(createElement(ContractClosingBanner, {
+      contractId: "ctr-3",
+      state: { status: "active", terminationDate: "2026-12-01T00:00:00.000Z", terminationReason: "mutual_agreement", closeNote: null, closedAt: "2026-11-26T09:00:00.000Z" },
+      info: { recordedBy: null, file: null },
+      onChanged,
+    })))
+    await act(async () => q("closing-withdraw")!.click())
+    await flush()
+    expect(toast.error).toHaveBeenCalledWith("closing.errors.FAILED")
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(onChanged).not.toHaveBeenCalled()
+    expect((q("closing-withdraw") as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it("«Вернуть в черновик» says it did not happen", async () => {
+    offline()
+    const onDone = vi.fn()
+    await act(async () => root.render(createElement(ContractReopenButton, { contractId: "ctr-6", onDone })))
+    await act(async () => q("contract-reopen")!.click())
+    await flush()
+    expect(toast.error).toHaveBeenCalledWith("closing.errors.FAILED")
+    expect(onDone).not.toHaveBeenCalled()
+    expect((q("contract-reopen") as HTMLButtonElement).disabled).toBe(false)
   })
 })
 

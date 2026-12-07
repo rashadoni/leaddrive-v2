@@ -112,6 +112,10 @@ export default function CompanydetailHelpAz() {
             sağda dəyəri (məbləğ + valyuta) və yaranma tarixi ilə sadalanır. Sətrə klik həmin sövdələşmənin
             səhifəsinə aparır. Boşdursa «Sövdələşmə yoxdur» göstərilir.
           </HelpCallout>
+          <HelpCallout kind="tip">
+            «Sövdələşmələr»in yanında <HelpKey>Lidlər</HelpKey> tabı var: bu şirkətə bağlı lidlər və şirkəti
+            formaya dərhal qoyan <HelpKey>Yeni lid</HelpKey> düyməsi. Tabı lidlərə girişi olanlar görür.
+          </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>

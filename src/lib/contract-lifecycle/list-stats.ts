@@ -20,6 +20,8 @@ export type ContractListRow = {
   /** The contract renews by itself; `autoRenewStoppedAt` — it did, and was told not to. */
   autoRenew?: boolean | null
   autoRenewStoppedAt?: string | null
+  /** A termination is recorded: the contract ends on that day, whatever its last day says. */
+  terminationDate?: string | null
 }
 
 /** One currency's figures of the live contracts — currencies are never added together (no rates). */
@@ -40,7 +42,17 @@ export function isContractExpiringSoon(contract: ContractListRow, now: number = 
   const days = daysUntilContractEnd(contract.endDate, now)
   // A contract that renews by itself is not running out (owner 2026-12-01,
   // src/lib/clm/contract-auto-renewal.ts): it is not «пора продлевать».
-  return days !== null && days > 0 && days <= 90 && isContractLive(contract) && !contract.autoRenew
+  // Nor is one being terminated: it ends on its termination day, and nobody prepares its renewal.
+  return days !== null && days > 0 && days <= 90 && isContractLive(contract) && !contract.autoRenew && !contract.terminationDate
+}
+
+/**
+ * The same rule as a database filter, for the readers that query (the AI renewal proposal, the advisor, the
+ * analytics, the finance job's count): who may be «ending soon» is in force, does not renew by itself and has
+ * no termination recorded. The caller adds its own window on `endDate`.
+ */
+export function endingSoonWhere(): { status: { in: string[] }; autoRenew: false; terminationDate: null } {
+  return { status: { in: ["active", "renewing"] }, autoRenew: false, terminationDate: null }
 }
 
 /**

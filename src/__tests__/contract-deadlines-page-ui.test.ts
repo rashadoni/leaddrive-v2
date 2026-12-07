@@ -289,4 +289,30 @@ describe("«Сроки и обязательства» of all contracts", () => 
     // the only contract is already chosen
     expect(q("deadline-page-form")!.querySelector<HTMLSelectElement>("#dl-contract")!.value).toBe("c-1")
   })
+
+  it("a request that got no answer at all says so in words, and the row is there to press again (audit 2026-12-05)", async () => {
+    await mount()
+    // the network goes for everything that writes; reading still works
+    const answering = globalThis.fetch
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST" || init?.method === "PUT") { sent.push({ url, method: init.method, body: null }); throw new TypeError("Failed to fetch") }
+      return answering(url, init)
+    }))
+
+    const row = q("deadline-row-by-hand")!
+    await click(byText("done", row))
+    expect(sent.find((x) => x.method === "POST")?.url).toBe("/api/v1/contracts/c-1/milestones/by-hand/progress")
+    expect(toastError).toHaveBeenCalledWith("errSave")
+    expect(toastSuccess).not.toHaveBeenCalled()
+    // not left spinning: the same button can be pressed again
+    expect((byText("done", q("deadline-row-by-hand")!) as HTMLButtonElement).disabled).toBe(false)
+
+    await click(q("deadline-decide-c-2"))
+    await click(q("deadline-keep-c-2"))
+    expect(toastError).toHaveBeenLastCalledWith("decideFailed")
+    expect(toastSuccess).not.toHaveBeenCalled()
+    // the decision is still to be made: the row stays
+    expect(rowIds()).toContain("notice:c-2")
+    expect(toastError.mock.calls.flat().join(" ")).not.toContain("Failed to fetch")
+  })
 })

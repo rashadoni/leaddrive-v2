@@ -158,6 +158,7 @@ export function ContractSimpleTiles({
   amountTerms,
   signingKnown = true,
   moneyKnown = true,
+  moneyFailed = false,
 }: {
   valueAmount: number | null
   currency: string | null
@@ -175,6 +176,8 @@ export function ContractSimpleTiles({
   signingKnown?: boolean
   /** False until the document chain has reported the money: until then the debt says nothing rather than «no invoices yet». */
   moneyKnown?: boolean
+  /** The money could not be read: the tile says so — neither «…» for ever nor «—», which reads as «no debt». */
+  moneyFailed?: boolean
 }) {
   const t = useTranslations("contracts.simple")
   const ta = useTranslations("contracts.autoRenew")
@@ -236,11 +239,11 @@ export function ContractSimpleTiles({
         <Tile
           testId="tile-debt"
           label={t("tileDebt")}
-          value={!moneyKnown ? "…" : money && hasInvoices ? `${cardAmount(money.debt, locale)} ${money.currency}` : "—"}
-          sub={!moneyKnown ? null : money && hasInvoices ? t("debtSub", { invoiced: cardAmount(money.invoiced, locale), paid: cardAmount(money.paid, locale) }) : noDebtYet}
-          tone={money && money.debt > 0 ? "debt" : undefined}
+          value={moneyFailed ? t("debtUnread") : !moneyKnown ? "…" : money && hasInvoices ? `${cardAmount(money.debt, locale)} ${money.currency}` : "—"}
+          sub={moneyFailed ? t("debtUnreadSub") : !moneyKnown ? null : money && hasInvoices ? t("debtSub", { invoiced: cardAmount(money.invoiced, locale), paid: cardAmount(money.paid, locale) }) : noDebtYet}
+          tone={!moneyFailed && money && money.debt > 0 ? "debt" : undefined}
           hint={t("hintDebt")}
-          phone={{ sub: !moneyKnown ? null : money && hasInvoices ? t("debtPaidSub", { paid: cardAmount(money.paid, locale) }) : noDebtYet }}
+          phone={{ sub: moneyFailed ? t("debtUnreadSub") : !moneyKnown ? null : money && hasInvoices ? t("debtPaidSub", { paid: cardAmount(money.paid, locale) }) : noDebtYet }}
         />
       )}
     </div>
@@ -256,6 +259,7 @@ const BUTTON_KEY: Record<Exclude<NextAction, "paper" | "reopen">, string> = {
   return: "btnReturn",
   show_signing: "btnShowSigning",
   create_invoice: "btnCreateInvoice",
+  open_invoice: "btnOpenInvoice",
   show_documents: "btnShowDocuments",
   keep_auto_renewal: "btnKeepAutoRenewal",
   stop_auto_renewal: "btnStopAutoRenewal",

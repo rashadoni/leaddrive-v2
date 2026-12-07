@@ -4,6 +4,7 @@ import { runWhatsAppCampaignDispatch } from "@/lib/campaigns/whatsapp-dispatch"
 import { runScheduledCampaignSends } from "@/lib/campaigns/scheduled-send-job"
 import { runAbTestWinners } from "@/lib/campaigns/ab-test-winner"
 import { runLoyaltyWhatsAppNotices } from "@/lib/loyalty/whatsapp-notices"
+import { runLoyaltyWalletSync } from "@/lib/loyalty/wallet/sync"
 import { runCompanyMailChecks } from "@/lib/company-mail/store"
 
 /**
@@ -38,11 +39,16 @@ export async function POST(req: NextRequest) {
       console.error("[Campaign Cron] loyalty notices failed:", error instanceof Error ? error.name : typeof error)
       return null
     })
+    // Cards in the phone's wallet follow the balance (src/lib/loyalty/wallet/sync.ts).
+    const loyaltyWallets = await runLoyaltyWalletSync().catch((error: unknown) => {
+      console.error("[Campaign Cron] loyalty wallets failed:", error instanceof Error ? error.name : typeof error)
+      return null
+    })
     const companyMail = await runCompanyMailChecks().catch((error: unknown) => {
       console.error("[Campaign Cron] company mail checks failed:", error instanceof Error ? error.name : typeof error)
       return null
     })
-    return NextResponse.json({ success: true, data: { ...summary, abWinners, whatsapp, loyaltyNotices, companyMail } })
+    return NextResponse.json({ success: true, data: { ...summary, abWinners, whatsapp, loyaltyNotices, loyaltyWallets, companyMail } })
   } catch (error) {
     console.error("[Campaign Cron] scheduled-send failed:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

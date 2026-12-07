@@ -16,7 +16,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
-import { verifyAndLoad } from "@/lib/esign/signing-session"
+import { signerStateCode, verifyAndLoad } from "@/lib/esign/signing-session"
+import { signingNoticeRecipients } from "@/lib/esign/notice-recipients"
 import { buildAuditEvent } from "@/lib/esign/audit-event-builder"
 import { createNotification } from "@/lib/notifications"
 import { codeNotSentNotice } from "@/lib/contract-lifecycle/notification-text"
@@ -40,10 +41,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     const { signer, envelope, contract } = loaded
 
     if (signer.role !== "signer") {
-      return NextResponse.json({ error: "Only signers may ask for a code" }, { status: 403 })
+      return NextResponse.json({ error: "Only signers may ask for a code", code: "NOT_A_SIGNER" }, { status: 403 })
     }
     if (!["sent", "viewed"].includes(signer.status)) {
-      return NextResponse.json({ error: `Cannot sign from status "${signer.status}"` }, { status: 409 })
+      const code = signerStateCode(signer.status)
+      return NextResponse.json({ error: `Cannot sign from status "${signer.status}"`, ...(code ? { code } : {}) }, { status: 409 })
     }
     if (!["sent", "in_progress"].includes(envelope.status)) {
       return NextResponse.json({ error: `Envelope is not in a signable state (${envelope.status})` }, { status: 410 })
@@ -146,20 +148,30 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
         at: now,
       })
       if (failed.ok) await prisma.esignAuditEvent.create({ data: failed.record as never }).catch(() => {})
-      // The signer can do nothing about it; the person who sent the contract can.
-      if (contract.createdBy) {
-        const notice = codeNotSentNotice(locale, { signer: signer.fullName, subject: envelope.subject })
-        void createNotification({
-          organizationId: contract.organizationId,
-          userId: contract.createdBy,
-          type: "warning",
-          title: notice.title,
-          message: notice.message,
-          entityType: "contract",
-          entityId: contract.id,
-          idempotencyKey: `esign-code-not-sent:${signer.id}:${now.toISOString().slice(0, 10)}`,
-        }).catch(() => {})
-      }
+      // The signer can do nothing about it; the person who sent the contract can — or, when the
+      // contract has no author who still works here, the administrators and managers
+      // (signingNoticeRecipients): otherwise nobody learns the signature is stuck.
+      const notice = codeNotSentNotice(locale, { signer: signer.fullName, subject: envelope.subject })
+      const day = now.toISOString().slice(0, 10)
+      void signingNoticeRecipients(contract.organizationId, contract.createdBy)
+        .then((recipients) =>
+          Promise.allSettled(
+            recipients.map((recipient) =>
+              createNotification({
+                organizationId: contract.organizationId,
+                userId: recipient,
+                type: "warning",
+                title: notice.title,
+                message: notice.message,
+                entityType: "contract",
+                entityId: contract.id,
+                // One a day for each person told: the key is scoped to the recipient by createNotification.
+                idempotencyKey: `esign-code-not-sent:${signer.id}:${day}`,
+              }),
+            ),
+          ),
+        )
+        .catch(() => {})
       return NextResponse.json({ error: "The code could not be sent", code: "CODE_NOT_SENT" }, { status: 502 })
     }
 

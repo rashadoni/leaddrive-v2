@@ -96,7 +96,13 @@ export function DocumentPaperSignatureButton({
       const json = await res.json().catch(() => ({}))
       if (!res.ok) {
         const code = typeof json.code === "string" ? json.code : ""
-        setError(KNOWN_ERRORS.has(code) ? t(`paperErr_${code}` as never) : t("paperErr_FAILED"))
+        // the contract itself stands in the way — a protocol as much as an act (server contract 2026-12-05)
+        setError(
+          code === "CONTRACT_NOT_SIGNED" ? t("errContractNotSigned")
+          : code === "CONTRACT_CLOSED" ? t("errContractClosed")
+          : KNOWN_ERRORS.has(code) ? t(`paperErr_${code}` as never)
+          : t("paperErr_FAILED"),
+        )
         return
       }
       setOpen(false)

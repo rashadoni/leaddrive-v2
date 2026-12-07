@@ -41,6 +41,8 @@ export function ContractFiles({ contractId, canWrite, canDelete, onCount }: { co
   const t = useTranslations("contractFiles") as unknown as Translate
   const locale = useLocale()
   const [files, setFiles] = useState<FileRow[] | null>(null)
+  // a read that failed is not «no files» (audit 2026-12-05)
+  const [failed, setFailed] = useState(false)
   const [kind, setKind] = useState<"attachment" | "letter">("attachment")
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState<string | null>(null)
@@ -50,11 +52,14 @@ export function ContractFiles({ contractId, canWrite, canDelete, onCount }: { co
     try {
       const res = await fetch(`/api/v1/contracts/${contractId}/files`)
       const json = await res.json().catch(() => null)
-      const rows: FileRow[] = json?.success && Array.isArray(json.data) ? json.data : []
+      if (!res.ok || !json?.success || !Array.isArray(json.data)) throw new Error("load")
+      const rows: FileRow[] = json.data
       setFiles(rows)
+      setFailed(false)
       onCount?.(rows.length)
     } catch {
-      setFiles([])
+      setFailed(true)
+      setFiles((prev) => prev ?? [])
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contractId])
@@ -77,6 +82,8 @@ export function ContractFiles({ contractId, canWrite, canDelete, onCount }: { co
       }
       toast.success(t("uploaded"))
       await load()
+    } catch {
+      toast.error(t("errUpload"))
     } finally {
       setBusy(false)
       if (input.current) input.current.value = ""
@@ -93,6 +100,8 @@ export function ContractFiles({ contractId, canWrite, canDelete, onCount }: { co
       }
       setConfirm(null)
       await load()
+    } catch {
+      toast.error(t("errDelete"))
     } finally {
       setBusy(false)
     }
@@ -119,6 +128,11 @@ export function ContractFiles({ contractId, canWrite, canDelete, onCount }: { co
       )}
       {files === null ? (
         <div className="flex justify-center py-3 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /></div>
+      ) : failed && files.length === 0 ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="contract-files-load-failed">
+          <p role="alert" className="text-destructive">{t("loadFailed")}</p>
+          <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => void load()} data-testid="contract-files-retry">{t("retry")}</Button>
+        </div>
       ) : files.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("empty")}</p>
       ) : (
@@ -193,6 +207,8 @@ export function ContractHistory({ contractId, onLatest }: { contractId: string; 
   const t = useTranslations("contractTimeline") as unknown as Translate
   const locale = useLocale()
   const [events, setEvents] = useState<DatedEvent[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [all, setAll] = useState(false)
   const day = useCallback((value: string) => formatDate(value, locale, { day: "2-digit", month: "2-digit", year: "numeric" }), [locale])
 
@@ -202,15 +218,29 @@ export function ContractHistory({ contractId, onLatest }: { contractId: string; 
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         if (!alive) return
-        const rows: DatedEvent[] = Array.isArray(json?.data) ? json.data : []
+        if (!Array.isArray(json?.data)) throw new Error("load")
+        const rows: DatedEvent[] = json.data
         setEvents(rows)
+        setFailed(false)
         onLatest?.(rows[0] ? `${day(rows[0].at)} — ${timelineText(t, rows[0], day)}` : null)
       })
-      .catch(() => alive && setEvents([]))
+      .catch(() => {
+        if (!alive) return
+        setFailed(true)
+        setEvents((prev) => prev ?? [])
+      })
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contractId])
+  }, [contractId, attempt])
 
+  if (failed && (events === null || events.length === 0)) {
+    return (
+      <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="contract-history-load-failed">
+        <p role="alert" className="text-destructive">{t("loadFailed")}</p>
+        <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setAttempt((n) => n + 1)} data-testid="contract-history-retry">{t("retry")}</Button>
+      </div>
+    )
+  }
   if (events === null) return <div className="flex justify-center py-3 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /></div>
   if (events.length === 0) return <p className="text-sm text-muted-foreground">{t("empty")}</p>
   const shown = all ? events : events.slice(0, 8)

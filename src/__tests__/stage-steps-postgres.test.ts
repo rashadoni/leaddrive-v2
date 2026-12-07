@@ -78,7 +78,7 @@ vi.mock("@/lib/api-auth", async () => {
 
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
-const MIGRATION = "20270127090000_pipeline_stage_steps"
+const MIGRATION = "20270128090000_pipeline_stage_steps"
 const RLS_TABLES = [
   "deals", "deal_line_items", "companies", "contacts", "custom_fields", "field_permissions", "audit_logs",
   "pipelines", "pipeline_stages",

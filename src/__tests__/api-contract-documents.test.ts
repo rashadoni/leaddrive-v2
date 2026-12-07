@@ -69,7 +69,8 @@ beforeEach(() => {
   vi.mocked(requireAuth).mockResolvedValue({ orgId: ORG, userId: "user-1", role: "manager", email: "m@x.az", name: "M" } as never)
   vi.mocked(checkPermission).mockReturnValue(true)
   db.contract.findFirst.mockResolvedValue(contract)
-  db.organization.findUnique.mockResolvedValue({ name: "Org", settings: { invoice: { companyName: "Nümunə MMC", defaultTaxRate: 0.18 } } })
+  // An organization with «Финансы»: invoices are shown, and an act is made from one, only with the module.
+  db.organization.findUnique.mockResolvedValue({ name: "Org", modules: { contracts: true, finance: true }, settings: { invoice: { companyName: "Nümunə MMC", defaultTaxRate: 0.18 } } })
   db.contractDocument.findFirst.mockResolvedValue(null)
   db.contractDocument.findMany.mockResolvedValue([])
   db.contractDocumentLine.findMany.mockResolvedValue([])
@@ -80,6 +81,8 @@ beforeEach(() => {
   tx = {
     contractDocument: {
       findMany: vi.fn(async () => [{ number: 1 }, { number: 2 }]),
+      // asked again under the contract's lock: the invoice's open act, an open amendment of lines
+      findFirst: vi.fn(async () => null),
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({ id: "doc-new", ...data, invoice: null })),
       updateMany: vi.fn(async () => ({ count: 1 })),
     },
@@ -141,6 +144,30 @@ describe("POST /api/v1/contracts/:id/documents — an acceptance act", () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ existing: true, data: { id: "act-1" } })
     expect(db.$transaction).not.toHaveBeenCalled()
+  })
+
+  it("a second press that got past the first look is answered with the first one's act, found under the contract's lock", async () => {
+    // Two presses at once on a real database: contract-payment-schedule-postgres.test.ts.
+    db.invoice.findFirst.mockResolvedValue(invoice)
+    tx.contractDocument.findFirst.mockResolvedValue({ id: "act-1", kind: "acceptance_act", number: 1, status: "draft", vatRate: "0.18", subtotal: "0", vatAmount: "0", totalAmount: "0" })
+    const res = await createDoc(req(`/api/v1/contracts/${C}/documents`, "POST", { kind: "acceptance_act", invoiceId: "inv-1" }), params)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ existing: true, data: { id: "act-1" } })
+    expect(tx.contractDocument.create).not.toHaveBeenCalled()
+  })
+
+  it("without «Финансы» no act is made from an invoice and the contract's invoices are not shown, whatever the role may read", async () => {
+    db.organization.findUnique.mockResolvedValue({ name: "Org", modules: { contracts: true }, settings: {} })
+    db.invoice.findFirst.mockResolvedValue(invoice)
+    const res = await createDoc(req(`/api/v1/contracts/${C}/documents`, "POST", { kind: "acceptance_act", invoiceId: "inv-1" }), params)
+    expect(res.status).toBe(403)
+    expect(await res.json()).toMatchObject({ code: "INVOICES_READ_DENIED" })
+    expect(db.invoice.findFirst).not.toHaveBeenCalled()
+    expect(db.$transaction).not.toHaveBeenCalled()
+
+    const { data } = await (await listDocs(req(`/api/v1/contracts/${C}/documents`), params)).json()
+    expect(data).toMatchObject({ invoices: null, money: null })
+    expect(db.invoice.findMany).not.toHaveBeenCalled()
   })
 
   it("refuses an invoice of another contract, a cancelled one, and a person who may not read invoices", async () => {
@@ -208,10 +235,16 @@ describe("PUT and DELETE /api/v1/contracts/:id/documents/:docId", () => {
 
 describe("GET /api/v1/contracts/:id/documents", () => {
   it("names the protocol in force with its lines, and which invoices have an act", async () => {
-    db.contractDocument.findMany.mockResolvedValue([
+    const documents = [
       { id: "pp-1", kind: "price_protocol", number: 1, status: "signed", validFrom: new Date("2026-01-01"), validTo: null, documentDate: new Date("2026-01-01"), invoiceId: null, vatRate: "0.18", subtotal: "0", vatAmount: "0", totalAmount: "0" },
       { id: "act-1", kind: "acceptance_act", number: 1, status: "draft", validFrom: null, validTo: null, documentDate: new Date(), invoiceId: "inv-1", vatRate: "0.18", subtotal: "0", vatAmount: "0", totalAmount: "0" },
-    ])
+    ]
+    // The chain's own read, and what «Выставить счёт» would take from the protocol (src/lib/clm/next-invoice-server.ts).
+    db.contractDocument.findMany.mockImplementation(async (args: { select?: { lines?: unknown } }) =>
+      args.select?.lines
+        ? [{ ...documents[0], lines: [{ productId: "p-palet", name: "Taxta palet", unit: "ədəd", quantity: "400", unitPrice: "96", section: null }], _count: { paymentStages: 0 }, amendment: null }]
+        : documents,
+    )
     db.contractDocumentLine.findMany.mockResolvedValue([{ productId: "p-palet", name: "Taxta palet", unit: "ədəd", quantity: null, unitPrice: "96" }])
     db.invoice.findMany.mockResolvedValue([
       { id: "inv-1", invoiceNumber: "INV-1", status: "sent", totalAmount: "45312", currency: "AZN", issueDate: new Date() },
@@ -220,6 +253,9 @@ describe("GET /api/v1/contracts/:id/documents", () => {
     const { data } = await (await listDocs(req(`/api/v1/contracts/${C}/documents`), params)).json()
     expect(data.activeProtocol).toMatchObject({ id: "pp-1", number: 1, signed: true, lines: [{ name: "Taxta palet", unitPrice: 96 }] })
     expect(data.invoices.map((i: { id: string; act: unknown }) => [i.id, i.act])).toEqual([["inv-1", { id: "act-1", status: "draft" }], ["inv-2", null]])
+    // the draft waits to be sent, and the sent INV-1 already holds the protocol's 45 312: no second invoice for it
+    expect(data.nextInvoice).toEqual({ draft: { id: "inv-2", invoiceNumber: "INV-2" }, refusal: "FULLY_INVOICED" })
+    db.contractDocument.findMany.mockResolvedValue([])
   })
 })
 

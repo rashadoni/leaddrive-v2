@@ -20,6 +20,7 @@
 
 import { prisma } from "@/lib/prisma"
 import { decimalToNumber } from "@/lib/prisma-decimal"
+import { endingSoonWhere } from "@/lib/contract-lifecycle/list-stats"
 
 // Statuses treated as "live" (currently in force or in an active renewal flow).
 // `approved` is awaiting signature/activation, so it is not live value.
@@ -193,11 +194,12 @@ export async function computeContractAnalytics(
       where: { organizationId: orgId, status: "expired", ...dateFilter },
     }),
 
-    // 6. Live contracts expiring within 30 days
+    // 6. Live contracts expiring within 30 days — not one that renews by itself or is being terminated
+    //    (endingSoonWhere, as the list's own «ending soon»)
     prisma.contract.count({
       where: {
         organizationId: orgId,
-        status: { in: LIVE_STATUSES },
+        ...endingSoonWhere(),
         endDate: { gte: now, lte: thirtyDaysAhead },
       },
     }),

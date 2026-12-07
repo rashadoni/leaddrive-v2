@@ -148,6 +148,27 @@ describe("the window", () => {
     expect(nav.push).not.toHaveBeenCalled()
   })
 
+  it("opened again, it starts clean: the offered dates and amount, no refusal left from last time (audit 2026-12-05)", async () => {
+    const c = contract()
+    const show = (shown: boolean) => act(async () => root.render(createElement(Fragment, null, createElement(ContractRenewDialog, { open: shown, onOpenChange: vi.fn(), contract: c }))))
+    await show(true)
+    await flush()
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
+    await act(async () => { setter.call(input("renewal-end"), "2026-12-01"); input("renewal-end").dispatchEvent(new Event("input", { bubbles: true })) })
+    await act(async () => { setter.call(input("renewal-value"), "5"); input("renewal-value").dispatchEvent(new Event("input", { bubbles: true })) })
+    await submit()
+    expect(document.body.querySelector('[role="alert"]')?.textContent).toBe("renewal.errors.RENEWAL_DATES_INVALID")
+
+    // the page closes the window and opens it again by its prop
+    await show(false)
+    await flush()
+    await show(true)
+    await flush()
+    expect(input("renewal-end").value).toBe("2027-12-31")
+    expect(input("renewal-value").value).toBe("120000")
+    expect(document.body.querySelector('[role="alert"]')).toBeNull()
+  })
+
   it("an end before the start is said before anything is sent", async () => {
     await open(contract())
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!

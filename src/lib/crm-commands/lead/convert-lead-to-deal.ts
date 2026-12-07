@@ -19,7 +19,9 @@ import {
   type ConvertLeadToDealCommandInput,
 } from "../schemas/lead"
 import { dispatchDealCreatedEffects } from "../deal/effects"
+import { readLinkableCompany } from "@/lib/leads/lead-company"
 import { withDealEvents } from "@/lib/deals/deal-events"
+import { leadPhoneSpellings } from "@/lib/inbox/lead-contact"
 
 const OMNICHANNEL_LEAD_SOURCES = new Set([
   "facebook",
@@ -234,30 +236,56 @@ export async function convertLeadToDealCommand(
       throw staleWriteError()
     }
 
-    let companyId: string | undefined
-    if (lead.companyName && parsed.data.createCompany !== false) {
-      const company = await tx.company.findFirst({
-        where: {
-          organizationId: orgId,
-          name: { equals: lead.companyName, mode: "insensitive" },
-        },
-        select: { id: true },
-      }) ?? await tx.company.create({
-        data: { organizationId: orgId, name: lead.companyName, status: "active" },
-        select: { id: true },
+    // Which company the deal and the contact get (src/lib/leads/lead-company.ts): the card the person
+    // chose in the dialog, else the card the lead is linked to, else one found or made by the lead's
+    // company text — as before the link existed. The lead keeps the card it was converted with.
+    let company: { id: string; name: string } | null = null
+    if (parsed.data.companyId) {
+      company = await readLinkableCompany(tx, actor, parsed.data.companyId)
+    } else if (parsed.data.createCompany !== false) {
+      // A name typed in the dialog is a decision against the linked card, not an addition to it.
+      if (lead.companyId && !parsed.data.companyName) {
+        company = await tx.company.findFirst({
+          where: { id: lead.companyId, organizationId: orgId },
+          select: { id: true, name: true },
+        })
+      }
+      const byName = parsed.data.companyName ?? lead.companyName
+      if (!company && byName) {
+        company = await tx.company.findFirst({
+          where: {
+            organizationId: orgId,
+            name: { equals: byName, mode: "insensitive" },
+          },
+          select: { id: true, name: true },
+        }) ?? await tx.company.create({
+          data: { organizationId: orgId, name: byName, status: "active" },
+          select: { id: true, name: true },
+        })
+      }
+    }
+    const companyId = company?.id
+    if (company && lead.companyId !== company.id) {
+      await tx.lead.update({
+        where: { id: lead.id },
+        data: { companyId: company.id, companyName: company.name },
       })
-      companyId = company.id
     }
 
+    // The lead's number in every spelling a contact may hold it under: a lead made from a
+    // conversation already has its card in «Контакты», written «+994…» whatever the manager typed
+    // (src/lib/inbox/lead-contact.ts), and a second card for the same person must not appear here.
+    const phoneSpellings = leadPhoneSpellings(lead.phone)
     const existingContact = lead.email || lead.phone
       ? await tx.contact.findFirst({
           where: {
             organizationId: orgId,
             OR: [
               ...(lead.email ? [{ email: { equals: lead.email, mode: "insensitive" as const } }] : []),
-              ...(lead.phone ? [{ phone: lead.phone }] : []),
+              ...(phoneSpellings.length > 0 ? [{ phone: { in: phoneSpellings } }] : []),
             ],
           },
+          orderBy: { createdAt: "asc" },
         })
       : null
     const contact = existingContact ?? await tx.contact.create({

@@ -54,7 +54,7 @@ export default function contracttemplatesHelpEn() {
         <dl className="rounded-md border p-3">
           <HelpDef term="Template">A named contract blueprint — it bundles a contract type, an optional default duration (months), a list of clause blocks and a set of variables.</HelpDef>
           <HelpDef term="Clause (inside a template)">One section of the contract text: a title and its text. Where each contract will have its own words, a field is inserted into the text and shows as a chip. A clause can be shown only on a «yes» or «no» answer to a question.</HelpDef>
-          <HelpDef term="Field">A gap in the text. A green field is filled in by the CRM itself — both parties&apos; requisites from «Our details» and the counterparty&apos;s card, the number, date, amount and term from the contract. A yellow field is the template&apos;s question: the manager is asked when a contract is created (text, number, date or «yes / no»).</HelpDef>
+          <HelpDef term="Field">A gap in the text. A green field is filled in by the CRM itself — both parties&apos; details from «Our details» and the counterparty&apos;s card, the number, date, amount and term from the contract. A yellow field is the template&apos;s question: the manager is asked when a contract is created (text, number, date or «yes / no»).</HelpDef>
           <HelpDef term="Question">What the manager types on the «Terms» step of «New contract»: which services are provided, say, or how many days there are to pay. The ready-made templates come with their questions — rewrite or remove any of them.</HelpDef>
           <HelpDef term="Version">Every save bumps the version (v1, v2, …). The list always shows the latest version.</HelpDef>
           <HelpDef term="Library clause">A single, governed legal paragraph — with a risk level, status, category, governing law, owner and a link to a primary clause.</HelpDef>
@@ -179,7 +179,7 @@ export default function contracttemplatesHelpEn() {
         </HelpStep>
         <HelpCallout kind="tip">
           <p>
-            You do not write the parties&apos; requisites and signatures: the CRM adds them at the end of the contract
+            You do not write the parties&apos; details and signatures: the CRM adds them at the end of the contract
             itself — from «Our details» and the counterparty&apos;s card.
           </p>
         </HelpCallout>
@@ -236,7 +236,7 @@ export default function contracttemplatesHelpEn() {
           </HelpCallout>
         </HelpStep>
         <HelpCallout kind="tip" label="What is not carried over">
-          The requisites and signatures at the end (the CRM writes them itself), appendices after the contract — the CRM
+          The parties&apos; details and signatures at the end (the CRM writes them itself), appendices after the contract — the CRM
           makes the price protocol for each contract with <HelpKey>Create documents</HelpKey> — pictures, headers and
           footers, comments and footnotes. <HelpKey>Put back in the text</HelpKey> returns any section. Tracked changes are
           accepted, tables become lines. A .docx is needed: open an old .doc in Word and save it as .docx.
@@ -336,7 +336,7 @@ export default function contracttemplatesHelpEn() {
         </HelpStep>
         <HelpCallout kind="warning">
           <p>
-            Changing a clause's status (approve / retire) is admin-gated on the server. If you don't
+            Only an administrator can change a clause's status (approve / retire). If you don't
             have permission, the button still shows but the action fails and an error message appears
             on screen — this is expected behavior, not a bug.
           </p>
@@ -398,8 +398,8 @@ export default function contracttemplatesHelpEn() {
 
       <HelpCallout kind="security">
         <p>
-          All templates and clauses are scoped to your organization — other organizations can't see or use
-          them. Changing a clause's status (approve / retire) requires admin permission, which keeps
+          All templates and clauses belong to your organization only — other organizations can't see or use
+          them. Changing a clause's status (approve / retire) is open to an administrator only, which keeps
           control over who governs approved legal language. The <strong>Owner</strong> and "Fallback
           of clause" choices come only from your own organization's users and clauses.
         </p>

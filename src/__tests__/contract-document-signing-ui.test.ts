@@ -148,6 +148,40 @@ describe("sending a document for signing", () => {
     expect(onChanged).not.toHaveBeenCalled()
   })
 
+  // Audit 2026-12-05: the contract itself can stand in the way, and the network can give no answer at all.
+  const sendWith = async (post: () => Promise<Response>) => {
+    responses[`GET ${BASE}/esign`] = { success: true, data: { envelopes: [] } }
+    responses["GET /api/v1/contracts/ctr-1/esign"] = { success: true, data: [{ id: "env-c", status: "completed", signers: [{ id: "a", fullName: "Rəşad", email: "r@x.az", role: "signer" }] }] }
+    const onChanged = await render("draft")
+    await click(q("document-send-open"))
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) =>
+        init?.method === "POST" ? post() : ({ ok: true, status: 200, json: async () => ({ success: true, data: { envelopes: [] } }) } as Response),
+      ),
+    )
+    await click(q("document-send"))
+    return onChanged
+  }
+
+  it("a contract that is not signed yet, or is closed, is said in words — not «try again»", async () => {
+    await sendWith(async () => ({ ok: false, status: 409, json: async () => ({ code: "CONTRACT_NOT_SIGNED", error: "Contract has not taken effect" }) }) as Response)
+    expect(q("document-signing-error")?.textContent).toBe("errContractNotSigned")
+  })
+
+  it("a closed contract's document is not sent, and the block says why", async () => {
+    await sendWith(async () => ({ ok: false, status: 409, json: async () => ({ code: "CONTRACT_CLOSED", error: "Contract is closed" }) }) as Response)
+    expect(q("document-signing-error")?.textContent).toBe("errContractClosed")
+  })
+
+  it("no answer from the server: it says so and keeps the signers as typed", async () => {
+    const onChanged = await sendWith(async () => { throw new TypeError("Failed to fetch") })
+    expect(q("document-signing-error")?.textContent).toBe("errSend")
+    expect((container.querySelector("#signer-name-0") as HTMLInputElement).value).toBe("Rəşad")
+    expect((q("document-send") as HTMLButtonElement).disabled).toBe(false)
+    expect(onChanged).not.toHaveBeenCalled()
+  })
+
   it("asks to save first while there are unsaved edits", async () => {
     responses[`GET ${BASE}/esign`] = { success: true, data: { envelopes: [] } }
     await render("draft", { unsaved: true })

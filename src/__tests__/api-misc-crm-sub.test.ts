@@ -502,6 +502,8 @@ describe("Lead Convert", () => {
       lead: {
         findFirst: leadFindFirst,
         updateMany: vi.fn().mockResolvedValue({ count: options.claimCount ?? 1 }),
+        // The lead keeps the company card it was converted with (src/lib/leads/lead-company.ts).
+        update: vi.fn().mockResolvedValue({}),
       },
       user: {
         findFirst: vi.fn().mockResolvedValue(options.assigneeValid === false ? null : { id: sourceLead?.assignedTo }),
@@ -514,7 +516,7 @@ describe("Lead Convert", () => {
       },
       company: {
         findFirst: vi.fn().mockResolvedValue(null),
-        create: vi.fn().mockResolvedValue({ id: "co1" }),
+        create: vi.fn().mockResolvedValue({ id: "co1", name: "Acme" }),
       },
       contact: {
         findFirst: vi.fn().mockResolvedValue(options.existingContact ?? null),
@@ -535,7 +537,7 @@ describe("Lead Convert", () => {
   }
 
   it("POST converts lead to deal+contact", async () => {
-    setupConvertTransaction({
+    const { tx } = setupConvertTransaction({
       lead: lead({ companyName: "Acme", email: "j@a.com" }),
     })
 
@@ -549,6 +551,8 @@ describe("Lead Convert", () => {
     expect(res.status).toBe(201)
     const json = await res.json()
     expect(json.success).toBe(true)
+    // The company made from the lead's name is the lead's card from now on.
+    expect(tx.lead.update).toHaveBeenCalledWith({ where: { id: "l1" }, data: { companyId: "co1", companyName: "Acme" } })
   })
 
   it("dispatches canonical lead and deal effects after a successful conversion", async () => {

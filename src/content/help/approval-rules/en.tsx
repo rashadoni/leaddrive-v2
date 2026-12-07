@@ -2,7 +2,7 @@
 
 /**
  * Approval Routing Rules — help article (English).
- * Covers only Settings → Approval Routing Rules
+ * Covers only the Approval Rules page of the Contracts menu
  * (create/edit a rule, conditions, actions — add/skip stage,
  * template scope, active/inactive state, deactivating a rule).
  */
@@ -22,35 +22,36 @@ export default function approvalrulesHelpEn() {
         persona="You're an operations admin or sales manager"
         goal="Set up rules that automatically add a stage to the approval chain — or skip an existing one — based on contract attributes"
       >
-        You reach this page via <HelpKey>Settings</HelpKey> → <HelpKey>Approval Routing Rules</HelpKey>.
-        All rules are scoped to your organization. Rules are evaluated{" "}
+        You reach this page from the Contracts menu (in the full view of the section):{" "}
+        <HelpKey>Approval Rules</HelpKey>. In the simple contracts view these rules do not apply — approval takes one
+        click, and the page says so itself. All rules are scoped to your organization. Rules are evaluated{" "}
         <strong>the moment a contract is submitted for approval</strong>: every rule whose conditions
         match automatically adds a stage to the approval chain or skips an existing one. Creating,
-        editing, or deactivating a rule requires the <strong>admin</strong>, <strong>manager</strong>,
-        or <strong>superadmin</strong> role — other roles can only read the list.
+        editing, or deactivating a rule is open to an <strong>administrator</strong> and a{" "}
+        <strong>manager</strong> — everyone else can only read the list.
       </HelpScenario>
 
       <HelpSection title="What's on the page">
         <p>
-          To the left of the title there's an arrow back to <HelpKey>Settings</HelpKey>, next to it a
-          branch (GitMerge) icon with the title <HelpKey>Approval Routing Rules</HelpKey>, and below it
+          To the left of the title there's an arrow back to <HelpKey>Contracts</HelpKey>, next to it a
+          branch icon with the title <HelpKey>Approval Routing Rules</HelpKey>, and below it
           the line "Conditional stage add / skip based on contract attributes". If you have write
           access, an <HelpKey>Add Rule</HelpKey> button shows on the right. The rules list comes below
           — if there are none yet, an empty-state card appears instead.
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Rule">A named bundle: a set of conditions (when it fires) + a set of actions (what it does) + match logic + an active/inactive state.</HelpDef>
-          <HelpDef term="Condition">A contract attribute being checked — value (amount), type, or currency — with an operator (gte, lte, gt, lt, eq, neq, in) and a value.</HelpDef>
-          <HelpDef term="Match logic">"All conditions" (AND — every one must be true) vs. "Any condition" (OR — one is enough).</HelpDef>
-          <HelpDef term="Action">What happens when the rule fires: "add_stage" (inserts an approval stage into the chain) or "skip_stage" (skips an existing stage).</HelpDef>
-          <HelpDef term="Template scope">Whether the rule applies to just one contract template or to all contracts (org-wide).</HelpDef>
-          <HelpDef term="Position">For "add_stage", where in the chain the new stage is inserted (blank = appended to the end).</HelpDef>
-          <HelpDef term="Assignee role">The role that approves the added stage (e.g. manager, director).</HelpDef>
+          <HelpDef term="Condition">What is checked in the contract — Amount, Contract type, or Currency — with a comparison (is, is not, more than, at least, less than, at most, one of) and a value.</HelpDef>
+          <HelpDef term="Match logic">"All conditions" (every one must hold) vs. "Any condition" (one is enough).</HelpDef>
+          <HelpDef term="Action">What happens when the rule fires: "Add a stage" (inserts an approval stage into the chain) or "Skip a stage" (skips an existing stage).</HelpDef>
+          <HelpDef term="Template">Whether the rule applies to the contracts of one template or to all contracts.</HelpDef>
+          <HelpDef term="Position">For "Add a stage", where in the chain the new stage is inserted (blank = appended to the end).</HelpDef>
+          <HelpDef term="Assignee role">Who approves the added stage: Admin, Manager, Sales or Support. With no role chosen, a manager or an administrator approves.</HelpDef>
         </dl>
         <p>
           Each rule card shows the name, an <strong>Active</strong> / <strong>Inactive</strong> badge
           next to it, then either the template-name badge or an{" "}
-          <strong>All contracts (org-wide)</strong> badge. Below is a one-line summary:{" "}
+          <strong>All contracts</strong> badge. Below is a one-line summary:{" "}
           <em>Match logic</em> (All conditions / Any condition), the condition count, and the action
           count. On the right are the controls: an expand/collapse chevron (reveals condition and
           action detail), edit (gear icon), and — if the rule is active — a red trash icon
@@ -83,52 +84,52 @@ export default function approvalrulesHelpEn() {
         <HelpStep n={3}>
           <p>
             Pick from the <strong>Template scope (optional)</strong> dropdown: bind the rule to a
-            single contract template, or leave it as <HelpKey>All contracts (org-wide)</HelpKey>.
+            single contract template, or leave it as <HelpKey>All contracts</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The first dropdown option is "All contracts (org-wide)"; below it your organization's
-            existing contract templates are listed. (If there are no templates, only the org-wide
-            option shows.)
+            The first dropdown option is "All contracts"; below it your organization's
+            existing contract templates are listed. (If there are no templates, only "All contracts"
+            shows.)
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>
           <p>
-            Choose the <strong>Match logic</strong>: <HelpKey>All conditions (AND)</HelpKey> — every
-            condition must be true for the rule to fire; <HelpKey>Any condition (OR)</HelpKey> — one
-            true condition is enough.
+            Choose the <strong>Match logic</strong>: <HelpKey>All conditions</HelpKey> — every
+            condition must hold for the rule to fire; <HelpKey>Any condition</HelpKey> — one
+            is enough.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The dropdown offers two options: "All conditions (AND)" and "Any condition (OR)". "All
+            The dropdown offers two options: "All conditions" and "Any condition". "All
             conditions" is selected by default.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={5}>
           <p>
             Optionally add conditions. In the <strong>Conditions</strong> section each row has three
-            controls: a <strong>field</strong> dropdown (value / type / currency), an{" "}
-            <strong>operator</strong> dropdown, and a <strong>value</strong> input. Use{" "}
+            controls: what to check (Amount / Contract type / Currency), a{" "}
+            comparison dropdown, and a value. Use{" "}
             <HelpKey>Add condition</HelpKey> for a new row, or the × next to a row to remove it.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The field dropdown offers "value (amount)", "type", and "currency". The operator dropdown
-            lists gte (&gt;=), lte (&lt;=), gt (&gt;), lt (&lt;), eq (=), neq (≠), and in. When the
-            operator is <HelpKey>in</HelpKey>, the value placeholder switches to "val1, val2, ..." so
-            you can enter several comma-separated values. Conditions with a blank value are ignored on
-            save.
+            The first dropdown offers "Amount", "Contract type", and "Currency". The comparison dropdown
+            lists "is", "is not", "more than", "at least", "less than", "at most", and "one of". For the contract
+            type you pick the value from the list of types in words. With <HelpKey>one of</HelpKey> you can
+            enter several comma-separated values (for example "AZN, USD"). Conditions with a blank value are
+            ignored on save.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={6}>
           <p>
             In the <strong>Actions *</strong> section build at least one action. For each action choose
-            a type — <HelpKey>add_stage</HelpKey> or <HelpKey>skip_stage</HelpKey> — and type a{" "}
-            <strong>Stage label *</strong> (required). When the type is "add_stage", extra{" "}
+            a type — <HelpKey>Add a stage</HelpKey> or <HelpKey>Skip a stage</HelpKey> — and type a{" "}
+            <strong>Stage label *</strong> (required). For "Add a stage", extra{" "}
             <strong>Insert at position</strong> (number) and <strong>Assignee role</strong> fields
             appear. Use <HelpKey>Add action</HelpKey> for another action.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            Each action sits in its own bordered box. Choosing "add_stage" reveals "Insert at position"
-            (with the placeholder "blank = append") and "Assignee role" (placeholder "manager,
-            director..."); choosing "skip_stage" hides those extra fields. When more than one action
+            Each action sits in its own bordered box. Choosing "Add a stage" reveals "Insert at position"
+            (with the placeholder "blank = append") and the "Assignee role" list (Admin, Manager, Sales,
+            Support; empty — "Manager or administrator"); choosing "Skip a stage" hides those extra fields. When more than one action
             exists, each box has a × on the right to remove it.
           </HelpCallout>
         </HelpStep>
@@ -154,8 +155,8 @@ export default function approvalrulesHelpEn() {
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The card expands into two blocks: <strong>Conditions</strong> (the match logic is shown in
-            parentheses; each condition as a monospaced "field operator value" line) and{" "}
-            <strong>Actions</strong> (each with an "add_stage" or "skip_stage" badge, the stage label,
+            parentheses; each condition as a line in words — what is checked, the comparison, the value) and{" "}
+            <strong>Actions</strong> (each with an "Add a stage" or "Skip a stage" badge, the stage label,
             an optional "@ position N", and the assignee role in parentheses). If there are no
             conditions, "No conditions (rule always matches)" is shown.
           </HelpCallout>
@@ -206,9 +207,9 @@ export default function approvalrulesHelpEn() {
       <HelpCallout kind="security">
         <p>
           All rules are scoped to your organization — you only see your own organization's rules and contract
-          templates. Creating, editing, and deactivating rules is available only to users with the{" "}
-          <strong>admin</strong>, <strong>manager</strong>, or <strong>superadmin</strong> role; for
-          other roles the <HelpKey>Add Rule</HelpKey>, edit, and deactivate buttons are not shown at
+          templates. Creating, editing, and deactivating rules is open only to an{" "}
+          <strong>administrator</strong> and a <strong>manager</strong>; for
+          everyone else the <HelpKey>Add Rule</HelpKey>, edit, and deactivate buttons are not shown at
           all.
         </p>
       </HelpCallout>

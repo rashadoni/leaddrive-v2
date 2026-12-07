@@ -40,9 +40,13 @@ import {
   loadInvoiceSettings,
 } from "@/lib/clm/contract-documents-server"
 import { amendmentReadiness, applySignedAmendment, documentLayoutOf } from "@/lib/clm/contract-amendment-server"
-import { contractTookEffect } from "@/lib/clm/document-pack"
+import { documentSigningRefusal } from "@/lib/clm/document-pack"
 
 class Conflict extends Error {}
+/** The contract's status does not let this document be signed (document-pack.ts, documentSigningRefusal). */
+class Held extends Error {
+  constructor(readonly code: "CONTRACT_NOT_SIGNED" | "CONTRACT_CLOSED", readonly contractStatus: string) { super(code) }
+}
 
 const refuse = (code: string, status: number, extra: Record<string, unknown> = {}) => NextResponse.json({ error: code, code, ...extra }, { status })
 
@@ -78,8 +82,10 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
   ])
   if (!doc || !contract) return NextResponse.json({ error: "Not found" }, { status: 404 })
   if (doc.status !== "draft" && doc.status !== "in_signing") return refuse("NOT_DRAFT", 409, { status: doc.status })
-  // an act is signed once the contract has taken effect (src/lib/clm/document-pack.ts `contractTookEffect`)
-  if (doc.kind === "acceptance_act" && !contractTookEffect(contract.status)) return refuse("CONTRACT_NOT_SIGNED", 409, { status: contract.status })
+  // an act — and a price protocol — is signed once the contract has taken effect, a protocol not under a contract that
+  // is over (src/lib/clm/document-pack.ts `documentSigningRefusal`); read again under the lock below
+  const held = documentSigningRefusal(doc.kind, contract.status)
+  if (held) return refuse(held, 409, { status: contract.status })
   if (doc.kind === "amendment") {
     if (contract.status !== "active" && contract.status !== "renewing") return refuse("CONTRACT_NOT_IN_FORCE", 409, { status: contract.status })
     const problem = await amendmentReadiness(prisma, orgId, contractId, doc)
@@ -107,6 +113,9 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
   try {
     const saved = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       await tx.$queryRaw`SELECT id FROM "contracts" WHERE id = ${contractId} AND "organizationId" = ${orgId} FOR UPDATE`
+      const lockedContract = await tx.contract.findFirst({ where: { id: contractId, organizationId: orgId }, select: { status: true } })
+      const heldNow = documentSigningRefusal(doc.kind, lockedContract?.status ?? contract.status)
+      if (heldNow) throw new Held(heldNow, lockedContract?.status ?? contract.status)
       const voidedEnvelopes = await voidOpenEnvelopes(tx, {
         orgId,
         contractId,
@@ -176,6 +185,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
     })
   } catch (e) {
     await unlink(filePath).catch(() => {})
+    if (e instanceof Held) return refuse(e.code, 409, { status: e.contractStatus })
     if (e instanceof Conflict || e instanceof EnvelopeVoidConflict) return refuse("CONFLICT", 409)
     console.error("[contracts/:id/documents/:docId/paper-signature POST]", e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

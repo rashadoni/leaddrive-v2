@@ -28,7 +28,7 @@ export default function ContractsLifecycleHelpEn() {
       >
         This page is called <HelpKey>Contract Lifecycle</HelpKey>. It is not the
         register — you don't create contracts here. It tracks two things:{" "}
-        <strong>renewal alerts</strong> (contracts approaching expiry) and the{" "}
+        <strong>renewal reminders</strong> (contracts approaching expiry) and the{" "}
         <strong>approval queue</strong> (contracts waiting for approval). Data
         loads automatically on open; every number and row is scoped to your
         organization only.
@@ -39,27 +39,27 @@ export default function ContractsLifecycleHelpEn() {
           The header shows a document icon with the title{" "}
           <HelpKey>Contract Lifecycle</HelpKey> and a short subtitle below it.
           Under that are four KPI cards, then two columns: <strong>Renewal
-          alerts</strong> on the left and the <strong>Approval queue</strong> on
+          reminders</strong> on the left and the <strong>Approval queue</strong> on
           the right. Two explanatory footnotes sit at the very bottom. While
           loading you see a spinner with "Loading…"; on error a red-bordered
           banner appears.
         </p>
         <dl className="rounded-md border p-3">
-          <HelpDef term="Renewal alerts (90d)">
-            Total contracts with a renewal alert in the next 90 days.
+          <HelpDef term="Renewal reminders (90 days)">
+            Total contracts with a renewal reminder in the next 90 days.
           </HelpDef>
           <HelpDef term="Overdue renewals">
-            Count of alerts whose renewal date has already passed; the number
+            Count of reminders whose contract end date has already passed; the number
             turns red when it's above zero.
           </HelpDef>
           <HelpDef term="Pending approval">
             Total contracts currently stuck pending approval.
           </HelpDef>
-          <HelpDef term="Bottleneck stage">
+          <HelpDef term="Where approval waits most">
             Name of the stage where the most contracts are stuck; clicking it
             jumps down to that stage's group.
           </HelpDef>
-          <HelpDef term="Renewal alert">
+          <HelpDef term="Renewal reminder">
             A reminder scheduled before a contract expires — shows the company,
             contract number/title, value, and how many days are left.
           </HelpDef>
@@ -73,13 +73,13 @@ export default function ContractsLifecycleHelpEn() {
           </HelpDef>
         </dl>
         <p>
-          In the <strong>Renewal alerts</strong> column each card shows the
-          company, contract number and title, value and a "{"{days}"}d alert"
+          In the <strong>Renewal reminders</strong> column each card shows the
+          company, contract number and title, value and a "{"{days}"}-day reminder"
           note, plus an <HelpKey>Open contract</HelpKey> link. On the right it
           shows the time left (e.g. "Today", "Tomorrow", "in 3d", or "5d
           overdue") and the end date. Overdue cards have a red border; those due
           in 14 days or less are amber. When there are none, a green check shows
-          "No renewal alerts in the next 90 days."
+          "No renewal reminders in the next 90 days."
         </p>
         <p>
           In the <strong>Approval queue</strong> column contracts are grouped by
@@ -92,7 +92,7 @@ export default function ContractsLifecycleHelpEn() {
         </p>
       </HelpSection>
 
-      <HelpSection title="Step by step: read renewal alerts and open a contract">
+      <HelpSection title="Step by step: read renewal reminders and open a contract">
         <HelpStep n={1}>
           <p>
             Open the page. Scan the four KPI cards at the top — especially the{" "}
@@ -105,13 +105,13 @@ export default function ContractsLifecycleHelpEn() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Move to the <HelpKey>Renewal alerts</HelpKey> column on the left and
+            Move to the <HelpKey>Renewal reminders</HelpKey> column on the left and
             look at the cards near the top (the most urgent).
           </p>
           <HelpCallout kind="see" label="What you'll see">
             Each card shows the company, contract number/title, value, and the
             time left on the right. Overdue ones are red-bordered, those within
-            14 days are amber. If there are more than 20 alerts, a "+{"{count}"}
+            14 days are amber. If there are more than 20 reminders, a "+{"{count}"}
             {" "}more" line appears at the bottom.
           </HelpCallout>
         </HelpStep>
@@ -121,17 +121,17 @@ export default function ContractsLifecycleHelpEn() {
             <HelpKey>Open contract</HelpKey> link on its card.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            That contract's detail page opens. There is no renew action on this
-            lifecycle page — you do the renew/amend work on the contract's own
-            page.
+            That contract's card opens. There is no renew action on this
+            lifecycle page — the "Renew" button is on the contract's own
+            card.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Step by step: jump to the bottleneck stage">
+      <HelpSection title="Step by step: jump to the stage where approval waits most">
         <HelpStep n={1}>
           <p>
-            Look at the <HelpKey>Bottleneck stage</HelpKey> KPI card — it names
+            Look at the <HelpKey>Where approval waits most</HelpKey> KPI card — it names
             the stage where the most contracts are stuck, with "{"{count}"}
             {" "}waiting".
           </p>
@@ -188,7 +188,7 @@ export default function ContractsLifecycleHelpEn() {
             The button label briefly shows "…", the dialog closes, and the data
             reloads. An approved contract advances one stage in the chain; a
             rejected one leaves the queue. The KPI cards ("Pending approval",
-            "Bottleneck stage") update accordingly.
+            "Where approval waits most") update accordingly.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -196,7 +196,7 @@ export default function ContractsLifecycleHelpEn() {
       <HelpCallout kind="tip">
         <p>
           Each group shows only the first 5 contracts and each column only the
-          first 20 alerts; the rest collapse into a "+{"{count}"} more" line. When
+          first 20 reminders; the rest collapse into a "+{"{count}"} more" line. When
           there's a lot of data the system fetches a slice and an amber banner —
           "Showing the first {"{count}"} …" — appears at the top, signalling not
           everything was loaded, so clear the most urgent work first.
@@ -208,7 +208,7 @@ export default function ContractsLifecycleHelpEn() {
           When a contract&apos;s term is over, the system moves it to{" "}
           <strong>Expired</strong> by itself — on the day after its end date (the
           end date is the contract&apos;s last valid day). Only contracts in force
-          move: Active and Renewing. Each such move is written to the audit log
+          move: In force and Renewing. Each such move is written to the audit log
           with the reason «term ended».
         </p>
       </HelpCallout>
@@ -224,7 +224,7 @@ export default function ContractsLifecycleHelpEn() {
 
       <HelpCallout kind="security">
         <p>
-          All renewal alerts, approval rows, and decisions are scoped to your
+          All renewal reminders, approval rows, and decisions are scoped to your
           organization — you only see your own organization's contracts and can only
           approve/reject their stages. The approve/reject action follows the
           contract's own approval rules.

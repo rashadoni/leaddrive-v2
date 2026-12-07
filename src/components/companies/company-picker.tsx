@@ -1,0 +1,141 @@
+"use client"
+
+import { useEffect, useRef, useState } from "react"
+import { useTranslations } from "next-intl"
+import { Building2, X } from "lucide-react"
+import { Input } from "@/components/ui/input"
+
+export interface PickedCompany {
+  id: string
+  name: string
+}
+
+interface FoundCompany extends PickedCompany {
+  city?: string | null
+}
+
+interface CompanyPickerProps {
+  id?: string
+  orgId?: string | null
+  /** The company card chosen, or null while only a name is typed. */
+  selected: PickedCompany | null
+  onSelect: (company: PickedCompany | null) => void
+  /** The typed text: the company's name when no card is chosen. */
+  text: string
+  onTextChange: (text: string) => void
+  placeholder?: string
+  disabled?: boolean
+  /** What a typed name with no card chosen will become; default «not linked to a card». */
+  unlinkedHint?: string
+}
+
+/**
+ * A company field that finds the card instead of guessing it from text (owner 2026-12-06: «нет
+ * связок»). Typing searches the organization's companies; choosing one links the card, and «×» goes
+ * back to typing. Text left without a choice stays a name only — the screen says so.
+ *
+ * The list is drawn under the field, not floating over it: the field lives inside dialogs whose body
+ * scrolls, and a floating list there is cut by the scroll box.
+ */
+export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChange, placeholder, disabled, unlinkedHint }: CompanyPickerProps) {
+  const t = useTranslations("companyPicker")
+  const [open, setOpen] = useState(false)
+  const [found, setFound] = useState<FoundCompany[]>([])
+  const [loading, setLoading] = useState(false)
+  const seq = useRef(0)
+
+  useEffect(() => {
+    if (!open || selected) return
+    const mine = ++seq.current
+    setLoading(true)
+    const timer = setTimeout(() => {
+      const q = new URLSearchParams({ view: "list", limit: "8" })
+      if (text.trim()) q.set("search", text.trim())
+      fetch(`/api/v1/companies?${q.toString()}`, { headers: orgId ? { "x-organization-id": String(orgId) } : {} })
+        .then((res) => res.json().then((body) => ({ ok: res.ok, body })))
+        .then(({ ok, body }) => {
+          if (mine !== seq.current) return
+          const rows: FoundCompany[] = ok && Array.isArray(body?.data?.companies) ? body.data.companies : []
+          setFound(rows.map((row) => ({ id: row.id, name: row.name, city: row.city ?? null })))
+        })
+        .catch(() => { if (mine === seq.current) setFound([]) })
+        .finally(() => { if (mine === seq.current) setLoading(false) })
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [open, selected, text, orgId])
+
+  if (selected) {
+    return (
+      <div
+        className="flex h-9 items-center gap-2 rounded-md border border-input bg-muted/40 px-3 text-sm"
+        data-testid="company-picker-selected"
+      >
+        <Building2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1 truncate font-medium">{selected.name}</span>
+        {!disabled && (
+          <button
+            type="button"
+            className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            title={t("change")}
+            aria-label={t("change")}
+            onClick={() => { onTextChange(selected.name); onSelect(null); setOpen(true) }}
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
+    )
+  }
+
+  const typed = text.trim()
+  const exact = found.find((company) => company.name.trim().toLowerCase() === typed.toLowerCase())
+
+  return (
+    <div>
+      <Input
+        id={id}
+        value={text}
+        disabled={disabled}
+        placeholder={placeholder ?? t("placeholder")}
+        autoComplete="off"
+        onChange={(event) => { onTextChange(event.target.value); setOpen(true) }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+      />
+      {open && (
+        <div className="mt-1 max-h-48 overflow-y-auto rounded-md border border-border bg-background shadow-sm" data-testid="company-picker-list">
+          {loading && found.length === 0 ? (
+            <p className="px-3 py-2 text-xs text-muted-foreground">{t("searching")}</p>
+          ) : found.length === 0 ? (
+            <p className="px-3 py-2 text-xs text-muted-foreground">{typed ? t("noMatches") : t("noCompanies")}</p>
+          ) : (
+            found.map((company) => (
+              <button
+                key={company.id}
+                type="button"
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-muted"
+                data-testid="company-picker-option"
+                // mousedown, not click: the field's blur would close the list before the click lands.
+                onMouseDown={(event) => {
+                  event.preventDefault()
+                  onSelect({ id: company.id, name: company.name })
+                  onTextChange(company.name)
+                  setOpen(false)
+                }}
+              >
+                <Building2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate">{company.name}</span>
+                {company.city && <span className="shrink-0 text-xs text-muted-foreground">{company.city}</span>}
+              </button>
+            ))
+          )}
+        </div>
+      )}
+      {typed && !open && (
+        <p className="mt-1 text-xs text-muted-foreground" data-testid="company-picker-unlinked">
+          {exact ? t("sameNameExists", { name: exact.name }) : unlinkedHint ?? t("notLinked")}
+        </p>
+      )}
+    </div>
+  )
+}

@@ -8,6 +8,7 @@ import {
   chosenDocuments,
   contractTookEffect,
   defaultActDate,
+  documentSigningRefusal,
   netPriceForGross,
   packChoice,
   packDocumentLines,
@@ -125,5 +126,22 @@ describe("«Что сделать сейчас» offers the pack first", () => {
     expect(nextStepOf({ stage: "draft", ...who, documents: null })?.text).toBe("nextDraftDirector")
     expect(nextStepOf({ stage: "draft", isAdmin: false, canWrite: false, canInvoice: false, documents: "none" })?.text).toBe("nextDraftReader")
     expect(nextStepOf({ stage: "signing", ...who, documents: "none" })?.text).toBe("nextSigning")
+  })
+})
+
+describe("when a document of the chain may be signed", () => {
+  it("a price protocol: under an agreed contract or one in force — not a draft's, not a closed contract's", () => {
+    for (const status of ["approved", "active", "renewing"]) expect(documentSigningRefusal("price_protocol", status)).toBeNull()
+    for (const status of ["draft", "pending_approval"]) expect(documentSigningRefusal("price_protocol", status)).toBe("CONTRACT_NOT_SIGNED")
+    for (const status of ["cancelled", "rejected", "terminated", "expired", "renewed"]) expect(documentSigningRefusal("price_protocol", status)).toBe("CONTRACT_CLOSED")
+  })
+
+  it("an act: once the contract has taken effect, and still after it ended — the work was done under it", () => {
+    for (const status of ["approved", "active", "renewing", "terminated", "expired"]) expect(documentSigningRefusal("acceptance_act", status)).toBeNull()
+    for (const status of ["draft", "pending_approval", "rejected", "cancelled"]) expect(documentSigningRefusal("acceptance_act", status)).toBe("CONTRACT_NOT_SIGNED")
+  })
+
+  it("an amendment is not this rule's: the routes ask for a contract in force", () => {
+    expect(documentSigningRefusal("amendment", "draft")).toBeNull()
   })
 })

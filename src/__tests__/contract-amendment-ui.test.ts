@@ -184,6 +184,62 @@ describe("an amendment of the term or of a clause", () => {
   })
 })
 
+// Audit 2026-12-05: an agreement being written is not lost to a stray click, and its «cancel» cannot be misread.
+describe("leaving an amendment with changes not saved, and cancelling it", () => {
+  const dialogSays = (text: string) => [...document.querySelectorAll("[role='dialog']")].some((el) => el.textContent?.includes(text))
+  const inDialog = (text: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === text) ?? null
+
+  it("the link back asks first once something changed, and «Уйти» goes there", async () => {
+    const passed: boolean[] = []
+    const recordLink = (e: Event) => {
+      if (!(e.target as Element | null)?.closest?.("a[href]")) return
+      passed.push(!e.defaultPrevented)
+      e.preventDefault()
+    }
+    window.addEventListener("click", recordLink)
+    try {
+      responses[`GET ${DOC_URL}`] = { body: amendment() }
+      await renderEditor()
+      const back = () => document.querySelector('a[href="/contracts/ctr-1"]')
+      await click(back())
+      expect(passed).toEqual([true])
+      expect(dialogSays("leaveTitle")).toBe(false)
+
+      await click(q("amendment-kind-term"))
+      await click(back())
+      expect(passed).toEqual([true])
+      expect(dialogSays("leaveTitle")).toBe(true)
+      await click(inDialog("leaveConfirm"))
+      expect(push).toHaveBeenCalledWith("/contracts/ctr-1")
+    } finally {
+      window.removeEventListener("click", recordLink)
+    }
+  })
+
+  it("«Отменить документ?» offers «keep» and «cancel the document», and a save with no answer says so", async () => {
+    responses[`GET ${DOC_URL}`] = { body: amendment() }
+    await renderEditor()
+    await click(q("document-cancel"))
+    expect(q("cancel-document-keep")?.textContent).toBe("cancelDocKeep")
+    expect(q("cancel-document-confirm")?.textContent).toBe("cancelDocConfirm")
+    await click(q("cancel-document-keep"))
+    expect(q("cancel-document-confirm")).toBeNull()
+    expect(sent.some((s) => s.method === "DELETE")).toBe(false)
+
+    await click(q("amendment-kind-term"))
+    const answered = globalThis.fetch
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") throw new TypeError("Failed to fetch")
+      return answered(url, init)
+    }))
+    const end = q("amendment-new-end") as HTMLInputElement
+    await setValue(end, "2028-10-02")
+    await click(q("document-save"))
+    expect(document.body.textContent).toContain("errSave")
+    expect((q("amendment-new-end") as HTMLInputElement).value).toBe("2028-10-02")
+  })
+})
+
 describe("signed on paper", () => {
   it("records the day and the scan; a contract no longer in force is said in words", async () => {
     responses[`GET ${DOC_URL}`] = { body: amendment({ changeKind: "term", lines: [], newEndDate: "2028-10-02T00:00:00Z", amendmentView: { base: null, contractStart: null, contractEnd: "2027-10-02T00:00:00Z", problem: null } }) }

@@ -31,7 +31,12 @@ export function needsReapproval(contract: { status: string; signedAt: Date | str
   return !contract.signedAt && (REAPPROVAL_STATUSES as readonly string[]).includes(contract.status)
 }
 
-export type ContractTerm = "valueAmount" | "currency" | "startDate" | "endDate"
+/**
+ * What counts as a term. The other side and the number joined on 2026-12-05 (audit): a signed contract was
+ * re-pointed to another company by anyone who edits contracts, and its debt, monthly invoices and reprinted
+ * documents followed the new party; the number is what both sides cite. Title, type and notes stay free.
+ */
+export type ContractTerm = "valueAmount" | "currency" | "startDate" | "endDate" | "contractNumber" | "companyId" | "contactId"
 
 const dayOf = (value: unknown): string => {
   if (value === null || value === undefined || value === "") return ""
@@ -44,12 +49,30 @@ const amountOf = (value: unknown): number | null => {
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : null
 }
 
+/**
+ * Does a patch change who the other side is? `undefined` and "" leave the party as it is (the form sends ""
+ * for «not chosen», and the route does not write it); `null` clears it.
+ */
+const partyChanges = (patch: string | null | undefined, current: string | null | undefined): boolean => {
+  if (patch === undefined || patch === "") return false
+  return (patch ?? "") !== (current ?? "")
+}
+
 /** Which of the terms a patch changes — only the fields it carries. */
 export function changedTerms(
-  current: { valueAmount: unknown; currency: string | null; startDate: Date | string | null; endDate: Date | string | null },
-  patch: { valueAmount?: unknown; currency?: string | null; startDate?: string | null; endDate?: string | null },
+  current: {
+    valueAmount: unknown; currency: string | null; startDate: Date | string | null; endDate: Date | string | null
+    contractNumber?: string | null; companyId?: string | null; contactId?: string | null
+  },
+  patch: {
+    valueAmount?: unknown; currency?: string | null; startDate?: string | null; endDate?: string | null
+    contractNumber?: string; companyId?: string | null; contactId?: string | null
+  },
 ): ContractTerm[] {
   const changed: ContractTerm[] = []
+  if (patch.contractNumber !== undefined && patch.contractNumber !== (current.contractNumber ?? "")) changed.push("contractNumber")
+  if (partyChanges(patch.companyId, current.companyId)) changed.push("companyId")
+  if (partyChanges(patch.contactId, current.contactId)) changed.push("contactId")
   if (patch.valueAmount !== undefined && amountOf(patch.valueAmount) !== amountOf(current.valueAmount)) changed.push("valueAmount")
   if (patch.currency !== undefined && (patch.currency || "") !== (current.currency || "")) changed.push("currency")
   if (patch.startDate !== undefined && dayOf(patch.startDate) !== dayOf(current.startDate)) changed.push("startDate")

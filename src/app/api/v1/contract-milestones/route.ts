@@ -8,8 +8,8 @@
  *
  * Query params:
  *   status=pending|in_progress|completed|cancelled  — filter by milestone status
- *   overdue=true                                    — dueAt < now AND status NOT IN (completed, cancelled)
- *   upcoming=N                                      — dueAt within N days AND status NOT IN (completed, cancelled)
+ *   overdue=true                                    — the due DAY is before today AND status NOT IN (completed, cancelled)
+ *   upcoming=N                                      — the due day is today or within N days AND status NOT IN (completed, cancelled)
  *   open=1                                          — only open deadlines (not completed or cancelled)
  *   mine=1                                          — only the ones the signed-in person watches (ownerUserId)
  *   party=ours|counterparty                         — whose obligation («Сроки и обязательства»)
@@ -28,6 +28,7 @@ import { NextResponse } from "next/server"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
+import { startOfUtcDay } from "@/lib/contract-lifecycle/expire-ended"
 
 type MilestoneRow = Prisma.ContractMilestoneGetPayload<{
   select: {
@@ -81,7 +82,9 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
   )
 
   // --- Build where clause ---
-  const now = new Date()
+  // «Overdue» is a day that has passed: on its own day a deadline is «today», as the card and the
+  // reminder say (deadlineState, src/lib/clm/contract-deadlines.ts). Days are UTC, as there.
+  const today = startOfUtcDay(new Date())
 
   // Status filter (validate against enum, ignore unknown values)
   const statusFilter: MilestoneStatus | undefined =
@@ -89,8 +92,8 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
       ? (statusParam as MilestoneStatus)
       : undefined
 
-  // Overdue = dueAt < now AND status NOT in (completed, cancelled)
-  // Upcoming = dueAt in [now, now + N days] AND status NOT in (completed, cancelled)
+  // Overdue = due day before today AND status NOT in (completed, cancelled)
+  // Upcoming = due day in [today, today + N days] AND status NOT in (completed, cancelled)
   // These are mutually exclusive; overdue wins if both params set.
   //
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -109,9 +112,9 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
   // completed milestone is not overdue — and an empty list is an honest answer
   // where a full one was a lie.
   if (overdue) {
-    where.dueAt = { lt: now }
+    where.dueAt = { lt: today }
   } else if (upcomingActive) {
-    where.dueAt = { gte: now, lte: new Date(now.getTime() + (upcomingDays as number) * 24 * 60 * 60 * 1000) }
+    where.dueAt = { gte: today, lt: new Date(today.getTime() + ((upcomingDays as number) + 1) * 24 * 60 * 60 * 1000) }
   }
 
   // «Сроки и обязательства»: the deadlines page reads open ones, its own or everybody's, of one side.
@@ -200,7 +203,7 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
       completedAt: m.completedAt,
       status: m.status,
       isOverdue:
-        !TERMINAL_STATUSES.includes(m.status as MilestoneStatus) && m.dueAt !== null && m.dueAt < now,
+        !TERMINAL_STATUSES.includes(m.status as MilestoneStatus) && m.dueAt !== null && m.dueAt < today,
       party: m.party,
       repeat: m.repeat,
       eventText: m.eventText,

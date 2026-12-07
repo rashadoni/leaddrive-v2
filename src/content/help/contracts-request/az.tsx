@@ -32,21 +32,21 @@ export default function ContractsRequestHelpAz() {
 
       <HelpSection title="Səhifədə nə var">
         <p>
-          Başlıqda fayl-giriş ikonası ilə <HelpKey>Müqavilə sorğusu</HelpKey> adı, altında isə «Formu
-          doldurun, komanda bildiriş alacaq və müraciəti emal edəcək» izahı durur. Adi istifadəçi üçün
-          səhifə birbaşa sorğu formasını göstərir. Əgər roluunz <strong>superadmin</strong>,{" "}
-          <strong>admin</strong> və ya <strong>menecer</strong>dirsə, başlığın altında iki nişanlı zolaq
+          Başlıqda fayl-giriş ikonası ilə <HelpKey>Müqavilə sorğusu</HelpKey> adı, altında isə «Formanı
+          doldurun — komanda bildiriş alacaq və sorğunu emal edəcək.» izahı durur. Adi istifadəçi üçün
+          səhifə birbaşa sorğu formasını göstərir. Əgər siz <strong>administrator</strong>{" "}
+          və ya <strong>menecer</strong>sinizsə, başlığın altında iki nişanlı zolaq
           görünür: <HelpKey>Sorğu göndər</HelpKey> və <HelpKey>Sorğular növbəsi</HelpKey>.
         </p>
         <dl className="rounded-md border p-3">
-          <HelpDef term="Sorğu növü">Açılan siyahı — administratorun yaratdığı aktiv sorğu formalarından birini seçirsiniz; ad yanında, varsa, mötərizədə müqavilə tipi göstərilir.</HelpDef>
+          <HelpDef term="Sorğu növü">Açılan siyahı — administratorun yaratdığı aktiv sorğu formalarından birini seçirsiniz; ad yanında, varsa, mötərizədə müqavilə növü göstərilir.</HelpDef>
           <HelpDef term="Sual">Seçdiyiniz formanın hər bir sahəsi — mətn, uzun mətn, rəqəm, tarix və ya açılan seçim ola bilər. Məcburi sual adının yanında qırmızı ulduz (*) olur.</HelpDef>
           <HelpDef term="Sorğu göndər">Cavabları təqdim edən düymə — qaralama müqavilə yaradır və komandaya bildiriş göndərir.</HelpDef>
           <HelpDef term="Qaralama müqavilə">Sorğunuzdan avtomatik yaranan müqavilə qeydi; uğur ekranından birbaşa açıla bilər.</HelpDef>
-          <HelpDef term="Sorğular növbəsi">Yalnız menecer/admin görür — təşkilatda göndərilmiş bütün sorğuların siyahısı, vəziyyət nişanı ilə.</HelpDef>
+          <HelpDef term="Sorğular növbəsi">Yalnız menecer və administrator görür — təşkilatda göndərilmiş bütün sorğuların siyahısı, vəziyyət nişanı ilə.</HelpDef>
         </dl>
         <p>
-          Aktiv forma yoxdursa, formanın yerinə «Aktiv sorğu forması yoxdur. İdarəçiyə müraciət edin.»
+          Aktiv forma yoxdursa, formanın yerinə «Aktiv sorğu forması yoxdur. Administratora müraciət edin.»
           mesajı göstərilir. Bu halda administratordan ən azı bir aktiv forma qurmasını xahiş edin.
         </p>
       </HelpSection>
@@ -54,7 +54,7 @@ export default function ContractsRequestHelpAz() {
       <HelpSection title="Addım-addım: sorğu göndər">
         <HelpStep n={1}>
           <p>
-            (Menecer/admininizsə) yuxarıdakı zolaqda <HelpKey>Sorğu göndər</HelpKey> nişanının seçili
+            (Menecer və ya administratorsunuzsa) yuxarıdakı zolaqda <HelpKey>Sorğu göndər</HelpKey> nişanının seçili
             olduğuna əmin olun. Adi istifadəçi üçün forma onsuz da birbaşa açıqdır.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
@@ -64,7 +64,7 @@ export default function ContractsRequestHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            <strong>Sorğu növü</strong> açılan siyahısından bir forma seçin (məs. uyğun müqavilə tipinə
+            <strong>Sorğu növü</strong> açılan siyahısından bir forma seçin (məs. uyğun müqavilə növünə
             görə adlandırılmış forma).
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
@@ -102,7 +102,7 @@ export default function ContractsRequestHelpAz() {
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Ortada yaşıl təsdiq dairəsi, altında «Sorğu göndərildi!» başlığı və «Qaralama müqavilə
-            yaradıldı və komanda bildirildi.» mətni görünür. Sorğu avtomatik təsdiqə yönləndirilibsə,
+            yaradıldı və komanda bildirildi.» mətni görünür. Müqavilə avtomatik razılaşdırmaya göndərilibsə,
             əlavə bir sətirdə neçə mərhələyə göndərildiyi yazılır.
           </HelpCallout>
         </HelpStep>
@@ -118,11 +118,11 @@ export default function ContractsRequestHelpAz() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: sorğular növbəsini yoxla (menecer/admin)">
+      <HelpSection title="Addım-addım: sorğular növbəsini yoxla (menecer və administrator)">
         <HelpStep n={1}>
           <p>
             Yuxarıdakı zolaqda <HelpKey>Sorğular növbəsi</HelpKey> nişanını (gələnlər qutusu ikonası)
-            basın. Bu nişan yalnız superadmin, admin və menecerlərə görünür.
+            basın. Bu nişan yalnız administratorlara və menecerlərə görünür.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Forma əvəzinə göndərilmiş sorğuların kart-siyahısı yüklənir (ən son 50 ədəd). Hələ heç bir
@@ -132,13 +132,13 @@ export default function ContractsRequestHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Hər kartı oxuyun: forma adı (varsa mötərizədə müqavilə tipi), göndərilmə tarix-saatı və kim
+            Hər kartı oxuyun: forma adı (varsa mötərizədə müqavilə növü), göndərilmə tarix-saatı və kim
             tərəfindən göndərildiyi göstərilir.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Kartın sağında vəziyyət nişanı durur — <strong>pending</strong> (gözləmədə),{" "}
-            <strong>processing</strong> (emalda), <strong>completed</strong> (tamamlandı) və ya{" "}
-            <strong>rejected</strong> (rədd edildi). Nişanın rəngi vəziyyətə görə dəyişir.
+            Kartın sağında vəziyyət nişanı durur — <strong>Gözləyir</strong>,{" "}
+            <strong>İcrada</strong>, <strong>İşlənib</strong> və ya{" "}
+            <strong>Rədd edilib</strong>. Nişanın rəngi vəziyyətə görə dəyişir.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
@@ -156,7 +156,7 @@ export default function ContractsRequestHelpAz() {
         <p>
           Sorğunun mahiyyəti odur ki, müqaviləni sıfırdan qurmaq əvəzinə hazır formanı doldurursunuz —
           sistem qalanını avtomatik edir: qaralama müqaviləni yaradır, komandaya bildiriş göndərir və
-          forma belə qurulubsa onu təsdiq mərhələlərinə yönləndirir. Doğru formanı tapa bilmirsinizsə,
+          forma belə qurulubsa onu razılaşdırma mərhələlərinə göndərir. Doğru formanı tapa bilmirsinizsə,
           administratordan sizə uyğun forma əlavə etməsini xahiş edin.
         </p>
       </HelpCallout>
@@ -174,7 +174,7 @@ export default function ContractsRequestHelpAz() {
         <p>
           Bütün sorğu formaları və göndərilən sorğular təşkilatınızla məhdudlaşır — başqa təşkilatın
           formalarını və ya sorğularını görmürsünüz. <HelpKey>Sorğular növbəsi</HelpKey> nişanı yalnız
-          superadmin, admin və menecer rollarına açıqdır; adi istifadəçi yalnız formanı görür və öz
+          administratorlara və menecerlərə açıqdır; adi istifadəçi yalnız formanı görür və öz
           sorğusunu göndərir.
         </p>
       </HelpCallout>

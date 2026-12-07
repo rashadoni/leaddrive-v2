@@ -25,6 +25,7 @@ import {
 } from "@/lib/clm/contract-documents"
 import { LINE_SELECT, lineRow, protocolTerms, type StageRead } from "@/lib/clm/contract-documents-server"
 import { protocolLayout } from "@/lib/clm/payment-schedule"
+import { moveProtocolsWithContractEnd } from "@/lib/clm/protocol-term"
 import {
   amendmentParagraphs,
   amendmentProblem,
@@ -118,7 +119,11 @@ export async function amendmentReadiness(db: Db, orgId: string, contractId: stri
   })
 }
 
-/** The signed protocol whose prices hold today: a new amendment of lines changes it. */
+/**
+ * The signed protocol a new amendment of lines changes: the newest one that has not run out — also one whose
+ * prices start on a later day. An amendment built on the protocol that holds today while a newer one is
+ * already signed would, once signed, bring back the prices the newer one replaced.
+ */
 export async function amendableProtocol(db: Db, orgId: string, contractId: string, at: Date) {
   const protocols = await db.contractDocument.findMany({
     where: { organizationId: orgId, contractId, kind: "price_protocol", status: "signed" },
@@ -134,8 +139,28 @@ export async function amendableProtocol(db: Db, orgId: string, contractId: strin
       lines: { orderBy: { position: "asc" }, select: LINE_SELECT },
     },
   })
-  const active = activeProtocol(protocols as Array<(typeof protocols)[number] & { status: string }>, at)
-  return active?.signed ? active.protocol : null
+  // `activeProtocol` with the start day set aside: the same last day, the same «highest number wins».
+  const notStartedYet = new Map<string, Date | null>(protocols.map((p: { id: string; validFrom: Date | null }) => [p.id, p.validFrom]))
+  const newest = activeProtocol(
+    (protocols as Array<(typeof protocols)[number] & { status: string }>).map((p) => ({ ...p, validFrom: null })),
+    at,
+  )
+  return newest?.signed ? { ...newest.protocol, validFrom: notStartedYet.get(newest.protocol.id) ?? null } : null
+}
+
+/** A draft or an out-for-signature amendment of lines of the contract, other than `exceptId`. */
+export async function openLinesAmendment(db: Db, orgId: string, contractId: string, exceptId?: string): Promise<{ id: string; number: number } | null> {
+  return db.contractDocument.findFirst({
+    where: {
+      organizationId: orgId,
+      contractId,
+      kind: "amendment",
+      changeKind: "lines",
+      status: { in: ["draft", "in_signing"] },
+      ...(exceptId ? { id: { not: exceptId } } : {}),
+    },
+    select: { id: true, number: true },
+  })
 }
 
 /** The latest month any protocol of the contract was invoiced for: one monthly invoice per contract and month. */
@@ -188,16 +213,18 @@ export async function applySignedAmendment(
 
   if (changeKind === "term") {
     if (!doc.newEndDate) return { changeKind }
-    const contract = await tx.contract.findFirst({ where: { id: contractId, organizationId: orgId }, select: { status: true } })
+    const contract = await tx.contract.findFirst({ where: { id: contractId, organizationId: orgId }, select: { status: true, endDate: true } })
     if (!contract) return { changeKind }
     const today = new Date(signedAt)
     today.setUTCHours(0, 0, 0, 0)
     // A contract that ran out while the amendment was being signed is in force again until the new day.
     const revived = contract.status === "expired" && doc.newEndDate.getTime() >= today.getTime()
-    await tx.contract.updateMany({
+    const moved = await tx.contract.updateMany({
       where: { id: contractId, organizationId: orgId, status: contract.status },
       data: { endDate: doc.newEndDate, ...(revived ? { status: "active" } : {}) },
     })
+    // The prices that ran until the old last day run until the new one (protocol-term.ts).
+    if (moved.count === 1) await moveProtocolsWithContractEnd(tx, { orgId, contractId, oldEnd: contract.endDate, newEnd: doc.newEndDate })
     return { changeKind, endDate: doc.newEndDate }
   }
 
