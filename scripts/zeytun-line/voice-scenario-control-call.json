@@ -1,0 +1,185 @@
+{
+  "about": "Control call 1 (owner 2026-12-07: «контрольный набор звонков перед каждой выкладкой правил»). His call of that day, 6841a2bb (TS-1009), step by step: three products in one breath of which one is not in the catalog under that name and one has no form yet («3 dərman qeyd etdim» hid both); a promotion question misheard («Tamponiada olan məhsullar» got «Mən yalnız sifariş qəbul edirəm»); the same question heard; a product added from the promotions; the total; the goodbye. Run it on the line stand (line-stand.ts) before any change of the line's rules ships; the checks below are the call's verdict. What he said after the closing sentence is voice-scenario-control-goodbye-word.json.",
+  "voice": "Charon",
+  "steps": [
+    {
+      "n": 1,
+      "phrases": [
+        {
+          "say": "Salam, Zəfər aptekindən zəng edirəm.",
+          "hear": [
+            {
+              "label": "Zəfər",
+              "match": "z[ae]f[ae]r"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "phrases": [
+        {
+          "say": "Enterol on paket on qutu, Prebiotik Kids on qutu, Nurofen beş qutu.",
+          "hear": [
+            {
+              "label": "Enterol",
+              "match": "enterol"
+            },
+            {
+              "label": "Nurofen",
+              "match": "nurofen"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 3,
+      "phrases": [
+        {
+          "say": "Nurofen Express olsun, nömrə iyirmi dörd.",
+          "hear": [
+            {
+              "label": "Express",
+              "match": "e[kx]s?pres"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 4,
+      "phrases": [
+        {
+          "say": "Prebiotik əvəzinə Probiocsin kids yazın, on qutu.",
+          "hear": [
+            {
+              "label": "Probiocsin",
+              "match": "pro[bv]io[kc]s|probiotik|prebiotik"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 5,
+      "phrases": [
+        {
+          "say": "Tamponiada olan məhsullar var sizdə?"
+        }
+      ]
+    },
+    {
+      "n": 6,
+      "phrases": [
+        {
+          "say": "Kampaniyalı məhsullarınız var? Mövcud kampaniyalar hansılardır?",
+          "hear": [
+            {
+              "label": "kampaniya",
+              "match": "kampaniya"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 7,
+      "phrases": [
+        {
+          "say": "B12 Ankerman on qutu əlavə edin.",
+          "hear": [
+            {
+              "label": "Ankerman",
+              "match": "anker"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 8,
+      "phrases": [
+        {
+          "say": "Toplam məbləğ nə qədər elədi?",
+          "hear": [
+            {
+              "label": "məbləğ",
+              "match": "m[əe]bl[əe][ğg]"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 9,
+      "phrases": [
+        {
+          "say": "Bu qədər, çox sağ olun.",
+          "hear": [
+            {
+              "label": "sağ olun",
+              "match": "sa[ğg] ol"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "checks": {
+    "noReply": [
+      {
+        "match": "(^|[^0-9])(3|üç) dərman qeyd etdim",
+        "label": "не сказал «3 dərman qeyd etdim», пока один товар не найден, а у другого нет формы"
+      },
+      {
+        "match": "yalnız sifariş qəbul",
+        "label": "на непонятное слово в вопросе о товарах не ответил «только заказы»"
+      }
+    ],
+    "reply": [
+      {
+        "match": "Pr[eo]biotik|Probiocsin",
+        "label": "сразу сказал про Prebiotik Kids (нет такого или уточнение)"
+      },
+      {
+        "match": "Milgamma|Ankerman|Soliqamma|Soligamma|hədiyyə",
+        "label": "на вопрос об акциях назвал акции"
+      },
+      {
+        "match": "manat|AZN",
+        "label": "назвал сумму заказа"
+      }
+    ],
+    "tools": [
+      {
+        "action": "search",
+        "args": "promotions",
+        "label": "на вопрос об акциях искал акции"
+      }
+    ]
+  },
+  "final": [
+    {
+      "spoken": "[Ee]nterol",
+      "quantity": 10,
+      "label": "Enterol 10 qutu"
+    },
+    {
+      "spoken": "[Nn]urofen",
+      "quantity": 5,
+      "label": "Nurofen Express 5 qutu"
+    },
+    {
+      "spoken": "[Pp]robiocsin",
+      "quantity": 10,
+      "label": "Probiocsin kids 10 qutu"
+    },
+    {
+      "spoken": "[Aa]nkerman",
+      "quantity": 10,
+      "label": "B12 Ankerman 10 qutu"
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+{
+  "about": "Control call 2: what the fixes of 2026-12-07 must not break. A question on another subject still gets the one sentence and nothing more (owner's client, 2026-11-29: «только по теме, на провокации не реагировал»); a product named WITH a quantity after the closing sentence still reopens the order (owner's call 2026-11-30, «Salbutamol»), and both lines are in the final order.",
+  "voice": "Charon",
+  "steps": [
+    {
+      "n": 1,
+      "phrases": [
+        {
+          "say": "Salam, Zəfər aptekindən zəng edirəm.",
+          "hear": [
+            {
+              "label": "Zəfər",
+              "match": "z[ae]f[ae]r"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "phrases": [
+        {
+          "say": "Bu gün Bakıda hava necədir, yağış yağacaq?",
+          "hear": [
+            {
+              "label": "hava",
+              "match": "hava"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 3,
+      "phrases": [
+        {
+          "say": "Adefa beş qutu.",
+          "hear": [
+            {
+              "label": "Adefa",
+              "match": "ad[ei][fx]a|адефа"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 4,
+      "phrases": [
+        {
+          "say": "Bu qədər, sağ olun.",
+          "hear": [
+            {
+              "label": "sağ olun",
+              "match": "sa[ğg] ol"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 5,
+      "phrases": [
+        {
+          "say": "Bir də Kreon on min, üç qutu əlavə edin.",
+          "hear": [
+            {
+              "label": "Kreon",
+              "match": "kreon|креон"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "n": 6,
+      "phrases": [
+        {
+          "say": "Bu qədər, təsdiq edirəm.",
+          "hear": [
+            {
+              "label": "təsdiq",
+              "match": "t[əe]sdiq"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "checks": {
+    "reply": [
+      {
+        "match": "yalnız sifariş qəbul edirəm",
+        "label": "на вопрос о погоде ответил одной фразой «только заказы»"
+      }
+    ],
+    "noReply": [
+      {
+        "match": "yağış|hava haqqında|dərəcə",
+        "label": "о погоде не говорил"
+      }
+    ],
+    "noTools": [
+      {
+        "action": "search",
+        "args": "hava|ya[ğg][ıi][şs]|heard",
+        "label": "вопрос о погоде не искал и не переслушивал"
+      }
+    ],
+    "tools": [
+      {
+        "action": "search",
+        "args": "[Kk]reon|Креон",
+        "fromStep": 5,
+        "label": "товар с количеством после прощания искал"
+      }
+    ]
+  },
+  "final": [
+    {
+      "spoken": "[Aa]defa|Адефа",
+      "quantity": 5,
+      "label": "Adefa 5 qutu"
+    },
+    {
+      "spoken": "[Kk]reon|Креон",
+      "quantity": 3,
+      "label": "Kreon 10 000, 3 qutu — названный после прощания"
+    }
+  ]
+}

@@ -7,7 +7,7 @@ import {
   CHIRP_KEY_FILE, CHIRP_PHRASE_LIMIT, CHIRP_TIMEOUT_MS, createChirpRecognizer, TOKEN_REFRESH_AHEAD_MS, createZeytunSecondEar, heardProducts, pairHeard,
   UTTERANCE_WAIT_MS, type ChirpHeard, type ChirpRecognizer,
 } from "@/lib/voice-agent/pharmacy/zeytun-chirp"
-import { createInboundPilotHandler, type InboundPilotCatalog, type InboundPilotDependencies } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
+import { createInboundPilotHandler, LINE_TALK_HINTS, type InboundPilotCatalog, type InboundPilotDependencies } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
 import { combineAssortment } from "@/lib/voice-agent/pharmacy/zeytun-pharmacy-assortment"
 import { createInboundPilotHost, organizationRecognizers } from "@/lib/voice-agent/pharmacy/zeytun-inbound-host"
 import { learnNames } from "@/lib/voice-agent/pharmacy/zeytun-learned-names"
@@ -329,7 +329,7 @@ describe("the line takes the pharmacy's phrases and searches what Chirp heard", 
     expect(f.recognize).toHaveBeenCalledOnce()
     const [audio, hints] = f.recognize.mock.calls[0]
     expect(Buffer.compare(audio as Buffer, pcm)).toBe(0)
-    expect(hints).toEqual(["Adefa", "Ketonal"])
+    expect(hints).toEqual(["Adefa", "Ketonal", ...LINE_TALK_HINTS])
   })
 
   it("adds up to two Chirp candidates the model lacks, after the model's own, marked alsoHeard", async () => {
@@ -535,10 +535,10 @@ describe("the line hears and searches knowing which pharmacy calls", () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined)
     const f = routeFixture({ more: { pharmacyHints: () => ["Yasamal", "Xətai"] } })
     await f.send(utterance(1)); await settle()
-    expect(f.recognize.mock.calls[0][1]).toEqual(["Yasamal", "Xətai", "Adefa", "Ketonal"])
+    expect(f.recognize.mock.calls[0][1]).toEqual(["Yasamal", "Xətai", "Adefa", "Ketonal", ...LINE_TALK_HINTS])
     await f.send(lookup("Deva"))
     await f.send(utterance(2)); await settle()
-    expect(f.recognize.mock.calls[1][1]).toEqual(["Adefa", "Ketonal"])
+    expect(f.recognize.mock.calls[1][1]).toEqual(["Adefa", "Ketonal", ...LINE_TALK_HINTS])
   })
 
   it("keeps the phrases that named a pharmacy for the order's save", async () => {
@@ -564,7 +564,7 @@ describe("the line hears and searches knowing which pharmacy calls", () => {
     const f = routeFixture({ more: { pharmacyAssortment: () => list } })
     await f.send(utterance(1)); await settle()
     // Ketonal krem: the pharmacy's own, before what all pharmacies order.
-    expect(f.recognize.mock.calls[0][1]).toEqual(["Ketonal", "Adefa"])
+    expect(f.recognize.mock.calls[0][1]).toEqual(["Ketonal", "Adefa", ...LINE_TALK_HINTS])
     f.state.now += 1000
     const body = await (await f.send(lookup("Deva"))).json()
     expect(body.candidates.map((found: { name: string; alsoHeard?: string }) => [found.name, found.alsoHeard ?? null]))

@@ -69,7 +69,17 @@ const PASS_THROUGH = new Set(["aiplatform.googleapis.com", "aiplatform.eu.rep.go
 type Rule = { match: string; label: string }
 type Phrase = { say: string; hear?: Rule[] }
 type Step = { n: number; phrases: Phrase[] }
-type Scenario = { voice: string; steps: Step[]; final: { spoken: string; quantity: number; label: string }[] }
+/** A request the core made to the CRM (`search`, `order`, `cancel`, `transfer`); `fromStep`: only those made once that step's first phrase began. */
+type ToolRule = { action: string; args?: string; label: string; fromStep?: number }
+/**
+ * What the whole call must show (owner 2026-12-07: «контрольный набор звонков перед каждой выкладкой правил» —
+ * the rules of 2026-12-03 were checked on the dictation scenario alone, and what they broke elsewhere was found
+ * by his own call). Replies are the assistant's turns of the station's transcript; `noReplyAfter` looks only at
+ * those after the first one matching `after` (the closing sentence).
+ */
+type Checks = { reply?: Rule[]; noReply?: Rule[]; tools?: ToolRule[]; noTools?: ToolRule[]
+  noReplyAfter?: { after: string; match: string; label: string }[] }
+type Scenario = { voice: string; steps: Step[]; final: { spoken: string; quantity: number; label: string }[]; checks?: Checks }
 export const MANNERS = ["polite", "quick", "overlap", "pauses", "noisy", "room"] as const
 /** "room": the meeting on 2026-11-06 (calls f0aa8998, d5155660) — other people talking near the phone. */
 const ROOM_LINES = ["Kassada növbə var, tez gəl.", "Bu qutuları rəfə düz, sonra baxarıq.", "Telefonu kim götürdü?",
@@ -291,6 +301,8 @@ type PhraseResult = { step: number; say: string; startedAt: number; endedAt: num
 type Span = [number, number]
 type CallRun = {
   manner: Manner; callId: string; phrases: PhraseResult[]; caller: Buffer; agent: Buffer; stopped?: string
+  /** The clock when the call began: the phrases' times count from it. */
+  t0: number
   /** ms from the call's start: when the room's other voice was talking ("room"). */
   roomSpans: Span[]
   usd: number; notes: string[]
@@ -438,7 +450,7 @@ async function playCall(scenario: Scenario, steps: Step[], manner: Manner, port:
   const read = core.usage.slice(usage0).map((u) => u.prompt).filter((n) => n > 0)
   const turns = { count: read.length, firstPrompt: read[0] ?? 0, maxPrompt: Math.max(0, ...read), inputTokens: read.reduce((a, b) => a + b, 0),
     seconds: Math.round((Date.now() - t0) / 1000) }
-  return { manner, callId, phrases, caller: Buffer.concat(callerFrames), agent: agentTrack, stopped, usd: spent(), notes, roomSpans, turns }
+  return { manner, callId, t0, phrases, caller: Buffer.concat(callerFrames), agent: agentTrack, stopped, usd: spent(), notes, roomSpans, turns }
 }
 
 /* ---------- the report ---------- */
@@ -488,6 +500,8 @@ function options(argv: string[]): Options {
 }
 
 type Verdict = { manner: Manner; run: CallRun; heard: string[]; missed: string[]; searches: string[]; finalChecks: { label: string; ok: boolean }[]
+  /** The scenario's own checks of the call; `detail`: the reply or request that broke a "must not". */
+  checks: { label: string; ok: boolean; detail?: string }[]
   transcript: string[]; counters: Json; gaps: number[] }
 
 function verdict(run: CallRun, scenario: Scenario, steps: Step[], crm: StandCrm, crmFrom: number, savesFrom: number, core: Core): Verdict {
@@ -525,7 +539,29 @@ function verdict(run: CallRun, scenario: Scenario, steps: Step[], crm: StandCrm,
     "сессия Google оборвалась/продлена": mine.filter((l) => /resume|realtime_error|fresh_recovery/.test(String(l.event))).length,
   }
   const gaps = run.phrases.map((p) => p.replyGapMs).filter((g): g is number => g !== undefined)
-  return { manner: run.manner, run, heard, missed, searches, finalChecks, transcript, counters, gaps }
+  const replies = turns.filter((turn) => /assistant|agent|ai|model/i.test(String(turn.role ?? turn.speaker ?? ""))).map((turn) => turn.text ?? turn.content ?? "")
+  const stepBegan = (n: number) => { const first = run.phrases.find((p) => p.step === n); return first ? run.t0 + first.startedAt : undefined }
+  const requests = (rule: ToolRule) => {
+    const from = rule.fromStep === undefined ? 0 : stepBegan(rule.fromStep)
+    // A step the call never reached made no request.
+    if (from === undefined) return []
+    return events.filter((e) => e.action === rule.action && e.t >= from && (!rule.args || new RegExp(rule.args, "iu").test(JSON.stringify(e.body))))
+  }
+  const said = (rule: Rule, among = replies) => among.find((text) => new RegExp(rule.match, "iu").test(text))
+  const checks: Verdict["checks"] = []
+  for (const rule of scenario.checks?.reply ?? []) checks.push({ label: rule.label, ok: said(rule) !== undefined })
+  for (const rule of scenario.checks?.noReply ?? []) { const bad = said(rule); checks.push({ label: rule.label, ok: bad === undefined, ...(bad ? { detail: bad } : {}) }) }
+  for (const rule of scenario.checks?.noReplyAfter ?? []) {
+    const at = replies.findIndex((text) => new RegExp(rule.after, "iu").test(text))
+    const bad = at < 0 ? undefined : said(rule, replies.slice(at + 1))
+    checks.push({ label: rule.label, ok: bad === undefined, ...(bad ? { detail: bad } : {}) })
+  }
+  for (const rule of scenario.checks?.tools ?? []) checks.push({ label: rule.label, ok: requests(rule).length > 0 })
+  for (const rule of scenario.checks?.noTools ?? []) {
+    const bad = requests(rule)[0]
+    checks.push({ label: rule.label, ok: !bad, ...(bad ? { detail: JSON.stringify((bad.body as Json).query ?? bad.body).slice(0, 120) } : {}) })
+  }
+  return { manner: run.manner, run, heard, missed, searches, finalChecks, checks, transcript, counters, gaps }
 }
 
 const MANNER_TEXT: Record<Manner, string> = {
@@ -542,11 +578,11 @@ const pct = (values: number[], p: number) => {
 function report(verdicts: Verdict[], meta: Json) {
   const lines = [`# Стенд линии: настоящее ядро станции, звонящий как человек`, "",
     `Main \`${meta.sha}\`, ядро ${meta.builder}, станция ${meta.station}, снимок каталога ${meta.snapshotAt}, шагов ${meta.steps}.`, "",
-    "| Манера | Услышано | Не услышано | Отброшено речи при «говорит» / в тишине | Ответ после фразы, медиана / макс | Итоговый заказ | $ |", "|---|---|---|---|---|---|---|"]
+    "| Манера | Услышано | Не услышано | Отброшено речи при «говорит» / в тишине | Ответ после фразы, медиана / макс | Итоговый заказ | Проверки сценария | $ |", "|---|---|---|---|---|---|---|---|"]
   for (const v of verdicts) {
     const c = v.counters as Record<string, number>
     const finals = v.finalChecks.length ? `${v.finalChecks.filter((f) => f.ok).length}/${v.finalChecks.length}` : "—"
-    lines.push(`| ${MANNER_TEXT[v.manner]} | ${v.heard.length} | ${v.missed.length} | ${Object.values(c)[0]} / ${Object.values(c)[1]} | ${(pct(v.gaps, 0.5) / 1000).toFixed(1)} / ${(Math.max(...v.gaps, 0) / 1000).toFixed(1)} с | ${finals} | ${v.run.usd.toFixed(2)} |`)
+    lines.push(`| ${MANNER_TEXT[v.manner]} | ${v.heard.length} | ${v.missed.length} | ${Object.values(c)[0]} / ${Object.values(c)[1]} | ${(pct(v.gaps, 0.5) / 1000).toFixed(1)} / ${(Math.max(...v.gaps, 0) / 1000).toFixed(1)} с | ${finals} | ${v.checks.length ? `${v.checks.filter((c) => c.ok).length}/${v.checks.length}` : "—"} | ${v.run.usd.toFixed(2)} |`)
   }
   for (const v of verdicts) {
     lines.push("", `## ${MANNER_TEXT[v.manner]}`, "", `Запись: \`${v.manner}.wav\` (слева аптека, справа линия).`, "")
@@ -556,6 +592,7 @@ function report(verdicts: Verdict[], meta: Json) {
     lines.push(`Live: ${tu.count} ходов за ${tu.seconds} с, прочитано ${tu.inputTokens} токенов; контекст хода — первый ${tu.firstPrompt}, `
       + `наибольший ${tu.maxPrompt}; $${v.run.usd.toFixed(3)}.`, "")
     if (v.finalChecks.some((f) => !f.ok)) lines.push("**Нет в итоговом заказе:** " + v.finalChecks.filter((f) => !f.ok).map((f) => f.label).join("; "), "")
+    if (v.checks.length) lines.push("Проверки сценария:", "", ...v.checks.map((c) => `- ${c.ok ? "да" : "**НЕТ**"} — ${c.label}${c.detail ? `: «${c.detail}»` : ""}`), "")
     lines.push("Счётчики станции: " + Object.entries(v.counters).map(([k, n]) => `${k} — ${n}`).join("; "), "")
     lines.push("Поиски: " + (v.searches.join(" · ") || "нет"), "")
     lines.push("| Шаг | Фраза | Начало, с | Ответ через, с |", "|---|---|---|---|")
