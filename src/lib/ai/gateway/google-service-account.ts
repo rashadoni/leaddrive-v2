@@ -68,14 +68,14 @@ const TOKEN_URL = "https://oauth2.googleapis.com/token"
  */
 export async function requestServiceAccountToken(
   account: GoogleServiceAccount,
-  options: { fetch?: typeof fetch; signal?: AbortSignal; nowMs?: number } = {},
+  options: { fetch?: typeof fetch; signal?: AbortSignal; nowMs?: number; scope?: string } = {},
 ): Promise<{ value: string; expiresAt: number }> {
   const request = options.fetch ?? fetch
   const nowMs = options.nowMs ?? Date.now()
   const now = Math.floor(nowMs / 1000)
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url")
   const unsigned = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({ iss: account.client_email,
-    scope: "https://www.googleapis.com/auth/cloud-platform", aud: TOKEN_URL, iat: now, exp: now + 3600 })}`
+    scope: options.scope ?? "https://www.googleapis.com/auth/cloud-platform", aud: TOKEN_URL, iat: now, exp: now + 3600 })}`
   const assertion = `${unsigned}.${createSign("RSA-SHA256").update(unsigned).sign(account.private_key, "base64url")}`
   const response = await request(TOKEN_URL, {
     method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },

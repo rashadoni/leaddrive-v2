@@ -490,6 +490,7 @@ model Organization {
   loyaltyWhatsAppMessages          LoyaltyWhatsAppMessage[]
   loyaltyTillCodes                 LoyaltyTillCode[]
   loyaltyJoinCodes                 LoyaltyJoinCode[]
+  loyaltyWalletDevices             LoyaltyWalletDevice[]
   unifiedProfiles                  UnifiedProfile[]
   profileSources                   ProfileSource[]
   profileMergeCandidates           ProfileMergeCandidate[]
@@ -14916,6 +14917,16 @@ model LoyaltyAccount {
   /// The member made this card themselves, at the company's join link, with
   /// their number confirmed by a code (src/lib/loyalty/self-join.ts).
   selfJoinedAt           DateTime?
+  /// A Google Wallet «add» link was given out for this card (src/lib/loyalty/wallet).
+  walletGoogleAt         DateTime?
+  /// The Apple Wallet pass was downloaded for this card.
+  walletAppleAt          DateTime?
+  /// What the wallets were last told (a hash of the card's face) and when.
+  walletFingerprint      String?
+  walletSyncedAt         DateTime?
+  /// When the card's face last changed — Apple asks «what changed since».
+  walletChangedAt        DateTime?
+  walletDevices          LoyaltyWalletDevice[]
   /// Last time the card link was opened (at most one write a minute).
   cardOpenedAt           DateTime?
   /// The member turned WhatsApp notices about points off on the card.
@@ -15210,6 +15221,25 @@ model LoyaltyJoinCode {
   @@unique([organizationId, phoneKey], map: "loyalty_join_codes_phone_uniq")
   @@index([organizationId, codeSentAt], map: "loyalty_join_codes_org_sent_idx")
   @@map("loyalty_join_codes")
+}
+
+/// An iPhone that keeps a company's loyalty card in Apple Wallet and asked to
+/// hear when it changes (Apple's pass web service, src/lib/loyalty/wallet/apple-service.ts).
+model LoyaltyWalletDevice {
+  id               String         @id @default(cuid())
+  organizationId   String
+  organization     Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  loyaltyAccountId String
+  loyaltyAccount   LoyaltyAccount @relation(fields: [loyaltyAccountId], references: [id], onDelete: Cascade)
+  deviceLibraryId  String
+  pushToken        String
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@unique([deviceLibraryId, loyaltyAccountId], map: "loyalty_wallet_devices_device_account_uniq")
+  @@index([organizationId], map: "loyalty_wallet_devices_org_idx")
+  @@index([loyaltyAccountId], map: "loyalty_wallet_devices_account_idx")
+  @@map("loyalty_wallet_devices")
 }
 
 model LoyaltyTillCode {

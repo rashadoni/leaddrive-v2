@@ -21,4 +21,6 @@ export interface MemberCardView {
   qr: string | null
   /** on / off — the member's own switch; stopped — they wrote STOP; none — the company sends no messages. */
   notices: "on" | "off" | "stopped" | "none"
+  /** Which phone wallets the platform can put this card into (src/lib/loyalty/wallet/config.ts). */
+  wallets: { apple: boolean; google: boolean }
 }
