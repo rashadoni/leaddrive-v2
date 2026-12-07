@@ -15,6 +15,7 @@ import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
 import { organizationLocale } from "@/lib/ticketing/customer-locale"
 import { maskedMemberNumber, readCardToken } from "./card-link"
 import { readLoyaltyWhatsAppSetting } from "./whatsapp-notices"
+import { walletsAvailable } from "./wallet/config"
 import type { CardHistoryKind, MemberCardView } from "./member-card-types"
 
 export type { CardHistoryKind, MemberCardView } from "./member-card-types"
@@ -105,6 +106,8 @@ async function sampleCard(orgId: string): Promise<MemberCardAnswer> {
       ],
       qr: await qrOf("sample"),
       notices: organization.messagesOn ? ("on" as const) : ("none" as const),
+      // A made-up card has no account a wallet could keep.
+      wallets: { apple: false, google: false },
     }
   })
 }
@@ -216,6 +219,7 @@ export async function loadMemberCard(
       // (src/app/api/v1/loyalty-accounts/resolve), so «Новая ссылка» retires it.
       qr: await qrOf(String(token)),
       notices,
+      wallets: walletsAvailable(),
     }
   })
 }

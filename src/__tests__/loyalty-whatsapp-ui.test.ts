@@ -212,7 +212,7 @@ describe("«клиент видит баллы» on screen", () => {
       member: { name: "Aynur Məmmədova", number: "•••• D2XA" }, points: 170, tier: "Серебро",
       next: { name: "Золото", pointsToGo: 360, progressPct: 64 }, rewards: [{ name: "Бесплатный кофе", cost: 150 }],
       history: [{ kind: "redeem", delta: -150, at: "2026-12-04T10:00:00.000Z", reward: "Бесплатный кофе" }],
-      qr: null, notices: "stopped",
+      qr: null, notices: "stopped", wallets: { apple: false, google: false },
     }
 
     it("a dead link says so", async () => {

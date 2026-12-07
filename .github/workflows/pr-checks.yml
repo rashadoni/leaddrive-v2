@@ -493,6 +493,18 @@ jobs:
           LOYALTY_JOIN_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           LOYALTY_JOIN_DB_GATE: required
 
+      - name: Loyalty wallet database gate
+        # The member's card in Apple Wallet and Google Wallet, on a real
+        # Postgres: a forged card token gets nothing, Google's class and card
+        # are written before the link, only the card's own token registers an
+        # iPhone, the pass is signed for real (openssl), a moved balance is
+        # sent once to Google and pushed to Apple's phones, a gone phone is
+        # forgotten, and another organization's card is never touched.
+        run: npx vitest run src/__tests__/loyalty-wallet-postgres.test.ts
+        env:
+          LOYALTY_WALLET_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          LOYALTY_WALLET_DB_GATE: required
+
       - name: Voice line numbers database gate
         # Number -> organization on a real Postgres: a call finds its client by
         # the number dialled and then by the call, a number nobody holds stays
