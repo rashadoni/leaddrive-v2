@@ -317,7 +317,10 @@ export function geminiLiveConfig(input: {
     }],
     sessionResumption: {},
     inputAudioTranscription: {},
-    ...(input.speechRelay ? { outputAudioTranscription: {} } : {}),
+    // Текст собственных ответов нужен всегда: им говорит голос линии, если он
+    // включён, и его пересказывают модели после перезагрузки страницы
+    // (console-resume.ts) — без него пересказ был бы из одних слов человека.
+    outputAudioTranscription: {},
     contextWindowCompression: { slidingWindow: {} },
     // Detection settings, barge-in policy and their reasoning live in
     // audio-policy.ts, because the noisy-room mode changes exactly one field
