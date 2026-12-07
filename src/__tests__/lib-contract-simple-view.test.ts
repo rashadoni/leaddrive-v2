@@ -153,6 +153,17 @@ describe("the one thing to do now", () => {
     expect(nextStepOf({ stage: "active", ...director, deadline: { party: "ours", state: "overdue" }, invoice: { draft: true, refusal: null } })?.text).toBe("nextOurOverdue")
   })
 
+  // Owner 2026-12-07: a renewal brings the old prices as a draft protocol; until it is signed nothing is invoiced monthly.
+  it("a contract in force whose price protocol waits for signature asks for that before an invoice", () => {
+    expect(nextStepOf({ stage: "active", ...director, protocolToSign: true, invoice: { draft: false, refusal: null } }))
+      .toMatchObject({ text: "nextSignProtocol", why: "nextSignProtocolWhy", actions: ["show_documents"] })
+    // a draft invoice waiting to go out still comes first; a deadline before both
+    expect(nextStepOf({ stage: "active", ...director, protocolToSign: true, invoice: { draft: true, refusal: null } })?.text).toBe("nextSendInvoice")
+    expect(nextStepOf({ stage: "active", ...director, protocolToSign: true, deadline: { party: "ours", state: "soon" } })?.text).toBe("nextDeadlineSoon")
+    // someone who cannot write contracts is not asked to send it for signing
+    expect(nextStepOf({ stage: "active", ...sales, protocolToSign: true })?.text).toBe("nextActive")
+  })
+
   it("a director's own draft: filed, then approved, in that order — and nothing is approved that was not filed", async () => {
     const calls: string[] = []
     const file = vi.fn(async () => { calls.push("file"); return true })

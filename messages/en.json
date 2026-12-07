@@ -4217,7 +4217,9 @@
       "nextOurSoonWhy": "This is ours to do. When it is done — «Done» under deadlines.",
       "nextTheirSoonWhy": "This is the client's to do — check that they are on time.",
       "debtUnread": "Could not be read",
-      "debtUnreadSub": "Invoices and payments did not load. Press “Try again” in the documents block below."
+      "debtUnreadSub": "Invoices and payments did not load. Press “Try again” in the documents block below.",
+      "nextSignProtocol": "The contract is in force; its price appendix is not signed yet.",
+      "nextSignProtocolWhy": "Until it is signed, no monthly invoice is made. Send it for signing in «Documents and money»; CRM then makes the months it missed itself, as drafts."
     },
     "fileDeleteConfirm": "Delete the file?",
     "milestonesOpenCount": "{count} open",
@@ -31666,7 +31668,8 @@
     "completedMessage": "Signing is complete; nothing more is needed from you.",
     "alreadySignedTitle": "You have already signed this document",
     "alreadySignedMessage": "Your signature is saved. Once the others sign, the document takes effect.",
-    "alreadyDeclinedMessage": "You have already declined to sign this document, and the sender knows. If you have changed your mind, ask them to send it again."
+    "alreadyDeclinedMessage": "You have already declined to sign this document, and the sender knows. If you have changed your mind, ask them to send it again.",
+    "codeLimitReached": "Too many codes have been sent for this link. Ask the sender to send you the link again."
   },
   "intakeForms": {
     "title": "Contract Intake Forms",

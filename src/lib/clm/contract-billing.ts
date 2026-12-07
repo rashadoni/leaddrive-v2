@@ -25,8 +25,8 @@ import { createNotification } from "@/lib/notifications"
 import { checkPermission } from "@/lib/permissions"
 import { activeProtocol, toNumber, type DocumentLine, type ProtocolRow } from "@/lib/clm/contract-documents"
 import { LINE_SELECT, STAGE_SELECT, lineRow, protocolTerms, type StageRead } from "@/lib/clm/contract-documents-server"
-import { invoiceRefusal } from "@/lib/clm/contract-money"
-import { monthDue, monthLabel, sectionOf, sectionTotals, stageAmounts, stageInvoiceable, stageState, type StageTrigger } from "@/lib/clm/payment-schedule"
+import { NON_COUNTING_INVOICE_STATUSES, invoiceRefusal } from "@/lib/clm/contract-money"
+import { monthDueAt, monthLabel, monthsOwed, sectionOf, sectionTotals, stageAmounts, stageInvoiceable, stageState, type StageTrigger } from "@/lib/clm/payment-schedule"
 import { contractRecipientLocale, monthlyInvoiceNotice } from "@/lib/contract-lifecycle/notification-text"
 import { contractBilledMonth } from "@/lib/clm/contract-amendment-server"
 
@@ -153,47 +153,116 @@ export async function invoiceStage(
   return { ok: true, invoice: result.invoice, amount: share.totalAmount }
 }
 
-/** Contracts whose monthly invoice is made: in force. */
-const BILLED_CONTRACT_STATUSES = ["active", "renewing"]
+/**
+ * Contracts whose monthly invoice is made: in force — and «Продлён», up to its own last day. A renewal signed before
+ * the old term ended made the old contract «Продлён» at once, and the job stopped invoicing it: the last weeks of the
+ * old term were never invoiced (owner 2026-12-07, finishing the 2026-12-05 audit).
+ */
+const BILLED_CONTRACT_STATUSES = ["active", "renewing", "renewed"]
+
+const DAY_MS = 86_400_000
+const isLive = (status: string) => !(NON_COUNTING_INVOICE_STATUSES as readonly string[]).includes(status)
+
+type Db = Prisma.TransactionClient | typeof prisma
 
 /**
- * The finance job's pass: for each contract in force whose protocol in force has monthly lines and
- * a billing day, the month's invoice once that day came — a draft of the monthly lines. Returns how
- * many were made. Runs with RLS bypass, as the finance job does; each write in its tenant's scope.
+ * Is `month` of the contract taken — may «Выставить счёт» not invoice its monthly lines again? (owner 2026-12-07:
+ * a cancelled monthly draft kept its month for ever, and the month could not be invoiced again.)
+ *   - an invoice of the contract for that month that counts — yes;
+ *   - one that was cancelled or refunded, or deleted (`releasedBillingMonths`) — no, it gave the month back;
+ *   - no invoice says it is for that month: as the protocols' `billedMonth` says — invoices made before
+ *     2026-12-07 carry no month, and a free trial's months are marked there without one.
+ */
+export async function contractMonthTaken(db: Db, orgId: string, contractId: string, month: string): Promise<boolean> {
+  const marked: Array<{ status: string }> = await db.invoice.findMany({
+    where: { organizationId: orgId, contractId, billingMonth: month },
+    select: { status: true },
+  })
+  if (marked.some((invoice) => isLive(invoice.status))) return true
+  if (marked.length > 0) return false
+  const contract: { releasedBillingMonths: string[] } | null = await db.contract.findFirst({
+    where: { id: contractId, organizationId: orgId },
+    select: { releasedBillingMonths: true },
+  })
+  if (contract?.releasedBillingMonths.includes(month)) return false
+  const billed = await contractBilledMonth(db, orgId, contractId)
+  return Boolean(billed && billed >= month)
+}
+
+/**
+ * The last day a contract's months are invoiced to: its own last day — or, for a contract renewed early, the
+ * day before its renewal starts, so the two do not invoice the same month. Null — no end.
+ */
+export function contractLastBillingDay(contract: {
+  status: string
+  endDate: Date | null
+  renewedAs: Array<{ startDate: Date | null; status: string }>
+}): Date | null {
+  if (contract.status !== "renewed") return contract.endDate
+  const starts = contract.renewedAs
+    .filter((renewal) => renewal.startDate && !["draft", "pending_approval", "approved", "rejected", "cancelled"].includes(renewal.status))
+    .map((renewal) => renewal.startDate!.getTime() - DAY_MS)
+  const ends = [...starts, ...(contract.endDate ? [contract.endDate.getTime()] : [])]
+  return ends.length > 0 ? new Date(Math.min(...ends)) : null
+}
+
+type BilledProtocol = ProtocolRow & {
+  contractId: string
+  signedAt: Date | null
+  billingDay: number | null
+  billedMonth: string | null
+  paymentDays: number
+  contract: { status: string; startDate: Date | null; endDate: Date | null; renewedAs: Array<{ startDate: Date | null; status: string }> }
+}
+
+/**
+ * The finance job's pass: for each contract whose protocols bill monthly, every month owed and not yet invoiced
+ * (`monthsOwed`, payment-schedule.ts) — the current one once its day came, and the ones the job missed — each a
+ * draft of the monthly lines of the protocol whose prices held on that month's day. Returns how many were made.
+ * Runs with RLS bypass, as the finance job does; each write in its tenant's scope.
  */
 export async function issueMonthlyContractInvoices(orgId: string, now: Date): Promise<number> {
-  const protocols: Array<ProtocolRow & { contractId: string; billingDay: number | null; billedMonth: string | null; paymentDays: number; contract: { startDate: Date | null } }> = await prisma.contractDocument.findMany({
+  const protocols: BilledProtocol[] = await prisma.contractDocument.findMany({
     where: {
       organizationId: orgId,
       kind: "price_protocol",
       status: { not: "cancelled" },
       contract: { status: { in: BILLED_CONTRACT_STATUSES } },
     },
-    select: { id: true, contractId: true, number: true, status: true, validFrom: true, validTo: true, documentDate: true, billingDay: true, billedMonth: true, paymentDays: true, contract: { select: { startDate: true } } },
+    select: {
+      id: true, contractId: true, number: true, status: true, validFrom: true, validTo: true, documentDate: true, signedAt: true,
+      billingDay: true, billedMonth: true, paymentDays: true,
+      contract: { select: { status: true, startDate: true, endDate: true, renewedAs: { select: { startDate: true, status: true } } } },
+    },
   })
-  // The protocol whose prices hold today, per contract — an older one stops billing when a newer one is signed.
-  const byContract = new Map<string, typeof protocols>()
+  const byContract = new Map<string, BilledProtocol[]>()
   for (const p of protocols) byContract.set(p.contractId, [...(byContract.get(p.contractId) ?? []), p])
   let made = 0
   for (const list of byContract.values()) {
-    const active = activeProtocol(list, now)
-    if (!active?.signed) continue
-    const protocol = active.protocol
-    if (!protocol.billingDay) continue
-    // Nothing is owed for a month before the contract starts: one signed in December to start on 1 January
-    // gets its first invoice in January, though its protocol's prices hold from the day it was made.
-    const startsAt = protocol.contract.startDate
-    if (startsAt && startsAt.getTime() > now.getTime()) continue
-    // One monthly invoice per contract and month: a protocol an amendment made from the middle of a month does
-    // not invoice the month its predecessor already did (src/lib/clm/contract-amendment-server.ts).
+    const signed = list.filter((p) => p.status === "signed" && p.billingDay)
+    if (signed.length === 0) continue
+    // The day of the month: the protocol whose prices hold today, else the newest signed one (an amendment copies it).
+    const holding = activeProtocol(list, now)
+    const reference = holding?.signed && holding.protocol.billingDay ? holding.protocol : [...signed].sort((a, b) => b.number - a.number)[0]
+    const billingDay = reference.billingDay!
+    const contract = reference.contract
+    // Billing begins with the contract and with its first prices: a contract signed in December to start on
+    // 1 January owes nothing for December, though its protocol's prices hold from the day it was made.
+    const pricesFrom = Math.min(...signed.map((p) => (p.validFrom ?? p.signedAt ?? p.documentDate).getTime()))
+    const firstDay = new Date(Math.max(pricesFrom, contract.startDate?.getTime() ?? pricesFrom))
+    // One monthly invoice per contract and month: whichever protocol made a month, the next one starts after it.
     const billed = list.reduce<string | null>((max, p) => (p.billedMonth && (!max || p.billedMonth > max) ? p.billedMonth : max), null)
-    const month = monthDue(now, protocol.billingDay, billed)
-    if (!month) continue
-    try {
-      const done = await runWithTenant(orgId, () => issueMonth(orgId, protocol.id, protocol.contractId, month, now))
-      if (done) made++
-    } catch (e) {
-      console.error(`[contract-billing] monthly invoice for protocol ${protocol.id} failed:`, e)
+    const months = monthsOwed({ now, billingDay, billedMonth: billed, firstDay, lastDay: contractLastBillingDay(contract) })
+    for (const month of months) {
+      // The month is the protocol's whose prices held on its day — the old prices for a month before an amendment.
+      const held = activeProtocol(list, monthDueAt(month, billingDay, firstDay))
+      if (!held?.signed || !held.protocol.billingDay) continue
+      try {
+        const done = await runWithTenant(orgId, () => issueMonth(orgId, held.protocol.id, held.protocol.contractId, month, now))
+        if (done) made++
+      } catch (e) {
+        console.error(`[contract-billing] monthly invoice ${month} for protocol ${held.protocol.id} failed:`, e)
+      }
     }
   }
   return made
@@ -234,6 +303,11 @@ async function issueMonth(orgId: string, documentId: string, contractId: string,
     // Any protocol of the contract that invoiced this month already — the old one before an amendment — wins.
     const billed = await contractBilledMonth(tx, orgId, contractId)
     if (billed && billed >= month) return null
+    // And an invoice that says it is for this month — one «Выставить счёт» made — is that month's.
+    const live = await tx.invoice.count({
+      where: { organizationId: orgId, contractId, billingMonth: month, status: { notIn: [...NON_COUNTING_INVOICE_STATUSES] } },
+    })
+    if (live > 0) return null
     // The month is taken first: a second pass that waited here finds it taken and makes nothing.
     const taken = await tx.contractDocument.updateMany({
       where: { id: documentId, organizationId: orgId, status: "signed", OR: [{ billedMonth: null }, { billedMonth: { lt: month } }] },
@@ -247,6 +321,7 @@ async function issueMonth(orgId: string, documentId: string, contractId: string,
         invoiceNumber,
         title: `${contract.title} — ${monthLabel(month)}`,
         status: "draft",
+        billingMonth: month,
         contractId,
         companyId: contract.companyId ?? undefined,
         dealId: contract.dealId ?? undefined,

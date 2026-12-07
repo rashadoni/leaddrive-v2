@@ -406,7 +406,15 @@ export default function SignPortalPage() {
         return
       }
       if (endedBy(json, res.status)) return
-      setSignError(json?.code === "CODE_TOO_MANY" ? t("codeTooMany") : json?.code === "CODE_NOT_SENT" ? t("codeNotSent") : refusalText(json?.code))
+      setSignError(
+        json?.code === "CODE_TOO_MANY"
+          ? t("codeTooMany")
+          : json?.code === "CODE_LIMIT_REACHED"
+            ? t("codeLimitReached")
+            : json?.code === "CODE_NOT_SENT"
+              ? t("codeNotSent")
+              : refusalText(json?.code),
+      )
       setCodeStep((step) => (step === "sending" ? "idle" : step))
     } catch {
       setSignError(t("errNetwork"))

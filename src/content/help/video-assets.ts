@@ -380,7 +380,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "contract-lifecycle": { az: "Müqavilənin həyat dövrü", ru: "Жизненный цикл договора" },
   "contract-request": { az: "Müqavilə sorğusu", ru: "Заявка на договор" },
   "contract-analytics": { az: "Müqavilə analitikası", ru: "Аналитика договоров" },
-  "contract-counterparties": { az: "Kontragentlər", ru: "Контрагенты" },
+  "contract-counterparties": { az: "Qarşı tərəflər", ru: "Контрагенты" },
   "contract-requisites": { az: "Bizim rekvizitlər", ru: "Наши реквизиты" },
   quotes: { az: "Kommersiya təklifləri", ru: "Коммерческие предложения" },
 }

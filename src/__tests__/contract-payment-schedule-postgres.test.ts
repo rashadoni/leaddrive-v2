@@ -141,6 +141,7 @@ function migrationChecks(): string[] {
   let document!: typeof import("@/app/api/v1/contracts/[id]/documents/[docId]/route")
   let stageInvoice!: typeof import("@/app/api/v1/contracts/[id]/documents/[docId]/stages/[stageId]/invoice/route")
   let createInvoice!: typeof import("@/app/api/v1/contracts/[id]/create-invoice/route")
+  let invoiceRoute!: typeof import("@/app/api/v1/invoices/[id]/route")
   let billing!: typeof import("@/lib/clm/contract-billing")
   let runDeadlineJob!: typeof import("@/lib/cron/finance-deadline-job").runFinanceDeadlineJob
   let createdDb = false
@@ -218,6 +219,7 @@ function migrationChecks(): string[] {
     document = await import("@/app/api/v1/contracts/[id]/documents/[docId]/route")
     stageInvoice = await import("@/app/api/v1/contracts/[id]/documents/[docId]/stages/[stageId]/invoice/route")
     createInvoice = await import("@/app/api/v1/contracts/[id]/create-invoice/route")
+    invoiceRoute = await import("@/app/api/v1/invoices/[id]/route")
     billing = await import("@/lib/clm/contract-billing")
     runDeadlineJob = (await import("@/lib/cron/finance-deadline-job")).runFinanceDeadlineJob
 
@@ -625,5 +627,83 @@ CREATE TRIGGER fail_broken_org BEFORE UPDATE ON "contracts" FOR EACH ROW EXECUTE
       errors.mockRestore()
       sql(scratch!.adminDb, `DROP TRIGGER fail_broken_org ON "contracts"; DROP FUNCTION fail_broken_org()`)
     }
+  })
+
+  // ─── Finishing the 2026-12-05 audit (owner 2026-12-07) ──────────────────────
+
+  const monthsOf = async (contractId: string) =>
+    (await bypass(() => prisma.invoice.findMany({ where: { contractId, billingMonth: { not: null } }, orderBy: { billingMonth: "asc" }, select: { id: true, title: true, status: true, billingMonth: true } }))) as Array<{ id: string; title: string; status: string; billingMonth: string }>
+
+  it("the months the job missed are invoiced after — oldest first, each a draft for its own month — and only once", async () => {
+    const LATE = "ctr-schedule-late"
+    // in force from 1 July, its prices signed only on 20 September: July and August were never invoiced
+    await contractWithProtocol(LATE, { startDate: new Date("2027-07-01") }, { billingDay: 5, validFrom: new Date("2027-07-01"), signedAt: new Date("2027-09-20"), documentDate: new Date("2027-09-20") }, [
+      { name: "Abunə", unitPrice: 400, section: "monthly" },
+    ])
+    clock("2027-09-20T09:00:00Z")
+    await runJob()
+    const made = await monthsOf(LATE)
+    expect(made.map((i) => [i.billingMonth, i.title, i.status])).toEqual([
+      ["2027-07", "Abunə müqaviləsi — 07.2027", "draft"],
+      ["2027-08", "Abunə müqaviləsi — 08.2027", "draft"],
+      ["2027-09", "Abunə müqaviləsi — 09.2027", "draft"],
+    ])
+    expect(await billedMonth(`pp-${LATE}`)).toBe("2027-09")
+    await runJob()
+    expect(await monthsOf(LATE)).toHaveLength(3)
+  })
+
+  it("a deleted or cancelled monthly draft gives its month back to «Выставить счёт» — and the job does not make it again", async () => {
+    const LATE = "ctr-schedule-late"
+    const septemberDrafts = async () => (await monthsOf(LATE)).filter((i) => i.billingMonth === "2027-09" && i.status === "draft")
+    as(AUTHOR, "manager")
+    clock("2027-09-21T09:00:00Z")
+    // the month is taken while its draft counts
+    expect(await pressInvoice(LATE)).toMatchObject({ status: 409, body: { code: "MONTH_ALREADY_INVOICED" } })
+
+    // the job's September deleted through the invoice's own route: the month is given back — to the press only
+    const jobs = (await septemberDrafts())[0]
+    as(ADMIN, "admin")
+    const gone = await call(invoiceRoute.DELETE(req(`/api/v1/invoices/${jobs.id}`, "DELETE"), { params: Promise.resolve({ id: jobs.id }) }))
+    expect(gone.status).toBe(200)
+    const released = await bypass(() => prisma.contract.findUniqueOrThrow({ where: { id: LATE }, select: { releasedBillingMonths: true } }))
+    expect(released.releasedBillingMonths).toEqual(["2027-09"])
+    await runJob()
+    expect(await septemberDrafts()).toHaveLength(0)
+    as(AUTHOR, "manager")
+    const pressed = await pressInvoice(LATE)
+    expect(pressed.status).toBe(201)
+    expect((await septemberDrafts()).map((i) => i.id)).toEqual([pressed.body.data.id])
+    expect(await pressInvoice(LATE)).toMatchObject({ status: 409, body: { code: "MONTH_ALREADY_INVOICED" } })
+
+    // cancelled: the same — the press may make September again, the job leaves it to the person
+    await bypass(() => prisma.invoice.update({ where: { id: pressed.body.data.id }, data: { status: "cancelled" } }))
+    await runJob()
+    expect(await septemberDrafts()).toHaveLength(0)
+    const again = await pressInvoice(LATE)
+    expect(again.status).toBe(201)
+    expect((await septemberDrafts()).map((i) => i.id)).toEqual([again.body.data.id])
+    expect(await pressInvoice(LATE)).toMatchObject({ status: 409, body: { code: "MONTH_ALREADY_INVOICED" } })
+  })
+
+  it("a contract renewed before its end is invoiced to its own last day, and its renewal from the renewal's start", async () => {
+    const OLD = "ctr-schedule-renewed"
+    const NEW = "ctr-schedule-renewal"
+    await contractWithProtocol(OLD, { status: "renewed", startDate: new Date("2027-01-01"), endDate: new Date("2027-12-31") }, { billingDay: 1, validFrom: new Date("2027-01-01"), validTo: new Date("2027-12-31"), billedMonth: "2027-09" }, [
+      { name: "Abunə", unitPrice: 500, section: "monthly" },
+    ])
+    await contractWithProtocol(NEW, { status: "active", startDate: new Date("2028-01-01"), endDate: new Date("2028-12-31"), renewalSourceContractId: OLD }, { billingDay: 1, validFrom: new Date("2028-01-01"), validTo: new Date("2028-12-31"), signedAt: new Date("2027-09-25") }, [
+      { name: "Abunə", unitPrice: 550, section: "monthly" },
+    ])
+    clock("2027-10-01T03:00:00Z")
+    await runJob()
+    expect((await monthsOf(OLD)).map((i) => i.billingMonth)).toEqual(["2027-10"])
+    expect(await monthsOf(NEW)).toHaveLength(0)
+
+    // the job was not run in November and December: the old term's months come in January, the new term's January with them
+    clock("2028-01-01T03:00:00Z")
+    await runJob()
+    expect((await monthsOf(OLD)).map((i) => i.billingMonth)).toEqual(["2027-10", "2027-11", "2027-12"])
+    expect((await monthsOf(NEW)).map((i) => i.billingMonth)).toEqual(["2028-01"])
   })
 })

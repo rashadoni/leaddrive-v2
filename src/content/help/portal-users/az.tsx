@@ -191,9 +191,9 @@ export default function PortalUsersHelpAz() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: kontragentə «Sənədlər»i açmaq">
+      <HelpSection title="Addım-addım: qarşı tərəfə «Sənədlər»i açmaq">
         <p>
-          Kontragent şirkətin kontaktı portalda öz müqavilələrini görə bilər: qiymət razılaşdırma
+          Qarşı tərəf olan şirkətin kontaktı portalda öz müqavilələrini görə bilər: qiymət razılaşdırma
           protokollarını, hesab-fakturaları, təhvil-təslim aktlarını və imzasını gözləyən hər şeyi —
           və onların PDF-ini yükləyə bilər. Yalnız onun şirkətinin artıq razılaşdırılmış müqavilələri
           görünür; müqavilə və sənəd qaralamaları heç vaxt görünmür.

@@ -2651,6 +2651,11 @@ model Contract {
   renewalSourceContractId String?
   renewalSource           Contract?         @relation("ContractRenewals", fields: [renewalSourceContractId], references: [id], onDelete: SetNull)
   renewedAs               Contract[]        @relation("ContractRenewals")
+  /**
+   * Months whose monthly invoice was deleted (`2026-12`): «Выставить счёт» may make them again, the finance
+   * job does not (src/lib/clm/contract-billing.ts `contractMonthTaken`). A cancelled invoice says it itself.
+   */
+  releasedBillingMonths   String[]          @default([])
 
   // M6 slice 1 additions: signed-state tracking. Set when an
   // EsignEnvelope transitions to `completed` (slice-2 wires the
@@ -2781,6 +2786,9 @@ model ContractDocument {
   signedAt       DateTime?
   /// The text frozen when the document went for signing — what the signers see and sign.
   signedBody     String?
+  /// The facts the document names (parties, contract number and date, invoice) as they were when its text
+  /// was frozen: the signed copy prints these, not today's requisites (src/lib/clm/document-snapshot.ts).
+  signedFacts    Json?
   /// A protocol with monthly lines: the day of the month (1–28) its monthly invoice is made;
   /// null — no monthly invoice (src/lib/clm/contract-billing.ts). DB CHECK.
   billingDay     Int?
@@ -5372,6 +5380,10 @@ model Invoice {
   // Recurring
   recurringInvoiceId String?
   recurringInvoice   RecurringInvoice? @relation(fields: [recurringInvoiceId], references: [id])
+
+  /// A contract's monthly invoice: the month it is for (`2026-12`); null — any other invoice. A cancelled
+  /// or refunded one gives its month back (src/lib/clm/contract-billing.ts). DB CHECK on the form.
+  billingMonth String?
 
   // Communication chain
   chainJourneyId String? // dedicated Journey for this invoice's reminder chain
@@ -16139,6 +16151,8 @@ model EsignSigner {
   codeAttempts        Int       @default(0)
   /** Codes sent since `codeWindowStartedAt` — the hourly cap. */
   codeSendCount       Int       @default(0)
+  /** Codes sent for this link in all — the cap over its life; a new link starts again. */
+  codeSendTotal       Int       @default(0)
   codeWindowStartedAt DateTime?
   codeVerifiedAt      DateTime?
   /** whatsapp — DB CHECK enforced. */

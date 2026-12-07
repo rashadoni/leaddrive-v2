@@ -224,10 +224,19 @@ export const DELETE = withRls(async (_req, { orgId }, { params }: { params: Prom
 
   try {
     await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const gone: { contractId: string | null; billingMonth: string | null } | null = await tx.invoice.findFirst({
+        where: { id, organizationId: orgId },
+        select: { contractId: true, billingMonth: true },
+      })
       // The invoice goes first: deleting it waits for a payment that is being
       // recorded on it right now, so the registry rows removed below include
       // that payment's.
       await tx.invoice.deleteMany({ where: { id, organizationId: orgId } })
+      // A contract's monthly invoice gives its month back: «Выставить счёт» may invoice it again, the finance job
+      // does not (owner 2026-12-07; src/lib/clm/contract-billing.ts `contractMonthTaken`).
+      if (gone?.contractId && gone.billingMonth) {
+        await tx.$executeRaw`UPDATE "contracts" SET "releasedBillingMonths" = array_append("releasedBillingMonths", ${gone.billingMonth}) WHERE id = ${gone.contractId} AND "organizationId" = ${orgId} AND NOT (${gone.billingMonth} = ANY("releasedBillingMonths"))`
+      }
       // The database deletes the invoice's payments with it. Their registry
       // rows have no foreign key and would stay, still counted as money received.
       await tx.paymentRegistryEntry.deleteMany({

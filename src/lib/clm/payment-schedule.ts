@@ -126,6 +126,59 @@ export function monthDue(at: Date, billingDay: number, billedMonth: string | nul
   return month
 }
 
+/** `2026-12` moved by `n` months. */
+export function addMonths(month: string, n: number): string {
+  return billingMonth(new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + n, 1)))
+}
+
+/** How far back the finance job reaches for months it missed. */
+export const MAX_CATCH_UP_MONTHS = 12
+
+const DAY_MS = 86_400_000
+
+/**
+ * The moment `month`'s invoice falls due: its billing day — or, when the contract (or its prices) only begins
+ * later in that month, that day: a contract that starts on the 15th with the 1st as its day is invoiced for
+ * that month on the 15th, as the job always did.
+ */
+export function monthDueAt(month: string, billingDay: number, firstDay: Date): Date {
+  const day = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, billingDay))
+  return billingMonth(firstDay) === month && firstDay.getTime() > day.getTime() ? firstDay : day
+}
+
+/**
+ * The months a contract's monthly invoice is owed for and not yet made, oldest first (owner 2026-12-07:
+ * «6. если рекомендуется и бест практис делает то принимаю»). Until then the job invoiced the current month
+ * only, and a month it did not reach — the protocol signed late, the contract renewed early, the job down on
+ * its day — was never invoiced. Subscription billing invoices every period of the term (Chargebee calls it
+ * backdating); here each such month becomes a DRAFT, so nobody is billed before a person looks.
+ *
+ *   - after `billedMonth`, the last month already taken — invoiced, or inside a free trial
+ *     (src/lib/cpq/quote-to-protocol.ts): a month a person cancelled or deleted is not made again;
+ *   - not before the month billing begins (`firstDay`), nor more than MAX_CATCH_UP_MONTHS back;
+ *   - due: its billing day (`monthDueAt`) has come;
+ *   - while the contract held: due on or before its last day (`lastDay`, null — no end).
+ */
+export function monthsOwed(input: {
+  now: Date
+  billingDay: number
+  billedMonth: string | null
+  firstDay: Date
+  lastDay: Date | null
+}): string[] {
+  const current = billingMonth(input.now)
+  const floors = [billingMonth(input.firstDay), addMonths(current, 1 - MAX_CATCH_UP_MONTHS)]
+  if (input.billedMonth) floors.push(addMonths(input.billedMonth, 1))
+  const out: string[] = []
+  for (let month = floors.reduce((a, b) => (a > b ? a : b)); month <= current; month = addMonths(month, 1)) {
+    const due = monthDueAt(month, input.billingDay, input.firstDay)
+    if (due.getTime() > input.now.getTime()) break
+    if (input.lastDay && due.getTime() > input.lastDay.getTime() + DAY_MS - 1) break
+    out.push(month)
+  }
+  return out
+}
+
 /** The day the next monthly invoice is made (00:00 UTC), for the screen. */
 export function nextBillingDate(at: Date, billingDay: number, billedMonth: string | null): Date {
   const year = at.getUTCFullYear()

@@ -129,6 +129,8 @@ async function resend(
       data: {
         tokenHash,
         manualRemindedAt: now,
+        // A fresh link from the sender: the signer may be sent codes again (src/lib/esign/signing-code.ts).
+        codeSendTotal: 0,
         ...(change
           ? {
               phone: change.phone,

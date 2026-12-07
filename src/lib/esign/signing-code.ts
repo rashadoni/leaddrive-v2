@@ -10,7 +10,8 @@
  *   • the code lives 10 minutes;
  *   • five wrong tries spend it — a new one has to be asked for;
  *   • a new one may be asked once a minute, five an hour (each is a paid
- *     WhatsApp message to somebody's phone);
+ *     WhatsApp message to somebody's phone), and ten in all — then the sender
+ *     sends the link again («Напомнить» or «Исправить номер» on the card);
  *   • only an HMAC of the code is stored, bound to the signer it was sent to.
  */
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto"
@@ -21,6 +22,16 @@ export const SIGNING_CODE_MAX_ATTEMPTS = 5
 export const SIGNING_CODE_RESEND_MS = 60_000
 export const SIGNING_CODE_WINDOW_MS = 60 * 60_000
 export const SIGNING_CODE_MAX_PER_WINDOW = 5
+/**
+ * Codes one signer may be sent in all (owner 2026-12-07, finishing the 2026-12-05 audit). Five an hour without an
+ * end let whoever holds the link guess on for weeks — 25 tries an hour, 600 a day. The signer who means to sign needs
+ * one or two; past ten the page asks for a fresh link, and the sender's «Напомнить» or «Исправить номер» starts the
+ * count again.
+ */
+export const SIGNING_CODE_MAX_TOTAL = 10
+
+/** Has this signer been sent all the codes it may have? */
+export const signingCodesSpent = (sentInAll: number) => sentInAll >= SIGNING_CODE_MAX_TOTAL
 
 export function newSigningCode(): string {
   return String(randomInt(0, 10 ** SIGNING_CODE_LENGTH)).padStart(SIGNING_CODE_LENGTH, "0")

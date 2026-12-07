@@ -1424,6 +1424,7 @@ export default function ContractDetailPage() {
     deadline: deadlines?.urgent ?? null,
     documents: chainSummary === null ? null : chainSummary.protocol || chainSummary.invoice ? "some" : "none",
     hasText: Boolean(contract.renderedBody?.trim()),
+    protocolToSign: Boolean(chainSummary?.protocolToSign),
     invoice: chainSummary?.nextInvoice
       ? { draft: Boolean(chainSummary.nextInvoice.draft), refusal: chainSummary.nextInvoice.refusal }
       : null,

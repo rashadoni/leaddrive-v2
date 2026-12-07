@@ -8,7 +8,7 @@
 import { prisma } from "@/lib/prisma"
 import { activeProtocol, toNumber, type ProtocolRow } from "@/lib/clm/contract-documents"
 import { scheduleInChain } from "@/lib/clm/contract-amendment"
-import { contractBilledMonth } from "@/lib/clm/contract-amendment-server"
+import { contractMonthTaken } from "@/lib/clm/contract-billing"
 import { billingMonth } from "@/lib/clm/payment-schedule"
 import { calculateInvoiceTotals, calculateItemTotal } from "@/lib/invoice-calculations"
 
@@ -102,7 +102,7 @@ export async function protocolInvoiceOf(orgId: string, contractId: string, now: 
     : null
   // As the route takes the month: the job's monthly lines, nothing else to invoice, and a month already billed.
   const jobOnly = Boolean(active.protocol.billingDay) && lines.length > 0 && lines.every((line) => line.section === "monthly")
-  const billed = jobOnly ? await contractBilledMonth(prisma, orgId, contractId) : null
+  const monthTaken = jobOnly ? await contractMonthTaken(prisma, orgId, contractId, billingMonth(now)) : false
   return {
     protocol: { id: active.protocol.id, number: active.protocol.number, signed: active.signed },
     lines,
@@ -110,7 +110,7 @@ export async function protocolInvoiceOf(orgId: string, contractId: string, now: 
     totals: totals ? { subtotal: totals.subtotal, taxAmount: totals.taxAmount, totalAmount: totals.totalAmount } : null,
     scheduled,
     monthly: lines.some((line) => line.section === "monthly"),
-    monthTaken: Boolean(billed && billed >= billingMonth(now)),
+    monthTaken,
   }
 }
 

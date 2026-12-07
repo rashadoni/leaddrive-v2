@@ -3,7 +3,8 @@
  * «Протокол цены и акт») — the contract's own e-sign flow, pointed at a document.
  *
  * POST   { signers, subject?, message?, expiresInDays?, lang? }
- *        — freezes the document's text (signedBody + its SHA-256), makes an
+ *        — freezes the document's text (signedBody + its SHA-256) and the facts it
+ *          names (signedFacts), makes an
  *          envelope of the contract that names the document and carries that
  *          hash as boundContentHash, issues each signer's HMAC token and sends
  *          the links. The document becomes «in_signing» and can no longer be
@@ -35,6 +36,7 @@ import { documentSigningText, documentWords } from "@/lib/clm/contract-documents
 import { DOCUMENT_SELECT, LINE_SELECT, STAGE_SELECT, documentFacts, lineRow, loadContractForDocuments, loadInvoiceSettings } from "@/lib/clm/contract-documents-server"
 import { amendmentReadiness, documentLayoutOf } from "@/lib/clm/contract-amendment-server"
 import { documentSigningRefusal } from "@/lib/clm/document-pack"
+import { documentSnapshot } from "@/lib/clm/document-snapshot"
 import type { EnvelopeStatus } from "@/lib/esign/types"
 import { signingBaseUrl } from "@/lib/esign/signing-base-url"
 
@@ -217,7 +219,9 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
       // The document freezes only if it is still the draft we read: an edit in between refuses the send.
       const frozen = await tx.contractDocument.updateMany({
         where: { id: docId, contractId, organizationId: orgId, status: "draft", updatedAt: doc.updatedAt },
-        data: { status: "in_signing", signedBody: body, contentHash },
+        // The facts the text was built from stay with it: the signed copy prints them, not later requisites
+        // (src/lib/clm/document-snapshot.ts). A recall leaves them; the next send writes them again.
+        data: { status: "in_signing", signedBody: body, contentHash, signedFacts: documentSnapshot(facts) },
       })
       if (frozen.count !== 1) throw new Conflict("The document changed while it was being sent — open it again")
       for (const [eventType, meta] of [

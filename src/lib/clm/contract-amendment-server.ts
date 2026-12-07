@@ -23,7 +23,16 @@ import {
   type DocumentLayout,
   type DocumentLine,
 } from "@/lib/clm/contract-documents"
-import { LINE_SELECT, lineRow, protocolTerms, type StageRead } from "@/lib/clm/contract-documents-server"
+import {
+  CONTRACT_FOR_DOCUMENTS_SELECT,
+  LINE_SELECT,
+  documentFacts,
+  invoiceSettingsOf,
+  lineRow,
+  protocolTerms,
+  type StageRead,
+} from "@/lib/clm/contract-documents-server"
+import { documentSnapshot } from "@/lib/clm/document-snapshot"
 import { protocolLayout } from "@/lib/clm/payment-schedule"
 import { moveProtocolsWithContractEnd } from "@/lib/clm/protocol-term"
 import {
@@ -234,7 +243,7 @@ export async function applySignedAmendment(
     select: { id: true, number: true },
   })
   if (existing) return { changeKind, protocol: existing }
-  const [base, taken, billedMonth] = await Promise.all([
+  const [base, taken, billedMonth, contract, org] = await Promise.all([
     doc.baseDocumentId
       ? tx.contractDocument.findFirst({
           where: { id: doc.baseDocumentId, organizationId: orgId },
@@ -243,24 +252,33 @@ export async function applySignedAmendment(
       : Promise.resolve(null),
     tx.contractDocument.findMany({ where: { organizationId: orgId, contractId, kind: "price_protocol" }, select: { number: true } }),
     contractBilledMonth(tx, orgId, contractId),
+    tx.contract.findFirst({ where: { id: contractId, organizationId: orgId }, select: CONTRACT_FOR_DOCUMENTS_SELECT }),
+    tx.organization.findUnique({ where: { id: orgId }, select: { name: true, settings: true } }),
   ])
   const lines = doc.lines.map((line: LineRead) => lineRow(line))
   const vatRate = toNumber(doc.vatRate) ?? 0
   const day = new Date(signedAt)
   day.setUTCHours(0, 0, 0, 0)
+  const head = {
+    kind: "price_protocol",
+    number: nextNumber(taken.map((t: { number: number }) => t.number)),
+    documentDate: day,
+    validFrom: doc.validFrom ?? day,
+    validTo: base?.validTo ?? null,
+    vatRate,
+  }
+  // The protocol is born signed: it keeps the facts it names as of now, so later requisites do not reprint it
+  // (src/lib/clm/document-snapshot.ts). No contract to read — the copy prints today's facts, as before.
+  const signedFacts = contract ? documentSnapshot(documentFacts(head, contract, invoiceSettingsOf(org))) : undefined
   const protocol = await tx.contractDocument.create({
     data: {
       organizationId: orgId,
       contractId,
-      kind: "price_protocol",
-      number: nextNumber(taken.map((t: { number: number }) => t.number)),
+      ...head,
       status: "signed",
       signedAt,
-      documentDate: day,
-      validFrom: doc.validFrom ?? day,
-      validTo: base?.validTo ?? null,
+      ...(signedFacts ? { signedFacts } : {}),
       currency: doc.currency,
-      vatRate,
       ...documentTotals(lines, vatRate),
       billingDay: base?.billingDay ?? null,
       ...(base ? { paymentDays: base.paymentDays } : {}),
