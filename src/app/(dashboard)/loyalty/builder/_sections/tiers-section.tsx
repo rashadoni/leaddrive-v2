@@ -12,7 +12,7 @@
  * edit (code immutable post-create), delete.
  */
 import { useEffect, useState } from "react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { MotionCard } from "@/components/ui/motion"
 import { HelpButton } from "@/components/help/help-button"
 import { InfoHint } from "@/components/info-hint"
@@ -32,6 +32,7 @@ import {
   Trash2,
   X,
 } from "lucide-react"
+import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
 
 interface LoyaltyTierRow {
   id: string
@@ -73,6 +74,7 @@ const EMPTY_FORM: FormState = {
 
 export function TiersSection({ embedded = false }: { embedded?: boolean } = {}) {
   const t = useTranslations("slice2.loyaltyTiers")
+  const locale = useLocale()
   const tc = useTranslations("slice2.common")
 
   const [data, setData] = useState<ListResponse | null>(null)
@@ -319,8 +321,8 @@ export function TiersSection({ embedded = false }: { embedded?: boolean } = {}) 
             <p className="mt-1 text-muted-foreground">
               {t("previewBody", {
                 name: form.name || t("fieldName"),
-                threshold: Number(form.minLifetimePoints || 0).toLocaleString(),
-                multiplier: Number(form.multiplier || 1).toLocaleString(),
+                threshold: loyaltyNumber(Number(form.minLifetimePoints || 0), locale),
+                multiplier: loyaltyNumber(Number(form.multiplier || 1), locale),
               })}
             </p>
           </div>
@@ -456,7 +458,7 @@ export function TiersSection({ embedded = false }: { embedded?: boolean } = {}) 
                       {t("colThreshold")}
                     </p>
                     <p className="font-mono">
-                      {row.minLifetimePoints.toLocaleString()}
+                      {loyaltyNumber(row.minLifetimePoints, locale)}
                     </p>
                   </div>
                   <div>

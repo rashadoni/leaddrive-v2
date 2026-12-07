@@ -87,11 +87,14 @@ export const POST = withRlsAuth("loyalty", "read", async (req: NextRequest, auth
   // unable to infer the arg type ("could not determine data type of parameter")
   // and 500s; for a short id RIGHT(id,8) returns the whole id, which still
   // equals its own (short) member number. Only the text value is parameterized.
-  if (!contact && /^[A-Za-z0-9]{3,8}$/.test(code)) {
+  // The card prints the number in two halves («7Q4K D2XA») and the till says it may be typed so: the space (or a
+  // dash) is not part of the number.
+  const memberNumber = code.replace(/[\s-]/g, "")
+  if (!contact && /^[A-Za-z0-9]{3,8}$/.test(memberNumber)) {
     const rows = await prisma.$queryRaw<{ id: string }[]>`
       SELECT "id" FROM "contacts"
       WHERE "organizationId" = ${orgId}
-        AND UPPER(RIGHT("id", 8)) = ${code.toUpperCase()}
+        AND UPPER(RIGHT("id", 8)) = ${memberNumber.toUpperCase()}
       LIMIT 2`
     if (rows.length > 1) {
       return NextResponse.json({ error: "ambiguous_code" }, { status: 409 })

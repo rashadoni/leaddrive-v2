@@ -34,7 +34,7 @@ const BUSY = {
   sales: { now: [{ currency: "AZN", amount: 1240.5, purchases: 62 }], before: [{ currency: "AZN", amount: 980, purchases: 50 }], since: "2026-12-06T08:00:00Z" },
   rewards: { now: 7, pointsSpent: 700, before: 5, withoutCode: 1 },
   todo: { canClaim: { count: 12, reward: { name: "Бесплатный кофе", cost: 100 } }, away: 23, waiting: 2 },
-  best: [{ contactId: "ct-1", accountId: "acc-1", name: "Aynur Məmmədova", tier: "Gold", visits: 14, spent: { currency: "AZN", amount: 312, purchases: 0 } }],
+  best: [{ contactId: "ct-1", accountId: "acc-1", name: "Aynur Məmmədova", tier: "silver", visits: 14, spent: { currency: "AZN", amount: 312, purchases: 0 } }],
   busyCards: [{ contactId: "ct-9", accountId: "acc-9", name: "Kamran K.", credits: 9, by: ["Kamran"] }],
   events: [
     { at: new Date(Date.now() - 5 * 60_000).toISOString(), kind: "purchase", member: { contactId: "ct-1", accountId: "acc-1", name: "Aynur Məmmədova" }, points: 12, amount: { value: 12, currency: "AZN" }, reward: null, confirmation: null, reason: null, by: "Leyla" },
@@ -102,6 +102,9 @@ describe("«Как идёт программа»", () => {
     expect(byTest("loyalty-panel-check")!.querySelector('a[href="/loyalty/accounts/acc-9"]')).toBeTruthy()
 
     expect(byTest("loyalty-panel-best")!.textContent).toContain("Aynur Məmmədova")
+    // The account stores the tier's key: the panel names it, as the «Points in detail» tab does (found filming, 2026-12-07).
+    expect(byTest("loyalty-panel-best")!.textContent).toContain("Серебро")
+    expect(byTest("loyalty-panel-best")!.textContent).not.toContain("silver")
     expect(byTest("loyalty-panel-best")!.textContent).toContain("312 AZN")
 
     const events = byTest("loyalty-panel-events")!.textContent!

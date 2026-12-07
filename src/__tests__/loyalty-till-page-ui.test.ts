@@ -19,6 +19,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import ru from "../../messages/ru.json"
 
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { id: "user-aynur", name: "Aynur" } }, status: "authenticated" }) }))
+// The page header's help button needs the app's tooltip provider; it is not what these cases are about.
+vi.mock("@/components/help/help-button", () => ({ HelpButton: () => null }))
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: unknown }) => createElement("a", { href, ...rest }, children as never),
 }))

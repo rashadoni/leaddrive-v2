@@ -17,6 +17,8 @@ import { MotionCard } from "@/components/ui/motion"
 import { Button } from "@/components/ui/button"
 import type { MoneyFigure, ProgramSummary, SummaryPeriod } from "@/lib/loyalty/program-summary"
 import type { ProgramEvent } from "@/lib/loyalty/program-summary-store"
+import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
+import { formatDate, formatDateTime } from "@/lib/format-date"
 
 type Summary = ProgramSummary & { events: ProgramEvent[] }
 
@@ -24,11 +26,12 @@ const PERIODS: SummaryPeriod[] = [7, 30, 90]
 const DATE_LOCALE: Record<string, string> = { az: "az-AZ", ru: "ru-RU", en: "en-GB" }
 
 function moneyText(figure: MoneyFigure, locale: string): string {
-  return `${figure.amount.toLocaleString(DATE_LOCALE[locale] ?? locale, { maximumFractionDigits: 2 })} ${figure.currency}`
+  return `${loyaltyNumber(figure.amount, locale, { maximumFractionDigits: 2 })} ${figure.currency}`
 }
 
 export function ProgramPanel() {
   const t = useTranslations("slice2.loyaltyPanel")
+  const to = useTranslations("slice2.loyaltyOverview")
   const locale = useLocale()
   const [days, setDays] = useState<SummaryPeriod>(30)
   const [data, setData] = useState<Summary | null>(null)
@@ -54,14 +57,14 @@ export function ProgramPanel() {
     void load(days)
   }, [load, days])
 
-  const dateLocale = DATE_LOCALE[locale] ?? locale
-  const shortDate = (iso: string) => new Intl.DateTimeFormat(dateLocale, { day: "numeric", month: "short" }).format(new Date(iso))
+  // Through the app's formatDate: Chrome has no Azerbaijani date data and printed «M12 7» on the az panel.
+  const shortDate = (iso: string) => formatDate(iso, DATE_LOCALE[locale] ?? locale, { day: "numeric", month: "short" })
   const when = (iso: string) => {
     const at = new Date(iso)
     const minutes = Math.round((Date.now() - at.getTime()) / 60_000)
     if (minutes < 1) return t("justNow")
     if (minutes < 60) return t("minutesAgo", { count: minutes })
-    return new Intl.DateTimeFormat(dateLocale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(at)
+    return formatDateTime(at, DATE_LOCALE[locale] ?? locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
   }
 
   function eventText(event: ProgramEvent): string {
@@ -150,7 +153,7 @@ export function ProgramPanel() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" data-tour-id="loyalty-kpis">
             <MotionCard className="rounded-xl border border-border bg-card p-4" data-testid="loyalty-tile-members">
               <p className="text-xs text-muted-foreground">{t("tileMembers")}</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums">{data.members.total.toLocaleString(dateLocale)}</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums">{loyaltyNumber(data.members.total, locale)}</p>
               <p className="mt-1 text-xs text-muted-foreground">
                 {t("tileMembersJoined", { count: data.members.joined })}
                 {data.members.joinedThemselves > 0 && <> · {t("tileMembersThemselves", { count: data.members.joinedThemselves })}</>}
@@ -158,7 +161,7 @@ export function ProgramPanel() {
             </MotionCard>
             <MotionCard className="rounded-xl border border-border bg-card p-4" data-testid="loyalty-tile-came">
               <p className="text-xs text-muted-foreground">{t("tileCame")}</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums">{data.came.now.toLocaleString(dateLocale)}</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums">{loyaltyNumber(data.came.now, locale)}</p>
               <p className="mt-1 text-xs text-muted-foreground">{t("tileBefore", { count: data.came.before })}</p>
             </MotionCard>
             <MotionCard className="rounded-xl border border-border bg-card p-4" data-testid="loyalty-tile-sales">
@@ -180,7 +183,7 @@ export function ProgramPanel() {
             </MotionCard>
             <MotionCard className="rounded-xl border border-border bg-card p-4" data-testid="loyalty-tile-rewards">
               <p className="text-xs text-muted-foreground">{t("tileRewards")}</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums">{data.rewards.now.toLocaleString(dateLocale)}</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums">{loyaltyNumber(data.rewards.now, locale)}</p>
               <p className="mt-1 text-xs text-muted-foreground">
                 {t("tileRewardsPoints", { points: data.rewards.pointsSpent })} · {t("tileBefore", { count: data.rewards.before })}
               </p>
@@ -275,7 +278,7 @@ export function ProgramPanel() {
                         <tr key={row.accountId} className="border-t border-border">
                           <td className="py-1.5">
                             <Link href={`/loyalty/accounts/${row.accountId}`} className="hover:underline">{row.name}</Link>
-                            {row.tier && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[11px]">{row.tier}</span>}
+                            {row.tier && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[11px]">{to.has(`tierLabels.${row.tier}`) ? to(`tierLabels.${row.tier}`) : row.tier}</span>}
                           </td>
                           <td className="py-1.5 text-right tabular-nums">{row.visits}</td>
                           <td className="py-1.5 text-right tabular-nums">{row.spent ? moneyText(row.spent, locale) : "—"}</td>

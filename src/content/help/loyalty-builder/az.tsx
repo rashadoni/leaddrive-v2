@@ -81,7 +81,7 @@ export default function loyaltybuilderHelpAz() {
         <HelpStep n={1}>
           <p>
             <HelpKey>Səviyyələr</HelpKey> tabını açın. Proqramda hələ səviyyə yoxdursa,{" "}
-            <HelpKey>Defoltları yarat (Bronze → Diamond)</HelpKey> düyməsi ilə hazır nərdivanı bir
+            <HelpKey>Standart səviyyələri yarat (Bürünc → Brilyant)</HelpKey> düyməsi ilə hazır nərdivanı bir
             kliklə qura bilərsiniz; yoxsa <HelpKey>Yeni səviyyə</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
@@ -232,13 +232,13 @@ export default function loyaltybuilderHelpAz() {
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Düymə qısaca «Tətbiq olunur…»a keçir, sonra yaşıl <strong>Tətbiq olunub</strong> nişanı
             ilə əvəzlənir. Proqramda hələ səviyyə yoxdursa, nərdivan da quran şablonların altında
-            «Həmçinin Bronze→Diamond səviyyə nərdivanını qurur» qeydi olur.
+            «Həmçinin «Bürünc»dən «Brilyant»a qədər səviyyə nərdivanını qurur» qeydi olur.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
             Sağdakı <HelpKey>Canlı önizləmə</HelpKey> panelində <strong>Xal kalkulyatoru</strong>na{" "}
-            <strong>Sifariş məbləği</strong> yazın (və ya USD 10 / 50 / 250 düymələrini basın) və{" "}
+            <strong>Sifariş məbləği</strong> yazın (və ya şirkətin valyutasında 10 / 50 / 250 düymələrini basın) və{" "}
             <strong>Hadisə</strong> seçin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
@@ -281,6 +281,42 @@ export default function loyaltybuilderHelpAz() {
         </HelpCallout>
       </HelpSection>
 
+      <HelpSection title="Addım-addım: kartın qorunması, xalla ödəniş və QR ilə kart">
+        <HelpStep n={1}>
+          <p>
+            <HelpKey>İcmal</HelpKey> tabında <strong>Kartın qorunması</strong> kartını tapın.{" "}
+            <HelpKey>Mükafat veriləndə müştərinin kodu</HelpKey> açarı administrator söndürənə qədər açıqdır.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Kod necə işləyir: müştərinin WhatsApp-ına altı rəqəm, 5 dəqiqə, beş səhv cəhd. Müştəri alışı xalla
+            ödəyəndə də həmin kod lazımdır. WhatsApp yoxdursa, mükafatı və xalla ödənişi yalnız administrator
+            keçirir; bir karta işçilər sutkada beş dəfədən çox xal yaza bilməz; xalı əllə yalnız administrator,
+            səbəbi ilə yazır.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            <strong>Kassada xalla ödəniş</strong> kartında bir xalın dəyərini yazın — məsələn{" "}
+            <HelpKey>0,05</HelpKey> ₼ — və <HelpKey>Saxla</HelpKey> düyməsini basın.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            «500 xal kassada 25,00 ₼ ödəyir» nümunəsi, kassada isə <HelpKey>Bir hissəsini xalla ödə</HelpKey>{" "}
+            işarəsi görünür. <HelpKey>Söndür</HelpKey> onu götürür: xallar yenə yalnız mükafatlara gedir.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            <strong>Müştəri kartı özü alır</strong> kartında administrator <HelpKey>Kassadakı QR ilə qoşulma</HelpKey>{" "}
+            açarını yandırır.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Kassa üçün link və QR. Müştəri QR-ı oxudur, adını və WhatsApp nömrəsini yazır, bu nömrəyə gələn kodu daxil
+            edir — kart açılır, kassir lazım deyil. Qoşulma hədiyyəsini «Qeydiyyat bonusu» qaydası verir. Söndürsəniz,
+            çap olunmuş QR artıq açılmır.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Addım-addım: müştəri portalını işə sal">
         <HelpStep n={1}>
           <p>
@@ -306,7 +342,7 @@ export default function loyaltybuilderHelpAz() {
 
       <HelpCallout kind="warning">
         <p>
-          Önizləmə valyutası standart olaraq təşkilatınızın əsas valyutasıdır (məs. USD). Promo
+          Önizləmə valyutası standart olaraq təşkilatınızın əsas valyutasıdır (məs. AZN). Promo
           testdə kodun öz valyutası fərqlidirsə, hesablama həmin kodun valyutasında aparılır — sarı
           «Yanlış valyuta» mesajını görsəniz, kodun valyutasının sifarişlə uyğun olub-olmadığını
           yoxlayın. Promo kodun sərt silinməsi onun redempşinləri varsa bloklanır — bu halda kodu

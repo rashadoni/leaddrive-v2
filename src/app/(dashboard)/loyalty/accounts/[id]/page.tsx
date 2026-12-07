@@ -26,6 +26,7 @@ import Link from "next/link"
 import { HelpButton } from "@/components/help/help-button"
 import { MemberWhatsAppCard } from "@/components/loyalty/member-whatsapp-card"
 import { reasonText, timeAgo } from "@/lib/loyalty/display-text"
+import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
 
 interface Account {
   id: string
@@ -405,7 +406,7 @@ export default function LoyaltyAccountDetailPage({
                     {t("available")}
                   </p>
                   <p className="text-3xl font-bold font-mono mt-0.5">
-                    {data.account.points.toLocaleString()}
+                    {loyaltyNumber(data.account.points, locale)}
                   </p>
                 </div>
                 <div>
@@ -414,7 +415,7 @@ export default function LoyaltyAccountDetailPage({
                     {t("lifetime")}
                   </p>
                   <p className="text-3xl font-bold font-mono mt-0.5">
-                    {data.account.lifetimePoints.toLocaleString()}
+                    {loyaltyNumber(data.account.lifetimePoints, locale)}
                   </p>
                   {data.account.tierUpgradedAt && (
                     <p className="text-xs text-muted-foreground">
@@ -488,7 +489,7 @@ export default function LoyaltyAccountDetailPage({
                           }`}
                         >
                           {tx.delta > 0 ? "+" : ""}
-                          {tx.delta.toLocaleString()}
+                          {loyaltyNumber(tx.delta, locale)}
                           {tx.lifetimeDelta > 0 && (
                             <span className="text-xs text-muted-foreground ml-1">
                               {t("lifetimeDelta", { n: tx.lifetimeDelta })}

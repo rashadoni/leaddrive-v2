@@ -97,6 +97,16 @@ describe("POST /api/v1/loyalty-accounts/resolve", () => {
     expect(prisma.$queryRaw).toHaveBeenCalled()
   })
 
+  it("the card number typed in two halves, as the card prints it and the till's hint says, is the same number", async () => {
+    vi.mocked(prisma.contact.findFirst)
+      .mockResolvedValueOnce(null as never) // exact miss
+      .mockResolvedValueOnce(CONTACT as never) // resolved from suffix
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: CONTACT.id }] as never)
+    const r = await POST(mkReq({ code: "7q4k d2xa" }), {} as never)
+    expect(r.status).toBe(200)
+    expect(vi.mocked(prisma.$queryRaw).mock.calls[0]).toContain("7Q4KD2XA")
+  })
+
   it("resolves a SHORT member number (short contactId) — no length regression", async () => {
     vi.mocked(prisma.contact.findFirst)
       .mockResolvedValueOnce(null as never) // exact miss

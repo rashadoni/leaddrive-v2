@@ -12,6 +12,8 @@
  */
 import { useCallback, useEffect, useState } from "react"
 import type { CardLocale, MemberCardView as CardData } from "@/lib/loyalty/member-card-types"
+import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
+import { formatDateTime } from "@/lib/format-date"
 
 type Words = {
   cardLabel: string
@@ -185,7 +187,7 @@ type Load = { state: "loading" } | { state: "gone" } | { state: "failed" } | { s
 
 function when(iso: string, locale: CardLocale): string {
   try {
-    return new Intl.DateTimeFormat(DATE_LOCALE[locale], { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(iso))
+    return formatDateTime(iso, DATE_LOCALE[locale], { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) || iso.slice(0, 16).replace("T", " ")
   } catch {
     return iso.slice(0, 16).replace("T", " ")
   }
@@ -376,7 +378,7 @@ export function MemberCardView({ token, go = goTo }: { token: string; go?: (url:
               <div>
                 <div className="text-[13px] opacity-85">{w.balance}</div>
                 <div className="flex items-baseline gap-2">
-                  <span className="text-[52px] font-extrabold leading-[56px] tracking-tight tabular-nums" data-testid="loyalty-card-points">{load.card.points.toLocaleString(DATE_LOCALE[locale])}</span>
+                  <span className="text-[52px] font-extrabold leading-[56px] tracking-tight tabular-nums" data-testid="loyalty-card-points">{loyaltyNumber(load.card.points, locale)}</span>
                   <span className="text-lg font-bold opacity-90">{w.unit}</span>
                 </div>
               </div>
