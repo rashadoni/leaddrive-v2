@@ -7,6 +7,9 @@
  *   - with an active price protocol: its lines and prices, as before; a protocol with a payment
  *     schedule (src/lib/clm/payment-schedule.ts) leaves its one-time lines to the schedule's own
  *     invoices and invoices its monthly lines here — nothing else left → 409 USE_PAYMENT_SCHEDULE;
+ *     a protocol of one-time lines only is invoiced ONCE (owner 2026-12-07: after «Создать документы»
+ *     the card's main button made a second invoice for the same 18 000) — once the counting invoices
+ *     reach its total or the contract's value → 409 FULLY_INVOICED (`invoiceNowRefusal`);
  *   - without one: one line for what is LEFT of contract.valueAmount after every
  *     invoice of the contract in its currency that counts (drafts included;
  *     cancelled and refunded do not) — owner 2026-11-26, «Деньги по договору»:
@@ -35,10 +38,10 @@ import { requireAuth, isAuthError } from "@/lib/api-auth"
 import { getMobileAuth } from "@/lib/mobile-auth"
 import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
 import { generateInvoiceNumber } from "@/lib/invoice-number"
-import { calculateDueDate, calculateInvoiceTotals, calculateItemTotal } from "@/lib/invoice-calculations"
-import { activeProtocol, toNumber, type ProtocolRow } from "@/lib/clm/contract-documents"
-import { scheduleInChain } from "@/lib/clm/contract-amendment"
-import { countsTowardsValue, invoiceRefusal, nextInvoiceAmount } from "@/lib/clm/contract-money"
+import { calculateDueDate } from "@/lib/invoice-calculations"
+import { toNumber } from "@/lib/clm/contract-documents"
+import { protocolForRefusal, protocolInvoiceOf } from "@/lib/clm/next-invoice-server"
+import { countsTowardsValue, invoiceNowRefusal, invoiceRefusal, nextInvoiceAmount } from "@/lib/clm/contract-money"
 import { normalizeInvoiceRow, normalizeInvoiceItemRow } from "@/lib/prisma-decimal"
 import { pushInvoiceToErp } from "@/lib/integrations/erp/provider"
 import { Prisma } from "@prisma/client"
@@ -112,68 +115,27 @@ export async function POST(
       contract.valueAmount ?? new Prisma.Decimal(0)
 
     // ── The price protocol, when the contract has one: its lines and prices ──
-    // (owner 2026-11-25, mock «Протокол цены и акт»). Quantities a protocol
-    // leaves empty start at 1 for a person to set on the invoice.
-    type ProtocolWithLines = ProtocolRow & {
-      vatRate: unknown
-      lines: Array<{ productId: string | null; name: string; unit: string | null; quantity: unknown; unitPrice: unknown; section: string | null }>
-      _count: { paymentStages: number }
-      amendment?: { baseDocumentId: string | null } | null
-    }
-    const protocols: ProtocolWithLines[] = await prisma.contractDocument.findMany({
-      where: { organizationId: orgId, contractId, kind: "price_protocol", status: { not: "cancelled" } },
-      select: {
-        id: true,
-        number: true,
-        status: true,
-        validFrom: true,
-        validTo: true,
-        documentDate: true,
-        vatRate: true,
-        lines: { orderBy: { position: "asc" }, select: { productId: true, name: true, unit: true, quantity: true, unitPrice: true, section: true } },
-        _count: { select: { paymentStages: true } },
-        amendment: { select: { baseDocumentId: true } },
-      },
-    })
-    const active = activeProtocol(protocols, new Date())
-    // A protocol with a payment schedule — or made by an amendment from one: its one-time part is invoiced
-    // share by share, not here.
-    const scheduled = active
-      ? scheduleInChain(
-          protocols.map((p) => ({ id: p.id, stages: p._count.paymentStages, madeFrom: p.amendment?.baseDocumentId ?? null })),
-          active.protocol.id,
-        )
-      : false
-    const protocolLines = (active?.protocol.lines ?? []).filter((line: { section: string | null }) => !scheduled || line.section === "monthly")
-    if (scheduled && protocolLines.length === 0) {
+    // (owner 2026-11-25, mock «Протокол цены и акт»). The same reading tells the card whether another invoice is due
+    // (src/lib/clm/next-invoice-server.ts).
+    const source = await protocolInvoiceOf(orgId, contractId)
+    const active = source ? { protocol: source.protocol, signed: source.protocol.signed } : null
+    if (source && source.scheduled && source.lines.length === 0) {
       return NextResponse.json({ error: "Invoice the payment schedule's shares", code: "USE_PAYMENT_SCHEDULE" }, { status: 409 })
     }
-    const fromProtocol = protocolLines.length > 0
-    const vatRate = fromProtocol ? toNumber(active!.protocol.vatRate) ?? 0 : 0
-    const protocolItems = protocolLines.map((line: { productId: string | null; name: string; unit: string | null; quantity: unknown; unitPrice: unknown; section: string | null }, index: number) => {
-      const quantity = toNumber(line.quantity) ?? 1
-      const unitPrice = toNumber(line.unitPrice) ?? 0
-      return {
-        productId: line.productId ?? undefined,
-        name: line.name,
-        description: line.unit ?? undefined,
-        quantity,
-        unitPrice: new Prisma.Decimal(unitPrice),
-        discount: 0,
-        taxRate: null,
-        total: new Prisma.Decimal(calculateItemTotal({ quantity, unitPrice, discount: 0 })),
-        sortOrder: index,
-      }
-    })
-    const protocolTotals = fromProtocol
-      ? calculateInvoiceTotals(
-          protocolItems.map((i: { quantity: number; unitPrice: Prisma.Decimal }) => ({ quantity: i.quantity, unitPrice: Number(i.unitPrice), discount: 0 })),
-          "percentage",
-          0,
-          vatRate,
-          vatRate > 0,
-        )
-      : null
+    const fromProtocol = Boolean(source && source.lines.length > 0)
+    const vatRate = fromProtocol ? source!.vatRate : 0
+    const protocolItems = (fromProtocol ? source!.lines : []).map((line, index) => ({
+      productId: line.productId ?? undefined,
+      name: line.name,
+      description: line.unit ?? undefined,
+      quantity: line.quantity,
+      unitPrice: new Prisma.Decimal(line.unitPrice),
+      discount: 0,
+      taxRate: null,
+      total: new Prisma.Decimal(line.total),
+      sortOrder: index,
+    }))
+    const protocolTotals = fromProtocol ? source!.totals : null
 
     // Without a protocol: one line for what is left of the contract's value, no VAT
     // (owner 2026-11-26, «Деньги по договору»: it was the whole value every time).
@@ -229,14 +191,20 @@ export async function POST(
       where: { contractId, organizationId: orgId },
       select: { status: true, totalAmount: true, currency: true },
     })
+    const counting = existing.map((i) => ({ status: i.status, totalAmount: toNumber(i.totalAmount) ?? 0, currency: i.currency }))
+    // A protocol of one-time lines is invoiced once, and without one only what is left of the value — the rule the
+    // card's next step reads too (src/lib/clm/contract-money.ts `invoiceNowRefusal`).
+    const refusedNow = invoiceNowRefusal({
+      contract: { status: contract.status, valueAmount: toNumber(contract.valueAmount), currency: contract.currency },
+      protocol: protocolForRefusal(source),
+      invoices: counting,
+    })
+    if (refusedNow) return { refused: refusedNow } as const
     // The number too: a second press waiting on the lock reads the first one's number.
     const invoiceNumber = await generateInvoiceNumber(orgId, tx)
     let lineAmount = contractValue
     if (!fromProtocol) {
-      const next = nextInvoiceAmount(
-        { valueAmount: toNumber(contract.valueAmount), currency: contract.currency },
-        existing.map((i) => ({ status: i.status, totalAmount: toNumber(i.totalAmount) ?? 0, currency: i.currency })),
-      )
+      const next = nextInvoiceAmount({ valueAmount: toNumber(contract.valueAmount), currency: contract.currency }, counting)
       if (!next.ok) return { refused: next.code } as const
       // The left-over in Decimal arithmetic; with nothing counted yet, the value itself, exactly.
       const counted = existing.filter((i) => countsTowardsValue(i, contract.currency))

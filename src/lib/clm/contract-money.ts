@@ -160,3 +160,43 @@ export function nextInvoiceAmount(
   const left = cents(contract.valueAmount) - used
   return left > 0 ? { ok: true, amount: amount(left) } : { ok: false, code: "FULLY_INVOICED" }
 }
+
+export type InvoiceNowRefusal = "CONTRACT_NOT_IN_FORCE" | "USE_PAYMENT_SCHEDULE" | "FULLY_INVOICED"
+
+/**
+ * Why «Выставить счёт» makes no invoice now; null — it would. The route refuses by it under the contract's row lock,
+ * and the card's «Что сделать сейчас» reads the same answer, so it never offers a press the server turns down
+ * (owner 2026-12-07: after «Создать документы» the card's main button made a second invoice for the same 18 000 —
+ * with a price protocol the route invoiced its lines on every press).
+ *
+ *  - A contract that never took effect — CONTRACT_NOT_IN_FORCE.
+ *  - A protocol whose one-time part goes by its payment schedule, with nothing monthly — USE_PAYMENT_SCHEDULE.
+ *  - Without protocol lines: nothing left of the value — FULLY_INVOICED (`nextInvoiceAmount`).
+ *  - A protocol of one-time lines is invoiced once: when the counting invoices in the contract's currency (drafts
+ *    included) already reach its total, or the contract's value — FULLY_INVOICED. Both, because an invoice made from
+ *    the same lines can fall a cent short of a round value («Создать документы» prices the lines net of VAT).
+ *  - A protocol with monthly lines is invoiced month after month, as before.
+ */
+export function invoiceNowRefusal(input: {
+  contract: { status: string | null; valueAmount: number | null; currency: string | null }
+  /** What «Выставить счёт» would take from the protocol holding today (src/lib/clm/next-invoice-server.ts); null — no protocol. */
+  protocol: { lineCount: number; scheduled: boolean; monthly: boolean; total: number } | null
+  invoices: Array<Pick<MoneyInvoice, "status" | "totalAmount" | "currency">>
+}): InvoiceNowRefusal | null {
+  const notInForce = invoiceRefusal(input.contract.status)
+  if (notInForce) return notInForce
+  const protocol = input.protocol
+  if (protocol && protocol.scheduled && protocol.lineCount === 0) return "USE_PAYMENT_SCHEDULE"
+  if (!protocol || protocol.lineCount === 0) {
+    const next = nextInvoiceAmount(input.contract, input.invoices)
+    return next.ok ? null : next.code
+  }
+  if (protocol.monthly) return null
+  const currency = input.contract.currency || "AZN"
+  const used = input.invoices
+    .filter((i) => countsTowardsValue(i, currency))
+    .reduce((sum, i) => sum + cents(i.totalAmount), 0)
+  if (used <= 0) return null
+  const value = input.contract.valueAmount && input.contract.valueAmount > 0 ? cents(input.contract.valueAmount) : null
+  return used >= cents(protocol.total) || (value !== null && used >= value) ? "FULLY_INVOICED" : null
+}

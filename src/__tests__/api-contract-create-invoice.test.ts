@@ -260,6 +260,26 @@ describe("POST /api/v1/contracts/:id/create-invoice", () => {
     expect((await res.json()).protocol).toEqual({ number: 1, signed: true })
   })
 
+  // Owner 2026-12-07: after «Создать документы» the card's main button made a second invoice for the same lines.
+  it("a protocol of one-time lines is invoiced once: an invoice already holding it is not made twice", async () => {
+    mockProtocolFindMany.mockResolvedValue([
+      {
+        id: "pp-1", number: 1, status: "draft", validFrom: null, validTo: null, documentDate: new Date("2026-12-01"), vatRate: "0.18",
+        lines: [{ productId: null, name: "Çarpayı", unit: "ədəd", quantity: "12", unitPrice: "1000", section: null }],
+        _count: { paymentStages: 0 },
+      },
+    ])
+    mockInvoiceFindMany.mockResolvedValue([{ status: "draft", totalAmount: "14160", currency: "AZN" }])
+    const res = await POST(makePOSTReq(), makeParams())
+    expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe("FULLY_INVOICED")
+    expect(mockInvoiceCreate).not.toHaveBeenCalled()
+
+    // the same invoice cancelled: the lines are free again
+    mockInvoiceFindMany.mockResolvedValue([{ status: "cancelled", totalAmount: "14160", currency: "AZN" }])
+    expect((await POST(makePOSTReq(), makeParams())).status).toBe(201)
+  })
+
   // ── A protocol with a payment schedule (owner 2026-12-02, «Протокол и оплаты») ──
   const scheduledProtocol = (lines: Array<{ name: string; section: string | null }>) => ({
     id: "pp-2", number: 2, status: "signed", validFrom: new Date("2026-01-01"), validTo: null, documentDate: new Date("2026-01-01"), vatRate: "0.18",

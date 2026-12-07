@@ -256,6 +256,7 @@ const BUTTON_KEY: Record<Exclude<NextAction, "paper" | "reopen">, string> = {
   return: "btnReturn",
   show_signing: "btnShowSigning",
   create_invoice: "btnCreateInvoice",
+  open_invoice: "btnOpenInvoice",
   show_documents: "btnShowDocuments",
   keep_auto_renewal: "btnKeepAutoRenewal",
   stop_auto_renewal: "btnStopAutoRenewal",

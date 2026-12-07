@@ -133,6 +133,24 @@ describe("the one thing to do now", () => {
     expect(nextStepOf({ stage: "other", ...director })).toBeNull()
   })
 
+  // Owner 2026-12-07: after «Создать документы» and the signature the main button was «Выставить счёт», and it made a
+  // second invoice for the same 18 000 while the pack's own sat in drafts.
+  it("a contract in force with a draft invoice asks to send that one, not to issue another", () => {
+    expect(nextStepOf({ stage: "active", ...director, invoice: { draft: true, refusal: "FULLY_INVOICED" } }))
+      .toMatchObject({ text: "nextSendInvoice", actions: ["open_invoice", "show_documents"] })
+    expect(nextStepOf({ stage: "active", ...director, invoice: { draft: false, refusal: "FULLY_INVOICED" } }))
+      .toMatchObject({ text: "nextAllInvoiced", actions: ["show_documents"] })
+    expect(nextStepOf({ stage: "active", ...director, invoice: { draft: false, refusal: "USE_PAYMENT_SCHEDULE" } }))
+      .toMatchObject({ text: "nextActive", why: "nextUseScheduleWhy", actions: ["show_documents"] })
+    expect(nextStepOf({ stage: "active", ...director, invoice: { draft: false, refusal: null } })?.actions).toEqual(["create_invoice", "show_documents"])
+    // invoices not read yet — as before
+    expect(nextStepOf({ stage: "active", ...director, invoice: null })?.actions).toEqual(["create_invoice", "show_documents"])
+    // a person who does not see invoices is told nothing about them
+    expect(nextStepOf({ stage: "active", ...sales, invoice: { draft: true, refusal: null } })?.actions).toEqual(["show_documents"])
+    // a deadline still comes first
+    expect(nextStepOf({ stage: "active", ...director, deadline: { party: "ours", state: "overdue" }, invoice: { draft: true, refusal: null } })?.text).toBe("nextOurOverdue")
+  })
+
   it("a director's own draft: filed, then approved, in that order — and nothing is approved that was not filed", async () => {
     const calls: string[] = []
     const file = vi.fn(async () => { calls.push("file"); return true })

@@ -14,6 +14,9 @@
  *  - Nothing reaches the client before the contract takes effect: the invoice is not e-mailed, gets no payment link,
  *    starts no reminder chain, and the act is not signed — the real invoice and document routes say so; once the
  *    contract is approved the same invoice and act go on as before.
+ *  - Once the contract is in force, «Выставить счёт» makes no second invoice for the pack's lines — not one press,
+ *    not two at once — and the chain tells the card to send the pack's draft instead (owner 2026-12-07: the card's
+ *    main button made a second invoice for the same 18 000). A cancelled invoice frees the lines again.
  *
  * Set CONTRACT_DOCUMENT_PACK_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55499:5432 postgres:16
@@ -117,6 +120,8 @@ CREATE POLICY tenant_isolation ON "${table}"
   let payLink!: typeof import("@/app/api/v1/invoices/[id]/pay-link/route")
   let chain!: typeof import("@/app/api/v1/invoices/[id]/chain/route")
   let paper!: typeof import("@/app/api/v1/contracts/[id]/documents/[docId]/paper-signature/route")
+  let createInvoice!: typeof import("@/app/api/v1/contracts/[id]/create-invoice/route")
+  let docs!: typeof import("@/app/api/v1/contracts/[id]/documents/route")
   let createdDb = false
   let createdRole = false
 
@@ -169,6 +174,8 @@ CREATE POLICY tenant_isolation ON "${table}"
     payLink = await import("@/app/api/v1/invoices/[id]/pay-link/route")
     chain = await import("@/app/api/v1/invoices/[id]/chain/route")
     paper = await import("@/app/api/v1/contracts/[id]/documents/[docId]/paper-signature/route")
+    createInvoice = await import("@/app/api/v1/contracts/[id]/create-invoice/route")
+    docs = await import("@/app/api/v1/contracts/[id]/documents/route")
 
     await bypass(async () => {
       await prisma.organization.create({ data: { id: ORG, name: "Nümunə Texnologiya", slug: ORG, modules: { crm: true, contracts: true, finance: true }, settings: { invoice: { companyName: "Nümunə Texnologiya MMC", defaultTaxRate: 0.18 } } } })
@@ -310,6 +317,42 @@ CREATE POLICY tenant_isolation ON "${table}"
     expect(await mailedNow.json()).toMatchObject({ error: "SMTP not configured" })
     expect(await signOnPaper()).toMatchObject({ status: 200 })
     expect((await chainOf(FRESH)).documents.find((d: { kind: string }) => d.kind === "acceptance_act").status).toBe("signed")
+  })
+
+  it("once in force, «Выставить счёт» makes no second invoice for the pack's lines, and the card is told to send the draft", async () => {
+    asManager()
+    await bypass(() => prisma.contract.update({ where: { id: FRESH }, data: { status: "active", signedAt: new Date("2026-12-01T00:00:00Z") } }))
+    const [packInvoice] = (await chainOf(FRESH)).invoices
+    const nextInvoice = async () => {
+      const res = await docs.GET(new NextRequest(`http://localhost:3000/api/v1/contracts/${FRESH}/documents`), ctx(FRESH))
+      return (await res.json()).data.nextInvoice
+    }
+    const issue = async () => {
+      const res = await createInvoice.POST(new NextRequest(`http://localhost:3000/api/v1/contracts/${FRESH}/create-invoice`, { method: "POST" }), ctx(FRESH))
+      return { status: res.status, body: await res.json() }
+    }
+
+    // the pack's draft holds the protocol: the card asks to send that one
+    expect(await nextInvoice()).toEqual({ draft: { id: packInvoice.id, invoiceNumber: expect.any(String) }, refusal: "FULLY_INVOICED" })
+    expect(await issue()).toMatchObject({ status: 409, body: { code: "FULLY_INVOICED" } })
+    const twice = await Promise.all([issue(), issue()])
+    expect(twice.map((r) => r.status)).toEqual([409, 409])
+    expect((await chainOf(FRESH)).invoices.map((i: { id: string }) => i.id)).toEqual([packInvoice.id])
+
+    // sent: nothing waits, and still nothing is left to invoice
+    await bypass(() => prisma.invoice.update({ where: { id: packInvoice.id }, data: { status: "sent" } }))
+    expect(await nextInvoice()).toEqual({ draft: null, refusal: "FULLY_INVOICED" })
+    expect((await issue()).status).toBe(409)
+
+    // cancelled: the protocol's lines are free to invoice again — once
+    await bypass(() => prisma.invoice.update({ where: { id: packInvoice.id }, data: { status: "cancelled" } }))
+    expect(await nextInvoice()).toEqual({ draft: null, refusal: null })
+    const again = await issue()
+    expect(again.status).toBe(201)
+    expect(again.body.data).toMatchObject({ status: "draft", totalAmount: 4366 })
+    expect(await nextInvoice()).toEqual({ draft: { id: again.body.data.id, invoiceNumber: again.body.data.invoiceNumber }, refusal: "FULLY_INVOICED" })
+    expect((await issue()).status).toBe(409)
+    expect((await chainOf(FRESH)).invoices).toHaveLength(2)
   })
 
   it("without «Finance» only the protocol is made; the invoice and the act are refused and nothing is written", async () => {
