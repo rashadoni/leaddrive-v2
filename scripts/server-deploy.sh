@@ -311,6 +311,7 @@ assert_dotenv_key_allowed() {
     LINE_SLOT_A_PROCESS|LINE_SLOT_B_PROCESS|LINE_SLOT_A_PORT|LINE_SLOT_B_PORT|\
     LINE_RELEASES_DIR|LINE_ACTIVE_PORT_FILE|LINE_NGINX_UPSTREAM|WEB_NGINX_UPSTREAM|\
     WEB_RELEASES_DIR|WEB_RELEASE_NEW_DIR|WEB_RELEASE_DIR|\
+    STATIC_HISTORY_DIR|STATIC_HISTORY_KEEP_DAYS|STATIC_HISTORY_STATUS|\
     DEFAULT_RUNTIME_DIR|DEFAULT_LOG_DIR|RUNTIME_DIR|RUNTIME_UPLOADS_DIR|\
     RUNTIME_STATE_DIR|RUNTIME_ARCHIVE_DIR|LOG_DIR|HELP_VIDEO_ASSET_DIR_DEFAULT|\
     HELP_VIDEO_RUNTIME_ROOT|VOICE_OPERATOR_STATE_DIR_RESOLVED|OPS_ROOT|\
@@ -8500,6 +8501,120 @@ rollback_replaced_standalone_on_exit() {
 # remains down.
 trap rollback_replaced_standalone_on_exit EXIT
 
+# ── The files of replaced builds stay served ───────────────
+# nginx serves /_next/static/ straight from .next/standalone/.next/static
+# (nginx/wildcard.leaddrivecrm.org.conf), not through the app. Until 2026-12-07
+# Step 2 removed that tree and unpacked the new build into it while the old web
+# process went on answering for another 30 seconds to 8 minutes (the migration
+# quiet window) — and every page it served in that time asked for scripts that
+# were gone. Deploy bfe0f19 unpacked at 10:50:18 and stopped the old process at
+# 10:50:47; at 10:50:36 a Zeytun employee's /boards got 404 for its webpack
+# runtime, main-app and a shared chunk: a page with no script at all, which not
+# even the error page could report. After the deploy, a tab opened before it
+# lost every file it had not loaded yet: the next dialog or prefetched page that
+# loads a chunk showed «Xəta baş verdi» (ChunkLoadError in error.log). Next
+# itself reloads a tab that fetches a new page from a newer build, so what broke
+# is what the open page had prefetched or loads lazily.
+#
+# Now the new build is unpacked beside the live one, gets symbolic links to the
+# files of every build replaced within STATIC_HISTORY_KEEP_DAYS, and takes the
+# live tree's place with a rename. Each build's own files are kept in
+# static-history/<sha> as hard links (no extra space while the build is live);
+# static-history/<sha>.replaced holds when it stopped being live. Links, not
+# copies: Step 1 backs .next/standalone up with cp -a, which copies a symlink
+# as a symlink, and an old build's files would otherwise land in every backup.
+# Three days cover a tab left open over a weekend. Chunk names carry their
+# content hash, so a name two builds share is the same bytes.
+STATIC_HISTORY_DIR="$APP_DIR/static-history"
+STATIC_HISTORY_KEEP_DAYS=3
+STATIC_HISTORY_STATUS="none"
+
+# Record the live build's and the incoming build's own static files, forget the
+# builds replaced more than STATIC_HISTORY_KEEP_DAYS ago, and link the rest into
+# the incoming build. Never writes to the live tree. Returns non-zero on any
+# failure; the caller treats that as a warning, since the release itself is fine.
+keep_replaced_static() {
+  local incoming="$1" sha="$2"
+  local live="$APP_DIR/.next/standalone" history="$STATIC_HISTORY_DIR"
+  local now keep_seconds live_sha entry name marker replaced builds=0 links before after
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || return 1
+  [ -d "$incoming/.next/static" ] || return 1
+  now=$(date +%s) || return 1
+  keep_seconds=$(( STATIC_HISTORY_KEEP_DAYS * 86400 ))
+  install -d -m 0755 -- "$history" || return 1
+  rm -rf -- "$history"/*.partial || return 1
+
+  # The live build. On the first deploy with this step it has no entry, and its
+  # tree holds only its own files; a later live tree also holds the links this
+  # step made, which are not its own and are left out.
+  live_sha=$(tr -d '\r\n' 2>/dev/null < "$live/.deploy-sha") || live_sha=""
+  if [[ "$live_sha" =~ ^[0-9a-f]{40}$ ]] && [ "$live_sha" != "$sha" ]; then
+    if [ ! -d "$history/$live_sha" ] && [ -d "$live/.next/static" ]; then
+      cp -al -- "$live/.next/static" "$history/$live_sha.partial" || return 1
+      find "$history/$live_sha.partial" -type l -delete || return 1
+      mv -T -- "$history/$live_sha.partial" "$history/$live_sha" || return 1
+    fi
+    printf '%s\n' "$now" > "$history/$live_sha.replaced" || return 1
+  fi
+
+  # The incoming build's own files, before anything is linked among them.
+  if [ ! -d "$history/$sha" ]; then
+    cp -al -- "$incoming/.next/static" "$history/$sha.partial" || return 1
+    mv -T -- "$history/$sha.partial" "$history/$sha" || return 1
+  fi
+  rm -f -- "$history/$sha.replaced" || return 1
+
+  before=$(find "$incoming/.next/static" -type l | wc -l) || return 1
+  for entry in "$history"/*; do
+    name=${entry##*/}
+    [[ "$name" =~ ^[0-9a-f]{40}$ ]] && [ -d "$entry" ] || continue
+    [ "$name" != "$sha" ] || continue
+    marker="$entry.replaced"
+    # A build with no mark never stayed live: a deploy that failed and rolled
+    # back. Its pages were served for a minute at most; it counts from now.
+    if [ ! -f "$marker" ]; then
+      printf '%s\n' "$now" > "$marker" || return 1
+    fi
+    replaced=$(tr -dc '0-9' < "$marker") || return 1
+    if [ -z "$replaced" ] || [ $(( now - replaced )) -gt "$keep_seconds" ]; then
+      rm -rf -- "$entry" "$marker" || return 1
+      continue
+    fi
+    # Absolute targets: cp -s makes a link to exactly the path it is given.
+    cp -as --update=none -T -- "$entry" "$incoming/.next/static" || return 1
+    builds=$((builds + 1))
+  done
+  after=$(find "$incoming/.next/static" -type l | wc -l) || return 1
+  links=$((after - before))
+  STATIC_HISTORY_STATUS="builds=$builds,links=$links"
+  log "Static files of $builds replaced build(s) kept beside the new one: $links link(s)"
+}
+
+# Unpack the artifact beside the live tree, keep the replaced builds' static
+# files in it, and put it in .next/standalone's place. The path is missing for
+# the moment between two renames, not for the time an extraction takes; the
+# live tree is untouched until then, so a failed extraction leaves it serving.
+replace_standalone_from_artifact() {
+  local incoming="$APP_DIR/.next/standalone.incoming"
+  local outgoing="$APP_DIR/.next/standalone.outgoing-$$" leftover
+  safe_remove_tree "$incoming"
+  for leftover in "$APP_DIR"/.next/standalone.outgoing-*; do
+    safe_remove_tree "$leftover"
+  done
+  mkdir -p "$incoming"
+  tar --no-same-owner -xzf "$DEPLOY_TAR" -C "$incoming"
+  if ! keep_replaced_static "$incoming" "$ARTIFACT_DEPLOY_SHA"; then
+    STATIC_HISTORY_STATUS="failed"
+    log "WARNING: the replaced builds' static files were not kept; tabs opened before this deploy may miss chunks"
+  fi
+  STANDALONE_REPLACED=true
+  if [ -e "$APP_DIR/.next/standalone" ] || [ -L "$APP_DIR/.next/standalone" ]; then
+    mv -T -- "$APP_DIR/.next/standalone" "$outgoing"
+  fi
+  mv -T -- "$incoming" "$APP_DIR/.next/standalone"
+  safe_remove_tree "$outgoing"
+}
+
 # ── Step 2: Extract new build ──────────────────────────────
 log "Extracting new build..."
 
@@ -8646,10 +8761,7 @@ fi
 backup_runtime_directory "$APP_DIR/logs" "$BACKUP_PATH/logs" "PM2 logs"
 backup_runtime_directory "$APP_DIR/help-videos" "$BACKUP_PATH/help-videos" "help-video assets"
 
-STANDALONE_REPLACED=true
-safe_remove_tree "$APP_DIR/.next/standalone"
-mkdir -p "$APP_DIR/.next/standalone"
-tar --no-same-owner -xzf "$DEPLOY_TAR" -C "$APP_DIR/.next/standalone"
+replace_standalone_from_artifact
 
 # Verify extraction
 test -f "$APP_DIR/.next/standalone/server.js" || { log "FATAL: server.js missing after extract"; exit 1; }
@@ -8683,8 +8795,9 @@ EXTRACTED_DEPLOY_SHA="$(tr -d '\r\n' < "$DEPLOY_SHA_FILE")"
 # the plain-mode precondition check instead; see "Recovery gate mode".
 validate_event_platform_backup_preconditions
 
-CSS_COUNT=$(find "$APP_DIR/.next/standalone/.next/static" -name '*.css' | wc -l)
-JS_COUNT=$(find "$APP_DIR/.next/standalone/.next/static" -name '*.js' | wc -l)
+# This build's own files: the links to replaced builds' files are not counted.
+CSS_COUNT=$(find "$APP_DIR/.next/standalone/.next/static" -type f -name '*.css' | wc -l)
+JS_COUNT=$(find "$APP_DIR/.next/standalone/.next/static" -type f -name '*.js' | wc -l)
 log "Verified: $CSS_COUNT CSS, $JS_COUNT JS files"
 [ "$CSS_COUNT" -gt 0 ] || { log "FATAL: No CSS files"; exit 1; }
 [ "$JS_COUNT" -gt 0 ] || { log "FATAL: No JS files"; exit 1; }
@@ -10014,5 +10127,5 @@ rm -f "$DEPLOY_TAR" /tmp/server-deploy.sh
 # ── Step 11: Deploy summary (greppable single-line audit row) ──
 COMMIT_SHORT="${DEPLOY_SHA:0:7}"
 PRISMA_ENGINE_NAME=$(ls $PRISMA_ENGINE_PATTERN 2>/dev/null | head -1 | xargs basename 2>/dev/null || echo "missing")
-log "SUMMARY commit=$COMMIT_SHORT backup=$(basename "$BACKUP_PATH") css_files=$CSS_COUNT js_files=$JS_COUNT prisma_engine=$PRISMA_ENGINE_NAME health=$HTTP_CODE css_check=$CSS_CODE db_probe=$DB_CODE jobs=$JOBS_STATUS line=$LINE_STATUS help-videos=$HELP_VIDEO_PULL_ACTION systemd-units=$SYSTEMD_UNITS_STATUS"
+log "SUMMARY commit=$COMMIT_SHORT backup=$(basename "$BACKUP_PATH") css_files=$CSS_COUNT js_files=$JS_COUNT prisma_engine=$PRISMA_ENGINE_NAME health=$HTTP_CODE css_check=$CSS_CODE db_probe=$DB_CODE jobs=$JOBS_STATUS line=$LINE_STATUS help-videos=$HELP_VIDEO_PULL_ACTION systemd-units=$SYSTEMD_UNITS_STATUS static-kept=$STATIC_HISTORY_STATUS"
 log "Deploy complete! App running on $HEALTH_URL"
