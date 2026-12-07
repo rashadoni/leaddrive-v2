@@ -9,11 +9,127 @@
  *
  * Callers run inside `runWithRlsBypass`: the signer is outside the CRM and has
  * no tenant session; the token is what scopes the read.
+ *
+ * A link that has signed or declined stays readable, and only readable (2026-12-05). The signature
+ * used to clear `tokenHash`, so the person who had just signed got «Unauthorized» from their own
+ * link and the page could say nothing truer than «invalid link». The row now keeps a mark of that
+ * very link (`spentTokenHash`): it reads how the envelope stands and fetches the signer's copy, and
+ * every write still refuses it by the signer's status. A link replaced by «Напомнить» or
+ * «Исправить номер» is not that link and stays dead.
  */
 import { createHash, timingSafeEqual } from "crypto"
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { verifyToken } from "@/lib/esign/token-issuer"
+import { issueCopyToken } from "@/lib/esign/signed-copy"
+
+/** What a refusal of the link itself says to the signing page (src/app/sign/[token]). */
+export type SigningLinkCode =
+  | "LINK_EXPIRED"
+  | "LINK_INVALID"
+  | "ENVELOPE_COMPLETED"
+  | "ENVELOPE_VOIDED"
+  | "ENVELOPE_DECLINED"
+  | "ENVELOPE_EXPIRED"
+
+/** The code of an envelope that is over; null while it can still be signed. */
+export function endedEnvelopeCode(status: string): Extract<SigningLinkCode, `ENVELOPE_${string}`> | null {
+  if (status === "completed") return "ENVELOPE_COMPLETED"
+  if (status === "voided") return "ENVELOPE_VOIDED"
+  if (status === "declined") return "ENVELOPE_DECLINED"
+  if (status === "expired") return "ENVELOPE_EXPIRED"
+  return null
+}
+
+/** Why a signer in this state can neither sign nor decline, for the page; null — a state it has no words for. */
+export function signerStateCode(status: string): "ALREADY_SIGNED" | "ALREADY_DECLINED" | "ENVELOPE_EXPIRED" | null {
+  if (status === "signed") return "ALREADY_SIGNED"
+  if (status === "declined") return "ALREADY_DECLINED"
+  if (status === "expired") return "ENVELOPE_EXPIRED"
+  return null
+}
+
+const SPENT_MARK = { signed: "signed:", declined: "declined:" } as const
+
+/** What the signer's row keeps in place of the link's hash once that link has signed or declined. */
+export function spentTokenHash(outcome: keyof typeof SPENT_MARK, tokenHash: string): string {
+  return `${SPENT_MARK[outcome]}${tokenHash}`
+}
+
+function sameText(a: string, b: string): boolean {
+  const x = Buffer.from(a, "utf8")
+  const y = Buffer.from(b, "utf8")
+  return x.length === y.length && timingSafeEqual(x, y)
+}
+
+/**
+ * Is this the signer's link? "live" — it can still act; "spent" — it is the link that signed or
+ * declined, and only reads; null — some other link (an older one, or none was ever issued).
+ */
+export function signerLinkOf(signer: { tokenHash: string | null; status: string }, sigPortion: string): "live" | "spent" | null {
+  if (!signer.tokenHash) return null
+  if (sameText(signer.tokenHash, sigPortion)) return "live"
+  const mark = signer.status === "signed" ? SPENT_MARK.signed : signer.status === "declined" ? SPENT_MARK.declined : null
+  return mark && sameText(signer.tokenHash, `${mark}${sigPortion}`) ? "spent" : null
+}
+
+const linkInvalid = () => NextResponse.json({ error: "Unauthorized", code: "LINK_INVALID" satisfies SigningLinkCode }, { status: 401 })
+
+/**
+ * The token checked against the signer's row: HMAC and expiry first, then the stored hash.
+ *
+ * A signer whose row holds no hash has no link: the envelope was voided (every unsigned link dies
+ * with it), or the signature predates the spent mark. Such a token is still one we issued for this
+ * signer, so when the envelope is over the answer says how it ended — 410 with the envelope's code,
+ * nothing of the document — instead of «Unauthorized»: the page tells a withdrawn document from a
+ * broken link. While the envelope is open, no hash is 401 as before.
+ */
+export async function verifySigningLink(rawToken: string): Promise<
+  | { ok: true; signer: NonNullable<Awaited<ReturnType<typeof prisma.esignSigner.findFirst>>>; envelopeId: string; link: "live" | "spent" }
+  | NextResponse
+> {
+  const esignSecret = process.env.ESIGN_SECRET
+  if (!esignSecret) {
+    // Misconfigured environment — don't leak any info
+    return linkInvalid()
+  }
+
+  // HMAC signature + expiry check (pure, no DB)
+  const verification = verifyToken({ token: rawToken, secret: esignSecret })
+  if (!verification.ok) {
+    if (verification.reason === "expired") {
+      return NextResponse.json({ error: "This signing link has expired", code: "LINK_EXPIRED" satisfies SigningLinkCode }, { status: 410 })
+    }
+    // malformed / bad_signature / invalid_payload → generic 401
+    return linkInvalid()
+  }
+  const { claims, tokenHash: sigPortion } = verification
+
+  // The claims.eid + claims.sid are untrusted values from the token payload,
+  // but HMAC has already verified they were issued by us.
+  try {
+    const signer = await prisma.esignSigner.findFirst({ where: { id: claims.sid, envelopeId: claims.eid } })
+    // Signer not found — return 401 (generic, no info leak about which)
+    if (!signer) return linkInvalid()
+
+    const link = signerLinkOf(signer, sigPortion)
+    if (link) return { ok: true, signer, envelopeId: claims.eid, link }
+
+    if (!signer.tokenHash) {
+      const envelope = await prisma.esignEnvelope.findFirst({ where: { id: claims.eid }, select: { status: true } })
+      const ended = envelope ? endedEnvelopeCode(envelope.status) : null
+      if (ended) {
+        return NextResponse.json(
+          { error: `This signing session is no longer active (envelope ${envelope!.status})`, code: ended },
+          { status: 410 },
+        )
+      }
+    }
+    return linkInvalid()
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
+}
 
 /**
  * Verify the raw token AND constant-time compare against the stored tokenHash.
@@ -22,7 +138,10 @@ import { verifyToken } from "@/lib/esign/token-issuer"
  *
  * Expiry: returns 410 (Gone — the link expired, not 401/403 which imply wrong
  * creds). Tampered/malformed/missing token → 401 (generic, no info leak).
- * tokenHash mismatch → 401.
+ * tokenHash mismatch → 401. Every refusal carries a `code` (verifySigningLink).
+ *
+ * `link` is "spent" for the link that already signed or declined: the caller may
+ * show how things stand and must not write for it.
  */
 export async function verifyAndLoad(rawToken: string): Promise<
   | {
@@ -84,31 +203,16 @@ export async function verifyAndLoad(rawToken: string): Promise<
       signingBody: string
       /** The price protocol / acceptance act a document envelope signs; null for the contract's own. */
       document: { id: string; kind: string; number: number } | null
+      /** "spent": this link has signed or declined — it reads, it does not act. */
+      link: "live" | "spent"
     }
   | NextResponse
 > {
-  const esignSecret = process.env.ESIGN_SECRET
-  if (!esignSecret) {
-    // Misconfigured environment — don't leak any info
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
+  // Steps 1–3: the token, the signer and the stored hash (verifySigningLink)
+  const verified = await verifySigningLink(rawToken)
+  if (verified instanceof NextResponse) return verified
+  const { signer, link } = verified
 
-  // Step 1: HMAC signature + expiry check (pure, no DB)
-  const verification = verifyToken({ token: rawToken, secret: esignSecret })
-  if (!verification.ok) {
-    if (verification.reason === "expired") {
-      return NextResponse.json({ error: "This signing link has expired" }, { status: 410 })
-    }
-    // malformed / bad_signature / invalid_payload → generic 401
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-
-  const { claims, tokenHash: sigPortion } = verification
-
-  // Step 2: Load signer + envelope + contract from DB
-  // The claims.eid + claims.sid are untrusted values from the token payload,
-  // but HMAC has already verified they were issued by us.
-  let signer: Awaited<ReturnType<typeof prisma.esignSigner.findFirst>>
   let envelope: (Awaited<ReturnType<typeof prisma.esignEnvelope.findFirst>> & {
     signers?: Array<{ id: string; role: string; status: string }>
     contract?: { id: string; organizationId: string; title: string; contractNumber: string; renderedBody: string | null; status: string; createdBy: string | null } | null
@@ -119,30 +223,9 @@ export async function verifyAndLoad(rawToken: string): Promise<
   }) | null
 
   try {
-    signer = await prisma.esignSigner.findFirst({
-      where: { id: claims.sid, envelopeId: claims.eid },
-    })
-
-    if (!signer) {
-      // Signer not found — return 401 (generic, no info leak about which)
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-
-    // Step 3: Constant-time compare tokenHash
-    // The stored tokenHash is the HMAC sig portion.
-    if (!signer.tokenHash) {
-      // Token never issued / envelope not sent yet
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-    const storedBuf = Buffer.from(signer.tokenHash, "utf8")
-    const claimedBuf = Buffer.from(sigPortion, "utf8")
-    if (storedBuf.length !== claimedBuf.length || !timingSafeEqual(storedBuf, claimedBuf)) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-
     // Step 4: Load envelope with all signers + contract + bound-version fields
     envelope = await prisma.esignEnvelope.findFirst({
-      where: { id: claims.eid },
+      where: { id: verified.envelopeId },
       include: {
         signers: {
           select: { id: true, role: true, status: true },
@@ -166,10 +249,30 @@ export async function verifyAndLoad(rawToken: string): Promise<
     }) as typeof envelope
 
     if (!envelope || !envelope.contract) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
+      return linkInvalid()
+    }
   } catch {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
+
+  // An envelope that is over answers how it ended, before anything of the document is read: a
+  // recalled or declined protocol has dropped its frozen text, and that must not read as a 500.
+  // The signer who signed a completed one gets the token of their copy with it.
+  const ended = endedEnvelopeCode(envelope.status)
+  if (ended) {
+    const secret = process.env.ESIGN_SECRET
+    const copyToken =
+      ended === "ENVELOPE_COMPLETED" && signer.status === "signed" && secret
+        ? issueCopyToken(secret, { eid: envelope.id, sid: signer.id })
+        : null
+    return NextResponse.json(
+      {
+        error: `This signing session is no longer active (envelope ${envelope.status})`,
+        code: ended,
+        ...(copyToken ? { copyToken } : {}),
+      },
+      { status: 410 },
+    )
   }
 
   // FIX C (Codex residual): resolve the body the signer should see.
@@ -252,7 +355,8 @@ export async function verifyAndLoad(rawToken: string): Promise<
 
   return {
     ok: true,
-    signer: signer!,
+    link,
+    signer,
     envelope: {
       id: envelope.id,
       organizationId: envelope.organizationId,

@@ -140,6 +140,8 @@ describe("the one thing to do now", () => {
       .toMatchObject({ text: "nextSendInvoice", actions: ["open_invoice", "show_documents"] })
     expect(nextStepOf({ stage: "active", ...director, invoice: { draft: false, refusal: "FULLY_INVOICED" } }))
       .toMatchObject({ text: "nextAllInvoiced", actions: ["show_documents"] })
+    expect(nextStepOf({ stage: "active", ...director, invoice: { draft: false, refusal: "MONTH_ALREADY_INVOICED" } }))
+      .toMatchObject({ text: "nextMonthInvoiced", actions: ["show_documents"] })
     expect(nextStepOf({ stage: "active", ...director, invoice: { draft: false, refusal: "USE_PAYMENT_SCHEDULE" } }))
       .toMatchObject({ text: "nextActive", why: "nextUseScheduleWhy", actions: ["show_documents"] })
     expect(nextStepOf({ stage: "active", ...director, invoice: { draft: false, refusal: null } })?.actions).toEqual(["create_invoice", "show_documents"])

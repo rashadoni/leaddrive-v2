@@ -252,6 +252,8 @@ export function PaymentSchedulePanel({
       }
       setMessage({ tone: "ok", text: t("made", { number: json.data.invoice.invoiceNumber }) })
       onChanged()
+    } catch {
+      setMessage({ tone: "error", text: t("err_generic") })
     } finally {
       setBusy(null)
     }

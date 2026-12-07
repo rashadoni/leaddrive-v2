@@ -89,6 +89,9 @@ const FRESH = "ctr-pack-fresh" // the wizard's draft, from a deal with two produ
 const RACE = "ctr-pack-race"
 const CLOSED = "ctr-pack-closed"
 const LONE = "ctr-pack-no-finance"
+const PRICED = "ctr-pack-priced" // its protocol: when it may be signed, and whose products its lines name
+const OWN_PRODUCT = "prod-pack-own"
+const FOREIGN_PRODUCT = "prod-pack-foreign"
 
 function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
   const result = spawnSync(process.execPath, [PRISMA_CLI, ...args], { input, encoding: "utf8", env, timeout: 240_000, maxBuffer: 16 * 1024 * 1024 })
@@ -120,6 +123,7 @@ CREATE POLICY tenant_isolation ON "${table}"
   let payLink!: typeof import("@/app/api/v1/invoices/[id]/pay-link/route")
   let chain!: typeof import("@/app/api/v1/invoices/[id]/chain/route")
   let paper!: typeof import("@/app/api/v1/contracts/[id]/documents/[docId]/paper-signature/route")
+  let documentEsign!: typeof import("@/app/api/v1/contracts/[id]/documents/[docId]/esign/route")
   let createInvoice!: typeof import("@/app/api/v1/contracts/[id]/create-invoice/route")
   let docs!: typeof import("@/app/api/v1/contracts/[id]/documents/route")
   let createdDb = false
@@ -174,6 +178,7 @@ CREATE POLICY tenant_isolation ON "${table}"
     payLink = await import("@/app/api/v1/invoices/[id]/pay-link/route")
     chain = await import("@/app/api/v1/invoices/[id]/chain/route")
     paper = await import("@/app/api/v1/contracts/[id]/documents/[docId]/paper-signature/route")
+    documentEsign = await import("@/app/api/v1/contracts/[id]/documents/[docId]/esign/route")
     createInvoice = await import("@/app/api/v1/contracts/[id]/create-invoice/route")
     docs = await import("@/app/api/v1/contracts/[id]/documents/route")
 
@@ -182,12 +187,15 @@ CREATE POLICY tenant_isolation ON "${table}"
       await prisma.organization.create({ data: { id: NO_FINANCE, name: "Yalnız müqavilə", slug: NO_FINANCE, modules: { crm: true, contracts: true, finance: false } } })
       await prisma.user.create({ data: { id: MANAGER, organizationId: ORG, email: "m@pack.test", name: "Menecer", passwordHash: "x", role: "manager" } })
       await prisma.user.create({ data: { id: OUTSIDER, organizationId: NO_FINANCE, email: "o@pack.test", name: "Digər", passwordHash: "x", role: "manager" } })
+      await prisma.product.create({ data: { id: OWN_PRODUCT, organizationId: ORG, name: "Внедрение CRM", price: 2500 } })
+      await prisma.product.create({ data: { id: FOREIGN_PRODUCT, organizationId: NO_FINANCE, name: "Чужой товар", price: 1 } })
       await prisma.deal.create({ data: { id: DEAL, organizationId: ORG, name: "CRM üçün sövdələşmə", stage: "PROPOSAL", valueAmount: 3700, currency: "AZN" } })
       for (const [i, item] of [["Внедрение CRM", 1, 2500, 0], ["Обучение сотрудников", 3, 500, 20]].entries()) {
         await prisma.dealLineItem.create({ data: { organizationId: ORG, dealId: DEAL, name: item[0] as string, quantity: item[1] as number, unitPrice: item[2] as number, discountPct: item[3] as number, sortOrder: i } })
       }
       for (const [id, org, status, dealId] of [
         [FRESH, ORG, "draft", DEAL], [RACE, ORG, "draft", null], [CLOSED, ORG, "cancelled", null], [LONE, NO_FINANCE, "draft", null],
+        [PRICED, ORG, "draft", null],
       ] as const) {
         await prisma.contract.create({
           data: { id, organizationId: org, contractNumber: id, title: `Xidmət müqaviləsi ${id}`, status, valueAmount: 3700, currency: "AZN", dealId, endDate: new Date("2027-12-31T00:00:00Z") },
@@ -374,5 +382,77 @@ CREATE POLICY tenant_isolation ON "${table}"
     expect(await press(CLOSED, { ...ALL, lines: LINES })).toMatchObject({ status: 409, body: { code: "CONTRACT_CLOSED" } })
     expect(await press(CLOSED, { ...ALL, lines: [{ name: "X", quantity: 0, unitPrice: 1 }] })).toMatchObject({ status: 400, body: { code: "LINE_QUANTITY", line: 0 } })
     expect(await chainOf(CLOSED)).toEqual({ documents: [], invoices: [] })
+  })
+
+  it("a line keeps the product it names only when the product is this organization's", async () => {
+    asManager()
+    const res = await press(PRICED, {
+      protocol: true,
+      lines: [
+        { productId: OWN_PRODUCT, name: "Внедрение CRM", quantity: 1, unitPrice: 2500 },
+        { productId: FOREIGN_PRODUCT, name: "Обучение сотрудников", quantity: 3, unitPrice: 400 },
+        { productId: "prod-that-is-not-there", name: "Поддержка", quantity: 1, unitPrice: 100 },
+      ],
+    })
+    expect(res.status).toBe(201)
+    const lines = await bypass(() => prisma.contractDocumentLine.findMany({ where: { document: { contractId: PRICED } }, orderBy: { position: "asc" }, select: { name: true, productId: true } }))
+    // another organization's product, and one that does not exist, are not written into our document
+    expect(lines).toEqual([
+      { name: "Внедрение CRM", productId: OWN_PRODUCT },
+      { name: "Обучение сотрудников", productId: null },
+      { name: "Поддержка", productId: null },
+    ])
+  })
+
+  it("a price protocol is signed — by link or on paper — only under an agreed contract or one in force", async () => {
+    asManager()
+    process.env.ESIGN_SECRET = "document-pack-test-secret-at-least-32-chars" // gitleaks:allow — synthetic test key
+    const protocol = (await chainOf(PRICED)).documents.find((d: { kind: string }) => d.kind === "price_protocol")
+    const protocolId = (await bypass(() => prisma.contractDocument.findFirstOrThrow({ where: { contractId: PRICED, kind: "price_protocol" }, select: { id: true } }))).id as string
+    expect(protocol.status).toBe("draft")
+    const params = { params: Promise.resolve({ id: PRICED, docId: protocolId }) }
+    const byLink = async () => {
+      const res = await documentEsign.POST(
+        new NextRequest(`http://localhost:3000/api/v1/contracts/${PRICED}/documents/${protocolId}/esign`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ signers: [{ fullName: "Elçin Məmmədov", email: "elchin@example.az" }] }),
+        }),
+        params,
+      )
+      return { status: res.status, code: (await res.json()).code }
+    }
+    const onPaper = async () => {
+      const form = new FormData()
+      form.set("signedAt", "2026-12-01")
+      form.set("file", new File([new Uint8Array(Buffer.from("%PDF-1.7\n%%EOF"))], "protokol.pdf", { type: "application/pdf" }))
+      const res = await paper.POST(new NextRequest(`http://localhost:3000/api/v1/contracts/${PRICED}/documents/${protocolId}/paper-signature`, { method: "POST", body: form }), params)
+      return { status: res.status, code: (await res.json()).code }
+    }
+    const under = (status: string) => bypass(() => prisma.contract.update({ where: { id: PRICED }, data: { status } }))
+    const untouched = async () => {
+      const row = await bypass(() => prisma.contractDocument.findUniqueOrThrow({ where: { id: protocolId }, select: { status: true, signedAt: true } }))
+      const envelopes = await bypass(() => prisma.esignEnvelope.count({ where: { documentId: protocolId } }))
+      return { ...row, envelopes }
+    }
+
+    // being written or agreed: not signed yet — the prices of a draft are nobody's agreement
+    for (const status of ["draft", "pending_approval"]) {
+      await under(status)
+      expect(await byLink()).toEqual({ status: 409, code: "CONTRACT_NOT_SIGNED" })
+      expect(await onPaper()).toEqual({ status: 409, code: "CONTRACT_NOT_SIGNED" })
+    }
+    // over, whichever way: closed
+    for (const status of ["cancelled", "rejected", "terminated", "expired"]) {
+      await under(status)
+      expect(await byLink()).toEqual({ status: 409, code: "CONTRACT_CLOSED" })
+      expect(await onPaper()).toEqual({ status: 409, code: "CONTRACT_CLOSED" })
+    }
+    expect(await untouched()).toEqual({ status: "draft", signedAt: null, envelopes: 0 })
+
+    // agreed: the protocol is signed like any other
+    await under("approved")
+    expect((await onPaper()).status).toBe(200)
+    expect((await untouched()).status).toBe("signed")
   })
 })

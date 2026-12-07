@@ -38,6 +38,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { OurRequisitesForm } from "@/components/contracts/our-requisites-form"
 import type { HelpSlug } from "@/content/help/registry"
 import { ConfirmDialog } from "@/components/delete-confirm-dialog"
+import { LeaveGuardDialog, useLeaveGuard } from "@/components/contracts/use-leave-guard"
 import { cn } from "@/lib/utils"
 import { CONTRACT_TYPES, contractTypeLabel } from "@/lib/clm/contract-type-label"
 import { isStandardField, OPENING_PART_FIELDS, STANDARD_FIELD_NAMES, TERM_FIELD_NAMES } from "@/lib/clm/standard-fields"
@@ -449,7 +450,6 @@ export function TemplatePage({
   // Unsaved changes: the page as last loaded or saved, against the page now.
   const baseline = useRef<string | null>(null)
   const snapshotNow = useRef("")
-  const [leaveTo, setLeaveTo] = useState<string | null>(null)
 
   const routerNow = useRef(router)
   routerNow.current = router
@@ -509,32 +509,8 @@ export function TemplatePage({
   }, [snapshot, saving, loading])
 
   // Leaving with unsaved changes asks first: «Ləğv et», «← К списку», the menu — any link of this site. A closed or
-  // reloaded tab gets the browser's own question.
-  useEffect(() => {
-    const stay = (e: BeforeUnloadEvent) => {
-      if (!isDirty()) return
-      e.preventDefault()
-      e.returnValue = ""
-    }
-    const onClick = (e: MouseEvent) => {
-      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-      const link = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null
-      if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return
-      const url = new URL(link.href, window.location.href)
-      if (url.origin !== window.location.origin) return
-      if (url.pathname === window.location.pathname && url.search === window.location.search) return
-      if (!isDirty()) return
-      e.preventDefault()
-      e.stopPropagation()
-      setLeaveTo(`${url.pathname}${url.search}${url.hash}`)
-    }
-    window.addEventListener("beforeunload", stay)
-    document.addEventListener("click", onClick, true)
-    return () => {
-      window.removeEventListener("beforeunload", stay)
-      document.removeEventListener("click", onClick, true)
-    }
-  }, [isDirty])
+  // reloaded tab gets the browser's own question. The guard is shared with the other contract editors (use-leave-guard.tsx).
+  const leaveGuard = useLeaveGuard(isDirty)
 
   const record = (step: TemplateStep<Clause>, message: string | null) => {
     steps.current = pushStep(steps.current, step)
@@ -1986,19 +1962,7 @@ export function TemplatePage({
           if (file) await importWord(file)
         }}
       />
-      <ConfirmDialog
-        open={leaveTo !== null}
-        onOpenChange={(open) => !open && setLeaveTo(null)}
-        title={t("leaveTitle")}
-        description={t("leaveBody")}
-        confirmLabel={t("leaveConfirm")}
-        onConfirm={async () => {
-          const to = leaveTo
-          baseline.current = snapshotNow.current
-          setLeaveTo(null)
-          if (to) router.push(to)
-        }}
-      />
+      <LeaveGuardDialog guard={leaveGuard} title={t("leaveTitle")} description={t("leaveBody")} confirmLabel={t("leaveConfirm")} />
       {chipTip && (
         <div
           role="tooltip"

@@ -2,8 +2,8 @@
 
 /**
  * Approval Delegation — help article (Azerbaijani).
- * Yalnız Tənzimləmələr → Təsdiqlə Nümayəndəlik səhifəsini əhatə edir:
- * işdə olmadığınız müddətdə müqavilə təsdiqləmələrini başqa istifadəçiyə
+ * Yalnız «Müqavilələr» menyusundakı «Razılaşdırma nümayəndəliyi» səhifəsini əhatə edir:
+ * işdə olmadığınız müddətdə müqavilələrin razılaşdırılmasını başqa istifadəçiyə
  * yönləndirmək (nümayəndəlik yaratmaq, tarix aralığı, səbəb, silmək).
  */
 import {
@@ -19,35 +19,36 @@ export default function ApprovaldelegatesHelpAz() {
   return (
     <div className="space-y-6">
       <HelpScenario
-        persona="Müqavilələri təsdiqləyən menecer və ya komanda rəhbərisiniz"
-        goal="Məzuniyyət və ya iş səfəri müddətində müqavilə təsdiqləmələrinin sizdə ilişib qalmaması üçün onları etibarlı bir həmkara yönləndirmək"
+        persona="Müqavilələri razılaşdıran menecer və ya komanda rəhbərisiniz"
+        goal="Məzuniyyət və ya iş səfəri müddətində müqavilələrin razılaşdırılmasının sizdə ilişib qalmaması üçün onları etibarlı bir həmkara yönləndirmək"
       >
-        Səhifəyə <HelpKey>Tənzimləmələr</HelpKey> → <HelpKey>Təsdiqlə Nümayəndəlik</HelpKey> yolu ilə
-        çatırsınız. Bu, <strong>sizin öz nümayəndəlikləriniz</strong>dir — siz başqasını öz əvəzinizə
-        təyin edirsiniz. Yaratdığınız nümayəndəlik müddətində sizə düşən müqavilə təsdiqləmə mərhələləri
-        avtomatik olaraq seçdiyiniz həmkara yönləndirilir. Bütün məlumat təşkilatınızla məhdudlaşır.
+        Səhifəyə «Müqavilələr» bölməsinin menyusundan (bölmənin tam görünüşündə) çatırsınız:{" "}
+        <HelpKey>Razılaşdırma nümayəndəliyi</HelpKey>. Sadə görünüşdə bu bənd menyuda gizlidir; səhifə
+        ünvanı ilə yenə açılır. Bu, <strong>sizin öz nümayəndəlikləriniz</strong>dir — siz başqasını öz əvəzinizə
+        təyin edirsiniz. Yaratdığınız nümayəndəlik müddətində sizə düşən razılaşdırma mərhələləri
+        avtomatik olaraq seçdiyiniz həmkara yönləndirilir. Bütün məlumat yalnız sizin təşkilatınıza aiddir.
       </HelpScenario>
 
       <HelpSection title="Səhifədə nə var">
         <p>
-          Yuxarıda solda <HelpKey>Tənzimləmələr</HelpKey> səhifəsinə qayıtmaq üçün geri ox düyməsi,
-          yanında insan-işarəli ikon və <HelpKey>Təsdiqlə Nümayəndəlik</HelpKey> başlığı durur. Başlığın
-          altında «İşdə olmadığınız zaman müqavilə təsdiqləməsinin yönləndirilməsi» izahı və bir sətirlik
+          Yuxarıda solda <HelpKey>Müqavilələr</HelpKey> səhifəsinə qaytaran ox düyməsi,
+          yanında insan-işarəli ikon və <HelpKey>Razılaşdırma nümayəndəliyi</HelpKey> başlığı durur. Başlığın
+          altında «İşdə olmadığınız zaman müqavilələrin razılaşdırılmasının yönləndirilməsi» izahı və bir sətirlik
           səhifə təsviri var. Sağda <HelpKey>Nümayəndəlik Əlavə Et</HelpKey> düyməsi (artı işarəli) yerləşir.
           Onun altında nümayəndəlik siyahısı gəlir — hələ heç biri yoxdursa, onun yerinə boş vəziyyət göstərilir.
         </p>
         <dl className="rounded-md border p-3">
-          <HelpDef term="Nümayəndəlik">Müəyyən tarix aralığında sizin müqavilə təsdiqləmələrinizi başqa istifadəçiyə yönləndirən qeyd.</HelpDef>
-          <HelpDef term="Nümayəndəyə">Sizin əvəzinizə təsdiqləyəcək həmkar — onun adı və e-poçtu kartda göstərilir.</HelpDef>
+          <HelpDef term="Nümayəndəlik">Müəyyən tarix aralığında sizə düşən razılaşdırmaları başqa istifadəçiyə yönləndirən qeyd.</HelpDef>
+          <HelpDef term="Nümayəndəyə">Sizin əvəzinizə razılaşdıracaq həmkar — onun adı və e-poçtu kartda göstərilir.</HelpDef>
           <HelpDef term="Başlanğıc / Bitmə Tarixi">Nümayəndəliyin qüvvədə olduğu tarix aralığı; kartda «başlanğıc → bitmə» şəklində görünür.</HelpDef>
           <HelpDef term="Səbəb">İstəyə bağlı qeyd (məzuniyyət, iş səfəri və s.); doldurulsa, kartda nişan kimi görünür.</HelpDef>
           <HelpDef term="Aktiv">Yaşıl nişan — bugünkü tarix başlanğıc və bitmə aralığındadır, yəni nümayəndəlik indi qüvvədədir.</HelpDef>
-          <HelpDef term="Gəlirli">Boz nişan — nümayəndəlik gələcəkdə başlayacaq (başlanğıc tarixi hələ gəlməyib).</HelpDef>
+          <HelpDef term="Gələcək">Boz nişan — nümayəndəlik gələcəkdə başlayacaq (başlanğıc tarixi hələ gəlməyib).</HelpDef>
         </dl>
         <p>
           Hər nümayəndəlik öz kartında göstərilir: «<strong>Nümayəndəyə</strong>: ad», altında e-poçt,
           təqvim ikonu ilə tarix aralığı, varsa səbəb nişanı, sonra vəziyyətdən asılı olaraq yaşıl{" "}
-          <strong>Aktiv</strong> və ya boz <strong>Gəlirli</strong> nişanı. Kartın sağında qırmızı zibil
+          <strong>Aktiv</strong> və ya boz <strong>Gələcək</strong> nişanı. Kartın sağında qırmızı zibil
           qutusu ikonu var — nümayəndəliyi silmək üçün. Bu səhifədə redaktə düyməsi yoxdur: dəyişiklik
           lazım olsa, köhnəsini silib yenisini yaradırsınız.
         </p>
@@ -66,7 +67,7 @@ export default function ApprovaldelegatesHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            <HelpKey>Nümayəndəyə</HelpKey> açılan siyahısından sizin əvəzinizə təsdiqləyəcək həmkarı seçin.
+            <HelpKey>Nümayəndəyə</HelpKey> açılan siyahısından sizin əvəzinizə razılaşdıracaq həmkarı seçin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Siyahı açılana qədər qısa müddət «Yüklənir...» yazısı görünür. Sonra siyahıda təşkilatınızın
@@ -102,7 +103,7 @@ export default function ApprovaldelegatesHelpAz() {
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Yadda saxlanarkən düymənin yanında fırlanan göstərici çıxır, sonra pəncərə bağlanır və yeni
             nümayəndəlik siyahıda peyda olur. Başlanğıc tarixi bu günə qədərdirsə, kartda dərhal yaşıl{" "}
-            <strong>Aktiv</strong> nişanı, gələcəkdədirsə boz <strong>Gəlirli</strong> nişanı görünür.
+            <strong>Aktiv</strong> nişanı, gələcəkdədirsə boz <strong>Gələcək</strong> nişanı görünür.
             Bir səhv olsa (məs. boş sahə), pəncərənin içində qırmızı xəta mətni göstərilir və pəncərə
             bağlanmır.
           </HelpCallout>
@@ -122,8 +123,8 @@ export default function ApprovaldelegatesHelpAz() {
         </HelpStep>
         <HelpCallout kind="warning">
           <p>
-            Bu səhifədə təsdiq pəncərəsi yoxdur — zibil qutusu düyməsini basan kimi nümayəndəlik silinir.
-            Silmədən sonra həmin tarix aralığında təsdiqləmələr yenidən sizə qayıdır. Sadəcə adı və ya
+            Bu səhifədə soruşan pəncərə yoxdur — zibil qutusu düyməsini basan kimi nümayəndəlik silinir.
+            Silmədən sonra həmin tarix aralığında razılaşdırmalar yenidən sizə qayıdır. Sadəcə adı və ya
             tarixi dəyişmək istəyirsinizsə, redaktə yoxdur: köhnəni silib yenidən{" "}
             <HelpKey>Nümayəndəlik Əlavə Et</HelpKey> ilə düzgün məlumatı daxil edin.
           </p>
@@ -134,7 +135,7 @@ export default function ApprovaldelegatesHelpAz() {
         <p>
           Hələ heç bir nümayəndəlik yaratmamısınızsa, siyahının yerinə mərkəzdə insan-işarəli solğun ikon,
           «<strong>Aktiv nümayəndəlik yoxdur</strong>» başlığı və «Nümayəndəlik əlavə edin ki, işdə olmadıqda
-          müqavilə təsdiqləmələri nümayəndəyə getsin» izahı göstərilir. Nümayəndəlik yaratmaq üçün yenə
+          müqavilələrin razılaşdırılması nümayəndəyə getsin.» izahı göstərilir. Nümayəndəlik yaratmaq üçün yenə
           sağ yuxarıdakı <HelpKey>Nümayəndəlik Əlavə Et</HelpKey> düyməsindən istifadə edirsiniz.
         </p>
       </HelpSection>
@@ -142,9 +143,9 @@ export default function ApprovaldelegatesHelpAz() {
       <HelpCallout kind="tip">
         <p>
           Nümayəndəlik yalnız təyin etdiyiniz <strong>tarix aralığında</strong> işləyir — qabaqcadan
-          yarada bilərsiniz: başlanğıc tarixi gələnə qədər kart <strong>Gəlirli</strong> kimi gözləyir,
+          yarada bilərsiniz: başlanğıc tarixi gələnə qədər kart <strong>Gələcək</strong> kimi gözləyir,
           tarix çatanda öz-özünə <strong>Aktiv</strong> olur. Dövr bitəndən sonra kart siyahıda qalsa da,
-          artıq təsdiqləmələri yönləndirmir.
+          artıq razılaşdırmaları yönləndirmir.
         </p>
       </HelpCallout>
 

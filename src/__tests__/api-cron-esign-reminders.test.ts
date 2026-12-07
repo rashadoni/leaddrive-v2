@@ -258,19 +258,19 @@ describe("POST /api/cron/esign-reminders — reminder logic", () => {
     expect(mockSendEmail).not.toHaveBeenCalled()
   })
 
-  it("cc signers are never skipped by order check", async () => {
-    // A cc signer (role=cc) should be reminded regardless of order
+  it("a copy recipient is not reminded to sign: no new link, no message", async () => {
+    // A cc row never signs, so it stays «sent» for ever — it used to be reminded three times.
     const ccSigner = makePendingSigner({ role: "cc" })
     mockSignerFindMany.mockResolvedValue([ccSigner])
-    // count would block if called — but cc route skips the check
-    mockSignerCount.mockResolvedValue(99)
 
     const res = await POST(makeReq(CRON_SECRET))
     expect(res.status).toBe(200)
     const json = await res.json()
-    expect(json.data.remindersSent).toBe(1)
-    // count should NOT have been called for cc role
-    expect(mockSignerCount).not.toHaveBeenCalled()
+    expect(json.data).toMatchObject({ remindersSent: 0, skipped: 1 })
+    expect(mockSignerUpdateMany).not.toHaveBeenCalled()
+    expect(mockSendEmail).not.toHaveBeenCalled()
+    // and the query asks only for those who have to sign
+    expect(mockSignerFindMany.mock.calls[0][0].where.role).toBe("signer")
   })
 
   it("does not send when remindersSent >= MAX_REMINDERS (3)", async () => {

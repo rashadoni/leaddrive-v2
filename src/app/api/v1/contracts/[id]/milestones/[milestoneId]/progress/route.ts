@@ -49,11 +49,16 @@ export const POST = withRlsAuth("contracts", "read", async (req, auth, { params 
     if (step === "done") {
       if (!isOpen(row)) return NextResponse.json({ error: "DEADLINE_NOT_OPEN", code: "DEADLINE_NOT_OPEN" }, { status: 409 })
       if (row.dueAt === null) return NextResponse.json({ error: "DEADLINE_NOT_OPEN", code: "DEADLINE_NOT_OPEN" }, { status: 409 })
-      const change = doneChange(row, now)
+      const metadata = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata) ? (row.metadata as Record<string, unknown>) : {}
+      const change = doneChange(row, now, metadata.monthlyDay)
       if (change.kind === "next") {
-        const metadata = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata) ? (row.metadata as Record<string, unknown>) : {}
         const done = Array.isArray(metadata.done) ? (metadata.done as unknown[]).slice(-23) : []
-        data = { dueAt: change.dueAt, lastRemindedAt: null, metadata: { ...metadata, done: [...done, { for: row.dueAt.toISOString(), at: now.toISOString() }] } }
+        // The day of the month is kept beside the date: the 31st, due on 28 February, is the 31st again in March.
+        data = {
+          dueAt: change.dueAt,
+          lastRemindedAt: null,
+          metadata: { ...metadata, monthlyDay: change.monthlyDay, done: [...done, { for: row.dueAt.toISOString(), at: now.toISOString() }] },
+        }
         journal = { deadline: row.label, step: "done", repeat: "monthly", next: change.dueAt.toISOString() }
       } else {
         data = { status: "completed", completedAt: change.completedAt }

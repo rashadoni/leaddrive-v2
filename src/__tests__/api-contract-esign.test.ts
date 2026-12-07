@@ -78,6 +78,14 @@ vi.mock("@/lib/email", () => ({
   sendEmail: vi.fn().mockResolvedValue(undefined),
 }))
 
+// Sending an envelope voids the contract's earlier ones still out (src/lib/clm/envelope-guards.ts). What
+// that does to the rows is proved on Postgres (contract-signing-code-postgres.test.ts); here it is a spy.
+const mockVoidOthers = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/clm/envelope-guards", async (original) => ({
+  ...(await original<typeof import("@/lib/clm/envelope-guards")>()),
+  voidOtherContractEnvelopes: mockVoidOthers,
+}))
+
 // ─── Imports ──────────────────────────────────────────────────────────────────
 
 import { POST as createEnvelope, GET as listEnvelopes } from "@/app/api/v1/contracts/[id]/esign/route"
@@ -185,6 +193,7 @@ beforeEach(() => {
     role: "admin",
   } as any)
   vi.mocked(orgHasModule).mockResolvedValue(true)
+  mockVoidOthers.mockResolvedValue(0)
   // Default: contract found in org
   vi.mocked((prisma as any).contract.findFirst).mockResolvedValue(baseContract)
 
@@ -342,6 +351,29 @@ describe("POST /api/v1/contracts/[id]/esign — create envelope", () => {
     expect(json.error).toBeTruthy()
   })
 
+  it("an envelope has at most 20 signers, and at least one who signs", async () => {
+    const many = Array.from({ length: 21 }, (_, i) => ({ fullName: `Signer ${i}`, email: `s${i}@example.com` }))
+    const tooMany = await createEnvelope(makeCreateReq({ signers: many }), makeContractParams())
+    expect(tooMany.status).toBe(400)
+    expect(await tooMany.json()).toMatchObject({ code: "SIGNERS_TOO_MANY", max: 20 })
+
+    const onlyCopies = await createEnvelope(
+      makeCreateReq({ signers: [{ fullName: "Alice", email: "alice@example.com", role: "cc" }, { fullName: "Bob", email: "bob@example.com", role: "copy" }] }),
+      makeContractParams(),
+    )
+    expect(onlyCopies.status).toBe(400)
+    expect((await onlyCopies.json()).code).toBe("NO_SIGNER")
+    expect(mockTransaction()).not.toHaveBeenCalled()
+  })
+
+  it("a body that is not JSON is 400, not a 500", async () => {
+    const res = await createEnvelope(
+      new NextRequest(`http://localhost:3000/api/v1/contracts/${CONTRACT_ID}/esign`, { method: "POST", body: "{not json", headers: { "content-type": "application/json" } }),
+      makeContractParams(),
+    )
+    expect(res.status).toBe(400)
+  })
+
   it("returns 400 when a signer email is invalid", async () => {
     const res = await createEnvelope(
       makeCreateReq({
@@ -482,6 +514,32 @@ describe("POST /api/v1/contracts/[id]/esign/[envelopeId]/send", () => {
     expect(json.data.signingLinks[0].signingLink).toContain("/sign/")
     expect(json.data.signingLinks[0].email).toBe("alice@example.com")
     expect(mockTransaction()).toHaveBeenCalledTimes(1)
+    // the envelope being sent supersedes the contract's earlier ones — it is the one kept
+    expect(mockVoidOthers).toHaveBeenCalledTimes(1)
+    expect(mockVoidOthers.mock.calls[0][1]).toMatchObject({ contractId: CONTRACT_ID, keepEnvelopeId: ENVELOPE_ID, reason: "superseded", actorUserId: "user-1" })
+    // the link's host is the configured one, not the request's
+    expect(json.data.signingLinks[0].signingLink.startsWith("https://app.example.com/sign/")).toBe(true)
+  })
+
+  it("the signing link's host comes from configuration, whatever host the request names", async () => {
+    const envelopes = (prisma as unknown as { esignEnvelope: { findFirst: ReturnType<typeof vi.fn> } }).esignEnvelope
+    envelopes.findFirst.mockResolvedValue(baseEnvelope)
+    mockTransaction().mockImplementation(async (cb: (tx: unknown) => unknown) => cb({
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      contract: { findFirst: vi.fn().mockResolvedValue({ status: "approved", signedAt: null }) },
+      esignSigner: { updateMany: vi.fn().mockResolvedValue({ count: 1 }), findMany: vi.fn().mockResolvedValue([{ ...baseEnvelope.signers[0], status: "sent" }]) },
+      esignEnvelope: { updateMany: vi.fn().mockResolvedValue({ count: 1 }), findUniqueOrThrow: vi.fn().mockResolvedValue({ ...baseEnvelope, status: "sent" }) },
+      esignAuditEvent: { create: vi.fn().mockResolvedValue({ id: "audit-1" }) },
+    }))
+    const forged = new NextRequest(`http://localhost:3000/api/v1/contracts/${CONTRACT_ID}/esign/${ENVELOPE_ID}/send`, {
+      method: "POST",
+      headers: { "x-forwarded-host": "evil.example", "x-forwarded-proto": "https", host: "evil.example" },
+    })
+    const res = await sendEnvelope(forged, makeSendParams())
+    expect(res.status).toBe(200)
+    const link = (await res.json()).data.signingLinks[0].signingLink as string
+    expect(link.startsWith("https://app.example.com/sign/")).toBe(true)
+    expect(link).not.toContain("evil.example")
   })
 
   it("Codex HIGH: returns 400 UNRESOLVED_VARIABLES when contract body still has {{vars}} (authoritative gate before binding)", async () => {

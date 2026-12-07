@@ -7,9 +7,13 @@
  *   - with an active price protocol: its lines and prices, as before; a protocol with a payment
  *     schedule (src/lib/clm/payment-schedule.ts) leaves its one-time lines to the schedule's own
  *     invoices and invoices its monthly lines here — nothing else left → 409 USE_PAYMENT_SCHEDULE;
+ *     the monthly lines of a protocol with a billing day are the finance job's too
+ *     (src/lib/clm/contract-billing.ts), so this press takes the month the way the job does: a month
+ *     already invoiced leaves the monthly lines out — nothing else to invoice → 409 MONTH_ALREADY_INVOICED;
  *     a protocol of one-time lines only is invoiced ONCE (owner 2026-12-07: after «Создать документы»
  *     the card's main button made a second invoice for the same 18 000) — once the counting invoices
- *     reach its total or the contract's value → 409 FULLY_INVOICED (`invoiceNowRefusal`);
+ *     reach its total or the contract's value → 409 FULLY_INVOICED (`invoiceNowRefusal`, the rule the
+ *     card's next step reads too);
  *   - without one: one line for what is LEFT of contract.valueAmount after every
  *     invoice of the contract in its currency that counts (drafts included;
  *     cancelled and refunded do not) — owner 2026-11-26, «Деньги по договору»:
@@ -38,9 +42,11 @@ import { requireAuth, isAuthError } from "@/lib/api-auth"
 import { getMobileAuth } from "@/lib/mobile-auth"
 import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
 import { generateInvoiceNumber } from "@/lib/invoice-number"
-import { calculateDueDate } from "@/lib/invoice-calculations"
-import { toNumber } from "@/lib/clm/contract-documents"
-import { protocolForRefusal, protocolInvoiceOf } from "@/lib/clm/next-invoice-server"
+import { calculateDueDate, calculateInvoiceTotals, calculateItemTotal } from "@/lib/invoice-calculations"
+import { activeProtocol, toNumber, type ProtocolRow } from "@/lib/clm/contract-documents"
+import { scheduleInChain } from "@/lib/clm/contract-amendment"
+import { contractBilledMonth } from "@/lib/clm/contract-amendment-server"
+import { billingMonth } from "@/lib/clm/payment-schedule"
 import { countsTowardsValue, invoiceNowRefusal, invoiceRefusal, nextInvoiceAmount } from "@/lib/clm/contract-money"
 import { normalizeInvoiceRow, normalizeInvoiceItemRow } from "@/lib/prisma-decimal"
 import { pushInvoiceToErp } from "@/lib/integrations/erp/provider"
@@ -115,27 +121,93 @@ export async function POST(
       contract.valueAmount ?? new Prisma.Decimal(0)
 
     // ── The price protocol, when the contract has one: its lines and prices ──
-    // (owner 2026-11-25, mock «Протокол цены и акт»). The same reading tells the card whether another invoice is due
-    // (src/lib/clm/next-invoice-server.ts).
-    const source = await protocolInvoiceOf(orgId, contractId)
-    const active = source ? { protocol: source.protocol, signed: source.protocol.signed } : null
-    if (source && source.scheduled && source.lines.length === 0) {
+    // (owner 2026-11-25, mock «Протокол цены и акт»). Quantities a protocol
+    // leaves empty start at 1 for a person to set on the invoice.
+    type ProtocolLine = { productId: string | null; name: string; unit: string | null; quantity: unknown; unitPrice: unknown; section: string | null }
+    type ProtocolWithLines = ProtocolRow & {
+      vatRate: unknown
+      billingDay: number | null
+      lines: Array<{ productId: string | null; name: string; unit: string | null; quantity: unknown; unitPrice: unknown; section: string | null }>
+      _count: { paymentStages: number }
+      amendment?: { baseDocumentId: string | null } | null
+    }
+    const protocols: ProtocolWithLines[] = await prisma.contractDocument.findMany({
+      where: { organizationId: orgId, contractId, kind: "price_protocol", status: { not: "cancelled" } },
+      select: {
+        id: true,
+        number: true,
+        status: true,
+        validFrom: true,
+        validTo: true,
+        documentDate: true,
+        vatRate: true,
+        billingDay: true,
+        lines: { orderBy: { position: "asc" }, select: { productId: true, name: true, unit: true, quantity: true, unitPrice: true, section: true } },
+        _count: { select: { paymentStages: true } },
+        amendment: { select: { baseDocumentId: true } },
+      },
+    })
+    const active = activeProtocol(protocols, new Date())
+    // A protocol with a payment schedule — or made by an amendment from one: its one-time part is invoiced
+    // share by share, not here.
+    const scheduled = active
+      ? scheduleInChain(
+          protocols.map((p) => ({ id: p.id, stages: p._count.paymentStages, madeFrom: p.amendment?.baseDocumentId ?? null })),
+          active.protocol.id,
+        )
+      : false
+    const protocolLines = (active?.protocol.lines ?? []).filter((line: { section: string | null }) => !scheduled || line.section === "monthly")
+    if (scheduled && protocolLines.length === 0) {
       return NextResponse.json({ error: "Invoice the payment schedule's shares", code: "USE_PAYMENT_SCHEDULE" }, { status: 409 })
     }
-    const fromProtocol = Boolean(source && source.lines.length > 0)
-    const vatRate = fromProtocol ? source!.vatRate : 0
-    const protocolItems = (fromProtocol ? source!.lines : []).map((line, index) => ({
-      productId: line.productId ?? undefined,
-      name: line.name,
-      description: line.unit ?? undefined,
-      quantity: line.quantity,
-      unitPrice: new Prisma.Decimal(line.unitPrice),
-      discount: 0,
-      taxRate: null,
-      total: new Prisma.Decimal(line.total),
-      sortOrder: index,
-    }))
-    const protocolTotals = fromProtocol ? source!.totals : null
+    const fromProtocol = protocolLines.length > 0
+    const vatRate = fromProtocol ? toNumber(active!.protocol.vatRate) ?? 0 : 0
+    // The monthly lines of a protocol with a billing day: the finance job invoices them once a month, so this
+    // press and the job share one claim on the month (`billedMonth`, taken under the contract's row lock below).
+    const jobLines = active?.protocol.billingDay ? protocolLines.filter((line: ProtocolLine) => line.section === "monthly") : []
+    const invoiceOf = (lines: ProtocolLine[]) => {
+      const lineItems = lines.map((line, index) => {
+        const quantity = toNumber(line.quantity) ?? 1
+        const unitPrice = toNumber(line.unitPrice) ?? 0
+        return {
+          productId: line.productId ?? undefined,
+          name: line.name,
+          description: line.unit ?? undefined,
+          quantity,
+          unitPrice: new Prisma.Decimal(unitPrice),
+          discount: 0,
+          taxRate: null,
+          total: new Prisma.Decimal(calculateItemTotal({ quantity, unitPrice, discount: 0 })),
+          sortOrder: index,
+        }
+      })
+      const totals = calculateInvoiceTotals(
+        lineItems.map((i) => ({ quantity: i.quantity, unitPrice: Number(i.unitPrice), discount: 0 })),
+        "percentage",
+        0,
+        vatRate,
+        vatRate > 0,
+      )
+      return {
+        items: lineItems,
+        money: {
+          subtotal: new Prisma.Decimal(totals.subtotal),
+          discountType: "percentage",
+          discountValue: new Prisma.Decimal(0),
+          discountAmount: new Prisma.Decimal(0),
+          taxRate: vatRate,
+          includeVat: vatRate > 0,
+          taxAmount: new Prisma.Decimal(totals.taxAmount),
+          totalAmount: new Prisma.Decimal(totals.totalAmount),
+          paidAmount: new Prisma.Decimal(0),
+          balanceDue: new Prisma.Decimal(totals.totalAmount),
+        },
+      }
+    }
+    const whole = fromProtocol ? invoiceOf(protocolLines) : null
+    // What is left of the press when the month is already invoiced: the lines that are not the job's.
+    const otherLines = protocolLines.filter((line: ProtocolLine) => !jobLines.includes(line))
+    const withoutMonth = jobLines.length > 0 && otherLines.length > 0 ? invoiceOf(otherLines) : null
 
     // Without a protocol: one line for what is left of the contract's value, no VAT
     // (owner 2026-11-26, «Деньги по договору»: it was the whole value every time).
@@ -151,34 +223,16 @@ export async function POST(
       paidAmount: new Prisma.Decimal(0),
       balanceDue: value,
     })
-    const money = protocolTotals
-      ? {
-          subtotal: new Prisma.Decimal(protocolTotals.subtotal),
-          discountType: "percentage",
-          discountValue: new Prisma.Decimal(0),
-          discountAmount: new Prisma.Decimal(0),
-          taxRate: vatRate,
-          includeVat: vatRate > 0,
-          taxAmount: new Prisma.Decimal(protocolTotals.taxAmount),
-          totalAmount: new Prisma.Decimal(protocolTotals.totalAmount),
-          paidAmount: new Prisma.Decimal(0),
-          balanceDue: new Prisma.Decimal(protocolTotals.totalAmount),
-        }
-      : oneLineMoney(contractValue)
-    const items = fromProtocol
-      ? protocolItems
-      : [
-          {
-            name: contract.title,
-            description: `Contract ${contract.contractNumber ?? contract.id}`,
-            quantity: 1,
-            unitPrice: contractValue,
-            discount: 0,
-            taxRate: null,
-            total: contractValue,
-            sortOrder: 0,
-          },
-        ]
+    const valueLine = {
+      name: contract.title,
+      description: `Contract ${contract.contractNumber ?? contract.id}`,
+      quantity: 1,
+      unitPrice: contractValue,
+      discount: 0,
+      taxRate: null,
+      total: contractValue,
+      sortOrder: 0,
+    }
 
     const issueDate = new Date()
     const dueDate = calculateDueDate(issueDate, "net30")
@@ -192,14 +246,42 @@ export async function POST(
       select: { status: true, totalAmount: true, currency: true },
     })
     const counting = existing.map((i) => ({ status: i.status, totalAmount: toNumber(i.totalAmount) ?? 0, currency: i.currency }))
-    // A protocol of one-time lines is invoiced once, and without one only what is left of the value — the rule the
-    // card's next step reads too (src/lib/clm/contract-money.ts `invoiceNowRefusal`).
-    const refusedNow = invoiceNowRefusal({
-      contract: { status: contract.status, valueAmount: toNumber(contract.valueAmount), currency: contract.currency },
-      protocol: protocolForRefusal(source),
-      invoices: counting,
-    })
-    if (refusedNow) return { refused: refusedNow } as const
+    // A protocol of one-time lines is invoiced once (owner 2026-12-07) — the rule the card's «Что сделать сейчас»
+    // reads too (src/lib/clm/contract-money.ts `invoiceNowRefusal`, src/lib/clm/next-invoice-server.ts).
+    if (whole) {
+      const refusedNow = invoiceNowRefusal({
+        contract: { status: contract.status, valueAmount: toNumber(contract.valueAmount), currency: contract.currency },
+        protocol: {
+          lineCount: protocolLines.length,
+          scheduled,
+          monthly: protocolLines.some((line: ProtocolLine) => line.section === "monthly"),
+          total: Number(whole.money.totalAmount),
+        },
+        invoices: counting,
+      })
+      if (refusedNow) return { refused: refusedNow } as const
+    }
+    // One monthly invoice per contract and month, whoever makes it — this press or the finance job
+    // (issueMonth, contract-billing.ts): the month is taken before the invoice is written, and a month
+    // any protocol of the contract already invoiced is not invoiced again.
+    let fromLines = whole
+    if (whole && jobLines.length > 0) {
+      const month = billingMonth(issueDate)
+      const billed = await contractBilledMonth(tx, orgId, contractId)
+      const taken =
+        billed && billed >= month
+          ? 0
+          : (
+              await tx.contractDocument.updateMany({
+                where: { id: active!.protocol.id, organizationId: orgId, OR: [{ billedMonth: null }, { billedMonth: { lt: month } }] },
+                data: { billedMonth: month },
+              })
+            ).count
+      if (taken !== 1) {
+        if (!withoutMonth) return { refused: "MONTH_ALREADY_INVOICED" } as const
+        fromLines = withoutMonth
+      }
+    }
     // The number too: a second press waiting on the lock reads the first one's number.
     const invoiceNumber = await generateInvoiceNumber(orgId, tx)
     let lineAmount = contractValue
@@ -227,14 +309,14 @@ export async function POST(
         contactId: contract.contactId ?? undefined,
         currency: contract.currency,
         // Money — pass Decimal directly; Prisma handles precision.
-        ...(fromProtocol ? money : oneLineMoney(lineAmount)),
+        ...(fromLines ? fromLines.money : oneLineMoney(lineAmount)),
         paymentTerms: "net30",
         issueDate,
         dueDate,
         // Carry over contract number into the invoice document details field.
         contractNumber: contract.contractNumber ?? undefined,
         viewToken: crypto.randomUUID(),
-        items: { create: fromProtocol ? items : [{ ...items[0], unitPrice: lineAmount, total: lineAmount }] },
+        items: { create: fromLines ? fromLines.items : [{ ...valueLine, unitPrice: lineAmount, total: lineAmount }] },
       },
       include: {
         items: true,

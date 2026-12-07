@@ -32,6 +32,7 @@ import { checkPermission } from "@/lib/permissions"
 import { createNotification } from "@/lib/notifications"
 import { newCompanyNotice, wizardNoticeLocale } from "@/lib/contract-lifecycle/notification-text"
 import { routeNewCompanyToTerritories } from "@/lib/territory-routing"
+import { orgFieldsHaveModule } from "@/lib/org-module-check"
 import { getFieldPermissions, filterWritableFields } from "@/lib/field-filter"
 import { normaliseVoen } from "@/lib/companies/az-taxpayer-registry"
 import { companyWithVoen } from "@/lib/companies/voen-duplicate"
@@ -560,24 +561,29 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
       // The journal says the document was kept, never what it says.
       const fields = [...Object.keys(contactChanges), ...(savesDocument ? ["identityDocument"] : [])]
       // A new card's «create» line is the command's; this one says what the wizard added to it.
-      if (fields.length > 0) logAudit(orgId, "update", "contact", outcome.contact.id, outcome.contact.name, { newValue: { via: "contract-wizard", fields } })
+      if (fields.length > 0) logAudit(orgId, "update", "contact", outcome.contact.id, outcome.contact.name, { newValue: { via: "contract-wizard", fields }, ...(userId ? { userId } : {}) })
     }
     if (outcome.company?.created) {
-      logAudit(orgId, "create", "company", outcome.company.id, outcome.company.name)
+      logAudit(orgId, "create", "company", outcome.company.id, outcome.company.name, { newValue: { via: "contract-wizard" }, ...(userId ? { userId } : {}) })
       const companyName = outcome.company.name
       const companyId = outcome.company.id
+      const contractId = outcome.contract.id
       const screenLocale = req.cookies?.get("NEXT_LOCALE")?.value ?? null
       void (async () => {
         const [user, organization] = await Promise.all([
           userId ? prisma.user.findFirst({ where: { id: userId, organizationId: orgId }, select: { preferredLanguage: true } }) : null,
-          prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } }),
+          prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true, plan: true, addons: true, features: true, modules: true } }),
         ])
+        // The bell shows a notice to those whose module it belongs to, and a company's is the CRM's
+        // (notifications/taxonomy.ts). An organization with «Договоры» alone never saw this one: there it is
+        // the contract's, and opens the contract the company was added with.
+        const inCrm = orgFieldsHaveModule(organization, "crm")
         await createNotification({
           organizationId: orgId,
           type: "info",
           ...newCompanyNotice(wizardNoticeLocale({ preferredLanguage: user?.preferredLanguage, screenLocale, organizationSettings: organization?.settings }), companyName),
-          entityType: "company",
-          entityId: companyId,
+          entityType: inCrm ? "company" : "contract",
+          entityId: inCrm ? companyId : contractId,
         })
       })().catch(() => {})
       routeNewCompanyToTerritories(prisma, {
@@ -585,7 +591,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
         company: { id: outcome.company.id, name: outcome.company.name, country: null, industry: null, employeeCount: null },
       }).catch(() => {})
     } else if (outcome.company && Object.keys(changes).length > 0) {
-      logAudit(orgId, "update", "company", outcome.company.id, outcome.company.name, { newValue: { via: "contract-wizard", ...changes } })
+      logAudit(orgId, "update", "company", outcome.company.id, outcome.company.name, { newValue: { via: "contract-wizard", ...changes }, ...(userId ? { userId } : {}) })
     }
 
     return NextResponse.json(

@@ -17,7 +17,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Hint } from "@/components/hint"
-import { ConfirmDialog } from "@/components/delete-confirm-dialog"
+import { CancelDocumentDialog } from "@/components/contracts/cancel-document-dialog"
+import { LeaveGuardDialog, useLeaveGuard } from "@/components/contracts/use-leave-guard"
 import { ContractDocumentSigning } from "@/components/contracts/contract-document-signing"
 import { documentDayLabel } from "@/components/contracts/contract-document-paper-signature"
 import { documentTotals, lineAmount, moneyText, quantityText } from "@/lib/clm/contract-documents"
@@ -95,6 +96,7 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
   const [clause, setClause] = useState(doc.clauseText ?? "")
   const [rows, setRows] = useState<Row[]>(() => doc.lines.map((l) => toRow(l, l.baseLineId ?? null)))
   const [dirty, setDirty] = useState(false)
+  const leaveGuard = useLeaveGuard(dirty)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -210,12 +212,14 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
       })
       const json = await res.json().catch(() => null)
       if (!res.ok || !json?.success) {
-        setError(json?.code === "NOT_DRAFT" ? td("errNotDraft") : td("errSave"))
+        setError(json?.code === "NOT_DRAFT" ? td("errNotDraft") : json?.code === "AMENDMENT_OPEN" ? td("errAmendmentOpen") : td("errSave"))
         return
       }
       setDirty(false)
       await onReload()
       setSaved(true)
+    } catch {
+      setError(td("errSave"))
     } finally {
       setSaving(false)
     }
@@ -484,18 +488,16 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
         />
       )}
 
-      <ConfirmDialog
+      <CancelDocumentDialog
         open={confirmCancel}
         onOpenChange={setConfirmCancel}
-        title={td("cancelDocTitle")}
-        description={td("cancelDocDescription")}
-        confirmLabel={td("cancelDoc")}
         onConfirm={async () => {
-          const res = await fetch(`/api/v1/contracts/${encodeURIComponent(contractId)}/documents/${encodeURIComponent(doc.id)}`, { method: "DELETE" })
-          if (!res.ok) throw new Error(td("errSave"))
+          const res = await fetch(`/api/v1/contracts/${encodeURIComponent(contractId)}/documents/${encodeURIComponent(doc.id)}`, { method: "DELETE" }).catch(() => null)
+          if (!res?.ok) throw new Error("not cancelled")
           router.push(`/contracts/${contractId}`)
         }}
       />
+      <LeaveGuardDialog guard={leaveGuard} />
     </div>
   )
 }

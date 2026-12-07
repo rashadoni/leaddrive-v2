@@ -52,13 +52,13 @@ export const PUT = withRlsAuth<Ctx>("contracts", "write", async (req, { orgId, u
     if (!person) return NextResponse.json({ error: "Not found" }, { status: 404 })
     if (parsed.data.document === null) {
       await prisma.contactIdentityDocument.deleteMany({ where: { organizationId: orgId, contactId: person.id } })
-      logAudit(orgId, "update", "contact", person.id, person.fullName, { newValue: { fields: ["identityDocument"], removed: true, via: "contracts.counterparties" } })
+      logAudit(orgId, "update", "contact", person.id, person.fullName, { newValue: { fields: ["identityDocument"], removed: true, via: "contracts.counterparties" }, ...(userId ? { userId } : {}) })
       return NextResponse.json({ success: true, data: null })
     }
     const kept = personDocumentOf(parsed.data.document)
     if (!kept.ok) return NextResponse.json({ error: kept.problem, code: `PERSON_${kept.problem}` }, { status: 400 })
     await savePersonDocument(orgId, person.id, kept.document, userId ?? null)
-    logAudit(orgId, "update", "contact", person.id, person.fullName, { newValue: { fields: ["identityDocument"], via: "contracts.counterparties" } })
+    logAudit(orgId, "update", "contact", person.id, person.fullName, { newValue: { fields: ["identityDocument"], via: "contracts.counterparties" }, ...(userId ? { userId } : {}) })
     return NextResponse.json({ success: true, data: { masked: false, document: kept.document } })
   } catch (e) {
     console.error("[contracts/counterparties/people/identity PUT]", e)

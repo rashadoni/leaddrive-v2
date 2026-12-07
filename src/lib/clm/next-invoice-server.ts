@@ -8,6 +8,8 @@
 import { prisma } from "@/lib/prisma"
 import { activeProtocol, toNumber, type ProtocolRow } from "@/lib/clm/contract-documents"
 import { scheduleInChain } from "@/lib/clm/contract-amendment"
+import { contractBilledMonth } from "@/lib/clm/contract-amendment-server"
+import { billingMonth } from "@/lib/clm/payment-schedule"
 import { calculateInvoiceTotals, calculateItemTotal } from "@/lib/invoice-calculations"
 
 export interface ProtocolInvoiceLine {
@@ -31,10 +33,17 @@ export interface ProtocolInvoice {
   scheduled: boolean
   /** Some of the lines it takes are monthly: such a protocol is invoiced month after month. */
   monthly: boolean
+  /**
+   * Every line it takes is monthly and the protocol has a billing day, so the finance job invoices them too, and
+   * this month is already invoiced (src/lib/clm/contract-billing.ts — one monthly invoice per contract and month):
+   * the press would be refused MONTH_ALREADY_INVOICED.
+   */
+  monthTaken: boolean
 }
 
 type ProtocolWithLines = ProtocolRow & {
   vatRate: unknown
+  billingDay: number | null
   lines: Array<{ productId: string | null; name: string; unit: string | null; quantity: unknown; unitPrice: unknown; section: string | null }>
   _count: { paymentStages: number }
   amendment?: { baseDocumentId: string | null } | null
@@ -52,6 +61,7 @@ export async function protocolInvoiceOf(orgId: string, contractId: string, now: 
       validTo: true,
       documentDate: true,
       vatRate: true,
+      billingDay: true,
       lines: { orderBy: { position: "asc" }, select: { productId: true, name: true, unit: true, quantity: true, unitPrice: true, section: true } },
       _count: { select: { paymentStages: true } },
       amendment: { select: { baseDocumentId: true } },
@@ -90,6 +100,9 @@ export async function protocolInvoiceOf(orgId: string, contractId: string, now: 
         vatRate > 0,
       )
     : null
+  // As the route takes the month: the job's monthly lines, nothing else to invoice, and a month already billed.
+  const jobOnly = Boolean(active.protocol.billingDay) && lines.length > 0 && lines.every((line) => line.section === "monthly")
+  const billed = jobOnly ? await contractBilledMonth(prisma, orgId, contractId) : null
   return {
     protocol: { id: active.protocol.id, number: active.protocol.number, signed: active.signed },
     lines,
@@ -97,10 +110,13 @@ export async function protocolInvoiceOf(orgId: string, contractId: string, now: 
     totals: totals ? { subtotal: totals.subtotal, taxAmount: totals.taxAmount, totalAmount: totals.totalAmount } : null,
     scheduled,
     monthly: lines.some((line) => line.section === "monthly"),
+    monthTaken: Boolean(billed && billed >= billingMonth(now)),
   }
 }
 
 /** What `invoiceNowRefusal` needs to know of it. */
-export function protocolForRefusal(source: ProtocolInvoice | null): { lineCount: number; scheduled: boolean; monthly: boolean; total: number } | null {
-  return source ? { lineCount: source.lines.length, scheduled: source.scheduled, monthly: source.monthly, total: source.totals?.totalAmount ?? 0 } : null
+export function protocolForRefusal(source: ProtocolInvoice | null): { lineCount: number; scheduled: boolean; monthly: boolean; total: number; monthTaken: boolean } | null {
+  return source
+    ? { lineCount: source.lines.length, scheduled: source.scheduled, monthly: source.monthly, total: source.totals?.totalAmount ?? 0, monthTaken: source.monthTaken }
+    : null
 }

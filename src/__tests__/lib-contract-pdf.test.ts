@@ -5,9 +5,16 @@
  * Coverage: produces a valid PDF, tolerates null body, renders Azerbaijani +
  * Cyrillic without throwing, parses/falls back branding colour, accepts Decimal
  * or number values, and paginates a long body.
+ *
+ * The status stamp of the PDF is the word the screens use for that status, in
+ * capitals: one status — one word, on the list, on the card and on paper.
  */
 import { describe, it, expect } from "vitest"
-import { generateContractPdf, type ContractPdfInput } from "@/lib/clm/contract-pdf"
+import { CONTRACT_PDF_STATUS_WORDS, generateContractPdf, type ContractPdfInput } from "@/lib/clm/contract-pdf"
+import { CONTRACT_STATUSES } from "@/lib/contract-lifecycle/types"
+import ru from "../../messages/ru.json"
+import az from "../../messages/az.json"
+import en from "../../messages/en.json"
 
 const PDF_MAGIC = "%PDF"
 
@@ -84,5 +91,32 @@ describe("generateContractPdf", () => {
     expect(isPdf(out)).toBe(true)
     // a 250-clause body must be materially larger than the short fixture
     expect(out.length).toBeGreaterThan(5000)
+  })
+})
+
+describe("the status stamp of the contract PDF", () => {
+  const CATALOGS = { ru, az, en } as const
+  // status code → its label in the `contracts` namespace, as the list and the card map it
+  const LABEL_KEYS: Record<(typeof CONTRACT_STATUSES)[number], string> = {
+    draft: "statusDraft",
+    pending_approval: "statusPendingApproval",
+    approved: "statusApproved",
+    active: "statusActive",
+    renewing: "statusRenewing",
+    renewed: "statusRenewed",
+    expired: "statusExpired",
+    terminated: "statusTerminated",
+    rejected: "statusRejected",
+    cancelled: "statusCancelled",
+  }
+
+  it.each(["ru", "az", "en"] as const)("says every status in the word its screen label uses (%s)", (lang) => {
+    const labels = CATALOGS[lang].contracts as unknown as Record<string, string>
+    for (const status of CONTRACT_STATUSES) {
+      const onScreen = labels[LABEL_KEYS[status]]
+      expect(onScreen, `${lang}: no screen label for «${status}»`).toBeTruthy()
+      // «Qüvvədədir» → «QÜVVƏDƏDİR»: Azerbaijani capitals of i and ı need the language named
+      expect(CONTRACT_PDF_STATUS_WORDS[lang][status], `${lang}: «${status}»`).toBe(onScreen.toLocaleUpperCase(lang))
+    }
   })
 })

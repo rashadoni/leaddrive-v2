@@ -40,6 +40,9 @@ export const PUT = withRlsAuth("contracts", "write", async (req: NextRequest, au
   try {
     const before = await runWithRlsBypass(() =>
       prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        // The settings are one JSON value written back whole: the row is locked so this change and another
+        // key's (hidden starters, the AI budget) do not lose one another — as setStarterHidden does.
+        await tx.$queryRaw`SELECT 1 FROM "organizations" WHERE "id" = ${auth.orgId} FOR UPDATE`
         const org = await tx.organization.findUnique({ where: { id: auth.orgId }, select: { settings: true } })
         const was = contractsSimpleViewOf(org?.settings ?? null)
         await tx.organization.update({

@@ -9,7 +9,9 @@
  */
 import { useEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
+import { useSession } from "next-auth/react"
 import { moneyText } from "@/lib/clm/contract-documents"
+import { approverRoleLabelKey, mayDecideStage } from "@/lib/clm/screen-refusals"
 import { MotionPage, MotionCard } from "@/components/ui/motion"
 import { HelpButton } from "@/components/help/help-button"
 import { useAutoTour } from "@/components/tour/tour-provider"
@@ -146,10 +148,16 @@ function formatDueIn(days: number, t: DueTranslator): string {
 export default function ContractLifecyclePage() {
   const t = useTranslations("slice2.contractLifecycle")
   const tc = useTranslations("slice2.common")
+  const tContracts = useTranslations("contracts")
   useAutoTour("contractLifecycle")
+  // Who is looking: «Согласовать / Отклонить» stand only on the stages this person may decide (audit 2026-12-05).
+  const { data: session } = useSession()
+  const viewer = { userId: session?.user?.id as string | undefined, role: session?.user?.role as string | undefined }
   const [data, setData] = useState<LifecycleResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  /** The page's data could not be read: the error offers «Повторить». */
+  const [loadFailed, setLoadFailed] = useState(false)
   // Map of stageId → "approving" | "rejecting" | null for button loading state
   const [decidingStage, setDecidingStage] = useState<Record<string, "approving" | "rejecting" | null>>({})
   // Confirm-before-decide: a decision (approve/reject) on a contract is a legal/
@@ -169,16 +177,22 @@ export default function ContractLifecyclePage() {
     setLoading(true)
     fetch("/api/v1/contract-lifecycle", { signal: controller.signal })
       .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        if (!res.ok) throw new Error("load")
         const json = await res.json()
         setData(json)
         setError(null)
+        setLoadFailed(false)
       })
       .catch((e) => {
         if (e instanceof Error && e.name === "AbortError") return
-        setError(e instanceof Error ? e.message : tc("errorFetchFailed"))
+        // in words — «HTTP 500» says nothing to the person reading it
+        setError(tc("errorFetchFailed"))
+        setLoadFailed(true)
       })
-      .finally(() => setLoading(false))
+      .finally(() => {
+        // an aborted load is followed by the one that aborted it: that one ends the waiting
+        if (loadControllerRef.current === controller) setLoading(false)
+      })
   }
 
   useEffect(() => {
@@ -200,15 +214,18 @@ export default function ContractLifecyclePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ decision, ...(reason?.trim() ? { reason: reason.trim() } : {}) }),
       })
-      const json = await res.json()
-      if (!json.success) {
-        setError(json.error || t("decideError"))
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.success) {
+        // the refusal in our words, never the server's English sentence
+        setLoadFailed(false)
+        setError(t(json?.code === "OWN_CONTRACT_APPROVAL" ? "decideErrOwnContract" : res.status === 403 ? "decideErrNotYours" : "decideError"))
         return
       }
       // Reload lifecycle data after successful decision; previous in-flight load
       // is aborted by loadData() itself via the hoisted controller ref.
       loadData()
     } catch {
+      setLoadFailed(false)
       setError(t("decideConnectError"))
     } finally {
       setDecidingStage((prev) => ({ ...prev, [stageId]: null }))
@@ -216,11 +233,12 @@ export default function ContractLifecyclePage() {
   }
 
   return (
-    <MotionPage className="p-6">
+    <MotionPage className="sm:p-6">
       <div className="max-w-7xl mx-auto">
         <header className="mb-6" data-tour-id="lifecycle-header">
-          <h1 className="text-3xl font-bold flex items-center gap-2">
-            <FileText className="w-8 h-8 text-primary" />
+          {/* On a phone the title's two buttons go under it instead of off the right edge (the browser test, 390 px). */}
+          <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold sm:text-3xl">
+            <FileText className="h-7 w-7 shrink-0 text-primary sm:h-8 sm:w-8" />
             {t("title")}
             <TourReplayButton tourId="contractLifecycle" />
             <HelpButton slug="contracts-lifecycle" variant="label" />
@@ -232,9 +250,12 @@ export default function ContractLifecyclePage() {
         </header>
 
         {error && (
-          <MotionCard className="mb-4 p-4 border border-destructive bg-destructive/10 rounded-lg flex items-start gap-2">
-            <AlertCircle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
-            <p className="text-sm">{error}</p>
+          <MotionCard className="mb-4 p-4 border border-destructive bg-destructive/10 rounded-lg flex flex-wrap items-center gap-2" data-testid="lifecycle-error">
+            <AlertCircle className="w-5 h-5 text-destructive shrink-0" />
+            <p role="alert" className="min-w-0 flex-1 text-sm">{error}</p>
+            {loadFailed && (
+              <Button variant="outline" size="sm" onClick={loadData} data-testid="lifecycle-retry">{tContracts("retry")}</Button>
+            )}
           </MotionCard>
         )}
 
@@ -431,6 +452,9 @@ export default function ContractLifecyclePage() {
                         <div className="space-y-1.5">
                           {g.contracts.slice(0, 5).map((c) => {
                             const deciding = decidingStage[c.currentStageId]
+                            // the same rule as the server: the administrator, the person or the role the stage names
+                            const mayDecide = mayDecideStage(viewer, c)
+                            const roleKey = approverRoleLabelKey(c.assigneeRole)
                             return (
                             <div
                               key={c.currentStageId}
@@ -461,8 +485,19 @@ export default function ContractLifecyclePage() {
                                   {formatAge(c.ageMs, t as unknown as AgeTranslator)}
                                 </span>
                               </div>
+                              {/* Someone else's stage: who decides it, in words — not two buttons the server refuses. */}
+                              {!mayDecide && (
+                                <p className="mt-1.5 text-xs text-muted-foreground" data-testid={`approval-decides-${c.currentStageId}`}>
+                                  {c.assigneeUserId
+                                    ? t("decidesPerson")
+                                    : c.assigneeRole
+                                      ? t("decidesRole", { role: roleKey ? tContracts(roleKey as never) : c.assigneeRole })
+                                      : t("decidesManager")}
+                                </p>
+                              )}
                               {/* Approve / Reject — open a confirm dialog, never fire on a single click */}
-                              <div className="flex items-center gap-1.5 mt-1.5">
+                              {mayDecide && (
+                              <div className="flex items-center gap-1.5 mt-1.5" data-testid={`approval-decide-${c.currentStageId}`}>
                                 <button
                                   onClick={() => { setRejectReason(""); setPending({ contractId: c.contractId, stageOrder: c.currentStageOrder, stageId: c.currentStageId, decision: "approve", contractNumber: c.contractNumber, companyName: c.companyName, contractTitle: c.contractTitle, valueAmount: c.valueAmount, currency: c.currency }) }}
                                   disabled={!!deciding}
@@ -480,6 +515,7 @@ export default function ContractLifecyclePage() {
                                   {deciding === "rejecting" ? "…" : t("rejectStage")}
                                 </button>
                               </div>
+                              )}
                             </div>
                             )
                           })}

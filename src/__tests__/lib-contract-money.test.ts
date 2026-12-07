@@ -84,9 +84,10 @@ describe("whether «Выставить счёт» makes an invoice now", () => {
     expect(invoiceNowRefusal({ contract: inForce, protocol: oneTime, invoices: [inv("sent", 5_000)] })).toBeNull()
     expect(invoiceNowRefusal({ contract: inForce, protocol: { ...oneTime, total: 20_000 }, invoices: [inv("sent", 18_000)] })).toBe("FULLY_INVOICED")
   })
-  it("a protocol with monthly lines is invoiced month after month", () => {
+  it("a protocol with monthly lines is invoiced month after month — not twice in a month the job already took", () => {
     const monthly = { lineCount: 1, scheduled: false, monthly: true, total: 1_000 }
     expect(invoiceNowRefusal({ contract: inForce, protocol: monthly, invoices: [inv("sent", 1_000), inv("draft", 1_000)] })).toBeNull()
+    expect(invoiceNowRefusal({ contract: inForce, protocol: { ...monthly, monthTaken: true }, invoices: [inv("sent", 1_000)] })).toBe("MONTH_ALREADY_INVOICED")
   })
   it("a schedule with nothing monthly sends one to its shares; a contract not in force is never invoiced", () => {
     expect(invoiceNowRefusal({ contract: inForce, protocol: { lineCount: 0, scheduled: true, monthly: false, total: 0 }, invoices: [] })).toBe("USE_PAYMENT_SCHEDULE")

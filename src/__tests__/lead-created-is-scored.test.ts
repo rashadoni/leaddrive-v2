@@ -305,6 +305,12 @@ vi.mock("@/lib/workflow-engine", () => ({ executeWorkflows: vi.fn(async () => un
 vi.mock("@/lib/notifications", () => ({ createNotification: vi.fn(async () => undefined) }))
 vi.mock("@/lib/webhooks", () => ({ fireWebhooks: vi.fn(async () => undefined) }))
 vi.mock("@/lib/unified-profile/profile-builder", () => ({ refreshProfileForSource: vi.fn(async () => undefined) }))
+// Whose card the lead's person has in «Контакты» is another file's subject, on a real database
+// (user-handover-inbox-postgres.test.ts); the fake client here has no contact base to look in.
+vi.mock("@/lib/inbox/lead-contact", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/inbox/lead-contact")>()),
+  ensureLeadContact: vi.fn(async () => ({ state: "existing", contact: null })),
+}))
 vi.mock("@/lib/inbox/sales-assignment", async (importOriginal) => ({
   // The real check of who may take the lead; only the workload ranking is left out.
   ...(await importOriginal<typeof import("@/lib/inbox/sales-assignment")>()),

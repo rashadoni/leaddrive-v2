@@ -17,7 +17,7 @@
  * text, checks its hash and, when everyone signed, marks the document signed —
  * the contract itself is never touched by a document's envelope.
  */
-import { NextRequest, NextResponse } from "next/server"
+import { NextResponse } from "next/server"
 import { createHash } from "crypto"
 import { z } from "zod"
 import { Prisma } from "@prisma/client"
@@ -34,19 +34,26 @@ import { signingCodeAvailable, signingSender } from "@/lib/esign/whatsapp-delive
 import { documentSigningText, documentWords } from "@/lib/clm/contract-documents"
 import { DOCUMENT_SELECT, LINE_SELECT, STAGE_SELECT, documentFacts, lineRow, loadContractForDocuments, loadInvoiceSettings } from "@/lib/clm/contract-documents-server"
 import { amendmentReadiness, documentLayoutOf } from "@/lib/clm/contract-amendment-server"
-import { contractTookEffect } from "@/lib/clm/document-pack"
+import { documentSigningRefusal } from "@/lib/clm/document-pack"
 import type { EnvelopeStatus } from "@/lib/esign/types"
+import { signingBaseUrl } from "@/lib/esign/signing-base-url"
 
 type Params = { params: Promise<{ id: string; docId: string }> }
 
-function baseUrl(req: NextRequest): string {
-  if (process.env.NEXT_PUBLIC_BASE_URL) return process.env.NEXT_PUBLIC_BASE_URL.replace(/\/$/, "")
-  const proto = req.headers.get("x-forwarded-proto") ?? "https"
-  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "localhost:3000"
-  return `${proto}://${host}`
-}
+// The signing link's host: configuration first, the request only as the last resort
+// (src/lib/esign/signing-base-url.ts).
+const baseUrl = signingBaseUrl
 
 class Conflict extends Error {}
+/** The contract's status does not let this document be signed (document-pack.ts, documentSigningRefusal). */
+class Held extends Error {
+  constructor(readonly code: "CONTRACT_NOT_SIGNED" | "CONTRACT_CLOSED", readonly contractStatus: string) { super(code) }
+}
+const heldAnswer = (code: "CONTRACT_NOT_SIGNED" | "CONTRACT_CLOSED", status: string) =>
+  NextResponse.json(
+    { error: code === "CONTRACT_CLOSED" ? "The contract is closed" : "The contract is not signed yet", code, status },
+    { status: 409 },
+  )
 
 const SIGNER_SELECT = SIGNER_VIEW_SELECT
 
@@ -136,11 +143,11 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
     const codeAvailable = signingCodeAvailable(sender)
 
     if (doc.status !== "draft") return NextResponse.json({ error: "Only a draft goes for signing", code: "NOT_DRAFT", status: doc.status }, { status: 409 })
-    // An act confirms work under a contract: it is signed once the contract has taken effect, though its draft may be
-    // made ahead with the contract («Создать документы», src/lib/clm/document-pack.ts).
-    if (doc.kind === "acceptance_act" && !contractTookEffect(contract.status)) {
-      return NextResponse.json({ error: "The contract is not signed yet", code: "CONTRACT_NOT_SIGNED", status: contract.status }, { status: 409 })
-    }
+    // An act confirms work under a contract, a protocol prices it: either is signed once the contract has taken
+    // effect — and a protocol not under a contract that is over — though the drafts may be made ahead with the contract
+    // («Создать документы», src/lib/clm/document-pack.ts `documentSigningRefusal`). Read again under the lock below.
+    const held = documentSigningRefusal(doc.kind, contract.status)
+    if (held) return heldAnswer(held, contract.status)
     if (doc.kind === "amendment") {
       // An amendment changes a contract in force, and only once it says what it changes.
       if (contract.status !== "active" && contract.status !== "renewing") {
@@ -169,6 +176,10 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
 
     const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       await tx.$queryRaw`SELECT id FROM "contracts" WHERE id = ${contractId} AND "organizationId" = ${orgId} FOR UPDATE`
+      // The contract as it stands now, not as it was read: cancelled or terminated meanwhile, nothing goes out.
+      const lockedContract = await tx.contract.findFirst({ where: { id: contractId, organizationId: orgId }, select: { status: true } })
+      const heldNow = documentSigningRefusal(doc.kind, lockedContract?.status ?? contract.status)
+      if (heldNow) throw new Held(heldNow, lockedContract?.status ?? contract.status)
       const envelope = await tx.esignEnvelope.create({
         data: { organizationId: orgId, contractId, documentId: docId, subject, message: input.message ?? null, status: "created", expiresAt, createdBy: userId },
       })
@@ -276,6 +287,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
       { status: 201 },
     )
   } catch (e) {
+    if (e instanceof Held) return heldAnswer(e.code, e.contractStatus)
     if (e instanceof Conflict) return NextResponse.json({ error: e.message, code: "CONFLICT" }, { status: 409 })
     console.error("[documents/:docId/esign POST]", e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

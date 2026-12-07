@@ -36,6 +36,24 @@ export function contractTookEffect(status: string | null | undefined): boolean {
   return !status || !(NOT_INVOICEABLE_STATUSES as readonly string[]).includes(status)
 }
 
+/**
+ * Whether a chain document of a contract in this status may be signed — sent for signature or recorded as signed on
+ * paper. An act: once the contract has taken effect. A price protocol: the same, and not under a contract that is over
+ * (audit 2026-12-05) — the protocol of a draft or a cancelled contract went to the client for signature like any other,
+ * and its prices then read as agreed: «Выставить счёт» and the monthly invoice take them from a signed protocol.
+ * So a protocol is signed under an agreed contract or one in force (approved, active, renewing); a contract that is
+ * over answers «closed» — also a cancelled or rejected one, which never took effect — and one still being written or
+ * agreed, «not signed yet». An amendment has its own rule in the routes (a contract in force).
+ */
+export function documentSigningRefusal(kind: string, status: string | null | undefined): "CONTRACT_NOT_SIGNED" | "CONTRACT_CLOSED" | null {
+  if (kind === "price_protocol") {
+    const closed = status ? packStatusRefusal(status) : null
+    return closed ?? (contractTookEffect(status) ? null : "CONTRACT_NOT_SIGNED")
+  }
+  if (kind === "acceptance_act") return contractTookEffect(status) ? null : "CONTRACT_NOT_SIGNED"
+  return null
+}
+
 /** An act is made from the invoice, so it needs one; without the invoice the act goes too. */
 export function packChoice(input: Partial<PackChoice>): PackChoice {
   const invoice = Boolean(input.invoice)

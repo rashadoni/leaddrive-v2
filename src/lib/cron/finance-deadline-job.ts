@@ -9,6 +9,7 @@ import { autoRenewEndedContracts } from "@/lib/contract-lifecycle/auto-renew-end
 import { terminateScheduledContracts } from "@/lib/contract-lifecycle/terminate-scheduled"
 import { issueMonthlyContractInvoices } from "@/lib/clm/contract-billing"
 import { orgFieldsHaveModule } from "@/lib/org-module-check"
+import { endingSoonWhere } from "@/lib/contract-lifecycle/list-stats"
 
 export interface FinanceDeadlineSummary {
   overdueBills: number
@@ -20,6 +21,8 @@ export interface FinanceDeadlineSummary {
   autoRenewedContracts: number
   /** Monthly invoices of contracts' price protocols, made as drafts (src/lib/clm/contract-billing.ts). */
   monthlyContractInvoices: number
+  /** Organizations whose passes stopped on an error; the others were done all the same. */
+  failedOrganizations: number
 }
 
 async function executeFinanceDeadlineJob(): Promise<FinanceDeadlineSummary> {
@@ -33,89 +36,102 @@ async function executeFinanceDeadlineJob(): Promise<FinanceDeadlineSummary> {
     terminatedContracts: 0,
     autoRenewedContracts: 0,
     monthlyContractInvoices: 0,
+    failedOrganizations: 0,
   }
 
   for (const org of orgs) {
-    const [bills, invoices] = await Promise.all([
-      prisma.bill.updateMany({
-        where: {
-          organizationId: org.id,
-          dueDate: { lt: now },
-          status: { in: ["pending", "partially_paid"] },
-          balanceDue: { gt: 0 },
-        },
-        data: { status: "overdue" },
-      }),
-      prisma.invoice.updateMany({
-        where: {
-          organizationId: org.id,
-          dueDate: { lt: now },
-          status: { in: ["sent", "viewed", "partially_paid"] },
-          balanceDue: { gt: 0 },
-        },
-        data: { status: "overdue" },
-      }),
-    ])
-    summary.overdueBills += bills.count
-    summary.overdueInvoices += invoices.count
-
-    // A contract terminated from a later day is «Расторгнут» once that day comes
-    // (src/lib/contract-lifecycle/terminate-scheduled.ts) — before the expiry pass.
-    summary.terminatedContracts += await terminateScheduledContracts(org.id, now)
-
-    // A contract whose own clause renews it gets its next term instead of «Истёк»
-    // (src/lib/contract-lifecycle/auto-renew-ended.ts) — before the expiry pass.
-    summary.autoRenewedContracts += await autoRenewEndedContracts(org.id, now)
-
-    // A contract is over once its last day has passed, not when that day begins
-    // (src/lib/contract-lifecycle/expire-ended.ts).
-    const expiredContracts = { count: await expireEndedContracts(org.id, now) }
-    summary.expiredContracts += expiredContracts.count
-
-    // A protocol's monthly invoice once its day came — after the expiry pass, so a contract that
-    // ended gets none (src/lib/clm/contract-billing.ts). Only where the organization has Finance: an invoice is
-    // that module's, and one with Contracts alone could neither see nor send it (audit 2026-12-03).
-    if (orgFieldsHaveModule(org, "finance")) summary.monthlyContractInvoices += await issueMonthlyContractInvoices(org.id, now)
-
-    const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
-    summary.expiringContracts += await prisma.contract.count({
-      where: {
-        organizationId: org.id,
-        endDate: { gt: now, lte: thirtyDaysFromNow },
-        status: { in: ["active", "renewing"] },
-        // one that renews by itself is not running out
-        autoRenew: false,
-      },
-    })
-
-    // Each organization hears about its own items in its own chat, through its
-    // own bot, and only if it asked for overdue notices in Telegram. This loop
-    // used to post every organization's counts to one installation-wide chat.
-    const notif = readFinanceNotifSettings(org.settings)
-    const telegram = notif.overdue.enabled && notif.overdue.channels.includes("telegram")
-      ? financeTelegramTarget(notif)
-      : null
-    if (!telegram) continue
-
-    if (bills.count > 0 || invoices.count > 0) {
-      await sendFinanceTelegram(
-        telegram,
-        `🔴 <b>[Auto-check] New overdue items</b>\n\nOverdue bills: ${bills.count}\nOverdue invoices: ${invoices.count}\n\n📎 <a href="${APP_URL}/finance">Open finance</a>`,
-      )
-    }
-
-    if (expiredContracts.count > 0) {
-      await sendFinanceTelegram(
-        telegram,
-        `📋 <b>[Contracts] Status auto-update</b>\n\nExpired: ${expiredContracts.count}\n\n📎 <a href="${APP_URL}/contracts">Open contracts</a>`,
-      )
+    // One organization's error is its own: the organizations after it still get their passes — a contract
+    // of theirs must not stay unrenewed or unbilled because somebody else's row would not write.
+    try {
+      await runOrganization(org, now, summary)
+    } catch (e) {
+      summary.failedOrganizations++
+      console.error(`[Finance Cron] organization ${org.id} failed, the rest go on:`, e)
     }
   }
 
   console.log(
-    `[Finance Cron] overdue bills=${summary.overdueBills}, overdue invoices=${summary.overdueInvoices}, expired contracts=${summary.expiredContracts}, auto-renewed contracts=${summary.autoRenewedContracts}, monthly contract invoices=${summary.monthlyContractInvoices}, expiring contracts=${summary.expiringContracts}`,
+    `[Finance Cron] overdue bills=${summary.overdueBills}, overdue invoices=${summary.overdueInvoices}, expired contracts=${summary.expiredContracts}, auto-renewed contracts=${summary.autoRenewedContracts}, monthly contract invoices=${summary.monthlyContractInvoices}, expiring contracts=${summary.expiringContracts}, failed organizations=${summary.failedOrganizations}`,
   )
   return summary
+}
+
+type JobOrganization = { id: string; settings: unknown; plan: string | null; addons: unknown; features: unknown; modules: unknown }
+
+async function runOrganization(org: JobOrganization, now: Date, summary: FinanceDeadlineSummary): Promise<void> {
+  const [bills, invoices] = await Promise.all([
+    prisma.bill.updateMany({
+      where: {
+        organizationId: org.id,
+        dueDate: { lt: now },
+        status: { in: ["pending", "partially_paid"] },
+        balanceDue: { gt: 0 },
+      },
+      data: { status: "overdue" },
+    }),
+    prisma.invoice.updateMany({
+      where: {
+        organizationId: org.id,
+        dueDate: { lt: now },
+        status: { in: ["sent", "viewed", "partially_paid"] },
+        balanceDue: { gt: 0 },
+      },
+      data: { status: "overdue" },
+    }),
+  ])
+  summary.overdueBills += bills.count
+  summary.overdueInvoices += invoices.count
+
+  // A contract terminated from a later day is «Расторгнут» once that day comes
+  // (src/lib/contract-lifecycle/terminate-scheduled.ts) — before the expiry pass.
+  summary.terminatedContracts += await terminateScheduledContracts(org.id, now)
+
+  // A contract whose own clause renews it gets its next term instead of «Истёк»
+  // (src/lib/contract-lifecycle/auto-renew-ended.ts) — before the expiry pass.
+  summary.autoRenewedContracts += await autoRenewEndedContracts(org.id, now)
+
+  // A contract is over once its last day has passed, not when that day begins
+  // (src/lib/contract-lifecycle/expire-ended.ts).
+  const expiredContracts = { count: await expireEndedContracts(org.id, now) }
+  summary.expiredContracts += expiredContracts.count
+
+  // A protocol's monthly invoice once its day came — after the expiry pass, so a contract that
+  // ended gets none (src/lib/clm/contract-billing.ts). Only where the organization has Finance: an invoice is
+  // that module's, and one with Contracts alone could neither see nor send it (audit 2026-12-03).
+  if (orgFieldsHaveModule(org, "finance")) summary.monthlyContractInvoices += await issueMonthlyContractInvoices(org.id, now)
+
+  const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
+  summary.expiringContracts += await prisma.contract.count({
+    where: {
+      organizationId: org.id,
+      // in force, not renewing by itself, not being terminated — as every reader of «ending soon»
+      ...endingSoonWhere(),
+      endDate: { gt: now, lte: thirtyDaysFromNow },
+    },
+  })
+
+  // Each organization hears about its own items in its own chat, through its
+  // own bot, and only if it asked for overdue notices in Telegram. This loop
+  // used to post every organization's counts to one installation-wide chat.
+  const notif = readFinanceNotifSettings(org.settings)
+  const telegram = notif.overdue.enabled && notif.overdue.channels.includes("telegram")
+    ? financeTelegramTarget(notif)
+    : null
+  if (!telegram) return
+
+  if (bills.count > 0 || invoices.count > 0) {
+    await sendFinanceTelegram(
+      telegram,
+      `🔴 <b>[Auto-check] New overdue items</b>\n\nOverdue bills: ${bills.count}\nOverdue invoices: ${invoices.count}\n\n📎 <a href="${APP_URL}/finance">Open finance</a>`,
+    )
+  }
+
+  if (expiredContracts.count > 0) {
+    await sendFinanceTelegram(
+      telegram,
+      `📋 <b>[Contracts] Status auto-update</b>\n\nExpired: ${expiredContracts.count}\n\n📎 <a href="${APP_URL}/contracts">Open contracts</a>`,
+    )
+  }
 }
 
 export function runFinanceDeadlineJob() {

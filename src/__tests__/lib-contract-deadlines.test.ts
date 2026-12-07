@@ -15,6 +15,7 @@ import {
   draftFromObligation,
   dueForReminder,
   eventChange,
+  monthlyDay,
   nextMonthly,
   sortDeadlines,
   type DeadlineRow,
@@ -75,10 +76,35 @@ describe("where a deadline stands today", () => {
 
 describe("«Готово» and «Наступило»", () => {
   it("a monthly deadline moves to its next day past today and stays open — once, however late", () => {
-    expect(doneChange(row({ dueAt: "2026-12-05T00:00:00Z", repeat: "monthly" }), NOW)).toEqual({ kind: "next", dueAt: new Date("2027-01-05T00:00:00Z") })
+    expect(doneChange(row({ dueAt: "2026-12-05T00:00:00Z", repeat: "monthly" }), NOW)).toEqual({ kind: "next", dueAt: new Date("2027-01-05T00:00:00Z"), monthlyDay: 5 })
     // forgotten since September: the next day after today, not October
-    expect(doneChange(row({ dueAt: "2026-09-05T00:00:00Z", repeat: "monthly" }), NOW)).toEqual({ kind: "next", dueAt: new Date("2026-12-05T00:00:00Z") })
+    expect(doneChange(row({ dueAt: "2026-09-05T00:00:00Z", repeat: "monthly" }), NOW)).toEqual({ kind: "next", dueAt: new Date("2026-12-05T00:00:00Z"), monthlyDay: 5 })
     expect(doneChange(row({ dueAt: "2026-12-05T00:00:00Z" }), NOW)).toEqual({ kind: "close", completedAt: NOW })
+  })
+
+  it("a deadline set on the 31st comes back to the 31st after a shorter month, instead of staying on the 28th", () => {
+    // «Готово» pressed month after month, each time carrying on the day the one before kept.
+    const press = (dueAt: string, at: string, kept?: unknown) => {
+      const change = doneChange(row({ dueAt, repeat: "monthly" }), new Date(at), kept)
+      if (change.kind !== "next") throw new Error("a monthly deadline stays open")
+      return [change.dueAt.toISOString().slice(0, 10), change.monthlyDay] as const
+    }
+    const february = press("2027-01-31T00:00:00Z", "2027-01-31T09:00:00Z")
+    expect(february).toEqual(["2027-02-28", 31])
+    const march = press("2027-02-28T00:00:00Z", "2027-02-28T09:00:00Z", february[1])
+    expect(march).toEqual(["2027-03-31", 31])
+    expect(press("2027-03-31T00:00:00Z", "2027-03-31T09:00:00Z", march[1])).toEqual(["2027-04-30", 31])
+    // forgotten from January to the middle of March: one step, and still the 31st
+    expect(press("2027-01-31T00:00:00Z", "2027-03-15T09:00:00Z")).toEqual(["2027-03-31", 31])
+
+    // a person moved the date to the 10th by hand: that is the day now, whatever was kept
+    expect(press("2027-03-10T00:00:00Z", "2027-03-10T09:00:00Z", 31)).toEqual(["2027-04-10", 10])
+    // a deadline really set on the 28th stays on the 28th, and a kept value that is not a day is not believed
+    expect(press("2027-02-28T00:00:00Z", "2027-02-28T09:00:00Z")).toEqual(["2027-03-28", 28])
+    expect(press("2027-02-28T00:00:00Z", "2027-02-28T09:00:00Z", "31")).toEqual(["2027-03-28", 28])
+    expect(monthlyDay(new Date("2027-02-28T00:00:00Z"), 30)).toBe(30)
+    expect(monthlyDay(new Date("2027-04-30T00:00:00Z"), 31)).toBe(31)
+    expect(monthlyDay(new Date("2027-04-29T00:00:00Z"), 31)).toBe(29)
   })
 
   it("the event happened today: the day is today plus its days", () => {

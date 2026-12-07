@@ -161,7 +161,7 @@ export function nextInvoiceAmount(
   return left > 0 ? { ok: true, amount: amount(left) } : { ok: false, code: "FULLY_INVOICED" }
 }
 
-export type InvoiceNowRefusal = "CONTRACT_NOT_IN_FORCE" | "USE_PAYMENT_SCHEDULE" | "FULLY_INVOICED"
+export type InvoiceNowRefusal = "CONTRACT_NOT_IN_FORCE" | "USE_PAYMENT_SCHEDULE" | "FULLY_INVOICED" | "MONTH_ALREADY_INVOICED"
 
 /**
  * Why «Выставить счёт» makes no invoice now; null — it would. The route refuses by it under the contract's row lock,
@@ -175,12 +175,14 @@ export type InvoiceNowRefusal = "CONTRACT_NOT_IN_FORCE" | "USE_PAYMENT_SCHEDULE"
  *  - A protocol of one-time lines is invoiced once: when the counting invoices in the contract's currency (drafts
  *    included) already reach its total, or the contract's value — FULLY_INVOICED. Both, because an invoice made from
  *    the same lines can fall a cent short of a round value («Создать документы» prices the lines net of VAT).
- *  - A protocol with monthly lines is invoiced month after month, as before.
+ *  - A protocol with monthly lines is invoiced month after month — but when it takes only the finance job's monthly
+ *    lines and this month is already invoiced, MONTH_ALREADY_INVOICED (the route takes the month under its lock;
+ *    the chain passes `monthTaken` so the card knows it too).
  */
 export function invoiceNowRefusal(input: {
   contract: { status: string | null; valueAmount: number | null; currency: string | null }
   /** What «Выставить счёт» would take from the protocol holding today (src/lib/clm/next-invoice-server.ts); null — no protocol. */
-  protocol: { lineCount: number; scheduled: boolean; monthly: boolean; total: number } | null
+  protocol: { lineCount: number; scheduled: boolean; monthly: boolean; total: number; monthTaken?: boolean } | null
   invoices: Array<Pick<MoneyInvoice, "status" | "totalAmount" | "currency">>
 }): InvoiceNowRefusal | null {
   const notInForce = invoiceRefusal(input.contract.status)
@@ -191,7 +193,7 @@ export function invoiceNowRefusal(input: {
     const next = nextInvoiceAmount(input.contract, input.invoices)
     return next.ok ? null : next.code
   }
-  if (protocol.monthly) return null
+  if (protocol.monthly) return protocol.monthTaken ? "MONTH_ALREADY_INVOICED" : null
   const currency = input.contract.currency || "AZN"
   const used = input.invoices
     .filter((i) => countsTowardsValue(i, currency))

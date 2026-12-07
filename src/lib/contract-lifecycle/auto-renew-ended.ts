@@ -21,6 +21,7 @@
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { AUTO_RENEW_DEFAULT_MONTHS, nextEndDate } from "@/lib/clm/contract-auto-renewal"
+import { moveProtocolsWithContractEnd } from "@/lib/clm/protocol-term"
 import { LIVE_CONTRACT_STATUSES, startOfUtcDay } from "@/lib/contract-lifecycle/expire-ended"
 import { upsertRenewalAlerts } from "@/lib/contract-lifecycle/upsert-renewal-alerts"
 
@@ -63,17 +64,23 @@ export async function autoRenewEndedContracts(orgId: string, now: Date): Promise
       // One term's amount: the whole amount the first time, the same amount ever after.
       const termAmount = current.autoRenewTermAmount ?? current.valueAmount
       const valueAmount = current.valueAmount !== null && termAmount !== null ? new Prisma.Decimal(current.valueAmount).plus(termAmount) : current.valueAmount
-      const step = await prisma.contract.updateMany({
-        where: { id: current.id, organizationId: orgId, status: current.status, endDate: current.endDate, autoRenew: true, terminationDate: null },
-        data: {
-          endDate,
-          valueAmount,
-          autoRenewTermAmount: termAmount,
-          autoRenewCount: { increment: 1 },
-          autoRenewedAt: now,
-          // «Пусть продлевается» was about the term that has just ended.
-          autoRenewKeptFor: null,
-        },
+      const from = current
+      const step = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        const term = await tx.contract.updateMany({
+          where: { id: from.id, organizationId: orgId, status: from.status, endDate: from.endDate, autoRenew: true, terminationDate: null },
+          data: {
+            endDate,
+            valueAmount,
+            autoRenewTermAmount: termAmount,
+            autoRenewCount: { increment: 1 },
+            autoRenewedAt: now,
+            // «Пусть продлевается» was about the term that has just ended.
+            autoRenewKeptFor: null,
+          },
+        })
+        // The prices that ran until the old last day run on with the contract (protocol-term.ts).
+        if (term.count === 1) await moveProtocolsWithContractEnd(tx, { orgId, contractId: from.id, oldEnd: from.endDate, newEnd: endDate })
+        return term
       })
       if (step.count !== 1) break
       moved = true

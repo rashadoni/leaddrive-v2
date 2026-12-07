@@ -156,7 +156,9 @@ export function ContractForm({ open, onOpenChange, onSaved, initialData, orgId, 
         contactId: form.contactId || undefined,
         type: form.type,
         startDate: form.startDate || undefined,
-        endDate: form.endDate || undefined,
+        // An emptied date on an existing contract is a decision — «бессрочный» — and has to reach the server
+        // as one: left out, the old last day stayed. The server drops auto-renewal with it.
+        endDate: form.endDate || (isEdit ? null : undefined),
         valueAmount: form.valueAmount ? parseFloat(String(form.valueAmount)) : undefined,
         currency,
         notes: form.notes,

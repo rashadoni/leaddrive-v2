@@ -14,6 +14,8 @@ vi.mock("@/lib/prisma", () => ({
     organization: { findUnique: vi.fn(), update: vi.fn() },
     invoice: { findMany: vi.fn() },
     $transaction: vi.fn(),
+    // the row lock the settings write takes first
+    $queryRaw: vi.fn(),
   },
   logAudit: vi.fn(),
 }))
@@ -36,12 +38,16 @@ const put = (body: unknown) =>
 const get = (path: string) => new NextRequest(`http://localhost:3000${path}`)
 
 let stored: Record<string, unknown> | null
+// what the organization has switched on: the debt is shown only with «Финансы»
+let modules: Record<string, boolean>
 
 beforeEach(() => {
   vi.clearAllMocks()
   stored = { invoice: { companyName: "«Nümunə» MMC" }, fundBalanceSource: "crm" }
   as("admin")
-  db.organization.findUnique.mockImplementation(async () => ({ settings: stored }))
+  modules = { crm: true, contracts: true, finance: true }
+  db.organization.findUnique.mockImplementation(async () => ({ settings: stored, modules, features: null, plan: "starter", addons: [] }))
+  db.$queryRaw.mockResolvedValue([])
   db.organization.update.mockImplementation(async ({ data }: { data: { settings: Record<string, unknown> } }) => {
     stored = data.settings
     return { id: ORG }
@@ -121,6 +127,21 @@ describe("GET /api/v1/contracts/debt", () => {
       organizationId: ORG,
       contract: { companyId: "co-7", organizationId: ORG },
     })
+  })
+
+  it("an organization without «Финансы», or a person it is hidden from, gets no debt — and no invoice is read", async () => {
+    // the right to invoices is in every manager's matrix; the module is what the organization bought
+    as("manager")
+    modules = { crm: true, contracts: true }
+    expect((await (await DEBT(get("/api/v1/contracts/debt"))).json()).data).toEqual({ debt: null })
+    modules = { crm: true, contracts: true, finance: true }
+    vi.mocked(requireAuth).mockResolvedValue({ orgId: ORG, userId: "user-1", role: "manager", email: "u@x.az", name: "U", hiddenModules: ["finance"] } as never)
+    expect((await (await DEBT(get("/api/v1/contracts/debt"))).json()).data).toEqual({ debt: null })
+    expect(db.invoice.findMany).not.toHaveBeenCalled()
+    // the same person, not hidden from it, is shown the debt
+    as("manager")
+    db.invoice.findMany.mockResolvedValue([{ status: "sent", balanceDue: 10, currency: "AZN" }])
+    expect((await (await DEBT(get("/api/v1/contracts/debt"))).json()).data.debt).toEqual([{ currency: "AZN", debt: 10 }])
   })
 
   it("a person who does not see invoices gets no debt at all — and no invoice is read for them", async () => {

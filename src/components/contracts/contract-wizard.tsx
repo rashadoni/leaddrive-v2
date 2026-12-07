@@ -16,10 +16,11 @@
  * The server builds the text (POST /api/v1/contracts/wizard): the preview is
  * the same code as the contract, so what step 4 shows is what is saved.
  */
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
+import { LeaveGuardDialog, useLeaveGuard } from "@/components/contracts/use-leave-guard"
 import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, Building2, FileText, Loader2, ShieldCheck, Upload, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -152,6 +153,10 @@ export function ContractWizard({
   const router = useRouter()
   const [ourOpen, setOurOpen] = useState(false)
   const lang = locale === "ru" || locale === "en" ? locale : "az"
+  // Anything the person typed or chose in a field here: «← К договорам» and the menu ask before it is lost
+  // (audit 2026-12-05). What the screen filled in by itself (a deal's company) is not theirs to lose.
+  const typedSomething = useRef(false)
+  const leaveGuard = useLeaveGuard(() => typedSomething.current)
 
   const [step, setStep] = useState(1)
   const [ctx, setCtx] = useState<Context | null>(null)
@@ -461,7 +466,7 @@ export function ContractWizard({
       })
       const json = await res.json().catch(() => null)
       if (!res.ok || !json?.success) {
-        setError(refusalText(json?.code) ?? (json?.error || t("errPreview")))
+        setError(refusalText(json?.code) ?? t("errPreview"))
         return
       }
       setPreview(json.data as Preview)
@@ -528,7 +533,7 @@ export function ContractWizard({
               ? t("errCompanyRight")
               : json?.code === "CONTACT_WRITE_DENIED"
                 ? t("errContactRight")
-                : (refusalText(json?.code) ?? (json?.error || t("errCreate"))),
+                : (refusalText(json?.code) ?? t("errCreate")),
         )
         return
       }
@@ -595,7 +600,7 @@ export function ContractWizard({
   )
 
   return (
-    <div className="space-y-4" data-testid="contract-wizard">
+    <div className="space-y-4" data-testid="contract-wizard" onChangeCapture={() => { typedSomething.current = true }}>
       <nav className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label={t("title")}>
         {steps.map((label, i) => {
           const n = i + 1
@@ -1255,6 +1260,7 @@ export function ContractWizard({
           )}
         </SheetContent>
       </Sheet>
+      <LeaveGuardDialog guard={leaveGuard} />
     </div>
   )
 }

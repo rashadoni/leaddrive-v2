@@ -19,6 +19,7 @@ import { prisma } from "@/lib/prisma"
 import { scheduleRenewalAlerts } from "./renewal-alert-scheduler"
 import { RENEWAL_ALERT_WINDOWS } from "./types"
 import { AUTO_RENEW_ALERT_WINDOWS, noticeDeadline } from "@/lib/clm/contract-auto-renewal"
+import { LIVE_CONTRACT_STATUSES } from "@/lib/contract-lifecycle/expire-ended"
 
 export async function upsertRenewalAlerts(
   orgId: string,
@@ -34,13 +35,21 @@ export async function upsertRenewalAlerts(
   // the plain schedule: a reminder too many is better than none.
   const auto = endDate
     ? await prisma.contract
-        .findFirst({ where: { id: contractId, organizationId: orgId }, select: { autoRenew: true, autoRenewNoticeDays: true } })
+        .findFirst({
+          where: { id: contractId, organizationId: orgId },
+          select: { autoRenew: true, autoRenewNoticeDays: true, status: true, terminationDate: true },
+        })
         .catch(() => null)
     : null
-  const renewsByItself = Boolean(auto?.autoRenew)
+  // Nobody is reminded to renew a contract that is being terminated or is not in force (a draft, a closed
+  // one): whatever is pending is withdrawn, as when the end date is cleared. Every path that puts a contract
+  // in force, or takes a termination back, calls this again. Asked here because the callers are many and one
+  // of them — the form, which always sends the end date — used to bring the reminders back after a termination.
+  const silent = auto != null && (auto.terminationDate != null || !(LIVE_CONTRACT_STATUSES as readonly string[]).includes(auto.status))
+  const renewsByItself = !silent && Boolean(auto?.autoRenew)
   const { alerts, skippedPastDue } = scheduleRenewalAlerts({
     contractId,
-    endDate: renewsByItself ? noticeDeadline(endDate, auto?.autoRenewNoticeDays) : endDate,
+    endDate: silent ? null : renewsByItself ? noticeDeadline(endDate, auto?.autoRenewNoticeDays) : endDate,
     asOf,
     ...(renewsByItself ? { windows: [...AUTO_RENEW_ALERT_WINDOWS] } : {}),
   })

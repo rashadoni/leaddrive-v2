@@ -51,7 +51,7 @@
  *   • signaturePayload NEVER returned.
  *   • Cross-tenant guard: contract and envelope both validated against orgId.
  */
-import { NextRequest, NextResponse } from "next/server"
+import { NextResponse } from "next/server"
 import { createHash } from "crypto"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
@@ -66,16 +66,12 @@ import { getContractSignatureEligibilityError } from "@/lib/clm/signature-eligib
 import { deliverSigningInvitations } from "@/lib/esign/invitation-delivery"
 import { signingCodeAvailable, signingSender } from "@/lib/esign/whatsapp-delivery"
 import { SIGNER_VIEW_SELECT, signerView, type SignerRow } from "@/lib/esign/signer-view"
+import { signingBaseUrl } from "@/lib/esign/signing-base-url"
+import { voidOtherContractEnvelopes } from "@/lib/clm/envelope-guards"
 
-// ─── Signing-link base URL ────────────────────────────────────────────────────
-
-function getBaseUrl(req: NextRequest): string {
-  // Prefer explicit env var; fall back to request origin for local dev.
-  if (process.env.NEXT_PUBLIC_BASE_URL) return process.env.NEXT_PUBLIC_BASE_URL.replace(/\/$/, "")
-  const proto = req.headers.get("x-forwarded-proto") ?? "https"
-  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "localhost:3000"
-  return `${proto}://${host}`
-}
+// The signing link's host: configuration first, the request only as the last resort
+// (src/lib/esign/signing-base-url.ts).
+const getBaseUrl = signingBaseUrl
 
 class SendConflictError extends Error {
   constructor(message: string) {
@@ -342,6 +338,21 @@ export const POST = withRls(async (req, { orgId, session }, { params }: { params
         if (envCas.count !== 1) {
           throw new SendConflictError("Envelope state changed concurrently, retry")
         }
+
+        // This envelope is the invitation now: the contract's earlier ones still out — sent and
+        // unsigned, or created and forgotten — are voided and their links die. Two live invitations
+        // to sign one contract could both be signed, and a forgotten one blocked the text for ever
+        // (src/lib/clm/envelope-guards.ts).
+        await voidOtherContractEnvelopes(tx, {
+          orgId,
+          contractId,
+          keepEnvelopeId: envelope.id,
+          reason: "superseded",
+          actorUserId: userId,
+          at: now,
+          ipAddress,
+          userAgent,
+        })
 
         // 2. Update each signer: tokenHash + status "sent". Each signer also
         // uses a status CAS so a partial/manual transition rolls the tx back.

@@ -11,6 +11,8 @@
 import { useEffect, useState, useCallback } from "react"
 import { useTranslations } from "next-intl"
 import { useRouter } from "next/navigation"
+import { useSession } from "next-auth/react"
+import { checkPermission, type Role } from "@/lib/permissions"
 import { Plus, Pencil, Trash2, Loader2, FileText, FileUp, Library, Sparkles, ChevronDown, ChevronUp, CheckCircle2, Archive } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -62,6 +64,22 @@ const statusColors: Record<string, string> = {
   retired: "bg-gray-100 text-gray-500",
 }
 
+/** Why a clause was not saved, as a key of `contractTemplates` — the server's own sentence never reaches the screen. */
+function clauseRefusalKey(status: number): "clauseStatusAdminOnly" | "clauseSaveConflict" | "clauseSaveError" {
+  if (status === 403) return "clauseStatusAdminOnly"
+  if (status === 409) return "clauseSaveConflict"
+  return "clauseSaveError"
+}
+
+/** Why the AI did not draft a clause. */
+function aiDraftRefusalKey(status: number): "aiDraftOff" | "aiDraftLimit" | "aiDraftTooLong" | "aiDraftNotConnected" | "aiDraftError" {
+  if (status === 403) return "aiDraftOff"
+  if (status === 429) return "aiDraftLimit"
+  if (status === 413) return "aiDraftTooLong"
+  if (status === 503) return "aiDraftNotConnected"
+  return "aiDraftError"
+}
+
 // ─── Clause Editor Dialog ────────────────────────────────────────────────────
 
 interface ClauseEditorProps {
@@ -69,9 +87,11 @@ interface ClauseEditorProps {
   onClose: () => void
   initial?: ContractClause
   onSaved: () => void
+  /** Approving and retiring a clause is the administrator's (the server refuses anyone else): others see the status as text. */
+  isAdmin: boolean
 }
 
-function ClauseEditor({ open, onClose, initial, onSaved }: ClauseEditorProps) {
+function ClauseEditor({ open, onClose, initial, onSaved, isAdmin }: ClauseEditorProps) {
   const t = useTranslations("contractTemplates")
   const tc = useTranslations("common")
 
@@ -139,7 +159,9 @@ function ClauseEditor({ open, onClose, initial, onSaved }: ClauseEditorProps) {
       category: category.trim() || undefined,
       riskLevel,
       governingLaw: governingLaw.trim() || undefined,
-      status,
+      // The status is the administrator's to set. Anyone else saves the text and leaves the status where it
+      // is: sending an approved clause's own «approved» back was refused with 403 (audit 2026-12-05).
+      ...(isAdmin ? { status } : initial ? {} : { status: "draft" as const }),
       ...(initial
         ? { fallbackOfClauseId: fallbackOfClauseId || null, ownerUserId: ownerUserId || null }
         : { fallbackOfClauseId: fallbackOfClauseId || undefined, ownerUserId: ownerUserId || undefined }),
@@ -153,13 +175,16 @@ function ClauseEditor({ open, onClose, initial, onSaved }: ClauseEditorProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error ?? "Error")
+      if (!res.ok) {
+        // in our words — never the server's English sentence, never the word «Error»
+        toast.error(t(clauseRefusalKey(res.status)))
+        return
+      }
       toast.success(initial ? t("clauseUpdated") : t("clauseCreated"))
       onSaved()
       onClose()
-    } catch (e: any) {
-      toast.error(e.message)
+    } catch {
+      toast.error(t("clauseSaveError"))
     } finally {
       setSaving(false)
     }
@@ -215,15 +240,23 @@ function ClauseEditor({ open, onClose, initial, onSaved }: ClauseEditorProps) {
             </div>
             <div>
               <Label>{t("status")}</Label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as any)}
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              >
-                <option value="draft">{t("statusDraft")}</option>
-                <option value="approved">{t("statusApproved")}</option>
-                <option value="retired">{t("statusRetired")}</option>
-              </select>
+              {isAdmin ? (
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as "draft" | "approved" | "retired")}
+                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  data-testid="clause-status-select"
+                >
+                  <option value="draft">{t("statusDraft")}</option>
+                  <option value="approved">{t("statusApproved")}</option>
+                  <option value="retired">{t("statusRetired")}</option>
+                </select>
+              ) : (
+                <p className="flex min-h-9 flex-wrap items-center gap-x-2 text-sm" data-testid="clause-status-text">
+                  <span className="font-medium">{status === "approved" ? t("statusApproved") : status === "retired" ? t("statusRetired") : t("statusDraft")}</span>
+                  <span className="text-xs text-muted-foreground">{t("clauseStatusAdminOnly")}</span>
+                </p>
+              )}
             </div>
           </div>
 
@@ -329,8 +362,11 @@ function AiDraftDialog({ open, onClose, onSaved }: AiDraftDialogProps) {
           category:    category.trim() || undefined,
         }),
       })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error ?? t("aiDraftError"))
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.data) {
+        toast.error(t(aiDraftRefusalKey(res.status)))
+        return
+      }
       const result: AiDraftResult = json.data
       setDraft(result)
       setEditTitle(result.title)
@@ -338,8 +374,8 @@ function AiDraftDialog({ open, onClose, onSaved }: AiDraftDialogProps) {
       setEditCategory(result.category)
       setEditRiskLevel(result.riskLevel)
       setShowPreview(true)
-    } catch (e: any) {
-      toast.error(e.message)
+    } catch {
+      toast.error(t("aiDraftError"))
     } finally {
       setGenerating(false)
     }
@@ -361,13 +397,15 @@ function AiDraftDialog({ open, onClose, onSaved }: AiDraftDialogProps) {
           status:   "draft",
         }),
       })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error ?? "Error")
+      if (!res.ok) {
+        toast.error(t(clauseRefusalKey(res.status)))
+        return
+      }
       toast.success(t("aiDraftSaved"))
       onSaved()
       onClose()
-    } catch (e: any) {
-      toast.error(e.message)
+    } catch {
+      toast.error(t("clauseSaveError"))
     } finally {
       setSaving(false)
     }
@@ -514,6 +552,14 @@ export default function ContractTemplatesPage() {
   const t = useTranslations("contractTemplates")
   const tc = useTranslations("common")
   useAutoTour("contractTemplates")
+  // What this person may do with the clause library — the server's own rules (audit 2026-12-05): a clause is
+  // written with the right to write contracts, deleted with the right to delete, approved and retired by an
+  // administrator. A button the server would refuse is not drawn.
+  const { data: session } = useSession()
+  const role = session?.user?.role as string | undefined
+  const isAdmin = role === "admin" || role === "superadmin"
+  const canWrite = Boolean(role && checkPermission(role as Role, "contracts", "write"))
+  const canDelete = Boolean(role && checkPermission(role as Role, "contracts", "delete"))
 
   // Templates state
   // The list itself — ready-made and the organization's own, one list — is src/components/contracts/template-library-list.tsx.
@@ -558,7 +604,7 @@ export default function ContractTemplatesPage() {
         setClauseCats((prev) => [...new Set([...prev, ...cats])].sort())
       }
     } catch {
-      toast.error(tc("errorLoadingData"))
+      toast.error(tc("errorFetchFailed"))
     } finally {
       setClausesLoading(false)
     }
@@ -581,9 +627,8 @@ export default function ContractTemplatesPage() {
   }
 
   // ── Clause governance: one-click approve / retire ────────────────────
-  // Status change is admin-gated SERVER-SIDE (the PUT route 403s non-admins);
-  // we surface that message rather than hiding the control, and refetch in
-  // `finally` (every outcome — see below) so the badge/filters re-sync and a
+  // Status change is admin-gated SERVER-SIDE (the PUT route 403s non-admins), so the buttons are drawn for an
+  // administrator only; we refetch in `finally` (every outcome — see below) so the badge/filters re-sync and a
   // stale 409 row can't loop.
   const [clauseStatusBusy, setClauseStatusBusy] = useState<string | null>(null)
   const handleClauseStatus = async (clauseId: string, status: "approved" | "retired") => {
@@ -594,10 +639,9 @@ export default function ContractTemplatesPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       })
-      const json = await res.json().catch(() => ({}))
       if (!res.ok) {
-        // 403 (admin gate) / 409 (version conflict) / 404 — surface the message.
-        toast.error(json.error ?? tc("errorOccurred"))
+        // 403 (admin gate) / 409 (version conflict) / 404 — said in our words.
+        toast.error(t(res.status === 403 ? "clauseStatusAdminOnly" : res.status === 409 ? "clauseSaveConflict" : "actionFailed"))
         return
       }
       toast.success(status === "approved" ? t("clauseApproved") : t("clauseRetired"))
@@ -662,18 +706,23 @@ export default function ContractTemplatesPage() {
               onChange={(e) => setTemplateSearch(e.target.value)}
               className="max-w-xs"
             />
-            <Button
-              data-tour-id="ct-new-template"
-              onClick={() => router.push("/contracts/templates/new")}
-            >
-              <Plus className="h-4 w-4 mr-1.5" />
-              {t("newTemplate")}
-            </Button>
-            {/* The company's own Word contract becomes a template (template-page.tsx, «Загрузить из Word»). */}
-            <Button variant="outline" data-testid="ct-template-from-word" onClick={() => router.push("/contracts/templates/new?from=word")}>
-              <FileUp className="h-4 w-4 mr-1.5" />
-              {t("uploadFromWord")}
-            </Button>
+            {/* a template is written by those who write contracts */}
+            {canWrite && (
+              <>
+                <Button
+                  data-tour-id="ct-new-template"
+                  onClick={() => router.push("/contracts/templates/new")}
+                >
+                  <Plus className="h-4 w-4 mr-1.5" />
+                  {t("newTemplate")}
+                </Button>
+                {/* The company's own Word contract becomes a template (template-page.tsx, «Загрузить из Word»). */}
+                <Button variant="outline" data-testid="ct-template-from-word" onClick={() => router.push("/contracts/templates/new?from=word")}>
+                  <FileUp className="h-4 w-4 mr-1.5" />
+                  {t("uploadFromWord")}
+                </Button>
+              </>
+            )}
           </div>
 
           <TemplateLibraryList search={templateSearch} onCount={setTemplatesTotal} />
@@ -718,23 +767,28 @@ export default function ContractTemplatesPage() {
                 {clauseCats.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             )}
-            <Button
-              onClick={() => {
-                setEditClause(undefined)
-                setClauseEditorOpen(true)
-              }}
-            >
-              <Plus className="h-4 w-4 mr-1.5" />
-              {t("newClause")}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => setAiDraftOpen(true)}
-              data-tour-id="ct-ai-draft"
-            >
-              <Sparkles className="h-4 w-4 mr-1.5 text-primary" />
-              {t("aiDraftButton")}
-            </Button>
+            {canWrite && (
+              <>
+                <Button
+                  onClick={() => {
+                    setEditClause(undefined)
+                    setClauseEditorOpen(true)
+                  }}
+                  data-testid="clause-new"
+                >
+                  <Plus className="h-4 w-4 mr-1.5" />
+                  {t("newClause")}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => setAiDraftOpen(true)}
+                  data-tour-id="ct-ai-draft"
+                >
+                  <Sparkles className="h-4 w-4 mr-1.5 text-primary" />
+                  {t("aiDraftButton")}
+                </Button>
+              </>
+            )}
           </div>
 
           {clausesLoading ? (
@@ -746,14 +800,16 @@ export default function ContractTemplatesPage() {
             <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-2">
               <Library className="h-10 w-10 opacity-30" />
               <p className="text-sm">{t("noClauses")}</p>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => { setEditClause(undefined); setClauseEditorOpen(true) }}
-              >
-                <Plus className="h-3 w-3 mr-1" />
-                {t("createFirstClause")}
-              </Button>
+              {canWrite && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => { setEditClause(undefined); setClauseEditorOpen(true) }}
+                >
+                  <Plus className="h-3 w-3 mr-1" />
+                  {t("createFirstClause")}
+                </Button>
+              )}
             </div>
           ) : (
             <div className="space-y-2">
@@ -778,15 +834,17 @@ export default function ContractTemplatesPage() {
                       {clause.status === "approved" ? t("statusApproved") : clause.status === "retired" ? t("statusRetired") : t("statusDraft")}
                     </Badge>
                     <Badge variant="outline" className="text-xs">v{clause.version}</Badge>
-                    {/* Governance: one-click approve (draft/retired) or retire (approved) */}
-                    {clause.status !== "approved" ? (
+                    {/* Governance: one-click approve (draft/retired) or retire (approved) — the administrator's */}
+                    {!isAdmin ? null : clause.status !== "approved" ? (
                       <Button
                         variant="ghost"
                         size="icon"
                         className="h-7 w-7 text-green-600 hover:text-green-700"
                         title={t("approveClause")}
+                        aria-label={t("approveClause")}
                         disabled={clauseStatusBusy === clause.id}
                         onClick={() => handleClauseStatus(clause.id, "approved")}
+                        data-testid={`clause-approve-${clause.id}`}
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                       </Button>
@@ -796,28 +854,38 @@ export default function ContractTemplatesPage() {
                         size="icon"
                         className="h-7 w-7 text-muted-foreground hover:text-foreground"
                         title={t("retireClause")}
+                        aria-label={t("retireClause")}
                         disabled={clauseStatusBusy === clause.id}
                         onClick={() => handleClauseStatus(clause.id, "retired")}
+                        data-testid={`clause-retire-${clause.id}`}
                       >
                         <Archive className="h-3.5 w-3.5" />
                       </Button>
                     )}
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7"
-                      onClick={() => { setEditClause(clause); setClauseEditorOpen(true) }}
-                    >
-                      <Pencil className="h-3 w-3" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7 text-destructive hover:text-destructive"
-                      onClick={() => { setDeleteClauseId(clause.id); setDeleteClauseName(clause.title) }}
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </Button>
+                    {canWrite && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        aria-label={tc("edit")}
+                        onClick={() => { setEditClause(clause); setClauseEditorOpen(true) }}
+                        data-testid={`clause-edit-${clause.id}`}
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </Button>
+                    )}
+                    {canDelete && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-destructive hover:text-destructive"
+                        aria-label={tc("delete")}
+                        onClick={() => { setDeleteClauseId(clause.id); setDeleteClauseName(clause.title) }}
+                        data-testid={`clause-delete-${clause.id}`}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -832,6 +900,7 @@ export default function ContractTemplatesPage() {
         onClose={() => setClauseEditorOpen(false)}
         initial={editClause}
         onSaved={fetchClauses}
+        isAdmin={isAdmin}
       />
       {/* AI Drafting Co-Pilot */}
       <AiDraftDialog

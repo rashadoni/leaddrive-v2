@@ -8,7 +8,10 @@
  *  - the grey button says in words what is missing, and stops being grey when it is not;
  *  - the people who already work here are offered, and the lead goes to the one chosen;
  *  - an administrator makes one of the others a seller after reading what that changes — nothing is
- *    sent before the second press, and what was typed into the card stays.
+ *    sent before the second press, and what was typed into the card stays;
+ *  - after the lead is made the screen says what happened in «Контакты» (owner, 2026-12-07:
+ *    «созданный лид в омни канале не попадает в контакты»): the person was added, was already
+ *    there, or — when the plan's contact limit is reached — was not added, as a warning.
  */
 import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -46,6 +49,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.f
 vi.mock("@/components/help/help-button", () => ({ HelpButton: () => null }))
 
 import InboxV2Page from "@/app/(dashboard)/inbox/page"
+import { toast } from "sonner"
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -71,6 +75,8 @@ const HELPER = { id: "u-helper", name: "Samir", role: "support" }
 
 type Lists = { candidates: unknown[]; standIns: unknown[]; promotable: unknown[]; recommendedAssigneeId: string | null }
 let lists: Lists
+/** What the handoff answers about the person's card in «Контакты». */
+let contactState: string | undefined
 let sent: Array<{ method: string; url: string; body: Record<string, unknown> }>
 let container: HTMLDivElement
 let root: Root
@@ -81,13 +87,18 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = () => {}
   window.history.replaceState(null, "", "/inbox?conversation=sc-gunel")
   sent = []
+  contactState = undefined
+  vi.mocked(toast.success).mockClear()
+  vi.mocked(toast.warning).mockClear()
   lists = { candidates: [], standIns: [BOSS, MANAGER], promotable: [HELPER], recommendedAssigneeId: null }
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
     const url = String(input)
     const method = init?.method ?? "GET"
     if (method !== "GET") sent.push({ method, url, body: JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown> })
     if (url.endsWith("/convert-to-lead")) {
-      return method === "POST" ? json({ lead: { id: "lead-1" }, created: true }) : json({ ...lists, draft })
+      return method === "POST"
+        ? json({ lead: { id: "lead-1" }, created: true, ...(contactState ? { contactState } : {}) })
+        : json({ ...lists, draft })
     }
     if (method === "PUT" && url === "/api/v1/users/u-helper") {
       // What the server does next: Samir is a seller, and only sellers are offered.
@@ -189,6 +200,32 @@ describe("the lead dialog with nobody in the Sales role", () => {
       url: "/api/v1/inbox/conversations/sc-gunel/convert-to-lead",
       body: expect.objectContaining({ assignedTo: "u-manager", contactName: "gunel.h", phone: "+994 50 123 45 67" }),
     })])
+  })
+
+  it.each([
+    ["created", "Kontaktlara da əlavə olundu"],
+    ["existing", "Bu şəxs artıq kontaktlardadır"],
+    ["linked", "Bu şəxs artıq kontaktlardadır"],
+  ])("after the lead is made, says what happened in the contact base (%s)", async (state, words) => {
+    contactState = state
+    await openDialog()
+    await type(phone(), "+994 50 123 45 67")
+    await click(document.body.querySelector<HTMLElement>('[data-lead-assignee="u-boss"]')!)
+    await click(create())
+
+    expect(toast.success).toHaveBeenCalledWith("Söhbət lidə çevrildi", { description: words })
+    expect(toast.warning).not.toHaveBeenCalled()
+  })
+
+  it("when the contact limit kept the person out of the base, the lead is confirmed and the miss is a warning", async () => {
+    contactState = "limit"
+    await openDialog()
+    await type(phone(), "+994 50 123 45 67")
+    await click(document.body.querySelector<HTMLElement>('[data-lead-assignee="u-boss"]')!)
+    await click(create())
+
+    expect(toast.success).toHaveBeenCalledWith("Söhbət lidə çevrildi", undefined)
+    expect(toast.warning).toHaveBeenCalledWith("Kontakt limiti dolub — lid yaradıldı, kontakt yaradılmadı")
   })
 
   it("makes one of the staff a seller only after the second press, and keeps what was typed", async () => {

@@ -164,6 +164,7 @@ function migrationChecks(): string[] {
   let createdRole = false
   let linesAmendment = ""
   let termAmendment = ""
+  let secondLines = ""
 
   const as = (userId: string, role: string, orgId = ORG) => {
     browser.current = { orgId, userId, role, email: `${userId}@example.test`, name: userId, principalType: "session" }
@@ -268,7 +269,8 @@ function migrationChecks(): string[] {
       await prisma.contractDocument.create({
         data: {
           id: BASE, organizationId: ORG, contractId: CONTRACT, kind: "price_protocol", number: 1, status: "signed", signedAt: new Date("2026-10-03"),
-          documentDate: new Date("2026-10-03"), validFrom: new Date("2026-10-03"), currency: "AZN", vatRate: 0.18, billingDay: 5, paymentDays: 10,
+          // its prices run to the contract's last day, as the route makes a protocol
+          documentDate: new Date("2026-10-03"), validFrom: new Date("2026-10-03"), validTo: new Date("2027-10-02"), currency: "AZN", vatRate: 0.18, billingDay: 5, paymentDays: 10,
           billedMonth: "2026-12", subtotal: 5920, vatAmount: 1065.6, totalAmount: 6985.6,
           lines: {
             create: [
@@ -376,7 +378,8 @@ function migrationChecks(): string[] {
     expect(await protocols()).toHaveLength(2)
     expect(old).toMatchObject({ id: BASE, status: "signed", amendmentId: null, billedMonth: "2026-12" })
     expect(old.lines.map((l: { unitPrice: unknown }) => Number(l.unitPrice))).toEqual([4800, 970, 150])
-    expect(next).toMatchObject({ number: 2, status: "signed", amendmentId: linesAmendment, billingDay: 5, paymentDays: 10, billedMonth: "2026-12", validTo: null })
+    expect(next).toMatchObject({ number: 2, status: "signed", amendmentId: linesAmendment, billingDay: 5, paymentDays: 10, billedMonth: "2026-12" })
+    expect(next.validTo.toISOString().slice(0, 10)).toBe("2027-10-02") // to the contract's last day, as the protocol it replaces
     expect(next.validFrom.toISOString()).toBe("2027-01-01T00:00:00.000Z")
     expect(next.signedAt.toISOString()).toBe("2026-12-12T10:00:00.000Z")
     expect(next.lines.map((l: { name: string; unitPrice: unknown; quantity: unknown; section: string }) => [l.name, Number(l.unitPrice), Number(l.quantity), l.section])).toEqual([
@@ -417,14 +420,27 @@ function migrationChecks(): string[] {
     expect(await bypass(() => billing.issueMonthlyContractInvoices(ORG, new Date()))).toBe(0)
   })
 
-  it("«Выставить счёт» on the new protocol still leaves the one-time part to the base protocol's shares", async () => {
+  it("«Выставить счёт» on the new protocol still leaves the one-time part to the base protocol's shares — and takes the month, so the job does not invoice it again", async () => {
     as(AUTHOR, "manager")
-    const res = await call(createInvoice.POST(req(`/api/v1/contracts/${CONTRACT}/create-invoice`, "POST"), { params: Promise.resolve({ id: CONTRACT }) }))
+    const pressInvoice = () => call(createInvoice.POST(req(`/api/v1/contracts/${CONTRACT}/create-invoice`, "POST"), { params: Promise.resolve({ id: CONTRACT }) }))
+    const invoices = () => bypass(() => prisma.invoice.count({ where: { contractId: CONTRACT } }))
+    // 25 January: the job invoiced January on the 5th
+    const before = await invoices()
+    expect(await pressInvoice()).toMatchObject({ status: 409, body: { code: "MONTH_ALREADY_INVOICED" } })
+    expect(await invoices()).toBe(before)
+
+    // 2 February, before the protocol's day: the press invoices February…
+    clock("2027-02-02T09:00:00Z")
+    const res = await pressInvoice()
     expect(res.status).toBe(201)
     const invoice = await bypass(() => prisma.invoice.findUniqueOrThrow({ where: { id: res.body.data.id }, select: { id: true, totalAmount: true, items: { select: { name: true } } } }))
     expect(invoice.items.map((i: { name: string }) => i.name)).toEqual(["Texniki dəstək", "Mobil tətbiq"])
     expect(Number(invoice.totalAmount)).toBe(1557.6)
-    await bypass(() => prisma.invoice.delete({ where: { id: invoice.id } }))
+    expect((await protocols()).map((p: { billedMonth: string | null }) => p.billedMonth)).toEqual(["2026-12", "2027-02"])
+    // …and on the 5th the job has nothing to add
+    clock("2027-02-05T03:00:00Z")
+    expect(await bypass(() => billing.issueMonthlyContractInvoices(ORG, new Date()))).toBe(0)
+    expect(await monthlyInvoices()).toHaveLength(1)
   })
 
   it("the term signed on paper: the scan is kept and not deleted, the last day moves, the reminders follow, the history says it", async () => {
@@ -471,6 +487,69 @@ function migrationChecks(): string[] {
 
     const events = (await call(timeline.GET(req(`/api/v1/contracts/${CONTRACT}/timeline`, "GET"), { params: Promise.resolve({ id: CONTRACT }) }))).body.data
     expect(events).toContainEqual(expect.objectContaining({ kind: "document_signed_on_paper", who: "Leyla", document: expect.objectContaining({ kind: "amendment", number: 2 }) }))
+  })
+
+  it("the prices that ran to the old last day run on to the new one: the month after the old end is invoiced, and an amendment of lines finds its protocol", async () => {
+    // both protocols ended with the contract on 02.10.2027; the term is now to 02.10.2028
+    expect((await protocols()).map((p: { validTo: Date | null }) => p.validTo?.toISOString().slice(0, 10) ?? null)).toEqual(["2028-10-02", "2028-10-02"])
+
+    clock("2027-11-05T03:00:00Z")
+    expect(await bypass(() => billing.issueMonthlyContractInvoices(ORG, new Date()))).toBe(1)
+    const november = (await monthlyInvoices()).at(-1)
+    expect(november.title).toBe("Xidmət müqaviləsi — 11.2027")
+    expect(Number(november.totalAmount)).toBe(1557.6)
+
+    clock("2027-11-10T09:00:00Z")
+    as(AUTHOR, "manager")
+    const made = await create(CONTRACT, { kind: "amendment" })
+    expect(made.status).toBe(201)
+    secondLines = made.body.data.id
+    const [, current] = await protocols()
+    expect((await read(secondLines)).body.data).toMatchObject({ number: 3, changeKind: "lines", baseDocumentId: current.id, validFrom: "2027-12-01T00:00:00.000Z" })
+  })
+
+  it("one amendment of lines at a time: a second is refused while the first is not signed, and the next one starts from the first one's prices — even before their day", async () => {
+    as(AUTHOR, "manager")
+    const amendments = () => bypass(() => prisma.contractDocument.count({ where: { contractId: CONTRACT, kind: "amendment" } }))
+    const before = await amendments()
+    // asked for by name: refused, with the number of the one that is open
+    expect(await create(CONTRACT, { kind: "amendment", changeKind: "lines" })).toMatchObject({ status: 409, body: { code: "AMENDMENT_OPEN", number: 3 } })
+    expect(await amendments()).toBe(before)
+    // the plain press still makes an amendment — of a clause, which the open one does not stand in the way of
+    const clause = await create(CONTRACT, { kind: "amendment" })
+    expect(clause.status).toBe(201)
+    expect((await read(clause.body.data.id)).body.data).toMatchObject({ changeKind: "text", baseDocumentId: null })
+    // …and it cannot be turned into a second amendment of lines
+    expect(await put(clause.body.data.id, { changeKind: "lines" })).toMatchObject({ status: 409, body: { code: "AMENDMENT_OPEN", number: 3 } })
+    expect((await read(clause.body.data.id)).body.data).toMatchObject({ changeKind: "text", baseDocumentId: null })
+    await bypass(() => prisma.contractDocument.delete({ where: { id: clause.body.data.id } }))
+
+    // the first: support at 1 300 from 1 March 2028, signed on paper today
+    expect((await put(secondLines, {
+      validFrom: "2028-03-01",
+      lines: [
+        ...(await read(secondLines)).body.data.lines.map((l: { name: string; unit: string; quantity: number; unitPrice: number; section: string; baseLineId: string }) =>
+          ({ name: l.name, unit: l.unit, quantity: l.quantity, unitPrice: l.name === "Texniki dəstək" ? 1300 : l.unitPrice, section: l.section, baseLineId: l.baseLineId })),
+      ],
+    })).status).toBe(200)
+    const done = await onPaper(secondLines, "2027-11-10")
+    expect(done.status).toBe(200)
+    const third = (await protocols()).at(-1)
+    expect(third).toMatchObject({ number: 3, status: "signed", amendmentId: secondLines })
+    expect(third.validFrom.toISOString().slice(0, 10)).toBe("2028-03-01")
+
+    // Its prices hold from March. An amendment drafted in November is built on them all the same — built on the
+    // protocol of today, it would put support back to 1 120 once signed — and does not start before they do.
+    const next = await create(CONTRACT, { kind: "amendment" })
+    expect(next.status).toBe(201)
+    const view = (await read(next.body.data.id)).body.data
+    expect(view).toMatchObject({ changeKind: "lines", baseDocumentId: third.id, validFrom: "2028-03-01T00:00:00.000Z" })
+    expect(view.lines.find((l: { name: string }) => l.name === "Texniki dəstək").unitPrice).toBe(1300)
+    // until then the job invoices the prices of today
+    clock("2027-12-05T03:00:00Z")
+    expect(await bypass(() => billing.issueMonthlyContractInvoices(ORG, new Date()))).toBe(1)
+    const december = (await monthlyInvoices()).at(-1)
+    expect(december.items.map((i: { name: string; unitPrice: unknown }) => [i.name, Number(i.unitPrice)])).toEqual([["Texniki dəstək", 1120], ["Mobil tətbiq", 100]])
   })
 
   it("a clause that says nothing does not go for signature", async () => {
