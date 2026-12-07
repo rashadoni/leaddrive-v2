@@ -9,7 +9,7 @@
  * Every number comes from GET /api/v1/loyalty-overview/summary, which
  * src/lib/loyalty/program-summary.ts decides; the screen only words it.
  */
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import { AlertTriangle, Loader2 } from "lucide-react"
@@ -20,8 +20,9 @@ import type { ProgramEvent } from "@/lib/loyalty/program-summary-store"
 import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
 import { tillMoney } from "@/components/loyalty/till-money"
 import { formatDate, formatDateTime } from "@/lib/format-date"
+import { AwayAction, RemindAction } from "@/components/loyalty/panel-actions"
 
-type Summary = ProgramSummary & { events: ProgramEvent[] }
+type Summary = ProgramSummary & { events: ProgramEvent[]; mayRemind?: boolean }
 
 const PERIODS: SummaryPeriod[] = [7, 30, 90]
 const DATE_LOCALE: Record<string, string> = { az: "az-AZ", ru: "ru-RU", en: "en-GB" }
@@ -107,11 +108,19 @@ export function ProgramPanel() {
   const primary = data?.sales.now[0] ?? null
   const primaryBefore = primary ? data?.sales.before.find((figure) => figure.currency === primary.currency) ?? null : null
   const chartMax = Math.max(1, ...(data?.chart.map((bucket) => bucket.firstTime + bucket.returning) ?? [1]))
-  type TodoItem = { key: string; text: string; href: string | null; action: string | null }
+  type TodoItem = { key: string; text: string; href: string | null; action: string | null; control?: ReactNode }
   const todo: TodoItem[] = []
   if (data && data.todo.waiting > 0) todo.push({ key: "waiting", text: t("todoWaiting", { count: data.todo.waiting }), href: "/loyalty/pos", action: t("todoWaitingAction") })
-  if (data?.todo.canClaim) todo.push({ key: "canClaim", text: t("todoCanClaim", { count: data.todo.canClaim.count, reward: data.todo.canClaim.reward.name }), href: null, action: null })
-  if (data && data.todo.away > 0) todo.push({ key: "away", text: t("todoAway", { count: data.todo.away }), href: null, action: null })
+  if (data?.todo.canClaim) {
+    todo.push({
+      key: "canClaim",
+      text: t("todoCanClaim", { count: data.todo.canClaim.count, reward: data.todo.canClaim.reward.name }),
+      href: null,
+      action: null,
+      control: data.mayRemind ? <RemindAction /> : undefined,
+    })
+  }
+  if (data && data.todo.away > 0) todo.push({ key: "away", text: t("todoAway", { count: data.todo.away }), href: null, action: null, control: <AwayAction /> })
 
   return (
     <div className="space-y-4" data-testid="loyalty-program-panel">
@@ -210,6 +219,7 @@ export function ProgramPanel() {
                         <Link href={item.href}>{item.action}</Link>
                       </Button>
                     )}
+                    {item.control}
                   </li>
                 ))}
               </ul>

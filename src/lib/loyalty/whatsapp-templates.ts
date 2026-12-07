@@ -24,13 +24,21 @@ import { publicAppBase } from "./card-link"
 
 export const GRAPH_API_BASE = "https://graph.facebook.com/v21.0"
 
+/** The texts the messages about points need; submitted when the messages are turned on. */
 export const LOYALTY_TEMPLATE_KINDS = ["earned", "spent", "card"] as const
-export type LoyaltyTemplateKind = (typeof LOYALTY_TEMPLATE_KINDS)[number]
+/**
+ * «Накопили на награду» (owner 2026-12-07, the panel's «Напомнить в WhatsApp»):
+ * submitted only when a company first reminds — a company that never reminds
+ * keeps three texts, and the job's «are all texts approved» does not wait on it.
+ */
+export const REWARD_REMINDER_KIND = "reward_ready" as const
+export type LoyaltyTemplateKind = (typeof LOYALTY_TEMPLATE_KINDS)[number] | typeof REWARD_REMINDER_KIND
 
 export const LOYALTY_TEMPLATE_NAMES: Record<LoyaltyTemplateKind, string> = {
   earned: "ld_loyalty_points_added",
   spent: "ld_loyalty_points_spent",
   card: "ld_loyalty_card",
+  reward_ready: "ld_loyalty_reward_ready",
 }
 
 /** Meta's language code for the organization's language. */
@@ -50,6 +58,7 @@ const WORDING: Record<Locale, Wording> = {
       earned: "Salam! «{{1}}» bonus proqramı: hesabınıza {{2}} xal yazıldı, balansınız {{3}} xaldır. Kartınız və hədiyyələr — aşağıdakı düymədə.",
       spent: "Salam! «{{1}}» bonus proqramı: hesabınızdan {{2}} xal çıxıldı, balansınız {{3}} xaldır. Kartınız və hədiyyələr — aşağıdakı düymədə.",
       card: "Salam! «{{1}}» bonus kartınız: balansınız {{2}} xaldır. Kassada kartdakı kodu göstərin.",
+      reward_ready: "Salam! «{{1}}» bonus proqramı: balansınız {{2}} xaldır, bu «{{3}}» hədiyyəsi üçün kifayətdir. Kassada kartdakı kodu göstərin.",
     },
     button: "Kartımı aç",
     footer: "Dayandırmaq üçün STOP yazın",
@@ -59,6 +68,7 @@ const WORDING: Record<Locale, Wording> = {
       earned: "Здравствуйте! Бонусная программа «{{1}}»: начислено баллов — {{2}}, на счёте сейчас — {{3}}. Карта и подарки — по кнопке ниже.",
       spent: "Здравствуйте! Бонусная программа «{{1}}»: списано баллов — {{2}}, на счёте сейчас — {{3}}. Карта и подарки — по кнопке ниже.",
       card: "Здравствуйте! Ваша карта бонусной программы «{{1}}»: на счёте сейчас — {{2}}. Покажите код из карты на кассе.",
+      reward_ready: "Здравствуйте! Бонусная программа «{{1}}»: на счёте сейчас — {{2}}, этого хватает на подарок «{{3}}». Покажите код из карты на кассе.",
     },
     button: "Открыть карту",
     footer: "Чтобы отписаться, напишите STOP",
@@ -68,6 +78,7 @@ const WORDING: Record<Locale, Wording> = {
       earned: "Hello! «{{1}}» rewards: {{2}} points added, your balance is now {{3}} points. Your card and rewards are behind the button below.",
       spent: "Hello! «{{1}}» rewards: {{2}} points used, your balance is now {{3}} points. Your card and rewards are behind the button below.",
       card: "Hello! Your «{{1}}» rewards card: your balance is {{2}} points. Show the code on your card at the till.",
+      reward_ready: "Hello! «{{1}}» rewards: your balance is {{2}} points, enough for «{{3}}». Show the code on your card at the till.",
     },
     button: "Open my card",
     footer: "Reply STOP to unsubscribe",
@@ -78,6 +89,7 @@ const EXAMPLE: Record<LoyaltyTemplateKind, string[]> = {
   earned: ["Kofe Bağı", "12", "320"],
   spent: ["Kofe Bağı", "150", "170"],
   card: ["Kofe Bağı", "170"],
+  reward_ready: ["Kofe Bağı", "240", "Pulsuz kofe"],
 }
 
 export function loyaltyTemplateWording(locale: Locale): Wording {
@@ -114,6 +126,13 @@ export interface LoyaltyTemplateState {
 
 type Fetch = typeof fetch
 
+const TEMPLATE_VARIABLES: Record<LoyaltyTemplateKind, string[]> = {
+  earned: ["1", "2", "3"],
+  spent: ["1", "2", "3"],
+  card: ["1", "2"],
+  reward_ready: ["1", "2", "3"],
+}
+
 async function readJson(response: Response): Promise<Record<string, unknown>> {
   const body = await response.json().catch(() => null)
   return body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : {}
@@ -137,7 +156,7 @@ async function storeTemplate(
     bodyText: words.body[kind],
     footerText: words.footer,
     buttons: definition.components[2].buttons,
-    variables: kind === "card" ? ["1", "2"] : ["1", "2", "3"],
+    variables: TEMPLATE_VARIABLES[kind],
     lastSyncAt: new Date(),
   }
   await prisma.whatsAppTemplate.upsert({
@@ -180,7 +199,8 @@ async function askMeta(config: WhatsAppConfig, name: string, language: string, d
 }
 
 /**
- * Make sure the three templates exist in the number's WhatsApp account: an
+ * Make sure the templates (the three of the messages about points, unless
+ * `kinds` names others) exist in the number's WhatsApp account: an
  * approved or pending one is only re-read; a missing one is submitted. Never
  * throws — a template Meta would not take is reported as such, and the
  * messages it would carry simply do not go until it is fixed.
@@ -190,10 +210,11 @@ export async function ensureLoyaltyTemplates(
   config: WhatsAppConfig,
   locale: Locale,
   deps: { fetch?: Fetch } = {},
+  kinds: readonly LoyaltyTemplateKind[] = LOYALTY_TEMPLATE_KINDS,
 ): Promise<LoyaltyTemplateState[]> {
   const doFetch = deps.fetch ?? fetch
   const states: LoyaltyTemplateState[] = []
-  for (const kind of LOYALTY_TEMPLATE_KINDS) {
+  for (const kind of kinds) {
     const definition = loyaltyTemplateDefinition(kind, locale)
     const existing = await askMeta(config, definition.name, definition.language, doFetch)
     if (existing) {
@@ -232,17 +253,18 @@ export async function storedLoyaltyTemplates(
   organizationId: string,
   channelConfigId: string,
   locale: Locale,
+  kinds: readonly LoyaltyTemplateKind[] = LOYALTY_TEMPLATE_KINDS,
 ): Promise<LoyaltyTemplateState[]> {
   const rows: Array<{ name: string; status: string; category: string }> = await prisma.whatsAppTemplate.findMany({
     where: {
       organizationId,
       channelConfigId,
       language: templateLanguage(locale),
-      name: { in: Object.values(LOYALTY_TEMPLATE_NAMES) },
+      name: { in: kinds.map((kind) => LOYALTY_TEMPLATE_NAMES[kind]) },
     },
     select: { name: true, status: true, category: true },
   })
-  return LOYALTY_TEMPLATE_KINDS.map((kind) => {
+  return kinds.map((kind) => {
     const row = rows.find((candidate) => candidate.name === LOYALTY_TEMPLATE_NAMES[kind])
     return { kind, status: row?.status ?? "MISSING", category: row?.category ?? null }
   })

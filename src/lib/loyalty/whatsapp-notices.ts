@@ -145,6 +145,15 @@ export type MemberReach =
 
 type ContactRow = { phone: string | null; phones: string[] }
 
+/** The one rule of who is written to, for one member or for many read at once. */
+export function reachOf(contact: ContactRow | null, stopped: boolean, noticesOffAt: Date | null, timezone: string | null): MemberReach {
+  if (stopped) return { ok: false, reason: "stopped" }
+  if (noticesOffAt) return { ok: false, reason: "turned_off" }
+  const country = signerCountryCode(timezone)
+  const phone = [contact?.phone, ...(contact?.phones ?? [])].map((value) => signerPhone(value, country)).find(Boolean) ?? null
+  return phone ? { ok: true, phone } : { ok: false, reason: "no_phone" }
+}
+
 /** Where a member is written to, or why not. Runs in the tenant scope. */
 export async function memberReach(
   orgId: string,
@@ -158,11 +167,7 @@ export async function memberReach(
       select: { id: true },
     }),
   ])
-  if (stop) return { ok: false, reason: "stopped" }
-  if (account.whatsappNoticesOffAt) return { ok: false, reason: "turned_off" }
-  const country = signerCountryCode(timezone)
-  const phone = [contact?.phone, ...(contact?.phones ?? [])].map((value) => signerPhone(value, country)).find(Boolean) ?? null
-  return phone ? { ok: true, phone } : { ok: false, reason: "no_phone" }
+  return reachOf(contact, !!stop, account.whatsappNoticesOffAt, timezone)
 }
 
 export type TemplateSend =
@@ -220,7 +225,7 @@ export function sendIsRetryable(reason: string): boolean {
 }
 
 /** One template message, tried once more when Meta plainly did not take it. */
-async function sendWithRetry(
+export async function sendWithRetry(
   config: WhatsAppConfig,
   input: Parameters<typeof sendLoyaltyTemplate>[1],
   deps: { fetch?: Fetch; retryDelayMs?: number },
@@ -246,7 +251,7 @@ async function approvedKinds(orgId: string, channelConfigId: string, locale: Loc
   return new Set((Object.keys(LOYALTY_TEMPLATE_NAMES) as LoyaltyTemplateKind[]).filter((kind) => names.has(LOYALTY_TEMPLATE_NAMES[kind])))
 }
 
-interface OrgSender {
+export interface OrgSender {
   orgId: string
   name: string
   locale: Locale
@@ -256,7 +261,7 @@ interface OrgSender {
   approved: Set<LoyaltyTemplateKind>
 }
 
-async function loadSender(orgId: string, organization: { name: string; settings: unknown }): Promise<OrgSender> {
+export async function loadSender(orgId: string, organization: { name: string; settings: unknown }): Promise<OrgSender> {
   const setting = readLoyaltyWhatsAppSetting(organization.settings)
   const locale = organizationLocale(organization.settings)
   // Only the number chosen in the builder: a disconnected one must not hand
@@ -306,7 +311,7 @@ type AccountRow = {
   whatsappNoticeSentAt: Date | null
 }
 
-async function writeMessage(data: {
+export async function writeMessage(data: {
   organizationId: string
   loyaltyAccountId: string
   kind: LoyaltyTemplateKind
@@ -336,7 +341,7 @@ async function writeMessage(data: {
 }
 
 /** Why a message cannot go before the member is even looked at, or null. */
-function senderRefusal(sender: OrgSender, kind: LoyaltyTemplateKind): string | null {
+export function senderRefusal(sender: OrgSender, kind: LoyaltyTemplateKind): string | null {
   if (!sender.config) return "no_number"
   if (!sender.approved.has(kind)) return "template_pending"
   return null
