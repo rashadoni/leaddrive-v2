@@ -22817,6 +22817,9 @@ model Quote {
   /// lines `totalAmount` is the value over the term (12 months when `termMonths` is null).
   monthlyDiscountPct Decimal? @db.Decimal(5, 2)
   yearlyDiscountPct  Decimal? @db.Decimal(5, 2)
+  /// The optional block's discount, percent (2026-12-07): lowers the price each option shows.
+  /// Options are counted in no total, so this changes neither `subtotal` nor `totalAmount`.
+  optionalDiscountPct Decimal? @db.Decimal(5, 2)
   /// VAT added on top of every block, percent. NULL — prices are final as written.
   vatPct             Decimal? @db.Decimal(5, 2)
   /// The term the offer is made for, months. NULL — open-ended.

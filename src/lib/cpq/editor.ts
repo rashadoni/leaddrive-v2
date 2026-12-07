@@ -47,6 +47,8 @@ export interface EditorTerms {
   onceDiscountValue: string
   monthlyDiscountPct: string
   yearlyDiscountPct: string
+  /** The optional block's discount, percent; "" — none. */
+  optionalDiscountPct: string
   /** "" — prices are final as written. */
   vatPct: string
   termMonths: number | null
@@ -192,6 +194,7 @@ export function editorBlocks(lines: readonly EditorLine[], terms: EditorTerms): 
       once: terms.onceDiscountMode === "amount" ? { amount: terms.onceDiscountValue } : terms.onceDiscountMode === "pct" ? { pct: terms.onceDiscountValue } : {},
       month: { pct: terms.monthlyDiscountPct },
       year: { pct: terms.yearlyDiscountPct },
+      optional: { pct: terms.optionalDiscountPct },
     },
     vatPct: percentOrNull(terms.vatPct),
     termMonths: terms.termMonths,
@@ -204,6 +207,7 @@ export function editorTermsOf(quote: {
   discountPct?: unknown
   monthlyDiscountPct?: unknown
   yearlyDiscountPct?: unknown
+  optionalDiscountPct?: unknown
   vatPct?: unknown
   termMonths?: number | null
   trialDays?: number | null
@@ -216,6 +220,7 @@ export function editorTermsOf(quote: {
     onceDiscountValue: amount ? text(quote.discountAmount) : pct ? text(quote.discountPct) : "",
     monthlyDiscountPct: percent(quote.monthlyDiscountPct),
     yearlyDiscountPct: percent(quote.yearlyDiscountPct),
+    optionalDiscountPct: percent(quote.optionalDiscountPct),
     vatPct: percent(quote.vatPct),
     termMonths: typeof quote.termMonths === "number" && quote.termMonths > 0 ? quote.termMonths : null,
     trialDays: typeof quote.trialDays === "number" && quote.trialDays > 0 ? String(quote.trialDays) : "",
@@ -250,6 +255,7 @@ export function editorTermsBody(terms: EditorTerms): Record<string, unknown> {
     discountPct: terms.onceDiscountMode === "pct" ? terms.onceDiscountValue || "0" : null,
     monthlyDiscountPct: percentOrNull(terms.monthlyDiscountPct),
     yearlyDiscountPct: percentOrNull(terms.yearlyDiscountPct),
+    optionalDiscountPct: percentOrNull(terms.optionalDiscountPct),
     vatPct: percentOrNull(terms.vatPct),
     termMonths: terms.termMonths,
     trialDays: Number.isInteger(trial) && trial > 0 ? trial : null,

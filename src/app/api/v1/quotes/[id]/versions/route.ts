@@ -67,6 +67,7 @@ export const POST = withRlsAuth("offers", "write", async (_req, { orgId, userId 
         totalAmount: source.totalAmount,
         monthlyDiscountPct: source.monthlyDiscountPct,
         yearlyDiscountPct: source.yearlyDiscountPct,
+        optionalDiscountPct: source.optionalDiscountPct,
         vatPct: source.vatPct,
         termMonths: source.termMonths,
         trialDays: source.trialDays,

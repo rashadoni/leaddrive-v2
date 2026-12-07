@@ -13,6 +13,11 @@
  * written before this day is one one-time block, and reads exactly as it did). Recurring blocks take
  * a percent only: an absolute discount «per month» is a different price, not a discount.
  *
+ * The optional block has a discount too (owner 2026-12-07: «скидка тут только на главные продукты,
+ * на дополнительные нет») — a percent, because its lines are paid in different ways. It has no sum
+ * to take the discount from: the customer may take one option and leave another, so every option
+ * carries its own discounted price (`optionalLineFigures`). Options are still counted in no total.
+ *
  * One number still has to stand for the whole quote — in the list, in the deal, in the contract
  * draft an accepted quote becomes: the value over the term, `contractValue` =
  *   once + month × M + year × ⌈M / 12⌉,  M = the quote's term in months, 12 when none is set.
@@ -44,7 +49,7 @@ export interface BlockDiscountInput {
 
 export interface QuoteBlocksInput {
   lines: readonly BlockLine[]
-  discounts?: { once?: BlockDiscountInput; month?: BlockDiscountInput; year?: BlockDiscountInput }
+  discounts?: { once?: BlockDiscountInput; month?: BlockDiscountInput; year?: BlockDiscountInput; optional?: { pct?: NumLike | null } }
   /** VAT added on top of every block, percent; null / 0 — prices are final as written. */
   vatPct?: NumLike | null
   termMonths?: number | null
@@ -68,6 +73,8 @@ export interface QuoteBlocks {
   year: BlockFigures
   /** Lines shown to the customer and counted nowhere. */
   optionalCount: number
+  /** The optional block's discount, percent; 0 — none. It enters no total: see `optionalLineFigures`. */
+  optionalDiscountPct: number
   hasRecurring: boolean
   vatPct: number
   termMonths: number | null
@@ -129,6 +136,23 @@ function blockFigures(key: BillingPeriod, lines: readonly BlockLine[], discount:
   return { key, lineCount: own.length, gross: gross / 100, discount: off / 100, discountPct, net: net / 100, vat: vat / 100, total: (net + vat) / 100 }
 }
 
+/** A discount percent as the blocks take it: 0 when absent or not a number, never past 100. */
+export function discountPercentOf(value: NumLike | null | undefined): number {
+  return Math.min(100, Math.max(0, toNumber(value)))
+}
+
+/**
+ * One optional line under the optional block's discount: what it costs as written, what is taken
+ * off, what the customer is offered. Per line and in whole cents — an option is taken or left on
+ * its own, so its price must not depend on its neighbours. «By agreement» has no price: nothing
+ * to take a discount from.
+ */
+export function optionalLineFigures(lineTotal: NumLike | null | undefined, pct: NumLike | null | undefined): { gross: number; discount: number; net: number } {
+  const gross = Math.max(0, toCents(lineTotal))
+  const off = Math.min(gross, percentOf(gross, discountPercentOf(pct)))
+  return { gross: gross / 100, discount: off / 100, net: (gross - off) / 100 }
+}
+
 export function countedMonthsOf(termMonths: number | null | undefined): number {
   return typeof termMonths === "number" && Number.isInteger(termMonths) && termMonths > 0 ? termMonths : DEFAULT_COUNTED_MONTHS
 }
@@ -147,6 +171,7 @@ export function quoteBlocks(input: QuoteBlocksInput): QuoteBlocks {
     month,
     year,
     optionalCount: input.lines.filter((line) => blockOf(line) === "optional").length,
+    optionalDiscountPct: discountPercentOf(input.discounts?.optional?.pct),
     hasRecurring: month.lineCount > 0 || year.lineCount > 0,
     vatPct,
     termMonths,

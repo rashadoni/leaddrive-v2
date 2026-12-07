@@ -123,11 +123,57 @@ describe("the quote page in blocks", () => {
     expect(container.querySelector<HTMLInputElement>(`[aria-label="${q.trialDays}"]`)!.value).toBe("14")
 
     expect(editorTermsBody(state.terms)).toEqual({
-      discountAmount: "0", discountPct: null, monthlyDiscountPct: null, yearlyDiscountPct: null, vatPct: 18, termMonths: 12, trialDays: 14,
+      discountAmount: "0", discountPct: null, monthlyDiscountPct: null, yearlyDiscountPct: null, optionalDiscountPct: null, vatPct: 18, termMonths: 12, trialDays: 14,
     })
     // 24 months: the setup once, the subscription twenty-four times.
     await click(buttonIn(container.querySelector("aside")!, "24 мес."))
     expect(totals()).toContain("4 708,20 AZN")
+  })
+
+  it("the optional block has its discount too: the options show their discounted prices, and no total moves (owner 2026-12-07)", async () => {
+    // His first quote: 1C integration 250 and Visitor Analytics setup 30 × 150 as options, beside the subscription.
+    const lines = [
+      ...SAVED.slice(0, 2),
+      { id: "o1", productName: "1C inteqrasiyası", quantity: "1", unitPrice: "250", billingPeriod: "once", unit: "filial", optional: true, productType: "service" },
+      { id: "o2", productName: "İmplementasiya Visitor analytics", quantity: "30", unitPrice: "150", billingPeriod: "once", unit: "filial", optional: true, productType: "service" },
+      SAVED[2],
+    ].map(editorLineOf)
+    await render(lines)
+    const optional = () => section(q.optionalTitle)!
+    const row = () => optional().querySelector<HTMLElement>('[data-testid="optional-block-discount"]')!
+    expect(tidy(row().textContent)).toContain(q.blockDiscount)
+    const before = totals()
+    expect(before).toContain("2 070,00 AZN")
+
+    await click(buttonIn(row(), "10%"))
+    // Each priced option: the price as written, struck, and the price offered; «by agreement» keeps no price.
+    expect([...optional().querySelectorAll('[data-testid="option-full-price"]')].map((el) => tidy(el.textContent))).toEqual(["250,00 AZN", "4 500,00 AZN"])
+    expect([...optional().querySelectorAll('[data-testid="option-offered-price"]')].map((el) => tidy(el.textContent))).toEqual(["225,00 AZN", "4 050,00 AZN"])
+    expect(tidy(optional().textContent)).toContain(o.onRequest)
+    expect(tidy(row().textContent)).toContain(q.optionalDiscountNote)
+    // Options are still counted nowhere: the totals and the contract's sum are what they were.
+    expect(totals()).toBe(before)
+    expect(editorTermsBody(state.terms)).toMatchObject({ optionalDiscountPct: 10, monthlyDiscountPct: null, discountAmount: "0", discountPct: null })
+
+    // Its own percent, then «No» clears it.
+    await type(row().querySelector<HTMLInputElement>(`[aria-label="${q.discountOwn}"]`)!, "12.5")
+    expect([...optional().querySelectorAll('[data-testid="option-offered-price"]')].map((el) => tidy(el.textContent))).toEqual(["218,75 AZN", "3 937,50 AZN"])
+    await click(buttonIn(row(), q.discountNone))
+    expect(optional().querySelectorAll('[data-testid="option-offered-price"]')).toHaveLength(0)
+    expect(editorTermsBody(state.terms)).toMatchObject({ optionalDiscountPct: null })
+  })
+
+  it("a saved optional discount opens selected; options only «by agreement» get no discount row", async () => {
+    const priced = [{ id: "o1", productName: "1C inteqrasiyası", quantity: "1", unitPrice: "250", optional: true }].map(editorLineOf)
+    await render(priced, editorTermsOf({ optionalDiscountPct: "15.00" }))
+    const row = section(q.optionalTitle)!.querySelector<HTMLElement>('[data-testid="optional-block-discount"]')!
+    expect(buttonIn(row, "15%").className).toContain("crm-choice-selected")
+    expect(tidy(section(q.optionalTitle)!.querySelector('[data-testid="option-offered-price"]')!.textContent)).toBe("212,50 AZN")
+    act(() => root.unmount())
+    root = createRoot(container)
+
+    await render([SAVED[2]].map(editorLineOf))
+    expect(section(q.optionalTitle)!.querySelector('[data-testid="optional-block-discount"]')).toBeNull()
   })
 
   it("a discount is a block's own: ten percent off the subscription leaves the setup as it was", async () => {
