@@ -218,9 +218,14 @@ export default function ContactdetailHelpAz() {
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             «Redaktə et» başlıqlı, mövcud dəyərlərlə əvvəlcədən doldurulmuş forma açılır:{" "}
             <strong>Tam ad *</strong>, <strong>Email</strong>, <strong>Telefon</strong>, əlavə telefon
-            nömrələri, <strong>Vəzifə</strong>, <strong>Şöbə</strong>, <strong>Şirkət</strong> (açılan
-            siyahı), <strong>Mənbə</strong>, <strong>Brend</strong> və <strong>Kateqoriya</strong>.
+            nömrələri, <strong>Vəzifə</strong>, <strong>Şöbə</strong>, <strong>Şirkət</strong>,{" "}
+            <strong>Mənbə</strong>, <strong>Brend</strong> və <strong>Kateqoriya</strong>.
           </HelpCallout>
+          <p>
+            Şirkəti siyahıda vərəqləmirsiniz, axtarırsınız: adını yazmağa başlayın və sahənin altındakı
+            siyahıdan seçin. Şirkəti çıxarmaq üçün sahədəki xaçı basın. Belə şirkət hələ yoxdursa, siyahının
+            altında <HelpKey>«…» şirkətini yarat</HelpKey> olacaq — şirkət yaranır və dərhal sahəyə düşür.
+          </p>
         </HelpStep>
         <HelpStep n={2}>
           <p>

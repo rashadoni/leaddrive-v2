@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
-import { Building2, X } from "lucide-react"
+import { Building2, Plus, X } from "lucide-react"
 import { Input } from "@/components/ui/input"
 
 export interface PickedCompany {
@@ -27,6 +27,11 @@ interface CompanyPickerProps {
   disabled?: boolean
   /** What a typed name with no card chosen will become; default «not linked to a card». */
   unlinkedHint?: string
+  /**
+   * Offer «Создать компанию «…»» for a typed name that no company has: the company is made
+   * (`POST /api/v1/companies`, the server's own rights) and chosen. For forms that keep only a link.
+   */
+  allowCreate?: boolean
 }
 
 /**
@@ -37,12 +42,38 @@ interface CompanyPickerProps {
  * The list is drawn under the field, not floating over it: the field lives inside dialogs whose body
  * scrolls, and a floating list there is cut by the scroll box.
  */
-export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChange, placeholder, disabled, unlinkedHint }: CompanyPickerProps) {
+export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChange, placeholder, disabled, unlinkedHint, allowCreate }: CompanyPickerProps) {
   const t = useTranslations("companyPicker")
   const [open, setOpen] = useState(false)
   const [found, setFound] = useState<FoundCompany[]>([])
   const [loading, setLoading] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [createError, setCreateError] = useState("")
   const seq = useRef(0)
+
+  const create = async (name: string) => {
+    setCreating(true)
+    setCreateError("")
+    try {
+      const res = await fetch("/api/v1/companies", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(orgId ? { "x-organization-id": String(orgId) } : {}) },
+        body: JSON.stringify({ name }),
+      })
+      const body = await res.json().catch(() => null)
+      if (!res.ok || !body?.data?.id) {
+        setCreateError(res.status === 403 ? t("createForbidden") : t("createFailed"))
+        return
+      }
+      onSelect({ id: body.data.id, name: body.data.name ?? name })
+      onTextChange(body.data.name ?? name)
+      setOpen(false)
+    } catch {
+      setCreateError(t("createFailed"))
+    } finally {
+      setCreating(false)
+    }
+  }
 
   useEffect(() => {
     if (!open || selected) return
@@ -89,6 +120,7 @@ export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChang
 
   const typed = text.trim()
   const exact = found.find((company) => company.name.trim().toLowerCase() === typed.toLowerCase())
+  const offerCreate = Boolean(allowCreate && typed && !exact && !loading)
 
   return (
     <div>
@@ -107,7 +139,7 @@ export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChang
           {loading && found.length === 0 ? (
             <p className="px-3 py-2 text-xs text-muted-foreground">{t("searching")}</p>
           ) : found.length === 0 ? (
-            <p className="px-3 py-2 text-xs text-muted-foreground">{typed ? t("noMatches") : t("noCompanies")}</p>
+            <p className="px-3 py-2 text-xs text-muted-foreground">{typed ? (allowCreate ? t("noMatchesCreate") : t("noMatches")) : t("noCompanies")}</p>
           ) : (
             found.map((company) => (
               <button
@@ -129,8 +161,21 @@ export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChang
               </button>
             ))
           )}
+          {offerCreate && (
+            <button
+              type="button"
+              className="flex w-full items-center gap-2 border-t border-border px-3 py-1.5 text-left text-sm font-medium text-primary hover:bg-muted"
+              data-testid="company-picker-create"
+              disabled={creating}
+              onMouseDown={(event) => { event.preventDefault(); void create(typed) }}
+            >
+              <Plus className="h-3.5 w-3.5 shrink-0" />
+              <span className="min-w-0 flex-1 truncate">{creating ? t("creating") : t("create", { name: typed })}</span>
+            </button>
+          )}
         </div>
       )}
+      {createError && <p className="mt-1 text-xs text-red-600" role="alert">{createError}</p>}
       {typed && !open && (
         <p className="mt-1 text-xs text-muted-foreground" data-testid="company-picker-unlinked">
           {exact ? t("sameNameExists", { name: exact.name }) : unlinkedHint ?? t("notLinked")}

@@ -121,7 +121,18 @@ describe("the deal form while the organisation assembles names", () => {
     await act(async () => { document.querySelector<HTMLFormElement>("#deal-form")!.requestSubmit() })
     await flush()
   }
-  const companySelect = () => Array.from(document.querySelectorAll("select")).find((s) => Array.from(s.options).some((o) => o.value === "co-1"))!
+  // The company is found by typing (CompanyPicker) and chosen from the list under the field.
+  const chooseCompany = async (typed: string, name: string) => {
+    const field = document.querySelector<HTMLInputElement>("input#companyId")!
+    await act(async () => { field.focus() })
+    await type(field, typed)
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 320)) })
+    await flush()
+    const option = Array.from(document.querySelectorAll('[data-testid="company-picker-option"]')).find((node) => node.textContent?.includes(name))
+    expect(option, `«${name}» in the list`).toBeTruthy()
+    await act(async () => { option!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true })) })
+    await flush()
+  }
 
   it("a new deal: the name is shown, not typed, and follows the company, the own field and the note", async () => {
     await render(form())
@@ -130,7 +141,7 @@ describe("the deal form while the organisation assembles names", () => {
     expect(preview()).toBe("Rəşad")
     expect(codeLine()).toContain(`${copy.codeOnSave}: AZE-00003`)
 
-    await type(companySelect(), "co-1")
+    await chooseCompany("Azer", "Azersun Holding")
     expect(preview()).toBe("Azersun Holding — Rəşad")
     await type(document.querySelector<HTMLSelectElement>('[data-own-field="partner"] select')!, "Smart Solutions")
     expect(preview()).toBe("Azersun Holding — Smart Solutions — Rəşad")
@@ -160,6 +171,20 @@ describe("the deal form while the organisation assembles names", () => {
     expect(sent[0].method).toBe("PUT")
     expect(sent[0].body).not.toHaveProperty("name")
     expect(sent[0].body.nameNote).toBe("пилот")
+    expect(sent[0].body.companyId, "an untouched company stays").toBe("co-2")
+  })
+
+  it("an edit that takes the company off sends it as none, and the name loses it", async () => {
+    await render(form({
+      id: "d-1", name: "Старое название", code: "AZE-00001", nameNote: "", companyId: "co-2",
+      company: { id: "co-2", name: "Nümunə MMC" }, assignedTo: "u-2", assignedToName: "Leyla", customFields: { partner: "Customer Ltd" },
+    }))
+    expect(document.querySelector('[data-testid="company-picker-selected"]')!.textContent).toContain("Nümunə MMC")
+    await click(document.querySelector<HTMLButtonElement>('[data-testid="company-picker-selected"] button'))
+    expect(preview()).toBe("Customer Ltd — Leyla")
+    await submit()
+    expect(sent[0].method).toBe("PUT")
+    expect(sent[0].body).toHaveProperty("companyId", null)
   })
 
   it("a deal made before codes were turned on says it has none yet", async () => {

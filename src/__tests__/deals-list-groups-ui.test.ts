@@ -59,6 +59,7 @@ vi.mock("@/components/info-hint", () => ({ InfoHint: () => null }))
 
 import DealsPage from "@/app/(dashboard)/deals/page"
 import type { SavedView } from "@/components/saved-view-bar"
+import { createDateFormatter } from "@/lib/format-date"
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -70,7 +71,7 @@ const FIELDS = [
 const DEALS = [
   {
     id: "d1", name: "Внедрение CRM", valueAmount: 12000, currency: "AZN", stage: "LEAD", pipelineId: "p1", assignedTo: "u-7", assignedToName: "Лейла Мамедова",
-    probability: 40, notes: null, expectedClose: null, createdAt: "2026-11-20T08:00:00.000Z", stageChangedAt: "2026-11-25T08:00:00.000Z",
+    probability: 40, notes: null, expectedClose: "2026-12-20T00:00:00.000Z", createdAt: "2026-11-20T08:00:00.000Z", stageChangedAt: "2026-11-25T08:00:00.000Z",
     company: { id: "c1", name: "Nümunə MMC" }, customFields: { project_type: "Внедрение", erp_code: "ERP-17" }, _count: { offers: 0 },
   },
   {
@@ -135,7 +136,7 @@ function answer(url: URL) {
   })
   const groupBy = url.searchParams.get("groupBy")
   if (groupBy) {
-    const keyOf = (d: (typeof DEALS)[number]) => groupBy === "owner" ? OWNER(d) : String((d.customFields as Record<string, unknown>).project_type ?? "")
+    const keyOf = (d: (typeof DEALS)[number]) => groupBy === "owner" ? OWNER(d) : groupBy === "expectedClose" ? (d.expectedClose ?? "").slice(0, 7) : String((d.customFields as Record<string, unknown>).project_type ?? "")
     const keys = [...new Set(list.map(keyOf))].sort((a, b) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)))
     return json({ success: true, data: { groupBy, total: list.length, capped: false, groups: keys.map((key) => {
       const mine = list.filter((d) => keyOf(d) === key)
@@ -144,6 +145,7 @@ function answer(url: URL) {
   }
   const inGroup = url.searchParams.get("inGroup")
   if (inGroup === "owner") list = list.filter((d) => OWNER(d) === url.searchParams.get("groupKey"))
+  if (inGroup === "expectedClose") list = list.filter((d) => (d.expectedClose ?? "").slice(0, 7) === url.searchParams.get("groupKey"))
   return json({ success: true, data: { deals: list, total: list.length, page: 1, limit: 50 } })
 }
 
@@ -202,6 +204,24 @@ describe("the deals list grouped and filtered by column", () => {
     expect(rowsText()).toEqual(["# Лейла Мамедова 1 сделка 12 000 AZN", "Внедрение CRM", `# ${lf.noOwner} 1 сделка 3 000 AZN`])
     // No «show more» for the whole list while it is grouped.
     expect(button(common.loadMore)).toBeUndefined()
+  })
+
+  it("from the owner to the close month: the page waits for the months, never reads a person as a month", async () => {
+    // Found filming the guide (2026-12-07): the owners' groups stayed on screen while the months were asked, and
+    // an owner's id read as a month («Invalid time value») took the whole page down.
+    await openList()
+    const select = document.querySelector<HTMLSelectElement>("#deals-group-by")!
+    await choose(select, "owner")
+    await choose(select, "expectedClose")
+    expect(document.querySelector("[data-deals-table]"), "the list is still on the screen").not.toBeNull()
+    expect(rowsText()).toEqual([
+      "# декабрь 2026 г. 1 сделка 12 000 AZN",
+      "Внедрение CRM",
+      `# ${lf.noDate} 1 сделка 3 000 AZN`,
+      "Поддержка на год",
+    ])
+    // Azerbaijani months are written out, not «2026 M12» as Chrome's own Intl does without az data.
+    expect(createDateFormatter("az", { month: "long", year: "numeric", timeZone: "UTC" }).format("2026-12-01T00:00:00Z")).toBe("dekabr 2026")
   })
 
   it("a column's header filters it: values with their counts, a chip that takes it off", async () => {

@@ -14,6 +14,7 @@ import { useCurrencyField } from "@/lib/use-org-default-currency"
 import { applyOwnFieldPatch, coerceOwnFieldValue, ownFieldDefaults, type OwnFieldDef } from "@/lib/custom-fields/own-fields"
 import { composeDealName, ownFieldNameText, ownNamePart, readDealNamingView, type DealNamingView } from "@/lib/deals/deal-naming"
 import { Lock, TriangleAlert } from "lucide-react"
+import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
 import {
   OwnFieldInputs, emptyRecommendedFields, ownFieldDraft, ownFieldPatch, useOwnFieldProblemText, type OwnFieldDraft,
 } from "@/components/custom-fields/own-field-inputs"
@@ -49,12 +50,20 @@ interface DealFormProps {
   amountFromLines?: boolean
 }
 
+/** The company the deal opens with: its card, or its id with the name the row carried. */
+function initialCompanyOf(initialData?: Record<string, any>): PickedCompany | null {
+  const id = initialData?.company?.id ?? initialData?.companyId
+  if (!id) return null
+  return { id, name: initialData?.company?.name ?? initialData?.companyName ?? "…" }
+}
+
 export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipelineId, amountFromLines }: DealFormProps) {
   const t = useTranslations("forms")
   const tc = useTranslations("common")
   const tl = useTranslations("dealLines")
   const tof = useTranslations("ownFields")
   const tn = useTranslations("dealNaming")
+  const tcp = useTranslations("companyPicker")
   const ownProblemText = useOwnFieldProblemText()
   const stageLabel = useStageLabel()
   const isEdit = !!initialData?.id
@@ -73,7 +82,10 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
   // A new deal starts in the organisation's currency, not the browser's "USD";
   // an existing deal keeps its own.
   const { currency, setCurrency, resetCurrency } = useCurrencyField(initialData?.currency)
-  const [companies, setCompanies] = useState<Array<{ id: string; name: string }>>([])
+  // The company is searched for, not picked from the first 500 (src/components/companies/company-picker.tsx);
+  // `form.companyId` stays the value the form tracks and sends, `company` carries its name.
+  const [company, setCompany] = useState<PickedCompany | null>(initialCompanyOf(initialData))
+  const [companyText, setCompanyText] = useState("")
   const [contacts, setContacts] = useState<Array<{ id: string; name: string }>>([])
   const [campaigns, setCampaigns] = useState<Array<{ id: string; name: string }>>([])
   const [pipelines, setPipelines] = useState<DealPipeline[]>([])
@@ -145,6 +157,8 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
         notes: initialData?.notes || "",
       })
       resetCurrency(initialData?.currency)
+      setCompany(initialCompanyOf(initialData))
+      setCompanyText("")
       setNameNote(initialData?.nameNote || "")
       setError("")
       setEmptyWorth([])
@@ -155,11 +169,6 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
 
   useEffect(() => {
     if (open && orgId) {
-      fetch("/api/v1/companies?limit=500", {
-        headers: { "x-organization-id": orgId },
-      }).then(r => r.json()).then(j => {
-        if (j.success) setCompanies(j.data.companies.map((c: any) => ({ id: c.id, name: c.name })))
-      }).catch(() => {})
       fetch("/api/v1/campaigns?limit=500", {
         headers: { "x-organization-id": orgId },
       }).then(r => r.json()).then(j => {
@@ -250,7 +259,8 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
         ...(nameByRule
           ? { ...(isEdit ? {} : { name: namePreview || "—" }), nameNote: nameNote.trim() || (isEdit ? null : undefined) }
           : { name: form.name }),
-        companyId: form.companyId || undefined,
+        // A company taken off an existing deal is sent as null; an untouched one as it was.
+        companyId: form.companyId || (isEdit && initialData?.companyId ? null : undefined),
         contactId: form.contactId || undefined,
         campaignId: form.campaignId || undefined,
         pipelineId: form.pipelineId || undefined,
@@ -329,8 +339,7 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
     ? composeDealName({
         naming,
         values: {
-          company: companies.find(c => c.id === form.companyId)?.name
-            ?? (form.companyId && form.companyId === initialData?.companyId ? initialData?.company?.name ?? null : null),
+          company: form.companyId ? company?.name ?? null : null,
           contact: contacts.find(c => c.id === form.contactId)?.name ?? null,
           owner: isEdit ? (initialData?.assignedToName ?? null) : naming.actorName,
           pipeline: pipelines.find(p => p.id === form.pipelineId)?.name ?? null,
@@ -497,10 +506,16 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="companyId">{tc("company")}</Label>
-                <Select value={form.companyId} onChange={e => update("companyId", e.target.value)}>
-                  <option value="">{tc("select")}</option>
-                  {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </Select>
+                <CompanyPicker
+                  id="companyId"
+                  orgId={orgId}
+                  selected={company}
+                  onSelect={(picked) => { setCompany(picked); update("companyId", picked?.id ?? "") }}
+                  text={companyText}
+                  onTextChange={setCompanyText}
+                  unlinkedHint={tcp("notChosen")}
+                  allowCreate
+                />
               </div>
               <div>
                 <Label htmlFor="campaignId">{t("campaignForRoi")}</Label>

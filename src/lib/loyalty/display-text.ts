@@ -11,20 +11,51 @@ type Lang = "az" | "ru" | "en"
 
 const lang = (locale: string): Lang => (locale.startsWith("ru") ? "ru" : locale.startsWith("en") ? "en" : "az")
 
+/**
+ * The reasons the till writes on its own movements (till-purchase-store.ts). One place for the words the server
+ * stores and the words a screen reads: a cashier's payment with points is not «taken off by hand» (found filming the
+ * loyalty guides, 2026-12-07 — the panel said so, with the English reason in quotes).
+ */
+export const TILL_POINTS_REASON = "Paid with points at the till"
+export const TILL_CANCEL_BACK_REASON = "Till purchase cancelled: points paid back"
+export const TILL_CANCEL_REASON = "Till purchase cancelled"
+
+type SystemKind = "purchase" | "award" | "reward" | "tillPoints" | "tillCancelBack" | "tillCancel" | "rewardCancelled" | "birthday"
+
 /** A reason the system wrote, as opposed to one a person typed. */
-export function systemReason(reason: string | null | undefined): { kind: "purchase" | "award" | "reward"; name?: string } | null {
+export function systemReason(reason: string | null | undefined): { kind: SystemKind; name?: string } | null {
   const text = (reason ?? "").trim()
   if (text === "POS purchase") return { kind: "purchase" }
   if (text === "POS award") return { kind: "award" }
+  if (text === TILL_POINTS_REASON) return { kind: "tillPoints" }
+  if (text === TILL_CANCEL_BACK_REASON) return { kind: "tillCancelBack" }
+  if (text === TILL_CANCEL_REASON) return { kind: "tillCancel" }
+  if (text === "Birthday bonus") return { kind: "birthday" }
   const reward = /^Redeemed:\s*(.+)$/.exec(text)
   if (reward) return { kind: "reward", name: reward[1].trim() }
+  const cancelled = /^Reward cancelled:\s*(.*)$/.exec(text)
+  if (cancelled) return { kind: "rewardCancelled", name: cancelled[1].trim() }
   return null
 }
 
-const REASONS: Record<Lang, { purchase: string; award: string; reward: (name: string) => string }> = {
-  az: { purchase: "Kassada alış", award: "Kassada xal yazıldı", reward: (name) => `Mükafat alındı: ${name}` },
-  ru: { purchase: "Покупка на кассе", award: "Начислено на кассе", reward: (name) => `Получена награда: ${name}` },
-  en: { purchase: "Purchase at the till", award: "Points added at the till", reward: (name) => `Reward taken: ${name}` },
+type Words = Record<Exclude<SystemKind, "reward" | "rewardCancelled">, string> & { reward: (name: string) => string; rewardCancelled: (name: string) => string }
+
+const REASONS: Record<Lang, Words> = {
+  az: {
+    purchase: "Kassada alış", award: "Kassada xal yazıldı", reward: (name) => `Mükafat alındı: ${name}`,
+    tillPoints: "Kassada xalla ödəniş", tillCancelBack: "Alış ləğv edildi: ödənişə gedən xallar qaytarıldı", tillCancel: "Alış ləğv edildi: yazılan xallar silindi",
+    rewardCancelled: (name) => (name ? `Mükafat sifarişi ləğv edildi: ${name}` : "Mükafat sifarişi ləğv edildi"), birthday: "Ad günü bonusu",
+  },
+  ru: {
+    purchase: "Покупка на кассе", award: "Начислено на кассе", reward: (name) => `Получена награда: ${name}`,
+    tillPoints: "Оплата баллами на кассе", tillCancelBack: "Покупка отменена: баллы оплаты вернулись", tillCancel: "Покупка отменена: начисленные баллы сняты",
+    rewardCancelled: (name) => (name ? `Заказ награды отменён: ${name}` : "Заказ награды отменён"), birthday: "Бонус ко дню рождения",
+  },
+  en: {
+    purchase: "Purchase at the till", award: "Points added at the till", reward: (name) => `Reward taken: ${name}`,
+    tillPoints: "Paid with points at the till", tillCancelBack: "Purchase cancelled: the points paid came back", tillCancel: "Purchase cancelled: the points earned were taken off",
+    rewardCancelled: (name) => (name ? `Reward order cancelled: ${name}` : "Reward order cancelled"), birthday: "Birthday bonus",
+  },
 }
 
 /** The movement's reason in the reader's language; what a person typed is shown as typed. */
@@ -34,7 +65,9 @@ export function reasonText(reason: string | null | undefined, locale: string): s
   const system = systemReason(text)
   if (!system) return text
   const words = REASONS[lang(locale)]
-  return system.kind === "reward" ? words.reward(system.name ?? "") : words[system.kind]
+  if (system.kind === "reward") return words.reward(system.name ?? "")
+  if (system.kind === "rewardCancelled") return words.rewardCancelled(system.name ?? "")
+  return words[system.kind]
 }
 
 const AGO: Record<Lang, { now: string; minutes: (n: number) => string; hours: (n: number) => string; yesterday: string; days: (n: number) => string; months: (n: number) => string }> = {

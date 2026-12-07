@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { reasonText, systemReason, timeAgo } from "@/lib/loyalty/display-text"
+import { reasonText, systemReason, timeAgo, TILL_CANCEL_BACK_REASON, TILL_CANCEL_REASON, TILL_POINTS_REASON } from "@/lib/loyalty/display-text"
 
 describe("a movement's reason, as a person reads it", () => {
   it("what the system wrote is said in the reader's language", () => {
@@ -7,6 +7,19 @@ describe("a movement's reason, as a person reads it", () => {
     expect(reasonText("POS award", "ru")).toBe("Начислено на кассе")
     expect(reasonText("Redeemed: Pulsuz qəhvə", "az")).toBe("Mükafat alındı: Pulsuz qəhvə")
     expect(reasonText("Redeemed: Free coffee", "en")).toBe("Reward taken: Free coffee")
+  })
+
+  it("the till's payment with points and its cancellation are the till's words, not a person's", () => {
+    expect(reasonText("Paid with points at the till", "az")).toBe("Kassada xalla ödəniş")
+    expect(reasonText("Paid with points at the till", "ru")).toBe("Оплата баллами на кассе")
+    expect(reasonText("Till purchase cancelled: points paid back", "az")).toBe("Alış ləğv edildi: ödənişə gedən xallar qaytarıldı")
+    expect(reasonText("Till purchase cancelled", "ru")).toBe("Покупка отменена: начисленные баллы сняты")
+    expect(reasonText("Reward cancelled: Pulsuz qəhvə", "az")).toBe("Mükafat sifarişi ləğv edildi: Pulsuz qəhvə")
+    expect(reasonText("Birthday bonus", "ru")).toBe("Бонус ко дню рождения")
+    // The words the till writes are the ones these name.
+    expect(systemReason(TILL_POINTS_REASON)?.kind).toBe("tillPoints")
+    expect(systemReason(TILL_CANCEL_BACK_REASON)?.kind).toBe("tillCancelBack")
+    expect(systemReason(TILL_CANCEL_REASON)?.kind).toBe("tillCancel")
   })
 
   it("what a person typed stays as typed, and nothing stays nothing", () => {

@@ -3,6 +3,17 @@
 Код — `src/lib/loyalty/wallet`, правила — CLAUDE.md, «Карта в кошельке телефона». Эмитент один на всю платформу —
 LeadDrive; на карте название и цвет компании клиента. Пока ключей нет, кнопок кошелька на карте нет.
 
+**Состояние на 2026-12-07.** Google Wallet работает на проде: эмитент «LeadDrive» (Issuer ID `3388000000023256508`,
+Merchant, Азербайджан), сервисный аккаунт `leaddrive-wallet@gen-lang-client-0496964632.iam.gserviceaccount.com`, ключ в
+`/etc/leaddrive/wallet/google-service-account.json`. Проверено на настоящей карте: сохранилась в Google Wallet, начисление
+10 баллов дошло до карты у Google минутным тиком. Публичный доступ («Request publishing access») не запрошен — карту
+сохраняют только тестовые аккаунты, на ней «[TEST ONLY]». **Apple Wallet отложен** (владелец: «пока делаем гугл, его
+оставим, если клиент захочет») — платное членство Apple Developer; ключ и CSR лежат на dev-боксе в `~/.leaddrive-wallet/`.
+
+Проверка без карты: `curl -s -o /dev/null -w '%{http_code}' https://app.leaddrivecrm.org/api/v1/public/loyalty-card/x.1.y/wallet/google`
+— 503 значит «ключа нет», 404 — ключ прочитан (поддельная карта). Процессы видят новые строки `app.env` только после
+следующего деплоя.
+
 ## 1. Google Wallet (бесплатно)
 
 Делает владелец:
