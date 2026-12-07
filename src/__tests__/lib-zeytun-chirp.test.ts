@@ -7,7 +7,8 @@ import {
   CHIRP_KEY_FILE, CHIRP_PHRASE_LIMIT, CHIRP_TIMEOUT_MS, createChirpRecognizer, TOKEN_REFRESH_AHEAD_MS, createZeytunSecondEar, heardProducts, pairHeard,
   UTTERANCE_WAIT_MS, type ChirpHeard, type ChirpRecognizer,
 } from "@/lib/voice-agent/pharmacy/zeytun-chirp"
-import { createInboundPilotHandler, type InboundPilotCatalog, type InboundPilotDependencies } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
+import { execFileSync } from "node:child_process"
+import { createInboundPilotHandler, LINE_TALK_HINTS, type InboundPilotCatalog, type InboundPilotDependencies } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
 import { combineAssortment } from "@/lib/voice-agent/pharmacy/zeytun-pharmacy-assortment"
 import { createInboundPilotHost, organizationRecognizers } from "@/lib/voice-agent/pharmacy/zeytun-inbound-host"
 import { learnNames } from "@/lib/voice-agent/pharmacy/zeytun-learned-names"
@@ -329,7 +330,7 @@ describe("the line takes the pharmacy's phrases and searches what Chirp heard", 
     expect(f.recognize).toHaveBeenCalledOnce()
     const [audio, hints] = f.recognize.mock.calls[0]
     expect(Buffer.compare(audio as Buffer, pcm)).toBe(0)
-    expect(hints).toEqual(["Adefa", "Ketonal"])
+    expect(hints).toEqual(["Adefa", "Ketonal", ...LINE_TALK_HINTS])
   })
 
   it("adds up to two Chirp candidates the model lacks, after the model's own, marked alsoHeard", async () => {
@@ -527,6 +528,68 @@ describe("an organization's own Google Cloud key for the line's second ear", () 
   })
 })
 
+// Owner's call 2026-12-07 (6841a2bb): «Kampaniyada olan məhsullar var sizdə?» reached the model as «Tamponiada…»
+// and was answered «Mən yalnız sifariş qəbul edirəm». The agent now asks what the second ear heard first.
+describe("«heard:» — the agent asks what the second ear made of the last phrases", () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  /** The lookup's answer as the model gets it from the station's own bridge. */
+  function modelSees(answer: unknown) {
+    const script = `
+import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location("bridge", "scripts/pbx/fanum-zeytun-inbound.py")
+module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+bridge = module.ZeytunInboundBridge("https://app.leaddrivecrm.org/api/internal/voice-agent/runtime-config", "t" * 48,
+    "${callId}", lambda body: {}, lambda: 100)
+print(json.dumps(bridge.safe_result(json.load(sys.stdin))))
+`
+    return JSON.parse(execFileSync("python3", ["-I", "-c", script], { input: JSON.stringify(answer), encoding: "utf8" }))
+  }
+
+  it("returns the last two phrases as the recognizer heard them, and the station passes them to the model", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined)
+    const said = ["Nurofen beş qutu", "Mənə bu olsun", "Kampaniyada olan məhsullar var sizdə?"]
+    const f = routeFixture({ recognize: vi.fn(async () => ({ text: said.shift()!, ms: 300 })) })
+    for (const seq of [1, 2, 3]) { await f.send(utterance(seq)); await settle(); f.state.now += 2000 }
+    const body = await (await f.send(lookup("heard:"))).json()
+    expect(body.candidates.map((found: { name: string }) => found.name)).toEqual(["Mənə bu olsun", "Kampaniyada olan məhsullar var sizdə?"])
+    // No product: the catalog is searched by no words for the request (the hints look ids up), and the ids are none of its own.
+    expect(vi.mocked(f.catalog.search).mock.calls.every(([query]) => !(query as { text?: string }).text)).toBe(true)
+    expect(body.candidates.every((found: { externalId: string }) => /^heard-[12]$/.test(found.externalId))).toBe(true)
+    expect(modelSees(body)).toEqual({ status: "candidates", candidateCount: 2, candidates: [
+      { externalId: "heard-1", name: "Mənə bu olsun" }, { externalId: "heard-2", name: "Kampaniyada olan məhsullar var sizdə?" }] })
+    // The log says how many phrases, never what was said.
+    const line = log.mock.calls.find(([tag]) => tag === "[zeytun-line] heard")
+    expect(JSON.parse(line![1] as string)).toEqual({ call: callId, phrases: 2 })
+  })
+
+  it("waits for a phrase still being recognized, and leaves the lookups' own memory alone", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
+    let finish: (heard: { text: string; ms: number }) => void = () => undefined
+    const f = routeFixture({ recognize: vi.fn(() => new Promise<{ text: string; ms: number }>(resolve => { finish = resolve })) })
+    await f.send(utterance(1))
+    const pending = f.send(lookup("heard:"))
+    await settle()
+    finish({ text: "Adefa beş qutu", ms: 400 })
+    expect((await (await pending).json()).candidates.map((found: { name: string }) => found.name)).toEqual(["Adefa beş qutu"])
+    // The phrase is still new to the product lookup that follows: Chirp's Adefa comes after the model's Deva.
+    const next = await (await f.send(lookup("Deva"))).json()
+    expect(next.candidates.filter((found: object) => "alsoHeard" in found).map((found: { name: string }) => found.name)).toEqual(["Adefa № 30", "Adefa forte"])
+  })
+
+  it("has nothing to say for a phrase long gone, without a second ear, or after the call", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
+    const f = routeFixture()
+    await f.send(utterance(1)); await settle()
+    f.state.now += 31_000
+    const stale = await (await f.send(lookup("heard:"))).json()
+    expect(stale).toMatchObject({ status: "not_found_in_snapshot", candidateCount: 0, candidates: [] })
+    expect(modelSees(stale)).toEqual({ status: "candidates", candidateCount: 0, candidates: [] })
+    const none = routeFixture({ secondEar: false })
+    expect((await (await none.send(lookup("heard:"))).json()).candidates).toEqual([])
+  })
+})
+
 describe("the line hears and searches knowing which pharmacy calls", () => {
   afterEach(() => vi.restoreAllMocks())
   const list = combineAssortment([{ source: "crm_confirmed", products: [ITEMS[6].externalId, ITEMS[2].externalId] }])!
@@ -535,10 +598,10 @@ describe("the line hears and searches knowing which pharmacy calls", () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined)
     const f = routeFixture({ more: { pharmacyHints: () => ["Yasamal", "Xətai"] } })
     await f.send(utterance(1)); await settle()
-    expect(f.recognize.mock.calls[0][1]).toEqual(["Yasamal", "Xətai", "Adefa", "Ketonal"])
+    expect(f.recognize.mock.calls[0][1]).toEqual(["Yasamal", "Xətai", "Adefa", "Ketonal", ...LINE_TALK_HINTS])
     await f.send(lookup("Deva"))
     await f.send(utterance(2)); await settle()
-    expect(f.recognize.mock.calls[1][1]).toEqual(["Adefa", "Ketonal"])
+    expect(f.recognize.mock.calls[1][1]).toEqual(["Adefa", "Ketonal", ...LINE_TALK_HINTS])
   })
 
   it("keeps the phrases that named a pharmacy for the order's save", async () => {
@@ -564,7 +627,7 @@ describe("the line hears and searches knowing which pharmacy calls", () => {
     const f = routeFixture({ more: { pharmacyAssortment: () => list } })
     await f.send(utterance(1)); await settle()
     // Ketonal krem: the pharmacy's own, before what all pharmacies order.
-    expect(f.recognize.mock.calls[0][1]).toEqual(["Ketonal", "Adefa"])
+    expect(f.recognize.mock.calls[0][1]).toEqual(["Ketonal", "Adefa", ...LINE_TALK_HINTS])
     f.state.now += 1000
     const body = await (await f.send(lookup("Deva"))).json()
     expect(body.candidates.map((found: { name: string; alsoHeard?: string }) => [found.name, found.alsoHeard ?? null]))

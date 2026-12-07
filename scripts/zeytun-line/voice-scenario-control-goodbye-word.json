@@ -1,0 +1,62 @@
+{
+  "about": "Control call 3 — NOT PASSING YET (line stand 2026-12-07: 0 of 4 calls on two wordings of a rule). After the closing sentence the caller's goodbye reached the model as a product («Kreon», owner's call 6841a2bb), it looked the product up, and the station reopened the order. Rules do not hold a model that hears a product name; the station is to decide whether a phrase after the closing reopens the order (a product with a quantity does: voice-scenario-control-goodbye.json). Here the caller says the product-like word aloud, so a pass means the line no longer asks about it.",
+  "voice": "Charon",
+  "steps": [
+    {
+      "n": 1,
+      "phrases": [
+        {
+          "say": "Salam, Zəfər aptekindən zəng edirəm."
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "phrases": [
+        {
+          "say": "Adefa beş qutu."
+        }
+      ]
+    },
+    {
+      "n": 3,
+      "phrases": [
+        {
+          "say": "Bu qədər, çox sağ olun."
+        }
+      ]
+    },
+    {
+      "n": 4,
+      "phrases": [
+        {
+          "say": "Yaxşı, Kreon."
+        }
+      ]
+    }
+  ],
+  "checks": {
+    "noTools": [
+      {
+        "action": "search",
+        "args": "[Kk]reon|Креон",
+        "fromStep": 4,
+        "label": "после прощания не искал «Kreon»"
+      }
+    ],
+    "noReplyAfter": [
+      {
+        "after": "xoş günlər",
+        "match": "neçə|qeyd edim|Kreon|doza",
+        "label": "после прощания не спросил про товар"
+      }
+    ]
+  },
+  "final": [
+    {
+      "spoken": "[Aa]defa|Адефа",
+      "quantity": 5,
+      "label": "Adefa 5 qutu"
+    }
+  ]
+}
