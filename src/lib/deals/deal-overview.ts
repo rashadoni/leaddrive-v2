@@ -272,6 +272,42 @@ export function stageSegments(createdAt: string, currentStage: string, changes: 
   return segments
 }
 
+/**
+ * How long the deal has stood where it stands — the number on the stage track (owner, 2026-12-06,
+ * from the Dynamics 365 review: «Активно в течение 9 дней», «Завершено через 77 дн.»).
+ *
+ * `stageChangedAt` is written by every move of the stage; a deal never moved has stood on its stage
+ * since it was created. An open deal: days on this stage, and days in work so far. A closed one
+ * (won or lost): the days from creation to the move that closed it. Calendar days, as a person
+ * counts them, like the history table.
+ */
+export interface StageTiming {
+  /** The day the deal came to its stage. */
+  since: string
+  /** Calendar days on this stage until today; for a closed deal, until it closed. */
+  daysOnStage: number
+  /** Open: days since the deal was created. Closed: days from creation to closing. */
+  daysInWork: number
+  closed: boolean
+}
+
+export function stageTiming(input: { createdAt: string; stageChangedAt: string | null; kind: StageKind; now: Date }): StageTiming {
+  const dayOf = (time: number) => { const d = new Date(time); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() }
+  const days = (from: number, to: number) => Math.max(0, Math.round((dayOf(to) - dayOf(from)) / DAY_MS))
+  const created = Date.parse(input.createdAt)
+  const moved = input.stageChangedAt ? Date.parse(input.stageChangedAt) : Number.NaN
+  // A move recorded before the creation (an import that set both) counts from the creation.
+  const since = Number.isFinite(moved) && moved >= created ? moved : created
+  const closed = input.kind !== "open"
+  const now = input.now.getTime()
+  return {
+    since: new Date(since).toISOString(),
+    daysOnStage: closed ? 0 : days(since, now),
+    daysInWork: closed ? days(created, since) : days(created, now),
+    closed,
+  }
+}
+
 // ── Planned ───────────────────────────────────────────────────────────────
 
 /** Days from today to the day of `iso`: negative when it has passed. */

@@ -445,6 +445,18 @@ jobs:
           CAMPAIGN_ATTRIBUTION_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           CAMPAIGN_ATTRIBUTION_DB_GATE: required
 
+      - name: Journeys database gate
+        # «Цепочки» run by themselves on a real Postgres under the tenant
+        # policy: a new lead, contact or deal stage enrolls itself once, only
+        # after the journey was switched on; «Пауза» holds everybody; a step
+        # that reached nobody says why and is counted apart; WhatsApp sends the
+        # step's text inside 24 hours, Telegram writes the customer's own chat;
+        # a task goes to the person responsible; saving the steps keeps them.
+        run: npx vitest run src/__tests__/journeys-run-themselves-postgres.test.ts
+        env:
+          JOURNEYS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          JOURNEYS_DB_GATE: required
+
       - name: Loyalty WhatsApp database gate
         # A loyalty member hears about their points on a real Postgres under the
         # tenant policy: turning it on sends nothing, a movement is told once
@@ -455,6 +467,31 @@ jobs:
         env:
           LOYALTY_WHATSAPP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           LOYALTY_WHATSAPP_DB_GATE: required
+
+      - name: Loyalty till database gate
+        # The till and the card's protection on a real Postgres: the server
+        # works the points out from what the customer paid and keeps the
+        # amount, points by hand are an administrator's, a card is credited
+        # five times in 24 hours (also with two tills at once), a reward is
+        # handed over only with the code sent to the customer's WhatsApp (a
+        # hash is stored, five wrong tries spend it, two taps hand over one),
+        # a portal claim waits for the till, and another organization does none.
+        run: npx vitest run src/__tests__/loyalty-till-postgres.test.ts
+        env:
+          LOYALTY_TILL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          LOYALTY_TILL_DB_GATE: required
+
+      - name: Loyalty join database gate
+        # The customer makes their own card at the company's join link, on a
+        # real Postgres: the link opens only while the company's switch is on,
+        # the number is confirmed by the WhatsApp code sent to it (only HMACs
+        # are stored), one number — one card and one gift (also with two
+        # confirmations at once), the link's hourly cap and the plan's contact
+        # limit hold, and another organization's customer is never touched.
+        run: npx vitest run src/__tests__/loyalty-join-postgres.test.ts
+        env:
+          LOYALTY_JOIN_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          LOYALTY_JOIN_DB_GATE: required
 
       - name: Voice line numbers database gate
         # Number -> organization on a real Postgres: a call finds its client by
@@ -856,8 +893,10 @@ jobs:
         # note last; ten deals made at once get ten numbers, none twice; an
         # edit of a part assembles the name again, a typed other name is
         # refused; another organisation is untouched — the real routes on a
-        # real Postgres under the tenant policy.
-        run: npx vitest run src/__tests__/deal-code-name-postgres.test.ts
+        # real Postgres under the tenant policy. «Сделать копию»: a new deal at
+        # the first open stage with the source's money, lines and own fields,
+        # only the fields the person may write; «Зачем это поле» is stored.
+        run: npx vitest run src/__tests__/deal-code-name-postgres.test.ts src/__tests__/deal-copy-postgres.test.ts
         env:
           DEAL_CODE_NAME_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           DEAL_CODE_NAME_DB_GATE: required

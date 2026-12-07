@@ -5,6 +5,10 @@ import { createRoot, type Root } from "react-dom/client"
 import { NextIntlClientProvider } from "next-intl"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+// Who is looking: the catalog list offers «put on sale» only to someone who may change the catalog.
+const viewer = { role: "admin" }
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: viewer }, status: "authenticated" }) }))
+
 import { QuoteBlocksEditor } from "@/components/cpq/quote-blocks-editor"
 import { editorLineOf, editorLinesBody, editorTermsBody, editorTermsOf, type EditorLine, type EditorTerms } from "@/lib/cpq/editor"
 
@@ -59,6 +63,7 @@ beforeEach(() => {
   document.body.appendChild(container)
   root = createRoot(container)
   catalog = []
+  viewer.role = "admin"
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ success: true, data: catalog }), { status: 200 })))
 })
 afterEach(() => {
@@ -149,6 +154,50 @@ describe("the quote page in blocks", () => {
     expect(state.lines[0]).toMatchObject({ productId: "p9", billingPeriod: "year", unit: "договор", productType: "subscription", description: "Годовая поддержка", unitPrice: "300" })
     // A yearly line counts once for the first twelve months.
     expect(totals()).toContain("300,00 AZN")
+  })
+
+  it("a product taken off sale is named, not hidden — and put on sale with one press it becomes the line", async () => {
+    // Fanumsec 2026-12-06: «Visitor analytics» was created with «Продаётся» unticked and simply was not in the list.
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const visitor = { id: "p-va", name: "Visitor analytics", sku: null, productType: "subscription", price: 180, currency: "AZN", billingPeriod: "month", unit: "камера", priceMode: "fixed", isActive: false }
+    catalog = [{ id: "p-crm", name: "CRM", sku: "SD-001", productType: "subscription", price: 0, currency: "AZN", priceMode: "fixed", isActive: true }, visitor]
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") return new Response(JSON.stringify({ success: true, data: { ...visitor, isActive: true } }), { status: 200 })
+      return new Response(JSON.stringify({ success: true, data: catalog }), { status: 200 })
+    })
+    vi.stubGlobal("fetch", fetchMock)
+    await render([], editorTermsOf({}))
+    const search = container.querySelector<HTMLInputElement>(`input[placeholder="${q.addPlaceholder}"]`)!
+    await act(async () => { search.focus(); await vi.advanceTimersByTimeAsync(400) })
+    await act(async () => { await Promise.resolve() })
+
+    // The search asks for the whole catalog, not only what is on sale.
+    expect(String(fetchMock.mock.calls[0][0])).not.toContain("active=1")
+    const offSale = container.querySelector('[data-testid="product-option-off-sale"]')!
+    expect(tidy(offSale.textContent)).toContain("Visitor analytics")
+    expect(tidy(offSale.textContent)).toContain(o.notForSale)
+    // It is not one of the lines to pick as it is.
+    expect([...container.querySelectorAll("li button")].some((b) => tidy(b.textContent).startsWith("Visitor analytics"))).toBe(false)
+
+    await click(buttonIn(offSale, o.putOnSale))
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT")!
+    expect(put[0]).toBe("/api/v1/products/p-va")
+    expect(JSON.parse(String(put[1]!.body))).toEqual({ isActive: true })
+    expect(state.lines[0]).toMatchObject({ productId: "p-va", billingPeriod: "month", unitPrice: "180" })
+    expect(tidy(section(o.block.month)!.textContent)).toContain("180,00 AZN / мес")
+  })
+
+  it("someone who may not change the catalog is told who puts it on sale, and gets no button the server would refuse", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    viewer.role = "sales"
+    catalog = [{ id: "p-va", name: "Visitor analytics", sku: null, productType: "subscription", price: 180, currency: "AZN", priceMode: "fixed", isActive: false }]
+    await render([], editorTermsOf({}))
+    const search = container.querySelector<HTMLInputElement>(`input[placeholder="${q.addPlaceholder}"]`)!
+    await act(async () => { search.focus(); await vi.advanceTimersByTimeAsync(400) })
+    await act(async () => { await Promise.resolve() })
+    const offSale = container.querySelector('[data-testid="product-option-off-sale"]')!
+    expect(tidy(offSale.textContent)).toContain(`${o.notForSale} — ${o.notForSaleAskAdmin}`)
+    expect(offSale.querySelector("button")).toBeNull()
   })
 
   it("a line written by hand is paid once and asks its price at once", async () => {

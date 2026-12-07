@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
+import { journeyJsonColumns } from "@/lib/journeys/json-columns"
 
 const createJourneySchema = z.object({
   name: z.string().min(1).max(255),
@@ -51,7 +52,7 @@ export const GET = withRlsAuth("journeys", "read", async (req, { orgId }) => {
   }
 })
 
-export const POST = withRlsAuth("journeys", "write", async (req, { orgId }) => {
+export const POST = withRlsAuth("journeys", "write", async (req, { orgId, userId }) => {
   const body = await req.json()
   const parsed = createJourneySchema.safeParse(body)
   if (!parsed.success) {
@@ -62,7 +63,12 @@ export const POST = withRlsAuth("journeys", "write", async (req, { orgId }) => {
     const journey = await prisma.journey.create({
       data: {
         organizationId: orgId,
-        ...parsed.data,
+        ...journeyJsonColumns(parsed.data),
+        triggerType: parsed.data.triggerType || "manual",
+        // Who made it: a task step with nobody responsible for the customer goes to them.
+        createdBy: userId || null,
+        // Made switched on: its trigger reads what happens from now (src/lib/journeys/auto-enroll.ts).
+        ...(parsed.data.status === "active" ? { activatedAt: new Date() } : {}),
       },
     })
     return NextResponse.json({ success: true, data: journey }, { status: 201 })

@@ -10,7 +10,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261206-quotes"
+const HELP_VIDEO_ASSET_VERSION = "20261207-contract-guides"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -51,16 +51,19 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "pipelines", routes: ["/settings/pipelines"] },
   { slug: "quotas", routes: ["/settings/quotas"] },
   { slug: "territories", routes: ["/settings/territories"] },
-  // Contracts (filmed 2026-12-03 on the demo's furniture maker): the list, the wizard from a deal (a person by FİN),
-  // one contract's card from draft to paper signature and invoice, the templates with a template's sheet, and the
-  // deadlines page. Lifecycle, request and analytics have no film of their own yet: their own routes keep them silent.
+  // Contracts (filmed 2026-12-03 on the demo's furniture maker; the way from a Word file to a signed contract re-filmed
+  // 2026-12-07, owner: «реально делай примеры и сохраняй»): the templates make one from a contract signed in Word, the
+  // wizard makes contract 2026-023 with «Sahil Residence» from it, its card makes the documents and records the paper
+  // signature, and «Bizim rekvizitlər» gets the signature and the stamp. Each example is real and stays on the demo
+  // stand. The list and the deadlines page keep their 2026-12-03 films. Lifecycle, request and analytics have no film
+  // of their own yet: their own routes keep them silent.
   { slug: "contracts", routes: ["/contracts"] },
   { slug: "contract-new", routes: ["/contracts/new"] },
   { slug: "contract-detail", routes: ["/contracts/*"] },
   { slug: "contract-milestones", routes: ["/contracts/milestones"], helpSlugs: ["contracts-milestones"] },
   { slug: "contract-lifecycle", routes: ["/contracts/lifecycle"], helpSlugs: ["contracts-lifecycle"] },
   { slug: "contract-templates", routes: ["/contracts/templates"] },
-  // Counterparties and «Bizim rekvizitlər» have no film yet: their own routes keep them silent instead of the card's.
+  // Counterparties have no film yet: their own route keeps it silent instead of the card's.
   { slug: "contract-counterparties", routes: ["/contracts/counterparties"] },
   { slug: "contract-requisites", routes: ["/contracts/requisites"] },
   { slug: "intake-forms", routes: ["/settings/intake-forms"] },

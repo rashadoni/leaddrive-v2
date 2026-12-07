@@ -231,8 +231,8 @@ export function TiersSection({ embedded = false }: { embedded?: boolean } = {}) 
     <div className="max-w-5xl mx-auto">
       <header className={`mb-6 flex items-start gap-4 flex-wrap ${embedded ? "justify-end" : "justify-between"}`}>
         {!embedded && (
-          <div>
-            <h1 className="text-3xl font-bold flex items-center gap-2">
+          <div className="min-w-0">
+            <h1 className="text-3xl font-bold flex flex-wrap items-center gap-2">
               <Crown className="w-8 h-8 text-primary" />
               {t("title")}
               <HelpButton slug="loyalty-tiers" variant="label" />

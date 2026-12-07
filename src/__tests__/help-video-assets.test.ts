@@ -53,14 +53,16 @@ describe("help video availability", () => {
       expect(getHelpVideoForPath("/contracts/cmx7fnozm00fxkpeweuraqvia/documents/doc-1", locale)?.slug).toBe("contract-detail")
       expect(getHelpVideoForPath("/contracts/templates", locale)?.slug).toBe("contract-templates")
       expect(getHelpVideoForPath("/contracts/templates/new", locale)?.slug).toBe("contract-templates")
+      expect(getHelpVideoForPath("/contracts/templates/cmxcbhg8h001zkp9yckhn8dmc", locale)?.slug).toBe("contract-templates")
       expect(getHelpVideoForPath("/contracts/milestones", locale)?.slug).toBe("contract-milestones")
       expect(getHelpVideoForPath("/contracts/lifecycle", locale)).toBeNull()
       // Prod walk 2026-12-04: the counterparties and «Bizim rekvizitlər» showed the contract card's film, «/contracts/*»
-      // answering for them. Their own routes, recorded or not, own their sub-pages too.
+      // answering for them. Their own routes, recorded or not, own their sub-pages too. «Bizim rekvizitlər» has its own
+      // film since 2026-12-07; the counterparties still have none.
       expect(getHelpVideoForPath("/contracts/counterparties", locale)).toBeNull()
       expect(getHelpVideoForPath("/contracts/counterparties/company/cmx8w06mi00dhkpqmajyhw7c6", locale)).toBeNull()
       expect(getHelpVideoForPath("/contracts/counterparties/person/cmx8w06mi00dhkpqmajyhw7c6", locale)).toBeNull()
-      expect(getHelpVideoForPath("/contracts/requisites", locale)).toBeNull()
+      expect(getHelpVideoForPath("/contracts/requisites", locale)?.slug).toBe("contract-requisites")
       expect(getHelpVideoForSlug("contracts-milestones", locale)?.slug).toBe("contract-milestones")
       expect(getHelpVideoForPath("/settings/sales-forecast", locale)?.slug).toBe("sales-forecast-settings")
       expect(getHelpVideoForPath("/settings/lead-rules", locale)?.slug).toBe("lead-rules")
@@ -156,10 +158,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261206-quotes",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261207-contract-guides",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261206-quotes",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261207-contract-guides",
     )
   })
 

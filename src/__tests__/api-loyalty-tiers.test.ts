@@ -24,6 +24,7 @@ vi.mock("@/lib/prisma", () => ({
     loyaltyAccount: {
       updateMany: vi.fn(),
     },
+    organization: { findFirst: vi.fn().mockResolvedValue({ settings: { language: "en" } }) },
     $transaction: vi.fn(),
   },
 }))

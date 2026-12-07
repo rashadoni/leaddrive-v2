@@ -6,7 +6,6 @@ const source = (path: string) => readFileSync(resolve(process.cwd(), path), "utf
 
 const dialog = source("src/components/ui/dialog.tsx")
 const sharedDialogConsumers = [
-  "src/components/lead-detail-modal.tsx",
   "src/components/journey-form.tsx",
   "src/components/workflow-actions-modal.tsx",
   "src/components/segment-form.tsx",

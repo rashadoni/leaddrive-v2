@@ -45,6 +45,8 @@ type Words = {
   failed: string
   retry: string
   loading: string
+  joinedNew: string
+  joinedBack: string
 }
 
 const WORDS: Record<CardLocale, Words> = {
@@ -80,6 +82,8 @@ const WORDS: Record<CardLocale, Words> = {
     failed: "Kart açılmadı. Bir az sonra yenidən cəhd edin.",
     retry: "Yenidən",
     loading: "Kart açılır…",
+    joinedNew: "Kartınız hazırdır. Bu səhifəni yadda saxlayın — kassada QR-i göstərəcəksiniz.",
+    joinedBack: "Bu nömrənin artıq kartı var — budur.",
   },
   ru: {
     cardLabel: "Бонусная карта",
@@ -113,6 +117,8 @@ const WORDS: Record<CardLocale, Words> = {
     failed: "Карта не открылась. Попробуйте чуть позже.",
     retry: "Ещё раз",
     loading: "Открываем карту…",
+    joinedNew: "Ваша карта готова. Сохраните эту страницу — на кассе покажете QR.",
+    joinedBack: "У этого номера карта уже была — вот она.",
   },
   en: {
     cardLabel: "Rewards card",
@@ -146,6 +152,8 @@ const WORDS: Record<CardLocale, Words> = {
     failed: "The card did not open. Try again in a moment.",
     retry: "Try again",
     loading: "Opening your card…",
+    joinedNew: "Your card is ready. Keep this page — you will show the QR at the till.",
+    joinedBack: "This number already had a card — here it is.",
   },
 }
 
@@ -168,6 +176,15 @@ export function MemberCardView({ token }: { token: string }) {
   const [lang, setLang] = useState<CardLocale | null>(null)
   const [open, setOpen] = useState<number | null>(0)
   const [switching, setSwitching] = useState(false)
+  // Arrived from the company's join link (/k/join/…): one line saying so, then the address is clean again.
+  const [joined, setJoined] = useState<"new" | "back" | null>(null)
+
+  useEffect(() => {
+    const mark = window.location.hash.slice(1)
+    if (mark !== "new" && mark !== "back") return
+    setJoined(mark)
+    window.history.replaceState(null, "", window.location.pathname)
+  }, [])
 
   const read = useCallback(async () => {
     setLoad({ state: "loading" })
@@ -256,6 +273,11 @@ export function MemberCardView({ token }: { token: string }) {
 
         {load.state === "ok" && (
           <main className="flex flex-col gap-4 p-4" data-testid="loyalty-card">
+            {joined && !load.card.sample && (
+              <p role="status" data-testid="loyalty-card-joined" className="rounded-xl bg-[#ECFDF5] px-4 py-2.5 text-[13.5px] font-semibold leading-5 text-[#065F46]">
+                {joined === "new" ? w.joinedNew : w.joinedBack}
+              </p>
+            )}
             {load.card.sample && (
               <p className="rounded-xl bg-[#FEF3C7] px-4 py-2.5 text-[13.5px] font-semibold text-[#92400E]">{w.sample}</p>
             )}

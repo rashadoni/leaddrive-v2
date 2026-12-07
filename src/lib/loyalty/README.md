@@ -26,6 +26,22 @@ Key entry points:
 - **`validatePromoApplication` / `calculateDiscount` / `acquirePromoCodeLock`** —
   promo redemption (used by `promo-codes/[id]/redeem`).
 - **`resolveTier*` / `loadActiveTiers`**, **`redeemPoints`**, **`LOYALTY_TEMPLATES`**.
+- **The till and the card's protection** (`till-guard.ts` — pure rules, `till.ts` —
+  reads and writes; not in the barrel, import the files). The till sends what the
+  customer paid and `purchaseAward` works the points out; `claimReward` /
+  `handOverWaiting` are the one transaction that spends points on a reward and
+  records who handed it over and how (`code` / `admin` / `off`). A reward leaves
+  the till only with the code sent to the customer's WhatsApp, unless the company
+  turned `settings.loyaltyGuard.rewardCode` off. Any new way of giving a reward
+  or crediting a purchase goes through these — see CLAUDE.md, «Касса лояльности
+  и защита карты».
+- **The customer's own card** (`self-join.ts` — pure rules, `self-join-store.ts` —
+  reads and writes, `self-join-limits.ts` — numbers a browser may import). The
+  company's join link `/k/join/<token>`: name and WhatsApp number, a code to that
+  number, the member's card. One number — one card, the joining gift once. See
+  CLAUDE.md, «Клиент получает карту сам».
+- **The dashboard's numbers** (`program-summary.ts` — pure, `program-summary-store.ts`
+  — loads). What a visit, a return, sales and a reward are for «Как идёт программа».
 
 ## ⚠️ Client-safe boundary
 
@@ -52,7 +68,7 @@ import { earnPreview } from "@/lib/loyalty/preview"
   `leaddrive-loyalty-app`, consumes the public `portal-*` APIs).
 - **Models** (`prisma/schema.prisma`): `LoyaltyAccount`, `LoyaltyTransaction`,
   `LoyaltyTier`, `LoyaltyEarnRule`, `LoyaltyReward`, `LoyaltyRedemption`,
-  `PromoCode`, `PromoCodeRedemption`.
+  `LoyaltyTillCode`, `LoyaltyJoinCode`, `LoyaltyWhatsAppMessage`, `PromoCode`, `PromoCodeRedemption`.
 - **Registration:** module `"loyalty"` in `src/lib/modules.ts`; route gate in
   `src/lib/permissions.ts` (`ROUTE_MODULE_MAP`); nav in `src/lib/nav-items.ts`;
   feature flags `loyalty` + `loyalty_portal` on `Organization.features`.

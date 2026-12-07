@@ -248,7 +248,7 @@ export default function ContactsPage() {
   }
 
   function handleEdit(item: Contact) {
-    setEditData({ id: item.id, fullName: item.fullName, email: item.email, phone: item.phone, position: item.position, companyId: item.companyId, source: item.source, brand: item.brand, category: item.category })
+    setEditData({ id: item.id, fullName: item.fullName, email: item.email, phone: item.phone, position: item.position, companyId: item.companyId, company: item.company, source: item.source, brand: item.brand, category: item.category })
     setFormOpen(true)
   }
 

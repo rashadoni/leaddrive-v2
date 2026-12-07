@@ -488,6 +488,8 @@ model Organization {
   loyaltyRewards                   LoyaltyReward[]
   loyaltyRedemptions               LoyaltyRedemption[]
   loyaltyWhatsAppMessages          LoyaltyWhatsAppMessage[]
+  loyaltyTillCodes                 LoyaltyTillCode[]
+  loyaltyJoinCodes                 LoyaltyJoinCode[]
   unifiedProfiles                  UnifiedProfile[]
   profileSources                   ProfileSource[]
   profileMergeCandidates           ProfileMergeCandidate[]
@@ -1707,6 +1709,8 @@ model Contact {
   // contact.findFirst({ where: { organizationId, email } }) — previously fell back to the
   // organizationId-only index and filtered email in-memory per org.
   @@index([organizationId, email])
+  // The «Новый контакт» trigger of journeys reads contacts created after its cursor.
+  @@index([organizationId, createdAt])
   @@map("contacts")
 }
 
@@ -1871,6 +1875,8 @@ model Deal {
   @@index([campaignId])
   @@index([pipelineId])
   @@unique([organizationId, code])
+  // The «Смена стадии сделки» trigger of journeys reads deals moved after its cursor.
+  @@index([organizationId, stageChangedAt])
   @@map("deals")
 }
 
@@ -1981,6 +1987,8 @@ model Lead {
   @@index([organizationId, phoneWhatsApp])
   @@index([organizationId, customerStage])
   @@index([organizationId, pipelineId])
+  // The «Новый лид» trigger of journeys reads leads created after its cursor.
+  @@index([organizationId, createdAt])
   @@map("leads")
 }
 
@@ -3799,6 +3807,12 @@ model Journey {
   exitOnGoal        Boolean  @default(true)
   maxEnrollmentDays Int? // Auto-exit after N days
   createdBy         String?
+  /// When the journey was last switched on; its trigger enrolls only what happens after it.
+  /// NULL — switched on before triggers ran (2026-12-06): starts nobody until switched on again.
+  activatedAt        DateTime?
+  /// How far the trigger has read: time, then id for ties (src/lib/journeys/auto-enroll.ts).
+  autoEnrollCursorAt DateTime?
+  autoEnrollCursorId String?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -3823,6 +3837,10 @@ model JourneyStep {
   splitPaths     Json? // A/B split: [{ percentage: 50, nextStepId: "..." }]
   statsEntered   Int      @default(0)
   statsCompleted Int      @default(0)
+  /// Did not reach the customer: no address, refused the channel, nothing to send with.
+  statsSkipped   Int      @default(0)
+  /// The provider refused or the step broke.
+  statsFailed    Int      @default(0)
   createdAt      DateTime @default(now())
 
   @@index([journeyId])
@@ -3846,6 +3864,11 @@ model JourneyEnrollment {
   // Goal tracking (Phase 4)
   goalReachedAt  DateTime?
   exitReason     String? // "completed" | "goal_reached" | "max_days" | "manual" | "condition_exit"
+  /// The event that enrolled it (lead:<id>, contact:<id>, deal:<id>:<ms>); unique per journey
+  /// (partial index journey_enrollments_trigger_unique, not visible here).
+  triggerKey     String?
+  /// What the last step that did not reach the customer said.
+  lastError      String?
 
   @@index([organizationId])
   @@index([invoiceId])
@@ -4787,6 +4810,9 @@ model CustomField {
   /// Only an administrator changes the value; everyone else sees it locked.
   adminOnly      Boolean  @default(false)
   defaultValue   String?
+  /// «Зачем это поле» — the administrator's one sentence: under ⓘ beside the field, and the words of
+  /// the warning when a recommended field is saved empty. Up to 300 characters.
+  description    String?
   sortOrder      Int      @default(0)
   isActive       Boolean  @default(true)
   createdAt      DateTime @default(now())
@@ -14887,6 +14913,9 @@ model LoyaltyAccount {
    * with an earlier number stops opening the card.
    */
   cardLinkVersion        Int       @default(1)
+  /// The member made this card themselves, at the company's join link, with
+  /// their number confirmed by a code (src/lib/loyalty/self-join.ts).
+  selfJoinedAt           DateTime?
   /// Last time the card link was opened (at most one write a minute).
   cardOpenedAt           DateTime?
   /// The member turned WhatsApp notices about points off on the card.
@@ -14902,6 +14931,7 @@ model LoyaltyAccount {
 
   transactions     LoyaltyTransaction[]
   whatsappMessages LoyaltyWhatsAppMessage[]
+  tillCodes        LoyaltyTillCode[]
 
   @@unique([organizationId, contactId])
   @@index([organizationId, tier])
@@ -14967,6 +14997,14 @@ model LoyaltyTransaction {
    * Migration: 20260525220000_d8_loyalty_expiry_cron
    */
   expiredAt        DateTime?           @db.Timestamptz(6)
+  /**
+   * What the customer paid at the till for this earn, in `purchaseCurrency`
+   * (migration 20270124090000_loyalty_till_guard). The till computes the points
+   * from it on the server; «продажи по картам» and the average bill read it.
+   * Null on every row that is not a purchase at the till (DB CHECK: earn only, > 0).
+   */
+  purchaseAmount   Decimal?            @db.Decimal(12, 2)
+  purchaseCurrency String?
   /// Reverse side of LoyaltyRedemption.transaction (a 'redeem' txn ↔ its fulfilment record).
   redemptions      LoyaltyRedemption[]
 
@@ -15125,10 +15163,76 @@ model LoyaltyRedemption {
   /// FK → the debit txn (SetNull so deleting/expiring a txn doesn't orphan-cascade the fulfilment record).
   transaction     LoyaltyTransaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
   createdAt       DateTime            @default(now())
+  /// Where the claim was made: portal | till (DB CHECK). A portal claim waits (`pending`) for the till.
+  origin          String              @default("portal")
+  /// Who handed the reward over at the till, and when. Null while it waits, and on rows from before the till knew.
+  issuedBy        String?
+  issuedAt        DateTime?
+  /**
+   * How the hand-over was confirmed (DB CHECK): `code` — the customer named the
+   * code sent to their WhatsApp; `admin` — an administrator handed it over
+   * without a code; `off` — the company turned the code off. Null: not handed
+   * over at a till.
+   */
+  confirmation    String?
+  /// A waiting claim an administrator cancelled: the points went back by an `adjustment_credit`.
+  cancelledBy     String?
+  cancelledAt     DateTime?
 
   @@index([organizationId, contactId], map: "loyalty_redemptions_org_contact_idx")
+  @@index([organizationId, status], map: "loyalty_redemptions_org_status_idx")
   @@index([organizationId, loyaltyRewardId], map: "loyalty_redemptions_org_reward_idx")
   @@map("loyalty_redemptions")
+}
+
+// The code that confirms a reward at the till (owner 2026-12-06, mockup «Защита
+// карты» — «Давай»). One row per member: the live code, what it confirms, and
+// the send limits — so a member's phone is not written to more than once a
+// minute whoever asks. Only an HMAC of the code is stored
+// (src/lib/loyalty/till-guard.ts).
+/// The code that confirms a number at the company's join link
+/// (`/k/join/<token>`, src/lib/loyalty/self-join.ts). One row per organization
+/// and number; the number itself is not stored — `phoneKey` is its HMAC.
+model LoyaltyJoinCode {
+  id                  String       @id @default(cuid())
+  organizationId      String
+  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  phoneKey            String
+  codeHash            String?
+  codeExpiresAt       DateTime?
+  codeSentAt          DateTime?
+  codeAttempts        Int          @default(0)
+  codeSendCount       Int          @default(0)
+  codeWindowStartedAt DateTime?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  @@unique([organizationId, phoneKey], map: "loyalty_join_codes_phone_uniq")
+  @@index([organizationId, codeSentAt], map: "loyalty_join_codes_org_sent_idx")
+  @@map("loyalty_join_codes")
+}
+
+model LoyaltyTillCode {
+  id                  String         @id @default(cuid())
+  organizationId      String
+  organization        Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  loyaltyAccountId    String
+  loyaltyAccount      LoyaltyAccount @relation(fields: [loyaltyAccountId], references: [id], onDelete: Cascade)
+  /// What the live code confirms: `reward:<rewardId>` or `waiting:<redemptionId>`.
+  target              String?
+  codeHash            String?
+  codeExpiresAt       DateTime?
+  codeSentAt          DateTime?
+  codeAttempts        Int            @default(0)
+  codeSendCount       Int            @default(0)
+  codeWindowStartedAt DateTime?
+  /// The staff member who asked for the live code.
+  requestedBy         String?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  @@unique([organizationId, loyaltyAccountId], map: "loyalty_till_codes_account_uniq")
+  @@map("loyalty_till_codes")
 }
 
 // G1: Unified Customer Profile (Phase 6 Block B slice 1).

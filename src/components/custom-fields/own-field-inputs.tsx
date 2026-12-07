@@ -11,7 +11,8 @@
  * server is decided by src/lib/custom-fields/own-fields.ts.
  */
 
-import { Lock } from "lucide-react"
+import { Info, Lock } from "lucide-react"
+import { Hint } from "@/components/hint"
 import { useTranslations } from "next-intl"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -64,6 +65,20 @@ export function ownFieldPatch(
   return patch
 }
 
+/**
+ * The «worth filling» fields this save leaves empty — what the form asks about before saving (owner,
+ * 2026-12-06: Dynamics warned «Вы не заполнили "Прогнозируемую Маржу", без этого не сформируется
+ * отчёт»). Only the fields this person may change; a checkbox is an answer either way, so it is never
+ * «empty».
+ */
+export function emptyRecommendedFields(defs: readonly OwnFieldDef[], draft: OwnFieldDraft, mayChangeLocked: boolean): OwnFieldDef[] {
+  return defs.filter((def) =>
+    requirementOf(def) === "recommended"
+    && def.fieldType !== "boolean"
+    && (!def.adminOnly || mayChangeLocked)
+    && isEmptyOwnValue(draft[def.fieldName]))
+}
+
 /** A refusal in the person's language. */
 export function useOwnFieldProblemText(): (problem: OwnFieldProblem) => string {
   const t = useTranslations("ownFields")
@@ -95,6 +110,22 @@ export function OwnFieldMark({ def }: { def: Pick<OwnFieldDef, "isRequired" | "i
     >
       *
     </span>
+  )
+}
+
+/**
+ * ⓘ beside a field: the administrator's «Зачем это поле», under the cursor and on keyboard focus.
+ * Nothing at all when the field has no such sentence.
+ */
+export function OwnFieldWhy({ def }: { def: Pick<OwnFieldDef, "description" | "fieldLabel"> }) {
+  const text = def.description?.trim()
+  if (!text) return null
+  return (
+    <Hint text={text}>
+      <span tabIndex={0} role="img" aria-label={text} data-own-field-why className="inline-flex cursor-help items-center text-muted-foreground/70 hover:text-muted-foreground">
+        <Info className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    </Hint>
   )
 }
 
@@ -149,12 +180,14 @@ export function OwnFieldInputs({ defs, draft, onChange, mayChangeLocked, disable
                   />
                   <span className="font-medium">{def.fieldLabel}<OwnFieldMark def={def} /></span>
                   {def.adminOnly && <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />}
+                  <OwnFieldWhy def={def} />
                 </label>
               ) : (
                 <>
                   <Label htmlFor={id} className="flex items-center gap-1">
                     <span>{def.fieldLabel}<OwnFieldMark def={def} /></span>
                     {def.adminOnly && <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />}
+                    <OwnFieldWhy def={def} />
                   </Label>
                   {def.fieldType === "select" ? (
                     <Select id={id} value={text} disabled={off} className={ring} onChange={(event) => onChange(def.fieldName, event.target.value)}>

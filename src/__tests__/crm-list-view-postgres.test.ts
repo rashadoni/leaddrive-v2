@@ -320,6 +320,20 @@ pgDescribe("the contacts, companies and deals lists on a real Postgres", () => {
       expect(byContacts.companies[0]).toMatchObject({ name: "Nur Ticarət", _count: { contacts: 1, deals: 1 } })
     })
 
+    it("counts every category the screen can switch to, and lists a partner under «Partners»", async () => {
+      // The screen only ever asked for clients: a company moved to «Partner» by the
+      // bulk bar left it for good (2026-12-06). The category choice needs the counts.
+      const clients = await companies("category=client&view=list")
+      expect(clients.companies.map((c: { name: string }) => c.name)).not.toContain("Old Partner")
+      expect(clients.categoryCounts).toEqual({ client: clients.allCount, partner: 1, prospect: 0, inactive: 0 })
+      expect(clients.allCount).toBeGreaterThan(0)
+
+      const partners = await companies("category=partner&view=list")
+      expect(partners.companies.map((c: { name: string }) => c.name)).toEqual(["Old Partner"])
+      // The counts are of the whole organization, whichever category is open — and never another organization's.
+      expect(partners.categoryCounts).toEqual(clients.categoryCounts)
+    })
+
     it("refuses a status it does not know", async () => {
       const res = await companiesGet(get("/api/v1/companies?view=list&status=deleted"))
       expect(res.status).toBe(400)

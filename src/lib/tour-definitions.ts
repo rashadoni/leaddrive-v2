@@ -268,7 +268,7 @@ export const TOUR_DEFINITIONS: Record<string, TourDef> = {
   loyalty: {
     steps: [
       { targetId: "loyalty-kpis", titleKey: "kpisTitle", descKey: "kpisDesc" },
-      { targetId: "loyalty-tiers", titleKey: "tiersTitle", descKey: "tiersDesc" },
+      { targetId: "loyalty-next-actions", titleKey: "nextActionsTitle", descKey: "nextActionsDesc" },
       { targetId: "loyalty-top-members", titleKey: "topMembersTitle", descKey: "topMembersDesc" },
       { targetId: "loyalty-recent-tx", titleKey: "recentTxTitle", descKey: "recentTxDesc" },
     ],
