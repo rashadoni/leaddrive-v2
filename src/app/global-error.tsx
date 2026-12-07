@@ -4,6 +4,7 @@ import * as Sentry from "@sentry/nextjs"
 import { useEffect, useState } from "react"
 
 import { crashPageCopy } from "@/lib/crash-page-locale"
+import { reportClientError } from "@/lib/telemetry/client-error"
 
 export default function GlobalError({
   error,
@@ -14,6 +15,8 @@ export default function GlobalError({
 }) {
   useEffect(() => {
     Sentry.captureException(error)
+    // Sentry has no DSN on production: the server's own log is where this is read (client-error.ts).
+    reportClientError(error, "root")
   }, [error])
 
   // This component replaces the root layout, so there is no locale provider to

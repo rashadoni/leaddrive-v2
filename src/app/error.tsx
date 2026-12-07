@@ -2,6 +2,7 @@
 
 import { useEffect } from "react"
 import { logOperationalFailure } from "@/lib/telemetry/operational-failure"
+import { reportClientError } from "@/lib/telemetry/client-error"
 
 export default function Error({
   error,
@@ -12,6 +13,8 @@ export default function Error({
 }) {
   useEffect(() => {
     logOperationalFailure("application-render")
+    // The browser's console is not enough: nobody reads it on the person's machine (client-error.ts).
+    reportClientError(error, "app")
   }, [error])
 
   return (
