@@ -25695,6 +25695,9 @@
       "evRefund": "Reward order cancelled, +{points} points back",
       "evExpire": "Points expired, −{points}",
       "evJoined": "Got the card themselves via QR",
+      "evTillPoints": "Paid with points at the till, −{points} points",
+      "evTillCancelBack": "Purchase cancelled, +{points} points paid back",
+      "evTillCancelOff": "Purchase cancelled, −{points} earned points taken off",
       "confirmation": {
         "code": "customer's code",
         "admin": "no code · administrator",

@@ -2,6 +2,7 @@
  * Loads what «Как идёт программа» counts (program-summary.ts) and the last
  * events in words. Runs in the caller's tenant scope (withRlsAuth).
  */
+import { TILL_CANCEL_BACK_REASON, TILL_CANCEL_REASON, TILL_POINTS_REASON } from "@/lib/loyalty/display-text"
 import { prisma } from "@/lib/prisma"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { organizationTimezone } from "@/lib/ticketing/customer-locale"
@@ -147,6 +148,10 @@ export type ProgramEventKind =
   | "expire"
   | "refund"
   | "joined"
+  /** The points a customer paid part of a purchase with, at the till. */
+  | "till_points"
+  /** A till purchase cancelled: the points paid back (+) or the points it earned taken off (−). */
+  | "till_cancel"
 
 export interface ProgramEvent {
   at: string
@@ -212,6 +217,8 @@ export async function loadProgramEvents(orgId: string): Promise<ProgramEvent[]> 
     if (redemption) kind = "reward"
     else if (row.type === "earn") kind = row.referenceId || !row.createdBy ? "auto_earn" : amount ? "purchase" : "credit_by_hand"
     else if (row.type === "expire") kind = "expire"
+    else if (row.reason === TILL_POINTS_REASON) kind = "till_points"
+    else if (row.reason === TILL_CANCEL_BACK_REASON || row.reason === TILL_CANCEL_REASON) kind = "till_cancel"
     else if (row.type === "adjustment_credit") kind = row.reason?.startsWith("Reward cancelled") ? "refund" : "credit_by_hand"
     else kind = "debit_by_hand"
     const byHand = kind === "credit_by_hand" || kind === "debit_by_hand"

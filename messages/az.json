@@ -25691,6 +25691,9 @@
       "evRefund": "Hədiyyə sifarişi ləğv edilib, +{points} xal qaytarılıb",
       "evExpire": "Xalların müddəti bitib, −{points}",
       "evJoined": "Kartı özü QR ilə alıb",
+      "evTillPoints": "Kassada xalla ödənib, −{points} xal",
+      "evTillCancelBack": "Alış ləğv edilib, ödənişə gedən +{points} xal qaytarılıb",
+      "evTillCancelOff": "Alış ləğv edilib, yazılan −{points} xal silinib",
       "confirmation": {
         "code": "müştəri kodu",
         "admin": "kodsuz · administrator",
