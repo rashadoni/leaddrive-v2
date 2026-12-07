@@ -35,6 +35,12 @@ Key entry points:
   turned `settings.loyaltyGuard.rewardCode` off. Any new way of giving a reward
   or crediting a purchase goes through these — see CLAUDE.md, «Касса лояльности
   и защита карты».
+- **A purchase at the till** (`till-purchase.ts` — pure rules a browser may import,
+  `till-purchase-store.ts` — reads and writes, `till-purchase-http.ts` — the request
+  body). The bill less the promo code less the points at the company's rate
+  (`settings.loyaltyTill.pointValue`); points earned on what was paid; points paid
+  only with the customer's code (`points:<n>`); one purchase per request key; a
+  cancel within 30 minutes. See CLAUDE.md, «Касса делает всё».
 - **The customer's own card** (`self-join.ts` — pure rules, `self-join-store.ts` —
   reads and writes, `self-join-limits.ts` — numbers a browser may import). The
   company's join link `/k/join/<token>`: name and WhatsApp number, a code to that
@@ -73,7 +79,7 @@ import { earnPreview } from "@/lib/loyalty/preview"
   `leaddrive-loyalty-app`, consumes the public `portal-*` APIs).
 - **Models** (`prisma/schema.prisma`): `LoyaltyAccount`, `LoyaltyTransaction`,
   `LoyaltyTier`, `LoyaltyEarnRule`, `LoyaltyReward`, `LoyaltyRedemption`,
-  `LoyaltyTillCode`, `LoyaltyJoinCode`, `LoyaltyWhatsAppMessage`, `PromoCode`, `PromoCodeRedemption`.
+  `LoyaltyTillCode`, `LoyaltyTillPurchase`, `LoyaltyJoinCode`, `LoyaltyWhatsAppMessage`, `PromoCode`, `PromoCodeRedemption`.
 - **Registration:** module `"loyalty"` in `src/lib/modules.ts`; route gate in
   `src/lib/permissions.ts` (`ROUTE_MODULE_MAP`); nav in `src/lib/nav-items.ts`;
   feature flags `loyalty` + `loyalty_portal` on `Organization.features`.

@@ -9,7 +9,8 @@
  * says so. The check of the code, the count of wrong tries, the spending of
  * the points and the redemption are one transaction on locked rows: two taps
  * hand over one reward, and a wrong code costs a try even when the request is
- * repeated in parallel.
+ * repeated in parallel. The till's staff hand over — whoever writes loyalty, and
+ * the Sales role (owner 2026-12-07, «Касса делает всё»).
  */
 import { NextRequest, NextResponse } from "next/server"
 import type { Prisma } from "@prisma/client"
@@ -26,19 +27,23 @@ import {
   type Confirmation,
 } from "@/lib/loyalty/till-guard"
 import { claimReward, handOverWaiting, lockCodeRow, tillPolicy, type ClaimOutcome } from "@/lib/loyalty/till"
+import { mayOperateTill } from "@/lib/loyalty/till-purchase"
 
 type Refusal =
   | { refused: "none" | "expired" | "locked" }
   | { refused: "wrong"; attemptsLeft: number }
 
-export const POST = withRlsAuth("loyalty", "write", async (req: NextRequest, auth) => {
+export const POST = withRlsAuth("loyalty", "read", async (req: NextRequest, auth) => {
   const orgId = auth.orgId
+  if (!mayOperateTill(auth.role)) {
+    return NextResponse.json({ error: "Only the till's staff do this", code: "NOT_TILL_STAFF" }, { status: 403 })
+  }
   const body = (await req.json().catch(() => null)) as
     | { contactId?: unknown; rewardId?: unknown; redemptionId?: unknown; code?: unknown; withoutCode?: unknown }
     | null
   const contactId = typeof body?.contactId === "string" ? body.contactId.trim() : ""
   const target = readTillTarget(body)
-  if (!contactId || !target) {
+  if (!contactId || !target || target.kind === "points") {
     return NextResponse.json({ error: "`contactId` and one of `rewardId` / `redemptionId` are required" }, { status: 400 })
   }
 

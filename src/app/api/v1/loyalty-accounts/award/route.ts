@@ -11,7 +11,8 @@
  * the transaction. A card is credited by the staff at most five times in 24
  * hours; past that, and for points typed by hand, only an administrator.
  *
- * Staff-only (withRlsAuth "loyalty" "write"). The companion to /resolve: after
+ * The till's staff: whoever writes loyalty, and the Sales role (owner 2026-12-07,
+ * «Касса делает всё»). The companion to /resolve: after
  * scanning a member's QR card the cashier awards points. Find-OR-CREATEs the
  * loyalty account HERE — on the real award (a points event), NEVER on a bare
  * scan — so a member is enrolled exactly when they first earn (no spurious 0/0
@@ -27,13 +28,17 @@ import { newTierCache, resolveTier } from "@/lib/loyalty/tier-resolver"
 import { createNotification } from "@/lib/notifications"
 import { AWARDS_PER_CARD_PER_DAY, awardAllowed, isLoyaltyAdmin, readPurchaseAmount } from "@/lib/loyalty/till-guard"
 import { purchaseAward, staffAwardsToday } from "@/lib/loyalty/till"
+import { mayOperateTill } from "@/lib/loyalty/till-purchase"
 
 const SELECT = { id: true, points: true, lifetimePoints: true, tier: true } as const
 const MAX_RETRIES = 4 // +1 over [id]/earn to absorb the first-touch create race
 
-export const POST = withRlsAuth("loyalty", "write", async (req, auth) => {
+export const POST = withRlsAuth("loyalty", "read", async (req, auth) => {
   const orgId = auth.orgId
   const actorUserId = auth.userId
+  if (!mayOperateTill(auth.role)) {
+    return NextResponse.json({ error: "Only the till's staff do this", code: "NOT_TILL_STAFF" }, { status: 403 })
+  }
 
   let body: { contactId?: unknown; points?: unknown; reason?: unknown; purchaseAmount?: unknown }
   try {

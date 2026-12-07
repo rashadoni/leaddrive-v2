@@ -17,9 +17,9 @@ export default function LoyaltyDashboardHelpEn() {
 
       <HelpSection title="What the numbers mean">
         <dl className="rounded-md border p-3">
-          <HelpDef term="Visit">A day the cashier credited points to the card. Two purchases in a day are one visit. Points for a paid invoice or a won deal are not a visit.</HelpDef>
+          <HelpDef term="Visit">A day the cashier credited points to the card. Two purchases in a day are one visit. Points for a paid invoice or a won deal are not a visit, nor is a cancelled purchase.</HelpDef>
           <HelpDef term="Again">The customer came on a day and already had a visit on an earlier day.</HelpDef>
-          <HelpDef term="Sales on cards">The purchase amounts the cashier entered at the till. The till keeps the amount since 6 December 2026; before that it kept only points. Currencies are not added together.</HelpDef>
+          <HelpDef term="Sales on cards">What customers paid at the till — after the promo code and the points. A cancelled purchase is not counted. The till keeps the amount since 6 December 2026; before that it kept only points. Currencies are not added together.</HelpDef>
           <HelpDef term="Average">Sales on cards divided by the number of purchases with an amount.</HelpDef>
           <HelpDef term="Rewards given">Rewards handed over at the till in the period — on the day they were handed over.</HelpDef>
           <HelpDef term="Check">A card credited five or more times in 24 hours, and rewards handed over without the customer's code. Not necessarily abuse — but worth a look.</HelpDef>
@@ -50,6 +50,10 @@ export default function LoyaltyDashboardHelpEn() {
         <HelpStep n={6}>
           <p>Tiers and detailed point totals are on the «Points in detail» tab.</p>
           <HelpCallout kind="see" label="What you will see">Tier distribution, the top by lifetime points, points earned, redeemed and expired in 30 days, the stream of point movements.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={7}>
+          <p>What happened at the till is on the «Till operations» tab: today, 7 or 30 days.</p>
+          <HelpCallout kind="see" label="What you will see">Every purchase — which customer, the sum, the promo code, the points spent and earned, who made it; rewards handed over. A cancelled purchase is struck through, with who cancelled it. A cashier cancels their own purchase within 30 minutes, an administrator any purchase within the same 30 minutes.</HelpCallout>
         </HelpStep>
       </HelpSection>
 

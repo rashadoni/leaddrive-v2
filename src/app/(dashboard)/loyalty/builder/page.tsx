@@ -23,6 +23,7 @@ import { QuickStartWizard } from "@/components/loyalty/quick-start-wizard"
 import { LoyaltyWhatsAppCard } from "@/components/loyalty/loyalty-whatsapp-card"
 import { LoyaltyGuardCard } from "@/components/loyalty/loyalty-guard-card"
 import { LoyaltyJoinCard } from "@/components/loyalty/loyalty-join-card"
+import { TillRateCard } from "@/components/loyalty/till-rate-card"
 import { TiersSection } from "@/app/(dashboard)/loyalty/builder/_sections/tiers-section"
 import { EarnRulesSection } from "@/app/(dashboard)/loyalty/builder/_sections/earn-rules-section"
 import { PromosSection } from "@/app/(dashboard)/loyalty/builder/_sections/promos-section"
@@ -467,6 +468,9 @@ export default function LoyaltyBuilderPage() {
               {/* what keeps a card from being abused (2026-12-06) — settings.loyaltyGuard,
                   src/lib/loyalty/till-guard.ts */}
               <LoyaltyGuardCard />
+              {/* «1 балл = 0,01 ₼» — paying part of a purchase with points at the till (2026-12-07) —
+                  settings.loyaltyTill, src/lib/loyalty/till-purchase.ts */}
+              <TillRateCard />
               {/* the customer makes their own card at the company's join link (2026-12-06) —
                   settings.loyaltyJoin, src/lib/loyalty/self-join.ts */}
               <LoyaltyJoinCard />

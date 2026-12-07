@@ -7,7 +7,9 @@
  * First tab — «Как идёт программа» (components/loyalty/program-panel.tsx):
  * who came, who came back, sales on cards, rewards, what to do now and what
  * deserves a look. Second tab — «Баллы подробно» (points-detail.tsx): the
- * former dashboard, tiers and points.
+ * former dashboard, tiers and points. Third — «Операции кассы» (2026-12-07,
+ * mockup «Касса делает всё»): purchases, cancelled ones and rewards handed over
+ * at the till, who and when (till-operations.tsx).
  */
 import { useState } from "react"
 import { useTranslations } from "next-intl"
@@ -19,8 +21,9 @@ import { HelpButton } from "@/components/help/help-button"
 import { DidYouKnow } from "@/components/did-you-know"
 import { ProgramPanel } from "@/components/loyalty/program-panel"
 import { LoyaltyPointsDetail } from "@/components/loyalty/points-detail"
+import { TillOperations } from "@/components/loyalty/till-operations"
 
-type Tab = "overview" | "detail"
+type Tab = "overview" | "detail" | "operations"
 
 export default function LoyaltyDashboardPage() {
   const t = useTranslations("slice2.loyaltyOverview")
@@ -47,7 +50,7 @@ export default function LoyaltyDashboardPage() {
         <DidYouKnow page="loyalty" className="mb-4" />
 
         <div role="tablist" aria-label={t("title")} className="mb-4 flex gap-1 border-b border-border">
-          {(["overview", "detail"] as const).map((key) => (
+          {(["overview", "detail", "operations"] as const).map((key) => (
             <button
               key={key}
               type="button"
@@ -59,12 +62,12 @@ export default function LoyaltyDashboardPage() {
                 tab === key ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
               }`}
             >
-              {key === "overview" ? tp("tabOverview") : tp("tabDetail")}
+              {key === "overview" ? tp("tabOverview") : key === "detail" ? tp("tabDetail") : tp("tabOperations")}
             </button>
           ))}
         </div>
 
-        {tab === "overview" ? <ProgramPanel /> : <LoyaltyPointsDetail />}
+        {tab === "overview" ? <ProgramPanel /> : tab === "detail" ? <LoyaltyPointsDetail /> : <TillOperations />}
       </div>
     </MotionPage>
   )
