@@ -2728,6 +2728,15 @@ HRM при этом не включается, лицо и отпечатки н
 - Стерегут `lib-mtm-phone-per-module.test.ts` и случай «one number … each app opening its own» в
   `mtm-mobile-login-code-postgres.test.ts` (гейт в `static-checks` и в деплое).
 
+## MTM: где начат день — `src/lib/mtm/workday-start-place.ts` (2026-12-08)
+
+Владелец: «когда нажимаю начать день, он должен показывать, где я начал день — может, я дома сидел». Приложение с START
+координат не шлёт (`startLatitude` пишет только старый путь), поэтому место — первая принятая точка GPS этого рабочего
+дня, если она пришла не позже 20 минут после начала (`START_FIX_WINDOW_MS`); позже — ничего не говорим. Живая карта
+отдаёт `workdayStartPlace`, карточка выбранного сотрудника пишет «День начат в 09:12: улица / в зоне клиента» той же
+строкой, что «Где сейчас», а на карте у него флажок. Запрос стережёт случай «where the day was started» в
+`mtm-mobile-location-break-postgres.test.ts`.
+
 ## MTM: забытый день закрывает час компании — `src/lib/mtm/workday-auto-close.ts`
 
 Клиент Зейтуна через владельца 2026-11-21: «saat 8-də bağlansın əgər əllə bağlanmayıbsa… sabaha

@@ -89,6 +89,12 @@ export interface MtmDashboardAgent extends Omit<LiveMapAgent, "latitude" | "long
   lastSeenAt?: string | null
   workdayDate?: string | null
   workdayStartedAt?: string | null
+  /**
+   * Where the day was started: the workday's first GPS fix, if it came within
+   * twenty minutes of «Начать день» (src/lib/mtm/workday-start-place.ts).
+   * Null when nothing says it.
+   */
+  workdayStartPlace?: { latitude: number; longitude: number; accuracy: number | null; recordedAt: string } | null
   workdayCarryover?: boolean
   /** When the break he is on began — only while the workday is paused. */
   workdayPausedAt?: string | null

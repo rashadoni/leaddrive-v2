@@ -19978,6 +19978,8 @@
       "km2": "{value} km²"
     },
     "place": {
+      "dayStart": "Gün başlanıb: {time}",
+      "dayStartMarker": "Gün burada başlanıb · {time}",
       "title": "İndi haradadır",
       "atClientVisit": "{name} müştərisində, ziyarət gedir",
       "atClientZone": "{name} müştərisinin zonasında",

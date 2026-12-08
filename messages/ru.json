@@ -19982,6 +19982,8 @@
       "km2": "{value} км²"
     },
     "place": {
+      "dayStart": "День начат в {time}",
+      "dayStartMarker": "Здесь начат день · {time}",
       "title": "Где сейчас",
       "atClientVisit": "у клиента {name}, идёт визит",
       "atClientZone": "в зоне клиента {name}",

@@ -19982,6 +19982,8 @@
       "km2": "{value} km²"
     },
     "place": {
+      "dayStart": "Day started at {time}",
+      "dayStartMarker": "The day was started here · {time}",
       "title": "Where now",
       "atClientVisit": "at client {name}, visit in progress",
       "atClientZone": "inside the zone of client {name}",

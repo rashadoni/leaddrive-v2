@@ -361,6 +361,28 @@ pgDescribe("GPS recorded during a break on a real Postgres", () => {
     return Object.fromEntries(body.data.agentLocations.map((row) => [row.agentId, row]))
   }
 
+  // Owner, 2026-12-08: «когда нажимаю начать день он должен показывать где…
+  // может, я дома сидел». The app sends no coordinate with START; the place
+  // is the day's first fix — read here off the real table through the real
+  // roster query, with only the first twenty minutes counting as the start.
+  it("tells the manager where the day was started: its first fix, if it came within twenty minutes", async () => {
+    const shift = { status: "STARTED" as const, journal: [] }
+    const prompt = await agentWithDay(shift)
+    expect((await sendBatch(prompt.agentId, [
+      { clientLocationId: "start-a", minute: 5 },
+      { clientLocationId: "start-b", minute: 40 },
+    ])).status).toBe(201)
+    const late = await agentWithDay(shift)
+    expect((await sendBatch(late.agentId, [{ clientLocationId: "late-a", minute: 45 }])).status).toBe(201)
+
+    const response = await getRoster(new NextRequest(WEB_URL))
+    expect(response.status).toBe(200)
+    const body = await response.json() as { data: { agentLocations: Array<{ agentId: string; workdayStartPlace: { latitude: number; longitude: number; recordedAt: string } | null }> } }
+    const byAgent = Object.fromEntries(body.data.agentLocations.map((row) => [row.agentId, row.workdayStartPlace]))
+    expect(byAgent[prompt.agentId]).toMatchObject({ latitude: 40 + 5 / 10_000, longitude: 49.8, recordedAt: at(5).toISOString() })
+    expect(byAgent[late.agentId]).toBeNull()
+  })
+
   // Back from a short break the phone has not sent a fix yet, and the newest
   // stored point — fresh by the clock — is the one he left before it. The
   // roster reads the shift's journal for it (live-break-ends.ts) and calls

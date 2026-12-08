@@ -128,3 +128,17 @@ describe("back to the whole team on the live map", () => {
     expect(onShowEveryone).toHaveBeenCalledOnce()
   })
 })
+
+describe("where the selected employee started his day", () => {
+  // Owner, 2026-12-08: «может, я дома сидел и начал день, а руководство будет
+  // думать, что я в пути к клиентам». A flag where «Начать день» was pressed.
+  it("puts a flag there, with the moment in its balloon, and the map is not framed around it", async () => {
+    await draw(createElement(MtmLiveMap, { agents: TEAM, focusAgentId: "second", dayStart: { latitude: 40.45, longitude: 49.7, label: "Здесь начат день · 08:47" } }))
+    expect(container.querySelector('[data-testid="live-map-day-start"]')?.textContent).toBe("Здесь начат день · 08:47")
+    expect(leaflet.calls.some(([name, value]) => name === "fitBounds" && JSON.stringify(value).includes("49.7"))).toBe(false)
+  })
+  it("draws nothing without one", async () => {
+    await draw(createElement(MtmLiveMap, { agents: TEAM, focusAgentId: "second" }))
+    expect(container.querySelector('[data-testid="live-map-day-start"]')).toBeNull()
+  })
+})

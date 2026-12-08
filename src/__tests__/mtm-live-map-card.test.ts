@@ -514,6 +514,19 @@ describe("the card's pieces on screen", () => {
       expect(requests).toEqual([])
     })
 
+    // Owner, 2026-12-08: «может, я дома сидел и начал день». The same line,
+    // about the point where «Начать день» was pressed, under its own title.
+    it("says where the day was started in the same words: a client's circle, or the street", async () => {
+      await render(place(northOf(40), { title: "День начат в 09:12", testId: "live-map-agent-day-start" }))
+      await settle(STREET_WAIT_MS)
+      expect(byTestId("live-map-agent-day-start")?.textContent).toContain("День начат в 09:12: в зоне клиента Аптека на углу")
+      expect(byTestId("live-map-agent-place")).toBeNull()
+      await render(place(northOf(500), { title: "День начат в 09:12", testId: "live-map-agent-day-start" }))
+      await settle(STREET_WAIT_MS)
+      for (let turn = 0; turn < 150 && byTestId("live-map-agent-day-start-text")?.textContent === "определяю улицу…"; turn += 1) await settle(20)
+      expect(byTestId("live-map-agent-day-start-text")?.textContent).toBe("Nizami küçəsi")
+    })
+
     it("outside it asks our own road server once and shows the street", async () => {
       await render(place(northOf(500)))
       expect(byTestId("live-map-agent-place-text")?.textContent).toBe("определяю улицу…")
