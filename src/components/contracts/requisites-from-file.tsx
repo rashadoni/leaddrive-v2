@@ -47,6 +47,8 @@ type State =
       source: ReadSource
       comparison: Comparison
       ticked: Set<ReadField>
+      /** Fields the tax register writes otherwise, taken as the file writes them: the person's pick. */
+      asInFile: Set<ReadField>
       registerState: RegisterState
       sameOpen: boolean
     }
@@ -119,6 +121,7 @@ export function RequisitesFromFileSheet({
       source: data.source,
       comparison,
       ticked: new Set(comparison.change.filter((row) => row.take).map((row) => row.field)),
+      asInFile: new Set(),
       registerState: data.registerState,
       sameOpen: false,
     })
@@ -156,20 +159,31 @@ export function RequisitesFromFileSheet({
       return { ...s, ticked: next }
     })
 
+  // Picking a spelling is wanting the value: the row is ticked with it.
+  const pick = (field: ReadField, which: "register" | "file") =>
+    setState((s) => {
+      if (s.step !== "result") return s
+      const asInFile = new Set(s.asInFile)
+      if (which === "file") asInFile.add(field)
+      else asInFile.delete(field)
+      return { ...s, asInFile, ticked: new Set([...s.ticked, field]) }
+    })
+
   const take = () => {
     if (!result) return
-    onTake(takenValues(result.comparison.change, result.ticked))
+    onTake(takenValues(result.comparison.change, result.ticked, result.asInFile))
     close(false)
   }
 
-  const whyLine = (why: RowWhy, register?: string) => {
-    if (!why) return null
-    const tone = why === "registerDiffers" ? "text-amber-700 dark:text-amber-400" : why === "noRegister" || why === "picture" ? "text-muted-foreground" : "text-emerald-700 dark:text-emerald-400"
-    const Icon = why === "registerDiffers" ? AlertTriangle : why === "noRegister" || why === "picture" ? Info : Check
+  // «В налоговой иначе» is not a line: such a row offers both spellings to pick from.
+  const whyLine = (why: RowWhy) => {
+    if (!why || why === "registerDiffers") return null
+    const tone = why === "noRegister" || why === "picture" ? "text-muted-foreground" : "text-emerald-700 dark:text-emerald-400"
+    const Icon = why === "noRegister" || why === "picture" ? Info : Check
     return (
       <p className={cn("flex items-start gap-1.5 text-xs", tone)}>
         <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-        {why === "registerDiffers" ? t("why_registerDiffers", { value: register ?? "" }) : t(`why_${why}`)}
+        {t(`why_${why}`)}
       </p>
     )
   }
@@ -300,10 +314,44 @@ export function RequisitesFromFileSheet({
                             <p className="col-span-2 min-w-0 break-words text-xs text-muted-foreground">
                               {t("now")}: {row.was ? (on ? <s>{row.was}</s> : row.was) : "—"}
                             </p>
-                            <p className={cn("col-span-2 flex min-w-0 items-start gap-1.5 break-all text-sm font-semibold", MONO.includes(row.field) && "font-mono")}>
-                              <ArrowRight className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden /> {row.now}
-                            </p>
-                            <div className="col-span-2">{whyLine(row.why, row.register)}</div>
+                            {row.why === "registerDiffers" && row.register ? (
+                              // The register and the file write it otherwise: both are shown, the register's is taken
+                              // unless the person picks the file's.
+                              <div role="radiogroup" aria-label={t("pickTitle")} className="col-span-2 space-y-1.5" data-testid={`requisites-file-pick-${row.field}`}>
+                                <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+                                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden /> {t("pickTitle")}
+                                </p>
+                                {(["register", "file"] as const).map((which) => {
+                                  const chosen = (which === "file") === result.asInFile.has(row.field)
+                                  return (
+                                    <label
+                                      key={which}
+                                      className={cn("flex cursor-pointer items-start gap-2 rounded-lg border px-2.5 py-1.5 text-sm", chosen ? "border-primary bg-card" : "bg-card/60 text-muted-foreground")}
+                                    >
+                                      <input
+                                        type="radio"
+                                        name={`requisites-pick-${row.field}`}
+                                        checked={chosen}
+                                        onChange={() => pick(row.field, which)}
+                                        className="mt-1 h-3.5 w-3.5 accent-[hsl(var(--primary))]"
+                                        data-testid={`requisites-file-pick-${row.field}-${which}`}
+                                      />
+                                      <span className="min-w-0">
+                                        <span className="block text-[11px] font-semibold text-muted-foreground">{t(which === "register" ? "pickRegister" : "pickFile")}</span>
+                                        <span className={cn("block break-words", chosen && "font-semibold text-foreground")}>{which === "register" ? row.register : row.now}</span>
+                                      </span>
+                                    </label>
+                                  )
+                                })}
+                              </div>
+                            ) : (
+                              <>
+                                <p className={cn("col-span-2 flex min-w-0 items-start gap-1.5 break-all text-sm font-semibold", MONO.includes(row.field) && "font-mono")}>
+                                  <ArrowRight className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden /> {row.now}
+                                </p>
+                                <div className="col-span-2">{whyLine(row.why)}</div>
+                              </>
+                            )}
                           </div>
                         )
                       })}
