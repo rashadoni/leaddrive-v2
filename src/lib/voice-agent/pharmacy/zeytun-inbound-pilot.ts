@@ -19,6 +19,9 @@ import type { ArrivalOffer, WaitlistLine } from "./zeytun-waitlist"
 import { CHIRP_PHRASE_LIMIT, pairHeard, UTTERANCE_MAX_BYTES, UTTERANCE_MIN_BYTES, UTTERANCE_SAMPLE_RATE, type ZeytunSecondEar } from "./zeytun-chirp"
 import { namesFormOrStrength } from "./name-search"
 import { CALLBACK_MARKER, callbackMarker, callbackNote, callbackOpening, type CallbackMarker } from "./zeytun-waitlist-callback"
+import type { LiveOrderReader } from "./zeytun-live-reader"
+import type { ReaderGenerate } from "./zeytun-order-reader"
+import { recoveredOrderLines, TRANSCRIPT_LINE_MARK } from "./zeytun-transcript-recovery"
 
 const id = z.string().trim().min(1).max(128)
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
@@ -342,6 +345,14 @@ export type InboundPilotDependencies = {
    */
   recoverOrderFromTranscript?: (providerCallId: string, transcript: string,
     generate: (request: { contents: unknown; generationConfig: Record<string, unknown> }, orgId: string) => Promise<string | null>) => Promise<{ status: string; added?: number; resolved?: number }>
+  /**
+   * Plan task 17, step 2: the second reader keeps the order while the call goes on (zeytun-live-reader.ts).
+   * The station sends the conversation after each answer only when the session says so (listen); the final
+   * save takes the lines it read and the voice model's list lacks. Line calls only.
+   */
+  liveReader?: LiveOrderReader
+  /** The order organization's text model for the reader: its own key or the platform's, into its journal. */
+  liveGenerate?: (organizationId: string) => ReaderGenerate
   clock?: () => number
 }
 export function inboundPilotDigest(config: InboundPilotConfig) {
@@ -710,7 +721,16 @@ const bodySchema = z.discriminatedUnion("action", [
    * The second ear (zeytun-chirp.ts) recognizes it in the background; the answer does not wait. */
   z.strictObject({ action: z.literal("utterance"), callId: z.uuid(), seq: z.number().int().min(1).max(1_000_000),
     audio: z.string().min(4).max(Math.ceil(UTTERANCE_MAX_BYTES / 3) * 4).regex(/^[A-Za-z0-9+/]+={0,2}$/) }),
+  /** The conversation so far, after an answer of the assistant (plan task 17): the second reader reads it behind. */
+  z.strictObject({ action: z.literal("listen"), callId: z.uuid(), seq: z.number().int().min(1).max(1_000_000),
+    turns: z.array(z.strictObject({ role: z.enum(["caller", "agent"]), text: z.string().max(2000) })).min(1).max(400) }),
 ])
+/** The conversation of a call stays under this; the reader reads at most 20,000 characters of it. */
+const LISTEN_BODY_MAX_BYTES = 49_152
+/** How long the final save waits for a reading of the call that is running now. The pharmacy hears the order's number
+ * that much later at most; a reading of a long call takes 5-10 s, so the wait mostly takes the last finished one, and
+ * whatever it missed the reading of the transcript after the call adds (zeytun-transcript-recovery.ts). */
+export const FINAL_READ_WAIT_MS = 1_000
 /** Every action but a phrase's audio stays this small. */
 const BODY_MAX_BYTES = 16_384, UTTERANCE_BODY_MAX_BYTES = Math.ceil(UTTERANCE_MAX_BYTES / 3) * 4 + 512
 const denied = () => searchResponse({ enabled: false, status: "pilot_not_authorized", candidates: [], ...searchRestrictions }, 403)
@@ -899,13 +919,13 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
   const token = Buffer.from(runtimeToken)
   let windowStart = clock(), count = 0, inFlight = 0
   // Phrases have their own budget: a pharmacy dictating fast must not use up its lookups and saves.
-  const perCall = new Map<string, number>(), perCallUtterances = new Map<string, number>()
+  const perCall = new Map<string, number>(), perCallUtterances = new Map<string, number>(), perCallListens = new Map<string, number>()
   return async (request: Request): Promise<Response> => {
     const auth = Buffer.from(request.headers.get("authorization")?.match(/^Bearer ([A-Za-z0-9._~-]{32,1024})$/i)?.[1] ?? "")
     if (token.length < 32 || token.length > 1024 || auth.length !== token.length || !timingSafeEqual(auth, token)) return searchResponse({ error: "unauthorized" }, 401)
     if (request.method !== "POST") return searchResponse({ error: "method_not_allowed" }, 405)
     if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get("content-type") ?? "")) return searchResponse({ error: "unsupported_content_type" }, 415)
-    if (clock() - windowStart >= 60_000) { windowStart = clock(); count = 0; perCall.clear(); perCallUtterances.clear() }
+    if (clock() - windowStart >= 60_000) { windowStart = clock(); count = 0; perCall.clear(); perCallUtterances.clear(); perCallListens.clear() }
     // Several pharmacies at once, each saving after every line: 2026-10-27,
     // four requests in flight for the whole server was three callers' worth.
     if (inFlight >= 16 || count >= 600) return searchResponse({ error: "rate_limited" }, 429)
@@ -914,14 +934,19 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
       const body = await readJsonRequestWithinLimit(request, UTTERANCE_BODY_MAX_BYTES)
       if (!body.ok) return searchResponse({ error: "invalid_request" }, body.reason === "too_large" ? 413 : 400)
       const action = (body.value as { action?: unknown } | null)?.action
-      if (action !== "utterance" && Buffer.byteLength(JSON.stringify(body.value)) > BODY_MAX_BYTES) return searchResponse({ error: "invalid_request" }, 413)
+      const size = Buffer.byteLength(JSON.stringify(body.value))
+      if (action === "listen" ? size > LISTEN_BODY_MAX_BYTES : action !== "utterance" && size > BODY_MAX_BYTES) {
+        return searchResponse({ error: "invalid_request" }, 413)
+      }
       const parsed = bodySchema.safeParse(body.value)
       if (!parsed.success) return searchResponse({ error: "invalid_request" }, 400)
       const input = parsed.data
       const pcm = input.action === "utterance" ? Buffer.from(input.audio, "base64") : null
       if (pcm && (pcm.length > UTTERANCE_MAX_BYTES || pcm.length < UTTERANCE_MIN_BYTES || pcm.length % 2)) return searchResponse({ error: "invalid_request" }, 400)
-      const budget = input.action === "utterance" ? perCallUtterances : perCall, used = budget.get(input.callId) ?? 0
-      if (used >= (input.action === "utterance" ? 40 : 30)) return searchResponse({ error: "rate_limited" }, 429)
+      // The conversation comes after each answer: its own budget too, never the lookups' and saves'.
+      const budget = input.action === "utterance" ? perCallUtterances : input.action === "listen" ? perCallListens : perCall
+      const used = budget.get(input.callId) ?? 0
+      if (used >= (input.action === "utterance" || input.action === "listen" ? 40 : 30)) return searchResponse({ error: "rate_limited" }, 429)
       budget.set(input.callId, used + 1)
       const raw = await dependencies.loadConfig()
       if (raw === null) return input.action === "session" ? searchResponse({ enabled: false }) : denied()
@@ -1029,6 +1054,8 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
           ...(line && dependencies.cancelOrder && config.orderOrganizationId ? { cancel: ZEYTUN_CANCEL_PHRASE } : {}),
           // Absent, not false, without the ear: a station on the previous core sees nothing new.
           ...(hearing ? { utterance: true } : {}),
+          // Absent without the reader, as the ear: the conversation after each answer (plan task 17).
+          ...(line && dependencies.liveReader && dependencies.liveGenerate && config.orderOrganizationId ? { listen: true } : {}),
           // The line's rules alone, and a one-line language note per caller turn (2026-11-28; the station's LEAN_LANGUAGE_NOTE).
           ...(line ? { lean: true } : {}),
           // The planned session swap (2026-11-29, the station's SWAP_*): ignored by a core without it.
@@ -1048,11 +1075,24 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
           return gone ? [{ externalId: gone.externalId, itemCode: gone.itemCode, productName: gone.nameAz?.trim() || gone.name,
             spokenText: line.spoken, quantity: line.quantity, unit: line.unit.trim().toLowerCase() }] : []
         }) : undefined
-        const saved = await dependencies.saveOrder({ ...config, orderOrganizationId }, finalCall, orderCatalog, input.lines,
+        // Plan task 17: the final save takes what the second reader read and the voice model's list lacks.
+        let lines = input.lines
+        if (input.final && isLineGrant(config) && dependencies.liveReader && finalCall.endedAt === null) {
+          const read = await dependencies.liveReader.lines(input.callId, FINAL_READ_WAIT_MS).catch(() => null)
+          const merged = read?.length ? recoveredOrderLines(input.lines.map((line) => ({ spokenText: line.spoken,
+            productName: line.externalId ? orderCatalog.find(line.externalId)?.name ?? null : null, externalId: line.externalId ?? null,
+            quantity: line.quantity, unit: line.unit })), read, (name) => catalog.search({ text: name }).candidates[0]?.externalId ?? null) : null
+          if (merged) lines = merged
+          console.log("[zeytun-line] reader final", JSON.stringify({ call: input.callId, read: read?.length ?? null,
+            added: lines.length - input.lines.length, resolved: lines.slice(input.lines.length).filter((line) => line.externalId).length }))
+        }
+        const saved = await dependencies.saveOrder({ ...config, orderOrganizationId }, finalCall, orderCatalog, lines,
           input.pharmacy, { seq: input.seq, afterCall: finalCall.endedAt !== null, final: input.final, ...(waiting ? { waiting } : {}) })
         if (saved.status === "already_reviewed") return searchResponse({ status: "already_reviewed", orderNumber: phoneOrderLabel(saved.number) })
+        // The reader's lines are the managers' to check: the agent names only what its own list left open.
+        const own = (texts: string[]) => texts.filter((text) => !text.endsWith(TRANSCRIPT_LINE_MARK))
         return searchResponse({ status: "saved", orderNumber: phoneOrderLabel(saved.number), changed: saved.changed,
-          total: saved.total, currency: saved.currency, notFound: saved.notFound, unpriced: saved.unpriced })
+          total: saved.total, currency: saved.currency, notFound: own(saved.notFound), unpriced: own(saved.unpriced) })
       }
       if (input.action === "cancel") {
         // Only while the pharmacy is on the line: a cancel is its own word.
@@ -1061,6 +1101,18 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
           ? await dependencies.cancelOrder({ ...config, orderOrganizationId }, finalCall, input.seq) : "already_reviewed"
         console.log("[zeytun-line] cancel", JSON.stringify({ status }))
         return searchResponse(status === "cancelled" ? { status, say: ZEYTUN_CANCEL_PHRASE } : { status: "not_cancelled" })
+      }
+      if (input.action === "listen") {
+        // Answered at once, like a phrase: the reading runs behind and the station never waits for it.
+        const reader = dependencies.liveReader, generate = dependencies.liveGenerate
+        if (!isLineGrant(config) || !reader || !generate || !config.orderOrganizationId || finalCall.endedAt !== null) {
+          return searchResponse({ status: "off" }, 202)
+        }
+        const transcript = input.turns.map((turn) => ({ who: turn.role === "agent" ? "AI operator" : "Müştəri", text: turn.text.replace(/\s+/g, " ").trim() }))
+          .filter((turn) => turn.text).map((turn) => `${turn.who}: ${turn.text}`).join("\n")
+        const taken = reader.heard(input.callId, input.seq, transcript, { generate: generate(config.orderOrganizationId),
+          search: (name) => catalog.search({ text: name }).candidates.map((item) => ({ externalId: item.externalId, name: item.name, nameAz: item.nameAz })) })
+        return searchResponse({ status: taken ? "accepted" : "stale" }, 202)
       }
       if (input.action === "utterance") {
         // Answered at once: the station never waits for the recognizer, and a
@@ -1140,6 +1192,9 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
           ...(known ? { learned: true } : {}),
           // What the pharmacy's list added after the five: how many, never which.
           ...(assortment ? { usual: found.preferredExtra?.length ?? 0 } : {}) }))
+        // The variants the call talked about: the second reader chooses among them first (plan task 17).
+        dependencies.liveReader?.lookedUp(input.callId, input.query.text, result.candidates.slice(0, 5)
+          .map((item) => ({ externalId: item.externalId, name: item.name, nameAz: item.nameAz })))
       }
       const shown = result.candidates.slice(0, 5)
       // The second ear (owner 2026-11-04: «Да, встраивай»): what Chirp heard of

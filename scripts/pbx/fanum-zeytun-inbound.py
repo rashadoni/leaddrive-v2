@@ -2066,6 +2066,13 @@ class ZeytunInboundBridge:
         self.log_event = lambda event, **fields: None
         # Set by the core: called when a lookup has run FILLER_AFTER_SECONDS.
         self.on_wait = None
+        # Plan task 17, step 2: the conversation so far, for the CRM's second reader (listen).
+        self.listening = False
+        self.dialog = []
+        self.listen_seq = 0
+        self.listen_busy = False
+        self.listen_again = False
+        self.listen_failures = 0
         # The second ear (utterance_edge): on once the CRM's session asks for
         # it ("utterance": true), so a CRM without the action never gets one.
         # ZEYTUN_UTTERANCE_ENABLED=0 is the station's emergency off switch.
@@ -2334,6 +2341,9 @@ class ZeytunInboundBridge:
             self.expires = self.clock() + seconds
             self.active = True
             self.utterances = self.utterance_switch and not agent and value.get("utterance") is True
+            # The CRM's second reader keeps the order from the conversation (plan task 17): only when it says so.
+            self.listening = (not agent and value.get("listen") is True
+                              and os.environ.get("ZEYTUN_LISTEN_ENABLED") != "0")
             self.agent_tools = agent_tools
             self.closing = closing
             self.transfer_phrase = transfer
@@ -3016,8 +3026,12 @@ class ZeytunInboundBridge:
                 return said or None
             time.sleep(0.05)
 
-    def note_content(self, content):
-        """Follow the agent's words and the caller's answer to CANCEL_QUESTION."""
+    def note_content(self, content, synthetic=False):
+        """Follow the agent's words and the caller's answer to CANCEL_QUESTION.
+
+        synthetic: the station's own event (the TTS relay re-voicing an answer, or its clip): its words are
+        the provider's already followed, or a sound like "Aha.", and do not go into the conversation.
+        """
         spoken = []
         output = content.get("outputTranscription")
         if isinstance(output, dict) and isinstance(output.get("text"), str):
@@ -3040,11 +3054,99 @@ class ZeytunInboundBridge:
                 self.cancel_answer = (self.cancel_answer + " " + heard["text"])[-500:]
             if isinstance(heard, dict) and isinstance(heard.get("text"), str) and heard["text"].strip():
                 self.heard_log.append((time.monotonic(), heard["text"][:300]))
+            if self.listening and not synthetic:
+                if isinstance(heard, dict) and isinstance(heard.get("text"), str):
+                    self._dialog_add("caller", heard["text"])
+                if isinstance(output, dict) and isinstance(output.get("text"), str):
+                    self._dialog_add("agent", output["text"])
             if content.get("turnComplete") is True:
                 self.turn_done_at = time.monotonic()
             if content.get("turnComplete") is True or content.get("interrupted") is True:
                 self.model_turn_text = ""
                 self.cancel_asked_this_turn = False
+        # An answer done: the conversation so far to the CRM's second reader, behind the call.
+        if content.get("turnComplete") is True and not synthetic:
+            self.listen()
+
+    # Plan task 17, step 2 (owner 2026-12-07, «Да, начни»): the CRM's second reader keeps the order from
+    # the conversation, so that the voice model need not save after every line (a pass of it on each
+    # product). After each answer the conversation so far goes to the CRM (action listen), behind the
+    # call: one request at a time, the newest conversation next. The answer is never waited for. A CRM
+    # that does not take it (400/404) or does not answer three times running is not asked again.
+    LISTEN_MAX_CHARS = 20000
+    LISTEN_TIMEOUT_SECONDS = 4
+    LISTEN_FAILURES = 3
+
+    def _dialog_add(self, role, text):
+        """A piece of the caller's or the agent's words; pieces carry their own spaces (the lock is held)."""
+        if not text:
+            return
+        if self.dialog and self.dialog[-1][0] == role:
+            self.dialog[-1][1] = (self.dialog[-1][1] + text)[-2000:]
+        elif text.strip():
+            self.dialog.append([role, text[-2000:]])
+            if len(self.dialog) > 400:
+                del self.dialog[:len(self.dialog) - 400]
+
+    def listen_turns(self):
+        """The conversation as the CRM takes it: the newest turns, at most LISTEN_MAX_CHARS of words."""
+        with self.lock:
+            turns = [{"role": role, "text": " ".join(text.split())} for role, text in self.dialog]
+        turns = [turn for turn in turns if turn["text"]]
+        kept, size = [], 0
+        for turn in reversed(turns):
+            size += len(turn["text"])
+            if size > self.LISTEN_MAX_CHARS:
+                break
+            kept.append(turn)
+        return list(reversed(kept))
+
+    def listen(self):
+        """After an answer: the conversation goes to the CRM behind the call. True: a send was started or queued."""
+        with self.lock:
+            if not self.listening or not self.dialog:
+                return False
+            if self.listen_busy:
+                self.listen_again = True
+                return True
+            self.listen_busy = True
+        try:
+            threading.Thread(target=self._listen_loop, name="zeytun-listen", daemon=True).start()
+        except Exception:
+            with self.lock:
+                self.listen_busy = False
+            return False
+        return True
+
+    def _listen_loop(self):
+        while True:
+            turns = self.listen_turns()
+            with self.lock:
+                self.listen_again = False
+                self.listen_seq += 1
+                seq = self.listen_seq
+            status = None
+            if turns:
+                try:
+                    value = self.post_utterance({"action": "listen", "callId": self.call_id, "seq": seq, "turns": turns})
+                    status = value.get("status") if isinstance(value, dict) else None
+                except urllib.error.HTTPError as error:
+                    status = "http_%d" % error.code
+                except Exception:
+                    status = "unreachable"
+            with self.lock:
+                if status in ("accepted", "stale"):
+                    self.listen_failures = 0
+                else:
+                    self.listen_failures += 1
+                    # A CRM without the action, or with the reader off: not asked again on this call.
+                    if status in ("off", "http_400", "http_404") or self.listen_failures >= self.LISTEN_FAILURES:
+                        self.listening = False
+                if status not in ("accepted", "stale"):
+                    self.log_event("zeytun_listen", status=status or "invalid", seq=seq)
+                if not self.listen_again or not self.listening:
+                    self.listen_busy = False
+                    return
 
     def caller_answer_to_cancel(self):
         """The caller's answer to CANCEL_QUESTION, waiting briefly for recognition to catch up."""
@@ -3322,7 +3424,7 @@ class ZeytunInboundBridge:
             return True
         content = event.get("serverContent")
         if isinstance(content, dict):
-            self.note_content(content)
+            self.note_content(content, synthetic=bool(event.get(ZeytunSpeechRelay.MARK)))
         if isinstance(content, dict) and content.get("interrupted") is True:
             with self.lock:
                 self.pending.clear()

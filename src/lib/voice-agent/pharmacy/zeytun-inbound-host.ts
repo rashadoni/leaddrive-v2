@@ -19,8 +19,9 @@ import { readLineSpeech } from "./zeytun-line-speech"
 import { learnNames, withPopular, type LearnedNames } from "./zeytun-learned-names"
 import { callPharmacy, lastPharmacyOrder } from "./zeytun-pharmacy-history"
 import { markWaitlistArrivals, pharmacyArrivals, recordCallWaitlist } from "./zeytun-waitlist"
+import { createLiveOrderReader, type LiveOrderReader } from "./zeytun-live-reader"
 import { createOrderReader } from "./zeytun-order-reader"
-import { recoveredOrderLines, transcriptRecoveryNeeded } from "./zeytun-transcript-recovery"
+import { geminiJsonText, recoveredOrderLines, transcriptRecoveryNeeded, type GeminiRequest } from "./zeytun-transcript-recovery"
 import { CALLBACK_MARKER, callbackMarker, callbackReaches, waitlistCallbackSettings } from "./zeytun-waitlist-callback"
 import { operatorPharmacies, parseOperatorPhones, ZEYTUN_OPERATOR_PHONES_FILE } from "./zeytun-operator-phones"
 import { readMetroShops, withMetroShops, type MetroShop } from "./zeytun-metro-shops"
@@ -28,7 +29,7 @@ import { combineAssortment, confirmedOrdersSource, createCallAssortments, type A
   type LoadedAssortment } from "./zeytun-pharmacy-assortment"
 import { popularSalesProducts, salesHistorySource } from "./zeytun-sales-history"
 import { CHIRP_KEY_FILE, createChirpRecognizer, createZeytunSecondEar, type ChirpRecognizer, type ZeytunSecondEar } from "./zeytun-chirp"
-import { journalAiCallOnCurrentKey } from "@/lib/ai/gateway/access"
+import { aiKeyOrRefusal, isAiUnavailable, journalAiCallOnCurrentKey } from "@/lib/ai/gateway/access"
 import { tenantAiAccess } from "@/lib/ai/gateway/credentials"
 import { logOperationalFailure } from "@/lib/telemetry/operational-failure"
 import { perMinuteCostUsd, UNIT_PRICING } from "@/lib/ai/gateway/pricing"
@@ -133,12 +134,21 @@ export function createInboundPilotHost(options: {
   organizationSettings?: (organizationId: string) => Promise<unknown>
   /** Replaces the second ear read from the key file next to the grant (tests). */
   secondEar?: ZeytunSecondEar
+  /** Replace the second reader and its text model (tests). */
+  liveReader?: LiveOrderReader
+  liveText?: (request: GeminiRequest, organizationId: string) => Promise<string | null>
 }): InboundPilotDependencies {
   // Owner 2026-11-04 («Да, встраивай»): Chirp next to the model. Its key is a
   // private file beside the grant; without it the ear is off.
   const speechKeyFile = options.configFile ? join(dirname(options.configFile), CHIRP_KEY_FILE) : null
   const secondEar = options.secondEar ?? (speechKeyFile
     ? createZeytunSecondEar({ recognizer: createChirpRecognizer({ keyFile: speechKeyFile }), recognizerFor: organizationRecognizers(speechKeyFile) }) : undefined)
+  const liveReader = options.liveReader ?? createLiveOrderReader({ log: (fields) => console.log("[zeytun-line] reader", JSON.stringify(fields)) })
+  // The order organization's Gemini key — its own or the platform's — and its journal, as the reading after the call.
+  const liveText = options.liveText ?? geminiJsonText(async (organizationId) => {
+    const access = await aiKeyOrRefusal(organizationId, "gemini", "phone-line")
+    return isAiUnavailable(access) ? null : access
+  })
   // The rehearsal belongs to the installation's default organization. The
   // line runs where its number is: owner, 2026-10-26 («переноси линию Зейтуна
   // в его организацию»), the number assigned to Zeytun with its own channel.
@@ -429,6 +439,12 @@ export function createInboundPilotHost(options: {
     },
     isClaimed,
     findPharmacies,
+    // Plan task 17, step 2: the second reader keeps the order while the call goes on. Off with
+    // ZEYTUN_LIVE_READER=0; the reading after the call (call-result) is not affected.
+    ...(options.orders && process.env.ZEYTUN_LIVE_READER !== "0" ? {
+      liveReader,
+      liveGenerate: (organizationId: string) => (request) => liveText(request, organizationId),
+    } satisfies Pick<InboundPilotDependencies, "liveReader" | "liveGenerate"> : {}),
     ...(secondEar ? {
       secondEar,
       // The phrase is the organization's spend: on its own Google Cloud key if it entered one, else on the platform's.

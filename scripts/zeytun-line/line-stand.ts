@@ -34,7 +34,7 @@
  *
  *   JITI_ALIAS='{"@":"'$PWD'/src"}' node_modules/.bin/jiti scripts/zeytun-line/line-stand.ts <snapshot> --core <base core>
  *     [--builder <build-zeytun-inbound-core.py of another revision>] [--station <fanum-zeytun-inbound.py>]
- *     [--manners polite,quick,overlap,pauses,noisy] [--pause-ms 800] [--no-lean] [--steps N] [--scenario scripts/zeytun-line/voice-scenario.json]
+ *     [--manners polite,quick,overlap,pauses,noisy] [--pause-ms 800] [--no-lean] [--reader [--reader-requests 80]] [--steps N] [--scenario scripts/zeytun-line/voice-scenario.json]
  *     [--stop-at 0.6] [--out ~/inbox/zeytun-recordings/line-stand/<time>] [--departed-from <older snapshot>]
  *     [--drop-after-step N] (after step N's answer: Google drops the session and refuses its resumption,
  *      so the core restores the call in a fresh session — call ac5ccd37 lost its unsaved lines there)
@@ -58,6 +58,8 @@ import { fileURLToPath } from "node:url"
 
 import type { InboundPilotCatalog } from "../../src/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
 import { createChirpRecognizer, createZeytunSecondEar } from "../../src/lib/voice-agent/pharmacy/zeytun-chirp"
+import type { ReaderGenerate } from "../../src/lib/voice-agent/pharmacy/zeytun-order-reader"
+import { RemoteGemini } from "./remote-text-model"
 import { crmFor, foldLatin, loadCatalog, usageCost, type Json, type Save, type Usage } from "./stand-crm"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -189,9 +191,9 @@ class StandCrm {
   private server: http.Server
   proxy: http.Server
   constructor(catalog: InboundPilotCatalog, readonly saves: Save[], secondEarKey: string | undefined, private certs: { key: Buffer; cert: Buffer },
-    usual?: readonly string[]) {
+    usual?: readonly string[], reader?: ReaderGenerate) {
     const chirp = secondEarKey && existsSync(secondEarKey) ? createChirpRecognizer({ keyFile: secondEarKey }) : undefined
-    this.crm = crmFor(catalog, saves, undefined, chirp && createZeytunSecondEar({ recognizer: chirp }), undefined, usual)
+    this.crm = crmFor(catalog, saves, undefined, chirp && createZeytunSecondEar({ recognizer: chirp }), undefined, usual, undefined, reader)
     this.server = http.createServer((req, res) => void this.answer(req, res))
     this.proxy = http.createServer((_req, res) => { res.writeHead(403).end() })
     this.proxy.on("connect", (req, client: net.Socket, head: Buffer) => {
@@ -240,7 +242,8 @@ class StandCrm {
           delete rest.lean
           answer = rest
         }
-        this.events.push({ t: Date.now(), action: String(body.action ?? "?"), body: body.action === "utterance" ? { action: "utterance" } : body, answer })
+        this.events.push({ t: Date.now(), action: String(body.action ?? "?"), body: body.action === "utterance" ? { action: "utterance" }
+          : body.action === "listen" ? { action: "listen", seq: body.seq, turns: Array.isArray(body.turns) ? body.turns.length : 0 } : body, answer })
         return reply(200, answer)
       }
       if (path === "/api/internal/voice-agent/runtime-config") return reply(200, { enabled: true, prompt: "Line stand.", technicalVoicePolicyVersion: this.policy })
@@ -466,6 +469,8 @@ type Options = { snapshot: string; core: string; builder?: string; station?: str
   pauseMs: number
   /** --no-lean: run without the CRM's lean session mark, for comparison. */
   noLean: boolean
+  /** --reader: the CRM's second reader of the order during the call, on the text model run on prod (--reader-requests N, 80 by default). */
+  reader?: number
   stopAt: number; out: string; departedFrom?: string; standDir: string; vertexKey: string; secondEarKey?: string; cache: string }
 
 function contextWindowOption(text: string | undefined): Options["contextWindow"] {
@@ -491,6 +496,7 @@ function options(argv: string[]): Options {
     contextWindow: contextWindowOption(value("--context-window")),
     pauseMs: Number(value("--pause-ms") ?? 800),
     noLean: argv.includes("--no-lean"),
+    reader: argv.includes("--reader") ? Number(value("--reader-requests") ?? 80) : undefined,
     scenario: value("--scenario") ?? join(HERE, "voice-scenario.json"), stopAt: Number(value("--stop-at") ?? 0.6),
     out: value("--out") ?? join(recordings, "line-stand", stamp), departedFrom: value("--departed-from"),
     standDir: value("--stand-dir") ?? join(homedir(), ".cache", "zeytun-core-stand"),
@@ -617,7 +623,8 @@ async function main() {
   const saves: Save[] = []
   const usual = opts.usual?.flatMap((word) => catalog.search({ text: word }).candidates.slice(0, 1).map((item) => item.externalId))
   if (opts.usual) process.stderr.write(`usual: ${opts.usual.length} words → ${usual?.length ?? 0} products\n`)
-  const crm = new StandCrm(catalog, saves, opts.secondEarKey, certificates(work), usual)
+  const gemini = opts.reader ? new RemoteGemini(opts.reader) : undefined
+  const crm = new StandCrm(catalog, saves, opts.secondEarKey, certificates(work), usual, gemini && ((request) => gemini.text(request)))
   crm.contextWindow = opts.contextWindow
   crm.noLean = opts.noLean
   const proxyPort = await crm.listen()
@@ -639,7 +646,7 @@ async function main() {
       const v = verdict(run, scenario, steps, crm, crmFrom, savesFrom, core)
       verdicts.push(v)
       writeFileSync(join(opts.out, `${manner}.json`), JSON.stringify({ ...v, run: { ...run, caller: undefined, agent: undefined },
-        crm: crm.events.slice(crmFrom).filter((e) => e.action !== "utterance"),
+        crm: crm.events.slice(crmFrom).filter((e) => e.action !== "utterance"), saves: saves.slice(savesFrom),
         latency: core.latency.filter((l) => l.call_id === run.callId) }, null, 1), { mode: 0o600 })
       if (run.stopped && /квот|money|402|429/i.test(run.stopped)) break
       await sleep(3000)
@@ -647,6 +654,8 @@ async function main() {
   } finally {
     core.close()
     crm.close()
+    gemini?.close()
+    if (gemini) process.stderr.write(`reader: ${gemini.requests} model requests, ${gemini.ms} ms in all, ${gemini.inputTokens} tokens in, ${gemini.outputTokens} out\n`)
     writeFileSync(join(opts.out, "core.log"), core.log.join("\n") + "\n", { mode: 0o600 })
   }
   if (crm.unknown.length) process.stderr.write(`requests the stand did not answer: ${[...new Set(crm.unknown)].join(", ")}\n`)

@@ -3788,6 +3788,130 @@ class UtteranceTests(unittest.TestCase):
         self.assertEqual(seen["body"]["action"], "utterance")
 
 
+class ListenTests(unittest.TestCase):
+    """Plan task 17, step 2 (owner 2026-12-07): the conversation so far goes to the CRM's second reader."""
+
+    def setUp(self):
+        self.posts, self.logged = [], []
+        self.answer, self.reply = {"status": "accepted"}, None
+        self.gate, self.sent = threading.Event(), threading.Event()
+        self.gate.set()
+
+    def make(self, listen=True, variant="pharmacy_inbound_preview", **extra):
+        def post(body):
+            self.posts.append(json.loads(json.dumps(body)))
+            self.sent.set()
+            self.gate.wait(2)
+            if self.reply is not None:
+                raise self.reply
+            return self.answer
+        session = {"enabled": True, "variant": variant, "prompt": "Test rules", "opening": "Test greeting", "maxSeconds": 60,
+                   **({"listen": True} if listen else {}), **extra}
+        bridge = bridge_module.ZeytunInboundBridge(URL, "t" * 48, CALL, lambda body: session, lambda: 100, post_utterance=post)
+        bridge.log_event = lambda event, **fields: self.logged.append((event, fields))
+        bridge.open()
+        return bridge
+
+    @staticmethod
+    def said(bridge, caller=None, agent=None, done=True, synthetic=False):
+        event = {"serverContent": {**({"inputTranscription": {"text": caller}} if caller is not None else {}),
+                                   **({"outputTranscription": {"text": agent}} if agent is not None else {}),
+                                   **({"turnComplete": True} if done else {})}}
+        if synthetic:
+            event[bridge_module.ZeytunSpeechRelay.MARK] = True
+        bridge.handle(event, lambda payload: True, lambda: True)
+
+    def settled(self, bridge):
+        until = time.monotonic() + 2
+        while bridge.listen_busy and time.monotonic() < until:
+            time.sleep(0.005)
+        self.assertFalse(bridge.listen_busy)
+
+    def test_after_each_answer_the_conversation_so_far_goes_to_the_crm(self):
+        bridge = self.make()
+        self.said(bridge, caller="Salam, Zəfər ", done=False)
+        self.said(bridge, caller="aptekindən.", done=False)
+        self.said(bridge, agent="Buyurun, ", done=False)
+        self.said(bridge, agent="nə qeyd edək?")
+        self.settled(bridge)
+        self.assertEqual(self.posts, [{"action": "listen", "callId": CALL, "seq": 1, "turns": [
+            {"role": "caller", "text": "Salam, Zəfər aptekindən."}, {"role": "agent", "text": "Buyurun, nə qeyd edək?"}]}])
+        self.said(bridge, caller="Adefa beş qutu.", done=False)
+        self.said(bridge, agent="Adefa, 5 qutu. Daha?")
+        self.settled(bridge)
+        self.assertEqual(self.posts[-1]["seq"], 2)
+        self.assertEqual([turn["role"] for turn in self.posts[-1]["turns"]], ["caller", "agent", "caller", "agent"])
+        self.assertEqual(self.logged, [])
+
+    def test_the_stations_own_words_stay_out_and_a_send_never_waits_for_the_crm(self):
+        bridge = self.make()
+        self.said(bridge, caller="Adefa beş qutu.", done=False)
+        # The TTS relay re-voices the answer and plays "Aha.": the same words again, and a sound.
+        self.said(bridge, agent="Aha. ", done=False, synthetic=True)
+        self.gate.clear()
+        started = time.monotonic()
+        self.said(bridge, agent="Adefa, 5 qutu.")
+        self.assertLess(time.monotonic() - started, 0.5)
+        self.assertTrue(self.sent.wait(2))
+        # Two answers while the CRM is slow: one more send after it, with the newest conversation, not two.
+        self.said(bridge, caller="Bu qədər.", done=False)
+        self.said(bridge, agent="Sifarişi təsdiq edirsiniz?")
+        self.said(bridge, caller="Bəli.", done=False)
+        self.said(bridge, agent="Qəbul edildi.")
+        self.said(bridge, agent="Qəbul edildi.", synthetic=True)
+        self.gate.set()
+        self.settled(bridge)
+        self.assertEqual([post["seq"] for post in self.posts], [1, 2])
+        self.assertEqual(self.posts[0]["turns"], [{"role": "caller", "text": "Adefa beş qutu."}, {"role": "agent", "text": "Adefa, 5 qutu."}])
+        self.assertEqual(self.posts[1]["turns"][-1], {"role": "agent", "text": "Qəbul edildi."})
+        self.assertEqual(len(self.posts[1]["turns"]), 6)
+
+    def test_nothing_is_sent_unless_the_session_asks_for_it(self):
+        for bridge in (self.make(listen=False), self.make(variant=bridge_module.ZeytunInboundBridge.AGENT_VARIANT, tools=[])):
+            self.said(bridge, caller="Adefa beş qutu.", done=False)
+            self.said(bridge, agent="Adefa, 5 qutu.")
+        with patch.dict(os.environ, {"ZEYTUN_LISTEN_ENABLED": "0"}):
+            bridge = self.make()
+        self.said(bridge, caller="Adefa beş qutu.", done=False)
+        self.said(bridge, agent="Adefa, 5 qutu.")
+        time.sleep(0.05)
+        self.assertEqual(self.posts, [])
+
+    def test_a_crm_that_does_not_take_it_is_not_asked_again_on_the_call(self):
+        bridge = self.make()
+        self.reply = urllib.error.HTTPError(URL, 400, "Bad Request", {}, None)
+        self.said(bridge, caller="Adefa beş qutu.", done=False)
+        self.said(bridge, agent="Adefa, 5 qutu.")
+        self.settled(bridge)
+        self.said(bridge, caller="Bu qədər.", done=False)
+        self.said(bridge, agent="Qəbul edildi.")
+        time.sleep(0.05)
+        self.assertEqual(len(self.posts), 1)
+        self.assertEqual(self.logged, [("zeytun_listen", {"status": "http_400", "seq": 1})])
+        # One that does not answer: three times running, then no more.
+        bridge = self.make()
+        self.reply, self.logged[:] = urllib.error.URLError("timed out"), []
+        self.posts[:] = []
+        for n in range(5):
+            self.said(bridge, caller="Söz %d." % n, done=False)
+            self.said(bridge, agent="Cavab %d." % n)
+            self.settled(bridge)
+        self.assertEqual(len(self.posts), 3)
+        self.assertFalse(bridge.listening)
+
+    def test_a_long_call_sends_its_newest_words_within_the_bound(self):
+        bridge = self.make()
+        for n in range(60):
+            self.said(bridge, caller="Dərman %d, " % n + "x" * 400, done=False)
+            self.said(bridge, agent="Qeyd etdim %d." % n, done=False)
+        self.said(bridge, agent=" Daha?")
+        self.settled(bridge)
+        turns = self.posts[-1]["turns"]
+        self.assertLessEqual(sum(len(turn["text"]) for turn in turns), bridge.LISTEN_MAX_CHARS)
+        self.assertEqual(turns[-1], {"role": "agent", "text": "Qeyd etdim 59. Daha?"})
+        self.assertLessEqual(len(json.dumps(self.posts[-1]).encode()), 49_152)
+
+
 class KeepAliveTests(unittest.TestCase):
     """ZEYTUN_HTTP against a real local HTTP/1.1 server."""
 

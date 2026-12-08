@@ -19,6 +19,8 @@ import { createDepartedSearch, nextDeparted } from "../../src/lib/voice-agent/ph
 import type { PharmacyHistory } from "../../src/lib/voice-agent/pharmacy/zeytun-pharmacy-history"
 import type { ZeytunSecondEar } from "../../src/lib/voice-agent/pharmacy/zeytun-chirp"
 import type { LearnedNames } from "../../src/lib/voice-agent/pharmacy/zeytun-learned-names"
+import { createLiveOrderReader } from "../../src/lib/voice-agent/pharmacy/zeytun-live-reader"
+import type { ReaderGenerate } from "../../src/lib/voice-agent/pharmacy/zeytun-order-reader"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -126,7 +128,9 @@ export function crmFor(catalog: InboundPilotCatalog, saves: Save[], history?: Ph
   /** The products the stand's pharmacy orders, most ordered first (line-stand.ts --usual): a known pharmacy. */
   usual?: readonly string[],
   /** The one pharmacy 1C has for the caller's number: the opening names it and asks nothing (a scenario's `pharmacy`). */
-  numberPharmacy?: string) {
+  numberPharmacy?: string,
+  /** The second reader of the order during the call (line-stand.ts --reader): the text model the CRM would call. */
+  reader?: ReaderGenerate) {
   const token = randomUUID().replaceAll("-", "")
   const now = Date.now()
   const config = {
@@ -150,6 +154,7 @@ export function crmFor(catalog: InboundPilotCatalog, saves: Save[], history?: Ph
     ...(history ? { pharmacyHistory: async () => history } : {}),
     ...(secondEar ? { secondEar } : {}),
     ...(learned ? { learnedNames: () => learned } : {}),
+    ...(reader ? { liveReader: createLiveOrderReader(), liveGenerate: () => reader } : {}),
     ...(usual?.length ? { pharmacyAssortment: () => ({ ordered: usual, ids: new Set(usual), sources: ["stand"] }) } : {}),
     // The order writer's answer, without a database: the CRM's own line resolution.
     saveOrder: async (_config, _call, orderCatalog, lines, _pharmacy, delivery) => {
