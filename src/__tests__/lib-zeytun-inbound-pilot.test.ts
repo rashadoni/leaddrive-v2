@@ -74,6 +74,9 @@ describe("single-call inbound owner rehearsal", () => {
       speech: { engine: "tts", model: "gemini-3.8-flash-tts", voice: "Sulafat" } })
     // The delivery the owner chose («C»); plain words, never a tag the station would refuse.
     expect(body.speech.style).toMatch(/^[^<>[\]{}]{1,400}$/)
+    // Plan task 19: the same voice and delivery, faster, only to a station that names it can voice it.
+    const fast = await (await fixture().handle(request(undefined, { "x-voice-agent-caps": "tools-1, live-token-1, speech-token-1, speech-lite-1" }))).json()
+    expect(fast.speech).toEqual({ ...body.speech, model: "gemini-3.8-flash-lite-tts" })
     expect(body.prompt).toContain(`"${ZEYTUN_INBOUND_CLOSING}"`)
     // The rehearsal learns nothing: an empty hint list, never a missing field.
     expect(body.vocabulary).toEqual([])

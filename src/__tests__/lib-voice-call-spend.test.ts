@@ -128,6 +128,15 @@ describe("synthesized speech", () => {
     expect(cost(new Date("2027-01-01T08:00:00Z"))).toBeCloseTo(0.027, 12)
   })
 
+  it("costs a third less in gemini-3.8-flash-lite-tts, the line's voice since 2026-12-08: $6, then $12, a million", () => {
+    const lite = (at: Date) => journaled(journalLineCallSpend,
+      { durationSeconds: 0, usage: { tts: { ...speech.tts, model: "gemini-3.8-flash-lite-tts" } } }, at)[0]
+    expect(lite(NOVEMBER)).toMatchObject({ model: "gemini-3.8-flash-lite-tts" })
+    expect(lite(NOVEMBER).costUsd).toBeCloseTo(0.009, 12)
+    expect(lite(new Date("2027-01-01T08:00:00Z")).costUsd).toBeCloseTo(0.018, 12)
+    expect(geminiSpeechMinuteUsd(NOVEMBER, "gemini-3.8-flash-lite-tts")).toBeCloseTo(60 * 25 * 6 / 1e6, 12)
+  })
+
   it("is half a minute's price for half a minute of speech", () => {
     const rows = journaled(journalLineCallSpend, { durationSeconds: 62, usage: { tts: { ...speech.tts, audioSeconds: 30 } } })
     expect(rows[1]).toMatchObject({ feature: "phone-line", model: "gemini-3.8-flash-tts" })

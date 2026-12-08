@@ -87,11 +87,22 @@ export const SPEECH_AUDIO_PRICING = [
   { fromUtc: null, usdPerMillionTokens: 9 },
   { fromUtc: "2027-01-01T08:00:00Z", usdPerMillionTokens: 18 },
 ] as const
+/**
+ * gemini-3.8-flash-lite-tts, the same voices faster (the phone line since 2026-12-08, plan task 19):
+ * $6 per million audio tokens through 2026-12-31, $12 from 2027-01-01 (Cloud Text-to-Speech and Agent
+ * Platform price pages, read 2026-12-08), billed in the same 25 tokens a second.
+ */
+export const SPEECH_AUDIO_PRICING_LITE = [
+  { fromUtc: null, usdPerMillionTokens: 6 },
+  { fromUtc: "2027-01-01T08:00:00Z", usdPerMillionTokens: 12 },
+] as const
+export const SPEECH_LITE_MODEL = "gemini-3.8-flash-lite-tts"
 
-/** What a minute of synthesized speech costs on the day it was produced. */
-export function geminiSpeechMinuteUsd(at: Date): number {
-  let price: number = SPEECH_AUDIO_PRICING[0].usdPerMillionTokens
-  for (const step of SPEECH_AUDIO_PRICING) {
+/** What a minute of synthesized speech costs on the day it was produced; gemini-3.8-flash-tts unless named. */
+export function geminiSpeechMinuteUsd(at: Date, model?: string): number {
+  const table = model === SPEECH_LITE_MODEL ? SPEECH_AUDIO_PRICING_LITE : SPEECH_AUDIO_PRICING
+  let price: number = table[0].usdPerMillionTokens
+  for (const step of table) {
     if (step.fromUtc === null || at.getTime() >= Date.parse(step.fromUtc)) price = step.usdPerMillionTokens
   }
   return SPEECH_AUDIO_TOKENS_PER_SECOND * 60 * price / 1_000_000

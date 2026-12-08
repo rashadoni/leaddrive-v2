@@ -167,9 +167,13 @@ export function crmFor(catalog: InboundPilotCatalog, saves: Save[], history?: Ph
         notFound: resolved.filter((line) => line.status === "not_found").map((line) => line.spokenText) }
     },
   })
-  return async (body: Json) => {
+  // caps: what the station says it can do (its x-voice-agent-caps), passed on as the station sent it; without it
+  // the CRM answers as to a core that can do nothing new (the line stand, 2026-12-08: a stand that dropped the
+  // header measured the rules and the voice of a previous core while calling them new).
+  return async (body: Json, caps?: string) => {
     const response = await handler(new Request("https://stand.invalid/api/internal/voice-agent/pharmacy-inbound", {
-      method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) }))
+      method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json",
+        ...(caps ? { "x-voice-agent-caps": caps } : {}) }, body: JSON.stringify(body) }))
     return response.json()
   }
 }

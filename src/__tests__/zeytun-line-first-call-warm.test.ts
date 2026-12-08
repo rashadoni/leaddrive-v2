@@ -185,7 +185,7 @@ describe("the station's first request, asked of this process's own route", () =>
     expect(sent.method).toBe("POST")
     expect(sent.headers.get("authorization")).toBe(`Bearer ${token}`)
     // Everything a station of today can say it does: the agent's tools, and a token for the talk and for the voice.
-    expect(sent.headers.get(PHONE_AGENT_CAPS_HEADER)).toBe("tools-1, live-token-1, speech-token-1")
+    expect(sent.headers.get(PHONE_AGENT_CAPS_HEADER)).toBe("tools-1, live-token-1, speech-token-1, speech-lite-1")
     expect(await sent.clone().json()).toEqual({ action: "session", callId: expect.stringMatching(UUID) })
   })
 

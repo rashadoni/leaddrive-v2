@@ -333,7 +333,13 @@ class ZeytunGeminiTts:
     eu_lock = threading.Lock()
     eu_failures = 0
     eu_paused_until = 0.0
-    MODELS = frozenset({"gemini-3.8-flash-tts"})
+    MODELS = frozenset({"gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"})
+    # Plan task 19 (owner 2026-12-08, of two samples heard blind: «быструю выбираю»): the same voice and
+    # delivery, first audio in 0.28-0.29 s against 0.48-0.49 s (24 requests each, Vertex global and eu).
+    # It is a preview model: a call whose first request of it fails before any audio is voiced by
+    # FALLBACK_MODEL from then on, as every call was before.
+    FAST_MODEL = "gemini-3.8-flash-lite-tts"
+    FALLBACK_MODEL = "gemini-3.8-flash-tts"
     VERTEX_PROJECT = re.compile(r"^[a-z][a-z0-9-]{4,28}[a-z0-9]$")
     # An access token as Google writes one; it goes into a header, never into a URL.
     OWN_TOKEN = re.compile(r"^[A-Za-z0-9._~+/=-]{20,4096}$")
@@ -349,14 +355,33 @@ class ZeytunGeminiTts:
         if not key or model not in self.MODELS or voice not in ZeytunInboundBridge.VOICES:
             raise ZeytunPilotUnavailable("tts_unavailable")
         self.style = style
-        query = ":streamGenerateContent?alt=sse&key="
-        self.urls = []
+        self.key, self.vertex, self.environ, self.own_given = key, vertex, environ, own
         # The organization's own Google Cloud project (owner, 2026-11-30), asked first with the
         # CRM's token for this call. Anything it does not voice is asked of the station's own
         # paths below, and after one such failure the rest of the call is: a project without
         # the role or the API would otherwise cost every reply a refused request.
-        self.own = None
         self.own_off = False
+        self.fast_note = None  # why this call left FAST_MODEL, for the journal
+        self._paths(model)
+        self.voice = voice
+        # What this call's synthesis cost (owner, 2026-11-11: «почему расходов 0?»):
+        # every request asked, its text and the audio it returned, for the CRM's spend report.
+        self.billed_lock = threading.Lock()
+        self.billed_counts = {"requests": 0, "chars": 0, "audioBytes": 0}
+        # The part of it asked of the organization's own project.
+        self.billed_own = {"requests": 0, "chars": 0, "audioBytes": 0}
+        self.open = opener or ZEYTUN_HTTP.open
+        self.kept = opener is None
+        self.clock = clock
+        self.eu_note = None  # why the last reply did not come from eu, for the journal
+        self.own_note = None  # why this call left the organization's own project, for the journal
+
+    def _paths(self, model):
+        """The paths that voice `model`: the organization's own project, Vertex, the Gemini API."""
+        key, vertex, environ, own = self.key, self.vertex, self.environ, self.own_given
+        query = ":streamGenerateContent?alt=sse&key="
+        self.urls = []
+        self.own = None
         own_project, own_token = own if isinstance(own, tuple) and len(own) == 2 else (None, None)
         if (isinstance(own_project, str) and self.VERTEX_PROJECT.match(own_project)
                 and isinstance(own_token, str) and self.OWN_TOKEN.match(own_token)):
@@ -381,18 +406,6 @@ class ZeytunGeminiTts:
         self.url = self.urls[0][1]
         self.path = self.urls[0][0]
         self.model = model
-        self.voice = voice
-        # What this call's synthesis cost (owner, 2026-11-11: «почему расходов 0?»):
-        # every request asked, its text and the audio it returned, for the CRM's spend report.
-        self.billed_lock = threading.Lock()
-        self.billed_counts = {"requests": 0, "chars": 0, "audioBytes": 0}
-        # The part of it asked of the organization's own project.
-        self.billed_own = {"requests": 0, "chars": 0, "audioBytes": 0}
-        self.open = opener or ZEYTUN_HTTP.open
-        self.kept = opener is None
-        self.clock = clock
-        self.eu_note = None  # why the last reply did not come from eu, for the journal
-        self.own_note = None  # why this call left the organization's own project, for the journal
 
     def warm(self):
         """The connection of the path asked first, opened while the call greets."""
@@ -420,6 +433,18 @@ class ZeytunGeminiTts:
         def counted(pcm):
             heard[0] += len(pcm)
             on_pcm(pcm)
+        try:
+            return self._stream_paths(text, counted, keep_going, heard)
+        except (ZeytunPilotUnavailable, urllib.error.URLError, http.client.HTTPException, OSError) as error:
+            # The preview model refused or did not answer, and nothing of this reply is on the line:
+            # the reply and the rest of the call go to the model every call used before.
+            if self.model != self.FAST_MODEL or heard[0] or not keep_going():
+                raise
+            self.fast_note = str(error) if isinstance(error, ZeytunPilotUnavailable) else "tts_fast_network"
+            self._paths(self.FALLBACK_MODEL)
+            return self._stream_paths(text, counted, keep_going, heard)
+
+    def _stream_paths(self, text, counted, keep_going, heard):
         self.eu_note = None
         if self.own is not None and not self.own_off:
             path, url, token = self.own
@@ -1386,7 +1411,8 @@ class ZeytunSpeechRelay:
                     if not turn["spoken"]:
                         self.log("tts_first_audio", ms=round((time.monotonic() - asked) * 1000),
                                  path=getattr(self.tts, "path", None), eu=getattr(self.tts, "eu_note", None),
-                                 own=getattr(self.tts, "own_note", None))
+                                 own=getattr(self.tts, "own_note", None), model=getattr(self.tts, "model", None),
+                                 fast=getattr(self.tts, "fast_note", None))
                 self._emit(content)
                 turn["spoken"] = True
 
@@ -1524,8 +1550,12 @@ ZEYTUN_LIVE_TOKEN_CAPABILITY = "live-token-1"
 # hour's access token made from it and the project to ask (`speechToken`), and the voice is
 # asked of that project first, of the station's own account when that fails.
 ZEYTUN_SPEECH_TOKEN_CAPABILITY = "speech-token-1"
+# Plan task 19 (owner 2026-12-08): a station that can voice the line with gemini-3.8-flash-lite-tts
+# says so; a CRM sends that model only then, since a core without it would take a model it does
+# not know as no voice at all and the call would speak with the model's own.
+ZEYTUN_FAST_SPEECH_CAPABILITY = "speech-lite-1"
 ZEYTUN_STATION_CAPS = (ZEYTUN_AGENT_CAPABILITY + ", " + ZEYTUN_LIVE_TOKEN_CAPABILITY
-                       + ", " + ZEYTUN_SPEECH_TOKEN_CAPABILITY)
+                       + ", " + ZEYTUN_SPEECH_TOKEN_CAPABILITY + ", " + ZEYTUN_FAST_SPEECH_CAPABILITY)
 
 
 def zeytun_post_json(url, token, body, timeout):

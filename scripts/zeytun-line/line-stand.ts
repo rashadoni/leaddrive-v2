@@ -187,7 +187,7 @@ class StandCrm {
   contextWindow?: "off" | { triggerTokens: number; targetTokens: number }
   /** --no-lean: the session without the CRM's lean mark (the comparison run). */
   noLean = false
-  private crm: (body: Json) => Promise<unknown>
+  private crm: (body: Json, caps?: string) => Promise<unknown>
   private server: http.Server
   proxy: http.Server
   constructor(catalog: InboundPilotCatalog, readonly saves: Save[], secondEarKey: string | undefined, private certs: { key: Buffer; cert: Buffer },
@@ -229,7 +229,8 @@ class StandCrm {
     try {
       if (path === "/api/internal/voice-agent/pharmacy-inbound") {
         const body = JSON.parse(raw) as Json
-        let answer = await this.crm(body)
+        const caps = req.headers["x-voice-agent-caps"]
+        let answer = await this.crm(body, typeof caps === "string" ? caps : undefined)
         // --context-window: the same call with another sliding window, or with none (Google's default).
         if (body.action === "session" && this.contextWindow !== undefined && answer && typeof answer === "object" && (answer as Json).enabled === true) {
           const rest: Json = { ...(answer as Json) }

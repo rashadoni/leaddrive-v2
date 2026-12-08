@@ -84,10 +84,10 @@ function journalLegSpend(
     const own = Math.min(Math.max(speech.own?.audioSeconds ?? 0, 0), speech.audioSeconds)
     const platform = speech.audioSeconds - own
     if (own > 0) {
-      journalOwn(organizationId, "google_speech", feature, { model, costUsd: perMinuteCostUsd(geminiSpeechMinuteUsd(at), own) })
+      journalOwn(organizationId, "google_speech", feature, { model, costUsd: perMinuteCostUsd(geminiSpeechMinuteUsd(at, model), own) })
     }
     if (platform > 0) {
-      journal(organizationId, "gemini", feature, { model, costUsd: perMinuteCostUsd(geminiSpeechMinuteUsd(at), platform) })
+      journal(organizationId, "gemini", feature, { model, costUsd: perMinuteCostUsd(geminiSpeechMinuteUsd(at, model), platform) })
     }
   }
 }
