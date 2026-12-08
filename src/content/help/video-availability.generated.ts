@@ -17,6 +17,7 @@ export const HELP_VIDEO_AVAILABILITY: Readonly<Record<string, readonly HelpVideo
   "contract-detail": ["az", "en", "ru"],
   "contract-documents": ["az", "en", "ru"],
   "contract-ending": ["az", "en", "ru"],
+  "contract-from-word": ["az", "en", "ru"],
   "contract-lifecycle": ["az", "en", "ru"],
   "contract-milestones": ["az", "en", "ru"],
   "contract-new": ["az", "en", "ru"],

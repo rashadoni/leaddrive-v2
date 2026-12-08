@@ -136,7 +136,7 @@ describe("a screen's films (2026-12-07: the contract card is five short films)",
   it("lists the screen's own film first, then its others, from the screen or from any of them", () => {
     const card = ["contract-detail", "contract-signing", "contract-documents", "contract-changes", "contract-ending"]
     for (const slug of card) expect(getHelpVideoPlaylist(getHelpVideoForSlug(slug, "az")!, "az").map((film) => film.slug)).toEqual(card)
-    expect(getHelpVideoPlaylist(getHelpVideoForSlug("contract-new", "az")!, "az").map((film) => film.slug)).toEqual(["contract-new", "contract-new-person"])
+    expect(getHelpVideoPlaylist(getHelpVideoForSlug("contract-new", "az")!, "az").map((film) => film.slug)).toEqual(["contract-new", "contract-new-person", "contract-from-word"])
     expect(getHelpVideoPlaylist(getHelpVideoForSlug("contract-templates", "az")!, "az").map((film) => film.slug)).toEqual(["contract-templates", "contract-template-word"])
   })
   it("plays the same list in every language it was recorded in, and a film of no list is a list of one", () => {
@@ -146,8 +146,25 @@ describe("a screen's films (2026-12-07: the contract card is five short films)",
     }
     expect(getHelpVideoPlaylist(getHelpVideoForSlug("contract-milestones", "az")!, "az").map((film) => film.slug)).toEqual(["contract-milestones"])
   })
+  it("the contracts list plays the module's whole path, and a film of it keeps its own screen's list elsewhere", () => {
+    // Owner 2026-12-08: walking the left menu he never reached «Yeni müqavilə» or «İmza» — they play on the wizard and
+    // on a contract's card, which the menu does not open. The list's card now holds the whole path.
+    const path = ["contracts", "contract-new", "contract-new-person", "contract-from-word", "contract-detail", "contract-signing", "contract-documents", "contract-changes", "contract-ending"]
+    for (const locale of LOCALES) {
+      const list = getHelpVideoForPath("/contracts", locale)!
+      expect(getHelpVideoPlaylist(list, locale, list).map((film) => film.slug)).toEqual(path)
+      // a film of the path opened on the list stays in the path…
+      expect(getHelpVideoPlaylist(getHelpVideoForSlug("contract-signing", locale)!, locale, list).map((film) => film.slug)).toEqual(path)
+    }
+    // …and on its own screen, or with no screen at all, it is its screen's again — never the guest of the path
+    const card = getHelpVideoForPath("/contracts/cmx7fnozm00fxkpeweuraqvia", "az")!
+    expect(getHelpVideoPlaylist(getHelpVideoForSlug("contract-signing", "az")!, "az", card).map((film) => film.slug)).toEqual(["contract-detail", "contract-signing", "contract-documents", "contract-changes", "contract-ending"])
+    expect(getHelpVideoPlaylist(getHelpVideoForSlug("contract-from-word", "az")!, "az").map((film) => film.slug)).toEqual(["contract-new", "contract-new-person", "contract-from-word"])
+    const wizard = getHelpVideoForPath("/contracts/new", "az")!
+    expect(getHelpVideoPlaylist(wizard, "az", wizard).map((film) => film.slug)).toEqual(["contract-new", "contract-new-person", "contract-from-word"])
+  })
   it("a film of a list has no address of its own: the card's route plays the card's film", () => {
-    for (const slug of ["contract-signing", "contract-documents", "contract-changes", "contract-ending", "contract-new-person", "contract-template-word"]) {
+    for (const slug of ["contract-signing", "contract-documents", "contract-changes", "contract-ending", "contract-new-person", "contract-from-word", "contract-template-word"]) {
       expect(getHelpVideoForSlug(slug, "az")?.routes).toEqual([])
     }
     expect(getHelpVideoForPath("/contracts/cmx7fnozm00fxkpeweuraqvia", "az")?.slug).toBe("contract-detail")
@@ -209,10 +226,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261208-contracts-ru-en",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261208-contracts-path",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261208-contracts-ru-en",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261208-contracts-path",
     )
   })
 

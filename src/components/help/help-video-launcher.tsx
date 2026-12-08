@@ -138,7 +138,7 @@ export function HelpVideoLauncher() {
   const manualEntry = manualEntryState?.pathname === pathname ? manualEntryState.entry : null
   const entry = manualEntry ?? routeEntry
   // A screen may have several films (HelpVideoEntry.more): its card is the screen's, the player plays one of them.
-  const playlist = useMemo(() => (entry ? getHelpVideoPlaylist(entry, locale) : []), [entry, locale])
+  const playlist = useMemo(() => (entry ? getHelpVideoPlaylist(entry, locale, routeEntry) : []), [entry, locale, routeEntry])
   const screen = playlist[0] ?? entry
   const [chosenFilm, setChosenFilm] = useState<{ key: string; slug: string } | null>(null)
   const [sessionMode, setSessionMode] = useState<{ key: string; mode: VideoMode } | null>(null)
@@ -178,7 +178,7 @@ export function HelpVideoLauncher() {
 
       setManualEntryState({ entry: nextEntry, pathname })
       setChosenFilm(null)
-      setSessionMode({ key: storageKey(getHelpVideoPlaylist(nextEntry, locale)[0] ?? nextEntry, locale), mode: "expanded" })
+      setSessionMode({ key: storageKey(getHelpVideoPlaylist(nextEntry, locale, routeEntry)[0] ?? nextEntry, locale), mode: "expanded" })
     }
 
     window.addEventListener("leaddrive:open-help-video", handleOpen)

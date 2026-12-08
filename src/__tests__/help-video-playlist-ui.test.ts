@@ -80,6 +80,31 @@ describe("the films of one screen", () => {
     expect(q("help-video-film-contract-ending")?.getAttribute("aria-current")).toBe("true")
   })
 
+  it("the contracts list's card holds the whole path, and a press keeps the list in place", () => {
+    where.path = "/contracts"
+    mount()
+    expect(q("help-video-film-count")?.textContent).toContain("9 video")
+    open("contracts")
+    expect(films().map((b) => b.getAttribute("data-testid"))).toEqual([
+      "help-video-film-contracts",
+      "help-video-film-contract-new",
+      "help-video-film-contract-new-person",
+      "help-video-film-contract-from-word",
+      "help-video-film-contract-detail",
+      "help-video-film-contract-signing",
+      "help-video-film-contract-documents",
+      "help-video-film-contract-changes",
+      "help-video-film-contract-ending",
+    ])
+    act(() => (q("help-video-film-contract-signing") as HTMLButtonElement).click())
+    expect(video()?.getAttribute("src")).toMatch(/^\/api\/help-videos\/contract-signing\.az\.VOICE\.mp4\?v=/)
+    expect(films()).toHaveLength(9)
+    // the help drawer opening a film of the path on this screen keeps the path too
+    open("contract-new")
+    expect(video()?.getAttribute("src")).toMatch(/^\/api\/help-videos\/contract-new\.az\.VOICE\.mp4\?v=/)
+    expect(films()).toHaveLength(9)
+  })
+
   it("a screen with one film has no list", () => {
     where.path = "/contracts/milestones"
     mount()
