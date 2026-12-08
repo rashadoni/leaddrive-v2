@@ -26,6 +26,13 @@ export interface WordImport {
   /** «Наши реквизиты»: written at all, and whether this person may write them. */
   requisites: { filled: boolean; editable: boolean }
   skipped: WordTemplateDraft["skipped"]
+  /**
+   * What the page says aloud about the file (word-template-draft.ts, 2026-12-08): typed in two columns, parties
+   * beyond two, a party whose name did not become a field. Absent on a draft read before these existed.
+   */
+  columns?: WordTemplateDraft["columns"]
+  extraParties?: string[]
+  unnamed?: Array<"a" | "b">
 }
 
 const PLACE_RE = new RegExp(`\\{\\{(${WORD_PLACE_PREFIX}\\d+)\\}\\}`, "g")

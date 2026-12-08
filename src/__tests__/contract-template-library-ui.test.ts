@@ -38,7 +38,7 @@ import { TemplateLibraryList } from "@/components/contracts/template-library-lis
  *  - «Вернуть готовый текст» and «Удалить шаблон» ask in the row first, and are offered only to whoever may delete.
  */
 type Starter = { key: string; name: string; description: string; textName: string; textDescription: string; defaultContractType: string; clauseCount: number; hidden: boolean; variantId: string | null }
-type Template = { id: string; name: string; description: string | null; version: number; clauses: unknown[]; defaultContractType: string; isActive: boolean; starterKey: string | null }
+type Template = { id: string; name: string; description: string | null; version: number; clauses: unknown[]; defaultContractType: string; isActive: boolean; starterKey: string | null; previous?: unknown }
 
 let starters: Starter[] = []
 let templates: Template[] = []
@@ -86,6 +86,12 @@ beforeEach(() => {
       if (url.startsWith("/api/v1/contract-templates/starters")) {
         if (startersFail) return json({ error: "x" }, 500)
         return json({ success: true, data: { starters: starters.map((s) => ({ ...s, variantId: templates.find((t) => t.starterKey === s.key)?.id ?? null })) } })
+      }
+      // «Əvvəlki mətni qaytar»: the kept text takes the present one's place, and the present one is kept
+      const back = url.match(/^\/api\/v1\/contract-templates\/([a-z0-9-]+)\/restore-previous$/)
+      if (back && method === "POST") {
+        templates = templates.map((t) => (t.id === back[1] ? { ...t, clauses: [1, 2, 3, 4, 5, 6], version: t.version + 1, previous: { kind: "restored", at: "2026-12-09T09:00:00.000Z", byName: "Rəşad", name: t.name, clauses: t.clauses.length, version: t.version } } : t))
+        return json({ success: true, data: {} })
       }
       const one = url.match(/^\/api\/v1\/contract-templates\/([a-z0-9-]+)$/)
       if (one && method === "PUT") {
@@ -247,6 +253,41 @@ describe("the template library as one list", () => {
     expect(shown()).toEqual(["starter:sale", "starter:lease", "starter:nda", "t-site"])
     expect(q("template-row-starter:lease")!.dataset.kind).toBe("ready")
     expect(toasts.at(-1)).toMatchObject({ kind: "success", text: "restoredDone" })
+  })
+
+  it("«Вернуть прежний текст» stands only on a template a Word file replaced; it asks in the row and swaps the texts (2026-12-08)", async () => {
+    templates = templates.map((t) => (t.id === "t-site" ? { ...t, previous: { kind: "replaced", at: "2026-12-08T10:00:00.000Z", byName: "Rəşad", name: t.name, clauses: 6, version: 2 } } : t))
+    await mount()
+    // a row no file replaced has nothing to bring back
+    expect(await menuOf("t-lease")).toEqual(["replace-word", "restore", "hide"])
+    expect(await menuOf("t-site")).toEqual(["replace-word", "previous", "hide", "delete"])
+    await click(q("template-more-t-site"))
+    await click(q("template-more-t-site"))
+    // the line says from before which day the text comes
+    expect(q("template-previous-t-site")!.textContent).toBe("menuPreviousmenuPreviousNote(08.12.2026)")
+    await click(q("template-previous-t-site"))
+    const ask = q("template-confirm-t-site")!
+    expect(ask.textContent).toContain("confirmPrevious(Договор сопровождения сайта)")
+    expect(ask.textContent).toContain("confirmPreviousText(6)")
+    expect(sent.some((s) => s.method === "POST")).toBe(false)
+    await click([...ask.querySelectorAll("button")].find((b) => b.textContent === "cancel"))
+    expect(q("template-confirm-t-site")).toBeNull()
+
+    await click(q("template-more-t-site"))
+    await click(q("template-previous-t-site"))
+    await click(q("template-confirm-yes-t-site"))
+    expect(sent.filter((s) => s.method === "POST")).toEqual([{ url: "/api/v1/contract-templates/t-site/restore-previous", method: "POST", body: null }])
+    expect(toasts.at(-1)).toMatchObject({ kind: "success", text: "previousDone" })
+    // the row is the same template with the text that came back; the present one was kept, so the way back stays
+    expect(q("template-row-t-site")!.textContent).toContain("6 clausesCount")
+    expect(await menuOf("t-site")).toContain("previous")
+
+    // a manager edits templates, so brings the previous text back too — nothing is deleted by it
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    who.role = "manager"
+    await mount()
+    expect(await menuOf("t-site")).toEqual(["replace-word", "previous", "hide"])
   })
 
   it("«Удалить шаблон» asks the same way and removes a template of the organization's own", async () => {

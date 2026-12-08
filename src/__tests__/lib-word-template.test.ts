@@ -329,6 +329,8 @@ describe("an Azerbaijani contract as companies write it (owner's own contract, 2
     expect(draft.contractType).toBe("service_agreement")
     // the client is the party we are not, as the file writes it
     expect(contractClient(importOf(draft))).toBe("“NAR TİCARƏT” MMC")
+    // an ordinary contract of two companies: nothing for the page to warn of (2026-12-08)
+    expect([draft.columns, draft.extraParties, draft.unnamed]).toEqual([null, [], []])
     const names = draft.places.filter((p) => p.choice.kind === "side" && p.choice.part === "name")
     expect(names.map((p) => [p.text, p.choice.kind === "side" && p.choice.side])).toEqual([
       ["“NAR TİCARƏT” MMC", "a"],
@@ -404,5 +406,184 @@ describe("a line for a signature stays a line", () => {
     expect(problems).toEqual([])
     expect(clauses[2].body).toContain("Sifarişçi: ____________________ (imza)")
     expect(clauses[2].body).toContain("Подпись: ____________________")
+  })
+})
+
+/**
+ * Contracts of other shapes than the one the reader was built on (owner 2026-12-08, on «Word faylı ilə əvəz et»:
+ * «насколько это будет работать для разных контрактов на разных тенантах? … видишь риски?» → «Да, делай»).
+ *
+ * A probe of three such files gave a wrong template without a word: a contract in two languages side by side was
+ * read row by row, both languages in every clause; a third party's name and director were filled as the
+ * counterparty's; an English contract kept its companies as text. Now each is either read right or said aloud —
+ * `columns`, `extraParties`, `unnamed` are what the page shows the person before the template is saved. Of two
+ * columns the left one is read unless the person asks for the other, or for both together.
+ */
+describe("contracts of other shapes: two languages side by side, three parties, English, a person", () => {
+  const read = async (body: string[], column?: 0 | 1 | "whole") =>
+    wordTemplateDraft(await readWordDocument(await docx({ body }), column === undefined ? {} : { column }), { fileName: "f.docx", ours: [] })
+  const sides = (draft: WordTemplateDraft) =>
+    Object.fromEntries(draft.places.flatMap((p) => (p.choice.kind === "side" ? [[`${p.choice.side}.${p.choice.part}`, p.text]] : [])))
+  const asked = (draft: WordTemplateDraft) => draft.places.flatMap((p) => (p.choice.kind === "ask" ? [[p.text, p.choice.label]] : []))
+
+  const BILINGUAL = [
+    table([
+      ["XİDMƏT MÜQAVİLƏSİ № ______", "SERVICE AGREEMENT No. ______"],
+      ["Bakı şəhəri, «___» ________ 2026-cı il", "Baku, «___» ________ 2026"],
+      [
+        "«Alfa» MMC (bundan sonra — «İcraçı»), direktor Əli Əliyev şəxsində, bir tərəfdən, və «Beta LLC» (bundan sonra — «Sifarişçi»), direktor ______ şəxsində, digər tərəfdən, bu müqaviləni bağladılar:",
+        "Alfa LLC, hereinafter referred to as the “Contractor”, represented by its director Ali Aliyev, on the one part, and Beta LLC, hereinafter referred to as the “Customer”, represented by its director ______, on the other part, have concluded this agreement:",
+      ],
+      ["1. Müqavilənin predmeti", "1. Subject of the agreement"],
+      ["1.1. İcraçı Sifarişçiyə məsləhət xidmətləri göstərir.", "1.1. The Contractor renders consulting services to the Customer."],
+      ["2. Qiymət", "2. Price"],
+      ["2.1. Xidmətlərin dəyəri ______ manatdır.", "2.1. The price of the services is ______ manats."],
+      ["3. Müddət", "3. Term"],
+      ["3.1. Müqavilə imzalandığı gündən qüvvəyə minir.", "3.1. The agreement enters into force on the day it is signed."],
+    ]),
+    para("Tərəflərin imzaları / Signatures of the parties"),
+    table([["İcraçı: ______", "Sifarişçi: ______"]]),
+  ]
+
+  it("the two columns read together, at the person's word: the page is told, and nothing is said of parties the other language doubles", async () => {
+    const draft = await read(BILINGUAL, "whole")
+    expect(draft.columns).toEqual({ samples: ["XİDMƏT MÜQAVİLƏSİ № ______", "SERVICE AGREEMENT No. ______"], taken: null })
+    // this is what the page warns of: both languages in every line, titles and all
+    expect(draft.clauses[0].body).toContain("— SERVICE AGREEMENT No.")
+    expect(draft.clauses.slice(1).map((c) => c.title)).toEqual(["2. Qiymət — 2. Price", "3. Müddət — 3. Term"])
+    expect(draft.clauses[1].body).toContain("2.1. Xidmətlərin dəyəri {{__w13}} manatdır. — 2.1. The price of the services is {{__w14}} manats.")
+    // the English column's parties are not «a third party»: the page asks for a column first
+    expect(draft.extraParties).toEqual([])
+    expect(draft.unnamed).toEqual([])
+  })
+
+  it("a contract that is one table of two columns and nothing else, read together, is still the text — not «requisites at the end»", async () => {
+    const draft = await read([BILINGUAL[0]], "whole")
+    expect(draft.columns?.taken).toBeNull()
+    expect(draft.dropped).toBeNull()
+    expect(draft.clauses.map((c) => c.body).join("\n")).toContain("1.1. İcraçı Sifarişçiyə məsləhət xidmətləri göstərir. — 1.1. The Contractor renders")
+    // and one column of it is a contract of four clauses
+    expect((await read([BILINGUAL[0]])).clauses.map((c) => c.title)).toEqual(["XİDMƏT MÜQAVİLƏSİ", "1. Müqavilənin predmeti", "2. Qiymət", "3. Müddət"])
+  })
+
+  it("nothing asked, the left column is the text: the Azerbaijani contract — its clauses, both parties, nothing of the English", async () => {
+    const draft = await read(BILINGUAL)
+    expect(draft).toEqual(await read(BILINGUAL, 0))
+    expect(draft.columns?.taken).toBe(0)
+    expect(draft.name).toBe("Xidmət müqaviləsi")
+    expect(draft.clauses.map((c) => c.title)).toEqual(["XİDMƏT MÜQAVİLƏSİ", "1. Müqavilənin predmeti", "2. Qiymət", "3. Müddət"])
+    expect(draft.clauses.map((c) => c.body).join("\n")).not.toMatch(/SERVICE|hereinafter|Contractor renders/u)
+    expect(draft.roles).toEqual(["İcraçı", "Sifarişçi"])
+    expect(sides(draft)).toEqual({ "a.name": "«Alfa» MMC", "a.director": "Əli Əliyev", "b.name": "«Beta LLC»", "b.director": "______" })
+    // the table of the body is the text now, not «a table read line by line»: only the signatures' one is left
+    expect(draft.skipped.tables).toBe(1)
+    expect(saved(draft).problems).toEqual([])
+  })
+
+  it("the right column alone is the English one: companies without quotes and «represented by its director» are the sides' fields", async () => {
+    const draft = await read(BILINGUAL, 1)
+    expect(draft.columns?.taken).toBe(1)
+    expect(draft.name).toBe("Service agreement")
+    expect(draft.clauses.map((c) => c.title)).toEqual(["SERVICE AGREEMENT", "1. Subject of the agreement", "2. Price", "3. Term"])
+    expect(draft.clauses.slice(0, 3).map((c) => c.body).join("\n")).not.toMatch(/bundan sonra|Xidmətlərin|İcraçı/u)
+    expect(draft.roles).toEqual(["Contractor", "Customer"])
+    expect(sides(draft)).toEqual({ "a.name": "Alfa LLC", "a.director": "Ali Aliyev", "b.name": "Beta LLC", "b.director": "______" })
+    expect(saved(draft).problems).toEqual([])
+  })
+
+  it("an ordinary document asked for a column is read as it is: there is no column to take", async () => {
+    const draft = await read(SUPPLY, 1)
+    expect(draft.columns).toBeNull()
+    expect(draft.clauses.length).toBeGreaterThan(2)
+    expect(draft.extraParties).toEqual([])
+    expect(draft.unnamed).toEqual([])
+  })
+
+  it("an English contract: «Gamma Consulting LLC, hereinafter…» — names and directors of both parties, «the “Parties”» is no party", async () => {
+    const draft = await read([
+      para([run("CONSULTING AGREEMENT No. 14", { bold: true })], { align: "center" }),
+      para("Baku, 3 March 2026"),
+      para(
+        "Gamma Consulting LLC, hereinafter referred to as the “Consultant”, represented by its director John Smith, acting on the basis of the Charter, on the one part, and Delta Trade LLC, hereinafter referred to as the “Client”, represented by its director Mary Jones, on the other part, hereinafter together referred to as the “Parties”, have concluded this agreement as follows:",
+      ),
+      para([run("1. Subject", { bold: true })]),
+      para("1.1. The Consultant renders consulting services to the Client."),
+      para([run("2. Price", { bold: true })]),
+      para("2.1. The price of the services is 5,000 manats."),
+    ])
+    expect(draft.roles).toEqual(["Consultant", "Client"])
+    expect(sides(draft)).toEqual({ "a.name": "Gamma Consulting LLC", "a.director": "John Smith", "b.name": "Delta Trade LLC", "b.director": "Mary Jones" })
+    expect(draft.named).toEqual({ a: "Gamma Consulting LLC", b: "Delta Trade LLC" })
+    expect(draft.extraParties).toEqual([])
+    expect(draft.unnamed).toEqual([])
+    expect(draft.columns).toBeNull()
+    // saved, neither company stands in the text
+    expect(saved(draft).clauses.map((c) => c.body).join("\n")).not.toMatch(/Gamma|Delta|John|Mary/u)
+  })
+
+  it("a third party (a guarantor) is asked of the manager and never filled as the counterparty", async () => {
+    const draft = await read([
+      para([run("ALQI-SATQI MÜQAVİLƏSİ № 7", { bold: true })], { align: "center" }),
+      para("Bakı şəhəri, 3 mart 2026-cı il"),
+      para(
+        "«Alfa» MMC (bundan sonra — «Satıcı»), direktor Əli Əliyev şəxsində, «Beta» MMC (bundan sonra — «Alıcı»), direktor Vəli Vəliyev şəxsində, və «Qamma» ASC (bundan sonra — «Zamin»), direktor Vüqar Həsənov şəxsində, birlikdə «Tərəflər» adlandırılmaqla, bu müqaviləni bağladılar:",
+      ),
+      para([run("1. Müqavilənin predmeti", { bold: true })]),
+      para("1.1. Satıcı malı Alıcıya satır, Zamin isə ödənişə zəmanət verir."),
+      para([run("2. Qiymət", { bold: true })]),
+      para("2.1. Malın dəyəri 10 000 manatdır."),
+    ])
+    expect(draft.roles).toEqual(["Satıcı", "Alıcı"])
+    expect(draft.extraParties).toEqual(["Zamin"])
+    expect(sides(draft)).toEqual({ "a.name": "«Alfa» MMC", "a.director": "Əli Əliyev", "b.name": "«Beta» MMC", "b.director": "Vəli Vəliyev" })
+    expect(asked(draft)).toEqual([
+      ["«Qamma» ASC", "Zamin"],
+      ["Vüqar Həsənov", "Zamin: direktor"],
+    ])
+    expect(draft.unnamed).toEqual([])
+    // saved from the buyer's side too, the guarantor is a question, and the counterparty's name stands once
+    const { clauses, variables, problems } = saved(draft, "b")
+    expect(problems).toEqual([])
+    const opening = clauses[0].body
+    expect(opening.match(/\{\{counterparty_[a-z_]+\}\}/gu)?.filter((f) => /name|intro|named/u.test(f))).toHaveLength(1)
+    expect(variables.filter((v) => !v.name.startsWith("our_") && !v.name.startsWith("counterparty_") && !v.name.startsWith("contract_")).map((v) => v.label)).toEqual(["Zamin", "Zamin: direktor"])
+  })
+
+  it("a blank form in Russian: «Стороны» and «(далее — «Договор»)» are no third party, the blank names are fields", async () => {
+    const draft = await read([
+      para([run("ДОГОВОР ОКАЗАНИЯ УСЛУГ № ______", { bold: true })], { align: "center" }),
+      para("г. Баку\t\t\t\t«___» __________ 2026 г."),
+      para(
+        "ООО «Ромашка», именуемое в дальнейшем «Исполнитель», в лице директора ______________, с одной стороны, и ______________, именуемое в дальнейшем «Заказчик», в лице ______________, с другой стороны, вместе именуемые «Стороны», заключили настоящий договор (далее — «Договор») о нижеследующем:",
+      ),
+      para([run("1. Предмет", { bold: true })]),
+      para("1.1. Исполнитель оказывает услуги Заказчику."),
+      para([run("2. Цена", { bold: true })]),
+      para("2.1. Цена услуг составляет ________ манат."),
+    ])
+    expect(draft.roles).toEqual(["Исполнитель", "Заказчик"])
+    expect(draft.extraParties).toEqual([])
+    expect(draft.unnamed).toEqual([])
+    expect(Object.keys(sides(draft)).sort()).toEqual(["a.director", "a.name", "b.director", "b.name"])
+  })
+
+  it("a party that is a person, written without quotes: the page is told its name did not become a field", async () => {
+    const draft = await read([
+      para([run("İCARƏ MÜQAVİLƏSİ № ______", { bold: true })], { align: "center" }),
+      para("Bakı şəhəri, «___» ________ 2026-cı il"),
+      para("«Alfa» MMC (bundan sonra — «İcarəyə verən»), direktor ______ şəxsində, bir tərəfdən, və fiziki şəxs Rəşad Məmmədov (bundan sonra — «İcarəçi»), digər tərəfdən, bu müqaviləni bağladılar:"),
+      para([run("1. Predmet", { bold: true })]),
+      para("1.1. İcarəyə verən mənzili İcarəçiyə icarəyə verir."),
+    ])
+    expect(draft.roles).toEqual(["İcarəyə verən", "İcarəçi"])
+    expect(draft.unnamed).toEqual(["b"])
+    expect(draft.extraParties).toEqual([])
+    // and that is the truth of it: the person's name is still in the text
+    expect(draft.clauses[0].body).toContain("Rəşad Məmmədov")
+  })
+
+  it("the files the reader was built on get no warning", async () => {
+    const supply = await draftOf(SUPPLY)
+    expect([supply.columns, supply.extraParties, supply.unnamed]).toEqual([null, [], []])
   })
 })

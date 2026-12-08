@@ -80,6 +80,7 @@ vi.mock("@/lib/api-auth", async () => {
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const MIGRATION = "20270120090000_contract_template_starter_key"
+const PREVIOUS_MIGRATION = "20270201090000_contract_template_previous_text"
 const RLS_TABLES = ["contract_templates", "contracts", "audit_logs"]
 
 const ORG = "org-lib"
@@ -118,6 +119,7 @@ CREATE POLICY tenant_isolation ON "${table}"
   let starter!: typeof import("@/app/api/v1/contract-templates/starters/[key]/route")
   let templates!: typeof import("@/app/api/v1/contract-templates/route")
   let template!: typeof import("@/app/api/v1/contract-templates/[id]/route")
+  let previous!: typeof import("@/app/api/v1/contract-templates/[id]/restore-previous/route")
   let wizard!: typeof import("@/app/api/v1/contracts/wizard/route")
   let createdDb = false
   let createdRole = false
@@ -141,6 +143,9 @@ CREATE POLICY tenant_isolation ON "${table}"
   const hide = (hidden: boolean, key = STARTER) => call(starter.PUT(req(`/api/v1/contract-templates/starters/${key}`, "PUT", { hidden }), { params: Promise.resolve({ key }) }))
   const save = (payload: Record<string, unknown>) => call(templates.POST(req("/api/v1/contract-templates", "POST", payload), none))
   const change = (id: string, payload: Record<string, unknown>) => call(template.PUT(req(`/api/v1/contract-templates/${id}`, "PUT", payload), { params: Promise.resolve({ id }) }))
+  const read = (id: string) => call(template.GET(req(`/api/v1/contract-templates/${id}`, "GET"), { params: Promise.resolve({ id }) }))
+  /** «Əvvəlki mətni qaytar». */
+  const restore = (id: string) => call(previous.POST(req(`/api/v1/contract-templates/${id}/restore-previous`, "POST"), { params: Promise.resolve({ id }) }))
   const remove = (id: string) => call(template.DELETE(req(`/api/v1/contract-templates/${id}`, "DELETE"), { params: Promise.resolve({ id }) }))
   /** What «Новый договор» offers: the ready-made templates' keys and the organization's own templates' ids. */
   const offered = async () => {
@@ -171,6 +176,7 @@ CREATE POLICY tenant_isolation ON "${table}"
     starter = await import("@/app/api/v1/contract-templates/starters/[key]/route")
     templates = await import("@/app/api/v1/contract-templates/route")
     template = await import("@/app/api/v1/contract-templates/[id]/route")
+    previous = await import("@/app/api/v1/contract-templates/[id]/restore-previous/route")
     wizard = await import("@/app/api/v1/contracts/wizard/route")
 
     await bypass(async () => {
@@ -349,5 +355,170 @@ CREATE POLICY tenant_isolation ON "${table}"
     const next = await save({ name: "İcarə 2", clauses: [{ id: "c1", title: "1", body: "Mətn" }], variables: [], starterKey: STARTER })
     expect(next.status).toBe(201)
     expect(next.body.data.slug).toBe(STARTER)
+  })
+
+  // ─── The text kept from before a Word file replaced it (owner 2026-12-08: «видишь риски?» → «Да, делай») ───
+
+  const OLD_TEXT = [
+    { id: "a1", title: "1. Predmet", body: "İcraçı texniki xidmət göstərir." },
+    { id: "a2", title: "2. Qiymət", body: "Qiymət {{contract_amount}} manatdır." },
+  ]
+  const WORD_TEXT = [
+    { id: "w1", title: "XİDMƏT MÜQAVİLƏSİ", body: "№ {{contract_number}}" },
+    { id: "w2", title: "1. Müqavilənin predmeti", body: "Fayldan gələn mətn." },
+    { id: "w3", title: "2. Ödəniş", body: "Ödəniş {{payment_days}} gün ərzində." },
+  ]
+  let own = ""
+
+  it("the migration adds the column the schema describes, and nothing else: additive, empty for every template there is", async () => {
+    const text = readFileSync(path.join(ROOT, "prisma/migrations", PREVIOUS_MIGRATION, "migration.sql"), "utf8")
+    const statements = text.split("\n").filter((line) => line.trim() && !line.trim().startsWith("--")).join(" ")
+    expect(statements).toBe(`ALTER TABLE "contract_templates" ADD COLUMN "previousText" JSONB;`)
+    const column: Array<{ data_type: string; is_nullable: string; column_default: string | null }> = await bypass(() =>
+      prisma.$queryRawUnsafe(`SELECT data_type, is_nullable, column_default FROM information_schema.columns WHERE table_name = 'contract_templates' AND column_name = 'previousText'`),
+    )
+    expect(column).toEqual([{ data_type: "jsonb", is_nullable: "YES", column_default: null }])
+  })
+
+  it("an ordinary save keeps nothing; the file's text keeps the text it replaces — whole, on the row, and never in an answer", async () => {
+    as(MANAGER, "manager")
+    const made = await save({
+      name: "Texniki xidmət müqaviləsi",
+      description: "Köhnə mətn",
+      clauses: OLD_TEXT,
+      variables: [{ name: "contract_amount", type: "number", required: false }],
+      defaultContractType: "service_agreement",
+      defaultDurationMonths: 12,
+    })
+    expect(made.status).toBe(201)
+    own = made.body.data.id
+
+    const renamed = await change(own, { name: "Texniki xidmət müqaviləsi (2027)" })
+    expect(renamed.status).toBe(200)
+    expect(renamed.body.data.previous).toBeNull()
+    expect(renamed.body.data).not.toHaveProperty("previousText")
+    // the flag keeps a text only when a text takes its place
+    const flagOnly = await change(own, { description: "Köhnə mətn, yenilənib", keepPrevious: true })
+    expect(flagOnly.body.data.previous).toBeNull()
+    expect(await bypass(() => prisma.contractTemplate.findUniqueOrThrow({ where: { id: own } }))).toMatchObject({ previousText: null, version: 3 })
+    // nothing kept — nothing to bring back
+    expect(await restore(own)).toMatchObject({ status: 409, body: { code: "NO_PREVIOUS" } })
+
+    const replaced = await change(own, {
+      name: "Xidmət müqaviləsi",
+      description: "«Müqavilə.docx» faylından",
+      clauses: WORD_TEXT,
+      variables: [{ name: "contract_number", type: "string", required: false }, { name: "payment_days", type: "number", required: true, label: "Ödəniş müddəti" }],
+      defaultContractType: "other",
+      defaultDurationMonths: null,
+      keepPrevious: true,
+    })
+    expect(replaced.status).toBe(200)
+    expect(replaced.body.data).toMatchObject({ name: "Xidmət müqaviləsi", version: 4, defaultContractType: "other", defaultDurationMonths: null })
+    expect(replaced.body.data.previous).toMatchObject({ kind: "replaced", byName: MANAGER, name: "Texniki xidmət müqaviləsi (2027)", clauses: 2, version: 3 })
+    expect(replaced.body.data).not.toHaveProperty("previousText")
+
+    const row = await bypass(() => prisma.contractTemplate.findUniqueOrThrow({ where: { id: own } }))
+    expect(row.clauses).toEqual(WORD_TEXT)
+    expect(row.previousText).toMatchObject({
+      kind: "replaced",
+      name: "Texniki xidmət müqaviləsi (2027)",
+      description: "Köhnə mətn, yenilənib",
+      clauses: OLD_TEXT,
+      variables: [{ name: "contract_amount", type: "number", required: false }],
+      defaultContractType: "service_agreement",
+      defaultDurationMonths: 12,
+      version: 3,
+      by: MANAGER,
+    })
+
+    // the page and the list are told there is one — the old words stay on the server
+    const opened = await read(own)
+    expect(opened.body.data.previous).toMatchObject({ kind: "replaced", clauses: 2 })
+    expect(JSON.stringify(opened.body)).not.toContain("İcraçı texniki xidmət göstərir")
+    const list = await call(templates.GET(req("/api/v1/contract-templates?limit=100", "GET"), none))
+    const listed = (list.body.data.templates as Array<Record<string, unknown>>).find((t) => t.id === own)!
+    expect(listed.previous).toMatchObject({ kind: "replaced", clauses: 2 })
+    expect(listed).not.toHaveProperty("previousText")
+    expect(JSON.stringify(list.body)).not.toContain("İcraçı texniki xidmət göstərir")
+    // a template no file replaced says so
+    expect((list.body.data.templates as Array<Record<string, unknown>>).filter((t) => t.id !== own).every((t) => t.previous === null)).toBe(true)
+
+    // an edit after the file leaves the kept text alone
+    const edited = await change(own, { description: "«Müqavilə.docx» faylından, düzəlişlə" })
+    expect(edited.body.data.previous).toMatchObject({ kind: "replaced", clauses: 2, version: 3 })
+  })
+
+  it("«Əvvəlki mətni qaytar» is for whoever saves the template, in its own organization only", async () => {
+    as(READER, "sales")
+    expect((await restore(own)).status).toBe(403)
+    as("user-lib-stranger", "admin", OTHER)
+    expect((await restore(own)).status).toBe(404)
+    expect((await read(own)).status).toBe(404)
+    // nothing moved
+    expect(await bypass(() => prisma.contractTemplate.findUniqueOrThrow({ where: { id: own } }))).toMatchObject({ name: "Xidmət müqaviləsi", version: 5 })
+  })
+
+  it("it swaps the two texts: the old one is the template again, the file's is kept — and the same button brings that back", async () => {
+    as(MANAGER, "manager")
+    // a contract made from the file's text keeps its own text through all of it
+    await bypass(() =>
+      prisma.contract.create({
+        data: { id: "ctr-lib-word", organizationId: ORG, contractNumber: "2026-31", title: "Xidmət müqaviləsi", status: "active", currency: "AZN", templateId: own, templateVersion: 5, renderedBody: "Fayldan gələn mətn. — imzalanmış" },
+      }),
+    )
+    const slugBefore = (await bypass(() => prisma.contractTemplate.findUniqueOrThrow({ where: { id: own } }))).slug
+    const back = await restore(own)
+    expect(back.status).toBe(200)
+    expect(back.body.data).toMatchObject({
+      id: own,
+      name: "Texniki xidmət müqaviləsi (2027)",
+      description: "Köhnə mətn, yenilənib",
+      clauses: OLD_TEXT,
+      defaultContractType: "service_agreement",
+      defaultDurationMonths: 12,
+      version: 6,
+    })
+    expect(back.body.data.previous).toMatchObject({ kind: "restored", byName: MANAGER, name: "Xidmət müqaviləsi", clauses: 3, version: 5 })
+    expect(back.body.data).not.toHaveProperty("previousText")
+    // «Новый договор» offers the template with the text that came back
+    const row = await bypass(() => prisma.contractTemplate.findUniqueOrThrow({ where: { id: own } }))
+    expect(row.previousText).toMatchObject({ kind: "restored", clauses: WORD_TEXT, description: "«Müqavilə.docx» faylından, düzəlişlə", defaultContractType: "other", defaultDurationMonths: null })
+    // the address of the template is not part of its text
+    expect(row.slug).toBe(slugBefore)
+    expect(await bypass(() => prisma.contract.findUniqueOrThrow({ where: { id: "ctr-lib-word" } }))).toMatchObject({ templateId: own, templateVersion: 5, renderedBody: "Fayldan gələn mətn. — imzalanmış" })
+
+    // the way back is itself taken back
+    const again = await restore(own)
+    expect(again.status).toBe(200)
+    expect(again.body.data).toMatchObject({ name: "Xidmət müqaviləsi", clauses: WORD_TEXT, defaultContractType: "other", defaultDurationMonths: null, version: 7 })
+    expect(again.body.data.previous).toMatchObject({ kind: "restored", clauses: 2, name: "Texniki xidmət müqaviləsi (2027)" })
+  })
+
+  it("two people pressing at once swap once each or not at all — never the same text twice over", async () => {
+    as(MANAGER, "manager")
+    const before = await bypass(() => prisma.contractTemplate.findUniqueOrThrow({ where: { id: own } }))
+    const both = await Promise.all([restore(own), restore(own)])
+    const done = both.filter((r) => r.status === 200)
+    const refused = both.filter((r) => r.status !== 200)
+    expect(done.length).toBeGreaterThanOrEqual(1)
+    for (const r of refused) expect(r).toMatchObject({ status: 409, body: { code: "VERSION_CONFLICT" } })
+    const after = await bypass(() => prisma.contractTemplate.findUniqueOrThrow({ where: { id: own } }))
+    // each swap that happened is one version; an odd number of swaps leaves the other text, an even one the same
+    expect(after.version).toBe(before.version + done.length)
+    expect(after.clauses).toEqual(done.length % 2 === 1 ? OLD_TEXT : WORD_TEXT)
+    expect((after.previousText as { clauses: unknown[] }).clauses).toEqual(done.length % 2 === 1 ? WORD_TEXT : OLD_TEXT)
+  })
+
+  it("the journal says who replaced the text from a file and who brought the old one back", async () => {
+    let rows: Array<{ newValue: Record<string, unknown> | null; userId: string | null }> = []
+    for (let i = 0; i < 40; i += 1) {
+      rows = await bypass(() => prisma.auditLog.findMany({ where: { organizationId: ORG, entityType: "contract_template", entityId: own }, select: { newValue: true, userId: true } }))
+      if (rows.some((r) => r.newValue?.textReplacedFromWord) && rows.some((r) => r.newValue?.previousTextRestored)) break
+      await new Promise((r) => setTimeout(r, 50))
+    }
+    expect(rows.filter((r) => r.newValue?.textReplacedFromWord)).toHaveLength(1)
+    expect(rows.filter((r) => r.newValue?.previousTextRestored).length).toBeGreaterThanOrEqual(2)
+    expect(rows.every((r) => r.userId === MANAGER)).toBe(true)
   })
 })

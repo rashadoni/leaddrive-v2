@@ -56,6 +56,10 @@ let root: Root
 let draft: WordTemplateDraft
 /** What the import route adds to the draft: whether «Наши реквизиты» are filled and who may fill them. */
 let reply: Record<string, unknown> = {}
+/** What the import route answers for a column asked (`"none"` — nothing asked) on top of `reply`: a file of two columns. */
+let byColumn: Record<string, Record<string, unknown>> | null = null
+/** A template of the organization the page opens by its id; null — there is none. */
+let stored: Record<string, unknown> | null = null
 const sent: Array<{ url: string; method: string; body: unknown }> = []
 
 async function supplyDraft(): Promise<WordTemplateDraft> {
@@ -80,6 +84,8 @@ beforeEach(async () => {
   ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   draft = await supplyDraft()
   reply = {}
+  byColumn = null
+  stored = null
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
@@ -96,7 +102,34 @@ beforeEach(async () => {
       const body = init?.body instanceof FormData ? init.body : init?.body ? JSON.parse(String(init.body)) : null
       sent.push({ url, method, body })
       const json = (data: unknown, status = 200) => ({ ok: status < 400, status, json: async () => data }) as Response
-      if (url === "/api/v1/contract-templates/import-docx") return json({ success: true, data: { ...draft, fileName: "Договор поставки.docx", ...reply } })
+      if (url === "/api/v1/contract-templates/import-docx") {
+        const column = body instanceof FormData ? body.get("column") : null
+        return json({ success: true, data: { ...draft, fileName: "Договор поставки.docx", ...reply, ...(byColumn?.[column === null ? "none" : String(column)] ?? {}) } })
+      }
+      // a template of the organization: read, saved (the Word file's text keeps the one it replaces), put back
+      if (stored && url === `/api/v1/contract-templates/${stored.id}`) {
+        if (method === "GET") return json({ success: true, data: stored })
+        const put = body as Record<string, unknown>
+        const previous = put.keepPrevious
+          ? { kind: "replaced", at: "2026-12-08T10:00:00.000Z", byName: "Rəşad", name: stored.name, clauses: (stored.clauses as unknown[]).length, version: stored.version }
+          : (stored.previous ?? null)
+        const { keepPrevious: _flag, ...fields } = put
+        const before = stored
+        stored = { ...stored, ...fields, version: Number(stored.version) + 1, previous, kept: put.keepPrevious ? before : stored.kept }
+        return json({ success: true, data: stored })
+      }
+      if (stored && url === `/api/v1/contract-templates/${stored.id}/restore-previous`) {
+        const kept = stored.kept as Record<string, unknown> | undefined
+        if (!kept) return json({ error: "No earlier text", code: "NO_PREVIOUS" }, 409)
+        const present = stored
+        stored = {
+          ...kept,
+          version: Number(present.version) + 1,
+          kept: present,
+          previous: { kind: "restored", at: "2026-12-09T09:00:00.000Z", byName: "Rəşad", name: present.name, clauses: (present.clauses as unknown[]).length, version: present.version },
+        }
+        return json({ success: true, data: stored })
+      }
       const starter = /\/contract-templates\/starters\/([\w-]+)$/.exec(url)
       if (method === "GET" && starter) {
         const found = starterByKey(starter[1])!
@@ -421,5 +454,193 @@ describe("a template that exists takes the person's own Word file (owner 2026-12
     await mountReady("&from=word")
     expect($('[data-testid="word-upload"]')!.className).toContain("ring-primary")
     expect(document.activeElement).toBe($('[data-testid="word-upload"]'))
+  })
+})
+
+describe("what the page says aloud about a file (owner 2026-12-08: «видишь риски?» → «Да, делай»)", () => {
+  it("an ordinary file: no word about columns, a third party or an unnamed side", async () => {
+    await mount()
+    await upload()
+    expect($('[data-testid="word-panel"]')).not.toBeNull()
+    expect($('[data-testid="word-columns"]')).toBeNull()
+    expect($('[data-testid="word-extra-parties"]')).toBeNull()
+    expect($('[data-testid="word-unnamed"]')).toBeNull()
+  })
+
+  it("a contract typed in two columns: the page says first which column it took, and reads the other — or both — from the same file", async () => {
+    const samples = ["XİDMƏT MÜQAVİLƏSİ № ______", "SERVICE AGREEMENT No. ______"]
+    byColumn = {
+      none: { name: "Xidmət müqaviləsi", columns: { samples, taken: 0 } },
+      "0": { name: "Xidmət müqaviləsi", columns: { samples, taken: 0 } },
+      "1": { name: "Service agreement", columns: { samples, taken: 1 } },
+      whole: { name: "Xidmət müqaviləsi Service agreement", columns: { samples, taken: null } },
+    }
+    await mount()
+    await upload("Müqavilə.docx")
+    const block = () => $('[data-testid="word-columns"]')!
+    const reads = () => sent.filter((s) => s.url === "/api/v1/contract-templates/import-docx")
+    // nothing was asked: the server read the left column, and the page says so — it is not a warning
+    expect((reads()[0].body as FormData).get("column")).toBeNull()
+    expect(block().getAttribute("data-taken")).toBe("0")
+    expect(block().textContent).toContain("wordColumnsTitle")
+    expect(block().textContent).toContain('wordColumnsTaken {"column":"wordColumnLeft"}')
+    expect(block().className).not.toContain("amber")
+    // each column is offered by how it begins; the one taken is marked and not pressed again
+    expect($('[data-testid="word-column-0"]')!.textContent).toContain("XİDMƏT MÜQAVİLƏSİ № ______")
+    expect($('[data-testid="word-column-1"]')!.textContent).toContain("SERVICE AGREEMENT No. ______")
+    expect($('[data-testid="word-column-0"]')!.getAttribute("aria-pressed")).toBe("true")
+    expect($<HTMLButtonElement>('[data-testid="word-column-0"]')!.disabled).toBe(true)
+    // the block stands before the steps: it is the first thing to settle
+    expect(block().compareDocumentPosition($('[data-testid="word-steps"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect($<HTMLInputElement>("#tpl-name")!.value).toBe("Xidmət müqaviləsi")
+
+    await click($('[data-testid="word-column-1"]'))
+    expect(reads()).toHaveLength(2)
+    const again = reads()[1].body as FormData
+    expect(again.get("column")).toBe("1")
+    expect((again.get("file") as File).name).toBe("Müqavilə.docx")
+    expect(block().getAttribute("data-taken")).toBe("1")
+    expect(block().textContent).toContain('wordColumnsTaken {"column":"wordColumnRight"}')
+    expect($('[data-testid="word-column-1"]')!.getAttribute("aria-pressed")).toBe("true")
+    // the name the file gave follows the file read again
+    expect($<HTMLInputElement>("#tpl-name")!.value).toBe("Service agreement")
+
+    // «both together» is for a table of two columns that is one text: the page then warns what it means
+    await click($('[data-testid="word-column-whole"]'))
+    expect((reads()[2].body as FormData).get("column")).toBe("whole")
+    expect(block().getAttribute("data-taken")).toBe("whole")
+    expect(block().textContent).toContain("wordColumnsWhole")
+    expect(block().className).toContain("amber")
+    expect($('[data-testid="word-column-whole"]')).toBeNull()
+
+    await click($('[data-testid="word-column-0"]'))
+    expect((reads()[3].body as FormData).get("column")).toBe("0")
+    expect($<HTMLInputElement>("#tpl-name")!.value).toBe("Xidmət müqaviləsi")
+  })
+
+  it("a name the person wrote stays when another column is read", async () => {
+    const samples = ["A", "B"]
+    byColumn = { none: { columns: { samples, taken: 0 } }, "1": { name: "Service agreement", columns: { samples, taken: 1 } } }
+    await mount()
+    await upload()
+    const name = $<HTMLInputElement>("#tpl-name")!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "Наш договор")
+      name.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    await click($('[data-testid="word-column-1"]'))
+    expect($<HTMLInputElement>("#tpl-name")!.value).toBe("Наш договор")
+  })
+
+  it("a third party and a side without a name are named in the check, by the roles the file gives", async () => {
+    reply = { extraParties: ["Zamin"], unnamed: ["b"] }
+    await mount()
+    await upload()
+    const check = $('[data-testid="word-check"]')!
+    expect(check.querySelector('[data-testid="word-extra-parties"]')!.textContent).toContain("wordExtraTitle")
+    expect(check.querySelector('[data-testid="word-extra-parties"]')!.textContent).toContain('"roles":"«Zamin»"')
+    // the second party of this file is «Покупатель»
+    expect(check.querySelector('[data-testid="word-unnamed"]')!.textContent).toContain('wordUnnamedTitle {"roles":"«Покупатель»","count":1}')
+    expect(check.querySelector('[data-testid="word-unnamed"]')!.textContent).toContain("wordUnnamedText")
+  })
+})
+
+describe("a Word file over a template of the organization's own keeps the text it replaces (2026-12-08)", () => {
+  const OWN = {
+    id: "tpl-1",
+    name: "Наш договор услуг",
+    description: "Свой текст",
+    starterKey: null,
+    defaultContractType: "service_agreement",
+    defaultDurationMonths: 12,
+    version: 3,
+    clauses: [{ id: "k1", title: "1. Предмет", body: "Исполнитель оказывает услуги {{counterparty_name}}." }],
+    variables: [{ name: "counterparty_name", type: "string", required: false }],
+    previous: null,
+  }
+  async function mountOwn() {
+    stored = { ...OWN }
+    await act(async () => root.render(createElement(TemplatePage, { templateId: "tpl-1" })))
+    await flush()
+  }
+  const dialogButton = (text: string) => [...document.querySelectorAll<HTMLElement>('[role="dialog"] button, dialog button')].filter((b) => b.textContent?.trim() === text).pop() ?? [...document.querySelectorAll<HTMLElement>("button")].filter((b) => b.textContent?.trim() === text).pop()
+  const puts = () => sent.filter((s) => s.url === "/api/v1/contract-templates/tpl-1" && s.method === "PUT")
+
+  it("the file's text is saved with «keep the previous»; the page then offers the way back, and takes it", async () => {
+    await mountOwn()
+    expect($('[data-testid="previous-text"]')).toBeNull()
+    expect(($('[data-testid="clause-1"] textarea') as HTMLTextAreaElement).value).toBe("1. Предмет")
+
+    await upload()
+    // the page asks first, and says the text is not lost
+    expect(document.body.textContent).toContain('wordReplaceBodyKept {"file":"Договор поставки.docx"}')
+    await click(byText("wordReplaceConfirm"))
+    expect(($('[data-testid="clause-1"] textarea') as HTMLTextAreaElement).value).toBe("ДОГОВОР ПОСТАВКИ")
+    // the template's own name is the person's, not the file's
+    expect($<HTMLInputElement>("#tpl-name")!.value).toBe("Наш договор услуг")
+    // nothing is kept until the template is saved
+    expect($('[data-testid="previous-text"]')).toBeNull()
+
+    await click($('[data-testid="template-save"]'))
+    expect(puts()).toHaveLength(1)
+    expect((puts()[0].body as { keepPrevious?: boolean }).keepPrevious).toBe(true)
+    const banner = () => $('[data-testid="previous-text"]')!
+    expect(banner().getAttribute("data-kind")).toBe("replaced")
+    expect(banner().textContent).toContain('previousBannerReplaced {"date":"08.12.2026","who":"Rəşad","named":"yes"}')
+    expect(banner().textContent).toContain('previousBannerKept {"clauses":1}')
+
+    await click($('[data-testid="previous-restore"]'))
+    expect(document.body.textContent).toContain('previousAskBody {"name":"Наш договор услуг","clauses":1}')
+    // nothing is unsaved, so nothing is said to be lost
+    expect(document.body.textContent).not.toContain("previousAskUnsaved")
+    await click(dialogButton("previousRestore"))
+    expect(sent.filter((s) => s.url === "/api/v1/contract-templates/tpl-1/restore-previous" && s.method === "POST")).toHaveLength(1)
+    // the text from before the file is on the page, saved: nothing to save, nothing to undo
+    expect(($('[data-testid="clause-1"] textarea') as HTMLTextAreaElement).value).toBe("1. Предмет")
+    expect($('[data-testid="word-panel"]')).toBeNull()
+    expect($('[data-testid="template-unsaved"]')).toBeNull()
+    expect($('[data-testid="template-undo"]')).toBeNull()
+    expect(toastSuccess).toHaveBeenCalledWith("previousRestored")
+    // and the Word text is the one kept now: the same button brings it back
+    expect(banner().getAttribute("data-kind")).toBe("restored")
+    expect(banner().textContent).toContain('previousBannerRestored {"date":"09.12.2026","who":"Rəşad","named":"yes"}')
+
+    await click($('[data-testid="previous-restore"]'))
+    await click(dialogButton("previousRestore"))
+    expect(($('[data-testid="clause-1"] textarea') as HTMLTextAreaElement).value).toBe("ДОГОВОР ПОСТАВКИ")
+  })
+
+  it("an ordinary save keeps nothing, and a template no file replaced has no way back to offer", async () => {
+    await mountOwn()
+    const name = $<HTMLInputElement>("#tpl-name")!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "Договор услуг — 2027")
+      name.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    await click($('[data-testid="template-save"]'))
+    expect(puts()).toHaveLength(1)
+    expect(puts()[0].body).not.toHaveProperty("keepPrevious")
+    expect($('[data-testid="previous-text"]')).toBeNull()
+  })
+
+  it("with changes not saved, the question says they will be lost; a refusal stays in the dialog in words", async () => {
+    stored = { ...OWN, previous: { kind: "replaced", at: "2026-12-08T10:00:00.000Z", byName: null, name: "Старый текст", clauses: 4, version: 2 } }
+    await act(async () => root.render(createElement(TemplatePage, { templateId: "tpl-1" })))
+    await flush()
+    // nobody's name is known: the line says when, and no empty brackets
+    expect($('[data-testid="previous-text"]')!.textContent).toContain('"named":"no"')
+    const name = $<HTMLInputElement>("#tpl-name")!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "Переименован")
+      name.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    await flush()
+    await click($('[data-testid="previous-restore"]'))
+    expect(document.body.textContent).toContain("previousAskUnsaved")
+    // the server has nothing kept after all (another person brought it back and saved over it)
+    await click(dialogButton("previousRestore"))
+    expect(document.body.textContent).toContain("previousGone")
+    expect($<HTMLInputElement>("#tpl-name")!.value).toBe("Переименован")
+    expect(toastSuccess).not.toHaveBeenCalledWith("previousRestored")
   })
 })

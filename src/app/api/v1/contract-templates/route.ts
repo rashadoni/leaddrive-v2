@@ -20,6 +20,7 @@ import { templateProblems } from "@/lib/contract-lifecycle/template-check"
 import { starterByKey } from "@/lib/clm/starter-templates"
 import { freeTemplateSlug } from "@/lib/clm/template-library"
 import { setStarterHidden } from "@/lib/clm/template-library-store"
+import { withPreviousSummary } from "@/lib/clm/template-previous"
 
 // ─── Zod schemas ────────────────────────────────────────────────────────────
 
@@ -91,6 +92,7 @@ export const GET = withRls(async (req, { orgId, session }) => {
           defaultDurationMonths: true,
           isActive: true,
           starterKey: true,
+          previousText: true,
           createdBy: true,
           createdAt: true,
           updatedAt: true,
@@ -99,7 +101,8 @@ export const GET = withRls(async (req, { orgId, session }) => {
       prisma.contractTemplate.count({ where }),
     ])
 
-    return NextResponse.json({ success: true, data: { templates, total, page, limit, search } })
+    // the kept text stays on the server: a row says only that there is one
+    return NextResponse.json({ success: true, data: { templates: templates.map(withPreviousSummary), total, page, limit, search } })
   } catch (e) {
     console.error("[contract-templates GET]", e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

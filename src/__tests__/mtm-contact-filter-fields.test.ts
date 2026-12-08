@@ -300,8 +300,15 @@ beforeEach(async () => {
   // нагрузкой, ни рядом с соседями по очереди), поэтому, не дождавшись,
   // говорим это и показываем, что на экране, а не идём дальше сравнивать
   // пустой список: следующий такой случай назовёт причину сам.
+  //
+  // И ждём конец загрузки, а не «Tapıldı» (2026-12-08). Строка «Tapıldı: 0»
+  // рисуется сразу, до ответа маршрута, — то ожидание кончалось на первом же
+  // такте и не ждало ничего; поэтому и «по часам» тест краснел, как только
+  // соседний файл сдвигал очередь (PR #2027). Экран сам говорит, что ещё
+  // грузит, — `aria-busy` у `mtm-contact-explorer`.
   const deadline = Date.now() + LIST_LOAD_DEADLINE_MS
-  while (!container.textContent?.includes("Tapıldı")) {
+  const busy = () => container.querySelector('[data-testid="mtm-contact-explorer"]')?.getAttribute("aria-busy") !== "false"
+  while (busy()) {
     if (Date.now() > deadline) {
       throw new Error(
         `the client list did not load in ${LIST_LOAD_DEADLINE_MS} ms; the screen shows: ${container.textContent?.slice(0, 400)}`,

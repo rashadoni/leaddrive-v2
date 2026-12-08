@@ -245,6 +245,14 @@ export default function contracttemplatesHelpAz() {
           və istinadlar. İstənilən bölməni <HelpKey>Mətnə qaytar</HelpKey> düyməsi ilə qaytarmaq olar. Düzəlişlər qəbul
           edilir, cədvəllər sətirlərə çevrilir. .docx formatı lazımdır: köhnə .doc faylını Word-də açıb .docx kimi saxlayın.
         </HelpCallout>
+        <HelpCallout kind="tip" label="İki dildə müqavilə, üç tərəf, şablonun mətnini əvəz etmək">
+          Müqavilə iki sütunda yazılıbsa (adətən iki dildə), CRM sol sütunu götürür və bunu yuxarıda yazır: orada sağ
+          sütunu və ya <HelpKey>Hər iki sütunu birlikdə oxu</HelpKey> düyməsini seçmək olar. İkidən çox tərəf varsa
+          (məsələn, zamin), CRM iki tərəfi özü doldurur, üçüncüsünün adını və nümayəndəsini isə hər müqavilədə menecerdən
+          soruşur. Mövcud şablonun mətnini öz faylınızla əvəz etmək üçün siyahıda <HelpKey>Daha çox</HelpKey> →{" "}
+          <HelpKey>Öz Word faylımla əvəz et</HelpKey> seçin: əvvəlki mətn saxlanılır və{" "}
+          <HelpKey>Əvvəlki mətni qaytar</HelpKey> düyməsi ilə geri qayıdır.
+        </HelpCallout>
       </HelpSection>
 
       <HelpSection title="Addım-addım: öz şablonunu dəyiş və ya sil">
