@@ -13,10 +13,16 @@ export interface HelpVideoEntry {
    * entry of its own with no route, so it opens only from this list or by its slug.
    */
   more?: readonly string[]
+  /**
+   * The list is the module's whole path, not this screen's own films (owner 2026-12-08: walking the left menu, he
+   * never reached «Yeni müqavilə» or «İmza» — they play on screens the menu does not open). A film of such a list keeps
+   * its own screen's list: opened anywhere else, it shows that one.
+   */
+  tour?: true
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261208-contracts-ru-en"
+const HELP_VIDEO_ASSET_VERSION = "20261208-contracts-path"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -66,9 +72,28 @@ const HELP_VIDEO_ENTRIES_RAW = [
   // are imitated, nothing goes to a real person. A screen with more to show than one short film plays a list of them.
   // Azerbaijani was voiced with the paid voice; Russian and English (2026-12-08, «Да, делай ru/en») with the free one,
   // filmed with the screen in that language and each example as the Azerbaijani take left it.
-  { slug: "contracts", routes: ["/contracts"] },
-  { slug: "contract-new", routes: ["/contracts/new"], more: ["contract-new-person"] },
+  // The contracts list — the module's first item in the left menu — plays the whole path, so the films of the wizard
+  // and of a contract's card are found from the menu too.
+  {
+    slug: "contracts",
+    routes: ["/contracts"],
+    tour: true,
+    more: [
+      "contract-new",
+      "contract-new-person",
+      "contract-from-word",
+      "contract-detail",
+      "contract-signing",
+      "contract-documents",
+      "contract-changes",
+      "contract-ending",
+    ],
+  },
+  { slug: "contract-new", routes: ["/contracts/new"], more: ["contract-new-person", "contract-from-word"] },
   { slug: "contract-new-person", routes: [] },
+  // The owner's own Fanum service contract, uploaded from Word into a blank contract (2026-12-08: «бери мой фанум
+  // скрывая детали»): a demo copy, the client is the demo's Northline, every real number and name masked.
+  { slug: "contract-from-word", routes: [] },
   {
     slug: "contract-detail",
     routes: ["/contracts/*"],
@@ -222,6 +247,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "contract-documents": "Documents & Money",
   "contract-ending": "Renewal & Ending",
   "contract-new-person": "Contract with a Person",
+  "contract-from-word": "Your Contract from Word",
   "contract-signing": "Signing",
   "contract-template-word": "Template from Word",
   "contract-milestones": "Deadlines & Obligations",
@@ -368,8 +394,15 @@ export function getHelpVideoForSlug(
  * The films of the screen a film belongs to, in order — the screen's own film, then its `more` — of those recorded in
  * this language. A film that is no screen's and has no list is a list of one.
  */
-export function getHelpVideoPlaylist(entry: HelpVideoEntry, locale: HelpVideoLocale): HelpVideoEntry[] {
-  const head = entry.more ? entry : HELP_VIDEO_ENTRIES.find((other) => other.more?.includes(entry.slug)) ?? entry
+export function getHelpVideoPlaylist(
+  entry: HelpVideoEntry,
+  locale: HelpVideoLocale,
+  screen?: HelpVideoEntry | null,
+): HelpVideoEntry[] {
+  // The screen the person is on keeps its list when the film is in it; otherwise the film's own screen's list — never a
+  // module's whole path (`tour`), which a film is only a guest of.
+  const home = entry.more ? entry : HELP_VIDEO_ENTRIES.find((other) => !other.tour && other.more?.includes(entry.slug)) ?? entry
+  const head = screen?.more && (screen.slug === entry.slug || screen.more.includes(entry.slug)) ? screen : home
   return [head.slug, ...(head.more ?? [])]
     .map((slug) => HELP_VIDEO_ENTRIES.find((other) => other.slug === slug))
     .filter((film): film is HelpVideoEntry => Boolean(film && isHelpVideoAvailable(film, locale)))
@@ -429,6 +462,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "contract-counterparties": { az: "Qarşı tərəflər", ru: "Контрагенты" },
   "contract-requisites": { az: "Bizim rekvizitlər", ru: "Наши реквизиты" },
   "contract-new-person": { az: "Fiziki şəxslə müqavilə", ru: "Договор с физлицом" },
+  "contract-from-word": { az: "Hazır müqavilə Word faylından", ru: "Свой договор из Word" },
   "contract-signing": { az: "İmza", ru: "Подпись" },
   "contract-documents": { az: "Sənədlər və pul", ru: "Документы и деньги" },
   "contract-changes": { az: "İmzadan sonra dəyişikliklər", ru: "Изменения после подписи" },
