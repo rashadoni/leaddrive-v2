@@ -227,10 +227,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261208-contract-templates-word",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261208-sequences-guides",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261208-contract-templates-word",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261208-sequences-guides",
     )
   })
 
