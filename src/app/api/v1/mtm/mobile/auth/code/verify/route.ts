@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
           setupToken: recovery.setupToken, agent: { name: recovery.name }, organizationName: organization.name,
         } }, { headers: NO_STORE })
       } else if (challengeId) return refused("invalid")
-      const holder = await codeHolder(organization, phone)
+      const holder = await codeHolder(organization, phone, application)
       // Nobody to sign in: answered as a wrong code — no code was ever sent.
       if (holder.kind === "nobody") return refused("invalid")
 

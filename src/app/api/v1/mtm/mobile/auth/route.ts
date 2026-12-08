@@ -219,7 +219,8 @@ export async function POST(req: NextRequest) {
     let agent: ResolvedAuthAgent | null = null
     if (resolvedOrg && enteredPhone !== null) {
       const org = resolvedOrg
-      const owner = await findPhoneOwner(prisma, org.id, enteredPhone)
+      // Each app opens its own card of this number (owner, 2026-12-08).
+      const owner = await findPhoneOwner(prisma, org.id, enteredPhone, parsed.data.application)
       const found = owner.kind === "found" ? await prisma.mtmAgent.findFirst({ where: { id: owner.agentId, organizationId: org.id } }) : null
       if (found && found.status === "ACTIVE") {
         agent = { ...found, organization: org }

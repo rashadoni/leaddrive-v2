@@ -68,7 +68,7 @@ export const MOBILE_LOGIN_ORGANIZATION_SELECT = {
 } as const satisfies Prisma.OrganizationSelect
 
 type LookupClient = {
-  mtmAgent: { findMany: (args: { where: Prisma.MtmAgentWhereInput; select: { id: true; phone: true; userId: true } }) => Promise<Array<{ id: string; phone: string | null; userId: string | null }>> }
+  mtmAgent: { findMany: (args: { where: Prisma.MtmAgentWhereInput; select: { id: true; phone: true; userId: true; role: true; attendanceParticipant: true } }) => Promise<Array<{ id: string; phone: string | null; userId: string | null; role: string; attendanceParticipant: boolean }>> }
   user: { findMany: (args: { where: Prisma.UserWhereInput; select: { id: true; phone: true } }) => Promise<Array<{ id: string; phone: string | null }>> }
 }
 
@@ -77,19 +77,42 @@ export type PhoneOwner =
   | { kind: "none" }
   | { kind: "ambiguous"; agentIds: string[] }
 
+/** The app a number signs in to. Each has its own card (owner, 2026-12-08). */
+export type PhoneApplication = "TIME" | "ROUTE_FIELD"
+
+type PhoneCard = { agentId: string; stored: string | null; role: string; attendanceParticipant: boolean }
+
 /**
- * The one active MTM card in this organization whose number is this one. An
+ * Which module a card belongs to. Personnel (Kadr uçotu) keeps office
+ * employees; Route & Field keeps agents and their managers.
+ */
+function cardModule(role: string): "office" | "field" {
+  return role === "EMPLOYEE" ? "office" : "field"
+}
+
+/**
+ * Whether this card may open this app — the same rule the password form
+ * applies after it has found the card (mobile/auth/route.ts): Route Field
+ * never opens an office employee's card; Time never opens a field agent's,
+ * and opens a manager's only while he takes part in attendance.
+ */
+function opensIn(card: PhoneCard, application: PhoneApplication): boolean {
+  if (application === "ROUTE_FIELD") return card.role !== "EMPLOYEE"
+  return card.role !== "AGENT" && card.attendanceParticipant
+}
+
+/**
+ * Every active MTM card in this organization whose number is this one. An
  * office employee's number may live on the CRM user the card is linked to
  * (Personnel → Add employee wrote it there before 2026-10-15); the card's own
- * number wins when both are set. Two people with one number sign in by
- * nobody's code until HR corrects one of them. A card of a deleted CRM user is
- * nobody's and never matches.
+ * number wins when both are set. A card of a deleted CRM user is nobody's and
+ * never matches.
  */
-export async function findPhoneOwner(client: LookupClient, organizationId: string, entered: string): Promise<PhoneOwner> {
-  if (phoneDigits(entered).length < MIN_SIGNIFICANT_DIGITS) return { kind: "none" }
+async function cardsWithPhone(client: LookupClient, organizationId: string, entered: string): Promise<PhoneCard[]> {
+  if (phoneDigits(entered).length < MIN_SIGNIFICANT_DIGITS) return []
   const agents = await client.mtmAgent.findMany({
     where: { organizationId, status: "ACTIVE", OR: [{ fieldDeletedAt: null }, { role: "EMPLOYEE" }] },
-    select: { id: true, phone: true, userId: true },
+    select: { id: true, phone: true, userId: true, role: true, attendanceParticipant: true },
   })
   // A card whose CRM user was deleted belongs to nobody. Its own number stayed on it (deletion
   // erased only the user row), so it signed the number's new holder into a dead card with no
@@ -105,9 +128,31 @@ export async function findPhoneOwner(client: LookupClient, organizationId: strin
     const users = await client.user.findMany({ where: { organizationId, id: { in: linkedIds }, isActive: true }, select: { id: true, phone: true } })
     for (const user of users) userPhones.set(user.id, user.phone)
   }
-  const matches = live
-    .map(agent => ({ agentId: agent.id, stored: agent.phone ?? (agent.userId ? userPhones.get(agent.userId) ?? null : null) }))
+  return live
+    .map(agent => ({ agentId: agent.id, stored: agent.phone ?? (agent.userId ? userPhones.get(agent.userId) ?? null : null),
+      role: agent.role, attendanceParticipant: agent.attendanceParticipant }))
     .filter(candidate => phonesMatch(candidate.stored, entered))
+}
+
+/**
+ * The one card a number opens. The modules work apart (owner, 2026-12-08:
+ * «в компании эти модули должны работать отдельно друг от друга»): one person
+ * may have an office card in Personnel and a field card in Route & Field with
+ * the same number, and each app opens its own — Route Field the field card,
+ * LeadDrive Time the office one. Without the app (an old build that does not
+ * say which it is) every card counts, as before.
+ *
+ * In Time an office card wins over a manager's field card that also takes part
+ * in attendance: HR made it for exactly this. Two people with one number in
+ * one module sign in by nobody's code until somebody corrects one of them.
+ */
+export async function findPhoneOwner(client: LookupClient, organizationId: string, entered: string, application?: PhoneApplication): Promise<PhoneOwner> {
+  const all = await cardsWithPhone(client, organizationId, entered)
+  let matches = application ? all.filter(card => opensIn(card, application)) : all
+  if (application === "TIME" && matches.length > 1) {
+    const office = matches.filter(card => card.role === "EMPLOYEE")
+    if (office.length === 1) matches = office
+  }
   if (matches.length === 0) return { kind: "none" }
   if (matches.length > 1) return { kind: "ambiguous", agentIds: matches.map(match => match.agentId).sort() }
   return { kind: "found", agentId: matches[0].agentId, sendTo: internationalNumber(matches[0].stored, entered) }
@@ -121,18 +166,27 @@ export type SignInPhoneCheck =
  * A number a manager types on a card is the number its holder signs in by — a
  * code goes to its WhatsApp (owner, 2026-10-16: «одно и то же правило для
  * сотрудников и агентов полевых»). So it is written with its country code
- * (spaces and dashes dropped), and no other active card in the company may
+ * (spaces and dashes dropped), and no other active card of the same module may
  * hold it: two people with one number would both be refused the code.
+ *
+ * A card of the other module may (owner, 2026-12-08: the modules work apart):
+ * the same person's office card in Personnel and field card in Route & Field
+ * share his number, and each app opens its own. Without the card's role every
+ * card counts, as before.
  */
-export async function checkSignInPhone(client: LookupClient, organizationId: string, value: string, selfAgentId?: string): Promise<SignInPhoneCheck> {
+export async function checkSignInPhone(client: LookupClient, organizationId: string, value: string, selfAgentId?: string, role?: string): Promise<SignInPhoneCheck> {
   const phone = value.replace(/[\s\-()]/g, "")
   if (!/^\+[1-9]\d{6,14}$/.test(phone)) {
     return { ok: false, status: 400, code: "MTM_AGENT_PHONE_INVALID", error: "Write the WhatsApp number with its country code, e.g. +994501234567" }
   }
-  const owner = await findPhoneOwner(client, organizationId, phone)
-  const others = owner.kind === "found" ? [owner.agentId] : owner.kind === "ambiguous" ? owner.agentIds : []
-  if (others.some(agentId => agentId !== selfAgentId)) {
+  if (await phoneTakenInModule(client, organizationId, phone, selfAgentId, role)) {
     return { ok: false, status: 409, code: "MTM_AGENT_PHONE_TAKEN", error: "This number already belongs to another active employee or agent" }
   }
   return { ok: true, phone }
+}
+
+/** Another active card of the same module as `role` (any module without it) holds this number. */
+export async function phoneTakenInModule(client: LookupClient, organizationId: string, phone: string, selfAgentId?: string, role?: string): Promise<boolean> {
+  const cards = await cardsWithPhone(client, organizationId, phone)
+  return cards.some(card => card.agentId !== selfAgentId && (role === undefined || cardModule(card.role) === cardModule(role)))
 }

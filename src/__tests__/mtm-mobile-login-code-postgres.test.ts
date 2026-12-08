@@ -997,6 +997,76 @@ pgDescribe("MTM sign-in by a WhatsApp code on a real Postgres", () => {
     expect(sent).toHaveLength(0)
   })
 
+  // Owner, 2026-12-08: «в компании эти модули должны работать отдельно друг от
+  // друга». He had an office card in Personnel and made himself an agent in
+  // Route & Field: the agent form refused his number, and Route Field opened
+  // the office card. Each app now opens its own card of the number.
+  it("gives one number an office card in Time and a field card in Route Field, each app opening its own", async () => {
+    const PHONE = "+994501110006"
+    const { officeId, agentId, userId } = await bypass(async () => {
+      const user = await prisma.user.create({ data: { organizationId: ORG, name: "Fictional owner", email: "owner@example.invalid", phone: PHONE, passwordHash: "!fixture", role: "admin" } })
+      const officeCard = await prisma.mtmAgent.create({ data: { organizationId: ORG, userId: user.id, name: "Fictional owner", role: "EMPLOYEE", attendanceParticipant: true } })
+      const agentCard = await prisma.mtmAgent.create({ data: { organizationId: ORG, name: "Fictional owner in the field", role: "AGENT" } })
+      return { officeId: officeCard.id, agentId: agentCard.id, userId: user.id }
+    })
+
+    // The agent form takes the number the office card already has…
+    const setPhone = (id: string, phone: string) => updateAgent(
+      new NextRequest(`http://localhost:3000/api/v1/mtm/agents/${id}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone }) }),
+      { params: Promise.resolve({ id }) },
+    )
+    webSession.current = { orgId: ORG, userId: "fictional-admin", role: "admin", email: "admin@example.invalid", name: "Fictional admin", principalType: "session" }
+    try {
+      expect((await setPhone(agentId, "+994 50 111 00 06")).status).toBe(200)
+      // …but not another field card's: two agents with one number sign in by nobody's code.
+      const other = await bypass(() => prisma.mtmAgent.create({ data: { organizationId: ORG, name: "Fictional other agent", role: "AGENT" } }))
+      const taken = await setPhone(other.id, PHONE)
+      expect(taken.status).toBe(409)
+      expect((await taken.json()).code).toBe("MTM_AGENT_PHONE_TAKEN")
+    } finally {
+      webSession.current = null
+    }
+    expect(await bypass(() => prisma.mtmAgent.findUniqueOrThrow({ where: { id: agentId }, select: { phone: true } }))).toEqual({ phone: PHONE })
+
+    const signUp = async (application: "ROUTE_FIELD" | "TIME", password: string) => {
+      await bypass(() => prisma.otpCode.updateMany({ where: { organizationId: ORG, phone: PHONE }, data: { createdAt: new Date(Date.now() - 120_000) } }))
+      sent.length = 0
+      expect((await post(requestCode, "/code", { organizationSlug: ORG, phone: PHONE, application, language: "az", reportUnknownPhone: true })).status).toBe(200)
+      expect(sent).toHaveLength(1)
+      const accepted = await post(verifyCode, "/code/verify", { organizationSlug: ORG, phone: PHONE, application, code: codeOf(sent[0]) })
+      expect(accepted.status).toBe(200)
+      const { data: proof } = await accepted.json()
+      const set = await post(setPassword, "/password", { setupToken: proof.setupToken, password })
+      expect(set.status).toBe(200)
+      return jwt.verify((await set.json()).data.token, process.env.NEXTAUTH_SECRET!) as Record<string, unknown>
+    }
+
+    // Route Field's code sets the field card's own password and signs it in.
+    expect(await signUp("ROUTE_FIELD", STRONG)).toMatchObject({ agentId, role: "AGENT" })
+    // Time's code, to the same number, is for the office card.
+    expect(await signUp("TIME", "Fictional-Time-Pass-2026!")).toMatchObject({ agentId: officeId, userId, role: "EMPLOYEE" })
+
+    const cards = await bypass(() => prisma.mtmAgent.findMany({ where: { id: { in: [agentId, officeId] } }, select: { id: true, passwordHash: true } }))
+    const hash = Object.fromEntries(cards.map(card => [card.id, card.passwordHash!]))
+    expect(await bcrypt.compare(STRONG, hash[agentId])).toBe(true)
+    expect(await bcrypt.compare("Fictional-Time-Pass-2026!", hash[officeId])).toBe(true)
+
+    // The password form, by number, opens the card of the app asking.
+    const byNumber = async (application: "ROUTE_FIELD" | "TIME" | undefined, password: string) =>
+      post(signIn, "", { phone: PHONE, password, organizationSlug: ORG, ...(application ? { application } : {}) })
+    const field = await byNumber("ROUTE_FIELD", STRONG)
+    expect(field.status).toBe(200)
+    expect((await field.json()).data.agent).toMatchObject({ id: agentId, role: "AGENT" })
+    const time = await byNumber("TIME", "Fictional-Time-Pass-2026!")
+    expect(time.status).toBe(200)
+    expect((await time.json()).data.agent).toMatchObject({ id: officeId, role: "EMPLOYEE" })
+    // One app's password does not open the other app's card.
+    expect((await byNumber("ROUTE_FIELD", "Fictional-Time-Pass-2026!")).status).toBe(401)
+    expect((await byNumber("TIME", STRONG)).status).toBe(401)
+    // An old build that does not say which app it is: two cards, as before — nobody's.
+    expect((await byNumber(undefined, STRONG)).status).toBe(401)
+  })
+
   it("says aloud that codes cannot be sent while the template is missing — to everybody, and withdraws the code", async () => {
     await bypass(() => prisma.otpCode.updateMany({ where: { organizationId: ORG, phone: "+994501110001" }, data: { createdAt: new Date(Date.now() - 120_000) } }))
     metaAnswers = () => new Response(JSON.stringify({ error: { code: 132001, message: "Template name does not exist in the translation" } }), { status: 404 })
