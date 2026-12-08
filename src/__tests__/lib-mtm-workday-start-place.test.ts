@@ -40,7 +40,7 @@ describe("where the day was started", () => {
       { workdayId: "w-fix", latitude: 40.41, longitude: 49.86, accuracy: 9, recordedAt: later(12) },
       { workdayId: "w-fix", latitude: 40.5, longitude: 49.9, accuracy: 5, recordedAt: later(30) },
     ])
-    const places = await readWorkdayStartPlaces(db, {
+    const places = await readWorkdayStartPlaces(db as never, {
       organizationId: "org",
       maxAccuracyMeters: 100,
       workdays: [
@@ -56,7 +56,7 @@ describe("where the day was started", () => {
   it("says nothing when the first fix came later than twenty minutes after the start: that is where he was then", async () => {
     expect(START_FIX_WINDOW_MS).toBe(20 * 60_000)
     const db = fakeDb([{ workdayId: "w-late", latitude: 40.41, longitude: 49.86, accuracy: 9, recordedAt: later(21) }])
-    const places = await readWorkdayStartPlaces(db, { organizationId: "org", maxAccuracyMeters: 100, workdays: [{ id: "w-late", startedAt: START }] })
+    const places = await readWorkdayStartPlaces(db as never, { organizationId: "org", maxAccuracyMeters: 100, workdays: [{ id: "w-late", startedAt: START }] })
     expect(places.size).toBe(0)
     // Only the first fixes were asked for; no second read for nothing.
     expect(db.asked).toHaveLength(1)
@@ -64,13 +64,13 @@ describe("where the day was started", () => {
 
   it("asks the table nothing when every workday says its own place, or there is none", async () => {
     const db = fakeDb([])
-    await readWorkdayStartPlaces(db, { organizationId: "org", maxAccuracyMeters: 100, workdays: [undefined, { id: "w", startedAt: START, startLatitude: 1, startLongitude: 2 }] })
+    await readWorkdayStartPlaces(db as never, { organizationId: "org", maxAccuracyMeters: 100, workdays: [undefined, { id: "w", startedAt: START, startLatitude: 1, startLongitude: 2 }] })
     expect(db.asked).toHaveLength(0)
   })
 
   it("keeps the accuracy rule beside the pairs, never overwritten by them", async () => {
     const db = fakeDb([{ workdayId: "w", latitude: 40.41, longitude: 49.86, accuracy: 9, recordedAt: later(1) }])
-    await readWorkdayStartPlaces(db, { organizationId: "org", maxAccuracyMeters: 50, workdays: [{ id: "w", startedAt: START }] })
+    await readWorkdayStartPlaces(db as never, { organizationId: "org", maxAccuracyMeters: 50, workdays: [{ id: "w", startedAt: START }] })
     const read = db.asked[1] as { where: { AND: [{ OR: unknown[] }, unknown] } }
     expect(read.where.AND[0].OR).toEqual([{ accuracy: null }, { accuracy: { gte: 0, lte: 50 } }])
   })
