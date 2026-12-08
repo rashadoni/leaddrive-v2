@@ -20,7 +20,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
 import { useSession } from "next-auth/react"
-import { AlertTriangle, ChevronDown, Eye, EyeOff, FileText, Loader2, Pencil, Trash2, Undo2 } from "lucide-react"
+import { AlertTriangle, ChevronDown, Eye, EyeOff, FileText, FileUp, Loader2, Pencil, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Hint } from "@/components/hint"
@@ -181,8 +181,12 @@ export function TemplateLibraryList({ search, onCount }: Props) {
     }
   }
 
-  const edit = (row: LibraryRow) =>
-    router.push(row.templateId ? `/contracts/templates/${row.templateId}` : `/contracts/templates/new?starter=${encodeURIComponent(row.starterKey ?? "")}`)
+  const pageOf = (row: LibraryRow) =>
+    row.templateId ? `/contracts/templates/${row.templateId}` : `/contracts/templates/new?starter=${encodeURIComponent(row.starterKey ?? "")}`
+  const edit = (row: LibraryRow) => router.push(pageOf(row))
+  // «Заменить своим файлом Word» (owner 2026-12-08: his own contract should take the ready one's place, not stand beside
+  // it): the template's page opens with its Word button lit; a ready one saved so becomes «Ваш текст» in its place.
+  const replaceFromWord = (row: LibraryRow) => router.push(`${pageOf(row)}${row.templateId ? "?" : "&"}from=word`)
 
   const chip = (row: LibraryRow) => (
     <Hint text={t(KIND_WORDS[row.kind].hint)}>
@@ -269,6 +273,7 @@ export function TemplateLibraryList({ search, onCount }: Props) {
             </Button>
             {open && (
               <div role="menu" className="absolute right-0 top-full z-30 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg">
+                {menuItem(row, "replace-word", FileUp, t("menuReplaceWord"), t(row.kind === "ready" ? "menuReplaceWordNoteReady" : "menuReplaceWordNote"), () => { setMenu(null); replaceFromWord(row) })}
                 {row.kind === "mine" && canDelete && menuItem(row, "restore", Undo2, t("menuRestore"), t("menuRestoreNote"), () => { setMenu(null); setConfirm({ rowId: row.rowId, what: "restore" }) })}
                 {menuItem(row, "hide", EyeOff, t("menuHide"), t("menuHideNote"), () => void setHidden(row, true))}
                 {row.kind === "own" && canDelete && menuItem(row, "delete", Trash2, t("menuDelete"), t("menuDeleteNote"), () => { setMenu(null); setConfirm({ rowId: row.rowId, what: "delete" }) })}

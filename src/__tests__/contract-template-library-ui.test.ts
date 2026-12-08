@@ -163,9 +163,9 @@ describe("the template library as one list", () => {
 
   it("«Ещё» offers what the row and the person allow", async () => {
     await mount()
-    expect(await menuOf("starter:sale")).toEqual(["hide"])
-    expect(await menuOf("t-lease")).toEqual(["restore", "hide"])
-    expect(await menuOf("t-site")).toEqual(["hide", "delete"])
+    expect(await menuOf("starter:sale")).toEqual(["replace-word", "hide"])
+    expect(await menuOf("t-lease")).toEqual(["replace-word", "restore", "hide"])
+    expect(await menuOf("t-site")).toEqual(["replace-word", "hide", "delete"])
     // each line says what it will do
     expect(q("template-restore-t-lease")).toBeNull()
     await click(q("template-more-t-lease"))
@@ -176,8 +176,23 @@ describe("the template library as one list", () => {
     // a manager edits and hides; deleting — and so bringing the ready-made text back — is the administrator's
     who.role = "manager"
     await mount()
-    expect(await menuOf("t-lease")).toEqual(["hide"])
-    expect(await menuOf("t-site")).toEqual(["hide"])
+    expect(await menuOf("t-lease")).toEqual(["replace-word", "hide"])
+    expect(await menuOf("t-site")).toEqual(["replace-word", "hide"])
+  })
+
+  it("«Заменить своим файлом Word» opens the template's own page with its Word button lit — a ready one's in its place", async () => {
+    await mount()
+    await click(q("template-more-starter:sale"))
+    // a ready-made template's line says the file takes its place, its own's that the text is replaced
+    expect(q("template-replace-word-starter:sale")!.textContent).toBe("menuReplaceWordmenuReplaceWordNoteReady")
+    await click(q("template-replace-word-starter:sale"))
+    expect(push).toHaveBeenLastCalledWith("/contracts/templates/new?starter=sale&from=word")
+    await click(q("template-more-t-site"))
+    expect(q("template-replace-word-t-site")!.textContent).toBe("menuReplaceWordmenuReplaceWordNote")
+    await click(q("template-replace-word-t-site"))
+    expect(push).toHaveBeenLastCalledWith("/contracts/templates/t-site?from=word")
+    // nothing is written from the list
+    expect(sent.filter((s) => s.method !== "GET")).toEqual([])
   })
 
   it("«Скрыть из списка»: a ready-made template by the organization's settings, its own by the template — and the strip follows", async () => {
