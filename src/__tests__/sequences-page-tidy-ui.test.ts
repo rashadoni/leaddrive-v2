@@ -96,6 +96,9 @@ describe("the empty page", () => {
     const website = document.querySelector<HTMLElement>('[data-template="website-lead"]')!
     await act(async () => { website.querySelector("button")!.click() })
     await flush()
+    // An example opens a new sequence, not an edit of one that does not exist yet.
+    expect(text()).toContain("Новый сценарий")
+    expect(text()).not.toContain("Редактировать сценарий")
     // The sources are ticks, ticked by the example; nothing typed with commas.
     const ticks = Array.from(document.querySelectorAll<HTMLInputElement>("[data-auto-enroll] input[type=checkbox]"))
     expect(ticks.map((tick) => [tick.dataset.source, tick.checked])).toEqual([["web_form", true], ["landing_page", true]])

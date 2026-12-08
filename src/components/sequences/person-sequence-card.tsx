@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button"
 import { Hint } from "@/components/hint"
 import { cn } from "@/lib/utils"
 import { formatDate } from "@/lib/format-date"
+import { useStageLabel } from "@/lib/status-labels"
 import { EmailComposer, fillVars } from "@/components/sequences/email-composer"
 import { announceSequenceTouchesChanged } from "@/lib/client/sequence-touch-events"
 import type { EntitySequence } from "@/lib/sequence-entity-view"
@@ -26,7 +27,7 @@ type Loaded = {
   person: Person | null
   sequences: EntitySequence[]
   owner: { id: string; name: string | null } | null
-  autoStarts: { name: string; stage: string | null; quote: boolean }[]
+  autoStarts: { name: string; stage: string | null; stageName?: string | null; quote: boolean }[]
 }
 
 type Props =
@@ -40,6 +41,7 @@ const STOP_REASONS = ["replied", "meeting_booked", "deal_closed", "manual", "opt
 
 export function PersonSequenceCard(props: Props) {
   const t = useTranslations("sequencesPage.personCard")
+  const stageLabel = useStageLabel()
   const locale = useLocale()
   const [data, setData] = useState<Loaded | null>(null)
   const [failed, setFailed] = useState(false)
@@ -76,7 +78,12 @@ export function PersonSequenceCard(props: Props) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
-  useEffect(() => { void load() }, [load, props.reloadToken])
+  // Read again when the page says the person or the deal changed (the deal moved to a stage that starts a
+  // sequence, a sequence was added from the header): the menu's number is told, as after a touch closed here.
+  const [firstToken] = useState(props.reloadToken)
+  useEffect(() => {
+    void load().then(() => { if (props.reloadToken !== firstToken) announceSequenceTouchesChanged() })
+  }, [load, props.reloadToken, firstToken])
 
   const changed = async () => {
     await load()
@@ -352,7 +359,7 @@ export function PersonSequenceCard(props: Props) {
                 <ul className="space-y-1 rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground" data-auto-starts="">
                   {data.autoStarts.map((a, i) => (
                     <li key={i}>
-                      {a.stage && t("autoStage", { name: a.name, stage: a.stage })}
+                      {a.stage && t("autoStage", { name: a.name, stage: stageLabel(a.stage, a.stageName) })}
                       {a.stage && a.quote && " "}
                       {a.quote && t("autoQuote", { name: a.name })}
                     </li>

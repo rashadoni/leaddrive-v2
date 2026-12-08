@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
+import { useStageLabel } from "@/lib/status-labels"
 import { Button } from "@/components/ui/button"
 import { HelpButton } from "@/components/help/help-button"
 import { Input } from "@/components/ui/input"
@@ -884,6 +885,7 @@ function SequenceForm({ initial, onSave, onClose }: SequenceFormProps) {
   const [autoStartStage, setAutoStartStage] = useState<string | null>(initial?.autoStartStage ?? null)
   const [autoStartOnQuote, setAutoStartOnQuote] = useState(initial?.autoStartOnQuote ?? false)
   const [stages, setStages] = useState<{ name: string; displayName: string }[]>([])
+  const stageLabel = useStageLabel()
   useEffect(() => {
     let live = true
     fetch("/api/v1/pipeline-stages")
@@ -1011,7 +1013,7 @@ function SequenceForm({ initial, onSave, onClose }: SequenceFormProps) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col">
         <div className="px-6 py-4 border-b flex items-center justify-between">
-          <h2 className="font-semibold text-lg">{initial ? t("form.editTitle") : t("form.newTitle")}</h2>
+          <h2 className="font-semibold text-lg">{initial?.id ? t("form.editTitle") : t("form.newTitle")}</h2>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground text-xl leading-none">×</button>
         </div>
 
@@ -1121,7 +1123,7 @@ function SequenceForm({ initial, onSave, onClose }: SequenceFormProps) {
                 {autoStartStage !== null && !stages.some((st) => st.name === autoStartStage) && (
                   <option value={autoStartStage}>{autoStartStage}</option>
                 )}
-                {stages.map((st) => <option key={st.name} value={st.name}>{st.displayName || st.name}</option>)}
+                {stages.map((st) => <option key={st.name} value={st.name}>{stageLabel(st.name, st.displayName)}</option>)}
               </select>
             </label>
             <label className="flex items-center gap-2 text-sm">

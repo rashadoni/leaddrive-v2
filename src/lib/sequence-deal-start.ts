@@ -14,6 +14,7 @@ import { enrollOne, type EnrollResult } from "@/lib/sequences-enroll"
 import { readSingleActiveEnrollment } from "@/lib/sequence-enrollment-policy"
 import { createNotification } from "@/lib/notifications"
 import { loadOrganizationLocale } from "@/lib/ticketing/customer-locale"
+import { canonicalDealStage } from "@/lib/deal-stage-normalization"
 import { sequenceWords } from "@/lib/sequence-text"
 
 export const SEQUENCE_AUTO_START_KIND = "sequence.autoStarted"
@@ -119,7 +120,7 @@ export async function autoStartDealSequences(input: {
       started += 1
       if (owner) {
         const words = sequenceWords(await loadOrganizationLocale(input.organizationId))
-        const why = input.trigger.kind === "stage" ? words.autoWhy.stage(await stageShownName(input.organizationId, input.trigger.stage)) : words.autoWhy.quote
+        const why = input.trigger.kind === "stage" ? words.autoWhy.stage(words.stages[canonicalDealStage(input.trigger.stage)] ?? await stageShownName(input.organizationId, input.trigger.stage)) : words.autoWhy.quote
         await createNotification({
           organizationId: input.organizationId,
           userId: owner,
@@ -140,7 +141,7 @@ export async function autoStartDealSequences(input: {
   }
 }
 
-/** The stage as the organization's pipeline shows it («Təklif göndərildi»), not its stored name. */
+/** An organization's own stage as its pipeline shows it («Təklif göndərildi»), not its stored name. */
 async function stageShownName(organizationId: string, stage: string): Promise<string> {
   const row = await prisma.pipelineStage.findFirst({ where: { organizationId, name: stage }, select: { displayName: true } }).catch(() => null)
   return row?.displayName || stage

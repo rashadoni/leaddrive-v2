@@ -34,6 +34,8 @@ type Words = {
   autoStarted: (sequence: string, person: string) => string
   autoStartedBody: (why: string) => string
   autoWhy: { stage: (stage: string) => string; quote: string }
+  /** The default stages as the deal's track names them (messages: deals.stage*). */
+  stages: Record<string, string>
 }
 
 const WORDS: Record<Locale, Words> = {
@@ -63,6 +65,7 @@ const WORDS: Record<Locale, Words> = {
     autoStarted: (sequence, person) => `${person}: «${sequence}» ssenarisi özü başladı`,
     autoStartedBody: (why) => `${why}. Toxunuşlar «Satış ssenariləri» siyahınızdadır.`,
     autoWhy: { stage: (stage) => `Sövdələşmə «${stage}» mərhələsinə keçdi`, quote: "Müştəriyə kommersiya təklifi göndərildi" },
+    stages: { LEAD: "Lid", QUALIFIED: "Kvalifikasiya", PROPOSAL: "Təklif", NEGOTIATION: "Danışıqlar", WON: "Qazanıldı", LOST: "İtirildi" },
   },
   ru: {
     step: { email: "Письмо", call: "Звонок", task: "Задача", sms: "SMS", whatsapp: "WhatsApp" },
@@ -90,6 +93,7 @@ const WORDS: Record<Locale, Words> = {
     autoStarted: (sequence, person) => `${person}: сценарий «${sequence}» запустился сам`,
     autoStartedBody: (why) => `${why}. Касания — в вашем списке «Сценарии продаж».`,
     autoWhy: { stage: (stage) => `Сделка перешла на этап «${stage}»`, quote: "Клиенту отправлено коммерческое предложение" },
+    stages: { LEAD: "Лид", QUALIFIED: "Квалификация", PROPOSAL: "Предложение", NEGOTIATION: "Переговоры", WON: "Выиграна", LOST: "Проиграна" },
   },
   en: {
     step: { email: "Email", call: "Call", task: "Task", sms: "SMS", whatsapp: "WhatsApp" },
@@ -117,6 +121,7 @@ const WORDS: Record<Locale, Words> = {
     autoStarted: (sequence, person) => `${person}: sequence «${sequence}» started by itself`,
     autoStartedBody: (why) => `${why}. The touches are in your «Sales Sequences» list.`,
     autoWhy: { stage: (stage) => `The deal moved to «${stage}»`, quote: "A quote was sent to the client" },
+    stages: { LEAD: "Lead", QUALIFIED: "Qualified", PROPOSAL: "Proposal", NEGOTIATION: "Negotiation", WON: "Won", LOST: "Lost" },
   },
 }
 

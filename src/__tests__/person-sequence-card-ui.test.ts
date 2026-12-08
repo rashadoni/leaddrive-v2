@@ -165,6 +165,16 @@ describe("a person's card shows their sequence and the touch to do now", () => {
   })
 })
 
+describe("the menu's number follows the card", () => {
+  it("is not told on the first read, and is told when the page reads the card again (a deal moved, a sequence added)", async () => {
+    reply = () => json({ success: true, data: { entity: person, sequences: [sequence()] } })
+    await render(createElement(PersonSequenceCard, { mode: "entity", entityType: "lead", entityId: "lead-1", reloadToken: 0 }))
+    expect(announced).toBe(0)
+    await render(createElement(PersonSequenceCard, { mode: "entity", entityType: "lead", entityId: "lead-1", reloadToken: 1 }))
+    expect(announced).toBe(1)
+  })
+})
+
 describe("a deal starts a sequence for its contact", () => {
   it("says who and by whom, which ones start by themselves, and starts the chosen one", async () => {
     reply = (url) => url.startsWith("/api/v1/sequences/for-deal")
@@ -172,7 +182,7 @@ describe("a deal starts a sequence for its contact", () => {
           contact: { id: "ct-1", name: "Эльвин Гулиев", email: null, phone: null, company: null },
           owner: { id: "u-1", name: "Рашад" },
           sequences: [],
-          autoStarts: [{ name: "После КП", stage: null, quote: true }, { name: "Переговоры", stage: "Переговоры", quote: false }],
+          autoStarts: [{ name: "После КП", stage: null, quote: true }, { name: "Переговоры", stage: "NEGOTIATION", stageName: "Negotiation", quote: false }, { name: "Монтаж", stage: "INSTALL", stageName: "Монтаж", quote: false }],
         } })
       : json({ success: true, data: [
           { id: "seq-a", name: "После КП", isActive: true, steps: [{ type: "call" }, { type: "email" }] },
@@ -183,7 +193,9 @@ describe("a deal starts a sequence for its contact", () => {
     expect(text()).toContain("В этой сделке сценарий не идёт")
     expect(text()).toContain("Сценарий пойдёт для Эльвин Гулиев, касания делает ответственный сделки — Рашад.")
     expect(text()).toContain("«После КП» начнётся сам, когда клиенту уйдёт коммерческое предложение.")
+    // A default stage in the viewer's language, as the deal's track names it; the organization's own stage by its name.
     expect(text()).toContain("«Переговоры» начнётся сам, когда сделка перейдёт на этап «Переговоры».")
+    expect(text()).toContain("«Монтаж» начнётся сам, когда сделка перейдёт на этап «Монтаж».")
 
     await act(async () => { button("Начать сценарий")!.click() })
     await flush()

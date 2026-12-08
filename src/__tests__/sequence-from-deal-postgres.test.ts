@@ -296,17 +296,18 @@ CREATE POLICY tenant_isolation ON "${table}"
     const notice = told.rows.find((row) => row.entityType === "deal" && row.entityId === "deal-nigar")
     expect(notice).toMatchObject({ userId: SALES, kind: "sequence.autoStarted" })
     expect(String(notice!.title)).toContain("Nigar Səfərova")
-    expect(String(notice!.message)).toContain("«Təklif göndərildi»")
+    // A default stage is named as the deal's track names it in the organization's language.
+    expect(String(notice!.message)).toContain("«Təklif»")
 
     // Back and forth to the same stage does not start a second one.
     await call(dealRoute.PUT(req("/api/v1/deals/deal-nigar", "PUT", { stage: "LEAD" }), { params: Promise.resolve({ id: "deal-nigar" }) }))
     await call(dealRoute.PUT(req("/api/v1/deals/deal-nigar", "PUT", { stage: "PROPOSAL" }), { params: Promise.resolve({ id: "deal-nigar" }) }))
     expect(await enrollments({ sequenceId: onStage })).toHaveLength(1)
 
-    // The deal page says which sequences start there by themselves, the stage by its shown name.
+    // The deal page says which sequences start there by themselves: the stage's code and the organization's name for it.
     as(SALES, "sales")
     const page = await call(forDeal.GET(req("/api/v1/sequences/for-deal?dealId=deal-nigar")))
-    expect(page.body.data.autoStarts).toContainEqual({ name: "Təklif mərhələsi", stage: "Təklif göndərildi", quote: false })
+    expect(page.body.data.autoStarts).toContainEqual({ name: "Təklif mərhələsi", stage: "PROPOSAL", stageName: "Təklif göndərildi", quote: false })
   })
 
   it("closing the deal stops the sequence of its contact", async () => {
