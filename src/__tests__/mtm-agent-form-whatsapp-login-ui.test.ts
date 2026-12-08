@@ -171,7 +171,9 @@ describe("agent card — signing in by a code from WhatsApp", () => {
       ? { ok: true, status: 201, json: async () => ({ success: true, data: { id: "new" } }) }
       : { ok: true, status: 200, json: async () => ({ success: true, data: { agents: [] } }) })
     await show(true, null)
-    expect(field("phone")?.value).toBe("+994")
+    // Azerbaijan, its flag and its name, is chosen; the field takes the number's own digits (2026-12-08).
+    expect(container.querySelector<HTMLSelectElement>('[data-testid="phone-country"]')?.value).toBe("AZ")
+    expect(field("phone")?.value).toBe("")
     expect(field("phone")?.required).toBe(true)
     await type(field("name") as HTMLInputElement, "Fictional Agent")
     await type(field("phone") as HTMLInputElement, "+994 50 111 22 33")
@@ -183,10 +185,25 @@ describe("agent card — signing in by a code from WhatsApp", () => {
     expect("password" in write.body).toBe(false)
   })
 
-  it("refuses a new card's number without the country code before anything is sent", async () => {
+  it("reads 050… typed with Azerbaijan chosen as the Azerbaijani number it is", async () => {
+    fetchMock.mockImplementation(async (_url: string, init?: { method?: string }) => init?.method === "POST"
+      ? { ok: true, status: 201, json: async () => ({ success: true, data: { id: "new" } }) }
+      : { ok: true, status: 200, json: async () => ({ success: true, data: { agents: [] } }) })
     await show(true, null)
     await type(field("name") as HTMLInputElement, "Fictional Agent")
     await type(field("phone") as HTMLInputElement, "050 111 22 33")
+    expect(field("phone")?.value).toBe("501112233")
+    await save()
+    expect(writes()[0].body).toMatchObject({ phone: "+994501112233" })
+  })
+
+  // Owner, 2026-12-08: his own card held +994 77 320 10 0 — one digit short — and nothing said so.
+  it("refuses a number one digit short, says so, and sends nothing", async () => {
+    await show(true, null)
+    await type(field("name") as HTMLInputElement, "Fictional Agent")
+    await type(field("phone") as HTMLInputElement, "77 320 10 0")
+    await act(async () => { field("phone")?.dispatchEvent(new FocusEvent("focusout", { bubbles: true })) })
+    expect(container.querySelector('[data-testid="phone-too-short"]')?.textContent).toBe("Nömrədə 9 rəqəm olmalıdır, 8 yazılıb")
     await save()
     expect(writes()).toEqual([])
     expect(alert()).toBe(ru.mtmForms.whatsappPhoneInvalid)

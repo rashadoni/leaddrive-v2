@@ -228,10 +228,11 @@ describe("Add employee", () => {
     expect(form().querySelector('[role="alert"]')!.textContent).toBe(p("employeeSectionElsewhere"))
   })
 
-  it("refuses a number without the country code on the spot", async () => {
+  // Since 2026-12-08 the field has Azerbaijan chosen and reads 050… as +994 50…; a number one digit short is refused.
+  it("refuses a number one digit short on the spot", async () => {
     await render()
     await act(async () => container.querySelector<HTMLButtonElement>('[data-testid="attendance-add-employee"]')!.click())
-    await type("addEmployeeName", "Nigar Demo"); await type("addEmployeePhone", "0501112233")
+    await type("addEmployeeName", "Nigar Demo"); await type("addEmployeePhone", "050111223")
     await send()
     expect(creates()).toHaveLength(0)
     expect(form().querySelector('[role="alert"]')!.textContent).toBe(p("addEmployeePhoneInvalid"))
@@ -249,7 +250,7 @@ describe("Add employee", () => {
     await send()
     expect(form().querySelector('[role="alert"]')!.textContent).toBe(p(text))
     expect(input("addEmployeeEmail").value).toBe("taken@example.test")
-    expect(input("addEmployeePhone").value).toBe("+994501112233")
+    expect(input("addEmployeePhone").value).toBe("501112233")
   })
   it.each(["ru", "az", "en"] as const)("explicitly connects the reviewed person to Time with the entered job details in %s", async language => {
     const candidate = { kind: "canonical", userId: "existing-person", name: "Existing Person", claimId: "current-phone-claim", accountVersion: 7, timeActorId: null }
@@ -344,7 +345,7 @@ describe("Add employee", () => {
     expect(form().querySelector('[data-testid="attendance-pending-review"]')).toBeNull()
     expect(form().querySelector('[data-testid="attendance-legacy-person"]')).not.toBeNull()
     expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/identity/time/onboarding"))).toBe(false)
-    expect(input("addEmployeePhone").value).toBe("+994501112233")
+    expect(input("addEmployeePhone").value).toBe("501112233")
   })
 
   it("clears legacy review when the number changes and never enrolls its stale candidate", async () => {

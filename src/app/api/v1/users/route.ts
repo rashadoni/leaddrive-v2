@@ -17,6 +17,7 @@ import { effectiveSettingsSections, normalizeSettingsSections } from "@/lib/sett
 import { ASSIGNABLE_FIELD_CARD_ROLES } from "@/lib/user-access-summary"
 import { resolveMtmAgentAdministration } from "@/lib/mtm/agent-administration"
 import { cardLeftByDeletedUser, createUserWithFieldCard, type FieldCardOnCreate } from "@/lib/mtm/user-field-card-on-create"
+import { isWholePhoneNumber } from "@/lib/phone-countries"
 
 const MAX_CREATE_USER_BODY_SIZE = 32 * 1024
 
@@ -30,7 +31,7 @@ const createUserSchema = z.object({
   phone: z
     .union([
       z.literal("").transform(() => null),
-      z.string().regex(/^\+[1-9]\d{6,14}$/, {
+      z.string().refine(isWholePhoneNumber, {
         message: "Phone must be in international format (+ and 7-15 digits)",
       }),
       z.null(),

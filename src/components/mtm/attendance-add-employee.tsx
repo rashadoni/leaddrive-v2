@@ -13,6 +13,7 @@ import { AttendancePhoneMatchResult, type AttendancePhoneMatch } from "@/lib/mtm
 
 import { IdentityTimePersonResult, type IdentityTimePerson } from "@/lib/identity/time-enrollment-contract"
 import { MtmWord } from "@/components/mtm/button-word"
+import { isWholePhoneNumber } from "@/lib/phone-countries"
 
 const ENDPOINT = "/api/v1/mtm/attendance/employees/new"
 const ERRORS: Record<string, string> = {
@@ -27,7 +28,7 @@ const ERRORS: Record<string, string> = {
 type Form = { name: string; phone: string; email: string; position: string; department: DepartmentValue; hireDate: string }
 const empty: Form = { name: "", phone: "+994", email: "", position: "", department: emptyDepartmentValue(), hireDate: "" }
 /** What the server accepts: «+», a country code, at most 15 digits; spaces and dashes are fine. */
-const internationalPhone = (value: string) => /^\+[1-9]\d{6,14}$/.test(value.replace(/[\s\-()]/g, ""))
+const internationalPhone = (value: string) => isWholePhoneNumber(value.replace(/[\s\-()]/g, ""))
 
 /**
  * Personnel → Employees → "Add employee" (owner, 2026-10-15): office staff are

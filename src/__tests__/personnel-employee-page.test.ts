@@ -63,7 +63,7 @@ describe("Personnel → employee page", () => {
     expect(container.querySelector('[data-testid="attendance-employee-back"]')!.getAttribute("href")).toBe(BACK)
     expect(container.querySelector("h1")!.textContent).toBe("Togrul")
     expect(container.textContent).toContain(p("todayAt", { time: "08:57" }))
-    expect(field("employee-name").value).toBe("Togrul"); expect(field("employee-phone").value).toBe("+994501112233")
+    expect(field("employee-name").value).toBe("Togrul"); expect(field("employee-phone").value).toBe("501112233")
     // Empty fields HR should fill say so beside their label.
     expect([...container.querySelectorAll('[data-testid="employee-field-missing"]')].length).toBe(2)
     const month = container.querySelector('[data-testid="employee-section-month"]')!.textContent!
@@ -107,7 +107,7 @@ describe("Personnel → employee page", () => {
   ])("says %s in words and keeps what was typed", async (code, text) => {
     fetchMock.mockImplementation(async (_url, options) => options?.method === "POST" ? json(null, 409, code) : json(detail))
     await render(); await edit("employee-phone", "+994550001122"); await submit(saveForm)
-    expect(container.querySelector('[role="alert"]')!.textContent).toBe(p(text)); expect(field("employee-phone").value).toBe("+994550001122")
+    expect(container.querySelector('[role="alert"]')!.textContent).toBe(p(text)); expect(field("employee-phone").value).toBe("550001122")
   })
 
   it("shows a recorded hire date instead of an input, and records history and participation on the page", async () => {
