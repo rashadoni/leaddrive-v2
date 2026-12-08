@@ -1,5 +1,5 @@
 import type { HelpLocale, HelpSlug } from "@/content/help/registry"
-import { HELP_VIDEO_AVAILABILITY } from "@/content/help/video-availability.generated"
+import { HELP_VIDEO_AVAILABILITY, HELP_VIDEO_DURATIONS } from "@/content/help/video-availability.generated"
 
 export type HelpVideoLocale = Extract<HelpLocale, "az" | "en" | "ru">
 
@@ -432,6 +432,11 @@ export function isHelpVideoBlockedByVoiceover(slug: string) {
  * slug with no file just 404s the <video> and shows "not uploaded yet" — the
  * bug this gate exists to prevent.
  */
+/** Whole seconds of the film in this language, when the master was on disk at the last `help-video:sync`; else null. */
+export function getHelpVideoDurationSeconds(entry: HelpVideoEntry, locale: HelpVideoLocale): number | null {
+  return HELP_VIDEO_DURATIONS[`${entry.slug}.${locale}`] ?? null
+}
+
 export function isHelpVideoAvailable(entry: HelpVideoEntry, locale: HelpVideoLocale) {
   if (isHelpVideoBlockedByVoiceover(entry.slug)) return false
   return HELP_VIDEO_AVAILABILITY[entry.slug]?.includes(locale) ?? false

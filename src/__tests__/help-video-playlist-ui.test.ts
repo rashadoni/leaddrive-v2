@@ -3,6 +3,10 @@
  * A screen with several films plays them from one card (owner 2026-12-07, «Да, снимай»: the contract card is five
  * short films, not one long one). The card names how many there are, the player lists them, and a press plays that
  * film in the same player. A film opened by its own slug (the help drawer) still shows its screen's list.
+ *
+ * The list is the window's second column, not grey tags under the film (owner 2026-12-08, «они не заметные»): a frame,
+ * a number and the length of each film, «İndi oynayır» on the playing one and «Baxılıb ✓» on the watched; under the film
+ * «Növbəti: …» names the next one, and when a film ends the next starts by itself in five seconds.
  */
 import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -124,5 +128,103 @@ describe("the films of one screen", () => {
     act(() => (q("help-video-film-contract-ending") as HTMLButtonElement).click())
     expect(video()?.getAttribute("src")).toMatch(/^\/api\/help-videos\/contract-ending\.ru\.VOICE\.mp4\?v=/)
     expect(container.querySelector("h2")?.textContent).toBe("Продление и конец договора")
+  })
+})
+
+describe("finding one's way through the list", () => {
+  const press = (id: string) => act(() => (q(id) as HTMLButtonElement).click())
+  const playingSrc = () => video()?.getAttribute("src") ?? ""
+  const end = () => act(() => { video()?.dispatchEvent(new Event("ended")) })
+
+  it("the card shows a frame for every film, and a frame opens the player on that film", () => {
+    where.path = "/contracts"
+    mount()
+    const frames = [...container.querySelectorAll('[data-testid^="help-video-card-film-"]')]
+    expect(frames).toHaveLength(9)
+    expect(frames[3].getAttribute("aria-label")).toBe("4. Hazır müqavilə Word faylından")
+    expect(container.textContent).toContain("Videoları aç · 9")
+    press("help-video-card-film-contract-signing")
+    expect(playingSrc()).toMatch(/^\/api\/help-videos\/contract-signing\.az\.VOICE\.mp4\?v=/)
+    expect(q("help-video-film-contract-signing")?.getAttribute("aria-current")).toBe("true")
+  })
+
+  it("the list names where one is, how long each film is, and the next one under the film", () => {
+    where.path = "/contracts"
+    mount()
+    open("contract-new")
+    expect(q("help-video-step")?.textContent).toBe("Video 2 / 9")
+    expect(q("help-video-film-contract-new")?.textContent).toContain("İndi oynayır")
+    // the length read from the master: 1:33 for the Azerbaijani «Yeni müqavilə» wizard, 0:54 for the Word film
+    expect(q("help-video-film-contract-from-word")?.textContent).toContain("0:54")
+    expect(q("help-video-next")?.textContent).toContain("Növbəti: Fiziki şəxslə müqavilə")
+    press("help-video-next")
+    expect(playingSrc()).toMatch(/contract-new-person\.az\.VOICE\.mp4/)
+    press("help-video-previous")
+    expect(playingSrc()).toMatch(/contract-new\.az\.VOICE\.mp4/)
+    // the first film has nothing before it; the last one leads back to the first
+    press("help-video-film-contracts")
+    expect(q("help-video-previous")).toBeNull()
+    press("help-video-film-contract-ending")
+    expect(q("help-video-next")?.textContent).toContain("Birinci videoya qayıt")
+    press("help-video-next")
+    expect(playingSrc()).toMatch(/\/contracts\.az\.VOICE\.mp4/)
+  })
+
+  it("a film that ends is marked watched, and the next starts by itself after five seconds unless cancelled", () => {
+    vi.useFakeTimers()
+    try {
+      where.path = "/contracts"
+      mount()
+      open("contracts")
+      expect(q("help-video-seen-count")?.textContent).toBe("0 / 9 baxılıb")
+      end()
+      expect(q("help-video-up-next")?.textContent).toContain("2. Yeni müqavilə")
+      expect(q("help-video-up-next-count")?.textContent).toBe("5 saniyəyə özü açılacaq")
+      act(() => { vi.advanceTimersByTime(1000) })
+      expect(q("help-video-up-next-count")?.textContent).toBe("4 saniyəyə özü açılacaq")
+      // a second at a time, as the page lives it: each tick renders the next count
+      for (let tick = 0; tick < 4; tick += 1) act(() => { vi.advanceTimersByTime(1000) })
+      expect(playingSrc()).toMatch(/contract-new\.az\.VOICE\.mp4/)
+      expect(q("help-video-up-next")).toBeNull()
+      expect(q("help-video-film-contracts")?.textContent).toContain("Baxılıb")
+      expect(q("help-video-seen-count")?.textContent).toBe("1 / 9 baxılıb")
+
+      // «Ləğv et» keeps this film on the screen
+      end()
+      act(() => [...(q("help-video-up-next")?.querySelectorAll("button") ?? [])].find((b) => b.textContent === "Ləğv et")?.click())
+      expect(q("help-video-up-next")).toBeNull()
+      for (let tick = 0; tick < 8; tick += 1) act(() => { vi.advanceTimersByTime(1000) })
+      expect(playingSrc()).toMatch(/contract-new\.az\.VOICE\.mp4/)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("the last film's end says all are watched and offers the start again", () => {
+    where.path = "/contracts"
+    mount()
+    open("contract-ending")
+    end()
+    expect(q("help-video-up-next")?.textContent).toContain("Hamısına baxdınız")
+    act(() => [...(q("help-video-up-next")?.querySelectorAll("button") ?? [])].find((b) => b.textContent === "Əvvəldən bax")?.click())
+    expect(playingSrc()).toMatch(/\/contracts\.az\.VOICE\.mp4/)
+  })
+
+  it("watched stays watched in this browser, per language", () => {
+    where.path = "/contracts"
+    mount()
+    open("contract-signing")
+    end()
+    act(() => root.unmount())
+    container.remove()
+    mount()
+    open("contracts")
+    expect(q("help-video-film-contract-signing")?.textContent).toContain("Baxılıb")
+    act(() => root.unmount())
+    container.remove()
+    where.locale = "ru"
+    mount()
+    open("contracts")
+    expect(q("help-video-film-contract-signing")?.textContent).not.toContain("Просмотрено")
   })
 })

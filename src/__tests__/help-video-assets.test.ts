@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   formatHelpVideoTitle,
   getHelpVideoAsset,
+  getHelpVideoDurationSeconds,
   getHelpVideoForPath,
   getHelpVideoForSlug,
   getHelpVideoPlaylist,
@@ -10,7 +11,7 @@ import {
   type HelpVideoLocale,
 } from "@/content/help/video-assets"
 import { HELP_VIDEO_AVAILABILITY } from "@/content/help/video-availability.generated"
-import { collectAvailability } from "../../scripts/help-video/sync-video-availability.mjs"
+import { collectAvailability, mp4DurationSeconds } from "../../scripts/help-video/sync-video-availability.mjs"
 
 const LOCALES: readonly HelpVideoLocale[] = ["az", "en", "ru"]
 
@@ -307,6 +308,41 @@ describe("help video assets", () => {
 
     for (const [path, slug] of cases) {
       expect(resolveHelpVideoRouteEntry(path)?.slug).toBe(slug)
+    }
+  })
+})
+
+describe("the length of a film beside it in the list", () => {
+  // An mp4 as the recorder writes it: ftyp, then moov holding mvhd (timescale, duration), then the media.
+  function mp4(version: 0 | 1, timescale: number, duration: number) {
+    const box = (type: string, body: Buffer) => {
+      const head = Buffer.alloc(8)
+      head.writeUInt32BE(8 + body.length)
+      head.write(type, 4, "latin1")
+      return Buffer.concat([head, body])
+    }
+    const mvhd = Buffer.alloc(version === 1 ? 32 : 20)
+    mvhd[0] = version
+    if (version === 1) {
+      mvhd.writeUInt32BE(timescale, 20)
+      mvhd.writeBigUInt64BE(BigInt(duration), 24)
+    } else {
+      mvhd.writeUInt32BE(timescale, 12)
+      mvhd.writeUInt32BE(duration, 16)
+    }
+    return Buffer.concat([box("ftyp", Buffer.from("isom0000")), box("moov", box("mvhd", mvhd)), box("mdat", Buffer.alloc(16))])
+  }
+
+  it("reads whole seconds from the movie header, in both header versions", () => {
+    expect(mp4DurationSeconds(mp4(0, 1000, 58947))).toBe(59)
+    expect(mp4DurationSeconds(mp4(1, 90000, 92.8 * 90000))).toBe(93)
+    expect(mp4DurationSeconds(Buffer.from("not an mp4 at all"))).toBeNull()
+  })
+
+  it("every film of the contracts path has its length in each language", () => {
+    const path = getHelpVideoPlaylist(getHelpVideoForSlug("contracts", "az")!, "az")
+    for (const locale of ["az", "ru", "en"] as const) {
+      for (const film of path) expect(getHelpVideoDurationSeconds(film, locale), `${film.slug}.${locale}`).toBeGreaterThan(30)
     }
   })
 })
