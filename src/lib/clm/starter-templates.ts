@@ -720,6 +720,12 @@ export function starterId(key: string): string {
   return `${PREFIX}${key}`
 }
 
+/** Every name a ready-made template goes by — its titles in each language and the name of its text (template-name.ts). */
+export const STARTER_NAMES: readonly { key: string; names: readonly string[] }[] = STARTER_TEMPLATES.map((starter) => ({
+  key: starter.key,
+  names: [...new Set([starter.name, ...Object.values(starter.titles)])],
+}))
+
 export function starterByKey(key: string | null | undefined): StarterTemplate | null {
   if (!key) return null
   return STARTER_TEMPLATES.find((starter) => starter.key === key) ?? null

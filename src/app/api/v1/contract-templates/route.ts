@@ -8,16 +8,21 @@
  * 2026-12-05): it takes that template's place in the library and in «Новый договор». One per organization and
  * ready-made template — a second is refused with the first one's id (409 `STARTER_VARIANT_EXISTS`).
  *
+ * One name, one template (src/lib/clm/template-name.ts, owner 2026-12-08): a name another template of the organization
+ * bears, or a ready-made one is offered under, is refused with that template (409 `TEMPLATE_NAME_TAKEN`).
+ *
  * Auth: org-scoped via getOrgId. Gated by the "contracts" module.
  * Mirrors the guard pattern in src/app/api/v1/quotes/route.ts.
  */
 import { NextResponse } from "next/server"
 import { z } from "zod"
+import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { orgHasModule, moduleDisabledResponse } from "@/lib/api-auth"
 import { withRls } from "@/lib/with-rls"
 import { templateProblems } from "@/lib/contract-lifecycle/template-check"
-import { starterByKey } from "@/lib/clm/starter-templates"
+import { STARTER_NAMES, starterByKey } from "@/lib/clm/starter-templates"
+import { templateNameClash } from "@/lib/clm/template-name"
 import { freeTemplateSlug } from "@/lib/clm/template-library"
 import { setStarterHidden } from "@/lib/clm/template-library-store"
 import { withPreviousSummary } from "@/lib/clm/template-previous"
@@ -143,60 +148,55 @@ export const POST = withRls(async (req, { orgId, session }) => {
       // would collide on the empty slug.
       `template-${Date.now().toString(36)}`)
 
-  // The slug is the template's address, nobody sees it. One the page did not name is taken free («-2», «-3»…):
-  // a second template with the same name — the same Word contract loaded twice — was refused with
-  // «A template with this slug already exists» in English (2026-12-07). Two saved in the same second
-  // both get one: the loser of the race takes the next free slug.
-  const freeSlug = async (base: string) => {
-    const taken: Array<{ slug: string }> = await prisma.contractTemplate.findMany({
-      where: { organizationId: orgId, slug: { startsWith: base } },
-      select: { slug: true },
-    })
-    return freeTemplateSlug(base, new Set(taken.map((row) => row.slug)))
-  }
+  const variantExists = (variantId?: string) =>
+    NextResponse.json(
+      { error: "The organization already has its own wording of this template", code: "STARTER_VARIANT_EXISTS", ...(variantId ? { variantId } : {}) },
+      { status: 409 },
+    )
 
   try {
-    if (starter) {
-      const mine = await prisma.contractTemplate.findFirst({ where: { organizationId: orgId, starterKey: starter.key }, select: { id: true } })
-      if (mine) {
-        return NextResponse.json({ error: "The organization already has its own wording of this template", code: "STARTER_VARIANT_EXISTS", variantId: mine.id }, { status: 409 })
+    const outcome = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      // One save of a template at a time in an organization: its name and its address are read and taken in one
+      // step, so two people saving one name in the same second get one template and one refusal.
+      await tx.$queryRaw`SELECT 1 FROM "organizations" WHERE "id" = ${orgId} FOR UPDATE`
+      const named: Array<{ id: string; name: string; isActive: boolean; starterKey: string | null; slug: string }> = await tx.contractTemplate.findMany({
+        where: { organizationId: orgId },
+        select: { id: true, name: true, isActive: true, starterKey: true, slug: true },
+      })
+      if (starter) {
+        const mine = named.find((row) => row.starterKey === starter.key)
+        if (mine) return { variantOf: mine.id } as const
       }
+      // One name, one template (template-name.ts, owner 2026-12-08: «завтра представь 50 дублей»): a second
+      // «Xidmət müqaviləsi» is refused with the template that bears the name, and the page offers to put the text
+      // in that template's place.
+      const clash = templateNameClash(name, named, STARTER_NAMES, { starterKey: starter?.key ?? null })
+      if (clash) return { clash } as const
+      // The address nobody sees: the ready-made template's key reads best; one the page did not name is taken free
+      // («-2», «-3»…) — a copy taken before 2026-12-05 may hold the key already.
+      const base = starter && !slug ? starter.key : resolvedSlug
+      const template = await tx.contractTemplate.create({
+        data: {
+          organizationId: orgId,
+          name,
+          slug: slug ?? freeTemplateSlug(base, new Set(named.map((row) => row.slug))),
+          ...(starter ? { starterKey: starter.key } : {}),
+          description,
+          clauses,
+          variables,
+          defaultContractType: defaultContractType ?? "service_agreement",
+          defaultDurationMonths,
+          version: 1,
+          createdBy: session?.userId ?? undefined,
+        },
+      })
+      return { template } as const
+    })
+    if ("variantOf" in outcome) return variantExists(outcome.variantOf)
+    if ("clash" in outcome) {
+      return NextResponse.json({ error: "A template with this name already exists", code: "TEMPLATE_NAME_TAKEN", clash: outcome.clash }, { status: 409 })
     }
-    // The ready-made template's key reads best; a copy taken before 2026-12-05 may hold it already.
-    const base = starter && !slug ? starter.key : resolvedSlug
-    let template
-    for (let attempt = 0; ; attempt += 1) {
-      const finalSlug = slug ?? (await freeSlug(base))
-      try {
-        template = await prisma.contractTemplate.create({
-          data: {
-            organizationId: orgId,
-            name,
-            slug: finalSlug,
-            ...(starter ? { starterKey: starter.key } : {}),
-            description,
-            clauses,
-            variables,
-            defaultContractType: defaultContractType ?? "service_agreement",
-            defaultDurationMonths,
-            version: 1,
-            createdBy: session?.userId ?? undefined,
-          },
-        })
-        break
-      } catch (e) {
-        if (slug || attempt >= 4 || (e as { code?: unknown })?.code !== "P2002") throw e
-        // Which unique index refused is not in the error under the tenant wrapper (`meta.target` came empty in CI,
-        // 2026-12-07): ask the table. A wording of this ready-made template saved meanwhile is the refusal;
-        // otherwise it was the address, and the next free one is taken.
-        if (starter) {
-          const mine = await prisma.contractTemplate.findFirst({ where: { organizationId: orgId, starterKey: starter.key }, select: { id: true } })
-          if (mine) {
-            return NextResponse.json({ error: "The organization already has its own wording of this template", code: "STARTER_VARIANT_EXISTS", variantId: mine.id }, { status: 409 })
-          }
-        }
-      }
-    }
+    const template = outcome.template
 
     if (starter) {
       // The organization's own wording answers for itself from now on: a ready-made template hidden earlier
@@ -206,13 +206,11 @@ export const POST = withRls(async (req, { orgId, session }) => {
 
     return NextResponse.json({ success: true, data: template }, { status: 201 })
   } catch (e: any) {
-    // Unique constraint on (organizationId, starterKey): two people saved their wording of the same ready-made
-    // template in the same second. On the slug — only one the request named itself.
+    // The saves wait for one another on the organization's row, so a unique index refuses only what the request named
+    // itself: the slug it chose. (organizationId, starterKey) stays the database's own word on the wording.
     if (e?.code === "P2002") {
       const target = String(Array.isArray(e?.meta?.target) ? e.meta.target.join(",") : e?.meta?.target ?? "")
-      if (starter && target.includes("starterKey")) {
-        return NextResponse.json({ error: "The organization already has its own wording of this template", code: "STARTER_VARIANT_EXISTS" }, { status: 409 })
-      }
+      if (starter && target.includes("starterKey")) return variantExists()
       return NextResponse.json({ error: "A template with this slug already exists", code: "SLUG_TAKEN" }, { status: 409 })
     }
     console.error("[contract-templates POST]", e)

@@ -18,6 +18,8 @@ import { logAudit, prisma } from "@/lib/prisma"
 import { orgHasModule, moduleDisabledResponse } from "@/lib/api-auth"
 import { withRls } from "@/lib/with-rls"
 import { templateProblems } from "@/lib/contract-lifecycle/template-check"
+import { STARTER_NAMES } from "@/lib/clm/starter-templates"
+import { templateNameClash, templateNameKey } from "@/lib/clm/template-name"
 import type { TemplateClause, TemplateVariable } from "@/lib/contract-lifecycle/types"
 import { previousTextOf, withPreviousSummary } from "@/lib/clm/template-previous"
 
@@ -105,9 +107,16 @@ export const PUT = withRls(async (req, { orgId, session }, { params }: { params:
         variables: true,
         defaultContractType: true,
         defaultDurationMonths: true,
+        starterKey: true,
+        isActive: true,
       },
     })
     if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 })
+
+    // A new name must be free (template-name.ts), and so must the name of a template shown again: a template keeps
+    // its own name while it stays as it is, even one doubled before the rule.
+    const renamed = parsed.data.name !== undefined && templateNameKey(parsed.data.name) !== templateNameKey(existing.name)
+    const shownAgain = parsed.data.isActive === true && !existing.isActive
 
     // A template no contract could be made from is refused here, in words the page shows.
     if (parsed.data.clauses || parsed.data.variables) {
@@ -131,16 +140,31 @@ export const PUT = withRls(async (req, { orgId, session }, { params }: { params:
     // Guarded conditional update: only succeeds if version hasn't changed since we read it.
     // This prevents two concurrent PUT requests from both reading version=N and both writing N+1
     // (the second write would silently overwrite the first — classic lost-update race).
-    const result = await prisma.contractTemplate.updateMany({
-      where: { id, organizationId: orgId, version: existing.version },
-      data: {
-        ...fields,
-        ...(kept ? { previousText: kept as unknown as Prisma.InputJsonValue } : {}),
-        // Bump version on every edit — existing contract instances pin via Contract.templateVersion.
-        // «Скрыть из списка» and «Вернуть в список» (2026-12-05) change nothing a contract is made from.
-        ...(onlyVisibility ? {} : { version: { increment: 1 } }),
-      },
+    const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      if (renamed || shownAgain) {
+        // The name is read and taken in one step with the other saves of the organization's templates.
+        await tx.$queryRaw`SELECT 1 FROM "organizations" WHERE "id" = ${orgId} FOR UPDATE`
+        const named = await tx.contractTemplate.findMany({
+          where: { organizationId: orgId },
+          select: { id: true, name: true, isActive: true, starterKey: true },
+        })
+        const clash = templateNameClash(parsed.data.name ?? existing.name, named, STARTER_NAMES, { self: id, starterKey: existing.starterKey })
+        if (clash) return { clash } as const
+      }
+      return tx.contractTemplate.updateMany({
+        where: { id, organizationId: orgId, version: existing.version },
+        data: {
+          ...fields,
+          ...(kept ? { previousText: kept as unknown as Prisma.InputJsonValue } : {}),
+          // Bump version on every edit — existing contract instances pin via Contract.templateVersion.
+          // «Скрыть из списка» and «Вернуть в список» (2026-12-05) change nothing a contract is made from.
+          ...(onlyVisibility ? {} : { version: { increment: 1 } }),
+        },
+      })
     })
+    if ("clash" in result) {
+      return NextResponse.json({ error: "A template with this name already exists", code: "TEMPLATE_NAME_TAKEN", clash: result.clash }, { status: 409 })
+    }
     if (result.count === 0) {
       return NextResponse.json({ error: "Version conflict — reload and retry" }, { status: 409 })
     }

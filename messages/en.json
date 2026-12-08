@@ -30906,7 +30906,12 @@
     "aiDraftOff": "Drafting clauses with AI is not turned on for your company. The administrator turns it on.",
     "aiDraftLimit": "The AI limit is used up. Try later or ask the administrator to raise it in «AI & spend».",
     "aiDraftTooLong": "The description is too long. Shorten it and try again.",
-    "aiDraftNotConnected": "AI is not connected right now. Try later."
+    "aiDraftNotConnected": "AI is not connected right now. Try later.",
+    "doublesTitle": "Templates share a name",
+    "doublesText": "{names} — in «New contract» a manager cannot tell them apart. Hide or delete the one you do not need under «More», or rename it.",
+    "doubleChip": "Same name",
+    "doubleChipHint": "Another template has this name.",
+    "unhideNameTaken": "Another template has this name — hide it or rename it first."
   },
   "contractDeadlines": {
     "hint": "The reminder goes to the person responsible — in the bell and by e-mail.",
@@ -31574,7 +31579,7 @@
     "wordExtraText": "The CRM fills two sides itself — you and the counterparty. What is written of {roles} (name, representative) it will ask the manager in every contract. Check above who you are, and these questions below.",
     "wordUnnamedTitle": "{count, plural, one {The name of the party {roles}} other {The names of the parties {roles}}} did not become a field.",
     "wordUnnamedText": "If the name from the file stayed in the text, it goes into every new contract: in the opening, remove it and put a field with «+ Field».",
-    "previousBannerReplaced": "On {date} this template's text was replaced from a Word file{named, select, yes { ({who})} other {}}.",
+    "previousBannerReplaced": "On {date} this template's text was replaced{named, select, yes { ({who})} other {}}.",
     "previousBannerKept": "The previous text ({clauses, plural, one {# clause} other {# clauses}}) is kept.",
     "previousBannerRestored": "On {date} the previous text was brought back{named, select, yes { ({who})} other {}}.",
     "previousBannerKeptWord": "The text that stood before that ({clauses, plural, one {# clause} other {# clauses}}) is kept.",
@@ -31789,7 +31794,21 @@
     "tryIntro": "This is the «Terms» step of «New contract» as a manager sees it. Answer — the contract text fills in at once.",
     "tryMissing": "No contract without an answer to «{label}» — the manager will see the same.",
     "tryReady": "The required answers are there — such a contract can be created.",
-    "tryAutoNote": "here the CRM fills in the data itself: number, date, parties, amount"
+    "tryAutoNote": "here the CRM fills in the data itself: number, date, parties, amount",
+    "nameTakenOwn": "A template named «{name}» already exists.",
+    "nameTakenHidden": "A template named «{name}» already exists — it is hidden from the list.",
+    "nameTakenReady": "«{name}» is the name of a ready-made template.",
+    "nameTakenWhy": "In «New contract» a manager cannot tell two templates with one name apart.",
+    "nameTakenReplace": "Replace its text with this one",
+    "nameTakenReplaceReady": "Put it in place of the ready-made one",
+    "nameTakenRename": "Give another name",
+    "nameTakenOpen": "Open it",
+    "nameTakenToast": "A template named «{name}» already exists — not saved.",
+    "nameTakenOwnAskTitle": "Replace the text of «{name}» with this one?",
+    "nameTakenOwnAskBody": "The text on this page takes its place; the name stays. The present text is kept — «Bring back the previous text» on that template's page brings it back. Contracts already made from it do not change.",
+    "nameTakenReadyAskTitle": "Put this text in place of the ready-made «{name}»?",
+    "nameTakenReadyAskBody": "In the list and in «New contract» your text will stand where the ready-made one stood. «Bring back the ready-made text» returns it at any time.",
+    "nameTakenReplaced": "The text of «{name}» was replaced; the earlier text is kept."
   },
   "signPortal": {
     "loading": "Loading document…",

@@ -59,6 +59,8 @@ export interface LibraryRow {
   starterKey: string | null
   templateId: string | null
   name: string
+  /** The name the text goes by in «Новый договор» of an Azerbaijani reader: the row's own, or the ready-made text's. */
+  storedName: string
   description: string
   defaultContractType: string
   clauseCount: number
@@ -118,6 +120,7 @@ export function libraryRows(starters: readonly LibraryStarter[], templates: read
         starterKey: starter.key,
         templateId: null,
         name: starter.name,
+        storedName: starter.textName,
         description: starter.description,
         defaultContractType: starter.defaultContractType,
         clauseCount: starter.clauseCount,
@@ -133,6 +136,7 @@ export function libraryRows(starters: readonly LibraryStarter[], templates: read
       templateId: mine.id,
       // Left as the ready-made template named it, the row keeps reading in the person's language.
       name: mine.name === starter.textName ? starter.name : mine.name,
+      storedName: mine.name,
       description: !mine.description || mine.description === starter.textDescription ? starter.description : mine.description,
       defaultContractType: mine.defaultContractType,
       clauseCount: mine.clauseCount,
@@ -149,6 +153,7 @@ export function libraryRows(starters: readonly LibraryStarter[], templates: read
       starterKey: null,
       templateId: template.id,
       name: template.name,
+      storedName: template.name,
       description: template.description ?? "",
       defaultContractType: template.defaultContractType,
       clauseCount: template.clauseCount,
