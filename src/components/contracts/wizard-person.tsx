@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { BANK_FIELDS, type BankField } from "@/lib/companies/bank-requisites"
 import { PERSON_DOC_KINDS, normaliseFin, personIntro, type DocLang, type PersonDocKind, type PersonDocument } from "@/lib/contacts/person-document"
+import { NO_AUTOFILL } from "@/lib/client/no-autofill"
 
 type Bank = Record<BankField, string>
 
@@ -237,7 +238,7 @@ export function PersonCounterparty({
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <Label htmlFor="wizard-person-name">{`${t("personName")} *`}</Label>
-          <Input id="wizard-person-name" value={value.legalName} maxLength={200} onChange={(e) => set("legalName", e.target.value)} />
+          <Input autoComplete={NO_AUTOFILL} id="wizard-person-name" value={value.legalName} maxLength={200} onChange={(e) => set("legalName", e.target.value)} />
         </div>
         <div>
           <Label htmlFor="wizard-person-kind">{t("personDocKind")}</Label>
@@ -251,7 +252,7 @@ export function PersonCounterparty({
         </div>
         <div>
           <Label htmlFor="wizard-person-fin">{finOptional ? `FİN · ${t("optional")}` : "FİN *"}</Label>
-          <Input
+          <Input autoComplete={NO_AUTOFILL}
             id="wizard-person-fin"
             value={value.fin}
             maxLength={20}
@@ -272,35 +273,35 @@ export function PersonCounterparty({
         </div>
         <div>
           <Label htmlFor="wizard-person-number">{t("personDocNumber")}</Label>
-          <Input id="wizard-person-number" value={value.number} maxLength={40} placeholder={t("personAsOnDocument")} onChange={(e) => set("number", e.target.value)} />
+          <Input autoComplete={NO_AUTOFILL} id="wizard-person-number" value={value.number} maxLength={40} placeholder={t("personAsOnDocument")} onChange={(e) => set("number", e.target.value)} />
         </div>
         {value.kind === "passport" ? (
           <div>
             <Label htmlFor="wizard-person-country">{t("personCountry")}</Label>
-            <Input id="wizard-person-country" value={value.country} maxLength={80} onChange={(e) => set("country", e.target.value)} />
+            <Input autoComplete={NO_AUTOFILL} id="wizard-person-country" value={value.country} maxLength={80} onChange={(e) => set("country", e.target.value)} />
           </div>
         ) : (
           <div className="hidden sm:block" aria-hidden />
         )}
         <div>
           <Label htmlFor="wizard-person-issued-at">{t("personIssuedAt")}</Label>
-          <Input id="wizard-person-issued-at" type="date" value={value.issuedAt} onChange={(e) => set("issuedAt", e.target.value)} />
+          <Input autoComplete={NO_AUTOFILL} id="wizard-person-issued-at" type="date" value={value.issuedAt} onChange={(e) => set("issuedAt", e.target.value)} />
         </div>
         <div>
           <Label htmlFor="wizard-person-issued-by">{t("personIssuedBy")}</Label>
-          <Input id="wizard-person-issued-by" value={value.issuedBy} maxLength={200} placeholder="ASAN xidmət" onChange={(e) => set("issuedBy", e.target.value)} />
+          <Input autoComplete={NO_AUTOFILL} id="wizard-person-issued-by" value={value.issuedBy} maxLength={200} placeholder="ASAN xidmət" onChange={(e) => set("issuedBy", e.target.value)} />
         </div>
         <div className="sm:col-span-2">
           <Label htmlFor="wizard-person-address">{t("personAddress")}</Label>
-          <Input id="wizard-person-address" value={value.address} maxLength={500} placeholder={t("personAsOnDocument")} onChange={(e) => set("address", e.target.value)} />
+          <Input autoComplete={NO_AUTOFILL} id="wizard-person-address" value={value.address} maxLength={500} placeholder={t("personAsOnDocument")} onChange={(e) => set("address", e.target.value)} />
         </div>
         <div>
           <Label htmlFor="wizard-person-phone">{t("personPhone")}</Label>
-          <Input id="wizard-person-phone" type="tel" inputMode="tel" value={value.phone} maxLength={40} placeholder="+994 50 000 00 00" onChange={(e) => set("phone", e.target.value)} />
+          <Input autoComplete={NO_AUTOFILL} id="wizard-person-phone" type="tel" inputMode="tel" value={value.phone} maxLength={40} placeholder="+994 50 000 00 00" onChange={(e) => set("phone", e.target.value)} />
         </div>
         <div>
           <Label htmlFor="wizard-person-email">{`E-mail · ${t("optional")}`}</Label>
-          <Input id="wizard-person-email" type="email" value={value.email} maxLength={200} onChange={(e) => set("email", e.target.value)} />
+          <Input autoComplete={NO_AUTOFILL} id="wizard-person-email" type="email" value={value.email} maxLength={200} onChange={(e) => set("email", e.target.value)} />
         </div>
       </div>
 
@@ -316,7 +317,7 @@ export function PersonCounterparty({
             {BANK_FIELDS.map((field) => (
               <div key={field}>
                 <Label htmlFor={`wizard-person-${field}`}>{tb(field)}</Label>
-                <Input id={`wizard-person-${field}`} value={value.bank[field]} onChange={(e) => set("bank", { ...value.bank, [field]: e.target.value })} />
+                <Input autoComplete={NO_AUTOFILL} id={`wizard-person-${field}`} value={value.bank[field]} onChange={(e) => set("bank", { ...value.bank, [field]: e.target.value })} />
               </div>
             ))}
           </div>

@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 import { RequisitesFromFileSheet } from "@/components/contracts/requisites-from-file"
 import type { ReadValues } from "@/lib/clm/requisites-read"
+import { NO_AUTOFILL } from "@/lib/client/no-autofill"
 
 type Translate = (key: string, values?: Record<string, string | number>) => string
 
@@ -224,7 +225,7 @@ export function CounterpartyRequisites({
                 {label(field)}
                 {isLocked(field) && <Lock className="h-3 w-3" aria-label={t("lockedField")} />}
               </Label>
-              <Input
+              <Input autoComplete={NO_AUTOFILL}
                 id={`req-${field}`}
                 value={form[field]}
                 disabled={isLocked(field)}

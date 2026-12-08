@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { PERSON_DOC_KINDS, normaliseFin, type PersonDocKind, type PersonDocument } from "@/lib/contacts/person-document"
+import { NO_AUTOFILL } from "@/lib/client/no-autofill"
 
 type Loaded =
   | { state: "loading" }
@@ -198,7 +199,7 @@ export function PersonDocumentPanel({
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <Label htmlFor="person-doc-name">{`${tw("personName")} *`}</Label>
-                <Input id="person-doc-name" value={editing.legalName} maxLength={200} onChange={(e) => setEditing({ ...editing, legalName: e.target.value })} />
+                <Input autoComplete={NO_AUTOFILL} id="person-doc-name" value={editing.legalName} maxLength={200} onChange={(e) => setEditing({ ...editing, legalName: e.target.value })} />
               </div>
               <div>
                 <Label htmlFor="person-doc-kind">{tw("personDocKind")}</Label>
@@ -212,7 +213,7 @@ export function PersonDocumentPanel({
               </div>
               <div>
                 <Label htmlFor="person-doc-fin">{editing.kind === "passport" ? `FİN · ${tw("optional")}` : "FİN *"}</Label>
-                <Input
+                <Input autoComplete={NO_AUTOFILL}
                   id="person-doc-fin"
                   className="font-mono uppercase"
                   value={editing.fin}
@@ -224,27 +225,27 @@ export function PersonDocumentPanel({
               </div>
               <div>
                 <Label htmlFor="person-doc-number">{tw("personDocNumber")}</Label>
-                <Input id="person-doc-number" value={editing.number} maxLength={40} onChange={(e) => setEditing({ ...editing, number: e.target.value })} />
+                <Input autoComplete={NO_AUTOFILL} id="person-doc-number" value={editing.number} maxLength={40} onChange={(e) => setEditing({ ...editing, number: e.target.value })} />
               </div>
               {editing.kind === "passport" ? (
                 <div>
                   <Label htmlFor="person-doc-country">{tw("personCountry")}</Label>
-                  <Input id="person-doc-country" value={editing.country} maxLength={80} onChange={(e) => setEditing({ ...editing, country: e.target.value })} />
+                  <Input autoComplete={NO_AUTOFILL} id="person-doc-country" value={editing.country} maxLength={80} onChange={(e) => setEditing({ ...editing, country: e.target.value })} />
                 </div>
               ) : (
                 <div className="hidden sm:block" aria-hidden />
               )}
               <div>
                 <Label htmlFor="person-doc-issued-at">{tw("personIssuedAt")}</Label>
-                <Input id="person-doc-issued-at" type="date" value={editing.issuedAt} onChange={(e) => setEditing({ ...editing, issuedAt: e.target.value })} />
+                <Input autoComplete={NO_AUTOFILL} id="person-doc-issued-at" type="date" value={editing.issuedAt} onChange={(e) => setEditing({ ...editing, issuedAt: e.target.value })} />
               </div>
               <div>
                 <Label htmlFor="person-doc-issued-by">{tw("personIssuedBy")}</Label>
-                <Input id="person-doc-issued-by" value={editing.issuedBy} maxLength={200} onChange={(e) => setEditing({ ...editing, issuedBy: e.target.value })} />
+                <Input autoComplete={NO_AUTOFILL} id="person-doc-issued-by" value={editing.issuedBy} maxLength={200} onChange={(e) => setEditing({ ...editing, issuedBy: e.target.value })} />
               </div>
               <div className="sm:col-span-2">
                 <Label htmlFor="person-doc-address">{tw("personAddress")}</Label>
-                <Input id="person-doc-address" value={editing.address} maxLength={500} onChange={(e) => setEditing({ ...editing, address: e.target.value })} />
+                <Input autoComplete={NO_AUTOFILL} id="person-doc-address" value={editing.address} maxLength={500} onChange={(e) => setEditing({ ...editing, address: e.target.value })} />
               </div>
             </div>
             {error && <p className="mt-3 text-sm text-destructive">{error}</p>}

@@ -24,6 +24,7 @@ import { checkPermission, type Role } from "@/lib/permissions"
 import { cn } from "@/lib/utils"
 import { RequisitesFromFileSheet } from "@/components/contracts/requisites-from-file"
 import type { ReadField, ReadValues } from "@/lib/clm/requisites-read"
+import { NO_AUTOFILL } from "@/lib/client/no-autofill"
 
 export const REQUISITE_TEXT_FIELDS = [
   "companyName",
@@ -245,7 +246,7 @@ export function OurRequisitesForm({ mode, onSaved, onClose }: { mode: "page" | "
         {t(FIELD_KEY[key])}
         {fromFile.has(key) && <span className="rounded bg-primary/10 px-1.5 text-[11px] font-semibold text-primary">{t("fromFileTag")}</span>}
       </Label>
-      <Input
+      <Input autoComplete={NO_AUTOFILL}
         id={`req-${key}`}
         value={values[key]}
         placeholder={PLACEHOLDER[key]}

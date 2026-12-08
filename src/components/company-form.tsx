@@ -11,6 +11,7 @@ import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "
 import { formatSlaHours } from "@/lib/format-sla"
 import { VoenField, type TaxpayerCardView } from "@/components/companies/voen-field"
 import { BANK_FIELDS, type BankField } from "@/lib/companies/bank-requisites"
+import { NO_AUTOFILL } from "@/lib/client/no-autofill"
 
 interface CompanyFormData {
   name: string
@@ -170,11 +171,11 @@ export function CompanyForm({ open, onOpenChange, onSaved, initialData, orgId }:
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="name">{`${tc("name")} *`}</Label>
-                <Input id="name" value={form.name} onChange={(e) => update("name", e.target.value)} required disabled={sourceLocked} />
+                <Input autoComplete={NO_AUTOFILL} id="name" value={form.name} onChange={(e) => update("name", e.target.value)} required disabled={sourceLocked} />
               </div>
               <div>
                 <Label htmlFor="director">{tv("director")}</Label>
-                <Input id="director" value={form.director} onChange={(e) => update("director", e.target.value)} />
+                <Input autoComplete={NO_AUTOFILL} id="director" value={form.director} onChange={(e) => update("director", e.target.value)} />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -194,11 +195,11 @@ export function CompanyForm({ open, onOpenChange, onSaved, initialData, orgId }:
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="email">{tc("email")}</Label>
-                <Input id="email" type="email" value={form.email} onChange={(e) => update("email", e.target.value)} />
+                <Input autoComplete={NO_AUTOFILL} id="email" type="email" value={form.email} onChange={(e) => update("email", e.target.value)} />
               </div>
               <div>
                 <Label htmlFor="phone">{tc("phone")}</Label>
-                <Input id="phone" value={form.phone} onChange={(e) => update("phone", e.target.value)} disabled={sourceLocked} />
+                <Input autoComplete={NO_AUTOFILL} id="phone" value={form.phone} onChange={(e) => update("phone", e.target.value)} disabled={sourceLocked} />
               </div>
             </div>
             <div>
@@ -208,16 +209,16 @@ export function CompanyForm({ open, onOpenChange, onSaved, initialData, orgId }:
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="city">{tc("city")}</Label>
-                <Input id="city" value={form.city} onChange={(e) => update("city", e.target.value)} disabled={sourceLocked} />
+                <Input autoComplete={NO_AUTOFILL} id="city" value={form.city} onChange={(e) => update("city", e.target.value)} disabled={sourceLocked} />
               </div>
               <div>
                 <Label htmlFor="country">{tc("country")}</Label>
-                <Input id="country" value={form.country} onChange={(e) => update("country", e.target.value)} />
+                <Input autoComplete={NO_AUTOFILL} id="country" value={form.country} onChange={(e) => update("country", e.target.value)} />
               </div>
             </div>
             <div>
               <Label htmlFor="address">{tc("address")}</Label>
-              <Input id="address" value={form.address} onChange={(e) => update("address", e.target.value)} disabled={sourceLocked} />
+              <Input autoComplete={NO_AUTOFILL} id="address" value={form.address} onChange={(e) => update("address", e.target.value)} disabled={sourceLocked} />
             </div>
             <fieldset className="grid gap-3 rounded-md border p-3" data-testid="company-bank-requisites">
               <legend className="px-1 text-sm font-medium">{tb("title")}</legend>
@@ -226,7 +227,7 @@ export function CompanyForm({ open, onOpenChange, onSaved, initialData, orgId }:
                 {BANK_FIELDS.map((field) => (
                   <div key={field}>
                     <Label htmlFor={field}>{tb(field)}</Label>
-                    <Input id={field} value={form[field]} onChange={(e) => update(field, e.target.value)} />
+                    <Input autoComplete={NO_AUTOFILL} id={field} value={form[field]} onChange={(e) => update(field, e.target.value)} />
                   </div>
                 ))}
               </div>

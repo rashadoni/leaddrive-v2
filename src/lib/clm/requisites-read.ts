@@ -124,7 +124,11 @@ export interface ChangeRow {
   now: string
   why: RowWhy
   register?: string
-  /** Ticked when the sheet opens. */
+  /**
+   * Ticked when the sheet opens. A value the tax register writes otherwise is ticked too, and is taken in the register's
+   * spelling unless the person picks the file's (owner 2026-12-08: unticked, the name, the address and the director were
+   * exactly the fields «Fayldan» left empty — the person took what was ticked).
+   */
   take: boolean
 }
 export interface BrokenRow {
@@ -145,6 +149,12 @@ export interface Comparison {
 
 const equalText = (a: string | null | undefined, b: string | null | undefined) =>
   (a ?? "").normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("tr") === (b ?? "").normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("tr")
+
+/**
+ * The register and the file name the same thing when only their punctuation differs — «“FANUM” MMC» and «"FANUM" MMC»,
+ * «Bakı ş., Nobel pr. 25» and «Bakı ş, Nobel pr 25»: their letters and digits, in order, are one.
+ */
+const sameAsRegister = (register: string, file: string) => equalText(register, file) || skeleton(register) === skeleton(file)
 
 const equalValue = (field: ReadField, a: string, b: string) =>
   ACCOUNT_FIELDS.includes(field) || field === "bankSwift" || field === "voen" || field === "bankVoen" || field === "bankCode"
@@ -187,7 +197,7 @@ export function compareRequisites(
     let registerValue: string | undefined
     const fromRegister = field === "name" || field === "address" || field === "director" ? register?.[field] ?? null : null
     if (fromRegister) {
-      if (equalText(fromRegister, now)) why = "register"
+      if (sameAsRegister(fromRegister, now)) why = "register"
       else {
         why = "registerDiffers"
         registerValue = fromRegister
@@ -196,14 +206,20 @@ export function compareRequisites(
     else if (field === "bankSwift" && accountBank(read.bankAccount ?? current.bankAccount) === now.slice(0, 4)) why = "sameBank"
     else if (field === "bankName") why = "noRegister"
     else if (picture) why = "picture"
-    out.change.push({ field, was, now, why, ...(registerValue ? { register: registerValue } : {}), take: !otherCompany && why !== "registerDiffers" })
+    out.change.push({ field, was, now, why, ...(registerValue ? { register: registerValue } : {}), take: !otherCompany })
   }
   return out
 }
 
-/** What a ticked change writes into the form. */
-export function takenValues(rows: readonly ChangeRow[], ticked: ReadonlySet<ReadField>): ReadValues {
+/**
+ * What a ticked change writes into the form. Where the tax register writes the value otherwise, its spelling — unless
+ * the field is in `asInFile`, the person's pick of the file's.
+ */
+export function takenValues(rows: readonly ChangeRow[], ticked: ReadonlySet<ReadField>, asInFile: ReadonlySet<ReadField> = new Set()): ReadValues {
   const values: ReadValues = {}
-  for (const row of rows) if (ticked.has(row.field)) values[row.field] = row.now
+  for (const row of rows) {
+    if (!ticked.has(row.field)) continue
+    values[row.field] = row.why === "registerDiffers" && row.register && !asInFile.has(row.field) ? row.register : row.now
+  }
   return values
 }

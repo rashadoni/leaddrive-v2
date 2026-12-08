@@ -82,9 +82,18 @@ describe("the file laid over a form", () => {
     expect(out.otherCompany).toBeNull()
   })
 
-  it("a director the register names otherwise is shown with the register's name and is not ticked", () => {
+  it("a director the register names otherwise is ticked, and taken in the register's spelling unless the file's is picked", () => {
+    // owner 2026-12-08: left unticked, the name, the address and the director were the fields «Fayldan» never filled
     const out = compareRequisites(fields, current, read, checkRead(read, null), "pdf", { director: "Aydın Quliyev" })
-    expect(out.change.find((r) => r.field === "director")).toMatchObject({ why: "registerDiffers", register: "Aydın Quliyev", take: false })
+    expect(out.change.find((r) => r.field === "director")).toMatchObject({ why: "registerDiffers", register: "Aydın Quliyev", now: "Elnur Həsənov", take: true })
+    expect(takenValues(out.change, new Set(["director"]))).toEqual({ director: "Aydın Quliyev" })
+    expect(takenValues(out.change, new Set(["director"]), new Set(["director"]))).toEqual({ director: "Elnur Həsənov" })
+  })
+
+  it("the register and the file differing only in quotes and dots name the same thing", () => {
+    const quoted = { ...read, name: "“FANUM” MMC", address: "Bakı ş., Nobel pr. 25" }
+    const out = compareRequisites(["name", "address"], {}, quoted, checkRead(quoted, null), "pdf", { name: '"FANUM" MMC', address: "Bakı ş, Nobel pr 25" })
+    expect(out.change.map((r) => [r.field, r.why])).toEqual([["name", "register"], ["address", "register"]])
   })
 
   it("read from a picture with nothing else to hold it against, the value says so", () => {

@@ -19,6 +19,7 @@ import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { HelpButton } from "@/components/help/help-button"
 import { OnlinePaymentSettingsCard } from "@/components/invoices/online-payment-settings-card"
 import { MARK_MAX_DATA_URL_CHARS, MARK_SOURCE_MAX_BYTES, MarkBox, markPicture, type MarkField } from "@/components/settings/company-mark-picker"
+import { NO_AUTOFILL } from "@/lib/client/no-autofill"
 
 type Loc = "en" | "ru" | "az"
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error)
@@ -409,7 +410,7 @@ export default function InvoiceSettingsPage() {
         <CardContent className="space-y-4">
           <div>
             <Label className="text-sm">{c.companyName}</Label>
-            <Input
+            <Input autoComplete={NO_AUTOFILL}
               value={settings.companyName}
               onChange={(e) => updateField("companyName", e.target.value)}
               placeholder="Your Company LLC"
@@ -418,7 +419,7 @@ export default function InvoiceSettingsPage() {
           </div>
           <div>
             <Label className="text-sm">{c.companyAddress}</Label>
-            <Textarea
+            <Textarea autoComplete={NO_AUTOFILL}
               value={settings.companyAddress}
               onChange={(e) => updateField("companyAddress", e.target.value)}
               placeholder="123 Main St, Baku, Azerbaijan"
@@ -429,7 +430,7 @@ export default function InvoiceSettingsPage() {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label className="text-sm">VÖEN</Label>
-              <Input
+              <Input autoComplete={NO_AUTOFILL}
                 value={settings.companyVoen}
                 onChange={(e) => updateField("companyVoen", e.target.value)}
                 placeholder="1406777811"
@@ -438,7 +439,7 @@ export default function InvoiceSettingsPage() {
             </div>
             <div>
               <Label className="text-sm">{c.companyEmail}</Label>
-              <Input
+              <Input autoComplete={NO_AUTOFILL}
                 type="email"
                 value={settings.companyEmail}
                 onChange={(e) => updateField("companyEmail", e.target.value)}
@@ -450,7 +451,7 @@ export default function InvoiceSettingsPage() {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label className="text-sm">{c.companyPhone}</Label>
-              <Input
+              <Input autoComplete={NO_AUTOFILL}
                 value={settings.companyPhone}
                 onChange={(e) => updateField("companyPhone", e.target.value)}
                 placeholder="+994 12 000 00 00"
@@ -561,7 +562,7 @@ export default function InvoiceSettingsPage() {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label className="text-sm">{c.bankName}</Label>
-              <Input
+              <Input autoComplete={NO_AUTOFILL}
                 value={settings.bankName}
                 onChange={(e) => updateField("bankName", e.target.value)}
                 placeholder="Example Bank ASC"
@@ -570,7 +571,7 @@ export default function InvoiceSettingsPage() {
             </div>
             <div>
               <Label className="text-sm">{c.bankCode}</Label>
-              <Input
+              <Input autoComplete={NO_AUTOFILL}
                 value={settings.bankCode}
                 onChange={(e) => updateField("bankCode", e.target.value)}
                 placeholder="200087"
@@ -581,7 +582,7 @@ export default function InvoiceSettingsPage() {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label className="text-sm">SWIFT</Label>
-              <Input
+              <Input autoComplete={NO_AUTOFILL}
                 value={settings.bankSwift}
                 onChange={(e) => updateField("bankSwift", e.target.value)}
                 placeholder="AIIBAZ2X"
@@ -590,7 +591,7 @@ export default function InvoiceSettingsPage() {
             </div>
             <div>
               <Label className="text-sm">{c.bankAccount}</Label>
-              <Input
+              <Input autoComplete={NO_AUTOFILL}
                 value={settings.bankAccount}
                 onChange={(e) => updateField("bankAccount", e.target.value)}
                 placeholder="AZ00AIIB00000000000000000000"
@@ -601,7 +602,7 @@ export default function InvoiceSettingsPage() {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label className="text-sm">VÖEN</Label>
-              <Input
+              <Input autoComplete={NO_AUTOFILL}
                 value={settings.bankVoen}
                 onChange={(e) => updateField("bankVoen", e.target.value)}
                 placeholder="1234567890"
@@ -610,7 +611,7 @@ export default function InvoiceSettingsPage() {
             </div>
             <div>
               <Label className="text-sm">{c.bankCorrAccount}</Label>
-              <Input
+              <Input autoComplete={NO_AUTOFILL}
                 value={settings.bankCorrAccount}
                 onChange={(e) => updateField("bankCorrAccount", e.target.value)}
                 placeholder="AZ00NABZ00000000000000000000"
@@ -638,7 +639,7 @@ export default function InvoiceSettingsPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <Label className="text-sm" htmlFor="signer-name">{c.signerName}</Label>
-              <Input
+              <Input autoComplete={NO_AUTOFILL}
                 id="signer-name"
                 value={settings.signerName}
                 onChange={(e) => updateField("signerName", e.target.value)}
@@ -648,7 +649,7 @@ export default function InvoiceSettingsPage() {
             </div>
             <div>
               <Label className="text-sm" htmlFor="signer-title">{c.signerTitle}</Label>
-              <Input
+              <Input autoComplete={NO_AUTOFILL}
                 id="signer-title"
                 value={settings.signerTitle}
                 onChange={(e) => updateField("signerTitle", e.target.value)}
@@ -719,7 +720,7 @@ export default function InvoiceSettingsPage() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <Label className="text-sm" htmlFor="act-signer-name">{c.signerName}</Label>
-                    <Input
+                    <Input autoComplete={NO_AUTOFILL}
                       id="act-signer-name"
                       value={settings.actSignerName || ""}
                       onChange={(e) => updateField("actSignerName", e.target.value)}
@@ -729,7 +730,7 @@ export default function InvoiceSettingsPage() {
                   </div>
                   <div>
                     <Label className="text-sm" htmlFor="act-signer-title">{c.signerTitle}</Label>
-                    <Input
+                    <Input autoComplete={NO_AUTOFILL}
                       id="act-signer-title"
                       value={settings.actSignerTitle || ""}
                       onChange={(e) => updateField("actSignerTitle", e.target.value)}

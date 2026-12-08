@@ -108,6 +108,34 @@ describe("requisites from the client's file", () => {
     expect(onTake).toHaveBeenCalledWith({ director: "Elnur Həsənov", bankAccount: GOOD })
   })
 
+  it("a value the tax register writes otherwise is ticked, both spellings shown, the register's taken unless the file's is picked", async () => {
+    // owner 2026-12-08: such rows used to stay unticked, and the name, the address and the director never reached the form
+    answer = { status: 200, body: { success: true, data: { ...READ, register: { ...READ.register, director: "Aydın Quliyev", address: "AZ1000, Bakı şəhəri, Nümunə prospekti 25" } } } }
+    const onTake = await open()
+    await chooseFile()
+    expect((q("requisites-file-take-director") as HTMLInputElement).checked).toBe(true)
+    expect(q("requisites-file-pick-director")?.textContent).toContain("Aydın Quliyev")
+    expect(q("requisites-file-pick-director")?.textContent).toContain("Elnur Həsənov")
+    expect((q("requisites-file-pick-director-register") as HTMLInputElement).checked).toBe(true)
+    expect(q("requisites-file-apply")?.textContent).toBe("takeN(3)")
+    await click(q("requisites-file-pick-address-file"))
+    expect((q("requisites-file-pick-address-file") as HTMLInputElement).checked).toBe(true)
+    await click(q("requisites-file-apply"))
+    expect(onTake).toHaveBeenCalledWith({ address: "Bakı, Nümunə pr. 25", director: "Aydın Quliyev", bankAccount: GOOD })
+  })
+
+  it("picking a spelling of an unticked row ticks it", async () => {
+    answer = { status: 200, body: { success: true, data: { ...READ, register: { ...READ.register, director: "Aydın Quliyev" } } } }
+    const onTake = await open()
+    await chooseFile()
+    await click(q("requisites-file-take-director"))
+    expect((q("requisites-file-take-director") as HTMLInputElement).checked).toBe(false)
+    await click(q("requisites-file-pick-director-file"))
+    expect((q("requisites-file-take-director") as HTMLInputElement).checked).toBe(true)
+    await click(q("requisites-file-apply"))
+    expect(onTake).toHaveBeenCalledWith({ address: "Bakı, Nümunə pr. 25", director: "Elnur Həsənov", bankAccount: GOOD })
+  })
+
   it("another company's file: a warning, and nothing ticked until the person ticks it", async () => {
     answer = { status: 200, body: { success: true, data: { ...READ, values: { ...READ.values, voen: "1300000789" } } } }
     await open()

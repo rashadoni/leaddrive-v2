@@ -46,6 +46,7 @@ import {
   AUTO_RENEW_NOTICE_CHOICES,
   termMonths,
 } from "@/lib/clm/contract-auto-renewal"
+import { NO_AUTOFILL } from "@/lib/client/no-autofill"
 
 type Bank = Record<BankField, string>
 interface Party { name: string; voen: string | null; address: string | null; director: string | null }
@@ -793,7 +794,7 @@ export function ContractWizard({
                     <Label htmlFor="wizard-voen" className="flex items-center gap-1.5">VÖEN{fromFile.has("voen") && <FromFileTag text={t("fromFile")} />}</Label>
                     {/* Ten digits must stay readable on a phone: the button drops under the field there. */}
                     <div className="flex flex-col gap-2 sm:flex-row">
-                      <Input
+                      <Input autoComplete={NO_AUTOFILL}
                         id="wizard-voen"
                         inputMode="numeric"
                         className="min-w-[12ch] font-mono tabular-nums sm:flex-1"
@@ -852,11 +853,11 @@ export function ContractWizard({
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="sm:col-span-2">
                       <Label htmlFor="wizard-name" className="flex items-center gap-1.5">{`${t("company")} *`}{fromFile.has("name") && <FromFileTag text={t("fromFile")} />}</Label>
-                      <Input id="wizard-name" value={name} onChange={(e) => setName(e.target.value)} />
+                      <Input autoComplete={NO_AUTOFILL} id="wizard-name" value={name} onChange={(e) => setName(e.target.value)} />
                     </div>
                     <div className="sm:col-span-2">
                       <Label htmlFor="wizard-address" className="flex items-center gap-1.5">{t("address")}{fromFile.has("address") && <FromFileTag text={t("fromFile")} />}</Label>
-                      <Input id="wizard-address" value={address} onChange={(e) => setAddress(e.target.value)} />
+                      <Input autoComplete={NO_AUTOFILL} id="wizard-address" value={address} onChange={(e) => setAddress(e.target.value)} />
                     </div>
                     <div className="sm:col-span-2">
                       <Label htmlFor="wizard-director" className="flex items-center gap-1.5">
@@ -876,7 +877,7 @@ export function ContractWizard({
                           </span>
                         )}
                       </Label>
-                      <Input id="wizard-director" value={director} onChange={(e) => setDirector(e.target.value)} />
+                      <Input autoComplete={NO_AUTOFILL} id="wizard-director" value={director} onChange={(e) => setDirector(e.target.value)} />
                     </div>
                   </div>
                   <fieldset className="space-y-3 rounded-md border p-3">
@@ -899,7 +900,7 @@ export function ContractWizard({
                             {tb(field)}
                             {fromFile.has(field) && <FromFileTag text={t("fromFile")} />}
                           </Label>
-                          <Input id={`wizard-${field}`} value={bank[field]} onChange={(e) => setBank((b) => ({ ...b, [field]: e.target.value }))} />
+                          <Input autoComplete={NO_AUTOFILL} id={`wizard-${field}`} value={bank[field]} onChange={(e) => setBank((b) => ({ ...b, [field]: e.target.value }))} />
                         </div>
                       ))}
                     </div>
