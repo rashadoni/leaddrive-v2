@@ -22641,6 +22641,11 @@ model SalesSequence {
   /// If true, a touch that would fall on Sat/Sun is scheduled for the next Monday
   /// (computeNextStepAt). Off = touches land on any day.
   workdaysOnly      Boolean              @default(false)
+  /// Start by itself for a deal's contact: when the deal moves to this stage
+  /// (PipelineStage.name = Deal.stage), and/or when a quote of the deal is sent
+  /// to the client. Consumed by src/lib/sequence-deal-start.ts.
+  autoStartStage    String?
+  autoStartOnQuote  Boolean              @default(false)
   createdBy         String?
   creator           User?                @relation("SequenceCreator", fields: [createdBy], references: [id], onDelete: SetNull)
   createdAt         DateTime             @default(now())
@@ -22686,6 +22691,10 @@ model SequenceEnrollment {
   /// "lead" | "contact"
   entityType      String
   entityId        String // references leads.id or contacts.id
+  /// The deal the sequence was started from (by hand on the deal page, or by
+  /// the deal's stage / quote). Bare scalar, like ownerId: the deal page reads
+  /// it to show the sequence; closing the deal stops it through its contact.
+  dealId          String?
   enrolledBy      String?
   enrolledByUser  User?         @relation("SequenceEnroller", fields: [enrolledBy], references: [id], onDelete: SetNull)
   /// Whose touch-queue this enrollment lands in. Set at enroll time from the
@@ -22717,6 +22726,7 @@ model SequenceEnrollment {
   @@index([organizationId, entityType, entityId])
   @@index([status, nextStepAt]) // cron query: active enrollments ready to advance
   @@index([organizationId, ownerId, status]) // touch-queue query: my active touches due
+  @@index([organizationId, dealId])
   @@map("sequence_enrollments")
 }
 

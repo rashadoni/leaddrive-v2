@@ -4,11 +4,14 @@ import { z } from "zod"
 import { enrollOne } from "@/lib/sequences-enroll"
 import { readSingleActiveEnrollment } from "@/lib/sequence-enrollment-policy"
 import { withRlsAuth } from "@/lib/with-rls"
+import { startSequenceForDeal } from "@/lib/sequence-deal-start"
 
 const enrollSchema = z.object({
   entityType: z.enum(["lead", "contact"]),
   entityId: z.string().min(1),
 })
+/** From the deal page: the deal's contact, in the deal owner's queue (src/lib/sequence-deal-start.ts). */
+const dealSchema = z.object({ dealId: z.string().min(1) })
 
 export const POST = withRlsAuth(undefined, undefined, async (req, auth, { params }: { params: Promise<{ id: string }> }) => {
   const { id: sequenceId } = await params
@@ -22,7 +25,32 @@ export const POST = withRlsAuth(undefined, undefined, async (req, auth, { params
     return NextResponse.json({ error: "Sequence has no active steps" }, { status: 422 })
   }
 
-  const parsed = enrollSchema.safeParse(await req.json())
+  const body = await req.json().catch(() => null)
+  const fromDeal = dealSchema.safeParse(body)
+  if (fromDeal.success && !(body && typeof body === "object" && "entityType" in body)) {
+    const started = await startSequenceForDeal({ orgId: auth.orgId, userId: auth.userId ?? null, dealId: fromDeal.data.dealId, sequenceId })
+    if (started.outcome === "deal_not_found") return NextResponse.json({ error: "Deal not found", code: "DEAL_NOT_FOUND" }, { status: 404 })
+    if (started.outcome === "no_contact") {
+      return NextResponse.json({ error: "The deal has no contact to start a sequence for", code: "DEAL_HAS_NO_CONTACT" }, { status: 422 })
+    }
+    if (started.outcome === "not_found") return NextResponse.json({ error: "Contact not found" }, { status: 404 })
+    const enrollment = "enrollment" in started ? started.enrollment : undefined
+    if (started.outcome === "already_enrolled") {
+      return NextResponse.json({ error: "Entity already enrolled in this sequence", data: enrollment }, { status: 409 })
+    }
+    if (started.outcome === "blocked_other_sequence") {
+      return NextResponse.json(
+        { error: "This contact is already in another active sequence", blockedByOtherSequence: true, data: enrollment },
+        { status: 409 },
+      )
+    }
+    if (started.outcome === "sequence_not_found" || started.outcome === "no_steps") {
+      return NextResponse.json({ error: "Sequence not found or inactive" }, { status: 404 })
+    }
+    return NextResponse.json({ success: true, data: enrollment }, { status: 201 })
+  }
+
+  const parsed = enrollSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json({ error: "Validation error", details: parsed.error.flatten() }, { status: 400 })
   }

@@ -1125,6 +1125,29 @@ Fund). Восемь машин, два сторожа и собственные 
   запись из карточек/bulk → омниканальный авто-выход + расписание →
   WhatsApp/SMS-шаги + авто-запись web-to-lead.
 
+## «Сценарии продаж» в карточках, сделке и меню — `src/lib/sequence-entity-view.ts`, `sequence-deal-start.ts` (2026-12-08)
+
+Владелец по макету «Ssenari kartda, sövdələşmədə və menyuda» — «Давай, делай». Касание делается там, где менеджер
+и так работает, а не только в очереди `/sequences/touches`.
+
+- **Блок «Сценарий продаж»** (`components/sequences/person-sequence-card.tsx`) — в карточке лида и контакта и в сделке
+  под «Что сделать сейчас»: все шаги с днями (`planSteps`, те же правила, что `computeNextStepAt`) и касание сегодня,
+  закрываемое на месте прежними маршрутами очереди (`complete-step`, `send-email`, PATCH участия). Читает
+  `GET /api/v1/sequences/for-entity` и `/for-deal`; день — по часам браузера (`tzOffset`).
+- **Число у пункта меню** — `GET /api/v1/sequences/touches/count` (касания нажавшего на сегодня, красное при
+  просроченных), раз в 5 минут через `startVisibleInterval` и сразу по событию `SEQUENCE_TOUCHES_CHANGED`
+  (`announceSequenceTouchesChanged` после любого действия с касанием).
+- **Утренняя строка** — `sendSequenceTouchDigests` в конце крона `sequences`: с 9 до 12 по часам организации, одна
+  строка в день на человека (`entityType: "sequence_touches"`, `entityId` = день; вид `sequence.touchesToday`).
+- **Со сделки сценарий идёт для её контакта, касания — ответственному сделки** (`startSequenceForDeal`, участие
+  помнит `dealId`); сделка без контакта — 422 `DEAL_HAS_NO_CONTACT`. **Сам** — `SalesSequence.autoStartStage`
+  (переход сделки на этот этап, `update-deal.ts`) и `autoStartOnQuote` (КП ушло клиенту, `sendQuoteToClient`):
+  `autoStartDealSequences` не бросает, повтор не запускает второй, ответственному — уведомление
+  `sequence.autoStarted`. Новый путь, переводящий этап сделки или отправляющий КП, зовёт его же. Закрытая сделка
+  останавливает сценарий прежним авто-выходом `deal_closed`.
+- Стерегут `sequence-from-deal-postgres.test.ts` (гейт «Deal code and name database gate» в `static-checks` и в
+  деплое), `person-sequence-card-ui.test.ts`, `lib-sequence-entity-view.test.ts`.
+
 ## Рассылки кампаний: кому, что и сколько раз — `src/lib/campaigns/audience.ts`, `content.ts` (2026-12-04)
 
 Владелец по аудиту «Маркетинг и Лояльность» («Безопасность рассылок»). До этого дня рассылка по сегменту читала ~6

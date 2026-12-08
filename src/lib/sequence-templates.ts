@@ -20,11 +20,13 @@ export type SequenceTemplate = {
   description: string
   /** Lead sources enrolled by themselves (form.autoEnroll*), the same codes the lead routes write. */
   autoEnrollSources: string[]
+  /** Starts by itself when a quote of the deal is sent to the client (step 3, 2026-12-08). */
+  autoStartOnQuote: boolean
   steps: SequenceTemplateStep[]
 }
 
 type Text = { name: string; description: string; steps: Array<[string, string]> }
-type Shape = { key: string; autoEnrollSources: string[]; steps: Array<{ type: SequenceTemplateStep["type"]; delayDays: number }> }
+type Shape = { key: string; autoEnrollSources: string[]; autoStartOnQuote?: boolean; steps: Array<{ type: SequenceTemplateStep["type"]; delayDays: number }> }
 
 const SHAPES: Shape[] = [
   {
@@ -40,6 +42,7 @@ const SHAPES: Shape[] = [
   {
     key: "after-quote",
     autoEnrollSources: [],
+    autoStartOnQuote: true,
     steps: [
       { type: "call", delayDays: 2 },
       { type: "email", delayDays: 1 },
@@ -203,6 +206,7 @@ export function sequenceTemplates(locale: Locale): SequenceTemplate[] {
       name: words.name,
       description: words.description,
       autoEnrollSources: shape.autoEnrollSources,
+      autoStartOnQuote: shape.autoStartOnQuote ?? false,
       steps: shape.steps.map((step, index) => ({ ...step, subject: words.steps[index][0], body: words.steps[index][1] })),
     }
   })

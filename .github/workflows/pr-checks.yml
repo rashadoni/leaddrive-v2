@@ -913,7 +913,10 @@ jobs:
         # real Postgres under the tenant policy. «Сделать копию»: a new deal at
         # the first open stage with the source's money, lines and own fields,
         # only the fields the person may write; «Зачем это поле» is stored.
-        run: npx vitest run src/__tests__/deal-code-name-postgres.test.ts src/__tests__/deal-copy-postgres.test.ts src/__tests__/stage-steps-postgres.test.ts src/__tests__/deal-list-groups-postgres.test.ts
+        # «Сценарии продаж» from a deal: started by hand for its contact in the
+        # owner's queue, by itself on a stage or a sent quote, stopped by a
+        # closed deal; the card, the menu's number and the 9 o'clock line.
+        run: npx vitest run src/__tests__/deal-code-name-postgres.test.ts src/__tests__/deal-copy-postgres.test.ts src/__tests__/stage-steps-postgres.test.ts src/__tests__/deal-list-groups-postgres.test.ts src/__tests__/sequence-from-deal-postgres.test.ts
         env:
           DEAL_CODE_NAME_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           DEAL_CODE_NAME_DB_GATE: required

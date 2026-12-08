@@ -8,6 +8,7 @@ import { fireWebhooks } from "@/lib/webhooks"
 import { recordStageTransition } from "@/lib/revenue-intelligence/transition-recorder"
 import { wonStageNames, lostStageNames } from "@/lib/marketing-attribution/won-stages"
 import { autoExitSequenceEnrollments } from "@/lib/sequence-auto-exit"
+import { autoStartDealSequences } from "@/lib/sequence-deal-start"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { applyAutoEarn } from "@/lib/loyalty"
 import { parseMeddpicc } from "@/lib/meddpicc"
@@ -516,6 +517,24 @@ export async function updateDealCommand(
       } catch (e) {
         console.warn("[deals/:id] cadence auto-exit hook failed:", e)
       }
+    }
+
+    // A sequence that starts by itself when a deal reaches this stage (SalesSequence.autoStartStage) —
+    // for the deal's contact, in the deal owner's queue. Only on a real move to an open stage.
+    if (
+      parsed.data.stage &&
+      existing?.stage !== parsed.data.stage &&
+      updated.contactId &&
+      !isWonRequest &&
+      !isLostRequest
+    ) {
+      // Awaited (it never throws): the deal page reads the deal's sequence right after the move.
+      await autoStartDealSequences({
+        organizationId: orgId,
+        actorUserId: actorUserId ?? null,
+        dealId: updated.id,
+        trigger: { kind: "stage", stage: parsed.data.stage },
+      })
     }
 
     const oldValue: Record<string, unknown> = {}
