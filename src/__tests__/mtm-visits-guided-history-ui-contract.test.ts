@@ -16,7 +16,7 @@ describe("MTM visits guided history UI contract", () => {
   it("starts with today's visits and offers explicit, tenant-timezone history periods", () => {
     expect(page).toContain('useState<HistoryRange>("today")')
     expect(page).toContain('"today" | "7d" | "30d" | "all"')
-    expect(page).toContain('range=${historyRange}')
+    expect(page).toContain('visitListQuery(historyRange, agentFilter)')
     expect(api).toContain('requestedRange === "today"')
     expect(api).toContain('currentDateKey(new Date(), timezone)')
     expect(api).toContain('localDateKeyToUtc(firstDay, timezone)')

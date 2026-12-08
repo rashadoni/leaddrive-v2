@@ -159,6 +159,114 @@ export function MtmFilterSelect({
   )
 }
 
+/** Lower case, with the Azerbaijani letters read as the plain ones: «Elnur» finds «Elnur», «elnür» too. */
+export function mtmFoldName(value: string): string {
+  return value.toLocaleLowerCase("tr").replace(/ə/g, "e").replace(/ı/g, "i").replace(/i̇/g, "i").replace(/ö/g, "o")
+    .replace(/ü/g, "u").replace(/ş/g, "s").replace(/ç/g, "c").replace(/ğ/g, "g")
+}
+
+/**
+ * One choice from a long list, as a pill like {@link MtmFilterSelect}, whose
+ * list opens with a box to type in (owner 2026-12-08, on «Vizitlər»: «не
+ * просто чтоб был выбор, а можно было и в поиске писать его имя»). Typing
+ * narrows the list; Enter takes the first match.
+ */
+export function MtmFilterPick({
+  label,
+  value,
+  options,
+  onChange,
+  allLabel,
+  searchPlaceholder,
+  emptyLabel,
+  testId,
+}: {
+  label: string
+  value: string
+  options: readonly MtmFilterOption[]
+  onChange: (value: string) => void
+  allLabel: string
+  searchPlaceholder: string
+  /** Shown when what is typed matches nobody. */
+  emptyLabel: string
+  testId?: string
+}) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState("")
+  const active = value !== ""
+  // A choice from a link that the list does not hold yet still shows as chosen.
+  const current = options.find((option) => option.value === value)?.label ?? (active ? "…" : allLabel)
+  const needle = mtmFoldName(query.trim())
+  const visible = needle ? options.filter((option) => mtmFoldName(option.label).includes(needle)) : options
+  const pick = (next: string) => {
+    onChange(next)
+    setOpen(false)
+    setQuery("")
+  }
+  return (
+    <Popover open={open} onOpenChange={(next) => { setOpen(next); if (!next) setQuery("") }}>
+      <span className={`relative inline-flex h-10 max-w-full items-center gap-1.5 rounded-full border text-sm transition-colors focus-within:ring-2 focus-within:ring-primary/30 ${active ? "border-foreground pr-1.5 font-semibold text-foreground" : "border-border bg-card pr-3 text-muted-foreground hover:border-zinc-300 hover:text-foreground"}`}>
+        <PopoverTrigger asChild>
+          <button type="button" data-testid={testId} aria-haspopup="dialog" className="flex h-full min-w-0 items-center gap-1.5 rounded-full pl-3 text-left outline-none">
+            <span className="truncate">{active ? `${label}: ${current}` : label}</span>
+            {active ? null : <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+          </button>
+        </PopoverTrigger>
+        {active ? (
+          <button
+            type="button"
+            className="relative z-10 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full hover:bg-muted"
+            aria-label={`${label}: ${allLabel}`}
+            onClick={() => onChange("")}
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        ) : null}
+      </span>
+      <PopoverContent align="start" collisionPadding={8} className="w-[max(var(--radix-popover-trigger-width),18rem)] max-w-[calc(100vw-2rem)] p-0">
+        <label className="flex items-center gap-2 border-b border-border px-3">
+          <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <input
+            type="text"
+            autoFocus
+            data-testid={testId ? `${testId}-search` : undefined}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && visible[0]) {
+                event.preventDefault()
+                pick(visible[0].value)
+              }
+            }}
+            placeholder={searchPlaceholder}
+            aria-label={searchPlaceholder}
+            className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/60"
+          />
+        </label>
+        <ul role="listbox" aria-label={label} className="max-h-72 overflow-y-auto p-1">
+          {needle ? null : (
+            <li>
+              <button type="button" role="option" aria-selected={!active} onClick={() => pick("")} className={`flex min-h-10 w-full items-center rounded-md px-2 text-left text-sm text-muted-foreground hover:bg-muted ${active ? "" : "bg-muted"}`}>
+                {allLabel}
+              </button>
+            </li>
+          )}
+          {visible.length === 0 ? (
+            <li className="px-3 py-2 text-sm text-muted-foreground">{emptyLabel}</li>
+          ) : visible.map((option) => (
+            <li key={option.value}>
+              <button type="button" role="option" aria-selected={option.value === value} onClick={() => pick(option.value)} className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-md px-2 text-left text-sm hover:bg-muted ${option.value === value ? "bg-muted font-medium" : ""}`}>
+                <span className="min-w-0 truncate">{option.label}</span>
+                {option.value === value ? <Check className="h-4 w-4 shrink-0" aria-hidden="true" /> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 /** A date or month as a pill; the input itself is the value. */
 export function MtmFilterDate({
   label,

@@ -134,7 +134,7 @@ describe("what the review shows comes from the server", () => {
     expect(tick).not.toContain("/api/v1/mtm/visits/")
     expect(page).toContain("onVisitLoaded={applyReviewedVisit}")
     // Opening a row does not reload the list.
-    expect(page).toContain("const listIdentityKey = `${String(orgId ?? \"\")}:${viewerKey}:${historyRange}`")
+    expect(page).toContain("const listIdentityKey = `${String(orgId ?? \"\")}:${viewerKey}:${historyRange}:${agentFilter}`")
   })
 
   it("marks a focused visit unavailable only on 403/404, never on a transient failure", () => {

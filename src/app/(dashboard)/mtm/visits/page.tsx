@@ -31,7 +31,7 @@ import {
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { MtmVisitForm } from "@/components/mtm/visit-form"
-import { MtmFilterBar, MtmFilterSearch, MtmFilterSelect, MtmResultLine } from "@/components/mtm/filter-bar"
+import { MtmFilterBar, MtmFilterPick, MtmFilterSearch, MtmFilterSelect, MtmResultLine } from "@/components/mtm/filter-bar"
 import { MtmPageHeader } from "@/components/mtm/page-header"
 import { Button } from "@/components/ui/button"
 import {
@@ -154,6 +154,14 @@ function locationRequestMark(status: string | null | undefined): { key: "locatio
   return null
 }
 
+/** The history's request: the period, whose visits, which page. */
+function visitListQuery(range: HistoryRange, agentId: string, page?: number): string {
+  const params = new URLSearchParams({ limit: String(VISIT_PAGE_SIZE), range })
+  if (agentId) params.set("agentId", agentId)
+  if (page) params.set("page", String(page))
+  return params.toString()
+}
+
 export default function MtmVisitsPage() {
   const { data: session } = useSession()
   const locale = useLocale()
@@ -187,6 +195,12 @@ export default function MtmVisitsPage() {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleteItem, setDeleteItem] = useState<MtmVisitRow | null>(null)
   const [search, setSearch] = useState("")
+  // Whose visits: the server's filter, so the whole period is searched and not
+  // only the rows loaded (owner 2026-12-08: «нет фильтра искать визиты по
+  // сотруднику»). It lives in the address — «Визиты сотрудника» from the KPI
+  // screen links here with ?agentId=.
+  const agentFilter = searchParams.get("agentId") ?? ""
+  const [agentOptions, setAgentOptions] = useState<Array<{ value: string; label: string }>>([])
   const [activeFilter, setActiveFilter] = useState("all")
   const [sortBy, setSortBy] = useState("date_desc")
   const [historyRange, setHistoryRange] = useState<HistoryRange>("today")
@@ -240,12 +254,40 @@ export default function MtmVisitsPage() {
   const lastRefreshAtRef = useRef(0)
   const viewerKey = String(session?.user?.id ?? session?.user?.email ?? "")
   // The list does not depend on which visit is open: opening a row must not reload 200 rows.
-  const listIdentityKey = `${String(orgId ?? "")}:${viewerKey}:${historyRange}`
+  const listIdentityKey = `${String(orgId ?? "")}:${viewerKey}:${historyRange}:${agentFilter}`
   const activeIdentityKey = `${String(orgId ?? "")}:${viewerKey}`
 
   useEffect(() => {
     activeVisitIdRef.current = activeVisitId
   }, [activeVisitId])
+  // The people a reader may filter by: his field scope, from the roster — not
+  // whoever happens to be in the visits loaded so far. An agent sees only his
+  // own visits and gets no such filter.
+  const agentPickerShown = viewer != null && viewer.role !== "AGENT"
+  useEffect(() => {
+    if (!agentPickerShown) return
+    const controller = new AbortController()
+    const headers: Record<string, string> = orgId ? { "x-organization-id": String(orgId) } : {}
+    fetch("/api/v1/mtm/agents?limit=200", { headers, signal: controller.signal })
+      .then((response) => response.json())
+      .then((result) => {
+        if (controller.signal.aborted || !Array.isArray(result?.data?.agents)) return
+        const options = (result.data.agents as Array<{ id?: string; name?: string | null }>)
+          .filter((agent): agent is { id: string; name?: string | null } => typeof agent.id === "string")
+          .map((agent) => ({ value: agent.id, label: agent.name?.trim() || "—" }))
+          .sort((left, right) => left.label.localeCompare(right.label, locale))
+        setAgentOptions(options)
+      })
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [agentPickerShown, locale, orgId])
+  const chooseAgent = useCallback((agentId: string) => {
+    const params = new URLSearchParams(searchParams.toString())
+    if (agentId) params.set("agentId", agentId)
+    else params.delete("agentId")
+    const query = params.toString()
+    router.replace(query ? `/mtm/visits?${query}` : "/mtm/visits", { scroll: false })
+  }, [router, searchParams])
   useEffect(() => {
     activeVisitsRef.current = activeVisits
   }, [activeVisits])
@@ -285,7 +327,7 @@ export default function MtmVisitsPage() {
 
     try {
       const headers: Record<string, string> = orgId ? { "x-organization-id": String(orgId) } : {}
-      const res = await fetch(`/api/v1/mtm/visits?limit=${VISIT_PAGE_SIZE}&range=${historyRange}`, { headers, signal: controller.signal })
+      const res = await fetch(`/api/v1/mtm/visits?${visitListQuery(historyRange, agentFilter)}`, { headers, signal: controller.signal })
       const result = await res.json().catch(() => null)
       if (!isCurrentRequest()) return
       if (!res.ok || !result?.success) {
@@ -325,7 +367,7 @@ export default function MtmVisitsPage() {
       if (visitRequestRef.current.controller === controller) visitRequestRef.current.pending = false
       if (isCurrentRequest() && !silent) setLoading(false)
     }
-  }, [historyRange, listIdentityKey, orgId, t])
+  }, [agentFilter, historyRange, listIdentityKey, orgId, t])
 
   async function loadMoreVisits() {
     const requestId = visitRequestRef.current.id
@@ -333,7 +375,7 @@ export default function MtmVisitsPage() {
     setVisitsLoadingMore(true)
     try {
       const headers: Record<string, string> = orgId ? { "x-organization-id": String(orgId) } : {}
-      const res = await fetch(`/api/v1/mtm/visits?limit=${VISIT_PAGE_SIZE}&range=${historyRange}&page=${nextPage}`, { headers })
+      const res = await fetch(`/api/v1/mtm/visits?${visitListQuery(historyRange, agentFilter, nextPage)}`, { headers })
       const result = await res.json().catch(() => null)
       // A reload in between started the list over; this page belongs to the old one.
       if (visitRequestRef.current.id !== requestId) return
@@ -865,6 +907,13 @@ export default function MtmVisitsPage() {
               the rest; the numbers are one line under the row now. */}
           <MtmFilterBar testId="mtm-visits-filters">
             <MtmFilterSearch value={search} onChange={setSearch} delayMs={150} placeholder={t("searchPlaceholder")} label={t("searchPlaceholder")} clearLabel={tFilters("clearSearch")} />
+            {agentPickerShown ? (
+              <Hint wrap text={t("hint.agent")}>
+                <MtmFilterPick testId="mtm-visits-agent" label={t("agentFilter")} value={agentFilter} allLabel={t("allAgents")}
+                  options={agentOptions} onChange={chooseAgent}
+                  searchPlaceholder={t("agentSearchPlaceholder")} emptyLabel={t("agentNoMatch")} />
+              </Hint>
+            ) : null}
             <Hint wrap text={t("hint.range")}>
               <MtmFilterSelect testId="mtm-visits-range" label={t("rangeLabel")} value={historyRange} emptyValue="today" showValue allLabel={t("rangeToday")}
                 options={HISTORY_RANGES.map((range) => ({ value: range.value, label: t(range.label) }))}

@@ -16193,7 +16193,12 @@
     }
   },
   "mtmVisitsPage": {
+    "agentFilter": "Employee",
+    "allAgents": "All employees",
+    "agentSearchPlaceholder": "Type a name…",
+    "agentNoMatch": "Nobody by that name",
     "hint": {
+      "agent": "Only this employee's visits, over the whole period. Type a part of his name to find him in the list.",
       "add": "Record a visit by hand: client, employee, time and outcome.",
       "range": "The period the visit history covers.",
       "status": "Show all visits, only those in progress, or only finished ones.",
