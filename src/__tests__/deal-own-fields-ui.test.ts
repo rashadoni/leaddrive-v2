@@ -237,7 +237,7 @@ describe("«Свои поля» on the deal card", () => {
     const admin = panel({ fields: [], mayDefine: true })
     await render(admin.element)
     const link = document.querySelector<HTMLAnchorElement>("[data-own-fields-empty] a")!
-    expect(link.getAttribute("href")).toBe("/settings/custom-fields")
+    expect(link.getAttribute("href")).toBe("/settings/sales-fields")
     expect(link.textContent).toBe(copy.createField)
 
     const other = panel({ fields: [], mayDefine: false })

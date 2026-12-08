@@ -60,7 +60,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: "organization", tKey: "organizationSettings", pages: ["/settings/organization"], apis: ["/api/v1/settings/organization"], scopes: ["settings"] },
   // Workflows and their templates (/settings/workflows/templates is under the page path).
   { id: "workflows", tKey: "workflows", pages: ["/settings/workflows"], apis: ["/api/v1/workflows"], scopes: ["settings"] },
-  { id: "custom-fields", tKey: "customFieldsSettings", pages: ["/settings/custom-fields"], apis: ["/api/v1/custom-fields"], scopes: ["settings"] },
+  { id: "custom-fields", tKey: "customFieldsSettings", pages: ["/settings/custom-fields", "/settings/sales-fields"], apis: ["/api/v1/custom-fields"], scopes: ["settings"] },
   { id: "dashboard-widgets", tKey: "dashboardSettings", pages: ["/settings/dashboard"], apis: ["/api/v1/dashboard/widget-config"], scopes: ["settings"] },
   // Connecting WhatsApp, Telegram, e-mail, Facebook/Instagram, TikTok and SMS.
   // Not the customer-phone privacy switch on the same page: that one decides

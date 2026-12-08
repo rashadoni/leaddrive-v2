@@ -23,8 +23,9 @@ export default function CustomFieldsHelpAz() {
         persona="Administrator və ya superadmin-siniz"
         goal="CRM-in standart obyektlərinə (Kontakt, Sövdələşmə, Lid, Şirkət) öz xüsusi sahələrinizi əlavə etmək — beləliklə komandanın yığdığı məlumat sizin biznesinizə uyğunlaşır"
       >
-        Səhifəyə <HelpKey>Tənzimləmələr</HelpKey> → <HelpKey>Xüsusi sahələr</HelpKey> yolu ilə
-        çatırsınız. Bütün sahələr yalnız sizin təşkilatınız üçündür. Sahələri{" "}
+        Sövdələşmə və lid sahələri <HelpKey>Satış</HelpKey> → <HelpKey>Xüsusi sahələr</HelpKey>
+        bölməsində, kontakt, şirkət və tapşırıq sahələri isə <HelpKey>Parametrlər</HelpKey> →{" "}
+        <HelpKey>Xüsusi sahələr</HelpKey> bölməsində qurulur. Səhifələr eynidir, hər sahənin bir yeri var. Bütün sahələr yalnız sizin təşkilatınız üçündür. Sahələri{" "}
         <strong>yaratmaq, redaktə etmək və silmək</strong> yalnız administrator və superadmin
         rolundadır — başqa rollar səhifəni aça bilir, amma yalnız mövcud sahələrə baxır, dəyişiklik
         edə bilmir. Səhifədə nə görürsünüzsə dərhal eyni siyahıdan oxunur, ona görə sahə əlavə

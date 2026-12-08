@@ -35,7 +35,7 @@ const BASE_ROUTES = [
   "/settings/ticket-categories", "/settings/ticket-queues", "/settings/sla-policies",
   "/settings/entitlement-templates", "/settings/escalation", "/settings/macros",
   "/settings/workflows", "/settings/lead-rules", "/settings/web-to-lead",
-  "/settings/custom-fields", "/settings/portal-users", "/settings/smtp-settings",
+  "/settings/custom-fields", "/settings/sales-fields", "/settings/portal-users", "/settings/smtp-settings",
   "/settings/custom-domains", "/settings/field-permissions",
   "/settings/dashboard", "/settings/sales-forecast",
 ] as const
@@ -113,7 +113,7 @@ const PROFESSIONAL_MODULES = [
 const ENTERPRISE_MODULES = [
   ...PROFESSIONAL_MODULES,
   "/inbox", "/settings/portal-users", "/settings/smtp-settings",
-  "/settings/custom-fields", "/settings/dashboard",
+  "/settings/custom-fields", "/settings/sales-fields", "/settings/dashboard",
   "/settings/invoice-settings", "/settings/finance-notifications",
   "/settings/channels", "/settings/snippets", "/settings/sales-forecast",
   "/settings/field-permissions", "/settings/voip", "/support/voip",
