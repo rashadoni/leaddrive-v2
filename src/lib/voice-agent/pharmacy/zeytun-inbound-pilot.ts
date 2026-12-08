@@ -387,6 +387,13 @@ export const ZEYTUN_INBOUND_VOICE: { voice: string | null; pinSpeechLanguage: bo
 // says it, before the manner the owner chose («C», unchanged).
 export const ZEYTUN_INBOUND_SPEECH = { engine: "tts", model: "gemini-3.8-flash-tts", voice: "Sulafat",
   style: "always Azerbaijani as spoken in Baku: every word, number and medicine name read the Azerbaijani way, never English; relaxed, friendly phone conversation; warm and smiling, natural unhurried pace with small natural pauses; a real order-desk operator talking to a regular customer, not a narrator reading a script" } as const
+/**
+ * Plan task 19 (owner 2026-12-08, of two samples heard blind: «быструю выбираю»): the same voice and delivery
+ * with gemini-3.8-flash-lite-tts — first audio 0.28-0.29 s against 0.48-0.49 s, a third cheaper. Only to a
+ * station that names the capability: a core without it takes an unknown model as no voice at all.
+ */
+export const LINE_FAST_SPEECH_CAPABILITY = "speech-lite-1"
+export const LINE_FAST_SPEECH = { ...ZEYTUN_INBOUND_SPEECH, model: "gemini-3.8-flash-lite-tts" } as const
 /** Said once the CRM has taken the transfer; the station ends the AI's part
  * after it and rings the managers (closing_keys, as for the goodbye). */
 export const ZEYTUN_TRANSFER_PHRASE = "Sizi menecerə qoşuram, xətdə qalın."
@@ -1049,7 +1056,9 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         const opening = !line ? ZEYTUN_INBOUND_OPENING : callback ? callbackOpening(callback)
           : call.handoffState === "returned" ? ZEYTUN_LINE_RETURN_OPENING : lineOpening(speech.greeting, candidates)
         return searchResponse({ enabled: true, variant: "pharmacy_inbound_preview", prompt,
-          opening, closing: line && speech.closing ? speech.closing : ZEYTUN_INBOUND_CLOSING, ...ZEYTUN_INBOUND_VOICE, speech: ZEYTUN_INBOUND_SPEECH,
+          opening, closing: line && speech.closing ? speech.closing : ZEYTUN_INBOUND_CLOSING, ...ZEYTUN_INBOUND_VOICE,
+          speech: (request.headers.get("x-voice-agent-caps") ?? "").split(",").some((cap) => cap.trim() === LINE_FAST_SPEECH_CAPABILITY)
+            ? LINE_FAST_SPEECH : ZEYTUN_INBOUND_SPEECH,
           ...(line && dependencies.requestTransfer ? { transfer: ZEYTUN_TRANSFER_PHRASE } : {}),
           ...(line && dependencies.cancelOrder && config.orderOrganizationId ? { cancel: ZEYTUN_CANCEL_PHRASE } : {}),
           // Absent, not false, without the ear: a station on the previous core sees nothing new.

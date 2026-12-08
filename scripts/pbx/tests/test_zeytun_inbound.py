@@ -151,7 +151,7 @@ class TransportTests(unittest.TestCase):
         self.assertFalse(self.bridge.live_token_refused())
 
     def test_the_station_says_it_can_take_a_token_on_every_request(self):
-        self.assertEqual(bridge_module.ZEYTUN_STATION_CAPS, "tools-1, live-token-1, speech-token-1")
+        self.assertEqual(bridge_module.ZEYTUN_STATION_CAPS, "tools-1, live-token-1, speech-token-1, speech-lite-1")
         seen = {}
 
         class Opened:
@@ -163,7 +163,7 @@ class TransportTests(unittest.TestCase):
 
         with patch.object(bridge_module.ZEYTUN_HTTP, "open", lambda req, timeout: Opened(req, timeout)):
             bridge_module.zeytun_post_json(URL, "t" * 48, {"action": "session", "callId": CALL}, 2)
-        self.assertEqual(seen["caps"], "tools-1, live-token-1, speech-token-1")
+        self.assertEqual(seen["caps"], "tools-1, live-token-1, speech-token-1, speech-lite-1")
 
     # Owner, 2026-11-30: an organization's own Google Cloud project for the call's voice.
     SPEECH_TOKEN = {"project": "client-project-1", "token": "ya29.c." + "A1b2-C3_d4" * 40}
@@ -2162,7 +2162,7 @@ class SpeechRelayTests(unittest.TestCase):
         self.assertEqual(tts.billed(), {"requests": 1, "chars": 21, "audioSeconds": 3.0})
         self.assertEqual(tts.model, "gemini-3.8-flash-tts")
 
-    def vertex_tts(self, answers, environ=None, clock=None):
+    def vertex_tts(self, answers, environ=None, clock=None, model="gemini-3.8-flash-tts"):
         """A TTS with a Vertex path; answers: per request, an HTTP code, 'ok' or 'hang' (no answer)."""
         ok = [b"data: " + json.dumps({"candidates": [{"content": {"parts": [{"inlineData": {
             "mimeType": "audio/l16; rate=24000; channels=1", "data": "AQABAA=="}}]}}]}).encode() + b"\n"]
@@ -2179,7 +2179,7 @@ class SpeechRelayTests(unittest.TestCase):
             if answer != "ok":
                 raise urllib.error.HTTPError("u", answer, "x", {}, None)
             return Response(ok)
-        tts = bridge_module.ZeytunGeminiTts("k" * 39, "gemini-3.8-flash-tts", "Sulafat", opener=opener,
+        tts = bridge_module.ZeytunGeminiTts("k" * 39, model, "Sulafat", opener=opener,
                                             vertex=("gen-lang-client-0496964632", "v" * 53),
                                             environ={"ZEYTUN_TTS_VERTEX_EU": "1"} if environ is None else environ,
                                             clock=clock or (lambda: 0.0))
@@ -2286,6 +2286,30 @@ class SpeechRelayTests(unittest.TestCase):
         with self.assertRaises(bridge_module.ZeytunPilotUnavailable):
             tts.stream("Salam", lambda pcm: None, lambda: False)
         self.assertEqual(asked, [self.EU])
+
+    def test_the_fast_model_gives_way_to_the_old_one_for_the_rest_of_the_call(self):
+        # Plan task 19 (owner 2026-12-08): gemini-3.8-flash-lite-tts is a preview model. A refusal of it
+        # before any audio voices this reply and every later one with gemini-3.8-flash-tts.
+        off = {"ZEYTUN_TTS_VERTEX_EU": "0"}
+        fast = self.GLOBAL.replace("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts")
+        tts, asked = self.vertex_tts(["ok"], environ=off, model="gemini-3.8-flash-lite-tts")
+        tts.stream("Salam", lambda pcm: None, lambda: True)
+        self.assertEqual((asked, tts.model, tts.fast_note), ([fast], "gemini-3.8-flash-lite-tts", None))
+        tts, asked = self.vertex_tts([404, "ok", "ok"], environ=off, model="gemini-3.8-flash-lite-tts")
+        heard = []
+        tts.stream("Salam", heard.append, lambda: True)
+        tts.stream("Sağ olun", heard.append, lambda: True)
+        self.assertEqual(asked, [fast, self.GLOBAL, self.GLOBAL])
+        self.assertEqual((tts.model, tts.fast_note, len(heard)), ("gemini-3.8-flash-tts", "tts_http_404", 2))
+        # A caller who spoke over the reply is not asked again, and the old model never falls back further.
+        tts, asked = self.vertex_tts([404, "ok"], environ=off, model="gemini-3.8-flash-lite-tts")
+        with self.assertRaises(bridge_module.ZeytunPilotUnavailable):
+            tts.stream("Salam", lambda pcm: None, lambda: False)
+        self.assertEqual((asked, tts.model), ([fast], "gemini-3.8-flash-lite-tts"))
+        tts, asked = self.vertex_tts([404], environ=off)
+        with self.assertRaises(bridge_module.ZeytunPilotUnavailable):
+            tts.stream("Salam", lambda pcm: None, lambda: True)
+        self.assertEqual(asked, [self.GLOBAL])
 
     def test_tts_without_a_valid_vertex_path_keeps_the_gemini_api(self):
         for vertex in (None, ("", "v" * 53), ("Bad_Project!", "v" * 53), ("gen-lang-client-0496964632", "short")):

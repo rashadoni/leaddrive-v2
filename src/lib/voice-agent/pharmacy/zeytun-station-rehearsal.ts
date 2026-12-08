@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto"
 import { PHONE_AGENT_CAPABILITY, PHONE_AGENT_CAPS_HEADER } from "../phone-agent/handler"
 import { STATION_LIVE_TOKEN_CAPABILITY } from "../station-live-token"
 import { STATION_SPEECH_TOKEN_CAPABILITY } from "../station-speech-token"
-import type { SessionRehearsal } from "./zeytun-inbound-pilot"
+import { LINE_FAST_SPEECH_CAPABILITY, type SessionRehearsal } from "./zeytun-inbound-pilot"
 
 const STATION_ROUTE = "/api/internal/voice-agent/pharmacy-inbound"
 /**
@@ -27,7 +27,7 @@ export async function rehearseStationRoute(fetchImpl: typeof fetch = fetch, env:
     const response = await fetchImpl(`http://127.0.0.1:${port}${STATION_ROUTE}`, {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json",
-        [PHONE_AGENT_CAPS_HEADER]: `${PHONE_AGENT_CAPABILITY}, ${STATION_LIVE_TOKEN_CAPABILITY}, ${STATION_SPEECH_TOKEN_CAPABILITY}` },
+        [PHONE_AGENT_CAPS_HEADER]: `${PHONE_AGENT_CAPABILITY}, ${STATION_LIVE_TOKEN_CAPABILITY}, ${STATION_SPEECH_TOKEN_CAPABILITY}, ${LINE_FAST_SPEECH_CAPABILITY}` },
       body: JSON.stringify({ action: "session", callId: randomUUID() }),
       signal: AbortSignal.timeout(timeoutMs),
     })
