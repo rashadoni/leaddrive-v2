@@ -415,6 +415,26 @@ describe("GET /api/v2/mtm/mobile/route-field/planning-targets", () => {
     expect(prisma.mtmVisit.findMany).not.toHaveBeenCalled()
   })
 
+  // Zeytun, 2026-12-08: «Marşrut qurarkən həkim ixtisasları görünmür… adının
+  // yanında ya aşağısında olsa yaxşı olar». The doctor's row says what he treats.
+  it("says each doctor's specialty, and nothing when the card has none", async () => {
+    vi.mocked(prisma.mtmContact.findMany).mockResolvedValueOnce([
+      { ...contact("contact-gastro", "Dr. Gastro"), specialtyName: " Qastroenteroloq " },
+      { ...contact("contact-blank", "Dr. Blank"), specialtyName: "   " },
+      { ...contact("contact-none", "Dr. None"), specialtyName: null },
+    ] as never)
+
+    const response = await lookup("?kind=contact&date=2026-08-30")
+    expect(response.status).toBe(200)
+    const query = vi.mocked(prisma.mtmContact.findMany).mock.calls[0][0] as { select: Record<string, unknown> }
+    expect(query.select.specialtyName).toBe(true)
+    const [gastro, blank, none] = (await response.json()).data.targets
+    expect(gastro).toMatchObject({ contactId: "contact-gastro", specialty: "Qastroenteroloq" })
+    expect(blank.contactId).toBe("contact-blank")
+    expect(blank).not.toHaveProperty("specialty")
+    expect(none).not.toHaveProperty("specialty")
+  })
+
   it("rejects unavailable tenant capability, invalid principal, disabled self planning and invalid dates before candidate queries", async () => {
     vi.mocked(resolveMobileAuth).mockResolvedValue(mobileAuth({
       tenantCapabilities: { routeField: false, workforceHrm: false },
