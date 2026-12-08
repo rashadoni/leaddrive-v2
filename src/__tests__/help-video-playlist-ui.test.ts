@@ -89,11 +89,15 @@ describe("the films of one screen", () => {
     expect(q("help-video-playlist")).toBeNull()
   })
 
-  it("a language with only the screen's own film recorded shows no list either", () => {
+  it("in Russian the same five films play, each the Russian recording under its Russian name", () => {
     where.locale = "ru"
     mount()
     open("contract-detail")
     expect(video()?.getAttribute("src")).toMatch(/^\/api\/help-videos\/contract-detail\.ru\.VOICE\.mp4\?v=/)
-    expect(q("help-video-playlist")).toBeNull()
+    expect(films()).toHaveLength(5)
+    expect(container.querySelector("h2")?.textContent).toBe("Карточка договора")
+    act(() => (q("help-video-film-contract-ending") as HTMLButtonElement).click())
+    expect(video()?.getAttribute("src")).toMatch(/^\/api\/help-videos\/contract-ending\.ru\.VOICE\.mp4\?v=/)
+    expect(container.querySelector("h2")?.textContent).toBe("Продление и конец договора")
   })
 })
