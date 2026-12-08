@@ -78,7 +78,12 @@ export function PersonSequenceCard(props: Props) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
-  useEffect(() => { void load() }, [load, props.reloadToken])
+  // Read again when the page says the person or the deal changed (the deal moved to a stage that starts a
+  // sequence, a sequence was added from the header): the menu's number is told, as after a touch closed here.
+  const [firstToken] = useState(props.reloadToken)
+  useEffect(() => {
+    void load().then(() => { if (props.reloadToken !== firstToken) announceSequenceTouchesChanged() })
+  }, [load, props.reloadToken, firstToken])
 
   const changed = async () => {
     await load()

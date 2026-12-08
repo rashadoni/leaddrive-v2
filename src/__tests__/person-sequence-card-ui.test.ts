@@ -165,6 +165,16 @@ describe("a person's card shows their sequence and the touch to do now", () => {
   })
 })
 
+describe("the menu's number follows the card", () => {
+  it("is not told on the first read, and is told when the page reads the card again (a deal moved, a sequence added)", async () => {
+    reply = () => json({ success: true, data: { entity: person, sequences: [sequence()] } })
+    await render(createElement(PersonSequenceCard, { mode: "entity", entityType: "lead", entityId: "lead-1", reloadToken: 0 }))
+    expect(announced).toBe(0)
+    await render(createElement(PersonSequenceCard, { mode: "entity", entityType: "lead", entityId: "lead-1", reloadToken: 1 }))
+    expect(announced).toBe(1)
+  })
+})
+
 describe("a deal starts a sequence for its contact", () => {
   it("says who and by whom, which ones start by themselves, and starts the chosen one", async () => {
     reply = (url) => url.startsWith("/api/v1/sequences/for-deal")
