@@ -459,7 +459,7 @@ export const POST = withRls(async (req, auth) => {
     // written with its country code and held by nobody else active here. An
     // integration may still create a card without one.
     if (body.phone) {
-      const phone = await checkSignInPhone(prisma, orgId, body.phone)
+      const phone = await checkSignInPhone(prisma, orgId, body.phone, undefined, body.role ?? "AGENT")
       if (!phone.ok) return NextResponse.json({ error: phone.error, code: phone.code }, { status: phone.status })
       body.phone = phone.phone
     }

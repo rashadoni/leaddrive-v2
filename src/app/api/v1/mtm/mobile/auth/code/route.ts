@@ -93,7 +93,7 @@ export async function POST(req: NextRequest) {
         if (recovery.status === "HANDLED") return sent(MOBILE_LOGIN_CODE_RESEND_SECONDS, recovery.challengeId)
       }
 
-      const holder = await codeHolder(organization, phone)
+      const holder = await codeHolder(organization, phone, application)
       if (holder.kind === "nobody") {
         if (holder.reason !== "no_card") await auditCodeFlow(req, organization.id, null, "MOBILE_LOGIN_CODE_NOT_SENT", phone, { reason: holder.reason })
         // A dismissed person's number is no longer the company's either. The

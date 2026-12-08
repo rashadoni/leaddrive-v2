@@ -266,7 +266,7 @@ export const PUT = withRls(async (req, auth, { params }: { params: Promise<{ id:
       // A changed number is the one the agent will sign in by: held to the
       // same rule as a new card. A number left as it was is not re-judged.
       if (body.phone && body.phone.replace(/[\s\-()]/g, "") !== (before.phone ?? "").replace(/[\s\-()]/g, "")) {
-        const phone = await checkSignInPhone(prisma, orgId, body.phone, before.id)
+        const phone = await checkSignInPhone(prisma, orgId, body.phone, before.id, body.role ?? before.role)
         if (!phone.ok) return NextResponse.json({ error: phone.error, code: phone.code }, { status: phone.status })
         body.phone = phone.phone
       }
@@ -330,7 +330,7 @@ export const PUT = withRls(async (req, auth, { params }: { params: Promise<{ id:
           // Repeat a changed number's uniqueness under the canonical lock.
           // An unchanged historical national spelling keeps its old behavior.
           if (body.phone.replace(/[\s\-()]/g, "") !== (before.phone ?? "").replace(/[\s\-()]/g, "")) {
-            const phone = await checkSignInPhone(tx, orgId, body.phone, before.id)
+            const phone = await checkSignInPhone(tx, orgId, body.phone, before.id, body.role ?? before.role)
             if (!phone.ok) throw new IdentityRegistryError("IDENTITY_LEGACY_CARD_STATE_CHANGED")
           }
         }

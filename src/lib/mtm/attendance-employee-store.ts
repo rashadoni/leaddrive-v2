@@ -7,7 +7,7 @@ import { prisma, logAudit } from "@/lib/prisma"
 import { runWithTenant } from "@/lib/rls-context"
 import { withLegacyCredentialMaintenance } from "@/lib/identity/legacy-credential-write"
 import { readLegacyPhoneAssignmentBoundaryInTransaction } from "@/lib/identity/legacy-credential-boundary"
-import { findPhoneOwner } from "@/lib/mtm/mobile-login-phone"
+import { phoneTakenInModule } from "@/lib/mtm/mobile-login-phone"
 import { readAttendanceProjectionInTransaction } from "@/lib/mtm/attendance-report-store"
 import { summarizeMtmAttendanceRows } from "@/lib/mtm/attendance-report"
 import { isValidTimezone, localDateTimeToUnambiguousUtc } from "@/lib/timezone"
@@ -461,9 +461,9 @@ export async function updateAttendanceEmployee(actor: AttendanceReviewer, agentI
       if (await readLegacyPhoneAssignmentBoundaryInTransaction(tx, organizationId, input.phone!) !== "LEGACY") {
         throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_LOGIN_LOCKED", 409)
       }
-      // The number signs a person in: two people with one number would both be refused the code.
-      const owner = await findPhoneOwner(tx, organizationId, input.phone!)
-      if (owner.kind === "ambiguous" || (owner.kind === "found" && owner.agentId !== agentId)) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_PHONE_TAKEN", 409)
+      // The number signs a person in: two people with one number in one module would both be
+      // refused the code. The same person's card in the other module may share it (2026-12-08).
+      if (await phoneTakenInModule(tx, organizationId, input.phone!, agentId, card.role)) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_PHONE_TAKEN", 409)
     }
     if (emailChange && input.email) {
       // Another person's CRM login or field card with this email would sign in as them.
