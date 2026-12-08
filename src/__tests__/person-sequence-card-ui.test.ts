@@ -172,7 +172,7 @@ describe("a deal starts a sequence for its contact", () => {
           contact: { id: "ct-1", name: "Эльвин Гулиев", email: null, phone: null, company: null },
           owner: { id: "u-1", name: "Рашад" },
           sequences: [],
-          autoStarts: [{ name: "После КП", stage: null, quote: true }, { name: "Переговоры", stage: "Переговоры", quote: false }],
+          autoStarts: [{ name: "После КП", stage: null, quote: true }, { name: "Переговоры", stage: "NEGOTIATION", stageName: "Negotiation", quote: false }, { name: "Монтаж", stage: "INSTALL", stageName: "Монтаж", quote: false }],
         } })
       : json({ success: true, data: [
           { id: "seq-a", name: "После КП", isActive: true, steps: [{ type: "call" }, { type: "email" }] },
@@ -183,7 +183,9 @@ describe("a deal starts a sequence for its contact", () => {
     expect(text()).toContain("В этой сделке сценарий не идёт")
     expect(text()).toContain("Сценарий пойдёт для Эльвин Гулиев, касания делает ответственный сделки — Рашад.")
     expect(text()).toContain("«После КП» начнётся сам, когда клиенту уйдёт коммерческое предложение.")
+    // A default stage in the viewer's language, as the deal's track names it; the organization's own stage by its name.
     expect(text()).toContain("«Переговоры» начнётся сам, когда сделка перейдёт на этап «Переговоры».")
+    expect(text()).toContain("«Монтаж» начнётся сам, когда сделка перейдёт на этап «Монтаж».")
 
     await act(async () => { button("Начать сценарий")!.click() })
     await flush()

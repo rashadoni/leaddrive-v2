@@ -36,7 +36,10 @@ export const GET = withRlsAuth("deals", "read", async (req, auth) => {
   const shown = new Map(stages.map((st) => [st.name, st.displayName]))
   const autoStarts = auto.map((a) => ({
     name: a.name,
-    stage: a.autoStartStage ? shown.get(a.autoStartStage) ?? a.autoStartStage : null,
+    // The stage's code, so the page names a default stage in the viewer's language as the deal's track does,
+    // and the name the organization wrote for it, for its own stages.
+    stage: a.autoStartStage,
+    stageName: a.autoStartStage ? shown.get(a.autoStartStage) ?? null : null,
     quote: a.autoStartOnQuote,
   }))
   if (!deal.contactId) {

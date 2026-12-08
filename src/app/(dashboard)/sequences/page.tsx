@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
+import { useStageLabel } from "@/lib/status-labels"
 import { Button } from "@/components/ui/button"
 import { HelpButton } from "@/components/help/help-button"
 import { Input } from "@/components/ui/input"
@@ -884,6 +885,7 @@ function SequenceForm({ initial, onSave, onClose }: SequenceFormProps) {
   const [autoStartStage, setAutoStartStage] = useState<string | null>(initial?.autoStartStage ?? null)
   const [autoStartOnQuote, setAutoStartOnQuote] = useState(initial?.autoStartOnQuote ?? false)
   const [stages, setStages] = useState<{ name: string; displayName: string }[]>([])
+  const stageLabel = useStageLabel()
   useEffect(() => {
     let live = true
     fetch("/api/v1/pipeline-stages")
@@ -1121,7 +1123,7 @@ function SequenceForm({ initial, onSave, onClose }: SequenceFormProps) {
                 {autoStartStage !== null && !stages.some((st) => st.name === autoStartStage) && (
                   <option value={autoStartStage}>{autoStartStage}</option>
                 )}
-                {stages.map((st) => <option key={st.name} value={st.name}>{st.displayName || st.name}</option>)}
+                {stages.map((st) => <option key={st.name} value={st.name}>{stageLabel(st.name, st.displayName)}</option>)}
               </select>
             </label>
             <label className="flex items-center gap-2 text-sm">
