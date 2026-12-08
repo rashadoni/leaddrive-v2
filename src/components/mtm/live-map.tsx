@@ -402,9 +402,9 @@ function FitBounds({ agents, plannedRoute, focusAgentId, hold, everyoneTurn }: {
     // employee selected meanwhile still gets his day's stops in view — that
     // frame changes on a selection, never on a movement.
     if (hold && !(focusAgentId && plannedRoute.length > 0)) return
-    // With an employee selected and their day's stops loaded, frame that
-    // employee and those stops — not the whole fleet, which zoomed back out
-    // and hid the route the manager had just asked for.
+    // With an employee selected and their day's stops loaded, the frame is
+    // his — never the whole fleet, which zoomed back out and hid the route the
+    // manager had just asked for. He himself is shown up close (below).
     const focusedAgent = focusAgentId && plannedRoute.length > 0
       ? agents.find((a) => a.agentId === focusAgentId)
       : undefined
@@ -429,6 +429,17 @@ function FitBounds({ agents, plannedRoute, focusAgentId, hold, everyoneTurn }: {
     const sig = focusMode
       ? `focus:${focusAgentId}:${focusedAgent ? "agent" : "no-agent"}:${plannedRoute.map((s) => `${s.orderIndex}@${s.latitude.toFixed(4)},${s.longitude.toFixed(4)}`).join("|")}`
       : `all:${framedAgents.map((agent) => agent.agentId).sort().join("|")}:${plannedRoute.map((s) => `${s.orderIndex}@${s.latitude.toFixed(4)},${s.longitude.toFixed(4)}`).join("|")}`
+    // An employee pressed in the list or on the map is shown up close, where
+    // he is — not framed together with every stop of his day, which on a day
+    // across the city or the country zoomed the map back out and made the
+    // manager zoom in by hand (owner, 2026-12-08: «при нажатии на имя он опять
+    // показывает из далека»). FocusAgent flies to him; his stops stay drawn and
+    // each one is a press away in the day's list. Only somebody with no
+    // position on the map gets his stops framed: there is nothing else to show.
+    if (focusMode && focusedAgent) {
+      lastFitRef.current = sig
+      return
+    }
     if (focusMode && points.length === 1) {
       if (sig === lastFitRef.current) return
       lastFitRef.current = sig
@@ -449,6 +460,9 @@ function FitBounds({ agents, plannedRoute, focusAgentId, hold, everyoneTurn }: {
   return null
 }
 
+/** How close an employee pressed in the list is shown: his street and the next one. */
+const AGENT_FOCUS_ZOOM = 16
+
 function FocusAgent({ agents, focusAgentId }: { agents: LiveMapAgent[]; focusAgentId: string | null }) {
   const map = useMap()
   const lastFocusedRef = useRef<string | null>(null)
@@ -463,7 +477,8 @@ function FocusAgent({ agents, focusAgentId }: { agents: LiveMapAgent[]; focusAge
     const agent = agents.find((a) => a.agentId === focusAgentId)
     if (!agent) return
     lastFocusedRef.current = focusAgentId
-    map.flyTo([agent.latitude, agent.longitude], 15, { duration: 0.5 })
+    // Street level, or closer if the manager is already closer.
+    map.flyTo([agent.latitude, agent.longitude], Math.max(map.getZoom(), AGENT_FOCUS_ZOOM), { duration: 0.5 })
   }, [map, focusAgentId, agents])
   return null
 }

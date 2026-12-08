@@ -11,6 +11,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { readFileSync } from "node:fs"
 import type { LiveMapAgent } from "@/lib/mtm-types"
+import type { RouteStop } from "@/components/mtm/live-map"
 
 type Messages = { [key: string]: string | Messages }
 const ru = JSON.parse(readFileSync("messages/ru.json", "utf8")) as Messages
@@ -30,7 +31,7 @@ vi.mock("@/components/mtm/carto-basemap", () => ({ CartoBasemap: () => null }))
 vi.mock("react-leaflet", async () => {
   const { createElement: h } = await import("react")
   const bounds = { pad: () => bounds, getNorth: () => 41, getSouth: () => 40, getWest: () => 49, getEast: () => 50, contains: () => true }
-  const record = (name: string) => (value: unknown) => { leaflet.calls.push([name, value]) }
+  const record = (name: string) => (value: unknown, zoom?: unknown) => { leaflet.calls.push([name, zoom === undefined ? value : { value, zoom }]) }
   const map = {
     closePopup: () => {}, getContainer: () => document.createElement("div"), invalidateSize: () => {},
     fitBounds: record("fitBounds"), setView: record("setView"), flyTo: record("flyTo"), panTo: () => {},
@@ -65,6 +66,34 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 800, height: 600, top: 0, left: 0, right: 800, bottom: 600, x: 0, y: 0, toJSON: () => ({}) })
 })
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks() })
+
+// An invented day across the country: Baku, Ganja, Shaki.
+const FAR_STOPS: RouteStop[] = [
+  { orderIndex: 1, status: "VISITED", latitude: 40.38, longitude: 49.85, name: "Stop 1" },
+  { orderIndex: 2, status: "NEXT", latitude: 40.68, longitude: 46.36, name: "Stop 2" },
+  { orderIndex: 3, status: "PENDING", latitude: 41.19, longitude: 47.17, name: "Stop 3" },
+]
+
+describe("an employee pressed in the list is shown up close", () => {
+  // Owner, 2026-12-08: «при нажатии на имя тут он опять показывает из далека и
+  // мне приходится приближать». The press flew to him, then his day's stops
+  // arrived and the map was framed around all of them — across the country.
+  it("flies to him at street level and stays there when his stops arrive", async () => {
+    await drawMap(null); await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    leaflet.calls = []
+    await drawMap("second")
+    await draw(createElement(MtmLiveMap, { agents: TEAM, focusAgentId: "second", plannedRoute: FAR_STOPS }))
+    const flights = leaflet.calls.filter(([name]) => name === "flyTo")
+    expect(flights).toHaveLength(1)
+    expect(leaflet.calls.filter(([name]) => name === "fitBounds")).toHaveLength(0)
+    expect(leaflet.calls.filter(([name]) => name === "setView")).toHaveLength(0)
+  })
+  it("frames his stops when he himself is not on the map: there is nothing else to show", async () => {
+    await draw(createElement(MtmLiveMap, { agents: TEAM, focusAgentId: "absent", plannedRoute: FAR_STOPS }))
+    const framed = leaflet.calls.filter(([name, value]) => name === "fitBounds" && JSON.stringify(value).includes("46.36"))
+    expect(framed.length).toBeGreaterThan(0)
+  })
+})
 
 describe("back to the whole team on the live map", () => {
   it("frames everyone again when the selected employee is left", async () => {
