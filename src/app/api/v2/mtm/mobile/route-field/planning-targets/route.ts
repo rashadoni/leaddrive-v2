@@ -38,6 +38,7 @@ type PlanningWorkplace = {
 type PlanningContact = {
   id: string
   displayName: string
+  specialtyName: string | null
   workplaces: PlanningWorkplace[]
 }
 
@@ -179,6 +180,10 @@ function projectPlanningContact(source: PlanningContact, lastVisitedCustomerId: 
     kind: "contact" as const,
     contactId: source.id,
     name: source.displayName,
+    // Zeytun, 2026-12-08: «Marşrut qurarkən həkim ixtisasları görünmür» — the
+    // agent picks a doctor by what he treats, as in the program before. Only
+    // when the card has one; an app that does not know the field ignores it.
+    ...(source.specialtyName?.trim() ? { specialty: source.specialtyName.trim() } : {}),
     customerId: workplace.customerId,
     organizationName: workplace.customer.name,
     address: workplace.customer.address ?? workplace.customer.city,
@@ -206,6 +211,7 @@ function planningContactSelect(
   return {
     id: true,
     displayName: true,
+    specialtyName: true,
     workplaces: {
       where: {
         ...activeWorkplaceWindow(routeDate),
