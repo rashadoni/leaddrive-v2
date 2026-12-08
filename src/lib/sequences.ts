@@ -30,11 +30,3 @@ export type SequenceStepType = (typeof STEP_TYPES)[number]
 /** Enrollment statuses */
 export const ENROLLMENT_STATUSES = ["active", "paused", "completed", "stopped"] as const
 export type EnrollmentStatus = (typeof ENROLLMENT_STATUSES)[number]
-
-/**
- * How long the runner cron leaves an OWNER-MANAGED (ownerId set) due touch in
- * the manager's queue before auto-executing it as a safety net. Ownerless
- * enrollments (API-created, no queue to appear in) are auto-run immediately —
- * the pre-cadence behavior.
- */
-export const OWNED_TOUCH_GRACE_MS = 72 * 60 * 60 * 1000

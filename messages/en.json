@@ -326,7 +326,7 @@
     "campaignRoi": "Campaign return on investment",
     "aiScoring": "AI lead prioritization",
     "journeys": "Automated customer journeys",
-    "sequences": "Multi-step outreach sequences",
+    "sequences": "A manager's touches by day: calls, emails, messages",
     "leadRules": "Automatic lead routing",
     "webToLead": "Website lead capture forms",
     "salesForecastSettings": "Forecast assumptions and targets",
@@ -638,7 +638,7 @@
     "campaignRoi": "Campaign results",
     "aiScoring": "Da Vinci Scoring",
     "journeys": "Automation",
-    "sequences": "Sequences",
+    "sequences": "Sales Sequences",
     "territories": "Territories",
     "leadRules": "Lead Rules",
     "webToLead": "Web-to-Lead",
@@ -29203,6 +29203,9 @@
     }
   },
   "sequencesPage": {
+    "templatesUse": "Use",
+    "templatesHint": "The example fills the form — reword it in your own voice and save.",
+    "templatesHeading": "Start from a ready example",
     "title": "Sales Sequences",
     "subtitle": "Your touch queue: calls, emails and tasks for enrolled leads and contacts",
     "newSequence": "New Sequence",
@@ -29241,7 +29244,7 @@
     },
     "empty": {
       "title": "No sequences yet",
-      "description": "Create your first follow-up cadence to automate outreach"
+      "description": "Create your first sequence — or start from a ready example below"
     },
     "delete": {
       "title": "Delete Sequence",
@@ -29255,6 +29258,9 @@
       "whatsapp": "WhatsApp"
     },
     "form": {
+      "autoEnrollOther": "Other sources (for the API, comma-separated)",
+      "autoEnrollLanding": "A lead from a landing page",
+      "autoEnrollWebForm": "A lead from the website form",
       "newTitle": "New Sequence",
       "editTitle": "Edit Sequence",
       "nameLabel": "Name *",
@@ -29289,14 +29295,17 @@
       "exitOnMeeting": "Stop when a meeting is logged",
       "exitOnDealClosed": "Stop when the related deal closes",
       "exitHint": "Stopped enrollments keep their history; you can re-enroll later.",
-      "autoEnrollLabel": "Auto-enroll by lead source",
-      "autoEnrollPlaceholder": "web_form, landing_page",
-      "autoEnrollHint": "Comma-separated lead sources. A new lead with one of these sources is enrolled automatically. Empty = off.",
+      "autoEnrollLabel": "Which leads join the sequence by themselves",
+      "autoEnrollPlaceholder": "e.g. partner_api",
+      "autoEnrollHint": "A new lead from a ticked source is enrolled by itself. Nothing ticked — manual only.",
       "workdaysOnly": "Schedule touches on workdays only (move weekends to Monday)",
       "moveUp": "Move up",
       "moveDown": "Move down"
     },
     "touches": {
+      "skipHint": "Move to the next step without doing this one",
+      "noAnswerHint": "You called and nobody picked up — moves to the next step",
+      "optOutHint": "The person asks not to be written to or called: all their sequences stop and the address goes on the email stop list",
       "title": "Touches today",
       "empty": "No touches due — the queue is clear 🎉",
       "overdue": "Overdue",
@@ -29311,7 +29320,7 @@
       "noContact": "No phone/email on record",
       "compose": "Compose",
       "snooze": "Snooze to tomorrow",
-      "optOut": "Opt-out — never contact again (stops all their sequences, suppresses the email)"
+      "optOut": "Don't contact again"
     },
     "enroll": {
       "button": "Enroll",

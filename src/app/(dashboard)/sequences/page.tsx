@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useSession } from "next-auth/react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { HelpButton } from "@/components/help/help-button"
 import { Input } from "@/components/ui/input"
@@ -13,6 +13,8 @@ import {
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { canManageSequenceSettings } from "@/lib/sequence-settings-access"
+import { sequenceTemplates, type SequenceTemplate } from "@/lib/sequence-templates"
+import type { Locale } from "@/i18n/routing"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { PageHeader } from "@/components/page-header"
 
@@ -413,7 +415,7 @@ function TouchQueue({ reloadToken, onChanged }: { reloadToken: number; onChanged
               >
                 {touch.overdue ? t("touches.overdue") : t("touches.dueToday")}
               </span>
-              <div className="flex items-center gap-1 shrink-0">
+              <div className="flex flex-wrap items-center justify-end gap-1 shrink-0 max-w-[26rem]">
                 {touch.stepType === "email" ? (
                   <Button size="sm" disabled={busyId === touch.enrollmentId} onClick={() => setComposerTouch(touch)}>
                     <Mail className="h-3.5 w-3.5 mr-1" /> {t("touches.compose")}
@@ -429,9 +431,9 @@ function TouchQueue({ reloadToken, onChanged }: { reloadToken: number; onChanged
                     variant="outline"
                     disabled={busyId === touch.enrollmentId}
                     onClick={() => complete(touch, "no_answer")}
-                    title={t("touches.noAnswer")}
+                    title={t("touches.noAnswerHint")}
                   >
-                    <PhoneOff className="h-3.5 w-3.5" />
+                    <PhoneOff className="h-3.5 w-3.5 mr-1" /> {t("touches.noAnswer")}
                   </Button>
                 )}
                 {/* E3 — «не звоните/не пишите мне больше»: suppress + stop */}
@@ -440,28 +442,27 @@ function TouchQueue({ reloadToken, onChanged }: { reloadToken: number; onChanged
                   variant="ghost"
                   disabled={busyId === touch.enrollmentId}
                   onClick={() => complete(touch, "opt_out")}
-                  title={t("touches.optOut")}
+                  title={t("touches.optOutHint")}
                   className="text-destructive hover:text-destructive"
                 >
-                  <Ban className="h-3.5 w-3.5" />
+                  <Ban className="h-3.5 w-3.5 mr-1" /> {t("touches.optOut")}
                 </Button>
                 <Button
                   size="sm"
                   variant="ghost"
                   disabled={busyId === touch.enrollmentId}
                   onClick={() => snooze(touch)}
-                  title={t("touches.snooze")}
                 >
-                  <Clock className="h-3.5 w-3.5" />
+                  <Clock className="h-3.5 w-3.5 mr-1" /> {t("touches.snooze")}
                 </Button>
                 <Button
                   size="sm"
                   variant="ghost"
                   disabled={busyId === touch.enrollmentId}
                   onClick={() => complete(touch, "skipped")}
-                  title={t("touches.skip")}
+                  title={t("touches.skipHint")}
                 >
-                  <SkipForward className="h-3.5 w-3.5" />
+                  <SkipForward className="h-3.5 w-3.5 mr-1" /> {t("touches.skip")}
                 </Button>
               </div>
             </div>
@@ -914,6 +915,37 @@ function EnrollDialog({ sequence, onClose, onEnrolled }: {
 
 type FormStep = Omit<SequenceStep, "id"> & { id?: string }
 
+/** Lead sources the lead routes write themselves: the website form (/api/v1/public/leads) and a landing page. */
+const AUTO_ENROLL_SOURCES = ["web_form", "landing_page"] as const
+
+/** A ready example as the form's starting values — no id, so nothing is loaded and «Сохранить» creates it. */
+function templateAsSequence(template: SequenceTemplate): SalesSequence {
+  return {
+    id: "",
+    name: template.name,
+    description: template.description,
+    isActive: true,
+    exitOnReply: true,
+    replyReaction: "stop",
+    exitOnMeeting: true,
+    exitOnDealClosed: true,
+    autoEnrollSources: template.autoEnrollSources,
+    workdaysOnly: true,
+    createdAt: "",
+    _count: { enrollments: 0 },
+    steps: template.steps.map((step, index) => ({
+      id: "",
+      stepOrder: index + 1,
+      type: step.type,
+      delayDays: step.delayDays,
+      subject: step.subject,
+      body: step.body,
+      isActive: true,
+      threadMode: "continue",
+    })),
+  }
+}
+
 interface SequenceFormProps {
   initial?: SalesSequence
   onSave: (data: {
@@ -935,11 +967,17 @@ function SequenceForm({ initial, onSave, onClose }: SequenceFormProps) {
   )
   const [exitOnMeeting, setExitOnMeeting] = useState(initial?.exitOnMeeting ?? true)
   const [exitOnDealClosed, setExitOnDealClosed] = useState(initial?.exitOnDealClosed ?? true)
-  const [autoEnrollSources, setAutoEnrollSources] = useState((initial?.autoEnrollSources ?? []).join(", "))
+  // The two sources a lead route writes by itself are ticks; anything else an API sends stays a word.
+  const [autoEnrollKnown, setAutoEnrollKnown] = useState<string[]>(
+    (initial?.autoEnrollSources ?? []).filter((source) => (AUTO_ENROLL_SOURCES as readonly string[]).includes(source)),
+  )
+  const [autoEnrollOther, setAutoEnrollOther] = useState(
+    (initial?.autoEnrollSources ?? []).filter((source) => !(AUTO_ENROLL_SOURCES as readonly string[]).includes(source)).join(", "),
+  )
   const [workdaysOnly, setWorkdaysOnly] = useState(initial?.workdaysOnly ?? false)
   const [steps, setSteps] = useState<FormStep[]>(
     (initial?.steps ?? []).map((s) => ({
-      id: s.id,
+      id: s.id || undefined,
       stepOrder: s.stepOrder,
       type: s.type,
       delayDays: s.delayDays,
@@ -1040,7 +1078,7 @@ function SequenceForm({ initial, onSave, onClose }: SequenceFormProps) {
     setSaving(true)
     setError("")
     try {
-      await onSave({ name: name.trim(), description: description.trim(), isActive, exitOnReply: replyReaction === "stop", replyReaction, exitOnMeeting, exitOnDealClosed, autoEnrollSources: autoEnrollSources.split(",").map((v) => v.trim()).filter(Boolean), workdaysOnly, steps })
+      await onSave({ name: name.trim(), description: description.trim(), isActive, exitOnReply: replyReaction === "stop", replyReaction, exitOnMeeting, exitOnDealClosed, autoEnrollSources: [...new Set([...autoEnrollKnown, ...autoEnrollOther.split(",").map((v) => v.trim()).filter(Boolean)])], workdaysOnly, steps })
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : t("form.saveFailed"))
       setSaving(false)
@@ -1114,11 +1152,24 @@ function SequenceForm({ initial, onSave, onClose }: SequenceFormProps) {
           </div>
 
           {/* Auto-enroll by lead source */}
-          <div className="grid gap-1.5">
-            <label className="text-sm font-medium">{t("form.autoEnrollLabel")}</label>
+          <div className="grid gap-1.5" data-auto-enroll>
+            <span className="text-sm font-medium">{t("form.autoEnrollLabel")}</span>
+            {AUTO_ENROLL_SOURCES.map((source) => (
+              <label key={source} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="rounded"
+                  data-source={source}
+                  checked={autoEnrollKnown.includes(source)}
+                  onChange={(e) => setAutoEnrollKnown((now) => e.target.checked ? [...now, source] : now.filter((s) => s !== source))}
+                />
+                {t(source === "web_form" ? "form.autoEnrollWebForm" : "form.autoEnrollLanding")}
+              </label>
+            ))}
+            <label className="text-xs text-muted-foreground mt-1">{t("form.autoEnrollOther")}</label>
             <Input
-              value={autoEnrollSources}
-              onChange={(e) => setAutoEnrollSources(e.target.value)}
+              value={autoEnrollOther}
+              onChange={(e) => setAutoEnrollOther(e.target.value)}
               placeholder={t("form.autoEnrollPlaceholder")}
             />
             <p className="text-xs text-muted-foreground">{t("form.autoEnrollHint")}</p>
@@ -1349,6 +1400,8 @@ export default function SequencesPage() {
   const [search, setSearch] = useState("")
   const [showForm, setShowForm] = useState(false)
   const [editTarget, setEditTarget] = useState<SalesSequence | null>(null)
+  const [preset, setPreset] = useState<SalesSequence | null>(null)
+  const locale = useLocale() as Locale
   const [deleteTarget, setDeleteTarget] = useState<SalesSequence | null>(null)
   const [enrollTarget, setEnrollTarget] = useState<SalesSequence | null>(null)
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set())
@@ -1421,6 +1474,7 @@ export default function SequencesPage() {
     }
     setShowForm(false)
     setEditTarget(null)
+    setPreset(null)
     await fetchSequences()
   }
 
@@ -1463,7 +1517,7 @@ export default function SequencesPage() {
           </p>
         }
         actions={
-          <Button onClick={() => { setEditTarget(null); setShowForm(true) }}>
+          <Button onClick={() => { setEditTarget(null); setPreset(null); setShowForm(true) }}>
             <Plus className="h-4 w-4 mr-2" /> {t("newSequence")}
           </Button>
         }
@@ -1535,9 +1589,38 @@ export default function SequencesPage() {
           <p className="text-sm text-muted-foreground mt-1 mb-4">
             {t("empty.description")}
           </p>
-          <Button onClick={() => { setEditTarget(null); setShowForm(true) }}>
+          <Button onClick={() => { setEditTarget(null); setPreset(null); setShowForm(true) }}>
             <Plus className="h-4 w-4 mr-2" /> {t("newSequence")}
           </Button>
+          {sequences.length === 0 && (
+            <div className="mt-8 px-5 text-left" data-sequence-templates>
+              <p className="text-sm font-semibold">{t("templatesHeading")}</p>
+              <p className="text-xs text-muted-foreground mb-3">{t("templatesHint")}</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {sequenceTemplates(locale).map((template) => (
+                  <div key={template.key} data-template={template.key} className="rounded-lg border bg-card p-4 flex flex-col gap-2">
+                    <p className="font-medium text-sm">{template.name}</p>
+                    <p className="text-xs text-muted-foreground flex-1">{template.description}</p>
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                      {template.steps.map((step, index) => (
+                        <span key={index} className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5">
+                          {stepTypeIcon(step.type)} {t(`stepType.${step.type}`)}
+                        </span>
+                      ))}
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="self-start"
+                      onClick={() => { setEditTarget(null); setPreset(templateAsSequence(template)); setShowForm(true) }}
+                    >
+                      {t("templatesUse")}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-3">
@@ -1659,9 +1742,9 @@ export default function SequencesPage() {
       {/* Form modal */}
       {showForm && (
         <SequenceForm
-          initial={editTarget ?? undefined}
+          initial={editTarget ?? preset ?? undefined}
           onSave={handleSave}
-          onClose={() => { setShowForm(false); setEditTarget(null) }}
+          onClose={() => { setShowForm(false); setEditTarget(null); setPreset(null) }}
         />
       )}
 

@@ -326,7 +326,7 @@
     "campaignRoi": "Kampaniya gəlirliliyi",
     "aiScoring": "AI lid qiymətləndirməsi",
     "journeys": "Avtomatlaşdırılmış ssenarilər",
-    "sequences": "Təmas ardıcıllıqları",
+    "sequences": "Menecerin günlərə görə toxunuşları: zəng, məktub, mesaj",
     "leadRules": "Avtomatik lid yönləndirməsi",
     "webToLead": "Saytdan lid toplama formaları",
     "salesForecastSettings": "Proqnoz parametrləri və hədəfləri",
@@ -638,7 +638,7 @@
     "campaignRoi": "Göndərişlərin nəticələri",
     "aiScoring": "Da Vinci Reytinq",
     "journeys": "Avtomatlaşdırma",
-    "sequences": "Ardıcıllıqlar",
+    "sequences": "Satış ssenariləri",
     "territories": "Ərazilər",
     "leadRules": "Lid qaydaları",
     "webToLead": "Web-to-Lead",
@@ -29199,13 +29199,16 @@
     }
   },
   "sequencesPage": {
+    "templatesUse": "Götür",
+    "templatesHint": "Nümunə formanı doldurur — mətni öz sözlərinizlə düzəldib yadda saxlayın.",
+    "templatesHeading": "Hazır nümunədən başlayın",
     "title": "Satış ssenariləri",
     "subtitle": "Menecerin toxunuş növbəsi: lidlər və kontaktlar üzrə zənglər, məktublar və tapşırıqlar",
-    "newSequence": "Yeni ardıcıllıq",
-    "searchPlaceholder": "Ardıcıllıqları axtar…",
+    "newSequence": "Yeni ssenari",
+    "searchPlaceholder": "Ssenariləri axtar…",
     "loading": "Yüklənir…",
     "stats": {
-      "total": "Ümumi ardıcıllıqlar",
+      "total": "Ümumi ssenarilər",
       "active": "Aktiv",
       "enrollments": "Ümumi iştirakçılar",
       "activeEnrollments": "Aktiv toxunuşlar",
@@ -29236,11 +29239,11 @@
       "meetingsShort": "{count, plural, one {# görüş} other {# görüş}}"
     },
     "empty": {
-      "title": "Hələ ardıcıllıq yoxdur",
-      "description": "Müştərilərlə işi avtomatlaşdırmaq üçün ilk təqib ardıcıllığınızı yaradın"
+      "title": "Hələ ssenari yoxdur",
+      "description": "İlk ssenarini yaradın — və ya aşağıdakı hazır nümunədən başlayın"
     },
     "delete": {
-      "title": "Ardıcıllığı sil",
+      "title": "Ssenarini sil",
       "description": "«{name}» silinsin? Aktiv iştirakçılar dayandırılacaq."
     },
     "stepType": {
@@ -29251,8 +29254,11 @@
       "whatsapp": "WhatsApp"
     },
     "form": {
-      "newTitle": "Yeni ardıcıllıq",
-      "editTitle": "Ardıcıllığı redaktə et",
+      "autoEnrollOther": "Digər mənbələr (API üçün, vergüllə)",
+      "autoEnrollLanding": "Lendinqdən gələn lid",
+      "autoEnrollWebForm": "Saytdakı forma ilə gələn lid",
+      "newTitle": "Yeni ssenari",
+      "editTitle": "Ssenarini redaktə et",
       "nameLabel": "Ad *",
       "namePlaceholder": "məs. Yeni lidin təqibi",
       "descriptionLabel": "Təsvir",
@@ -29260,7 +29266,7 @@
       "activeLabel": "Aktiv",
       "stepsHeading": "Addımlar ({count})",
       "addStep": "Addım əlavə et",
-      "noStepsHint": "Hələ addım yoxdur — ardıcıllığı qurmaq üçün «Addım əlavə et» düyməsinə klikləyin",
+      "noStepsHint": "Hələ addım yoxdur — ssenarini qurmaq üçün «Addım əlavə et» düyməsinə klikləyin",
       "delayLabel": "Gecikmə:",
       "daysSuffix": "gün",
       "subjectPlaceholder": "Mövzu",
@@ -29269,7 +29275,7 @@
       "descriptionBodyPlaceholder": "Təsvir…",
       "cancel": "Ləğv et",
       "saving": "Yadda saxlanılır…",
-      "save": "Ardıcıllığı yadda saxla",
+      "save": "Ssenarini yadda saxla",
       "nameRequired": "Ad tələb olunur",
       "saveFailed": "Yadda saxlamaq alınmadı",
       "requestFailed": "Sorğu alınmadı",
@@ -29278,21 +29284,24 @@
       "activeNeedsStep": "Ssenarini aktivləşdirməzdən əvvəl ən azı bir aktiv addım əlavə edin",
       "exitHeading": "Avtomatik çıxış",
       "replyReactionLabel": "Cavab gələndə:",
-      "replyStop": "zənciri dayandır",
+      "replyStop": "ssenarini dayandır",
       "replyPause": "pauza (bərpa oluna bilər)",
       "replyContinue": "davam etdir",
       "exitOnReply": "Müştəri cavab verəndə dayandır",
       "exitOnMeeting": "Görüş qeyd olunanda dayandır",
       "exitOnDealClosed": "Sövdələşmə bağlananda dayandır",
       "exitHint": "Dayandırılmış qeydlərin tarixçəsi saxlanılır; sonra yenidən qeyd etmək olar.",
-      "autoEnrollLabel": "Lid mənbəyinə görə avtomatik qeyd",
-      "autoEnrollPlaceholder": "web_form, landing_page",
-      "autoEnrollHint": "Vergüllə ayrılmış lid mənbələri. Bu mənbədən yeni lid avtomatik qeyd olunur. Boş = söndürülüb.",
+      "autoEnrollLabel": "Hansı lidlər ssenariyə özü düşsün",
+      "autoEnrollPlaceholder": "məs. partner_api",
+      "autoEnrollHint": "Qeyd olunan mənbədən gələn yeni lid ssenariyə özü yazılır. Heç nə seçilməyibsə — yalnız əl ilə.",
       "workdaysOnly": "Toxunuşları yalnız iş günlərində planlaşdır (həftəsonu → bazar ertəsi)",
       "moveUp": "Yuxarı",
       "moveDown": "Aşağı"
     },
     "touches": {
+      "skipHint": "Bu toxunuşu etmədən növbəti addıma keç",
+      "noAnswerHint": "Zəng etdiniz, götürmədi — növbəti addıma keçir",
+      "optOutHint": "Şəxs bir daha yazmamağı və zəng etməməyi xahiş edir: bütün ssenariləri dayanır, ünvanı məktubların stop-siyahısına düşür",
       "title": "Bu günkü toxunuşlar",
       "empty": "Toxunuş yoxdur — növbə təmizdir 🎉",
       "overdue": "Gecikib",
@@ -29307,7 +29316,7 @@
       "noContact": "Kartda telefon/email yoxdur",
       "compose": "Yaz",
       "snooze": "Sabaha təxirə sal",
-      "optOut": "Opt-out — bir daha əlaqə saxlamamaq (bütün zəncirlər dayanır, email stop-siyahıya düşür)"
+      "optOut": "Bir daha əlaqə saxlama"
     },
     "enroll": {
       "button": "Qeyd et",
@@ -29319,8 +29328,8 @@
       "enrolled": "{name} qeydə alındı — ilk toxunuş planlaşdırıldı",
       "alreadyEnrolled": "{name} artıq bu ssenaridədir",
       "failed": "Qeyd etmək mümkün olmadı",
-      "blockedOther": "{name} artıq başqa aktiv zəncirdədir — əvvəlcə onu bitirin və ya dayandırın",
-      "blockedOtherBulk": "{count} ötürüldü (artıq başqa aktiv zəncirdə)"
+      "blockedOther": "{name} artıq başqa aktiv ssenaridədir — əvvəlcə onu bitirin və ya dayandırın",
+      "blockedOtherBulk": "{count} ötürüldü (artıq başqa aktiv ssenaridə)"
     },
     "tabs": {
       "steps": "Addımlar",
@@ -29383,15 +29392,15 @@
     "dailyLimit": {
       "placeholder": "məs. 200",
       "save": "Yadda saxla",
-      "hint": "Zəncir məktublarına gündəlik limit (domen qorunması). Dəyişmək üçün klikləyin.",
+      "hint": "Ssenari məktublarına gündəlik limit (domen qorunması). Dəyişmək üçün klikləyin.",
       "usage": "bu gün {sent}/{limit}",
       "unlimited": "Gündəlik limit yoxdur",
       "reachedBanner": "Gündəlik məktub limiti dolub — qalan toxunuşlar sabaha keçir.",
       "invalid": "Müsbət tam ədəd daxil edin və ya limiti silmək üçün boş buraxın"
     },
     "singleActive": {
-      "label": "Hər şəxs üçün bir aktiv zəncir",
-      "hint": "Aktiv olduqda kontakt/lid eyni anda yalnız bir aktiv zəncirdə ola bilər"
+      "label": "Hər şəxs üçün bir aktiv ssenari",
+      "hint": "Aktiv olduqda lid və ya kontakt eyni anda yalnız bir aktiv ssenaridə ola bilər"
     }
   },
   "territoriesPage": {

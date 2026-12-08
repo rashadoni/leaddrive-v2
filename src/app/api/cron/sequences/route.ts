@@ -2,31 +2,32 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requireCronAuth } from "@/lib/cron-auth"
 import { Prisma } from "@prisma/client"
-import { computeNextStepAt, OWNED_TOUCH_GRACE_MS } from "@/lib/sequences"
+import { computeNextStepAt } from "@/lib/sequences"
 import { runWithRlsBypass } from "@/lib/rls-context"
+import type { Locale } from "@/i18n/routing"
+import { loadOrganizationLocale } from "@/lib/ticketing/customer-locale"
+import { sequenceWords, stepKindWord } from "@/lib/sequence-text"
 
 /**
- * S3 Sales Sequences runner cron.
+ * S3 Sales Sequences runner cron — the touches that have NOBODY to do them.
  *
- * Finds enrollments whose nextStepAt is in the past, executes the next step
- * (creates a Task for call/task types, or logs an Activity for email type),
- * then advances currentStep or marks the enrollment completed.
+ * A touch with an owner (ownerId) is that person's to do: it waits in their «Касания на сегодня» queue
+ * and turns «просрочено» there when its day passes. The runner never marks it done. Until 2026-12-08 it
+ * did, after 72 hours: the step counted as made, an email step wrote «письмо» into the person's timeline
+ * though nothing was sent, and the queue lost the overdue touch — the one thing the manager needed to see.
  *
- * Cadence semantics: OWNER-MANAGED enrollments (ownerId set) appear in the
- * manager's touch queue, so the cron leaves them alone for a grace window
- * (OWNED_TOUCH_GRACE_MS) — the manager works the touch via complete-step;
- * the cron is only the safety net for touches nobody handled. Ownerless
- * enrollments are auto-run immediately (pre-cadence behavior).
+ * An ownerless enrollment (a web-form lead nobody was assigned to, an API enrollment) has no queue. When
+ * its touch falls due the runner first gives it to the lead's assignee if the lead has one by now — the
+ * touch then waits in that person's queue like any other. Otherwise it hands the touch over as a TASK in
+ * the organization's language (for an email step as well: a task to write it, never a record that it was
+ * sent) and moves the enrollment on.
  *
  * Each enrollment is processed in a $transaction with a GUARDED claim
- * (updateMany conditioned on status+currentStep): if complete-step or a
- * concurrent cron run advanced the enrollment first, the claim count is 0 and
- * the side-effect is skipped — no duplicate task/activity. If the side-effect
- * create fails, the transaction rolls back the claim.
+ * (updateMany conditioned on status+currentStep+ownerId null): if complete-step, an enrollment's new
+ * owner or a concurrent run got there first, the claim count is 0 and the side-effect is skipped — no
+ * duplicate task. If the task create fails, the transaction rolls back the claim.
  *
- * Wire to external cron every 15 minutes:
- *   curl -X POST https://app.leaddrivecrm.org/api/cron/sequences \
- *        -H "x-cron-secret: $CRON_SECRET"
+ * Scheduled by scripts/install-resilience-crons.sh (`/api/cron/sequences`, every 15 minutes).
  */
 
 const BATCH_SIZE = 200
@@ -37,20 +38,15 @@ export async function POST(req: NextRequest) {
   if (cronError) return cronError
 
   const now = new Date()
-  const ownedCutoff = new Date(now.getTime() - OWNED_TOUCH_GRACE_MS)
 
-  // Fetch active enrollments that are ready to advance.
-  // Filter sequence.isActive: true so that toggling a sequence inactive
-  // stops the cron from processing its enrollments without needing to
-  // individually stop each enrollment row.
+  // Filter sequence.isActive: true so that toggling a sequence inactive stops the runner without
+  // stopping each enrollment row.
   const ready = await prisma.sequenceEnrollment.findMany({
     where: {
       status: "active",
       sequence: { isActive: true },
-      OR: [
-        { ownerId: null, nextStepAt: { lte: now } },
-        { ownerId: { not: null }, nextStepAt: { lte: ownedCutoff } },
-      ],
+      ownerId: null,
+      nextStepAt: { lte: now },
     },
     include: {
       sequence: {
@@ -65,8 +61,14 @@ export async function POST(req: NextRequest) {
 
   let advanced = 0
   let completed = 0
+  let adopted = 0
   let skipped = 0
   let errors = 0
+  const locales = new Map<string, Locale>()
+  const localeOf = async (organizationId: string) => {
+    if (!locales.has(organizationId)) locales.set(organizationId, await loadOrganizationLocale(organizationId))
+    return locales.get(organizationId)!
+  }
 
   for (const enrollment of ready) {
     const steps = enrollment.sequence.steps
@@ -83,11 +85,30 @@ export async function POST(req: NextRequest) {
       continue
     }
 
-    const step = steps[enrollment.currentStep] // 0-based: currentStep = # already executed
-
     try {
+      // A lead assigned since it was enrolled: the touch goes to that person's queue, not to a task.
+      if (enrollment.entityType === "lead") {
+        const lead = await prisma.lead.findFirst({
+          where: { id: enrollment.entityId, organizationId: enrollment.organizationId },
+          select: { assignedTo: true },
+        })
+        if (lead?.assignedTo) {
+          const res = await prisma.sequenceEnrollment.updateMany({
+            where: { id: enrollment.id, status: "active", ownerId: null, currentStep: enrollment.currentStep },
+            data: { ownerId: lead.assignedTo },
+          })
+          if (res.count > 0) adopted++
+          else skipped++
+          continue
+        }
+      }
+
+      const step = steps[enrollment.currentStep] // 0-based: currentStep = # already executed
       const newCurrentStep = enrollment.currentStep + 1
       const nextStep = steps[newCurrentStep] ?? null
+      const locale = await localeOf(enrollment.organizationId)
+      const words = sequenceWords(locale)
+      const kind = stepKindWord(locale, step.type)
 
       // Atomic: guarded claim + side-effect in one transaction. Claim FIRST so
       // a lost race skips the side-effect; a failed side-effect rolls back the claim.
@@ -96,6 +117,7 @@ export async function POST(req: NextRequest) {
           where: {
             id: enrollment.id,
             status: "active",
+            ownerId: null,
             currentStep: enrollment.currentStep,
           },
           data: nextStep
@@ -112,39 +134,19 @@ export async function POST(req: NextRequest) {
         })
         if (claim.count === 0) return false
 
-        // call / task / sms / whatsapp are rep-actioned touches → create a Task.
-        // Only email is auto-logged as an Activity (it can be sent from the queue).
-        if (step.type !== "email") {
-          const kindLabel = step.type === "call" ? "Call" : step.type === "sms" ? "SMS" : step.type === "whatsapp" ? "WhatsApp" : "Task"
-          await tx.task.create({
-            data: {
-              organizationId: enrollment.organizationId,
-              title:
-                step.subject ??
-                `${kindLabel} — Sequence: ${enrollment.sequence.name}`,
-              description: step.body ?? undefined,
-              relatedType: enrollment.entityType,
-              relatedId: enrollment.entityId,
-              status: "pending",
-              priority: "medium",
-              dueDate: now,
-            },
-          })
-        } else if (step.type === "email") {
-          // Activity.subject (not title) per prisma/schema.prisma Activity model
-          await tx.activity.create({
-            data: {
-              organizationId: enrollment.organizationId,
-              type: "sequence_email",
-              subject:
-                step.subject ??
-                `Email — Sequence: ${enrollment.sequence.name}`,
-              description: step.body ?? undefined,
-              relatedType: enrollment.entityType,
-              relatedId: enrollment.entityId,
-            },
-          })
-        }
+        await tx.task.create({
+          data: {
+            organizationId: enrollment.organizationId,
+            title: step.subject ? `${kind}: ${step.subject}` : words.stepTask(kind, enrollment.sequence.name),
+            description: [words.stepTask(kind, enrollment.sequence.name), step.body].filter(Boolean).join("\n\n"),
+            relatedType: enrollment.entityType,
+            relatedId: enrollment.entityId,
+            status: "pending",
+            priority: "medium",
+            dueDate: now,
+            assignedTo: enrollment.enrolledBy ?? undefined,
+          },
+        })
         return true
       })
 
@@ -169,6 +171,7 @@ export async function POST(req: NextRequest) {
     processed: ready.length,
     advanced,
     completed,
+    adopted,
     skipped,
     errors,
   })

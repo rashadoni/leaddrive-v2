@@ -5,6 +5,8 @@ import { computeNextStepAt } from "@/lib/sequences"
 import { suppressSequenceEmail } from "@/lib/sequence-unsubscribe"
 import { withRlsAuth } from "@/lib/with-rls"
 import type { Prisma } from "@prisma/client"
+import { loadOrganizationLocale } from "@/lib/ticketing/customer-locale"
+import { outcomeWord, sequenceWords } from "@/lib/sequence-text"
 
 const bodySchema = z.object({
   /// done = touch performed; no_answer = attempted, nobody picked up;
@@ -52,6 +54,11 @@ export const POST = withRlsAuth(undefined, undefined, async (req, auth, { params
   const step = steps[enrollment.currentStep]
   const now = new Date()
 
+  // What the timeline says, in the organization's language: ««X», шаг 1 из 3 — не дозвонился — тема».
+  const locale = await loadOrganizationLocale(auth.orgId)
+  const doneSubject = (said: string) =>
+    sequenceWords(locale).stepDone(enrollment.sequence.name, enrollment.currentStep + 1, steps.length, outcomeWord(locale, said), step?.subject ?? null)
+
   const STALE_TOUCH_ERROR =
     "Touch already advanced (by the runner or another user) — refresh the queue"
 
@@ -87,7 +94,7 @@ export const POST = withRlsAuth(undefined, undefined, async (req, auth, { params
       data: {
         organizationId: auth.orgId,
         type: step.type === "call" ? "call" : "task",
-        subject: `${enrollment.sequence.name} — step ${enrollment.currentStep + 1}/${steps.length}: opt-out${step.subject ? ` — ${step.subject}` : ""}`,
+        subject: doneSubject("opt_out"),
         description: note ?? undefined,
         relatedType: enrollment.entityType,
         relatedId: enrollment.entityId,
@@ -166,7 +173,7 @@ export const POST = withRlsAuth(undefined, undefined, async (req, auth, { params
       data: {
         organizationId: auth.orgId,
         type: step.type === "email" ? "email" : step.type === "call" ? "call" : "task",
-        subject: `${enrollment.sequence.name} — step ${enrollment.currentStep + 1}/${steps.length}: ${outcome}${step.subject ? ` — ${step.subject}` : ""}`,
+        subject: doneSubject(outcome),
         description: note ?? undefined,
         relatedType: enrollment.entityType,
         relatedId: enrollment.entityId,

@@ -12,6 +12,8 @@ import {
 } from "@/lib/sequence-threading"
 import { isSequenceEmailSuppressed, applyUnsubscribeToEmail } from "@/lib/sequence-unsubscribe"
 import { getDailyLimitStatus } from "@/lib/sequence-send-limit"
+import { loadOrganizationLocale } from "@/lib/ticketing/customer-locale"
+import { outcomeWord, sequenceWords } from "@/lib/sequence-text"
 import { withRlsAuth } from "@/lib/with-rls"
 
 const bodySchema = z.object({
@@ -129,13 +131,14 @@ export const POST = withRlsAuth(undefined, undefined, async (req, auth, { params
   })
 
   // E3 — every sequence email carries the unsubscribe footer + RFC 8058
-  // one-click headers. Bilingual label: the recipient's locale is unknown.
+  // one-click headers, in the organization's language (as a campaign's letter).
+  const locale = await loadOrganizationLocale(auth.orgId)
   const unsub = applyUnsubscribeToEmail({
     organizationId: auth.orgId,
     email: toEmail,
     html: body,
     headers: plan.headers,
-    label: "Отписаться / Unsubscribe",
+    label: sequenceWords(locale).unsubscribe,
   })
 
   // Send first — transactional so it isn't suppressed by marketing opt-out
@@ -165,7 +168,7 @@ export const POST = withRlsAuth(undefined, undefined, async (req, auth, { params
     data: {
       organizationId: auth.orgId,
       type: "email",
-      subject: `${enrollment.sequence.name} — step ${enrollment.currentStep + 1}/${steps.length}: sent — ${subject}`,
+      subject: sequenceWords(locale).stepDone(enrollment.sequence.name, enrollment.currentStep + 1, steps.length, outcomeWord(locale, "sent"), subject),
       description: note ?? undefined,
       relatedType: enrollment.entityType,
       relatedId: enrollment.entityId,

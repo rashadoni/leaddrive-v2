@@ -553,7 +553,7 @@ describe("POST /api/cron/sequences", () => {
     vi.useRealTimers()
   })
 
-  it("processes email-type step via Activity (uses subject not title)", async () => {
+  it("an email step nobody owns becomes a task to write it — never a record that it was sent", async () => {
     const NOW = new Date("2026-05-24T18:00:00Z")
     vi.setSystemTime(NOW)
 
@@ -564,12 +564,14 @@ describe("POST /api/cron/sequences", () => {
         id: "enr-email",
         organizationId: "org-1",
         currentStep: 0,
+        entityType: "contact",
+        entityId: "c-1",
         sequence: { id: "seq-email", name: "Email Cadence", steps: [EMAIL_STEP] },
       },
     ] as any)
 
     vi.mocked(prisma.$transaction).mockImplementation(async (fn: any) => fn(prisma))
-    vi.mocked(prisma.activity.create).mockResolvedValue({ id: "act-1" } as any)
+    vi.mocked(prisma.task.create).mockResolvedValue({ id: "task-1" } as any)
 
     const res = await POST_CRON(
       req("http://localhost/api/cron/sequences", {
@@ -581,15 +583,12 @@ describe("POST /api/cron/sequences", () => {
     const body = await res.json()
     expect(body.completed).toBe(1)
 
-    // Activity uses `subject` field (not `title`) matching the schema
-    expect(vi.mocked(prisma.activity.create)).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ subject: "Hello!" }),
-      })
-    )
-    // No `title` key in the activity call
-    const activityCall = vi.mocked(prisma.activity.create).mock.calls[0][0]
-    expect((activityCall.data as any).title).toBeUndefined()
+    // Until 2026-12-08 this wrote an Activity «sequence_email» — the timeline said an email went out.
+    expect(vi.mocked(prisma.activity.create)).not.toHaveBeenCalled()
+    const task = vi.mocked(prisma.task.create).mock.calls[0][0].data as any
+    expect(task.title).toBe("Письмо: Hello!")
+    expect(task.description).toContain("Body text")
+    expect(task.description).toContain("«Email Cadence»")
 
     vi.useRealTimers()
   })
@@ -668,7 +667,7 @@ describe("POST /api/cron/sequences", () => {
     expect(vi.mocked(prisma.task.create).mock.calls[0][0].data.title).toContain("WhatsApp")
   })
 
-  it("owned enrollments are only fetched past the grace window (query shape)", async () => {
+  it("never touches an owned touch: only what nobody owns is fetched", async () => {
     vi.mocked(prisma.sequenceEnrollment.findMany).mockResolvedValue([] as any)
     await POST_CRON(
       req("http://localhost/api/cron/sequences", {
@@ -676,11 +675,31 @@ describe("POST /api/cron/sequences", () => {
         headers: { "x-cron-secret": "test-secret" },
       })
     )
-    const where = vi.mocked(prisma.sequenceEnrollment.findMany).mock.calls[0][0].where
-    expect(where.OR).toHaveLength(2)
-    expect(where.OR[0]).toEqual({ ownerId: null, nextStepAt: expect.anything() })
-    expect(where.OR[1].ownerId).toEqual({ not: null })
-    // owned cutoff is strictly earlier than the ownerless cutoff
-    expect(where.OR[1].nextStepAt.lte.getTime()).toBeLessThan(where.OR[0].nextStepAt.lte.getTime())
+    const where = vi.mocked(prisma.sequenceEnrollment.findMany).mock.calls[0][0].where as any
+    // An owned touch waits in its owner's queue and turns «просрочено» there; it was marked done after 72 h.
+    expect(where.ownerId).toBeNull()
+    expect(where.OR).toBeUndefined()
+    expect(where.nextStepAt.lte).toBeInstanceOf(Date)
+  })
+
+  it("a lead assigned since it was enrolled gets the touch in its assignee's queue, not a task", async () => {
+    const STEP = { id: "s1", stepOrder: 1, type: "call", delayDays: 0, subject: null, body: null, isActive: true }
+    vi.mocked(prisma.sequenceEnrollment.findMany).mockResolvedValue([
+      { id: "enr-lead", organizationId: "org-1", currentStep: 0, entityType: "lead", entityId: "lead-7",
+        sequence: { id: "seq-1", name: "Web", steps: [STEP] } },
+    ] as any)
+    vi.mocked(prisma.lead.findFirst).mockResolvedValue({ assignedTo: "user-leyla" } as any)
+    vi.mocked(prisma.sequenceEnrollment.updateMany).mockResolvedValue({ count: 1 } as any)
+
+    const res = await POST_CRON(
+      req("http://localhost/api/cron/sequences", { method: "POST", headers: { "x-cron-secret": "test-secret" } })
+    )
+    const body = await res.json()
+    expect(body.adopted).toBe(1)
+    expect(vi.mocked(prisma.task.create)).not.toHaveBeenCalled()
+    expect(vi.mocked(prisma.sequenceEnrollment.updateMany)).toHaveBeenCalledWith({
+      where: { id: "enr-lead", status: "active", ownerId: null, currentStep: 0 },
+      data: { ownerId: "user-leyla" },
+    })
   })
 })

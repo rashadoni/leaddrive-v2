@@ -75,6 +75,8 @@ awk -v begin="$BEGIN_MARKER" -v end="$END_MARKER" -v social_disabled="$SOCIAL_DI
   /cron-trigger\.sh \/api\/cron\/demo-social-release/ { next }
   /cron-trigger\.sh \/api\/cron\/campaign-scheduled-send/ { next }
   /cron-trigger\.sh \/api\/cron\/attribution-drain/ { next }
+  /cron-trigger\.sh \/api\/cron\/sequences( |$)/ { next }
+  /cron-trigger\.sh sequences( |$)/ { next }
   /cron-trigger\.sh \/api\/cron\/attribution-recompute/ { next }
   # The standalone scripts that were never scheduled by a release; a hand-made
   # line would run the sweep twice, and on the web process.
@@ -236,6 +238,14 @@ awk -v begin="$BEGIN_MARKER" -v end="$END_MARKER" -v social_disabled="$SOCIAL_DI
   # (src/lib/marketing-attribution/scheduled-recompute.ts).
   printf '%s\n' "10-59/15 * * * * $TRIGGER /api/cron/attribution-drain >> $LOG 2>&1"
   printf '%s\n' "55 23 * * * $TRIGGER /api/cron/attribution-recompute >> $LOG 2>&1"
+  # «Сценарии продаж»: a touch nobody owns (a web-form lead with no assignee)
+  # goes to the lead's assignee once there is one, or becomes a task. A touch
+  # WITH an owner is never touched — it waits, overdue, in that person's queue
+  # (src/app/api/cron/sequences/route.ts, owner 2026-12-08). It lived in the
+  # manual install-engagement-crons.sh until then, so no deploy ever proved it
+  # was scheduled; the legacy line is dropped above. Minutes 1/16/31/46: the
+  # quarter-hour phase with fourteen starts in each of its minutes.
+  printf '%s\n' "1-59/15 * * * * $TRIGGER /api/cron/sequences >> $LOG 2>&1"
   # Kapital Bank has no server-to-server callback: a customer who paid and
   # closed the tab on the bank's page never returns to tell us. This asks the
   # bank about open card orders, the longest-waiting first, a bounded number

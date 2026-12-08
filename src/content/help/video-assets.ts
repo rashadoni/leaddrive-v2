@@ -237,6 +237,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "cdp-merge-queue": "CDP Merge Queue",
   "deal-detail": "Deal Page",
   "deal-naming": "Deal Code and Name",
+  sequences: "Sales Sequences",
   "board-view": "Board",
   "boards-mine": "My Work",
   "boards-teams": "Teams & Users",
@@ -481,6 +482,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   pipelines: { az: "Satış mərhələləri", ru: "Воронки" },
   "custom-fields": { az: "Xüsusi sahələr", ru: "Пользовательские поля" },
   "deal-naming": { az: "Sövdələşmənin kodu və adı", ru: "Код и название сделки" },
+  sequences: { az: "Satış ssenariləri", ru: "Сценарии продаж" },
 }
 
 export function formatHelpVideoTitle(slug: string, locale: HelpVideoLocale = "en") {
