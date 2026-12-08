@@ -27,6 +27,13 @@ type Words = {
   thirdPartyBody: (sequence: string, from: string) => string
   /** The link at the bottom of every sequence email. */
   unsubscribe: string
+  /** The 9 o'clock bell row: how many touches are the person's today, how many of them are late. */
+  digestTitle: (count: number) => string
+  digestBody: (overdue: number, first: string | null) => string
+  /** A deal started a sequence by itself — for the deal's owner. */
+  autoStarted: (sequence: string, person: string) => string
+  autoStartedBody: (why: string) => string
+  autoWhy: { stage: (stage: string) => string; quote: string }
 }
 
 const WORDS: Record<Locale, Words> = {
@@ -51,6 +58,11 @@ const WORDS: Record<Locale, Words> = {
     thirdParty: "Yazışmaya başqa şəxs cavab verdi",
     thirdPartyBody: (sequence, from) => `«${sequence}»: ${from} cavab yazdı — bu, ssenaridəki şəxs deyil. Ssenari davam edir.`,
     unsubscribe: "Abunəlikdən çıx",
+    digestTitle: (count) => `Bu gün ${count} toxunuş`,
+    digestBody: (overdue, first) => (overdue > 0 ? `${overdue}-i gecikib.` : "Hamısı vaxtındadır.") + (first ? ` Birincisi: ${first}.` : ""),
+    autoStarted: (sequence, person) => `${person}: «${sequence}» ssenarisi özü başladı`,
+    autoStartedBody: (why) => `${why}. Toxunuşlar «Satış ssenariləri» siyahınızdadır.`,
+    autoWhy: { stage: (stage) => `Sövdələşmə «${stage}» mərhələsinə keçdi`, quote: "Müştəriyə kommersiya təklifi göndərildi" },
   },
   ru: {
     step: { email: "Письмо", call: "Звонок", task: "Задача", sms: "SMS", whatsapp: "WhatsApp" },
@@ -73,6 +85,11 @@ const WORDS: Record<Locale, Words> = {
     thirdParty: "В переписку ответил другой человек",
     thirdPartyBody: (sequence, from) => `«${sequence}»: ответил ${from} — это не тот, кто записан в сценарий. Сценарий продолжается.`,
     unsubscribe: "Отписаться",
+    digestTitle: (count) => `Сегодня касаний: ${count}`,
+    digestBody: (overdue, first) => (overdue > 0 ? `Просрочено: ${overdue}.` : "Все в срок.") + (first ? ` Первое: ${first}.` : ""),
+    autoStarted: (sequence, person) => `${person}: сценарий «${sequence}» запустился сам`,
+    autoStartedBody: (why) => `${why}. Касания — в вашем списке «Сценарии продаж».`,
+    autoWhy: { stage: (stage) => `Сделка перешла на этап «${stage}»`, quote: "Клиенту отправлено коммерческое предложение" },
   },
   en: {
     step: { email: "Email", call: "Call", task: "Task", sms: "SMS", whatsapp: "WhatsApp" },
@@ -95,6 +112,11 @@ const WORDS: Record<Locale, Words> = {
     thirdParty: "Someone else replied in the thread",
     thirdPartyBody: (sequence, from) => `«${sequence}»: ${from} replied — not the person in the sequence. The sequence keeps running.`,
     unsubscribe: "Unsubscribe",
+    digestTitle: (count) => `${count} touch${count === 1 ? "" : "es"} today`,
+    digestBody: (overdue, first) => (overdue > 0 ? `${overdue} overdue.` : "All on time.") + (first ? ` First: ${first}.` : ""),
+    autoStarted: (sequence, person) => `${person}: sequence «${sequence}» started by itself`,
+    autoStartedBody: (why) => `${why}. The touches are in your «Sales Sequences» list.`,
+    autoWhy: { stage: (stage) => `The deal moved to «${stage}»`, quote: "A quote was sent to the client" },
   },
 }
 

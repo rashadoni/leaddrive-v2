@@ -27,6 +27,7 @@ import { createNotification } from "@/lib/notifications"
 import { sendEmail } from "@/lib/email"
 import { encryptForTenantBoundOrNull } from "@/lib/crypto/tenant-pii-encryption"
 import { organizationLocale, organizationTimezone } from "@/lib/ticketing/customer-locale"
+import { autoStartDealSequences } from "@/lib/sequence-deal-start"
 import { generateQuotePdf } from "@/lib/cpq/quote-pdf"
 import { acceptedLineOf, spawnContractFromQuote } from "@/lib/cpq/accept-quote"
 import {
@@ -507,6 +508,10 @@ export async function sendQuoteToClient(input: {
       data: { organizationId: input.orgId, quoteId: quote.id, kind: "sent", channel: input.channel, recipient, userId: input.userId, createdAt: now },
     })
   })
+  // A sequence that starts when a deal's quote goes to the client (SalesSequence.autoStartOnQuote).
+  if (quote.dealId) {
+    await autoStartDealSequences({ organizationId: input.orgId, actorUserId: input.userId, dealId: quote.dealId, trigger: { kind: "quote" } })
+  }
   logAudit(input.orgId, "send", "quote", quote.id, `${quote.quoteNumber} v${quote.version}`, {
     oldValue: { status: quote.status },
     newValue: { status: quote.status === "draft" ? "sent" : quote.status, channel: input.channel },

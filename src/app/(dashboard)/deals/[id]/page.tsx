@@ -55,6 +55,7 @@ import { DealCompetitorsSection, DealContactRolesSection, DealTeamSection, type 
 import { DealStageTrack, type TrackStage } from "@/components/deals/overview/deal-stage-track"
 import { DealKpiTile, TileAction, TileBar } from "@/components/deals/overview/deal-kpi-tile"
 import { DealNextSteps, dayMonth, money, type PlannedTask } from "@/components/deals/overview/deal-next-steps"
+import { PersonSequenceCard } from "@/components/sequences/person-sequence-card"
 import { DealSections, type DealSection } from "@/components/deals/overview/deal-sections"
 import { DealStageHistory } from "@/components/deals/overview/deal-stage-history"
 import { DealFacts } from "@/components/deals/overview/deal-facts"
@@ -1134,6 +1135,11 @@ export default function DealDetailPage() {
           onOpenSection={openSection}
           onEditDeal={() => setEditOpen(true)}
         />
+        {/* The sequence of the deal's contact: its touch to do now, or «Начать сценарий» (mockup
+            «Ssenari kartda, sövdələşmədə və menyuda», owner 2026-12-08). Part of «what to do now». */}
+        <div className="mt-4">
+          <PersonSequenceCard mode="deal" dealId={id} canStart={canWrite} reloadToken={`${deal.stage}|${deal.contactId ?? ""}|${deal.assignedTo ?? ""}`} />
+        </div>
       </div>
 
       {/* ── The details: closed until asked for ── */}

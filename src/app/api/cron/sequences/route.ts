@@ -7,6 +7,7 @@ import { runWithRlsBypass } from "@/lib/rls-context"
 import type { Locale } from "@/i18n/routing"
 import { loadOrganizationLocale } from "@/lib/ticketing/customer-locale"
 import { sequenceWords, stepKindWord } from "@/lib/sequence-text"
+import { sendSequenceTouchDigests } from "@/lib/sequence-touch-digest"
 
 /**
  * S3 Sales Sequences runner cron — the touches that have NOBODY to do them.
@@ -26,6 +27,9 @@ import { sequenceWords, stepKindWord } from "@/lib/sequence-text"
  * (updateMany conditioned on status+currentStep+ownerId null): if complete-step, an enrollment's new
  * owner or a concurrent run got there first, the claim count is 0 and the side-effect is skipped — no
  * duplicate task. If the task create fails, the transaction rolls back the claim.
+ *
+ * Each tick also says the 9 o'clock line «Сегодня касаний: N» to the people with touches due
+ * (src/lib/sequence-touch-digest.ts).
  *
  * Scheduled by scripts/install-resilience-crons.sh (`/api/cron/sequences`, every 15 minutes).
  */
@@ -166,6 +170,12 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // The 9 o'clock line to every person with touches today (once a day, 09:00–12:00 of the organization).
+  const digest = await sendSequenceTouchDigests(now).catch((err) => {
+    console.error("[cron/sequences] touch digest failed:", err)
+    return { told: 0 }
+  })
+
   return NextResponse.json({
     success: true,
     processed: ready.length,
@@ -174,6 +184,7 @@ export async function POST(req: NextRequest) {
     adopted,
     skipped,
     errors,
+    digest: digest.told,
   })
   })
 }

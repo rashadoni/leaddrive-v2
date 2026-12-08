@@ -21,6 +21,7 @@ import { BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, bookingReplyLimitNotificationU
 import { AI_BUDGET_NOTIFICATION_ENTITY, AI_BUDGET_NOTIFICATION_URL } from "@/lib/ai/budget-exhausted-notification"
 import { COMPANY_MAIL_NOTIFICATION_ENTITY, COMPANY_MAIL_NOTIFICATION_URL } from "@/lib/company-mail/notification"
 import { readAttendanceFeature } from "@/lib/mtm/attendance-feature"
+import { SEQUENCE_DIGEST_ENTITY, SEQUENCE_DIGEST_URL } from "@/lib/sequence-digest-contract"
 
 /**
  * Entity-type allowlist filter, shared by GET (read-gate) and PATCH (mark-read
@@ -76,6 +77,7 @@ const notificationListUrls: Record<string, string> = {
   [MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY]: MTM_ATTENDANCE_RISK_NOTIFICATION_URL,
   [MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY]: MTM_ATTENDANCE_REQUEST_NOTIFICATION_URL,
   [ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY]: ATTENDANCE_EXPLANATION_NOTIFICATION_URL,
+  [SEQUENCE_DIGEST_ENTITY]: SEQUENCE_DIGEST_URL,
 }
 
 function getNotificationUrl(notification: NotificationTarget) {

@@ -55,6 +55,9 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // The company mail got connected, stopped working or was given up (COMPANY_MAIL_NOTIFICATION_ENTITY,
   // src/lib/company-mail/notification.ts) — for the administrators, under the always-on module, as above.
   mail_domain: "settings",
+  // The 9 o'clock «touches today» line of a sales sequence (SEQUENCE_DIGEST_ENTITY,
+  // src/lib/sequence-touch-digest.ts) — Sales, where the touch queue lives.
+  sequence_touches: "deals",
   task:           "tasks",
   deal:           "deals",       // → sales group (LEGACY_MODULE_MAP deals→sales)
   lead:           "leads",       // → sales group (LEGACY_MODULE_MAP leads→sales)
@@ -197,6 +200,9 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "deal.won",         entityType: "deal" },
     { kind: "deal.lost",        entityType: "deal" },
     { kind: "deal.stage",       entityType: "deal" },
+    // Sales sequences («Сценарии продаж»): the 9 o'clock line, and a deal starting one by itself.
+    { kind: "sequence.touchesToday", entityType: "sequence_touches" },
+    { kind: "sequence.autoStarted",  entityType: "deal" },
     { kind: "lead.created",     entityType: "lead" },
     { kind: "lead.converted",   entityType: "lead" },
     { kind: "lead.status",      entityType: "lead" },

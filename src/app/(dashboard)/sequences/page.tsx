@@ -17,6 +17,8 @@ import { sequenceTemplates, type SequenceTemplate } from "@/lib/sequence-templat
 import type { Locale } from "@/i18n/routing"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { PageHeader } from "@/components/page-header"
+import { EmailComposer } from "@/components/sequences/email-composer"
+import { announceSequenceTouchesChanged } from "@/lib/client/sequence-touch-events"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -43,6 +45,8 @@ interface SalesSequence {
   exitOnDealClosed: boolean
   autoEnrollSources: string[]
   workdaysOnly: boolean
+  autoStartStage?: string | null
+  autoStartOnQuote?: boolean
   createdAt: string
   steps: SequenceStep[]
   _count: { enrollments: number }
@@ -236,6 +240,7 @@ function TouchQueue({ reloadToken, onChanged }: { reloadToken: number; onChanged
       }
       await fetchTouches()
       onChanged()
+      announceSequenceTouchesChanged()
     } catch {
       setError(t("touches.actionFailed"))
     } finally {
@@ -260,6 +265,7 @@ function TouchQueue({ reloadToken, onChanged }: { reloadToken: number; onChanged
       }
       await fetchTouches()
       onChanged()
+      announceSequenceTouchesChanged()
     } catch {
       setError(t("touches.actionFailed"))
     } finally {
@@ -473,114 +479,10 @@ function TouchQueue({ reloadToken, onChanged }: { reloadToken: number; onChanged
         <EmailComposer
           touch={composerTouch}
           onClose={() => setComposerTouch(null)}
-          onSent={() => { setComposerTouch(null); fetchTouches(); fetchLimit(); onChanged() }}
+          onSent={() => { setComposerTouch(null); fetchTouches(); fetchLimit(); onChanged(); announceSequenceTouchesChanged() }}
           onMarkSent={async () => { const t2 = composerTouch; setComposerTouch(null); if (t2) await complete(t2, "done") }}
         />
       )}
-    </div>
-  )
-}
-
-// ─── Email composer (email step actually sends via the org's SMTP/Resend) ────
-
-/** Fill {{contact_name}} / {{company_name}} etc. from the touch, client-side. */
-function fillVars(text: string, touch: TouchItem): string {
-  const first = touch.entityName.split(/\s+/)[0] ?? touch.entityName
-  const map: Record<string, string> = {
-    contact_name: touch.entityName,
-    recipient_name: touch.entityName,
-    first_name: first,
-    company_name: touch.entityCompany ?? "",
-    company: touch.entityCompany ?? "",
-    email: touch.entityEmail ?? "",
-  }
-  return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k) => (k in map ? map[k] : m))
-}
-
-function EmailComposer({ touch, onClose, onSent, onMarkSent }: {
-  touch: TouchItem
-  onClose: () => void
-  onSent: () => void
-  onMarkSent: () => void
-}) {
-  const t = useTranslations("sequencesPage")
-  const [subject, setSubject] = useState(fillVars(touch.stepSubject ?? "", touch))
-  const [body, setBody] = useState(fillVars(touch.stepBody ?? "", touch))
-  const [sending, setSending] = useState(false)
-  const [error, setError] = useState("")
-  const [smtpDown, setSmtpDown] = useState(false)
-
-  const send = async () => {
-    if (!touch.entityEmail) { setError(t("composer.noEmail")); return }
-    setSending(true)
-    setError("")
-    try {
-      const res = await fetch(`/api/v1/sequences/enrollments/${touch.enrollmentId}/send-email`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        // The textarea is plain text; send as simple HTML (newlines → <br>).
-        body: JSON.stringify({ subject, body: body.replace(/\n/g, "<br>") }),
-      })
-      if (res.ok) { onSent(); return }
-      const b = await res.json().catch(() => ({}))
-      if (res.status === 502) setSmtpDown(true) // mail not configured / failed — offer manual fallback
-      if (res.status === 429 && b.limitReached) { setError(t("dailyLimit.reachedBanner")); return }
-      setError(b.error ?? t("composer.sendFailed"))
-    } catch {
-      setError(t("composer.sendFailed"))
-    } finally {
-      setSending(false)
-    }
-  }
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col">
-        <div className="px-5 py-4 border-b flex items-center justify-between">
-          <h2 className="font-semibold">{t("composer.title", { name: touch.entityName })}</h2>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground text-xl leading-none">×</button>
-        </div>
-        <div className="p-5 space-y-3 flex-1 overflow-y-auto">
-          <div className="text-xs text-muted-foreground">
-            {t("composer.to")}: <span className="font-medium text-foreground">{touch.entityEmail ?? "—"}</span>
-          </div>
-          {!touch.entityEmail && <p className="text-sm text-destructive">{t("composer.noEmail")}</p>}
-          <div className="grid gap-1.5">
-            <label className="text-xs font-medium">{t("composer.subject")}</label>
-            <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
-          </div>
-          <div className="grid gap-1.5">
-            <label className="text-xs font-medium">{t("composer.body")}</label>
-            <textarea
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              rows={9}
-              className="w-full text-sm border border-input rounded-md px-3 py-2 bg-background resize-y"
-            />
-          </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          {smtpDown && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
-              {t("composer.smtpDown")}
-              <div className="mt-2 flex gap-2">
-                <a
-                  href={`mailto:${touch.entityEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}
-                  className="underline font-medium"
-                >
-                  {t("composer.openMailClient")}
-                </a>
-                <button onClick={onMarkSent} className="underline font-medium">{t("composer.markSent")}</button>
-              </div>
-            </div>
-          )}
-        </div>
-        <div className="px-5 py-4 border-t flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose} disabled={sending}>{t("form.cancel")}</Button>
-          <Button onClick={send} disabled={sending || !touch.entityEmail}>
-            {sending ? t("composer.sending") : t("composer.send")}
-          </Button>
-        </div>
-      </div>
     </div>
   )
 }
@@ -931,6 +833,8 @@ function templateAsSequence(template: SequenceTemplate): SalesSequence {
     exitOnDealClosed: true,
     autoEnrollSources: template.autoEnrollSources,
     workdaysOnly: true,
+    autoStartStage: null,
+    autoStartOnQuote: template.autoStartOnQuote,
     createdAt: "",
     _count: { enrollments: 0 },
     steps: template.steps.map((step, index) => ({
@@ -952,6 +856,7 @@ interface SequenceFormProps {
     name: string; description: string; isActive: boolean
     exitOnReply: boolean; replyReaction?: "stop" | "pause" | "continue" | null; exitOnMeeting: boolean; exitOnDealClosed: boolean
     autoEnrollSources: string[]; workdaysOnly: boolean
+    autoStartStage: string | null; autoStartOnQuote: boolean
     steps: FormStep[]
   }) => Promise<void>
   onClose: () => void
@@ -975,6 +880,23 @@ function SequenceForm({ initial, onSave, onClose }: SequenceFormProps) {
     (initial?.autoEnrollSources ?? []).filter((source) => !(AUTO_ENROLL_SOURCES as readonly string[]).includes(source)).join(", "),
   )
   const [workdaysOnly, setWorkdaysOnly] = useState(initial?.workdaysOnly ?? false)
+  // Starts by itself from a deal: on a stage (PipelineStage name = Deal.stage), when a quote is sent.
+  const [autoStartStage, setAutoStartStage] = useState<string | null>(initial?.autoStartStage ?? null)
+  const [autoStartOnQuote, setAutoStartOnQuote] = useState(initial?.autoStartOnQuote ?? false)
+  const [stages, setStages] = useState<{ name: string; displayName: string }[]>([])
+  useEffect(() => {
+    let live = true
+    fetch("/api/v1/pipeline-stages")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        if (!live || !body) return
+        const list = (Array.isArray(body.data) ? body.data : []) as { name: string; displayName: string; isWon?: boolean; isLost?: boolean; isActive?: boolean }[]
+        const seen = new Set<string>()
+        setStages(list.filter((st) => !st.isWon && !st.isLost && st.isActive !== false && !seen.has(st.name) && seen.add(st.name)))
+      })
+      .catch(() => undefined)
+    return () => { live = false }
+  }, [])
   const [steps, setSteps] = useState<FormStep[]>(
     (initial?.steps ?? []).map((s) => ({
       id: s.id || undefined,
@@ -1078,7 +1000,7 @@ function SequenceForm({ initial, onSave, onClose }: SequenceFormProps) {
     setSaving(true)
     setError("")
     try {
-      await onSave({ name: name.trim(), description: description.trim(), isActive, exitOnReply: replyReaction === "stop", replyReaction, exitOnMeeting, exitOnDealClosed, autoEnrollSources: [...new Set([...autoEnrollKnown, ...autoEnrollOther.split(",").map((v) => v.trim()).filter(Boolean)])], workdaysOnly, steps })
+      await onSave({ name: name.trim(), description: description.trim(), isActive, exitOnReply: replyReaction === "stop", replyReaction, exitOnMeeting, exitOnDealClosed, autoEnrollSources: [...new Set([...autoEnrollKnown, ...autoEnrollOther.split(",").map((v) => v.trim()).filter(Boolean)])], workdaysOnly, autoStartStage, autoStartOnQuote, steps })
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : t("form.saveFailed"))
       setSaving(false)
@@ -1173,6 +1095,40 @@ function SequenceForm({ initial, onSave, onClose }: SequenceFormProps) {
               placeholder={t("form.autoEnrollPlaceholder")}
             />
             <p className="text-xs text-muted-foreground">{t("form.autoEnrollHint")}</p>
+          </div>
+
+          {/* Starts by itself from a deal — for the deal's contact, in the deal owner's queue */}
+          <div className="grid gap-1.5" data-auto-start-deal>
+            <span className="text-sm font-medium">{t("form.autoStartLabel")}</span>
+            <label className="flex flex-wrap items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="rounded"
+                data-auto-start="stage"
+                checked={autoStartStage !== null}
+                disabled={stages.length === 0 && autoStartStage === null}
+                onChange={(e) => setAutoStartStage(e.target.checked ? (stages[0]?.name ?? null) : null)}
+              />
+              {t("form.autoStartStage")}
+              <select
+                aria-label={t("form.autoStartStageSelect")}
+                value={autoStartStage ?? ""}
+                disabled={autoStartStage === null}
+                onChange={(e) => setAutoStartStage(e.target.value || null)}
+                className="h-8 rounded-md border border-input bg-background px-2 text-sm disabled:opacity-60"
+              >
+                {autoStartStage === null && <option value="">—</option>}
+                {autoStartStage !== null && !stages.some((st) => st.name === autoStartStage) && (
+                  <option value={autoStartStage}>{autoStartStage}</option>
+                )}
+                {stages.map((st) => <option key={st.name} value={st.name}>{st.displayName || st.name}</option>)}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="rounded" data-auto-start="quote" checked={autoStartOnQuote} onChange={(e) => setAutoStartOnQuote(e.target.checked)} />
+              {t("form.autoStartQuote")}
+            </label>
+            <p className="text-xs text-muted-foreground">{t("form.autoStartHint")}</p>
           </div>
 
           <label className="flex items-center gap-2 text-sm">

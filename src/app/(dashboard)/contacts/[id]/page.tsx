@@ -15,6 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
 import { ArrowLeft, Mail, Phone, Building2, Pencil, Calendar, MessageSquare, Plus, X, Loader2, Sparkles, Star, DollarSign, Activity, Tag, CheckCircle2, Clock, Zap } from "lucide-react"
 import { EnrollInSequenceDialog } from "@/components/sequences/enroll-in-sequence-dialog"
+import { PersonSequenceCard } from "@/components/sequences/person-sequence-card"
 import { ColorStatCard } from "@/components/color-stat-card"
 import { InfoHint } from "@/components/info-hint"
 import { InteractionTimeline } from "@/components/interaction-timeline"
@@ -192,6 +193,7 @@ export default function ContactDetailPage() {
   // Add Activity dialog
   const [showAddActivity, setShowAddActivity] = useState(false)
   const [showEnroll, setShowEnroll] = useState(false)
+  const [sequenceReload, setSequenceReload] = useState(0)
   const [savingActivity, setSavingActivity] = useState(false)
   const [activityForm, setActivityForm] = useState<{ type: string; subject: string; description: string }>({
     type: "note", subject: "", description: "",
@@ -442,7 +444,10 @@ export default function ContactDetailPage() {
         entityType="contact"
         entityIds={[id]}
         entityName={contact.fullName}
+        onDone={() => setSequenceReload((n) => n + 1)}
       />
+      {/* The sequence this contact is in, and the touch to do now — renders nothing when there is none. */}
+      <PersonSequenceCard mode="entity" entityType="contact" entityId={id} reloadToken={sequenceReload} />
 
       {/* KPI Cards */}
       {/* T9 slice-3: active alerts panel — renders nothing when no

@@ -28,6 +28,7 @@ import {
   Activity as ActivityIcon, Plus, MessageSquare, Zap,
 } from "lucide-react"
 import { EnrollInSequenceDialog } from "@/components/sequences/enroll-in-sequence-dialog"
+import { PersonSequenceCard } from "@/components/sequences/person-sequence-card"
 import { useLocale } from "next-intl"
 import { formatDate, formatDateTime } from "@/lib/format-date"
 import { getLeadScoreFactorLabel } from "@/lib/leads/score-factor-labels"
@@ -154,6 +155,7 @@ export default function LeadDetailPage() {
   const [showDelete, setShowDelete] = useState(false)
   const [showConvert, setShowConvert] = useState(false)
   const [showEnroll, setShowEnroll] = useState(false)
+  const [sequenceReload, setSequenceReload] = useState(0)
   const [activeTab, setActiveTab] = useState("details")
   const [salesCallOutcomes, setSalesCallOutcomes] = useState<SalesCallStage[]>([])
   const [salesCallReport, setSalesCallReport] = useState("")
@@ -999,6 +1001,8 @@ export default function LeadDetailPage() {
         </div>
 
         <div className="space-y-6 [grid-area:main] min-w-0">
+      {/* The sequence this lead is in, and the touch to do now — renders nothing when there is none. */}
+      <PersonSequenceCard mode="entity" entityType="lead" entityId={id} reloadToken={sequenceReload} />
       {/* KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <ColorStatCard
@@ -1787,6 +1791,7 @@ export default function LeadDetailPage() {
         entityType="lead"
         entityIds={[id]}
         entityName={lead.contactName}
+        onDone={() => setSequenceReload((n) => n + 1)}
       />
 
       {/* Delete Confirm Dialog */}
