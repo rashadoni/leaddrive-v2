@@ -16189,7 +16189,12 @@
     }
   },
   "mtmVisitsPage": {
+    "agentFilter": "Əməkdaş",
+    "allAgents": "Bütün əməkdaşlar",
+    "agentSearchPlaceholder": "Adı yazın…",
+    "agentNoMatch": "Bu adda əməkdaş yoxdur",
     "hint": {
+      "agent": "Yalnız bu əməkdaşın vizitləri — bütün dövr üzrə. Siyahıda tapmaq üçün adının bir hissəsini yazın.",
       "add": "Viziti əl ilə yaz: müştəri, əməkdaş, vaxt və nəticə.",
       "range": "Vizitlərin tarixçəsi hansı dövr üçün göstərilsin.",
       "status": "Bütün vizitləri, yalnız indi gedənləri və ya yalnız bitmişləri göstər.",
