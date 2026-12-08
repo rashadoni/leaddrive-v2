@@ -110,6 +110,7 @@ beforeEach(() => {
       return json({ conversations, channels: [], stats: { totalMessages: 2, inbound: 2, outbound: 0, conversations: 2 } })
     }
     if (url.endsWith("/convert-to-lead")) return json({ candidates: [], recommendedAssigneeId: null, draft: null })
+    if (url.endsWith("/learning")) return json(null)
     return json([])
   }))
   container = document.createElement("div")
@@ -199,7 +200,17 @@ describe("an Instagram comment in the inbox", () => {
     expect(posts[0]).toMatchObject({ commentReply: { messageId: "m-comment", mode: "public" } })
   })
 
-  it("locks Direct, with the reason in words, when Meta would refuse it — and answers under the post", async () => {
+  it("warns that the first Direct answer is the only one until they answer", async () => {
+    conversations = [commentConversation(new Date().toISOString())]
+    await renderInbox()
+
+    expect(q("inbox-comment-direct-only-one")?.textContent).toContain("yeganə mesajdır")
+    expect(q("inbox-comment-direct-only-one")?.textContent).toContain("Shift+Enter")
+    await click(q("inbox-comment-mode-public")!)
+    expect(q("inbox-comment-direct-only-one")).toBeNull()
+  })
+
+  it("locks Direct, with the reason in words, when Meta would refuse it — and goes under the post only on the operator's own click", async () => {
     // Eight days old: past the one private reply Meta allows, and the person never wrote in Direct.
     conversations = [commentConversation(new Date(Date.now() - 8 * 24 * 3_600_000).toISOString())]
     await renderInbox()
@@ -207,10 +218,37 @@ describe("an Instagram comment in the inbox", () => {
     expect(q("inbox-comment-mode-direct")).toBeNull()
     expect(q("inbox-comment-mode-direct-locked")?.textContent).toContain("Direct-ə yaz")
     expect(q("inbox-comment-reply-target")?.textContent).toContain("Direct bağlıdır")
-    expect(q("inbox-comment-mode-public")?.getAttribute("aria-pressed")).toBe("true")
+    expect(q("inbox-comment-reply-target")?.textContent).toContain("«Şərhə cavab» seçin")
+    expect(q("inbox-comment-mode-public")?.getAttribute("aria-pressed")).toBe("false")
 
     await typeAndSend("Qiyməti 24 AZN")
+    expect(posts).toHaveLength(0)
+    expect((q("inbox-send") as HTMLButtonElement).disabled).toBe(true)
+
+    await click(q("inbox-comment-mode-public")!)
+    await typeAndSend("Qiyməti 24 AZN")
+    expect(posts).toHaveLength(1)
     expect(posts[0]).toMatchObject({ commentReply: { mode: "public" } })
+  })
+
+  it("after the private reply has gone, the next message does not slip under the post (owner, 2026-12-08)", async () => {
+    const at = new Date(Date.now() - 3_600_000).toISOString()
+    const convo = commentConversation(at, [{
+      id: "m-our-dm", direction: "outbound", channelType: "instagram", from: "1784", to: "4621",
+      body: "Salam! Ünvanlar: Nərimanov, Yasamal", status: "sent", createdAt: new Date(Date.now() - 60_000).toISOString(),
+      conversationId: "sc-ayten", metadata: { igCommentReply: { commentId: "17900000000000001", mode: "direct" } },
+    }])
+    const comment = convo.messages[0] as { metadata: { igComment: Record<string, unknown> } }
+    comment.metadata.igComment.privateReplyAt = new Date(Date.now() - 60_000).toISOString()
+    conversations = [convo]
+    await renderInbox()
+
+    expect(q("inbox-comment-mode-direct-locked")).not.toBeNull()
+    expect(q("inbox-comment-reply-target")?.textContent).toContain("Şəxsi cavab artıq Direct-ə gedib")
+    expect(q("inbox-comment-mode-public")?.getAttribute("aria-pressed")).toBe("false")
+
+    await typeAndSend("Bir də qiymətləri yazıram")
+    expect(posts).toHaveLength(0)
   })
 
   it("keeps Direct open when the person wrote in Direct after an old comment's private reply was spent", async () => {

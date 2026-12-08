@@ -46,6 +46,7 @@ import { useWhatsAppEmbeddedSignup } from "@/components/channels/whatsapp-embedd
 import { WhatsAppHistoryImportStatus } from "@/components/channels/whatsapp-history-import-status"
 import { WhatsAppNumberPurposeDialog, WhatsAppNumberPurposeLine } from "@/components/channels/whatsapp-number-purpose"
 import { WhatsAppDeliveryCheck } from "@/components/channels/whatsapp-delivery-check"
+import { InstagramCommentsLine } from "@/components/channels/instagram-comments-line"
 import { NEW_WHATSAPP_NUMBER_PURPOSE, whatsappInboundPurpose } from "@/lib/channels/whatsapp-inbound-purpose"
 import { WhatsAppKeepAppDialog } from "@/components/channels/whatsapp-keep-app-dialog"
 import { isCoexistenceChannel } from "@/lib/whatsapp-number-onboarding"
@@ -1647,6 +1648,12 @@ function normalizeLocale(locale: string): LocaleKey {
   return "en"
 }
 
+function isInstagramLoginRow(settings: unknown): boolean {
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) return false
+  const s = settings as Record<string, unknown>
+  return s.igLogin === true && s.appReviewOnly !== true
+}
+
 function channelProvider(channel: ChannelConfig): string | undefined {
   const settings = channel.settings || {}
   if (channel.channelType === "sms") {
@@ -2346,6 +2353,12 @@ function ChannelsPageInner() {
                 a press, said in words (components/channels/whatsapp-delivery-check). */}
             {channel.channelType === "whatsapp" && channel.isActive && (
               <WhatsAppDeliveryCheck channelId={channel.id} locale={locale} />
+            )}
+            {/* Whether comments under this Instagram account's posts reach the CRM, and the button that
+                turns them on (components/channels/instagram-comments-line). Instagram Login rows only:
+                a Facebook-Login row cannot grant the Instagram comments permission. */}
+            {channel.channelType === "instagram" && channel.isActive && isInstagramLoginRow(channel.settings) && (
+              <InstagramCommentsLine channelId={channel.id} settings={channel.settings} locale={locale} />
             )}
             {ownScreenHref ? (
               <p className="mt-1 text-xs text-muted-foreground">{c.cardVoipSettingsHint}</p>

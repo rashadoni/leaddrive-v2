@@ -1143,10 +1143,19 @@ export default function InboxV2Page() {
       "instagram",
     )
     const directLocked = !privateReplyAvailable(newest) && (sinceDirect === null || sinceDirect >= 7 * 24)
-    return { messageId: newest.id, text: newest.body, directLocked }
+    // Why Direct is closed: our one private reply is spent and they have not answered, or the comment
+    // is older than the 7 days Meta allows for it.
+    const lockReason: "spent" | "expired" | null = directLocked ? (stored.privateReplyAt ? "spent" : "expired") : null
+    // The private reply is the only message Meta lets through until they answer (Meta, Private
+    // Replies: «Only one message can be sent to the commenter»). Say so before it goes.
+    const onlyOneDirect = !directLocked && privateReplyAvailable(newest) && (sinceDirect === null || sinceDirect >= 24)
+    return { messageId: newest.id, text: newest.body, directLocked, lockReason, onlyOneDirect }
   })()
+  // Locked Direct never turns into «under the post» by itself. Owner, 2026-12-08: after the first
+  // Direct answer the composer silently switched to the public reply, so the next message he meant for
+  // Direct would have gone under the post for everyone to read. Public needs his own click.
   const commentReplyMode: "direct" | "public" | null = replyComment
-    ? (replyComment.directLocked ? "public" : commentMode)
+    ? (replyComment.directLocked ? (commentMode === "public" ? "public" : null) : commentMode)
     : null
   /** PATCH every conversation of the open customer — assign, folder, snooze, reopen act on all his channels. */
   const patchThreadConversations = async (body: Record<string, unknown>): Promise<boolean> => {
@@ -2064,6 +2073,8 @@ export default function InboxV2Page() {
 
   const handleSend = async () => {
     if (sendDeliveryUnknown || (!replyText.trim() && !attachment) || !selectedConvo || composerTab !== "reply") return
+    // Direct is closed for this comment and the operator has not chosen «under the post»: nothing goes.
+    if (replyComment && !commentReplyMode) return
     const convo = selectedConvo
     if (replyChannel === "whatsapp" && convo.whatsappReplyBlocked) {
       setSendError(t("whatsappChannelMismatch"))
@@ -4013,7 +4024,7 @@ export default function InboxV2Page() {
                 {/* An answer to an Instagram comment: where it goes, in words (owner, 2026-11-16 — Direct by
                     default, publicly under the post on request). Direct Meta would refuse is locked, and the
                     line under it says why instead of a silently dead button. */}
-                {replyComment && commentReplyMode && (
+                {replyComment && (
                   <div className="mb-2" data-testid="inbox-comment-reply">
                     <div className="inline-flex max-w-full flex-wrap gap-1 rounded-lg bg-muted p-0.5">
                       {replyComment.directLocked ? (
@@ -4049,9 +4060,21 @@ export default function InboxV2Page() {
                         <span className="font-normal text-muted-foreground">· {t("commentModePublicHint")}</span>
                       </button>
                     </div>
-                    <p className="mt-1 truncate text-[11px] text-muted-foreground" data-testid="inbox-comment-reply-target">
-                      {replyComment.directLocked ? t("commentDirectLocked") : t("commentReplyingTo", { text: replyComment.text })}
-                    </p>
+                    {replyComment.directLocked ? (
+                      <p className="mt-1 text-[11px] text-muted-foreground" data-testid="inbox-comment-reply-target">
+                        {replyComment.lockReason === "spent" ? t("commentDirectSpent") : t("commentDirectLocked")}
+                        {!commentReplyMode && <span className="font-semibold text-foreground"> {t("commentPickPublic")}</span>}
+                      </p>
+                    ) : (
+                      <p className="mt-1 truncate text-[11px] text-muted-foreground" data-testid="inbox-comment-reply-target">
+                        {t("commentReplyingTo", { text: replyComment.text })}
+                      </p>
+                    )}
+                    {replyComment.onlyOneDirect && commentReplyMode === "direct" && (
+                      <p className="mt-1 rounded-md bg-amber-100 px-2.5 py-1 text-[11px] font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-300" data-testid="inbox-comment-direct-only-one">
+                        {t("commentDirectOnlyOne")}
+                      </p>
+                    )}
                   </div>
                 )}
                 {/* Mode banner — make reply-vs-internal UNMISTAKABLE so an internal message can never be
@@ -4289,7 +4312,7 @@ export default function InboxV2Page() {
                       className="h-9 w-9 shrink-0"
                       data-testid="inbox-send"
                       onClick={() => (composerTab === "note" ? addNote(replyText) : handleSend())}
-                      disabled={composerTab === "note" ? (noteSaving || !replyText.trim()) : (sending || sendDeliveryUnknown || (replyChannel === "whatsapp" && selectedConvo.whatsappReplyBlocked) || (!replyText.trim() && !attachment))}
+                      disabled={composerTab === "note" ? (noteSaving || !replyText.trim()) : (sending || sendDeliveryUnknown || (replyChannel === "whatsapp" && selectedConvo.whatsappReplyBlocked) || (!!replyComment && !commentReplyMode) || (!replyText.trim() && !attachment))}
                     >
                       {(composerTab === "note" ? noteSaving : sending) ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                     </Button>
