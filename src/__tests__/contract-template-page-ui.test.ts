@@ -480,9 +480,10 @@ describe("a ready-made template under «Изменить»", () => {
     expect($<HTMLInputElement>("#tpl-name")!.value).toBe(starterByKey("service")!.name)
     expect($('[data-testid="question-service_subject"]')).not.toBeNull()
     expect($('[data-testid="asked-note"]')!.textContent).toBe("askedNoteReady")
-    // a ready-made text is not a place to drop a Word file into
+    // a ready-made text has no drop zone, but its own Word file can take its place (owner 2026-12-08)
     expect($('[data-testid="word-drop"]')).toBeNull()
-    expect($('[data-testid="word-upload"]')).toBeNull()
+    expect($('[data-testid="word-upload"]')!.textContent).toBe("replaceFromWord")
+    expect($('[data-testid="ready-word"]')!.textContent).toContain("readyWordLead")
     // opened and not touched: there is nothing unsaved
     expect($('[data-testid="template-unsaved"]')).toBeNull()
   })

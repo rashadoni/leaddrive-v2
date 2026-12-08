@@ -42,6 +42,7 @@ import { TemplatePage } from "@/components/contracts/template-page"
 import { docx, para, picture, run, table } from "./fixtures/docx-builder"
 import { readWordDocument } from "@/lib/clm/word-template-read"
 import { wordTemplateDraft, type WordTemplateDraft } from "@/lib/clm/word-template-draft"
+import { starterAsLibraryTemplate, starterByKey } from "@/lib/clm/starter-templates"
 
 /**
  * «Загрузить из Word» on the template page (owner 2026-12-03, mock «Шаблон из Word» — «Давай»), on real React and
@@ -96,6 +97,11 @@ beforeEach(async () => {
       sent.push({ url, method, body })
       const json = (data: unknown, status = 200) => ({ ok: status < 400, status, json: async () => data }) as Response
       if (url === "/api/v1/contract-templates/import-docx") return json({ success: true, data: { ...draft, fileName: "Договор поставки.docx", ...reply } })
+      const starter = /\/contract-templates\/starters\/([\w-]+)$/.exec(url)
+      if (method === "GET" && starter) {
+        const found = starterByKey(starter[1])!
+        return json({ success: true, data: { starter: { key: found.key, textLang: found.lang, ...starterAsLibraryTemplate(found) }, variantId: null } })
+      }
       return json({ success: true, data: { id: "tpl-new" } }, 201)
     }),
   )
@@ -378,5 +384,42 @@ describe("«Загрузить из Word» on a new template", () => {
     expect(toastError).toHaveBeenCalledWith("wordError_UNSUPPORTED_FILE")
     expect($('[data-testid="word-drop"]')).not.toBeNull()
     expect($('[data-testid="word-banner"]')).toBeNull()
+  })
+})
+
+describe("a template that exists takes the person's own Word file (owner 2026-12-08)", () => {
+  async function mountReady(from = "") {
+    window.history.replaceState(null, "", `/contracts/templates/new?starter=service${from}`)
+    await act(async () => root.render(createElement(TemplatePage, { templateId: null, starterKey: "service" })))
+    await flush()
+  }
+  afterEach(() => window.history.replaceState(null, "", "/"))
+
+  it("on a ready-made one the file takes its place: one row in the list, saved under the ready one's key", async () => {
+    await mountReady()
+    expect($('[data-testid="ready-word-choose"]')!.textContent).toBe("readyWordAction")
+    await upload()
+    // the ready-made text is on the page, so the file asks first — and says it takes the ready one's place
+    expect(sent.some((s) => s.url === "/api/v1/contract-templates/import-docx")).toBe(false)
+    expect(container.ownerDocument.body.textContent).toContain('wordReplaceBodyReady {"file":"Договор поставки.docx"}')
+    await click(byText("wordReplaceConfirm"))
+    expect(sent.some((s) => s.url === "/api/v1/contract-templates/import-docx")).toBe(true)
+    expect(($('[data-testid="clause-1"] textarea') as HTMLTextAreaElement).value).toBe("ДОГОВОР ПОСТАВКИ")
+    // the ready one's name stays — it is that template, now the organization's text; its description was the CRM's
+    expect($<HTMLInputElement>("#tpl-name")!.value).toBe(starterByKey("service")!.name)
+    expect($<HTMLInputElement>("#tpl-description")!.value).toBe('wordDescription {"file":"Договор поставки.docx"}')
+    expect($('[data-testid="ready-word"]')).toBeNull()
+
+    await click($('[data-testid="template-save"]'))
+    const save = sent.find((s) => s.url === "/api/v1/contract-templates" && s.method === "POST")!
+    const body = save.body as { starterKey?: string; clauses: Array<{ body: string }> }
+    expect(body.starterKey).toBe("service")
+    expect(body.clauses.map((c) => c.body).join("\n")).not.toMatch(/__w\d/u)
+  })
+
+  it("opened by the list's «Заменить своим файлом Word», the page lights its Word button", async () => {
+    await mountReady("&from=word")
+    expect($('[data-testid="word-upload"]')!.className).toContain("ring-primary")
+    expect(document.activeElement).toBe($('[data-testid="word-upload"]'))
   })
 })

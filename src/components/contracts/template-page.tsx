@@ -491,10 +491,10 @@ export function TemplatePage({
     if (templateId && justCreated) setCreated(true)
   }, [templateId, justCreated])
   useEffect(() => {
-    if (templateId || starterKey || new URLSearchParams(window.location.search).get("from") !== "word") return
+    if (loading || new URLSearchParams(window.location.search).get("from") !== "word") return
     setWordInvited(true)
     requestAnimationFrame(() => wordChooseButton.current?.focus())
-  }, [templateId, starterKey])
+  }, [loading])
 
   const snapshot = JSON.stringify({ name, description, contractType, duration, clauses, questions, wordImport })
   snapshotNow.current = snapshot
@@ -768,7 +768,7 @@ export function TemplatePage({
       setWordChecked(false)
       if (!name.trim()) setName(draft.name)
       if (!name.trim() && draft.contractType) setContractType(draft.contractType)
-      if (!description.trim()) setDescription(t("wordDescription", { file: draft.fileName }))
+      if (!description.trim() || kind === "ready") setDescription(t("wordDescription", { file: draft.fileName }))
       // What could be taken back was about the text that is gone.
       steps.current = []
       wordRestored.current.clear()
@@ -1327,7 +1327,18 @@ export function TemplatePage({
       {kind === "ready" && (
         <div className="flex gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-100" data-testid="template-banner" data-kind="ready">
           <Info className="mt-0.5 h-4 w-4 flex-none" aria-hidden />
-          <p><b>{t("readyBannerTitle")}</b> {t("readyBannerText")}</p>
+          <div className="min-w-0 flex-1 space-y-2">
+            <p><b>{t("readyBannerTitle")}</b> {t("readyBannerText")}</p>
+            {!wordImport && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-sky-200/80 pt-2 dark:border-sky-900" data-testid="ready-word">
+                <p className="min-w-0 flex-1 basis-64">{t("readyWordLead")}</p>
+                <Button type="button" size="sm" variant="outline" disabled={wordBusy} onClick={() => wordInput.current?.click()} data-testid="ready-word-choose">
+                  {wordBusy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <FileUp className="mr-1 h-4 w-4" />}
+                  {t("readyWordAction")}
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
       )}
       {created && templateId && kind !== "ready" && (
@@ -1420,14 +1431,22 @@ export function TemplatePage({
               </div>
             </div>
             <div className={cn("flex flex-wrap gap-2", trying && "hidden")}>
-              {!kind && (
-                <Hint text={t("fromWordHint")}>
-                  <Button type="button" size="sm" variant="outline" disabled={wordBusy} onClick={() => wordInput.current?.click()} data-testid="word-upload">
-                    {wordBusy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <FileUp className="mr-1 h-4 w-4" />}
-                    {t("fromWord")}
-                  </Button>
-                </Hint>
-              )}
+              {/* A template that exists takes a Word file too (owner 2026-12-08): its text and questions are replaced. */}
+              <Hint text={t(kind ? "replaceFromWordHint" : "fromWordHint")}>
+                <Button
+                  ref={kind ? wordChooseButton : undefined}
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={wordBusy}
+                  onClick={() => wordInput.current?.click()}
+                  className={cn(kind && wordInvited && "ring-2 ring-primary ring-offset-1")}
+                  data-testid="word-upload"
+                >
+                  {wordBusy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <FileUp className="mr-1 h-4 w-4" />}
+                  {t(kind ? "replaceFromWord" : "fromWord")}
+                </Button>
+              </Hint>
               <Button type="button" size="sm" variant="outline" onClick={() => setLibraryOpen(true)}><Library className="mr-1 h-4 w-4" />{t("fromLibrary")}</Button>
               <Button
                 type="button"
@@ -1954,7 +1973,7 @@ export function TemplatePage({
         open={wordReplace !== null}
         onOpenChange={(open) => !open && setWordReplace(null)}
         title={t("wordReplaceTitle")}
-        description={t("wordReplaceBody", { file: wordReplace?.name ?? "" })}
+        description={t(kind === "ready" ? "wordReplaceBodyReady" : "wordReplaceBody", { file: wordReplace?.name ?? "" })}
         confirmLabel={t("wordReplaceConfirm")}
         onConfirm={async () => {
           const file = wordReplace
