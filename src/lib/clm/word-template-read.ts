@@ -13,6 +13,12 @@
  *     the archive's text is given the highlight before mammoth reads it;
  *   - a Word content control still showing its prompt («Место для ввода текста», «Click or tap here…») is a blank
  *     named by its own title (`w:alias`): it becomes «[title]», which the builder turns into a question so named.
+ *
+ * A contract typed in a table of two columns — two languages side by side, as contracts with a foreign company are
+ * (owner 2026-12-08, after three contracts of other shapes were read wrong without a word): read row by row it is
+ * one line of both languages, and a name of one column lands in a field of the other party. So the left column
+ * alone is read as the text, as ordinary paragraphs, and the reader says so (`columns`); `column` picks the other
+ * one, or `"whole"` — the rows joined, for a table of two columns that is one text after all.
  */
 import JSZip from "jszip"
 import mammoth from "mammoth"
@@ -140,8 +146,72 @@ function rowsOf(node: Node, counts: Counts, table: number, out: WordParagraph[])
   }
 }
 
-function walk(nodes: Node[], counts: Counts, out: WordParagraph[]): void {
+/** A node's text as the eye reads it, for measuring — nothing is counted. */
+function plainText(node: Node): string {
+  if (node.type === "text") return node.value ?? ""
+  if (node.type === "tab" || node.type === "break") return " "
+  return (node.children ?? []).map(plainText).join("")
+}
+
+const cellsOf = (row: Node) => (row.children ?? []).filter((cell) => cell.type === "tableCell")
+
+/**
+ * The table the contract is typed in, when it is typed in two columns: most of its rows have two cells with a
+ * sentence in each, and it holds most of the document's text. A table of requisites or of prices is neither.
+ */
+function twoColumnBody(nodes: Node[]): { table: Node; samples: [string, string] } | null {
+  const tables: Node[] = []
+  let total = 0
+  const collect = (list: Node[]) => {
+    for (const node of list) {
+      if (node.type === "table") {
+        tables.push(node)
+        total += plainText(node).length
+      } else if (node.type === "paragraph") total += plainText(node).length
+      else if (node.children) collect(node.children)
+    }
+  }
+  collect(nodes)
+  for (const table of tables) {
+    const rows = (table.children ?? []).filter((row) => row.type === "tableRow")
+    const pairs = rows
+      .map((row) => cellsOf(row).map((cell) => plainText(cell).replace(/\s+/gu, " ").trim()))
+      .filter((cells) => cells.length === 2 && cells[0].length > 0 && cells[1].length > 0)
+    if (pairs.length < 4 || pairs.length < rows.length * 0.7) continue
+    const length = (side: 0 | 1) => pairs.reduce((sum, cells) => sum + cells[side].length, 0)
+    // a sentence in each column, and neither a narrow one of labels or numbers beside the text
+    if (length(0) / pairs.length < 25 || length(1) / pairs.length < 25) continue
+    if (Math.min(length(0), length(1)) < Math.max(length(0), length(1)) * 0.4) continue
+    if (plainText(table).length < total * 0.5) continue
+    const sample = (side: 0 | 1) => pairs[0][side].slice(0, 48)
+    return { table, samples: [sample(0), sample(1)] }
+  }
+  return null
+}
+
+function walk(nodes: Node[], counts: Counts, out: WordParagraph[], body: { table: Node; column: 0 | 1 | null } | null = null): void {
   for (const node of nodes) {
+    if (body && node === body.table && body.column === null) {
+      // The two columns read together, at the person's word: rows joined cell after cell — and these rows are the
+      // contract, not «a table at its end», so nothing takes them for the requisites the CRM writes itself.
+      counts.tables += 1
+      const rows: WordParagraph[] = []
+      rowsOf(node, counts, counts.tables, rows)
+      for (const row of rows) out.push({ ...row, table: null })
+      continue
+    }
+    if (body && node === body.table) {
+      // One column of a contract typed in two: its cells' paragraphs are the text, as if no table stood there. A row
+      // of one cell (a title across both columns) is the text of either.
+      counts.tables += 1
+      for (const row of node.children ?? []) {
+        if (row.type !== "tableRow") continue
+        const cells = cellsOf(row)
+        const cell = cells.length === 1 ? cells[0] : cells[body.column ?? 0]
+        if (cell) walk(cell.children ?? [], counts, out)
+      }
+      continue
+    }
     if (node.type === "paragraph") {
       const p = paragraphOf(node, counts, null)
       // a line break inside a paragraph splits it, as the eye reads it
@@ -171,7 +241,7 @@ function walk(nodes: Node[], counts: Counts, out: WordParagraph[]): void {
       counts.tables += 1
       rowsOf(node, counts, counts.tables, out)
     } else if (node.children) {
-      walk(node.children, counts, out)
+      walk(node.children, counts, out, body)
     }
   }
 }
@@ -232,8 +302,11 @@ async function prepare(buffer: Buffer): Promise<{ buffer: Buffer; headersFooters
   }
 }
 
-/** Reads the document. Throws what mammoth throws on a file that is not a readable .docx. */
-export async function readWordDocument(original: Buffer): Promise<WordDocument> {
+/**
+ * Reads the document. Throws what mammoth throws on a file that is not a readable .docx. `column` — of a contract
+ * typed in two columns, the one to read as the text (0 — the left, taken when nothing is asked), or `"whole"`.
+ */
+export async function readWordDocument(original: Buffer, options: { column?: 0 | 1 | "whole" } = {}): Promise<WordDocument> {
   const { buffer, ...noticed } = await prepare(original)
   let tree: Node | null = null
   await mammoth.convertToHtml(
@@ -250,13 +323,19 @@ export async function readWordDocument(original: Buffer): Promise<WordDocument> 
   if (!root) throw new Error("document not read")
   const counts: Counts = { images: 0, notes: 0, tables: 0 }
   const paragraphs: WordParagraph[] = []
-  walk(root.children ?? [], counts, paragraphs)
+  const twoColumns = twoColumnBody(root.children ?? [])
+  // A contract typed in two columns is, as a rule, two languages side by side: unless the person asks otherwise, the
+  // left one is the text — read row by row, each clause would be both languages and no field could be trusted.
+  const taken = twoColumns ? (options.column === "whole" ? null : (options.column ?? 0)) : null
+  walk(root.children ?? [], counts, paragraphs, twoColumns ? { table: twoColumns.table, column: taken } : null)
   return {
     paragraphs,
     images: counts.images,
     comments: Array.isArray(root.comments) ? root.comments.length : 0,
     notes: counts.notes,
-    tables: counts.tables,
+    // the table the contract was typed in is not one whose rows were joined
+    tables: counts.tables - (taken !== null ? 1 : 0),
     ...noticed,
+    columns: twoColumns ? { samples: twoColumns.samples, taken } : null,
   }
 }

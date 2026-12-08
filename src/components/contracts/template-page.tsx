@@ -22,10 +22,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { EditorContent, Node, mergeAttributes, useEditor, type Editor, type JSONContent } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
-import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, Check, Eye, FileUp, Info, Library, Loader2, Pencil, Plus, Trash2, Undo2, X } from "lucide-react"
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, Check, Columns2, Eye, FileUp, History, Info, Library, Loader2, Pencil, Plus, Trash2, Undo2, X } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -67,6 +67,8 @@ import { latinVariableName, templateProblems, type TemplateProblem } from "@/lib
 import { moveBlockAt, pushStep, removeBlock as withoutBlock, undoClauses, undoQuestions, type TemplateStep } from "@/lib/clm/template-undo"
 import { askLabel, contractClient, isWordPlace, placeField, placesInText, resolveWordImport, type WordImport } from "@/lib/clm/word-template-import"
 import type { WordChoice, WordPlace, WordTemplateDraft } from "@/lib/clm/word-template-draft"
+import { readPreviousSummary, type PreviousSummary } from "@/lib/clm/template-previous"
+import { formatDate } from "@/lib/format-date"
 
 type Translate = (key: string, values?: Record<string, string | number>) => string
 
@@ -369,6 +371,9 @@ function blockClauses(block: ClauseBlock): number[] {
  * (`/contracts/templates/new?starter=<key>`): its text is on the page, nothing is written until «Сохранить как мой
  * вариант», which makes the organization's own wording of it (src/lib/clm/template-library.ts).
  */
+/** A day as the page writes it: «08.12.2026». */
+const DAY: Intl.DateTimeFormatOptions = { day: "2-digit", month: "2-digit", year: "numeric" }
+
 export function TemplatePage({
   templateId,
   starterKey = null,
@@ -383,6 +388,7 @@ export function TemplatePage({
   const tt = useTranslations("contractTemplates") as unknown as Translate & { has: (key: string) => boolean }
   const tcon = useTranslations("contracts") as unknown as Translate
   const tc = useTranslations("common") as unknown as Translate
+  const locale = useLocale()
   const tro = useTranslations("ourRequisites") as unknown as Translate
   const router = useRouter()
 
@@ -419,6 +425,14 @@ export function TemplatePage({
   const [wordInvited, setWordInvited] = useState(false)
   const wordChooseButton = useRef<HTMLButtonElement | null>(null)
   const wordInput = useRef<HTMLInputElement | null>(null)
+  // The file on the page: a contract typed in two columns is read again with the column the person picks.
+  const wordFile = useRef<File | null>(null)
+  // The name the last reading of the file gave the template: untouched, it follows the next reading.
+  const wordName = useRef<string | null>(null)
+  // The text this template had before a Word file replaced it (template-previous.ts): the server keeps it, the page
+  // is told when and by whom, and «Əvvəlki mətni qaytar» swaps the two.
+  const [previous, setPrevious] = useState<PreviousSummary | null>(null)
+  const [previousAsk, setPreviousAsk] = useState(false)
   // The Word panel walks three steps — who you are, check the places, save (owner 2026-12-06, mock «Шаблон из Word с
   // подсказками» — «Давай»): the role is done once the text told it or the person picked it, the check once «Всё верно».
   const [wordRoleChosen, setWordRoleChosen] = useState(false)
@@ -453,6 +467,18 @@ export function TemplatePage({
 
   const routerNow = useRef(router)
   routerNow.current = router
+  /** A stored template — just read, or just put back by «Əvvəlki mətni qaytar» — becomes what the page shows. */
+  const showStored = useRef((tpl: Record<string, unknown>) => {
+    setName(typeof tpl.name === "string" ? tpl.name : "")
+    setDescription(typeof tpl.description === "string" ? tpl.description : "")
+    setContractType(typeof tpl.defaultContractType === "string" && tpl.defaultContractType ? tpl.defaultContractType : "service_agreement")
+    setDuration(tpl.defaultDurationMonths ? String(tpl.defaultDurationMonths) : "")
+    const stored: Clause[] = Array.isArray(tpl.clauses) && tpl.clauses.length > 0 ? (tpl.clauses as Clause[]) : [{ id: newId(), title: "", body: "" }]
+    const written = upgradeOpenings(stored)
+    setClauses(written)
+    setUpgraded(written.some((clause, i) => clause !== stored[i]))
+    setQuestions(Array.isArray(tpl.variables) ? (tpl.variables as TemplateQuestion[]) : [])
+  })
   useEffect(() => {
     if (!templateId && !starterKey) return
     let alive = true
@@ -470,15 +496,8 @@ export function TemplatePage({
         const tpl = templateId ? json.data : json.data?.starter
         if (!tpl) throw new Error("empty")
         setWordingOf(templateId && typeof tpl.starterKey === "string" ? tpl.starterKey : null)
-        setName(tpl.name ?? "")
-        setDescription(tpl.description ?? "")
-        setContractType(tpl.defaultContractType ?? "service_agreement")
-        setDuration(tpl.defaultDurationMonths ? String(tpl.defaultDurationMonths) : "")
-        const stored: Clause[] = Array.isArray(tpl.clauses) && tpl.clauses.length > 0 ? tpl.clauses : [{ id: newId(), title: "", body: "" }]
-        const written = upgradeOpenings(stored)
-        setClauses(written)
-        setUpgraded(written.some((clause, i) => clause !== stored[i]))
-        setQuestions(Array.isArray(tpl.variables) ? tpl.variables : [])
+        showStored.current(tpl)
+        setPrevious(templateId ? readPreviousSummary(tpl.previous) : null)
       })
       .catch(() => alive && setLoadError(true))
       .finally(() => alive && !moved && setLoading(false))
@@ -737,11 +756,12 @@ export function TemplatePage({
     if (hasText) setWordReplace(file)
     else void importWord(file)
   }
-  const importWord = async (file: File) => {
+  const importWord = async (file: File, column?: 0 | 1 | "whole") => {
     setWordBusy(true)
     try {
       const body = new FormData()
       body.append("file", file)
+      if (column !== undefined) body.append("column", String(column))
       const res = await fetch("/api/v1/contract-templates/import-docx", { method: "POST", body })
       const json = await res.json().catch(() => ({}))
       if (!res.ok || !json?.data) {
@@ -763,11 +783,20 @@ export function TemplatePage({
         named: draft.named ?? { a: null, b: null },
         requisites: draft.requisites ?? { filled: true, editable: false },
         skipped: draft.skipped,
+        columns: draft.columns ?? null,
+        extraParties: draft.extraParties ?? [],
+        unnamed: draft.unnamed ?? [],
       })
+      wordFile.current = file
       setWordRoleChosen(false)
       setWordChecked(false)
-      if (!name.trim()) setName(draft.name)
-      if (!name.trim() && draft.contractType) setContractType(draft.contractType)
+      // A name the file gave follows the file read again (another column); a name the person wrote stays.
+      const nameFromFile = !name.trim() || name === wordName.current
+      if (nameFromFile) {
+        setName(draft.name)
+        wordName.current = draft.name
+        if (draft.contractType) setContractType(draft.contractType)
+      }
       if (!description.trim() || kind === "ready") setDescription(t("wordDescription", { file: draft.fileName }))
       // What could be taken back was about the text that is gone.
       steps.current = []
@@ -836,6 +865,30 @@ export function TemplatePage({
     setActive(id)
   }
 
+  /** «Əvvəlki mətni qaytar»: the kept text takes the present one's place, and the present one is kept instead. */
+  const restorePrevious = async () => {
+    const res = await fetch(`/api/v1/contract-templates/${templateId}/restore-previous`, { method: "POST" })
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || !json?.data) {
+      throw new Error(t(json?.code === "NO_PREVIOUS" ? "previousGone" : json?.code === "VERSION_CONFLICT" ? "previousConflict" : "previousFailed"))
+    }
+    showStored.current(json.data)
+    setPrevious(readPreviousSummary(json.data.previous))
+    // The page goes on from the text that came back: nothing of the other text is left to undo or to check.
+    setWordImport(null)
+    setWordPick(null)
+    wordFile.current = null
+    steps.current = []
+    wordRestored.current.clear()
+    setStepCount(0)
+    setActive(null)
+    setPicked({})
+    setTab("fields")
+    baseline.current = null
+    setPreviousAsk(false)
+    toast.success(t("previousRestored"))
+  }
+
   const save = async () => {
     if (!name.trim()) {
       toast.error(tt("nameRequired"))
@@ -863,6 +916,8 @@ export function TemplatePage({
           defaultContractType: contractType,
           defaultDurationMonths: duration ? parseInt(duration, 10) : templateId ? null : undefined,
           ...(!templateId && starterKey ? { starterKey } : {}),
+          // A Word file takes the place of a template's text: the server keeps the text it replaces.
+          ...(templateId && wordImport ? { keepPrevious: true } : {}),
         }),
       })
       const json = await res.json().catch(() => ({}))
@@ -873,6 +928,7 @@ export function TemplatePage({
       }
       setUpgraded(false)
       baseline.current = saved
+      if (templateId && json.data && "previous" in json.data) setPrevious(readPreviousSummary(json.data.previous))
       if (wordImport) {
         // The places are fields and questions now: the page goes on from what was saved.
         setClauses(savedClauses)
@@ -1061,8 +1117,68 @@ export function TemplatePage({
     const saveStep = stepOf("save")
     // A contract signed with a client: its names became fields, its terms did not (owner 2026-12-06).
     const client = contractClient(imp)
+    const columns = imp.columns ?? null
+    const columnName = (col: 0 | 1) => t(col === 0 ? "wordColumnLeft" : "wordColumnRight")
+    const extraParties = imp.extraParties ?? []
+    const unnamed = (imp.unnamed ?? []).map((side) => imp.roles?.[side === "a" ? 0 : 1] ?? sideNames[side === "a" ? 0 : 1])
+    const reread = (column: 0 | 1 | "whole") => {
+      if (wordFile.current && !wordBusy) void importWord(wordFile.current, column)
+    }
     return (
       <div className="space-y-4 p-4" data-testid="word-panel">
+        {columns && (
+          // A contract typed in two columns is, as a rule, two languages side by side: the left one alone was read as
+          // the text, and the page says so before anything else and offers the other. «Both together» is for a
+          // table of two columns that is one text after all — then every clause joins the two, and the page warns.
+          <div
+            className={cn(
+              "space-y-2 rounded-xl border px-3 py-2.5 text-xs",
+              columns.taken === null
+                ? "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
+                : "border-sky-200 bg-sky-50 text-sky-950 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-100",
+            )}
+            data-testid="word-columns"
+            data-taken={columns.taken === null ? "whole" : String(columns.taken)}
+          >
+            <p className="flex gap-2">
+              {columns.taken === null ? <AlertTriangle className="mt-0.5 h-4 w-4 flex-none" aria-hidden /> : <Columns2 className="mt-0.5 h-4 w-4 flex-none" aria-hidden />}
+              <span>
+                <b>{t("wordColumnsTitle")}</b>{" "}
+                {columns.taken === null ? t("wordColumnsWhole") : t("wordColumnsTaken", { column: columnName(columns.taken) })}
+              </span>
+            </p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {([0, 1] as const).map((col) => (
+                <button
+                  key={col}
+                  type="button"
+                  disabled={wordBusy || columns.taken === col}
+                  aria-pressed={columns.taken === col}
+                  onClick={() => reread(col)}
+                  data-testid={`word-column-${col}`}
+                  className={cn(
+                    "min-w-0 rounded-lg border bg-card px-2.5 py-1.5 text-left text-foreground transition-colors",
+                    columns.taken === col ? "border-primary ring-1 ring-primary/40" : "hover:border-primary/60 disabled:opacity-60",
+                  )}
+                >
+                  <span className="flex items-center gap-1 font-bold">
+                    {columns.taken === col && <Check className="h-3.5 w-3.5 flex-none text-primary" aria-hidden />}
+                    {columnName(col)}
+                  </span>
+                  <span className="block truncate text-muted-foreground">«{columns.samples[col]}…»</span>
+                </button>
+              ))}
+            </div>
+            {columns.taken !== null && (
+              <button type="button" disabled={wordBusy} onClick={() => reread("whole")} data-testid="word-column-whole" className="font-semibold underline underline-offset-2 disabled:opacity-60">
+                {t("wordColumnsBoth")}
+              </button>
+            )}
+            {wordBusy && (
+              <p className="flex items-center gap-1.5 text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />{t("wordColumnsReading")}</p>
+            )}
+          </div>
+        )}
         <ol className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }} data-testid="word-steps">
           {steps.map((step, i) => (
             <li
@@ -1126,6 +1242,23 @@ export function TemplatePage({
               <AlertTriangle className="mt-0.5 h-4 w-4 flex-none" aria-hidden />
               <p>
                 <b>{t("wordClientTitle")}</b> {client ? t("wordClientNamed", { name: client }) : t("wordClientUnnamed")} {t("wordClientCheck")}
+              </p>
+            </div>
+          )}
+          {extraParties.length > 0 && (
+            // A third party (a guarantor, a payer): the CRM fills two sides, so this one is asked of the manager.
+            <div className="flex gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:bg-amber-950/40 dark:text-amber-100" data-testid="word-extra-parties">
+              <AlertTriangle className="mt-0.5 h-4 w-4 flex-none" aria-hidden />
+              <p>
+                <b>{t("wordExtraTitle")}</b> {t("wordExtraText", { roles: extraParties.map((role) => `«${role}»`).join(", "), count: extraParties.length })}
+              </p>
+            </div>
+          )}
+          {unnamed.length > 0 && (
+            <div className="flex gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:bg-amber-950/40 dark:text-amber-100" data-testid="word-unnamed">
+              <AlertTriangle className="mt-0.5 h-4 w-4 flex-none" aria-hidden />
+              <p>
+                <b>{t("wordUnnamedTitle", { roles: unnamed.map((role) => `«${role}»`).join(", "), count: unnamed.length })}</b> {t("wordUnnamedText")}
               </p>
             </div>
           )}
@@ -1393,6 +1526,20 @@ export function TemplatePage({
         <div className="flex gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100" data-testid="template-banner" data-kind="mine">
           <Check className="mt-0.5 h-4 w-4 flex-none" aria-hidden />
           <p><b>{t("mineBannerTitle")}</b> {t("mineBannerText")}</p>
+        </div>
+      )}
+      {templateId && previous && !wordImport && (
+        // A Word file replaced this template's text: the text it replaced is kept, and one press swaps them back.
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-4 py-3 text-sm" data-testid="previous-text" data-kind={previous.kind}>
+          <History className="h-4 w-4 flex-none text-muted-foreground" aria-hidden />
+          <p className="min-w-0 flex-1 basis-64">
+            <b>{t(previous.kind === "restored" ? "previousBannerRestored" : "previousBannerReplaced", { date: formatDate(previous.at, locale, DAY), who: previous.byName ?? "", named: previous.byName ? "yes" : "no" })}</b>{" "}
+            <span className="text-muted-foreground">{t(previous.kind === "restored" ? "previousBannerKeptWord" : "previousBannerKept", { clauses: previous.clauses })}</span>
+          </p>
+          <Button type="button" size="sm" variant="outline" onClick={() => setPreviousAsk(true)} data-testid="previous-restore">
+            <Undo2 className="mr-1 h-4 w-4" />
+            {t("previousRestore")}
+          </Button>
         </div>
       )}
 
@@ -1973,13 +2120,23 @@ export function TemplatePage({
         open={wordReplace !== null}
         onOpenChange={(open) => !open && setWordReplace(null)}
         title={t("wordReplaceTitle")}
-        description={t(kind === "ready" ? "wordReplaceBodyReady" : "wordReplaceBody", { file: wordReplace?.name ?? "" })}
+        description={t(kind === "ready" ? "wordReplaceBodyReady" : templateId ? "wordReplaceBodyKept" : "wordReplaceBody", { file: wordReplace?.name ?? "" })}
         confirmLabel={t("wordReplaceConfirm")}
         onConfirm={async () => {
           const file = wordReplace
           setWordReplace(null)
           if (file) await importWord(file)
         }}
+      />
+      <ConfirmDialog
+        open={previousAsk}
+        onOpenChange={(open) => !open && setPreviousAsk(false)}
+        title={t("previousAskTitle")}
+        description={`${t("previousAskBody", { name: previous?.name ?? name, clauses: previous?.clauses ?? 0 })}${unsaved ? ` ${t("previousAskUnsaved")}` : ""}`}
+        confirmLabel={t("previousRestore")}
+        // not a deletion: the present text is kept, and the same button brings it back
+        confirmVariant="default"
+        onConfirm={restorePrevious}
       />
       <LeaveGuardDialog guard={leaveGuard} title={t("leaveTitle")} description={t("leaveBody")} confirmLabel={t("leaveConfirm")} />
       {chipTip && (

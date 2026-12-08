@@ -241,6 +241,14 @@ export default function contracttemplatesHelpEn() {
           footers, comments and footnotes. <HelpKey>Put back in the text</HelpKey> returns any section. Tracked changes are
           accepted, tables become lines. A .docx is needed: open an old .doc in Word and save it as .docx.
         </HelpCallout>
+        <HelpCallout kind="tip" label="A contract in two languages, three parties, replacing a template's text">
+          If the contract is typed in two columns (usually two languages), the CRM takes the left one and says so at the
+          top: the right one or <HelpKey>Read both columns together</HelpKey> can be picked there. With more than two
+          parties (a guarantor, say), the CRM fills two itself and asks the manager for the third one&apos;s name and
+          representative in every contract. To replace the text of a template that exists with your own file, pick{" "}
+          <HelpKey>More</HelpKey> → <HelpKey>Replace with my Word file</HelpKey> in the list: the previous text is kept
+          and <HelpKey>Bring back the previous text</HelpKey> puts it back.
+        </HelpCallout>
       </HelpSection>
 
       <HelpSection title="Step by step: change or delete a template of your own">

@@ -5,15 +5,21 @@
  * PUT    /api/v1/contract-templates/:id — update + bump version
  * DELETE /api/v1/contract-templates/:id — hard delete
  *
+ * `keepPrevious` on PUT (2026-12-08, src/lib/clm/template-previous.ts): the page sends it when the person's own Word
+ * file replaces the text — the text being replaced is kept on the row, and POST …/:id/restore-previous swaps it
+ * back. The kept text never leaves the server: a row goes out with `previous` — when, who, how many clauses.
+ *
  * Auth: org-scoped via getOrgId. Gated by the "contracts" module.
  */
 import { NextResponse } from "next/server"
 import { z } from "zod"
-import { prisma } from "@/lib/prisma"
+import type { Prisma } from "@prisma/client"
+import { logAudit, prisma } from "@/lib/prisma"
 import { orgHasModule, moduleDisabledResponse } from "@/lib/api-auth"
 import { withRls } from "@/lib/with-rls"
 import { templateProblems } from "@/lib/contract-lifecycle/template-check"
 import type { TemplateClause, TemplateVariable } from "@/lib/contract-lifecycle/types"
+import { previousTextOf, withPreviousSummary } from "@/lib/clm/template-previous"
 
 // ─── Zod schemas (mirrors route.ts list schema) ──────────────────────────────
 
@@ -47,6 +53,8 @@ const updateTemplateSchema = z.object({
   defaultContractType: z.string().optional(),
   defaultDurationMonths: z.number().int().positive().nullable().optional(),
   isActive: z.boolean().optional(),
+  /** The text is replaced from a Word file: what it replaces is kept for «Əvvəlki mətni qaytar». */
+  keepPrevious: z.boolean().optional(),
 })
 
 // ─── GET /api/v1/contract-templates/:id ─────────────────────────────────────
@@ -63,7 +71,7 @@ export const GET = withRls(async (_req, { orgId, session }, { params }: { params
     })
     if (!template) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
-    return NextResponse.json({ success: true, data: template })
+    return NextResponse.json({ success: true, data: withPreviousSummary(template) })
   } catch (e) {
     console.error("[contract-templates GET/:id]", e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
@@ -88,7 +96,16 @@ export const PUT = withRls(async (req, { orgId, session }, { params }: { params:
     // Verify ownership
     const existing = await prisma.contractTemplate.findFirst({
       where: { id, organizationId: orgId },
-      select: { id: true, version: true, clauses: true, variables: true },
+      select: {
+        id: true,
+        version: true,
+        name: true,
+        description: true,
+        clauses: true,
+        variables: true,
+        defaultContractType: true,
+        defaultDurationMonths: true,
+      },
     })
     if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
@@ -103,8 +120,13 @@ export const PUT = withRls(async (req, { orgId, session }, { params }: { params:
       }
     }
 
-    const changed = Object.keys(parsed.data).filter((key) => (parsed.data as Record<string, unknown>)[key] !== undefined)
+    const { keepPrevious, ...fields } = parsed.data
+    const changed = Object.keys(fields).filter((key) => (fields as Record<string, unknown>)[key] !== undefined)
     const onlyVisibility = changed.length === 1 && changed[0] === "isActive"
+    // Kept only when a text takes the place of a text: a rename sent with the flag keeps nothing.
+    const kept = keepPrevious && fields.clauses
+      ? previousTextOf(existing, "replaced", { id: session?.userId, name: session?.name }, new Date())
+      : null
 
     // Guarded conditional update: only succeeds if version hasn't changed since we read it.
     // This prevents two concurrent PUT requests from both reading version=N and both writing N+1
@@ -112,7 +134,8 @@ export const PUT = withRls(async (req, { orgId, session }, { params }: { params:
     const result = await prisma.contractTemplate.updateMany({
       where: { id, organizationId: orgId, version: existing.version },
       data: {
-        ...parsed.data,
+        ...fields,
+        ...(kept ? { previousText: kept as unknown as Prisma.InputJsonValue } : {}),
         // Bump version on every edit — existing contract instances pin via Contract.templateVersion.
         // «Скрыть из списка» and «Вернуть в список» (2026-12-05) change nothing a contract is made from.
         ...(onlyVisibility ? {} : { version: { increment: 1 } }),
@@ -126,8 +149,15 @@ export const PUT = withRls(async (req, { orgId, session }, { params }: { params:
     const updated = await prisma.contractTemplate.findFirst({
       where: { id, organizationId: orgId },
     })
+    if (kept) {
+      logAudit(orgId, "update", "contract_template", id, updated?.name ?? existing.name, {
+        oldValue: { version: existing.version, clauses: kept.clauses.length },
+        newValue: { version: updated?.version ?? existing.version + 1, clauses: fields.clauses?.length ?? 0, textReplacedFromWord: true },
+        ...(session?.userId ? { userId: session.userId } : {}),
+      })
+    }
 
-    return NextResponse.json({ success: true, data: updated })
+    return NextResponse.json({ success: true, data: updated ? withPreviousSummary(updated) : updated })
   } catch (e: any) {
     if (e?.code === "P2002") {
       return NextResponse.json({ error: "A template with this slug already exists" }, { status: 409 })

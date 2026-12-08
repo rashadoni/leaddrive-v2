@@ -19,6 +19,7 @@
  *
  * Pure: the reading of the database is src/lib/clm/template-library-store.ts.
  */
+import type { PreviousSummary } from "@/lib/clm/template-previous"
 
 export type LibraryKind = "ready" | "mine" | "own"
 
@@ -47,6 +48,8 @@ export interface LibraryTemplate {
   defaultContractType: string
   isActive: boolean
   starterKey: string | null
+  /** A Word file replaced this template's text, and the text it replaced is kept (template-previous.ts). */
+  previous?: PreviousSummary | null
 }
 
 export interface LibraryRow {
@@ -62,6 +65,8 @@ export interface LibraryRow {
   /** The organization's own rows carry the version they are at. */
   version: number | null
   hidden: boolean
+  /** The organization's own rows: the text kept from before a Word file replaced it — «Əvvəlki mətni qaytar». */
+  previous?: PreviousSummary | null
 }
 
 function settingsSection(settings: unknown): Record<string, unknown> {
@@ -133,6 +138,7 @@ export function libraryRows(starters: readonly LibraryStarter[], templates: read
       clauseCount: mine.clauseCount,
       version: mine.version,
       hidden: !mine.isActive,
+      previous: mine.previous ?? null,
     })
   }
   for (const template of templates) {
@@ -148,6 +154,7 @@ export function libraryRows(starters: readonly LibraryStarter[], templates: read
       clauseCount: template.clauseCount,
       version: template.version,
       hidden: !template.isActive,
+      previous: template.previous ?? null,
     })
   }
   return rows

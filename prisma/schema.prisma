@@ -15793,6 +15793,12 @@ model ContractTemplate {
    */
   isActive              Boolean      @default(true)
   /**
+   * The text this template had before the person's own Word file replaced it (2026-12-08): `{ name, description,
+   * clauses, variables, defaultContractType, defaultDurationMonths, version, at, by, byName }`. «Əvvəlki mətni
+   * qaytar» swaps it with the present text. Null — no Word file has replaced this template's text.
+   */
+  previousText          Json?
+  /**
    * The ready-made template (src/lib/clm/starter-templates.ts) this row is the organization's own wording of —
    * «Ваш текст». It takes that ready-made template's place in the library and in «Новый договор»; deleting the
    * row brings the ready-made text back. One per organization and ready-made template. Null — a template of the

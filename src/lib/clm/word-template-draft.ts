@@ -47,6 +47,12 @@ export interface WordDocument {
   tables: number
   headersFooters: boolean
   trackedChanges: boolean
+  /**
+   * The contract is typed in a table of two columns — as a rule two languages side by side. `samples` — how each
+   * column begins; `taken` — the column read as the text (the other left out; the left unless asked), null when the rows were read whole,
+   * cell after cell, which joins the two languages into one line.
+   */
+  columns?: { samples: [string, string]; taken: 0 | 1 | null } | null
 }
 
 export type WordFieldType = "string" | "number" | "date"
@@ -98,6 +104,18 @@ export interface WordTemplateDraft {
   /** Appendices after the contract (price protocols, specifications) left out, for «Вернуть»; `count` — how many. */
   appendix: { title: string; body: string; count: number } | null
   skipped: { images: number; comments: number; notes: number; tables: number; headersFooters: boolean; trackedChanges: boolean }
+  /**
+   * What the page must say aloud, because the template would be wrong without a word (owner 2026-12-08):
+   *  - `columns` — the contract is typed in two columns (two languages side by side): read whole, each line is both
+   *    languages and the fields are not to be trusted, so one column is read alone — `taken`, the left unless the
+   *    page asked for the other — and the page says which, and offers the other and «both together»;
+   *  - `extraParties` — parties beyond two (a guarantor, a payer), by the role the opening gives each. The CRM knows
+   *    two sides, so what the file writes of a further one is asked of the manager, never filled as the counterparty's;
+   *  - `unnamed` — a party the opening gives a role but whose name was not found: it stands in the text as written.
+   */
+  columns: { samples: [string, string]; taken: 0 | 1 | null } | null
+  extraParties: string[]
+  unnamed: Array<"a" | "b">
 }
 
 export const WORD_PLACE_PREFIX = "__w"
@@ -135,7 +153,7 @@ const ROLE_RE =
 const NAME_AFTER = /^\s*[»"”']?\s*(?:\(?\s*(?:MMC|ASC|QSC|LLC|Ltd|JSC|АО|ООО)\s*\)?\s*)?,?\s*\(?\s*(?:именуем|далее|в\s+дальнейшем|bundan\s+sonra|hereinafter)/iu
 const NAME_BEFORE = /(?:ООО|ОАО|ЗАО|ПАО|АО|ИП|MMC|ASC|QSC|LLC|Ltd|JSC|FŞ)\s*[«"“]?\s*$/u
 const DIRECTOR_BEFORE =
-  /(?:в\s+лице|represented\s+by)\s*(?:генерального\s+|исполнительного\s+)?(?:директора|руководителя|президента|director|the\s+director)?\s*$|direktor\S*\s*$/iu
+  /(?:в\s+лице|represented\s+by)\s*(?:генерального\s+|исполнительного\s+)?(?:директора|руководителя|президента|(?:its\s+|the\s+)?(?:general\s+|managing\s+|executive\s+)?director)?\s*$|direktor\S*\s*$/iu
 const DIRECTOR_AFTER = /^\s*[»"”]?\s*şəxsində/iu
 const VOEN_BEFORE = /(?:vöen|voen|вöен|воен|инн|tin)\s*[:№]?\s*$/iu
 const IBAN_BEFORE = /(?:iban|р\/с|р\/сч|расч[её]тный\s+сч[её]т|hesab(?:\s+nömrəsi)?|h\/h|account(?:\s+number)?)\s*[:№]?\s*$/iu
@@ -298,6 +316,16 @@ const VOEN_LITERAL = /(?<=(?:vöen|voen|вöен|воен|инн|tin)\s*[:№]?\
 const LEGAL_FORM_WORDS = "(?:MMC|ASC|QSC|İB|Məhdud\\s+Məsuliyyətli\\s+Cəmiyyəti|Açıq\\s+Səhmdar\\s+Cəmiyyəti|Qapalı\\s+Səhmdar\\s+Cəmiyyəti|LLC|Ltd\\.?|JSC|Inc\\.?|ООО|ОАО|ЗАО|ПАО|АО)"
 const QUOTED_NAME = "[«\"“„][^«»\"“”„\\n]{2,60}[»\"”“]"
 const COMPANY_LITERAL = new RegExp(`${QUOTED_NAME}\\s*${LEGAL_FORM_WORDS}(?![\\p{L}])|(?<![\\p{L}])${LEGAL_FORM_WORDS}\\s*${QUOTED_NAME}`, "gu")
+/**
+ * A company named without quotes right before its role: «Gamma Consulting LLC, hereinafter referred to as…», «Alfa
+ * MMC (bundan sonra — «İcraçı»)». The words before the legal form begin with a capital; a joining word is not a name.
+ */
+const COMPANY_BARE =
+  /(?<![\p{L}\d])(?!(?:AND|And|BETWEEN|Between|BY|By|THE|The|VƏ|Və|HƏMÇİNİN|Həmçinin)\s)(?:\p{Lu}[\p{L}\d&.'’-]*\s+){1,6}(?:LLC|L\.L\.C\.|Ltd\.?|LLP|PLC|JSC|CJSC|OJSC|Inc\.?|Corp\.?|GmbH|MMC|ASC|QSC)(?=\s*,?\s*\(?\s*(?:hereinafter|bundan\s+sonra))/gu
+/** A name in quotes right before its role, whatever stands inside the quotes: «“Beta LLC” (bundan sonra — «Sifarişçi»)». */
+const COMPANY_BEFORE_ROLE = new RegExp(`${QUOTED_NAME}(?=\\s*,?\\s*\\(?\\s*(?:hereinafter|bundan\\s+sonra|именуем|далее))`, "gu")
+/** A word the opening defines that is no party: «вместе именуемые «Стороны»», «(далее — «Договор»)». */
+const NOT_A_PARTY = /^(?:сторон[аы]|tərəf(?:lər)?|part(?:y|ies)|договор|контракт|соглашение|müqavilə|saziş|agreement|contract)$/iu
 /** A person named after «Direktor» / «в лице» in the opening: «Direktor Əliyev Rauf Kamal oğlu şəxsində». */
 const PERSON_LITERAL =
   /(?<![\p{L}])(?:[Dd]irektor(?:u)?|DİREKTOR|[Dd]irector|[Дд]иректор[а-я]*|в\s+лице(?:\s+[а-я]+){0,2})\s+(\p{Lu}[\p{Ll}'’-]+(?:\s+\p{Lu}[\p{Ll}'’-]+){1,3})(?=\s*(?:oğlu|qızı|şəxsində|,|\(|действующ|acting))/gu
@@ -359,6 +387,8 @@ function findPlaces(line: Line, zone: Zone, ours: readonly OurValue[], known: Kn
   if (zone === "opening") {
     const literals: Array<[RegExp, "company" | "person", string]> = [
       [COMPANY_LITERAL, "company", "name"],
+      [COMPANY_BARE, "company", "name"],
+      [COMPANY_BEFORE_ROLE, "company", "name"],
       [PERSON_LITERAL, "person", "director"],
     ]
     for (const [re, kind, part] of literals) {
@@ -657,10 +687,12 @@ export function wordTemplateDraft(doc: WordDocument, input: { fileName: string; 
 
   const places: WordPlace[] = []
   const known: Known = {}
-  const placeMeta = new Map<string, Classified & { at: number; zone: Zone }>()
+  const placeMeta = new Map<string, Classified & { at: number; end: number; zone: Zone }>()
   const state = { amount: false, date: false }
   let roles: [string, string] | null = null
   let segmentAt: number | null = null
+  /** The roles the opening gives, where each stands in its text. */
+  let roleMentions: Array<{ role: string; start: number; end: number }> = []
 
   /** The words next to a place the panel shows — cut between words, not inside one. */
   const nearText = (text: string, max: number, keep: "start" | "end"): string => {
@@ -694,7 +726,7 @@ export function wordTemplateDraft(doc: WordDocument, input: { fileName: string; 
         choice: c.choice,
         ...(c.note ? { note: c.note } : {}),
       })
-      placeMeta.set(id, { ...c, at: offset + f.start, zone })
+      placeMeta.set(id, { ...c, at: offset + f.start, end: offset + f.end, zone })
       out += line.text.slice(at, f.start) + `{{${id}}}`
       at = f.end
       prevEnd = f.end
@@ -768,8 +800,11 @@ export function wordTemplateDraft(doc: WordDocument, input: { fileName: string; 
 
     const restLine = joinLines(paras.map(lineOf), "\n")
     roles = null
-    const mentions = [...restLine.text.matchAll(ROLE_RE)].map((m) => ({ role: m[1].trim(), start: m.index ?? 0, end: (m.index ?? 0) + m[0].length }))
+    const mentions = [...restLine.text.matchAll(ROLE_RE)]
+      .map((m) => ({ role: m[1].trim(), start: m.index ?? 0, end: (m.index ?? 0) + m[0].length }))
+      .filter((m) => !NOT_A_PARTY.test(m.role))
     const firsts = mentions.filter((m, i) => mentions.findIndex((x) => x.role === m.role) === i)
+    roleMentions = firsts
     if (firsts.length >= 2) roles = [firsts[0].role, firsts[1].role]
     // Where the second party begins: «с одной стороны, и …»; else the «, и» / «, və» / «, and» between the first
     // party's role and the second's; else the parties are told apart by their names.
@@ -806,11 +841,39 @@ export function wordTemplateDraft(doc: WordDocument, input: { fileName: string; 
   // without those words a place belongs to the name before it (the first name — the first party, the next — the
   // second). Which party we are: where our own name or VÖEN stands there. Our values elsewhere are ours,
   // another company's VÖEN or IBAN elsewhere — the counterparty's.
+  // A party beyond two: a name in the opening that a role of its own follows — «…və «Qamma» ASC (bundan sonra —
+  // «Zamin»)». From that name on, what the file writes of a side is that party's: a question named by its role, never
+  // the counterparty's field (the counterparty's name would stand in the contract twice).
+  const extraParties: string[] = []
+  const openingPlaces = places
+    .map((p) => ({ p, meta: placeMeta.get(p.id) }))
+    .filter((x): x is { p: WordPlace; meta: NonNullable<ReturnType<typeof placeMeta.get>> } => x.meta?.zone === "opening")
+  if (roles) {
+    const known = new Set(roles)
+    const nameAts = openingPlaces.filter((x) => x.meta.name).map((x) => x.meta.at)
+    let further: string | null = null
+    for (const { p, meta } of openingPlaces) {
+      if (meta.name) {
+        const nextName = nameAts.find((at) => at > meta.at) ?? Infinity
+        const own = roleMentions.find((m) => m.start >= meta.end && m.start < nextName && m.start - meta.end <= 200)
+        if (own && !known.has(own.role)) {
+          further = own.role
+          if (!extraParties.includes(own.role)) extraParties.push(own.role)
+        } else if (own) further = null
+      }
+      if (further === null || p.choice.kind !== "side") continue
+      // «Zamin: direktor» — the word the file writes before the place says what it is of that party
+      const beside = (p.before.trim().split(/\s+/u).pop() ?? "").replace(/[^\p{L}]+/gu, "")
+      p.choice = { kind: "ask", label: meta.name || beside.length < 3 ? further : `${further}: ${beside}`, type: "string" }
+    }
+  }
+
   let names = 0
   let lastName: "a" | "b" = "a"
   let role: "a" | "b" | null = null
   let roleBy: string | null = null
   const named: WordTemplateDraft["named"] = { a: null, b: null }
+  const nameFound = { a: false, b: false }
   for (const p of places) {
     const meta = placeMeta.get(p.id)
     if (!meta || meta.zone !== "opening" || p.choice.kind !== "side") continue
@@ -827,6 +890,7 @@ export function wordTemplateDraft(doc: WordDocument, input: { fileName: string; 
       roleBy = p.text
     }
     if (p.found === "value") named[side] = p.choice.part === "name" ? named[side] || p.text : (named[side] ?? "")
+    if (p.choice.part === "name") nameFound[side] = true
     p.choice = { ...p.choice, side }
   }
   const ourRole = role ?? "a"
@@ -836,6 +900,7 @@ export function wordTemplateDraft(doc: WordDocument, input: { fileName: string; 
     p.choice = { ...p.choice, side: meta.sideOf === "other" ? (ourRole === "a" ? "b" : "a") : ourRole }
   }
 
+  const wholeColumns = Boolean(doc.columns && doc.columns.taken === null)
   for (const [re, type] of TYPE_WORDS) {
     if (re.test(lower(name))) {
       contractType = type
@@ -862,5 +927,10 @@ export function wordTemplateDraft(doc: WordDocument, input: { fileName: string; 
       headersFooters: doc.headersFooters,
       trackedChanges: doc.trackedChanges,
     },
+    columns: doc.columns ?? null,
+    // read whole, a contract of two columns names every party twice: the page asks for a column first
+    extraParties: wholeColumns ? [] : extraParties,
+    // the opening names two parties by their roles, and one of them has no name the CRM could make a field of
+    unnamed: roles && !wholeColumns ? (["a", "b"] as const).filter((side) => !nameFound[side]) : [],
   }
 }

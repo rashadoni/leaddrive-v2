@@ -9,7 +9,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { NextRequest, NextResponse } from "next/server"
-import { docx, para, run } from "./fixtures/docx-builder"
+import { docx, para, run, table } from "./fixtures/docx-builder"
 
 const mockOrgFind = vi.fn()
 const mockAccounts = vi.fn()
@@ -52,9 +52,10 @@ import { requireAuth } from "@/lib/api-auth"
 
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
-function request(bytes: Uint8Array | Buffer, name = "Xidmət müqaviləsi.docx", type = DOCX_MIME) {
+function request(bytes: Uint8Array | Buffer, name = "Xidmət müqaviləsi.docx", type = DOCX_MIME, column?: string) {
   const form = new FormData()
   form.append("file", new File([bytes as BlobPart], name, { type }))
+  if (column !== undefined) form.append("column", column)
   return new NextRequest("http://localhost/api/v1/contract-templates/import-docx", { method: "POST", body: form })
 }
 
@@ -101,6 +102,51 @@ describe("POST /api/v1/contract-templates/import-docx", () => {
     expect(parts).toContainEqual(["7/2026", { kind: "field", field: "contract_number" }])
     expect(data.clauses[0].body).toMatch(/^№ \{\{__w\d+\}\}\n\nBakı şəhəri, \{\{__w\d+\}\}\n\n/u)
     expect(mockOrgFind).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "org-1" } }))
+    expect(writes).not.toHaveBeenCalled()
+  })
+
+  it("an ordinary contract carries no warning", async () => {
+    const { data } = await (await POST(request(await FILLED()))).json()
+    expect([data.columns, data.extraParties, data.unnamed]).toEqual([null, [], []])
+  })
+
+  it("a contract typed in two columns: the left one is read and the answer says so; `column` reads the other, or both together (2026-12-08)", async () => {
+    const file = await docx({
+      body: [
+        table([
+          ["XİDMƏT MÜQAVİLƏSİ № ______", "SERVICE AGREEMENT No. ______"],
+          ["Bakı şəhəri, «___» ________ 2026-cı il", "Baku, «___» ________ 2026"],
+          [
+            "«Nümunə Texnologiya» MMC (bundan sonra — «İcraçı»), direktor ______ şəxsində, bir tərəfdən, və ______ (bundan sonra — «Sifarişçi»), digər tərəfdən, bu müqaviləni bağladılar:",
+            "Numune Technology LLC, hereinafter referred to as the “Contractor”, represented by its director ______, on the one part, and ______, hereinafter referred to as the “Customer”, on the other part, have concluded this agreement:",
+          ],
+          ["1. Müqavilənin predmeti", "1. Subject of the agreement"],
+          ["1.1. İcraçı Sifarişçiyə məsləhət xidmətləri göstərir.", "1.1. The Contractor renders consulting services to the Customer."],
+          ["2. Qiymət", "2. Price"],
+          ["2.1. Xidmətlərin dəyəri ______ manatdır.", "2.1. The price of the services is ______ manats."],
+        ]),
+      ],
+    })
+    const left = (await (await POST(request(file))).json()).data
+    expect(left.columns).toEqual({ samples: ["XİDMƏT MÜQAVİLƏSİ № ______", "SERVICE AGREEMENT No. ______"], taken: 0 })
+    expect(left.clauses.map((c: { title: string }) => c.title)).toEqual(["XİDMƏT MÜQAVİLƏSİ", "1. Müqavilənin predmeti", "2. Qiymət"])
+    expect((await (await POST(request(file, "Xidmət müqaviləsi.docx", DOCX_MIME, "0"))).json()).data).toEqual(left)
+    // our name as «Наши реквизиты» write it is found in the column that has it
+    expect(left.roleBy).toBe("«Nümunə Texnologiya» MMC")
+
+    const right = (await (await POST(request(file, "Müqavilə.docx", DOCX_MIME, "1"))).json()).data
+    expect(right.columns.taken).toBe(1)
+    expect(right.name).toBe("Service agreement")
+    expect(right.clauses.map((c: { body: string }) => c.body).join("\n")).not.toMatch(/bundan sonra|Xidmətlərin/u)
+
+    // both together, at the person's word: one text of both languages, and the answer says so
+    const whole = (await (await POST(request(file, "Müqavilə.docx", DOCX_MIME, "whole"))).json()).data
+    expect(whole.columns.taken).toBeNull()
+    expect(whole.clauses.map((c: { body: string }) => c.body).join("\n")).toContain("— 1.1. The Contractor renders")
+
+    // anything else in `column` is nothing asked
+    const odd = (await (await POST(request(file, "Müqavilə.docx", DOCX_MIME, "2"))).json()).data
+    expect(odd.columns.taken).toBe(0)
     expect(writes).not.toHaveBeenCalled()
   })
 

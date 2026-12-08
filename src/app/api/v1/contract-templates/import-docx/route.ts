@@ -2,7 +2,8 @@
  * POST /api/v1/contract-templates/import-docx — a contract template from the company's own Word contract
  * (owner 2026-12-03, mock «Шаблон из Word» — «Давай»).
  *
- * multipart/form-data, field `file`: a .docx up to 10 MB. Answers the template page's draft — clauses, the places
+ * multipart/form-data, field `file`: a .docx up to 10 MB; field `column` for a contract typed in two columns — «0» the
+ * left (read when nothing is asked), «1» the right, «whole» both together, row by row. Answers the template page's draft — clauses, the places
  * that can become fields, the parties, what was not carried (src/lib/clm/word-template-draft.ts). NOTHING is
  * saved: the person checks the fields and saves with «Сохранить шаблон», the ordinary POST/PUT of a template, so
  * the same check (`templateProblems`) stands before every template. The file itself is not stored.
@@ -90,9 +91,12 @@ export const POST = withRlsAuth("contracts", "write", async (req: NextRequest, a
     return fail(413, "The document expands far beyond a contract's size", "DOCX_BOMB_SUSPECTED")
   }
 
+  // Of a contract typed in two columns (two languages side by side), the column the person chose — or both together.
+  const asked = form.get("column")
+  const column = asked === "0" ? 0 : asked === "1" ? 1 : asked === "whole" ? ("whole" as const) : undefined
   let doc
   try {
-    doc = await readWordDocument(buffer)
+    doc = await readWordDocument(buffer, { column })
   } catch {
     return fail(400, "Could not read the .docx — it may be corrupt or password-protected", "PARSE_FAILED")
   }
