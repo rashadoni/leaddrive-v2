@@ -269,6 +269,9 @@ export const navItems: NavItem[] = [
   // «Код и название сделки» — one rule for the organisation, changed only by its administrator
   // (src/lib/deals/deal-naming.ts).
   { module: "sales", href: "/settings/deal-naming", icon: Hash, tKey: "dealNaming", group: "Sales", allowedRoles: ADMIN_ROLES },
+  // Own fields of deals and leads (owner 2026-12-08: «всё что связано с продажами должно быть в модуле продаж»). The
+  // same store and API as Settings → Custom fields, which keeps contacts, companies and tasks; one field, one screen.
+  { module: "sales", href: "/settings/sales-fields", icon: Sparkles, tKey: "salesFields", group: "Sales", permissionScope: "settings" },
   { module: "sales", href: "/settings/quotas", icon: Target, tKey: "quotas", group: "Sales" },
   // The plan is entered per budget department and saved through
   // /api/budgeting, which the server gates on the `budgeting` scope — a sales
@@ -701,8 +704,8 @@ export function isNavItemRoleAllowed(org: OrgNavContext, item: NavItem): boolean
   if (role === REVIEWER_ROLE && (item.group === "Settings" || reviewerPageClosed(navItemPathname(item.href)))) return false
   // A section of Settings an admin ticked for this person opens its page for
   // them whatever the role says — the server lets the same section's routes
-  // through (lib/settings-sections.ts).
-  if (item.group === "Settings" && settingsGrantOpensPage({ role, settingsSections: org.settingsSections }, navItemPathname(item.href))) return true
+  // through (lib/settings-sections.ts). Deal and lead fields are such a section's page in the Sales group.
+  if (settingsGrantOpensPage({ role, settingsSections: org.settingsSections }, navItemPathname(item.href))) return true
   if (item.permissionScope && !checkPermission(role, item.permissionScope, "read")) return false
   if (item.allowedRoles && !item.allowedRoles.includes(role)) return false
   if (item.orgWide && (org.hiddenModules?.length ?? 0) > 0) return false

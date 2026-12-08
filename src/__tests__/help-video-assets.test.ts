@@ -194,7 +194,7 @@ describe("help video assets", () => {
     // Re-filmed 2026-12-07: the list (columns, grouping, filters, views), the deal's page (stage steps, own fields,
     // copy), the pipelines (stage steps); the own fields and the code-and-name rule got their first films.
     for (const locale of ["az", "ru", "en"] as const) {
-      expect(getHelpVideoForPath("/settings/custom-fields", locale)?.slug).toBe("custom-fields")
+      expect(getHelpVideoForPath("/settings/sales-fields", locale)?.slug).toBe("custom-fields")
       expect(getHelpVideoForPath("/settings/deal-naming", locale)?.slug).toBe("deal-naming")
     }
     expect(formatHelpVideoTitle("deal-naming", "az")).toBe("Sövdələşmənin kodu və adı")

@@ -282,6 +282,7 @@
     "saved": "Saved"
   },
   "navDesc": {
+    "salesFields": "Your own fields of deals and leads",
     "ourRequisitesNav": "VÖEN, address, bank, signer, signature and stamp for contracts",
     "counterpartiesNav": "Companies and people you have a contract with: contracts, details, deadlines",
     "adConversions": "Send leads and won deals to Meta (Facebook and Instagram ads)",
@@ -545,6 +546,7 @@
     "retry": "Retry"
   },
   "nav": {
+    "salesFields": "Custom fields",
     "ourRequisitesNav": "Our details",
     "counterpartiesNav": "Counterparties",
     "boardTree": {
@@ -8020,6 +8022,12 @@
     "roles": "Roles"
   },
   "customFields": {
+    "salesPageDescription": "Add your own fields to deals and leads. They appear in the form, on the deal's page and as list columns.",
+    "settingsPageDescription": "Add your own fields to contacts, companies and tasks. They appear in forms and in automation conditions.",
+    "otherFieldsInSettings": "Contact, company and task fields are in Settings.",
+    "openSettingsFields": "Open",
+    "dealFieldsInSales": "Deal and lead fields are in Sales.",
+    "openSalesFields": "Open",
     "title": "Custom Fields",
     "pageDescription": "Extend Companies, Contacts, Deals and Leads with your own fields. They appear in forms and can be used in workflow conditions.",
     "add": "Add field",
@@ -8962,6 +8970,7 @@
     }
   },
   "forms": {
+    "entityTask": "Task",
     "reporter": "Reporter",
     "sourceManaged": "Name, phone, city and address come from 1C and are edited there.",
     "recurrenceRule": "Repeat",

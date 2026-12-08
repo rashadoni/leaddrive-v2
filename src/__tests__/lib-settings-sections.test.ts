@@ -33,8 +33,9 @@ describe("settings sections catalog", () => {
     expect(settingsSectionsForApiPath("/api/v1/settings/ai-budget").map((section) => section.id).sort()).toEqual(["ai-automation", "ai-spend"])
   })
 
-  it("names only pages the menu lists under Settings, and never one that hands out rights", () => {
-    const settingsItems = navItems.filter((item) => item.group === "Settings")
+  it("names only pages the menu lists as settings, and never one that hands out rights", () => {
+    // Settings pages, and the one a module keeps in its own group (Sales → own fields of deals and leads).
+    const settingsItems = navItems.filter((item) => item.group === "Settings" || item.permissionScope === "settings")
     for (const section of SETTINGS_SECTIONS) {
       for (const page of section.pages) expect(settingsItems.some((item) => item.href === page), page).toBe(true)
     }

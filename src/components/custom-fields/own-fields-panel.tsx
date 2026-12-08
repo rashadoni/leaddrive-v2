@@ -111,7 +111,7 @@ export function OwnFieldsPanel({ fields, editable, mayChangeLocked, mayDefine, v
         <p className="text-muted-foreground">{mayDefine ? t("emptyAdmin") : t("emptyOther")}</p>
         {mayDefine && (
           <Button asChild size="sm" className="gap-1.5">
-            <Link href="/settings/custom-fields"><Plus className="h-4 w-4" />{t("createField")}</Link>
+            <Link href="/settings/sales-fields"><Plus className="h-4 w-4" />{t("createField")}</Link>
           </Button>
         )}
       </div>
@@ -207,7 +207,7 @@ export function OwnFieldsPanel({ fields, editable, mayChangeLocked, mayDefine, v
           )}
           {mayDefine && (
             <Button asChild size="sm" variant="ghost" className="gap-1.5">
-              <Link href="/settings/custom-fields"><Settings2 className="h-4 w-4" />{t("configure")}</Link>
+              <Link href="/settings/sales-fields"><Settings2 className="h-4 w-4" />{t("configure")}</Link>
             </Button>
           )}
         </div>

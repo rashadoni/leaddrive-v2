@@ -36,16 +36,26 @@ interface CustomFieldFormProps {
   orgId?: string
   /** Fields already defined, so the name shown for integrations is the one the server will give. */
   existingFields?: readonly { entityType: string; fieldName: string }[]
+  /** The entities this screen sets up (Sales: deal and lead; Settings: contact, company, task). The first is the default. */
+  entities?: readonly string[]
 }
 
-export function CustomFieldForm({ open, onOpenChange, onSaved, initialData, orgId, existingFields = [] }: CustomFieldFormProps) {
+const DEFAULT_ENTITIES = ["contact", "deal", "lead", "company"] as const
+
+const ENTITY_LABEL_KEYS: Record<string, string> = {
+  contact: "entityContact", deal: "entityDeal", lead: "entityLead", company: "entityCompany", task: "entityTask",
+}
+
+export function CustomFieldForm({
+  open, onOpenChange, onSaved, initialData, orgId, existingFields = [], entities = DEFAULT_ENTITIES,
+}: CustomFieldFormProps) {
   const tf = useTranslations("forms")
   const tc = useTranslations("common")
   const isEdit = !!initialData?.id
   const [form, setForm] = useState<CustomFieldFormData>({
     fieldName: "",
     fieldLabel: "",
-    entityType: "contact",
+    entityType: entities[0] ?? "contact",
     fieldType: "text",
     options: "",
     requirement: "optional",
@@ -63,7 +73,7 @@ export function CustomFieldForm({ open, onOpenChange, onSaved, initialData, orgI
       setForm({
         fieldName: initialData?.fieldName || "",
         fieldLabel: initialData?.fieldLabel || "",
-        entityType: initialData?.entityType || "contact",
+        entityType: initialData?.entityType || entities[0] || "contact",
         fieldType: initialData?.fieldType || "text",
         options: optionsStr,
         requirement: requirementOf({ isRequired: initialData?.isRequired ?? false, isRecommended: initialData?.isRecommended ?? false }),
@@ -73,7 +83,7 @@ export function CustomFieldForm({ open, onOpenChange, onSaved, initialData, orgI
       })
       setError("")
     }
-  }, [open, initialData])
+  }, [open, initialData, entities])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -146,10 +156,9 @@ export function CustomFieldForm({ open, onOpenChange, onSaved, initialData, orgI
               <div>
                 <Label htmlFor="entityType">{tf("entityType")}</Label>
                 <Select value={form.entityType} onChange={(e) => update("entityType", e.target.value)}>
-                  <option value="contact">{tf("entityContact")}</option>
-                  <option value="deal">{tf("entityDeal")}</option>
-                  <option value="lead">{tf("entityLead")}</option>
-                  <option value="company">{tf("entityCompany")}</option>
+                  {entities.map((entity) => (
+                    <option key={entity} value={entity}>{ENTITY_LABEL_KEYS[entity] ? tf(ENTITY_LABEL_KEYS[entity]) : entity}</option>
+                  ))}
                 </Select>
                 <p className="mt-1 text-xs text-muted-foreground">{tf("entityTypeHint")}</p>
               </div>

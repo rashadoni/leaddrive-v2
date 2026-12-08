@@ -57,7 +57,7 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "pipelines", routes: ["/settings/pipelines"] },
   // Deals after the Dynamics 365 changes (filmed 2026-12-07 on the demo's furniture maker, in az, ru and en): the
   // company's own fields and the deal's code and name rule got their first films.
-  { slug: "custom-fields", routes: ["/settings/custom-fields"], helpSlugs: ["custom-fields"] },
+  { slug: "custom-fields", routes: ["/settings/sales-fields"], helpSlugs: ["custom-fields"] },
   { slug: "deal-naming", routes: ["/settings/deal-naming"] },
   { slug: "quotas", routes: ["/settings/quotas"] },
   { slug: "territories", routes: ["/settings/territories"] },

@@ -392,6 +392,7 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   mtm_contacts: "pending",
   settings_pipelines: "config",
   "settings_deal-naming": "config",
+  "settings_sales-fields": "config",
   settings_quotas: "config",
   "settings_sales-forecast": "config",
   settings_territories: "config",

@@ -23,7 +23,9 @@ export default function CustomFieldsHelpEn() {
         persona="You're an admin or superadmin"
         goal="Add your own custom fields to the CRM's standard objects (Contact, Deal, Lead, Company) so the data your team captures fits your business"
       >
-        Reach this page via <HelpKey>Settings</HelpKey> → <HelpKey>Custom Fields</HelpKey>. All fields
+        Deal and lead fields are set up in <HelpKey>Sales</HelpKey> → <HelpKey>Custom fields</HelpKey>; contact,
+        company and task fields in <HelpKey>Settings</HelpKey> → <HelpKey>Custom Fields</HelpKey>. The pages are the
+        same, and each field has one place. All fields
         belong to your organization only. <strong>Creating, editing and deleting</strong> fields is
         restricted to the admin and superadmin roles — other roles can open the page but only view the
         existing fields without changing them. Everything you see is read from the same live list, so
