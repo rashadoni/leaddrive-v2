@@ -84,6 +84,11 @@ interface Props {
   onAgentSelect?: (agentId: string) => void
   /** The stop of the selected employee's day that is in focus, by its order in the route. */
   focusStopOrder?: number | null
+  /**
+   * Where the selected employee pressed «Начать день» (owner, 2026-12-08:
+   * «может, я дома сидел и начал день»), with the words for its balloon.
+   */
+  dayStart?: { latitude: number; longitude: number; label: string } | null
   onStopSelect?: (orderIndex: number) => void
   /** Keep the selected employee in the middle of the map as his position updates. */
   followAgent?: boolean
@@ -231,6 +236,19 @@ function referenceIcon() {
     "></div>`,
     iconSize: [22, 22],
     iconAnchor: [11, 22],
+  })
+}
+
+/** Where the selected employee started his day: a flag, apart from the client stops and the reference pin. */
+function dayStartIcon() {
+  return L.divIcon({
+    className: "mtm-day-start-marker",
+    html: `<div style="
+      width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;
+      background:#0f172a;border:2px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.4);color:white;
+    "><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4"/><path d="M4 4h12l-2 4 2 4H4"/></svg></div>`,
+    iconSize: [24, 24],
+    iconAnchor: [12, 12],
   })
 }
 
@@ -882,6 +900,7 @@ export default function MtmLiveMap({
   canEditZones = false,
   onZoneAction,
   focusZone = null,
+  dayStart = null,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const stopMarkersRef = useRef(new Map<number, L.Marker>())
@@ -1307,6 +1326,14 @@ export default function MtmLiveMap({
               pathOptions={{ color: "#0f172a", weight: 2, fillColor: "#ffffff", fillOpacity: 1 }}
             />
           ))}
+
+          {dayStart && Number.isFinite(dayStart.latitude) && Number.isFinite(dayStart.longitude) ? (
+            <Marker position={[dayStart.latitude, dayStart.longitude]} icon={dayStartIcon()} zIndexOffset={900} alt={dayStart.label}>
+              <Tooltip direction="top" offset={[0, -14]} opacity={1}>
+                <span data-testid="live-map-day-start" style={{ fontWeight: 700 }}>{dayStart.label}</span>
+              </Tooltip>
+            </Marker>
+          ) : null}
 
           {/* The place the dispatcher picked: an address found, a point pressed. */}
           {referencePoint ? (

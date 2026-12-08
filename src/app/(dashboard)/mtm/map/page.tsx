@@ -1393,6 +1393,15 @@ export default function MtmMapPage() {
     return Math.round((distMeters / 1000) / speedKmh * 3600)
   }, [selectedAgent, routeStops, agents, workforceEnabled])
   const showRosterLoading = sessionStatus === "loading" || (Boolean(identityKey) && loading && !roster)
+  // Where the selected employee pressed «Начать день»: a flag on the map, with the moment in its balloon.
+  const selectedDayStartRow = selectedAgent ? agents.find((agent) => agent.agentId === selectedAgent) : undefined
+  const selectedDayStart = selectedDayStartRow?.workdayStartPlace && selectedDayStartRow.workdayStartedAt
+    ? {
+      latitude: selectedDayStartRow.workdayStartPlace.latitude,
+      longitude: selectedDayStartRow.workdayStartPlace.longitude,
+      label: tMap("place.dayStartMarker", { time: formatTenantTime(selectedDayStartRow.workdayStartedAt) }),
+    }
+    : null
 
   const formatVisitOpened = (value: string) => formatDateTime(value, locale, visitOpenedOnAnotherDay(value, contract?.timezone)
     ? { dateStyle: "medium", timeStyle: "short", timeZone: contract?.timezone }
@@ -1553,6 +1562,20 @@ export default function MtmMapPage() {
           delayed={agent.freshness === "DELAYED"}
           formatDistance={(meters) => formatMtmDistance(meters, locale, (unit, value) => tUnits(unit, { value }))}
         />
+        {/* Where «Начать день» was pressed — at home, or at the first client
+            (owner, 2026-12-08). The same line as «Где сейчас», about that point. */}
+        {agent.workdayStartPlace && agent.workdayStartedAt ? (
+          <LiveMapAgentPlace
+            key={`start-${agent.agentId}`}
+            testId="live-map-agent-day-start"
+            title={tMap("place.dayStart", { time: formatVisitOpened(agent.workdayStartedAt) })}
+            position={agent.workdayStartPlace}
+            inVisit={false}
+            stops={placeStops}
+            stopsReady={Boolean(visibleRouteSnapshot)}
+            formatDistance={(meters) => formatMtmDistance(meters, locale, (unit, value) => tUnits(unit, { value }))}
+          />
+        ) : null}
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
           {agent.teamName ? <span>{tMap("teamFilter")}: {agent.teamName}</span> : null}
           {/* The list has room for it only as a column somebody switched on; here it is always said. */}
@@ -1832,6 +1855,7 @@ export default function MtmMapPage() {
               showWorkdayStatus={workforceEnabled}
               onAgentSelect={handleMapAgentSelect}
               focusStopOrder={selectedStop}
+              dayStart={selectedDayStart}
               onStopSelect={setSelectedStop}
               followAgent={followSelected}
               showLabels={mapLook.labels}
