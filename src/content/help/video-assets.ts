@@ -16,7 +16,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261208-deal-guides"
+const HELP_VIDEO_ASSET_VERSION = "20261208-contracts-ru-en"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -64,6 +64,8 @@ const HELP_VIDEO_ENTRIES_RAW = [
   // Contracts (re-filmed 2026-12-07, owner: «Сделай видеогайды по всем разделам модуля договоров… Да, снимай»): every
   // screen of the module, on real examples made on the demo stand and kept there; the WhatsApp code and the tax check
   // are imitated, nothing goes to a real person. A screen with more to show than one short film plays a list of them.
+  // Azerbaijani was voiced with the paid voice; Russian and English (2026-12-08, «Да, делай ru/en») with the free one,
+  // filmed with the screen in that language and each example as the Azerbaijani take left it.
   { slug: "contracts", routes: ["/contracts"] },
   { slug: "contract-new", routes: ["/contracts/new"], more: ["contract-new-person"] },
   { slug: "contract-new-person", routes: [] },
@@ -432,7 +434,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "contract-changes": { az: "İmzadan sonra dəyişikliklər", ru: "Изменения после подписи" },
   "contract-ending": { az: "Uzadılma və müqavilənin sonu", ru: "Продление и конец договора" },
   "contract-template-word": { az: "Word faylından şablon", ru: "Шаблон из Word" },
-  "intake-forms": { az: "Qəbul formaları", ru: "Формы приёма" },
+  "intake-forms": { az: "Qəbul formaları", ru: "Формы заявок" },
   "contract-approval-rules": { az: "Razılaşdırma qaydaları", ru: "Правила согласования" },
   quotes: { az: "Kommersiya təklifləri", ru: "Коммерческие предложения" },
   deals: { az: "Sövdələşmələr", ru: "Сделки" },
