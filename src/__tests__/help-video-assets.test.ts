@@ -186,15 +186,29 @@ describe("help video assets", () => {
     expect(formatHelpVideoTitle("quotes", "en")).toBe("Quotes")
   })
 
+  it("plays the deals films after the Dynamics 365 changes in all three languages", () => {
+    // Re-filmed 2026-12-07: the list (columns, grouping, filters, views), the deal's page (stage steps, own fields,
+    // copy), the pipelines (stage steps); the own fields and the code-and-name rule got their first films.
+    for (const locale of ["az", "ru", "en"] as const) {
+      expect(getHelpVideoForPath("/settings/custom-fields", locale)?.slug).toBe("custom-fields")
+      expect(getHelpVideoForPath("/settings/deal-naming", locale)?.slug).toBe("deal-naming")
+    }
+    expect(formatHelpVideoTitle("deal-naming", "az")).toBe("Sövdələşmənin kodu və adı")
+    expect(formatHelpVideoTitle("custom-fields", "ru")).toBe("Пользовательские поля")
+    expect(formatHelpVideoTitle("deal-detail", "ru")).toBe("Страница сделки")
+    expect(formatHelpVideoTitle("deal-detail", "en")).toBe("Deal Page")
+    expect(formatHelpVideoTitle("deal-naming", "en")).toBe("Deal Code and Name")
+  })
+
   it("versions help video asset URLs so the CDN serves the re-recorded guides", () => {
     const entry = getHelpVideoForSlug("deals", "ru")
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261207-contracts-and-loyalty",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261208-deal-guides",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261207-contracts-and-loyalty",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261208-deal-guides",
     )
   })
 
