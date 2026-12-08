@@ -1013,7 +1013,7 @@ function SequenceForm({ initial, onSave, onClose }: SequenceFormProps) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col">
         <div className="px-6 py-4 border-b flex items-center justify-between">
-          <h2 className="font-semibold text-lg">{initial ? t("form.editTitle") : t("form.newTitle")}</h2>
+          <h2 className="font-semibold text-lg">{initial?.id ? t("form.editTitle") : t("form.newTitle")}</h2>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground text-xl leading-none">×</button>
         </div>
 
