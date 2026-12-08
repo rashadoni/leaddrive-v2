@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client"
+import { isWholePhoneNumber } from "@/lib/phone-countries"
 
 /**
  * Who a phone number belongs to, for signing in to the MTM app with a code sent
@@ -176,7 +177,7 @@ export type SignInPhoneCheck =
  */
 export async function checkSignInPhone(client: LookupClient, organizationId: string, value: string, selfAgentId?: string, role?: string): Promise<SignInPhoneCheck> {
   const phone = value.replace(/[\s\-()]/g, "")
-  if (!/^\+[1-9]\d{6,14}$/.test(phone)) {
+  if (!isWholePhoneNumber(phone)) {
     return { ok: false, status: 400, code: "MTM_AGENT_PHONE_INVALID", error: "Write the WhatsApp number with its country code, e.g. +994501234567" }
   }
   if (await phoneTakenInModule(client, organizationId, phone, selfAgentId, role)) {

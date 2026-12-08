@@ -123,22 +123,29 @@ function renderEdit(contact: EditableMtmContact) {
 
 const saves = () => fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/v1/mtm/contacts/doctor-1"))
 
-describe("a doctor's number is «+» and digits", () => {
+// Since 2026-12-08 every number field has its country beside it — Azerbaijan
+// first — and takes the number's own digits.
+describe("a doctor's number is its country and digits", () => {
   it("every number field of «Изменить врача» drops letters, spaces, brackets and dashes as they are typed", () => {
     renderEdit(doctor())
     for (const id of PHONE_INPUTS) {
       expect(field(id), id).toBeTruthy()
       type(id, "abc 50 (12)-3")
-      expect(field(id).value, id).toBe("+50123")
+      expect(field(id).value, id).toBe("50123")
     }
   })
 
-  it("a number without «+» gets it, and «00» reads as «+»", () => {
+  it("the country code typed again, a home «0» and «00» are dropped", async () => {
     renderEdit(doctor())
     type("contact-mobile-phone", "994 50 123 45 67")
-    expect(field("contact-mobile-phone").value).toBe("+994501234567")
+    expect(field("contact-mobile-phone").value).toBe("501234567")
     type("contact-work-phone", "00994121234567")
-    expect(field("contact-work-phone").value).toBe("+994121234567")
+    expect(field("contact-work-phone").value).toBe("121234567")
+    type("contact-whatsapp-phone", "055 123 45 67")
+    expect(field("contact-whatsapp-phone").value).toBe("551234567")
+    await submit()
+    const body = JSON.parse(String(saves()[0][1]?.body)) as Record<string, unknown>
+    expect(body).toMatchObject({ mobilePhone: "+994501234567", workPhone: "+994121234567", whatsappPhone: "+994551234567" })
   })
 
   it("a number too short to be one is refused by name, and nothing is saved", async () => {
@@ -168,7 +175,7 @@ describe("«Новый врач»", () => {
     })
     await act(async () => {})
     type("contact-create-phone", "abc 050-12 x")
-    expect(field("contact-create-phone").value).toBe("+05012")
+    expect(field("contact-create-phone").value).toBe("5012")
   })
 })
 
@@ -189,7 +196,7 @@ describe("a doctor's workplace", () => {
   it("takes «+» and digits only, and refuses a number too short before anything is sent", async () => {
     renderWorkplace(null)
     type("workplace-phone", "abc 12-34")
-    expect(field("workplace-phone").value).toBe("+1234")
+    expect(field("workplace-phone").value).toBe("1234")
     await submit()
     expect(container.textContent).toContain(message("mtmContactWorkplace", "phoneInvalid"))
     expect(workplaceSaves()).toHaveLength(0)
@@ -204,9 +211,15 @@ describe("a doctor's workplace", () => {
 })
 
 describe("isFullPhone", () => {
-  it("is «+», a country code that is not 0, and 7–15 digits", () => {
+  it("is «+», a country code that is not 0, and as many digits as that country's numbers have", () => {
     expect(isFullPhone("+994501234567")).toBe(true)
-    expect(isFullPhone("+1234567")).toBe(true)
+    // One digit short or long for Azerbaijan (the owner's card, 2026-12-08).
+    expect(isFullPhone("+99477320100")).toBe(false)
+    expect(isFullPhone("+9945012345678")).toBe(false)
+    expect(isFullPhone("+12025550123")).toBe(true)
+    expect(isFullPhone("+1234567")).toBe(false)
+    // A code we do not list keeps the general rule: 7–15 digits in all.
+    expect(isFullPhone("+3712345678")).toBe(true)
     expect(isFullPhone("+123456")).toBe(false)
     expect(isFullPhone("+0501234567")).toBe(false)
     expect(isFullPhone("994501234567")).toBe(false)

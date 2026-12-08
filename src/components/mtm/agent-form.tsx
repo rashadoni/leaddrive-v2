@@ -23,9 +23,10 @@ import {
   normalizeMtmAgentTags,
   validateMtmAgentTags,
 } from "@/lib/mtm/agent-tags"
+import { isWholePhoneNumber } from "@/lib/phone-countries"
 
 /** What the server accepts for a number: «+», a country code, at most 15 digits; spaces and dashes are fine. */
-const internationalPhone = (value: string) => /^\+[1-9]\d{6,14}$/.test(value.replace(/[\s\-()]/g, ""))
+const internationalPhone = (value: string) => isWholePhoneNumber(value.replace(/[\s\-()]/g, ""))
 
 const PROFILE_ERROR: Record<string, string> = {
   MTM_AGENT_PHONE_INVALID: "whatsappPhoneInvalid",

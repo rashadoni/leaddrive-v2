@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { isDateKey } from "@/lib/mtm/mobile-week"
+import { isWholePhoneNumber } from "@/lib/phone-countries"
 const id = z.string().trim().min(1).max(191)
 const date = z.string().refine(isDateKey)
 /** Where a person sits (owner, 2026-10-22): a department (departament) and a
@@ -37,7 +38,7 @@ export const ATTENDANCE_PHONE_PATTERN = /^\+[1-9]\d{6,14}$/
 export const AttendanceEmployeeProfileSchema = z.object({
   name: z.string().trim().min(1).max(200),
   /** The WhatsApp number the person signs in by (a code comes there); spaces and dashes are dropped. */
-  phone: z.string().transform(value => value.replace(/[\s\-()]/g, "")).pipe(z.string().regex(ATTENDANCE_PHONE_PATTERN)).optional(),
+  phone: z.string().transform(value => value.replace(/[\s\-()]/g, "")).pipe(z.string().regex(ATTENDANCE_PHONE_PATTERN).refine(isWholePhoneNumber)).optional(),
   email: z.union([z.literal("").transform(() => null), z.string().trim().toLowerCase().max(320).email(), z.null()]).optional(),
   position: z.string().trim().max(ATTENDANCE_EMPLOYEE_POSITION_MAX).transform(value => value || null).nullable(),
   personnelNumber,

@@ -18,6 +18,7 @@ import { orgStageVocabulary } from "@/lib/deal-stage-vocabulary"
 import { moduleDisabledResponse, orgHasModule } from "@/lib/api-auth"
 import { normalizeHiddenModules, parseHiddenModulesInput, roleIgnoresModuleMask } from "@/lib/user-module-access"
 import { effectiveSettingsSections, normalizeSettingsSections } from "@/lib/settings-sections"
+import { isWholePhoneNumber } from "@/lib/phone-countries"
 
 /**
  * The organization's other working administrators. A change that leaves none —
@@ -55,7 +56,7 @@ const updateUserSchema = z.object({
   phone: z
     .string()
     .max(50)
-    .refine((v) => v === "" || /^\+[1-9]\d{6,14}$/.test(v), {
+    .refine((v) => v === "" || isWholePhoneNumber(v), {
       message: "Phone must be in international format (+ and 7-15 digits, e.g. +994501234567)",
     })
     .transform((value) => value === "" ? null : value)

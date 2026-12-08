@@ -14,6 +14,7 @@ import { isDateKey } from "@/lib/mtm/mobile-week"
 import { ATTENDANCE_TRACKED_CARD_WHERE } from "@/lib/mtm/attendance-tracking"
 import { findPhoneOwner } from "@/lib/mtm/mobile-login-phone"
 import { issueAttendancePersonnelNumbers } from "@/lib/mtm/attendance-personnel-number"
+import { isWholePhoneNumber } from "@/lib/phone-countries"
 
 /**
  * Personnel → Employees → "Add employee" (owner, 2026-10-15): HR adds office
@@ -42,7 +43,7 @@ export function hasRealEmail(email: string | null | undefined): email is string 
 
 export const AttendanceEmployeeCreateSchema = z.object({
   name: z.string().trim().min(1).max(200),
-  phone: z.string().transform(value => value.replace(/[\s\-()]/g, "")).pipe(z.string().regex(/^\+[1-9]\d{6,14}$/)),
+  phone: z.string().transform(value => value.replace(/[\s\-()]/g, "")).pipe(z.string().regex(/^\+[1-9]\d{6,14}$/).refine(isWholePhoneNumber)),
   email: z.union([z.literal("").transform(() => null), z.string().trim().toLowerCase().max(320).email(), z.null()]).optional(),
   // A tab opened before 2026-10-15 still sends the password HR typed; it is honoured.
   password: z.union([z.literal("").transform(() => undefined), z.string().max(72)]).optional(),

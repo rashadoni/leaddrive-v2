@@ -19,6 +19,7 @@ import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { withRlsSessionAuth } from "@/lib/with-rls"
 import { readJsonRequestWithinLimit } from "@/lib/request-body-limit"
+import { isWholePhoneNumber } from "@/lib/phone-countries"
 
 const MAX_PROFILE_BODY_SIZE = 32 * 1024
 
@@ -61,7 +62,7 @@ const profilePhoneSchema = z
     }
 
     const normalized = phone.replace(/[\s().-]/g, "")
-    if (!/^\+[1-9]\d{6,14}$/.test(normalized)) {
+    if (!isWholePhoneNumber(normalized)) {
       ctx.addIssue({
         code: "custom",
         message: "Phone must be in international format (+ and 7-15 digits)",

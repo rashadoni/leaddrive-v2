@@ -39,6 +39,7 @@ import {
   settingsAccessOutcome,
   type AccessLevel,
 } from "@/lib/user-access-summary"
+import { isWholePhoneNumber } from "@/lib/phone-countries"
 
 /**
  * The user card and the password reset — the two windows «Ayarlar → İstifadəçilər» opens on a
@@ -124,7 +125,7 @@ type ChannelOption = { id: string; channelType: string | null; name: string | nu
 
 // E.164: "+", a non-zero digit, then 6–14 more. The same pattern the API checks,
 // so the red border while typing and the refusal on save never disagree.
-const PHONE_PATTERN = /^\+[1-9]\d{6,14}$/
+const PHONE_PATTERN = { test: isWholePhoneNumber }
 
 type Translate = ReturnType<typeof useTranslations>
 /**
