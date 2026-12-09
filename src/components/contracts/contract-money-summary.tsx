@@ -26,10 +26,12 @@ export function ContractMoneySummary({ money, parts = null }: { money: ContractM
   const f = (n: number) => `${moneyText(n).replace(/ /g, "\u00a0")}\u00a0${cur}`
   // The bar's whole is the value, or — without one, or when invoiced beyond it — all that is invoiced.
   const whole = Math.max(money.value ?? 0, money.invoiced + money.drafts)
-  const tile = (testId: string, label: string, hint: string, value: string, tone = "", sub?: string, subTone = "text-muted-foreground") => (
-    <Hint text={hint} wrap>
-      <div className="min-w-0 rounded-lg bg-muted/60 p-2 sm:p-3" data-testid={testId} tabIndex={0}>
-        <div className="text-xs text-muted-foreground">{label}</div>
+  // The tile is the hint's own trigger, not wrapped in a span: the wrapper is `inline-flex`, and it left each tile
+  // as wide as its words with gaps between (owner's screenshot 2026-12-09). The value tile leads, in ink.
+  const tile = (testId: string, label: string, hint: string, value: string, tone = "", sub?: string, subTone = "text-muted-foreground", strong = false) => (
+    <Hint text={hint}>
+      <div className={`min-w-0 rounded-xl p-3 sm:p-4 ${strong ? "bg-foreground text-background" : "bg-muted/60"}`} data-testid={testId} tabIndex={0}>
+        <div className={`text-xs ${strong ? "text-background/70" : "text-muted-foreground"}`}>{label}</div>
         {/* 14 px on a phone: at 18 px two tiles to a row of ~100 px broke «1 200,00 USD» in two. */}
         <div className={`text-sm font-semibold leading-snug tabular-nums [overflow-wrap:anywhere] sm:text-lg ${tone}`}>{value}</div>
         {sub && <div className={`text-xs ${subTone}`}>{sub}</div>}
@@ -38,10 +40,10 @@ export function ContractMoneySummary({ money, parts = null }: { money: ContractM
   )
 
   return (
-    <div className="space-y-3 rounded-lg border p-2.5 sm:p-3" data-testid="contract-money">
+    <div className="space-y-3" data-testid="contract-money">
       <h3 className="text-sm font-semibold">{t("moneyTitle")}</h3>
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        {tile("money-value", t("moneyValue"), t("moneyValueHint"), money.value === null ? "—" : f(money.value))}
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        {tile("money-value", t("moneyValue"), t("moneyValueHint"), money.value === null ? "—" : f(money.value), "", undefined, undefined, true)}
         {tile("money-invoiced", t("moneyInvoiced"), t("moneyInvoicedHint"), f(money.invoiced), "",
           [t("moneyInvoicedCount", { count: money.invoicedCount }), money.drafts > 0 ? t("moneyDrafts", { amount: m(money.drafts) }) : null].filter(Boolean).join(" · "))}
         {tile("money-paid", t("moneyPaid"), t("moneyPaidHint"), f(money.paid), money.paid > 0 ? "text-emerald-700 dark:text-emerald-400" : "")}

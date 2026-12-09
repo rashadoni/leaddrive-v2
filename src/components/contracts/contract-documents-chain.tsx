@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
-import { FileDown, FilePlus2, Layers, Loader2 } from "lucide-react"
+import { Check, FileDown, FilePlus2, Layers, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Hint } from "@/components/hint"
 import { moneyText } from "@/lib/clm/contract-documents"
@@ -262,10 +262,23 @@ export function ContractDocumentsChain({
   // (On a phone the button goes under the name, in the same column: beside it a 300 px row left
   // «Hesab-fakturalar» 60 px and broke it mid-word — CI screenshot 31, 2026-12-01.)
   const linkClass = (n: number, done: boolean) =>
-    `grid min-w-0 grid-cols-[1.25rem_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5 rounded-lg border px-3 py-2 [&>:nth-child(3)]:col-start-2 [&>:nth-child(3)]:justify-self-start sm:flex sm:flex-col sm:items-stretch sm:p-3 ${needs === n ? "border-primary bg-primary/5" : done ? "border-emerald-300 dark:border-emerald-800" : ""}`
+    `grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1.5 rounded-xl border px-3 py-2.5 [&>:nth-child(3)]:col-start-2 [&>:nth-child(3)]:justify-self-start sm:flex sm:flex-col sm:items-stretch sm:p-3.5 ${needs === n ? "border-primary bg-primary/5" : done ? "border-emerald-300 bg-emerald-50/40 dark:border-emerald-800 dark:bg-emerald-950/20" : ""}`
+  // The link's number is a step mark (owner 2026-12-09, mock «Вкладки карточки договора»): a green tick once the
+  // link is done, a ringed number where the chain waits, a plain one ahead.
+  const stepMark = (n: number, done: boolean) => (
+    <span
+      className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 text-xs font-bold ${done ? "border-emerald-500 bg-emerald-500 text-white" : needs === n ? "border-primary text-primary ring-4 ring-primary/15" : "border-border text-muted-foreground"}`}
+      data-testid={`chain-step-${n}`}
+      data-done={done}
+    >
+      {done ? <Check className="h-3.5 w-3.5" aria-hidden /> : n}
+    </span>
+  )
 
   return (
-    <section className="space-y-3 rounded-xl border bg-card p-4" data-testid="contract-documents-chain">
+    <section className="space-y-4 rounded-xl border bg-card p-4" data-testid="contract-documents-chain">
+      {/* The money first: it is what the documents are for. */}
+      {data.money && <ContractMoneySummary money={data.money} parts={data.parts ?? null} />}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">{t("title")}</h2>
         {packOffered ? (
@@ -279,10 +292,9 @@ export function ContractDocumentsChain({
           <span className="text-xs text-muted-foreground">{t("subtitle")}</span>
         )}
       </div>
-      {data.money && <ContractMoneySummary money={data.money} parts={data.parts ?? null} />}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         <div className={linkClass(1, contractSigned)} data-testid="chain-contract">
-          <span className="text-[11px] font-bold text-muted-foreground">1</span>
+          {stepMark(1, contractSigned)}
           <div className="flex min-w-0 flex-col gap-1.5">
             <b className="text-sm">{t("linkContract")}</b>
             <span className={`w-fit rounded-full px-2 py-0.5 text-[11px] ${contractSigned ? statusClass("signed") : statusClass("draft")}`}>
@@ -292,7 +304,7 @@ export function ContractDocumentsChain({
         </div>
 
         <div className={linkClass(2, latestProtocol?.status === "signed")} data-testid="chain-protocol">
-          <span className="text-[11px] font-bold text-muted-foreground">2</span>
+          {stepMark(2, latestProtocol?.status === "signed")}
           <div className="flex min-w-0 flex-col gap-1.5">
             <b className="text-sm">{t("linkProtocol")}</b>
             {latestProtocol ? (
@@ -316,7 +328,7 @@ export function ContractDocumentsChain({
         </div>
 
         <div className={linkClass(3, Boolean(invoices && invoices.length > 0))} data-testid="chain-invoices">
-          <span className="text-[11px] font-bold text-muted-foreground">3</span>
+          {stepMark(3, Boolean(invoices && invoices.length > 0))}
           <div className="flex min-w-0 flex-col gap-1.5">
             <b className="text-sm">{t("linkInvoices")}</b>
             <span className="text-xs text-muted-foreground">{invoices ? t("invoiceCount", { count: invoices.length }) : t("invoicesHidden")}</span>
@@ -332,7 +344,7 @@ export function ContractDocumentsChain({
         </div>
 
         <div className={linkClass(4, Boolean(invoices && invoices.length > 0 && actsDone === invoices.length))} data-testid="chain-acts">
-          <span className="text-[11px] font-bold text-muted-foreground">4</span>
+          {stepMark(4, Boolean(invoices && invoices.length > 0 && actsDone === invoices.length))}
           <div className="flex min-w-0 flex-col gap-1.5">
             <b className="text-sm">{t("linkActs")}</b>
             <span className="text-xs text-muted-foreground">{invoices ? t("actCount", { done: actsDone, total: invoices.length }) : t("invoicesHidden")}</span>

@@ -37,10 +37,11 @@ import { ContractTextSheet } from "@/components/contracts/contract-text-sheet"
 import { ContractDeadlines, type DeadlinesSummary } from "@/components/contracts/contract-deadlines"
 import { ContractFiles, ContractHistory } from "@/components/contracts/contract-files-history"
 import { ContractLetterDialog, type LetterSeed } from "@/components/contracts/contract-letter-dialog"
-import { ContractNextStep, ContractSimpleSection, ContractSimpleTiles, ContractStageTrack, openSimpleSection } from "@/components/contracts/contract-simple-view"
+import { ContractNextStep, ContractSimpleSection, ContractSimpleTabs, ContractSimpleTiles, ContractStageTrack, openSimpleSection, type SimpleTabBadge } from "@/components/contracts/contract-simple-view"
 import { approveOwnDraft, cardAmount, cardDay, nextStepOf, signingSummaryOf, simpleStageOf, type NextAction } from "@/lib/clm/simple-card"
 import { useContractsSimpleView } from "@/lib/clm/use-contracts-simple-view"
 import type { ContractMoney } from "@/lib/clm/contract-money"
+import { moneyText } from "@/lib/clm/contract-documents"
 import { checkPermission, type Role } from "@/lib/permissions"
 import { contractEditHref } from "@/lib/clm/contract-edit-href"
 import { jumpToProblem } from "@/components/contracts/field-problem"
@@ -723,8 +724,8 @@ export default function ContractDetailPage() {
     if (url.searchParams.get("amend") !== "1") return
     url.searchParams.delete("amend")
     window.history.replaceState(null, "", url.pathname + (url.search ? url.search : "") + url.hash)
+    openSimpleSection("simple-docs")
     const section = document.getElementById("simple-docs")
-    if (section instanceof HTMLDetailsElement) section.open = true
     let tries = 0
     const look = () => {
       if (jumpToProblem("chain-make-amendment")) return
@@ -1618,8 +1619,60 @@ export default function ContractDetailPage() {
     terminated: t("statusTerminated"),
   }
 
+  // The signature block's buttons: beside the card's title in the full view, beside the tab's in the simple one.
+  const signActions = (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        size="sm"
+        variant="ghost"
+        className="h-7 w-7 p-0 text-muted-foreground"
+        onClick={fetchEnvelopes}
+        disabled={envelopesLoading}
+        title={t("esignRefresh")}
+      >
+        <RefreshCw className={`h-3.5 w-3.5 ${envelopesLoading ? "animate-spin" : ""}`} />
+      </Button>
+      {/* Drawn only where the server would take it (src/lib/clm/signature-eligibility.ts) and only for
+          someone who edits contracts; otherwise the block says below what has to happen first. */}
+      {canSendForSignature && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7 text-xs"
+          onClick={openEsignDialog}
+          data-testid="esign-send-open"
+        >
+          <Send className="h-3 w-3 mr-1" />
+          {t("esignSendForSignature")}
+        </Button>
+      )}
+      <ContractPaperSignatureButton
+        contractId={contract.id}
+        status={contract.status}
+        role={userRole}
+        endDate={contract.endDate ?? null}
+        onSigned={() => { void fetchContract(); void fetchEnvelopes() }}
+      />
+    </div>
+  )
+  // What each tab says without being opened (contract-simple-view.tsx, ContractSimpleSection).
+  const signTabBadge: SimpleTabBadge | null =
+    signingSummary.kind === "open" ? { text: `${signingSummary.signed}/${signingSummary.total}`, tone: "wait" }
+      : signingSummary.kind === "signed" || signingSummary.kind === "paper" ? { text: "✓", tone: "ok" }
+        : null
+  const docsTabBadge: SimpleTabBadge | null =
+    money && money.debt > 0 ? { text: `${moneyText(money.debt)} ${money.currency}`, tone: money.overdue > 0 ? "bad" : "wait" }
+      : money && money.invoicedCount > 0 ? { text: String(money.invoicedCount) }
+        : null
+  const deadlinesTabBadge: SimpleTabBadge | null =
+    !deadlines ? null
+      : deadlines.overdue > 0 ? { text: String(deadlines.overdue), tone: "bad" }
+        : deadlines.open > 0 ? { text: String(deadlines.open) }
+          : null
+
   return (
-    // The simple view places its blocks by `order`: a flex column, not margins between siblings.
+    <ContractSimpleTabs>
+    {/* The simple view places its blocks by `order`: a flex column, not margins between siblings. */}
     <div className={simple ? "flex flex-col gap-4" : "space-y-6"} data-contract-view={simple ? "simple" : "full"}>
       {/* In the simple view on a phone the header's two halves are blocks of the page (`contents`), so its
           buttons can stand under the figures and «what to do now» comes right after the title
@@ -2020,6 +2073,7 @@ export default function ContractDetailPage() {
         title={ts("secDocs")}
         hint={ts("hintSecDocs")}
         summary={money && money.invoicedCount > 0 ? ts("sumDocsInvoices", { count: money.invoicedCount }) : ts("sumDocs")}
+        badge={docsTabBadge}
         defaultOpen={simpleStage === "active"}
       >
         {packOpen && !simple && (
@@ -2046,6 +2100,8 @@ export default function ContractDetailPage() {
         id="simple-deadlines"
         order={5}
         title={td("sectionTitle")}
+        label={ts("tabDeadlines")}
+        badge={deadlinesTabBadge}
         hint={td("sectionHint")}
         summary={
           deadlines === null ? null
@@ -2073,9 +2129,11 @@ export default function ContractDetailPage() {
 
       <ContractSimpleSection simple={simple} id="simple-details" order={7} title={ts("secDetails")} hint={ts("hintSecDetails")} summary={[contract.company?.name, contract.deal?.name].filter(Boolean).join(" · ") || ts("sumDetails")}>
       <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-1">{tc("details")} <InfoHint text={t("pageDescription")} size={12} /></CardTitle>
-        </CardHeader>
+        {!simple && (
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-1">{tc("details")} <InfoHint text={t("pageDescription")} size={12} /></CardTitle>
+          </CardHeader>
+        )}
         <CardContent className="space-y-3 text-sm">
           <ContractAutoRenewalBlock
             contract={contract}
@@ -2508,9 +2566,17 @@ export default function ContractDetailPage() {
       />
 
       {/* ── Version History ──────────────────────────────────────── */}
-      <ContractSimpleSection simple={simple} id="simple-text" order={6} title={ts("secText")} hint={ts("hintSecText")} summary={versions.length > 0 ? ts("sumText", { version: versions[0].versionNo }) : versionsRead ? ts("sumTextNone") : null}>
-        {simple && (
-          <div className="flex flex-wrap gap-2 px-3 pb-1 pt-1">
+      <ContractSimpleSection
+        simple={simple}
+        id="simple-text"
+        order={6}
+        title={ts("secText")}
+        label={ts("tabText")}
+        hint={ts("hintSecText")}
+        summary={versions.length > 0 ? ts("sumText", { version: versions[0].versionNo }) : versionsRead ? ts("sumTextNone") : null}
+        badge={versions.length > 0 ? { text: `v${versions[0].versionNo}` } : null}
+        actions={
+          <>
             {canWriteContracts && ["draft", "pending_approval", "approved", "active", "renewing"].includes(contract.status) && (
               <Button variant="outline" size="sm" onClick={() => router.push(`/contracts/${contract.id}/editor`)}>
                 <PenLine className="h-4 w-4 mr-1.5" /> {t("openEditor")}
@@ -2519,15 +2585,18 @@ export default function ContractDetailPage() {
             <Button variant="outline" size="sm" onClick={() => setDocOpen(true)}>
               <FileText className="h-4 w-4 mr-1.5" /> {t("viewDocument")}
             </Button>
-          </div>
-        )}
+          </>
+        }
+      >
       <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <GitBranch className="h-4 w-4 text-muted-foreground" />
-            {t("versionsTitle")}
-          </CardTitle>
-        </CardHeader>
+        {!simple && (
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <GitBranch className="h-4 w-4 text-muted-foreground" />
+              {t("versionsTitle")}
+            </CardTitle>
+          </CardHeader>
+        )}
         <CardContent className="space-y-4">
           {versionsLoading ? (
             <div className="animate-pulse h-8 bg-muted rounded" />
@@ -2622,6 +2691,7 @@ export default function ContractDetailPage() {
         title={tf("sectionTitle")}
         hint={tf("sectionHint")}
         summary={fileCount === null ? null : fileCount > 0 ? tf("sumCount", { count: fileCount }) : tf("sumNone")}
+        badge={fileCount ? { text: String(fileCount) } : null}
       >
         {simple ? (
           <ContractFiles key={`files-${lettersSent}`} contractId={contract.id} canWrite={canWriteContracts} canDelete={canDeleteContracts} onCount={setFileCount} />
@@ -2764,8 +2834,20 @@ export default function ContractDetailPage() {
       )}
 
       {/* ── E-Signature Section ──────────────────────────────────── */}
-      <ContractSimpleSection simple={simple} id="simple-sign" order={4} title={ts("secSign")} hint={ts("hintSecSign")} summary={signSummaryText} defaultOpen={simpleStage === "signing"}>
+      <ContractSimpleSection
+        simple={simple}
+        id="simple-sign"
+        order={4}
+        title={ts("secSign")}
+        hint={ts("hintSecSign")}
+        summary={signSummaryText}
+        badge={signTabBadge}
+        actions={signActions}
+        defaultOpen={simpleStage === "signing"}
+      >
       <Card>
+        {/* In the simple view the tab is the title and its buttons stand beside it. */}
+        {!simple && (
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="text-base flex items-center gap-2">
@@ -2773,41 +2855,10 @@ export default function ContractDetailPage() {
               {t("esignTitle")}
             </CardTitle>
             {/* Wraps: three buttons in one row ran ~100 px past a phone's right edge. */}
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-7 w-7 p-0 text-muted-foreground"
-                onClick={fetchEnvelopes}
-                disabled={envelopesLoading}
-                title={t("esignRefresh")}
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${envelopesLoading ? "animate-spin" : ""}`} />
-              </Button>
-              {/* Drawn only where the server would take it (src/lib/clm/signature-eligibility.ts) and only for
-                  someone who edits contracts; otherwise the block says below what has to happen first. */}
-              {canSendForSignature && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-7 text-xs"
-                  onClick={openEsignDialog}
-                  data-testid="esign-send-open"
-                >
-                  <Send className="h-3 w-3 mr-1" />
-                  {t("esignSendForSignature")}
-                </Button>
-              )}
-              <ContractPaperSignatureButton
-                contractId={contract.id}
-                status={contract.status}
-                role={userRole}
-                endDate={contract.endDate ?? null}
-                onSigned={() => { void fetchContract(); void fetchEnvelopes() }}
-              />
-            </div>
+            {signActions}
           </div>
         </CardHeader>
+        )}
         <CardContent className="space-y-3">
           {contract.paperSignature && (
             <ContractPaperSignatureRow info={contract.paperSignature as PaperSignatureInfo} />
@@ -3964,6 +4015,7 @@ export default function ContractDetailPage() {
         </DialogFooter>
       </Dialog>
     </div>
+    </ContractSimpleTabs>
   )
 }
 

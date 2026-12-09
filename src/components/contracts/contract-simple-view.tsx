@@ -4,12 +4,13 @@
  * The contract card of «Простой вид договоров» (owner 2026-11-30, mock
  * «Простой вид договоров», «Давай»; decisions in src/lib/clm/simple-card.ts):
  * a track of statuses, four figures, «what to do now» with its one button, and
- * sections that open on a click. The page keeps every handler it had — these
- * components only draw and say what was pressed.
+ * the card's sections as tabs (owner 2026-12-09, mock «Вкладки карточки договора», «Давай»). The page keeps
+ * every handler it had — these components only draw and say what was pressed.
  */
-import { useState, type ReactNode } from "react"
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { useLocale, useTranslations } from "next-intl"
-import { ArrowRight, Check, ChevronDown, Loader2 } from "lucide-react"
+import { ArrowRight, CalendarClock, Check, FileText, History, ListTree, Loader2, Paperclip, PenLine, Wallet, type LucideIcon } from "lucide-react"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Hint } from "@/components/hint"
@@ -347,19 +348,225 @@ export function ContractNextStep({
   )
 }
 
-// ── Sections that open on a click ────────────────────────────────────────
+// ── The card's sections as tabs ──────────────────────────────────────────
 
 /**
- * In the simple view a block of the card is a line — its name and one fact —
- * that opens in place. In the full view the same block is drawn as it always
- * was: `simple` false renders the children and nothing else.
+ * In the simple view the card's blocks — signature, documents and money, deadlines, text, files, details,
+ * history — are tabs (owner 2026-12-09: «эти вкладки сделай интерактивнее и красивее»; they were seven
+ * sections that opened in place, one under the other). One bar names them all, each with what it holds now;
+ * under it stands the open one. The blocks stay where the page writes them: each registers itself with
+ * `ContractSimpleTabs` and draws its panel, hidden while another is open — hidden, not unmounted, so a block
+ * that reports its summary (deadlines, files, history) still does it from a closed tab.
+ *
+ * In the full view the same block is drawn as it always was: `simple` false renders the children and nothing else.
  */
+export type SimpleTabTone = "plain" | "wait" | "ok" | "bad"
+/** What a tab says without being opened: a count, a sum, a version — or only a coloured dot. */
+export interface SimpleTabBadge {
+  text?: string | null
+  tone?: SimpleTabTone
+}
+
+interface TabInfo {
+  id: string
+  title: string
+  label: string
+  hint: string
+  summary: string | null
+  defaultOpen: boolean
+  order: number
+  badge: SimpleTabBadge | null
+}
+
+interface TabsState {
+  tabs: TabInfo[]
+  active: string | null
+  /** The tab whose button takes the focus when it is drawn — after a key moved there. */
+  focus: string | null
+  choose: (id: string, how: "click" | "key" | "open") => void
+  register: (info: TabInfo) => void
+  unregister: (id: string) => void
+}
+
+const TabsContext = createContext<TabsState | null>(null)
+
+/** The bar's order: the way a contract goes — signed, documented, kept to, and only then its paper and its past. */
+const TAB_SEQUENCE = ["simple-sign", "simple-docs", "simple-deadlines", "simple-text", "simple-files", "simple-details", "simple-history"]
+/** Which tab opens by itself: a late deadline first, then a signature under way, then the documents. */
+const TAB_PREFERENCE = ["simple-deadlines", "simple-sign", "simple-docs"]
+const TAB_ICONS: Record<string, LucideIcon> = {
+  "simple-sign": PenLine,
+  "simple-docs": Wallet,
+  "simple-deadlines": CalendarClock,
+  "simple-text": FileText,
+  "simple-files": Paperclip,
+  "simple-details": ListTree,
+  "simple-history": History,
+}
+const OPEN_EVENT = "contract-simple-open"
+
+const place = (tab: TabInfo) => {
+  const at = TAB_SEQUENCE.indexOf(tab.id)
+  return at === -1 ? TAB_SEQUENCE.length + tab.order : at
+}
+const sameTab = (a: TabInfo | undefined, b: TabInfo) =>
+  Boolean(a) && a!.title === b.title && a!.label === b.label && a!.hint === b.hint && a!.summary === b.summary &&
+  a!.defaultOpen === b.defaultOpen && a!.order === b.order && a!.badge?.text === b.badge?.text && a!.badge?.tone === b.badge?.tone
+
+/** Holds the card's tabs: which there are, which is open. Without it a section draws as one open panel. */
+export function ContractSimpleTabs({ children }: { children: ReactNode }) {
+  const [infos, setInfos] = useState<Record<string, TabInfo>>({})
+  const [chosen, setChosen] = useState<string | null>(null)
+  const [focus, setFocus] = useState<string | null>(null)
+  const [scrollTo, setScrollTo] = useState<{ id: string } | null>(null)
+
+  const register = useCallback((info: TabInfo) => setInfos((prev) => (sameTab(prev[info.id], info) ? prev : { ...prev, [info.id]: info })), [])
+  const unregister = useCallback((id: string) => setInfos((prev) => {
+    if (!(id in prev)) return prev
+    const next = { ...prev }
+    delete next[id]
+    return next
+  }), [])
+  const choose = useCallback((id: string, how: "click" | "key" | "open") => {
+    setChosen(id)
+    setFocus(how === "key" ? id : null)
+    if (how === "open") setScrollTo({ id })
+  }, [])
+
+  const tabs = useMemo(() => Object.values(infos).sort((a, b) => place(a) - place(b)), [infos])
+  // Until the person picks a tab, the card opens the one the contract needs now — and follows it as the
+  // deadlines and the signature are read.
+  const preferred = TAB_PREFERENCE.find((id) => infos[id]?.defaultOpen) ?? (infos["simple-docs"] ? "simple-docs" : tabs[0]?.id ?? null)
+  const active = chosen && infos[chosen] ? chosen : preferred
+
+  // «Открыть документы», «Показать сроки»… anywhere on the page: openSimpleSection(id).
+  useEffect(() => {
+    const open = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail
+      if (typeof id === "string") choose(id, "open")
+    }
+    window.addEventListener(OPEN_EVENT, open)
+    return () => window.removeEventListener(OPEN_EVENT, open)
+  }, [choose])
+  useEffect(() => {
+    if (!scrollTo) return
+    document.getElementById(scrollTo.id)?.scrollIntoView?.({ behavior: "smooth", block: "start" })
+  }, [scrollTo])
+
+  const state = useMemo<TabsState>(() => ({ tabs, active, focus, choose, register, unregister }), [tabs, active, focus, choose, register, unregister])
+  return <TabsContext.Provider value={state}>{children}</TabsContext.Provider>
+}
+
+const BADGE_TONES: Record<SimpleTabTone, { pill: string; dot: string }> = {
+  plain: { pill: "bg-muted text-muted-foreground", dot: "bg-muted-foreground/60" },
+  wait: { pill: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200", dot: "bg-amber-500" },
+  ok: { pill: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200", dot: "bg-emerald-500" },
+  bad: { pill: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200", dot: "bg-red-500" },
+}
+
+function TabBadge({ badge, id }: { badge: SimpleTabBadge | null; id: string }) {
+  if (!badge) return null
+  const tone = BADGE_TONES[badge.tone ?? "plain"]
+  if (!badge.text) return <span className={cn("h-2 w-2 shrink-0 rounded-full", tone.dot)} data-testid={`${id}-badge`} data-tone={badge.tone ?? "plain"} aria-hidden />
+  return (
+    <span className={cn("shrink-0 whitespace-nowrap rounded-full px-2 py-px text-xs font-semibold tabular-nums", tone.pill)} data-testid={`${id}-badge`} data-tone={badge.tone ?? "plain"}>
+      {badge.text}
+    </span>
+  )
+}
+
+/** The bar of tabs, drawn at the top of the open panel — so the two are one card. */
+function SimpleTabBar({ state }: { state: TabsState }) {
+  const t = useTranslations("contracts.simple")
+  const buttons = useRef<Record<string, HTMLButtonElement | null>>({})
+  useEffect(() => {
+    if (!state.focus) return
+    const button = buttons.current[state.focus]
+    button?.focus()
+    button?.scrollIntoView?.({ block: "nearest", inline: "nearest" })
+  }, [state.focus])
+  // The open tab stays in sight on a phone, where the bar slides sideways.
+  useEffect(() => {
+    if (state.active) buttons.current[state.active]?.scrollIntoView?.({ block: "nearest", inline: "nearest" })
+  }, [state.active])
+
+  const move = (event: KeyboardEvent<HTMLDivElement>) => {
+    const at = state.tabs.findIndex((tab) => tab.id === state.active)
+    if (at === -1) return
+    const to =
+      event.key === "ArrowRight" ? (at + 1) % state.tabs.length
+        : event.key === "ArrowLeft" ? (at - 1 + state.tabs.length) % state.tabs.length
+          : event.key === "Home" ? 0
+            : event.key === "End" ? state.tabs.length - 1
+              : -1
+    if (to === -1) return
+    event.preventDefault()
+    state.choose(state.tabs[to].id, "key")
+  }
+
+  return (
+    <div
+      role="tablist"
+      aria-label={t("tabsLabel")}
+      onKeyDown={move}
+      className="flex snap-x gap-1 overflow-x-auto border-b px-2 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      data-testid="contract-tabs"
+    >
+      {state.tabs.map((tab) => {
+        const selected = tab.id === state.active
+        const Icon = TAB_ICONS[tab.id] ?? FileText
+        return (
+          <Hint key={tab.id} text={tab.hint} side="top" align="start">
+            <button
+              ref={(el) => { buttons.current[tab.id] = el }}
+              type="button"
+              role="tab"
+              id={`${tab.id}-tab`}
+              aria-selected={selected}
+              aria-controls={tab.id}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => state.choose(tab.id, "click")}
+              className={cn(
+                "relative flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-t-lg px-3 pb-3 pt-2.5 text-sm font-semibold transition-colors",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                selected
+                  ? "bg-primary/5 text-foreground after:absolute after:inset-x-2 after:-bottom-px after:h-[3px] after:rounded-full after:bg-primary"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+              data-testid={`${tab.id}-tab`}
+            >
+              <Icon className={cn("h-4 w-4 shrink-0", selected && "text-primary")} aria-hidden />
+              <span className="whitespace-nowrap">{tab.label}</span>
+              <TabBadge badge={tab.badge} id={tab.id} />
+            </button>
+          </Hint>
+        )
+      })}
+    </div>
+  )
+}
+
+/**
+ * Inside a panel a block's own frame goes: a Card's border, shadow and padding, a <section>'s border and
+ * padding. Three frames inside each other («Sənədlər və pul» → «Sənəd zənciri» → «Müqavilə üzrə pul») were
+ * what the owner called the card's ugliness, and on a phone they left a money tile 80 px wide.
+ */
+const PANEL_BODY = cn(
+  "px-4 pb-4 pt-3 sm:px-5 sm:pb-5",
+  "[&>[data-crm-card]]:border-0 [&>[data-crm-card]]:bg-transparent [&>[data-crm-card]]:shadow-none [&>[data-crm-card]]:backdrop-blur-none",
+  "[&>[data-crm-card]>div]:px-0 [&>[data-crm-card]>div:first-child]:pt-0 [&>[data-crm-card]>div:last-child]:pb-0",
+  "[&>section]:border-0 [&>section]:bg-transparent [&>section]:p-0 [&>section]:shadow-none",
+)
+
 export function ContractSimpleSection({
   simple,
   id,
   title,
+  label,
   summary,
   hint,
+  badge = null,
+  actions,
   defaultOpen = false,
   order,
   children,
@@ -367,40 +574,63 @@ export function ContractSimpleSection({
   simple: boolean
   id: string
   title: string
+  /** The tab's own word when the title is long («Müddətlər» for «Müddətlər və öhdəliklər»). */
+  label?: string
   summary: string | null
   hint: string
+  /** What the tab says without being opened. */
+  badge?: SimpleTabBadge | null
+  /** The panel's own buttons, beside its title. */
+  actions?: ReactNode
+  /** The tab the card opens on while the person has not picked one (`TAB_PREFERENCE` decides between several). */
   defaultOpen?: boolean
-  /** Where the section stands among the card's blocks in the simple view. */
+  /** Where a tab stands among the card's when it is not in `TAB_SEQUENCE`. */
   order: number
   children: ReactNode
 }) {
-  const t = useTranslations("contracts.simple")
+  const state = useContext(TabsContext)
+  const register = state?.register
+  const unregister = state?.unregister
+  const tabLabel = label ?? title
+  const badgeText = badge?.text ?? null
+  const badgeTone = badge?.tone
+  useEffect(() => {
+    if (!simple || !register) return
+    register({ id, title, label: tabLabel, hint, summary, defaultOpen, order, badge: badgeText || badgeTone ? { text: badgeText, tone: badgeTone } : null })
+  }, [simple, register, id, title, tabLabel, hint, summary, defaultOpen, order, badgeText, badgeTone])
+  useEffect(() => {
+    if (!simple || !unregister) return
+    return () => unregister(id)
+  }, [simple, unregister, id])
+
   if (!simple) return <>{children}</>
+  const open = state ? state.active === id : true
   return (
-    <details id={id} open={defaultOpen || undefined} className="group rounded-xl border bg-card" style={{ order }} data-testid={id}>
-      <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 [&::-webkit-details-marker]:hidden">
-        <Hint text={hint} side="bottom" align="start">
-          <span className="text-base font-semibold">{title}</span>
-        </Hint>
-        <span className="min-w-0 flex-1 basis-48 text-sm text-muted-foreground" data-testid={`${id}-summary`}>{summary}</span>
-        <span className="flex items-center gap-1 text-sm font-semibold text-primary">
-          <span className="group-open:hidden">{t("sectionOpen")}</span>
-          <span className="hidden group-open:inline">{t("sectionClose")}</span>
-          <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
-        </span>
-      </summary>
-      {/* The block inside keeps its own card frame in the full view; here the section is the frame. */}
-      {/* On a phone a block that is a <section> (the document chain) loses its own frame and padding too:
-          three frames inside each other left a money tile 80 px wide, and «1 200,00 USD» broke in two. */}
-      <div className="border-t p-3 [&>div]:border-0 [&>div]:shadow-none max-sm:[&>section]:border-0 max-sm:[&>section]:p-0 max-sm:[&>section]:shadow-none">{children}</div>
-    </details>
+    <section
+      id={id}
+      role="tabpanel"
+      aria-labelledby={state ? `${id}-tab` : undefined}
+      hidden={!open}
+      className="overflow-hidden rounded-xl border bg-card"
+      // Every panel stands in the place of the first: only the open one is drawn.
+      style={{ order: 4 }}
+      data-testid={id}
+    >
+      {state && open && <SimpleTabBar state={state} />}
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 pt-4 sm:px-5 sm:pt-5">
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold leading-tight">{title}</h2>
+          <p className="mt-1 text-sm text-muted-foreground empty:hidden" data-testid={`${id}-summary`}>{summary}</p>
+        </div>
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      </div>
+      <div className={PANEL_BODY}>{children}</div>
+    </section>
   )
 }
 
-/** Opens a section of the simple card and brings it into view. */
+/** Opens a tab of the simple card and brings it into view. */
 export function openSimpleSection(id: string): void {
-  const section = document.getElementById(id)
-  if (!(section instanceof HTMLDetailsElement)) return
-  section.open = true
-  section.scrollIntoView?.({ behavior: "smooth", block: "start" })
+  if (typeof window === "undefined") return
+  window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: id }))
 }
