@@ -186,7 +186,7 @@ describe("wizardText", () => {
 describe("our side", () => {
   it("comes from the invoice settings, offers their bank first and the same account only once", () => {
     const side = ourSide(
-      { companyName: "«Nümunə» MMC", companyVoen: "1402578361", companyAddress: "Bakı", directorName: "R. Rəhimov", bankName: "Kapital Bank", bankAccount: "AZ21 AIIB 3800 0000 0019 44" },
+      { companyName: "«Nümunə» MMC", companyVoen: "1402578361", companyAddress: "Bakı", directorName: "R. Rəhimov", companyEmail: " info@numune.az ", bankName: "Kapital Bank", bankAccount: "AZ21 AIIB 3800 0000 0019 44" },
       "LeadDrive Org",
       [
         { id: "ba-same", accountName: "Main", accountNumber: "AZ21AIIB38000000001944", bankName: "Kapital Bank", bankCode: null, swiftCode: null, currency: "AZN" },
@@ -194,13 +194,14 @@ describe("our side", () => {
         { id: "ba-none", accountName: "Cash", accountNumber: null, bankName: "—", bankCode: null, swiftCode: null, currency: "AZN" },
       ],
     )
-    expect(side.party).toEqual({ name: "«Nümunə» MMC", voen: "1402578361", address: "Bakı", director: "R. Rəhimov" })
+    // the e-mail of «Bizim rekvizitlər» fills `our_email` (2026-12-09)
+    expect(side.party).toEqual({ name: "«Nümunə» MMC", voen: "1402578361", address: "Bakı", director: "R. Rəhimov", email: "info@numune.az" })
     expect(side.banks.map((b) => b.id)).toEqual([OUR_BANK_FROM_SETTINGS, "ba-usd"])
     expect(side.banks[1].bank).toMatchObject({ bankName: "PAŞA Bank", bankSwift: "PAHAAZ22", bankAccount: "AZ55PAHA00000000000000" })
   })
 
   it("falls back to the organisation's name when the settings were never filled", () => {
-    expect(ourSide(undefined, "LeadDrive Org", []).party).toEqual({ name: "LeadDrive Org", voen: null, address: null, director: null })
+    expect(ourSide(undefined, "LeadDrive Org", []).party).toEqual({ name: "LeadDrive Org", voen: null, address: null, director: null, email: null })
   })
 })
 

@@ -18,7 +18,7 @@
 import { conditionHolds } from "@/lib/contract-lifecycle/clause-substituter"
 import { latinVariableName, VARIABLE_NAME_RE } from "@/lib/contract-lifecycle/template-check"
 import type { TemplateClause, TemplateVariable } from "@/lib/contract-lifecycle/types"
-import { isStandardField, STANDARD_FIELD_NAMES } from "@/lib/clm/standard-fields"
+import { ASKED_WHEN_EMPTY, isStandardField, STANDARD_FIELD_NAMES } from "@/lib/clm/standard-fields"
 
 export type TemplateQuestion = TemplateVariable & { label?: string; placeholder?: string }
 
@@ -97,7 +97,7 @@ export function templateOutline(
 
 /**
  * The variables to store: the template's questions, then each standard field the text or a
- * condition names — declared, not required, so the substituter knows it. A standard field the
+ * condition names — declared, not required (an e-mail address is: ASKED_WHEN_EMPTY), so the substituter knows it. A standard field the
  * template had declared keeps its own settings.
  */
 export function variablesToSave(
@@ -107,7 +107,8 @@ export function variablesToSave(
   const { auto } = templateOutline(clauses, questions)
   const declared = new Map(questions.map((q) => [q.name, q]))
   const own = questions.filter((q) => !isStandardField(q.name))
-  const standard = auto.map((name) => declared.get(name) ?? { name, type: standardFieldType(name), required: false })
+  // An address notices go to is asked when the card has none, and the contract waits for it (ASKED_WHEN_EMPTY).
+  const standard = auto.map((name) => declared.get(name) ?? { name, type: standardFieldType(name), required: ASKED_WHEN_EMPTY.includes(name) })
   return [...own, ...standard, ...signerQuestions(auto, questions)]
 }
 

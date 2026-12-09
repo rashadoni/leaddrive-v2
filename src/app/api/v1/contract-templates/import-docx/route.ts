@@ -55,6 +55,7 @@ async function ourValues(orgId: string): Promise<{ values: OurValue[]; filled: b
   add("voen", party.voen)
   add("address", party.address)
   add("director", party.director)
+  add("email", party.email)
   for (const bank of banks) add("iban", bank.bank.bankAccount)
   const invoice = (settings.invoice ?? {}) as Record<string, unknown>
   const written = (key: string) => typeof invoice[key] === "string" && (invoice[key] as string).trim() !== ""

@@ -82,6 +82,7 @@ const COMPANY_SELECT = {
   voen: true,
   address: true,
   director: true,
+  email: true,
   externalSource: true,
   bankName: true,
   bankCode: true,
@@ -129,6 +130,14 @@ async function loadDeal(orgId: string, dealId: string) {
 async function personCard(orgId: string, contact: ContactRow, mayReadContacts: boolean) {
   const document = mayReadContacts ? await loadPersonDocument(orgId, contact.id) : null
   return { id: contact.id, fullName: contact.fullName, phone: contact.phone, email: contact.email, document }
+}
+
+const EMAIL = z.string().trim().email().max(200)
+
+/** The answer to a template's `counterparty_email` question as an address a card may keep; null when it is not one. */
+function typedEmail(value: unknown): string | null {
+  const parsed = EMAIL.safeParse(value)
+  return parsed.success ? parsed.data : null
 }
 
 function toNumber(value: unknown): number | null {
@@ -382,7 +391,6 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
       ? await prisma.company.findFirst({ where: { id: companyId, organizationId: orgId }, select: COMPANY_SELECT })
       : null
     if (companyId && !company) return NextResponse.json({ error: "Company not found" }, { status: 404 })
-    const changes = company ? companyChanges(company, counterpartyInput) : {}
 
     // ── Which contact card the person is ─────────────────────────────────
     // The one picked; else the only card with exactly this FİN; else a new card.
@@ -395,10 +403,15 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
         if (!contact) return NextResponse.json({ error: "Contact not found" }, { status: 404 })
       }
     }
+    // The address notices go to (2026-12-09): what the form sent, else the card's. One the manager typed for the
+    // template's question goes to a card that has none, so the next contract fills it by itself.
+    counterpartyInput.email = input.counterparty.email ?? (isPerson ? contact?.email : company?.email) ?? null
+    counterpartyInput.cardEmail = counterpartyInput.email ?? typedEmail(input.typed.counterparty_email)
+    const changes = company ? companyChanges(company, counterpartyInput) : {}
     // A card gains a phone or an e-mail it lacked; what it has stays.
     const contactChanges: Record<string, string> = {}
     if (contact && input.counterparty.phone && !contact.phone) contactChanges.phone = input.counterparty.phone
-    if (contact && input.counterparty.email && !contact.email) contactChanges.email = input.counterparty.email
+    if (contact && counterpartyInput.cardEmail && !contact.email) contactChanges.email = counterpartyInput.cardEmail
     const savesDocument = Boolean(personDoc) && input.counterparty.saveDocument
 
     const template: WizardTemplate | null = templateRow
@@ -569,7 +582,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
             {
               fullName: personDoc.legalName,
               ...(input.counterparty.phone ? { phone: input.counterparty.phone } : {}),
-              ...(input.counterparty.email ? { email: input.counterparty.email } : {}),
+              ...(counterpartyInput.cardEmail ? { email: counterpartyInput.cardEmail } : {}),
               source: "contract",
             },
             { transaction: tx, postCommitEffects: contactEffects },
@@ -590,6 +603,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
             voen: counterpartyInput.voen,
             address: counterpartyInput.address,
             director: counterpartyInput.director,
+            ...(counterpartyInput.cardEmail ? { email: counterpartyInput.cardEmail } : {}),
             status: "active",
             ...(counterpartyInput.saveBank ? counterpartyInput.bank : {}),
           },
