@@ -36,7 +36,7 @@ import type { StoredTaxCheck } from "@/lib/clm/counterparty-check-store"
 import { checkRows, questionsOf, samePerson } from "@/lib/clm/counterparty-check"
 import type { ReadField, ReadValues } from "@/lib/clm/requisites-read"
 import { BANK_FIELDS, type BankField } from "@/lib/companies/bank-requisites"
-import { isTermField } from "@/lib/clm/standard-fields"
+import { isStandardField, isTermField } from "@/lib/clm/standard-fields"
 import { cn } from "@/lib/utils"
 import { PersonCounterparty, emptyPersonForm, finProblem, personFormFrom, personPayload, type PersonCard, type PersonForm } from "@/components/contracts/wizard-person"
 import {
@@ -166,6 +166,7 @@ export function ContractWizard({
   const tr = useTranslations("ourRequisites")
   const tc = useTranslations("common")
   const tx = useTranslations("taxCheck")
+  const ts = useTranslations("contractTemplates") as unknown as ((key: string) => string) & { has: (key: string) => boolean }
   const locale = useLocale()
   const router = useRouter()
   const [ourOpen, setOurOpen] = useState(false)
@@ -547,9 +548,15 @@ export function ContractWizard({
         contract_amount: t("termAmount"),
         contract_currency: t("termCurrency"),
       }
-      return term[name] ?? (preview?.asked.find((v) => v.name === name)?.label?.trim() || fieldLabel(name))
+      // A standard field the card left empty (the client's e-mail) is named as the template page names it.
+      const side = /^(our|counterparty)_(.+)$/.exec(name)
+      const standard =
+        side && isStandardField(name) && ts.has(`stdPart_${side[2]}`)
+          ? `${ts(side[1] === "our" ? "stdSideOur" : "stdSideCounterparty")} · ${ts(`stdPart_${side[2]}`)}`
+          : null
+      return term[name] ?? (preview?.asked.find((v) => v.name === name)?.label?.trim() || standard || fieldLabel(name))
     },
-    [preview, t],
+    [preview, t, ts],
   )
 
   const create = async (andApprove: boolean) => {
@@ -1170,7 +1177,7 @@ export function ContractWizard({
                       </Label>
                       <Input
                         id={`wizard-var-${v.name}`}
-                        type={v.type === "number" ? "number" : v.type === "date" ? "date" : "text"}
+                        type={v.type === "number" ? "number" : v.type === "date" ? "date" : v.name.endsWith("_email") ? "email" : "text"}
                         value={typed[v.name] === undefined ? "" : String(typed[v.name])}
                         placeholder={v.default !== undefined ? String(v.default) : v.placeholder}
                         onChange={(e) =>

@@ -158,6 +158,21 @@ const DIRECTOR_AFTER = /^\s*[»"”]?\s*şəxsində/iu
 const VOEN_BEFORE = /(?:vöen|voen|вöен|воен|инн|tin)\s*[:№]?\s*$/iu
 const IBAN_BEFORE = /(?:iban|р\/с|р\/сч|расч[её]тный\s+сч[её]т|hesab(?:\s+nömrəsi)?|h\/h|account(?:\s+number)?)\s*[:№]?\s*$/iu
 const ADDRESS_BEFORE = /(?:юридический\s+адрес|адрес|hüquqi\s+ünvan|ünvan|address)\s*:?\s*$/iu
+/** Before a side's e-mail in the opening: «e-poçt: ______», «электронная почта ______». */
+const EMAIL_BEFORE = /(?:e-?poçt|elektron\s+poçt|e-?mail|эл\.?\s*почт\S*|электронн\S*\s+почт\S*)(?:\s+(?:ünvanı|адрес))?\s*[:–-]?\s*$/iu
+/** An e-mail address as a document writes it. */
+const EMAIL = "[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}"
+/** What joins two addresses of the two sides: «info@firma.az / ______», «a@x.az və b@y.az». */
+const PAIR_JOIN = "\\s*(?:[/,;|]|\\s(?:və(?:\\s+ya)?|и|или|and|or)\\s)\\s*"
+/**
+ * A blank right beside an e-mail address (owner's contract, 2026-12-09: «elektron poçt ünvanlarından
+ * (info@firma.az / [DOLDURULMALIDIR]) gələn bildirişlər»). The document writes one address and leaves the other
+ * empty: the empty one changes from contract to contract — the client's.
+ */
+const EMAIL_BESIDE_BEFORE = new RegExp(`${EMAIL}${PAIR_JOIN}$`, "u")
+const EMAIL_BESIDE_AFTER = new RegExp(`^${PAIR_JOIN}${EMAIL}`, "u")
+const EMAIL_LITERAL = new RegExp(`(?<![A-Za-z0-9._%+-])${EMAIL}`, "gu")
+const PAIR_ONLY = new RegExp(`^${PAIR_JOIN}$`, "u")
 const AMOUNT_BEFORE =
   /(?:сумм\S*(?:\s+(?:договора|контракта))?|стоимост\S*(?:\s+\S+)?|цен\S*\s+договора|составляет|müqavilənin\s+(?:ümumi\s+)?(?:məbləği|dəyəri)|ümumi\s+məbləğ\S*|total\s+(?:amount|price|value)|contract\s+(?:price|amount|value))[^.\n]{0,20}$/iu
 const NUMBER_BEFORE = /(?:договор\S*|контракт\S*|müqavilə\S*|contract|agreement)\s*(?:№|N°|No\.?)\s*$/iu
@@ -335,7 +350,7 @@ interface Found {
   end: number
   found: WordPlace["found"]
   /** A value of a filled contract, classified when found. */
-  value?: { kind: "ours"; part: string } | { kind: "other"; part: "voen" | "iban" } | { kind: "number" } | { kind: "date" } | { kind: "end" } | { kind: "company" } | { kind: "person" }
+  value?: { kind: "ours"; part: string } | { kind: "other"; part: "voen" | "iban" | "email" } | { kind: "number" } | { kind: "date" } | { kind: "end" } | { kind: "company" } | { kind: "person" }
   dateBlank?: boolean
 }
 
@@ -370,7 +385,13 @@ function findPlaces(line: Line, zone: Zone, ours: readonly OurValue[], known: Kn
     const value = our.value.trim()
     if (value.length < 3) continue
     const compact = /^[\dA-Z\s]+$/.test(value) && /\d/.test(value)
-    if (compact) {
+    if (value.includes("@")) {
+      // our e-mail, in any case, never a piece of another address («sales.info@…»)
+      const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+      for (const m of line.text.matchAll(new RegExp(`(?<![A-Za-z0-9._%+-])${escaped}(?![A-Za-z0-9-]|\\.[A-Za-z0-9])`, "giu"))) {
+        candidates.push({ start: m.index ?? 0, end: (m.index ?? 0) + m[0].length, found: "value", value: { kind: "ours", part: our.part } })
+      }
+    } else if (compact) {
       // VÖEN, IBAN: written with or without spaces
       const target = digitsOnly(value)
       const re = new RegExp(target.split("").map((ch) => ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[ \\u00a0]?"), "gu")
@@ -416,6 +437,16 @@ function findPlaces(line: Line, zone: Zone, ours: readonly OurValue[], known: Kn
   for (const m of line.text.matchAll(VOEN_LITERAL)) {
     if (oursDigits.has(m[0]) || bankOwn(m.index ?? 0)) continue
     candidates.push({ start: m.index ?? 0, end: (m.index ?? 0) + m[0].length, found: "value", value: { kind: "other", part: "voen" } })
+  }
+  // A filled contract's two addresses side by side: beside ours, the other one is the client's. An address alone stays
+  // as written — it may be ours under another name, or nobody's.
+  const ourEmails = candidates.filter((c) => c.value?.kind === "ours" && c.value.part === "email")
+  for (const m of line.text.matchAll(EMAIL_LITERAL)) {
+    const start = m.index ?? 0
+    const end = start + m[0].length
+    if (candidates.some((c) => c.start < end && start < c.end)) continue
+    const paired = ourEmails.some((o) => PAIR_ONLY.test(o.end <= start ? line.text.slice(o.end, start) : line.text.slice(end, o.start)))
+    if (paired) candidates.push({ start, end, found: "value", value: { kind: "other", part: "email" } })
   }
   // The head's number and date, wherever the text repeats them: «01.10.2026-cı il tarixli KM/204/26 saylı Müqaviləyə».
   for (const [literal, kind] of [[known.number, "number"], [known.date, "date"]] as const) {
@@ -544,7 +575,10 @@ function classify(text: string, before: string, after: string, place: Found, zon
     return ask("date")
   }
   if (NUMBER_BEFORE.test(before) || NUMBER_AFTER_AZ.test(after)) return { choice: { kind: "field", field: "contract_number" } }
+  if (EMAIL_BESIDE_BEFORE.test(before) || EMAIL_BESIDE_AFTER.test(after)) return { choice: { kind: "side", side: "a", part: "email" }, sideOf: "other" }
   if (zone === "opening") {
+    // «“Alfa” MMC, e-poçt: ______ (bundan sonra …)»: the role after it does not make the address a name
+    if (EMAIL_BEFORE.test(before)) return { choice: { kind: "side", side: "a", part: "email" }, sideOf: "segment" }
     if (NAME_AFTER.test(after) || NAME_BEFORE.test(before)) return { choice: { kind: "side", side: "a", part: "name" }, sideOf: "segment", name: true }
     if (DIRECTOR_BEFORE.test(before) || DIRECTOR_AFTER.test(after)) return { choice: { kind: "side", side: "a", part: "director" }, sideOf: "segment" }
     if (VOEN_BEFORE.test(before)) return { choice: { kind: "side", side: "a", part: "voen" }, sideOf: "segment" }

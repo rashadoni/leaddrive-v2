@@ -6,7 +6,8 @@
  *   counterparty_*  — the other side, from the tax registry by VÖEN and the
  *                     company card's bank requisites — or a private person
  *                     with their identity document (owner 2026-12-02,
- *                     src/lib/contacts/person-document.ts);
+ *                     src/lib/contacts/person-document.ts); `*_email` — the
+ *                     address notices go to, from the cards (2026-12-09);
  *   *_intro         — how the opening names a side: «X MMC, səlahiyyətli
  *                     nümayəndəsi D şəxsində» for a company, «fiziki şəxs X
  *                     (FİN: …, şəxsiyyət vəsiqəsi: …)» for a person. A
@@ -45,6 +46,11 @@ export interface ContractParty {
   /** Who signs for a company; for a person, the person. */
   director: string | null
   bank: BankRequisites
+  /**
+   * The address notices go to (owner 2026-12-09: «почту клиента CRM брала из карточки компании сама»): ours from
+   * «Bizim rekvizitlər», the other side's from its company or contact card.
+   */
+  email?: string | null
   /** The side is a private person: their document, and the phone the requisites name. */
   person?: { document: PersonDocument; phone: string | null } | null
 }
@@ -69,6 +75,7 @@ const PARTY_FIELDS = [
   ["iban", (p: ContractParty) => p.bank.bankAccount],
   ["bank_voen", (p: ContractParty) => p.bank.bankVoen],
   ["corr_account", (p: ContractParty) => p.bank.bankCorrAccount],
+  ["email", (p: ContractParty) => p.email?.trim() || null],
 ] as const
 
 export const STANDARD_FIELD_NAMES: readonly string[] = [
@@ -105,6 +112,13 @@ export function isTermField(name: string): boolean {
 export function isStandardField(name: string): boolean {
   return STANDARD_FIELD_NAMES.includes(name)
 }
+
+/**
+ * Standard fields a contract cannot stand without when the card has nothing: the wizard asks the manager and
+ * will not make the contract with the place empty. An address notices go to, written as a hole, is a clause
+ * nobody can keep; an empty bank line is not (the requisites at the end name the bank anyway).
+ */
+export const ASKED_WHEN_EMPTY: readonly string[] = ["our_email", "counterparty_email"]
 
 export interface StandardInput {
   our: ContractParty

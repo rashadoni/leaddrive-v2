@@ -351,11 +351,43 @@ describe("an Azerbaijani contract as companies write it (owner's own contract, 2
     const { clauses, variables } = saved(draft)
     expect(clauses[2].body).toBe("2.1. Bu Müqavilə imzalandığı andan qüvvəyə minir və {{contract_end_date}}-cu il tarixinədək qüvvədədir.")
     expect(clauses[3].body).toContain("3.2. Hesab-fakturada {{contract_date}}-cı il tarixli {{contract_number}} saylı Müqaviləyə istinad edilir.")
-    // «[DOLDURULMALIDIR]» says only «fill in»: the question is named by its sentence, not by the word, and starts empty;
-    // the address beside it is not part of the name
-    const gap = draft.places.find((p) => p.choice.kind === "ask")
-    expect(gap?.choice).toEqual({ kind: "ask", label: "Elektron poçt ünvanlarından … gələn bildirişlər", type: "string" })
-    expect(variables.find((v) => v.label === "Elektron poçt ünvanlarından … gələn bildirişlər")).not.toHaveProperty("default")
+    // «[DOLDURULMALIDIR]» beside an address is the other address: the client's, from its card in every contract
+    // (owner 2026-12-09) — not a question named by its sentence, as it was until then
+    expect(draft.places.filter((p) => p.choice.kind === "ask")).toEqual([])
+    expect(clauses[3].body).toContain("3.1. Protokolda qeyd edilən elektron poçt ünvanlarından (info@bulud.az / {{counterparty_email}}) gələn bildirişlər")
+    // the card may have none: then the wizard asks the manager, and the contract waits for the answer
+    expect(variables.find((v) => v.name === "counterparty_email")).toEqual({ name: "counterparty_email", type: "string", required: true })
+  })
+
+  it("the two addresses of a notices clause: ours from «Bizim rekvizitlər», the other one the client's — blank or written", async () => {
+    const ours = [...oursWith("Bulud Sistem MMC"), { part: "email", value: "Info@Bulud.az" }]
+    const blank = saved(await draftOf(AZ_CONTRACT, { ours }))
+    expect(blank.problems).toEqual([])
+    expect(blank.clauses[3].body).toContain("ünvanlarından ({{our_email}} / {{counterparty_email}}) gələn")
+    expect(blank.variables.filter((v) => v.name.endsWith("_email")).map((v) => [v.name, v.required])).toEqual([
+      ["our_email", true],
+      ["counterparty_email", true],
+    ])
+    // a filled contract: the client's address beside ours is not carried into every new contract
+    const notices = (text: string) => AZ_CONTRACT.map((p) => (p.includes("[DOLDURULMALIDIR]) gələn") ? para(text) : p))
+    const filled = notices("3.1. Protokolda qeyd edilən elektron poçt ünvanlarından (info@bulud.az və office@nar-ticaret.az) gələn bildirişlər rəsmi qaydada təqdim edilmiş hesab edilir.")
+    expect(saved(await draftOf(filled, { ours })).clauses[3].body).toContain("ünvanlarından ({{our_email}} və {{counterparty_email}}) gələn")
+    // without ours known the written client's address stays as written: an address alone is nobody's to guess
+    expect(saved(await draftOf(filled, { ours: oursWith("Bulud Sistem MMC") })).clauses[3].body).toContain("(info@bulud.az və office@nar-ticaret.az)")
+    // a piece of another address is not ours: «sales.info@bulud.az» stays as written
+    const other = notices("3.1. Sorğular sales.info@bulud.az ünvanına göndərilir.")
+    expect(saved(await draftOf(other, { ours })).clauses[3].body).toContain("Sorğular sales.info@bulud.az ünvanına")
+  })
+
+  it("«e-poçt: ______» in the opening is that side's address", async () => {
+    const draft = await draftOf([
+      para([run("Xidmət Müqaviləsi № ______", { bold: true })], { align: "center" }),
+      para("Bir tərəfdən “Alfa” MMC, e-poçt: ______ (bundan sonra “Sifarişçi”) və digər tərəfdən “Bulud Sistem” MMC, e-poçt: ______ (bundan sonra “İcraçı”) bu müqaviləni bağladılar."),
+      para([run("1. Predmet", { bold: true })]),
+      para("1.1. İcraçı xidmət göstərir."),
+    ], { ours: [{ part: "name", value: "“Bulud Sistem” MMC" }] })
+    expect(draft.role).toBe("b")
+    expect(saved(draft).clauses[0].body).toContain("{{counterparty_name}}, e-poçt: {{counterparty_email}} (bundan sonra “Sifarişçi”) və digər tərəfdən {{our_name}}, e-poçt: {{our_email}}")
   })
 
   it("our account is a field; the bank's correspondent account, the bank's VÖEN and its SWIFT code stay as written", async () => {

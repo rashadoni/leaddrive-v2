@@ -69,6 +69,7 @@ export function ourSide(
       voen: text("companyVoen"),
       address: text("companyAddress"),
       director: companySigner(s).name,
+      email: text("companyEmail"),
     },
     banks,
   }
@@ -186,6 +187,13 @@ export interface CounterpartyInput {
   saveBank: boolean
   /** The other side is a private person: their document and the phone the requisites name. */
   person?: { document: PersonDocument; phone: string | null } | null
+  /**
+   * The address notices go to: the company or contact card's (2026-12-09). A company card without one gains the
+   * address the manager typed for the template's question — `cardEmail`, not this: the text takes the answer as
+   * typed, and step 3 keeps asking while the card has none.
+   */
+  email?: string | null
+  cardEmail?: string | null
 }
 
 export interface CompanyRow {
@@ -194,6 +202,7 @@ export interface CompanyRow {
   voen: string | null
   address: string | null
   director: string | null
+  email?: string | null
   externalSource: string | null
   bankName: string | null
   bankCode: string | null
@@ -205,8 +214,9 @@ export interface CompanyRow {
 
 /**
  * What the wizard writes to an existing company card: only what the card has
- * empty — VÖEN, director, address (never a 1C pharmacy's address) — and the
- * bank when the person ticked «save on the card». The name is never changed:
+ * empty — VÖEN, director, address (never a 1C pharmacy's address), the e-mail
+ * the manager typed for the template — and the bank when the person ticked
+ * «save on the card». The name is never changed:
  * a card's name is how people find it.
  */
 export function companyChanges(company: CompanyRow, input: CounterpartyInput): Record<string, string | null> {
@@ -214,6 +224,7 @@ export function companyChanges(company: CompanyRow, input: CounterpartyInput): R
   if (!company.voen && input.voen) changes.voen = input.voen
   if (!company.director && input.director) changes.director = input.director
   if (!company.address && input.address && !company.externalSource) changes.address = input.address
+  if (!company.email && input.cardEmail) changes.email = input.cardEmail
   if (input.saveBank && hasBank(input.bank)) {
     for (const field of BANK_FIELDS) {
       if ((company[field] ?? null) !== (input.bank[field] ?? null)) changes[field] = input.bank[field]
@@ -227,9 +238,9 @@ export function counterpartyParty(input: CounterpartyInput): ContractParty {
   if (input.person) {
     const document = input.person.document
     // A person signs for themselves; their address is the registration address on the document.
-    return { name: document.legalName, voen: null, address: document.address, director: document.legalName, bank: document.bank, person: input.person }
+    return { name: document.legalName, voen: null, address: document.address, director: document.legalName, bank: document.bank, email: input.email ?? null, person: input.person }
   }
-  return { name: input.name, voen: input.voen, address: input.address, director: input.director, bank: input.bank }
+  return { name: input.name, voen: input.voen, address: input.address, director: input.director, bank: input.bank, email: input.email ?? null }
 }
 
 /**

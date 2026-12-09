@@ -64,6 +64,8 @@ let numberTaken = false
 let registryDirector = "Fərid Qəhrəmanov"
 /** Set by a test: the server fails on the preview or on the save with words of its own, and no code. */
 let serverBreaks: null | "preview" | "create" = null
+/** Set by a test: standard fields the cards left empty, which the server asks of the manager. */
+let askedStandard: Array<{ name: string; type: string; required: boolean }> = []
 
 interface SentTerms { number: string | null; date: string | null; endDate: string | null; amount: number | null; currency: string | null; autoRenew?: { months: number; noticeDays: number } | null }
 
@@ -79,6 +81,7 @@ function previewFor(body: Record<string, unknown>) {
       { name: "predmet", type: "string", required: true, label: "Müqavilənin predmeti", placeholder: "məs.: ofis kreslosu" },
       // a term the text needs and nobody filled comes back as «asked»: the wizard shows it in its own block, not here
       ...(terms.amount === null ? [{ name: "contract_amount", type: "string", required: true }] : []),
+      ...askedStandard,
     ],
     standard: ["counterparty_name", "contract_number", "contract_date", ...(terms.amount === null ? [] : ["contract_amount"]), "contract_currency"],
     company: { action: "update", id: "co-kaspi", name: "Kaspi", fields: ["director", "bankAccount"] },
@@ -102,6 +105,7 @@ beforeEach(() => {
   numberTaken = false
   registryDirector = "Fərid Qəhrəmanov"
   serverBreaks = null
+  askedStandard = []
   push.mockReset()
   vi.stubGlobal(
     "fetch",
@@ -349,6 +353,22 @@ describe("the contract wizard", () => {
     expect(container.querySelector<HTMLInputElement>("#wizard-var-we_sell")!.checked).toBe(true)
     expect(container.querySelector('[data-testid="wizard-missing"]')?.textContent).toContain("Müqavilənin predmeti")
     expect(container.querySelector('[data-testid="wizard-filled-count"]')?.textContent).toBe('filledCount{"filled":2,"total":3}')
+  })
+
+  it("the client's e-mail the card has not got is asked by the name the template page gives it, as an address (2026-12-09)", async () => {
+    askedStandard = [{ name: "counterparty_email", type: "string", required: true }]
+    await act(async () => root.render(createElement(ContractWizard, { dealId: "deal-1" })))
+    await flush()
+    await click(button("next"))
+    await type("wizard-name", "«Kaspi Logistika» MMC")
+    await click(button("next"))
+    expect(container.querySelector('label[for="wizard-var-counterparty_email"]')?.textContent).toBe("stdSideCounterparty · stdPart_email *")
+    expect(container.querySelector<HTMLInputElement>("#wizard-var-counterparty_email")!.type).toBe("email")
+    expect(container.querySelector('[data-testid="wizard-missing"]')?.textContent).toContain("stdSideCounterparty · stdPart_email")
+    await type("wizard-var-counterparty_email", "office@kaspi.az")
+    await type("wizard-var-predmet", "Taxta palet")
+    await click(button("check"))
+    expect(sent.at(-1)?.body?.typed).toMatchObject({ counterparty_email: "office@kaspi.az" })
   })
 
   it("step 3 asks the number, the date, the end and the amount, filled with what the CRM already knows", async () => {

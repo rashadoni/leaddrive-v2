@@ -309,6 +309,79 @@ describe("POST /api/v1/contracts/wizard", () => {
   })
 })
 
+describe("the parties' e-mail addresses (owner 2026-12-09: «почту клиента CRM брала из карточки компании сама»)", () => {
+  // A template made from a Word contract whose notices clause names both addresses (word-template-draft.ts): the
+  // standard fields are declared as the template page saves them — the addresses required.
+  const notices = {
+    ...template,
+    clauses: [{ id: "c1", title: "3. Bildirişlər", body: "Bildirişlər ({{our_email}} / {{counterparty_email}}) ünvanlarından göndərilir." }],
+    variables: [
+      { name: "our_email", type: "string", required: true },
+      { name: "counterparty_email", type: "string", required: true },
+    ],
+  }
+  const withEmail = { ...settings, invoice: { ...settings.invoice, companyEmail: "info@numune.az" } }
+
+  beforeEach(() => {
+    db.contractTemplate.findFirst.mockResolvedValue(notices)
+    db.organization.findUnique.mockResolvedValue({ name: "Org", settings: withEmail })
+  })
+
+  it("the card's address fills the text by itself: ours from «Bizim rekvizitlər», the client's from its company card", async () => {
+    db.company.findFirst.mockResolvedValue({ ...existingCompany, email: "office@kaspi.az" })
+    const res = await POST(req({ preview: true, templateId: "tpl-1", dealId: "deal-1", counterparty }))
+    const { data } = await res.json()
+    expect(data.renderedBody).toContain("Bildirişlər (info@numune.az / office@kaspi.az) ünvanlarından")
+    expect(data.asked.map((v: { name: string }) => v.name)).toEqual([])
+    expect(data.standard).toEqual(["our_email", "counterparty_email"])
+    // the card keeps its own address: nothing to write
+    expect(data.company.fields).not.toContain("email")
+  })
+
+  it("a card without one: the manager is asked, the contract waits for the answer, and the card keeps it for the next one", async () => {
+    // existingCompany has no e-mail
+    const preview = await (await POST(req({ preview: true, templateId: "tpl-1", dealId: "deal-1", counterparty }))).json()
+    expect(preview.data.asked).toEqual([{ name: "counterparty_email", type: "string", required: true }])
+    expect(preview.data.renderedBody).toContain("(info@numune.az / ________)")
+
+    const refused = await POST(req({ preview: false, templateId: "tpl-1", dealId: "deal-1", counterparty }))
+    expect(refused.status).toBe(400)
+    expect(await refused.json()).toMatchObject({ code: "MISSING_FIELDS", missing: ["counterparty_email"] })
+    expect(tx.contract.create).not.toHaveBeenCalled()
+
+    const answered = await (await POST(req({ preview: true, templateId: "tpl-1", dealId: "deal-1", counterparty, typed: { counterparty_email: "office@kaspi.az" } }))).json()
+    // the field stays on step 3 while the card has none, so a typo can still be corrected there
+    expect(answered.data.asked.map((v: { name: string }) => v.name)).toEqual(["counterparty_email"])
+    expect(answered.data.company.fields).toContain("email")
+
+    const res = await POST(req({ preview: false, templateId: "tpl-1", dealId: "deal-1", counterparty, typed: { counterparty_email: "office@kaspi.az" } }))
+    expect(res.status).toBe(201)
+    expect(tx.contract.create.mock.calls[0][0].data.renderedBody).toContain("(info@numune.az / office@kaspi.az)")
+    expect(tx.company.updateMany.mock.calls[0][0].data).toMatchObject({ email: "office@kaspi.az" })
+  })
+
+  it("a new company card is made with the typed address; something that is no address stays in the text, not on the card", async () => {
+    db.company.findFirst.mockResolvedValue(null)
+    const made = await POST(req({ preview: false, templateId: "tpl-1", dealId: "deal-1", counterparty: { ...counterparty, voen: "1700000001" }, typed: { counterparty_email: "office@kaspi.az" } }))
+    expect(made.status).toBe(201)
+    expect(tx.company.create.mock.calls[0][0].data).toMatchObject({ voen: "1700000001", email: "office@kaspi.az" })
+
+    vi.clearAllMocks()
+    db.$transaction.mockImplementation(async (cb: (t: typeof tx) => unknown) => cb(tx))
+    db.contract.findMany.mockResolvedValue([])
+    const odd = await POST(req({ preview: false, templateId: "tpl-1", dealId: "deal-1", counterparty: { ...counterparty, voen: "1700000001" }, typed: { counterparty_email: "Kaspi-nin poçtu" } }))
+    expect(odd.status).toBe(201)
+    expect(tx.company.create.mock.calls[0][0].data).not.toHaveProperty("email")
+  })
+
+  it("our side without an address in «Bizim rekvizitlər» is asked too", async () => {
+    db.organization.findUnique.mockResolvedValue({ name: "Org", settings })
+    db.company.findFirst.mockResolvedValue({ ...existingCompany, email: "office@kaspi.az" })
+    const { data } = await (await POST(req({ preview: true, templateId: "tpl-1", dealId: "deal-1", counterparty }))).json()
+    expect(data.asked.map((v: { name: string }) => v.name)).toEqual(["our_email"])
+  })
+})
+
 describe("the contract's own terms (owner 2026-11-30)", () => {
   const terms = { number: "İC-7", date: "2026-12-01", endDate: "2027-11-30", amount: 14400, currency: "AZN" }
 
@@ -506,7 +579,7 @@ describe("GET /api/v1/contracts/wizard", () => {
         autoRenewClause: false,
       },
     ])
-    expect(data.our).toEqual({ name: "«Nümunə» MMC", voen: "1402578361", address: "Bakı, Nəsimi r.", director: "Rəşad Rəhimov" })
+    expect(data.our).toEqual({ name: "«Nümunə» MMC", voen: "1402578361", address: "Bakı, Nəsimi r.", director: "Rəşad Rəhimov", email: null })
     expect(data.ourBanks.map((b: { id: string }) => b.id)).toEqual(["settings"])
     expect(data.deal).toMatchObject({ id: "deal-1", valueAmount: 48000, currency: "AZN", company: null })
   })
