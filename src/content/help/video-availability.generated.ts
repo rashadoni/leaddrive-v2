@@ -136,4 +136,7 @@ export const HELP_VIDEO_DURATIONS: Readonly<Record<string, number>> = {
   "procurement-reports.az": 33,
   "procurement-settings.az": 35,
   "procurement-suppliers.az": 42,
+  "sequences.az": 68,
+  "sequences.en": 71,
+  "sequences.ru": 80,
 }
