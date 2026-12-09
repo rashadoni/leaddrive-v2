@@ -220,7 +220,9 @@ export async function applyImport(input: {
   }
 
   if (!input.dryRun) {
-    logAudit(orgId, "import", entity, orgId, `${entity} import`, { newValue: { rows: outcome.total, created: outcome.created, duplicates: duplicateCount, errors: errorCount }, userId: input.userId })
+    // Awaited: the import is written when the answer says so (logAudit never
+    // throws). Unawaited, the deploy gate read 1 of 2 import rows on 2026-12-09.
+    await logAudit(orgId, "import", entity, orgId, `${entity} import`, { newValue: { rows: outcome.total, created: outcome.created, duplicates: duplicateCount, errors: errorCount }, userId: input.userId })
   }
   return { ...outcome, duplicateCount, errorCount }
 }
