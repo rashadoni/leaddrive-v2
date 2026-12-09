@@ -577,11 +577,22 @@ describe("GET /api/v1/contracts/wizard", () => {
         ownFieldCount: 1,
         termFields: ["contract_amount", "contract_currency"],
         autoRenewClause: false,
+        ready: null,
       },
     ])
     expect(data.our).toEqual({ name: "«Nümunə» MMC", voen: "1402578361", address: "Bakı, Nəsimi r.", director: "Rəşad Rəhimov", email: null })
     expect(data.ourBanks.map((b: { id: string }) => b.id)).toEqual(["settings"])
     expect(data.deal).toMatchObject({ id: "deal-1", valueAmount: 48000, currency: "AZN", company: null })
+  })
+
+  it("an own wording of a ready-made template is named with that one's place and words; the ready-made one is not offered twice", async () => {
+    db.contractTemplate.findMany.mockResolvedValue([{ ...template, id: "tpl-word", name: "Xidmət müqaviləsi", starterKey: "service", isActive: true }])
+    const { data } = await (await GET(new NextRequest("http://localhost:3000/api/v1/contracts/wizard?lang=az"))).json()
+    expect(data.templates[0].ready).toEqual({ key: "service", order: 0, description: expect.any(String) })
+    expect(data.templates[0].ready.description.length).toBeGreaterThan(10)
+    expect(data.starters.map((s: { key: string }) => s.key)).not.toContain("service")
+    // each ready-made one names its place, so the wording stands where «Xidmət müqaviləsi» stood
+    expect(data.starters.map((s: { order: number }) => s.order)).toEqual([1, 2, 3, 4, 5, 6])
   })
 
   it("offers the ready-made templates in the person's language, the next number and the organization's currency", async () => {

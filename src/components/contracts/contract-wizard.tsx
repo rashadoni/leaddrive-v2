@@ -54,9 +54,20 @@ import type { StageTrigger } from "@/lib/clm/payment-schedule"
 type Bank = Record<BankField, string>
 interface Party { name: string; voen: string | null; address: string | null; director: string | null }
 interface OurBank { id: string; label: string }
-interface TemplateCard { id: string; name: string; description: string | null; clauseCount: number; ownFieldCount: number; defaultDurationMonths?: number | null; termFields?: string[]; autoRenewClause?: boolean }
+interface TemplateCard {
+  id: string
+  name: string
+  description: string | null
+  clauseCount: number
+  ownFieldCount: number
+  defaultDurationMonths?: number | null
+  termFields?: string[]
+  autoRenewClause?: boolean
+  /** The organization's own wording of a ready-made template: stands in that template's place, `order`. */
+  ready?: { key: string; order: number; description: string } | null
+}
 /** A ready-made template every organization has; its text is in `textLang`. */
-interface StarterCard { key: string; name: string; description: string; textLang: string; clauseCount: number; ownFieldCount: number; defaultDurationMonths: number | null; termFields: string[]; autoRenewClause?: boolean; forPeople?: boolean }
+interface StarterCard { key: string; name: string; description: string; textLang: string; clauseCount: number; ownFieldCount: number; defaultDurationMonths: number | null; termFields: string[]; autoRenewClause?: boolean; forPeople?: boolean; order?: number }
 interface DealCompany extends Party { id: string; externalSource: string | null; bank: Record<BankField, string | null> }
 interface Context {
   our: Party
@@ -630,6 +641,38 @@ export function ContractWizard({
   const currencies = currency && !CURRENCIES.includes(currency) ? [currency, ...CURRENCIES] : CURRENCIES
   const needs = (field: string) => picked.termFields.includes(field)
   const numberTaken = preview?.terms?.numberTaken === true
+  // The ready-made templates in their order, an organization's own wording of one in that one's place; its other
+  // templates stand apart, above them.
+  const readyCards = [
+    ...starters.map((starter, i) => ({ kind: "starter" as const, order: starter.order ?? i, starter })),
+    ...ctx.templates.flatMap((template) => (template.ready ? [{ kind: "mine" as const, order: template.ready.order, template, ready: template.ready }] : [])),
+  ].sort((a, b) => a.order - b.order)
+  const ownOnly = ctx.templates.filter((template) => !template.ready)
+  /** One card for every template on step 1: the same size in a row, whatever it is. */
+  const templateButton = (card: { id: string; testId: string; name: string; description: string | null; clauses: number; fields: number; mine?: boolean; companiesOnly?: boolean }) => (
+    <button
+      key={card.id}
+      type="button"
+      onClick={() => setTemplateId(card.id)}
+      aria-pressed={templateId === card.id}
+      className={`flex h-full flex-col gap-1 rounded-lg border p-3 text-left ${templateId === card.id ? "border-primary bg-primary/5" : ""}`}
+      data-testid={card.testId}
+    >
+      <span className="flex flex-wrap items-center gap-2">
+        <span className="font-semibold">{card.name}</span>
+        {card.mine && (
+          <span className="rounded bg-primary/10 px-1.5 text-[11px] font-semibold text-primary" data-testid="wizard-template-mine">
+            {t("starterMine")}
+          </span>
+        )}
+      </span>
+      {card.description && <span className="block text-sm text-muted-foreground">{card.description}</span>}
+      <span className="mt-auto block pt-1 text-xs text-muted-foreground">
+        {t("templateMeta", { clauses: card.clauses, fields: card.fields })}
+        {card.companiesOnly ? ` · ${t("companiesOnly")}` : ""}
+      </span>
+    </button>
+  )
   const blankCard = (
     <button
       type="button"
@@ -672,57 +715,47 @@ export function ContractWizard({
       {/* ── 1. Template ─────────────────────────────────────────────── */}
       {step === 1 && (
         <section className="space-y-4 rounded-xl border bg-card p-4" data-testid="wizard-step-template">
-          {ctx.templates.length > 0 && (
+          {ownOnly.length > 0 && (
             <div className="space-y-2" data-testid="wizard-own-templates">
               <h3 className="text-sm font-semibold">{t("ownTemplates")}</h3>
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {ctx.templates.map((tpl) => (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    onClick={() => setTemplateId(tpl.id)}
-                    aria-pressed={templateId === tpl.id}
-                    className={`rounded-lg border p-3 text-left ${templateId === tpl.id ? "border-primary bg-primary/5" : ""}`}
-                    data-testid={`wizard-template-${tpl.id}`}
-                  >
-                    <span className="block font-semibold">{tpl.name}</span>
-                    <span className="block text-xs text-muted-foreground">{t("templateMeta", { clauses: tpl.clauseCount, fields: tpl.ownFieldCount })}</span>
-                  </button>
-                ))}
+                {ownOnly.map((tpl) => templateButton({ id: tpl.id, testId: `wizard-template-${tpl.id}`, name: tpl.name, description: tpl.description, clauses: tpl.clauseCount, fields: tpl.ownFieldCount }))}
               </div>
             </div>
           )}
-          {starters.length > 0 && (
+          {readyCards.length > 0 && (
             <div className="space-y-2" data-testid="wizard-starters">
               <h3 className="text-sm font-semibold">{t("starterTemplates")}</h3>
               <p className="text-xs text-muted-foreground">{t("starterNote")}</p>
-              {/* Seven ready-made texts and the blank contract: eight cards fill rows of two and of four with none left alone. */}
+              {/* Seven ready-made texts and the blank contract: eight cards fill rows of two and of four with none left alone.
+                  An organization's own wording of one stands in its place, the same card with «Sizin mətn» on it. */}
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {starters.map((starter) => {
-                  const id = `${STARTER_PREFIX}${starter.key}`
-                  return (
-                    <button
-                      key={starter.key}
-                      type="button"
-                      onClick={() => setTemplateId(id)}
-                      aria-pressed={templateId === id}
-                      className={`flex h-full flex-col gap-1 rounded-lg border p-3 text-left ${templateId === id ? "border-primary bg-primary/5" : ""}`}
-                      data-testid={`wizard-starter-${starter.key}`}
-                    >
-                      <span className="block font-semibold">{starter.name}</span>
-                      <span className="block text-sm text-muted-foreground">{starter.description}</span>
-                      <span className="mt-auto block pt-1 text-xs text-muted-foreground">
-                        {t("templateMeta", { clauses: starter.clauseCount, fields: starter.ownFieldCount })}
-                        {starter.forPeople === false ? ` · ${t("companiesOnly")}` : ""}
-                      </span>
-                    </button>
-                  )
-                })}
+                {readyCards.map((card) =>
+                  card.kind === "mine"
+                    ? templateButton({
+                        id: card.template.id,
+                        testId: `wizard-template-${card.template.id}`,
+                        name: card.template.name,
+                        description: card.template.description?.trim() || card.ready.description,
+                        clauses: card.template.clauseCount,
+                        fields: card.template.ownFieldCount,
+                        mine: true,
+                      })
+                    : templateButton({
+                        id: `${STARTER_PREFIX}${card.starter.key}`,
+                        testId: `wizard-starter-${card.starter.key}`,
+                        name: card.starter.name,
+                        description: card.starter.description,
+                        clauses: card.starter.clauseCount,
+                        fields: card.starter.ownFieldCount,
+                        companiesOnly: card.starter.forPeople === false,
+                      }),
+                )}
                 {blankCard}
               </div>
             </div>
           )}
-          {starters.length === 0 && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{blankCard}</div>}
+          {readyCards.length === 0 && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{blankCard}</div>}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-muted-foreground">
               {t("templatesFrom")}{" "}
