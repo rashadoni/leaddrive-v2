@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge"
 import { DataTable } from "@/components/data-table"
 import { ColorStatCard } from "@/components/color-stat-card"
 import Link from "next/link"
-import { ContractForm } from "@/components/contract-form"
+import { contractEditHref } from "@/lib/clm/contract-edit-href"
 import { ConfirmDialog, DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { Select } from "@/components/ui/select"
 import { InfoHint } from "@/components/info-hint"
@@ -148,7 +148,6 @@ export default function ContractsPage() {
   const [listNarrowed, setListNarrowed] = useState(false)
   /** Only the freshest read of the list is applied. */
   const listReads = useRef(0)
-  const [showForm, setShowForm] = useState(false)
   // «Простой вид договоров» (src/lib/clm/simple-view.ts): the organization's switch.
   const ts = useTranslations("contracts.simple")
   const { simple, canEdit: canEditView, save: saveView } = useContractsSimpleView()
@@ -171,7 +170,6 @@ export default function ContractsPage() {
       alive = false
     }
   }, [simple])
-  const [editData, setEditData] = useState<Contract | undefined>()
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleteName, setDeleteName] = useState("")
   const [activeFilter, setActiveFilter] = useState("all")
@@ -813,7 +811,7 @@ export default function ContractsPage() {
           </button>
           {/* what the server would refuse is not drawn: editing needs the right to write, deleting — to delete */}
           {canWriteContracts && (
-            <button onClick={() => { setEditData(item); setShowForm(true) }} className="p-1.5 rounded hover:bg-muted" title={t("editContract")} aria-label={t("editContract")} data-testid={`contract-row-edit-${item.id}`}>
+            <button onClick={() => router.push(contractEditHref(item))} className="p-1.5 rounded hover:bg-muted" title={t("editContract")} aria-label={t("editContract")} data-testid={`contract-row-edit-${item.id}`}>
               <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
             </button>
           )}
@@ -1546,15 +1544,6 @@ export default function ContractsPage() {
         </DialogFooter>
       </Dialog>
 
-      <ContractForm
-        open={showForm}
-        onOpenChange={(open) => { setShowForm(open); if (!open) setEditData(undefined) }}
-        onSaved={fetchContracts}
-        initialData={editData as any}
-        isAdmin={session?.user?.role === "admin" || session?.user?.role === "superadmin"}
-        orgId={orgId}
-      />
-
       <DeleteConfirmDialog
         open={!!deleteId}
         onOpenChange={(open) => { if (!open) setDeleteId(null) }}
@@ -1935,7 +1924,7 @@ export default function ContractsPage() {
                   {(canWriteContracts || canDeleteContracts) && (
                     <div className="flex gap-2">
                       {canWriteContracts && (
-                        <Button variant="outline" className="flex-1" onClick={() => { setEditData(detailContract); setShowForm(true); closeDetail() }} data-testid="quick-view-edit">
+                        <Button variant="outline" className="flex-1" onClick={() => { closeDetail(); router.push(contractEditHref(detailContract)) }} data-testid="quick-view-edit">
                           <Pencil className="h-4 w-4 mr-1" /> {t("editContract")}
                         </Button>
                       )}

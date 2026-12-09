@@ -17,6 +17,8 @@ import { Select } from "@/components/ui/select"
 import { BANK_FIELDS, type BankField } from "@/lib/companies/bank-requisites"
 import { PERSON_DOC_KINDS, normaliseFin, personIntro, type DocLang, type PersonDocKind, type PersonDocument } from "@/lib/contacts/person-document"
 import { NO_AUTOFILL } from "@/lib/client/no-autofill"
+import { cn } from "@/lib/utils"
+import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
 
 type Bank = Record<BankField, string>
 
@@ -134,11 +136,14 @@ export function PersonCounterparty({
   value,
   onChange,
   textLang,
+  mark = null,
 }: {
   value: PersonForm
   onChange: (next: PersonForm) => void
   /** The language the contract's text is written in: the line below shows the person as the text will. */
   textLang: DocLang
+  /** What keeps step 2 from going on, at its field (`wizard-person-name`, `wizard-person-fin`) — after a try. */
+  mark?: { target: string; text: string } | null
 }) {
   const t = useTranslations("contractWizard")
   const tb = useTranslations("companyBank")
@@ -238,7 +243,16 @@ export function PersonCounterparty({
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <Label htmlFor="wizard-person-name">{`${t("personName")} *`}</Label>
-          <Input autoComplete={NO_AUTOFILL} id="wizard-person-name" value={value.legalName} maxLength={200} onChange={(e) => set("legalName", e.target.value)} />
+          <Input
+            autoComplete={NO_AUTOFILL}
+            id="wizard-person-name"
+            className={cn(mark?.target === "wizard-person-name" && PROBLEM_FIELD)}
+            aria-invalid={mark?.target === "wizard-person-name" || undefined}
+            value={value.legalName}
+            maxLength={200}
+            onChange={(e) => set("legalName", e.target.value)}
+          />
+          {mark?.target === "wizard-person-name" && <FieldProblem text={mark.text} />}
         </div>
         <div>
           <Label htmlFor="wizard-person-kind">{t("personDocKind")}</Label>
@@ -258,8 +272,8 @@ export function PersonCounterparty({
             maxLength={20}
             autoCapitalize="characters"
             spellCheck={false}
-            className="font-mono uppercase"
-            aria-invalid={finTouched && problem !== null}
+            className={cn("font-mono uppercase", mark?.target === "wizard-person-fin" && PROBLEM_FIELD)}
+            aria-invalid={(finTouched && problem !== null) || mark?.target === "wizard-person-fin"}
             onBlur={() => setFinTouched(true)}
             onChange={(e) => set("fin", e.target.value.toUpperCase())}
           />
@@ -269,6 +283,8 @@ export function PersonCounterparty({
             </p>
           )}
           {problem === "required" && finTouched && <p className="mt-1 text-xs text-destructive">{t("personFinRequired")}</p>}
+          {/* tried to go on and the field has said nothing yet: the reason is said here */}
+          {mark?.target === "wizard-person-fin" && !finTouched && !(problem === "invalid" && finCount >= 7) && <FieldProblem text={mark.text} />}
           {finOptional && <p className="mt-1 text-xs text-muted-foreground">{t("personPassportHint")}</p>}
         </div>
         <div>

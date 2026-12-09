@@ -42,7 +42,8 @@ import { approveOwnDraft, cardAmount, cardDay, nextStepOf, signingSummaryOf, sim
 import { useContractsSimpleView } from "@/lib/clm/use-contracts-simple-view"
 import type { ContractMoney } from "@/lib/clm/contract-money"
 import { checkPermission, type Role } from "@/lib/permissions"
-import { ContractForm } from "@/components/contract-form"
+import { contractEditHref } from "@/lib/clm/contract-edit-href"
+import { jumpToProblem } from "@/components/contracts/field-problem"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import {
   Dialog,
@@ -250,7 +251,6 @@ export default function ContractDetailPage() {
   const [loading, setLoading] = useState(true)
   // Why the page has no contract to show: not found, not this person's to see, or not read (audit 2026-12-05).
   const [loadProblem, setLoadProblem] = useState<ContractLoadProblemKind | null>(null)
-  const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   // «Расторгнуть договор» / «Отменить договор» (src/components/contracts/contract-closing.tsx)
   const [terminateOpen, setTerminateOpen] = useState(false)
@@ -714,6 +714,25 @@ export default function ContractDetailPage() {
       setApprovalError(null)
     }
   }, [contract, viewReady, simple])
+
+  // The pencil of a signed contract lands here with ?amend=1 (contract-edit-href.ts): its terms change by a
+  // supplementary agreement, so the documents open and «Əlavə saziş hazırla» is brought into view, once.
+  useEffect(() => {
+    if (!contract || !viewReady || typeof window === "undefined") return
+    const url = new URL(window.location.href)
+    if (url.searchParams.get("amend") !== "1") return
+    url.searchParams.delete("amend")
+    window.history.replaceState(null, "", url.pathname + (url.search ? url.search : "") + url.hash)
+    const section = document.getElementById("simple-docs")
+    if (section instanceof HTMLDetailsElement) section.open = true
+    let tries = 0
+    const look = () => {
+      if (jumpToProblem("chain-make-amendment")) return
+      if (++tries < 20) window.setTimeout(look, 250)
+      else (section ?? document.querySelector<HTMLElement>('[data-testid="chain-amendments"]'))?.scrollIntoView?.({ block: "start" })
+    }
+    look()
+  }, [contract, viewReady])
 
   // The deadlines page's «Напомнить» lands here with ?letter=claim&milestone=<id> (or &invoiceNo=&invoiceDue= for an
   // unpaid invoice): the letter dialog opens once, with that deadline in the claim, and the address forgets it.
@@ -1749,7 +1768,7 @@ export default function ContractDetailPage() {
               {canWriteContracts && (
               <PopoverClose asChild>
                 <button
-                  onClick={() => setEditOpen(true)}
+                  onClick={() => router.push(contractEditHref({ id: contract.id, status: contract.status, signedAt: contract.signedAt ?? null }))}
                   data-testid="contract-menu-edit"
                   className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent transition-colors"
                 >
@@ -2479,30 +2498,6 @@ export default function ContractDetailPage() {
           </Button>
         </DialogFooter>
       </Dialog>
-
-      <ContractForm
-        open={editOpen}
-        onOpenChange={setEditOpen}
-        onSaved={fetchContract}
-        orgId={orgId}
-        initialData={{
-          id: contract.id,
-          contractNumber: contract.contractNumber || "",
-          title: contract.title || "",
-          companyId: contract.companyId || "",
-          dealId: contract.dealId || "",
-          contactId: contract.contactId || "",
-          type: contract.type || "",
-          status: contract.status,
-          startDate: contract.startDate ? new Date(contract.startDate).toISOString().split("T")[0] : "",
-          endDate: contract.endDate ? new Date(contract.endDate).toISOString().split("T")[0] : "",
-          valueAmount: contract.valueAmount || 0,
-          currency: contract.currency || "",
-          notes: contract.notes || "",
-          signedAt: contract.signedAt ?? null,
-        }}
-        isAdmin={userRole === "admin" || userRole === "superadmin"}
-      />
 
       <DeleteConfirmDialog
         open={deleteOpen}

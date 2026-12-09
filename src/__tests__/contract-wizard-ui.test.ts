@@ -66,6 +66,8 @@ let registryDirector = "Fərid Qəhrəmanov"
 let serverBreaks: null | "preview" | "create" = null
 /** Set by a test: standard fields the cards left empty, which the server asks of the manager. */
 let askedStandard: Array<{ name: string; type: string; required: boolean }> = []
+/** What a save of an edited contract changes, as the server would count it (contract-wizard-edit.ts). */
+let editPreview: unknown = null
 
 interface SentTerms { number: string | null; date: string | null; endDate: string | null; amount: number | null; currency: string | null; autoRenew?: { months: number; noticeDays: number } | null }
 
@@ -85,6 +87,7 @@ function previewFor(body: Record<string, unknown>) {
     ],
     standard: ["counterparty_name", "contract_number", "contract_date", ...(terms.amount === null ? [] : ["contract_amount"]), "contract_currency"],
     company: { action: "update", id: "co-kaspi", name: "Kaspi", fields: ["director", "bankAccount"] },
+    ...(body.contractId ? { edit: editPreview } : {}),
     terms: {
       number: terms.number ?? "2026-014", numberTaken, date: terms.date, endDate: terms.endDate, amount: terms.amount, currency: terms.currency, autoRenew: terms.autoRenew ?? null,
       // a contract in two parts: the server's own count (src/lib/clm/contract-parts.ts)
@@ -106,6 +109,7 @@ beforeEach(() => {
   registryDirector = "Fərid Qəhrəmanov"
   serverBreaks = null
   askedStandard = []
+  editPreview = null
   push.mockReset()
   vi.stubGlobal(
     "fetch",
@@ -140,6 +144,9 @@ beforeEach(() => {
       }
       if (url === "/api/v1/contracts/wizard" && serverBreaks === (body?.preview ? "preview" : "create")) return json({ success: false, error: "Internal server error" }, 500)
       if (url === "/api/v1/contracts/wizard" && body?.preview) return json({ success: true, data: previewFor(body) })
+      if (url === "/api/v1/contracts/wizard" && body?.contractId) {
+        return json({ success: true, data: { contract: { id: body.contractId }, changed: true, returnedToDraft: true, versionNo: 3, protocol: null } })
+      }
       if (url === "/api/v1/contracts/wizard") return json({ success: true, data: { contract: { id: "ctr-1" }, company: { id: "co-kaspi" } } }, 201)
       return json({ error: "unexpected " + url }, 500)
     }),
@@ -181,6 +188,16 @@ async function choose(id: string, value: string) {
     setter.call(select, value)
     select.dispatchEvent(new Event("change", { bubbles: true }))
   })
+}
+
+/** The line said in red under a field after a try (field-problem.tsx): the field's own block, or the one around it. */
+function problemUnder(id: string): string | null {
+  let node = container.querySelector(`#${id}`)?.parentElement ?? null
+  for (let i = 0; i < 3 && node; i++, node = node.parentElement) {
+    const found = node.querySelector(':scope > [data-testid="field-problem"]')
+    if (found) return found.textContent
+  }
+  return null
 }
 
 async function toStepFour() {
@@ -386,8 +403,21 @@ describe("the contract wizard", () => {
     expect(container.querySelector<HTMLInputElement>("#wizard-var-predmet")!.placeholder).toBe("məs.: ofis kreslosu")
     // a yes/no question shows the template's own answer until a person changes it
     expect(container.querySelector<HTMLInputElement>("#wizard-var-we_sell")!.checked).toBe(true)
-    expect(container.querySelector('[data-testid="wizard-missing"]')?.textContent).toContain("Müqavilənin predmeti")
     expect(container.querySelector('[data-testid="wizard-filled-count"]')?.textContent).toBe('filledCount{"filled":2,"total":3}')
+    // nothing is said in red before the person tries to go on (owner 2026-12-09)
+    expect(container.querySelector('[data-testid="field-problem"]')).toBeNull()
+    expect(container.querySelector('[data-testid="wizard-missing"]')).toBeNull()
+    // «Yoxlamaya keç» with the field empty: the step stays, and the field itself says it — not a line at the bottom
+    await click(button("check"))
+    expect(container.querySelector('[data-testid="wizard-step-terms"]')).not.toBeNull()
+    expect(problemUnder("wizard-var-predmet")).toBe("problemFill")
+    expect(container.querySelector("#wizard-var-predmet")!.getAttribute("aria-invalid")).toBe("true")
+    expect(container.querySelector('[data-testid="wizard-tab-problems-3"]')?.textContent).toBe("1")
+    expect(container.querySelector('[data-testid="wizard-problems-3"]')?.textContent).toContain('problemsLeft{"count":1}')
+    // and it clears as it is filled
+    await type("wizard-var-predmet", "Taxta palet")
+    expect(problemUnder("wizard-var-predmet")).toBeNull()
+    expect(container.querySelector('[data-testid="wizard-problems-3"]')).toBeNull()
   })
 
   it("the client's e-mail the card has not got is asked by the name the template page gives it, as an address (2026-12-09)", async () => {
@@ -399,7 +429,8 @@ describe("the contract wizard", () => {
     await click(button("next"))
     expect(container.querySelector('label[for="wizard-var-counterparty_email"]')?.textContent).toBe("stdSideCounterparty · stdPart_email *")
     expect(container.querySelector<HTMLInputElement>("#wizard-var-counterparty_email")!.type).toBe("email")
-    expect(container.querySelector('[data-testid="wizard-missing"]')?.textContent).toContain("stdSideCounterparty · stdPart_email")
+    await click(button("check"))
+    expect(problemUnder("wizard-var-counterparty_email")).toBe("problemFill")
     await type("wizard-var-counterparty_email", "office@kaspi.az")
     await type("wizard-var-predmet", "Taxta palet")
     await click(button("check"))
@@ -466,15 +497,20 @@ describe("the contract wizard", () => {
     await typeIn("parts-monthly-name-1", "Dəstək")
     await typeIn("parts-monthly-price-1", "450")
     await typeIn("parts-monthly-discount", "4")
-    // 60 % at signing alone is not the whole of it: the check waits, and says why
+    // 60 % at signing alone is not the whole of it: the check waits, and says why at the share itself
     await typeIn("parts-stage-percent-0", "60")
-    expect(q("wizard-parts-problem")?.textContent).toBe("probStagesSum")
-    expect(container.querySelector<HTMLButtonElement>('[data-testid="wizard-to-check"]')!.disabled).toBe(true)
+    await type("wizard-var-predmet", "Proqram təminatı")
+    await click(q("wizard-to-check")!)
+    expect(q("wizard-step-terms")).not.toBeNull()
+    expect(q("parts-stage-problem-0")?.textContent).toBe("probStagesSum")
+    expect(q("parts-stage-percent-0")!.getAttribute("aria-invalid")).toBe("true")
+    expect(q("wizard-problems-3")?.textContent).toContain('problemsLeft{"count":1}')
     // the next share takes what is left, after the act
     await click(q("parts-stage-add")!)
     expect(container.querySelector<HTMLInputElement>('[data-testid="parts-stage-percent-1"]')!.value).toBe("40")
     expect(container.querySelector<HTMLSelectElement>('[data-testid="parts-stage-when-1"]')!.value).toBe("act")
-    expect(q("wizard-parts-problem")).toBeNull()
+    expect(q("parts-stage-problem-0")).toBeNull()
+    expect(q("wizard-problems-3")).toBeNull()
 
     // each part after its own discount: 6 000 − 10 % + 18 % = 6 372; a month 1 200 − 4 % + 18 % = 1 359,36
     expect(q("parts-one_time-totals")?.textContent).toContain('rowDiscount 10 %-600,00 AZN')
@@ -529,10 +565,12 @@ describe("the contract wizard", () => {
     expect(container.querySelector<HTMLInputElement>("#wizard-amount")!.value).toBe("")
     // the empty amount came back from the server as a field to ask — it is not drawn as a second input
     expect(container.querySelector("#wizard-var-contract_amount")).toBeNull()
-    expect(container.querySelector('[data-testid="wizard-missing"]')?.textContent).toContain("termAmount")
+    await click(button("check"))
+    expect(problemUnder("wizard-amount")).toBe("problemFill")
     await type("wizard-amount", "900")
-    expect(container.querySelector('[data-testid="wizard-missing"]')?.textContent).not.toContain("termAmount")
+    expect(problemUnder("wizard-amount")).toBeNull()
     await type("wizard-end-date", "")
+    await type("wizard-var-predmet", "Taxta palet")
     await click(button("check"))
     // an emptied end date is a contract without one
     expect(container.querySelector('[data-testid="wizard-terms-summary"]')?.textContent).toBe("№ 2026-014 · 30.11.2026 · termsNoEnd · 900,00 AZN")
@@ -685,6 +723,7 @@ describe("the wizard's «renews by itself»", () => {
     await choose("wizard-auto-months", "6")
     await choose("wizard-auto-notice", "14")
     await type("wizard-var-predmet", "Daşıma xidməti")
+    await type("wizard-amount", "1200")
     await click(button("check"))
     expect((previews().at(-1)!.body?.terms as SentTerms).autoRenew).toEqual({ months: 6, noticeDays: 14 })
     expect(container.querySelector('[data-testid="wizard-terms-summary"]')?.textContent).toContain('autoRenewSummary{"months":6}')
@@ -815,5 +854,113 @@ describe("the company form", () => {
     await flush()
     const put = sent.find((s) => s.url === "/api/v1/companies/co-kaspi")!
     expect(put.body).toMatchObject({ bankName: "ABB", bankAccount: "AZ77IBAZ3801", bankSwift: "IBAZAZ2X", bankCode: "" })
+  })
+})
+
+describe("editing a contract is the same steps (owner 2026-12-09)", () => {
+  const kaspi = {
+    id: "co-kaspi", name: "Kaspi", voen: "1307137771", address: null, director: null, externalSource: null,
+    bank: { bankName: "ABB", bankAccount: "AZ77IBAZ3801", bankCode: null, bankSwift: null, bankVoen: null, bankCorrAccount: null },
+  }
+  const editing = {
+    id: "ctr-7", number: "FS/111/26", title: "Alğı-satqı — Kaspi", notes: null, status: "pending_approval", refusal: null, returnsToDraft: true,
+    updatedAt: "2026-12-01T10:00:00.000Z", date: "2026-12-01", endDate: "2027-11-30", amount: 12400, currency: "AZN", autoRenew: null,
+    source: { kind: "template", id: "tpl-1" }, answersKnown: true, typed: { predmet: "Taxta palet", we_sell: true }, ourBank: "settings",
+    counterparty: { voen: "1307137771", name: "«Kaspi Logistika» MMC", address: "Bakı, Xətai r.", director: "Fərid Qəhrəmanov", bank: { bankName: "ABB", bankAccount: "AZ77IBAZ3801" } },
+    parts: null, handEdited: true,
+  }
+  const open = async (edit: Record<string, unknown> = {}) => {
+    served = { ...context, deal: null, company: kaspi, edit: { ...editing, ...edit } }
+    await act(async () => root.render(createElement(ContractWizard, { dealId: null, contractId: "ctr-7" })))
+    await flush()
+  }
+  const el = (testId: string) => container.querySelector(`[data-testid="${testId}"]`)
+  const value = (id: string) => container.querySelector<HTMLInputElement>(`#${id}`)!.value
+
+  it("the pencil opens the four steps with everything the contract has, and step 4 says what a save changes", async () => {
+    await open()
+    expect(sent[0].url).toBe("/api/v1/contracts/wizard?contract=ctr-7&lang=az")
+    expect(el("wizard-edit-heading")!.textContent).toContain('editHeading{"number":"FS/111/26"}')
+    expect(el("wizard-edit-heading")!.textContent).toContain("editStatus_pending_approval")
+    // its template chosen; a blank contract is not offered over its text — «Hazırkı mətn» is
+    expect(el("wizard-template-tpl-1")!.getAttribute("aria-pressed")).toBe("true")
+    expect(el("wizard-template-keep")).not.toBeNull()
+    expect(el("wizard-template-blank")).toBeNull()
+    expect(el("wizard-edit-template-note")!.textContent).toBe("editRebuildNote")
+
+    // every step is open: the parties as the text names them, the terms and answers as the contract has them
+    await click(el("wizard-tab-2")!)
+    expect(value("wizard-name")).toBe("«Kaspi Logistika» MMC")
+    expect(value("wizard-director")).toBe("Fərid Qəhrəmanov")
+    await click(el("wizard-tab-3")!)
+    expect(value("wizard-number")).toBe("FS/111/26")
+    expect(value("wizard-date")).toBe("2026-12-01")
+    expect(value("wizard-end-date")).toBe("2027-11-30")
+    expect(value("wizard-amount")).toBe("12400")
+    expect(value("wizard-title")).toBe("Alğı-satqı — Kaspi")
+    expect(value("wizard-var-predmet")).toBe("Taxta palet")
+
+    await type("wizard-amount", "13000")
+    editPreview = { changes: [{ field: "amount", was: 12400, now: 13000, currency: "AZN" }], textChanged: true, handEdited: true, returnsToDraft: true, partsLocked: null }
+    await click(button("check"))
+    const preview = sent.filter((x) => x.url === "/api/v1/contracts/wizard" && x.body?.preview === true).at(-1)!
+    expect(preview.body).toMatchObject({ contractId: "ctr-7", expectedUpdatedAt: "2026-12-01T10:00:00.000Z", keepText: false, templateId: "tpl-1", companyId: "co-kaspi", title: "Alğı-satqı — Kaspi" })
+    expect((preview.body!.terms as SentTerms).number).toBe("FS/111/26")
+    const plan = el("wizard-edit-plan")!
+    expect(el("wizard-edit-change-amount")!.textContent).toBe("termAmount12 400,00 AZN → 13 000,00 AZN")
+    expect(el("wizard-edit-change-text")!.textContent).toBe("editTexteditTextRebuilt")
+    expect(plan.textContent).toContain("editHandEdited")
+    expect(el("wizard-edit-back-to-draft")!.textContent).toBe("editBackToDraftPending")
+    // saving is one button; a new draft or approval is not offered here
+    expect(el("wizard-save-draft")).toBeNull()
+    expect(el("wizard-send-approval")).toBeNull()
+    await click(el("wizard-save-edit")!)
+    const save = sent.filter((x) => x.url === "/api/v1/contracts/wizard" && x.body?.preview === false).at(-1)!
+    expect(save.body).toMatchObject({ contractId: "ctr-7", expectedUpdatedAt: "2026-12-01T10:00:00.000Z" })
+    expect(push).toHaveBeenCalledWith("/contracts/ctr-7")
+  })
+
+  it("«Hazırkı mətn» keeps the text: no template is sent, and its questions are not asked", async () => {
+    await open({ source: { kind: "keep" }, handEdited: false })
+    expect(el("wizard-template-keep")!.getAttribute("aria-pressed")).toBe("true")
+    expect(el("wizard-edit-template-note")!.textContent).toBe("editKeepNote")
+    editPreview = { changes: [], textChanged: false, handEdited: false, returnsToDraft: false, partsLocked: null }
+    await click(el("wizard-tab-4")!)
+    const preview = sent.filter((x) => x.url === "/api/v1/contracts/wizard" && x.body?.preview === true).at(-1)!
+    expect(preview.body).toMatchObject({ templateId: null, starter: null, keepText: true })
+    // nothing changes: the save waits
+    expect(el("wizard-edit-nothing")!.textContent).toBe("editNothing")
+    expect(container.querySelector<HTMLButtonElement>('[data-testid="wizard-save-edit"]')!.disabled).toBe(true)
+    await click(el("wizard-tab-3")!)
+    expect(el("wizard-step-terms")!.textContent).toContain("editKeepTerms")
+  })
+
+  it("Əlavə №1's two parts come back into step 3; out for signature, they are not changed here", async () => {
+    const input = {
+      vatRate: 0.18,
+      oneTime: { lines: [{ name: "Quraşdırma", quantity: 1, unitPrice: 6000 }], discountPct: 10, stages: [{ percent: 100, trigger: "signed", eventText: null }] },
+      monthly: { lines: [{ name: "Lisenziya", quantity: 3, unitPrice: 250 }], discountPct: 0, billingDay: 5, paymentDays: 10 },
+    }
+    await open({ parts: { input, locked: null } })
+    await click(el("wizard-tab-3")!)
+    expect(el("wizard-pay-mode-parts")!.getAttribute("aria-checked")).toBe("true")
+    expect(container.querySelector<HTMLInputElement>('[data-testid="parts-one_time-name-0"]')!.value).toBe("Quraşdırma")
+    expect(container.querySelector<HTMLInputElement>('[data-testid="parts-one_time-discount"]')!.value).toBe("10")
+    expect(container.querySelector<HTMLSelectElement>('[data-testid="parts-billing-day"]')!.value).toBe("5")
+    expect(el("wizard-parts-from-protocol")!.textContent).toBe("editPartsFrom")
+
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    await open({ parts: { input, locked: "SIGNING" } })
+    await click(el("wizard-tab-3")!)
+    expect(el("wizard-parts-locked")!.textContent).toBe("editPartsLockedSigning")
+    expect(el("wizard-pay-mode")).toBeNull()
+  })
+
+  it("a signed contract opens no steps: its terms change by a supplementary agreement", async () => {
+    await open({ refusal: "SIGNED_USE_AMENDMENT", status: "active" })
+    expect(el("wizard-edit-refused")!.textContent).toContain("editSignedTitle")
+    expect(el("wizard-edit-amendment")!.getAttribute("href")).toBe("/contracts/ctr-7?amend=1")
+    expect(el("wizard-tab-1")).toBeNull()
   })
 })
