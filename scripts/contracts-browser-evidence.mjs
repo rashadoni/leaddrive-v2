@@ -105,7 +105,7 @@ async function seed() {
   } })
   // A template the way a lawyer writes one: the parties come from the cards, the subject is typed in step 3.
   const template = await db.contractTemplate.create({ data: {
-    organizationId: org.id, slug: 'alqi-satqi', name: 'Alğı-satqı müqaviləsi', isActive: true, defaultDurationMonths: 12,
+    organizationId: org.id, slug: 'alqi-satqi', name: 'Avadanlıq alğı-satqısı', isActive: true, defaultDurationMonths: 12,
     clauses: [
       { id: 'parties', title: '1. Tərəflər', body: '{{our_name}} (VÖEN {{our_voen}}) və {{counterparty_name}} (VÖEN {{counterparty_voen}}) {{contract_date}} tarixində bu müqaviləni bağladılar.' },
       { id: 'subject', title: '2. Müqavilənin predmeti', body: 'Satıcı alıcıya {{subject}} təhvil verir, alıcı isə qəbul edib haqqını ödəyir.' },

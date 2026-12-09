@@ -44,6 +44,8 @@ let starters: Starter[] = []
 let templates: Template[] = []
 let startersFail = false
 let refuse: string | null = null
+/** Templates the server will not show again: another template bears their name. */
+const nameTaken = new Set<string>()
 const sent: Array<{ url: string; method: string; body: Record<string, unknown> | null }> = []
 
 const starter = (key: string, name: string): Starter => ({ key, name, description: `${name} — когда брать`, textName: `${key} müqaviləsi`, textDescription: `${key} təsviri`, defaultContractType: key, clauseCount: 9, hidden: false, variantId: null })
@@ -64,6 +66,7 @@ beforeEach(() => {
   push.mockReset()
   startersFail = false
   refuse = null
+  nameTaken.clear()
   starters = [starter("sale", "Договор купли-продажи"), starter("lease", "Договор аренды"), starter("nda", "Соглашение о конфиденциальности")]
   templates = [
     { id: "t-site", name: "Договор сопровождения сайта", description: "Ежемесячная поддержка сайта", version: 3, clauses: [1, 2, 3, 4], defaultContractType: "service_agreement", isActive: true, starterKey: null },
@@ -95,6 +98,7 @@ beforeEach(() => {
       }
       const one = url.match(/^\/api\/v1\/contract-templates\/([a-z0-9-]+)$/)
       if (one && method === "PUT") {
+        if (nameTaken.has(one[1]) && body!.isActive === true) return json({ error: "taken", code: "TEMPLATE_NAME_TAKEN" }, 409)
         templates = templates.map((t) => (t.id === one[1] ? { ...t, isActive: body!.isActive !== false } : t))
         return json({ success: true, data: {} })
       }
@@ -339,5 +343,41 @@ describe("the template library as one list", () => {
     expect(q("template-row-t-lease")!.dataset.kind).toBe("own")
     expect(container.querySelector('[data-testid^="template-edit-"]')).toBeNull()
     expect(container.querySelector('[data-testid^="template-more-"]')).toBeNull()
+  })
+})
+
+/**
+ * One name, one template (owner 2026-12-08: three «Xidmət müqaviləsi» in «Yeni müqavilə» — «завтра представь 50
+ * дублей»). Doubles made before the rule are marked in the list, and a hidden one is not shown again over another.
+ */
+describe("templates that share a name", () => {
+  it("are marked, the ready-made text joined with its copies under either of its names", async () => {
+    templates.push(
+      { id: "t-copy", name: "lease müqaviləsi", description: null, version: 1, clauses: [1], defaultContractType: "lease", isActive: true, starterKey: null },
+      { id: "t-copy2", name: "Договор аренды (2)", description: null, version: 1, clauses: [1], defaultContractType: "lease", isActive: true, starterKey: null },
+      // a hidden one is no double: a manager is not offered it
+      { id: "t-hidden", name: "Договор сопровождения сайта", description: null, version: 1, clauses: [1], defaultContractType: "other", isActive: false, starterKey: null },
+    )
+    await mount()
+    expect(q("template-library-doubles")!.textContent).toContain("doublesTitle")
+    expect(q("template-library-doubles")!.textContent).toContain("doublesText(«Договор аренды» (3))")
+    const marked = [...container.querySelectorAll<HTMLElement>('[data-testid^="template-double-"]')].map((el) => el.dataset.testid!.slice("template-double-".length))
+    expect(marked).toEqual(["t-lease", "t-copy", "t-copy2"])
+    expect(q("template-double-t-lease")!.closest("[data-hint]")!.getAttribute("data-hint")).toBe("doubleChipHint")
+  })
+
+  it("none — nothing said", async () => {
+    await mount()
+    expect(q("template-library-doubles")).toBeNull()
+    expect(container.querySelector('[data-testid^="template-double-"]')).toBeNull()
+  })
+
+  it("a hidden template whose name another bears is not shown again, and the list says why", async () => {
+    templates.push({ id: "t-old", name: "Договор сопровождения сайта", description: null, version: 1, clauses: [1], defaultContractType: "other", isActive: false, starterKey: null })
+    nameTaken.add("t-old")
+    await mount()
+    await click(q("template-unhide-t-old"))
+    expect(toasts.at(-1)).toMatchObject({ kind: "error", text: "unhideNameTaken" })
+    expect(hidden()).toContain("t-old")
   })
 })

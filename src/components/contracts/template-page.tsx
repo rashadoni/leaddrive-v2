@@ -68,6 +68,7 @@ import { moveBlockAt, pushStep, removeBlock as withoutBlock, undoClauses, undoQu
 import { askLabel, contractClient, isWordPlace, placeField, placesInText, resolveWordImport, type WordImport } from "@/lib/clm/word-template-import"
 import type { WordChoice, WordPlace, WordTemplateDraft } from "@/lib/clm/word-template-draft"
 import { readPreviousSummary, type PreviousSummary } from "@/lib/clm/template-previous"
+import { templateNameClash, templateNameKey, type NameClash, type NamedStarter, type NamedTemplate } from "@/lib/clm/template-name"
 import { formatDate } from "@/lib/format-date"
 
 type Translate = (key: string, values?: Record<string, string | number>) => string
@@ -433,6 +434,15 @@ export function TemplatePage({
   // is told when and by whom, and «Əvvəlki mətni qaytar» swaps the two.
   const [previous, setPrevious] = useState<PreviousSummary | null>(null)
   const [previousAsk, setPreviousAsk] = useState(false)
+  // One name, one template (template-name.ts, owner 2026-12-08: «завтра представь 50 дублей»). The organization's
+  // names are read once the name is changed; the server has the last word (409 `TEMPLATE_NAME_TAKEN`).
+  const [names, setNames] = useState<{ own: NamedTemplate[]; starters: NamedStarter[] } | null>(null)
+  const namesAsked = useRef(false)
+  const [serverClash, setServerClash] = useState<NameClash | null>(null)
+  // «Заменить его текст этим» / «Поставить на место готового» — asked before it is done.
+  const [replaceInto, setReplaceInto] = useState<NameClash | null>(null)
+  const nameInput = useRef<HTMLInputElement | null>(null)
+  const loadedName = useRef<string | null>(null)
   // The Word panel walks three steps — who you are, check the places, save (owner 2026-12-06, mock «Шаблон из Word с
   // подсказками» — «Давай»): the role is done once the text told it or the person picked it, the check once «Всё верно».
   const [wordRoleChosen, setWordRoleChosen] = useState(false)
@@ -519,7 +529,29 @@ export function TemplatePage({
   snapshotNow.current = snapshot
   useEffect(() => {
     if (!loading && !loadError && baseline.current === null) baseline.current = snapshot
-  }, [loading, loadError, snapshot])
+    if (!loading && !loadError && loadedName.current === null) loadedName.current = name
+  }, [loading, loadError, snapshot, name])
+
+  // The name is changed — typed, or read from a Word file: the organization's names are read, once.
+  const lang = locale === "ru" || locale === "en" ? locale : "az"
+  useEffect(() => {
+    setServerClash(null)
+    if (namesAsked.current || loadedName.current === null || templateNameKey(name) === templateNameKey(loadedName.current)) return
+    namesAsked.current = true
+    const read = (url: string) =>
+      fetch(url)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => (json?.data ?? null) as Record<string, unknown> | null)
+        .catch(() => null)
+    void Promise.all([read("/api/v1/contract-templates?limit=100"), read(`/api/v1/contract-templates/starters?lang=${lang}`)]).then(([mine, ready]) => {
+      const rows = Array.isArray(mine?.templates) ? (mine.templates as Array<Record<string, unknown>>) : []
+      const starters = Array.isArray(ready?.starters) ? (ready.starters as Array<Record<string, unknown>>) : []
+      setNames({
+        own: rows.map((row) => ({ id: String(row.id), name: String(row.name ?? ""), isActive: row.isActive !== false, starterKey: typeof row.starterKey === "string" ? row.starterKey : null })),
+        starters: starters.map((item) => ({ key: String(item.key), names: [item.name, item.textName].filter((value): value is string => typeof value === "string") })),
+      })
+    })
+  }, [name, lang])
   const isDirty = useCallback(() => baseline.current !== null && snapshotNow.current !== baseline.current, [])
   // The header's «есть несохранённые изменения»: the ref is filled by the effect above, so the mark follows it.
   const [unsaved, setUnsaved] = useState(false)
@@ -889,7 +921,11 @@ export function TemplatePage({
     toast.success(t("previousRestored"))
   }
 
-  const save = async () => {
+  /**
+   * Saves the page. `into` — the template that already bears this name: the text takes its place instead of standing
+   * beside it (its own: the text is replaced and the one it replaces kept; a ready-made one: the organization's wording).
+   */
+  const save = async (into?: NameClash) => {
     if (!name.trim()) {
       toast.error(tt("nameRequired"))
       return
@@ -904,30 +940,48 @@ export function TemplatePage({
     }
     setSaving(true)
     const saved = snapshot
+    const target = into?.kind === "own" ? into.id : templateId
+    const asWording = into?.kind === "ready" ? into.key : !templateId ? starterKey : null
     try {
-      const res = await fetch(templateId ? `/api/v1/contract-templates/${templateId}` : "/api/v1/contract-templates", {
-        method: templateId ? "PUT" : "POST",
+      const res = await fetch(target ? `/api/v1/contract-templates/${target}` : "/api/v1/contract-templates", {
+        method: target ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: name.trim(),
+          name: into?.kind === "own" ? into.name : name.trim(),
           description: description.trim() || undefined,
           clauses: savedClauses,
           variables: toSave,
           defaultContractType: contractType,
-          defaultDurationMonths: duration ? parseInt(duration, 10) : templateId ? null : undefined,
-          ...(!templateId && starterKey ? { starterKey } : {}),
-          // A Word file takes the place of a template's text: the server keeps the text it replaces.
-          ...(templateId && wordImport ? { keepPrevious: true } : {}),
+          defaultDurationMonths: duration ? parseInt(duration, 10) : target ? null : undefined,
+          ...(!target && asWording ? { starterKey: asWording } : {}),
+          // A text takes the place of a template's text — a Word file's, or this page's put in its place: the server
+          // keeps the text it replaces, for «Əvvəlki mətni qaytar».
+          ...((templateId && wordImport) || into?.kind === "own" ? { keepPrevious: true } : {}),
+          // a hidden template that takes this text comes back to the list: that is why it was chosen
+          ...(into?.kind === "own" && into.hidden ? { isActive: true } : {}),
         }),
       })
       const json = await res.json().catch(() => ({}))
       // Somebody saved their wording of this ready-made template meanwhile: there is one per organization.
       if (res.status === 409 && json.code === "STARTER_VARIANT_EXISTS") throw new Error(t("variantExists"))
+      // Another template bears this name: the page says which, beside the name, and what can be done.
+      if (res.status === 409 && json.code === "TEMPLATE_NAME_TAKEN" && json.clash) {
+        setServerClash(json.clash as NameClash)
+        toast.error(t("nameTakenToast", { name: String(json.clash.name ?? name) }))
+        nameInput.current?.focus()
+        return
+      }
       if (!res.ok) {
         throw new Error(json.code === "TEMPLATE_CHECK" && Array.isArray(json.problems) && json.problems.length > 0 ? templateProblemText(tt, json.problems) : json.error ?? tc("errorOccurred"))
       }
       setUpgraded(false)
       baseline.current = saved
+      if (into) {
+        // the page goes on as the template that took the text
+        toast.success(into.kind === "own" ? t("nameTakenReplaced", { name: into.name }) : t("variantSaved"))
+        router.replace(`/contracts/templates/${into.kind === "own" ? into.id : json.data?.id}`)
+        return
+      }
       if (templateId && json.data && "previous" in json.data) setPrevious(readPreviousSummary(json.data.previous))
       if (wordImport) {
         // The places are fields and questions now: the page goes on from what was saved.
@@ -1021,6 +1075,12 @@ export function TemplatePage({
 
   // What the list calls this row (template-library.ts): a ready-made text, the organization's wording of one, its own.
   const kind: "ready" | "mine" | "own" | null = templateId ? (wordingOf ? "mine" : "own") : starterKey ? "ready" : null
+  // The template that already bears the name on the page: read here as the name is changed, or told by the server.
+  const clash =
+    (names ? templateNameClash(name, names.own, names.starters, { self: templateId, starterKey: kind === "ready" ? starterKey : wordingOf }) : null) ?? serverClash
+  // A new template of its own may take that one's place; a template already saved only takes another name.
+  const mayTakePlace = clash !== null && !templateId && !starterKey
+  const clashPage = clash ? (clash.kind === "own" ? `/contracts/templates/${clash.id}` : `/contracts/templates/new?starter=${encodeURIComponent(clash.key)}`) : null
   // «Попробовать как менеджер»: the sheet shows the contract with the answers on the right.
   const trying = tab === "preview"
   // What «Новый договор» does not let through: a required question with no answer of its own (contract-wizard.tsx).
@@ -1377,7 +1437,7 @@ export function TemplatePage({
           <StepTitle n={saveStep.n} state={saveStep.state} text={t("wordSaveTitle")} />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="min-w-0 flex-1 basis-40 text-xs text-muted-foreground">{t("wordSaveText", { fields: autoCount, questions: askCount })}</span>
-            <Button type="button" size="sm" disabled={saving} data-testid="word-save" onClick={save}>
+            <Button type="button" size="sm" disabled={saving} data-testid="word-save" onClick={() => void save()}>
               {saving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
               {t("save")}
             </Button>
@@ -1450,7 +1510,7 @@ export function TemplatePage({
             </Button>
           )}
           <Button asChild variant="outline"><Link href="/contracts/templates">{tc("cancel")}</Link></Button>
-          <Button onClick={save} disabled={saving} data-testid="template-save">
+          <Button onClick={() => void save()} disabled={saving} data-testid="template-save">
             {saving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
             {t(kind === "ready" ? "saveAsMine" : "save")}
           </Button>
@@ -1546,7 +1606,56 @@ export function TemplatePage({
       <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)]">
         <div className="space-y-1">
           <Label htmlFor="tpl-name">{tt("templateName")}</Label>
-          <Input id="tpl-name" value={name} placeholder={tt("templateNamePlaceholder")} onChange={(e) => setName(e.target.value)} />
+          <Input
+            id="tpl-name"
+            ref={nameInput}
+            value={name}
+            placeholder={tt("templateNamePlaceholder")}
+            onChange={(e) => setName(e.target.value)}
+            aria-invalid={clash ? true : undefined}
+            aria-describedby={clash ? "tpl-name-taken" : undefined}
+          />
+          {clash && (
+            <div
+              id="tpl-name-taken"
+              role="status"
+              className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-100"
+              data-testid="template-name-taken"
+              data-clash={clash.kind}
+            >
+              <p className="flex items-start gap-1.5">
+                <AlertTriangle className="mt-0.5 h-4 w-4 flex-none text-amber-600 dark:text-amber-400" aria-hidden />
+                <span>
+                  <b>{t(clash.kind === "ready" ? "nameTakenReady" : clash.hidden ? "nameTakenHidden" : "nameTakenOwn", { name: clash.name })}</b>{" "}
+                  {t("nameTakenWhy")}
+                </span>
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {mayTakePlace && (
+                  <Button type="button" size="sm" disabled={saving} onClick={() => setReplaceInto(clash)} data-testid="template-name-take-place">
+                    {t(clash.kind === "ready" ? "nameTakenReplaceReady" : "nameTakenReplace")}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    nameInput.current?.focus()
+                    nameInput.current?.select()
+                  }}
+                  data-testid="template-name-rename"
+                >
+                  {t("nameTakenRename")}
+                </Button>
+                {clashPage && (
+                  <Button asChild size="sm" variant="ghost">
+                    <Link href={clashPage} data-testid="template-name-open">{t("nameTakenOpen")}</Link>
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
         <div className="space-y-1">
           <Label htmlFor="tpl-type">{tt("contractType")}</Label>
@@ -2126,6 +2235,20 @@ export function TemplatePage({
           const file = wordReplace
           setWordReplace(null)
           if (file) await importWord(file)
+        }}
+      />
+      <ConfirmDialog
+        open={replaceInto !== null}
+        onOpenChange={(open) => !open && setReplaceInto(null)}
+        title={t(replaceInto?.kind === "ready" ? "nameTakenReadyAskTitle" : "nameTakenOwnAskTitle", { name: replaceInto?.name ?? "" })}
+        description={t(replaceInto?.kind === "ready" ? "nameTakenReadyAskBody" : "nameTakenOwnAskBody")}
+        confirmLabel={t(replaceInto?.kind === "ready" ? "nameTakenReplaceReady" : "nameTakenReplace")}
+        // not a deletion: the text it replaces is kept, and the same page brings it back
+        confirmVariant="default"
+        onConfirm={async () => {
+          const into = replaceInto
+          setReplaceInto(null)
+          if (into) await save(into)
         }}
       />
       <ConfirmDialog

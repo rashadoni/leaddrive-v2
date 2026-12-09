@@ -77,11 +77,16 @@ let TEMPLATE: { id: string; [key: string]: unknown } = OWN
 /** What the server says about a ready-made template opened under «Изменить», and what it answers to a save. */
 let VARIANT_ID: string | null = null
 let POST_REPLY: { status: number; body: Record<string, unknown> } = { status: 201, body: { success: true, data: { id: "tpl-new" } } }
+/** The organization's templates and the ready-made ones, as the list and the library read them. */
+let LIST: Array<Record<string, unknown>> = []
+let READY: Array<Record<string, unknown>> = []
 
 beforeEach(() => {
   TEMPLATE = OWN
   VARIANT_ID = null
   POST_REPLY = { status: 201, body: { success: true, data: { id: "tpl-new" } } }
+  LIST = []
+  READY = []
   ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   container = document.createElement("div")
   document.body.appendChild(container)
@@ -105,6 +110,8 @@ beforeEach(() => {
         if (!found) return json({ error: "Template not found" }, 404)
         return json({ success: true, data: { starter: { key: found.key, textLang: found.lang, ...starterAsLibraryTemplate(found) }, variantId: VARIANT_ID } })
       }
+      if (method === "GET" && url.startsWith("/api/v1/contract-templates?")) return json({ success: true, data: { templates: LIST } })
+      if (method === "GET" && url.startsWith("/api/v1/contract-templates/starters?")) return json({ success: true, data: { starters: READY } })
       if (method === "GET") return json({ success: true, data: TEMPLATE })
       if (method === "POST") return json(POST_REPLY.body, POST_REPLY.status)
       return json({ success: true, data: { id: "tpl-new" } })
@@ -647,5 +654,83 @@ describe("a template just saved", () => {
   it("an opened template, or one not just saved, does not say it", async () => {
     await mount("tpl-1")
     expect($('[data-testid="template-next"]')).toBeNull()
+  })
+})
+
+/**
+ * One name, one template (owner 2026-12-08, on three «Xidmət müqaviləsi» in «Yeni müqavilə»: «завтра представь 50
+ * дублей»). The page says so as the name is typed, and a new text can take the place of the template that bears it.
+ */
+describe("a name another template bears", () => {
+  const hint = () => $('[data-testid="template-name-taken"]')
+  const dialogButton = (text: string) =>
+    [...document.querySelectorAll<HTMLElement>('[role="dialog"] button')].filter((b) => b.textContent?.trim() === text).pop()
+  async function fillNew(name: string) {
+    await type($<HTMLInputElement>("#tpl-name"), name)
+    await type(container.querySelector<HTMLTextAreaElement>('[data-testid="clause-1"] textarea'), "Predmet")
+  }
+
+  it("is said as it is typed; the new text takes that template's place, the text it replaces kept, and the page goes there", async () => {
+    LIST = [{ id: "tpl-old", name: "Xidmət müqaviləsi", isActive: false, starterKey: null }]
+    await mount(null)
+    // nothing is read until the name is changed
+    expect(sent).toHaveLength(0)
+    await fillNew("XİDMƏT MÜQAVİLƏSİ (2)")
+    expect(hint()!.getAttribute("data-clash")).toBe("own")
+    expect(hint()!.textContent).toContain('nameTakenHidden {"name":"Xidmət müqaviləsi"}')
+    expect(hint()!.textContent).toContain("nameTakenWhy")
+    expect($("#tpl-name")!.getAttribute("aria-invalid")).toBe("true")
+    expect($('[data-testid="template-name-open"]')!.getAttribute("href")).toBe("/contracts/templates/tpl-old")
+    expect(sent.filter((x) => x.url.startsWith("/api/v1/contract-templates?"))).toHaveLength(1)
+
+    await click($('[data-testid="template-name-take-place"]'))
+    expect(document.body.textContent).toContain('nameTakenOwnAskTitle {"name":"Xidmət müqaviləsi"}')
+    await click(dialogButton("nameTakenReplace"))
+    const put = sent.find((x) => x.method === "PUT")!
+    expect(put.url).toBe("/api/v1/contract-templates/tpl-old")
+    expect(put.body).toMatchObject({ name: "Xidmət müqaviləsi", keepPrevious: true, isActive: true })
+    expect((put.body as { clauses: Array<{ title: string }> }).clauses[0].title).toBe("Predmet")
+    expect(sent.some((x) => x.method === "POST")).toBe(false)
+    expect(toastSuccess).toHaveBeenCalledWith('nameTakenReplaced {"name":"Xidmət müqaviləsi"}')
+    expect(replace).toHaveBeenCalledWith("/contracts/templates/tpl-old")
+  })
+
+  it("the server's refusal stands beside the name; a ready-made template's name puts the text in its place", async () => {
+    POST_REPLY = { status: 409, body: { error: "taken", code: "TEMPLATE_NAME_TAKEN", clash: { kind: "ready", key: "service", name: "Xidmət müqaviləsi" } } }
+    await mount(null)
+    await fillNew("Xidmət müqaviləsi")
+    // the list the page read knew nothing of it: the save asks the server, which refuses
+    expect(hint()).toBeNull()
+    await click($('[data-testid="template-save"]'))
+    expect(toastError).toHaveBeenCalledWith('nameTakenToast {"name":"Xidmət müqaviləsi"}')
+    expect(hint()!.getAttribute("data-clash")).toBe("ready")
+    expect(hint()!.textContent).toContain('nameTakenReady {"name":"Xidmət müqaviləsi"}')
+    expect($('[data-testid="template-name-open"]')!.getAttribute("href")).toBe("/contracts/templates/new?starter=service")
+    expect(replace).not.toHaveBeenCalled()
+
+    POST_REPLY = { status: 201, body: { success: true, data: { id: "tpl-wording" } } }
+    await click($('[data-testid="template-name-take-place"]'))
+    await click(dialogButton("nameTakenReplaceReady"))
+    const posts = sent.filter((x) => x.method === "POST")
+    expect(posts.at(-1)!.body).toMatchObject({ name: "Xidmət müqaviləsi", starterKey: "service" })
+    expect(replace).toHaveBeenCalledWith("/contracts/templates/tpl-wording")
+
+    // another name clears the warning
+    await type($<HTMLInputElement>("#tpl-name"), "Xidmət müqaviləsi — IT")
+    expect(hint()).toBeNull()
+  })
+
+  it("a template already saved only takes another name: its text does not go into another template", async () => {
+    LIST = [{ id: "tpl-1", name: "Mebel tədarükü", isActive: true, starterKey: null }, { id: "tpl-2", name: "Anbar icarəsi", isActive: true, starterKey: null }]
+    await mount()
+    expect(sent.map((x) => x.url)).toEqual(["/api/v1/contract-templates/tpl-1"])
+    await type($<HTMLInputElement>("#tpl-name"), "anbar icarəsi")
+    expect(hint()!.textContent).toContain('nameTakenOwn {"name":"Anbar icarəsi"}')
+    expect($('[data-testid="template-name-take-place"]')).toBeNull()
+    await click($('[data-testid="template-name-rename"]'))
+    expect(document.activeElement).toBe($("#tpl-name"))
+    // its own name is its own
+    await type($<HTMLInputElement>("#tpl-name"), "Mebel tədarükü")
+    expect(hint()).toBeNull()
   })
 })

@@ -31,6 +31,7 @@ import { checkPermission, type Role } from "@/lib/permissions"
 import { contractTypeLabel } from "@/lib/clm/contract-type-label"
 import { libraryRows, type LibraryKind, type LibraryRow, type LibraryStarter, type LibraryTemplate } from "@/lib/clm/template-library"
 import { readPreviousSummary } from "@/lib/clm/template-previous"
+import { doubledNames } from "@/lib/clm/template-name"
 import { formatDate } from "@/lib/format-date"
 
 type Translate = (key: string, values?: Record<string, string | number>) => string
@@ -140,6 +141,9 @@ export function TemplateLibraryList({ search, onCount }: Props) {
   const matches = (row: LibraryRow) => !needle || row.name.toLocaleLowerCase().includes(needle) || row.description.toLocaleLowerCase().includes(needle)
   const shown = offered.filter(matches)
   const hidden = all.filter((row) => row.hidden && matches(row))
+  // Names offered twice — made before one name, one template (template-name.ts): a manager cannot tell them apart.
+  const doubles = useMemo(() => doubledNames(offered), [offered])
+  const doubled = useMemo(() => new Set(doubles.flatMap((group) => group.rowIds)), [doubles])
 
   const send = async (url: string, method: "PUT" | "DELETE" | "POST", body?: unknown) => {
     const res = await fetch(url, {
@@ -147,7 +151,8 @@ export function TemplateLibraryList({ search, onCount }: Props) {
       ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
     })
     const json = await res.json().catch(() => null)
-    if (!res.ok || !json?.success) throw new Error(String(res.status))
+    // the server's code goes with the refusal: a hidden template whose name another bears is not shown again
+    if (!res.ok || !json?.success) throw Object.assign(new Error(String(res.status)), { code: typeof json?.code === "string" ? json.code : null })
   }
 
   const setHidden = async (row: LibraryRow, hide: boolean) => {
@@ -163,8 +168,8 @@ export function TemplateLibraryList({ search, onCount }: Props) {
         setFlash(row.rowId)
         toast.success(t("unhiddenDone"))
       }
-    } catch {
-      toast.error(t("actionFailed"))
+    } catch (e) {
+      toast.error(t((e as { code?: unknown })?.code === "TEMPLATE_NAME_TAKEN" ? "unhideNameTaken" : "actionFailed"))
     } finally {
       setBusy(null)
     }
@@ -282,6 +287,18 @@ export function TemplateLibraryList({ search, onCount }: Props) {
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
               <span className="min-w-0">{row.name}</span>
               {chip(row)}
+              {doubled.has(row.rowId) && (
+                <Hint text={t("doubleChipHint")}>
+                  <span
+                    tabIndex={0}
+                    className="inline-flex cursor-help items-center gap-1 rounded-md bg-red-100 px-1.5 py-px text-xs font-semibold text-red-800 dark:bg-red-900/40 dark:text-red-200"
+                    data-testid={`template-double-${row.rowId}`}
+                  >
+                    <AlertTriangle className="h-3 w-3" aria-hidden />
+                    {t("doubleChip")}
+                  </span>
+                </Hint>
+              )}
             </p>
             {row.description && <p className="mt-0.5 text-sm text-muted-foreground">{row.description}</p>}
             <p className="mt-0.5 text-xs text-muted-foreground">
@@ -324,6 +341,20 @@ export function TemplateLibraryList({ search, onCount }: Props) {
   return (
     <div className="space-y-4" data-testid="template-library">
       <p className="max-w-3xl text-sm text-muted-foreground">{t("libraryIntro")}</p>
+
+      {doubles.length > 0 && (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-950 dark:border-red-800/60 dark:bg-red-950/30 dark:text-red-100"
+          data-testid="template-library-doubles"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 flex-none text-red-600 dark:text-red-400" aria-hidden />
+          <p>
+            <b className="block">{t("doublesTitle")}</b>
+            {t("doublesText", { names: doubles.map((group) => `«${group.name}» (${group.rowIds.length})`).join(", ") })}
+          </p>
+        </div>
+      )}
 
       <section className="rounded-xl border bg-card" data-testid="template-library-shown">
         {shown.length > 0 ? (

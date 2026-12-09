@@ -279,19 +279,28 @@ CREATE POLICY tenant_isolation ON "${table}"
     expect(await hide(true)).toMatchObject({ status: 409, body: { code: "HAS_OWN_WORDING", variantId: wording } })
   })
 
-  it("a template of the organization's own may share its name: the same Word contract loaded twice is saved twice, at once too (2026-12-07)", async () => {
+  // Owner 2026-12-08, on three «Xidmət müqaviləsi» in «Yeni müqavilə»: «завтра представь 50 дублей». Until then (since
+  // 2026-12-07) the same Word contract loaded twice was saved twice.
+  it("one name, one template: the same Word contract saved twice — at once too — is one template and one refusal naming it", async () => {
     as(MANAGER, "manager")
     const name = "Mebel Hazırlanması və Quraşdırılması Müqaviləsi"
     const body = { name, clauses: [{ id: "c1", title: "1", body: "Mətn" }], variables: [] }
     const first = await save(body)
-    const second = await save(body)
-    expect([first.status, second.status]).toEqual([201, 201])
-    expect(second.body.data.slug).toBe(`${first.body.data.slug}-2`)
-    // two people saving it in the same second both get it
-    const both = await Promise.all([save(body), save(body)])
-    expect(both.map((r) => r.status)).toEqual([201, 201])
-    const rows: Array<{ slug: string }> = await bypass(() => prisma.contractTemplate.findMany({ where: { organizationId: ORG, name }, select: { slug: true } }))
-    expect(new Set(rows.map((row) => row.slug)).size).toBe(4)
+    expect(first.status).toBe(201)
+    for (const again of [name, name.toUpperCase(), `«${name}»`, `${name} (2)`]) {
+      expect(await save({ ...body, name: again })).toMatchObject({ status: 409, body: { code: "TEMPLATE_NAME_TAKEN", clash: { kind: "own", id: first.body.data.id, name } } })
+    }
+    // two people saving one new name in the same second: the organization's row makes them wait for each other
+    const pair = { ...body, name: "Anbar icarəsi — Sumqayıt" }
+    const both = await Promise.all([save(pair), save(pair)])
+    expect(both.map((r) => r.status).sort()).toEqual([201, 409])
+    const rows: Array<{ name: string }> = await bypass(() => prisma.contractTemplate.findMany({ where: { organizationId: ORG }, select: { name: true } }))
+    expect(rows.filter((row) => row.name === name || row.name === pair.name)).toHaveLength(2)
+    // a ready-made template's name is its own: a copy beside it is refused, as is renaming another template to it
+    expect(await save({ ...body, name: "Alğı-satqı müqaviləsi" })).toMatchObject({ status: 409, body: { code: "TEMPLATE_NAME_TAKEN", clash: { kind: "ready", key: "sale" } } })
+    expect(await change(first.body.data.id, { name: "Договор купли-продажи" })).toMatchObject({ status: 409, body: { code: "TEMPLATE_NAME_TAKEN", clash: { kind: "ready", key: "sale" } } })
+    // and the wording of the lease is that template now: its name too
+    expect(await save({ ...body, name: "İcarə müqaviləsi" })).toMatchObject({ status: 409, body: { code: "TEMPLATE_NAME_TAKEN", clash: { kind: "own", id: wording, starterKey: STARTER } } })
   })
 
   it("another organization neither sees nor opens the wording, and may have a wording of its own", async () => {
@@ -405,7 +414,7 @@ CREATE POLICY tenant_isolation ON "${table}"
     expect(await restore(own)).toMatchObject({ status: 409, body: { code: "NO_PREVIOUS" } })
 
     const replaced = await change(own, {
-      name: "Xidmət müqaviləsi",
+      name: "Texniki dəstək müqaviləsi",
       description: "«Müqavilə.docx» faylından",
       clauses: WORD_TEXT,
       variables: [{ name: "contract_number", type: "string", required: false }, { name: "payment_days", type: "number", required: true, label: "Ödəniş müddəti" }],
@@ -414,7 +423,7 @@ CREATE POLICY tenant_isolation ON "${table}"
       keepPrevious: true,
     })
     expect(replaced.status).toBe(200)
-    expect(replaced.body.data).toMatchObject({ name: "Xidmət müqaviləsi", version: 4, defaultContractType: "other", defaultDurationMonths: null })
+    expect(replaced.body.data).toMatchObject({ name: "Texniki dəstək müqaviləsi", version: 4, defaultContractType: "other", defaultDurationMonths: null })
     expect(replaced.body.data.previous).toMatchObject({ kind: "replaced", byName: MANAGER, name: "Texniki xidmət müqaviləsi (2027)", clauses: 2, version: 3 })
     expect(replaced.body.data).not.toHaveProperty("previousText")
 
@@ -456,7 +465,7 @@ CREATE POLICY tenant_isolation ON "${table}"
     expect((await restore(own)).status).toBe(404)
     expect((await read(own)).status).toBe(404)
     // nothing moved
-    expect(await bypass(() => prisma.contractTemplate.findUniqueOrThrow({ where: { id: own } }))).toMatchObject({ name: "Xidmət müqaviləsi", version: 5 })
+    expect(await bypass(() => prisma.contractTemplate.findUniqueOrThrow({ where: { id: own } }))).toMatchObject({ name: "Texniki dəstək müqaviləsi", version: 5 })
   })
 
   it("it swaps the two texts: the old one is the template again, the file's is kept — and the same button brings that back", async () => {
@@ -464,7 +473,7 @@ CREATE POLICY tenant_isolation ON "${table}"
     // a contract made from the file's text keeps its own text through all of it
     await bypass(() =>
       prisma.contract.create({
-        data: { id: "ctr-lib-word", organizationId: ORG, contractNumber: "2026-31", title: "Xidmət müqaviləsi", status: "active", currency: "AZN", templateId: own, templateVersion: 5, renderedBody: "Fayldan gələn mətn. — imzalanmış" },
+        data: { id: "ctr-lib-word", organizationId: ORG, contractNumber: "2026-31", title: "Texniki dəstək müqaviləsi", status: "active", currency: "AZN", templateId: own, templateVersion: 5, renderedBody: "Fayldan gələn mətn. — imzalanmış" },
       }),
     )
     const slugBefore = (await bypass(() => prisma.contractTemplate.findUniqueOrThrow({ where: { id: own } }))).slug
@@ -479,7 +488,7 @@ CREATE POLICY tenant_isolation ON "${table}"
       defaultDurationMonths: 12,
       version: 6,
     })
-    expect(back.body.data.previous).toMatchObject({ kind: "restored", byName: MANAGER, name: "Xidmət müqaviləsi", clauses: 3, version: 5 })
+    expect(back.body.data.previous).toMatchObject({ kind: "restored", byName: MANAGER, name: "Texniki dəstək müqaviləsi", clauses: 3, version: 5 })
     expect(back.body.data).not.toHaveProperty("previousText")
     // «Новый договор» offers the template with the text that came back
     const row = await bypass(() => prisma.contractTemplate.findUniqueOrThrow({ where: { id: own } }))
@@ -491,7 +500,7 @@ CREATE POLICY tenant_isolation ON "${table}"
     // the way back is itself taken back
     const again = await restore(own)
     expect(again.status).toBe(200)
-    expect(again.body.data).toMatchObject({ name: "Xidmət müqaviləsi", clauses: WORD_TEXT, defaultContractType: "other", defaultDurationMonths: null, version: 7 })
+    expect(again.body.data).toMatchObject({ name: "Texniki dəstək müqaviləsi", clauses: WORD_TEXT, defaultContractType: "other", defaultDurationMonths: null, version: 7 })
     expect(again.body.data.previous).toMatchObject({ kind: "restored", clauses: 2, name: "Texniki xidmət müqaviləsi (2027)" })
   })
 

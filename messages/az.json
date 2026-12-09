@@ -30902,7 +30902,12 @@
     "aiDraftOff": "Bəndlərin Sİ ilə tərtibi şirkətiniz üçün qoşulmayıb. Onu administrator qoşur.",
     "aiDraftLimit": "Sİ limiti bitib. Sonra cəhd edin və ya administratordan «Sİ və xərclər» bölməsində limiti artırmağı xahiş edin.",
     "aiDraftTooLong": "Təsvir çox uzundur. Onu qısaldın və yenidən cəhd edin.",
-    "aiDraftNotConnected": "Sİ hazırda qoşulmayıb. Sonra cəhd edin."
+    "aiDraftNotConnected": "Sİ hazırda qoşulmayıb. Sonra cəhd edin.",
+    "doublesTitle": "Eyni adlı şablonlar var",
+    "doublesText": "{names} — menecer «Yeni müqavilə»də bunları ayırd edə bilməz. Lazım olmayanı «Daha çox» menyusundan gizlədin və ya silin, ya da adını dəyişin.",
+    "doubleChip": "Eyni ad",
+    "doubleChipHint": "Bu adda başqa şablon da var.",
+    "unhideNameTaken": "Bu adda başqa şablon var — əvvəlcə onu gizlədin və ya adını dəyişin."
   },
   "contractDeadlines": {
     "hint": "Xatırlatma məsul şəxsə bildirişlərdə və e-poçtla gəlir.",
@@ -31570,7 +31575,7 @@
     "wordExtraText": "CRM iki tərəfi özü doldurur — sizi və qarşı tərəfi. {roles} haqqında yazılanları (ad, nümayəndə) hər müqavilədə menecerdən soruşacaq. Yuxarıda kim olduğunuzu, aşağıda isə bu sualları yoxlayın.",
     "wordUnnamedTitle": "{count, plural, one {{roles} tərəfinin} other {{roles} tərəflərinin}} adı üçün sahə tapılmadı.",
     "wordUnnamedText": "Mətndə fayldakı ad qalıbsa, o, hər yeni müqaviləyə düşəcək: giriş hissəsində adı silin və yerinə «+ Sahə» ilə sahə qoyun.",
-    "previousBannerReplaced": "Bu şablonun mətni {date} tarixində Word faylı ilə əvəz edilib{named, select, yes { ({who})} other {}}.",
+    "previousBannerReplaced": "Bu şablonun mətni {date} tarixində əvəz edilib{named, select, yes { ({who})} other {}}.",
     "previousBannerKept": "Əvvəlki mətn ({clauses, plural, one {# bənd} other {# bənd}}) saxlanılıb.",
     "previousBannerRestored": "{date} tarixində əvvəlki mətn qaytarılıb{named, select, yes { ({who})} other {}}.",
     "previousBannerKeptWord": "Ondan əvvəl duran mətn ({clauses, plural, one {# bənd} other {# bənd}}) saxlanılıb.",
@@ -31785,7 +31790,21 @@
     "tryIntro": "Menecer «Yeni müqavilə» pəncərəsində «Şərtlər» addımını belə görəcək. Cavab yazın — müqavilənin mətni dərhal dolur.",
     "tryMissing": "«{label}» sualına cavab olmadan müqavilə yaradılmır — menecer də eyni şeyi görəcək.",
     "tryReady": "Məcburi cavablar var — belə müqaviləni yaratmaq olar.",
-    "tryAutoNote": "bu yerlərə CRM məlumatı özü yazır: nömrə, tarix, tərəflər, məbləğ"
+    "tryAutoNote": "bu yerlərə CRM məlumatı özü yazır: nömrə, tarix, tərəflər, məbləğ",
+    "nameTakenOwn": "«{name}» adlı şablon artıq var.",
+    "nameTakenHidden": "«{name}» adlı şablon artıq var — siyahıda gizlədilib.",
+    "nameTakenReady": "«{name}» hazır şablonun adıdır.",
+    "nameTakenWhy": "Menecer «Yeni müqavilə»də eyni adlı iki şablonu ayırd edə bilməz.",
+    "nameTakenReplace": "Onun mətnini bununla əvəz et",
+    "nameTakenReplaceReady": "Hazır şablonun yerinə qoy",
+    "nameTakenRename": "Başqa ad yaz",
+    "nameTakenOpen": "Onu aç",
+    "nameTakenToast": "«{name}» adlı şablon artıq var — yadda saxlanmadı.",
+    "nameTakenOwnAskTitle": "«{name}» şablonunun mətni bununla əvəz olunsun?",
+    "nameTakenOwnAskBody": "Bu səhifədəki mətn onun yerinə yazılacaq, adı eyni qalır. İndiki mətni saxlanılır — o şablonun səhifəsində «Əvvəlki mətni qaytar» ilə geri qaytarmaq olar. Ondan yaradılmış müqavilələr dəyişmir.",
+    "nameTakenReadyAskTitle": "Bu mətn hazır «{name}» şablonunun yerinə qoyulsun?",
+    "nameTakenReadyAskBody": "Siyahıda və «Yeni müqavilə»də hazır mətnin yerində sizin mətniniz olacaq. Hazır mətni istənilən vaxt «Hazır mətni qaytar» ilə qaytarmaq olar.",
+    "nameTakenReplaced": "«{name}» şablonunun mətni əvəz olundu, əvvəlki mətn saxlanılıb."
   },
   "signPortal": {
     "loading": "Sənəd yüklənir…",
