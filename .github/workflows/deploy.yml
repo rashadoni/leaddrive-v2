@@ -835,6 +835,14 @@ jobs:
           CONTRACT_DOCUMENT_PACK_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           CONTRACT_DOCUMENT_PACK_DB_GATE: required
 
+      - name: Contract parts database gate
+        # Same gate as in pr-checks: a contract in two parts is counted, made
+        # and invoiced as its Əlavə №1 says (see the test's header).
+        run: npx vitest run src/__tests__/contract-parts-postgres.test.ts
+        env:
+          CONTRACT_PARTS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CONTRACT_PARTS_DB_GATE: required
+
       - name: Product offer and quote blocks database gate
         # Same gate as in pr-checks: a quote in blocks computes what the screen
         # and the PDF show, and the catalog is read by whoever builds quotes

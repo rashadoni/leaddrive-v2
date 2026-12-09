@@ -51,9 +51,17 @@ describe("sections", () => {
   })
 
   it("each section has its own totals with VAT", () => {
+    // without a discount the gross is the subtotal and nothing is taken off
     expect(sectionTotals(lines, 0.18)).toEqual({
-      one_time: { subtotal: 7000, vatAmount: 1260, totalAmount: 8260 },
-      monthly: { subtotal: 970, vatAmount: 174.6, totalAmount: 1144.6 },
+      one_time: { gross: 7000, discount: 0, discountPct: 0, subtotal: 7000, vatAmount: 1260, totalAmount: 8260 },
+      monthly: { gross: 970, discount: 0, discountPct: 0, subtotal: 970, vatAmount: 174.6, totalAmount: 1144.6 },
+    })
+  })
+
+  it("a section's discount comes off its sum before VAT, and only its own (owner 2026-12-08)", () => {
+    expect(sectionTotals(lines, 0.18, { one_time: 10, monthly: 0 })).toEqual({
+      one_time: { gross: 7000, discount: 700, discountPct: 10, subtotal: 6300, vatAmount: 1134, totalAmount: 7434 },
+      monthly: { gross: 970, discount: 0, discountPct: 0, subtotal: 970, vatAmount: 174.6, totalAmount: 1144.6 },
     })
   })
 })

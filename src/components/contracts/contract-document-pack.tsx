@@ -8,6 +8,10 @@
  *
  * Without the Finance module the invoice and the act are locked with the reason, and the protocol alone is made. What
  * the contract already has is shown as there and not made again.
+ *
+ * A contract in two parts (its Əlavə №1 in sections, made by «Новый договор» — src/lib/clm/contract-parts.ts) gets
+ * one thing here: the advance's invoice, the share due at signing. The monthly invoices are the finance job's and the
+ * other shares follow the payment order, so the dialog says when each comes instead of offering them (owner 2026-12-08).
  */
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
@@ -15,6 +19,7 @@ import { Check, FileText, Layers, Loader2, Lock, Plus, Trash2, X } from "lucide-
 import { Button } from "@/components/ui/button"
 import { moneyText } from "@/lib/clm/contract-documents"
 import { chosenDocuments, packChoice, packProblem, type PackChoice, type PackDocument, type PackLine } from "@/lib/clm/document-pack"
+import type { ContractPartsView } from "@/lib/clm/contract-parts"
 
 interface PackDefaults {
   /** `amount`: VAT included; absent from a server that does not send it yet. */
@@ -28,6 +33,8 @@ interface PackDefaults {
   actDate: string
   today: string
   finance: "ok" | "FINANCE_MODULE_OFF" | "INVOICES_WRITE_DENIED"
+  /** A contract in two parts; absent from a server that does not send it yet. */
+  parts?: ContractPartsView | null
 }
 
 export interface PackMade {
@@ -135,6 +142,8 @@ export function ContractDocumentPack({
       </section>
     )
   }
+
+  if (defaults.parts) return <PartsPack contractId={contractId} defaults={defaults} parts={defaults.parts} onClose={onClose} onMade={onMade} />
 
   const finance = defaults.finance === "ok"
   const effective = packChoice(choice)
@@ -456,6 +465,153 @@ export function ContractDocumentPack({
           <Button onClick={() => void make()} disabled={saving || Boolean(problem)} data-testid="contract-pack-make">
             {saving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Layers className="mr-1.5 h-4 w-4" />}
             {saving ? t("making") : buttonText}
+          </Button>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/** «Создать документы» for a contract in two parts: the advance's invoice, and what comes after it. */
+function PartsPack({
+  contractId,
+  defaults,
+  parts,
+  onClose,
+  onMade,
+}: {
+  contractId: string
+  defaults: PackDefaults
+  parts: ContractPartsView
+  onClose: () => void
+  onMade: (made: PackMade) => void
+}) {
+  const t = useTranslations("contractPack")
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const m = (n: number) => `${moneyText(n)} ${parts.currency}`
+  const finance = defaults.finance === "ok"
+  const advance = parts.advance
+  const can = finance && Boolean(advance) && !advance?.invoiced && (advance?.amount ?? 0) > 0
+  const when = (stage: ContractPartsView["rest"][number]) =>
+    stage.trigger === "signed" ? t("partsWhenSigned") : stage.trigger === "act" ? t("partsWhenAct") : t("partsWhenEvent", { event: stage.eventText ?? "" })
+
+  const make = async () => {
+    if (!can || saving) return
+    setSaving(true)
+    setError(null)
+    try {
+      const res = await fetch(`/api/v1/contracts/${encodeURIComponent(contractId)}/documents/pack`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ advance: true }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.success) {
+        const code = json?.code
+        setError(
+          code === "DOCUMENTS_EXIST" ? t("partsAdvanceThere")
+          : code === "NO_ADVANCE" ? t("partsNoAdvance")
+          : code === "CONTRACT_CLOSED" ? t("errClosed")
+          : code === "FINANCE_MODULE_OFF" ? t("lockFinance")
+          : code === "INVOICES_WRITE_DENIED" ? t("lockRights")
+          : t("errMake"),
+        )
+        return
+      }
+      onMade(json.data as PackMade)
+    } catch {
+      setError(t("errMake"))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const there = (testId: string, title: string, note: string) => (
+    <div className="flex items-start gap-3 rounded-lg border bg-muted/40 px-3 py-2.5" data-testid={testId}>
+      <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded bg-emerald-600 text-white">
+        <Check className="h-3.5 w-3.5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+          <b className="text-sm">{title}</b>
+          <span className="text-xs text-muted-foreground">{t("there")}</span>
+        </div>
+        <p className="text-xs text-muted-foreground">{note}</p>
+      </div>
+    </div>
+  )
+  const later = parts.rest.length > 0 || parts.monthly > 0
+  const message = error ?? (!advance ? t("partsNoAdvance") : advance.invoiced ? t("partsAdvanceThere") : !finance ? (defaults.finance === "INVOICES_WRITE_DENIED" ? t("lockRights") : t("lockFinance")) : t("drafts"))
+
+  return (
+    <section className="rounded-xl border-2 border-primary bg-card shadow-[0_0_0_4px_hsl(var(--primary)/0.08)]" aria-labelledby="contract-pack-title" data-testid="contract-pack">
+      <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
+        <div className="min-w-0">
+          <h3 id="contract-pack-title" className="text-base font-semibold">{t("title")}</h3>
+          <p className="text-sm text-muted-foreground">{t("partsSubtitle")}</p>
+        </div>
+        <Button variant="ghost" size="sm" onClick={onClose} aria-label={t("close")} data-testid="contract-pack-close">
+          <X className="h-4 w-4" />
+        </Button>
+      </div>
+
+      <div className="grid gap-4 p-4 lg:grid-cols-2">
+        <div className="min-w-0 space-y-2">
+          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("whatToMake")}</div>
+          {there("contract-pack-contract", t("docContract", { number: defaults.contract.contractNumber }), t("docContractNote"))}
+          {there(
+            "contract-pack-there-protocol",
+            t("partsProtocol", { number: parts.protocol.number }),
+            [parts.oneTime > 0 ? t("partsOneTime", { amount: m(parts.oneTime) }) : null, parts.monthly > 0 ? t("partsMonthly", { amount: m(parts.monthly) }) : null].filter(Boolean).join(" · "),
+          )}
+          {advance && (
+            advance.invoiced
+              ? there("contract-pack-there-advance", t("partsAdvance", { percent: advance.percent }), t("partsAdvanceThere"))
+              : (
+                <div className={`flex items-start gap-3 rounded-lg border px-3 py-2.5 ${finance ? "border-primary bg-primary/5" : "border-dashed text-muted-foreground"}`} data-testid="contract-pack-advance">
+                  <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded ${finance ? "bg-primary text-primary-foreground" : "border"}`}>
+                    {finance ? <Check className="h-3.5 w-3.5" /> : <Lock className="h-3 w-3" />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                      <b className="text-sm text-foreground">{t("partsAdvance", { percent: advance.percent })}</b>
+                      <span className="text-xs tabular-nums text-muted-foreground">{dayLabel(defaults.today)}</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground" data-testid="contract-pack-advance-amount">{t("partsAdvanceNote", { amount: m(advance.amount) })}</p>
+                  </div>
+                </div>
+              )
+          )}
+        </div>
+
+        <div className="min-w-0 space-y-2">
+          {later && <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("partsLater")}</div>}
+          <ul className="space-y-1.5 text-sm" data-testid="contract-pack-later">
+            {parts.monthly > 0 && parts.billingDay && (
+              <li className="rounded-lg bg-muted/50 px-3 py-2">{t("partsMonthlyLater", { day: parts.billingDay, count: parts.months })}</li>
+            )}
+            {parts.rest.map((stage, index) => (
+              <li key={index} className="rounded-lg bg-muted/50 px-3 py-2">{t("partsShare", { percent: stage.percent, amount: m(stage.amount), when: when(stage) })}</li>
+            ))}
+          </ul>
+          {parts.rest.length > 0 && <p className="text-xs text-muted-foreground">{t("partsRestNote")}</p>}
+          <p className="text-xs text-muted-foreground" data-testid="contract-pack-no-act">{t("partsNoAct")}</p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-b-xl border-t bg-muted/40 px-4 py-3">
+        <p className={`flex min-w-0 flex-1 basis-64 items-start gap-1.5 text-sm ${error ? "text-destructive" : "text-muted-foreground"}`} data-testid="contract-pack-message" aria-live="polite">
+          <FileText className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{message}</span>
+        </p>
+        <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:[&>button]:flex-1">
+          <Button variant="outline" onClick={onClose} disabled={saving}>
+            {t("cancel")}
+          </Button>
+          <Button onClick={() => void make()} disabled={saving || !can} data-testid="contract-pack-make">
+            {saving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Layers className="mr-1.5 h-4 w-4" />}
+            {saving ? t("making") : t("partsMake")}
           </Button>
         </div>
       </div>

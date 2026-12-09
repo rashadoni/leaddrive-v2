@@ -188,4 +188,60 @@ describe("«Создать документы»", () => {
     expect(q("contract-pack-message")?.textContent).toBe("errExists")
     expect(onMade).not.toHaveBeenCalled()
   })
+
+  describe("a contract in two parts (owner 2026-12-08)", () => {
+    const PARTS = {
+      protocol: { id: "doc-p", number: 1, status: "draft" },
+      currency: "AZN",
+      oneTime: 6372,
+      monthly: 1359.36,
+      months: 12,
+      open: false,
+      billingDay: 10,
+      advance: { stageId: "st-1", percent: 60, amount: 3823.2, invoiced: false },
+      rest: [{ percent: 40, trigger: "act", eventText: null, amount: 2548.8 }],
+    }
+
+    it("offers the advance alone, and says when the rest comes — the monthly invoices, the share after the act, no act now", async () => {
+      defaults = { ...structuredClone(DEFAULTS), exists: { protocol: true, invoice: false }, parts: PARTS }
+      const onMade = await open()
+      expect(q("contract-pack-there-protocol")?.textContent).toContain("partsProtocol(1)")
+      expect(q("contract-pack-there-protocol")?.textContent).toContain("partsOneTime(6 372,00 AZN)")
+      expect(q("contract-pack-advance")?.textContent).toContain("partsAdvance(60)")
+      expect(q("contract-pack-advance-amount")?.textContent).toBe("partsAdvanceNote(3 823,20 AZN)")
+      const later = q("contract-pack-later")!.textContent!
+      expect(later).toContain("partsMonthlyLater(10,12)")
+      expect(later).toContain("partsShare(40,2 548,80 AZN,partsWhenAct)")
+      expect(q("contract-pack-no-act")?.textContent).toBe("partsNoAct")
+      // no lines to type: the annex already holds them
+      expect(q("contract-pack-line-0")).toBeNull()
+      expect(q("contract-pack-make")?.textContent).toBe("partsMake")
+      await click(q("contract-pack-make"))
+      await flush()
+      expect(posted).toEqual([{ advance: true }])
+      expect(onMade).toHaveBeenCalledTimes(1)
+    })
+
+    it("an advance already invoiced, or none in the order, leaves nothing to press", async () => {
+      defaults = { ...structuredClone(DEFAULTS), parts: { ...PARTS, advance: { ...PARTS.advance, invoiced: true } } }
+      await open()
+      expect(q("contract-pack-there-advance")).not.toBeNull()
+      expect(q("contract-pack-message")?.textContent).toBe("partsAdvanceThere")
+      expect((q("contract-pack-make") as HTMLButtonElement).disabled).toBe(true)
+
+      await act(async () => root.unmount())
+      root = createRoot(container)
+      defaults = { ...structuredClone(DEFAULTS), parts: { ...PARTS, advance: null } }
+      await open()
+      expect(q("contract-pack-message")?.textContent).toBe("partsNoAdvance")
+      expect((q("contract-pack-make") as HTMLButtonElement).disabled).toBe(true)
+    })
+
+    it("without «Finance» the advance is locked with the reason", async () => {
+      defaults = { ...structuredClone(DEFAULTS), parts: PARTS, finance: "FINANCE_MODULE_OFF" }
+      await open()
+      expect(q("contract-pack-message")?.textContent).toBe("lockFinance")
+      expect((q("contract-pack-make") as HTMLButtonElement).disabled).toBe(true)
+    })
+  })
 })

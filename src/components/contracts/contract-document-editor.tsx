@@ -63,6 +63,9 @@ interface Doc {
   lines: Array<{ productId: string | null; name: string; unit: string | null; quantity: number | null; unitPrice: number; section?: LineSection | null }>
   billingDay?: number | null
   paymentDays?: number
+  /** A protocol in sections: each section's discount, percent (src/lib/clm/payment-schedule.ts). */
+  oneTimeDiscountPct?: number | null
+  monthlyDiscountPct?: number | null
   schedule?: ScheduleView | null
   /** A protocol a signed amendment made. */
   amendment?: { id: string; number: number } | null
@@ -111,6 +114,8 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
   const [stages, setStages] = useState<EditStage[]>([])
   const [billingDay, setBillingDay] = useState<number | null>(null)
   const [paymentDays, setPaymentDays] = useState(String(DEFAULT_PAYMENT_DAYS))
+  // Each section's own discount, as a quote's block has (owner 2026-12-08): a row of its own in Əlavə №1.
+  const [discounts, setDiscounts] = useState<Record<LineSection, string>>({ one_time: "", monthly: "" })
   const ts = useTranslations("contractSchedule")
 
   const load = useCallback(async () => {
@@ -131,6 +136,10 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
     setStages((d.schedule?.stages ?? []).map((s) => ({ key: newStageKey(), percent: String(s.percent), trigger: s.trigger, eventText: s.eventText ?? "" })))
     setBillingDay(d.billingDay ?? null)
     setPaymentDays(String(d.paymentDays ?? DEFAULT_PAYMENT_DAYS))
+    setDiscounts({
+      one_time: d.oneTimeDiscountPct ? String(d.oneTimeDiscountPct).replace(".", ",") : "",
+      monthly: d.monthlyDiscountPct ? String(d.monthlyDiscountPct).replace(".", ",") : "",
+    })
     setDirty(false)
   }, [contractId, docId])
   useEffect(() => {
@@ -156,11 +165,23 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
   )
   const totals = documentTotals(parsedLines, Number(vatRate) || 0)
   const sectioned = protocol && lines.some((l) => l.section)
-  const bySection = sectionTotals(parsedLines, Number(vatRate) || 0)
+  const discountOf = (text: string) => (text.trim() === "" ? 0 : Number(text.replace(",", ".")))
+  const discountBad = (text: string) => {
+    const pct = discountOf(text)
+    return !Number.isFinite(pct) || pct < 0 || pct > 100
+  }
+  const bySection = sectionTotals(parsedLines, Number(vatRate) || 0, {
+    one_time: discountBad(discounts.one_time) ? 0 : discountOf(discounts.one_time),
+    monthly: discountBad(discounts.monthly) ? 0 : discountOf(discounts.monthly),
+  })
   const scheduleStages = stages.map((s) => ({ percent: Number(s.percent.replace(",", ".")), trigger: s.trigger, eventText: s.eventText }))
   const schedule = protocol ? scheduleProblem(scheduleStages, parsedLines) : null
   const badDays = protocol && billingDay !== null && paymentDaysValue(paymentDays) === null
-  const invalid = lines.some((l) => !l.name.trim() || Number.isNaN(num(l.unitPrice) ?? 0) || Number.isNaN(num(l.quantity) ?? 0) || (!protocol && num(l.quantity) === null)) || Boolean(schedule) || badDays
+  const invalid =
+    lines.some((l) => !l.name.trim() || Number.isNaN(num(l.unitPrice) ?? 0) || Number.isNaN(num(l.quantity) ?? 0) || (!protocol && num(l.quantity) === null)) ||
+    Boolean(schedule) ||
+    badDays ||
+    Boolean(sectioned && (discountBad(discounts.one_time) || discountBad(discounts.monthly)))
   const setSectioned = (on: boolean) => {
     setLines((ls) => ls.map((l) => ({ ...l, section: on ? l.section ?? "one_time" : null })))
     if (!on) setBillingDay(null)
@@ -204,6 +225,9 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
                 stages: scheduleStages.map((s) => ({ percent: s.percent, trigger: s.trigger, eventText: s.trigger === "event" ? s.eventText.trim() || null : null })),
                 billingDay: sectioned && lines.some((l) => l.section === "monthly") ? billingDay : null,
                 paymentDays: paymentDaysValue(paymentDays) ?? DEFAULT_PAYMENT_DAYS,
+                discounts: sectioned
+                  ? { one_time: discountOf(discounts.one_time), monthly: discountOf(discounts.monthly) }
+                  : { one_time: 0, monthly: 0 },
               }
             : {}),
         }),
@@ -456,11 +480,44 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
         )}
 
         {sectioned ? (
-          <dl className="ml-auto grid w-full max-w-xs grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm" data-testid="document-totals">
-            <dt className="font-semibold">{ts("totalOneTime")}</dt>
-            <dd className="text-right font-semibold tabular-nums">{`${moneyText(bySection.one_time.totalAmount)} ${doc.currency}`}</dd>
-            <dt className="font-semibold">{ts("totalMonthly")}</dt>
-            <dd className="text-right font-semibold tabular-nums">{`${moneyText(bySection.monthly.totalAmount)} ${doc.currency}`}</dd>
+          <dl className="ml-auto grid w-full max-w-sm grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 text-sm" data-testid="document-totals">
+            {(["one_time", "monthly"] as const)
+              .filter((section) => lines.some((l) => (l.section ?? "one_time") === section))
+              .map((section) => {
+                const figures = bySection[section]
+                return (
+                  <Fragment key={section}>
+                    <dt className="text-muted-foreground">
+                      <label htmlFor={`doc-discount-${section}`}>{ts(section === "monthly" ? "discountMonthly" : "discountOneTime")}</label>
+                    </dt>
+                    <dd className="text-right">
+                      <Input
+                        id={`doc-discount-${section}`}
+                        className="ml-auto h-8 w-20 text-right tabular-nums"
+                        inputMode="decimal"
+                        placeholder="0"
+                        value={discounts[section]}
+                        disabled={!editable}
+                        aria-invalid={discountBad(discounts[section])}
+                        onChange={(e) => {
+                          setDiscounts((d) => ({ ...d, [section]: e.target.value }))
+                          setDirty(true)
+                          setSaved(false)
+                        }}
+                        data-testid={`document-discount-${section}`}
+                      />
+                    </dd>
+                    {figures.discount > 0 && (
+                      <>
+                        <dt className="text-muted-foreground">{ts("discountRow", { pct: String(figures.discountPct).replace(".", ",") })}</dt>
+                        <dd className="text-right tabular-nums text-muted-foreground">{`-${moneyText(figures.discount)} ${doc.currency}`}</dd>
+                      </>
+                    )}
+                    <dt className="font-semibold">{ts(section === "monthly" ? "totalMonthly" : "totalOneTime")}</dt>
+                    <dd className="text-right font-semibold tabular-nums" data-testid={`document-total-${section}`}>{`${moneyText(figures.totalAmount)} ${doc.currency}`}</dd>
+                  </Fragment>
+                )
+              })}
             <dd className="col-span-2 text-right text-xs text-muted-foreground">{ts("totalsWithVat", { rate: Math.round((Number(vatRate) || 0) * 10000) / 100 })}</dd>
           </dl>
         ) : (

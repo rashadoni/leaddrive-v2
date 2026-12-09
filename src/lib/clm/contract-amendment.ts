@@ -13,8 +13,8 @@
  * Pure: what changed, whether the amendment is complete, and its words in az / ru / en. The texts are a sample a
  * person reads before sending — not a lawyer's wording.
  */
-import { documentTotals, docDate, moneyText, quantityText, type DocLang } from "@/lib/clm/contract-documents"
-import { LINE_SECTIONS, hasSections, sectionOf, type LineSection } from "@/lib/clm/payment-schedule"
+import { discountedTotals, docDate, moneyText, quantityText, type DocLang } from "@/lib/clm/contract-documents"
+import { LINE_SECTIONS, hasSections, sectionOf, type LineSection, type SectionDiscounts } from "@/lib/clm/payment-schedule"
 
 export const CHANGE_KINDS = ["lines", "term", "text"] as const
 export type ChangeKind = (typeof CHANGE_KINDS)[number]
@@ -139,6 +139,11 @@ export interface AmendmentText {
   lines: AmendmentLine[]
   vatRate: number
   currency: string
+  /**
+   * The base protocol's section discounts: an amendment of lines changes lines, not the discounts, and the protocol it
+   * makes keeps them — so «was» and «becomes» are both counted under them. Absent — none.
+   */
+  discounts?: SectionDiscounts
 }
 
 const W = {
@@ -203,13 +208,15 @@ export function amendmentParagraphs(input: AmendmentText, lang: DocLang): string
     const date = input.validFrom ? docDate(input.validFrom) : "…"
     const totals: string[] = []
     const label = w.total(vatText(input.vatRate))
-    const scopes: Array<{ name: string; pick: (l: AmendmentLineValue) => boolean }> =
+    const scopes: Array<{ name: string; section?: LineSection; pick: (l: AmendmentLineValue) => boolean }> =
       hasSections(input.base) || hasSections(input.lines)
-        ? LINE_SECTIONS.map((section) => ({ name: `${label}, ${w.section[section]}`, pick: (l: AmendmentLineValue) => sectionOf(l) === section }))
+        ? LINE_SECTIONS.map((section) => ({ name: `${label}, ${w.section[section]}`, section, pick: (l: AmendmentLineValue) => sectionOf(l) === section }))
         : [{ name: label, pick: () => true }]
     for (const scope of scopes) {
-      const old = documentTotals(input.base.filter(scope.pick), input.vatRate).totalAmount
-      const next = documentTotals(input.lines.filter(scope.pick), input.vatRate).totalAmount
+      // A section's own discount; a protocol without sections has none (`discountsToStore`).
+      const pct = scopes.length > 1 ? (input.discounts?.[scope.section ?? "one_time"] ?? 0) : 0
+      const old = discountedTotals(input.base.filter(scope.pick), input.vatRate, pct).totalAmount
+      const next = discountedTotals(input.lines.filter(scope.pick), input.vatRate, pct).totalAmount
       if (Math.round(old * 100) !== Math.round(next * 100)) {
         totals.push(w.becomes(scope.name, `${moneyText(old)} ${input.currency}`, `${moneyText(next)} ${input.currency}`))
       }

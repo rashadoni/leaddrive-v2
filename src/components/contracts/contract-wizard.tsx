@@ -47,6 +47,9 @@ import {
   termMonths,
 } from "@/lib/clm/contract-auto-renewal"
 import { NO_AUTOFILL } from "@/lib/client/no-autofill"
+import { ContractPartsForm, emptyPartsDraft, partsInputOf, partsProblemText, useContractParts, type PartsDraft } from "@/components/contracts/contract-parts-form"
+import { defaultBillingDay } from "@/lib/clm/contract-parts"
+import type { StageTrigger } from "@/lib/clm/payment-schedule"
 
 type Bank = Record<BankField, string>
 interface Party { name: string; voen: string | null; address: string | null; director: string | null }
@@ -65,6 +68,8 @@ interface Context {
   /** The number the wizard offers; a person may type their own. */
   suggestedNumber?: string
   defaultCurrency?: string
+  /** The organization's VAT, a fraction: a contract in two parts starts from it. */
+  vatRate?: number
   /** The server's day, `YYYY-MM-DD`. */
   today?: string
   deal: { id: string; name: string; valueAmount: number | null; currency: string | null; company: DealCompany | null } | null
@@ -76,7 +81,15 @@ interface Context {
 /** A template variable as the template editor stores it — `label` is what people read, when the author gave one. */
 interface AskedVariable { name: string; type: "string" | "number" | "date" | "boolean"; required: boolean; default?: string | number | boolean; label?: string; placeholder?: string }
 /** The contract's own terms as the server resolved them for this preview. */
-interface PreviewTerms { number: string; numberTaken: boolean; date: string; endDate: string | null; amount: number | null; currency: string; autoRenew?: { months: number; noticeDays: number } | null }
+/** A contract in two parts as the server counted it (src/lib/clm/contract-parts.ts). */
+interface PreviewParts {
+  oneTime: { totalAmount: number; discountPct: number }
+  monthly: { totalAmount: number; discountPct: number }
+  invoices: { count: number; open: boolean; first: string | null; last: string | null }
+  shares: number[]
+  problem: { code: string; section?: "one_time" | "monthly"; line?: number } | null
+}
+interface PreviewTerms { number: string; numberTaken: boolean; date: string; endDate: string | null; amount: number | null; currency: string; autoRenew?: { months: number; noticeDays: number } | null; parts?: PreviewParts | null }
 interface Preview {
   renderedBody: string
   missing: string[]
@@ -92,6 +105,8 @@ interface Preview {
 interface RegistryCard { name: string; legalForm: string | null; legalAddress: string | null; director: string | null; active: boolean | null; vatPayer: boolean | null }
 
 const BLANK_TEMPLATE = "blank"
+/** What the parts hook counts while the contract is one amount: nothing. */
+const NO_PARTS: PartsDraft = emptyPartsDraft(0, "")
 const STARTER_PREFIX = "starter:"
 const CURRENCIES = ["AZN", "USD", "EUR"]
 
@@ -146,6 +161,7 @@ export function ContractWizard({
   templateId?: string | null
 }) {
   const t = useTranslations("contractWizard")
+  const tp = useTranslations("contractParts")
   const tb = useTranslations("companyBank")
   const tr = useTranslations("ourRequisites")
   const tc = useTranslations("common")
@@ -189,6 +205,9 @@ export function ContractWizard({
   const [endTouched, setEndTouched] = useState(false)
   const [amount, setAmount] = useState("")
   const [currency, setCurrency] = useState("")
+  // A contract in two parts — once and every month (owner 2026-12-08): the amount is counted from them.
+  const [payMode, setPayMode] = useState<"single" | "parts">("single")
+  const [parts, setParts] = useState<PartsDraft | null>(null)
   // «The contract renews by itself» (owner 2026-12-01): off unless ticked; the
   // months follow the contract's own term until a person picks another.
   const [autoRenew, setAutoRenew] = useState(false)
@@ -394,9 +413,11 @@ export function ContractWizard({
         number: numberTouched ? number.trim() || null : null,
         date: date || null,
         endDate: endDate || null,
-        amount: amount.trim() === "" || !Number.isFinite(Number(amount)) ? null : Number(amount),
+        amount: payMode === "parts" || amount.trim() === "" || !Number.isFinite(Number(amount)) ? null : Number(amount),
         currency: currency || null,
         autoRenew: renewsByItself ? { months: renewMonths, noticeDays: autoNotice } : null,
+        // only a contract in two parts names them: the server counts its amount from them
+        ...(payMode === "parts" && parts ? { parts: partsInputOf(parts) } : {}),
       },
       dealId: ctx?.deal?.id ?? null,
       ...(kind === "person"
@@ -428,7 +449,7 @@ export function ContractWizard({
       typed,
       lang,
     }),
-    [templateId, starterKey, number, numberTouched, date, endDate, amount, currency, renewsByItself, renewMonths, autoNotice, ctx, kind, person, companyId, voen, name, address, director, bank, saveBank, ourBank, typed, lang],
+    [templateId, starterKey, number, numberTouched, date, endDate, amount, currency, renewsByItself, renewMonths, autoNotice, payMode, parts, ctx, kind, person, companyId, voen, name, address, director, bank, saveBank, ourBank, typed, lang],
   )
 
   /** A refusal of the server in the person's words. */
@@ -452,8 +473,10 @@ export function ContractWizard({
                       ? t("errDate")
                       : code === "PERSON_NOT_FOR_TEMPLATE"
                         ? t("errPersonTemplate")
-                        : null,
-    [t],
+                        : typeof code === "string" && code.startsWith("PARTS_")
+                          ? partsProblemText(tp, { code: code.slice("PARTS_".length) })
+                          : null,
+    [t, tp],
   )
 
   const refreshPreview = useCallback(async () => {
@@ -494,13 +517,26 @@ export function ContractWizard({
     const emptyTerm: Record<string, boolean> = {
       contract_date: !date,
       contract_end_date: !endDate,
-      contract_amount: amount.trim() === "",
+      contract_amount: payMode !== "parts" && amount.trim() === "",
       contract_currency: !currency,
     }
     const terms = picked.termFields.filter((field) => emptyTerm[field])
     const own = ownAsked.filter((v) => v.required && v.default === undefined && (typed[v.name] === undefined || typed[v.name] === "")).map((v) => v.name)
     return [...terms, ...own]
-  }, [picked, ownAsked, typed, date, endDate, amount, currency])
+  }, [picked, ownAsked, typed, date, endDate, amount, currency, payMode])
+
+  // The two parts counted as they are typed — the same functions the server saves with (src/lib/clm/contract-parts.ts).
+  const partsNow = useContractParts(parts ?? NO_PARTS, date, endDate)
+  const partsBlocker = payMode === "parts" ? partsProblemText(tp, partsNow.problem) : null
+  // The monthly invoice's day follows the contract's first day until somebody picks it: 12 months, 12 invoices.
+  useEffect(() => {
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return
+    setParts((current) =>
+      current && !current.monthly.billingDayTouched
+        ? { ...current, monthly: { ...current.monthly, billingDay: defaultBillingDay(new Date(`${date}T00:00:00.000Z`)) } }
+        : current,
+    )
+  }, [date])
 
   const labelOf = useCallback(
     (name: string) => {
@@ -605,7 +641,7 @@ export function ContractWizard({
       <nav className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label={t("title")}>
         {steps.map((label, i) => {
           const n = i + 1
-          const reachable = n <= step || (n === step + 1 && (step !== 2 || canLeaveParties))
+          const reachable = n <= step || (n === step + 1 && (step !== 2 || canLeaveParties) && (step !== 3 || !partsBlocker))
           return (
             <button
               key={label}
@@ -981,16 +1017,28 @@ export function ContractWizard({
                   {needs("contract_amount") ? " *" : ""}
                 </Label>
                 <div className="flex gap-2">
-                  <Input
-                    id="wizard-amount"
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    step="0.01"
-                    className="min-w-0 flex-1"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                  />
+                  {payMode === "parts" ? (
+                    // Counted from the two parts below; the server counts it the same way when it saves.
+                    <Input
+                      id="wizard-amount"
+                      readOnly
+                      className="min-w-0 flex-1 bg-muted/50 font-semibold tabular-nums"
+                      value={partsNow.figures && !partsBlocker ? amountText(partsNow.figures.amount) : ""}
+                      placeholder={tp("amountCounted")}
+                      data-testid="wizard-amount-counted"
+                    />
+                  ) : (
+                    <Input
+                      id="wizard-amount"
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step="0.01"
+                      className="min-w-0 flex-1"
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                    />
+                  )}
                   {/* Select wraps itself in a block: the width is the wrapper's, so the amount keeps the rest. */}
                   <div className="w-28 shrink-0">
                     <Select id="wizard-currency" aria-label={t("termCurrency")} value={currency} onChange={(e) => setCurrency(e.target.value)}>
@@ -1004,6 +1052,36 @@ export function ContractWizard({
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">{needs("contract_amount") ? t("termAmountNeeded") : t("termAmountHint")}</p>
               </div>
+            </div>
+            {/* How it is paid: one amount, or once and every month (owner 2026-12-08, src/lib/clm/contract-parts.ts). */}
+            <div className="space-y-3" data-testid="wizard-pay-mode">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="text-sm font-medium">{tp("modeLabel")}</span>
+                <div className="inline-flex rounded-lg border p-0.5" role="radiogroup" aria-label={tp("modeLabel")}>
+                  {(["single", "parts"] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      role="radio"
+                      data-crm-color-role="toggle"
+                      aria-checked={payMode === mode}
+                      onClick={() => {
+                        setPayMode(mode)
+                        if (mode === "parts") setParts((current) => current ?? emptyPartsDraft(ctx.vatRate ?? 0, date))
+                      }}
+                      className={cn("rounded-md px-3 py-1.5 text-sm", payMode === mode ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}
+                      data-testid={`wizard-pay-mode-${mode}`}
+                    >
+                      {mode === "single" ? tp("modeSingle") : tp("modeParts")}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {payMode === "single" ? (
+                <p className="text-xs text-muted-foreground">{tp("modeHint")}</p>
+              ) : (
+                parts && <ContractPartsForm draft={parts} onChange={setParts} start={date} end={endDate} currency={currency} orgVatRate={ctx.vatRate ?? 0} />
+              )}
             </div>
             {/* Auto-renewal: the contract's own clause, written down (src/lib/clm/contract-auto-renewal.ts). */}
             <div className="space-y-3 rounded-lg border p-3" data-testid="wizard-auto-renew">
@@ -1116,14 +1194,21 @@ export function ContractWizard({
               {t("missingFields", { count: stillMissing.length, fields: stillMissing.map(labelOf).join(", ") })}
             </p>
           )}
+          {partsBlocker && (
+            <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200" data-testid="wizard-parts-problem">
+              {partsBlocker}
+            </p>
+          )}
           {error && <p className="text-sm text-destructive">{error}</p>}
           <div className="flex justify-between gap-2">
             <Button variant="outline" onClick={() => setStep(2)}>
               <ArrowLeft className="mr-1 h-4 w-4" /> {t("back")}
             </Button>
-            <Button onClick={() => setStep(4)}>
-              {t("check")} <ArrowRight className="ml-1 h-4 w-4" />
-            </Button>
+            <Hint text={partsBlocker} wrap>
+              <Button onClick={() => setStep(4)} disabled={Boolean(partsBlocker)} data-testid="wizard-to-check">
+                {t("check")} <ArrowRight className="ml-1 h-4 w-4" />
+              </Button>
+            </Hint>
           </div>
         </section>
       )}
@@ -1189,6 +1274,9 @@ export function ContractWizard({
                   {preview.terms.autoRenew ? ` · ${t("autoRenewSummary", { months: preview.terms.autoRenew.months })}` : ""}
                 </p>
               )}
+              {preview.terms?.parts && payMode === "parts" && parts && (
+                <PartsPlan figures={preview.terms.parts} currency={preview.terms.currency} draft={parts} />
+              )}
               {numberTaken && (
                 <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200" data-testid="wizard-number-taken">
                   {t("errNumberTaken")}
@@ -1216,14 +1304,14 @@ export function ContractWizard({
             </Button>
             <div className="flex flex-wrap gap-2">
               <Hint text={t("saveDraftHint")} wrap>
-                <Button variant="outline" onClick={() => create(false)} disabled={saving !== null || previewBusy || numberTaken || (preview?.missing.length ?? 0) > 0} data-testid="wizard-save-draft">
+                <Button variant="outline" onClick={() => create(false)} disabled={saving !== null || previewBusy || numberTaken || Boolean(partsBlocker) || (preview?.missing.length ?? 0) > 0} data-testid="wizard-save-draft">
                   {saving === "draft" && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
                   {templateId === BLANK_TEMPLATE ? t("saveAndWrite") : t("saveDraft")}
                 </Button>
               </Hint>
               {templateId !== BLANK_TEMPLATE && (
                 <Hint text={t("sendApprovalHint")} wrap>
-                  <Button onClick={() => create(true)} disabled={saving !== null || previewBusy || numberTaken || (preview?.missing.length ?? 0) > 0} data-testid="wizard-send-approval">
+                  <Button onClick={() => create(true)} disabled={saving !== null || previewBusy || numberTaken || Boolean(partsBlocker) || (preview?.missing.length ?? 0) > 0} data-testid="wizard-send-approval">
                     {saving === "approve" && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
                     {t("sendApproval")}
                   </Button>
@@ -1262,6 +1350,35 @@ export function ContractWizard({
         </SheetContent>
       </Sheet>
       <LeaveGuardDialog guard={leaveGuard} />
+    </div>
+  )
+}
+
+/** Step 4: what is made together with a contract in two parts — Əlavə №1, as the server counted it. */
+function PartsPlan({ figures, currency, draft }: { figures: PreviewParts; currency: string; draft: PartsDraft }) {
+  const tp = useTranslations("contractParts")
+  const m = (n: number) => `${amountText(n)} ${currency}`
+  const input = partsInputOf(draft)
+  const when = (trigger: StageTrigger, event: string | null) =>
+    trigger === "signed" ? tp("planWhenSigned") : trigger === "act" ? tp("planWhenAct") : tp("planWhenEvent", { event: event ?? "" })
+  const hasOneTime = input.oneTime.lines.length > 0
+  const hasMonthly = input.monthly.lines.length > 0
+  return (
+    <div className="space-y-1.5 rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm" data-testid="wizard-parts-plan">
+      <p className="font-semibold">{tp("planTitle")}</p>
+      <p>{tp("planProtocol")}</p>
+      <ul className="list-disc space-y-0.5 pl-5">
+        {hasOneTime && <li>{tp("planOneTime", { amount: m(figures.oneTime.totalAmount) })}</li>}
+        {hasMonthly && <li>{tp("planMonthly", { amount: m(figures.monthly.totalAmount), day: input.monthly.billingDay, count: figures.invoices.count })}</li>}
+        {hasOneTime && input.oneTime.stages.length > 0 && (
+          <li>
+            {tp("planStages", {
+              stages: input.oneTime.stages.map((s) => tp("planStage", { percent: String(s.percent).replace(".", ","), when: when(s.trigger, s.eventText ?? null) })).join(", "),
+            })}
+          </li>
+        )}
+      </ul>
+      <p className="text-muted-foreground">{tp("planNext")}</p>
     </div>
   )
 }

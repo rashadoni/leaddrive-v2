@@ -34,6 +34,9 @@ import {
   MAX_PAYMENT_DAYS,
   MAX_STAGES,
   STAGE_TRIGGERS,
+  discountsOf,
+  discountsToStore,
+  protocolTotals,
   scheduleProblem,
   sectionTotals,
   stageAmounts,
@@ -96,7 +99,8 @@ async function scheduleView(orgId: string, contractId: string, doc: LoadedDocume
   const lines = doc.lines.map(lineRow)
   const terms = protocolTerms(doc)
   const vatRate = Number(doc.vatRate) || 0
-  const totals = sectionTotals(lines, vatRate)
+  // Each section after its own discount: the shares are of what is paid (src/lib/clm/payment-schedule.ts).
+  const totals = sectionTotals(lines, vatRate, discountsOf(doc))
   const amounts = stageAmounts(totals.one_time, terms.stages.map((s) => s.percent))
   const signedAct = terms.stages.some((s) => s.trigger === "act")
     ? (await prisma.contractDocument.count({ where: { organizationId: orgId, contractId, kind: "acceptance_act", status: "signed" } })) > 0
@@ -186,6 +190,8 @@ const putSchema = z
     stages: z.array(stageSchema).max(MAX_STAGES).optional(),
     billingDay: z.number().int().min(1).max(MAX_BILLING_DAY).nullable().optional(),
     paymentDays: z.number().int().min(0).max(MAX_PAYMENT_DAYS).optional(),
+    /** A protocol in sections: each section's discount, percent (0 — none). */
+    discounts: z.object({ one_time: z.number().finite().min(0).max(100), monthly: z.number().finite().min(0).max(100) }).optional(),
     // An amendment (src/lib/clm/contract-amendment.ts).
     changeKind: z.enum(CHANGE_KINDS).optional(),
     newEndDate: day.nullable().optional(),
@@ -246,10 +252,16 @@ export const PUT = withRlsAuth("contracts", "write", async (req, { orgId, userId
       lines = lines.map((l) => ({ ...l, productId: l.productId && known.has(l.productId) ? l.productId : null }))
     }
     const vatRate = input.vatRate ?? Number(current.vatRate)
-    const totalsFrom = lines
-      ? lines.map((l) => ({ quantity: l.quantity, unitPrice: l.unitPrice }))
+    const totalsFrom: Array<{ quantity: number | null; unitPrice: number; section?: "one_time" | "monthly" | null }> = lines
+      ? lines.map((l) => ({ quantity: l.quantity, unitPrice: l.unitPrice, section: l.section ?? null }))
       : current.lines.map((l: Parameters<typeof lineRow>[0]) => lineRow(l))
-    const totals = documentTotals(totalsFrom, vatRate)
+    if (input.discounts && current.kind !== "price_protocol" && (input.discounts.one_time > 0 || input.discounts.monthly > 0)) {
+      return NextResponse.json({ error: "Only a price protocol has section discounts", code: "NOT_PROTOCOL" }, { status: 400 })
+    }
+    // A protocol's section discounts: as sent, else as kept — and only on a section the lines still have.
+    const discounts = current.kind === "price_protocol" ? input.discounts ?? discountsOf(current) : null
+    const totals = discounts ? protocolTotals(totalsFrom, vatRate, discounts) : documentTotals(totalsFrom, vatRate)
+    const storedDiscounts = discounts ? discountsToStore(totalsFrom, discounts) : {}
 
     // The payment schedule is checked against the lines it will be read with.
     const stages = input.stages?.map((s) => ({ percent: s.percent, trigger: s.trigger, eventText: s.trigger === "event" ? s.eventText?.trim() || null : null }))
@@ -285,6 +297,7 @@ export const PUT = withRlsAuth("contracts", "write", async (req, { orgId, userId
           ...(input.clauseText !== undefined ? { clauseText: input.clauseText?.trim() || null } : {}),
           vatRate,
           ...totals,
+          ...storedDiscounts,
         },
       })
       if (res.count !== 1) return null

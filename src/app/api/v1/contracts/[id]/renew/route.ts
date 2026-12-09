@@ -20,7 +20,8 @@ import { createContractDraft } from "@/lib/clm/create-contract-draft"
 import { OPEN_RENEWAL_STATUSES, isRenewable, renewalNumberBase } from "@/lib/clm/contract-renewal"
 import { parseCalendarDay } from "@/lib/clm/contract-closing"
 import { nonNegativeFinancialAmountSchema } from "@/lib/validation/numeric"
-import { activeProtocol, documentTotals, lineAmount, toNumber } from "@/lib/clm/contract-documents"
+import { activeProtocol, lineAmount, toNumber } from "@/lib/clm/contract-documents"
+import { discountsOf, discountsToStore, protocolTotals } from "@/lib/clm/payment-schedule"
 import { LINE_SELECT, lineRow } from "@/lib/clm/contract-documents-server"
 
 const bodySchema = z.object({
@@ -104,7 +105,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
         where: { organizationId: orgId, contractId: id, kind: "price_protocol", status: "signed" },
         select: {
           id: true, number: true, status: true, validFrom: true, validTo: true, documentDate: true,
-          currency: true, vatRate: true, billingDay: true, paymentDays: true,
+          currency: true, vatRate: true, billingDay: true, paymentDays: true, oneTimeDiscountPct: true, monthlyDiscountPct: true,
           lines: { orderBy: { position: "asc" }, select: LINE_SELECT },
         },
       })
@@ -127,7 +128,9 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
             validTo: end.date,
             currency: priceList.currency,
             vatRate,
-            ...documentTotals(lines, vatRate),
+            // Its sections' discounts too (src/lib/clm/payment-schedule.ts): the renewal keeps the agreed prices.
+            ...protocolTotals(lines, vatRate, discountsOf(priceList)),
+            ...discountsToStore(lines, discountsOf(priceList)),
             billingDay: priceList.billingDay,
             paymentDays: priceList.paymentDays,
             createdBy: userId,

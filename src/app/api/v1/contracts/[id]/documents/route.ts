@@ -44,8 +44,10 @@ import {
   loadInvoiceSettings,
 } from "@/lib/clm/contract-documents-server"
 import { toNumber } from "@/lib/clm/contract-documents"
+import { NO_DISCOUNTS, discountsOf, discountsToStore, protocolTotals, type SectionDiscounts } from "@/lib/clm/payment-schedule"
 import { contractMoney, invoiceNowRefusal } from "@/lib/clm/contract-money"
 import { protocolForRefusal, protocolInvoiceOf } from "@/lib/clm/next-invoice-server"
+import { contractPartsOf } from "@/lib/clm/contract-parts-server"
 import { CHANGE_KINDS, type ChangeKind } from "@/lib/clm/contract-amendment"
 import { amendableProtocol, openLinesAmendment } from "@/lib/clm/contract-amendment-server"
 import { readerHasModule } from "@/lib/org-module-check"
@@ -135,6 +137,9 @@ export const GET = withRlsAuth("contracts", "read", async (_req, auth, { params 
           : null,
         // null for those who do not see invoices.
         nextInvoice,
+        // A contract in two parts (src/lib/clm/contract-parts-server.ts): the money block's «one-time X · monthly Y × N»
+        // and the advance «Создать документы» invoices — for those who see invoices.
+        parts: invoiceRows ? await contractPartsOf(orgId, contract) : null,
       },
     })
   } catch (e) {
@@ -179,6 +184,8 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
     let invoiceId: string | null = null
     let currency = contract.currency
     let billing: { billingDay: number | null; paymentDays: number } | null = null
+    // A protocol in sections keeps its sections' discounts when the next one is made from it.
+    let discounts: SectionDiscounts = NO_DISCOUNTS
     let amendment: { changeKind: ChangeKind; baseDocumentId: string | null; validFrom: Date; baseLineIds: Array<string | null> } | null = null
 
     if (input.kind === "amendment") {
@@ -214,7 +221,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
           ? await prisma.contractDocument.findFirst({
               where: { organizationId: orgId, contractId, kind: "price_protocol", status: { not: "cancelled" } },
               orderBy: { number: "desc" },
-              select: { vatRate: true, billingDay: true, paymentDays: true, lines: { orderBy: { position: "asc" }, select: LINE_SELECT } },
+              select: { vatRate: true, billingDay: true, paymentDays: true, oneTimeDiscountPct: true, monthlyDiscountPct: true, lines: { orderBy: { position: "asc" }, select: LINE_SELECT } },
             })
           : null
       if (previous) {
@@ -222,6 +229,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
         lines = previous.lines.map(lineRow)
         vatRate = toNumber(previous.vatRate) ?? vatRate
         billing = { billingDay: previous.billingDay, paymentDays: previous.paymentDays }
+        discounts = discountsOf(previous)
       } else if ((input.source === "auto" || input.source === "deal") && contract.dealId) {
         const items = await prisma.dealLineItem.findMany({
           where: { organizationId: orgId, dealId: contract.dealId },
@@ -243,6 +251,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
           includeVat: true,
           taxRate: true,
           status: true,
+          discountAmount: true,
           items: { orderBy: { sortOrder: "asc" }, select: { productId: true, name: true, quantity: true, unitPrice: true, discount: true } },
         },
       })
@@ -255,13 +264,14 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
       }
       const open = await openAct(prisma, orgId, contractId, invoice.id)
       if (open) return NextResponse.json({ success: true, existing: true, data: documentRow(open) })
-      lines = linesFromInvoice(invoice.items)
+      // The invoice's own discount (a protocol section's, src/lib/clm/protocol-invoice.ts) is inside the act's prices.
+      lines = linesFromInvoice(invoice.items, toNumber(invoice.discountAmount) ?? 0)
       vatRate = invoice.includeVat ? invoice.taxRate : 0
       invoiceId = invoice.id
       currency = invoice.currency
     }
 
-    const totals = documentTotals(lines, vatRate)
+    const totals = input.kind === "price_protocol" ? protocolTotals(lines, vatRate, discounts) : documentTotals(lines, vatRate)
     const outcome = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       // One number per contract and kind: two people pressing at once wait here.
       await tx.$queryRaw`SELECT id FROM "contracts" WHERE id = ${contractId} AND "organizationId" = ${orgId} FOR UPDATE`
@@ -294,6 +304,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
           currency,
           vatRate,
           ...totals,
+          ...(input.kind === "price_protocol" ? discountsToStore(lines, discounts) : {}),
           ...(billing ?? {}),
           createdBy: userId,
           lines: {

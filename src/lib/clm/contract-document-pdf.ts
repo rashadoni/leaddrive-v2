@@ -9,11 +9,11 @@ import jsPDF from "jspdf"
 import { registerUnicodeFont } from "@/lib/pdf/unicode-font"
 import { drawSignatureSheet, sheetTimeZone, signatureSheetContent, type SignatureSheet } from "@/lib/clm/signature-sheet"
 import {
-  documentTotals,
   documentWords,
   lineAmount,
   moneyText,
   quantityText,
+  totalRows,
   type DocLang,
   type DocumentFacts,
   type DocumentLayout,
@@ -36,7 +36,7 @@ export interface DocumentPdfInput {
 export function generateContractDocumentPdf(input: DocumentPdfInput): Uint8Array {
   const { facts, lines, currency, lang } = input
   const w = documentWords(facts, lang)
-  const groups = input.layout && input.layout.groups.length > 0 ? input.layout.groups : [{ title: "", lines, totalLabel: w.total }]
+  const groups: DocumentLayout["groups"] = input.layout && input.layout.groups.length > 0 ? input.layout.groups : [{ title: "", lines, totalLabel: w.total }]
   const doc = new jsPDF({ unit: "mm", format: "a4" })
   const FONT = registerUnicodeFont(doc)
   const pageWidth = doc.internal.pageSize.getWidth()
@@ -118,19 +118,15 @@ export function generateContractDocumentPdf(input: DocumentPdfInput): Uint8Array
     header()
     // A protocol in sections: a title row before each section, its totals after it, numbered on.
     let numbered = 0
-    const totalsOf = (group: DocumentLine[], totalLabel: string) => {
+    const totalsOf = (group: DocumentLine[], totalLabel: string, discountPct?: number) => {
       if (!group.some((l) => l.quantity !== null)) return
-      const totals = documentTotals(group, facts.vatRate)
-      if (y + 20 > bottom) {
+      // A section's discount is a row of its own (src/lib/clm/contract-documents.ts `totalRows`), as the text says it.
+      const rows: Array<[string, string, boolean]> = totalRows(group, facts.vatRate, discountPct, w, totalLabel).map((r) => [r.label, `${moneyText(r.amount)} ${currency}`, r.bold])
+      if (y + rows.length * 5.5 + 4 > bottom) {
         doc.addPage()
         y = 20
       }
       y += 2
-      const rows: Array<[string, string, boolean]> = [
-        [w.subtotal, `${moneyText(totals.subtotal)} ${currency}`, false],
-        [w.vat, `${moneyText(totals.vatAmount)} ${currency}`, false],
-        [totalLabel, `${moneyText(totals.totalAmount)} ${currency}`, true],
-      ]
       for (const [label, value, bold] of rows) {
         doc.setFont(FONT, bold ? "bold" : "normal")
         doc.text(label, pageWidth - margin - 60, y)
@@ -179,7 +175,7 @@ export function generateContractDocumentPdf(input: DocumentPdfInput): Uint8Array
       doc.line(margin, y - 3, margin + width, y - 3)
     })
     // ── Totals (when there are quantities to add up) ──────────────────────
-    totalsOf(group.lines, group.totalLabel)
+    totalsOf(group.lines, group.totalLabel, group.discountPct)
     if (group.title) y += 3
     }
   }

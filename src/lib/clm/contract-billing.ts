@@ -20,13 +20,26 @@ import { Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { runWithTenant } from "@/lib/rls-context"
 import { generateInvoiceNumber } from "@/lib/invoice-number"
-import { calculateDueDate, calculateInvoiceTotals, calculateItemTotal } from "@/lib/invoice-calculations"
+import { calculateDueDate } from "@/lib/invoice-calculations"
 import { createNotification } from "@/lib/notifications"
 import { checkPermission } from "@/lib/permissions"
 import { activeProtocol, toNumber, type DocumentLine, type ProtocolRow } from "@/lib/clm/contract-documents"
 import { LINE_SELECT, STAGE_SELECT, lineRow, protocolTerms, type StageRead } from "@/lib/clm/contract-documents-server"
 import { NON_COUNTING_INVOICE_STATUSES, invoiceRefusal } from "@/lib/clm/contract-money"
-import { monthDueAt, monthLabel, monthsOwed, sectionOf, sectionTotals, stageAmounts, stageInvoiceable, stageState, type StageTrigger } from "@/lib/clm/payment-schedule"
+import {
+  discountsOf,
+  monthDueAt,
+  monthLabel,
+  monthsOwed,
+  sectionOf,
+  sectionTotals,
+  stageAmounts,
+  stageInvoiceable,
+  stageState,
+  type StageTrigger,
+  type Totals,
+} from "@/lib/clm/payment-schedule"
+import { protocolInvoice } from "@/lib/clm/protocol-invoice"
 import { contractRecipientLocale, monthlyInvoiceNotice } from "@/lib/contract-lifecycle/notification-text"
 import { contractBilledMonth } from "@/lib/clm/contract-amendment-server"
 
@@ -48,6 +61,69 @@ export type StageInvoiceRefusal =
   | "NEEDS_ACT"
   | "NOTHING_TO_INVOICE"
 
+/** What a share's invoice says it is for: the one-time services, by name. */
+export function shareServices(lines: DocumentLine[]): string {
+  return lines.filter((l) => sectionOf(l) === "one_time").map((l) => l.name).join("; ").slice(0, 500)
+}
+
+/**
+ * The invoice row for one share of the one-time part: one line «<contract №>: 60 %», its amount after the section's
+ * discount, the protocol's VAT and days to pay — a draft. The share's own route and «Создать документы» (the advance,
+ * made with the contract's documents) write the same row.
+ */
+export function shareInvoiceData(input: {
+  orgId: string
+  contract: Pick<ContractRow, "id" | "title" | "contractNumber" | "companyId" | "dealId" | "contactId" | "currency">
+  invoiceNumber: string
+  share: Totals
+  percent: number
+  services: string
+  vatRate: number
+  paymentDays: number
+  issueDate: Date
+}) {
+  const { contract, share, percent, vatRate, issueDate } = input
+  const due = paymentTermsOf(input.paymentDays)
+  return {
+    organizationId: input.orgId,
+    invoiceNumber: input.invoiceNumber,
+    title: `${contract.title} — ${percent} %`,
+    status: "draft",
+    contractId: contract.id,
+    companyId: contract.companyId ?? undefined,
+    dealId: contract.dealId ?? undefined,
+    contactId: contract.contactId ?? undefined,
+    currency: contract.currency,
+    subtotal: new Prisma.Decimal(share.subtotal),
+    discountType: "percentage",
+    discountValue: new Prisma.Decimal(0),
+    discountAmount: new Prisma.Decimal(0),
+    taxRate: vatRate,
+    includeVat: vatRate > 0,
+    taxAmount: new Prisma.Decimal(share.vatAmount),
+    totalAmount: new Prisma.Decimal(share.totalAmount),
+    paidAmount: new Prisma.Decimal(0),
+    balanceDue: new Prisma.Decimal(share.totalAmount),
+    ...due,
+    issueDate,
+    dueDate: calculateDueDate(issueDate, due.paymentTerms, due.paymentTermsDays),
+    contractNumber: contract.contractNumber,
+    viewToken: crypto.randomUUID(),
+    items: {
+      create: [{
+        name: `${contract.contractNumber}: ${percent} %`,
+        description: input.services || undefined,
+        quantity: 1,
+        unitPrice: new Prisma.Decimal(share.subtotal),
+        discount: 0,
+        taxRate: null,
+        total: new Prisma.Decimal(share.subtotal),
+        sortOrder: 0,
+      }],
+    },
+  }
+}
+
 /**
  * An invoice for one share of the schedule. For an `event` share the press also records that the
  * event happened (when, by whom). Runs inside the organization's tenant scope.
@@ -62,7 +138,7 @@ export async function invoiceStage(
   const doc = await prisma.contractDocument.findFirst({
     where: { id: input.documentId, contractId: contract.id, organizationId: orgId, kind: "price_protocol" },
     select: {
-      id: true, number: true, status: true, vatRate: true, paymentDays: true, billingDay: true,
+      id: true, number: true, status: true, vatRate: true, paymentDays: true, billingDay: true, oneTimeDiscountPct: true, monthlyDiscountPct: true,
       lines: { orderBy: { position: "asc" }, select: LINE_SELECT },
       paymentStages: { orderBy: { position: "asc" }, select: STAGE_SELECT },
     },
@@ -83,12 +159,12 @@ export async function invoiceStage(
   const lines: DocumentLine[] = doc.lines.map(lineRow)
   const vatRate = toNumber(doc.vatRate) ?? 0
   const terms = protocolTerms(doc)
-  const share = stageAmounts(sectionTotals(lines, vatRate).one_time, terms.stages.map((s) => s.percent))[index]
+  // The share is of the one-time part after its discount (src/lib/clm/payment-schedule.ts).
+  const share = stageAmounts(sectionTotals(lines, vatRate, discountsOf(doc)).one_time, terms.stages.map((s) => s.percent))[index]
   if (share.totalAmount <= 0) return { ok: false, code: "NOTHING_TO_INVOICE" }
   const percent = terms.stages[index].percent
-  const services = lines.filter((l) => sectionOf(l) === "one_time").map((l) => l.name).join("; ").slice(0, 500)
+  const services = shareServices(lines)
   const issueDate = new Date()
-  const due = paymentTermsOf(doc.paymentDays)
 
   const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     await tx.$queryRaw`SELECT id FROM "contracts" WHERE id = ${contract.id} AND "organizationId" = ${orgId} FOR UPDATE`
@@ -99,46 +175,8 @@ export async function invoiceStage(
     })
     if (!fresh) return { refused: "NOT_FOUND" as const }
     if (fresh.invoice && !["cancelled", "refunded"].includes(fresh.invoice.status)) return { refused: "STAGE_INVOICED" as const }
-    const invoiceNumber = await generateInvoiceNumber(orgId, tx)
     const invoice = await tx.invoice.create({
-      data: {
-        organizationId: orgId,
-        invoiceNumber,
-        title: `${contract.title} — ${percent} %`,
-        status: "draft",
-        contractId: contract.id,
-        companyId: contract.companyId ?? undefined,
-        dealId: contract.dealId ?? undefined,
-        contactId: contract.contactId ?? undefined,
-        currency: contract.currency,
-        subtotal: new Prisma.Decimal(share.subtotal),
-        discountType: "percentage",
-        discountValue: new Prisma.Decimal(0),
-        discountAmount: new Prisma.Decimal(0),
-        taxRate: vatRate,
-        includeVat: vatRate > 0,
-        taxAmount: new Prisma.Decimal(share.vatAmount),
-        totalAmount: new Prisma.Decimal(share.totalAmount),
-        paidAmount: new Prisma.Decimal(0),
-        balanceDue: new Prisma.Decimal(share.totalAmount),
-        ...due,
-        issueDate,
-        dueDate: calculateDueDate(issueDate, due.paymentTerms, due.paymentTermsDays),
-        contractNumber: contract.contractNumber,
-        viewToken: crypto.randomUUID(),
-        items: {
-          create: [{
-            name: `${contract.contractNumber}: ${percent} %`,
-            description: services || undefined,
-            quantity: 1,
-            unitPrice: new Prisma.Decimal(share.subtotal),
-            discount: 0,
-            taxRate: null,
-            total: new Prisma.Decimal(share.subtotal),
-            sortOrder: 0,
-          }],
-        },
-      },
+      data: shareInvoiceData({ orgId, contract, invoiceNumber: await generateInvoiceNumber(orgId, tx), share, percent, services, vatRate, paymentDays: doc.paymentDays, issueDate }),
       select: { id: true, invoiceNumber: true },
     })
     const event = stage.trigger === "event" && !stage.eventAt ? { eventAt: issueDate, eventBy: input.userId } : {}
@@ -273,29 +311,15 @@ async function issueMonth(orgId: string, documentId: string, contractId: string,
   if (!contract || !BILLED_CONTRACT_STATUSES.includes(contract.status)) return false
   const doc = await prisma.contractDocument.findFirst({
     where: { id: documentId, organizationId: orgId },
-    select: { vatRate: true, paymentDays: true, lines: { orderBy: { position: "asc" }, select: LINE_SELECT } },
+    select: { vatRate: true, paymentDays: true, oneTimeDiscountPct: true, monthlyDiscountPct: true, lines: { orderBy: { position: "asc" }, select: LINE_SELECT } },
   })
   const read: DocumentLine[] = (doc?.lines ?? []).map(lineRow)
   const monthly = read.filter((l) => sectionOf(l) === "monthly")
   if (!doc || monthly.length === 0) return false
   const vatRate = toNumber(doc.vatRate) ?? 0
-  const items = monthly.map((line, index) => {
-    const quantity = line.quantity ?? 1
-    const total = calculateItemTotal({ quantity, unitPrice: line.unitPrice, discount: 0 })
-    return {
-      productId: line.productId ?? undefined,
-      name: line.name,
-      description: line.unit ?? undefined,
-      quantity,
-      unitPrice: new Prisma.Decimal(line.unitPrice),
-      discount: 0,
-      taxRate: null,
-      total: new Prisma.Decimal(total),
-      sortOrder: index,
-    }
-  })
-  const totals = calculateInvoiceTotals(items.map((i) => ({ quantity: i.quantity, unitPrice: Number(i.unitPrice), discount: 0 })), "percentage", 0, vatRate, vatRate > 0)
-  if (totals.totalAmount <= 0) return false
+  // The monthly lines at their prices, the monthly section's discount as the invoice's (src/lib/clm/protocol-invoice.ts).
+  const made = protocolInvoice(monthly, vatRate, discountsOf(doc))
+  if (made.total <= 0) return false
   const due = paymentTermsOf(doc.paymentDays)
 
   const invoice = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
@@ -327,22 +351,13 @@ async function issueMonth(orgId: string, documentId: string, contractId: string,
         dealId: contract.dealId ?? undefined,
         contactId: contract.contactId ?? undefined,
         currency: contract.currency,
-        subtotal: new Prisma.Decimal(totals.subtotal),
-        discountType: "percentage",
-        discountValue: new Prisma.Decimal(0),
-        discountAmount: new Prisma.Decimal(0),
-        taxRate: vatRate,
-        includeVat: vatRate > 0,
-        taxAmount: new Prisma.Decimal(totals.taxAmount),
-        totalAmount: new Prisma.Decimal(totals.totalAmount),
-        paidAmount: new Prisma.Decimal(0),
-        balanceDue: new Prisma.Decimal(totals.totalAmount),
+        ...made.money,
         ...due,
         issueDate: now,
         dueDate: calculateDueDate(now, due.paymentTerms, due.paymentTermsDays),
         contractNumber: contract.contractNumber,
         viewToken: crypto.randomUUID(),
-        items: { create: items },
+        items: { create: made.items },
       },
       select: { id: true, invoiceNumber: true, totalAmount: true },
     })

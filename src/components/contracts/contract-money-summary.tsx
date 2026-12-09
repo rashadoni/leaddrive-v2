@@ -6,15 +6,18 @@
  * customer's debt with what is overdue, a bar of the four, and what is left to
  * invoice. Invoices in another currency are a line of their own. The numbers
  * come from the server (src/lib/clm/contract-money.ts); this only shows them.
+ * A contract in two parts says what its amount is made of — «one-time X ·
+ * monthly Y × N» (src/lib/clm/contract-parts.ts, owner 2026-12-08).
  */
 import { useTranslations } from "next-intl"
 import { Hint } from "@/components/hint"
 import { moneyText } from "@/lib/clm/contract-documents"
 import type { ContractMoney } from "@/lib/clm/contract-money"
+import type { ContractPartsView } from "@/lib/clm/contract-parts"
 
 const pct = (part: number, whole: number) => (whole > 0 ? Math.max(0, Math.min(100, (part / whole) * 100)) : 0)
 
-export function ContractMoneySummary({ money }: { money: ContractMoney }) {
+export function ContractMoneySummary({ money, parts = null }: { money: ContractMoney; parts?: ContractPartsView | null }) {
   const t = useTranslations("contractDocuments")
   const cur = money.currency
   const m = (n: number) => `${moneyText(n)} ${cur}`
@@ -45,6 +48,16 @@ export function ContractMoneySummary({ money }: { money: ContractMoney }) {
         {tile("money-debt", t("moneyDebt"), t("moneyDebtHint"), f(money.debt), money.debt > 0 ? "text-red-700 dark:text-red-400" : "",
           money.overdue > 0 ? t("moneyOverdue", { amount: m(money.overdue) }) : undefined, "text-red-700 dark:text-red-400")}
       </div>
+      {parts && parts.currency === cur && (parts.oneTime > 0 || parts.monthly > 0) && (
+        <p className="text-xs text-muted-foreground" data-testid="money-parts">
+          {[
+            parts.oneTime > 0 ? t("moneyPartsOneTime", { amount: m(parts.oneTime) }) : null,
+            parts.monthly > 0 ? t(parts.open ? "moneyPartsMonthlyOpen" : "moneyPartsMonthly", { amount: m(parts.monthly), count: parts.months }) : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
       <div className="flex h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
         <div className="bg-emerald-500" style={{ width: `${pct(money.paid, whole)}%` }} />
         <div className="bg-red-500" style={{ width: `${pct(money.debt, whole)}%` }} />

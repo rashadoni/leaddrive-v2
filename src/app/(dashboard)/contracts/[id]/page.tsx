@@ -1424,7 +1424,7 @@ export default function ContractDetailPage() {
     canInvoice,
     autoRenewDecide: autoRenewal.state === "on" && autoRenewal.decide,
     deadline: deadlines?.urgent ?? null,
-    documents: chainSummary === null ? null : chainSummary.protocol || chainSummary.invoice ? "some" : "none",
+    documents: chainSummary === null ? null : chainSummary.advance ? "advance" : chainSummary.protocol || chainSummary.invoice ? "some" : "none",
     hasText: Boolean(contract.renderedBody?.trim()),
     protocolToSign: Boolean(chainSummary?.protocolToSign),
     terminationOffer: Boolean(contract.terminationOffer),

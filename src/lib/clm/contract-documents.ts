@@ -37,7 +37,8 @@ export interface DocumentLine {
  * `protocolLayout`): each section its lines and its own totals, then the payment order.
  */
 export interface DocumentLayout {
-  groups: Array<{ title: string; lines: DocumentLine[]; totalLabel: string }>
+  /** `discountPct` — the section's own discount (8 = 8 %), a row under its lines; 0 or absent — none. */
+  groups: Array<{ title: string; lines: DocumentLine[]; totalLabel: string; discountPct?: number }>
   terms: string[]
   /** An amendment (src/lib/clm/contract-amendment.ts): its body is these paragraphs, no table. */
   paragraphs?: string[]
@@ -53,6 +54,48 @@ export function documentTotals(lines: Pick<DocumentLine, "quantity" | "unitPrice
   const subtotal = round2(lines.reduce((sum, line) => sum + lineAmount(line), 0))
   const vatAmount = round2(subtotal * vatRate)
   return { subtotal, vatAmount, totalAmount: round2(subtotal + vatAmount) }
+}
+
+/**
+ * A section's money under its own discount (owner 2026-12-08, «Договор из разовой и ежемесячной части»): the lines'
+ * sum, the discount — a percent of that sum, to the cent, half up, as a quote's block counts it
+ * (src/lib/cpq/blocks.ts) — what is left without VAT, the VAT on it and the total. Without a discount it is
+ * `documentTotals` to the cent: every protocol written before reads as it did.
+ */
+export function discountedTotals(lines: Pick<DocumentLine, "quantity" | "unitPrice">[], vatRate: number, discountPct = 0) {
+  const gross = round2(lines.reduce((sum, line) => sum + lineAmount(line), 0))
+  const pct = Number.isFinite(discountPct) ? Math.min(100, Math.max(0, discountPct)) : 0
+  const grossCents = Math.round(gross * 100)
+  const offCents = Math.min(grossCents, Math.round((grossCents * Math.round(pct * 100)) / 10_000))
+  const subtotal = (grossCents - offCents) / 100
+  const vatAmount = round2(subtotal * vatRate)
+  return { gross, discount: offCents / 100, discountPct: offCents > 0 ? pct : 0, subtotal, vatAmount, totalAmount: round2(subtotal + vatAmount) }
+}
+
+/**
+ * The rows under a section's lines, as the text and the PDF print them: with a discount — the sum, «Endirim 8 %»,
+ * what is left without VAT, the VAT and the section's total; without one — as before, without VAT, VAT, total.
+ */
+export function totalRows(
+  lines: Pick<DocumentLine, "quantity" | "unitPrice">[],
+  vatRate: number,
+  discountPct: number | undefined,
+  w: Pick<DocumentWords, "gross" | "discount" | "subtotal" | "vat">,
+  totalLabel: string,
+): Array<{ label: string; amount: number; bold: boolean }> {
+  const t = discountedTotals(lines, vatRate, discountPct ?? 0)
+  const discount = t.discount > 0
+    ? [
+        { label: w.gross, amount: t.gross, bold: false },
+        { label: `${w.discount} ${String(t.discountPct).replace(".", ",")} %`, amount: -t.discount, bold: false },
+      ]
+    : []
+  return [
+    ...discount,
+    { label: w.subtotal, amount: t.subtotal, bold: false },
+    { label: w.vat, amount: t.vatAmount, bold: false },
+    { label: totalLabel, amount: t.totalAmount, bold: true },
+  ]
 }
 
 /** The next number of this kind in this contract: Əlavə №1, №2…; Akt №1, №2… */
@@ -84,8 +127,10 @@ export function linesFromDeal(
 /** An invoice's lines as act lines: the same goods, the same quantities, the same prices. */
 export function linesFromInvoice(
   items: Array<{ productId: string | null; name: string; quantity: unknown; unitPrice: unknown; discount?: unknown }>,
+  /** The invoice's own discount, an amount — a protocol section's (src/lib/clm/protocol-invoice.ts). */
+  invoiceDiscount = 0,
 ): DocumentLine[] {
-  return items.map((item) => {
+  const lines: DocumentLine[] = items.map((item) => {
     const discount = toNumber(item.discount) ?? 0
     const price = toNumber(item.unitPrice) ?? 0
     return {
@@ -96,6 +141,21 @@ export function linesFromInvoice(
       // A line discount is part of the price the act confirms.
       unitPrice: discount ? round2(price * (1 - discount / 100)) : price,
     }
+  })
+  // So is the invoice's own: shared over the lines in proportion to their sums, in cents, the last line taking what
+  // is left, so the act's lines come to what the invoice charged (as an accepted quote's block discount does,
+  // src/lib/cpq/quote-to-protocol.ts). A price keeps four decimals, as a protocol line's does.
+  const off = Math.round(invoiceDiscount * 100)
+  const sums = lines.map((line) => Math.round(lineAmount(line) * 100))
+  const gross = sums.reduce((a, b) => a + b, 0)
+  if (!(off > 0) || gross <= 0) return lines
+  const net = Math.max(0, gross - off)
+  let left = net
+  return lines.map((line, index) => {
+    const share = index === lines.length - 1 ? left : Math.round((sums[index] * net) / gross)
+    left -= share
+    const quantity = line.quantity && line.quantity > 0 ? line.quantity : 1
+    return { ...line, unitPrice: Math.round((share / 100 / quantity) * 10_000) / 10_000 }
   })
 }
 
@@ -169,6 +229,9 @@ export interface DocumentWords {
   closing: string
   columns: { no: string; name: string; unit: string; quantity: string; price: string; amount: string }
   subtotal: string
+  /** The lines' sum before a section's discount, and the discount's own word. */
+  gross: string
+  discount: string
   vat: string
   total: string
   validity: string
@@ -223,6 +286,8 @@ export function documentWords(facts: DocumentFacts, lang: DocLang): DocumentWord
         : "Стороны не имеют претензий друг к другу по качеству, количеству и срокам. Акт является неотъемлемой частью договора.",
       columns: { no: "№", name: "Товар / услуга", unit: "Ед.", quantity: "Кол-во", price: "Цена", amount: "Сумма" },
       subtotal: "Итого без НДС",
+      gross: "Сумма",
+      discount: "Скидка",
       vat: `НДС ${vat}`,
       total: "Всего",
       validity: period ? `Цены действуют: ${period}` : "",
@@ -248,6 +313,8 @@ export function documentWords(facts: DocumentFacts, lang: DocLang): DocumentWord
         : "The Parties have no claims against each other as to quality, quantity or timing. This act is an integral part of the agreement.",
       columns: { no: "No.", name: "Goods / service", unit: "Unit", quantity: "Qty", price: "Price", amount: "Amount" },
       subtotal: "Subtotal excl. VAT",
+      gross: "Amount",
+      discount: "Discount",
       vat: `VAT ${vat}`,
       total: "Total",
       validity: period ? `Prices hold: ${period}` : "",
@@ -272,6 +339,8 @@ export function documentWords(facts: DocumentFacts, lang: DocLang): DocumentWord
       : "Tərəflərin bir-birinə qarşı keyfiyyət, miqdar və müddət üzrə iddiaları yoxdur. Akt müqavilənin ayrılmaz hissəsidir.",
     columns: { no: "№", name: "Mal / xidmət", unit: "Vahid", quantity: "Miqdar", price: "Qiymət", amount: "Məbləğ" },
     subtotal: "Cəmi ƏDV-siz",
+    gross: "Cəm",
+    discount: "Endirim",
     vat: `ƏDV ${vat}`,
     total: "Yekun",
     validity: period ? `Qiymətlər qüvvədədir: ${period}` : "",
@@ -343,10 +412,11 @@ export function documentSigningText(facts: DocumentFacts, lines: DocumentLine[],
     const amount = line.quantity === null ? "" : ` = ${moneyText(lineAmount(line))} ${currency}`
     return `${i + 1}. ${line.name}${qty} × ${moneyText(line.unitPrice)} ${currency}${line.quantity === null && line.unit ? ` / ${line.unit}` : ""}${amount}`
   }
-  const sumsOf = (group: DocumentLine[], totalLabel: string) => {
+  const sumsOf = (group: DocumentLine[], totalLabel: string, discountPct?: number) => {
     if (!group.some((l) => l.quantity !== null)) return ""
-    const totals = documentTotals(group, facts.vatRate)
-    return [`${w.subtotal}: ${moneyText(totals.subtotal)} ${currency}`, `${w.vat}: ${moneyText(totals.vatAmount)} ${currency}`, `${totalLabel}: ${moneyText(totals.totalAmount)} ${currency}`].join("\n")
+    return totalRows(group, facts.vatRate, discountPct, w, totalLabel)
+      .map((r) => `${r.label}: ${moneyText(r.amount)} ${currency}`)
+      .join("\n")
   }
   // A protocol in sections: each section under its title with its own totals, numbered on.
   // An amendment: its paragraphs, no table.
@@ -356,7 +426,7 @@ export function documentSigningText(facts: DocumentFacts, lines: DocumentLine[],
     ? layout.paragraphs.join("\n\n")
     : groups
     ? groups
-        .map((group) => [group.title, ...group.lines.map((line) => row(line, numbered++)), sumsOf(group.lines, group.totalLabel)].filter(Boolean).join("\n"))
+        .map((group) => [group.title, ...group.lines.map((line) => row(line, numbered++)), sumsOf(group.lines, group.totalLabel, group.discountPct)].filter(Boolean).join("\n"))
         .join("\n\n")
     : lines.map(row).join("\n")
   const sums = groups || layout?.paragraphs ? "" : sumsOf(lines, w.total)

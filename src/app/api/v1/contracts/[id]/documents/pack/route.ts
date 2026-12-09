@@ -10,9 +10,13 @@
  *        A contract being written or agreed gets them too (the owner's rule for the pack): nothing goes to the client
  *        until the contract takes effect — sending the invoice and signing the act wait for it.
  *
+ * POST { advance: true } — a contract in two parts (its Əlavə №1 in sections, src/lib/clm/contract-parts-server.ts):
+ *      the invoice of the share due at signing, a draft — the monthly invoices are the finance job's, the rest of the
+ *      one-time part follows its payment order. The usual pack's invoice is refused for it (409 USE_ADVANCE).
+ *
  * Refusals: 400 the choice or a line (`packProblem`); 403 FINANCE_MODULE_OFF / INVOICES_WRITE_DENIED for an invoice or
  * an act; 409 CONTRACT_CLOSED (rejected, cancelled, ended), DOCUMENTS_EXIST (a protocol or an invoice is already there —
- * a second press makes nothing).
+ * a second press makes nothing; for the advance — its invoice is there), NO_ADVANCE (no share is due at signing).
  */
 import { NextResponse } from "next/server"
 import { z } from "zod"
@@ -22,6 +26,7 @@ import { getMobileAuth } from "@/lib/mobile-auth"
 import { organizationHasModule } from "@/lib/org-module-check"
 import { effectiveHiddenModules } from "@/lib/user-module-access"
 import { makeDocumentPack, packDefaults } from "@/lib/clm/document-pack-server"
+import { makeAdvanceInvoice } from "@/lib/clm/contract-parts-server"
 import { PACK_MAX_LINES, packChoice, packProblem } from "@/lib/clm/document-pack"
 
 type Params = { params: Promise<{ id: string }> }
@@ -69,7 +74,22 @@ const bodySchema = z.object({
 
 export const POST = withRlsAuth("contracts", "write", async (req, auth, { params }: Params) => {
   const { id: contractId } = await params
-  const parsed = bodySchema.safeParse(await req.json().catch(() => null))
+  const raw = await req.json().catch(() => null)
+  if (raw && typeof raw === "object" && (raw as { advance?: unknown }).advance === true) {
+    // A finance action: never from the field app's token (see create-invoice).
+    if (getMobileAuth(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    const finance = await financeFor(auth)
+    if (finance !== "ok") return NextResponse.json({ error: finance, code: finance }, { status: 403 })
+    try {
+      const result = await makeAdvanceInvoice(auth.orgId, { contractId, userId: auth.userId ?? null })
+      if (!result.ok) return NextResponse.json({ error: result.code, code: result.code }, { status: result.code === "NOT_FOUND" ? 404 : 409 })
+      return NextResponse.json({ success: true, data: { protocol: null, invoice: result.invoice, act: null } }, { status: 201 })
+    } catch (e) {
+      console.error("[contracts/:id/documents/pack POST advance]", e)
+      return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    }
+  }
+  const parsed = bodySchema.safeParse(raw)
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message, code: "BAD_REQUEST" }, { status: 400 })
   const choice = packChoice(parsed.data)
   const problem = packProblem(parsed.data.lines, choice)

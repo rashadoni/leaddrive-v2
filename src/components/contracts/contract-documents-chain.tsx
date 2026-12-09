@@ -17,6 +17,7 @@ import { Hint } from "@/components/hint"
 import { moneyText } from "@/lib/clm/contract-documents"
 import type { ContractMoney, InvoiceNowRefusal } from "@/lib/clm/contract-money"
 import { ContractMoneySummary } from "@/components/contracts/contract-money-summary"
+import type { ContractPartsView } from "@/lib/clm/contract-parts"
 import { PACK_STATUSES } from "@/lib/clm/document-pack"
 
 interface DocRow {
@@ -56,6 +57,8 @@ interface ChainData {
   money?: ContractMoney | null
   /** The draft invoice waiting to be sent, and why «Выставить счёт» would make none; null for those who do not see invoices. */
   nextInvoice?: NextInvoice | null
+  /** A contract in two parts (src/lib/clm/contract-parts.ts); null for those who do not see invoices. */
+  parts?: ContractPartsView | null
 }
 
 /** What the card's next step offers about invoices (src/lib/clm/contract-money.ts `invoiceNowRefusal`). */
@@ -68,6 +71,11 @@ export interface NextInvoice {
 export interface ChainSummary {
   protocol: boolean
   invoice: boolean
+  /**
+   * A contract in two parts whose advance — the share due at signing — has no invoice yet (src/lib/clm/contract-parts-server.ts):
+   * «Создать документы» is still the next thing, and makes that invoice.
+   */
+  advance: boolean
   /** A price protocol waits for signature and none is signed — a renewal's copied prices, say: nothing is invoiced monthly until it is. */
   protocolToSign: boolean
   /** null — this person does not see invoices. */
@@ -132,6 +140,7 @@ export function ContractDocumentsChain({
               loaded.documents.some((d) => d.kind === "price_protocol" && (d.status === "draft" || d.status === "in_signing")) &&
               !loaded.documents.some((d) => d.kind === "price_protocol" && d.status === "signed"),
             nextInvoice: loaded.nextInvoice ?? null,
+            advance: Boolean(loaded.parts?.advance && !loaded.parts.advance.invoiced),
           })
         }
       })
@@ -270,7 +279,7 @@ export function ContractDocumentsChain({
           <span className="text-xs text-muted-foreground">{t("subtitle")}</span>
         )}
       </div>
-      {data.money && <ContractMoneySummary money={data.money} />}
+      {data.money && <ContractMoneySummary money={data.money} parts={data.parts ?? null} />}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <div className={linkClass(1, contractSigned)} data-testid="chain-contract">
           <span className="text-[11px] font-bold text-muted-foreground">1</span>

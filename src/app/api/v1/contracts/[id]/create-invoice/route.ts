@@ -44,11 +44,12 @@ import { requireAuth, isAuthError } from "@/lib/api-auth"
 import { getMobileAuth } from "@/lib/mobile-auth"
 import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
 import { generateInvoiceNumber } from "@/lib/invoice-number"
-import { calculateDueDate, calculateInvoiceTotals, calculateItemTotal } from "@/lib/invoice-calculations"
+import { calculateDueDate } from "@/lib/invoice-calculations"
 import { activeProtocol, toNumber, type ProtocolRow } from "@/lib/clm/contract-documents"
 import { scheduleInChain } from "@/lib/clm/contract-amendment"
 import { contractMonthTaken } from "@/lib/clm/contract-billing"
-import { billingMonth } from "@/lib/clm/payment-schedule"
+import { billingMonth, discountsOf } from "@/lib/clm/payment-schedule"
+import { protocolInvoice } from "@/lib/clm/protocol-invoice"
 import { countsTowardsValue, invoiceNowRefusal, invoiceRefusal, nextInvoiceAmount } from "@/lib/clm/contract-money"
 import { normalizeInvoiceRow, normalizeInvoiceItemRow } from "@/lib/prisma-decimal"
 import { pushInvoiceToErp } from "@/lib/integrations/erp/provider"
@@ -129,6 +130,8 @@ export async function POST(
     type ProtocolWithLines = ProtocolRow & {
       vatRate: unknown
       billingDay: number | null
+      oneTimeDiscountPct: unknown
+      monthlyDiscountPct: unknown
       lines: Array<{ productId: string | null; name: string; unit: string | null; quantity: unknown; unitPrice: unknown; section: string | null }>
       _count: { paymentStages: number }
       amendment?: { baseDocumentId: string | null } | null
@@ -144,6 +147,8 @@ export async function POST(
         documentDate: true,
         vatRate: true,
         billingDay: true,
+        oneTimeDiscountPct: true,
+        monthlyDiscountPct: true,
         lines: { orderBy: { position: "asc" }, select: { productId: true, name: true, unit: true, quantity: true, unitPrice: true, section: true } },
         _count: { select: { paymentStages: true } },
         amendment: { select: { baseDocumentId: true } },
@@ -167,44 +172,22 @@ export async function POST(
     // The monthly lines of a protocol with a billing day: the finance job invoices them once a month, so this
     // press and the job share one claim on the month (`billedMonth`, taken under the contract's row lock below).
     const jobLines = active?.protocol.billingDay ? protocolLines.filter((line: ProtocolLine) => line.section === "monthly") : []
+    // The lines at their protocol prices, each section's discount as the invoice's (src/lib/clm/protocol-invoice.ts).
+    const discounts = discountsOf(active?.protocol)
     const invoiceOf = (lines: ProtocolLine[]) => {
-      const lineItems = lines.map((line, index) => {
-        const quantity = toNumber(line.quantity) ?? 1
-        const unitPrice = toNumber(line.unitPrice) ?? 0
-        return {
-          productId: line.productId ?? undefined,
+      const made = protocolInvoice(
+        lines.map((line) => ({
+          productId: line.productId,
           name: line.name,
-          description: line.unit ?? undefined,
-          quantity,
-          unitPrice: new Prisma.Decimal(unitPrice),
-          discount: 0,
-          taxRate: null,
-          total: new Prisma.Decimal(calculateItemTotal({ quantity, unitPrice, discount: 0 })),
-          sortOrder: index,
-        }
-      })
-      const totals = calculateInvoiceTotals(
-        lineItems.map((i) => ({ quantity: i.quantity, unitPrice: Number(i.unitPrice), discount: 0 })),
-        "percentage",
-        0,
+          unit: line.unit,
+          quantity: toNumber(line.quantity),
+          unitPrice: toNumber(line.unitPrice) ?? 0,
+          section: line.section === "monthly" || line.section === "one_time" ? line.section : null,
+        })),
         vatRate,
-        vatRate > 0,
+        discounts,
       )
-      return {
-        items: lineItems,
-        money: {
-          subtotal: new Prisma.Decimal(totals.subtotal),
-          discountType: "percentage",
-          discountValue: new Prisma.Decimal(0),
-          discountAmount: new Prisma.Decimal(0),
-          taxRate: vatRate,
-          includeVat: vatRate > 0,
-          taxAmount: new Prisma.Decimal(totals.taxAmount),
-          totalAmount: new Prisma.Decimal(totals.totalAmount),
-          paidAmount: new Prisma.Decimal(0),
-          balanceDue: new Prisma.Decimal(totals.totalAmount),
-        },
-      }
+      return { items: made.items, money: made.money }
     }
     const whole = fromProtocol ? invoiceOf(protocolLines) : null
     // What is left of the press when the month is already invoiced: the lines that are not the job's.

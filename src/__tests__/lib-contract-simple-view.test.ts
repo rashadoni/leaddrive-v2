@@ -113,6 +113,16 @@ describe("the one thing to do now", () => {
     expect(nextStepOf({ stage: "draft", ...director, hasText: true, documents: "some" })?.actions).toEqual(["send_for_signature", "paper"])
   })
 
+  // A contract in two parts has its Əlavə №1 from the wizard; its advance is the next document (owner 2026-12-08).
+  it("a contract in two parts whose advance has no invoice offers «Создать документы» for it — to whoever may invoice", () => {
+    expect(nextStepOf({ stage: "draft", ...director, documents: "advance" })).toMatchObject({ text: "nextMakeDocuments", why: "nextMakeAdvanceWhy", actions: ["make_documents", "send_for_signature", "paper"] })
+    expect(nextStepOf({ stage: "draft", ...manager, documents: "advance" })?.actions).toEqual(["make_documents", "ask_approval"])
+    // without the right to invoice the advance is not this person's: they go on to signing
+    expect(nextStepOf({ stage: "draft", isAdmin: false, canWrite: true, canInvoice: false, documents: "advance" })?.actions).toEqual(["ask_approval"])
+    // the text still comes first
+    expect(nextStepOf({ stage: "draft", ...director, hasText: false, documents: "advance" })?.actions).toEqual(["write_text"])
+  })
+
   it("only a director answers a request; the manager who asked waits", () => {
     expect(nextStepOf({ stage: "pending", ...director })?.actions).toEqual(["approve", "return"])
     expect(nextStepOf({ stage: "pending", ...manager })).toMatchObject({ text: "nextPendingWaiting", actions: [] })

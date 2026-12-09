@@ -15,7 +15,6 @@ import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import {
   activeProtocol,
-  documentTotals,
   lineAmount,
   nextNumber,
   toNumber,
@@ -33,7 +32,7 @@ import {
   type StageRead,
 } from "@/lib/clm/contract-documents-server"
 import { documentSnapshot } from "@/lib/clm/document-snapshot"
-import { protocolLayout } from "@/lib/clm/payment-schedule"
+import { discountsOf, discountsToStore, protocolLayout, protocolTotals, type SectionDiscounts } from "@/lib/clm/payment-schedule"
 import { moveProtocolsWithContractEnd } from "@/lib/clm/protocol-term"
 import {
   amendmentParagraphs,
@@ -65,14 +64,22 @@ const amendmentLines = (lines: LineRead[]): AmendmentLine[] =>
   lines.map((line) => ({ ...lineRow(line), baseLineId: line.baseLineId ?? null }))
 
 /** The protocol an amendment of lines changes: its number and its lines with their ids. */
-export async function amendmentBase(db: Db, orgId: string, baseDocumentId: string | null): Promise<{ number: number; lines: BaseLine[] } | null> {
+export async function amendmentBase(
+  db: Db,
+  orgId: string,
+  baseDocumentId: string | null,
+): Promise<{ number: number; lines: BaseLine[]; discounts: SectionDiscounts } | null> {
   if (!baseDocumentId) return null
   const base = await db.contractDocument.findFirst({
     where: { id: baseDocumentId, organizationId: orgId, kind: "price_protocol" },
-    select: { number: true, lines: { orderBy: { position: "asc" }, select: LINE_SELECT } },
+    select: { number: true, oneTimeDiscountPct: true, monthlyDiscountPct: true, lines: { orderBy: { position: "asc" }, select: LINE_SELECT } },
   })
   if (!base) return null
-  return { number: base.number, lines: base.lines.map((line: LineRead & { id: string }) => ({ ...lineRow(line), id: line.id })) }
+  return {
+    number: base.number,
+    lines: base.lines.map((line: LineRead & { id: string }) => ({ ...lineRow(line), id: line.id })),
+    discounts: discountsOf(base),
+  }
 }
 
 /**
@@ -81,12 +88,18 @@ export async function amendmentBase(db: Db, orgId: string, baseDocumentId: strin
  */
 export async function documentLayoutOf(
   orgId: string,
-  doc: AmendmentDoc & { billingDay?: number | null; paymentDays?: number | null; paymentStages?: StageRead[] },
+  doc: AmendmentDoc & {
+    billingDay?: number | null
+    paymentDays?: number | null
+    paymentStages?: StageRead[]
+    oneTimeDiscountPct?: unknown
+    monthlyDiscountPct?: unknown
+  },
   lines: DocumentLine[],
   lang: DocLang,
   db: Db = prisma,
 ): Promise<DocumentLayout | null> {
-  if (doc.kind === "price_protocol") return protocolLayout(lines, Number(doc.vatRate) || 0, protocolTerms(doc), doc.currency, lang)
+  if (doc.kind === "price_protocol") return protocolLayout(lines, Number(doc.vatRate) || 0, protocolTerms(doc), doc.currency, lang, discountsOf(doc))
   if (doc.kind !== "amendment") return null
   const changeKind = (doc.changeKind ?? "text") as ChangeKind
   const base = changeKind === "lines" ? await amendmentBase(db, orgId, doc.baseDocumentId) : null
@@ -101,6 +114,7 @@ export async function documentLayoutOf(
       lines: amendmentLines(doc.lines),
       vatRate: toNumber(doc.vatRate) ?? 0,
       currency: doc.currency,
+      discounts: base?.discounts,
     },
     lang,
   )
@@ -247,7 +261,7 @@ export async function applySignedAmendment(
     doc.baseDocumentId
       ? tx.contractDocument.findFirst({
           where: { id: doc.baseDocumentId, organizationId: orgId },
-          select: { validTo: true, billingDay: true, paymentDays: true },
+          select: { validTo: true, billingDay: true, paymentDays: true, oneTimeDiscountPct: true, monthlyDiscountPct: true },
         })
       : Promise.resolve(null),
     tx.contractDocument.findMany({ where: { organizationId: orgId, contractId, kind: "price_protocol" }, select: { number: true } }),
@@ -257,6 +271,8 @@ export async function applySignedAmendment(
   ])
   const lines = doc.lines.map((line: LineRead) => lineRow(line))
   const vatRate = toNumber(doc.vatRate) ?? 0
+  // The new prices keep the base protocol's section discounts: the amendment changed lines, not them.
+  const discounts = discountsOf(base)
   const day = new Date(signedAt)
   day.setUTCHours(0, 0, 0, 0)
   const head = {
@@ -279,7 +295,8 @@ export async function applySignedAmendment(
       signedAt,
       ...(signedFacts ? { signedFacts } : {}),
       currency: doc.currency,
-      ...documentTotals(lines, vatRate),
+      ...protocolTotals(lines, vatRate, discounts),
+      ...discountsToStore(lines, discounts),
       billingDay: base?.billingDay ?? null,
       ...(base ? { paymentDays: base.paymentDays } : {}),
       // The month the old protocol already invoiced is not invoiced again at the new price.
