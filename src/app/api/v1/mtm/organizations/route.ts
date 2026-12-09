@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client"
 import { NextResponse } from "next/server"
+import { searchWorkplaceClinics, workplacePickRequest } from "@/lib/mtm/workplace-clinics"
 import { prisma } from "@/lib/prisma"
 import { isMtmContactClass } from "@/lib/mtm/contact-classes"
 import { normalizeMtmCoordinates } from "@/lib/mtm/geo-coordinates"
@@ -48,6 +49,14 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
   if (!actor) return forbidden()
 
   const params = new URL(req.url).searchParams
+  // «İş yerini dəyiş» on the agent's phone: the new workplace is any clinic
+  // of the company, not only the ones assigned to him (src/lib/mtm/workplace-clinics.ts).
+  // The app asks exactly `search` and `limit` here, and nothing else does.
+  const workplacePick = workplacePickRequest(auth.principal, params)
+  if (workplacePick) {
+    const organizations = await searchWorkplaceClinics(prisma, { organizationId: auth.orgId, ...workplacePick })
+    return NextResponse.json({ success: true, data: { organizations, total: organizations.length, page: 1, limit: workplacePick.limit, purpose: "workplace" } })
+  }
   const settings = await getMtmSettings(auth.orgId)
   const timezone = isValidTimezone(settings.timezone) ? settings.timezone : "UTC"
   const requestedAsOf = params.get("asOf")?.trim() ?? ""

@@ -3,7 +3,8 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRouteFieldRlsAuth } from "@/lib/with-mtm-rls-auth"
 import { resolveMtmRouteActor } from "@/lib/mtm/route-permissions"
-import { canManageFieldMasterData, contactScopeForActor, customerScopeForActor } from "@/lib/mtm/field-scope"
+import { canManageFieldMasterData, contactScopeForActor } from "@/lib/mtm/field-scope"
+import { workplaceClinicWhere } from "@/lib/mtm/workplace-clinics"
 import {
   ContactChangeDecisionSchema,
   ContactDictionaryAssignmentSetSchema,
@@ -122,14 +123,10 @@ export const POST = withRouteFieldRlsAuth<RouteContext>("write", async (req, aut
           const payload = ContactWorkplaceRequestSchema.parse(changeRequest.payload)
           const [listed, existing, ending] = await Promise.all([
             payload.customerId
+              // Any clinic of the company, as the agent's list offered it (src/lib/mtm/workplace-clinics.ts):
+              // the manager approves the doctor's move, the clinic need not be in his own zone.
               ? tx.mtmCustomer.findFirst({
-                  where: {
-                    id: payload.customerId,
-                    organizationId: auth.orgId,
-                    deletedAt: null,
-                    objectType: { not: "DOCTOR" },
-                    ...(actor.role === "ADMIN" ? {} : { AND: [customerScopeForActor(actor, asOf)] }),
-                  },
+                  where: workplaceClinicWhere(auth.orgId, payload.customerId),
                   select: { id: true },
                 })
               : Promise.resolve(null),

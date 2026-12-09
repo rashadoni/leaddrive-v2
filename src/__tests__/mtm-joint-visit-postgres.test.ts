@@ -1149,5 +1149,80 @@ pgDescribe("joint visit on a real Postgres", () => {
       expect(ended.isPrimary).toBe(false)
       expect(moved).toMatchObject({ isPrimary: true, endedOn: null })
     })
+
+    // Owner 2026-12-09, Zeytun: the polyclinic was renumbered, the agent stood
+    // in the new one and «Siyahıdan seç» found nothing — it searched only the
+    // clinics assigned to him, and Zeytun assigns doctors, not clinics. The
+    // list is every clinic of the company now, found as people type on a phone.
+    it("finds any clinic of the company in the list, typed without the Azerbaijani letters, and moves the doctor there", async () => {
+      const organizations = (await import("@/app/api/v1/mtm/organizations/route")).GET
+      const submit = (await import("@/app/api/v1/mtm/contacts/[id]/change-requests/route")).POST
+      const decide = (await import("@/app/api/v1/mtm/contact-change-requests/[id]/decision/route")).POST
+      const DOCTOR = "contact-doctor-renumbered"
+      const POLY = "customer-joint-poly-1"
+      const since = new Date("2026-01-01T00:00:00.000Z")
+      const oldPlace = await bypass(async () => {
+        await prisma.mtmCustomer.createMany({
+          data: [
+            // Nobody's: assigned to no agent at all.
+            { id: POLY, organizationId: ORG, name: "1 saylı Şəhər Poliklinikası", objectType: "CLINIC", address: "Xətai r., Babək pr. 10" },
+            { id: "customer-joint-poly-closed", organizationId: ORG, name: "1 saylı Köhnə Poliklinika", objectType: "CLINIC", status: "INACTIVE" },
+            { id: "customer-joint-poly-doctor", organizationId: ORG, name: "1 saylı Həkim Kabineti", objectType: "DOCTOR" },
+          ],
+        })
+        await prisma.mtmCustomer.create({ data: { id: "customer-joint-poly-abroad", organizationId: OTHER_ORG, name: "1 saylı Poliklinika", objectType: "CLINIC" } })
+        await prisma.mtmContact.create({ data: { id: DOCTOR, organizationId: ORG, firstName: "Afət", lastName: "Abbasova", displayName: "Abbasova Afət", type: "DOCTOR" } })
+        await prisma.mtmContactAgentAssignment.create({ data: { organizationId: ORG, contactId: DOCTOR, agentId: ELVIN, effectiveFrom: since } })
+        return prisma.mtmContactWorkplace.create({ data: { organizationId: ORG, contactId: DOCTOR, customerId: CUSTOMER, isPrimary: true } })
+      })
+
+      phoneOf(ELVIN, "AGENT")
+      const found = await call(organizations, `${BASE}/organizations?search=1+sayli+poliklin&limit=20`)
+      expect(found.status).toBe(200)
+      expect((found.body.data.organizations as Array<{ id: string }>).map((row) => row.id)).toEqual([POLY])
+      // «Xest» is «Xətai» here: the address counts, and ə reads as e.
+      const byStreet = await call(organizations, `${BASE}/organizations?search=xetai&limit=20`)
+      expect((byStreet.body.data.organizations as Array<{ id: string }>).map((row) => row.id)).toEqual([POLY])
+      // Any other reading of the list keeps his own zone: the same words with one more parameter.
+      const ownZone = await call(organizations, `${BASE}/organizations?search=1+sayli&limit=20&page=1`)
+      expect(ownZone.status).toBe(200)
+      expect((ownZone.body.data.organizations as Array<{ id: string }>).map((row) => row.id)).toEqual([])
+
+      const contact = await bypass(() => prisma.mtmContact.findUniqueOrThrow({ where: { id: DOCTOR } }))
+      const sent = await call(submit, `${BASE}/contacts/${DOCTOR}/change-requests`, "POST", {
+        kind: "WORKPLACE_UPSERT",
+        idempotencyKey: "workplace-move-renumbered-1",
+        reason: "Poliklinikanın nömrəsi dəyişib",
+        expectedContactUpdatedAt: contact.updatedAt.toISOString(),
+        payload: { customerId: POLY, endWorkplaceId: oldPlace.id },
+      }, params(DOCTOR))
+      expect(sent.status).toBe(201)
+
+      // A closed clinic, a doctor's card and another company's clinic are not workplaces.
+      for (const [customerId, key] of [["customer-joint-poly-closed", "closed"], ["customer-joint-poly-doctor", "doctor"], ["customer-joint-poly-abroad", "abroad"]]) {
+        const refused = await call(submit, `${BASE}/contacts/${DOCTOR}/change-requests`, "POST", {
+          kind: "WORKPLACE_UPSERT",
+          idempotencyKey: `workplace-move-renumbered-${key}`,
+          reason: "Poliklinikanın nömrəsi dəyişib",
+          expectedContactUpdatedAt: contact.updatedAt.toISOString(),
+          payload: { customerId },
+        }, params(DOCTOR))
+        expect(refused.status, key).toBe(400)
+        expect(refused.body.code, key).toBe("MTM_WORKPLACE_REFERENCE_INVALID")
+      }
+
+      // The manager approves a clinic outside his own zone too: it is the doctor who moves.
+      phoneOf(MANAGER, "SUPERVISOR")
+      const decided = await call(decide, `${BASE}/contact-change-requests/${sent.body.data.id}/decision`, "POST", {
+        decision: "APPROVED",
+        comment: "Təsdiqləndi",
+      }, params(sent.body.data.id as string))
+      expect(decided.status).toBe(200)
+      const workplaces = await bypass(() => prisma.mtmContactWorkplace.findMany({ where: { organizationId: ORG, contactId: DOCTOR, deletedAt: null } }))
+      expect(workplaces.find((row) => row.customerId === POLY)).toMatchObject({ isPrimary: true, endedOn: null })
+      expect(workplaces.find((row) => row.id === oldPlace.id)?.endedOn).not.toBeNull()
+      // No second card of the clinic.
+      expect(await bypass(() => prisma.mtmCustomer.count({ where: { organizationId: ORG, name: { contains: "saylı Şəhər" } } }))).toBe(1)
+    })
   })
 })

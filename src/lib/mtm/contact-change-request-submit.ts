@@ -4,7 +4,8 @@ import { NextResponse, type NextRequest } from "next/server"
 import type { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import type { MtmRouteActor } from "@/lib/mtm/route-permissions"
-import { contactScopeForActor, customerScopeForActor } from "@/lib/mtm/field-scope"
+import { contactScopeForActor } from "@/lib/mtm/field-scope"
+import { workplaceClinicWhere } from "@/lib/mtm/workplace-clinics"
 import type { ContactChangeRequestSchema } from "@/lib/mtm-validators"
 import type { MtmSettingsShape } from "@/lib/mtm-settings"
 import { writeMtmAudit } from "@/lib/mtm-audit"
@@ -84,16 +85,11 @@ export async function submitMtmContactChangeRequest(input: {
   if (body.kind === "WORKPLACE_UPSERT") {
     const payload = body.payload
     const [customer, workplace, ending] = await Promise.all([
-      // A clinic from the list: one this agent may see. A new place has no row yet.
+      // A clinic from the list: any clinic of the company, as the list offers
+      // them (src/lib/mtm/workplace-clinics.ts). A new place has no row yet.
       payload.customerId
         ? prisma.mtmCustomer.findFirst({
-            where: {
-              id: payload.customerId,
-              organizationId: auth.orgId,
-              deletedAt: null,
-              objectType: { not: "DOCTOR" },
-              AND: [customerScopeForActor(actor, asOf)],
-            },
+            where: workplaceClinicWhere(auth.orgId, payload.customerId),
             select: { id: true },
           })
         : Promise.resolve(null),
