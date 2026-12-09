@@ -1128,7 +1128,10 @@ export default function InboxV2Page() {
   // (owner, 2026-11-16), or publicly under the post. Direct is locked when Meta would refuse it: the
   // comment's one private reply is spent or 7 days old, and the person has not written in Direct.
   const [commentMode, setCommentMode] = useState<"direct" | "public">("direct")
-  useEffect(() => { setCommentMode("direct") }, [replyConversationId])
+  // Direct is closed and the operator pressed send without choosing: the composer asks once whether this
+  // goes publicly under the post (owner, 2026-12-09 — a grey send button explained nothing).
+  const [askPublicReply, setAskPublicReply] = useState(false)
+  useEffect(() => { setCommentMode("direct"); setAskPublicReply(false) }, [replyConversationId])
   const replyComment = (() => {
     if (composerTab !== "reply" || replyChannel !== "instagram" || !replyConversationId) return null
     let newest: (typeof customerThread.messages)[number] | null = null
@@ -2071,10 +2074,16 @@ export default function InboxV2Page() {
     }
   }
 
-  const handleSend = async () => {
+  const handleSend = async (confirmedPublic = false) => {
     if (sendDeliveryUnknown || (!replyText.trim() && !attachment) || !selectedConvo || composerTab !== "reply") return
-    // Direct is closed for this comment and the operator has not chosen «under the post»: nothing goes.
-    if (replyComment && !commentReplyMode) return
+    // Direct is closed for this comment and the operator has not chosen «under the post»: nothing goes until
+    // they say so — the composer asks, and «Postun altına göndər» sends it (confirmedPublic).
+    if (replyComment && !commentReplyMode && !confirmedPublic) {
+      setAskPublicReply(true)
+      return
+    }
+    setAskPublicReply(false)
+    const commentSendMode: "direct" | "public" | null = confirmedPublic ? "public" : commentReplyMode
     const convo = selectedConvo
     if (replyChannel === "whatsapp" && convo.whatsappReplyBlocked) {
       setSendError(t("whatsappChannelMismatch"))
@@ -2139,7 +2148,7 @@ export default function InboxV2Page() {
           channel: replyChannel,
           attachmentUrl: attachment?.url,
           deliveryIdempotencyKey,
-          ...(replyComment && commentReplyMode ? { commentReply: { messageId: replyComment.messageId, mode: commentReplyMode } } : {}),
+          ...(replyComment && commentSendMode ? { commentReply: { messageId: replyComment.messageId, mode: commentSendMode } } : {}),
         }),
       })
       const json = await res.json().catch(() => ({} as { success?: boolean; error?: string; hint?: string; deliveryUnknown?: boolean; attemptId?: string }))
@@ -4050,7 +4059,7 @@ export default function InboxV2Page() {
                         type="button"
                         data-testid="inbox-comment-mode-public"
                         aria-pressed={commentReplyMode === "public"}
-                        onClick={() => setCommentMode("public")}
+                        onClick={() => { setCommentMode("public"); setAskPublicReply(false) }}
                         className={cn(
                           "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors",
                           commentReplyMode === "public" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
@@ -4069,6 +4078,33 @@ export default function InboxV2Page() {
                       <p className="mt-1 truncate text-[11px] text-muted-foreground" data-testid="inbox-comment-reply-target">
                         {t("commentReplyingTo", { text: replyComment.text })}
                       </p>
+                    )}
+                    {askPublicReply && !commentReplyMode && (
+                      <div className="mt-2 rounded-md border border-orange-300 bg-orange-50 px-3 py-2 dark:border-orange-800 dark:bg-orange-900/20" data-testid="inbox-comment-ask-public">
+                        <p className="text-xs font-medium text-foreground">{t("commentAskPublic")}</p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="h-7 px-3 text-xs"
+                            data-testid="inbox-comment-ask-public-send"
+                            disabled={sending}
+                            onClick={() => { setCommentMode("public"); void handleSend(true) }}
+                          >
+                            {t("commentAskPublicSend")}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-3 text-xs"
+                            data-testid="inbox-comment-ask-public-cancel"
+                            onClick={() => setAskPublicReply(false)}
+                          >
+                            {t("commentAskPublicCancel")}
+                          </Button>
+                        </div>
+                      </div>
                     )}
                     {replyComment.onlyOneDirect && commentReplyMode === "direct" && (
                       <p className="mt-1 rounded-md bg-amber-100 px-2.5 py-1 text-[11px] font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-300" data-testid="inbox-comment-direct-only-one">
@@ -4312,7 +4348,7 @@ export default function InboxV2Page() {
                       className="h-9 w-9 shrink-0"
                       data-testid="inbox-send"
                       onClick={() => (composerTab === "note" ? addNote(replyText) : handleSend())}
-                      disabled={composerTab === "note" ? (noteSaving || !replyText.trim()) : (sending || sendDeliveryUnknown || (replyChannel === "whatsapp" && selectedConvo.whatsappReplyBlocked) || (!!replyComment && !commentReplyMode) || (!replyText.trim() && !attachment))}
+                      disabled={composerTab === "note" ? (noteSaving || !replyText.trim()) : (sending || sendDeliveryUnknown || (replyChannel === "whatsapp" && selectedConvo.whatsappReplyBlocked) || (!replyText.trim() && !attachment))}
                     >
                       {(composerTab === "note" ? noteSaving : sending) ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                     </Button>
