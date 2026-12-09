@@ -40,12 +40,11 @@ export default function contracttemplatesHelpAz() {
         </p>
         <p>
           <strong>Şablonlar</strong> sekmesində yuxarıda axtarış sahəsi, <HelpKey>Word-dən yüklə</HelpKey> və{" "}
-          <HelpKey>Yeni şablon</HelpKey> düymələri, altında isə bir siyahı var: hazır şablonlar və sizin öz
-          şablonlarınız. Hər sətirdə ad, <strong>Hazır</strong>, <strong>Sizin mətn</strong> və ya{" "}
-          <strong>Öz şablonunuz</strong> nişanı, təsvir, müqavilə növü və bənd sayı, sağda isə{" "}
-          <HelpKey>Dəyiş</HelpKey> və <HelpKey>Daha çox</HelpKey> düymələri görünür. Siyahının altında{" "}
-          <strong>Menecer onları «Yeni müqavilə» pəncərəsində belə görür</strong> zolağı var: siyahını dəyişən kimi
-          o da dəyişir.
+          <HelpKey>Yeni şablon</HelpKey> düymələri, altında isə kartlar: hazır şablonlar və sizin öz
+          şablonlarınız, menecerin «Yeni müqavilə» pəncərəsində gördüyü qaydada, sonda isə <strong>Boş müqavilə</strong>.
+          Hər kartda ad, <strong>Hazır</strong>, <strong>Sizin mətn</strong> və ya <strong>Öz şablonunuz</strong>{" "}
+          nişanı, təsvir, müqavilə növü və bənd sayı, aşağıda isə <HelpKey>Dəyiş</HelpKey> və{" "}
+          <HelpKey>Daha çox</HelpKey> düymələri görünür.
         </p>
         <p>
           <strong>Bəndlər kitabxanası</strong> sekmesində axtarış sahəsi, üç filtr (status, risk,
@@ -74,7 +73,7 @@ export default function contracttemplatesHelpAz() {
         </p>
         <HelpStep n={1}>
           <p>
-            Mətni özünüzə uyğunlaşdırmaq üçün hazır şablonun sətrində <HelpKey>Dəyiş</HelpKey> basın, mətni və
+            Mətni özünüzə uyğunlaşdırmaq üçün hazır şablonun kartında <HelpKey>Dəyiş</HelpKey> basın, mətni və
             sualları düzəldin və <HelpKey>Öz variantım kimi yadda saxla</HelpKey> basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
@@ -97,7 +96,7 @@ export default function contracttemplatesHelpAz() {
         <HelpStep n={3}>
           <p>
             Öz variantınızdan imtina edirsiniz — <HelpKey>Daha çox</HelpKey> → <HelpKey>Hazır mətni qaytar</HelpKey>.
-            CRM təsdiqi elə sətrin özündə soruşur.
+            CRM təsdiqi elə kartın özündə soruşur.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Variantınız silinir, yerində yenə hazır şablon dayanır. Variantınızdan artıq yaradılmış müqavilələr
@@ -258,7 +257,7 @@ export default function contracttemplatesHelpAz() {
       <HelpSection title="Addım-addım: öz şablonunu dəyiş və ya sil">
         <HelpStep n={1}>
           <p>
-            Şablonun sətrində <HelpKey>Dəyiş</HelpKey> düyməsini basın.
+            Şablonun kartında <HelpKey>Dəyiş</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Şablonun mətni, sualları və sahələri ilə həmin səhifə açılır. Əvvəl yaradılmış şablonlar olduğu kimi açılır —
@@ -279,11 +278,11 @@ export default function contracttemplatesHelpAz() {
         <HelpStep n={3}>
           <p>
             Öz şablonunuzu silmək üçün <HelpKey>Daha çox</HelpKey> → <HelpKey>Şablonu sil</HelpKey> basın və elə
-            sətrin özündə təsdiqləyin. Silmək administratorun işidir; qalanlar üçün{" "}
+            kartın özündə təsdiqləyin. Silmək administratorun işidir; qalanlar üçün{" "}
             <HelpKey>Siyahıdan gizlət</HelpKey> var.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Sətir siyahıdan və «Yeni müqavilə» pəncərəsindən yox olur, sekme sayı azalır. Şablondan əvvəl yaradılmış
+            Kart aşağıya, «Gizlədilmiş» bloka keçir və «Yeni müqavilə» pəncərəsindən yox olur, sekme sayı azalır. Şablondan əvvəl yaradılmış
             müqavilələr qalır.
           </HelpCallout>
         </HelpStep>
