@@ -533,10 +533,10 @@ async function main() {
   await step('the card shows the signature sheet; the signed PDF is a PDF', async () => {
     await page.goto(`/contracts/${state.contractId}`, { timeout: 180000 })
     // A signed contract is in force: the track stands on its last step, and the signature
-    // block is a section of the simple card that opens on a click.
+    // block is a tab of the simple card (owner 2026-12-09).
     await page.getByTestId('contract-track').waitFor({ timeout: 120000 })
     assert.equal(await page.locator('[data-testid="contract-track"] [data-state="now"]').getAttribute('data-step'), 'active')
-    await page.getByTestId('simple-sign').locator('summary').click()
+    await page.getByTestId('simple-sign-tab').click()
     await page.getByTestId('esign-signature-sheet').waitFor({ timeout: 120000 })
     await shoot(page, '15-contract-signed')
     const pdf = await crm.request.get(`${C}/pdf?lang=az&signed=1&tz=Asia%2FBaku`, { timeout: 180000 })
@@ -654,7 +654,7 @@ async function main() {
     }
     await page.goto(`/contracts/${state.contractId}`, { timeout: 180000 })
     await page.getByTestId('contract-track').waitFor({ timeout: 120000 })
-    await page.getByTestId('simple-details').locator('summary').click()
+    await page.getByTestId('simple-details-tab').click()
     const block = page.getByTestId('contract-auto-renewal')
     await block.waitFor({ timeout: 120000 })
     assert.ok((await block.innerText()).includes(say('contracts.autoRenew.off')), 'a contract made without the tick does not renew by itself')

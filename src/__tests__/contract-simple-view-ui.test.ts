@@ -13,7 +13,7 @@ vi.mock("next-intl", () => ({
   },
 }))
 
-import { ContractNextStep, ContractSimpleSection, ContractSimpleTiles, ContractStageTrack, openSimpleSection } from "@/components/contracts/contract-simple-view"
+import { ContractNextStep, ContractSimpleSection, ContractSimpleTabs, ContractSimpleTiles, ContractStageTrack, openSimpleSection } from "@/components/contracts/contract-simple-view"
 import { nextStepOf, signingSummaryOf, type CardEnvelope } from "@/lib/clm/simple-card"
 import { readHint } from "./helpers/hint"
 
@@ -205,33 +205,93 @@ describe("«what to do now»", () => {
   })
 })
 
-describe("a section of the card", () => {
-  const block = createElement("div", { "data-testid": "the-block" }, "block")
+describe("the card's sections as tabs (owner 2026-12-09)", () => {
+  const block = (id: string) => createElement("div", { "data-testid": `block-${id}` }, `block ${id}`)
+  type Props = Parameters<typeof ContractSimpleSection>[0]
+  const section = (props: Partial<Props> & { id: string }) =>
+    createElement(ContractSimpleSection, { simple: true, order: 4, title: `title-${props.id}`, hint: `hint-${props.id}`, summary: `sum-${props.id}`, children: block(props.id), ...props } as Props)
+  // Written in the page's own order, not the bar's: the signature block comes last there.
+  const card = (extra: { docs?: Partial<Props>; deadlines?: Partial<Props>; sign?: Partial<Props> } = {}) =>
+    createElement(ContractSimpleTabs, null,
+      section({ id: "simple-docs", order: 5, badge: { text: "2" }, ...extra.docs }),
+      section({ id: "simple-deadlines", order: 5, label: "tabDeadlines", ...extra.deadlines }),
+      section({ id: "simple-history", order: 7 }),
+      section({ id: "simple-sign", order: 4, ...extra.sign }),
+    )
+  const tabs = () => [...container.querySelectorAll<HTMLElement>('[role="tab"]')]
+  const shown = () => [...container.querySelectorAll<HTMLElement>('[role="tabpanel"]')].filter((panel) => !panel.hidden).map((panel) => panel.dataset.testid)
 
-  it("is a closed line with one fact in the simple view, and opens in place", async () => {
-    await render(createElement(ContractSimpleSection, { simple: true, id: "simple-sign", order: 4, title: "secSign", hint: "hintSecSign", summary: "sumSignNone", children: block }))
-    const section = q("simple-sign") as HTMLDetailsElement
-    expect(section.tagName).toBe("DETAILS")
-    expect(section.open).toBe(false)
-    expect(section.style.order).toBe("4")
-    expect(q("simple-sign-summary")?.textContent).toBe("sumSignNone")
-    // the block is there to be opened, not loaded later
-    expect(q("the-block")).not.toBeNull()
-    section.scrollIntoView = vi.fn()
-    await act(async () => openSimpleSection("simple-sign"))
-    expect(section.open).toBe(true)
-    expect(section.scrollIntoView).toHaveBeenCalled()
+  it("one bar names every section in the contract's own order, with what each holds; under it stands one open", async () => {
+    await render(card({ sign: { badge: { text: "1/2", tone: "wait" } } }))
+    expect(tabs().map((tab) => tab.dataset.testid)).toEqual(["simple-sign-tab", "simple-docs-tab", "simple-deadlines-tab", "simple-history-tab"])
+    // a long title gives the tab its short word; the panel keeps the whole title
+    expect(q("simple-deadlines-tab")?.textContent).toBe("tabDeadlines")
+    expect(q("simple-deadlines")?.querySelector("h2")?.textContent).toBe("title-simple-deadlines")
+    expect(q("simple-sign-badge")?.textContent).toBe("1/2")
+    expect(q("simple-sign-badge")?.dataset.tone).toBe("wait")
+    expect(q("simple-docs-badge")?.textContent).toBe("2")
+    // nothing asked for: the documents are open; the other panels are there, hidden — a closed tab still reads its summary
+    expect(shown()).toEqual(["simple-docs"])
+    expect(q("block-simple-sign")).not.toBeNull()
+    expect(q("simple-docs-tab")?.getAttribute("aria-selected")).toBe("true")
+    expect(q("simple-docs-summary")?.textContent).toBe("sum-simple-docs")
+    // only the open panel carries the bar, so the bar and the panel are one card
+    expect(container.querySelectorAll('[role="tablist"]')).toHaveLength(1)
   })
 
-  it("starts open when the card says this is where the contract is", async () => {
-    await render(createElement(ContractSimpleSection, { simple: true, id: "simple-docs", order: 5, title: "secDocs", hint: "h", summary: "s", defaultOpen: true, children: block }))
-    expect((q("simple-docs") as HTMLDetailsElement).open).toBe(true)
+  it("opens what the contract needs now — a late deadline before a signature under way — until the person picks a tab", async () => {
+    await render(card({ sign: { defaultOpen: true } }))
+    expect(shown()).toEqual(["simple-sign"])
+    await render(card({ sign: { defaultOpen: true }, deadlines: { defaultOpen: true } }))
+    expect(shown()).toEqual(["simple-deadlines"])
+    await click(q("simple-history-tab"))
+    expect(shown()).toEqual(["simple-history"])
+    expect(q("simple-history-tab")?.getAttribute("aria-selected")).toBe("true")
+    // what the contract needs may change as it is read; the person's own pick stays
+    await render(card({ sign: { defaultOpen: true } }))
+    expect(shown()).toEqual(["simple-history"])
+  })
+
+  it("the arrow keys walk the bar and the focus goes with the open tab", async () => {
+    await render(card())
+    const bar = () => container.querySelector('[role="tablist"]')!
+    const key = (k: string) => act(async () => { bar().dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })) })
+    await key("ArrowRight")
+    expect(shown()).toEqual(["simple-deadlines"])
+    expect(document.activeElement?.getAttribute("data-testid")).toBe("simple-deadlines-tab")
+    await key("End")
+    expect(shown()).toEqual(["simple-history"])
+    await key("ArrowRight")
+    expect(shown()).toEqual(["simple-sign"])
+    await key("ArrowLeft")
+    expect(shown()).toEqual(["simple-history"])
+  })
+
+  it("«Открыть документы» anywhere on the page opens the tab and brings it into view", async () => {
+    await render(card({ sign: { defaultOpen: true } }))
+    const docs = q("simple-docs")!
+    docs.scrollIntoView = vi.fn()
+    await act(async () => openSimpleSection("simple-docs"))
+    expect(shown()).toEqual(["simple-docs"])
+    expect(docs.scrollIntoView).toHaveBeenCalled()
+  })
+
+  it("its own buttons stand beside the panel's title", async () => {
+    await render(createElement(ContractSimpleTabs, null, section({ id: "simple-sign", actions: createElement("button", { "data-testid": "send" }, "send") })))
+    const head = q("simple-sign")!.querySelector("h2")!.parentElement!.parentElement!
+    expect(head.querySelector('[data-testid="send"]')).not.toBeNull()
+  })
+
+  it("alone, without the bar's holder, a section is one open panel", async () => {
+    await render(section({ id: "simple-sign" }))
+    expect(shown()).toEqual(["simple-sign"])
+    expect(container.querySelector('[role="tablist"]')).toBeNull()
   })
 
   it("is the block itself, with nothing around it, in the full view", async () => {
-    await render(createElement(ContractSimpleSection, { simple: false, id: "simple-sign", order: 4, title: "secSign", hint: "h", summary: "s", children: block }))
+    await render(createElement(ContractSimpleTabs, null, section({ id: "simple-sign", simple: false })))
     expect(q("simple-sign")).toBeNull()
-    expect(container.querySelector("details")).toBeNull()
-    expect(q("the-block")).not.toBeNull()
+    expect(container.querySelector('[role="tablist"]')).toBeNull()
+    expect(q("block-simple-sign")).not.toBeNull()
   })
 })
