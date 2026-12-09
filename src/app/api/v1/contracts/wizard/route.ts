@@ -72,9 +72,22 @@ import { dispatchCollectedCommandEffects, type CrmCommandPostCommitEffect } from
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { normalizeContractRow } from "@/lib/prisma-decimal"
 import { loadInvoiceSettings } from "@/lib/clm/contract-documents-server"
-import { lineAmount } from "@/lib/clm/contract-documents"
-import { DEFAULT_PAYMENT_DAYS, MAX_BILLING_DAY, MAX_PAYMENT_DAYS, MAX_STAGES, STAGE_TRIGGERS, discountsToStore, protocolTotals } from "@/lib/clm/payment-schedule"
+import { DEFAULT_PAYMENT_DAYS, MAX_BILLING_DAY, MAX_PAYMENT_DAYS, MAX_STAGES, STAGE_TRIGGERS } from "@/lib/clm/payment-schedule"
 import { PART_MAX_LINES, contractPartsFigures, partsProblem, partsProtocolLines, type ContractPartsInput } from "@/lib/clm/contract-parts"
+import { wizardPartsOf, writePartsProtocol, type WizardParts } from "@/lib/clm/contract-parts-server"
+import {
+  editChanges,
+  editReturnsToDraft,
+  readWizardAnswers,
+  textEditedByHand,
+  wizardEditRefusal,
+  type EditState,
+  type PartsSummary,
+  type WizardAnswers,
+} from "@/lib/clm/contract-wizard-edit"
+import { contentHashOf } from "@/lib/clm/create-contract-draft"
+import { returnToDraftForReapproval } from "@/lib/clm/contract-safety"
+import { moveProtocolsWithContractEnd } from "@/lib/clm/protocol-term"
 
 const COMPANY_SELECT = {
   id: true,
@@ -154,13 +167,156 @@ function today(): Date {
 
 const langOf = (value: string | null): FieldLang => (value === "ru" || value === "en" ? value : "az")
 
+const dayOf = (value: Date | null | undefined) => (value ? value.toISOString().slice(0, 10) : null)
+
+/** A contract as its edit in the wizard reads it (src/lib/clm/contract-wizard-edit.ts). */
+const EDITED_SELECT = {
+  id: true,
+  contractNumber: true,
+  title: true,
+  notes: true,
+  type: true,
+  status: true,
+  signedAt: true,
+  updatedAt: true,
+  startDate: true,
+  endDate: true,
+  valueAmount: true,
+  currency: true,
+  autoRenew: true,
+  autoRenewMonths: true,
+  autoRenewNoticeDays: true,
+  templateId: true,
+  templateVersion: true,
+  companyId: true,
+  contactId: true,
+  dealId: true,
+  renderedBody: true,
+  wizardAnswers: true,
+  company: { select: { name: true } },
+  contact: { select: { fullName: true } },
+} as const
+
+type EditedContract = {
+  id: string
+  contractNumber: string
+  title: string
+  notes: string | null
+  type: string
+  status: string
+  signedAt: Date | null
+  updatedAt: Date
+  startDate: Date | null
+  endDate: Date | null
+  valueAmount: unknown
+  currency: string
+  autoRenew: boolean
+  autoRenewMonths: number | null
+  autoRenewNoticeDays: number | null
+  templateId: string | null
+  templateVersion: number | null
+  companyId: string | null
+  contactId: string | null
+  dealId: string | null
+  renderedBody: string | null
+  wizardAnswers: unknown
+  company: { name: string } | null
+  contact: { fullName: string } | null
+}
+
+/** The last version's source: a text written by hand since the wizard made it is rebuilt only with a warning. */
+async function latestVersionSource(orgId: string, contractId: string): Promise<string | null> {
+  const latest = await prisma.contractVersion.findFirst({
+    where: { organizationId: orgId, contractId },
+    orderBy: { versionNo: "desc" },
+    select: { source: true },
+  })
+  return latest?.source ?? null
+}
+
+/** Each part's total (VAT included) and the lines: what «Nə dəyişəcək» says of the two parts. */
+function partsSummary(parts: ContractPartsInput | null, start: Date | null, end: Date | null): PartsSummary | null {
+  if (!parts) return null
+  const figures = contractPartsFigures(parts, start ?? today(), end)
+  return { oneTime: figures.oneTime.totalAmount, monthly: figures.monthly.totalAmount, lines: parts.oneTime.lines.length + parts.monthly.lines.length }
+}
+
+/** The two parts in one canonical form: a line, a stage or a day moved is a change, a product link is not. */
+function partsKeyOf(parts: ContractPartsInput | null): string | null {
+  if (!parts) return null
+  const lines = (rows: ContractPartsInput["oneTime"]["lines"]) => rows.map((line) => [line.name.trim(), Math.round(line.quantity * 1000), Math.round(line.unitPrice * 100)])
+  return JSON.stringify([
+    Math.round(parts.vatRate * 10000),
+    lines(parts.oneTime.lines),
+    Math.round(parts.oneTime.discountPct * 100),
+    parts.oneTime.stages.map((stage) => [Math.round(stage.percent * 100), stage.trigger, stage.trigger === "event" ? (stage.eventText ?? "").trim() : ""]),
+    lines(parts.monthly.lines),
+    Math.round(parts.monthly.discountPct * 100),
+    parts.monthly.lines.length > 0 ? [parts.monthly.billingDay, parts.monthly.paymentDays] : [],
+  ])
+}
+
+/** What the text of an edited contract was made from, by name; null — no template (a text kept as it is). */
+function sourceName(answers: WizardAnswers | null, row: EditedContract, templateName: string | null, lang: FieldLang): string | null {
+  const source = answers?.source
+  if (source?.kind === "starter") {
+    const starter = starterByKey(source.key)
+    return starter ? starterAsWizardTemplate(starter, lang).name : null
+  }
+  if (source?.kind === "keep") return null
+  return row.templateId ? templateName : null
+}
+
+/**
+ * What the edit of a contract starts from: its terms, what its text is made from, the answers kept with it, Əlavə
+ * №1's two parts read back, and what a save will mean — a signed contract is not edited here (the card makes a
+ * supplementary agreement), a contract in approval goes back to draft.
+ */
+async function editContext(orgId: string, row: EditedContract, templates: Array<{ id: string }>, lang: FieldLang) {
+  const answers = readWizardAnswers(row.wizardAnswers)
+  const [parts, versionSource] = await Promise.all([wizardPartsOf(prisma, orgId, row.id), latestVersionSource(orgId, row.id)])
+  // A contract made before the answers were kept: its own template, if still offered, else its text as it is.
+  const source: WizardAnswers["source"] =
+    answers?.source ?? (row.templateId && templates.some((t) => t.id === row.templateId) ? { kind: "template", id: row.templateId } : { kind: "keep" })
+  return {
+    id: row.id,
+    number: row.contractNumber,
+    title: row.title,
+    notes: row.notes,
+    status: row.status,
+    refusal: wizardEditRefusal(row),
+    returnsToDraft: editReturnsToDraft(row),
+    updatedAt: row.updatedAt.toISOString(),
+    date: dayOf(row.startDate),
+    endDate: dayOf(row.endDate),
+    amount: toNumber(row.valueAmount),
+    currency: row.currency,
+    autoRenew: row.autoRenew && row.autoRenewMonths ? { months: row.autoRenewMonths, noticeDays: row.autoRenewNoticeDays ?? 0 } : null,
+    source,
+    answersKnown: answers !== null,
+    typed: answers?.typed ?? {},
+    ourBank: answers?.ourBank ?? null,
+    counterparty: answers?.counterparty ?? null,
+    parts: parts ? { input: parts.input, locked: parts.locked } : null,
+    handEdited: textEditedByHand(versionSource),
+    lang,
+  }
+}
+
 export const GET = withRlsAuth("contracts", "write", async (req, { orgId, role }) => {
   const params = new URL(req.url).searchParams
-  const dealId = params.get("deal")
-  const companyId = params.get("company")
-  const contactId = params.get("contact")
   const lang = langOf(params.get("lang"))
+  // `?contract=<id>`: the contract's own edit — the same steps, with what it already has.
+  const editedId = params.get("contract")
   try {
+    const edited: EditedContract | null = editedId
+      ? await prisma.contract.findFirst({ where: { id: editedId, organizationId: orgId }, select: EDITED_SELECT })
+      : null
+    if (editedId && !edited) return NextResponse.json({ error: "Contract not found" }, { status: 404 })
+    // An edited contract's side is its own: its company, else its person; its deal only lends the link.
+    const companyId = edited ? edited.companyId : params.get("company")
+    const contactId = edited ? (edited.companyId ? null : edited.contactId) : params.get("contact")
+    const dealId = edited ? edited.dealId : params.get("deal")
     const now = today()
     const mayReadContacts = checkPermission(role, "contacts", "read")
     const [our, templates, deal, suggestedNumber, defaultCurrency, companyCard, contactRow, invoiceSettings] = await Promise.all([
@@ -182,7 +338,7 @@ export const GET = withRlsAuth("contracts", "write", async (req, { orgId, role }
       loadInvoiceSettings(orgId),
     ])
     // A deal with a person and no company starts on «Физлицо» with that person.
-    const dealPerson = deal && !deal.company && deal.contact && mayReadContacts ? deal.contact : null
+    const dealPerson = !edited && deal && !deal.company && deal.contact && mayReadContacts ? deal.contact : null
     const person = contactRow ?? dealPerson
     const personData = person ? await personCard(orgId, person, mayReadContacts) : null
     const starterState = await readStarterState(orgId)
@@ -233,11 +389,12 @@ export const GET = withRlsAuth("contracts", "write", async (req, { orgId, role }
               name: deal.name,
               valueAmount: toNumber(deal.valueAmount),
               currency: deal.currency,
-              company: deal.company ? { ...deal.company, bank: readBank(deal.company) } : null,
+              company: !edited && deal.company ? { ...deal.company, bank: readBank(deal.company) } : null,
             }
           : null,
         company: companyCard ? { ...companyCard, bank: readBank(companyCard) } : null,
         person: personData,
+        edit: edited ? await editContext(orgId, edited, templates, lang) : null,
       },
     })
   } catch (e) {
@@ -336,7 +493,24 @@ const bodySchema = z.object({
   typed: z.record(z.string(), z.union([z.string().max(5000), z.number(), z.boolean()])).default({}),
   title: z.string().trim().max(255).optional(),
   lang: z.enum(["az", "ru", "en"]).default("az"),
+  /**
+   * The contract being edited (owner 2026-12-09, src/lib/clm/contract-wizard-edit.ts): the preview says what a save
+   * changes, the save writes it into this contract instead of making one.
+   */
+  contractId: z.string().max(64).nullable().optional(),
+  /** The contract as the steps were opened with it: changed since — 409 STALE_CONTRACT, nothing written. */
+  expectedUpdatedAt: z.string().datetime().nullable().optional(),
+  /** «Hazırkı mətn»: the text stays as it is, only the terms and the parties change. */
+  keepText: z.boolean().default(false),
+  notes: z.string().max(5000).nullable().optional(),
 })
+
+/** A save that found the contract other than the steps were opened with. */
+class EditConflict extends Error {
+  constructor(readonly code: "STALE_CONTRACT" | "SIGNED_USE_AMENDMENT" | "CONTRACT_NOT_EDITABLE") {
+    super(code)
+  }
+}
 
 export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userId, role }) => {
   const parsed = bodySchema.safeParse(await req.json().catch(() => null))
@@ -358,25 +532,37 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
   if (voenRaw && !voen) return NextResponse.json({ error: "VÖEN is ten digits", code: "INVALID_VOEN" }, { status: 400 })
 
   try {
+    // ── The contract being edited (src/lib/clm/contract-wizard-edit.ts) ───
+    const editing: EditedContract | null = input.contractId
+      ? await prisma.contract.findFirst({ where: { id: input.contractId, organizationId: orgId }, select: EDITED_SELECT })
+      : null
+    if (input.contractId && !editing) return NextResponse.json({ error: "Contract not found" }, { status: 404 })
+    const editRefusal = editing ? wizardEditRefusal(editing) : null
+    if (editRefusal) return NextResponse.json({ error: editRefusal, code: editRefusal }, { status: 409 })
+    // «Hazırkı mətn»: the text as it is — no template is read and none is filled.
+    const keepText = editing !== null && input.keepText
+
     // ── What the text is made of ─────────────────────────────────────────
-    const starter = starterByKey(input.starter)
-    if (input.starter && !starter) return NextResponse.json({ error: "Template not found" }, { status: 404 })
+    const starter = keepText ? null : starterByKey(input.starter)
+    if (!keepText && input.starter && !starter) return NextResponse.json({ error: "Template not found" }, { status: 404 })
     if (starter && input.templateId) {
       return NextResponse.json({ error: "Pick one template", code: "TWO_TEMPLATES" }, { status: 400 })
     }
     if (isPerson && starter?.companiesOnly) {
       return NextResponse.json({ error: "This contract is made between companies", code: "PERSON_NOT_FOR_TEMPLATE" }, { status: 400 })
     }
+    // An edited contract keeps its own deal: the link is not changed here.
+    const dealId = editing ? editing.dealId : (input.dealId ?? null)
     const [our, templateRow, deal] = await Promise.all([
       loadOurSide(orgId),
-      input.templateId
+      input.templateId && !keepText
         ? prisma.contractTemplate.findFirst({ where: { id: input.templateId, organizationId: orgId } })
         : Promise.resolve(null),
-      input.dealId ? loadDeal(orgId, input.dealId) : Promise.resolve(null),
+      dealId ? loadDeal(orgId, dealId) : Promise.resolve(null),
     ])
-    if (input.templateId && !templateRow) return NextResponse.json({ error: "Template not found" }, { status: 404 })
+    if (input.templateId && !keepText && !templateRow) return NextResponse.json({ error: "Template not found" }, { status: 404 })
     if (templateRow && !templateRow.isActive) return NextResponse.json({ error: "Template is not active" }, { status: 422 })
-    if (input.dealId && !deal) return NextResponse.json({ error: "Deal not found" }, { status: 404 })
+    if (!editing && input.dealId && !deal) return NextResponse.json({ error: "Deal not found" }, { status: 404 })
 
     const ourBank = input.ourBank ? our.banks.find((b) => b.id === input.ourBank) : undefined
     if (input.ourBank && !ourBank) return NextResponse.json({ error: "Unknown bank account", code: "INVALID_OUR_BANK" }, { status: 400 })
@@ -394,7 +580,8 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
     }
 
     // ── Which company card this is ────────────────────────────────────────
-    const companyId = isPerson ? null : (input.companyId ?? deal?.company?.id ?? (voen ? (await companyWithVoen(orgId, voen))?.id : null) ?? null)
+    // An edited contract's company is the one the steps name; its deal's company does not take its place.
+    const companyId = isPerson ? null : (input.companyId ?? (editing ? null : deal?.company?.id) ?? (voen ? (await companyWithVoen(orgId, voen))?.id : null) ?? null)
     const company: CompanyRow | null = companyId
       ? await prisma.company.findFirst({ where: { id: companyId, organizationId: orgId }, select: COMPANY_SELECT })
       : null
@@ -467,14 +654,20 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
     const currency = terms?.currency ?? deal?.currency ?? (await resolveOrgDefaultCurrency(orgId))
     // A number a person typed is theirs: taken means refused, never quietly changed.
     // An empty one is made up here, so the text can name it.
-    const typedNumber = terms?.number ?? null
+    // An edited contract keeps its own number unless another is typed, and its own number is not «taken».
+    const typedNumber = terms?.number ?? editing?.contractNumber ?? null
     const number = typedNumber ?? (await suggestContractNumber(prisma, orgId, date))
     const numberTaken = typedNumber
-      ? Boolean(await prisma.contract.findFirst({ where: { organizationId: orgId, contractNumber: typedNumber }, select: { id: true } }))
+      ? Boolean(
+          await prisma.contract.findFirst({
+            where: { organizationId: orgId, contractNumber: typedNumber, ...(editing ? { NOT: { id: editing.id } } : {}) },
+            select: { id: true },
+          }),
+        )
       : false
 
     const ourParty = { ...our.party, bank: ourBank?.bank ?? emptyBank() }
-    const text = wizardText({
+    const built = keepText ? null : wizardText({
       template,
       our: ourParty,
       counterparty: counterpartyParty(counterpartyInput),
@@ -489,9 +682,10 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
       lang: starter ? starter.lang : input.lang,
       preview: input.preview,
     })
-    if ("error" in text) {
-      return NextResponse.json({ error: "Variable substitution failed", code: "TEMPLATE_INVALID", details: text.details }, { status: 422 })
+    if (built && "error" in built) {
+      return NextResponse.json({ error: "Variable substitution failed", code: "TEMPLATE_INVALID", details: built.details }, { status: 422 })
     }
+    const text = built ?? { renderedBody: editing?.renderedBody ?? "", missing: [] as string[], asked: [], standard: [] as string[] }
 
     const companyPlan = isPerson
       ? null
@@ -506,6 +700,63 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
     // A template written for a company names who signs for the other side: for a person that line is wrong.
     const warnings = personDoc && templateRow && namesCompanySigner(templateRow.clauses as unknown as TemplateClause[]) ? ["TEMPLATE_NAMES_COMPANY_SIGNER"] : []
 
+    // ── An edit: what a save changes (src/lib/clm/contract-wizard-edit.ts) ──
+    const editParts: WizardParts | null = editing ? await wizardPartsOf(prisma, orgId, editing.id) : null
+    const title = editing ? input.title || editing.title : input.title || (template ? `${template.name} — ${counterpartyInput.name}` : counterpartyInput.name)
+    const notes = editing ? (input.notes === undefined ? editing.notes : input.notes?.trim() || null) : null
+    const editPlan = editing
+      ? await (async () => {
+          const answers = readWizardAnswers(editing.wizardAnswers)
+          const [templateName, versionSource] = await Promise.all([
+            editing.templateId
+              ? prisma.contractTemplate.findFirst({ where: { id: editing.templateId, organizationId: orgId }, select: { name: true } }).then((t: { name: string } | null) => t?.name ?? null)
+              : Promise.resolve(null),
+            latestVersionSource(orgId, editing.id),
+          ])
+          const before: EditState = {
+            number: editing.contractNumber,
+            title: editing.title,
+            notes: editing.notes,
+            date: dayOf(editing.startDate),
+            endDate: dayOf(editing.endDate),
+            amount: toNumber(editing.valueAmount),
+            currency: editing.currency,
+            party: editing.company?.name ?? editing.contact?.fullName ?? null,
+            partyKey: editing.companyId ? `company:${editing.companyId}` : editing.contactId ? `person:${editing.contactId}` : null,
+            template: sourceName(answers, editing, templateName, input.lang),
+            autoRenew: editing.autoRenew ? editing.autoRenewMonths : null,
+            parts: partsSummary(editParts?.input ?? null, editing.startDate, editing.endDate),
+            partsKey: partsKeyOf(editParts?.input ?? null),
+          }
+          const after: EditState = {
+            number,
+            title,
+            notes,
+            date: dayOf(date),
+            endDate: dayOf(endDate),
+            amount,
+            currency,
+            party: isPerson ? (contact?.fullName ?? counterpartyInput.name) : (company?.name ?? counterpartyInput.name),
+            partyKey: isPerson ? (contact ? `person:${contact.id}` : `person:new:${counterpartyInput.name}`) : company ? `company:${company.id}` : `company:new:${counterpartyInput.name}`,
+            template: keepText ? null : (template?.name ?? null),
+            autoRenew: autoRenew?.months ?? null,
+            parts: partsSummary(parts, date, endDate),
+            partsKey: partsKeyOf(parts),
+          }
+          const changes = editChanges(before, after)
+          const textChanged = !keepText && text.renderedBody !== (editing.renderedBody ?? "")
+          return {
+            changes,
+            textChanged,
+            handEdited: textEditedByHand(versionSource),
+            returnsToDraft: editReturnsToDraft(editing) && (changes.length > 0 || textChanged),
+            partsLocked: editParts?.locked ?? null,
+            partsChanged: after.partsKey !== before.partsKey,
+            moneyDaysChanged: after.date !== before.date || after.endDate !== before.endDate || after.currency !== before.currency,
+          }
+        })()
+      : null
+
     if (input.preview) {
       return NextResponse.json({
         success: true,
@@ -517,6 +768,17 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
           company: companyPlan,
           contact: contactPlan,
           warnings,
+          ...(editPlan
+            ? {
+                edit: {
+                  changes: editPlan.changes,
+                  textChanged: editPlan.textChanged,
+                  handEdited: editPlan.handEdited,
+                  returnsToDraft: editPlan.returnsToDraft,
+                  partsLocked: editPlan.partsLocked,
+                },
+              }
+            : {}),
           terms: {
             number,
             numberTaken,
@@ -567,15 +829,14 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
     const protocolLines = parts ? partsProtocolLines(parts) : []
     const productIds = [...new Set(protocolLines.map((line) => line.productId).filter((id): id is string => Boolean(id)))]
     const ownProducts = productIds.length
-      ? new Set((await prisma.product.findMany({ where: { organizationId: orgId, id: { in: productIds } }, select: { id: true } })).map((p: { id: string }) => p.id))
+      ? new Set<string>((await prisma.product.findMany({ where: { organizationId: orgId, id: { in: productIds } }, select: { id: true } })).map((p: { id: string }) => p.id))
       : new Set<string>()
-
-    const title = input.title || (template ? `${template.name} — ${counterpartyInput.name}` : counterpartyInput.name)
 
     // A new contact is made by the CRM's own command — the plan's contact limit, the role's fields, and
     // what follows a new contact (workflows, the notification) after this transaction commits.
     const contactEffects: CrmCommandPostCommitEffect[] = []
-    const outcome = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    /** The other side's card as the steps name it, in the caller's transaction: made, or given what it lacked. */
+    const writeParty = async (tx: Prisma.TransactionClient) => {
       let companyRef: { id: string; name: string; created: boolean } | null = null
       let contactRef: { id: string; name: string; created: boolean } | null = null
       if (personDoc) {
@@ -621,6 +882,183 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
         const created = await tx.company.create({ data: { organizationId: orgId, name: counterpartyInput.name, ...data } })
         companyRef = { id: created.id, name: created.name, created: true }
       }
+      return { company: companyRef, contact: contactRef }
+    }
+    /** What the journal and the bell say of the card, once the contract is saved. */
+    const reportParty = (party: Awaited<ReturnType<typeof writeParty>>, contractId: string) => {
+      if (party.contact) {
+        // The journal says the document was kept, never what it says.
+        const fields = [...Object.keys(contactChanges), ...(savesDocument ? ["identityDocument"] : [])]
+        // A new card's «create» line is the command's; this one says what the wizard added to it.
+        if (fields.length > 0) logAudit(orgId, "update", "contact", party.contact.id, party.contact.name, { newValue: { via: "contract-wizard", fields }, ...(userId ? { userId } : {}) })
+      }
+      if (party.company?.created) {
+        logAudit(orgId, "create", "company", party.company.id, party.company.name, { newValue: { via: "contract-wizard" }, ...(userId ? { userId } : {}) })
+        const companyName = party.company.name
+        const companyId = party.company.id
+        const screenLocale = req.cookies?.get("NEXT_LOCALE")?.value ?? null
+        void (async () => {
+          const [user, organization] = await Promise.all([
+            userId ? prisma.user.findFirst({ where: { id: userId, organizationId: orgId }, select: { preferredLanguage: true } }) : null,
+            prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true, plan: true, addons: true, features: true, modules: true } }),
+          ])
+          // The bell shows a notice to those whose module it belongs to, and a company's is the CRM's
+          // (notifications/taxonomy.ts). An organization with «Договоры» alone never saw this one: there it is
+          // the contract's, and opens the contract the company was added with.
+          const inCrm = orgFieldsHaveModule(organization, "crm")
+          await createNotification({
+            organizationId: orgId,
+            type: "info",
+            ...newCompanyNotice(wizardNoticeLocale({ preferredLanguage: user?.preferredLanguage, screenLocale, organizationSettings: organization?.settings }), companyName),
+            entityType: inCrm ? "company" : "contract",
+            entityId: inCrm ? companyId : contractId,
+          })
+        })().catch(() => {})
+        routeNewCompanyToTerritories(prisma, {
+          orgId,
+          company: { id: party.company.id, name: party.company.name, country: null, industry: null, employeeCount: null },
+        }).catch(() => {})
+      } else if (party.company && Object.keys(changes).length > 0) {
+        logAudit(orgId, "update", "company", party.company.id, party.company.name, { newValue: { via: "contract-wizard", ...changes }, ...(userId ? { userId } : {}) })
+      }
+    }
+    // What the steps were answered, kept with the contract: its edit opens with them (contract-wizard-edit.ts).
+    const answersToKeep: WizardAnswers = {
+      v: 1,
+      source: keepText || (!starter && !templateRow) ? { kind: "keep" } : starter ? { kind: "starter", key: starter.key } : { kind: "template", id: templateRow!.id },
+      typed: input.typed,
+      ourBank: input.ourBank ?? null,
+      lang: input.lang,
+      counterparty: isPerson
+        ? null
+        : { voen: counterpartyInput.voen, name: counterpartyInput.name, address: counterpartyInput.address, director: counterpartyInput.director, bank: counterpartyInput.bank },
+    }
+
+    // ── Save an edit ──────────────────────────────────────────────────────
+    if (editing && editPlan) {
+      // Əlavə №1 out for signature, signed or invoiced changes by a supplementary agreement, not here.
+      if (editPlan.partsLocked && editPlan.partsChanged) {
+        return NextResponse.json({ error: "Əlavə №1 is not a draft any more", code: "PARTS_LOCKED", locked: editPlan.partsLocked }, { status: 409 })
+      }
+      let saved
+      try {
+        saved = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+          await tx.$queryRaw`SELECT id FROM "contracts" WHERE id = ${editing.id} AND "organizationId" = ${orgId} FOR UPDATE`
+          const current = await tx.contract.findFirst({
+            where: { id: editing.id, organizationId: orgId },
+            select: { status: true, signedAt: true, updatedAt: true, endDate: true },
+          })
+          if (!current) throw new EditConflict("STALE_CONTRACT")
+          const refusal = wizardEditRefusal(current)
+          if (refusal) throw new EditConflict(refusal)
+          // Somebody saved it since the steps were opened: what they changed is not overwritten unseen.
+          if (input.expectedUpdatedAt && current.updatedAt.getTime() !== new Date(input.expectedUpdatedAt).getTime()) throw new EditConflict("STALE_CONTRACT")
+          const party = await writeParty(tx)
+          let versionNo: number | null = null
+          if (editPlan.textChanged) {
+            const last = await tx.contractVersion.aggregate({ where: { organizationId: orgId, contractId: editing.id }, _max: { versionNo: true } })
+            versionNo = (last._max.versionNo ?? 0) + 1
+            await tx.contractVersion.create({
+              data: {
+                organizationId: orgId,
+                contractId: editing.id,
+                versionNo,
+                renderedBody: text.renderedBody,
+                contentHash: contentHashOf(text.renderedBody),
+                source: "wizard",
+                ...(userId ? { createdBy: userId } : {}),
+              },
+            })
+          }
+          const updated = await tx.contract.updateMany({
+            where: { id: editing.id, organizationId: orgId, status: current.status },
+            data: {
+              contractNumber: number,
+              title,
+              notes,
+              startDate: date,
+              endDate,
+              valueAmount: amount,
+              currency,
+              // unticked, the clause's months stay as they were: «Не продлевать» keeps its history the same way
+              ...(autoRenew ? { autoRenew: true, autoRenewMonths: autoRenew.months, autoRenewNoticeDays: autoRenew.noticeDays } : { autoRenew: false }),
+              companyId: party.company?.id ?? null,
+              // a person of a company contract stays; a person's contract names the person
+              contactId: isPerson ? (party.contact?.id ?? null) : editing.companyId ? editing.contactId : null,
+              ...(keepText
+                ? {}
+                : {
+                    type: template?.defaultContractType ?? editing.type,
+                    templateId: templateRow?.id ?? null,
+                    templateVersion: templateRow?.version ?? null,
+                  }),
+              // the editor seeds its rich text from the new words on its next open
+              ...(editPlan.textChanged ? { renderedBody: text.renderedBody, bodyHtml: null } : {}),
+              wizardAnswers: answersToKeep as unknown as Prisma.InputJsonValue,
+            },
+          })
+          if (updated.count !== 1) throw new EditConflict("STALE_CONTRACT")
+          await moveProtocolsWithContractEnd(tx, { orgId, contractId: editing.id, oldEnd: current.endDate, newEnd: endDate })
+          // Əlavə №1 follows the two parts: rewritten while a draft, made when there was none, cancelled when the
+          // contract is one amount again.
+          let protocol: { id: string; number: number } | null = null
+          if (parts && !editParts?.locked && (editPlan.partsChanged || editPlan.moneyDaysChanged)) {
+            const last = editParts
+              ? null
+              : await tx.contractDocument.aggregate({ where: { organizationId: orgId, contractId: editing.id, kind: "price_protocol" }, _max: { number: true } })
+            protocol = await writePartsProtocol(tx, {
+              orgId,
+              contractId: editing.id,
+              userId: userId ?? null,
+              parts,
+              date,
+              endDate,
+              currency,
+              ownProducts,
+              protocolId: editParts?.protocolId ?? null,
+              number: (last?._max.number ?? 0) + 1,
+            })
+          } else if (!parts && editParts && !editParts.locked) {
+            await tx.contractDocument.updateMany({ where: { id: editParts.protocolId, organizationId: orgId, status: "draft" }, data: { status: "cancelled" } })
+          }
+          const returnedToDraft = editPlan.returnsToDraft
+            ? await returnToDraftForReapproval(tx, { orgId, contractId: editing.id, reason: "contract_changed", actorUserId: userId ?? null, at: new Date() })
+            : false
+          return { party, versionNo, protocol, returnedToDraft }
+        })
+      } catch (e) {
+        if (e instanceof EditConflict) return NextResponse.json({ error: e.code, code: e.code }, { status: 409 })
+        throw e
+      }
+      void dispatchCollectedCommandEffects(contactEffects)
+      const changed = editPlan.changes.length > 0 || editPlan.textChanged
+      if (changed) {
+        logAudit(orgId, "update", "contract", editing.id, title, {
+          oldValue: Object.fromEntries(editPlan.changes.map((c) => [c.field, c.was])),
+          newValue: {
+            via: "wizard-edit",
+            ...Object.fromEntries(editPlan.changes.map((c) => [c.field, c.now])),
+            ...(editPlan.textChanged ? { text: "rebuilt", version: saved.versionNo } : {}),
+            ...(saved.returnedToDraft ? { returnedToDraft: true } : {}),
+          },
+          ...(userId ? { userId } : {}),
+        })
+      }
+      reportParty(saved.party, editing.id)
+      return NextResponse.json({
+        success: true,
+        data: {
+          contract: { id: editing.id },
+          changed,
+          returnedToDraft: saved.returnedToDraft,
+          versionNo: saved.versionNo,
+          protocol: saved.protocol,
+        },
+      })
+    }
+
+    const outcome = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const party = await writeParty(tx)
       const contract = await createContractDraft(tx, {
         organizationId: orgId,
         userId,
@@ -633,71 +1071,23 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
         templateId: templateRow?.id ?? null,
         templateVersion: templateRow?.version ?? null,
         renderedBody: text.renderedBody,
-        companyId: companyRef?.id ?? null,
-        contactId: contactRef?.id ?? null,
+        companyId: party.company?.id ?? null,
+        contactId: party.contact?.id ?? null,
         dealId: deal?.id ?? null,
         startDate: date,
         endDate: endDate ?? undefined,
         valueAmount: amount ?? undefined,
         currency,
         autoRenew,
+        wizardAnswers: answersToKeep,
       })
       // A contract in two parts gets its Əlavə №1 at once — a draft, in sections, with each section's discount,
       // the one-time part's payment order and the monthly invoice's day (src/lib/clm/payment-schedule.ts): the
       // lines are typed once, here, and «Создать документы» and the invoices read them from it.
-      let protocol: { id: string; number: number } | null = null
-      if (parts) {
-        const lines = protocolLines.map((line) => ({ ...line, productId: line.productId && ownProducts.has(line.productId) ? line.productId : null }))
-        const discounts = { one_time: parts.oneTime.discountPct, monthly: parts.monthly.discountPct }
-        const monthly = parts.monthly.lines.length > 0
-        protocol = await tx.contractDocument.create({
-          data: {
-            organizationId: orgId,
-            contractId: contract.id,
-            kind: "price_protocol",
-            number: 1,
-            status: "draft",
-            documentDate: date,
-            validFrom: date,
-            validTo: endDate,
-            currency,
-            vatRate: parts.vatRate,
-            ...protocolTotals(lines, parts.vatRate, discounts),
-            ...discountsToStore(lines, discounts),
-            billingDay: monthly ? parts.monthly.billingDay : null,
-            paymentDays: monthly ? parts.monthly.paymentDays : DEFAULT_PAYMENT_DAYS,
-            createdBy: userId ?? null,
-            lines: {
-              create: lines.map((line, position) => ({
-                organizationId: orgId,
-                position,
-                productId: line.productId,
-                name: line.name,
-                unit: line.unit,
-                quantity: line.quantity,
-                unitPrice: line.unitPrice,
-                amount: lineAmount(line),
-                section: line.section ?? null,
-              })),
-            },
-          },
-          select: { id: true, number: true },
-        })
-        if (parts.oneTime.lines.length > 0 && parts.oneTime.stages.length > 0) {
-          await tx.contractPaymentStage.createMany({
-            data: parts.oneTime.stages.map((stage, position) => ({
-              organizationId: orgId,
-              contractId: contract.id,
-              documentId: protocol!.id,
-              position,
-              percent: stage.percent,
-              trigger: stage.trigger,
-              eventText: stage.eventText,
-            })),
-          })
-        }
-      }
-      return { contract, company: companyRef, contact: contactRef, protocol }
+      const protocol = parts
+        ? await writePartsProtocol(tx, { orgId, contractId: contract.id, userId: userId ?? null, parts, date, endDate, currency, ownProducts, protocolId: null, number: 1 })
+        : null
+      return { contract, company: party.company, contact: party.contact, protocol }
     })
     void dispatchCollectedCommandEffects(contactEffects)
 
@@ -713,42 +1103,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
       },
       ...(userId ? { userId } : {}),
     })
-    if (outcome.contact) {
-      // The journal says the document was kept, never what it says.
-      const fields = [...Object.keys(contactChanges), ...(savesDocument ? ["identityDocument"] : [])]
-      // A new card's «create» line is the command's; this one says what the wizard added to it.
-      if (fields.length > 0) logAudit(orgId, "update", "contact", outcome.contact.id, outcome.contact.name, { newValue: { via: "contract-wizard", fields }, ...(userId ? { userId } : {}) })
-    }
-    if (outcome.company?.created) {
-      logAudit(orgId, "create", "company", outcome.company.id, outcome.company.name, { newValue: { via: "contract-wizard" }, ...(userId ? { userId } : {}) })
-      const companyName = outcome.company.name
-      const companyId = outcome.company.id
-      const contractId = outcome.contract.id
-      const screenLocale = req.cookies?.get("NEXT_LOCALE")?.value ?? null
-      void (async () => {
-        const [user, organization] = await Promise.all([
-          userId ? prisma.user.findFirst({ where: { id: userId, organizationId: orgId }, select: { preferredLanguage: true } }) : null,
-          prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true, plan: true, addons: true, features: true, modules: true } }),
-        ])
-        // The bell shows a notice to those whose module it belongs to, and a company's is the CRM's
-        // (notifications/taxonomy.ts). An organization with «Договоры» alone never saw this one: there it is
-        // the contract's, and opens the contract the company was added with.
-        const inCrm = orgFieldsHaveModule(organization, "crm")
-        await createNotification({
-          organizationId: orgId,
-          type: "info",
-          ...newCompanyNotice(wizardNoticeLocale({ preferredLanguage: user?.preferredLanguage, screenLocale, organizationSettings: organization?.settings }), companyName),
-          entityType: inCrm ? "company" : "contract",
-          entityId: inCrm ? companyId : contractId,
-        })
-      })().catch(() => {})
-      routeNewCompanyToTerritories(prisma, {
-        orgId,
-        company: { id: outcome.company.id, name: outcome.company.name, country: null, industry: null, employeeCount: null },
-      }).catch(() => {})
-    } else if (outcome.company && Object.keys(changes).length > 0) {
-      logAudit(orgId, "update", "company", outcome.company.id, outcome.company.name, { newValue: { via: "contract-wizard", ...changes }, ...(userId ? { userId } : {}) })
-    }
+    reportParty(outcome, outcome.contract.id)
 
     return NextResponse.json(
       { success: true, data: { contract: normalizeContractRow(outcome.contract), company: outcome.company, contact: outcome.contact, protocol: outcome.protocol } },

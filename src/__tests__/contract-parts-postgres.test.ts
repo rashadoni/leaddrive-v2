@@ -385,4 +385,178 @@ const PARTS = {
     // and what the screens send passes
     expect(() => sql(db, `UPDATE "contract_documents" SET "oneTimeDiscountPct" = 12.5 WHERE id = '${protocolId}'`)).not.toThrow()
   })
+
+  // ── Editing is the same steps (owner 2026-12-09, src/lib/clm/contract-wizard-edit.ts) ──────────────────────────
+  let editId = ""
+  let editCompany = ""
+  let editTemplate = ""
+  let editProtocol = ""
+  let openedAt = ""
+  const editBody = (over: Record<string, unknown> = {}, terms: Record<string, unknown> = {}) => ({
+    preview: false,
+    templateId: editTemplate,
+    starter: null,
+    terms: { number: "2026-E1", date: "2026-12-10", endDate: "2027-12-09", amount: null, currency: "AZN", parts: PARTS, ...terms },
+    ...(editCompany ? { companyId: editCompany } : {}),
+    counterparty: { kind: "company", voen: null, name: "Redaktə MMC", address: "Bakı", director: "Nigar Əliyeva" },
+    typed: { xidmet: "Quraşdırma" },
+    lang: "az",
+    ...over,
+  })
+  const wizardCall = (payload: unknown) => call(wizard.POST(req("/api/v1/contracts/wizard", "POST", payload)))
+  const opened = (id: string) => call(wizard.GET(req(`/api/v1/contracts/wizard?contract=${id}&lang=az`, "GET")))
+
+  it("a signed contract's pencil does not open the steps: its terms change by a supplementary agreement", async () => {
+    as(MANAGER, "manager")
+    const { status, body: res } = await opened(contractId)
+    expect(status).toBe(200)
+    expect(res.data.edit.refusal).toBe("SIGNED_USE_AMENDMENT")
+    const save = await wizardCall({ ...body({ number: "2026-P1" }), contractId })
+    expect(save).toMatchObject({ status: 409, body: { code: "SIGNED_USE_AMENDMENT" } })
+  })
+
+  it("the steps open with everything the contract has — its template's answers kept with it", async () => {
+    as(MANAGER, "manager")
+    editTemplate = (
+      await bypass(() =>
+        prisma.contractTemplate.create({
+          data: {
+            organizationId: ORG,
+            slug: "redakte",
+            name: "Xidmət (redaktə)",
+            clauses: [{ id: "c1", title: "Predmet", body: "Müqavilə № {{contract_number}}: {{xidmet}}." }],
+            variables: [
+              { name: "contract_number", type: "string", required: true },
+              { name: "xidmet", type: "string", required: true },
+            ],
+          },
+          select: { id: true },
+        }),
+      )
+    ).id
+    const made = await wizardCall(editBody())
+    expect(made.status).toBe(201)
+    editId = made.body.data.contract.id
+    editProtocol = made.body.data.protocol.id
+    editCompany = made.body.data.company.id
+
+    const { status, body: res } = await opened(editId)
+    expect(status).toBe(200)
+    expect(res.data.company.id).toBe(editCompany)
+    expect(res.data.edit).toMatchObject({
+      number: "2026-E1",
+      date: "2026-12-10",
+      endDate: "2027-12-09",
+      amount: 22684.32,
+      currency: "AZN",
+      refusal: null,
+      returnsToDraft: false,
+      source: { kind: "template", id: editTemplate },
+      answersKnown: true,
+      typed: { xidmet: "Quraşdırma" },
+      counterparty: { name: "Redaktə MMC", director: "Nigar Əliyeva" },
+      handEdited: false,
+      parts: { locked: null, input: { vatRate: 0.18, oneTime: { discountPct: 10 }, monthly: { discountPct: 4, billingDay: 10, paymentDays: 10 } } },
+    })
+    // Əlavə №1's lines and payment order come back as they were typed
+    expect(res.data.edit.parts.input.monthly.lines.map((l: { name: string; quantity: number; unitPrice: number }) => [l.name, l.quantity, l.unitPrice])).toEqual([["Lisenziya", 3, 250], ["Dəstək", 1, 450]])
+    expect(res.data.edit.parts.input.oneTime.stages).toEqual([{ percent: 60, trigger: "signed", eventText: null }, { percent: 40, trigger: "act", eventText: null }])
+    openedAt = res.data.edit.updatedAt
+    // its own number is not «taken» by itself
+    const same = await wizardCall({ ...editBody({ preview: true, contractId: editId }) })
+    expect(same.body.data.terms.numberTaken).toBe(false)
+    expect(same.body.data.edit).toMatchObject({ changes: [], textChanged: false })
+  })
+
+  it("a save writes into the same contract: the new text a version, Əlavə №1 rewritten in place, the answers kept", async () => {
+    as(MANAGER, "manager")
+    const parts = { ...PARTS, oneTime: { ...PARTS.oneTime, discountPct: 20, lines: [...PARTS.oneTime.lines, { name: "Təlim", quantity: 2, unitPrice: 300 }] } }
+    const change = editBody({ contractId: editId, expectedUpdatedAt: openedAt, typed: { xidmet: "Quraşdırma və təlim" }, title: "Redaktə — yeni ad" }, { number: "2026-E2", parts })
+    const preview = await wizardCall({ ...change, preview: true })
+    expect(preview.status).toBe(200)
+    expect(preview.body.data.edit.changes.map((c: { field: string }) => c.field)).toEqual(["number", "amount", "parts", "title"])
+    expect(preview.body.data.edit).toMatchObject({ textChanged: true, handEdited: false, returnsToDraft: false })
+    expect(await bypass(() => prisma.contract.findFirst({ where: { id: editId }, select: { contractNumber: true } }))).toMatchObject({ contractNumber: "2026-E1" })
+
+    const saved = await wizardCall(change)
+    expect(saved).toMatchObject({ status: 200, body: { data: { changed: true, returnedToDraft: false, versionNo: 2 } } })
+    const row = await bypass(() => prisma.contract.findFirst({ where: { id: editId }, select: { contractNumber: true, title: true, valueAmount: true, renderedBody: true, companyId: true, wizardAnswers: true, status: true } }))
+    expect(row).toMatchObject({ contractNumber: "2026-E2", title: "Redaktə — yeni ad", companyId: editCompany, status: "draft" })
+    expect(row.renderedBody).toContain("Müqavilə № 2026-E2: Quraşdırma və təlim.")
+    expect(row.wizardAnswers).toMatchObject({ v: 1, source: { kind: "template", id: editTemplate }, typed: { xidmet: "Quraşdırma və təlim" } })
+    // 6 600 − 20 % = 5 280, + 18 % = 6 230,40; the month as before, 1 359,36 × 12
+    expect(Number(row.valueAmount)).toBe(22542.72)
+    const versions = await bypass(() => prisma.contractVersion.findMany({ where: { contractId: editId }, orderBy: { versionNo: "asc" }, select: { versionNo: true, source: true, renderedBody: true } }))
+    expect(versions.map((v: { versionNo: number; source: string }) => [v.versionNo, v.source])).toEqual([[1, "draft"], [2, "wizard"]])
+    expect(versions[0].renderedBody).toContain("Müqavilə № 2026-E1: Quraşdırma.")
+    const protocols = await bypass(() =>
+      prisma.contractDocument.findMany({
+        where: { contractId: editId, kind: "price_protocol" },
+        select: { id: true, status: true, oneTimeDiscountPct: true, lines: { orderBy: { position: "asc" }, select: { name: true } }, paymentStages: { select: { percent: true } } },
+      }),
+    )
+    expect(protocols).toHaveLength(1)
+    expect(protocols[0]).toMatchObject({ id: editProtocol, status: "draft" })
+    expect(Number(protocols[0].oneTimeDiscountPct)).toBe(20)
+    expect(protocols[0].lines.map((l: { name: string }) => l.name)).toEqual(["Quraşdırma və tətbiq", "Təlim", "Lisenziya", "Dəstək"])
+    expect(protocols[0].paymentStages).toHaveLength(2)
+
+    // a save from the steps as they were opened before it is refused, and nothing is written
+    const stale = await wizardCall(editBody({ contractId: editId, expectedUpdatedAt: openedAt }, { number: "2026-E3" }))
+    expect(stale).toMatchObject({ status: 409, body: { code: "STALE_CONTRACT" } })
+    expect(await bypass(() => prisma.contract.findFirst({ where: { id: editId }, select: { contractNumber: true } }))).toMatchObject({ contractNumber: "2026-E2" })
+  })
+
+  it("in approval it goes back to draft; a text written by hand is kept when asked, and warned of otherwise", async () => {
+    as(MANAGER, "manager")
+    await bypass(() => prisma.contract.update({ where: { id: editId }, data: { status: "pending_approval" } }))
+    const open = (await opened(editId)).body.data.edit
+    expect(open.returnsToDraft).toBe(true)
+    const parts = { ...PARTS, oneTime: { ...PARTS.oneTime, discountPct: 20, lines: [...PARTS.oneTime.lines, { name: "Təlim", quantity: 2, unitPrice: 300 }] } }
+    const base = { contractId: editId, typed: { xidmet: "Quraşdırma və təlim" }, title: "Redaktə — yeni ad" }
+    const back = await wizardCall(editBody({ ...base, expectedUpdatedAt: open.updatedAt, notes: "Müştəri endirim istədi" }, { number: "2026-E2", parts }))
+    expect(back).toMatchObject({ status: 200, body: { data: { returnedToDraft: true } } })
+    expect(await bypass(() => prisma.contract.findFirst({ where: { id: editId }, select: { status: true, notes: true } }))).toMatchObject({ status: "draft", notes: "Müştəri endirim istədi" })
+
+    // the text is then written by hand in the editor
+    await bypass(async () => {
+      await prisma.contract.update({ where: { id: editId }, data: { renderedBody: "Əl ilə yazılmış mətn." } })
+      await prisma.contractVersion.create({ data: { organizationId: ORG, contractId: editId, versionNo: 3, renderedBody: "Əl ilə yazılmış mətn.", contentHash: "h", source: "editor" } })
+    })
+    const handOpen = (await opened(editId)).body.data.edit
+    expect(handOpen.handEdited).toBe(true)
+    const rebuilt = await wizardCall({ ...editBody({ ...base, expectedUpdatedAt: handOpen.updatedAt }, { number: "2026-E2", parts }), preview: true })
+    expect(rebuilt.body.data.edit).toMatchObject({ textChanged: true, handEdited: true })
+    // «Hazırkı mətn»: one amount now, the text as it is — Əlavə №1 in two parts is cancelled, the words stay
+    const kept = await wizardCall(editBody({ ...base, templateId: null, keepText: true, expectedUpdatedAt: handOpen.updatedAt }, { number: "2026-E2", parts: null, amount: 5000 }))
+    expect(kept).toMatchObject({ status: 200, body: { data: { changed: true, versionNo: null } } })
+    const row = await bypass(() => prisma.contract.findFirst({ where: { id: editId }, select: { renderedBody: true, valueAmount: true, templateId: true, wizardAnswers: true } }))
+    expect(row).toMatchObject({ renderedBody: "Əl ilə yazılmış mətn.", templateId: editTemplate, wizardAnswers: { source: { kind: "keep" } } })
+    expect(Number(row.valueAmount)).toBe(5000)
+    expect(await bypass(() => prisma.contractDocument.findFirst({ where: { id: editProtocol }, select: { status: true } }))).toMatchObject({ status: "cancelled" })
+  })
+
+  it("Əlavə №1 out for signature keeps its prices; another organization's contract is not there", async () => {
+    as(MANAGER, "manager")
+    const made = await wizardCall(editBody({ companyId: undefined }, { number: "2026-E9" }))
+    expect(made.status).toBe(201)
+    const id = made.body.data.contract.id
+    await bypass(() => prisma.contractDocument.update({ where: { id: made.body.data.protocol.id }, data: { status: "in_signing" } }))
+    const open = (await opened(id)).body.data.edit
+    expect(open.parts.locked).toBe("SIGNING")
+    const company = made.body.data.company.id
+    const changed = { ...PARTS, monthly: { ...PARTS.monthly, discountPct: 9 } }
+    expect(await wizardCall(editBody({ contractId: id, companyId: company, expectedUpdatedAt: open.updatedAt }, { number: "2026-E9", parts: changed }))).toMatchObject({
+      status: 409,
+      body: { code: "PARTS_LOCKED" },
+    })
+    // the same parts, another name: saved, and the protocol is not touched
+    const renamed = await wizardCall(editBody({ contractId: id, companyId: company, expectedUpdatedAt: open.updatedAt, title: "Başqa ad" }, { number: "2026-E9" }))
+    expect(renamed).toMatchObject({ status: 200, body: { data: { changed: true, protocol: null } } })
+
+    as(STRANGER, "admin", OTHER)
+    expect((await opened(id)).status).toBe(404)
+    expect(await wizardCall(editBody({ contractId: id }, { number: "2026-E9" }))).toMatchObject({ status: 404 })
+    expect(await bypass(() => prisma.contract.findFirst({ where: { id }, select: { title: true } }))).toMatchObject({ title: "Başqa ad" })
+  })
 })

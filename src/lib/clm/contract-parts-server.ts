@@ -12,12 +12,12 @@
 import { Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { generateInvoiceNumber } from "@/lib/invoice-number"
-import { toNumber, type DocumentLine } from "@/lib/clm/contract-documents"
+import { lineAmount, toNumber, type DocumentLine } from "@/lib/clm/contract-documents"
 import { LINE_SELECT, STAGE_SELECT, lineRow, protocolTerms, type StageRead } from "@/lib/clm/contract-documents-server"
 import { shareInvoiceData, shareServices } from "@/lib/clm/contract-billing"
 import { NON_COUNTING_INVOICE_STATUSES } from "@/lib/clm/contract-money"
-import { discountsOf, sectionTotals, stageAmounts } from "@/lib/clm/payment-schedule"
-import { defaultBillingDay, monthlyInvoices, type ContractPartsView } from "@/lib/clm/contract-parts"
+import { DEFAULT_PAYMENT_DAYS, discountsOf, discountsToStore, protocolTotals, sectionTotals, stageAmounts, type StageTrigger } from "@/lib/clm/payment-schedule"
+import { defaultBillingDay, monthlyInvoices, partsProtocolLines, type ContractPartsInput, type ContractPartsView } from "@/lib/clm/contract-parts"
 
 export type { ContractPartsView }
 import { packStatusRefusal } from "@/lib/clm/document-pack"
@@ -116,6 +116,136 @@ export async function contractPartsOf(
 ): Promise<ContractPartsView | null> {
   const protocol = await sectionedProtocol(db, orgId, contract.id)
   return protocol ? viewOf(protocol, contract).view : null
+}
+
+/**
+ * Əlavə №1 of a contract in two parts as «Новый договор» reads it back when the contract is edited (owner 2026-12-09,
+ * src/lib/clm/contract-wizard-edit.ts): the lines of each part, its discount, the payment order, the monthly invoice's
+ * day. The parts are the wizard's to change while the protocol is a draft and no share of it is invoiced: one out for
+ * signature or signed changes by a supplementary agreement, an invoiced share keeps the order it was invoiced by.
+ */
+export interface WizardParts {
+  protocolId: string
+  input: ContractPartsInput
+  locked: null | "SIGNING" | "INVOICED"
+}
+
+export async function wizardPartsOf(db: Db, orgId: string, contractId: string): Promise<WizardParts | null> {
+  const protocol = await sectionedProtocol(db, orgId, contractId)
+  if (!protocol) return null
+  const lines = protocol.lines.map(lineRow)
+  const part = (section: "one_time" | "monthly") =>
+    lines
+      .filter((line) => (line.section ?? "one_time") === section)
+      .map((line) => ({ productId: line.productId ?? null, name: line.name, unit: line.unit ?? null, quantity: line.quantity ?? 1, unitPrice: line.unitPrice }))
+  const discounts = discountsOf(protocol)
+  const stages = protocol.paymentStages.slice().sort((a, b) => a.position - b.position)
+  const locked =
+    protocol.status !== "draft" ? ("SIGNING" as const) : stages.some((stage) => stage.invoiceId && counts(stage.invoice?.status)) ? ("INVOICED" as const) : null
+  return {
+    protocolId: protocol.id,
+    locked,
+    input: {
+      vatRate: toNumber(protocol.vatRate) ?? 0,
+      oneTime: {
+        lines: part("one_time"),
+        discountPct: discounts.one_time,
+        stages: stages.map((stage) => ({ percent: toNumber(stage.percent) ?? 0, trigger: stage.trigger as StageTrigger, eventText: stage.eventText ?? null })),
+      },
+      monthly: {
+        lines: part("monthly"),
+        discountPct: discounts.monthly,
+        billingDay: protocol.billingDay ?? 1,
+        paymentDays: protocol.paymentDays ?? DEFAULT_PAYMENT_DAYS,
+      },
+    },
+  }
+}
+
+/**
+ * Əlavə №1 in two parts, written in the caller's transaction: a new draft (`protocolId` null, number `number`), or the
+ * draft the wizard made rewritten — its lines, discounts, payment order and days replaced. Lines keep a product only
+ * when it is this organization's (`ownProducts`), as the protocol's own PUT does.
+ */
+export async function writePartsProtocol(
+  tx: Prisma.TransactionClient,
+  input: {
+    orgId: string
+    contractId: string
+    userId: string | null
+    parts: ContractPartsInput
+    date: Date
+    endDate: Date | null
+    currency: string
+    ownProducts: ReadonlySet<string>
+    protocolId: string | null
+    number: number
+  },
+): Promise<{ id: string; number: number }> {
+  const { orgId, contractId, parts } = input
+  const lines = partsProtocolLines(parts).map((line) => ({ ...line, productId: line.productId && input.ownProducts.has(line.productId) ? line.productId : null }))
+  const discounts = { one_time: parts.oneTime.discountPct, monthly: parts.monthly.discountPct }
+  const monthly = parts.monthly.lines.length > 0
+  const fields = {
+    documentDate: input.date,
+    validFrom: input.date,
+    validTo: input.endDate,
+    currency: input.currency,
+    vatRate: parts.vatRate,
+    ...protocolTotals(lines, parts.vatRate, discounts),
+    ...discountsToStore(lines, discounts),
+    billingDay: monthly ? parts.monthly.billingDay : null,
+    paymentDays: monthly ? parts.monthly.paymentDays : DEFAULT_PAYMENT_DAYS,
+  }
+  const lineRows = lines.map((line, position) => ({
+    organizationId: orgId,
+    position,
+    productId: line.productId,
+    name: line.name,
+    unit: line.unit,
+    quantity: line.quantity,
+    unitPrice: line.unitPrice,
+    amount: lineAmount(line),
+    section: line.section ?? null,
+  }))
+  let protocol: { id: string; number: number }
+  if (input.protocolId) {
+    await tx.contractPaymentStage.deleteMany({ where: { organizationId: orgId, contractId, documentId: input.protocolId } })
+    await tx.contractDocumentLine.deleteMany({ where: { organizationId: orgId, documentId: input.protocolId } })
+    protocol = await tx.contractDocument.update({
+      where: { id: input.protocolId },
+      data: { ...fields, lines: { create: lineRows } },
+      select: { id: true, number: true },
+    })
+  } else {
+    protocol = await tx.contractDocument.create({
+      data: {
+        organizationId: orgId,
+        contractId,
+        kind: "price_protocol",
+        number: input.number,
+        status: "draft",
+        ...fields,
+        createdBy: input.userId,
+        lines: { create: lineRows },
+      },
+      select: { id: true, number: true },
+    })
+  }
+  if (parts.oneTime.lines.length > 0 && parts.oneTime.stages.length > 0) {
+    await tx.contractPaymentStage.createMany({
+      data: parts.oneTime.stages.map((stage, position) => ({
+        organizationId: orgId,
+        contractId,
+        documentId: protocol.id,
+        position,
+        percent: stage.percent,
+        trigger: stage.trigger,
+        eventText: stage.eventText ?? null,
+      })),
+    })
+  }
+  return protocol
 }
 
 export type AdvanceRefusal = "NOT_FOUND" | "CONTRACT_CLOSED" | "NO_ADVANCE" | "DOCUMENTS_EXIST" | "NOTHING_TO_INVOICE"

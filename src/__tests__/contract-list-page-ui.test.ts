@@ -29,11 +29,6 @@ vi.mock("@/components/tour/tour-provider", () => ({ useAutoTour: () => undefined
 vi.mock("@/components/tour/tour-replay-button", () => ({ TourReplayButton: () => null }))
 vi.mock("@/components/did-you-know", () => ({ DidYouKnow: () => null }))
 vi.mock("@/lib/clm/use-contracts-simple-view", () => ({ useContractsSimpleView: () => ({ simple: who.simple, ready: true, canEdit: false, save: async () => true }) }))
-// the form has its own tests; here it only says whether it was opened and for which contract
-vi.mock("@/components/contract-form", async () => {
-  const { createElement: h } = await import("react")
-  return { ContractForm: ({ open, initialData }: { open: boolean; initialData?: { id: string } }) => (open ? h("div", { "data-testid": "contract-form" }, initialData?.id ?? "new") : null) }
-})
 // a saved view is one click that hands its filters to the page
 vi.mock("@/components/saved-view-bar", async () => {
   const { createElement: h } = await import("react")
@@ -298,8 +293,14 @@ describe("a button the server would refuse is not drawn", () => {
     expect(q("quick-view-delete")).toBeNull()
     expect(q("contract-file-input")).not.toBeNull()
     expect(button("delete", q("quick-view-files")!)).toBeNull()
+    // the edit is the same steps as «Новый договор», on a page of its own — no window (owner 2026-12-09)
     await click(q("quick-view-edit"))
-    expect(q("contract-form")?.textContent).toBe("c-a")
+    expect(push).toHaveBeenLastCalledWith("/contracts/c-a/edit")
+    await click(q("contract-row-edit-c-a"))
+    expect(push).toHaveBeenLastCalledWith("/contracts/c-a/edit")
+    // a signed contract's terms change by a supplementary agreement: its pencil leads there
+    await click(q("contract-row-edit-c-b"))
+    expect(push).toHaveBeenLastCalledWith("/contracts/c-b?amend=1")
   })
 
   it("an administrator has them all", async () => {

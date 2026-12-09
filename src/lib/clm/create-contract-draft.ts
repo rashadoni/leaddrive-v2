@@ -8,6 +8,7 @@
 import { freeContractNumber } from "@/lib/clm/contract-safety"
 import crypto from "crypto"
 import type { Prisma } from "@prisma/client"
+import type { WizardAnswers } from "@/lib/clm/contract-wizard-edit"
 
 /** CONTRACT-<YYYYMMDDHHmmss>-<4 random hex chars>. */
 export function generateContractNumber(now: Date = new Date()): string {
@@ -48,6 +49,8 @@ export interface ContractDraftInput {
   currency?: string
   /** The contract's own clause: it renews by itself (src/lib/clm/contract-auto-renewal.ts). Needs an end date. */
   autoRenew?: { months: number; noticeDays: number } | null
+  /** What «Новый договор» was answered: the contract's edit opens with it (src/lib/clm/contract-wizard-edit.ts). */
+  wizardAnswers?: WizardAnswers | null
 }
 
 export async function createContractDraft(tx: Prisma.TransactionClient, input: ContractDraftInput) {
@@ -74,6 +77,7 @@ export async function createContractDraft(tx: Prisma.TransactionClient, input: C
         ? { autoRenew: true, autoRenewMonths: input.autoRenew.months, autoRenewNoticeDays: input.autoRenew.noticeDays }
         : {}),
       ...(input.userId ? { createdBy: input.userId } : {}),
+      ...(input.wizardAnswers ? { wizardAnswers: input.wizardAnswers as unknown as Prisma.InputJsonValue } : {}),
     },
     include: {
       company: { select: { id: true, name: true } },

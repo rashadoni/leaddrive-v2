@@ -2656,6 +2656,13 @@ model Contract {
    * job does not (src/lib/clm/contract-billing.ts `contractMonthTaken`). A cancelled invoice says it itself.
    */
   releasedBillingMonths   String[]          @default([])
+  /**
+   * What «Новый договор» was answered (owner 2026-12-09, mock «Правка договора и ошибки на месте»): the template or
+   * the text kept, the template's questions, our bank, the other company as the text names it. The pencil opens the
+   * same four steps with them (src/lib/clm/contract-wizard-edit.ts). A person's document is not here — it is the
+   * contact card's, sealed there. Null — a contract made before, or not by the wizard.
+   */
+  wizardAnswers           Json?
 
   // M6 slice 1 additions: signed-state tracking. Set when an
   // EsignEnvelope transitions to `completed` (slice-2 wires the

@@ -15,17 +15,23 @@
  *
  * The server builds the text (POST /api/v1/contracts/wizard): the preview is
  * the same code as the contract, so what step 4 shows is what is saved.
+ *
+ * The same steps edit a contract (`contractId`, owner 2026-12-09, src/lib/clm/contract-wizard-edit.ts): opened with
+ * everything it has, step 1 also offers «Hazırkı mətn» — the text kept as it is — and step 4 says what a save changes.
+ * What a step lacks is said at its field, not in a line under the form (field-problem.tsx).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
+import { toast } from "sonner"
 import { LeaveGuardDialog, useLeaveGuard } from "@/components/contracts/use-leave-guard"
 import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, Building2, FileText, Loader2, ShieldCheck, Upload, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
+import { Textarea } from "@/components/ui/textarea"
 import { Hint } from "@/components/hint"
 import { HelpButton } from "@/components/help/help-button"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
@@ -47,7 +53,19 @@ import {
   termMonths,
 } from "@/lib/clm/contract-auto-renewal"
 import { NO_AUTOFILL } from "@/lib/client/no-autofill"
-import { ContractPartsForm, emptyPartsDraft, partsInputOf, partsProblemText, useContractParts, type PartsDraft } from "@/components/contracts/contract-parts-form"
+import {
+  ContractPartsForm,
+  emptyPartsDraft,
+  partsDraftOf,
+  partsInputOf,
+  partsProblemTarget,
+  partsProblemText,
+  useContractParts,
+  type PartsDraft,
+} from "@/components/contracts/contract-parts-form"
+import { FieldProblem, PROBLEM_FIELD, jumpToProblem } from "@/components/contracts/field-problem"
+import type { ContractPartsInput } from "@/lib/clm/contract-parts"
+import type { EditChange } from "@/lib/clm/contract-wizard-edit"
 import { defaultBillingDay } from "@/lib/clm/contract-parts"
 import type { StageTrigger } from "@/lib/clm/payment-schedule"
 
@@ -88,6 +106,40 @@ interface Context {
   company?: DealCompany | null
   /** The private person it was opened for (`?contact=`, or a deal's contact when the deal has no company). */
   person?: PersonCard | null
+  /** The contract being edited (`?contract=`), with everything it already has. */
+  edit?: EditContext | null
+}
+/** What the edit of a contract starts from (GET /api/v1/contracts/wizard?contract=, contract-wizard-edit.ts). */
+interface EditContext {
+  id: string
+  number: string
+  title: string
+  notes: string | null
+  status: string
+  refusal: null | "SIGNED_USE_AMENDMENT" | "CONTRACT_NOT_EDITABLE"
+  returnsToDraft: boolean
+  updatedAt: string
+  date: string | null
+  endDate: string | null
+  amount: number | null
+  currency: string
+  autoRenew: { months: number; noticeDays: number } | null
+  source: { kind: "template"; id: string } | { kind: "starter"; key: string } | { kind: "keep" }
+  /** The template's answers were kept: a contract made before has them asked again. */
+  answersKnown: boolean
+  typed: Record<string, string | number | boolean>
+  ourBank: string | null
+  counterparty: { voen: string | null; name: string; address: string | null; director: string | null; bank: Partial<Record<BankField, string | null>> } | null
+  parts: { input: ContractPartsInput; locked: null | "SIGNING" | "INVOICED" } | null
+  handEdited: boolean
+}
+/** What a save of the edit changes, as the server counted it. */
+interface PreviewEdit {
+  changes: EditChange[]
+  textChanged: boolean
+  handEdited: boolean
+  returnsToDraft: boolean
+  partsLocked: null | "SIGNING" | "INVOICED"
 }
 /** A template variable as the template editor stores it — `label` is what people read, when the author gave one. */
 interface AskedVariable { name: string; type: "string" | "number" | "date" | "boolean"; required: boolean; default?: string | number | boolean; label?: string; placeholder?: string }
@@ -112,10 +164,13 @@ interface Preview {
   /** `TEMPLATE_NAMES_COMPANY_SIGNER` — an own template written for a company, used for a person. */
   warnings?: string[]
   terms?: PreviewTerms
+  edit?: PreviewEdit
 }
 interface RegistryCard { name: string; legalForm: string | null; legalAddress: string | null; director: string | null; active: boolean | null; vatPayer: boolean | null }
 
 const BLANK_TEMPLATE = "blank"
+/** «Hazırkı mətn» — an edited contract keeps its text as it is (contract-wizard-edit.ts). */
+const KEEP_TEXT = "keep"
 /** What the parts hook counts while the contract is one amount: nothing. */
 const NO_PARTS: PartsDraft = emptyPartsDraft(0, "")
 const STARTER_PREFIX = "starter:"
@@ -164,12 +219,15 @@ export function ContractWizard({
   companyId: forCompany = null,
   contactId: forContact = null,
   templateId: forTemplate = null,
+  contractId = null,
 }: {
   dealId: string | null
   companyId?: string | null
   contactId?: string | null
   /** `?template=<id>` — «Новый договор по шаблону» right after the template is saved: it is chosen already. */
   templateId?: string | null
+  /** The contract being edited: the same steps, opened with what it has (contract-wizard-edit.ts). */
+  contractId?: string | null
 }) {
   const t = useTranslations("contractWizard")
   const tp = useTranslations("contractParts")
@@ -189,7 +247,15 @@ export function ContractWizard({
 
   const [step, setStep] = useState(1)
   const [ctx, setCtx] = useState<Context | null>(null)
-  const [loadError, setLoadError] = useState<null | "right" | "load">(null)
+  const [loadError, setLoadError] = useState<null | "right" | "load" | "gone">(null)
+  // The contract being edited, as it was when the steps opened; its name and notes are changed here too.
+  const [edit, setEdit] = useState<EditContext | null>(null)
+  const [title, setTitle] = useState("")
+  const [notes, setNotes] = useState("")
+  // The steps the person tried to leave: only then do their fields say what they lack (owner 2026-12-09).
+  const [tried, setTried] = useState<ReadonlySet<number>>(new Set())
+  // A problem to bring into view once its step is on the screen.
+  const [jump, setJump] = useState<string | null>(null)
 
   const [templateId, setTemplateId] = useState<string>(BLANK_TEMPLATE)
   const [ourBank, setOurBank] = useState<string>("")
@@ -237,6 +303,7 @@ export function ContractWizard({
   /** Our side read again after «Bizim rekvizitlər» was saved over the wizard: nothing typed here is touched. */
   const reloadOurSide = useCallback(() => {
     const query = new URLSearchParams({
+      ...(contractId ? { contract: contractId } : {}),
       ...(dealId ? { deal: dealId } : {}),
       ...(forCompany ? { company: forCompany } : {}),
       ...(forContact ? { contact: forContact } : {}),
@@ -251,12 +318,66 @@ export function ContractWizard({
         setOurBank((prev) => (prev && data.ourBanks.some((b) => b.id === prev) ? prev : data.ourBanks[0]?.id ?? ""))
       })
       .catch(() => {})
-  }, [dealId, forCompany, forContact, lang])
+  }, [contractId, dealId, forCompany, forContact, lang])
+
+  /**
+   * The steps opened with the contract being edited: its template (or its text kept), its other side as the text
+   * names it, its number, days, money and clause, Əlavə №1's two parts, the template's answers kept with it.
+   */
+  const openWith = (data: Context, editing: EditContext) => {
+    setEdit(editing)
+    setTitle(editing.title)
+    setNotes(editing.notes ?? "")
+    const source = editing.source
+    setTemplateId(
+      source.kind === "template" && data.templates.some((x) => x.id === source.id)
+        ? source.id
+        : source.kind === "starter" && data.starters?.some((x) => x.key === source.key)
+          ? `${STARTER_PREFIX}${source.key}`
+          : KEEP_TEXT,
+    )
+    setOurBank(editing.answersKnown ? (editing.ourBank && data.ourBanks.some((b) => b.id === editing.ourBank) ? editing.ourBank : "") : (data.ourBanks[0]?.id ?? ""))
+    setTyped(editing.typed)
+    setNumber(editing.number)
+    // the contract's own number is sent as it is: the server does not count it as taken by itself
+    setNumberTouched(true)
+    setDate(editing.date ?? data.today ?? new Date().toISOString().slice(0, 10))
+    setEndDate(editing.endDate ?? "")
+    setEndTouched(true)
+    setAmount(editing.amount === null ? "" : String(editing.amount))
+    setCurrency(editing.currency)
+    if (editing.autoRenew) {
+      setAutoRenew(true)
+      setAutoMonths(editing.autoRenew.months)
+      setAutoNotice(editing.autoRenew.noticeDays)
+    }
+    if (editing.parts) {
+      setPayMode("parts")
+      setParts(partsDraftOf(editing.parts.input))
+    }
+    if (data.company) {
+      setCompanyId(data.company.id)
+      // the other company as the contract's text names it — the registry's name may not be the card's
+      const named = editing.counterparty
+      setVoen(named?.voen ?? data.company.voen ?? "")
+      setName(named?.name ?? data.company.name)
+      setAddress(named?.address ?? data.company.address ?? "")
+      setDirector(named?.director ?? data.company.director ?? "")
+      const cardBank = bankFrom(data.company.bank)
+      const textBank = named ? bankFrom(named.bank) : cardBank
+      setBank(hasBank(textBank) ? textBank : cardBank)
+      setCompanyHadBank(hasBank(cardBank))
+    } else if (data.person) {
+      setKind("person")
+      setPerson(personFormFrom(data.person))
+    }
+  }
 
   // ── What the wizard starts from ────────────────────────────────────────
   useEffect(() => {
     let cancelled = false
     const query = new URLSearchParams({
+      ...(contractId ? { contract: contractId } : {}),
       ...(dealId ? { deal: dealId } : {}),
       ...(forCompany ? { company: forCompany } : {}),
       ...(forContact ? { contact: forContact } : {}),
@@ -267,11 +388,15 @@ export function ContractWizard({
       .then(({ ok, status, json }) => {
         if (cancelled) return
         if (!ok || !json?.success) {
-          setLoadError(status === 403 ? "right" : "load")
+          setLoadError(status === 403 ? "right" : status === 404 ? "gone" : "load")
           return
         }
         const data = json.data as Context
         setCtx(data)
+        if (data.edit) {
+          openWith(data, data.edit)
+          return
+        }
         // The organization's own template first; a new organization starts from a ready-made one.
         const named = forTemplate && data.templates.some((x) => x.id === forTemplate) ? forTemplate : null
         setTemplateId(named ?? data.templates[0]?.id ?? (data.starters?.[0] ? `${STARTER_PREFIX}${data.starters[0].key}` : BLANK_TEMPLATE))
@@ -302,12 +427,14 @@ export function ContractWizard({
     }
     // Loaded once for a deal and a language. Not on `t`: a new translator must not
     // load the start again and put the number, the dates and the template back.
-  }, [dealId, forCompany, forContact, forTemplate, lang])
+  }, [contractId, dealId, forCompany, forContact, forTemplate, lang])
 
   // ── What was picked on step 1 ──────────────────────────────────────────
   const starterKey = templateId.startsWith(STARTER_PREFIX) ? templateId.slice(STARTER_PREFIX.length) : null
+  // No template is filled: a blank contract is written in the editor, a kept text stays as it is.
+  const noTemplate = templateId === BLANK_TEMPLATE || templateId === KEEP_TEXT
   const picked = useMemo(() => {
-    if (!ctx || templateId === BLANK_TEMPLATE) return { durationMonths: null as number | null, termFields: [] as string[], autoRenewClause: false }
+    if (!ctx || templateId === BLANK_TEMPLATE || templateId === KEEP_TEXT) return { durationMonths: null as number | null, termFields: [] as string[], autoRenewClause: false }
     const card = starterKey ? ctx.starters?.find((x) => x.key === starterKey) : ctx.templates.find((x) => x.id === templateId)
     return { durationMonths: card?.defaultDurationMonths ?? null, termFields: card?.termFields ?? [], autoRenewClause: card?.autoRenewClause === true }
   }, [ctx, templateId, starterKey])
@@ -419,8 +546,11 @@ export function ContractWizard({
   const requestBody = useCallback(
     (previewOnly: boolean) => ({
       preview: previewOnly,
-      templateId: templateId === BLANK_TEMPLATE || starterKey ? null : templateId,
+      templateId: noTemplate || starterKey ? null : templateId,
       starter: starterKey,
+      ...(edit
+        ? { contractId: edit.id, expectedUpdatedAt: edit.updatedAt, keepText: templateId === KEEP_TEXT, title: title.trim() || undefined, notes: notes.trim() || null }
+        : {}),
       terms: {
         number: numberTouched ? number.trim() || null : null,
         date: date || null,
@@ -461,7 +591,7 @@ export function ContractWizard({
       typed,
       lang,
     }),
-    [templateId, starterKey, number, numberTouched, date, endDate, amount, currency, renewsByItself, renewMonths, autoNotice, payMode, parts, ctx, kind, person, companyId, voen, name, address, director, bank, saveBank, ourBank, typed, lang],
+    [templateId, noTemplate, starterKey, edit, title, notes, number, numberTouched, date, endDate, amount, currency, renewsByItself, renewMonths, autoNotice, payMode, parts, ctx, kind, person, companyId, voen, name, address, director, bank, saveBank, ourBank, typed, lang],
   )
 
   /** A refusal of the server in the person's words. */
@@ -570,6 +700,59 @@ export function ContractWizard({
     [preview, t, ts],
   )
 
+  // A problem named by «Davam et» is brought into view once its step is drawn.
+  useEffect(() => {
+    if (!jump) return
+    const frame = requestAnimationFrame(() => {
+      jumpToProblem(jump)
+      setJump(null)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [jump, step])
+
+  /** An edit saved: the card says what happened, the steps close. */
+  const saveEdit = async () => {
+    if (!edit) return
+    setSaving("draft")
+    setError(null)
+    try {
+      const res = await fetch("/api/v1/contracts/wizard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(requestBody(false)),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.success) {
+        const code = json?.code
+        setError(
+          code === "MISSING_FIELDS"
+            ? t("errMissing", { fields: (json.missing as string[]).map(labelOf).join(", ") })
+            : code === "STALE_CONTRACT"
+              ? t("errStale")
+              : code === "PARTS_LOCKED"
+                ? t("errPartsLocked")
+                : code === "SIGNED_USE_AMENDMENT"
+                  ? t("editSignedText")
+                  : code === "CONTRACT_NOT_EDITABLE"
+                    ? t("editClosedText")
+                    : code === "COMPANY_WRITE_DENIED"
+                      ? t("errCompanyRight")
+                      : code === "CONTACT_WRITE_DENIED"
+                        ? t("errContactRight")
+                        : (refusalText(code) ?? t("errSave")),
+        )
+        return
+      }
+      typedSomething.current = false
+      toast.success(json.data.returnedToDraft ? t("editSavedDraft") : json.data.changed ? t("editSaved") : t("editSavedNothing"))
+      router.push(`/contracts/${edit.id}`)
+    } catch {
+      setError(t("errSave"))
+    } finally {
+      setSaving(null)
+    }
+  }
+
   const create = async (andApprove: boolean) => {
     setSaving(andApprove ? "approve" : "draft")
     setError(null)
@@ -602,11 +785,36 @@ export function ContractWizard({
     }
   }
 
-  if (loadError) return <div className="rounded-lg border bg-card p-6 text-sm text-destructive">{loadError === "right" ? t("errNoRight") : t("errLoad")}</div>
+  if (loadError) {
+    return (
+      <div className="rounded-lg border bg-card p-6 text-sm text-destructive">{loadError === "right" ? t("errNoRight") : loadError === "gone" ? t("editGone") : t("errLoad")}</div>
+    )
+  }
   if (!ctx) {
     return (
       <div className="flex items-center gap-2 rounded-lg border bg-card p-6 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" /> {t("loading")}
+      </div>
+    )
+  }
+
+  // A signed contract changes by a supplementary agreement, a closed one not at all: the steps do not open.
+  if (edit?.refusal) {
+    const signed = edit.refusal === "SIGNED_USE_AMENDMENT"
+    return (
+      <div className="space-y-3 rounded-xl border bg-card p-5" data-testid="wizard-edit-refused">
+        <h2 className="text-lg font-semibold">{signed ? t("editSignedTitle") : t("editClosedTitle")}</h2>
+        <p className="max-w-2xl text-sm text-muted-foreground">{signed ? t("editSignedText") : t("editClosedText")}</p>
+        <div className="flex flex-wrap gap-2">
+          {signed && (
+            <Button asChild data-testid="wizard-edit-amendment">
+              <Link href={`/contracts/${edit.id}?amend=1`}>{t("editMakeAmendment")}</Link>
+            </Button>
+          )}
+          <Button asChild variant="outline">
+            <Link href={`/contracts/${edit.id}`}>{t("editBackToContract")}</Link>
+          </Button>
+        </div>
       </div>
     )
   }
@@ -617,19 +825,6 @@ export function ContractWizard({
   // «Поставка» is a contract between companies: for a person, step 2 sends back to step 1.
   const pickedStarter = starterKey ? ctx.starters?.find((x) => x.key === starterKey) : undefined
   const starterNotForPeople = kind === "person" && pickedStarter?.forPeople === false
-  const personBlocker =
-    kind !== "person"
-      ? null
-      : !person.legalName.trim()
-        ? t("personNameRequired")
-        : finProblem(person) === "required"
-          ? t("personFinRequired")
-          : finProblem(person) === "invalid"
-            ? t("personFinInvalidShort")
-            : starterNotForPeople
-              ? t("errPersonTemplate")
-              : null
-  const canLeaveParties = kind === "person" ? personBlocker === null : name.trim().length > 0
   // A ready-made text is written in its own language; an own template in the interface's.
   const textLang = (pickedStarter?.textLang ?? lang) as "az" | "ru" | "en"
   const steps = [t("stepTemplate"), t("stepParties"), t("stepTerms"), t("stepCheck")]
@@ -641,6 +836,62 @@ export function ContractWizard({
   const currencies = currency && !CURRENCIES.includes(currency) ? [currency, ...CURRENCIES] : CURRENCIES
   const needs = (field: string) => picked.termFields.includes(field)
   const numberTaken = preview?.terms?.numberTaken === true
+
+  // ── What keeps each step from going on, at its field (owner 2026-12-09) ──
+  const termTarget: Record<string, string> = {
+    contract_date: "wizard-date",
+    contract_end_date: "wizard-end-date",
+    contract_amount: "wizard-amount",
+    contract_currency: "wizard-currency",
+  }
+  const problems: Array<{ step: number; target: string; text: string }> = [
+    ...(kind === "company"
+      ? name.trim()
+        ? []
+        : [{ step: 2, target: "wizard-name", text: t("nameRequired") }]
+      : !person.legalName.trim()
+        ? [{ step: 2, target: "wizard-person-name", text: t("personNameRequired") }]
+        : finProblem(person) === "required"
+          ? [{ step: 2, target: "wizard-person-fin", text: t("personFinRequired") }]
+          : finProblem(person) === "invalid"
+            ? [{ step: 2, target: "wizard-person-fin", text: t("personFinInvalidShort") }]
+            : starterNotForPeople
+              ? [{ step: 2, target: "wizard-person-template", text: t("errPersonTemplate") }]
+              : []),
+    ...stillMissing.map((field) => ({ step: 3, target: termTarget[field] ?? `wizard-var-${field}`, text: t("problemFill") })),
+    ...(payMode === "parts" && parts && partsBlocker && !edit?.parts?.locked
+      ? [{ step: 3, target: partsProblemTarget(partsNow.problem, parts) ?? "wizard-pay-mode", text: partsBlocker }]
+      : []),
+  ]
+  const partsTarget = payMode === "parts" && parts ? partsProblemTarget(partsNow.problem, parts) : null
+  const problemsOn = (n: number) => problems.filter((p) => p.step === n)
+  /** What a field lacks — said only after its step was tried. */
+  const problemAt = (target: string): string | null => {
+    const found = problems.find((p) => p.target === target)
+    return found && tried.has(found.step) ? found.text : null
+  }
+  /** Go to step `n`: a step before it that lacks something opens on its first problem instead. */
+  const goTo = (n: number) => {
+    if (n <= step) return setStep(n)
+    const blocking = problems.filter((p) => p.step >= step && p.step < n)
+    if (blocking.length === 0) return setStep(n)
+    setTried((prev) => new Set([...prev, ...blocking.map((p) => p.step)]))
+    setStep(blocking[0].step)
+    setJump(blocking[0].target)
+  }
+  /** «N yer qalıb — birincisinə keç»: the line under a step that was tried and still lacks something. */
+  const leftOn = (n: number) => {
+    const left = problemsOn(n)
+    if (!tried.has(n) || left.length === 0) return null
+    return (
+      <div className="flex flex-wrap items-center gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm" data-testid={`wizard-problems-${n}`}>
+        <span className="font-medium text-destructive">{t("problemsLeft", { count: left.length })}</span>
+        <Button type="button" size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={() => setJump(left[0].target)} data-testid={`wizard-problems-first-${n}`}>
+          {t("problemsFirst")}
+        </Button>
+      </div>
+    )
+  }
   // The ready-made templates in their order, an organization's own wording of one in that one's place; its other
   // templates stand apart, above them.
   const readyCards = [
@@ -686,21 +937,58 @@ export function ContractWizard({
     </button>
   )
 
+  // «Hazırkı mətn»: an edited contract's text as it is — only its terms and its parties change.
+  const keepCard = (
+    <button
+      type="button"
+      onClick={() => setTemplateId(KEEP_TEXT)}
+      aria-pressed={templateId === KEEP_TEXT}
+      className={`flex h-full flex-col gap-1 rounded-lg border p-3 text-left ${templateId === KEEP_TEXT ? "border-primary bg-primary/5" : ""}`}
+      data-testid="wizard-template-keep"
+    >
+      <span className="block font-semibold">{t("keepTitle")}</span>
+      <span className="block text-sm text-muted-foreground">{t("keepHint")}</span>
+    </button>
+  )
+  // An edited contract's text is not thrown away for a blank one: «Hazırkı mətn» stands in that card's place.
+  const lastCard = edit ? keepCard : blankCard
+
   return (
     <div className="space-y-4" data-testid="contract-wizard" onChangeCapture={() => { typedSomething.current = true }}>
+      {edit && (
+        <div data-testid="wizard-edit-heading">
+          <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold tracking-tight">
+            {t("editHeading", { number: edit.number })}
+            <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">{t(`editStatus_${edit.status}` as "editStatus_draft")}</span>
+          </h1>
+          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{t("editSubtitle")}</p>
+        </div>
+      )}
       <nav className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label={t("title")}>
         {steps.map((label, i) => {
           const n = i + 1
-          const reachable = n <= step || (n === step + 1 && (step !== 2 || canLeaveParties) && (step !== 3 || !partsBlocker))
+          // A step ahead is offered always: going there brings a step that lacks something to its first problem.
+          const left = tried.has(n) ? problemsOn(n).length : 0
+          const done = n !== step && left === 0 && (n < step || edit !== null) && problemsOn(n).length === 0
           return (
             <button
               key={label}
               type="button"
-              onClick={() => reachable && setStep(n)}
+              onClick={() => goTo(n)}
               aria-current={step === n ? "step" : undefined}
-              className={`rounded-lg border px-3 py-2 text-left text-sm transition-colors ${step === n ? "border-primary bg-primary/5" : "bg-card"} ${reachable ? "" : "opacity-60"}`}
+              className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors ${step === n ? "border-primary bg-primary/5" : "bg-card"} ${left > 0 ? "border-destructive/60" : ""}`}
+              data-testid={`wizard-tab-${n}`}
             >
               <span className="block font-semibold">{`${n}. ${label}`}</span>
+              {left > 0 ? (
+                <span className="rounded-full bg-destructive px-1.5 text-xs font-bold text-destructive-foreground" data-testid={`wizard-tab-problems-${n}`} aria-label={t("problemsLeft", { count: left })}>
+                  {left}
+                </span>
+              ) : done ? (
+                <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400" aria-hidden>
+                  ✓
+                </span>
+              ) : null}
             </button>
           )
         })}
@@ -751,11 +1039,16 @@ export function ContractWizard({
                         companiesOnly: card.starter.forPeople === false,
                       }),
                 )}
-                {blankCard}
+                {lastCard}
               </div>
             </div>
           )}
-          {readyCards.length === 0 && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{blankCard}</div>}
+          {readyCards.length === 0 && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{lastCard}</div>}
+          {edit && (
+            <p className="text-sm text-muted-foreground" data-testid="wizard-edit-template-note">
+              {templateId === KEEP_TEXT ? t("editKeepNote") : t("editRebuildNote")}
+            </p>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-muted-foreground">
               {t("templatesFrom")}{" "}
@@ -763,7 +1056,7 @@ export function ContractWizard({
                 {t("templatesLink")}
               </Link>
             </span>
-            <Button onClick={() => setStep(2)}>
+            <Button onClick={() => goTo(2)}>
               {t("next")} <ArrowRight className="ml-1 h-4 w-4" />
             </Button>
           </div>
@@ -862,7 +1155,12 @@ export function ContractWizard({
                       {t("errPersonTemplate")}
                     </p>
                   )}
-                  <PersonCounterparty value={person} onChange={setPerson} textLang={textLang} />
+                  <PersonCounterparty
+                    value={person}
+                    onChange={setPerson}
+                    textLang={textLang}
+                    mark={problemAt("wizard-person-name") ? { target: "wizard-person-name", text: problemAt("wizard-person-name")! } : problemAt("wizard-person-fin") ? { target: "wizard-person-fin", text: problemAt("wizard-person-fin")! } : null}
+                  />
                 </>
               ) : (
                 <>
@@ -929,7 +1227,15 @@ export function ContractWizard({
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="sm:col-span-2">
                       <Label htmlFor="wizard-name" className="flex items-center gap-1.5">{`${t("company")} *`}{fromFile.has("name") && <FromFileTag text={t("fromFile")} />}</Label>
-                      <Input autoComplete={NO_AUTOFILL} id="wizard-name" value={name} onChange={(e) => setName(e.target.value)} />
+                      <Input
+                        autoComplete={NO_AUTOFILL}
+                        id="wizard-name"
+                        className={cn(problemAt("wizard-name") && PROBLEM_FIELD)}
+                        aria-invalid={Boolean(problemAt("wizard-name")) || undefined}
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                      />
+                      {problemAt("wizard-name") && <FieldProblem text={problemAt("wizard-name")!} />}
                     </div>
                     <div className="sm:col-span-2">
                       <Label htmlFor="wizard-address" className="flex items-center gap-1.5">{t("address")}{fromFile.has("address") && <FromFileTag text={t("fromFile")} />}</Label>
@@ -999,15 +1305,14 @@ export function ContractWizard({
               </div>
             )}
           </div>
+          {leftOn(2)}
           <div className="flex justify-between gap-2">
             <Button variant="outline" onClick={() => setStep(1)}>
               <ArrowLeft className="mr-1 h-4 w-4" /> {t("back")}
             </Button>
-            <Hint text={canLeaveParties ? null : (personBlocker ?? t("nameRequired"))} wrap>
-              <Button onClick={() => setStep(3)} disabled={!canLeaveParties}>
-                {t("next")} <ArrowRight className="ml-1 h-4 w-4" />
-              </Button>
-            </Hint>
+            <Button onClick={() => goTo(3)} data-testid="wizard-to-terms">
+              {t("next")} <ArrowRight className="ml-1 h-4 w-4" />
+            </Button>
           </div>
         </section>
       )}
@@ -1029,17 +1334,20 @@ export function ContractWizard({
                     setNumberTouched(true)
                   }}
                 />
-                <p className="mt-1 text-xs text-muted-foreground">{t("termNumberHint")}</p>
+                {!edit && <p className="mt-1 text-xs text-muted-foreground">{t("termNumberHint")}</p>}
               </div>
               <div>
                 <Label htmlFor="wizard-date">{t("termDate")}</Label>
-                <Input id="wizard-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                <Input id="wizard-date" type="date" className={cn(problemAt("wizard-date") && PROBLEM_FIELD)} aria-invalid={Boolean(problemAt("wizard-date")) || undefined} value={date} onChange={(e) => setDate(e.target.value)} />
+                {problemAt("wizard-date") && <FieldProblem text={problemAt("wizard-date")!} />}
               </div>
               <div>
                 <Label htmlFor="wizard-end-date">{`${t("termEndDate")}${needs("contract_end_date") ? " *" : ""}`}</Label>
                 <Input
                   id="wizard-end-date"
                   type="date"
+                  className={cn(problemAt("wizard-end-date") && PROBLEM_FIELD)}
+                  aria-invalid={Boolean(problemAt("wizard-end-date")) || undefined}
                   value={endDate}
                   min={date || undefined}
                   onChange={(e) => {
@@ -1047,7 +1355,7 @@ export function ContractWizard({
                     setEndTouched(true)
                   }}
                 />
-                <p className="mt-1 text-xs text-muted-foreground">{t("termEndDateHint")}</p>
+                {problemAt("wizard-end-date") ? <FieldProblem text={problemAt("wizard-end-date")!} /> : <p className="mt-1 text-xs text-muted-foreground">{t("termEndDateHint")}</p>}
               </div>
               <div>
                 {/* The amount is what the client pays: the templates' text says «all taxes included» right after it. */}
@@ -1074,14 +1382,15 @@ export function ContractWizard({
                       inputMode="decimal"
                       min={0}
                       step="0.01"
-                      className="min-w-0 flex-1"
+                      className={cn("min-w-0 flex-1", problemAt("wizard-amount") && PROBLEM_FIELD)}
+                      aria-invalid={Boolean(problemAt("wizard-amount")) || undefined}
                       value={amount}
                       onChange={(e) => setAmount(e.target.value)}
                     />
                   )}
                   {/* Select wraps itself in a block: the width is the wrapper's, so the amount keeps the rest. */}
                   <div className="w-28 shrink-0">
-                    <Select id="wizard-currency" aria-label={t("termCurrency")} value={currency} onChange={(e) => setCurrency(e.target.value)}>
+                    <Select id="wizard-currency" aria-label={t("termCurrency")} className={problemAt("wizard-currency") ? PROBLEM_FIELD : ""} value={currency} onChange={(e) => setCurrency(e.target.value)}>
                       {currencies.map((code) => (
                         <option key={code} value={code}>
                           {code}
@@ -1090,10 +1399,33 @@ export function ContractWizard({
                     </Select>
                   </div>
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground">{needs("contract_amount") ? t("termAmountNeeded") : t("termAmountHint")}</p>
+                {problemAt("wizard-amount") || problemAt("wizard-currency") ? (
+                  <FieldProblem text={(problemAt("wizard-amount") ?? problemAt("wizard-currency"))!} />
+                ) : (
+                  <p className="mt-1 text-xs text-muted-foreground">{needs("contract_amount") ? t("termAmountNeeded") : t("termAmountHint")}</p>
+                )}
               </div>
             </div>
+            {/* An edited contract's name and note: the window that edited them before is gone (owner 2026-12-09). */}
+            {edit && (
+              <div className="grid gap-3 sm:grid-cols-2" data-testid="wizard-edit-fields">
+                <div>
+                  <Label htmlFor="wizard-title">{t("editTitleField")}</Label>
+                  <Input id="wizard-title" value={title} maxLength={255} autoComplete={NO_AUTOFILL} onChange={(e) => setTitle(e.target.value)} />
+                </div>
+                <div>
+                  <Label htmlFor="wizard-notes">{t("editNotes")}</Label>
+                  <Textarea id="wizard-notes" value={notes} maxLength={5000} rows={2} onChange={(e) => setNotes(e.target.value)} />
+                </div>
+              </div>
+            )}
             {/* How it is paid: one amount, or once and every month (owner 2026-12-08, src/lib/clm/contract-parts.ts). */}
+            {edit?.parts?.locked ? (
+              // Əlavə №1 out for signature, signed or invoiced: its prices change by a supplementary agreement.
+              <p className="rounded-md bg-muted/50 p-2.5 text-sm" data-testid="wizard-parts-locked">
+                {edit.parts.locked === "SIGNING" ? t("editPartsLockedSigning") : t("editPartsLockedInvoiced")}
+              </p>
+            ) : (
             <div className="space-y-3" data-testid="wizard-pay-mode">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="text-sm font-medium">{tp("modeLabel")}</span>
@@ -1120,9 +1452,23 @@ export function ContractWizard({
               {payMode === "single" ? (
                 <p className="text-xs text-muted-foreground">{tp("modeHint")}</p>
               ) : (
-                parts && <ContractPartsForm draft={parts} onChange={setParts} start={date} end={endDate} currency={currency} orgVatRate={ctx.vatRate ?? 0} />
+                parts && (
+                  <>
+                    <ContractPartsForm
+                      draft={parts}
+                      onChange={setParts}
+                      start={date}
+                      end={endDate}
+                      currency={currency}
+                      orgVatRate={ctx.vatRate ?? 0}
+                      mark={partsTarget && problemAt(partsTarget) ? { target: partsTarget, text: problemAt(partsTarget)! } : null}
+                    />
+                    {edit?.parts && <p className="text-xs text-muted-foreground" data-testid="wizard-parts-from-protocol">{t("editPartsFrom")}</p>}
+                  </>
+                )
               )}
             </div>
+            )}
             {/* Auto-renewal: the contract's own clause, written down (src/lib/clm/contract-auto-renewal.ts). */}
             <div className="space-y-3 rounded-lg border p-3" data-testid="wizard-auto-renew">
               <label htmlFor="wizard-auto-renew" className="flex cursor-pointer items-start gap-2 text-sm font-medium">
@@ -1163,7 +1509,7 @@ export function ContractWizard({
                     </div>
                   </div>
                   <p className="text-xs text-muted-foreground" data-testid="wizard-auto-renew-note">
-                    {templateId === BLANK_TEMPLATE || !picked.autoRenewClause ? t("autoRenewNoClause") : t("autoRenewClauseAdded")}
+                    {noTemplate || !picked.autoRenewClause ? t("autoRenewNoClause") : t("autoRenewClauseAdded")}
                   </p>
                 </>
               ) : (
@@ -1175,8 +1521,8 @@ export function ContractWizard({
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" /> {t("loading")}
             </p>
-          ) : templateId === BLANK_TEMPLATE ? (
-            <p className="text-sm text-muted-foreground">{t("blankTerms")}</p>
+          ) : noTemplate ? (
+            <p className="text-sm text-muted-foreground">{templateId === KEEP_TEXT ? t("editKeepTerms") : t("blankTerms")}</p>
           ) : preview ? (
             <>
               <p className="text-sm font-medium" data-testid="wizard-filled-count">
@@ -1190,7 +1536,7 @@ export function ContractWizard({
                 {ownAsked.map((v) =>
                   v.type === "boolean" ? (
                     // A yes/no question reads as one line; untouched, it shows the template's own answer.
-                    <label key={v.name} htmlFor={`wizard-var-${v.name}`} className="flex items-start gap-2 rounded-md border p-3 text-sm" title={`{{${v.name}}}`}>
+                    <label key={v.name} htmlFor={`wizard-var-${v.name}`} className={cn("flex items-start gap-2 rounded-md border p-3 text-sm", problemAt(`wizard-var-${v.name}`) && PROBLEM_FIELD)} title={`{{${v.name}}}`}>
                       <input
                         id={`wizard-var-${v.name}`}
                         type="checkbox"
@@ -1210,6 +1556,8 @@ export function ContractWizard({
                       </Label>
                       <Input
                         id={`wizard-var-${v.name}`}
+                        className={cn(problemAt(`wizard-var-${v.name}`) && PROBLEM_FIELD)}
+                        aria-invalid={Boolean(problemAt(`wizard-var-${v.name}`)) || undefined}
                         type={v.type === "number" ? "number" : v.type === "date" ? "date" : v.name.endsWith("_email") ? "email" : "text"}
                         value={typed[v.name] === undefined ? "" : String(typed[v.name])}
                         placeholder={v.default !== undefined ? String(v.default) : v.placeholder}
@@ -1223,32 +1571,23 @@ export function ContractWizard({
                           })
                         }
                       />
+                      {problemAt(`wizard-var-${v.name}`) && <FieldProblem text={problemAt(`wizard-var-${v.name}`)!} />}
                     </div>
                   ),
                 )}
               </div>
             </>
           ) : null}
-          {stillMissing.length > 0 && (
-            <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200" data-testid="wizard-missing">
-              {t("missingFields", { count: stillMissing.length, fields: stillMissing.map(labelOf).join(", ") })}
-            </p>
-          )}
-          {partsBlocker && (
-            <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200" data-testid="wizard-parts-problem">
-              {partsBlocker}
-            </p>
-          )}
+          {/* What is left is said at each field; here only how many, and the way to the first (owner 2026-12-09). */}
+          {leftOn(3)}
           {error && <p className="text-sm text-destructive">{error}</p>}
           <div className="flex justify-between gap-2">
             <Button variant="outline" onClick={() => setStep(2)}>
               <ArrowLeft className="mr-1 h-4 w-4" /> {t("back")}
             </Button>
-            <Hint text={partsBlocker} wrap>
-              <Button onClick={() => setStep(4)} disabled={Boolean(partsBlocker)} data-testid="wizard-to-check">
-                {t("check")} <ArrowRight className="ml-1 h-4 w-4" />
-              </Button>
-            </Hint>
+            <Button onClick={() => goTo(4)} data-testid="wizard-to-check">
+              {t("check")} <ArrowRight className="ml-1 h-4 w-4" />
+            </Button>
           </div>
         </section>
       )}
@@ -1263,6 +1602,7 @@ export function ContractWizard({
           )}
           {preview && !previewBusy && (
             <>
+              {edit && preview.edit && <EditPlan plan={preview.edit} kept={templateId === KEEP_TEXT} status={edit.status} />}
               {preview.warnings?.includes("TEMPLATE_NAMES_COMPANY_SIGNER") && (
                 <div className="space-y-1.5 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-100" data-testid="wizard-warning-company-signer">
                   <p className="flex items-center gap-1.5 font-semibold">
@@ -1274,7 +1614,7 @@ export function ContractWizard({
                     {" · "}
                     <code className="rounded bg-background/70 px-1">{"{{counterparty_fin}}"}</code>
                   </p>
-                  {templateId !== BLANK_TEMPLATE && !starterKey && (
+                  {!noTemplate && !starterKey && (
                     <Link href={`/contracts/templates/${encodeURIComponent(templateId)}`} className="inline-block underline">
                       {t("warnCompanySignerOpen")}
                     </Link>
@@ -1331,9 +1671,22 @@ export function ContractWizard({
                 </div>
               </div>
               {preview.missing.length > 0 && (
-                <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
-                  {t("missingFields", { count: preview.missing.length, fields: preview.missing.map(labelOf).join(", ") })}
-                </p>
+                <div className="flex flex-wrap items-center gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm" data-testid="wizard-check-missing">
+                  <span className="font-medium text-destructive">{t("missingFields", { count: preview.missing.length, fields: preview.missing.map(labelOf).join(", ") })}</span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2.5 text-xs"
+                    onClick={() => {
+                      setTried((prev) => new Set([...prev, 3]))
+                      setStep(3)
+                      setJump(termTarget[preview.missing[0]] ?? `wizard-var-${preview.missing[0]}`)
+                    }}
+                  >
+                    {t("problemsFirst")}
+                  </Button>
+                </div>
               )}
             </>
           )}
@@ -1342,6 +1695,26 @@ export function ContractWizard({
             <Button variant="outline" onClick={() => setStep(3)}>
               <ArrowLeft className="mr-1 h-4 w-4" /> {t("back")}
             </Button>
+            {edit ? (
+              <Hint text={preview?.edit && preview.edit.changes.length === 0 && !preview.edit.textChanged ? t("editNothing") : null} wrap>
+                <Button
+                  onClick={saveEdit}
+                  disabled={
+                    saving !== null ||
+                    previewBusy ||
+                    !preview ||
+                    numberTaken ||
+                    Boolean(partsBlocker && !edit.parts?.locked) ||
+                    (preview?.missing.length ?? 0) > 0 ||
+                    (preview?.edit ? preview.edit.changes.length === 0 && !preview.edit.textChanged : false)
+                  }
+                  data-testid="wizard-save-edit"
+                >
+                  {saving !== null && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+                  {t("editSave")}
+                </Button>
+              </Hint>
+            ) : (
             <div className="flex flex-wrap gap-2">
               <Hint text={t("saveDraftHint")} wrap>
                 <Button variant="outline" onClick={() => create(false)} disabled={saving !== null || previewBusy || numberTaken || Boolean(partsBlocker) || (preview?.missing.length ?? 0) > 0} data-testid="wizard-save-draft">
@@ -1358,6 +1731,7 @@ export function ContractWizard({
                 </Hint>
               )}
             </div>
+            )}
           </div>
         </section>
       )}
@@ -1394,6 +1768,89 @@ export function ContractWizard({
   )
 }
 
+/** Step 4 of an edit: what a save changes, was → now, and what it means for the text and the approval. */
+function EditPlan({ plan, kept, status }: { plan: PreviewEdit; kept: boolean; status: string }) {
+  const t = useTranslations("contractWizard")
+  const label: Record<EditChange["field"], string> = {
+    number: t("termNumber"),
+    party: t("editParty"),
+    template: t("editTemplate"),
+    date: t("termDate"),
+    endDate: t("termEndDate"),
+    amount: t("termAmount"),
+    currency: t("termCurrency"),
+    autoRenew: t("editAutoRenew"),
+    parts: t("editParts"),
+    title: t("editTitleField"),
+    notes: t("editNotes"),
+  }
+  const value = (change: EditChange, which: "was" | "now"): string => {
+    const v = change[which]
+    if (v === null || v === undefined || v === "") return t("editEmpty")
+    switch (change.field) {
+      case "date":
+      case "endDate":
+        return dayText(String(v))
+      case "amount":
+        return `${amountText(Number(v))} ${change.currency}`
+      case "autoRenew":
+        return t("autoRenewSummary", { months: Number(v) })
+      case "parts": {
+        const p = v as { oneTime: number; monthly: number }
+        return t("editPartsValue", { oneTime: `${amountText(p.oneTime)} ${change.currency}`, monthly: `${amountText(p.monthly)} ${change.currency}` })
+      }
+      default:
+        return String(v)
+    }
+  }
+  const nothing = plan.changes.length === 0 && !plan.textChanged
+  return (
+    <div className="space-y-3" data-testid="wizard-edit-plan">
+      <div className="rounded-lg border bg-background p-3">
+        <p className="mb-2 text-sm font-semibold">{t("editWhatChanges")}</p>
+        {nothing ? (
+          <p className="text-sm text-muted-foreground" data-testid="wizard-edit-nothing">{t("editNothing")}</p>
+        ) : (
+          <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
+            {plan.changes.map((change) => (
+              <div key={change.field} className="contents" data-testid={`wizard-edit-change-${change.field}`}>
+                <dt className="text-muted-foreground">{label[change.field]}</dt>
+                <dd className="min-w-0 break-words">
+                  {change.field !== "template" || change.was ? <span className="text-muted-foreground line-through">{value(change, "was")}</span> : null}
+                  {change.field !== "template" || change.was ? " → " : ""}
+                  <span className="font-medium">{value(change, "now")}</span>
+                </dd>
+              </div>
+            ))}
+            {(plan.textChanged || kept) && (
+              <div className="contents" data-testid="wizard-edit-change-text">
+                <dt className="text-muted-foreground">{t("editText")}</dt>
+                <dd className="font-medium">{plan.textChanged ? t("editTextRebuilt") : t("editTextKept")}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+      </div>
+      {plan.textChanged && plan.handEdited && (
+        <div className="space-y-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-100" data-testid="wizard-edit-hand-edited">
+          <p className="flex items-center gap-1.5 font-semibold">
+            <AlertTriangle className="h-4 w-4 shrink-0" /> {t("editHandEditedTitle")}
+          </p>
+          <p>{t("editHandEdited")}</p>
+        </div>
+      )}
+      {kept && plan.changes.some((c) => ["number", "date", "endDate", "amount", "currency", "party", "parts", "autoRenew"].includes(c.field)) && (
+        <p className="rounded-md bg-muted/50 p-2.5 text-sm" data-testid="wizard-edit-kept-note">{t("editKeptNote")}</p>
+      )}
+      {plan.returnsToDraft && (
+        <p className="rounded-md border border-amber-300 bg-amber-50 p-2.5 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-100" data-testid="wizard-edit-back-to-draft">
+          {status === "approved" ? t("editBackToDraftApproved") : t("editBackToDraftPending")}
+        </p>
+      )}
+    </div>
+  )
+}
+
 /** Step 4: what is made together with a contract in two parts — Əlavə №1, as the server counted it. */
 function PartsPlan({ figures, currency, draft }: { figures: PreviewParts; currency: string; draft: PartsDraft }) {
   const tp = useTranslations("contractParts")
@@ -1424,6 +1881,24 @@ function PartsPlan({ figures, currency, draft }: { figures: PreviewParts; curren
 }
 
 /** The page around the wizard: back to the list, the title, one line on what happens. */
+/** «Müqaviləni dəyiş» — the contract's edit: the same steps as «Новый договор», with what it already has. */
+export function ContractEditScreen({ contractId }: { contractId: string }) {
+  const t = useTranslations("contractWizard")
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button asChild variant="ghost" size="sm">
+          <Link href={`/contracts/${contractId}`}>
+            <ArrowLeft className="mr-1 h-4 w-4" /> {t("editBackToContract")}
+          </Link>
+        </Button>
+        <HelpButton slug="contracts" variant="label" />
+      </div>
+      <ContractWizard dealId={null} contractId={contractId} />
+    </div>
+  )
+}
+
 export function ContractWizardScreen({
   dealId,
   companyId = null,

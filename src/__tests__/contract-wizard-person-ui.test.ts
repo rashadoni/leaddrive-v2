@@ -155,6 +155,8 @@ describe("the wizard with a private person", () => {
     )
 
     await click(button("next"))
+    // the template cannot do without an amount: step 3 would keep the person there
+    await type("wizard-amount", "900")
     await click(button("check"))
     expect(testId("wizard-contact-plan")!.textContent).toContain("planContactKeep")
     expect(testId("wizard-contact-plan")!.textContent).toContain("personSigns")
@@ -201,35 +203,47 @@ describe("the wizard with a private person", () => {
     expect(preview.body).toMatchObject({ contactId: "c-nermin", counterparty: { kind: "person", person: { fin: "5JK2P7Q" } } })
   })
 
-  it("does not leave step 2 without a name and a FİN of seven signs, and says why", async () => {
+  it("does not leave step 2 without a name and a FİN of seven signs, and says why at the field", async () => {
     await act(async () => root.render(createElement(ContractWizard, { dealId: null })))
     await flush()
     await click(button("next"))
     await click(testId("wizard-kind-person")!)
-    const next = () => button("next")
-    expect(next().disabled).toBe(true)
+    const onParties = () => testId("wizard-step-parties") !== null
+    const said = (id: string) => $(`#${id}`)!.parentElement!.querySelector(':scope > [data-testid="field-problem"]')?.textContent ?? null
+    // nothing in red before a try; «Davam et» stays on the step and names the field
+    expect(said("wizard-person-name")).toBeNull()
+    await click(button("next"))
+    expect(onParties()).toBe(true)
+    expect(said("wizard-person-name")).toBe("personNameRequired")
+    expect(testId("wizard-problems-2")!.textContent).toContain('problemsLeft{"count":1}')
 
     await type("wizard-person-name", "Həsənov Tural Vüqar oğlu")
-    expect(next().disabled).toBe(true) // an ID card has a FİN
+    expect(said("wizard-person-name")).toBeNull()
+    // an ID card has a FİN
+    expect(said("wizard-person-fin")).toBe("personFinRequired")
+    await click(button("next"))
+    expect(onParties()).toBe(true)
     await type("wizard-person-fin", "5jk2p7qx")
     expect($<HTMLInputElement>("#wizard-person-fin")!.value).toBe("5JK2P7QX")
     expect(testId("wizard-person-fin-problem")!.textContent).toBe('personFinInvalid{"count":8}')
-    expect(next().disabled).toBe(true)
+    expect($("#wizard-person-fin")!.getAttribute("aria-invalid")).toBe("true")
 
     await type("wizard-person-fin", "5jk2p7q")
     expect(testId("wizard-person-fin-problem")).toBeNull()
-    expect(next().disabled).toBe(false)
+    expect(testId("wizard-problems-2")).toBeNull()
 
     // a foreign passport may have no FİN: then it is the number and the country
     await type("wizard-person-fin", "")
-    expect(next().disabled).toBe(true)
+    expect(said("wizard-person-fin")).toBe("personFinRequired")
     const kind = $<HTMLSelectElement>("#wizard-person-kind")!
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(kind, "passport")
       kind.dispatchEvent(new Event("change", { bubbles: true }))
     })
     expect($("#wizard-person-country")).not.toBeNull()
-    expect(next().disabled).toBe(false)
+    expect(said("wizard-person-fin")).toBeNull()
+    await click(button("next"))
+    expect(testId("wizard-step-terms")).not.toBeNull()
   })
 
   it("«Поставка» is for companies: marked so on step 1, and step 2 sends a person back", async () => {
@@ -244,7 +258,9 @@ describe("the wizard with a private person", () => {
     await type("wizard-person-name", "Həsənov Tural Vüqar oğlu")
     await type("wizard-person-fin", "5JK2P7Q")
     expect(testId("wizard-person-template")!.textContent).toBe("errPersonTemplate")
-    expect(button("next").disabled).toBe(true)
+    await click(button("next"))
+    expect(testId("wizard-step-parties")).not.toBeNull()
+    expect(testId("wizard-problems-2")!.textContent).toContain('problemsLeft{"count":1}')
     // a company is still fine with it
     await click(testId("wizard-kind-company")!)
     expect(testId("wizard-person-template")).toBeNull()
@@ -257,6 +273,7 @@ describe("the wizard with a private person", () => {
     await flush()
     await click(button("next"))
     await click(button("next"))
+    await type("wizard-amount", "900")
     await click(button("check"))
     const warning = testId("wizard-warning-company-signer")!
     expect(warning.textContent).toContain("warnCompanySigner")
@@ -272,6 +289,7 @@ describe("the wizard with a private person", () => {
     await flush()
     await click(button("next"))
     await click(button("next"))
+    await type("wizard-amount", "900")
     await click(button("check"))
     await click(testId("wizard-save-draft")!)
     expect(container.textContent).toContain("errContactRight")
