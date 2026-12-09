@@ -181,7 +181,10 @@ const WORDS: Record<QuotePdfLang, {
   forMonths: (months: number) => string
   trial: (days: number) => string
   priceScale: string
-  vatNote: string
+  /** VAT added on top (owner 2026-12-09: «если цена без ндс пусть пишет что без ндс, если с ндс — что с ндс»). */
+  vatNote: (pct: string) => string
+  /** No VAT on top: the prices are final, VAT inside them. */
+  vatIncludedNote: string
   unit: string
 }> = {
   az: {
@@ -218,7 +221,8 @@ const WORDS: Record<QuotePdfLang, {
     trial: (days) => `İlk ${days} gün pulsuzdur.`,
     priceScale: "Miqdara görə qiymət",
     unit: "Vahid",
-    vatNote: "Qiymətlər ƏDV-siz göstərilib, vergi ayrıca sətirdədir.",
+    vatNote: (pct) => `Qiymətlər ƏDV-siz göstərilib. ƏDV ${pct}% ayrıca sətirdə hesablanıb və cəmə daxildir.`,
+    vatIncludedNote: "Qiymətlər ƏDV daxil olmaqla göstərilib.",
   },
   ru: {
     title: "КОММЕРЧЕСКОЕ ПРЕДЛОЖЕНИЕ",
@@ -254,7 +258,8 @@ const WORDS: Record<QuotePdfLang, {
     trial: (days) => `Первые ${days} дн. — бесплатно.`,
     priceScale: "Цена по количеству",
     unit: "Ед.",
-    vatNote: "Цены указаны без НДС, налог показан отдельной строкой.",
+    vatNote: (pct) => `Цены указаны без НДС. НДС ${pct}% начислен отдельной строкой и входит в итог.`,
+    vatIncludedNote: "Цены указаны с НДС.",
   },
   en: {
     title: "QUOTE",
@@ -290,7 +295,8 @@ const WORDS: Record<QuotePdfLang, {
     trial: (days) => `The first ${days} days are free.`,
     priceScale: "Price by quantity",
     unit: "Unit",
-    vatNote: "Prices exclude VAT; the tax is shown on its own line.",
+    vatNote: (pct) => `Prices exclude VAT. ${pct}% VAT is added on its own line and included in the total.`,
+    vatIncludedNote: "Prices include VAT.",
   },
 }
 
@@ -850,7 +856,7 @@ export function generateQuotePdf(input: QuotePdfInput): Uint8Array {
   // ── What the totals do not say by themselves ────────────────────
   const remarks: string[] = []
   if (quote.trialDays && quote.trialDays > 0) remarks.push(w.trial(quote.trialDays))
-  if (blocks.vatPct > 0) remarks.push(w.vatNote)
+  remarks.push(blocks.vatPct > 0 ? w.vatNote(String(blocks.vatPct)) : w.vatIncludedNote)
   if (remarks.length > 0) {
     doc.setFont(FONT, "normal")
     doc.setFontSize(9)
