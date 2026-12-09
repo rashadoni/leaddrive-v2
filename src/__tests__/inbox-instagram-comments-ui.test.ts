@@ -221,10 +221,20 @@ describe("an Instagram comment in the inbox", () => {
     expect(q("inbox-comment-reply-target")?.textContent).toContain("«Şərhə cavab» seçin")
     expect(q("inbox-comment-mode-public")?.getAttribute("aria-pressed")).toBe("false")
 
+    // Send without a choice: nothing goes, the composer asks instead of a dead grey button (owner, 2026-12-09).
+    expect(q("inbox-comment-ask-public")).toBeNull()
     await typeAndSend("Qiyməti 24 AZN")
     expect(posts).toHaveLength(0)
-    expect((q("inbox-send") as HTMLButtonElement).disabled).toBe(true)
+    expect((q("inbox-send") as HTMLButtonElement).disabled).toBe(false)
+    expect(q("inbox-comment-ask-public")?.textContent).toContain("postun altında hamı görəcək")
 
+    // «Ləğv et» closes the question; nothing went, the text stays.
+    await click(q("inbox-comment-ask-public-cancel")!)
+    expect(q("inbox-comment-ask-public")).toBeNull()
+    expect(posts).toHaveLength(0)
+    expect((q("inbox-reply-box") as HTMLTextAreaElement).value).toBe("Qiyməti 24 AZN")
+
+    // The toggle answers it too: «Şərhə cavab», then send.
     await click(q("inbox-comment-mode-public")!)
     await typeAndSend("Qiyməti 24 AZN")
     expect(posts).toHaveLength(1)
@@ -249,6 +259,14 @@ describe("an Instagram comment in the inbox", () => {
 
     await typeAndSend("Bir də qiymətləri yazıram")
     expect(posts).toHaveLength(0)
+    expect(q("inbox-comment-ask-public")).not.toBeNull()
+
+    // One click on «Postun altına göndər» sends it under the post, and later messages stay there.
+    await click(q("inbox-comment-ask-public-send")!)
+    expect(posts).toHaveLength(1)
+    expect(posts[0]).toMatchObject({ body: "Bir də qiymətləri yazıram", commentReply: { messageId: "m-comment", mode: "public" } })
+    expect(q("inbox-comment-ask-public")).toBeNull()
+    expect(q("inbox-comment-mode-public")?.getAttribute("aria-pressed")).toBe("true")
   })
 
   it("keeps Direct open when the person wrote in Direct after an old comment's private reply was spent", async () => {
