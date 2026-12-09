@@ -512,6 +512,11 @@ export const GET = withMobileRls(async (req, auth) => {
           // Never empty (getMtmSettings coerces it). Older APKs ignore the key
           // and keep their A–D.
           contactClasses: settings.contactClasses,
+          // The tenant's specialties, as the web card offers them: «Yeni həkim»
+          // picks the doctor's specialty from this list (owner 2026-12-09, Saida
+          // typed «Ter» and got no «Terapevt»). Older APKs ignore the key and
+          // keep their free text.
+          contactSpecialties: settings.contactSpecialties,
           // "What an agent may do" — the organization's switches, one boolean
           // per function (src/lib/mtm/agent-permissions.ts). UI visibility
           // only: every endpoint behind a switch refuses on its own. Older

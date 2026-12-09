@@ -8,10 +8,8 @@ import { getMtmSettings } from "@/lib/mtm-settings"
 import { agentPermissionDeniedBody, agentPermissionEnabled } from "@/lib/mtm/agent-permissions"
 import { contactRequestHash, rankContactDuplicates } from "@/lib/mtm/contact-create-request"
 import { notifyContactCreateRequestReviewers } from "@/lib/mtm/contact-create-request-notify"
-import { customerScopeForActor } from "@/lib/mtm/field-scope"
+import { workplaceClinicWhere } from "@/lib/mtm/workplace-clinics"
 import { normalizeMtmCoordinates } from "@/lib/mtm/geo-coordinates"
-import { currentDateKey } from "@/lib/mtm/mobile-week"
-import { isValidTimezone } from "@/lib/timezone"
 
 const bodySchema = z.object({
   idempotencyKey: z.string().trim().min(8).max(128),
@@ -112,21 +110,13 @@ export const POST = withMobileRls(async (req, auth) => {
     return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid request" }, { status: 400 })
   }
   const body = parsed.data
-  // A clinic the agent picked from the list must be one he may see; its own
-  // name and street then stand in the request, not what the phone typed.
+  // A clinic the agent picked from the list: any clinic of the company, as
+  // the list offers them (src/lib/mtm/workplace-clinics.ts). Its own name and
+  // street then stand in the request, not what the phone typed.
   let picked: { id: string; name: string; address: string | null } | null = null
   if (body.customerId) {
-    const settings = await getMtmSettings(auth.orgId)
-    const timezone = isValidTimezone(settings.timezone) ? settings.timezone : "UTC"
-    const asOf = new Date(`${currentDateKey(new Date(), timezone)}T00:00:00.000Z`)
     picked = await prisma.mtmCustomer.findFirst({
-      where: {
-        id: body.customerId,
-        organizationId: auth.orgId,
-        deletedAt: null,
-        objectType: { not: "DOCTOR" },
-        AND: [customerScopeForActor(actor, asOf)],
-      },
+      where: workplaceClinicWhere(auth.orgId, body.customerId),
       select: { id: true, name: true, address: true },
     })
     if (!picked) {
