@@ -38,11 +38,11 @@ export default function contracttemplatesHelpEn() {
         </p>
         <p>
           The <strong>Templates</strong> tab has a search box and the <HelpKey>Upload from Word</HelpKey> and{" "}
-          <HelpKey>New Template</HelpKey> buttons on top, then one list: the ready-made templates and your own. Each
-          row shows the name, a mark — <strong>Ready-made</strong>, <strong>Your text</strong> or{" "}
-          <strong>Your own</strong> — the description, the contract type and the clause count, and on the right the{" "}
-          <HelpKey>Edit</HelpKey> and <HelpKey>More</HelpKey> buttons. Under the list is the strip{" "}
-          <strong>This is how a manager sees them in «New contract»</strong>: it changes as soon as you change the list.
+          <HelpKey>New Template</HelpKey> buttons on top, then cards: the ready-made templates and your own, in the
+          order a manager sees them in «New contract», with <strong>Blank contract</strong> last. Each card shows the
+          name, a mark — <strong>Ready-made</strong>, <strong>Your text</strong> or <strong>Your own</strong> — the
+          description, the contract type and the clause count, and at the bottom the <HelpKey>Edit</HelpKey> and{" "}
+          <HelpKey>More</HelpKey> buttons.
         </p>
         <p>
           The <strong>Clause Library</strong> tab has a search box, three filters (status, risk,
@@ -71,7 +71,7 @@ export default function contracttemplatesHelpEn() {
         </p>
         <HelpStep n={1}>
           <p>
-            To change the wording, click <HelpKey>Edit</HelpKey> on the ready-made template&apos;s row, change the text and
+            To change the wording, click <HelpKey>Edit</HelpKey> on the ready-made template&apos;s card, change the text and
             the questions and click <HelpKey>Save as my version</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
@@ -92,7 +92,7 @@ export default function contracttemplatesHelpEn() {
         <HelpStep n={3}>
           <p>
             Changed your mind about your version — <HelpKey>More</HelpKey> →{" "}
-            <HelpKey>Bring back the ready-made text</HelpKey>. The CRM asks you to confirm right in the row.
+            <HelpKey>Bring back the ready-made text</HelpKey>. The CRM asks you to confirm right on the card.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             Your version is deleted and the ready-made template stands in its place again. Contracts already made from
@@ -254,7 +254,7 @@ export default function contracttemplatesHelpEn() {
       <HelpSection title="Step by step: change or delete a template of your own">
         <HelpStep n={1}>
           <p>
-            Click <HelpKey>Edit</HelpKey> on the template&apos;s row.
+            Click <HelpKey>Edit</HelpKey> on the template&apos;s card.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The same template page opens with its text, questions and fields. Templates made earlier open as they are —
@@ -275,11 +275,11 @@ export default function contracttemplatesHelpEn() {
         <HelpStep n={3}>
           <p>
             To delete a template of your own, click <HelpKey>More</HelpKey> → <HelpKey>Delete the template</HelpKey>{" "}
-            and confirm right in the row. Deleting is for an administrator; everybody else has{" "}
+            and confirm right on the card. Deleting is for an administrator; everybody else has{" "}
             <HelpKey>Hide from the list</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The row leaves the list and «New contract», and the tab count drops. Contracts made from the template
+            The card moves down to «Hidden» and leaves «New contract», and the tab count drops. Contracts made from the template
             earlier stay.
           </HelpCallout>
         </HelpStep>

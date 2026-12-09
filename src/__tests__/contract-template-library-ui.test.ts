@@ -132,7 +132,8 @@ async function mount(search = "") {
 const ids = (testId: string, prefix: string) => [...(q(testId)?.querySelectorAll<HTMLElement>(`[data-testid^="${prefix}"]`) ?? [])].map((el) => el.dataset.testid!.slice(prefix.length))
 const shown = () => ids("template-library-shown", "template-row-")
 const hidden = () => ids("template-library-hidden", "template-hidden-")
-const seen = () => ids("template-library-seen", "template-seen-")
+/** The tiles as they stand, «Пустой договор» last — the order «Новый договор» offers them in. */
+const tiles = () => [...(q("template-library-shown")?.querySelectorAll<HTMLElement>(':scope > [data-testid]') ?? [])].map((el) => el.dataset.testid!.replace(/^template-row-/, ""))
 const menuOf = async (rowId: string) => {
   await click(q(`template-more-${rowId}`))
   return [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')].map((el) => el.dataset.testid!.replace(`-${rowId}`, "").replace("template-", ""))
@@ -154,9 +155,11 @@ describe("the template library as one list", () => {
     expect(mine.textContent).toContain("5 clausesCount · v2")
     expect(q("template-kind-t-site")!.textContent).toBe("kindOwn")
     expect(q("template-library-hidden")).toBeNull()
-    // the strip under the list: the same rows and the blank contract
-    expect(seen()).toEqual(["starter:sale", "t-lease", "starter:nda", "t-site", "blank"])
-    expect(q("template-seen-t-lease")!.textContent).toContain("seenMine")
+    // tiles, not a list and a strip under it (owner 2026-12-09): the blank contract is the last tile, without buttons
+    expect(tiles()).toEqual(["starter:sale", "t-lease", "starter:nda", "t-site", "template-blank"])
+    expect(q("template-blank")!.textContent).toBe("seenBlankblankTileText")
+    expect(q("template-blank")!.querySelector("button")).toBeNull()
+    expect(q("template-library-seen")).toBeNull()
     // the tab's badge counts what a manager is offered
     expect(counts.at(-1)).toBe(4)
   })
@@ -205,7 +208,7 @@ describe("the template library as one list", () => {
     expect(sent.filter((s) => s.method !== "GET")).toEqual([])
   })
 
-  it("«Скрыть из списка»: a ready-made template by the organization's settings, its own by the template — and the strip follows", async () => {
+  it("«Скрыть из списка»: a ready-made template by the organization's settings, its own by the template — and its tile goes below", async () => {
     await mount()
     await click(q("template-more-starter:sale"))
     await click(q("template-hide-starter:sale"))
@@ -213,7 +216,7 @@ describe("the template library as one list", () => {
     expect(shown()).toEqual(["t-lease", "starter:nda", "t-site"])
     expect(hidden()).toEqual(["starter:sale"])
     expect(q("template-library-hidden")!.textContent).toContain("hiddenTitle(1)")
-    expect(seen()).toEqual(["t-lease", "starter:nda", "t-site", "blank"])
+    expect(tiles()).toEqual(["t-lease", "starter:nda", "t-site", "template-blank"])
     expect(counts.at(-1)).toBe(3)
     expect(toasts.at(-1)).toMatchObject({ kind: "success", text: "hiddenDone", action: { label: "unhide" } })
 
@@ -317,11 +320,14 @@ describe("the template library as one list", () => {
   it("the search narrows both lists; with everything hidden the page says what a manager is left with", async () => {
     await mount("аренд")
     expect(shown()).toEqual(["t-lease"])
+    // the blank contract is not a template a search finds
+    expect(q("template-blank")).toBeNull()
     await act(async () => root.unmount())
     root = createRoot(container)
 
     await mount("такого нет")
     expect(q("template-library-none")!.textContent).toBe("noMatch")
+    expect(q("template-library-shown")).toBeNull()
     await act(async () => root.unmount())
     root = createRoot(container)
 
@@ -331,7 +337,7 @@ describe("the template library as one list", () => {
     expect(q("template-library-none")!.textContent).toBe("allHiddenallHiddenText")
     // the lease is hidden as the organization's wording, once — not also as the ready-made template
     expect(hidden()).toEqual(["starter:sale", "t-lease", "starter:nda", "t-site"])
-    expect(seen()).toEqual(["blank"])
+    expect(tiles()).toEqual(["template-blank"])
   })
 
   it("someone who only reads contracts gets the list without buttons; unreadable ready-made templates leave the organization's own", async () => {

@@ -805,10 +805,10 @@ async function main() {
     await page.getByTestId(`template-more-${templateId}`).click()
     await page.getByTestId(`template-hide-${templateId}`).click()
     await page.getByTestId(`template-unhide-${templateId}`).waitFor({ timeout: 120000 })
-    assert.equal(await page.getByTestId(`template-seen-${templateId}`).count(), 0, 'a hidden template is still in «what the manager is offered»')
+    assert.equal(await page.getByTestId(`template-row-${templateId}`).count(), 0, 'a hidden template is still among the tiles «New contract» offers')
     await shoot(page, '43-template-hidden')
     await page.getByTestId(`template-unhide-${templateId}`).click()
-    await page.getByTestId(`template-seen-${templateId}`).waitFor({ timeout: 120000 })
+    await page.getByTestId(`template-row-${templateId}`).waitFor({ timeout: 120000 })
 
     await page.getByTestId(`template-more-${templateId}`).click()
     await page.getByTestId(`template-restore-${templateId}`).click()
