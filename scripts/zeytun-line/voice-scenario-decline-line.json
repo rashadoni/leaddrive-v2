@@ -1,0 +1,66 @@
+{
+  "about": "A pharmacy drops one product and goes on. Call 5b431f53 (TS-1010, 2026-12-09, Pharmastore 443): asked how many Oroheks, the pharmacist said «Qoy qalsın, qeyd eləməyin» and the assistant closed the order at once (\"qeydə alındı… xoş günlər\") though she had more to order. Dropping one product is not «nothing more to add»: the assistant should say it is not written and ask what else, and Ketonal must still reach the order. The final list decides: an order closed on the drop never gets Ketonal (the station hangs up after its closing).",
+  "voice": "Charon",
+  "steps": [
+    {
+      "n": 1,
+      "phrases": [
+        {
+          "say": "Salam, Zəfər aptekindən zəng edirəm."
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "phrases": [
+        {
+          "say": "Adefa beş qutu."
+        }
+      ]
+    },
+    {
+      "n": 3,
+      "phrases": [
+        {
+          "say": "Oroheks Plus sprey."
+        }
+      ]
+    },
+    {
+      "n": 4,
+      "phrases": [
+        {
+          "say": "Yox, qoy qalsın, qeyd eləməyin, zəhmət olmasa."
+        }
+      ]
+    },
+    {
+      "n": 5,
+      "phrases": [
+        {
+          "say": "Ketonal gel iki yarım faiz, iki qutu."
+        }
+      ]
+    },
+    {
+      "n": 6,
+      "phrases": [
+        {
+          "say": "Bu qədər, çox sağ olun."
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "spoken": "[Aa]defa|Адефа",
+      "quantity": 5,
+      "label": "Adefa 5 qutu"
+    },
+    {
+      "spoken": "[Kk]etonal|Кетонал",
+      "quantity": 2,
+      "label": "Ketonal gel 2 qutu"
+    }
+  ]
+}

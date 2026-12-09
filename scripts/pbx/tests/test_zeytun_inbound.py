@@ -615,6 +615,46 @@ class TransportTests(unittest.TestCase):
         for text in goodbye:
             self.assertFalse(bridge_module.ZeytunInboundBridge.adds_to_order(text), text)
 
+    def test_words_that_drop_one_product_and_do_not_end_the_order(self):
+        # Call 5b431f53 (TS-1010, 2026-12-09): «Qoy qalsın, qeyd eləməyin» about Oroheks closed the order.
+        drop = ["Qoy qalsın, qeyd eləməyin, zəhmət olmasa.", "Yox, lazım deyil", "Yazmayın onu", "Не надо его",
+                "Qeyd etməyin"]
+        keep = ["Qoy qalsın, bu qədər", "Bu qədər, çox sağ olun", "Lazım deyil, hamısı bu", "Ziramin iki qutu",
+                "Bəli, təsdiq edirəm", "Qalsın, sağ olun", "", None, "Не надо, это всё"]
+        for text in drop:
+            self.assertTrue(bridge_module.ZeytunInboundBridge.dropped_not_done(text), text)
+        for text in keep:
+            self.assertFalse(bridge_module.ZeytunInboundBridge.dropped_not_done(text), text)
+
+    def test_a_final_save_after_a_dropped_product_keeps_the_order_open(self):
+        sent = []
+
+        def request(body):
+            if body.get("action") == "order":
+                sent.append(body)
+                return {"status": "saved", "orderNumber": "TS-1010", "total": "1.00", "currency": "AZN", "notFound": [], "unpriced": []}
+            return {}
+        line = {"externalId": "8fa8a106-2080-11df-b70f-002163864387", "quantity": 1, "unit": "qutu", "spoken": "Ziramin bir qutu"}
+
+        def call(agent, caller):
+            bridge = bridge_module.ZeytunInboundBridge(URL, "t" * 48, CALL, request)
+            bridge.note_content({"outputTranscription": {"text": agent}, "turnComplete": True})
+            bridge.note_content({"inputTranscription": {"text": caller}})
+            return bridge.save_order({"lines": [line], "final": True})
+
+        # Asked about one product, the caller drops it: the list is kept, not finished, and the model asks on.
+        self.assertEqual(call("Oroheks plusdan neçə qutu qeyd edim?", "Qoy qalsın, qeyd eləməyin.")["status"], "not_finished")
+        self.assertNotIn("final", sent[-1])
+        # «Nothing needed» to «what else?» ends the order as before.
+        self.assertEqual(call("Ziramin 2 qutu qeyd etdim. Başqa nə əlavə edək?", "Yox, lazım deyil.")["status"], "saved")
+        self.assertIs(sent[-1]["final"], True)
+        # Dropped and done in one breath: finished.
+        self.assertEqual(call("Oroheks plusdan neçə qutu qeyd edim?", "Qoy qalsın, bu qədər, sağ olun.")["status"], "saved")
+        self.assertIs(sent[-1]["final"], True)
+        # The tool tells the model what not_finished means.
+        save = [d for d in self.bridge.tools()[0]["functionDeclarations"] if d["name"] == self.bridge.SAVE_NAME][0]
+        self.assertIn("not_finished: the caller only dropped a product", save["description"])
+
     def test_what_the_caller_said_after_the_agents_turn(self):
         bridge = bridge_module.ZeytunInboundBridge(URL, "t" * 48, CALL, lambda body: {})
         bridge.note_content({"inputTranscription": {"text": "Enterol on qutu"}})
