@@ -157,8 +157,55 @@ describe("a draft protocol: sections and the payment schedule", () => {
     await click(q("schedule-toggle"))
     await setValue(inputs(q("stage-0"))[0], "60")
     expect(q("schedule-problem")?.textContent).toBe("err_STAGES_SUM")
-    expect((q("document-save") as HTMLButtonElement).disabled).toBe(true)
+    // not a grey button that says nothing (owner 2026-12-09): the press says what is left and saves nothing
+    expect((q("document-save") as HTMLButtonElement).disabled).toBe(false)
+    await click(q("document-save"))
+    expect(q("document-problems")?.textContent).toContain('problemsLeft{"count":1}')
     expect(sent.some((s) => s.method === "PUT")).toBe(false)
+  })
+
+  it("Əlavə №2 that would not save (owner 2026-12-09): a price written «3 441,47» saves, and no share reads «NaN»", async () => {
+    responses[`GET ${DOC_URL}`] = protocol()
+    responses[`PUT ${DOC_URL}`] = { success: true, data: {} }
+    await act(async () => root.render(createElement(ContractDocumentEditor, { contractId: "ctr-1", docId: "pp-1" })))
+    await flush()
+    await click(q("schedule-toggle"))
+    await setValue(inputs(q("stage-0"))[0], "60")
+    await click(q("add-stage"))
+    // as on the owner's screen: 60 % after the protocol is signed, 40 % after the act
+    await choose(q("stage-1")!.querySelector("select")!, "act")
+    // a price with a space between thousands, as this very page prints sums, and one with a point between them
+    const rows = container.querySelectorAll('[data-testid="document-lines"] tbody tr')
+    await setValue(inputs(rows[0])[3], "3 441,47")
+    await setValue(inputs(rows[1])[3], "1.200,50")
+    expect(container.textContent).not.toContain("NaN")
+    expect(q("doc-line-1-price-problem")).toBeNull()
+    await click(q("document-save"))
+    const put = sent.find((s) => s.method === "PUT")!
+    expect((put.body as { lines: Array<{ unitPrice: number }> }).lines.map((l) => l.unitPrice)).toEqual([3441.47, 1200.5])
+  })
+
+  it("a price that is not a number is said at its cell at once, the sums never read «NaN», and the press goes there", async () => {
+    responses[`GET ${DOC_URL}`] = protocol()
+    await act(async () => root.render(createElement(ContractDocumentEditor, { contractId: "ctr-1", docId: "pp-1" })))
+    await flush()
+    await click(q("schedule-toggle"))
+    await setValue(inputs(q("stage-0"))[0], "60")
+    await click(q("add-stage"))
+    // as on the owner's screen: 60 % after the protocol is signed, 40 % after the act
+    await choose(q("stage-1")!.querySelector("select")!, "act")
+    const rows = container.querySelectorAll('[data-testid="document-lines"] tbody tr')
+    const price = inputs(rows[1])[3]
+    await setValue(price, "1200 AZN")
+    expect(q("doc-line-2-price-problem")?.textContent).toBe("problemNumber")
+    expect(price.getAttribute("aria-invalid")).toBe("true")
+    expect(container.textContent).not.toContain("NaN")
+    expect(q("stage-0")?.textContent).not.toContain("—")
+    expect((q("document-save") as HTMLButtonElement).disabled).toBe(false)
+    await click(q("document-save"))
+    expect(sent.some((s) => s.method === "PUT")).toBe(false)
+    expect(document.activeElement).toBe(price)
+    expect(q("document-problems")?.textContent).toContain('problemsLeft{"count":1}')
   })
 
   it("a protocol without sections or schedule saves as before: every line one piece, no shares, no monthly day", async () => {

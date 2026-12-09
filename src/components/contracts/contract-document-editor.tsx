@@ -24,7 +24,8 @@ import { Hint } from "@/components/hint"
 import { CancelDocumentDialog } from "@/components/contracts/cancel-document-dialog"
 import { LeaveGuardDialog, useLeaveGuard } from "@/components/contracts/use-leave-guard"
 import { ContractDocumentSigning } from "@/components/contracts/contract-document-signing"
-import { documentTotals, lineAmount, moneyText } from "@/lib/clm/contract-documents"
+import { documentTotals, lineAmount, moneyText, typedNumber } from "@/lib/clm/contract-documents"
+import { FieldProblem, PROBLEM_FIELD, jumpToProblem } from "@/components/contracts/field-problem"
 import { DEFAULT_PAYMENT_DAYS, scheduleProblem, sectionTotals, type LineSection } from "@/lib/clm/payment-schedule"
 import {
   PaymentSchedulePanel,
@@ -36,6 +37,7 @@ import {
 } from "@/components/contracts/contract-payment-schedule"
 import { ContractAmendmentEditor, type AmendmentDocData } from "@/components/contracts/contract-amendment-editor"
 import { useOrgModules } from "@/lib/client/use-org-modules"
+import { cn } from "@/lib/utils"
 
 interface EditLine {
   key: string
@@ -85,7 +87,10 @@ const toEdit = (l: Doc["lines"][number]): EditLine => ({
   unitPrice: String(l.unitPrice),
   section: l.section ?? null,
 })
-const num = (s: string) => (s.trim() === "" ? null : Number(s.replace(",", ".")))
+/** A cell's number as typed — «3 441,47» and «1.200,50» read too; NaN — not a number (the cell says so). */
+const num = (s: string) => typedNumber(s)
+/** A cell's number for the sums: one that cannot be read counts as nothing, so the sums never read «NaN». */
+const readable = (n: number | null) => (n === null || Number.isNaN(n) ? null : n)
 
 export function ContractDocumentEditor({ contractId, docId }: { contractId: string; docId: string }) {
   const t = useTranslations("contractDocuments")
@@ -107,6 +112,8 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
+  // «Yadda saxla» was pressed with something to fix: from then on every such cell says what it lacks
+  const [tried, setTried] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [catalogOpen, setCatalogOpen] = useState(false)
   const [search, setSearch] = useState("")
@@ -160,7 +167,7 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
   const editable = doc?.status === "draft"
   const protocol = doc?.kind === "price_protocol"
   const parsedLines = useMemo(
-    () => lines.map((l) => ({ quantity: num(l.quantity), unitPrice: num(l.unitPrice) ?? 0, section: l.section })),
+    () => lines.map((l) => ({ quantity: readable(num(l.quantity)), unitPrice: readable(num(l.unitPrice)) ?? 0, section: l.section })),
     [lines],
   )
   const totals = documentTotals(parsedLines, Number(vatRate) || 0)
@@ -177,11 +184,35 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
   const scheduleStages = stages.map((s) => ({ percent: Number(s.percent.replace(",", ".")), trigger: s.trigger, eventText: s.eventText }))
   const schedule = protocol ? scheduleProblem(scheduleStages, parsedLines) : null
   const badDays = protocol && billingDay !== null && paymentDaysValue(paymentDays) === null
-  const invalid =
-    lines.some((l) => !l.name.trim() || Number.isNaN(num(l.unitPrice) ?? 0) || Number.isNaN(num(l.quantity) ?? 0) || (!protocol && num(l.quantity) === null)) ||
-    Boolean(schedule) ||
-    badDays ||
-    Boolean(sectioned && (discountBad(discounts.one_time) || discountBad(discounts.monthly)))
+  // What keeps the document from saving, cell by cell (owner 2026-12-09: Əlavə №2 would not save and nothing said
+  // why — «Yadda saxla» was simply grey). A number that cannot be read is said at once; an empty cell — after the
+  // first «Yadda saxla», as «Новый договор» does.
+  const lineProblem = (l: EditLine) => ({
+    name: !l.name.trim() ? (tried ? t("problemName") : null) : null,
+    quantity: Number.isNaN(num(l.quantity)) ? t("problemNumber") : !protocol && num(l.quantity) === null ? (tried ? t("problemQuantity") : null) : null,
+    price: Number.isNaN(num(l.unitPrice)) ? t("problemNumber") : null,
+  })
+  const problems: string[] = [
+    ...lines.flatMap((l) => {
+      const p = {
+        name: !l.name.trim(),
+        quantity: Number.isNaN(num(l.quantity)) || (!protocol && num(l.quantity) === null),
+        price: Number.isNaN(num(l.unitPrice)),
+      }
+      return (["name", "quantity", "price"] as const).filter((field) => p[field]).map((field) => `doc-line-${l.key}-${field}`)
+    }),
+    ...(sectioned ? (["one_time", "monthly"] as const).filter((section) => discountBad(discounts[section])).map((section) => `doc-discount-${section}`) : []),
+    ...(schedule ? ["schedule-editor"] : []),
+    ...(badDays ? ["schedule-payment-days"] : []),
+  ]
+  const trySave = () => {
+    if (problems.length > 0) {
+      setTried(true)
+      jumpToProblem(problems[0])
+      return
+    }
+    void save()
+  }
   const setSectioned = (on: boolean) => {
     setLines((ls) => ls.map((l) => ({ ...l, section: on ? l.section ?? "one_time" : null })))
     if (!on) setBillingDay(null)
@@ -367,6 +398,7 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
                 )}
                 {group.rows.map((l) => {
                   const i = lines.indexOf(l)
+                  const problem = editable ? lineProblem(l) : { name: null, quantity: null, price: null }
                   return (
                 <tr key={l.key} className="border-t align-top max-md:grid max-md:grid-cols-3 max-md:gap-x-2 max-md:gap-y-1.5 max-md:rounded-lg max-md:border max-md:p-3">
                   <td className="px-2 py-2 text-muted-foreground max-md:col-span-2 max-md:self-center max-md:p-0 max-md:text-xs max-md:font-bold max-md:uppercase">
@@ -374,7 +406,16 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
                   </td>
                   <td className="px-2 py-1.5 max-md:col-span-3 max-md:p-0">
                     <span className="mb-1 block text-xs text-muted-foreground md:hidden" aria-hidden>{t("colName")}</span>
-                    <Input aria-label={t("colName")} value={l.name} disabled={!editable} onChange={(e) => change(l.key, "name", e.target.value)} />
+                    <Input
+                      id={`doc-line-${l.key}-name`}
+                      aria-label={t("colName")}
+                      value={l.name}
+                      disabled={!editable}
+                      aria-invalid={Boolean(problem.name)}
+                      className={problem.name ? PROBLEM_FIELD : undefined}
+                      onChange={(e) => change(l.key, "name", e.target.value)}
+                    />
+                    {problem.name && <FieldProblem text={problem.name} testId={`doc-line-${i + 1}-name-problem`} />}
                     {sectioned && editable && (
                       <label className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                         {ts("sectionOf")}
@@ -398,15 +439,35 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
                   </td>
                   <td className="px-2 py-1.5 max-md:flex max-md:flex-col max-md:justify-end max-md:p-0">
                     <span className="mb-1 block text-xs leading-tight text-muted-foreground md:hidden" aria-hidden>{protocol ? t("colQuantityOptional") : t("colQuantity")}</span>
-                    <Input aria-label={t("colQuantity")} inputMode="decimal" className="text-right" value={l.quantity} disabled={!editable} onChange={(e) => change(l.key, "quantity", e.target.value)} />
+                    <Input
+                      id={`doc-line-${l.key}-quantity`}
+                      aria-label={t("colQuantity")}
+                      inputMode="decimal"
+                      className={cn("text-right", problem.quantity && PROBLEM_FIELD)}
+                      value={l.quantity}
+                      disabled={!editable}
+                      aria-invalid={Boolean(problem.quantity)}
+                      onChange={(e) => change(l.key, "quantity", e.target.value)}
+                    />
+                    {problem.quantity && <FieldProblem text={problem.quantity} testId={`doc-line-${i + 1}-quantity-problem`} />}
                   </td>
                   <td className="px-2 py-1.5 max-md:flex max-md:flex-col max-md:justify-end max-md:p-0">
                     <span className="mb-1 block text-xs text-muted-foreground md:hidden" aria-hidden>{t("colPrice")}</span>
-                    <Input aria-label={t("colPrice")} inputMode="decimal" className="text-right" value={l.unitPrice} disabled={!editable} onChange={(e) => change(l.key, "unitPrice", e.target.value)} />
+                    <Input
+                      id={`doc-line-${l.key}-price`}
+                      aria-label={t("colPrice")}
+                      inputMode="decimal"
+                      className={cn("text-right", problem.price && PROBLEM_FIELD)}
+                      value={l.unitPrice}
+                      disabled={!editable}
+                      aria-invalid={Boolean(problem.price)}
+                      onChange={(e) => change(l.key, "unitPrice", e.target.value)}
+                    />
+                    {problem.price && <FieldProblem text={problem.price} testId={`doc-line-${i + 1}-price-problem`} />}
                   </td>
                   <td className="px-2 py-2 text-right tabular-nums max-md:col-span-3 max-md:flex max-md:items-baseline max-md:justify-between max-md:p-0 max-md:font-semibold">
                     <span className="text-xs font-normal text-muted-foreground md:hidden" aria-hidden>{t("colAmount")}</span>
-                    {num(l.quantity) === null ? "—" : moneyText(lineAmount({ quantity: num(l.quantity), unitPrice: num(l.unitPrice) ?? 0 }))}
+                    {readable(num(l.quantity)) === null ? "—" : moneyText(lineAmount({ quantity: readable(num(l.quantity)), unitPrice: readable(num(l.unitPrice)) ?? 0 }))}
                   </td>
                   {editable && (
                     <td className="px-1 py-1.5 max-md:col-start-3 max-md:row-start-1 max-md:justify-self-end max-md:p-0">
@@ -493,7 +554,7 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
                     <dd className="text-right">
                       <Input
                         id={`doc-discount-${section}`}
-                        className="ml-auto h-8 w-20 text-right tabular-nums"
+                        className={cn("ml-auto h-8 w-20 text-right tabular-nums", discountBad(discounts[section]) && PROBLEM_FIELD)}
                         inputMode="decimal"
                         placeholder="0"
                         value={discounts[section]}
@@ -506,6 +567,7 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
                         }}
                         data-testid={`document-discount-${section}`}
                       />
+                      {discountBad(discounts[section]) && <FieldProblem text={t("problemDiscount")} testId={`document-discount-${section}-problem`} />}
                     </dd>
                     {figures.discount > 0 && (
                       <>
@@ -543,6 +605,7 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
             onBillingDay={scheduleChange(setBillingDay)}
             paymentDays={paymentDays}
             onPaymentDays={scheduleChange(setPaymentDays)}
+            daysProblem={badDays ? t("problemDays") : null}
           />
         )}
         {editable && schedule && stages.length > 0 && (
@@ -574,12 +637,23 @@ export function ContractDocumentEditor({ contractId, docId }: { contractId: stri
           )}
         </div>
         {editable && (
-          <Hint text={invalid ? (schedule ? ts(`err_${schedule}`) : badDays ? ts("monthlyPayDays") : t("invalidLines")) : dirty ? null : t("nothingToSave")} wrap>
-            <Button onClick={save} disabled={saving || invalid || !dirty} data-testid="document-save">
-              {saving && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
-              {t("save")}
-            </Button>
-          </Hint>
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {tried && problems.length > 0 && (
+              <span className="flex items-center gap-2 text-sm font-medium text-destructive" data-testid="document-problems">
+                {t("problemsLeft", { count: problems.length })}
+                <button type="button" className="underline underline-offset-2" onClick={() => jumpToProblem(problems[0])}>
+                  {t("problemsFirst")}
+                </button>
+              </span>
+            )}
+            {/* Never grey for a mistake: the press shows the cell to fix. Grey only with nothing to save. */}
+            <Hint text={dirty ? null : t("nothingToSave")} wrap>
+              <Button onClick={trySave} disabled={saving || !dirty} data-testid="document-save">
+                {saving && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+                {t("save")}
+              </Button>
+            </Hint>
+          </div>
         )}
       </div>
 

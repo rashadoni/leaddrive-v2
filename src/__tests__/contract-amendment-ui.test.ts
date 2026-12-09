@@ -157,6 +157,28 @@ describe("an amendment of lines", () => {
     await setValue(byLabel(added, "colPrice"), "100")
     expect(q("amendment-text")?.textContent).toContain("— добавляется: «Mobil tətbiq»: 1 × 100,00 AZN = 100,00 AZN;")
   })
+
+  it("a new price written «1 120,50» saves; one that is not a number is said at its cell, and the press saves nothing (owner 2026-12-09)", async () => {
+    responses[`GET ${DOC_URL}`] = { body: amendment() }
+    responses[`PUT ${DOC_URL}`] = { body: { success: true, data: {} } }
+    await renderEditor()
+    const price = byLabel(qa("amendment-row")[1], "colPrice")
+    await setValue(price, "1120 man")
+    expect(q("amend-row-2-number-problem")?.textContent).toBe("problemNumber")
+    expect(price.getAttribute("aria-invalid")).toBe("true")
+    expect(container.textContent).not.toContain("NaN")
+    expect((q("document-save") as HTMLButtonElement).disabled).toBe(false)
+    await click(q("document-save"))
+    expect(sent.some((s) => s.method === "PUT")).toBe(false)
+    expect(document.activeElement).toBe(price)
+    expect(q("document-problems")?.textContent).toContain('problemsLeft{"count":1}')
+
+    await setValue(price, "1 120,50")
+    expect(q("amend-row-2-number-problem")).toBeNull()
+    await click(q("document-save"))
+    const put = sent.find((s) => s.method === "PUT")!
+    expect((put.body!.lines as Array<{ unitPrice: number }>)[1].unitPrice).toBe(1120.5)
+  })
 })
 
 describe("an amendment of the term or of a clause", () => {

@@ -388,8 +388,35 @@ function amendmentWords(facts: DocumentFacts, lang: DocLang, d: string, cd: stri
   }
 }
 
-/** `38 700,00` — grouped by spaces, a comma before the cents, as AZ and RU documents write sums. */
+/**
+ * A number a person typed into a protocol's or an act's cell, written the way people write sums (owner 2026-12-09:
+ * Əlavə №2 would not save, the shares read «NaN,undefined AZN»): spaces between thousands — even the narrow ones
+ * this page itself prints (`moneyText`) — and a comma or a point before the decimals. With both marks the later one
+ * is the decimal one («1.200,50», «1,200.50»); one mark repeated groups thousands («1.200.000»). Empty — null;
+ * anything else that is not a number — NaN, and the cell says so.
+ */
+export function typedNumber(text: string): number | null {
+  const bare = text.replace(/[\s'’]/g, "")
+  if (bare === "") return null
+  if (!/^[\d.,]+$/.test(bare)) return Number.NaN
+  const comma = bare.lastIndexOf(",")
+  const point = bare.lastIndexOf(".")
+  let normal = bare
+  if (comma >= 0 && point >= 0) {
+    const decimal = comma > point ? "," : "."
+    const group = decimal === "," ? "." : ","
+    normal = bare.split(group).join("").replace(decimal, ".")
+  } else {
+    const mark = comma >= 0 ? "," : point >= 0 ? "." : null
+    if (mark) normal = bare.split(mark).length > 2 ? bare.split(mark).join("") : bare.replace(mark, ".")
+  }
+  const value = Number(normal)
+  return Number.isFinite(value) ? value : Number.NaN
+}
+
+/** `38 700,00` — grouped by spaces, a comma before the cents, as AZ and RU documents write sums. Not a number — «—». */
 export function moneyText(amount: number): string {
+  if (!Number.isFinite(amount)) return "—"
   const [whole, cents] = Math.abs(amount).toFixed(2).split(".")
   return `${amount < 0 ? "-" : ""}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ")},${cents}`
 }
