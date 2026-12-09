@@ -246,6 +246,41 @@ describe("the contract wizard", () => {
     expect(preview.body).toMatchObject({ templateId: null, starter: "nda", dealId: null })
   })
 
+  it("an organization's own wording of a ready-made template stands in its place among them, the same card (owner 2026-12-09)", async () => {
+    // «Xidmət müqaviləsi» replaced by the organization's Word contract: the server offers the others and names the
+    // wording's place; its own other template stays above, apart
+    served = {
+      ...context,
+      templates: [
+        { id: "tpl-word", name: "Xidmət müqaviləsi", description: null, clauseCount: 12, ownFieldCount: 0, ready: { key: "service", order: 0, description: "Bir tərəf xidmət göstərir" } },
+        ...context.templates,
+      ],
+      starters: [{ ...starters[1], order: 6 }],
+      deal: null,
+    }
+    await act(async () => root.render(createElement(ContractWizard, { dealId: null })))
+    await flush()
+    const ready = container.querySelector('[data-testid="wizard-starters"]')!
+    const cards = [...ready.querySelectorAll("button")].map((b) => b.getAttribute("data-testid"))
+    expect(cards).toEqual(["wizard-template-tpl-word", "wizard-starter-nda", "wizard-template-blank"])
+    const mine = ready.querySelector('[data-testid="wizard-template-tpl-word"]')!
+    // the ready-made one's words, the «your text» mark and the same full-height card as its neighbours
+    expect(mine.textContent).toContain("starterMine")
+    expect(mine.textContent).toContain("Bir tərəf xidmət göstərir")
+    const shape = (el: Element) => el.className.replace("border-primary bg-primary/5", "").trim()
+    expect(shape(mine)).toBe(shape(ready.querySelector('[data-testid="wizard-starter-nda"]')!))
+    // the own template with no ready-made one behind it stays among «Sizin şablonlar», on the same card
+    const own = container.querySelector('[data-testid="wizard-own-templates"]')!
+    expect([...own.querySelectorAll("button")].map((b) => b.getAttribute("data-testid"))).toEqual(["wizard-template-tpl-1"])
+    expect(own.querySelector('[data-testid="wizard-template-tpl-1"]')!.className).toContain("h-full")
+
+    await click(mine)
+    await click(button("next"))
+    await type("wizard-name", "«Kaspi Logistika» MMC")
+    await click(button("next"))
+    expect(sent.find((x) => x.url === "/api/v1/contracts/wizard" && x.body?.preview === true)!.body).toMatchObject({ templateId: "tpl-word", starter: null })
+  })
+
   it("opened from the company's «Договоры» tab, the counterparty is that company and the contract is made for it", async () => {
     served = {
       ...context,

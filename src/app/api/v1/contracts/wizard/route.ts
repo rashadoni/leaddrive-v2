@@ -168,7 +168,7 @@ export const GET = withRlsAuth("contracts", "write", async (req, { orgId, role }
       prisma.contractTemplate.findMany({
         where: { organizationId: orgId, isActive: true },
         orderBy: { name: "asc" },
-        select: { id: true, name: true, description: true, defaultContractType: true, defaultDurationMonths: true, clauses: true, variables: true },
+        select: { id: true, name: true, description: true, defaultContractType: true, defaultDurationMonths: true, clauses: true, variables: true, starterKey: true },
       }),
       dealId ? loadDeal(orgId, dealId) : Promise.resolve(null),
       suggestContractNumber(prisma, orgId, now),
@@ -187,6 +187,8 @@ export const GET = withRlsAuth("contracts", "write", async (req, { orgId, role }
     const personData = person ? await personCard(orgId, person, mayReadContacts) : null
     const starterState = await readStarterState(orgId)
     const offered = { hidden: starterState.hidden, replaced: new Set(starterState.wordings.keys()) }
+    // Where each ready-made template stands among the others: an organization's own wording of one stands there too.
+    const readyOrder = new Map(STARTER_TEMPLATES.map((starter, order) => [starter.key, order]))
     return NextResponse.json({
       success: true,
       data: {
@@ -194,8 +196,9 @@ export const GET = withRlsAuth("contracts", "write", async (req, { orgId, role }
         ourBanks: our.banks,
         // the same rule as PUT /api/v1/settings/invoice: «Doldur» only for whoever that save accepts
         ourEditable: checkPermission(role, "settings", "write"),
-        templates: templates.map((t: { id: string; name: string; description: string | null; defaultContractType: string; defaultDurationMonths: number | null; clauses: unknown; variables: unknown }) => {
+        templates: templates.map((t: { id: string; name: string; description: string | null; defaultContractType: string; defaultDurationMonths: number | null; clauses: unknown; variables: unknown; starterKey: string | null }) => {
           const variables = (Array.isArray(t.variables) ? t.variables : []) as unknown as TemplateVariable[]
+          const replaces = t.starterKey ? starterByKey(t.starterKey) : null
           return {
             id: t.id,
             name: t.name,
@@ -209,11 +212,16 @@ export const GET = withRlsAuth("contracts", "write", async (req, { orgId, role }
             termFields: requiredTermFields(variables),
             // the text has the auto-renewal clause: the tick on step 3 writes it into the contract
             autoRenewClause: hasAutoRenewClause(variables),
+            // The organization's own wording of a ready-made template (owner 2026-12-09: «почему бокс стал мелким и не
+            // попал в ряды других»): it stands in that template's place among the ready-made ones, with its words.
+            ready: replaces
+              ? { key: replaces.key, order: readyOrder.get(replaces.key) ?? 0, description: starterCard(replaces, lang).description }
+              : null,
           }
         }),
         // Ready-made templates every organization has (src/lib/clm/starter-templates.ts) — but the ones it hid,
         // and the ones it has its own wording of: that wording is among `templates` (or hidden with them).
-        starters: STARTER_TEMPLATES.filter((starter) => starterOffered(starter.key, offered)).map((starter) => starterCard(starter, lang)),
+        starters: STARTER_TEMPLATES.filter((starter) => starterOffered(starter.key, offered)).map((starter) => ({ ...starterCard(starter, lang), order: readyOrder.get(starter.key) ?? 0 })),
         suggestedNumber,
         defaultCurrency,
         // The VAT a contract in two parts starts from: the organization's, as its invoices (src/lib/clm/contract-parts.ts).

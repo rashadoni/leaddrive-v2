@@ -37858,6 +37858,7 @@
     "errTemplate": "The template has an error: its fields do not match its text. Fix the template.",
     "ownTemplates": "Your templates",
     "starterTemplates": "Ready-made templates",
+    "starterMine": "Your text",
     "starterNote": "Sample texts in Azerbaijani. Once the contract is made you can change any clause in the editor — read the text before signing.",
     "termsTitle": "About the contract",
     "termNumber": "Contract number",
