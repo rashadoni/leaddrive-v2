@@ -9,8 +9,9 @@ import { prisma } from "@/lib/prisma"
 import { activeProtocol, toNumber, type ProtocolRow } from "@/lib/clm/contract-documents"
 import { scheduleInChain } from "@/lib/clm/contract-amendment"
 import { contractMonthTaken } from "@/lib/clm/contract-billing"
-import { billingMonth } from "@/lib/clm/payment-schedule"
-import { calculateInvoiceTotals, calculateItemTotal } from "@/lib/invoice-calculations"
+import { billingMonth, discountsOf } from "@/lib/clm/payment-schedule"
+import { protocolInvoice } from "@/lib/clm/protocol-invoice"
+import { calculateItemTotal } from "@/lib/invoice-calculations"
 
 export interface ProtocolInvoiceLine {
   productId: string | null
@@ -44,6 +45,8 @@ export interface ProtocolInvoice {
 type ProtocolWithLines = ProtocolRow & {
   vatRate: unknown
   billingDay: number | null
+  oneTimeDiscountPct: unknown
+  monthlyDiscountPct: unknown
   lines: Array<{ productId: string | null; name: string; unit: string | null; quantity: unknown; unitPrice: unknown; section: string | null }>
   _count: { paymentStages: number }
   amendment?: { baseDocumentId: string | null } | null
@@ -62,6 +65,8 @@ export async function protocolInvoiceOf(orgId: string, contractId: string, now: 
       documentDate: true,
       vatRate: true,
       billingDay: true,
+      oneTimeDiscountPct: true,
+      monthlyDiscountPct: true,
       lines: { orderBy: { position: "asc" }, select: { productId: true, name: true, unit: true, quantity: true, unitPrice: true, section: true } },
       _count: { select: { paymentStages: true } },
       amendment: { select: { baseDocumentId: true } },
@@ -91,15 +96,15 @@ export async function protocolInvoiceOf(orgId: string, contractId: string, now: 
       }
     })
   const vatRate = lines.length > 0 ? toNumber(active.protocol.vatRate) ?? 0 : 0
-  const totals = lines.length > 0
-    ? calculateInvoiceTotals(
-        lines.map((line) => ({ quantity: line.quantity, unitPrice: line.unitPrice, discount: 0 })),
-        "percentage",
-        0,
+  // As the route makes it: each section's discount is the invoice's (src/lib/clm/protocol-invoice.ts).
+  const made = lines.length > 0
+    ? protocolInvoice(
+        lines.map((line) => ({ ...line, section: line.section === "monthly" || line.section === "one_time" ? line.section : null })),
         vatRate,
-        vatRate > 0,
+        discountsOf(active.protocol),
       )
     : null
+  const totals = made ? { subtotal: Number(made.money.subtotal), taxAmount: Number(made.money.taxAmount), totalAmount: made.total } : null
   // As the route takes the month: the job's monthly lines, nothing else to invoice, and a month already billed.
   const jobOnly = Boolean(active.protocol.billingDay) && lines.length > 0 && lines.every((line) => line.section === "monthly")
   const monthTaken = jobOnly ? await contractMonthTaken(prisma, orgId, contractId, billingMonth(now)) : false

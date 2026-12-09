@@ -21,7 +21,7 @@ import { CancelDocumentDialog } from "@/components/contracts/cancel-document-dia
 import { LeaveGuardDialog, useLeaveGuard } from "@/components/contracts/use-leave-guard"
 import { ContractDocumentSigning } from "@/components/contracts/contract-document-signing"
 import { documentDayLabel } from "@/components/contracts/contract-document-paper-signature"
-import { documentTotals, lineAmount, moneyText, quantityText } from "@/lib/clm/contract-documents"
+import { discountedTotals, lineAmount, moneyText, quantityText } from "@/lib/clm/contract-documents"
 import { LINE_SECTIONS, hasSections, sectionOf, type LineSection } from "@/lib/clm/payment-schedule"
 import {
   CHANGE_KINDS,
@@ -49,7 +49,7 @@ export interface AmendmentDocData {
   contract: { id: string; contractNumber: string; title: string; status?: string }
   facts?: { contractDate?: string | null }
   lines: Array<{ productId: string | null; name: string; unit: string | null; quantity: number | null; unitPrice: number; section?: LineSection | null; baseLineId?: string | null }>
-  amendmentView: { base: { number: number; lines: BaseLine[] } | null; contractStart: string | null; contractEnd: string | null; problem: string | null } | null
+  amendmentView: { base: { number: number; lines: BaseLine[]; discounts?: { one_time: number; monthly: number } } | null; contractStart: string | null; contractEnd: string | null; problem: string | null } | null
   resultProtocol: { id: string; number: number } | null
   paperSigned?: { signedAt: string; scan: { fileName: string; originalName: string } | null } | null
 }
@@ -183,8 +183,9 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
     const pick = (l: { section?: LineSection | null }) => section === null || sectionOf(l) === section
     return {
       section,
-      was: documentTotals(baseLines.filter(pick), doc.vatRate).totalAmount,
-      next: documentTotals(lines.filter(pick), doc.vatRate).totalAmount,
+      // The base protocol's section discount counts on both sides: the amendment keeps it (contract-amendment.ts).
+      was: discountedTotals(baseLines.filter(pick), doc.vatRate, section ? (base?.discounts?.[section] ?? 0) : 0).totalAmount,
+      next: discountedTotals(lines.filter(pick), doc.vatRate, section ? (base?.discounts?.[section] ?? 0) : 0).totalAmount,
     }
   })
 

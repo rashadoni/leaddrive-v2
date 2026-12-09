@@ -18,6 +18,7 @@ import { documentTotals, lineAmount, linesFromDeal, nextNumber, toNumber, type D
 import { DOCUMENT_SELECT, documentRow, loadInvoiceSettings } from "@/lib/clm/contract-documents-server"
 import { paymentTermsOf } from "@/lib/clm/contract-billing"
 import { NON_COUNTING_INVOICE_STATUSES } from "@/lib/clm/contract-money"
+import { contractPartsOf, type ContractPartsView } from "@/lib/clm/contract-parts-server"
 import {
   PACK_PAYMENT_DAYS,
   defaultActDate,
@@ -41,6 +42,8 @@ const CONTRACT_SELECT = {
   dealId: true,
   companyId: true,
   contactId: true,
+  startDate: true,
+  createdAt: true,
   company: { select: { name: true } },
   contact: { select: { fullName: true } },
 } as const
@@ -70,6 +73,11 @@ export interface PackDefaults {
   /** `YYYY-MM-DD`: the day the act would carry. */
   actDate: string
   today: string
+  /**
+   * The contract is in two parts — its Əlavə №1 is in sections (src/lib/clm/contract-parts-server.ts): the pack makes
+   * only the advance's invoice, and the dialog says what comes after. Null — the usual pack.
+   */
+  parts: ContractPartsView | null
 }
 
 const asPackLine = (line: DocumentLine): PackLine => ({ productId: line.productId, name: line.name, unit: line.unit, quantity: line.quantity ?? 1, unitPrice: line.unitPrice })
@@ -77,7 +85,7 @@ const asPackLine = (line: DocumentLine): PackLine => ({ productId: line.productI
 export async function packDefaults(orgId: string, contractId: string, now: Date = new Date()): Promise<PackDefaults | null> {
   const contract = await prisma.contract.findFirst({ where: { id: contractId, organizationId: orgId }, select: CONTRACT_SELECT })
   if (!contract) return null
-  const [has, settings, dealItems] = await Promise.all([
+  const [has, settings, dealItems, parts] = await Promise.all([
     existing(prisma, orgId, contractId),
     loadInvoiceSettings(orgId),
     contract.dealId
@@ -87,6 +95,7 @@ export async function packDefaults(orgId: string, contractId: string, now: Date 
           select: { productId: true, name: true, quantity: true, unitPrice: true, discountPct: true, product: { select: { unit: true } } },
         })
       : Promise.resolve([]),
+    contractPartsOf(orgId, contract),
   ])
   const dealLines = dealItems.length > 0 ? linesFromDeal(dealItems).map(asPackLine) : null
   const value = toNumber(contract.valueAmount)
@@ -108,10 +117,11 @@ export async function packDefaults(orgId: string, contractId: string, now: Date 
     paymentDays: PACK_PAYMENT_DAYS,
     actDate: isoDay(defaultActDate(now)),
     today: isoDay(now),
+    parts,
   }
 }
 
-export type PackRefusal = "NOT_FOUND" | "CONTRACT_CLOSED" | "DOCUMENTS_EXIST"
+export type PackRefusal = "NOT_FOUND" | "CONTRACT_CLOSED" | "DOCUMENTS_EXIST" | "USE_ADVANCE"
 
 export interface PackMade {
   protocol: ReturnType<typeof documentRow> | null
@@ -157,6 +167,9 @@ export async function makeDocumentPack(
     if (packStatusRefusal(fresh.status)) return { refused: "CONTRACT_CLOSED" as const }
     const has = await existing(tx, orgId, contract.id)
     if ((choice.protocol && has.protocol) || (choice.invoice && has.invoice)) return { refused: "DOCUMENTS_EXIST" as const, exists: has }
+    // A contract in two parts is invoiced by its Əlavə №1's own order — the advance, the monthly invoices, the rest of
+    // the one-time part: one invoice of every line would mix them (owner 2026-12-08).
+    if (choice.invoice && (await contractPartsOf(orgId, contract, tx))) return { refused: "USE_ADVANCE" as const }
 
     const numberOf = async (kind: "price_protocol" | "acceptance_act") =>
       nextNumber(

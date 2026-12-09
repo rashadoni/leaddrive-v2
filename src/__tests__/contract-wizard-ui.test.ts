@@ -43,6 +43,7 @@ const context = {
   starters,
   suggestedNumber: "2026-014",
   defaultCurrency: "AZN",
+  vatRate: 0.18,
   today: "2026-11-30",
   deal: { id: "deal-1", name: "Kaspi — 400 palet", valueAmount: 48000, currency: "AZN", company: null },
 }
@@ -81,7 +82,13 @@ function previewFor(body: Record<string, unknown>) {
     ],
     standard: ["counterparty_name", "contract_number", "contract_date", ...(terms.amount === null ? [] : ["contract_amount"]), "contract_currency"],
     company: { action: "update", id: "co-kaspi", name: "Kaspi", fields: ["director", "bankAccount"] },
-    terms: { number: terms.number ?? "2026-014", numberTaken, date: terms.date, endDate: terms.endDate, amount: terms.amount, currency: terms.currency, autoRenew: terms.autoRenew ?? null },
+    terms: {
+      number: terms.number ?? "2026-014", numberTaken, date: terms.date, endDate: terms.endDate, amount: terms.amount, currency: terms.currency, autoRenew: terms.autoRenew ?? null,
+      // a contract in two parts: the server's own count (src/lib/clm/contract-parts.ts)
+      ...((terms as { parts?: unknown }).parts
+        ? { amount: 22684.32, parts: { oneTime: { totalAmount: 6372, discountPct: 10 }, monthly: { totalAmount: 1359.36, discountPct: 4 }, invoices: { count: 12, open: false, first: "2026-12-10", last: "2027-11-10" }, shares: [3823.2, 2548.8], problem: null } }
+        : {}),
+    },
   }
 }
 
@@ -146,6 +153,16 @@ const button = (text: string) => [...container.querySelectorAll("button")].find(
 const click = async (el: Element) => { await act(async () => (el as HTMLElement).click()); await flush() }
 async function type(id: string, value: string) {
   const input = container.querySelector<HTMLInputElement>(`#${id}`)!
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
+  await act(async () => {
+    setter.call(input, value)
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+}
+
+/** An input found by its test id — the lines of a contract's parts have no ids of their own. */
+async function typeIn(testId: string, value: string) {
+  const input = container.querySelector<HTMLInputElement>(`[data-testid="${testId}"]`)!
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
   await act(async () => {
     setter.call(input, value)
@@ -366,6 +383,85 @@ describe("the contract wizard", () => {
     const last = sent.filter((s) => s.url === "/api/v1/contracts/wizard" && s.body?.preview === true).at(-1)!
     expect(last.body?.terms).toEqual({ number: "İC-7", date: "2026-12-01", endDate: "2027-06-30", amount: 1250.5, currency: "AZN", autoRenew: null })
     expect(container.querySelector('[data-testid="wizard-terms-summary"]')?.textContent).toBe("№ İC-7 · 01.12.2026 — 30.06.2027 · 1 250,50 AZN")
+  })
+
+  it("a contract in two parts: the amount is counted from them as they are typed, and Əlavə №1 is named on the check", async () => {
+    await act(async () => root.render(createElement(ContractWizard, { dealId: "deal-1" })))
+    await flush()
+    await click(button("next"))
+    await type("wizard-name", "«Kaspi Logistika» MMC")
+    await click(button("next"))
+    await type("wizard-date", "2026-12-10")
+    await type("wizard-end-date", "2027-12-09")
+    await click(container.querySelector('[data-testid="wizard-pay-mode-parts"]')!)
+    const q = (testId: string) => container.querySelector(`[data-testid="${testId}"]`)
+    // the organization's VAT and the contract's own day: twelve months, twelve invoices
+    expect(container.querySelector<HTMLSelectElement>("#parts-vat")!.value).toBe("18")
+    expect(container.querySelector<HTMLSelectElement>("#parts-billing-day")!.value).toBe("10")
+    // the amount is no longer typed: it is counted below
+    expect(container.querySelector<HTMLInputElement>("#wizard-amount")!.readOnly).toBe(true)
+
+    await typeIn("parts-one_time-name-0", "Quraşdırma və tətbiq")
+    await typeIn("parts-one_time-price-0", "6000")
+    await typeIn("parts-one_time-discount", "10")
+    await typeIn("parts-monthly-name-0", "Lisenziya")
+    await typeIn("parts-monthly-quantity-0", "3")
+    await typeIn("parts-monthly-price-0", "250")
+    await click(q("parts-monthly-add")!)
+    await typeIn("parts-monthly-name-1", "Dəstək")
+    await typeIn("parts-monthly-price-1", "450")
+    await typeIn("parts-monthly-discount", "4")
+    // 60 % at signing alone is not the whole of it: the check waits, and says why
+    await typeIn("parts-stage-percent-0", "60")
+    expect(q("wizard-parts-problem")?.textContent).toBe("probStagesSum")
+    expect(container.querySelector<HTMLButtonElement>('[data-testid="wizard-to-check"]')!.disabled).toBe(true)
+    // the next share takes what is left, after the act
+    await click(q("parts-stage-add")!)
+    expect(container.querySelector<HTMLInputElement>('[data-testid="parts-stage-percent-1"]')!.value).toBe("40")
+    expect(container.querySelector<HTMLSelectElement>('[data-testid="parts-stage-when-1"]')!.value).toBe("act")
+    expect(q("wizard-parts-problem")).toBeNull()
+
+    // each part after its own discount: 6 000 − 10 % + 18 % = 6 372; a month 1 200 − 4 % + 18 % = 1 359,36
+    expect(q("parts-one_time-totals")?.textContent).toContain('rowDiscount 10 %-600,00 AZN')
+    expect(q("parts-monthly-totals")?.textContent).toContain('rowTotalMonthly1 359,36 AZN')
+    expect(q("parts-stage-amount-0")?.textContent).toBe("3 823,20 AZN")
+    expect(q("parts-invoices")?.textContent).toBe('invoicesCount{"count":12,"first":"10.12.2026","last":"10.11.2027"}')
+    expect(q("parts-amount")?.textContent).toBe('summaryAmount{"amount":"22 684,32 AZN"}')
+    expect(container.querySelector<HTMLInputElement>("#wizard-amount")!.value).toBe("22 684,32")
+
+    await type("wizard-var-predmet", "Proqram təminatı")
+    await click(button("check"))
+    const last = sent.filter((s) => s.url === "/api/v1/contracts/wizard" && s.body?.preview === true).at(-1)!
+    // the amount typed is not sent: the server counts it from the parts
+    expect(last.body?.terms).toEqual({
+      number: null,
+      date: "2026-12-10",
+      endDate: "2027-12-09",
+      amount: null,
+      currency: "AZN",
+      autoRenew: null,
+      parts: {
+        vatRate: 0.18,
+        oneTime: {
+          lines: [{ name: "Quraşdırma və tətbiq", quantity: 1, unitPrice: 6000 }],
+          discountPct: 10,
+          stages: [{ percent: 60, trigger: "signed", eventText: null }, { percent: 40, trigger: "act", eventText: null }],
+        },
+        monthly: {
+          lines: [{ name: "Lisenziya", quantity: 3, unitPrice: 250 }, { name: "Dəstək", quantity: 1, unitPrice: 450 }],
+          discountPct: 4,
+          billingDay: 10,
+          paymentDays: 10,
+        },
+      },
+    })
+    const plan = q("wizard-parts-plan")!.textContent!
+    expect(plan).toContain("planProtocol")
+    expect(plan).toContain('planOneTime{"amount":"6 372,00 AZN"}')
+    expect(plan).toContain('planMonthly{"amount":"1 359,36 AZN","day":10,"count":12}')
+    expect(plan).toContain("planWhenSigned")
+    expect(plan).toContain("planWhenAct")
+    expect(q("wizard-terms-summary")?.textContent).toContain("22 684,32 AZN")
   })
 
   it("names the amount as missing while a template that needs it has none, by the person's latest typing", async () => {

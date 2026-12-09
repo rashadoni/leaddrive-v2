@@ -12,7 +12,7 @@
  *
  * Pure: the routes read and write, this checks, counts and words. Money in whole cents.
  */
-import { documentTotals, moneyText, type DocLang, type DocumentLayout, type DocumentLine } from "@/lib/clm/contract-documents"
+import { discountedTotals, documentTotals, moneyText, type DocLang, type DocumentLayout, type DocumentLine } from "@/lib/clm/contract-documents"
 
 export const LINE_SECTIONS = ["one_time", "monthly"] as const
 export type LineSection = (typeof LINE_SECTIONS)[number]
@@ -40,16 +40,68 @@ export interface Totals {
   totalAmount: number
 }
 
+/**
+ * A section's money: its lines' sum (`gross`), its discount, and what is left — `subtotal` is AFTER the discount, so
+ * every reader of `Totals` (a share's invoice, the payment order's sums) takes the discounted amount.
+ */
+export interface SectionFigures extends Totals {
+  gross: number
+  discount: number
+  discountPct: number
+}
+
+/**
+ * Each section's discount, percent (owner 2026-12-08, «Договор из разовой и ежемесячной части»): «implementation
+ * 9 000 less 8 %, licences less 5 %». Kept on the protocol (`oneTimeDiscountPct`, `monthlyDiscountPct`), printed as a
+ * row under the section, and read by every invoice made from it. 0 — none.
+ */
+export type SectionDiscounts = Record<LineSection, number>
+export const NO_DISCOUNTS: SectionDiscounts = { one_time: 0, monthly: 0 }
+
+const pctOf = (value: unknown): number => {
+  const n = Number(value === null || value === undefined ? 0 : typeof value === "object" ? String(value) : value)
+  return Number.isFinite(n) && n > 0 ? Math.min(100, n) : 0
+}
+
+/** A protocol row's discounts as numbers (the columns are Decimal or null). */
+export function discountsOf(row: { oneTimeDiscountPct?: unknown; monthlyDiscountPct?: unknown } | null | undefined): SectionDiscounts {
+  return { one_time: pctOf(row?.oneTimeDiscountPct), monthly: pctOf(row?.monthlyDiscountPct) }
+}
+
+/**
+ * What a protocol stores: a discount only on a section that is there — a protocol without sections has none (its
+ * lines are one part, and the CHECK keeps a discount to price protocols). 0 becomes null.
+ */
+export function discountsToStore(lines: Array<{ section?: LineSection | null }>, discounts: Partial<SectionDiscounts>): { oneTimeDiscountPct: number | null; monthlyDiscountPct: number | null } {
+  if (!hasSections(lines)) return { oneTimeDiscountPct: null, monthlyDiscountPct: null }
+  const has = (section: LineSection) => lines.some((l) => sectionOf(l) === section)
+  const one = pctOf(discounts.one_time)
+  const month = pctOf(discounts.monthly)
+  return { oneTimeDiscountPct: one > 0 && has("one_time") ? one : null, monthlyDiscountPct: month > 0 && has("monthly") ? month : null }
+}
+
 export const hasSections = (lines: Array<{ section?: LineSection | null }>) => lines.some((line) => Boolean(line.section))
 
 /** A line without a section is one-time: that is what every protocol was before sections. */
 export const sectionOf = (line: { section?: LineSection | null }): LineSection => line.section ?? "one_time"
 
-export function sectionTotals(lines: SectionedLine[], vatRate: number): Record<LineSection, Totals> {
+export function sectionTotals(lines: SectionedLine[], vatRate: number, discounts: Partial<SectionDiscounts> = NO_DISCOUNTS): Record<LineSection, SectionFigures> {
   return {
-    one_time: documentTotals(lines.filter((l) => sectionOf(l) === "one_time"), vatRate),
-    monthly: documentTotals(lines.filter((l) => sectionOf(l) === "monthly"), vatRate),
+    one_time: discountedTotals(lines.filter((l) => sectionOf(l) === "one_time"), vatRate, pctOf(discounts.one_time)),
+    monthly: discountedTotals(lines.filter((l) => sectionOf(l) === "monthly"), vatRate, pctOf(discounts.monthly)),
   }
+}
+
+/**
+ * The totals a protocol row keeps (`subtotal`, `vatAmount`, `totalAmount`): its sections' amounts after their
+ * discounts added up, VAT on the sum. Without a discount — `documentTotals` of all the lines, as every protocol so far.
+ */
+export function protocolTotals(lines: SectionedLine[], vatRate: number, discounts: Partial<SectionDiscounts> = NO_DISCOUNTS): Totals {
+  const bySection = sectionTotals(lines, vatRate, discounts)
+  if (bySection.one_time.discount === 0 && bySection.monthly.discount === 0) return documentTotals(lines, vatRate)
+  const subtotal = (Math.round(bySection.one_time.subtotal * 100) + Math.round(bySection.monthly.subtotal * 100)) / 100
+  const vatAmount = Math.round(subtotal * vatRate * 100) / 100
+  return { subtotal, vatAmount, totalAmount: Math.round((subtotal + vatAmount) * 100) / 100 }
 }
 
 const hundredths = (n: number) => Math.round(n * 100)
@@ -250,11 +302,18 @@ export interface ProtocolTerms {
  * The payment order as sentences — what the protocol's signed text and its PDF say under the
  * lines. Empty for a protocol without sections or schedule.
  */
-export function paymentTermsText(lines: SectionedLine[], vatRate: number, terms: ProtocolTerms, currency: string, lang: DocLang): string[] {
+export function paymentTermsText(
+  lines: SectionedLine[],
+  vatRate: number,
+  terms: ProtocolTerms,
+  currency: string,
+  lang: DocLang,
+  discounts: Partial<SectionDiscounts> = NO_DISCOUNTS,
+): string[] {
   const w = scheduleWords(lang)
   const out: string[] = []
   if (terms.stages.length > 0) {
-    const amounts = stageAmounts(sectionTotals(lines, vatRate).one_time, terms.stages.map((s) => s.percent))
+    const amounts = stageAmounts(sectionTotals(lines, vatRate, discounts).one_time, terms.stages.map((s) => s.percent))
     const parts = terms.stages.map((stage, i) => `${stage.percent} % (${moneyText(amounts[i].totalAmount)} ${currency}) — ${w.trigger(stage)}`)
     out.push(`${w.scheduleIntro} ${parts.join("; ")}.`)
   }
@@ -266,12 +325,24 @@ export function paymentTermsText(lines: SectionedLine[], vatRate: number, terms:
  * How the protocol's text and PDF lay it out: its sections, each with its own totals, and the
  * payment order under them. null — a protocol without sections or schedule, laid out as before.
  */
-export function protocolLayout(lines: DocumentLine[], vatRate: number, terms: ProtocolTerms, currency: string, lang: DocLang): DocumentLayout | null {
-  const text = paymentTermsText(lines, vatRate, terms, currency, lang)
+export function protocolLayout(
+  lines: DocumentLine[],
+  vatRate: number,
+  terms: ProtocolTerms,
+  currency: string,
+  lang: DocLang,
+  discounts: Partial<SectionDiscounts> = NO_DISCOUNTS,
+): DocumentLayout | null {
+  const text = paymentTermsText(lines, vatRate, terms, currency, lang, discounts)
   if (!hasSections(lines) && text.length === 0) return null
   const w = scheduleWords(lang)
   const groups = hasSections(lines)
-    ? LINE_SECTIONS.map((section) => ({ title: w.sectionTitle[section], totalLabel: w.sectionTotal[section], lines: lines.filter((l) => sectionOf(l) === section) })).filter((g) => g.lines.length > 0)
+    ? LINE_SECTIONS.map((section) => ({
+        title: w.sectionTitle[section],
+        totalLabel: w.sectionTotal[section],
+        lines: lines.filter((l) => sectionOf(l) === section),
+        discountPct: pctOf(discounts[section]),
+      })).filter((g) => g.lines.length > 0)
     : []
   return { groups, terms: text }
 }

@@ -11,10 +11,16 @@
  *      ?contact=<id> — a private person, when opened from their contact card
  *                    (owner 2026-12-02, mock «Договор с физлицом по FİN»): the
  *                    card and its identity document, for someone who reads contacts.
+ *      `vatRate` — the organization's VAT (a fraction), what a contract in two parts starts from.
  * POST { preview: true }  — the document as it will be, nothing written.
+ *      `terms.parts` — a contract in two parts (src/lib/clm/contract-parts.ts, owner 2026-12-08): the one-time and
+ *                    monthly lines, each part's discount, the VAT, the payment order, the monthly invoice's day.
+ *                    The amount is counted from them, not taken from `terms.amount`; the preview answers it with
+ *                    `terms.parts` (each part's figures, the monthly invoices, the shares, what still keeps it).
  * POST { preview: false } — the company card gains what it lacked (and the bank
  *                    when asked), and the draft contract with its first version
- *                    is made, in one transaction. For a person
+ *                    is made, in one transaction — with `terms.parts` also Əlavə №1, the price protocol in two
+ *                    sections with their discounts and payment order (a draft, number 1). For a person
  *                    (`counterparty.kind = "person"`) it is the contact card
  *                    instead — created, or given its identity document — and
  *                    the contract names the contact, not a company.
@@ -65,6 +71,10 @@ import { CrmCommandError } from "@/lib/crm-commands/errors"
 import { dispatchCollectedCommandEffects, type CrmCommandPostCommitEffect } from "@/lib/crm-commands/execution-context"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { normalizeContractRow } from "@/lib/prisma-decimal"
+import { loadInvoiceSettings } from "@/lib/clm/contract-documents-server"
+import { lineAmount } from "@/lib/clm/contract-documents"
+import { DEFAULT_PAYMENT_DAYS, MAX_BILLING_DAY, MAX_PAYMENT_DAYS, MAX_STAGES, STAGE_TRIGGERS, discountsToStore, protocolTotals } from "@/lib/clm/payment-schedule"
+import { PART_MAX_LINES, contractPartsFigures, partsProblem, partsProtocolLines, type ContractPartsInput } from "@/lib/clm/contract-parts"
 
 const COMPANY_SELECT = {
   id: true,
@@ -144,7 +154,7 @@ export const GET = withRlsAuth("contracts", "write", async (req, { orgId, role }
   try {
     const now = today()
     const mayReadContacts = checkPermission(role, "contacts", "read")
-    const [our, templates, deal, suggestedNumber, defaultCurrency, companyCard, contactRow] = await Promise.all([
+    const [our, templates, deal, suggestedNumber, defaultCurrency, companyCard, contactRow, invoiceSettings] = await Promise.all([
       loadOurSide(orgId),
       prisma.contractTemplate.findMany({
         where: { organizationId: orgId, isActive: true },
@@ -160,6 +170,7 @@ export const GET = withRlsAuth("contracts", "write", async (req, { orgId, role }
       contactId && mayReadContacts
         ? prisma.contact.findFirst({ where: { id: contactId, organizationId: orgId }, select: CONTACT_SELECT })
         : Promise.resolve(null),
+      loadInvoiceSettings(orgId),
     ])
     // A deal with a person and no company starts on «Физлицо» with that person.
     const dealPerson = deal && !deal.company && deal.contact && mayReadContacts ? deal.contact : null
@@ -196,6 +207,8 @@ export const GET = withRlsAuth("contracts", "write", async (req, { orgId, role }
         starters: STARTER_TEMPLATES.filter((starter) => starterOffered(starter.key, offered)).map((starter) => starterCard(starter, lang)),
         suggestedNumber,
         defaultCurrency,
+        // The VAT a contract in two parts starts from: the organization's, as its invoices (src/lib/clm/contract-parts.ts).
+        vatRate: invoiceSettings.defaultVatRate,
         today: now.toISOString().slice(0, 10),
         deal: deal
           ? {
@@ -226,6 +239,32 @@ const optionalText = (max: number) =>
 
 const dayText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
+const partLineSchema = z.object({
+  productId: z.string().max(64).nullable().optional(),
+  name: z.string().max(500),
+  unit: z.string().max(40).nullable().optional(),
+  quantity: z.number().finite(),
+  unitPrice: z.number().finite(),
+})
+/** A contract in two parts (src/lib/clm/contract-parts.ts): what is paid once and what every month. */
+const partsSchema = z.object({
+  vatRate: z.number().finite().min(0).max(1),
+  oneTime: z.object({
+    lines: z.array(partLineSchema).max(PART_MAX_LINES),
+    discountPct: z.number().finite().min(0).max(100).default(0),
+    stages: z
+      .array(z.object({ percent: z.number().finite(), trigger: z.enum(STAGE_TRIGGERS), eventText: z.string().trim().max(300).nullable().optional() }))
+      .max(MAX_STAGES)
+      .default([]),
+  }),
+  monthly: z.object({
+    lines: z.array(partLineSchema).max(PART_MAX_LINES),
+    discountPct: z.number().finite().min(0).max(100).default(0),
+    billingDay: z.number().int().min(1).max(MAX_BILLING_DAY),
+    paymentDays: z.number().int().min(0).max(MAX_PAYMENT_DAYS).default(DEFAULT_PAYMENT_DAYS),
+  }),
+})
+
 /**
  * The contract's own terms, as step 3 asks them. A client that sends no
  * `terms` at all (a tab opened before 2026-11-30) gets what the wizard did
@@ -243,6 +282,8 @@ const termsSchema = z.object({
     .object({ months: z.number().int().min(1).max(120), noticeDays: z.number().int().min(0).max(365) })
     .nullable()
     .optional(),
+  /** A contract in two parts: the amount is counted from them, and Əlavə №1 is made with the contract. */
+  parts: partsSchema.nullable().optional(),
 })
 
 const bodySchema = z.object({
@@ -387,7 +428,21 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
     // A contract without an end has no term to renew.
     const autoRenew = terms?.autoRenew ?? null
     if (autoRenew && !endDate) return NextResponse.json({ error: "Auto-renewal needs an end date", code: "AUTO_RENEW_NEEDS_END_DATE" }, { status: 400 })
-    const amount = terms ? (terms.amount ?? null) : toNumber(deal?.valueAmount)
+    // ── A contract in two parts: the amount is counted, Əlavə №1 made with it ──
+    const parts: ContractPartsInput | null = terms?.parts
+      ? {
+          vatRate: terms.parts.vatRate,
+          oneTime: {
+            lines: terms.parts.oneTime.lines,
+            discountPct: terms.parts.oneTime.discountPct,
+            stages: terms.parts.oneTime.stages.map((s) => ({ percent: s.percent, trigger: s.trigger, eventText: s.trigger === "event" ? s.eventText?.trim() || null : null })),
+          },
+          monthly: terms.parts.monthly,
+        }
+      : null
+    const partsFigures = parts ? contractPartsFigures(parts, date, endDate) : null
+    const partsTrouble = parts ? partsProblem(parts, date, endDate) : null
+    const amount = partsFigures ? partsFigures.amount : terms ? (terms.amount ?? null) : toNumber(deal?.valueAmount)
     const currency = terms?.currency ?? deal?.currency ?? (await resolveOrgDefaultCurrency(orgId))
     // A number a person typed is theirs: taken means refused, never quietly changed.
     // An empty one is made up here, so the text can name it.
@@ -449,12 +504,29 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
             amount,
             currency,
             autoRenew,
+            parts: partsFigures
+              ? {
+                  oneTime: partsFigures.oneTime,
+                  monthly: partsFigures.monthly,
+                  invoices: {
+                    count: partsFigures.invoices.count,
+                    open: partsFigures.invoices.open,
+                    first: partsFigures.invoices.first?.toISOString().slice(0, 10) ?? null,
+                    last: partsFigures.invoices.last?.toISOString().slice(0, 10) ?? null,
+                  },
+                  shares: partsFigures.shares.map((share) => share.totalAmount),
+                  problem: partsTrouble,
+                }
+              : null,
           },
         },
       })
     }
 
     // ── Create ────────────────────────────────────────────────────────────
+    if (partsTrouble) {
+      return NextResponse.json({ error: "The contract's parts do not add up", code: `PARTS_${partsTrouble.code}`, problem: partsTrouble }, { status: 400 })
+    }
     if (text.missing.length > 0) {
       return NextResponse.json({ error: "Fill in the remaining fields", code: "MISSING_FIELDS", missing: text.missing }, { status: 400 })
     }
@@ -470,6 +542,12 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
       return NextResponse.json({ error: "No right to change contacts", code: "CONTACT_WRITE_DENIED" }, { status: 403 })
     }
     const fieldPerms = writesCompany ? await getFieldPermissions(orgId, role, "company") : {}
+    // Əlavə №1's lines keep a product only when it is this organization's, as the protocol's own PUT does.
+    const protocolLines = parts ? partsProtocolLines(parts) : []
+    const productIds = [...new Set(protocolLines.map((line) => line.productId).filter((id): id is string => Boolean(id)))]
+    const ownProducts = productIds.length
+      ? new Set((await prisma.product.findMany({ where: { organizationId: orgId, id: { in: productIds } }, select: { id: true } })).map((p: { id: string }) => p.id))
+      : new Set<string>()
 
     const title = input.title || (template ? `${template.name} — ${counterpartyInput.name}` : counterpartyInput.name)
 
@@ -542,7 +620,62 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
         currency,
         autoRenew,
       })
-      return { contract, company: companyRef, contact: contactRef }
+      // A contract in two parts gets its Əlavə №1 at once — a draft, in sections, with each section's discount,
+      // the one-time part's payment order and the monthly invoice's day (src/lib/clm/payment-schedule.ts): the
+      // lines are typed once, here, and «Создать документы» and the invoices read them from it.
+      let protocol: { id: string; number: number } | null = null
+      if (parts) {
+        const lines = protocolLines.map((line) => ({ ...line, productId: line.productId && ownProducts.has(line.productId) ? line.productId : null }))
+        const discounts = { one_time: parts.oneTime.discountPct, monthly: parts.monthly.discountPct }
+        const monthly = parts.monthly.lines.length > 0
+        protocol = await tx.contractDocument.create({
+          data: {
+            organizationId: orgId,
+            contractId: contract.id,
+            kind: "price_protocol",
+            number: 1,
+            status: "draft",
+            documentDate: date,
+            validFrom: date,
+            validTo: endDate,
+            currency,
+            vatRate: parts.vatRate,
+            ...protocolTotals(lines, parts.vatRate, discounts),
+            ...discountsToStore(lines, discounts),
+            billingDay: monthly ? parts.monthly.billingDay : null,
+            paymentDays: monthly ? parts.monthly.paymentDays : DEFAULT_PAYMENT_DAYS,
+            createdBy: userId ?? null,
+            lines: {
+              create: lines.map((line, position) => ({
+                organizationId: orgId,
+                position,
+                productId: line.productId,
+                name: line.name,
+                unit: line.unit,
+                quantity: line.quantity,
+                unitPrice: line.unitPrice,
+                amount: lineAmount(line),
+                section: line.section ?? null,
+              })),
+            },
+          },
+          select: { id: true, number: true },
+        })
+        if (parts.oneTime.lines.length > 0 && parts.oneTime.stages.length > 0) {
+          await tx.contractPaymentStage.createMany({
+            data: parts.oneTime.stages.map((stage, position) => ({
+              organizationId: orgId,
+              contractId: contract.id,
+              documentId: protocol!.id,
+              position,
+              percent: stage.percent,
+              trigger: stage.trigger,
+              eventText: stage.eventText,
+            })),
+          })
+        }
+      }
+      return { contract, company: companyRef, contact: contactRef, protocol }
     })
     void dispatchCollectedCommandEffects(contactEffects)
 
@@ -554,6 +687,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
         companyId: outcome.company?.id ?? null,
         contactId: outcome.contact?.id ?? null,
         dealId: deal?.id ?? null,
+        ...(outcome.protocol ? { protocol: outcome.protocol.id, parts: true } : {}),
       },
       ...(userId ? { userId } : {}),
     })
@@ -595,7 +729,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
     }
 
     return NextResponse.json(
-      { success: true, data: { contract: normalizeContractRow(outcome.contract), company: outcome.company, contact: outcome.contact } },
+      { success: true, data: { contract: normalizeContractRow(outcome.contract), company: outcome.company, contact: outcome.contact, protocol: outcome.protocol } },
       { status: 201 },
     )
   } catch (e) {

@@ -188,8 +188,10 @@ export function nextStepOf(input: {
    * Whether the contract has its documents yet — a price protocol or an invoice (null: not read yet). A contract being
    * written or agreed without them is offered «Создать документы» first (owner 2026-12-04): right after the wizard the
    * protocol, the invoice and the act are made at once, as drafts, and printed with the contract.
+   * `advance` — a contract in two parts: the wizard made its Əlavə №1, and the share due at signing has no invoice
+   * yet (owner 2026-12-08, src/lib/clm/contract-parts.ts) — «Создать документы» makes that invoice.
    */
-  documents?: "none" | "some" | null
+  documents?: "none" | "some" | "advance" | null
   /**
    * Whether the contract has any text (null: not known). A contract made by accepting a quote has its price
    * protocol but no text (owner 2026-12-05: it still said «ready, send it for signature»). Nothing goes for
@@ -222,6 +224,11 @@ export function nextStepOf(input: {
   if (canWrite && input.documents === "none" && (stage === "draft" || stage === "approved")) {
     const then: NextAction[] = stage === "approved" || isAdmin ? ["send_for_signature", "paper"] : ["ask_approval"]
     return { text: "nextMakeDocuments", why: canInvoice ? "nextMakeDocumentsWhy" : "nextMakeProtocolWhy", actions: ["make_documents", ...then] }
+  }
+  // The advance is an invoice: only for whoever may make it; the others go on to signing.
+  if (canWrite && canInvoice && input.documents === "advance" && (stage === "draft" || stage === "approved")) {
+    const then: NextAction[] = stage === "approved" || isAdmin ? ["send_for_signature", "paper"] : ["ask_approval"]
+    return { text: "nextMakeDocuments", why: "nextMakeAdvanceWhy", actions: ["make_documents", ...then] }
   }
   switch (stage) {
     case "draft":

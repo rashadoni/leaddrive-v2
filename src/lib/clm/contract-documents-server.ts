@@ -29,6 +29,9 @@ export const DOCUMENT_SELECT = {
   billingDay: true,
   paymentDays: true,
   billedMonth: true,
+  // A protocol's section discounts (src/lib/clm/payment-schedule.ts `discountsOf`).
+  oneTimeDiscountPct: true,
+  monthlyDiscountPct: true,
   // An amendment (src/lib/clm/contract-amendment.ts) and the protocol a signed one made.
   signedBy: true,
   changeKind: true,
@@ -89,6 +92,8 @@ export function documentRow(row: Record<string, unknown>) {
     subtotal: toNumber(row.subtotal) ?? 0,
     vatAmount: toNumber(row.vatAmount) ?? 0,
     totalAmount: toNumber(row.totalAmount) ?? 0,
+    oneTimeDiscountPct: toNumber(row.oneTimeDiscountPct),
+    monthlyDiscountPct: toNumber(row.monthlyDiscountPct),
   }
 }
 
@@ -113,6 +118,7 @@ export const CONTRACT_FOR_DOCUMENTS_SELECT = {
   valueAmount: true,
   dealId: true,
   companyId: true,
+  startDate: true,
   endDate: true,
   signedAt: true,
   createdAt: true,

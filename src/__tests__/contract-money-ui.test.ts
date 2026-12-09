@@ -40,7 +40,8 @@ const now = new Date("2026-11-26T10:00:00Z")
 const inv = (status: string, total: number, paid = 0, extra: Record<string, unknown> = {}) => ({
   status, totalAmount: total, paidAmount: paid, balanceDue: total - paid, currency: "AZN", dueDate: "2026-12-20T00:00:00Z", ...extra,
 })
-const render = (money: ReturnType<typeof contractMoney>) => act(async () => root.render(createElement(ContractMoneySummary, { money })))
+const render = (money: ReturnType<typeof contractMoney>, parts: Parameters<typeof ContractMoneySummary>[0]["parts"] = null) =>
+  act(async () => root.render(createElement(ContractMoneySummary, { money, parts })))
 
 describe("«Деньги по договору»", () => {
   it("shows the mock's figures and says what each one is", async () => {
@@ -71,5 +72,20 @@ describe("«Деньги по договору»", () => {
     await render(contractMoney({ valueAmount: null, currency: "AZN" }, [inv("sent", 1_000)], now))
     expect(q("money-value")?.textContent).toBe("moneyValue—")
     expect(q("money-remaining")?.textContent).toBe("moneyNoValue")
+  })
+
+  it("a contract in two parts says what its amount is made of (owner 2026-12-08)", async () => {
+    const parts = {
+      protocol: { id: "doc-p", number: 1, status: "signed" }, currency: "AZN", oneTime: 6372, monthly: 1359.36, months: 12, open: false, billingDay: 10,
+      advance: { stageId: "st-1", percent: 60, amount: 3823.2, invoiced: true }, rest: [],
+    }
+    await render(contractMoney({ valueAmount: 22_684.32, currency: "AZN" }, [inv("sent", 3823.2)], now), parts)
+    expect(q("money-parts")?.textContent).toBe('moneyPartsOneTime{"amount":"6 372,00 AZN"} · moneyPartsMonthly{"amount":"1 359,36 AZN","count":12}')
+    // no end date: the first twelve months, said so
+    await render(contractMoney({ valueAmount: 22_684.32, currency: "AZN" }, [], now), { ...parts, open: true })
+    expect(q("money-parts")?.textContent).toContain("moneyPartsMonthlyOpen")
+    // a contract of one amount has no such line
+    await render(contractMoney({ valueAmount: 1000, currency: "AZN" }, [], now))
+    expect(q("money-parts")).toBeNull()
   })
 })

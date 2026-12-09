@@ -2794,6 +2794,11 @@ model ContractDocument {
   billingDay     Int?
   /// Days the monthly invoice gives to pay. DB CHECK 0–90.
   paymentDays    Int          @default(10)
+  /// A protocol in sections: each section's discount, percent (8.00 = 8 %); null — none. Printed as a row under
+  /// the section and read by every invoice made from it (src/lib/clm/payment-schedule.ts). DB CHECK 0 < x <= 100,
+  /// price protocols only.
+  oneTimeDiscountPct Decimal?   @db.Decimal(5, 2)
+  monthlyDiscountPct Decimal?   @db.Decimal(5, 2)
   /// `2026-12` — the last month a monthly invoice was made for. DB CHECK.
   billedMonth    String?
   /// SHA-256 of signedBody; the envelope carries the same as boundContentHash.
