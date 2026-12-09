@@ -3270,5 +3270,38 @@ pgDescribe("client categories on a real Postgres", () => {
       expect(cardIds).not.toContain(ids.agent)
       await bypass(() => prisma.mtmAgent.update({ where: { id: ids.lead }, data: { userId: "doctor-lead" } }))
     })
+
+    // Owner 2026-12-09: the clinic list on the phone is every clinic of the
+    // company now; the new-doctor request must take what the list offers, not
+    // only the clinics assigned to the agent himself.
+    it("takes any clinic of the company the agent picked — not a doctor's card, not a closed one", async () => {
+      const { resolveMobileAuth } = await import("@/lib/mobile-auth")
+      vi.mocked(resolveMobileAuth).mockResolvedValue({ agentId: ids.agent, userId: `user-of-${ids.agent}`, orgId: ORG, email: "doctor-agent@example.com", name: "Agent", role: "AGENT" } as never)
+      const { POST } = await import("@/app/api/v2/mtm/mobile/route-field/contact-create-requests/route")
+      await bypass(() => prisma.mtmCustomer.createMany({
+        data: [
+          { id: "clinic-nobodys", organizationId: ORG, name: "1 saylı Poliklinika", objectType: "CLINIC", address: "Babək pr. 10" },
+          { id: "clinic-closed", organizationId: ORG, name: "Köhnə Poliklinika", objectType: "CLINIC", status: "INACTIVE" },
+          { id: "clinic-is-doctor", organizationId: ORG, name: "Həkim kartı", objectType: "DOCTOR" },
+        ],
+      }))
+      const send1 = (key: string, customerId: string) => POST(send("POST", "/api/v2/mtm/mobile/route-field/contact-create-requests", {
+        idempotencyKey: key,
+        displayName: "Fictional Movedoctor",
+        specialtyName: "Terapevt",
+        clinicName: "typed by the phone",
+        customerId,
+      }))
+      const taken = await send1("doctor-request-clinic-1", "clinic-nobodys")
+      const body = await taken.json()
+      expect(taken.status, JSON.stringify(body).slice(0, 300)).toBe(201)
+      const row = await bypass(() => prisma.mtmContactCreateRequest.findUniqueOrThrow({ where: { id: body.data.id as string } }))
+      expect(row).toMatchObject({ requestedCustomerId: "clinic-nobodys", clinicName: "1 saylı Poliklinika" })
+      for (const customerId of ["clinic-closed", "clinic-is-doctor"]) {
+        const refused = await send1(`doctor-request-clinic-${customerId}`, customerId)
+        expect(refused.status, customerId).toBe(400)
+        expect((await refused.json()).code, customerId).toBe("MTM_WORKPLACE_REFERENCE_INVALID")
+      }
+    })
   })
 })
