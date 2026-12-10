@@ -1,8 +1,8 @@
 import { z } from "zod"
 import type { Prisma } from "@prisma/client"
 import type { Role } from "@/lib/permissions"
-import { canEditTasks, canViewBoard, type BoardPermissionFlags } from "@/lib/tasks/board-permission"
-import { resolveEffectiveBoardPermission } from "@/lib/tasks/board-hierarchy"
+import { canEditTasks, canViewBoard } from "@/lib/tasks/board-permission"
+import { effectiveBoardRow } from "@/lib/tasks/team-boards"
 
 /**
  * «Qeydlər» — a board's notes (Bordio's Notes tool, owner 2026-11-06).
@@ -28,7 +28,7 @@ export const noteUpdateSchema = z.strictObject({
   content: z.string().max(NOTE_CONTENT_MAX).optional(),
 }).refine((value) => value.title !== undefined || value.content !== undefined, "Nothing to change")
 
-type Db = Prisma.TransactionClient | { division: Prisma.TransactionClient["division"]; boardPermission: Prisma.TransactionClient["boardPermission"] }
+type Db = Prisma.TransactionClient | { division: Prisma.TransactionClient["division"]; boardPermission: Prisma.TransactionClient["boardPermission"]; boardTeamMember: Prisma.TransactionClient["boardTeamMember"] }
 
 export interface BoardNoteAccess {
   found: boolean
@@ -47,15 +47,7 @@ export async function boardNoteAccess(
   })
   if (!division) return { found: false, canRead: false, canWrite: false }
 
-  const [sectionRow, departmentRow] = userId
-    ? await Promise.all([
-        db.boardPermission.findUnique({ where: { userId_divisionId: { userId, divisionId } } }),
-        division.parentDivisionId
-          ? db.boardPermission.findUnique({ where: { userId_divisionId: { userId, divisionId: division.parentDivisionId } } })
-          : Promise.resolve(null),
-      ])
-    : [null, null]
-  const perm = resolveEffectiveBoardPermission(sectionRow as BoardPermissionFlags | null, departmentRow as BoardPermissionFlags | null)
+  const perm = await effectiveBoardRow(db, { organizationId, userId, divisionId, parentDivisionId: division.parentDivisionId })
   const isDivisionHead = !!userId && (division.headUserId === userId || division.parent?.headUserId === userId)
   const access = { role: role as Role, perm, isOwnDivision: isDivisionHead, isDivisionHead }
 

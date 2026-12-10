@@ -13,12 +13,9 @@ import {
   canCreateTask,
   canMoveToStatus,
   type KanbanStatus,
-  type BoardPermissionFlags,
 } from "@/lib/tasks/board-permission"
-import {
-  resolveEffectiveBoardPermission,
-  isHierarchyConstraintViolation,
-} from "@/lib/tasks/board-hierarchy"
+import { isHierarchyConstraintViolation } from "@/lib/tasks/board-hierarchy"
+import { effectiveBoardRow } from "@/lib/tasks/team-boards"
 import { isValidTaskType, isValidEventType } from "@/lib/tasks/task-types"
 import { resolveTaskWatcher } from "@/lib/tasks/task-watcher"
 import { follow } from "@/lib/tasks/task-notify"
@@ -120,22 +117,13 @@ export async function createTaskCommand(
       throw validationError("Cannot create tasks on a department — pick one of its sections")
     }
 
-    const [sectionRow, departmentRow] = userId
-      ? await Promise.all([
-          db.boardPermission.findUnique({
-            where: { userId_divisionId: { userId, divisionId: division.id } },
-          }),
-          division.parentDivisionId
-            ? db.boardPermission.findUnique({
-                where: { userId_divisionId: { userId, divisionId: division.parentDivisionId } },
-              })
-            : Promise.resolve(null),
-        ])
-      : [null, null]
-    const permission = resolveEffectiveBoardPermission(
-      sectionRow as BoardPermissionFlags | null,
-      departmentRow as BoardPermissionFlags | null,
-    )
+    // The board's own row, else its department's, else the team that owns either (team-boards.ts).
+    const permission = await effectiveBoardRow(db, {
+      organizationId: orgId,
+      userId,
+      divisionId: division.id,
+      parentDivisionId: division.parentDivisionId,
+    })
     const isDivisionHead = Boolean(
       userId && (division.headUserId === userId || division.parent?.headUserId === userId),
     )

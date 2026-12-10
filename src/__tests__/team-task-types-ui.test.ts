@@ -144,7 +144,7 @@ describe("a team's task types", () => {
     await openTypesTab()
     const tab = q('[data-testid="team-task-types"]')!
     expect(q('[data-testid="team-tab-types"]')!.textContent).toBe("Tapşırıq növləri")
-    expect(tab.textContent).toContain("Lövhə seçilməyib: komandanın növləri hələ heç yerdə təklif olunmur.")
+    expect(tab.textContent).toContain("Lövhə seçilməyib: komandadakılar heç bir lövhəni görmür, komandanın növləri də heç yerdə təklif olunmur.")
     expect(q('[data-testid="team-types-none"]')!.textContent).toBe("Heç nə seçilməyib — komandanın tapşırıqlarında bütün növlər görünür.")
     expect(q('[data-testid="team-types-count"]')!.textContent).toBe("5 növdən 0 seçilib")
     // Without a board there is nothing to read the tasks of.

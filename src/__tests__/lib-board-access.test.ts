@@ -7,8 +7,9 @@ function mockClient(
 ) {
   const boardPermission = { findMany: vi.fn().mockResolvedValue(perms) }
   const division = { findMany: vi.fn().mockResolvedValue(headed) }
+  const boardTeamMember = { findMany: vi.fn().mockResolvedValue([]) }
   return {
-    client: { boardPermission, division } as unknown as BoardAccessClient,
+    client: { boardPermission, division, boardTeamMember } as unknown as BoardAccessClient,
     boardPermission,
     division,
   }
@@ -59,8 +60,11 @@ function mockTreeClient(
   perms: Array<{ divisionId: string; canView: boolean }>,
   headed: Array<{ id: string }>,
   childrenByParent: Record<string, string[]>,
+  teamBoards: string[] = [],
 ) {
   const boardPermission = { findMany: vi.fn().mockResolvedValue(perms) }
+  // The teams this person is in, each with the boards it owns (team-boards.ts).
+  const boardTeamMember = { findMany: vi.fn().mockResolvedValue(teamBoards.length ? [{ team: { boards: teamBoards.map((id) => ({ id })) } }] : []) }
   const division = {
     findMany: vi.fn().mockImplementation(async (args: { where?: { parentDivisionId?: { in: string[] } } }) => {
       const parents = args?.where?.parentDivisionId?.in
@@ -68,7 +72,7 @@ function mockTreeClient(
       return headed // headship query
     }),
   }
-  return { client: { boardPermission, division } as unknown as BoardAccessClient, boardPermission, division }
+  return { client: { boardPermission, division, boardTeamMember } as unknown as BoardAccessClient, boardPermission, division, boardTeamMember }
 }
 
 describe("getAccessibleDivisionIds — department cascade", () => {
@@ -123,5 +127,28 @@ describe("getAccessibleDivisionIds — department cascade", () => {
     )
     const res = (await getAccessibleDivisionIds(client, "org1", "u1", "viewer")) as string[]
     expect(res).toEqual(["S1"])
+  })
+})
+
+// A team opens its boards to its people (owner, 2026-12-10: Kamala was put in two teams and
+// still saw no board — «клиент через команды добавил… нужно так сделать»).
+describe("getAccessibleDivisionIds — the boards of one's team", () => {
+  it("a person with no grant of their own sees the team's department and all its sections", async () => {
+    const { client } = mockTreeClient([], [], { DIGITAL: ["ZEYTUN", "PHARMASTORE"] }, ["DIGITAL"])
+    const res = (await getAccessibleDivisionIds(client, "org1", "kamala", "sales")) as string[]
+    expect(new Set(res)).toEqual(new Set(["DIGITAL", "ZEYTUN", "PHARMASTORE"]))
+  })
+
+  it("a «no» on a section, or on the department itself, still shuts the person out", async () => {
+    const section = mockTreeClient([{ divisionId: "ZEYTUN", canView: false }], [], { DIGITAL: ["ZEYTUN", "PHARMASTORE"] }, ["DIGITAL"])
+    expect(new Set(await getAccessibleDivisionIds(section.client, "org1", "kamala", "sales") as string[])).toEqual(new Set(["DIGITAL", "PHARMASTORE"]))
+    const department = mockTreeClient([{ divisionId: "DIGITAL", canView: false }], [], { DIGITAL: ["ZEYTUN", "PHARMASTORE"] }, ["DIGITAL"])
+    expect(await getAccessibleDivisionIds(department.client, "org1", "kamala", "sales")).toEqual([])
+  })
+
+  it("asks only about this person in this organization", async () => {
+    const { client, boardTeamMember } = mockTreeClient([], [], {}, [])
+    await getAccessibleDivisionIds(client, "org1", "kamala", "sales")
+    expect(boardTeamMember.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { organizationId: "org1", userId: "kamala" } }))
   })
 })

@@ -23,6 +23,7 @@ vi.mock("@/lib/prisma", () => {
     ticket:   { findFirst: vi.fn() },
     project:  { findFirst: vi.fn() },
     boardPermission: { findMany: vi.fn().mockResolvedValue([]), findUnique: vi.fn().mockResolvedValue(null) },
+    boardTeamMember: { findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(null) },
     division: { findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn() },
     boardColumn: { findFirst: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
     taskActivity: { create: vi.fn().mockResolvedValue({}), createMany: vi.fn().mockResolvedValue({ count: 1 }) },

@@ -16,6 +16,7 @@ import { Check, Loader2, Pencil, X } from "lucide-react"
 import { TaskPanel } from "@/components/tasks/task-panel/task-panel"
 import { TeamMembersEditor, type TeamPerson } from "@/components/boards/team-members-editor"
 import { TeamTaskTypesEditor } from "@/components/boards/team-task-types-editor"
+import { TeamBoardsStrip, topBoardsOf, type TopBoard } from "@/components/boards/team-boards-strip"
 import { InlineTasksTable, type InlineTask, type InlineUser } from "@/components/tasks/inline-tasks-table"
 import { BOARD_TASKS_PAGE } from "@/lib/tasks/fetch-board-tasks"
 import { boardListOrder } from "@/lib/tasks/board-list-order"
@@ -51,6 +52,8 @@ export default function TeamPage() {
   const [canManage, setCanManage] = useState(false)
   const [teams, setTeams] = useState<TeamDTO[]>([])
   const [people, setPeople] = useState<TeamPerson[]>([])
+  // The boards a team may own — its people work on them (lib/tasks/team-boards.ts); the admin's.
+  const [topBoards, setTopBoards] = useState<TopBoard[]>([])
   // The admin renames the team here too (Nazrin, 2026-12-01); null = not renaming.
   const [teamName, setTeamName] = useState<string | null>(null)
   const [nameError, setNameError] = useState<"name" | "save" | null>(null)
@@ -72,8 +75,12 @@ export default function TeamPage() {
     setCanManage(manage)
     // The admin's «add to the team» list: every person of the organization.
     if (manage) {
-      const usersJson = await fetch("/api/v1/users", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      const [usersJson, boardsJson] = await Promise.all([
+        fetch("/api/v1/users", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch("/api/v1/divisions", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      ])
       setPeople(Array.isArray(usersJson?.data) ? (usersJson.data as TeamPerson[]) : [])
+      setTopBoards(topBoardsOf(boardsJson?.data))
     }
   }, [teamId])
   useEffect(() => { void loadTeams() }, [loadTeams])
@@ -232,6 +239,8 @@ export default function TeamPage() {
         )
       )}
 
+      {/* The team's boards over its people (owner/Nazrin, 2026-12-10): people put here work on them. */}
+      {view === "members" && canManage && <TeamBoardsStrip key={team.id} team={team} teams={teams} boards={topBoards} onChanged={loadTeams} />}
       {view === "members" && (
         <TeamMembersEditor
           team={team}

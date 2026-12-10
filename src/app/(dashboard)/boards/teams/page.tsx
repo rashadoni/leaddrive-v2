@@ -17,6 +17,8 @@
  * person stay there. The section is the admin's alone.
  * Only the people the boards are open to are listed (lib/tasks/board-teams-roster);
  * the rest are counted under the table, with where their access is given.
+ * A team opens its boards to its people (lib/tasks/team-boards.ts, 2026-12-10): a picked team
+ * shows and chooses its boards above its people (components/boards/team-boards-strip).
  *
  * The look (owner, 2026-11-13, on the first cut: «как будто 2008-й год»): the
  * team list is a plain list of equal rows, not `data-crm-filter` pills — that
@@ -30,6 +32,7 @@ import { useTranslations } from "next-intl"
 import { Check, ChevronDown, Info, KeyRound, Loader2, Lock, Pencil, Plus, Trash2, UserPlus, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { NewTeamUserDialog } from "@/components/boards/new-team-user-dialog"
+import { TeamBoardsStrip, topBoardsOf, type TopBoard } from "@/components/boards/team-boards-strip"
 import { ResetPasswordDialog, UserFormDialog, type RoleConfig, type User } from "@/components/settings/user-card-dialogs"
 import type { TeamDTO, TeamRole } from "@/lib/tasks/board-teams"
 import { boardTeamsRoster } from "@/lib/tasks/board-teams-roster"
@@ -61,14 +64,18 @@ export default function TeamsAndUsersPage() {
   const [roles, setRoles] = useState<RoleConfig[]>([])
   // Who follows every task on the boards (lib/tasks/task-watcher.ts): "" = nobody.
   const [watcher, setWatcher] = useState("")
+  // The live top-level boards a team may own (the admin reads every board).
+  const [topBoards, setTopBoards] = useState<TopBoard[]>([])
 
   const load = useCallback(async () => {
-    const [teamsRes, usersRes, reporterRes, rolesRes] = await Promise.all([
+    const [teamsRes, usersRes, reporterRes, rolesRes, boardsRes] = await Promise.all([
       fetch("/api/v1/tasks/teams", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       fetch("/api/v1/users", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       fetch("/api/v1/tasks/watcher", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       fetch("/api/v1/settings/roles", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch("/api/v1/divisions", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ])
+    setTopBoards(topBoardsOf(boardsRes?.data))
     if (Array.isArray(rolesRes?.data?.roles)) setRoles(rolesRes.data.roles)
     setWatcher(reporterRes?.data?.watcher?.id ?? "")
     if (!teamsRes) { setError("load"); setTeams([]); return }
@@ -297,6 +304,13 @@ export default function TeamsAndUsersPage() {
               </span>
             )}
           </div>
+          {selectedTeam && <TeamBoardsStrip key={selectedTeam.id} team={selectedTeam} teams={teams} boards={topBoards} onChanged={load} />}
+          {/* Everyone shown: name the teams whose people see no board, as the page where it is fixed. */}
+          {!selectedTeam && teams.some((team) => (team.boards ?? []).length === 0) && (
+            <p className="mb-4 rounded-xl border border-amber-300/60 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300" data-testid="teams-without-boards">
+              {t("teamsWithoutBoards", { count: teams.filter((team) => (team.boards ?? []).length === 0).length, names: teams.filter((team) => (team.boards ?? []).length === 0).map((team) => `«${team.name}»`).join(", ") })}
+            </p>
+          )}
           <div className={cn("overflow-hidden rounded-xl border bg-card", line)}>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[46rem] text-sm">
