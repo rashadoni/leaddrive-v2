@@ -17,7 +17,7 @@ import type { DepartedSearch } from "./zeytun-departed-items"
 import type { ArrivedItem } from "./zeytun-arrived-items"
 import type { ArrivalOffer, WaitlistLine } from "./zeytun-waitlist"
 import { CHIRP_PHRASE_LIMIT, pairHeard, UTTERANCE_MAX_BYTES, UTTERANCE_MIN_BYTES, UTTERANCE_SAMPLE_RATE, type ZeytunSecondEar } from "./zeytun-chirp"
-import { namesFormOrStrength } from "./name-search"
+import { namesFormOrStrength, spokenWordsApart } from "./name-search"
 import { CALLBACK_MARKER, callbackMarker, callbackNote, callbackOpening, type CallbackMarker } from "./zeytun-waitlist-callback"
 import type { LiveOrderReader } from "./zeytun-live-reader"
 import type { ReaderGenerate } from "./zeytun-order-reader"
@@ -229,6 +229,29 @@ function spokenUnit(item: { baseUnitAsReported?: unknown }): string | null {
 }
 /** The station takes at most this many candidates a search (safe_result in fanum-zeytun-inbound.py). */
 const STATION_CANDIDATES_MAX = 7
+/**
+ * Calls f75f403f and f0779610 (TS-1013, TS-1014, 2026-12-10): products Zeytun does not stock (Ferson, Ibasten,
+ * Simbiotik) were asked again and spelled three and four times. How many times the caller has already named a
+ * product is counted here, not left to the model: a lookup whose product word sounds like one of an earlier
+ * lookup of the call (at least SEARCHED_BEFORE_GAP_MS earlier — one turn's two spellings are one naming) carries
+ * searchedBefore, and the rule says what to do then.
+ */
+const SEARCHED_BEFORE_GAP_MS = 4000
+const SEARCHED_BEFORE_KEEP_MS = 30 * 60_000
+const SEARCHED_BEFORE_APART = 0.25
+/** Words of a lookup that name no product: units and routes («30 milli Ferson», «vaginal suppozitoriya»). */
+const NOT_PRODUCT_WORDS = new Set(["milli", "milliqram", "mikroqram", "qram", "litr", "vaginal", "nazal", "rektal", "dənə", "qutu",
+  "flakon", "nömrə", "plus", "forte", "uşaq", "uşaqlar", "böyük", "üçün"])
+/** The words of a lookup that name the product: no numbers, forms, strengths, units or short words. */
+export function lookupProductWords(text: string): string[] {
+  return [...new Set(text.toLocaleLowerCase("az").split(/[^\p{L}\p{M}]+/u)
+    .filter(word => Array.from(word).length >= 4 && !NOT_PRODUCT_WORDS.has(word) && !namesFormOrStrength(word)))]
+}
+/** How many earlier lookups of the call (each at least the gap before `at`) name a product that sounds like this one. */
+export function searchedBefore(earlier: ReadonlyArray<{ at: number; words: string[] }>, words: string[], at: number): number {
+  return earlier.filter(lookup => at - lookup.at >= SEARCHED_BEFORE_GAP_MS
+    && lookup.words.some(word => words.some(own => spokenWordsApart(word, own) <= SEARCHED_BEFORE_APART))).length
+}
 /** 1C shows at most this many: 100 in the feed means "100 or more" (2026-10-23 snapshot: 2 935 of 8 834 at exactly 100). */
 const STOCK_SHOWN_MAX = 100
 /**
@@ -568,7 +591,7 @@ export const ZEYTUN_LINE_PROMPT = [
   // stand a misheard Fluimucil ("Floimitil") got the substitute in about half
   // of 37 calls and a spelling request in the rest; live calls never got one.
   ["else ask its strength or to spell it. Say a product is not found only when no returned name sounds close.",
-    "else ask its strength or to spell it. Say a product is not found only when no returned name sounds close. If nothing close returns but you recognise the medicine, also misheard (Floimitil is Fluimucil), it is not available: say so and offer its substitute at once; ask to spell only a medicine you cannot tell."],
+    "else ask its strength or to say it again. Nothing close returns: say you did not catch it, ask to say it again, search anew; with searchedBefore, \"X hazırda yoxdur\", ask what else. Unless you recognise the medicine, also misheard (Floimitil is Fluimucil): it is not available, say so, offer its substitute."],
   ["if you surely know its INN (e.g.", "if you know its INN (e.g."],
   // Owner's call 2026-11-05 (c682e76e, TS-1023): right after the promotions
   // list, "Dörd dənə Arbidol əlavə edin" was written as the listed Arbidol
@@ -929,6 +952,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
   let windowStart = clock(), count = 0, inFlight = 0
   // Phrases have their own budget: a pharmacy dictating fast must not use up its lookups and saves.
   const perCall = new Map<string, number>(), perCallUtterances = new Map<string, number>(), perCallListens = new Map<string, number>()
+  const lookups = new Map<string, { at: number; words: string[] }[]>()
   return async (request: Request): Promise<Response> => {
     const auth = Buffer.from(request.headers.get("authorization")?.match(/^Bearer ([A-Za-z0-9._~-]{32,1024})$/i)?.[1] ?? "")
     if (token.length < 32 || token.length > 1024 || auth.length !== token.length || !timingSafeEqual(auth, token)) return searchResponse({ error: "unauthorized" }, 401)
@@ -1183,6 +1207,16 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
       const assortment = productWords && isLineGrant(config) ? dependencies.pharmacyAssortment?.(config, finalCall) ?? null : null
       const prefer = assortment ? { assortment } : undefined
       const found = catalog.search(input.query, prefer)
+      let repeated = 0
+      if (productWords && input.query.text) {
+        const at = clock(), words = lookupProductWords(input.query.text)
+        for (const [id, list] of lookups) if (at - (list.at(-1)?.at ?? 0) > SEARCHED_BEFORE_KEEP_MS) lookups.delete(id)
+        const earlier = lookups.get(input.callId) ?? []
+        if (words.length) {
+          repeated = searchedBefore(earlier, words, at)
+          if (earlier.length < 200) lookups.set(input.callId, [...earlier, { at, words }])
+        }
+      }
       // A wording its managers already confirmed leads to that product first;
       // a substitute or promotions request is no wording of a product.
       const learned = isLineGrant(config) && input.query.text && !SUBSTITUTE_PREFIX.test(input.query.text) && !PROMOTIONS_PREFIX.test(input.query.text)
@@ -1275,7 +1309,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
       const listed = chosen.length === 1 ? [chosen[0], ...marked.filter(item => item !== chosen[0])] : marked
       return searchResponse({ status, mode: "owner_inbound_preview", customerVerified: false,
         candidateCount: result.candidateCount, needsNarrowing: chosen.length === 1 ? false : result.candidateCount + extra > 1,
-        candidates: listed,
+        candidates: listed, ...(repeated ? { searchedBefore: repeated } : {}),
         catalog: { version: catalog.version, observedAt: catalog.observedAt, sourceGeneratedAt: null, coverage: "unverified" },
         ...searchRestrictions })
     } catch { return searchResponse({ enabled: false, error: "pilot_unavailable", candidates: [], ...searchRestrictions }, 503) }

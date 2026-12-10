@@ -750,6 +750,10 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(safe, {"status": "candidates", "candidateCount": data["candidateCount"], "candidates": [
             {"externalId": "aaaaaaaa-1111-4111-8111-111111111111", "name": "Medicine 10 mg", "nameAz": "Dərman 10 mq",
              "listPrice": {"amount": "1.33", "per": "qutu"}, "stock": {"quantity": 12, "per": "qutu"}}]})
+        # How often the caller already named the product (TS-1013, TS-1014) reaches it; anything else of that field does not.
+        self.assertEqual(self.bridge.safe_result({**data, "searchedBefore": 2})["searchedBefore"], 2)
+        for odd in [0, -1, "2", True, 2.5, 10_000]:
+            self.assertNotIn("searchedBefore", self.bridge.safe_result({**data, "searchedBefore": odd}), odd)
         # A lookup by code keeps the code; a candidate the CRM did not mark unverified is still refused.
         self.assertEqual(self.bridge.safe_result(data, with_code=True)["candidates"][0]["itemCode"], "TEST-1")
         data["candidates"][0]["identityVerified"] = True
