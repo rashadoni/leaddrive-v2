@@ -2693,6 +2693,10 @@ class ZeytunInboundBridge:
             return self.unavailable()
         result = self.unavailable("candidates")
         result["candidateCount"] = count
+        # How many earlier lookups of the call named this product (TS-1013, TS-1014: unstocked products spelled 3-4 times).
+        searched = value.get("searchedBefore")
+        if type(searched) is int and 1 <= searched <= 200:
+            result["searchedBefore"] = searched
         for item in candidates:
             projected = self.candidate(item, with_code)
             if projected is None:

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import { execFileSync } from "node:child_process"
-import { composeLinePrompt, LINE_NOTES_MAX_CHARS, LINE_TALK_HINTS, LINE_PROMPT_MAX_CHARS, lineSwapTokens, createInboundPilotHandler, ZEYTUN_CANCEL_PHRASE, ZEYTUN_INBOUND_CLOSING, ZEYTUN_INBOUND_OPENING, ZEYTUN_INBOUND_PROMPT, ZEYTUN_LINE_OPENING, ZEYTUN_LINE_PROMPT, ZEYTUN_LINE_RETURN_OPENING, ZEYTUN_TRANSFER_PHRASE, type InboundPilotConfig, type InboundPilotCall, type InboundPilotCatalog } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
+import { composeLinePrompt, lookupProductWords, searchedBefore, LINE_NOTES_MAX_CHARS, LINE_TALK_HINTS, LINE_PROMPT_MAX_CHARS, lineSwapTokens, createInboundPilotHandler, ZEYTUN_CANCEL_PHRASE, ZEYTUN_INBOUND_CLOSING, ZEYTUN_INBOUND_OPENING, ZEYTUN_INBOUND_PROMPT, ZEYTUN_LINE_OPENING, ZEYTUN_LINE_PROMPT, ZEYTUN_LINE_RETURN_OPENING, ZEYTUN_TRANSFER_PHRASE, type InboundPilotConfig, type InboundPilotCall, type InboundPilotCatalog } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
 import { isPharmacyInboundPreview } from "@/lib/voice-agent/pharmacy/zeytun-inbound-audit"
 import { EMPTY_LINE_SPEECH, readLineSpeech, type LineSpeech } from "@/lib/voice-agent/pharmacy/zeytun-line-speech"
 import { learnNames } from "@/lib/voice-agent/pharmacy/zeytun-learned-names"
@@ -321,6 +321,20 @@ describe("the line: every inbound call on it is Zeytun's order desk", () => {
     return { ...f, saveOrder, handle: createInboundPilotHandler(token, { ...f.dependencies, saveOrder }) }
   }
 
+  it("tells the model a product was named before on this call, and only on this call", async () => {
+    const f = lineFixture()
+    const lookup = (text: string, callId = pharmacyCall.providerCallId) => request({ action: "search", callId, query: { text } })
+    expect((await (await f.handle(lookup("Ferson damcı"))).json()).searchedBefore).toBeUndefined()
+    // The same turn's second spelling is not a second naming.
+    f.state.now += 1_000
+    expect((await (await f.handle(lookup("Fersen"))).json()).searchedBefore).toBeUndefined()
+    f.state.now += 10_000
+    expect((await (await f.handle(lookup("30 milli Ferson"))).json()).searchedBefore).toBe(2)
+    expect((await (await f.handle(lookup("Ksinokard tabletka"))).json()).searchedBefore).toBeUndefined()
+    // A substitute request names no product of the caller's.
+    expect((await (await f.handle(lookup("substitute: FERSON; ; damcı"))).json()).searchedBefore).toBeUndefined()
+  })
+
   // Owner's queue task 10 (2026-11-07): the line's own call back to a pharmacy about products it waited for.
   describe("a call back about waited-for products", () => {
     const marker = { version: 1, providerCallId: call.providerCallId, grantId: line.id, orderOrganizationId: line.orderOrganizationId,
@@ -387,7 +401,10 @@ describe("the line: every inbound call on it is Zeytun's order desk", () => {
     expect(ZEYTUN_LINE_PROMPT).toContain("read it back once in Azerbaijani letters (even if Cyrillic) and ask if it is the one")
     expect(ZEYTUN_LINE_PROMPT).toContain("take it only after a clear yes")
     // Owner, 2026-11-03 («товаров 9к»): a no to the read-back is asked on, never left in silence.
-    expect(ZEYTUN_LINE_PROMPT).toContain("on a no, offer the next close returned name, else ask its strength or to spell it")
+    expect(ZEYTUN_LINE_PROMPT).toContain("on a no, offer the next close returned name, else ask its strength or to say it again")
+    // Calls TS-1013, TS-1014 (2026-12-10): a product named again and still not close is out of stock, not spelled.
+    expect(ZEYTUN_LINE_PROMPT).toContain("Nothing close returns: say you did not catch it, ask to say it again, search anew; with searchedBefore, \"X hazırda yoxdur\", ask what else.")
+    expect(ZEYTUN_LINE_PROMPT).not.toContain("to spell")
     expect(ZEYTUN_INBOUND_PROMPT).toContain("never the nearest name")
     // Owner's call 2026-10-31: English replies, two of three products lost, a cancel taken for goodbye.
     expect(ZEYTUN_LINE_PROMPT).toContain("Always speak Azerbaijani, also right after a tool result")
@@ -950,5 +967,23 @@ print(json.dumps({"lean": bridge.lean, "note": bridge.language_note(), "swap": b
       expect(readLineSpeech(null)).toEqual(EMPTY_LINE_SPEECH)
       expect(readLineSpeech({ pharmacyPhoneOrders: {} })).toEqual(EMPTY_LINE_SPEECH)
     })
+  })
+})
+
+// Calls f75f403f and f0779610 (TS-1013, TS-1014, 2026-12-10): Ferson, Ibasten, Simbiotik — products Zeytun does not
+// stock — were asked again and spelled three and four times. The CRM counts how often the caller named a product.
+describe("a product the caller already named", () => {
+  it("keeps only the words that name a product", () => {
+    expect(lookupProductWords("30 milli Ferson damcı")).toEqual(["ferson"])
+    expect(lookupProductWords("Femileks 100 milliqram №10 vaginal suppozitoriya")).toEqual(["femileks"])
+  })
+
+  it("counts earlier lookups that sound like it, but not one turn's spellings", () => {
+    const earlier = [{ at: 0, words: ["ferson"] }, { at: 5_000, words: ["simbiotik"] }]
+    expect(searchedBefore(earlier, ["ferson"], 10_000)).toBe(1)
+    expect(searchedBefore(earlier, ["fersen"], 10_000)).toBe(1)
+    expect(searchedBefore(earlier, ["ksinokard"], 10_000)).toBe(0)
+    // Two lookups in the same turn are one naming.
+    expect(searchedBefore([{ at: 9_000, words: ["ferson"] }], ["ferson"], 10_000)).toBe(0)
   })
 })
