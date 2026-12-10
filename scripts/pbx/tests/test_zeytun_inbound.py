@@ -624,6 +624,13 @@ class TransportTests(unittest.TestCase):
         for said in ["Bu qədər, çox sağ olun", "Hamısı budur", "Təsdiq edirəm", "Lazım deyil, hamısı bu",
                      "Qoy qalsın, bu qədər", "Xeyr, onu istəmədim, çox sağ olun. Bu qədər.", "Это всё, спасибо"]:
             self.assertTrue(ends(said, one_product), said)
+        # Thanks alone end it only as the answer to «what else?» or «finish?».
+        self.assertTrue(ends("Çox sağ olun", what_else))
+        self.assertTrue(ends("Təşəkkür edirəm", finish))
+        # Call f75f403f (TS-1013): asked to spell a product, Live heard «sağ olun» — not the end.
+        self.assertFalse(ends("sağ olun", '"sakurat" gel tapılmadı. zəhmət olmasa, adını düzgün hecalaya bilərsinizmi?'))
+        # Call f0779610 (TS-1014): a product and thanks to «what else?» — not the end.
+        self.assertFalse(ends("Atrivin, Atrivin. Təşəkkür edirəm.", "5 dərman qeyd etdim. daha nə əlavə edək?"))
         # A plain yes to «finish?», a no to «what else?».
         self.assertTrue(ends("Bəli", finish))
         self.assertTrue(ends("Hə, düzdür", finish))

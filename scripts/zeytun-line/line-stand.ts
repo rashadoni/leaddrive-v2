@@ -84,7 +84,8 @@ type ToolRule = { action: string; args?: string; label: string; fromStep?: numbe
  */
 type Checks = { reply?: Rule[]; noReply?: Rule[]; tools?: ToolRule[]; noTools?: ToolRule[]
   noReplyAfter?: { after: string; match: string; label: string }[] }
-type Scenario = { voice: string; steps: Step[]; final: { spoken: string; quantity: number; label: string }[]; checks?: Checks }
+/** pharmacy: the one pharmacy 1C has for the caller's number (a real call's, replay-scenario.mjs --pharmacy): the opening names it. */
+type Scenario = { voice: string; steps: Step[]; final: { spoken: string; quantity: number; label: string }[]; checks?: Checks; pharmacy?: string }
 export const MANNERS = ["polite", "quick", "overlap", "pauses", "noisy", "room"] as const
 /** "room": the meeting on 2026-11-06 (calls f0aa8998, d5155660) — other people talking near the phone. */
 const ROOM_LINES = ["Kassada növbə var, tez gəl.", "Bu qutuları rəfə düz, sonra baxarıq.", "Telefonu kim götürdü?",
@@ -194,9 +195,9 @@ class StandCrm {
   private server: http.Server
   proxy: http.Server
   constructor(catalog: InboundPilotCatalog, readonly saves: Save[], secondEarKey: string | undefined, private certs: { key: Buffer; cert: Buffer },
-    usual?: readonly string[], reader?: ReaderGenerate) {
+    usual?: readonly string[], reader?: ReaderGenerate, numberPharmacy?: string) {
     const chirp = secondEarKey && existsSync(secondEarKey) ? createChirpRecognizer({ keyFile: secondEarKey }) : undefined
-    this.crm = crmFor(catalog, saves, undefined, chirp && createZeytunSecondEar({ recognizer: chirp }), undefined, usual, undefined, reader)
+    this.crm = crmFor(catalog, saves, undefined, chirp && createZeytunSecondEar({ recognizer: chirp }), undefined, usual, numberPharmacy, reader)
     this.server = http.createServer((req, res) => void this.answer(req, res))
     this.proxy = http.createServer((_req, res) => { res.writeHead(403).end() })
     this.proxy.on("connect", (req, client: net.Socket, head: Buffer) => {
@@ -630,7 +631,7 @@ async function main() {
   const usual = opts.usual?.flatMap((word) => catalog.search({ text: word }).candidates.slice(0, 1).map((item) => item.externalId))
   if (opts.usual) process.stderr.write(`usual: ${opts.usual.length} words → ${usual?.length ?? 0} products\n`)
   const gemini = opts.reader ? new RemoteGemini(opts.reader) : undefined
-  const crm = new StandCrm(catalog, saves, opts.secondEarKey, certificates(work), usual, gemini && ((request) => gemini.text(request)))
+  const crm = new StandCrm(catalog, saves, opts.secondEarKey, certificates(work), usual, gemini && ((request) => gemini.text(request)), scenario.pharmacy)
   crm.contextWindow = opts.contextWindow
   crm.noLean = opts.noLean
   const proxyPort = await crm.listen()

@@ -2974,13 +2974,18 @@ class ZeytunInboundBridge:
     # after a line's strength, with nothing asked; «Axı mən bitirmədim». Each case was one more rule, and a rule
     # does not hold the voice model; the line stand did not reproduce them either. So the station decides, as
     # with the cancel's yes: the final save goes through only when the caller's words since the agent's last
-    # turn end the order — a word that ends it (bu qədər, hamısı, təsdiq, sağ olun…), a plain yes to a question
+    # turn end the order — a word that ends it (bu qədər, hamısı, təsdiq…), thanks alone to «what else?», a plain yes to a question
     # that asked to finish, or a no to «başqa nə əlavə edək?». Anything else (a product, «aha», a dropped
     # product) is kept as an ordinary save, and the model hears not_finished: ask what else. A call whose words
     # Live did not give is not judged (the save goes through, as before).
     DROP_WORDS = re.compile(r"(?<!\w)(qeyd (elə|et)mə|yazma|lazım deyil|lazım olmaz|qalsın|не (надо|нужно|запис|пиш))")
-    DONE_WORDS = re.compile(r"(?<!\w)(bu qədər|hamısı|bitir|təsdiq|vəssalam|sağ ol|təşəkkür|başqa (heç|yox|bir şey yox)|"
-                            r"xudahafiz|это вс|вс[её](?!\w)|хватит|подтвер|спасибо)")
+    DONE_WORDS = re.compile(r"(?<!\w)(bu qədər|hamısı|bitir|təsdiq|vəssalam|başqa (heç|yox|bir şey yox)|"
+                            r"xudahafiz|это вс|вс[её](?!\w)|хватит|подтвер)")
+    # Thanks end the order only as the whole answer to «what else?» or «finish?». Call f75f403f (TS-1013, 2026-12-10):
+    # asked to spell «Sakurat gel», the pharmacist said it again and Live heard «sağ olun» — the order closed with one
+    # line. Call f0779610 (TS-1014): «Atrivin, Atrivin. Təşəkkür edirəm.» to «what else?» closed it before Otrivin.
+    THANKS_WORDS = frozenset(("sağ", "sag", "ol", "olun", "çox", "cox", "təşəkkür", "təşəkkürlər", "edirəm", "edirik",
+                              "yaxşı", "xoş", "günlər", "спасибо", "большое", "хорошо"))
     # The agent asked to finish: «Sifarişi tamamlayaq?», «Bu qədər?», «Təsdiq edirsiniz?», a list read back «düzdür?».
     ASKED_TO_FINISH = re.compile(r"(tamamlay|bitirək|bu qədər|hamısı bu|təsdiq ed|düzdür\?|doğrudur\?|закончим|подтверд)")
     FINISH_YES = frozenset(("bəli", "beli", "hə", "he", "həə", "düzdür", "doğrudur", "olsun", "oldu", "razıyam",
@@ -3002,6 +3007,8 @@ class ZeytunInboundBridge:
         asked = asked or ""
         # «Yox, lazım deyil» to «what else?» is «nothing more»; to «how many of it?» it drops that product.
         if cls.ASKED_WHAT_ELSE.search(asked) and words & cls.NOTHING_MORE:
+            return True
+        if words and words <= cls.THANKS_WORDS and (cls.ASKED_WHAT_ELSE.search(asked) or cls.ASKED_TO_FINISH.search(asked)):
             return True
         if cls.DROP_WORDS.search(text):
             return False
