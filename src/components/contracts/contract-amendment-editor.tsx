@@ -21,7 +21,9 @@ import { CancelDocumentDialog } from "@/components/contracts/cancel-document-dia
 import { LeaveGuardDialog, useLeaveGuard } from "@/components/contracts/use-leave-guard"
 import { ContractDocumentSigning } from "@/components/contracts/contract-document-signing"
 import { documentDayLabel } from "@/components/contracts/contract-document-paper-signature"
-import { discountedTotals, lineAmount, moneyText, quantityText } from "@/lib/clm/contract-documents"
+import { discountedTotals, lineAmount, moneyText, quantityText, typedNumber } from "@/lib/clm/contract-documents"
+import { FieldProblem, PROBLEM_FIELD, jumpToProblem } from "@/components/contracts/field-problem"
+import { cn } from "@/lib/utils"
 import { LINE_SECTIONS, hasSections, sectionOf, type LineSection } from "@/lib/clm/payment-schedule"
 import {
   CHANGE_KINDS,
@@ -68,7 +70,10 @@ interface Row {
 let keySeq = 0
 const nextKey = () => `a${++keySeq}`
 const isoDay = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : "")
-const num = (s: string) => (s.trim() === "" ? null : Number(s.replace(",", ".")))
+/** A cell's number as typed — «3 441,47» and «1.200,50» read too; NaN — not a number (the cell says so). */
+const num = (s: string) => typedNumber(s)
+/** For the sums and the text: a number that cannot be read counts as nothing, never as «NaN». */
+const readable = (n: number | null) => (n === null || Number.isNaN(n) ? null : n)
 const dayDate = (value: string) => (value ? new Date(`${value}T00:00:00Z`) : null)
 const toRow = (l: AmendmentDocData["lines"][number] | BaseLine, baseLineId: string | null): Row => ({
   key: nextKey(),
@@ -101,6 +106,8 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmCancel, setConfirmCancel] = useState(false)
+  // «Yadda saxla» was pressed with something to fix: from then on an empty name says so too
+  const [tried, setTried] = useState(false)
 
   // A fresh read (after a save or a signature) is what the form shows.
   useEffect(() => {
@@ -125,8 +132,8 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
         productId: r.productId,
         name: r.name.trim(),
         unit: r.unit.trim() || null,
-        quantity: num(r.quantity),
-        unitPrice: num(r.unitPrice) ?? 0,
+        quantity: readable(num(r.quantity)),
+        unitPrice: readable(num(r.unitPrice)) ?? 0,
         section: r.section,
         baseLineId: r.baseLineId,
       })),
@@ -148,7 +155,34 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
   })
   // Lines not loaded yet: the kind was switched to «lines» here, and the save brings the protocol's lines.
   const linesPending = kind === "lines" && !base && savedKind !== "lines"
-  const invalid = rows.some((r) => !r.name.trim() || Number.isNaN(num(r.unitPrice) ?? 0) || Number.isNaN(num(r.quantity) ?? 0)) || clause.length > MAX_CLAUSE_CHARS
+  // What keeps the agreement from saving, at its own cell (owner 2026-12-09: a grey «Yadda saxla» said nothing).
+  const rowProblem = (r: Row) => ({
+    name: !r.name.trim() && tried ? td("problemName") : null,
+    quantity: Number.isNaN(num(r.quantity)) ? td("problemNumber") : null,
+    price: Number.isNaN(num(r.unitPrice)) ? td("problemNumber") : null,
+  })
+  const problems: string[] = [
+    ...rows.flatMap((r) =>
+      (
+        [
+          ["name", !r.name.trim()],
+          ["quantity", Number.isNaN(num(r.quantity))],
+          ["price", Number.isNaN(num(r.unitPrice))],
+        ] as const
+      )
+        .filter(([, bad]) => bad)
+        .map(([field]) => `amend-row-${r.key}-${field}`),
+    ),
+    ...(clause.length > MAX_CLAUSE_CHARS ? ["amend-clause"] : []),
+  ]
+  const trySave = () => {
+    if (problems.length > 0) {
+      setTried(true)
+      jumpToProblem(problems[0])
+      return
+    }
+    void save()
+  }
   const paragraphs = amendmentParagraphs(
     {
       changeKind: kind,
@@ -331,6 +365,7 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
                 const before = row.baseLineId ? baseLines.find((b) => b.id === row.baseLineId) ?? null : null
                 const line = lines[index]
                 const changed = !before || changes.some((c) => c.kind === "changed" && c.before === before)
+                const cell = editable ? rowProblem(row) : { name: null, quantity: null, price: null }
                 return (
                   <div
                     key={row.key}
@@ -341,7 +376,19 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
                       {before ? (
                         <span className="block break-words text-sm font-medium">{row.name}</span>
                       ) : (
-                        <Input aria-label={t("colName")} value={row.name} placeholder={t("colName")} disabled={!editable} onChange={(e) => setRow(row.key, { name: e.target.value })} />
+                        <>
+                          <Input
+                            id={`amend-row-${row.key}-name`}
+                            aria-label={t("colName")}
+                            value={row.name}
+                            placeholder={t("colName")}
+                            disabled={!editable}
+                            aria-invalid={Boolean(cell.name)}
+                            className={cell.name ? PROBLEM_FIELD : undefined}
+                            onChange={(e) => setRow(row.key, { name: e.target.value })}
+                          />
+                          {cell.name && <FieldProblem text={cell.name} testId={`amend-row-${index + 1}-name-problem`} />}
+                        </>
                       )}
                       {sectioned && (
                         before ? (
@@ -366,9 +413,30 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
                     <div className="min-w-0 space-y-1">
                       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,1fr)] gap-1.5">
                         <Input aria-label={t("colUnit")} value={row.unit} placeholder={t("colUnit")} disabled={!editable || Boolean(before)} onChange={(e) => setRow(row.key, { unit: e.target.value })} />
-                        <Input aria-label={t("colQty")} inputMode="decimal" className="text-right" value={row.quantity} placeholder={t("colQty")} disabled={!editable} onChange={(e) => setRow(row.key, { quantity: e.target.value })} />
-                        <Input aria-label={t("colPrice")} inputMode="decimal" className="text-right" value={row.unitPrice} placeholder={t("colPrice")} disabled={!editable} onChange={(e) => setRow(row.key, { unitPrice: e.target.value })} />
+                        <Input
+                          id={`amend-row-${row.key}-quantity`}
+                          aria-label={t("colQty")}
+                          inputMode="decimal"
+                          className={cn("text-right", cell.quantity && PROBLEM_FIELD)}
+                          value={row.quantity}
+                          placeholder={t("colQty")}
+                          disabled={!editable}
+                          aria-invalid={Boolean(cell.quantity)}
+                          onChange={(e) => setRow(row.key, { quantity: e.target.value })}
+                        />
+                        <Input
+                          id={`amend-row-${row.key}-price`}
+                          aria-label={t("colPrice")}
+                          inputMode="decimal"
+                          className={cn("text-right", cell.price && PROBLEM_FIELD)}
+                          value={row.unitPrice}
+                          placeholder={t("colPrice")}
+                          disabled={!editable}
+                          aria-invalid={Boolean(cell.price)}
+                          onChange={(e) => setRow(row.key, { unitPrice: e.target.value })}
+                        />
                       </div>
+                      {(cell.quantity || cell.price) && <FieldProblem text={(cell.quantity ?? cell.price) as string} testId={`amend-row-${index + 1}-number-problem`} />}
                       <span className="block text-right text-xs tabular-nums text-muted-foreground">
                         {line.quantity === null ? "—" : `= ${moneyText(lineAmount(line))} ${doc.currency}`}
                         {before && !changed ? ` · ${t("unchanged")}` : ""}
@@ -466,12 +534,23 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
           )}
         </div>
         {editable && (
-          <Hint text={invalid ? td("invalidLines") : dirty ? null : td("nothingToSave")} wrap>
-            <Button onClick={save} disabled={saving || invalid || !dirty} data-testid="document-save">
-              {saving && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
-              {td("save")}
-            </Button>
-          </Hint>
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {tried && problems.length > 0 && (
+              <span className="flex items-center gap-2 text-sm font-medium text-destructive" data-testid="document-problems">
+                {td("problemsLeft", { count: problems.length })}
+                <button type="button" className="underline underline-offset-2" onClick={() => jumpToProblem(problems[0])}>
+                  {td("problemsFirst")}
+                </button>
+              </span>
+            )}
+            {/* Never grey for a mistake: the press shows the cell to fix. Grey only with nothing to save. */}
+            <Hint text={dirty ? null : td("nothingToSave")} wrap>
+              <Button onClick={trySave} disabled={saving || !dirty} data-testid="document-save">
+                {saving && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+                {td("save")}
+              </Button>
+            </Hint>
+          </div>
         )}
       </div>
 

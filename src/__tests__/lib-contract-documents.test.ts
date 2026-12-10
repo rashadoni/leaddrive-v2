@@ -15,6 +15,7 @@ import {
   linesFromDeal,
   linesFromInvoice,
   moneyText,
+  typedNumber,
   nextNumber,
   priceDeviations,
   quantityText,
@@ -44,6 +45,31 @@ describe("sums", () => {
   it("writes money and quantities the way AZ and RU documents do", () => {
     expect(moneyText(38700)).toBe("38 700,00")
     expect(moneyText(-5.5)).toBe("-5,50")
+    // a sum that could not be counted is a dash, never «NaN,undefined» (owner's Əlavə №2, 2026-12-09)
+    expect(moneyText(Number.NaN)).toBe("—")
+  })
+
+  it("reads a number the way people type a sum (owner 2026-12-09: «3 441,47» kept Əlavə №2 from saving)", () => {
+    expect(typedNumber("")).toBeNull()
+    expect(typedNumber("  ")).toBeNull()
+    expect(typedNumber("970")).toBe(970)
+    expect(typedNumber("2,5")).toBe(2.5)
+    expect(typedNumber("2.5")).toBe(2.5)
+    // spaces between thousands — ordinary, no-break and the narrow one this page prints itself
+    expect(typedNumber("3 441,47")).toBe(3441.47)
+    expect(typedNumber("3\u00a0441,47")).toBe(3441.47)
+    expect(typedNumber("51\u202f068,04")).toBe(51068.04)
+    // both marks: the later one is the decimal one
+    expect(typedNumber("1.200,50")).toBe(1200.5)
+    expect(typedNumber("1,200.50")).toBe(1200.5)
+    // one mark repeated groups thousands
+    expect(typedNumber("1.200.000")).toBe(1200000)
+    expect(typedNumber("1 200 000")).toBe(1200000)
+    // not a number: the cell says so
+    expect(typedNumber("1200 AZN")).toBeNaN()
+    expect(typedNumber("-5")).toBeNaN()
+    expect(typedNumber("abc")).toBeNaN()
+    expect(typedNumber("1,2,3.4.5")).toBeNaN()
     expect(quantityText(2.5)).toBe("2,5")
     expect(quantityText(null)).toBe("—")
   })

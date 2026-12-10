@@ -19,6 +19,7 @@ import { Select } from "@/components/ui/select"
 import { Hint } from "@/components/hint"
 import { cn } from "@/lib/utils"
 import { formatDate } from "@/lib/format-date"
+import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { moneyText } from "@/lib/clm/contract-documents"
 import {
   MAX_BILLING_DAY,
@@ -65,6 +66,7 @@ export function ScheduleEditor({
   onBillingDay,
   paymentDays,
   onPaymentDays,
+  daysProblem = null,
 }: {
   editable: boolean
   stages: EditStage[]
@@ -76,6 +78,8 @@ export function ScheduleEditor({
   onBillingDay: (day: number | null) => void
   paymentDays: string
   onPaymentDays: (value: string) => void
+  /** What is wrong with the payment term, said under it (the page decides when to say it). */
+  daysProblem?: string | null
 }) {
   const t = useTranslations("contractSchedule") as unknown as Translate
   const on = stages.length > 0
@@ -173,7 +177,17 @@ export function ScheduleEditor({
               </div>
               <div>
                 <span className="mb-1 block text-xs text-muted-foreground">{t("monthlyPayDays")}</span>
-                <Input aria-label={t("monthlyPayDays")} inputMode="numeric" value={paymentDays} disabled={!editable} onChange={(e) => onPaymentDays(e.target.value)} />
+                <Input
+                  id="schedule-payment-days"
+                  aria-label={t("monthlyPayDays")}
+                  inputMode="numeric"
+                  value={paymentDays}
+                  disabled={!editable}
+                  aria-invalid={Boolean(daysProblem)}
+                  className={daysProblem ? PROBLEM_FIELD : undefined}
+                  onChange={(e) => onPaymentDays(e.target.value)}
+                />
+                {daysProblem && <FieldProblem text={daysProblem} testId="schedule-payment-days-problem" />}
               </div>
             </div>
           )}
