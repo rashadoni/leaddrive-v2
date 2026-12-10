@@ -92,6 +92,19 @@ describe("PharmacyNameSearch word ranking for spoken requests", () => {
     expect(index.find("Ketanol").slice(0, 2).sort()).toEqual(["ketonal-amp", "ketonal-krem"])
   })
 
+  // Line stand 2026-12-10 (TS-1014's products): Ksinokard was heard as "Xenokart" / "Xenocard" and not found.
+  it("reads a Latin x before a vowel as ks too, and keeps Azerbaijani x", () => {
+    const index = search()
+    index.add("ksinokard", "Ксинокард № 30 (Таблетки) (SIA Pristine) (Латвия)")
+    index.add("venakard", "Венакард № 30 (Капсулы) (Aktif Life) (Турция)")
+    index.add("xolosas", "Холосас 300 мл (Сироп) (Здоровье) (Россия)")
+    index.add("kolosar", "Колосар-Денк 100 мг № 28 (Таблетки) (Denk Pharma) (Германия)")
+    expect(index.find("Xenokart")[0]).toBe("ksinokard")
+    expect(index.find("Xenocard tabletka")[0]).toBe("ksinokard")
+    expect(index.find("Ksenokart")[0]).toBe("ksinokard")
+    expect(index.find("Xolosas")[0]).toBe("xolosas")
+  })
+
   // Owner, 2026-11-03: "товаров 9к" — a rule for every name, not a fix per
   // product. Sounds a phone line swaps cost half a letter; measured on the
   // whole feed by scripts/zeytun-line/search-benchmark.ts (alike swap: in the
