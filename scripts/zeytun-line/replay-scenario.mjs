@@ -5,12 +5,15 @@
  *
  * On the dev box, with the call's providerCallId (call_logs."providerCallId"):
  *
- *   ssh -i ~/.ssh/leaddrive_prod_2026_09_09 root@13.140.132.245 \
- *     'S=$(sed -nE "s/^CRON_SECRET=//p" /etc/leaddrive/app.env | tail -1 | tr -d "\"\x27"); curl -s -X POST \
- *      -H "Authorization: Bearer $S" "http://127.0.0.1:3002/api/cron/zeytun-call-phrases?call=<id>"' > /tmp/x.json
+ *   ssh -i ~/.ssh/leaddrive_prod_2026_09_09 root@13.140.132.245 "bash -s <id>" > /tmp/x.json <<'EOS'
+ *   S=$(sed -nE 's/^ {0,}(export +)?CRON_SECRET {0,}= {0,}//p' /etc/leaddrive/app.env | tail -1)
+ *   S=${S%\"}; S=${S#\"}
+ *   curl -s -X POST -H "x-cron-secret: $S" "http://127.0.0.1:3002/api/cron/zeytun-call-phrases?call=$1"
+ *   EOS
  *   node scripts/zeytun-line/replay-scenario.mjs /tmp/x.json ~/inbox/zeytun-recordings/replay/<id> [--labels labels.txt]
  *
  * writes <dir>/NNNNNN.pcm and <dir>/scenario.json — one step per phrase, in order; the export file is removed.
+ * --pharmacy "<name>" (optional): the pharmacy 1C has for the caller's number, named in the opening as on the line.
  * labels.txt (optional): one line per phrase, what was said (the call's transcript), shown in the stand's report.
  * Fill "final" in scenario.json with what the order should hold, then:
  *   line-stand.ts <snapshot> --core <base core> --manners polite --scenario <dir>/scenario.json --reader
@@ -20,7 +23,9 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 const [exportFile, out] = process.argv.slice(2)
-if (!exportFile || !out) throw new Error("usage: replay-scenario.mjs <export.json> <out dir> [--labels file]")
+if (!exportFile || !out) throw new Error("usage: replay-scenario.mjs <export.json> <out dir> [--pharmacy name] [--labels file]")
+const pharmacyAt = process.argv.indexOf("--pharmacy")
+const pharmacy = pharmacyAt > 0 ? process.argv[pharmacyAt + 1] : undefined
 const labelsAt = process.argv.indexOf("--labels")
 const labels = labelsAt > 0 ? readFileSync(process.argv[labelsAt + 1], "utf8").split("\n").map((line) => line.trim()) : []
 const exported = JSON.parse(readFileSync(exportFile, "utf8"))
@@ -33,6 +38,6 @@ const steps = exported.phrases.map((phrase, index) => {
 })
 writeFileSync(join(out, "scenario.json"), JSON.stringify({
   about: `Replay of line call ${exported.call}: the pharmacy's own phrases (${steps.length}).`,
-  voice: "Charon", steps, final: [] }, null, 2) + "\n", { mode: 0o600 })
+  voice: "Charon", ...(pharmacy ? { pharmacy } : {}), steps, final: [] }, null, 2) + "\n", { mode: 0o600 })
 rmSync(exportFile, { force: true })
 console.log(`${steps.length} phrases → ${join(out, "scenario.json")}`)

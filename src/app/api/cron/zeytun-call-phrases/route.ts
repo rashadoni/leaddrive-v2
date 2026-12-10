@@ -6,9 +6,9 @@ import { callerPhraseOrganizations, readCallerPhrases } from "@/lib/calls/statio
  * One line call's kept phrases of the pharmacy, to replay the call on the line stand
  * (scripts/zeytun-line/line-stand.ts --replay). Run on the production host only, by hand:
  *
- *   curl -s -X POST -H "Authorization: Bearer $CRON_SECRET" "http://127.0.0.1:3002/api/cron/zeytun-call-phrases?call=<providerCallId>"
+ *   curl -s -X POST -H "x-cron-secret: $CRON_SECRET" "http://127.0.0.1:3002/api/cron/zeytun-call-phrases?call=<providerCallId>"
  *
- * piped over ssh into ~/inbox on the dev box, never into Git: the audio is a customer's. Nothing is
+ * (the full command, which reads the secret from app.env: scripts/zeytun-line/replay-scenario.mjs) piped over ssh into ~/inbox on the dev box, never into Git: the audio is a customer's. Nothing is
  * written on the host. The answer: { call, organizationId, phrases: [{ seq, audio: base64 PCM16 8 kHz mono }] }.
  */
 export async function POST(req: NextRequest) {
