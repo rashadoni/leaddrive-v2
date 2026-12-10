@@ -10,6 +10,10 @@
  * no line, Shift+Enter adds a line and sends nothing. jsdom lays nothing out,
  * so the box's own scrollHeight is given per test — the page's sizing rule is
  * what is checked, not the browser's line breaking.
+ *
+ * Owner, 2026-12-10, on a laptop («нет фото и нет кнопки отправить»): a long reply in a short window pushed
+ * the row with the send button below the column's edge. The box stops growing where the composer still
+ * ends inside the column and the conversation keeps a few lines; past that it scrolls inside.
  */
 import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -141,6 +145,34 @@ function measureLikeABrowser(element: HTMLTextAreaElement) {
   Object.defineProperty(element, "clientHeight", { configurable: true, get: () => 36 })
 }
 
+/**
+ * A column laid out like the page's: the header on top, the conversation in the room that is left, the
+ * composer under it — its other rows 150 px, plus the box. Too tall a composer squeezes the conversation
+ * to nothing and runs past the column's bottom, as a flex column does when its last child cannot shrink.
+ */
+function layOutColumn(columnHeight: number) {
+  const header = 100
+  const boxHeight = () => parseFloat(box().style.height) || 38
+  const composerHeight = () => 150 + boxHeight()
+  const threadHeight = () => Math.max(0, columnHeight - header - composerHeight())
+  const rect = (top: number, bottom: number) => ({ top, bottom, left: 0, right: 600, width: 600, height: bottom - top, x: 0, y: top, toJSON: () => ({}) })
+  const element = box()
+  Object.defineProperty(element, "scrollHeight", { configurable: true, get: () => 16 + 20 * element.value.split("\n").length })
+  Object.defineProperty(element, "offsetHeight", { configurable: true, get: () => boxHeight() })
+  Object.defineProperty(element, "clientHeight", { configurable: true, get: () => boxHeight() - 2 })
+  const column = element.closest("section")!
+  Object.defineProperty(column, "getBoundingClientRect", { configurable: true, value: () => rect(0, columnHeight) })
+  const thread = container.querySelector<HTMLElement>('[data-testid="inbox-thread-messages"]')!
+  Object.defineProperty(thread, "clientHeight", { configurable: true, get: threadHeight })
+  Object.defineProperty(thread, "scrollHeight", { configurable: true, get: () => Math.max(threadHeight(), 900) })
+  const composer = container.querySelector<HTMLElement>('[data-testid="inbox-composer"]')!
+  Object.defineProperty(composer, "getBoundingClientRect", {
+    configurable: true,
+    value: () => rect(header + threadHeight(), header + threadHeight() + composerHeight()),
+  })
+  return { composerBottom: () => composer.getBoundingClientRect().bottom, threadHeight }
+}
+
 const LONG_REPLY = [
   "Salam! Bizim CRM-də bütün kanallar bir ekrandadır: Instagram, WhatsApp, Facebook və e-poçt.",
   "Mesajların yönləndirilməsi də içindədir. Müştəri sadəcə qiyməti soruşur, AI agent cavab verir.",
@@ -168,6 +200,29 @@ describe("inbox reply box — grows with a long text", () => {
     expect(posts).toHaveLength(1)
     expect(box().value, "sent and emptied").toBe("")
     expect(box().style.height, "back to one line").toBe("38px")
+  })
+
+  it("in a short window stops growing where the send row still fits, and the conversation keeps a few lines", async () => {
+    await renderInbox()
+    const column = layOutColumn(600)
+    const twentyLines = Array.from({ length: 20 }, (_, i) => `Sətir ${i + 1}`).join("\n")
+    await fill(twentyLines)
+
+    // 20 lines want 418 px; the column has 500 under its header and the composer's other rows take 150.
+    expect(box().style.height, "the box gives way, the conversation keeps 120 px").toBe("230px")
+    expect(column.composerBottom(), "the send row is inside the column").toBeLessThanOrEqual(600)
+    expect(column.threadHeight()).toBe(120)
+    expect(box().value, "nothing of the text is lost — it scrolls inside the box").toBe(twentyLines)
+
+    await fill("Salam")
+    expect(box().style.height, "a short text is one line again").toBe("38px")
+  })
+
+  it("in a tall window takes the whole height of its text, as before", async () => {
+    await renderInbox()
+    layOutColumn(2000)
+    await fill(Array.from({ length: 20 }, (_, i) => `Sətir ${i + 1}`).join("\n"))
+    expect(box().style.height).toBe("418px")
   })
 
   it("sends the whole text on Enter without adding a line; Shift+Enter adds a line and sends nothing", async () => {

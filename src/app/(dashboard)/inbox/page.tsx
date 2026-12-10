@@ -102,6 +102,7 @@ import { inboxListBesideThread, inboxPanelBesideThread, inboxRailFolded } from "
 import { importChipLabel, WhatsAppImportBanner, WhatsAppImportPanel } from "@/components/inbox/whatsapp-import-screen"
 import { convMatchesAssignee, inboxAssigneeOptions, inboxTransferTargets, type InboxAssigneeHolder, type InboxAssigneeOption } from "@/lib/inbox/assignee-filter"
 import { pastedImage } from "@/lib/inbox/pasted-image"
+import { replyBoxHeight } from "@/lib/inbox/reply-box-fit"
 import { aiSuggestionWarning } from "@/lib/inbox/ai-suggest-warning"
 import {
   CHANNELS, ChannelIcon, channelColor, channelLabel,
@@ -687,6 +688,10 @@ export default function InboxV2Page() {
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const replyInputRef = useRef<HTMLTextAreaElement>(null)
+  // The conversation's messages and the composer under them: the reply box grows only as far as both
+  // fit in the column (lib/inbox/reply-box-fit).
+  const threadListRef = useRef<HTMLDivElement>(null)
+  const composerBoxRef = useRef<HTMLDivElement>(null)
   // The customer panel (owner-approved mock-up, 2026-11-15): «Zəng et» presses the real call
   // control beside the phone, «Etiket»/«Qeyd» bring their inputs up, «Görüş»/«Sövdələşmə» open
   // the Meetings and Deals forms with the customer filled in.
@@ -1610,17 +1615,37 @@ export default function InboxV2Page() {
   // grows to the CSS max-height and scrolls inside after that; an emptied box
   // (sent, switched tab or conversation) is one line again. Measured on the
   // width it has now, so a resized window refits it too.
+  // It also stops where the column ends (owner, 2026-12-10, «нет кнопки отправить»): in a short window
+  // the send row went below the edge — the conversation keeps a few lines and the composer stays whole.
   const fitReplyBox = useCallback(() => {
     const box = replyInputRef.current
     if (!box) return
     box.style.height = "auto"
     box.style.height = `${box.scrollHeight + box.offsetHeight - box.clientHeight}px`
+    const column = box.closest("section")
+    const composer = composerBoxRef.current
+    const thread = threadListRef.current
+    if (!column || !composer || !thread) return
+    const current = box.offsetHeight
+    const height = replyBoxHeight({
+      current,
+      composerBottom: composer.getBoundingClientRect().bottom,
+      columnBottom: column.getBoundingClientRect().bottom,
+      threadHeight: thread.clientHeight,
+      threadSqueezed: thread.scrollHeight > thread.clientHeight + 1,
+    })
+    if (height < current) box.style.height = `${height}px`
   }, [])
   useLayoutEffect(() => { fitReplyBox() }, [fitReplyBox, replyText, composerTab, selected])
   useEffect(() => {
     window.addEventListener("resize", fitReplyBox)
-    return () => window.removeEventListener("resize", fitReplyBox)
-  }, [fitReplyBox])
+    // Anything else in the column that grows or shrinks (a warning line, a banner that loads late, a photo
+    // added) changes the conversation's height: refit then too. Same answer twice is no change — no loop.
+    const thread = threadListRef.current
+    const watcher = thread && typeof ResizeObserver === "function" ? new ResizeObserver(() => fitReplyBox()) : null
+    if (thread && watcher) watcher.observe(thread)
+    return () => { window.removeEventListener("resize", fitReplyBox); watcher?.disconnect() }
+  }, [fitReplyBox, selected])
 
   // The customer card over the conversation: a press anywhere outside it closes
   // it, and so does Escape. The column beside it stays put. Inside means the card itself, the avatar that toggles it (its own click does
@@ -3634,7 +3659,7 @@ export default function InboxV2Page() {
               }}
             />
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-muted/20">
+            <div ref={threadListRef} data-testid="inbox-thread-messages" className="flex-1 overflow-y-auto p-4 space-y-3 bg-muted/20">
               {callError && (
                 <div className={cn(
                   "mx-auto max-w-[82%] rounded-lg border px-3 py-2 text-xs",
@@ -4059,7 +4084,7 @@ export default function InboxV2Page() {
             )}
 
             {/* Composer */}
-            <div className="border-t border-border/60 shrink-0">
+            <div ref={composerBoxRef} data-testid="inbox-composer" className="border-t border-border/60 shrink-0">
               <div className="flex items-center gap-1 px-3 pt-2">
                 {(["reply", "note"] as const).map((tab) => (
                   <button
