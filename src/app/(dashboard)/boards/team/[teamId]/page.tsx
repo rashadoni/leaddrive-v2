@@ -102,7 +102,7 @@ export default function TeamPage() {
 
   useEffect(() => {
     let alive = true
-    fetch("/api/v1/users/assignable", { credentials: "include" })
+    fetch("/api/v1/users/assignable?module=boards", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => { if (alive) setUsers(((j?.data ?? []) as { id: string; name: string }[]).map((u) => ({ id: u.id, name: u.name }))) })
       .catch(() => {})

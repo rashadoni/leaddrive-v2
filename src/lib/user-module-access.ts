@@ -146,6 +146,16 @@ export function userOpensModule(person: { role?: string | null; hiddenModules?: 
 }
 
 /**
+ * The module a people list serves, as its caller names it (`?module=` on /api/v1/users and
+ * /api/v1/users/assignable): a hideable id, or null — the whole organization, as before — for
+ * anything else. A section's pickers offer only the people who can open it (owner, 2026-12-10:
+ * «если кому-то не добавлено доски — не должен быть виден там; это касается и других модулей»).
+ */
+export function peopleListModule(value: string | null | undefined): UserHideableId | null {
+  return value && HIDEABLE.has(value) ? (value as UserHideableId) : null
+}
+
+/**
  * The inbox numbers and pages hidden from this person (`User.hiddenChannelConfigIds`, enforced by
  * lib/inbox/channel-access). Same rule as the module mask: never for an admin.
  */

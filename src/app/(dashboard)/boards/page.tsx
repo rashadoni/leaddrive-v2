@@ -427,7 +427,7 @@ function CreateBoardDialog({ departments, onClose, onCreated }: { departments: D
 
   useEffect(() => {
     let alive = true
-    fetch("/api/v1/users/assignable", { credentials: "include" })
+    fetch("/api/v1/users/assignable?module=boards", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
         if (!alive) return
@@ -582,7 +582,7 @@ function EditBoardDialog({ division, departments, onClose, onSaved }: { division
   useEffect(() => {
     let alive = true
     Promise.all([
-      fetch("/api/v1/users/assignable", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch("/api/v1/users/assignable?module=boards", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       fetch(`/api/v1/board-permissions?divisionId=${encodeURIComponent(division.id)}`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ]).then(([uj, pj]) => {
       if (!alive) return

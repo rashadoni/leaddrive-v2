@@ -12,7 +12,8 @@ import { passwordPolicyError } from "@/lib/password-policy"
 import { nameLooksLikeEmail } from "@/lib/user-name"
 import { readJsonRequestWithinLimit } from "@/lib/request-body-limit"
 import { USER_ADMIN_SELECT, USER_ROSTER_SELECT } from "@/lib/user-directory-projection"
-import { effectiveHiddenChannels, parseHiddenModulesInput } from "@/lib/user-module-access"
+import { effectiveHiddenChannels, parseHiddenModulesInput, peopleListModule } from "@/lib/user-module-access"
+import { idsOpeningModule } from "@/lib/module-people"
 import { effectiveSettingsSections, normalizeSettingsSections } from "@/lib/settings-sections"
 import { ASSIGNABLE_FIELD_CARD_ROLES } from "@/lib/user-access-summary"
 import { resolveMtmAgentAdministration } from "@/lib/mtm/agent-administration"
@@ -65,7 +66,7 @@ const createUserSchema = z.object({
 // seller — got a 403 while a viewer, who reads everything by wildcard, did not.
 //
 // Writing users stays on `settings` below. Only the roster widened.
-export const GET = withRlsAuth("users", "read", async (_req, authResult) => {
+export const GET = withRlsAuth("users", "read", async (req, authResult) => {
   const orgId = authResult.orgId
 
   // Who is on the team, versus the state of everyone's account. The second set
@@ -84,7 +85,11 @@ export const GET = withRlsAuth("users", "read", async (_req, authResult) => {
   // values that do not yet carry principalType.
   const administrative = authResult.principalType === "session" && isAdmin(authResult.role)
 
+  // `?module=<id>`: a section's people list — only those who can open it (lib/module-people.ts).
+  const peopleModule = peopleListModule(req?.url ? new URL(req.url).searchParams.get("module") : null)
+
   try {
+    const opening = peopleModule ? await idsOpeningModule(prisma, orgId, peopleModule) : null
     const users = await prisma.user.findMany({
       // Обезличенных здесь быть не должно: для админа они удалены, и увидеть
       // в списке сотрудников строку «Удалённый пользователь» — это выглядеть
@@ -93,7 +98,7 @@ export const GET = withRlsAuth("users", "read", async (_req, authResult) => {
       // и должны показывать субъекта, а не пустоту.
       // Outside reviewers are not team members: they are listed and managed
       // in their own panel (/api/v1/reviewer-access), never offered for work.
-      where: { organizationId: orgId, anonymizedAt: null, role: { not: "reviewer" } },
+      where: { organizationId: orgId, anonymizedAt: null, role: { not: "reviewer" }, ...(opening ? { id: { in: opening } } : {}) },
       select: administrative ? USER_ADMIN_SELECT : USER_ROSTER_SELECT,
       orderBy: { name: "asc" },
     })

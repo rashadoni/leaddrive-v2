@@ -834,7 +834,7 @@ export function TaskDetailView({ taskIdProp, modal = false, onClose, onMutated, 
 
   // Load users for inline assignee edit (uses /assignable variant so non-admin roles work)
   useEffect(() => {
-    fetch("/api/v1/users/assignable", { headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string> })
+    fetch("/api/v1/users/assignable?module=boards", { headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string> })
       .then(async r => {
         if (r.status === 429) {
           console.warn("[users/assignable] 429 — user-list throttled (Roadmap #16 rate-limit)")

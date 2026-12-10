@@ -348,7 +348,7 @@ export default function LeadDetailPage() {
   const [assigneesFailed, setAssigneesFailed] = useState(false)
   useEffect(() => {
     if (!orgId) return
-    fetch("/api/v1/users", { headers: { "x-organization-id": String(orgId) } })
+    fetch("/api/v1/users?module=sales", { headers: { "x-organization-id": String(orgId) } })
       .then(async (r) => {
         if (!r.ok) throw new Error(String(r.status))
         return r.json()

@@ -215,7 +215,7 @@ export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canE
   useEffect(() => {
     if (peopleBoard === undefined) return
     let alive = true
-    fetch(`/api/v1/users/assignable${peopleBoard ? `?divisionId=${encodeURIComponent(peopleBoard)}` : ""}`, { credentials: "include" })
+    fetch(`/api/v1/users/assignable${peopleBoard ? `?divisionId=${encodeURIComponent(peopleBoard)}` : "?module=boards"}`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((usersJson) => { if (alive) setPeople(Array.isArray(usersJson?.data) ? usersJson.data as Person[] : []) })
       .catch(() => {})

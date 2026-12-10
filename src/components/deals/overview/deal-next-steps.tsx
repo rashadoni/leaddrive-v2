@@ -128,7 +128,7 @@ export function DealNextSteps({
   const headers = orgId ? { "x-organization-id": orgId } : undefined
   useEffect(() => {
     if (form === "owner:set" && people === null) {
-      fetch("/api/v1/users?limit=100", { headers }).then((r) => r.json())
+      fetch("/api/v1/users?limit=100&module=sales", { headers }).then((r) => r.json())
         .then((j) => setPeople(j.success ? (j.data?.users || j.data || []) : []))
         .catch(() => setPeople([]))
     }

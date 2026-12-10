@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { withRlsAuth } from "@/lib/with-rls"
 import { boardPeopleIds } from "@/lib/tasks/board-people"
+import { idsOpeningModule } from "@/lib/module-people"
+import { peopleListModule } from "@/lib/user-module-access"
 
 /**
  * GET /api/v1/users/assignable
@@ -23,13 +25,26 @@ import { boardPeopleIds } from "@/lib/tasks/board-people"
  * members, not to the whole company. It only ever narrows what the caller
  * could read in full, so it needs no access check of its own.
  *
+ * `?module=<id>` narrows it to the people who can open that module (lib/module-people.ts, owner
+ * 2026-12-10: a person the boards are not given to is not offered on the boards; so in every
+ * module). A board's list (`divisionId`) is the boards' — `module=boards` goes without saying.
+ *
  * Returns: [{ id, name, email, avatar }]
  */
+/** The ids in both lists; a missing list narrows nothing. */
+function intersect(a: string[] | null, b: string[] | null): string[] {
+  if (!a) return b ?? []
+  if (!b) return a
+  const inB = new Set(b)
+  return a.filter((id) => inB.has(id))
+}
+
 export const GET = withRlsAuth("tasks", "read", async (req, authResult) => {
   const orgId = authResult.orgId
   const query = new URL(req.url).searchParams
   const requestedRole = query.get("role")
   const divisionId = query.get("divisionId")
+  const peopleModule = divisionId ? "boards" : peopleListModule(query.get("module"))
 
   if (!checkRateLimit(`users-assignable:${authResult.userId}`, { maxRequests: 120, windowMs: 60_000 })) {
     console.warn(`[users/assignable GET] 429 rate-limit hit for user ${authResult.userId}`)
@@ -37,12 +52,15 @@ export const GET = withRlsAuth("tasks", "read", async (req, authResult) => {
   }
 
   try {
-    const boardPeople = divisionId ? await boardPeopleIds(prisma, orgId, divisionId) : null
+    const [boardPeople, opening] = await Promise.all([
+      divisionId ? boardPeopleIds(prisma, orgId, divisionId) : Promise.resolve(null),
+      peopleModule ? idsOpeningModule(prisma, orgId, peopleModule) : Promise.resolve(null),
+    ])
     const users = await prisma.user.findMany({
       where: {
         organizationId: orgId,
         isActive: true,
-        ...(boardPeople ? { id: { in: boardPeople } } : {}),
+        ...(boardPeople || opening ? { id: { in: intersect(boardPeople, opening) } } : {}),
         // An outside reviewer is never an assignee.
         ...(requestedRole ? { role: requestedRole } : { role: { not: "reviewer" } }),
       },

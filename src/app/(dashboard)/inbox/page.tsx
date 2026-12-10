@@ -867,7 +867,7 @@ export default function InboxV2Page() {
 
   // Phase 2c — load assignable agents once (for the assignment dropdown).
   useEffect(() => {
-    fetch("/api/v1/users/assignable", { headers })
+    fetch("/api/v1/users/assignable?module=omnichannel", { headers })
       .then((r) => readJsonSafely<ApiEnvelope<{ id: string; name: string | null }[]>>(r))
       .then((j) => { if (j?.success) setAgents(j.data || []) })
       .catch(() => {})

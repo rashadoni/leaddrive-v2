@@ -373,7 +373,7 @@ export default function JourneysPage() {
   useEffect(() => {
     if (!addStepOpen) return
     if (newStepType === "create_task" && people.length === 0) {
-      fetch("/api/v1/users/assignable").then(r => r.json()).then(json => {
+      fetch("/api/v1/users/assignable?module=marketing").then(r => r.json()).then(json => {
         if (json.success) setPeople(json.data || [])
       }).catch(() => {})
     }

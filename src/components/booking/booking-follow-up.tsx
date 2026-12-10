@@ -38,6 +38,6 @@ export function BookingFollowUp({ booking, timezone }: { booking: WorkspaceBooki
     {nextVisit && cycleDays ? <p className="mb-3 text-sm text-muted-foreground">{t("cycleDue", { count: cycleDays, date: formatDate(nextVisit, locale, { day: "numeric", month: "long", timeZone: timezone }) })}</p> : null}
     <Button variant="outline" className="h-auto max-w-full whitespace-normal py-2.5" onClick={() => { setSaved(false); setOpen(true) }}>{t("createFollowUp")}</Button>
     {saved ? <p role="status" className="mt-3 text-sm text-emerald-700 dark:text-emerald-300">{t("followUpSaved")}</p> : null}
-    {open ? <Suspense fallback={<p role="status">{t("workspaceLoading")}</p>}><TaskForm open={open} onOpenChange={setOpen} onSaved={() => { setOpen(false); setSaved(true) }} initialData={initial} /></Suspense> : null}
+    {open ? <Suspense fallback={<p role="status">{t("workspaceLoading")}</p>}><TaskForm open={open} peopleModule="booking" onOpenChange={setOpen} onSaved={() => { setOpen(false); setSaved(true) }} initialData={initial} /></Suspense> : null}
   </CrmSection>
 }

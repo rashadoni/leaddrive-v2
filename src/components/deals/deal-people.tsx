@@ -63,7 +63,7 @@ function AddTeamMemberForm({ dealId, orgId, onDone }: { dealId: string; orgId?: 
   const [loadingUsers, setLoadingUsers] = useState(true)
 
   useEffect(() => {
-    fetch("/api/v1/users?limit=100", {
+    fetch("/api/v1/users?limit=100&module=sales", {
       headers: orgId ? { "x-organization-id": orgId } : {} as Record<string, string>,
     })
       .then(r => r.json())

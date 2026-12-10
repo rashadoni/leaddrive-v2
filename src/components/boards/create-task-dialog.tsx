@@ -60,7 +60,7 @@ export function CreateTaskDialog({
   const [users, setUsers] = useState<OrgUser[]>([])
   useEffect(() => {
     let alive = true
-    fetch(`/api/v1/users/assignable${divisionId ? `?divisionId=${encodeURIComponent(divisionId)}` : ""}`, { credentials: "include" })
+    fetch(`/api/v1/users/assignable${divisionId ? `?divisionId=${encodeURIComponent(divisionId)}` : "?module=boards"}`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => { if (alive && j) setUsers(j.data ?? []) })
       .catch(() => {})

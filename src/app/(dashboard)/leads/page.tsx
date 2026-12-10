@@ -822,6 +822,7 @@ export default function LeadsPage() {
               </div>
               {/* Phase F: reassign popover. Endpoint supported it; UI added now. */}
               <UserPicker
+                module="sales"
                 orgId={orgId ? String(orgId) : undefined}
                 onSelect={(userId) => handleBulkAction("reassign", userId ?? "")}
               />
