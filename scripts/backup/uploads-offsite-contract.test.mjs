@@ -147,7 +147,9 @@ test('every client file travels, and the bytes that arrive are the bytes on disk
 test('call recordings do not travel, and that is a decision, not an omission', () => {
   // The owner set a 90-day retention and a cron enforces it. An offsite copy
   // kept for ever would overturn that quietly.
-  const w = world({ files: { 'call-recordings/org1/1.wav': 'звонок', 'contracts/x.pdf': 'договор' } });
+  // The pharmacy's kept phrases (2026-12-10) are the same: 90 days, deleted by the same task.
+  const w = world({ files: { 'call-recordings/org1/1.wav': 'звонок', 'call-phrases/org1/c1/000001.pcm': 'фраза',
+    'contracts/x.pdf': 'договор' } });
   try {
     const out = run(w, ['--run', '--recipient', RECIPIENT]);
     assert.equal(out.status, 0, out.out);

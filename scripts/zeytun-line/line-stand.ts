@@ -35,6 +35,7 @@
  *   JITI_ALIAS='{"@":"'$PWD'/src"}' node_modules/.bin/jiti scripts/zeytun-line/line-stand.ts <snapshot> --core <base core>
  *     [--builder <build-zeytun-inbound-core.py of another revision>] [--station <fanum-zeytun-inbound.py>]
  *     [--manners polite,quick,overlap,pauses,noisy] [--pause-ms 800] [--no-lean] [--reader [--reader-requests 80]] [--steps N] [--scenario scripts/zeytun-line/voice-scenario.json]
+ *     (a real call: --scenario <dir>/scenario.json from replay-scenario.mjs, the pharmacy's own phrases instead of a synthetic caller)
  *     [--stop-at 0.6] [--out ~/inbox/zeytun-recordings/line-stand/<time>] [--departed-from <older snapshot>]
  *     [--drop-after-step N] (after step N's answer: Google drops the session and refuses its resumption,
  *      so the core restores the call in a fresh session — call ac5ccd37 lost its unsaved lines there)
@@ -69,7 +70,9 @@ const TTS_PROJECT = "gen-lang-client-0496964632" // voice-caller-tts.py: the lin
 const PASS_THROUGH = new Set(["aiplatform.googleapis.com", "aiplatform.eu.rep.googleapis.com", "generativelanguage.googleapis.com"])
 
 type Rule = { match: string; label: string }
-type Phrase = { say: string; hear?: Rule[] }
+/** audio: a phrase of a real call (station-caller-phrases.ts, exported by replay-scenario.mjs): raw PCM16 8 kHz mono,
+ * relative to the scenario file. It is played as it was said; say is then only its label. */
+type Phrase = { say: string; hear?: Rule[]; audio?: string }
 type Step = { n: number; phrases: Phrase[] }
 /** A request the core made to the CRM (`search`, `order`, `cancel`, `transfer`); `fromStep`: only those made once that step's first phrase began. */
 type ToolRule = { action: string; args?: string; label: string; fromStep?: number }
@@ -402,9 +405,9 @@ async function playCall(scenario: Scenario, steps: Step[], manner: Manner, port:
       for (const phrase of step.phrases) {
         if (closed) break
         if (spent() >= opts.stopAt) { stopped = `бюджет: Live набрал $${spent().toFixed(3)} (порог $${opts.stopAt})`; break }
-        const clip = speak(phrase.say, scenario.voice, opts.vertexKey, opts.cache)
-        let pcm: Buffer = wavPcm(clip.file)
-        if (manner === "pauses") pcm = withPauses(pcm, phrase.say, opts.pauseMs)
+        let pcm: Buffer = phrase.audio ? Buffer.concat([Buffer.alloc(8000 * 2 * 0.3), readFileSync(join(opts.scenarioDir, phrase.audio))])
+          : wavPcm(speak(phrase.say, scenario.voice, opts.vertexKey, opts.cache).file)
+        if (manner === "pauses" && !phrase.audio) pcm = withPauses(pcm, phrase.say, opts.pauseMs)
         // When to speak: after the assistant's reply in the manner of this call.
         let overlapped = false
         if (manner === "overlap") {
@@ -472,6 +475,8 @@ type Options = { snapshot: string; core: string; builder?: string; station?: str
   noLean: boolean
   /** --reader: the CRM's second reader of the order during the call, on the text model run on prod (--reader-requests N, 80 by default). */
   reader?: number
+  /** The scenario file's directory: a real call's phrases (audio) are read relative to it. */
+  scenarioDir: string
   stopAt: number; out: string; departedFrom?: string; standDir: string; vertexKey: string; secondEarKey?: string; cache: string }
 
 function contextWindowOption(text: string | undefined): Options["contextWindow"] {
@@ -498,7 +503,7 @@ function options(argv: string[]): Options {
     pauseMs: Number(value("--pause-ms") ?? 800),
     noLean: argv.includes("--no-lean"),
     reader: argv.includes("--reader") ? Number(value("--reader-requests") ?? 80) : undefined,
-    scenario: value("--scenario") ?? join(HERE, "voice-scenario.json"), stopAt: Number(value("--stop-at") ?? 0.6),
+    scenario: value("--scenario") ?? join(HERE, "voice-scenario.json"), scenarioDir: dirname(value("--scenario") ?? join(HERE, "voice-scenario.json")), stopAt: Number(value("--stop-at") ?? 0.6),
     out: value("--out") ?? join(recordings, "line-stand", stamp), departedFrom: value("--departed-from"),
     standDir: value("--stand-dir") ?? join(homedir(), ".cache", "zeytun-core-stand"),
     vertexKey: value("--vertex-key") ?? join(homedir(), ".config", "zeytun", "vertex-key"),

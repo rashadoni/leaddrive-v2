@@ -42,7 +42,8 @@
 # looks exactly like that), and a run that would remove more than
 # UPLOADS_OFFSITE_EXPIRE_MAX objects removes none and says so (status=warn).
 #
-# Deliberately NOT copied: uploads/call-recordings. The owner set a 90-day
+# Deliberately NOT copied: uploads/call-recordings, and uploads/call-phrases (the pharmacy's own
+# phrases of a line call, kept to replay it on the stand, owner 2026-12-10). The owner set a 90-day
 # retention for call recordings and a cron enforces it; copying them offsite for
 # ever would quietly overturn that decision, and a bucket lifecycle that expires
 # one prefix is configuration this script cannot make. Raise it as its own
@@ -67,7 +68,7 @@ GONE_LIST="$STATE_ROOT/gone.tsv"
 STATE_FILE="$STATE_ROOT/state"
 LOCK_FILE="$STATE_ROOT/mirror.lock"
 # Its own 90-day retention; see the header.
-SKIP_PATHS=(call-recordings)
+SKIP_PATHS=(call-recordings call-phrases)
 
 # Top-level directories whose files are public by design and so plain on disk:
 # they are served without a login, so the application never seals them

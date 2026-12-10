@@ -1,3 +1,4 @@
+import { keepCallerPhrase } from "@/lib/calls/station-caller-phrases"
 import { constants } from "node:fs"
 import { open } from "node:fs/promises"
 import { dirname, join } from "node:path"
@@ -445,6 +446,12 @@ export function createInboundPilotHost(options: {
       liveReader,
       liveGenerate: (organizationId: string) => (request) => liveText(request, organizationId),
     } satisfies Pick<InboundPilotDependencies, "liveReader" | "liveGenerate"> : {}),
+    // Owner 2026-12-10: the pharmacy's phrases are kept (sealed, 90 days) to replay its calls on the line stand.
+    ...(options.orders ? {
+      keepPhrase: (organizationId: string, callId: string, seq: number, pcm: Buffer) => {
+        void keepCallerPhrase(organizationId, callId, seq, pcm).catch(() => undefined)
+      },
+    } satisfies Pick<InboundPilotDependencies, "keepPhrase"> : {}),
     ...(secondEar ? {
       secondEar,
       // The phrase is the organization's spend: on its own Google Cloud key if it entered one, else on the platform's.

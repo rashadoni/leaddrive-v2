@@ -327,6 +327,8 @@ export type InboundPilotDependencies = {
   secondEar?: ZeytunSecondEar
   /** A phrase sent to Chirp, into the order organization's AI journal (src/lib/ai/gateway). Never waits. */
   journalHearing?: (organizationId: string, seconds: number) => void
+  /** Keep the pharmacy's phrase (station-caller-phrases.ts) to replay the call on the line stand. Never waits. */
+  keepPhrase?: (organizationId: string, callId: string, seq: number, pcm: Buffer) => void
   /** What the pharmacy this call is known to be from orders (zeytun-pharmacy-assortment.ts); null when
    * none or not read yet — the first ask starts reading it. Never waits. Line calls only. */
   pharmacyAssortment?: (config: LineGrant, call: InboundPilotOrderCall) => PharmacyAssortment | null
@@ -1126,6 +1128,10 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
       if (input.action === "utterance") {
         // Answered at once: the station never waits for the recognizer, and a
         // phrase it drops costs nothing but the second ear on that phrase.
+        // Owner 2026-12-10, «Да, сохранять»: the pharmacy's own phrase, kept 90 days to replay the call on the stand.
+        if (isLineGrant(config) && config.orderOrganizationId && finalCall.endedAt === null) {
+          dependencies.keepPhrase?.(config.orderOrganizationId, input.callId, input.seq, pcm!)
+        }
         const ear = dependencies.secondEar
         if (!isLineGrant(config) || !ear || finalCall.endedAt !== null || !(await ear.enabled(config.orderOrganizationId))) return searchResponse({ status: "off" }, 202)
         const hints = phraseHints(catalog, dependencies.learnedNames?.(config) ?? null, dependencies.pharmacyAssortment?.(config, finalCall) ?? null)
