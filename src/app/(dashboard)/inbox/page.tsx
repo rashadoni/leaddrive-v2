@@ -458,6 +458,17 @@ function formatCustomerStage(stage: string | null | undefined, locale: string): 
 
 /** Channels whose customers can be sent a file from the composer. */
 const ATTACH_CHANNELS = new Set(["whatsapp", "telegram", "instagram", "facebook"])
+/** At most this many files wait in the composer; each leaves as a message of its own. */
+const MAX_ATTACHMENTS = 10
+/** A file uploaded for the next reply; `preview` is the browser's own copy of a picture, for its thumbnail. */
+type ComposerAttachment = { url: string; name: string; type: string; preview: string | null }
+function previewOf(file: File): string | null {
+  if (!file.type.startsWith("image/") || typeof URL.createObjectURL !== "function") return null
+  try { return URL.createObjectURL(file) } catch { return null }
+}
+function releasePreview(file: ComposerAttachment) {
+  if (file.preview && typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(file.preview)
+}
 
 export default function InboxV2Page() {
   const { data: session } = useSession()
@@ -595,19 +606,34 @@ export default function InboxV2Page() {
   const [callNoticeTone, setCallNoticeTone] = useState<"success" | "error" | "info">("error")
   const [conversationCalls, setConversationCalls] = useState<InboxCallLog[]>([])
   const [callsLoading, setCallsLoading] = useState(false)
-  // Media SEND (Slice 3c) — the uploaded attachment to send with the next reply.
-  const [attachment, setAttachment] = useState<{ url: string; name: string; type: string } | null>(null)
-  const [uploading, setUploading] = useState(false)
+  // Media SEND (Slice 3c) — the uploaded files to send with the next reply, in the order they were
+  // added. Several at once, each shown as itself (owner, 2026-12-10: every pasted photo replaced the last
+  // under the same «image.png» line, so a paste looked like it did nothing — «не вставляется и там нет
+  // фото»). `preview` is the browser's own copy of a picture, for the thumbnail.
+  const [attachments, setAttachments] = useState<ComposerAttachment[]>([])
+  // Uploads under way: a second photo pasted while the first is still going is taken, not dropped.
+  const [uploadingCount, setUploadingCount] = useState(0)
+  const uploading = uploadingCount > 0
   const fileInputRef = useRef<HTMLInputElement>(null)
   const sendOperationRef = useRef<{ key: string; payload: string } | null>(null)
 
   // A retry of the exact same payload keeps its UUID (including after a lost
   // response). Editing any delivery input is an intentional new operation.
+  const attachmentKey = attachments.map((a) => a.url).join("\n")
+  // Files a send has just delivered leave the composer; that is not a new operation, and a refusal of
+  // the next file (its retry key, «delivery unknown») must survive it.
+  const keepDeliveryStateRef = useRef(false)
   useEffect(() => {
+    if (keepDeliveryStateRef.current) { keepDeliveryStateRef.current = false; return }
     sendOperationRef.current = null
     setSendDeliveryUnknown(false)
     setSendUnknownAttemptId(null)
-  }, [selected, replyText, replyChannel, attachment?.url])
+  }, [selected, replyText, replyChannel, attachmentKey])
+  const dropAttachment = (url: string) => setAttachments((prev) => {
+    for (const a of prev) if (a.url === url) releasePreview(a)
+    return prev.filter((a) => a.url !== url)
+  })
+  const clearAttachments = () => setAttachments((prev) => { prev.forEach(releasePreview); return [] })
 
   // Phase 4 — rich composer: quick-replies (reuse TicketMacro add_comment text) + emoji
   const [macros, setMacros] = useState<MacroLike[]>([])
@@ -1131,7 +1157,7 @@ export default function InboxV2Page() {
   // Direct is closed and the operator pressed send without choosing: the composer asks once whether this
   // goes publicly under the post (owner, 2026-12-09 — a grey send button explained nothing).
   const [askPublicReply, setAskPublicReply] = useState(false)
-  useEffect(() => { setCommentMode("direct"); setAskPublicReply(false) }, [replyConversationId])
+  useEffect(() => { setCommentMode("direct"); setAskPublicReply(false); setPhotoRefused(false) }, [replyConversationId])
   const replyComment = (() => {
     if (composerTab !== "reply" || replyChannel !== "instagram" || !replyConversationId) return null
     let newest: (typeof customerThread.messages)[number] | null = null
@@ -1152,7 +1178,9 @@ export default function InboxV2Page() {
     // The private reply is the only message Meta lets through until they answer (Meta, Private
     // Replies: «Only one message can be sent to the commenter»). Say so before it goes.
     const onlyOneDirect = !directLocked && privateReplyAvailable(newest) && (sinceDirect === null || sinceDirect >= 24)
-    return { messageId: newest.id, text: newest.body, directLocked, lockReason, onlyOneDirect }
+    // Direct answers the comment through its private reply while that is unspent (send-conversation-reply).
+    const privateReply = privateReplyAvailable(newest)
+    return { messageId: newest.id, text: newest.body, directLocked, lockReason, onlyOneDirect, privateReply }
   })()
   // Locked Direct never turns into «under the post» by itself. Owner, 2026-12-08: after the first
   // Direct answer the composer silently switched to the public reply, so the next message he meant for
@@ -1160,6 +1188,15 @@ export default function InboxV2Page() {
   const commentReplyMode: "direct" | "public" | null = replyComment
     ? (replyComment.directLocked ? (commentMode === "public" ? "public" : null) : commentMode)
     : null
+  // An answer to a comment carries no file: under the post Instagram takes text, and the one private reply
+  // it lets through until the person writes back is text too (send-conversation-reply refuses both). The
+  // composer says so the moment a photo is added, not after the send (owner, 2026-12-10).
+  const filesBarred: "private" | "public" | null = !replyComment ? null
+    : commentReplyMode === "direct" ? (replyComment.privateReply ? "private" : null)
+    : "public"
+  // The operator tried to add a file where none can go: the line saying why stays up for this conversation.
+  const [photoRefused, setPhotoRefused] = useState(false)
+  const showNoPhoto = !!filesBarred && (photoRefused || attachments.length > 0)
   /** PATCH every conversation of the open customer — assign, folder, snooze, reopen act on all his channels. */
   const patchThreadConversations = async (body: Record<string, unknown>): Promise<boolean> => {
     const ids = customerThread.conversationIds
@@ -2052,30 +2089,46 @@ export default function InboxV2Page() {
     }).then(() => { try { window.dispatchEvent(new Event("inbox-notifs-read")) } catch {} }).catch(() => {})
   }
 
-  const handleAttach = async (file: File | null) => {
-    if (!file) return
+  const handleAttach = async (files: File[]) => {
+    if (files.length === 0) return
     setSendError(null)
-    setUploading(true)
+    if (filesBarred) { setPhotoRefused(true); return }
+    const room = MAX_ATTACHMENTS - attachments.length
+    if (room <= 0) { setSendError(t("attachLimit", { max: MAX_ATTACHMENTS })); return }
+    setUploadingCount((n) => n + 1)
     try {
-      const fd = new FormData()
-      fd.append("file", file)
-      const res = await fetch("/api/v1/inbox/upload", { method: "POST", headers, body: fd })
-      const json = await res.json().catch(() => ({} as { error?: string; data?: { url: string; name: string; type: string } }))
-      if (!res.ok || !json?.data?.url) {
-        setSendError(json?.error || t("uploadFailed"))
-        return
+      for (const file of files.slice(0, room)) {
+        const fd = new FormData()
+        fd.append("file", file)
+        const res = await fetch("/api/v1/inbox/upload", { method: "POST", headers, body: fd })
+        const json = await res.json().catch(() => ({} as { error?: string; data?: { url: string; name: string; type: string } }))
+        if (!res.ok || !json?.data?.url) {
+          setSendError(json?.error || t("uploadFailed"))
+          return
+        }
+        const added: ComposerAttachment = { url: json.data.url, name: json.data.name, type: json.data.type, preview: previewOf(file) }
+        setAttachments((prev) => {
+          if (prev.length < MAX_ATTACHMENTS) return [...prev, added]
+          releasePreview(added)
+          return prev
+        })
       }
-      setAttachment({ url: json.data.url, name: json.data.name, type: json.data.type })
+      if (files.length > room) setSendError(t("attachLimit", { max: MAX_ATTACHMENTS }))
     } catch {
       setSendError(t("uploadFailed"))
     } finally {
-      setUploading(false)
+      setUploadingCount((n) => Math.max(0, n - 1))
       if (fileInputRef.current) fileInputRef.current.value = ""
     }
   }
 
   const handleSend = async (confirmedPublic = false) => {
-    if (sendDeliveryUnknown || (!replyText.trim() && !attachment) || !selectedConvo || composerTab !== "reply") return
+    if (sendDeliveryUnknown || (!replyText.trim() && attachments.length === 0) || !selectedConvo || composerTab !== "reply") return
+    // A file where an answer to a comment takes none: the line says why; nothing goes until it is removed.
+    if (filesBarred && attachments.length > 0) {
+      setPhotoRefused(true)
+      return
+    }
     // Direct is closed for this comment and the operator has not chosen «under the post»: nothing goes until
     // they say so — the composer asks, and «Postun altına göndər» sends it (confirmedPublic).
     if (replyComment && !commentReplyMode && !confirmedPublic) {
@@ -2121,32 +2174,31 @@ export default function InboxV2Page() {
       : replyChannel === "web-chat" ? (convo.webChatSessionId || "")
       : convo.contactName
 
-    const deliveryPayload = JSON.stringify({
-      conversationId: replyConversationId,
-      channel: replyChannel,
-      to,
-      body: replyText,
-      attachmentUrl: attachment?.url ?? null,
-    })
-    const deliveryIdempotencyKey = sendOperationRef.current?.payload === deliveryPayload
-      ? sendOperationRef.current.key
-      : crypto.randomUUID()
-    sendOperationRef.current = { key: deliveryIdempotencyKey, payload: deliveryPayload }
-
-    setSending(true)
-    setSendError(null)
-    setSendDeliveryUnknown(false)
-    try {
+    // One message per file, as Instagram and WhatsApp send them; the text rides with the last file, so it
+    // reads after the photos. A refusal stops there: what went is off the composer, the rest stays.
+    const outgoing: (ComposerAttachment | null)[] = attachments.length > 0 ? attachments : [null]
+    const deliver = async (file: ComposerAttachment | null, body: string): Promise<boolean> => {
+      const deliveryPayload = JSON.stringify({
+        conversationId: replyConversationId,
+        channel: replyChannel,
+        to,
+        body,
+        attachmentUrl: file?.url ?? null,
+      })
+      const deliveryIdempotencyKey = sendOperationRef.current?.payload === deliveryPayload
+        ? sendOperationRef.current.key
+        : crypto.randomUUID()
+      sendOperationRef.current = { key: deliveryIdempotencyKey, payload: deliveryPayload }
       const res = await fetch("/api/v1/inbox", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...headers },
         body: JSON.stringify({
           to,
-          body: replyText,
+          body,
           contactId: convo.contactId,
           conversationId: replyConversationId,
           channel: replyChannel,
-          attachmentUrl: attachment?.url,
+          attachmentUrl: file?.url,
           deliveryIdempotencyKey,
           ...(replyComment && commentSendMode ? { commentReply: { messageId: replyComment.messageId, mode: commentSendMode } } : {}),
         }),
@@ -2158,7 +2210,8 @@ export default function InboxV2Page() {
         const code = json.error || `HTTP ${res.status}`
         const metaWindow = code === META_OUTSIDE_WINDOW ? metaWindowNotice(convo.messages, replyChannel) : null
         setSendError(code === "whatsapp_reply_channel_mismatch" ? t("whatsappChannelMismatch")
-          : code === INSTAGRAM_COMMENT_TEXT_ONLY ? t("commentTextOnly")
+          // Refused a file in an answer to a comment: in Direct it is the one private reply, not the post.
+          : code === INSTAGRAM_COMMENT_TEXT_ONLY ? (commentSendMode === "direct" ? t("commentPhotoPrivate") : t("commentTextOnly"))
           : code === "outside_window_no_template" ? t("sendWindowClosed")
           : metaWindow ? t(metaWindow.key, metaWindow.values) : t("sendFailed", { error: code }))
         if (json.deliveryUnknown === false && nativeTikTokReplyTarget(convo.messages)) {
@@ -2168,16 +2221,43 @@ export default function InboxV2Page() {
           setSendDeliveryUnknown(true)
           setSendUnknownAttemptId(typeof json.attemptId === "string" ? json.attemptId : null)
         }
-        return
+        return false
       }
       sendOperationRef.current = null
       setSendUnknownAttemptId(null)
-      setReplyText("")
-      setAttachment(null)
-      await fetchInbox()
-      setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), 100)
+      return true
+    }
+
+    setSending(true)
+    setSendError(null)
+    setSendDeliveryUnknown(false)
+    let delivered = 0
+    try {
+      for (let i = 0; i < outgoing.length; i++) {
+        const ok = await deliver(outgoing[i], i === outgoing.length - 1 ? replyText : "")
+        if (!ok) break
+        delivered += 1
+      }
     } catch (err) {
       setSendError(t("sendFailed", { error: (err as Error)?.message || "network error" }))
+    }
+    try {
+      if (delivered === outgoing.length) {
+        setReplyText("")
+        clearAttachments()
+        await fetchInbox()
+        setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), 100)
+      } else if (delivered > 0) {
+        const sent = new Set(outgoing.slice(0, delivered).flatMap((file) => (file ? [file.url] : [])))
+        keepDeliveryStateRef.current = true
+        setAttachments((prev) => {
+          prev.filter((a) => sent.has(a.url)).forEach(releasePreview)
+          return prev.filter((a) => !sent.has(a.url))
+        })
+        await fetchInbox()
+      }
+    } catch {
+      // The list reloads on its own; what was sent is already off the composer.
     } finally {
       setSending(false)
     }
@@ -2216,7 +2296,7 @@ export default function InboxV2Page() {
       setSendError(null)
       if (outcome === "delivered") {
         setReplyText("")
-        setAttachment(null)
+        clearAttachments()
       }
       await fetchInbox()
     } catch (err) {
@@ -2849,7 +2929,7 @@ export default function InboxV2Page() {
               const responder = conversationResponder(c, agents)
               const key = convoKey(c)
               const isChecked = bulkSelected.has(key)
-              const openConversation = () => { setImportChannelId(null); setSelected(key); setReplyChannel(c.lastChannel || "email"); setSendError(null); setSendDeliveryUnknown(false); setAttachment(null); setReplyText(""); setMentionedUserIds([]); setMentionQuery(null); setShowAddConvLabel(false); setShowAddContactTag(false); markConversationRead(c) }
+              const openConversation = () => { setImportChannelId(null); setSelected(key); setReplyChannel(c.lastChannel || "email"); setSendError(null); setSendDeliveryUnknown(false); clearAttachments(); setPhotoRefused(false); setReplyText(""); setMentionedUserIds([]); setMentionQuery(null); setShowAddConvLabel(false); setShowAddContactTag(false); markConversationRead(c) }
               return (
               <div
                 key={key}
@@ -4023,11 +4103,51 @@ export default function InboxV2Page() {
                     </Button>
                   </div>
                 )}
-                {attachment && (
-                  <div className="mb-2 flex items-center gap-2 rounded-md border bg-muted/40 px-2.5 py-1.5 text-xs">
-                    <Paperclip className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                    <span className="flex-1 truncate">{attachment.name}</span>
-                    <button type="button" onClick={() => setAttachment(null)} className="shrink-0 font-semibold leading-none hover:opacity-70" aria-label="remove">✕</button>
+                {/* The files going with this reply, each as itself: a photo as its thumbnail, another file by
+                    its name. Every one leaves as a message of its own (handleSend). */}
+                {(attachments.length > 0 || uploading) && (
+                  <div className="mb-2" data-testid="inbox-reply-attachments">
+                    <div className="flex flex-wrap items-start gap-2">
+                      {attachments.map((a) => a.preview ? (
+                        <div key={a.url} className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-border bg-muted" data-testid="inbox-reply-attachment">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- the browser's own copy of the file (blob:), nothing to optimise */}
+                          <img src={a.preview} alt={a.name} className="h-full w-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={() => dropAttachment(a.url)}
+                            aria-label={t("attachRemove", { name: a.name })}
+                            title={t("attachRemove", { name: a.name })}
+                            className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div key={a.url} className="flex h-9 max-w-[16rem] items-center gap-2 rounded-lg border border-border bg-muted/40 px-2.5 text-xs" data-testid="inbox-reply-attachment">
+                          <Paperclip className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                          <span className="min-w-0 flex-1 truncate">{a.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => dropAttachment(a.url)}
+                            aria-label={t("attachRemove", { name: a.name })}
+                            title={t("attachRemove", { name: a.name })}
+                            className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      ))}
+                      {uploading && (
+                        <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg border border-dashed border-border" data-testid="inbox-reply-attachment-uploading">
+                          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label={t("attachUploading")} />
+                        </div>
+                      )}
+                    </div>
+                    {attachments.length > 1 && (
+                      <p className="mt-1 text-[11px] text-muted-foreground" data-testid="inbox-reply-attachments-note">
+                        {t("attachEachSeparate", { count: attachments.length })}
+                      </p>
+                    )}
                   </div>
                 )}
                 {/* An answer to an Instagram comment: where it goes, in words (owner, 2026-11-16 — Direct by
@@ -4106,7 +4226,14 @@ export default function InboxV2Page() {
                         </div>
                       </div>
                     )}
-                    {replyComment.onlyOneDirect && commentReplyMode === "direct" && (
+                    {showNoPhoto && (
+                      <p role="alert" className="mt-1 rounded-md bg-amber-100 px-2.5 py-1 text-[11px] font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-300" data-testid="inbox-comment-no-photo">
+                        {filesBarred === "private" ? t("commentPhotoPrivate") : t("commentPhotoPublic")}
+                        {attachments.length > 0 && <> {t("commentPhotoRemove")}</>}
+                      </p>
+                    )}
+                    {/* The no-photo line already says «once, text only»: one amber line, not two. */}
+                    {replyComment.onlyOneDirect && commentReplyMode === "direct" && !showNoPhoto && (
                       <p className="mt-1 rounded-md bg-amber-100 px-2.5 py-1 text-[11px] font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-300" data-testid="inbox-comment-direct-only-one">
                         {t("commentDirectOnlyOne")}
                       </p>
@@ -4145,7 +4272,7 @@ export default function InboxV2Page() {
                       setSnippetQuery(composerTab !== "note" ? (v.match(/(?:^|\s)\/([^\s/]*)$/)?.[1] ?? null) : null)
                     }}
                     onPaste={(e) => {
-                      // A picture on the clipboard (a screenshot, «Copy image») becomes the attachment, as if
+                      // A picture on the clipboard (a screenshot, «Copy image») joins the files, as if
                       // picked with the paperclip; a paste with text in it stays text (pastedImage).
                       if (composerTab === "note") return
                       const image = pastedImage(e.clipboardData)
@@ -4155,8 +4282,8 @@ export default function InboxV2Page() {
                         setSendError(t("attachWaTgOnly"))
                         return
                       }
-                      if (uploading) return
-                      void handleAttach(image)
+                      if (filesBarred) { setPhotoRefused(true); return }
+                      void handleAttach([image])
                     }}
                     onKeyDown={(e) => {
                       // Shift+Enter is a new line; so is Enter while an input method is composing a word.
@@ -4263,13 +4390,14 @@ export default function InboxV2Page() {
                       type="file"
                       className="hidden"
                       accept="image/*,video/mp4,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv"
-                      onChange={(e) => handleAttach(e.target.files?.[0] ?? null)}
+                      multiple
+                      onChange={(e) => void handleAttach(Array.from(e.target.files ?? []))}
                     />
                     <button
                       type="button"
                       disabled={uploading || !ATTACH_CHANNELS.has(replyChannel)}
                       title={ATTACH_CHANNELS.has(replyChannel) ? t("attach") : t("attachWaTgOnly")}
-                      onClick={() => fileInputRef.current?.click()}
+                      onClick={() => { if (filesBarred) { setPhotoRefused(true); return } fileInputRef.current?.click() }}
                       className={cn(
                         "p-1.5 rounded-md text-muted-foreground",
                         ATTACH_CHANNELS.has(replyChannel) && !uploading
@@ -4348,7 +4476,7 @@ export default function InboxV2Page() {
                       className="h-9 w-9 shrink-0"
                       data-testid="inbox-send"
                       onClick={() => (composerTab === "note" ? addNote(replyText) : handleSend())}
-                      disabled={composerTab === "note" ? (noteSaving || !replyText.trim()) : (sending || sendDeliveryUnknown || (replyChannel === "whatsapp" && selectedConvo.whatsappReplyBlocked) || (!replyText.trim() && !attachment))}
+                      disabled={composerTab === "note" ? (noteSaving || !replyText.trim()) : (sending || sendDeliveryUnknown || (replyChannel === "whatsapp" && selectedConvo.whatsappReplyBlocked) || (!replyText.trim() && attachments.length === 0))}
                     >
                       {(composerTab === "note" ? noteSaving : sending) ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                     </Button>
