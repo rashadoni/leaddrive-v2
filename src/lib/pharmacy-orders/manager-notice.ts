@@ -7,6 +7,7 @@ import { decryptForTenantBound } from "@/lib/crypto/tenant-pii-encryption"
 import { phoneOrderPdf, type OrderPdfInput } from "@/lib/pharmacy-orders/order-pdf"
 import { readableProductName } from "@/lib/pharmacy-orders/product-label"
 import { PHONE_ORDERS_TABLE, phoneOrderLabel } from "@/lib/voice-agent/pharmacy/phone-orders"
+import { TRANSCRIPT_LINE_MARK } from "@/lib/voice-agent/pharmacy/zeytun-transcript-recovery"
 import { resolveWhatsAppConfig, type WhatsAppConfig } from "@/lib/whatsapp"
 
 /**
@@ -340,6 +341,19 @@ export function receiptLines(lines: ReceiptLine[]): string {
   return text || "—"
 }
 
+/**
+ * The order as the call confirmed it. Owner 2026-12-10, call e78377dd (TS-1012): the second reader's lines
+ * (marked «(transkriptdən)») went to the pharmacy in its receipt — «Qlikonem M 80 qutu» it never ordered, and
+ * «Feliks» next to the «Teriks» the agent had put right. Those lines are the manager's to check: the receipt holds
+ * only what the agent wrote on the call, and their total. The manager's confirmation later carries the whole order.
+ */
+export function confirmedOnCall<T extends { totalAmount: Prisma.Decimal; lines: Array<{ spokenText: string; lineTotal: Prisma.Decimal | null }> }>(order: T): T {
+  const lines = order.lines.filter(line => !line.spokenText.endsWith(TRANSCRIPT_LINE_MARK))
+  if (lines.length === order.lines.length) return order
+  const totalAmount = lines.reduce((sum, line) => line.lineTotal ? sum.plus(line.lineTotal) : sum, new Prisma.Decimal(0))
+  return { ...order, lines, totalAmount }
+}
+
 type PharmacyDeps = { fetch?: Fetch; now?: () => Date; sender?: (orgId: string) => Promise<WhatsAppConfig | null>
   /** Meta refused the PDF after accepting it: send the plain message, and say why on the order. */
   pdfFailed?: string }
@@ -354,11 +368,12 @@ export async function sendPharmacyReceipt(db: PrismaClient, orgId: string, order
       data: { pharmacyReceipt: { status: "sending", at: now().toISOString() } },
     })
     if (claimed.count !== 1) return null
-    const order = await db.pharmacyPhoneOrder.findFirst({ where: { id: orderId, organizationId: orgId },
+    const found = await db.pharmacyPhoneOrder.findFirst({ where: { id: orderId, organizationId: orgId },
       select: { number: true, totalAmount: true, callerPhone: true, callStartedAt: true, pharmacyName: true, company: { select: { name: true } },
         lines: { orderBy: { position: "asc" }, select: { status: true, productName: true, sourceName: true, spokenText: true, quantity: true,
           unit: true, unitPrice: true, lineTotal: true } } } })
-    if (!order) return null
+    if (!found) return null
+    const order = confirmedOnCall(found)
     const record = async (receipt: PharmacyReceipt) => {
       await db.pharmacyPhoneOrder.updateMany({ where: { id: orderId, organizationId: orgId }, data: { pharmacyReceipt: receipt } })
       return receipt

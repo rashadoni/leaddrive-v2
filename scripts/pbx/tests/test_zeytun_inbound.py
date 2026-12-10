@@ -615,16 +615,31 @@ class TransportTests(unittest.TestCase):
         for text in goodbye:
             self.assertFalse(bridge_module.ZeytunInboundBridge.adds_to_order(text), text)
 
-    def test_words_that_drop_one_product_and_do_not_end_the_order(self):
-        # Call 5b431f53 (TS-1010, 2026-12-09): «Qoy qalsın, qeyd eləməyin» about Oroheks closed the order.
-        drop = ["Qoy qalsın, qeyd eləməyin, zəhmət olmasa.", "Yox, lazım deyil", "Yazmayın onu", "Не надо его",
-                "Qeyd etməyin"]
-        keep = ["Qoy qalsın, bu qədər", "Bu qədər, çox sağ olun", "Lazım deyil, hamısı bu", "Ziramin iki qutu",
-                "Bəli, təsdiq edirəm", "Qalsın, sağ olun", "", None, "Не надо, это всё"]
-        for text in drop:
-            self.assertTrue(bridge_module.ZeytunInboundBridge.dropped_not_done(text), text)
-        for text in keep:
-            self.assertFalse(bridge_module.ZeytunInboundBridge.dropped_not_done(text), text)
+    def test_only_the_callers_words_end_the_order(self):
+        ends = bridge_module.ZeytunInboundBridge.caller_ends_order
+        what_else = "ziramin 2 qutu qeyd etdim. başqa nə əlavə edək?"
+        finish = "solifen, patanol və rotiazim qeyd etmişəm. sifarişinizi tamamlayaq?"
+        one_product = "oroheks plusdan neçə qutu qeyd edim?"
+        # Words that end it, whatever was asked.
+        for said in ["Bu qədər, çox sağ olun", "Hamısı budur", "Təsdiq edirəm", "Lazım deyil, hamısı bu",
+                     "Qoy qalsın, bu qədər", "Xeyr, onu istəmədim, çox sağ olun. Bu qədər.", "Это всё, спасибо"]:
+            self.assertTrue(ends(said, one_product), said)
+        # A plain yes to «finish?», a no to «what else?».
+        self.assertTrue(ends("Bəli", finish))
+        self.assertTrue(ends("Hə, düzdür", finish))
+        self.assertTrue(ends("Yox, lazım deyil", what_else))
+        self.assertTrue(ends("Xeyr", what_else))
+        # Call e78377dd (TS-1012): «Aha» to a half-said «tamamlayaq…», a strength, a product — not the end.
+        self.assertFalse(ends("Aha.", finish))
+        self.assertFalse(ends("500 milliqram nömrə 5 tabletka", "levomak tabletka hansı dozada olsun, 500 mq?"))
+        self.assertFalse(ends("Galvus iki qutu", what_else))
+        self.assertFalse(ends("Bəli", one_product))
+        # Call 5b431f53 (TS-1010): a dropped product is not the end, even after «what else?».
+        self.assertFalse(ends("Qoy qalsın, qeyd eləməyin, zəhmət olmasa.", one_product))
+        self.assertFalse(ends("Yox, lazım deyil", one_product))
+        self.assertFalse(ends("Не надо его", one_product))
+        # No words from Live: not judged.
+        self.assertTrue(ends(None, one_product))
 
     def test_a_final_save_after_a_dropped_product_keeps_the_order_open(self):
         sent = []
@@ -645,6 +660,9 @@ class TransportTests(unittest.TestCase):
         # Asked about one product, the caller drops it: the list is kept, not finished, and the model asks on.
         self.assertEqual(call("Oroheks plusdan neçə qutu qeyd edim?", "Qoy qalsın, qeyd eləməyin.")["status"], "not_finished")
         self.assertNotIn("final", sent[-1])
+        # Call e78377dd (TS-1012): a strength given, nothing that ends the order — kept open.
+        self.assertEqual(call("Levomak tabletka hansı dozada olsun, 500 mq?", "500 milliqram nömrə 5 tabletka")["status"], "not_finished")
+        self.assertNotIn("final", sent[-1])
         # «Nothing needed» to «what else?» ends the order as before.
         self.assertEqual(call("Ziramin 2 qutu qeyd etdim. Başqa nə əlavə edək?", "Yox, lazım deyil.")["status"], "saved")
         self.assertIs(sent[-1]["final"], True)
@@ -653,7 +671,7 @@ class TransportTests(unittest.TestCase):
         self.assertIs(sent[-1]["final"], True)
         # The tool tells the model what not_finished means.
         save = [d for d in self.bridge.tools()[0]["functionDeclarations"] if d["name"] == self.bridge.SAVE_NAME][0]
-        self.assertIn("not_finished: the caller only dropped a product", save["description"])
+        self.assertIn("not_finished: the caller has not said the order is complete", save["description"])
 
     def test_what_the_caller_said_after_the_agents_turn(self):
         bridge = bridge_module.ZeytunInboundBridge(URL, "t" * 48, CALL, lambda body: {})

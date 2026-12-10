@@ -2080,7 +2080,7 @@ class ZeytunInboundBridge:
         # (None: not asked, or the answer was already used).
         self.cancel_answer = None
         self.model_turn_text = ""
-        # The agent's last finished turn, lower case: what the caller is answering (dropped_not_done).
+        # The agent's last finished turn, lower case: what the caller is answering (caller_ends_order).
         self.last_agent_turn = ""
         self.cancel_asked_this_turn = False
         # What the caller said, as Live heard it (time, text), and when the agent's last turn ended:
@@ -2467,7 +2467,7 @@ class ZeytunInboundBridge:
                                 "unit": {"type": "STRING"}},
                  "required": ["externalId", "quantity", "unit"]}}}, "required": ["lines"]}},
             {"name": self.SAVE_NAME,
-             "description": "Save the whole list so far, resolved or not: after every line that is settled, and once more with final true when the caller has nothing to add. An ordinary save returns recorded: say nothing. Only the final save returns saved with orderNumber, or queued. not_finished: the caller only dropped a product; say it is not written and ask what else.",
+             "description": "Save the whole list so far, resolved or not: after every line that is settled, and once more with final true when the caller has nothing to add. An ordinary save returns recorded: say nothing. Only the final save returns saved with orderNumber, or queued. not_finished: the caller has not said the order is complete (a dropped product is not written): ask what else to add.",
              "parameters": {"type": "OBJECT", "properties": {"lines": {"type": "ARRAY", "items": {"type": "OBJECT",
                  "properties": {"externalId": {"type": "STRING", "description": "Omit if unresolved."},
                                 "quantity": {"type": "INTEGER", "description": "In the caller's unit."},
@@ -2950,8 +2950,8 @@ class ZeytunInboundBridge:
         two products in. Only the final save (after «təsdiq») is "saved" with
         the number now; any other is "recorded", with what was not found.
         """
-        held = args.get("final") is True and not self.ASKED_WHAT_ELSE.search(self.last_agent_turn) \
-            and self.dropped_not_done(self.caller_after_turn(wait=self.DROP_WORDS_WAIT_SECONDS))
+        held = args.get("final") is True and not self.caller_ends_order(
+            self.caller_after_turn(wait=self.DROP_WORDS_WAIT_SECONDS), self.last_agent_turn)
         if held:
             args = {key: value for key, value in args.items() if key != "final"}
         result = self._save_order(args)
@@ -2967,25 +2967,45 @@ class ZeytunInboundBridge:
                 self.last_pharmacy = pharmacy.strip()[:120]
         return {"status": "not_finished" if held else "recorded", **{key: result[key] for key in ("notFound", "unpriced") if key in result}}
 
-    # Call 5b431f53 (TS-1010, 2026-12-09, Pharmastore 443): asked how many Oroheks, the pharmacist said «Qoy
-    # qalsın, qeyd eləməyin» — drop this one — and the model made the final save and closed the order seven
-    # minutes into a long one, with more to come. On the line stand the rules held 2 calls of 2; a long call is
-    # where they slip. The station decides, as with the cancel's yes: a final save right after the caller
-    # dropped a product, with no word that ends the order, is kept as an ordinary save, and the model hears
-    # not_finished — say it is not written, ask what else. «Bu qədər» after that finishes as before.
+    # Who ends the order (owner 2026-12-10, «давай по твоей рекомендации»: decisions from the model into code).
+    # Call 5b431f53 (TS-1010, 2026-12-09, Pharmastore 443): «Qoy qalsın, qeyd eləməyin» about one product, and the
+    # model made the final save and closed the order seven minutes into a long one. Call e78377dd (TS-1012,
+    # 2026-12-10, the same pharmacy): twice more — on «Aha» to a half-said «Sifarişinizi tamamlayaq…», and right
+    # after a line's strength, with nothing asked; «Axı mən bitirmədim». Each case was one more rule, and a rule
+    # does not hold the voice model; the line stand did not reproduce them either. So the station decides, as
+    # with the cancel's yes: the final save goes through only when the caller's words since the agent's last
+    # turn end the order — a word that ends it (bu qədər, hamısı, təsdiq, sağ olun…), a plain yes to a question
+    # that asked to finish, or a no to «başqa nə əlavə edək?». Anything else (a product, «aha», a dropped
+    # product) is kept as an ordinary save, and the model hears not_finished: ask what else. A call whose words
+    # Live did not give is not judged (the save goes through, as before).
     DROP_WORDS = re.compile(r"(?<!\w)(qeyd (elə|et)mə|yazma|lazım deyil|lazım olmaz|qalsın|не (надо|нужно|запис|пиш))")
-    DONE_WORDS = re.compile(r"(?<!\w)(bu qədər|hamısı|bitir|təsdiq|vəssalam|sağ ol|başqa (heç|yox|bir şey yox)|"
-                            r"xudahafiz|это вс|вс[её](?!\w)|хватит|подтвер)")
-    # «Yox, lazım deyil» to «Başqa nə əlavə edək?» is «nothing more»: only an answer to a question about one
-    # product (how many, which form) drops it.
+    DONE_WORDS = re.compile(r"(?<!\w)(bu qədər|hamısı|bitir|təsdiq|vəssalam|sağ ol|təşəkkür|başqa (heç|yox|bir şey yox)|"
+                            r"xudahafiz|это вс|вс[её](?!\w)|хватит|подтвер|спасибо)")
+    # The agent asked to finish: «Sifarişi tamamlayaq?», «Bu qədər?», «Təsdiq edirsiniz?», a list read back «düzdür?».
+    ASKED_TO_FINISH = re.compile(r"(tamamlay|bitirək|bu qədər|hamısı bu|təsdiq ed|düzdür\?|doğrudur\?|закончим|подтверд)")
+    FINISH_YES = frozenset(("bəli", "beli", "hə", "he", "həə", "düzdür", "doğrudur", "olsun", "oldu", "razıyam",
+                            "əlbəttə", "tamam", "ok", "okey", "да", "конечно", "верно", "правильно"))
+    # «Yox» to «Başqa nə əlavə edək?» is «nothing more».
     ASKED_WHAT_ELSE = re.compile(r"(?<!\w)((başqa|daha) nə|daha\?|əlavə edək|nə lazımdır|başqa bir şey|что ещё|что еще)")
+    NOTHING_MORE = frozenset(("yox", "xeyr", "yoxdur", "нет", "ничего"))
     DROP_WORDS_WAIT_SECONDS = 0.3
 
     @classmethod
-    def dropped_not_done(cls, said):
-        """The caller's words drop a product and do not end the order."""
-        text = " ".join((said or "").lower().split())
-        return bool(cls.DROP_WORDS.search(text)) and not cls.DONE_WORDS.search(text)
+    def caller_ends_order(cls, said, asked):
+        """The caller's words since the agent's last turn (asked, lower case) end the order; None: not judged."""
+        if said is None:
+            return True
+        text = " ".join(said.lower().split())
+        if cls.DONE_WORDS.search(text):
+            return True
+        words = set(re.findall(r"\w+", text))
+        asked = asked or ""
+        # «Yox, lazım deyil» to «what else?» is «nothing more»; to «how many of it?» it drops that product.
+        if cls.ASKED_WHAT_ELSE.search(asked) and words & cls.NOTHING_MORE:
+            return True
+        if cls.DROP_WORDS.search(text):
+            return False
+        return bool(cls.ASKED_TO_FINISH.search(asked) and words & cls.FINISH_YES)
 
     def _save_order(self, args):
         """One save: kept on the station's disk, then sent. A CRM that does not
