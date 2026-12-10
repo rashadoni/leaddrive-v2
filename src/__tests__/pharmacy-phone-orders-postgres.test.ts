@@ -1122,12 +1122,13 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
 
   // Owner 2026-12-10, call e78377dd (TS-1012): «Qlikonem M 80 qutu», added by the second reader, reached the pharmacy.
   it("sends the pharmacy only the lines confirmed on the call; the reader's lines stay the manager's", async () => {
-    const { sendPharmacyReceipt } = await import("@/lib/pharmacy-orders/manager-notice")
+    const { sendPharmacyReceipt, receiptLines } = await import("@/lib/pharmacy-orders/manager-notice")
     await saveCall(53, LIST)
     const order = await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { providerCallId: callId(53) },
       include: { lines: { orderBy: { position: "asc" } } } })
-    // The second line came from the conversation, not from the agent.
-    await admin.pharmacyPhoneOrderLine.update({ where: { id: order.lines[1].id }, data: { spokenText: "Ketonal 5 ədəd (transkriptdən)" } })
+    // The first line (priced) came from the conversation, not from the agent.
+    expect(order.lines[0].lineTotal).not.toBeNull()
+    await admin.pharmacyPhoneOrderLine.update({ where: { id: order.lines[0].id }, data: { spokenText: "Noşpa 10 qutu (transkriptdən)" } })
     const calls: Array<{ url: string; body: { template: { name: string; components: Array<{ parameters: Array<{ text?: string }> }> } } }> = []
     const doFetch = (async (url: string, init?: { body?: unknown }) => {
       if (url.includes("/message_templates")) return new Response(JSON.stringify({ data: [
@@ -1141,9 +1142,8 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
       .toMatchObject({ status: "sent", pdfSkipped: "not_utility" })
     const [number, lines, total] = calls[0].body.template.components[0].parameters.map(parameter => parameter.text)
     expect(number).toBe("TS-" + order.number)
-    expect(lines).not.toMatch(/Ketonal|Кетонал/u)
-    expect(lines).toMatch(/fluimusil/u)
-    const confirmedTotal = order.lines.filter((_, index) => index !== 1)
+    expect(lines).toBe(receiptLines([order.lines[1], order.lines[2]]))
+    const confirmedTotal = order.lines.filter((_, index) => index !== 0)
       .reduce((sum, line) => line.lineTotal ? sum.plus(line.lineTotal) : sum, new Prisma.Decimal(0))
     expect(total).toBe(confirmedTotal.toFixed(2))
     expect(confirmedTotal.lessThan(order.totalAmount)).toBe(true)
