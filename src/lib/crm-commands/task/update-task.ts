@@ -13,8 +13,8 @@ import { validateRequiredCustomFields } from "@/lib/custom-fields-validation"
 import { recalcProjectCompletion } from "@/lib/project-rollup"
 import { spawnNextRecurringTask } from "@/lib/recurrence/spawn"
 import { parseRecurrenceRule } from "@/lib/recurrence/parse"
-import { canEditTasks, canMoveToStatus, type KanbanStatus, type BoardPermissionFlags } from "@/lib/tasks/board-permission"
-import { resolveEffectiveBoardPermission } from "@/lib/tasks/board-hierarchy"
+import { canEditTasks, canMoveToStatus, type KanbanStatus } from "@/lib/tasks/board-permission"
+import { effectiveBoardRow } from "@/lib/tasks/team-boards"
 import { isValidTaskType, isValidEventType } from "@/lib/tasks/task-types"
 import { getAccessibleDivisionIds } from "@/lib/tasks/board-access"
 import { mayManageRow, NOT_YOUR_TASK } from "@/lib/tasks/task-ownership"
@@ -204,18 +204,12 @@ export async function updateTaskCommand(
     // powers — incl. the role-gated move-to-`done` — inherit from a department head.
     // Multi-tenant: divisionId + parentDivisionId come from the org-scoped division
     // findFirst above (+ RLS wrapper), so these lookups can't read a cross-tenant row.
-    const [sectionRow, deptRow] = userId
-      ? await Promise.all([
-          db.boardPermission.findUnique({ where: { userId_divisionId: { userId, divisionId: existing.divisionId } } }),
-          division?.parentDivisionId
-            ? db.boardPermission.findUnique({ where: { userId_divisionId: { userId, divisionId: division.parentDivisionId } } })
-            : Promise.resolve(null),
-        ])
-      : [null, null]
-    const perm = resolveEffectiveBoardPermission(
-      sectionRow as BoardPermissionFlags | null,
-      deptRow as BoardPermissionFlags | null,
-    )
+    const perm = await effectiveBoardRow(db, {
+      organizationId: orgId,
+      userId,
+      divisionId: existing.divisionId,
+      parentDivisionId: division?.parentDivisionId,
+    })
     const isDivisionHead =
       !!userId && (division?.headUserId === userId || division?.parent?.headUserId === userId)
     const access = { role: role as Role, perm, isOwnDivision: isDivisionHead, isDivisionHead }

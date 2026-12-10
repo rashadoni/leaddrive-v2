@@ -55,6 +55,7 @@ const client = vi.hoisted(() => ({
   user: { findFirst: db.userFindFirst, count: vi.fn(async () => 0) },
   division: { findFirst: db.divisionFindFirst },
   boardPermission: { findUnique: db.boardPermissionFindUnique },
+  boardTeamMember: { findFirst: vi.fn(async () => null) },
   boardColumn: { findFirst: vi.fn() },
   project: { findFirst: vi.fn() },
   contact: { findFirst: vi.fn(async () => ({ id: "contact-1" })) },

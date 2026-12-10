@@ -5,6 +5,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     division: { findFirst: vi.fn(), findMany: vi.fn() },
     boardPermission: { findMany: vi.fn() },
+    boardTeamMember: { findMany: vi.fn().mockResolvedValue([]) },
     task: { findMany: vi.fn() },
     boardColumn: { findMany: vi.fn() },
     taskActivity: { findMany: vi.fn().mockResolvedValue([]) },

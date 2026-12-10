@@ -328,3 +328,67 @@ describe("Komandalar və istifadəçilər", () => {
     expect(container.querySelector('[data-testid="teams-people"]')?.textContent).not.toContain("✓")
   })
 })
+
+// A team opens its boards to its people (lib/tasks/team-boards.ts, owner 2026-12-10): Kamala was
+// put in two teams and saw no board — «клиент через команды добавил… нужно так сделать». The boards
+// are chosen where people are put into teams.
+describe("a team's boards", () => {
+  let owned: Record<string, Array<{ id: string; name: string }>>
+  beforeEach(() => {
+    owned = { "t-trad": [{ id: "b-trad", name: "Traditional Marketing" }] }
+    const inner = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? "GET"
+      const json = (data: unknown) => new Response(JSON.stringify({ success: true, data }), { status: 200 })
+      if (url === "/api/v1/tasks/teams" && method === "GET") {
+        return json({ teams: TEAMS().map((team) => ({ ...team, boards: owned[team.id] ?? [] })), canManage })
+      }
+      if (url === "/api/v1/divisions" && method === "GET") {
+        return json({ divisions: [
+          { id: "b-trad", name: "Traditional Marketing", parentDivisionId: null, boardTeamId: "t-trad" },
+          { id: "b-trad-z", name: "Zeytun", parentDivisionId: "b-trad", boardTeamId: null },
+          { id: "b-dig", name: "Digital Marketing", parentDivisionId: null, boardTeamId: null },
+          { id: "b-dig-z", name: "Zeytun", parentDivisionId: "b-dig", boardTeamId: null },
+          { id: "b-dig-p", name: "Pharmastore", parentDivisionId: "b-dig", boardTeamId: null },
+        ] })
+      }
+      const team = /^\/api\/v1\/tasks\/teams\/([^/]+)$/u.exec(url)
+      if (team && method === "PATCH") {
+        calls.push(`PATCH ${url} ${String(init?.body)}`)
+        const ids = (JSON.parse(String(init?.body)) as { boardIds: string[] }).boardIds
+        const names: Record<string, string> = { "b-trad": "Traditional Marketing", "b-dig": "Digital Marketing" }
+        owned[team[1]] = ids.map((id) => ({ id, name: names[id] }))
+        return json({ id: team[1], boardIds: ids })
+      }
+      return inner(url, init)
+    }))
+  })
+
+  it("everyone shown: the teams whose people see no board are named", async () => {
+    await render()
+    expect(container.querySelector('[data-testid="teams-without-boards"]')?.textContent)
+      .toBe("Lövhəsi seçilməyən komandalar: «Digital Marketing». Onlardakılar lövhələri görmür — komandanı seçin və lövhələrini əlavə edin.")
+    // A team picked shows its own boards instead.
+    await click(container.querySelector('[data-testid="teams-team"][data-team="t-trad"] button'))
+    expect(container.querySelector('[data-testid="teams-without-boards"]')).toBeNull()
+    expect([...container.querySelectorAll('[data-testid="team-boards-chip"]')].map((el) => el.textContent)).toEqual(["Traditional Marketing· 1 bölmə"])
+    expect(container.querySelector('[data-testid="team-boards-strip"]')?.textContent).toContain("Komandadakılar bu lövhələri və onların bölmələrini görür")
+  })
+
+  it("a team without boards says its people see none; a board picked there is the team's at once", async () => {
+    await render()
+    await click(container.querySelector('[data-testid="teams-team"][data-team="t-dig"] button'))
+    expect(container.querySelector('[data-testid="team-boards-none"]')?.textContent).toBe("Lövhə seçilməyib: bu komandadakılar hələ heç bir lövhəni görmür.")
+    const add = container.querySelector('[data-testid="team-boards-add"]') as HTMLSelectElement
+    // Only top-level boards; one owned by another team says whose it is now.
+    expect([...add.options].map((o) => o.textContent)).toEqual(["Lövhə əlavə et…", "Traditional Marketing — indi «Traditional Marketing» komandasındadır", "Digital Marketing"])
+    await pick(add, "b-dig")
+    expect(calls).toContain('PATCH /api/v1/tasks/teams/t-dig {"boardIds":["b-dig"]}')
+    expect([...container.querySelectorAll('[data-testid="team-boards-chip"]')].map((el) => el.getAttribute("data-board"))).toEqual(["b-dig"])
+    expect(container.querySelector('[data-testid="team-boards-none"]')).toBeNull()
+    // × gives it back.
+    await click(container.querySelector('[data-testid="team-boards-remove"]'))
+    expect(calls).toContain('PATCH /api/v1/tasks/teams/t-dig {"boardIds":[]}')
+    expect(container.querySelector('[data-testid="team-boards-none"]')).not.toBeNull()
+  })
+})

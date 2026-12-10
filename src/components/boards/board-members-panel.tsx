@@ -18,8 +18,9 @@ async function readPermissions(divisionId: string): Promise<PermissionRow[] | nu
  * «Üzvlər» — who works on this board (Bordio's Members tool). The same grants
  * the board's edit dialog writes (`BoardPermission`, full access): tick people
  * and press «Yadda saxla». People who come with the department are listed
- * apart — they are given or taken on the department, not here. Admins see every
- * board and are not listed. Only for the roles that may manage a board (the
+ * apart — they are given or taken on the department, not here; so are the people
+ * of the team that owns the board or its department (lib/tasks/team-boards.ts) —
+ * given or taken on «Komandalar». Admins see every board and are not listed. Only for the roles that may manage a board (the
  * permissions API refuses everyone else).
  */
 export function BoardMembersPanel({ divisionId, parentDivisionId, parentName }: {
@@ -33,6 +34,7 @@ export function BoardMembersPanel({ divisionId, parentDivisionId, parentName }: 
   const [original, setOriginal] = useState<Set<string>>(new Set())
   const [members, setMembers] = useState<Set<string>>(new Set())
   const [inherited, setInherited] = useState<{ id: string; name: string }[]>([])
+  const [fromTeam, setFromTeam] = useState<{ name: string; people: { id: string; name: string }[] } | null>(null)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -44,7 +46,8 @@ export function BoardMembersPanel({ divisionId, parentDivisionId, parentName }: 
       fetch("/api/v1/users/assignable", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       readPermissions(divisionId),
       parentDivisionId ? readPermissions(parentDivisionId) : Promise.resolve([] as PermissionRow[]),
-    ]).then(([usersRes, own, parent]) => {
+      fetch("/api/v1/tasks/teams", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ]).then(([usersRes, own, parent, teamsRes]) => {
       if (!alive) return
       if (usersRes) { setUsers(usersRes.data ?? []); setUsersState("ready") } else setUsersState("error")
       const direct = new Set((own ?? []).filter((row) => row.canView).map((row) => row.userId))
@@ -54,6 +57,16 @@ export function BoardMembersPanel({ divisionId, parentDivisionId, parentName }: 
       setInherited((parent ?? [])
         .filter((row) => row.canView && !deniedHere.has(row.userId))
         .map((row) => ({ id: row.userId, name: row.user?.name ?? row.userId })))
+      // The team that owns this board or its department: its people work here without a tick.
+      const deniedAbove = new Set((parent ?? []).filter((row) => !row.canView).map((row) => row.userId))
+      const teams = (teamsRes?.data?.teams ?? []) as Array<{ name: string; boards?: { id: string }[]; members: { userId: string; name: string }[] }>
+      const owner = teams.find((team) => (team.boards ?? []).some((board) => board.id === divisionId || board.id === parentDivisionId))
+      setFromTeam(owner ? {
+        name: owner.name,
+        people: owner.members
+          .filter((m) => !deniedHere.has(m.userId) && (direct.has(m.userId) || !deniedAbove.has(m.userId)))
+          .map((m) => ({ id: m.userId, name: m.name })),
+      } : null)
     })
     return () => { alive = false }
   }, [divisionId, parentDivisionId, reloadKey])
@@ -109,6 +122,21 @@ export function BoardMembersPanel({ divisionId, parentDivisionId, parentName }: 
         </button>
         {message && <span className={`text-sm ${message.ok ? "text-muted-foreground" : "text-destructive"}`}>{message.text}</span>}
       </div>
+
+      {fromTeam && (
+        <div className="mt-6" data-testid="board-members-team">
+          <h2 className="mb-1 text-sm font-semibold">{t("membersFromTeam", { name: fromTeam.name })}</h2>
+          {fromTeam.people.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("membersFromTeamNone")}</p>
+          ) : (
+            <ul className="flex flex-wrap gap-1.5">
+              {fromTeam.people.map((person) => (
+                <li key={person.id} className="rounded-full border px-2.5 py-0.5 text-sm">{person.name}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       {parentDivisionId && (
         <div className="mt-6">

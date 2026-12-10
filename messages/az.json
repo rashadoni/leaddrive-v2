@@ -2634,7 +2634,9 @@
     "titleLabel": "Başlıq",
     "titlePlaceholder": "Tapşırığın başlığı",
     "boardView": "Lövhə",
-    "reportsTab": "Hesabatlar"
+    "reportsTab": "Hesabatlar",
+    "membersFromTeam": "«{name}» komandasından",
+    "membersFromTeamNone": "Komandada hələ heç kim yoxdur."
   },
   "boardReports": {
     "range_7d": "7 gün",
@@ -36537,8 +36539,8 @@
   "boardTeams": {
     "tabTypes": "Tapşırıq növləri",
     "typesBoardsTitle": "Komandanın lövhələri",
-    "typesBoardsHint": "Aşağıdakı növlər bu lövhələrin və onların bölmələrinin tapşırıqlarında təklif olunur.",
-    "typesNoBoards": "Lövhə seçilməyib: komandanın növləri hələ heç yerdə təklif olunmur.",
+    "typesBoardsHint": "Komandadakılar bu lövhələri və onların bölmələrini görür; aşağıdakı növlər onların tapşırıqlarında təklif olunur.",
+    "typesNoBoards": "Lövhə seçilməyib: komandadakılar heç bir lövhəni görmür, komandanın növləri də heç yerdə təklif olunmur.",
     "typesAddBoard": "Lövhə əlavə et…",
     "typesBoardSections": "{count, plural, other {# bölmə}}",
     "typesBoardOtherTeam": "indi «{team}» komandasındadır",
@@ -36630,7 +36632,10 @@
     "peopleCount": "{count} nəfər",
     "manage": "Komandalar və istifadəçilər",
     "noSuchTeam": "Belə komanda yoxdur.",
-    "noMembers": "Komandada hələ heç kim yoxdur — tapşırıqlar üzvlər əlavə olunandan sonra görünəcək."
+    "noMembers": "Komandada hələ heç kim yoxdur — tapşırıqlar üzvlər əlavə olunandan sonra görünəcək.",
+    "teamBoardsHint": "Komandadakılar bu lövhələri və onların bölmələrini görür və onlarda üzv kimi işləyir.",
+    "teamBoardsNone": "Lövhə seçilməyib: bu komandadakılar hələ heç bir lövhəni görmür.",
+    "teamsWithoutBoards": "{count, plural, other {Lövhəsi seçilməyən komandalar: {names}. Onlardakılar lövhələri görmür — komandanı seçin və lövhələrini əlavə edin.}}"
   },
   "inboxComments": {
     "title": "Şərhlər",

@@ -15,7 +15,9 @@
  *    to one team, another company's type or board is refused, and the
  *    database refuses a board linked to another company's team;
  *  - a type no task has leaves the company's list and every team's ticks; one on tasks stays, and
- *    the count says how many and on which boards (2026-12-03, «Növləri siyahıdan sil»).
+ *    the count says how many and on which boards (2026-12-03, «Növləri siyahıdan sil»);
+ *  - a team opens its boards and their sections to its people as full members; a board's own
+ *    «no» still holds; out of the team, out of its boards (2026-12-10).
  *
  * Runs in the same database gate as the task import (TASK_EXTERNAL_IMPORT_*).
  */
@@ -368,6 +370,78 @@ pgDescribe("board teams on a real Postgres", () => {
     // The people and their tasks are as they were.
     expect(await bypass(() => prisma.user.count({ where: { id: { in: ["elvira", "turkan"] } } }))).toBe(2)
     expect(await bypass(() => prisma.task.count({ where: { id: "t-elvira", deletedAt: null } }))).toBe(1)
+  })
+
+  // A team opens its boards to its people (team-boards.ts, owner 2026-12-10): Zeytun put Kamala
+  // into two teams and she logged in to an empty «Lövhələr» — a team only chose task types then.
+  it("a team opens its boards and their sections to its people, and they go when the person leaves", async () => {
+    const divisions = await import("@/app/api/v1/divisions/route")
+    const taskOne = await import("@/app/api/v1/tasks/[id]/route")
+    const assignable = await import("@/app/api/v1/users/assignable/route")
+    await bypass(async () => {
+      for (const id of ["kamala", "rashida"]) {
+        await prisma.user.create({ data: { id, organizationId: ORG, email: `${id}@teams.test`, name: id, passwordHash: "-", role: "sales", isActive: true } })
+      }
+      await prisma.division.create({ data: { id: "div-dm", organizationId: ORG, key: "DM", name: "Digital Marketing", isDepartment: true } })
+      await prisma.division.create({ data: { id: "div-dm-zeytun", organizationId: ORG, key: "DMZ", name: "Zeytun", parentDivisionId: "div-dm" } })
+      await prisma.division.create({ data: { id: "div-dm-pharma", organizationId: ORG, key: "DMP", name: "Pharmastore", parentDivisionId: "div-dm" } })
+      // Pharmastore itself says «no» to Rashida.
+      await prisma.boardPermission.create({ data: { organizationId: ORG, userId: "rashida", divisionId: "div-dm-pharma", canView: false } })
+    })
+    const sees = async (who: string) => {
+      as(who, "sales")
+      const res = await call(divisions.GET(request("GET", "/api/v1/divisions")))
+      return res.body.data.divisions.map((d: { id: string }) => d.id).filter((id: string) => id.startsWith("div-dm")).sort()
+    }
+    const create = (who: string, divisionId: string) => {
+      as(who, "sales")
+      return call(tasks.POST(request("POST", "/api/v1/tasks", { title: `${who} on ${divisionId}`, divisionId })))
+    }
+    const offered = async (divisionId: string) => {
+      as("admin", "admin")
+      const res = await call(assignable.GET(request("GET", `/api/v1/users/assignable?divisionId=${divisionId}`)))
+      return res.body.data.map((u: { id: string }) => u.id).filter((id: string) => ["kamala", "rashida"].includes(id)).sort()
+    }
+
+    // In no team: no board, and no task on one.
+    expect(await sees("kamala")).toEqual([])
+    expect((await create("kamala", "div-dm-zeytun")).status).toBe(403)
+
+    as("admin", "admin")
+    const team = (await makeTeam("Digital Marketing TEAM")).body.data.id as string
+    expect((await place({ userId: "kamala", teamId: team })).status).toBe(200)
+    expect((await place({ userId: "rashida", teamId: team })).status).toBe(200)
+    // In the team before it has boards: still none.
+    expect(await sees("kamala")).toEqual([])
+    as("admin", "admin")
+    expect((await call(oneTeam.PATCH(request("PATCH", `/api/v1/tasks/teams/${team}`, { boardIds: ["div-dm"] }), onTeam(team)))).status).toBe(200)
+
+    // The team's department and every section of it — without a tick of her own.
+    expect(await sees("kamala")).toEqual(["div-dm", "div-dm-pharma", "div-dm-zeytun"])
+    expect(await bypass(() => prisma.boardPermission.count({ where: { userId: "kamala" } }))).toBe(0)
+    // A board's own «no» still holds.
+    expect(await sees("rashida")).toEqual(["div-dm", "div-dm-zeytun"])
+    expect((await create("rashida", "div-dm-pharma")).status).toBe(403)
+
+    // A full member: she makes a task there and finishes it, as a ticked member does.
+    const made = await create("kamala", "div-dm-zeytun")
+    expect(made.status).toBe(201)
+    const id = made.body.data.id as string
+    as("kamala", "sales")
+    const done = await call(taskOne.PATCH(request("PATCH", `/api/v1/tasks/${id}`, { status: "done" }), { params: Promise.resolve({ id }) }))
+    expect(done.status).toBe(200)
+    expect(await bypass(() => prisma.task.findUnique({ where: { id }, select: { status: true } }))).toEqual({ status: "done" })
+
+    // The board's tasks offer her among its people.
+    expect(await offered("div-dm-zeytun")).toEqual(["kamala", "rashida"])
+    expect(await offered("div-dm-pharma")).toEqual(["kamala"])
+
+    // Out of the team: the boards go with it.
+    as("admin", "admin")
+    expect((await place({ userId: "kamala", teamId: null, fromTeamId: team })).status).toBe(200)
+    expect(await sees("kamala")).toEqual([])
+    expect((await create("kamala", "div-dm-zeytun")).status).toBe(403)
+    expect(await offered("div-dm-zeytun")).toEqual(["rashida"])
   })
 })
 

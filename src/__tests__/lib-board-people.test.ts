@@ -8,9 +8,10 @@ import { boardPeopleIds, withPeopleOnTask, type BoardPeopleClient } from "@/lib/
 
 type Division = { id: string; organizationId: string; parentDivisionId: string | null; headUserId: string | null }
 type Grant = { organizationId: string; userId: string; divisionId: string; canView: boolean }
+type TeamMember = { organizationId: string; userId: string; boards: string[] }
 
 // A stand-in that answers the two questions as the tables would — by the `where` it is given.
-const client = (divisions: Division[], grants: Grant[]): BoardPeopleClient => ({
+const client = (divisions: Division[], grants: Grant[], teams: TeamMember[] = []): BoardPeopleClient => ({
   division: {
     findFirst: async ({ where }) => {
       const found = divisions.find((d) => d.id === where.id && d.organizationId === where.organizationId)
@@ -21,6 +22,11 @@ const client = (divisions: Division[], grants: Grant[]): BoardPeopleClient => ({
     findMany: async ({ where }) => grants
       .filter((g) => g.organizationId === where.organizationId && where.divisionId.in.includes(g.divisionId))
       .map((g) => ({ userId: g.userId, divisionId: g.divisionId, canView: g.canView })),
+  },
+  boardTeamMember: {
+    findMany: async ({ where }) => teams
+      .filter((m) => m.organizationId === where.organizationId && m.boards.some((b) => where.team.boards.some.id.in.includes(b)))
+      .map((m) => ({ userId: m.userId })),
   },
 })
 
@@ -79,5 +85,33 @@ describe("the people shown in a task's fields", () => {
 
   it("are the board's people as they came when nobody else is on the task", () => {
     expect(withPeopleOnTask(board, [{ id: "sabina", name: "Sabina" }, null])).toEqual(board)
+  })
+})
+
+// A team opens its boards (team-boards.ts, owner 2026-12-10): Kamala, in the team that owns
+// «Digital», is one of the people of its boards without a tick of her own.
+describe("the people of a team's board", () => {
+  const TEAMS: TeamMember[] = [
+    { organizationId: ORG, userId: "kamala", boards: ["digital"] },
+    { organizationId: ORG, userId: "rashida", boards: ["digital"] },
+    { organizationId: ORG, userId: "madina", boards: ["mx"] },
+  ]
+  const withTeams = async (board: string) => (await boardPeopleIds(client(DIVISIONS, GRANTS, TEAMS), ORG, board))?.sort() ?? null
+
+  it("include the team's people on its department and on every section of it", async () => {
+    expect(await withTeams("digital")).toContain("kamala")
+    expect(await withTeams("noreva")).toContain("kamala")
+    expect(await withTeams("mx")).not.toContain("kamala")
+  })
+
+  it("leave out a team person the board itself says «no» to", async () => {
+    // Rashida is in the team, but «Pharmastore» shuts her out.
+    expect(await withTeams("pharmastore")).not.toContain("rashida")
+    expect(await withTeams("pharmastore")).toContain("kamala")
+  })
+
+  it("turn an empty board into one with people once a team owns it", async () => {
+    const owned = await boardPeopleIds(client(DIVISIONS, GRANTS, [{ organizationId: ORG, userId: "kamala", boards: ["empty"] }]), ORG, "empty")
+    expect(owned).toEqual(["kamala"])
   })
 })

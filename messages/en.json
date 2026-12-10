@@ -2634,7 +2634,9 @@
     "titleLabel": "Title",
     "titlePlaceholder": "Task title",
     "boardView": "Board",
-    "reportsTab": "Reports"
+    "reportsTab": "Reports",
+    "membersFromTeam": "From the team «{name}»",
+    "membersFromTeamNone": "Nobody is in the team yet."
   },
   "boardReports": {
     "range_7d": "7 days",
@@ -36541,8 +36543,8 @@
   "boardTeams": {
     "tabTypes": "Task types",
     "typesBoardsTitle": "The team's boards",
-    "typesBoardsHint": "The types below are offered on the tasks of these boards and their sections.",
-    "typesNoBoards": "No board chosen: the team's types are not offered anywhere yet.",
+    "typesBoardsHint": "The team's people see these boards and their sections; the types below are offered in their tasks.",
+    "typesNoBoards": "No board chosen: the team's people see no board, and its types are offered nowhere.",
     "typesAddBoard": "Add a board…",
     "typesBoardSections": "{count, plural, one {# section} other {# sections}}",
     "typesBoardOtherTeam": "now with «{team}»",
@@ -36634,7 +36636,10 @@
     "peopleCount": "{count} people",
     "manage": "Teams and users",
     "noSuchTeam": "There is no such team.",
-    "noMembers": "Nobody is in the team yet — tasks appear once members are added."
+    "noMembers": "Nobody is in the team yet — tasks appear once members are added.",
+    "teamBoardsHint": "Everyone in the team sees these boards and their sections and works on them as a member.",
+    "teamBoardsNone": "No boards chosen: the people of this team see no board yet.",
+    "teamsWithoutBoards": "{count, plural, one {Team {names} has no boards: its people see none. Pick the team and add its boards.} other {Teams {names} have no boards: their people see none. Pick a team and add its boards.}}"
   },
   "inboxComments": {
     "title": "Comments",

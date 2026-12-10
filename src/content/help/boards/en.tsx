@@ -116,6 +116,14 @@ export default function BoardsHelpEn() {
             board (view, create tasks, edit, move across columns and comment).
           </p>
         </HelpCallout>
+        <HelpCallout kind="tip">
+          <p>
+            You can also open boards to a whole team: in <HelpKey>Teams and users</HelpKey> pick the team and
+            add its boards in the <strong>The team&apos;s boards</strong> line. Everyone in that team sees those boards
+            and their sections and works on them as a member; leaving the team takes the boards away. A
+            &quot;no&quot; set on the board itself still beats the team.
+          </p>
+        </HelpCallout>
       </HelpSection>
 
       <HelpSection title="Step by step: edit a board (name, color, members, columns)">

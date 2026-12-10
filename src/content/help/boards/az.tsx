@@ -116,6 +116,14 @@ export default function BoardsHelpAz() {
             tam giriş (baxış, tapşırıq yaratma, redaktə, sütunlar arası köçürmə və şərh) alır.
           </p>
         </HelpCallout>
+        <HelpCallout kind="tip">
+          <p>
+            Lövhələri bütöv komandaya da açmaq olar: <HelpKey>Komandalar və istifadəçilər</HelpKey> bölməsində
+            komandanı seçin və <strong>Komandanın lövhələri</strong> sətrində onun lövhələrini əlavə edin.
+            Komandadakı hər kəs bu lövhələri və bölmələrini görür və onlarda iştirakçı kimi işləyir;
+            komandadan çıxan lövhələri də itirir. Lövhənin özündə qoyulan «yox» qadağası komandadan güclüdür.
+          </p>
+        </HelpCallout>
       </HelpSection>
 
       <HelpSection title="Addım-addım: lövhəni redaktə et (ad, rəng, iştirakçılar, sütunlar)">
