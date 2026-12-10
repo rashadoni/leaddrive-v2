@@ -128,7 +128,7 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
 
     const controller = new AbortController()
     setLoadingAssignees(true)
-    fetch("/api/v1/users/assignable?role=sales", {
+    fetch("/api/v1/users/assignable?role=sales&module=sales", {
       headers: orgId ? { "x-organization-id": orgId } : {} as Record<string, string>,
       signal: controller.signal,
     })

@@ -49,7 +49,7 @@ export function BoardMembersPanel({ divisionId, parentDivisionId, parentName }: 
   useEffect(() => {
     let alive = true
     Promise.all([
-      fetch("/api/v1/users/assignable", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch("/api/v1/users/assignable?module=boards", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       readPermissions(divisionId),
       parentDivisionId ? readPermissions(parentDivisionId) : Promise.resolve([] as PermissionRow[]),
       fetch("/api/v1/tasks/teams", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),

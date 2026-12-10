@@ -98,7 +98,7 @@ describe("Üzvlər", () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? "GET"
       calls.push(`${method} ${url}${init?.body ? ` ${init.body}` : ""}`)
-      if (url === "/api/v1/users/assignable") {
+      if (url === "/api/v1/users/assignable?module=boards") {
         return new Response(JSON.stringify({ data: [
           { id: "u-gullu", name: "Gullu", email: "gulu@z.az" },
           { id: "u-aytan", name: "Aytan", email: "aytan@z.az" },

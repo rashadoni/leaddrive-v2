@@ -443,6 +443,43 @@ pgDescribe("board teams on a real Postgres", () => {
     expect((await create("kamala", "div-dm-zeytun")).status).toBe(403)
     expect(await offered("div-dm-zeytun")).toEqual(["rashida"])
   })
+
+  // Owner, 2026-12-10: «если кому-то из пользователей не добавлено доски — не должен быть виден там; это также
+  // касается других модулей». A section's people lists name only those who can open it (lib/module-people.ts).
+  it("a section's people lists leave out whoever the module is hidden from; an admin is always there", async () => {
+    const assignable = await import("@/app/api/v1/users/assignable/route")
+    const roster = await import("@/app/api/v1/users/route")
+    await bypass(async () => {
+      await prisma.organization.update({ where: { id: ORG }, data: { modules: { crm: true, tasks: true, boards: true, sales: true, settings: true } } })
+      await prisma.user.create({ data: { id: "hr-aynur", organizationId: ORG, email: "hr-aynur@teams.test", name: "hr-aynur", passwordHash: "-", role: "sales", isActive: true, hiddenModules: ["boards", "sales"] } })
+      await prisma.user.create({ data: { id: "admin-hidden", organizationId: ORG, email: "admin-hidden@teams.test", name: "admin-hidden", passwordHash: "-", role: "admin", isActive: true, hiddenModules: ["boards"] } })
+      // On the board itself, too: a tick on a board does not bring back a module hidden on the card.
+      await prisma.boardPermission.create({ data: { organizationId: ORG, userId: "hr-aynur", divisionId: "div-dm-zeytun", ...FULL } })
+    })
+    const ids = async (handler: (req: NextRequest) => Promise<Response> | Response, url: string) => {
+      as("admin", "admin")
+      const res = await call(handler(request("GET", url)))
+      expect(res.status).toBe(200)
+      return res.body.data.map((u: { id: string }) => u.id) as string[]
+    }
+    const read = (url: string) => ids((req) => assignable.GET(req, { params: Promise.resolve({}) } as never), url)
+    const readRoster = (url: string) => ids((req) => roster.GET(req, { params: Promise.resolve({}) } as never), url)
+
+    // The whole organization when no module is named, as before.
+    expect(await read("/api/v1/users/assignable")).toContain("hr-aynur")
+    // The boards' pickers: not her; the admin, whose card hides nothing from an admin, yes.
+    expect(await read("/api/v1/users/assignable?module=boards")).not.toContain("hr-aynur")
+    expect(await read("/api/v1/users/assignable?module=boards")).toContain("admin-hidden")
+    expect(await read("/api/v1/users/assignable?module=boards")).toContain("kamala")
+    // A board's own list is the boards': her tick on it does not put her back.
+    expect(await read("/api/v1/users/assignable?divisionId=div-dm-zeytun")).not.toContain("hr-aynur")
+    expect(await read("/api/v1/users/assignable?divisionId=div-dm-zeytun")).toContain("rashida")
+    // Another module, the same rule; a module name nobody knows narrows nothing.
+    expect(await readRoster("/api/v1/users?module=sales")).not.toContain("hr-aynur")
+    expect(await readRoster("/api/v1/users?module=sales")).toContain("kamala")
+    expect(await readRoster("/api/v1/users")).toContain("hr-aynur")
+    expect(await readRoster("/api/v1/users?module=nonsense")).toContain("hr-aynur")
+  })
 })
 
 describe("board teams migration", () => {

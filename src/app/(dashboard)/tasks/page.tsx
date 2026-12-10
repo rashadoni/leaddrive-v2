@@ -868,7 +868,7 @@ export default function TasksPage() {
   // so sales/support roles can also load the user list.
   async function fetchUsers() {
     try {
-      const res = await fetch("/api/v1/users/assignable", {
+      const res = await fetch("/api/v1/users/assignable?module=boards", {
         headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>,
       })
       if (res.status === 429) {

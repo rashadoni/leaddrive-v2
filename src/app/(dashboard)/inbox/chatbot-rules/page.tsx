@@ -125,7 +125,7 @@ export default function AutoRepliesPage() {
       const [rRes, fRes, pRes, bRes, sRes] = await Promise.all([
         fetch("/api/v1/inbox/chatbot-rules", { headers }),
         fetch("/api/v1/settings/ai-features", { headers }),
-        fetch("/api/v1/users/assignable", { headers }),
+        fetch("/api/v1/users/assignable?module=omnichannel", { headers }),
         fetch("/api/v1/divisions", { headers }),
         fetch("/api/v1/message-snippets?includeInactive=1", { headers }),
       ])

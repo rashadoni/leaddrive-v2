@@ -1508,6 +1508,7 @@ export default function DealsPage() {
           </div>
           {/* Phase F: reassign popover. Endpoint already supported it; UI was the gap. */}
           <UserPicker
+            module="sales"
             orgId={orgId ? String(orgId) : undefined}
             onSelect={(userId) => handleBulkAction("reassign", userId ?? "")}
           />

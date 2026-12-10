@@ -72,7 +72,7 @@ export function ProjectForm({ open, onClose, onSaved, editData }: ProjectFormPro
   useEffect(() => {
     if (!orgId) return
     const h = { "x-organization-id": String(orgId) }
-    fetch("/api/v1/users", { headers: h }).then(r => r.json()).then(j => {
+    fetch("/api/v1/users?module=crm", { headers: h }).then(r => r.json()).then(j => {
       if (j.success) setUsers((j.data?.users || j.data || []).map((u: any) => ({ id: u.id, name: u.name || u.email })))
     }).catch(() => {})
     fetch("/api/v1/deals?limit=500", { headers: h }).then(r => r.json()).then(j => {

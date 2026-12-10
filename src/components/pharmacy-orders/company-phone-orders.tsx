@@ -120,7 +120,7 @@ function CrmBlock({ company, onSaved }: { company: PharmacyCompany; onSaved: () 
 
   useEffect(() => {
     let live = true
-    void fetch("/api/v1/users/assignable", { cache: "no-store" }).then(async response => {
+    void fetch("/api/v1/users/assignable?module=crm", { cache: "no-store" }).then(async response => {
       if (live && response.ok) setUsers((await response.json()).data ?? [])
     })
     return () => { live = false }

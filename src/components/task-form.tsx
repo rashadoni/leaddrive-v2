@@ -41,6 +41,8 @@ interface TaskFormProps {
   onSaved: () => void
   initialData?: Record<string, any>
   orgId?: string
+  /** The module whose people are offered as assignees (lib/module-people.ts): the boards' by default. */
+  peopleModule?: string
 }
 
 interface TaskTemplate {
@@ -58,7 +60,7 @@ interface TaskTemplate {
   usageCount: number
 }
 
-export function TaskForm({ open, onOpenChange, onSaved, initialData, orgId }: TaskFormProps) {
+export function TaskForm({ open, onOpenChange, onSaved, initialData, orgId, peopleModule = "boards" }: TaskFormProps) {
   const t = useTranslations("forms")
   const tc = useTranslations("common")
   const tb = useTranslations("booking")
@@ -149,7 +151,7 @@ export function TaskForm({ open, onOpenChange, onSaved, initialData, orgId }: Ta
       // Load users for assignee dropdown
       if (users.length === 0) {
         setUsersLoading(true)
-        fetch("/api/v1/users", { headers: orgId ? { "x-organization-id": orgId } : {} as Record<string, string> })
+        fetch(`/api/v1/users?module=${encodeURIComponent(peopleModule)}`, { headers: orgId ? { "x-organization-id": orgId } : {} as Record<string, string> })
           .then(r => r.json())
           .then(j => { if (j.success) setUsers((j.data?.users || j.data || []).map((u: any) => ({ id: u.id, name: u.name || u.email }))) })
           .catch(() => {})

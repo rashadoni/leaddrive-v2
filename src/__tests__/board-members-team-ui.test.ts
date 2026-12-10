@@ -32,7 +32,7 @@ beforeEach(() => {
   root = createRoot(container)
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     const json = (data: unknown) => new Response(JSON.stringify({ success: true, data }), { status: 200 })
-    if (url === "/api/v1/users/assignable") return json([{ id: "aytan", name: "Aytan" }, { id: "kamala", name: "Kamala" }, { id: "rashida", name: "Rashida" }, { id: "turkan", name: "Turkan (HR)" }])
+    if (url === "/api/v1/users/assignable?module=boards") return json([{ id: "aytan", name: "Aytan" }, { id: "kamala", name: "Kamala" }, { id: "rashida", name: "Rashida" }, { id: "turkan", name: "Turkan (HR)" }])
     if (url === "/api/v1/board-permissions?divisionId=b-other") return json({ permissions: [] })
     // Pharmastore itself says «no» to Rashida; Aytan is ticked on the folder.
     if (url === "/api/v1/board-permissions?divisionId=b-pharma") return json({ permissions: [{ userId: "rashida", canView: false }] })

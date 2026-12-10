@@ -151,7 +151,7 @@ export default function ComplaintDetailPage({ params }: { params: Promise<{ id: 
   const fetchUsers = useCallback(async () => {
     setUsersError("")
     try {
-      const res = await fetch("/api/v1/users", { headers })
+      const res = await fetch("/api/v1/users?module=support", { headers })
       const json = await res.json().catch(() => null)
       if (!res.ok || !json?.success) throw new Error(t("ownersLoadError"))
       setUsers(json.data || [])

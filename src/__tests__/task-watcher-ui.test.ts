@@ -62,7 +62,8 @@ beforeEach(() => {
     if (url.startsWith("/api/v1/tasks/default-reporter")) throw new Error("the default reporter is gone")
     // The board's people: Nazrin is an admin, not a member of this board.
     if (url.startsWith("/api/v1/users/assignable")) return json([{ id: "rashida", name: "Rəşidə Məmmədova" }, { id: "aytan", name: "Aytən Müşkürova" }])
-    if (url === "/api/v1/users") return json([
+    // The teams page reads the whole roster; the task form, the boards' people (?module=boards).
+    if (url === "/api/v1/users" || url === "/api/v1/users?module=boards") return json([
       { id: "rashida", name: "Rəşidə Məmmədova", email: "r@z.az", role: "sales", isActive: true },
       { id: "nazrin", name: "Nazrin Şirinova", email: "n@z.az", role: "admin", isActive: true },
       { id: "sabina", name: "Sabina Həsənova", email: "s@z.az", role: "manager", isActive: true },
