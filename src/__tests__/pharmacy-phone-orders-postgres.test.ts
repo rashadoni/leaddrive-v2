@@ -1120,6 +1120,37 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
     expect(row.pharmacyReceipt).toEqual({ status: "failed", at: at.toISOString(), error: "meta_131042" })
   })
 
+  // Owner 2026-12-10, call e78377dd (TS-1012): «Qlikonem M 80 qutu», added by the second reader, reached the pharmacy.
+  it("sends the pharmacy only the lines confirmed on the call; the reader's lines stay the manager's", async () => {
+    const { sendPharmacyReceipt, receiptLines } = await import("@/lib/pharmacy-orders/manager-notice")
+    await saveCall(53, LIST)
+    const order = await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { providerCallId: callId(53) },
+      include: { lines: { orderBy: { position: "asc" } } } })
+    // The first line (priced) came from the conversation, not from the agent.
+    expect(order.lines[0].lineTotal).not.toBeNull()
+    await admin.pharmacyPhoneOrderLine.update({ where: { id: order.lines[0].id }, data: { spokenText: "Noşpa 10 qutu (transkriptdən)" } })
+    const calls: Array<{ url: string; body: { template: { name: string; components: Array<{ parameters: Array<{ text?: string }> }> } } }> = []
+    const doFetch = (async (url: string, init?: { body?: unknown }) => {
+      if (url.includes("/message_templates")) return new Response(JSON.stringify({ data: [
+        { name: new URL(url).searchParams.get("name"), language: "az", status: "APPROVED", category: "MARKETING" }] }), { status: 200 })
+      calls.push({ url, body: JSON.parse(String(init?.body)) })
+      return new Response(JSON.stringify({ messages: [{ id: "wamid.r" }] }), { status: 200 })
+    }) as unknown as typeof fetch
+    const sender = async () => ({ id: "ch", organizationId: ZEYTUN, accessToken: "token", phoneNumberId: "pn1",
+      businessAccountId: "waba-r", verifyToken: null, appSecret: null, displayName: null })
+    expect(await sendPharmacyReceipt(app as unknown as PrismaClient, ZEYTUN, order.id, { fetch: doFetch, sender }))
+      .toMatchObject({ status: "sent", pdfSkipped: "not_utility" })
+    const [number, lines, total] = calls[0].body.template.components[0].parameters.map(parameter => parameter.text)
+    expect(number).toBe("TS-" + order.number)
+    expect(lines).toBe(receiptLines([order.lines[1], order.lines[2]]))
+    const confirmedTotal = order.lines.filter((_, index) => index !== 0)
+      .reduce((sum, line) => line.lineTotal ? sum.plus(line.lineTotal) : sum, new Prisma.Decimal(0))
+    expect(total).toBe(confirmedTotal.toFixed(2))
+    expect(confirmedTotal.lessThan(order.totalAmount)).toBe(true)
+    // The order itself keeps every line for the manager.
+    expect(await admin.pharmacyPhoneOrderLine.count({ where: { orderId: order.id } })).toBe(3)
+  })
+
   // Owner, 2026-10-29: the order as a PDF like Zeytun's 1C printout, «если точно уверен, что это не будет маркетинговое».
   it("sends the order as a 1C-named PDF only while Meta holds the template for utility, and the plain list otherwise", async () => {
     const { sendPharmacyReceipt, notifyPharmacyOfDecision } = await import("@/lib/pharmacy-orders/manager-notice")
