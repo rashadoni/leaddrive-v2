@@ -332,6 +332,15 @@ describe("the line takes the pharmacy's phrases and searches what Chirp heard", 
     expect(hints).toEqual(["Adefa", "Ketonal", ...LINE_TALK_HINTS])
   })
 
+  // Owner 2026-12-10, «Да, сохранять»: the pharmacy's phrase is kept to replay the call on the stand.
+  it("keeps the pharmacy's phrase for the order organization, also with the second ear off", async () => {
+    const kept: Array<[string, string, number, string]> = []
+    const keepPhrase = (org: string, call: string, seq: number, audio: Buffer) => { kept.push([org, call, seq, audio.toString("base64")]) }
+    const f = routeFixture({ secondEar: false, more: { keepPhrase } })
+    expect((await f.send(utterance(3))).status).toBe(202)
+    expect(kept).toEqual([[line.orderOrganizationId, callId, 3, pcm.toString("base64")]])
+  })
+
   it("adds up to two Chirp candidates the model lacks, after the model's own, marked alsoHeard", async () => {
     const f = routeFixture()
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined)
