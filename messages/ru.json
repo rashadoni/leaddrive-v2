@@ -2636,7 +2636,10 @@
     "boardView": "Доска",
     "reportsTab": "Отчёты",
     "membersFromTeam": "Из команды «{name}»",
-    "membersFromTeamNone": "В команде пока никого нет."
+    "membersFromTeamNone": "В команде пока никого нет.",
+    "membersOutsideTeam": "Кроме команды на этой доске работают",
+    "membersOutsideNone": "Никого вне команды.",
+    "membersAddOutside": "Добавить кого-то вне команды"
   },
   "boardReports": {
     "range_7d": "7 дней",

@@ -24,6 +24,17 @@ export interface TopBoard {
   sections: number
 }
 
+/** The live top-level boards of GET /api/v1/divisions, each with its count of sections. */
+export function topBoardsOf(data: unknown): TopBoard[] {
+  const divisions = (Array.isArray((data as { divisions?: unknown } | null)?.divisions) ? (data as { divisions: unknown[] }).divisions : []) as Array<{ id: string; name: string; parentDivisionId: string | null; boardTeamId?: string | null }>
+  return divisions.filter((d) => !d.parentDivisionId).map((d) => ({
+    id: d.id,
+    name: d.name,
+    boardTeamId: d.boardTeamId ?? null,
+    sections: divisions.filter((child) => child.parentDivisionId === d.id).length,
+  }))
+}
+
 export function TeamBoardsStrip({ team, teams, boards, onChanged }: {
   team: TeamDTO
   teams: TeamDTO[]

@@ -3024,12 +3024,15 @@ kimi açıq qalmasın»; на проде 9 дней агента из 11 не з
   (`boardPeopleIds` — исполнитель, упоминания). **Новая проверка доступа к доске — через них**, а не своим чтением
   `board_permissions`: иначе человек команды увидит доску и не сможет в ней работать.
 - **Доски выбираются там, где людей кладут в команды** — строка «Komandanın lövhələri» над людьми выбранной команды
-  (`team-boards-strip.tsx`); в «Hamısı» страница называет команды без досок. «Üzvlər» доски показывает людей команды
-  отдельным списком.
+  на «Komandalar və istifadəçilər» и во вкладке «Üzvlər» страницы команды (`team-boards-strip.tsx`); в «Hamısı»
+  названы команды без досок.
+- **«Üzvlər» доски команды — сначала команда, из остальных только отмеченные** (Назрин, тот же день: «зачем я должна
+  видеть HR-ские… в моём борде они не должны быть»). Вся компания — за кнопкой «Komandadan kənar birini əlavə et».
+  Доска без команды — прежний полный список.
 - На 2026-12-10 у Зейтуна ни одна доска к команде не привязана — пока админ их не выберет, ничего не меняется.
 - Стерегут случай «a team opens its boards» в `board-teams-postgres.test.ts` (настоящие маршруты; гейт в `static-checks`
   и в деплое), `lib-board-access.test.ts`, `lib-board-people.test.ts`, `board-teams-page-ui.test.ts`,
-  `board-members-team-ui.test.ts`.
+  `board-members-team-ui.test.ts`, `team-members-edit-ui.test.ts`.
 
 ## Копия папки и «Архив досок» — `src/lib/tasks/board-copy.ts`, `board-archive.ts` (2026-12-03)
 

@@ -2636,7 +2636,10 @@
     "boardView": "Lövhə",
     "reportsTab": "Hesabatlar",
     "membersFromTeam": "«{name}» komandasından",
-    "membersFromTeamNone": "Komandada hələ heç kim yoxdur."
+    "membersFromTeamNone": "Komandada hələ heç kim yoxdur.",
+    "membersOutsideTeam": "Komandadan kənar bu lövhədə işləyənlər",
+    "membersOutsideNone": "Komandadan kənar heç kim yoxdur.",
+    "membersAddOutside": "Komandadan kənar birini əlavə et"
   },
   "boardReports": {
     "range_7d": "7 gün",

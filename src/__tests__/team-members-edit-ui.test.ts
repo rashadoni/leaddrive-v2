@@ -81,6 +81,7 @@ beforeEach(() => {
     if (method !== "GET") calls.push(`${method} ${url} ${JSON.stringify(body)}`)
     const json = (data: unknown, status = 200) => new Response(JSON.stringify({ success: true, data }), { status })
     if (url === "/api/v1/tasks/teams") return json({ teams, canManage })
+    if (url === "/api/v1/divisions") return json({ divisions: [{ id: "b-trad", name: "Traditional Marketing", parentDivisionId: null, boardTeamId: null }] })
     if (url === "/api/v1/users" && method === "GET") return json(people)
     if (url === "/api/v1/tasks/teams/members" && method === "PUT") {
       if (body.teamId === null) {
@@ -155,6 +156,14 @@ describe("a team's «Üzvlər» tab", () => {
     await choose(q('[data-testid="team-member-add"]') as HTMLSelectElement, "sabina")
     expect(names()).toContain("sabina")
     expect(teams[1].members.map((m) => m.userId)).toEqual(["sabina"])
+  })
+
+  // Nazrin (Zeytun, 2026-12-10): people put in a team should be on its boards without ticking each one.
+  it("the team's boards stand above its people: none yet says its people see none, and one picked is saved", async () => {
+    await openMembers()
+    expect(q('[data-testid="team-boards-none"]').textContent).toBe("Lövhə seçilməyib: bu komandadakılar hələ heç bir lövhəni görmür.")
+    await choose(q('[data-testid="team-boards-add"]') as HTMLSelectElement, "b-trad")
+    expect(calls).toContain('PATCH /api/v1/tasks/teams/trad {"boardIds":["b-trad"]}')
   })
 
   it("changes a role, and takes a person out of this team after asking — the account stays", async () => {
@@ -240,7 +249,7 @@ describe("a team's «Üzvlər» tab", () => {
     canManage = false
     await openMembers()
     expect(names()).toEqual(["nazrin", "dinara", "elvira", "turkan"])
-    for (const id of ["team-member-add", "team-member-new", "team-member-role", "team-member-remove", "team-member-rename", "team-rename"]) {
+    for (const id of ["team-member-add", "team-member-new", "team-member-role", "team-member-remove", "team-member-rename", "team-rename", "team-boards-strip"]) {
       expect(container.querySelector(`[data-testid="${id}"]`), id).toBeNull()
     }
     expect(row("nazrin").textContent).toContain("Rəhbər")

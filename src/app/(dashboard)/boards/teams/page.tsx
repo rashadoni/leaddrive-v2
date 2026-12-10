@@ -32,7 +32,7 @@ import { useTranslations } from "next-intl"
 import { Check, ChevronDown, Info, KeyRound, Loader2, Lock, Pencil, Plus, Trash2, UserPlus, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { NewTeamUserDialog } from "@/components/boards/new-team-user-dialog"
-import { TeamBoardsStrip, type TopBoard } from "@/components/boards/team-boards-strip"
+import { TeamBoardsStrip, topBoardsOf, type TopBoard } from "@/components/boards/team-boards-strip"
 import { ResetPasswordDialog, UserFormDialog, type RoleConfig, type User } from "@/components/settings/user-card-dialogs"
 import type { TeamDTO, TeamRole } from "@/lib/tasks/board-teams"
 import { boardTeamsRoster } from "@/lib/tasks/board-teams-roster"
@@ -75,11 +75,7 @@ export default function TeamsAndUsersPage() {
       fetch("/api/v1/settings/roles", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       fetch("/api/v1/divisions", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ])
-    const divisions = (Array.isArray(boardsRes?.data?.divisions) ? boardsRes.data.divisions : []) as Array<{ id: string; name: string; parentDivisionId: string | null; boardTeamId?: string | null }>
-    setTopBoards(divisions.filter((d) => !d.parentDivisionId).map((d) => ({
-      id: d.id, name: d.name, boardTeamId: d.boardTeamId ?? null,
-      sections: divisions.filter((child) => child.parentDivisionId === d.id).length,
-    })))
+    setTopBoards(topBoardsOf(boardsRes?.data))
     if (Array.isArray(rolesRes?.data?.roles)) setRoles(rolesRes.data.roles)
     setWatcher(reporterRes?.data?.watcher?.id ?? "")
     if (!teamsRes) { setError("load"); setTeams([]); return }

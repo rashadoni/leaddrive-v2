@@ -2636,7 +2636,10 @@
     "boardView": "Board",
     "reportsTab": "Reports",
     "membersFromTeam": "From the team «{name}»",
-    "membersFromTeamNone": "Nobody is in the team yet."
+    "membersFromTeamNone": "Nobody is in the team yet.",
+    "membersOutsideTeam": "Also on this board, outside the team",
+    "membersOutsideNone": "Nobody outside the team.",
+    "membersAddOutside": "Add someone outside the team"
   },
   "boardReports": {
     "range_7d": "7 days",
