@@ -338,7 +338,7 @@ export class PharmacyNameSearch {
     const bestLabels = this.bestLabels
     for (const [position, word] of productWords.entries()) {
       words++
-      const matches = this.matchWord(word, options.typed === true)
+      const matches = this.matchSpoken(word, options.typed === true)
       if (!matches.size) continue
       const said = foldSpelling(word).join("")
       for (const label of matches.keys()) {
@@ -438,6 +438,23 @@ export class PharmacyNameSearch {
     this.coveredSeen = new Uint8Array(size)
     this.bestSeen = new Uint8Array(size)
     this.bestLabels = new Int32Array(size)
+  }
+
+  /**
+   * matchWord, and for a Latin word that begins with "x" and a vowel, the same word read with "ks" as well, the
+   * closer of the two per catalog word. Recognizers write Ксинокард, Ксарелто, Ксизал as Xenokart, Xarelto, Xyzal —
+   * a stand call of 2026-12-10 heard Ksinokard as "Xenocard" and found nothing; Azerbaijani "x" (Xolosas for
+   * Холосас) is still matched as it is written.
+   */
+  private matchSpoken(word: string, typed: boolean): Map<string, number> {
+    const matches = this.matchWord(word, typed)
+    if (!/^x[aeiouyıəöü]/u.test(word)) return matches
+    const merged = new Map(matches)
+    for (const [label, score] of this.matchWord(`ks${word.slice(1)}`, typed)) {
+      if (score > (merged.get(label) ?? -Infinity)) merged.set(label, score)
+    }
+    // matchWord's order (the words' added order) settles ties: keep it.
+    return new Map([...merged].sort((a, b) => this.words.get(a[0])! - this.words.get(b[0])!))
   }
 
   /**
