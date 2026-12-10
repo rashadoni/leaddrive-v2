@@ -475,6 +475,8 @@ type Options = { snapshot: string; core: string; builder?: string; station?: str
   noLean: boolean
   /** --reader: the CRM's second reader of the order during the call, on the text model run on prod (--reader-requests N, 80 by default). */
   reader?: number
+  /** The scenario file's directory: a real call's phrases (audio) are read relative to it. */
+  scenarioDir: string
   stopAt: number; out: string; departedFrom?: string; standDir: string; vertexKey: string; secondEarKey?: string; cache: string }
 
 function contextWindowOption(text: string | undefined): Options["contextWindow"] {
