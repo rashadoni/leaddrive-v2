@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { useTranslations } from "next-intl"
+import { useEffect, useRef, useState } from "react"
+import { useLocale, useTranslations } from "next-intl"
 import { Copy, Loader2, Mail, MessageCircle, Send } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -46,6 +46,11 @@ export function QuoteSendPanel({ quoteId, unsaved, onClose, onSent }: {
   onSent: () => void | Promise<void>
 }) {
   const t = useTranslations("quotesDetail.send")
+  // The letter, its PDF and the customer's page speak the language picked here; it starts in the language the
+  // sender works in (owner 2026-12-11: the CRM in Azerbaijani sent a Russian letter — the organization's).
+  const uiLocale = useLocale()
+  const [lang, setLang] = useState<ClientLocale>(uiLocale === "ru" || uiLocale === "en" ? uiLocale : "az")
+  const firstRead = useRef(true)
   const [form, setForm] = useState<SendForm | null>(null)
   const [failed, setFailed] = useState(false)
   const [channel, setChannel] = useState<QuoteSendChannel>("email")
@@ -60,7 +65,7 @@ export function QuoteSendPanel({ quoteId, unsaved, onClose, onSent }: {
 
   useEffect(() => {
     let alive = true
-    fetch(`/api/v1/quotes/${quoteId}/send`)
+    fetch(`/api/v1/quotes/${quoteId}/send?lang=${lang}`)
       .then(async (res) => {
         const body = await res.json().catch(() => null)
         if (!alive) return
@@ -70,19 +75,23 @@ export function QuoteSendPanel({ quoteId, unsaved, onClose, onSent }: {
         }
         const data = body.data as SendForm
         setForm(data)
-        setTo(data.person?.email ?? "")
-        setPhone(data.person?.phone ?? "")
+        // Another language rewrites the words; the address and the number the manager typed stay.
         setSubject(data.subject)
         setMessage(data.message)
         setWhatsappMessage(data.whatsappMessage)
-        // Nobody to write a letter to, but a number is known: start where the manager can send at once.
-        if (!data.person?.email && data.person?.phone) setChannel("whatsapp")
+        if (firstRead.current) {
+          firstRead.current = false
+          setTo(data.person?.email ?? "")
+          setPhone(data.person?.phone ?? "")
+          // Nobody to write a letter to, but a number is known: start where the manager can send at once.
+          if (!data.person?.email && data.person?.phone) setChannel("whatsapp")
+        }
       })
       .catch(() => alive && setFailed(true))
     return () => {
       alive = false
     }
-  }, [quoteId])
+  }, [quoteId, lang])
 
   const problemText = (code: string | null | undefined): string => {
     for (const key of [`error_${code ?? ""}`, `refusal_${code ?? ""}`]) if (t.has(key as never)) return t(key as never)
@@ -93,7 +102,7 @@ export function QuoteSendPanel({ quoteId, unsaved, onClose, onSent }: {
     setSending(true)
     setProblem(null)
     try {
-      const res = await fetch(`/api/v1/quotes/${quoteId}/send`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      const res = await fetch(`/api/v1/quotes/${quoteId}/send`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, locale: lang }) })
       const data = await res.json().catch(() => null)
       if (!res.ok || !data?.data) {
         setProblem(problemText(data?.code))
@@ -182,6 +191,29 @@ export function QuoteSendPanel({ quoteId, unsaved, onClose, onSent }: {
                 <span className="truncate">{t(`tab_${id}` as never)}</span>
               </button>
             ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2" data-testid="quote-send-language">
+            <span className="text-sm text-muted-foreground">{t("language")}</span>
+            <div role="radiogroup" aria-label={t("language")} className="inline-flex gap-1 rounded-lg bg-muted p-1">
+              {(["az", "ru", "en"] as const).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  role="radio"
+                  aria-checked={lang === code}
+                  data-quote-send-lang={code}
+                  onClick={() => { if (code !== lang) { setLang(code); setProblem(null) } }}
+                  className={cn(
+                    "h-7 rounded-md px-3 text-xs font-semibold transition-colors",
+                    lang === code ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {t(`language_${code}` as never)}
+                </button>
+              ))}
+            </div>
+            <span className="text-xs text-muted-foreground">{t("languageHint")}</span>
           </div>
 
           {blocked && (

@@ -28466,6 +28466,11 @@
     "acceptedBanner": "The customer agreed on {date}.",
     "acceptedBannerBy": "The customer agreed on {date} — {who}.",
     "send": {
+      "languageHint": "The letter, the PDF and the customer's page will be in this language.",
+      "language_en": "EN",
+      "language_ru": "RU",
+      "language_az": "AZ",
+      "language": "Language",
       "open": "Send to the customer",
       "title": "Send the quote to the customer",
       "lead": "The customer gets a link: they open the quote, download the PDF and answer with one button.",

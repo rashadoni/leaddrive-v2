@@ -16,7 +16,7 @@ import { z } from "zod"
 import { withRlsAuth } from "@/lib/with-rls"
 import { checkPermission } from "@/lib/permissions"
 import { orgRoleAccess } from "@/lib/role-access-server"
-import { quoteSendForm, sendQuoteToClient } from "@/lib/cpq/client-link"
+import { clientLocaleOf, quoteSendForm, sendQuoteToClient } from "@/lib/cpq/client-link"
 
 const sendSchema = z.object({
   channel: z.enum(["email", "whatsapp", "link"]),
@@ -24,6 +24,8 @@ const sendSchema = z.object({
   subject: z.string().max(200).nullable().optional(),
   message: z.string().max(4000).nullable().optional(),
   attachPdf: z.boolean().optional(),
+  /** The letter's language, picked in the panel (owner 2026-12-11); without it, the organization's. */
+  locale: z.enum(["az", "ru", "en"]).optional(),
 })
 
 const STATUS_OF: Record<string, number> = {
@@ -37,10 +39,11 @@ const STATUS_OF: Record<string, number> = {
   EMAIL_FAILED: 502,
 }
 
-export const GET = withRlsAuth("offers", "read", async (_req, { orgId, role }, { params }: { params: Promise<{ id: string }> }) => {
+export const GET = withRlsAuth("offers", "read", async (req, { orgId, role }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
   try {
-    const form = await quoteSendForm({ orgId, quoteId: id, mayReadContacts: checkPermission(role, "contacts", "read", orgRoleAccess(orgId)) })
+    const locale = clientLocaleOf(new URL(req.url).searchParams.get("lang"))
+    const form = await quoteSendForm({ orgId, quoteId: id, locale, mayReadContacts: checkPermission(role, "contacts", "read", orgRoleAccess(orgId)) })
     if (!form) return NextResponse.json({ error: "Quote not found" }, { status: 404 })
     return NextResponse.json({ success: true, data: form })
   } catch (error) {

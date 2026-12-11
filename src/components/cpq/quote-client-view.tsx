@@ -342,9 +342,10 @@ function Block({ block, currency, locale }: { block: ClientQuoteBlock; currency:
   )
 }
 
-export function QuoteClientView({ token }: { token: string }) {
+export function QuoteClientView({ token, initialLang = null }: { token: string; initialLang?: ClientLocale | null }) {
   const [load, setLoad] = useState<Load>({ state: "loading" })
-  const [lang, setLang] = useState<ClientLocale | null>(null)
+  // The link of the letter carries the letter's language (?lang=); without it, the organization's.
+  const [lang, setLang] = useState<ClientLocale | null>(initialLang)
   const [step, setStep] = useState<Step>("open")
   const [name, setName] = useState("")
   const [title, setTitle] = useState("")
