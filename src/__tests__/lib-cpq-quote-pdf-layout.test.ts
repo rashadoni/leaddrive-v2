@@ -283,13 +283,14 @@ describe("quote PDF in blocks", () => {
   it("prints each way of paying as its own block with its own total, and never the sum of the two", () => {
     const runs = render("ru", offer())
     const texts = runs.map((r) => r.text)
-    for (const word of ["Каждый месяц", "Один раз", "По вашему желанию", "в итог не входит", "по договорённости", "Итого в месяц", "Итого один раз", "НДС 18%", "За 12 мес."]) {
+    for (const word of ["Каждый месяц", "Один раз", "По вашему желанию", "в итог не входит", "по договорённости", "Итого в месяц", "Итого один раз", "НДС 18%"]) {
       expect(texts, word).toContain(word)
     }
     // 160 + 18 % and 150 + 18 %, side by side; 12 months of one plus the other once.
     expect(texts).toContain("188,80 AZN")
     expect(texts).toContain("177,00 AZN")
-    expect(texts).toContain("2 442,60 AZN")
+    // No sum over the term (owner 2026-12-11: «годовая сумма пугает»).
+    expect(texts.filter((t) => /2 442,60|За 12 мес\.|12 ay üçün/.test(t))).toEqual([])
     // 310 (= 160 + 150) and its VAT-ed 365.80 are sums nobody pays.
     expect(texts.filter((t) => /\b310,00\b|365,80/.test(t))).toEqual([])
     expect(texts).not.toContain("ИТОГО")
@@ -359,7 +360,8 @@ describe("quote PDF in blocks", () => {
     // The blocks that are paid are as they were.
     expect(texts).toContain("188,80 AZN")
     expect(texts).toContain("177,00 AZN")
-    expect(texts).toContain("2 442,60 AZN")
+    // No sum over the term (owner 2026-12-11: «годовая сумма пугает»).
+    expect(texts.filter((t) => /2 442,60|За 12 мес\.|12 ay üçün/.test(t))).toEqual([])
     // «By agreement» has no price, and gets no discount: nothing but its words on its row.
     const byAgreement = runs.find((r) => r.text === "razılaşma ilə")!
     expect(runs.filter((r) => Math.abs(r.y - byAgreement.y) < 0.5).map((r) => r.text)).toEqual(["1", "1C inteqrasiyası", "razılaşma ilə"])
