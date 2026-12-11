@@ -43,9 +43,9 @@ const WORDS: Record<ClientLocale, {
   /** Beside the optional block's discount: it has no sum of its own, the lines above already carry it. */
   inPrices: string
   vat: (pct: string) => string
-  vatOnTop: string
   /** What a block costs as paid, VAT included — never a sum over months (owner 2026-12-11: «годовая сумма пугает»). */
   blockTotal: (block: string, withVat: boolean) => string
+  totalOver: (months: number, withVat: boolean) => string
   total: (withVat: boolean) => string
   accept: string
   ask: string
@@ -107,8 +107,8 @@ const WORDS: Record<ClientLocale, {
     discount: "Endirim",
     inPrices: "qiymətlərdə nəzərə alınıb",
     vat: (pct) => `ƏDV ${pct} %`,
-    vatOnTop: "əlavə olunur",
     blockTotal: (block, withVat) => `${block}${withVat ? ", ƏDV ilə" : ""}`,
+    totalOver: (months, withVat) => `${months} ay üçün cəmi${withVat ? ", ƏDV ilə" : ""}`,
     total: (withVat) => `Cəmi${withVat ? ", ƏDV ilə" : ""}`,
     accept: "Təkliflə razıyam",
     ask: "Menecerə sual ver",
@@ -170,8 +170,8 @@ const WORDS: Record<ClientLocale, {
     discount: "Скидка",
     inPrices: "учтена в ценах",
     vat: (pct) => `НДС ${pct} %`,
-    vatOnTop: "сверху",
     blockTotal: (block, withVat) => `${block}${withVat ? ", с НДС" : ""}`,
+    totalOver: (months, withVat) => `Всего за ${months} мес.${withVat ? ", с НДС" : ""}`,
     total: (withVat) => `Итого${withVat ? ", с НДС" : ""}`,
     accept: "Согласен с предложением",
     ask: "Задать вопрос менеджеру",
@@ -233,8 +233,8 @@ const WORDS: Record<ClientLocale, {
     discount: "Discount",
     inPrices: "included in the prices",
     vat: (pct) => `VAT ${pct}%`,
-    vatOnTop: "on top",
     blockTotal: (block, withVat) => `${block}${withVat ? ", VAT included" : ""}`,
+    totalOver: (months, withVat) => `Total for ${months} months${withVat ? ", VAT included" : ""}`,
     total: (withVat) => `Total${withVat ? ", VAT included" : ""}`,
     accept: "I accept the quote",
     ask: "Ask the manager",
@@ -536,18 +536,21 @@ export function QuoteClientView({ token, initialLang = null }: { token: string; 
           <div className="contents lg:flex lg:w-[340px] lg:shrink-0 lg:flex-col lg:gap-5">
             <section className={`${CARD} order-2 flex flex-col gap-3.5 p-5 shadow-[0_12px_32px_rgba(26,35,50,0.08)] sm:p-6 lg:order-none`} data-testid="quote-client-summary">
               <div className="flex flex-col gap-2">
+                {/* Each way of paying, and its VAT in money (owner 2026-12-11: «чтоб клиент видел сколько ндс составляет»). */}
                 {view.blocks.map((block) => (
-                  <div key={block.key} className="flex justify-between gap-4 text-sm sm:text-[15px]">
-                    <span className="text-[#5F6B7A]">{w.block[block.key]}</span>
-                    <span className="whitespace-nowrap font-semibold tabular-nums">{money(block.net, view.currency, locale)}</span>
+                  <div key={block.key} className="flex flex-col gap-2" data-quote-client-block-net={block.key}>
+                    <div className="flex justify-between gap-4 text-sm sm:text-[15px]">
+                      <span className="text-[#5F6B7A]">{w.block[block.key]}</span>
+                      <span className="whitespace-nowrap font-semibold tabular-nums">{money(block.net, view.currency, locale)}</span>
+                    </div>
+                    {withVat && (
+                      <div className="flex justify-between gap-4 text-sm sm:text-[15px]" data-quote-client-vat={block.key}>
+                        <span className="text-[#5F6B7A]">{w.vat(count(view.vatPct, locale))}</span>
+                        <span className="whitespace-nowrap font-semibold tabular-nums">{money(block.vat, view.currency, locale)}</span>
+                      </div>
+                    )}
                   </div>
                 ))}
-                {withVat && (
-                  <div className="flex justify-between gap-4 text-sm sm:text-[15px]">
-                    <span className="text-[#5F6B7A]">{w.vat(count(view.vatPct, locale))}</span>
-                    <span className="font-semibold">{w.vatOnTop}</span>
-                  </div>
-                )}
               </div>
               {/* Each way of paying as it is paid, VAT included: «every month» stays a month's price; the sum over the
                   term is not shown anywhere (owner 2026-12-11: «в КП нигде не указывай годовую сумму, это пугает»). */}
@@ -563,6 +566,12 @@ export function QuoteClientView({ token, initialLang = null }: { token: string; 
                     </span>
                   </div>
                 ))}
+                {view.showTotal && view.hasRecurring && (
+                  <div className="flex flex-col gap-0.5 border-t border-[#EEF0F3] pt-2.5" data-testid="quote-client-term-total">
+                    <span className="text-[13px] text-[#5F6B7A]">{w.totalOver(view.countedMonths, withVat)}</span>
+                    <span className="text-xl font-bold leading-tight tabular-nums">{money(view.total, view.currency, locale)}</span>
+                  </div>
+                )}
               </div>
 
               {problem && <p className="rounded-[10px] bg-[#FEF2F2] px-3 py-2 text-sm text-[#991B1B]" role="alert" data-testid="quote-client-problem">{problem}</p>}

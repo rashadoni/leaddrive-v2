@@ -115,6 +115,8 @@ export interface ClientQuoteView {
   hasRecurring: boolean
   /** The value over the counted months, VAT included. */
   total: number
+  /** The seller chose to show `total` to the customer; off by default (owner 2026-12-11). */
+  showTotal: boolean
   seller: { name: string; voen: string | null; address: string | null; phone: string | null; email: string | null }
   manager: { name: string; email: string | null; phone: string | null } | null
   /** Who answered and when — on an accepted or a refused quote. */
@@ -209,6 +211,7 @@ export function buildClientQuoteView(input: {
     vatPct?: NumIn
     termMonths?: number | null
     trialDays?: number | null
+    showTermTotal?: boolean | null
     lineItems: readonly ClientQuoteSourceLine[]
     deal?: { company?: { name: string | null } | null } | null
     company?: { name: string | null } | null
@@ -266,6 +269,7 @@ export function buildClientQuoteView(input: {
     trialDays: typeof quote.trialDays === "number" && quote.trialDays > 0 ? quote.trialDays : null,
     hasRecurring: figures.hasRecurring,
     total: figures.contractValue,
+    showTotal: quote.showTermTotal === true,
     seller: sellerOf(input.organization),
     manager: managerName ? { name: managerName, email: text(input.manager?.email), phone: text(input.manager?.phone) } : null,
     answer: input.answer,

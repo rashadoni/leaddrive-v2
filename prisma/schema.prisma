@@ -22891,6 +22891,9 @@ model Quote {
   termMonths         Int?
   /// Free trial before the subscription is charged, days.
   trialDays          Int?
+  /// The customer's page and the PDF show the sum over the term (2026-12-11). Off: each way of paying only,
+  /// owner «годовая сумма пугает»; the seller ticks it on a quote where the customer wants the whole figure.
+  showTermTotal      Boolean  @default(false)
 
   notes String?
 

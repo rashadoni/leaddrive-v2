@@ -28385,6 +28385,8 @@
     "priceCardTitle": "Цена"
   },
   "quoteBlocks": {
+    "showTermTotalHint": "Без галочки клиент видит только сумму в месяц и разовую.",
+    "showTermTotal": "Показать клиенту сумму за весь срок",
     "lineName": "Название строки",
     "unitPrice": "Цена",
     "tierReached": "цена по количеству",

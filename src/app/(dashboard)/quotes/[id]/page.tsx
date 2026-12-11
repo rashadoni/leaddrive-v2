@@ -83,6 +83,7 @@ interface Quote {
   vatPct?: string | null
   termMonths?: number | null
   trialDays?: number | null
+  showTermTotal?: boolean | null
   notes: string | null
   customerName: string | null
   rejectedReason: string | null

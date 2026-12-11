@@ -280,6 +280,12 @@ describe("quote PDF in blocks", () => {
       ...overrides,
     })
 
+  it("the sum over the term is printed only on a quote the seller ticked it on (2026-12-11)", () => {
+    const shown = render("ru", offer({ showTermTotal: true })).map((r) => r.text)
+    expect(shown).toContain("За 12 мес.")
+    expect(shown).toContain("2 442,60 AZN")
+  })
+
   it("prints each way of paying as its own block with its own total, and never the sum of the two", () => {
     const runs = render("ru", offer())
     const texts = runs.map((r) => r.text)

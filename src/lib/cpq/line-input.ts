@@ -79,6 +79,8 @@ export const quoteTermsShape = {
   vatPct: numIn.nullable().optional(),
   termMonths: z.number().int().min(1).max(MAX_TERM_MONTHS).nullable().optional(),
   trialDays: z.number().int().min(1).max(MAX_TRIAL_DAYS).nullable().optional(),
+  /** Show the customer the sum over the term (page and PDF). */
+  showTermTotal: z.boolean().optional(),
 }
 
 export function quoteTermsProblem(q: { monthlyDiscountPct?: unknown; yearlyDiscountPct?: unknown; optionalDiscountPct?: unknown; vatPct?: unknown }): string | null {

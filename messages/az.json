@@ -28381,6 +28381,8 @@
     "priceCardTitle": "Qiymət"
   },
   "quoteBlocks": {
+    "showTermTotalHint": "Söndürülübsə, müştəri yalnız aylıq və birdəfəlik məbləği görür.",
+    "showTermTotal": "Müştəriyə bütün müddət üçün cəmi göstər",
     "lineName": "Sətrin adı",
     "unitPrice": "Qiymət",
     "tierReached": "miqdara görə qiymət",

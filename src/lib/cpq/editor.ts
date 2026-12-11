@@ -54,6 +54,8 @@ export interface EditorTerms {
   termMonths: number | null
   /** "" — no trial. */
   trialDays: string
+  /** The customer sees the sum over the term. */
+  showTermTotal: boolean
 }
 
 let madeUp = 0
@@ -211,6 +213,7 @@ export function editorTermsOf(quote: {
   vatPct?: unknown
   termMonths?: number | null
   trialDays?: number | null
+  showTermTotal?: boolean | null
 }): EditorTerms {
   const amount = positive(quote.discountAmount)
   const pct = !amount && positive(quote.discountPct)
@@ -224,6 +227,7 @@ export function editorTermsOf(quote: {
     vatPct: percent(quote.vatPct),
     termMonths: typeof quote.termMonths === "number" && quote.termMonths > 0 ? quote.termMonths : null,
     trialDays: typeof quote.trialDays === "number" && quote.trialDays > 0 ? String(quote.trialDays) : "",
+    showTermTotal: quote.showTermTotal === true,
   }
 }
 
@@ -259,5 +263,6 @@ export function editorTermsBody(terms: EditorTerms): Record<string, unknown> {
     vatPct: percentOrNull(terms.vatPct),
     termMonths: terms.termMonths,
     trialDays: Number.isInteger(trial) && trial > 0 ? trial : null,
+    showTermTotal: terms.showTermTotal,
   }
 }
