@@ -198,6 +198,27 @@ describe("the quote as the customer reads it", () => {
     expect(container.querySelector(`a[href="${URL}/pdf?lang=az"]`)).not.toBeNull()
   })
 
+  it("the customer's questions stand on the page, each with the manager's answer or «waiting» (2026-12-11)", async () => {
+    await open({
+      ...view(),
+      questions: [
+        { id: "q1", at: "2026-12-11T08:55:00.000Z", name: null, text: "Niyə bahadır?", answer: { text: "Quraşdırma daxildir.", at: "2026-12-11T10:00:00.000Z", by: "Aynur Məmmədova" } },
+        { id: "q2", at: "2026-12-11T11:00:00.000Z", name: null, text: "Endirim olar?", answer: null },
+      ],
+    })
+    const list = q("quote-client-questions")!
+    expect(list.querySelectorAll("[data-quote-client-question]")).toHaveLength(2)
+    expect(list.querySelector('[data-quote-client-question="q1"] [data-quote-client-answer]')!.textContent).toContain("Quraşdırma daxildir.")
+    expect(list.querySelector('[data-quote-client-question="q1"]')!.textContent).toContain("Aynur Məmmədova")
+    expect(list.querySelector('[data-quote-client-question="q2"] [data-quote-client-answer]')).toBeNull()
+    expect(list.querySelector('[data-quote-client-question="q2"]')!.textContent).toContain("Ждём ответа")
+  })
+
+  it("no question asked — no list", async () => {
+    await open(view())
+    expect(q("quote-client-questions")).toBeNull()
+  })
+
   it("the sum over the term, only when the seller ticked it on the quote (2026-12-11)", async () => {
     await open({ ...view(), showTotal: true })
     expect(q("quote-client-term-total")!.textContent!.replace(/\s/g, "")).toContain("4425,00")

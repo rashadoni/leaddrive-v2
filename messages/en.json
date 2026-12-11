@@ -28512,6 +28512,22 @@
       "copyFailed": "The quote is marked as sent, but the link could not be copied — copy it from the field by hand"
     },
     "delivery": {
+      "answerWhatsappButton": "Send in WhatsApp",
+      "answeredWhatsapp": "The answer is on the customer's page. Tell the customer in WhatsApp:",
+      "answeredPage": "The answer is on the customer's page",
+      "answeredEmailFailed": "The answer is on the customer's page, but the letter did not go — write to the customer yourself",
+      "answeredEmail": "The answer is on the customer's page and was sent to {to}",
+      "answerFailed": "The answer was not sent. Try again.",
+      "answerAlready": "This question has already been answered.",
+      "answerEmpty": "Write the answer.",
+      "answerCancel": "Cancel",
+      "answerSend": "Send the answer",
+      "answerHint": "The answer appears on the customer's page under the question; if the quote went by e-mail, the customer gets a letter too.",
+      "answerPlaceholder": "Your answer to the customer",
+      "answerButton": "Answer",
+      "questionsWaiting": "{count, plural, one {The customer asked a question — waiting for an answer} other {The customer asked # questions — waiting for an answer}}",
+      "questionFrom": "Question — {name}",
+      "question": "The customer's question",
       "sent": "Sent",
       "how_email": "By e-mail to {to}",
       "how_whatsapp": "By WhatsApp, {to}",
@@ -28528,6 +28544,8 @@
       "sendAgain": "Send again"
     },
     "history": {
+      "answerBy": "Answer to the question — {name}",
+      "answer": "Answer to the question",
       "title": "What happened to this quote",
       "sent_email": "Sent by e-mail to {to}",
       "sent_whatsapp": "Sent by WhatsApp, {to}",

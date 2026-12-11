@@ -28508,6 +28508,22 @@
       "copyFailed": "Təklif göndərilmiş kimi qeyd olundu, amma keçidi kopyalamaq alınmadı — onu sahədən əl ilə kopyalayın"
     },
     "delivery": {
+      "answerWhatsappButton": "WhatsApp-da göndər",
+      "answeredWhatsapp": "Cavab səhifədədir. Müştəriyə WhatsApp-da bildirin:",
+      "answeredPage": "Cavab müştərinin səhifəsindədir",
+      "answeredEmailFailed": "Cavab səhifədədir, amma məktub getmədi — müştəriyə özünüz yazın",
+      "answeredEmail": "Cavab səhifədədir və {to} ünvanına göndərildi",
+      "answerFailed": "Cavab göndərilmədi. Yenidən cəhd edin.",
+      "answerAlready": "Bu suala artıq cavab verilib.",
+      "answerEmpty": "Cavabı yazın.",
+      "answerCancel": "Ləğv et",
+      "answerSend": "Cavabı göndər",
+      "answerHint": "Cavab müştərinin səhifəsində, sualın altında görünəcək; təklif e-poçtla göndərilibsə, müştəri məktub da alacaq.",
+      "answerPlaceholder": "Müştəriyə cavabınız",
+      "answerButton": "Cavab ver",
+      "questionsWaiting": "{count, plural, one {Müştəri sual verib — cavab gözləyir} other {Müştəri # sual verib — cavab gözləyir}}",
+      "questionFrom": "Sual — {name}",
+      "question": "Müştərinin sualı",
       "sent": "Göndərilib",
       "how_email": "Məktubla, {to}",
       "how_whatsapp": "WhatsApp ilə, {to}",
@@ -28524,6 +28540,8 @@
       "sendAgain": "Yenidən göndər"
     },
     "history": {
+      "answerBy": "Suala cavab — {name}",
+      "answer": "Suala cavab",
       "title": "Bu təkliflə nə baş verib",
       "sent_email": "Məktubla göndərildi: {to}",
       "sent_whatsapp": "WhatsApp ilə göndərildi: {to}",

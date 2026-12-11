@@ -63,6 +63,10 @@ const WORDS: Record<ClientLocale, {
   questionProblem: string
   askedTitle: string
   askedBody: (manager: string | null) => string
+  /** The customer's questions and the manager's answers, on the page (2026-12-11). */
+  questions: string
+  waitingAnswer: string
+  answeredBy: (manager: string | null) => string
   backToQuote: string
   whyNot: string
   declineConfirm: string
@@ -125,7 +129,10 @@ const WORDS: Record<ClientLocale, {
     sendQuestion: "Sualı göndər",
     questionProblem: "Sualınızı yazın.",
     askedTitle: "Sual göndərildi",
-    askedBody: (manager) => `${manager ?? "Menecer"} sizə e-poçt və ya WhatsApp ilə cavab verəcək.`,
+    askedBody: (manager) => `${manager ?? "Menecer"} cavab verəndə cavab bu səhifədə, sualınızın altında görünəcək.`,
+    questions: "Suallarınız",
+    waitingAnswer: "Cavab gözlənilir",
+    answeredBy: (manager) => `${manager ?? "Menecer"} cavab verdi`,
     backToQuote: "Təklifə qayıt",
     whyNot: "Nə uyğun gəlmədi? (istəyə görə)",
     declineConfirm: "Təklifdən imtina et",
@@ -188,7 +195,10 @@ const WORDS: Record<ClientLocale, {
     sendQuestion: "Отправить вопрос",
     questionProblem: "Напишите вопрос.",
     askedTitle: "Вопрос отправлен",
-    askedBody: (manager) => `${manager ?? "Менеджер"} ответит вам по почте или в WhatsApp.`,
+    askedBody: (manager) => `Когда ${manager ?? "менеджер"} ответит, ответ появится на этой странице, под вашим вопросом.`,
+    questions: "Ваши вопросы",
+    waitingAnswer: "Ждём ответа",
+    answeredBy: (manager) => `Отвечает ${manager ?? "менеджер"}`,
     backToQuote: "Вернуться к предложению",
     whyNot: "Что не подошло? (необязательно)",
     declineConfirm: "Отказаться от предложения",
@@ -251,7 +261,10 @@ const WORDS: Record<ClientLocale, {
     sendQuestion: "Send the question",
     questionProblem: "Please write your question.",
     askedTitle: "The question was sent",
-    askedBody: (manager) => `${manager ?? "The manager"} will answer you by e-mail or WhatsApp.`,
+    askedBody: (manager) => `When ${manager ?? "the manager"} answers, the answer will appear on this page, under your question.`,
+    questions: "Your questions",
+    waitingAnswer: "Waiting for the answer",
+    answeredBy: (manager) => `${manager ?? "The manager"} answered`,
     backToQuote: "Back to the quote",
     whyNot: "What did not suit you? (optional)",
     declineConfirm: "Decline the quote",
@@ -468,6 +481,8 @@ export function QuoteClientView({ token, initialLang = null }: { token: string; 
     if (!(await answer({ action: "question", text }))) return
     setText("")
     setStep("asked")
+    // The question stands on the page at once, waiting for its answer.
+    void read()
   }
 
   async function decline() {
@@ -659,6 +674,27 @@ export function QuoteClientView({ token, initialLang = null }: { token: string; 
             </section>
 
             <div className="order-4 flex flex-col gap-4 lg:order-none">
+              {view.questions.length > 0 && (
+                <section className={`${CARD} flex flex-col gap-3 px-5 py-5 sm:px-6`} data-testid="quote-client-questions">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#5F6B7A]">{w.questions}</span>
+                  {view.questions.map((question) => (
+                    <div key={question.id} className="flex flex-col gap-2 border-t border-[#EEF0F3] pt-3 first-of-type:border-t-0 first-of-type:pt-0" data-quote-client-question={question.id}>
+                      <div className="flex flex-col gap-0.5">
+                        <span className="text-xs text-[#5F6B7A]">{longDate(question.at, locale)}</span>
+                        <span className="whitespace-pre-line break-words text-[15px]">{question.text}</span>
+                      </div>
+                      {question.answer ? (
+                        <div className="flex flex-col gap-1 rounded-[10px] bg-[#F0FDF4] px-3 py-2.5" data-quote-client-answer="">
+                          <span className="text-xs font-semibold text-[#166534]">{w.answeredBy(question.answer.by)} · {longDate(question.answer.at, locale)}</span>
+                          <span className="whitespace-pre-line break-words text-[15px] text-[#14532D]">{question.answer.text}</span>
+                        </div>
+                      ) : (
+                        <span className="text-[13px] font-semibold text-[#92400E]">{w.waitingAnswer}</span>
+                      )}
+                    </div>
+                  ))}
+                </section>
+              )}
               {view.manager && (
                 <section className={`${CARD} flex flex-col gap-2.5 px-5 py-5 sm:px-6`} data-testid="quote-client-manager">
                   <span className="text-xs font-semibold uppercase tracking-wider text-[#5F6B7A]">{w.manager}</span>

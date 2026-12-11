@@ -100,6 +100,7 @@ const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const MIGRATION = "20270124090000_quote_client_link"
 const CUSTOMER_MIGRATION = "20270127090000_quote_customer_company_person"
+const ANSWER_MIGRATION = "20270206090000_quote_question_answer"
 const RLS_TABLES = ["quotes", "quote_events", "contracts", "notifications", "audit_logs", "companies", "contacts", "deals"]
 
 const ORG = "org-quote-link"
@@ -152,7 +153,16 @@ function migrationChecks(): string[] {
     .map((statement) => statement.trim())
     .filter((statement) => /^ALTER TABLE "quotes" ADD CONSTRAINT "quotes_one_customer_check"/.test(statement))
   if (customer.length !== 1) throw new Error(`expected the customer migration's one CHECK, found ${customer.length}`)
-  return [...statements, ...customer]
+  // «The manager answers»: the kinds with 'answer' and «an answer says what, who and to which question».
+  const answer = readFileSync(path.join(ROOT, "prisma/migrations", ANSWER_MIGRATION, "migration.sql"), "utf8")
+    .split("\n")
+    .filter((line) => !line.trim().startsWith("--"))
+    .join("\n")
+    .split(";")
+    .map((statement) => statement.trim())
+    .filter((statement) => /^ALTER TABLE "quote_events" (DROP|ADD) CONSTRAINT (IF EXISTS )?"quote_events_(kind|answer)_check"/.test(statement))
+  if (answer.length !== 3) throw new Error(`expected the answer migration's three CHECK statements, found ${answer.length}`)
+  return [...statements, ...customer, ...answer]
 }
 
 ;(scratch ? describe : describe.skip)("a quote goes to its customer as a link, on a real Postgres", () => {
@@ -168,6 +178,7 @@ function migrationChecks(): string[] {
   let bell!: typeof import("@/app/api/v1/notifications/route")
   let link!: typeof import("@/lib/cpq/client-link")
   let customers!: typeof import("@/app/api/v1/quotes/customers/route")
+  let answers!: typeof import("@/app/api/v1/quotes/[id]/answers/route")
   let createdDb = false
   let createdRole = false
   let dealId = ""
@@ -258,6 +269,7 @@ function migrationChecks(): string[] {
     bell = await import("@/app/api/v1/notifications/route")
     link = await import("@/lib/cpq/client-link")
     customers = await import("@/app/api/v1/quotes/customers/route")
+    answers = await import("@/app/api/v1/quotes/[id]/answers/route")
 
     await bypass(async () => {
       await prisma.organization.create({
@@ -455,6 +467,52 @@ function migrationChecks(): string[] {
     expect(told).toHaveLength(5)
     expect(told.every((note) => note.title === "KP-LINK-4 təklifi üzrə sual")).toBe(true)
     expect(told.map((note) => note.message)).toContain("Aynur: «6 kamera ilə başlayıb qalanını sonra əlavə etmək olar?»")
+  })
+
+  it("the manager answers on the quote: the answer stands under the question on the customer's page, and the letter goes where the quote went (2026-12-11)", async () => {
+    const made = await newQuote("KP-LINK-ANS")
+    as(SELLER)
+    expect((await sendIt(made.id, { channel: "email", to: "aynur@numune.test" })).status).toBe(200)
+
+    as(null)
+    expect((await reply(made.token, { action: "question", text: "Niyə bahadır?", name: "Aynur" })).status).toBe(200)
+    const question = (await events(made.id)).find((event) => event.kind === "question")!
+    // The sender is written to as well: a question waits for them, and a bell is easy to miss.
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(mail.sent.map((letter) => letter.to)).toContain("kamran@fanum.test")
+    // The customer's page shows the question, waiting.
+    let view = (await openPage(made.token)).body.data
+    expect(view.questions).toEqual([expect.objectContaining({ id: question.id, text: "Niyə bahadır?", name: "Aynur", answer: null })])
+
+    const answerIt = async (body: unknown) => answer(await answers.POST(request(`/api/v1/quotes/${made.id}/answers`, "POST", body), id(made.id)))
+    as(SELLER)
+    mail.sent.length = 0
+    expect((await answerIt({ questionId: question.id, text: "   " })).body.code).toBe("TEXT_REQUIRED")
+    expect((await answerIt({ questionId: "not-a-question", text: "Cavab" })).status).toBe(404)
+    const given = await answerIt({ questionId: question.id, text: "Qiymətə quraşdırma və 12 ay dəstək daxildir." })
+    expect(given.status, JSON.stringify(given.body)).toBe(200)
+    expect(given.body.data.emailedTo).toBe("aynur@numune.test")
+    expect(given.body.data.whatsappUrl).toBeNull()
+    // The letter carries the question, the answer and the link to the page.
+    expect(mail.sent).toHaveLength(1)
+    expect(mail.sent[0].to).toBe("aynur@numune.test")
+    expect(mail.sent[0].subject).toBe("Fanum MMC — KP-LINK-ANS təklifi üzrə sualınıza cavab")
+    expect(mail.sent[0].text).toContain("«Niyə bahadır?»")
+    expect(mail.sent[0].text).toContain("Qiymətə quraşdırma və 12 ay dəstək daxildir.")
+    expect(mail.sent[0].html).toContain(`/q/${made.token}?lang=az`)
+    expect(mail.sent[0].replyTo).toBe("kamran@fanum.test")
+    // One answer to a question.
+    expect((await answerIt({ questionId: question.id, text: "Bir də" })).status).toBe(409)
+
+    as(null)
+    view = (await openPage(made.token)).body.data
+    expect(view.questions).toEqual([expect.objectContaining({ text: "Niyə bahadır?", answer: expect.objectContaining({ text: "Qiymətə quraşdırma və 12 ay dəstək daxildir.", by: "Kamran Məmmədov" }) })])
+
+    // Another organization neither sees nor answers it.
+    as(OUTSIDER)
+    expect((await answerIt({ questionId: question.id, text: "Cavab" })).status).toBe(404)
+    // The database itself refuses an answer that points at nothing, or that names no one.
+    await expect(bypass(() => prisma.quoteEvent.create({ data: { organizationId: ORG, quoteId: made.id, kind: "answer", body: "x", userId: SELLER } }))).rejects.toThrow()
   })
 
   it("«Согласен» needs a name; two presses make one contract with the counterparty and the price protocol; the sender is told who", async () => {

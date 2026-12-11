@@ -91,6 +91,15 @@ export interface ClientQuoteBlock {
   total: number
 }
 
+/** A question the customer asked on the page, and the manager's answer once there is one (2026-12-11). */
+export interface ClientQuoteQuestion {
+  id: string
+  at: string
+  name: string | null
+  text: string
+  answer: { text: string; at: string; by: string | null } | null
+}
+
 export interface ClientQuoteView {
   state: ClientQuoteState
   locale: ClientLocale
@@ -121,6 +130,8 @@ export interface ClientQuoteView {
   manager: { name: string; email: string | null; phone: string | null } | null
   /** Who answered and when — on an accepted or a refused quote. */
   answer: { name: string | null; title: string | null; at: string } | null
+  /** The customer's questions, oldest first, each with the manager's answer when given. */
+  questions: ClientQuoteQuestion[]
 }
 
 type NumIn = number | string | { toString(): string } | null | undefined
@@ -220,6 +231,7 @@ export function buildClientQuoteView(input: {
   organization: { name: string; settings?: unknown }
   manager: { name: string | null; email: string | null; phone: string | null } | null
   answer: ClientQuoteView["answer"]
+  questions?: ClientQuoteQuestion[]
 }): ClientQuoteView {
   const { quote } = input
   const figures = quoteBlocks({
@@ -273,6 +285,7 @@ export function buildClientQuoteView(input: {
     seller: sellerOf(input.organization),
     manager: managerName ? { name: managerName, email: text(input.manager?.email), phone: text(input.manager?.phone) } : null,
     answer: input.answer,
+    questions: input.questions ?? [],
   }
 }
 
@@ -343,6 +356,10 @@ export const LETTER_WORDS: Record<ClientLocale, {
   whatsapp: (number: string, seller: string, person: string | null, link: string) => string
   button: string
   fallback: string
+  /** The letter that carries the manager's answer to the customer's question (2026-12-11). */
+  answerSubject: (number: string, seller: string) => string
+  answerMessage: (number: string, question: string, answer: string) => string
+  answerWhatsapp: (number: string, answer: string, link: string) => string
 }> = {
   az: {
     subject: (number, seller) => `${seller} — ${number} nömrəli kommersiya təklifi`,
@@ -350,6 +367,9 @@ export const LETTER_WORDS: Record<ClientLocale, {
     whatsapp: (number, seller, person, link) => `Salam${person ? `, ${person}` : ""}! ${seller} şirkətindən ${number} nömrəli kommersiya təklifi: ${link}`,
     button: "Təklifi aç",
     fallback: "Düymə açılmırsa, bu keçidi brauzerə köçürün:",
+    answerSubject: (number, seller) => `${seller} — ${number} təklifi üzrə sualınıza cavab`,
+    answerMessage: (number, question, answer) => `Salam! ${number} nömrəli təklif üzrə sualınıza cavab.\n\nSualınız: «${question}»\n\n${answer}`,
+    answerWhatsapp: (number, answer, link) => `${number} təklifi üzrə sualınıza cavab: ${answer}\n${link}`,
   },
   ru: {
     subject: (number, seller) => `Коммерческое предложение ${number} от ${seller}`,
@@ -357,6 +377,9 @@ export const LETTER_WORDS: Record<ClientLocale, {
     whatsapp: (number, seller, person, link) => `Здравствуйте${person ? `, ${person}` : ""}! Коммерческое предложение ${number} от ${seller}: ${link}`,
     button: "Открыть предложение",
     fallback: "Если кнопка не открывается, скопируйте эту ссылку в браузер:",
+    answerSubject: (number, seller) => `${seller} — ответ на ваш вопрос по КП ${number}`,
+    answerMessage: (number, question, answer) => `Здравствуйте! Ответ на ваш вопрос по коммерческому предложению ${number}.\n\nВаш вопрос: «${question}»\n\n${answer}`,
+    answerWhatsapp: (number, answer, link) => `Ответ на ваш вопрос по КП ${number}: ${answer}\n${link}`,
   },
   en: {
     subject: (number, seller) => `Quote ${number} from ${seller}`,
@@ -364,6 +387,9 @@ export const LETTER_WORDS: Record<ClientLocale, {
     whatsapp: (number, seller, person, link) => `Hello${person ? `, ${person}` : ""}! Quote ${number} from ${seller}: ${link}`,
     button: "Open the quote",
     fallback: "If the button does not open, copy this link into your browser:",
+    answerSubject: (number, seller) => `${seller} — the answer to your question about quote ${number}`,
+    answerMessage: (number, question, answer) => `Hello! Here is the answer to your question about quote ${number}.\n\nYour question: «${question}»\n\n${answer}`,
+    answerWhatsapp: (number, answer, link) => `The answer to your question about quote ${number}: ${answer}\n${link}`,
   },
 }
 

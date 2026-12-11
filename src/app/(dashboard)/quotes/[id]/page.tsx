@@ -435,7 +435,7 @@ export default function QuoteDetailPage() {
 
       {/* The quote on its way: sent how, opened or not, and the way to send it again */}
       {onItsWay && (
-        <QuoteDeliveryStrip quote={quote} history={history} canSend={canSend && !sendOpen} onSendAgain={() => setSendOpen(true)} />
+        <QuoteDeliveryStrip quote={quote} history={history} canSend={canSend && !sendOpen} onSendAgain={() => setSendOpen(true)} onAnswered={fetchQuote} />
       )}
 
       {sendOpen && canSend && (
