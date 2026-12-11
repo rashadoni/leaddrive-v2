@@ -46,6 +46,7 @@ import {
   whatsappDigits,
   type ClientAnswer,
   type ClientLocale,
+  type ClientQuoteQuestion,
   type ClientQuoteState,
   type ClientQuoteView,
   type QuoteSendChannel,
@@ -167,6 +168,8 @@ async function tellSender(input: {
   type: "info" | "success" | "warning"
   title: string
   message: string
+  /** Also a letter: for what waits on the sender — the customer's question (2026-12-11). */
+  email?: boolean
 }): Promise<void> {
   if (!input.userId) return
   await createNotification({
@@ -179,6 +182,7 @@ async function tellSender(input: {
     entityId: input.quoteId,
     kind: input.kind,
     push: true,
+    ...(input.email ? { email: true } : {}),
   }).catch(() => undefined)
 }
 
@@ -200,8 +204,9 @@ export async function loadClientQuote(token: string, options: { countOpen: boole
   const orgId = quote.organizationId
   const locale = localeOf(quote.organization.settings)
 
-  const { sender, answer } = await runWithTenant(orgId, async () => {
+  const { sender, answer, questions } = await runWithTenant(orgId, async () => {
     const sender = await senderOf(quote)
+    const questions = await customerQuestions(orgId, quote.id)
     let answer: ClientQuoteView["answer"] = null
     if (state === "accepted" || state === "rejected") {
       const event = await prisma.quoteEvent.findFirst({
@@ -228,12 +233,12 @@ export async function loadClientQuote(token: string, options: { countOpen: boole
         })
       }
     }
-    return { sender, answer }
+    return { sender, answer, questions }
   })
 
   return {
     state: "ok",
-    view: buildClientQuoteView({ state, locale, today, quote, organization: quote.organization, manager: sender, answer }),
+    view: buildClientQuoteView({ state, locale, today, quote, organization: quote.organization, manager: sender, answer, questions }),
   }
 }
 
@@ -284,6 +289,8 @@ export async function answerClientQuote(token: string, answer: ClientAnswer, now
         type: "info",
         title: NOTICE[locale].question(quote.quoteNumber),
         message: short(`${answer.name ? `${answer.name}: ` : ""}«${answer.text}»`),
+        // The customer waits for an answer: the owner tested it and missed the bell (2026-12-11).
+        email: true,
       })
       return { ok: true, state }
     }
@@ -533,6 +540,117 @@ export async function sendQuoteToClient(input: {
   return { ok: true, link, whatsappUrl }
 }
 
+// ── The manager answers the customer's question (owner 2026-12-11: «первый вариант») ────────────────────
+
+/** The customer's questions on a quote, oldest first, each with its answer — what the customer's page shows. */
+async function customerQuestions(orgId: string, quoteId: string): Promise<ClientQuoteQuestion[]> {
+  const rows = await prisma.quoteEvent.findMany({
+    where: { organizationId: orgId, quoteId, kind: { in: ["question", "answer"] } },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    take: 100,
+    select: { id: true, kind: true, body: true, personName: true, userId: true, answerToId: true, createdAt: true },
+  })
+  const answers = rows.filter((row: { kind: string }) => row.kind === "answer")
+  const userIds = [...new Set(answers.map((row: { userId: string | null }) => row.userId).filter((id: string | null): id is string => !!id))]
+  const users = userIds.length > 0 ? await prisma.user.findMany({ where: { id: { in: userIds }, organizationId: orgId }, select: { id: true, name: true } }) : []
+  const nameOf = new Map(users.map((user: { id: string; name: string | null }) => [user.id, user.name?.trim() || null]))
+  return rows
+    .filter((row: { kind: string; body: string | null }) => row.kind === "question" && row.body)
+    .map((row: { id: string; body: string | null; personName: string | null; createdAt: Date }) => {
+      const reply = answers.find((other: { answerToId: string | null }) => other.answerToId === row.id) as
+        | { body: string | null; userId: string | null; createdAt: Date }
+        | undefined
+      return {
+        id: row.id,
+        at: row.createdAt.toISOString(),
+        name: row.personName,
+        text: row.body as string,
+        answer: reply?.body ? { text: reply.body, at: reply.createdAt.toISOString(), by: reply.userId ? nameOf.get(reply.userId) ?? null : null } : null,
+      }
+    })
+}
+
+export const QUOTE_ANSWER_MAX = 2000
+
+export type QuoteAnswerResult =
+  | { ok: true; link: string; emailedTo: string | null; emailFailed: boolean; whatsappUrl: string | null }
+  | { ok: false; code: "NOT_FOUND" | "TEXT_REQUIRED" | "ALREADY_ANSWERED" }
+
+/**
+ * The manager's answer to a question the customer asked on the quote's page. It stands under the question
+ * on `/q/<token>`, and the customer is told the way the quote last reached them: a letter to the address it
+ * was e-mailed to, or — sent by the manager's own WhatsApp — a ready message the manager sends themself.
+ * One answer to a question (a unique index); a letter the mailer refused leaves the answer on the page.
+ */
+export async function answerQuoteQuestion(input: {
+  orgId: string
+  userId: string
+  quoteId: string
+  questionId: string
+  text: string
+  locale?: ClientLocale | null
+  now?: Date
+}): Promise<QuoteAnswerResult> {
+  const now = input.now ?? new Date()
+  const text = input.text.replace(/\r\n?/g, "\n").trim()
+  if (!text) return { ok: false, code: "TEXT_REQUIRED" }
+  const quote = await prisma.quote.findFirst({ where: { id: input.quoteId, organizationId: input.orgId }, include: QUOTE_FOR_CLIENT })
+  if (!quote) return { ok: false, code: "NOT_FOUND" }
+  const question = await prisma.quoteEvent.findFirst({
+    where: { id: input.questionId, organizationId: input.orgId, quoteId: quote.id, kind: "question" },
+    select: { id: true, body: true },
+  })
+  if (!question) return { ok: false, code: "NOT_FOUND" }
+  try {
+    await prisma.quoteEvent.create({
+      data: { organizationId: input.orgId, quoteId: quote.id, kind: "answer", answerToId: question.id, body: text.slice(0, QUOTE_ANSWER_MAX), userId: input.userId, createdAt: now },
+    })
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return { ok: false, code: "ALREADY_ANSWERED" }
+    throw error
+  }
+
+  const locale = input.locale ?? localeOf(quote.organization.settings)
+  const words = LETTER_WORDS[locale]
+  const seller = sellerOf(quote.organization).name
+  const token = quote.trackingToken
+  const link = token ? linkIn(quoteClientUrl(token), locale) : ""
+  // The way the quote last reached the customer by name: an address, or a number.
+  const reached = await prisma.quoteEvent.findFirst({
+    where: { organizationId: input.orgId, quoteId: quote.id, kind: "sent", channel: { in: ["email", "whatsapp"] }, recipient: { not: null } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: { channel: true, recipient: true },
+  })
+  let emailedTo: string | null = null
+  let emailFailed = false
+  let whatsappUrl: string | null = null
+  if (reached?.channel === "email" && reached.recipient && link) {
+    const sender = await prisma.user.findFirst({ where: { id: input.userId, organizationId: input.orgId }, select: { name: true, email: true } })
+    const letter = { locale, message: words.answerMessage(quote.quoteNumber, question.body ?? "", text), link, seller, manager: sender?.name?.trim() || null }
+    const result = await sendEmail({
+      to: reached.recipient,
+      subject: words.answerSubject(quote.quoteNumber, seller).slice(0, 200),
+      html: quoteLetterHtml(letter),
+      text: quoteLetterText(letter),
+      ...(sender?.email ? { replyTo: sender.email } : {}),
+      organizationId: input.orgId,
+      sentBy: input.userId,
+      ...(quote.contactId ?? quote.deal?.contactId ? { contactId: (quote.contactId ?? quote.deal?.contactId) as string } : {}),
+      transactional: true,
+    }).catch((error: unknown) => ({ success: false, error: error instanceof Error ? error.message : "send failed" }))
+    if (result?.success === true) emailedTo = reached.recipient
+    else emailFailed = true
+  } else if (reached?.channel === "whatsapp" && reached.recipient && link) {
+    const digits = whatsappDigits(reached.recipient)
+    if (digits) whatsappUrl = `https://wa.me/${digits}?text=${encodeURIComponent(words.answerWhatsapp(quote.quoteNumber, text, link))}`
+  }
+  logAudit(input.orgId, "update", "quote", quote.id, `${quote.quoteNumber} v${quote.version}`, {
+    newValue: { answered: question.id, emailedTo, emailFailed },
+    userId: input.userId,
+  })
+  return { ok: true, link, emailedTo, emailFailed, whatsappUrl }
+}
+
 // ── The quote card's history ──────────────────────────────────────────────────────────────────────────
 
 export interface QuoteHistoryRow {
@@ -546,6 +664,8 @@ export interface QuoteHistoryRow {
   personName: string | null
   personTitle: string | null
   body: string | null
+  /** On an answer: the question it answers. */
+  answerToId: string | null
 }
 
 export async function quoteHistory(orgId: string, quoteId: string): Promise<QuoteHistoryRow[]> {
@@ -553,7 +673,7 @@ export async function quoteHistory(orgId: string, quoteId: string): Promise<Quot
   const userIds = [...new Set(events.map((event: { userId: string | null }) => event.userId).filter((id: string | null): id is string => !!id))]
   const users = userIds.length > 0 ? await prisma.user.findMany({ where: { id: { in: userIds }, organizationId: orgId }, select: { id: true, name: true } }) : []
   const nameOf = new Map(users.map((user: { id: string; name: string | null }) => [user.id, user.name]))
-  return events.map((event: { id: string; kind: string; createdAt: Date; channel: string | null; recipient: string | null; userId: string | null; personName: string | null; personTitle: string | null; body: string | null }) => ({
+  return events.map((event: { id: string; kind: string; createdAt: Date; channel: string | null; recipient: string | null; userId: string | null; personName: string | null; personTitle: string | null; body: string | null; answerToId: string | null }) => ({
     id: event.id,
     kind: event.kind,
     at: event.createdAt.toISOString(),
@@ -563,6 +683,7 @@ export async function quoteHistory(orgId: string, quoteId: string): Promise<Quot
     personName: event.personName,
     personTitle: event.personTitle,
     body: event.body,
+    answerToId: event.answerToId ?? null,
   }))
 }
 

@@ -4,7 +4,7 @@ import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }))
 vi.mock("sonner", () => ({ toast: toasts }))
 vi.mock("next-intl", () => ({
   useLocale: () => "ru",
@@ -318,11 +318,59 @@ describe("the quote card after sending", () => {
     expect(lastOf(history, "sent")!.channel).toBe("email")
     expect(q("quote-delivery-sent")!.textContent).toContain('how_email{"to":"elchin@example.com"}')
     expect(q("quote-delivery-opened")!.textContent).toContain('"count":3')
-    expect(q("quote-delivery-strip")!.textContent).toContain("waiting")
-    expect(q("quote-delivery-strip")!.textContent).not.toContain("waitingReminded")
+    // A question nobody answered is what the strip says, not «waiting».
+    expect(q("quote-delivery-answer")!.textContent).toBe('questionsWaiting{"count":1}')
     expect(container.querySelector('a[href="/q/0b7f6c1e-2a34-4d56-8e9f-0123456789ab"]')!.getAttribute("target")).toBe("_blank")
     await click(q("quote-send-again"))
     expect(onSendAgain).toHaveBeenCalledTimes(1)
+  })
+
+  it("the customer's question stands on the strip; «Ответить» sends the answer, and the card reads the quote again (2026-12-11)", async () => {
+    const asked = row({ id: "ev-q1", kind: "question", personName: "Elçin", body: "Niyə bahadır?", at: "2026-12-06T11:05:00.000Z" })
+    const onAnswered = vi.fn()
+    const strip = (rows: QuoteHistoryRow[]) => root.render(createElement(QuoteDeliveryStrip, {
+      quote: { id: "q-1", status: "viewed", sentAt: "2026-12-06T10:00:00.000Z", viewCount: 1, lastViewedAt: null, silenceRemindedAt: null, trackingToken: null },
+      history: rows,
+      canSend: true,
+      onSendAgain: () => {},
+      onAnswered,
+    }))
+    await act(async () => strip([row({ kind: "sent", channel: "email", recipient: "elchin@example.com" }), asked]))
+    expect(q("quote-question-text")!.textContent).toBe("«Niyə bahadır?»")
+    await click(q("quote-question-answer"))
+    // An empty answer is not sent.
+    await click(q("quote-question-answer-send"))
+    expect(posts()).toEqual([])
+    expect(container.textContent).toContain("answerEmpty")
+    await type('[data-testid="quote-question-answer-text"]', "Quraşdırma daxildir.")
+    reply("POST /api/v1/quotes/q-1/answers", 200, { success: true, data: { link: "x", emailedTo: "elchin@example.com", emailFailed: false, whatsappUrl: null } })
+    await click(q("quote-question-answer-send"))
+    expect(posts()).toEqual([{ questionId: "ev-q1", text: "Quraşdırma daxildir.", locale: "ru" }])
+    expect(toasts.success).toHaveBeenCalledWith('answeredEmail{"to":"elchin@example.com"}')
+    expect(onAnswered).toHaveBeenCalledTimes(1)
+
+    // Answered: the strip is back to waiting for the customer's decision, and offers no second answer.
+    await act(async () => strip([asked, row({ kind: "answer", answerToId: "ev-q1", body: "Quraşdırma daxildir.", userName: "Aynur" })]))
+    expect(q("quote-question")).toBeNull()
+    expect(q("quote-delivery-answer")!.textContent).toBe("waiting")
+  })
+
+  it("a quote sent by WhatsApp: the answer is on the page, and the ready message waits for the manager's press", async () => {
+    const onAnswered = vi.fn()
+    await act(async () => root.render(createElement(QuoteDeliveryStrip, {
+      quote: { id: "q-1", status: "viewed", sentAt: null, viewCount: 1, lastViewedAt: null, silenceRemindedAt: null, trackingToken: null },
+      history: [row({ id: "ev-q2", kind: "question", body: "Endirim olar?" })],
+      canSend: true,
+      onSendAgain: () => {},
+      onAnswered,
+    })))
+    await click(q("quote-question-answer"))
+    await type('[data-testid="quote-question-answer-text"]', "Bəli, 5 %.")
+    reply("POST /api/v1/quotes/q-1/answers", 200, { success: true, data: { link: "x", emailedTo: null, emailFailed: false, whatsappUrl: "https://wa.me/994501234567?text=x" } })
+    await click(q("quote-question-answer-send"))
+    const wa = container.querySelector('[data-testid="quote-question-whatsapp"]') as HTMLAnchorElement
+    expect(wa.getAttribute("href")).toBe("https://wa.me/994501234567?text=x")
+    expect(onAnswered).not.toHaveBeenCalled()
   })
 
   it("never opened, reminded, and a reader without the right to send gets no button", async () => {

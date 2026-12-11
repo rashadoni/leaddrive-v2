@@ -22963,7 +22963,7 @@ model QuoteEvent {
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   quoteId        String
   quote          Quote        @relation(fields: [quoteId], references: [id], onDelete: Cascade)
-  /// sent | opened | question | accepted | rejected | reminder — DB CHECK.
+  /// sent | opened | question | answer | accepted | rejected | reminder — DB CHECK.
   kind           String
   /// How it was sent: email | whatsapp | link — DB CHECK; only on `sent`.
   channel        String?
@@ -22974,8 +22974,12 @@ model QuoteEvent {
   /// Who answered for the customer, in their own words.
   personName     String?
   personTitle    String?
-  /// The customer's question.
+  /// The customer's question, or the manager's answer to it.
   body           String?
+  /// On an answer: the question it answers — one answer to a question (2026-12-11).
+  answerToId     String?      @unique
+  answerTo       QuoteEvent?  @relation("QuoteEventAnswer", fields: [answerToId], references: [id], onDelete: Cascade)
+  answer         QuoteEvent?  @relation("QuoteEventAnswer")
   createdAt      DateTime     @default(now())
 
   @@index([organizationId, quoteId, createdAt], map: "quote_events_org_quote_idx")
