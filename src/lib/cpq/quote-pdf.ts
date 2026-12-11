@@ -178,7 +178,6 @@ const WORDS: Record<QuotePdfLang, {
   optionalDiscount: (pct: string) => string
   onRequest: string
   vat: (pct: string) => string
-  forMonths: (months: number) => string
   trial: (days: number) => string
   priceScale: string
   /** VAT added on top (owner 2026-12-09: «если цена без ндс пусть пишет что без ндс, если с ндс — что с ндс»). */
@@ -217,7 +216,6 @@ const WORDS: Record<QuotePdfLang, {
     optionalDiscount: (pct) => `Endirim ${pct}% — məbləğlərdə nəzərə alınıb`,
     onRequest: "razılaşma ilə",
     vat: (pct) => `ƏDV ${pct}%`,
-    forMonths: (months) => `${months} ay üçün`,
     trial: (days) => `İlk ${days} gün pulsuzdur.`,
     priceScale: "Miqdara görə qiymət",
     unit: "Vahid",
@@ -254,7 +252,6 @@ const WORDS: Record<QuotePdfLang, {
     optionalDiscount: (pct) => `Скидка ${pct}% — учтена в суммах`,
     onRequest: "по договорённости",
     vat: (pct) => `НДС ${pct}%`,
-    forMonths: (months) => `За ${months} мес.`,
     trial: (days) => `Первые ${days} дн. — бесплатно.`,
     priceScale: "Цена по количеству",
     unit: "Ед.",
@@ -291,7 +288,6 @@ const WORDS: Record<QuotePdfLang, {
     optionalDiscount: (pct) => `Discount ${pct}% — included in the amounts`,
     onRequest: "by agreement",
     vat: (pct) => `VAT ${pct}%`,
-    forMonths: (months) => `For ${months} months`,
     trial: (days) => `The first ${days} days are free.`,
     priceScale: "Price by quantity",
     unit: "Unit",
@@ -816,8 +812,8 @@ export function generateQuotePdf(input: QuotePdfInput): Uint8Array {
     if (blocks.once.lineCount > 0) boxes.push({ label: w.block.once, value: fmtMoney(blocks.once.total, currency) })
     if (blocks.month.lineCount > 0) boxes.push({ label: w.block.month, value: fmtMoney(blocks.month.total, currency) })
     if (blocks.year.lineCount > 0) boxes.push({ label: w.block.year, value: fmtMoney(blocks.year.total, currency) })
-    // «For 12 months» only when the quote names a term: without one there is nothing to multiply by.
-    if (blocks.hasRecurring && blocks.termMonths) boxes.push({ label: w.forMonths(blocks.termMonths), value: fmtMoney(blocks.contractValue, currency), strong: true })
+    // No sum over the term: a customer reads a monthly price, not «a year of it» (owner 2026-12-11: «в КП нигде
+    // не указывай годовую сумму, это пугает»). The contract value stays the CRM's own figure.
     if (boxes.length > 0) {
       const boxHeight = 16
       if (y + boxHeight + 4 > bottomLimit) newPage()

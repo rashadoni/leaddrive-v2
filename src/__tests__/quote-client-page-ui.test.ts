@@ -120,8 +120,13 @@ describe("the quote as the customer reads it", () => {
     expect(text()).toContain("KP-2026-014")
     expect(text()).toContain("Монтаж в январе.")
     expect(q("quote-client-valid")!.textContent).toContain("20")
-    // 236 a month for 12 months and 1 350 + 18 % once: the same figure the quote card shows.
-    expect(q("quote-client-total")!.textContent!.replace(/\s/g, "")).toContain("4425,00")
+    // Each way of paying as paid: 236 a month and 1 350 + 18 % once — never their sum over the 12 months
+    // (owner 2026-12-11: «в КП нигде не указывай годовую сумму, это пугает»).
+    const flat = text().replace(/\s/g, "")
+    expect(q("quote-client-total")!.textContent!.replace(/\s/g, "")).toContain("236,00")
+    expect(container.querySelector('[data-quote-client-block-total="once"]')!.textContent!.replace(/\s/g, "")).toContain("1593,00")
+    expect(flat).not.toContain("4425")
+    expect(flat).not.toMatch(/Всегоза12/)
     // The line «by agreement» is on the page and in no total.
     expect(text()).toContain("Интеграция с 1С")
     expect(q("quote-client-terms")!.textContent).toContain("12")

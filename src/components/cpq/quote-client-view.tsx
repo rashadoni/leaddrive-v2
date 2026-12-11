@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
+import { formatDate } from "@/lib/format-date"
 import { whatsappDigits, type ClientLocale, type ClientQuoteBlock, type ClientQuoteLine, type ClientQuoteView } from "@/lib/cpq/client-quote"
 
 /**
@@ -43,7 +44,8 @@ const WORDS: Record<ClientLocale, {
   inPrices: string
   vat: (pct: string) => string
   vatOnTop: string
-  totalOver: (months: number, withVat: boolean) => string
+  /** What a block costs as paid, VAT included — never a sum over months (owner 2026-12-11: «годовая сумма пугает»). */
+  blockTotal: (block: string, withVat: boolean) => string
   total: (withVat: boolean) => string
   accept: string
   ask: string
@@ -106,7 +108,7 @@ const WORDS: Record<ClientLocale, {
     inPrices: "qiymətlərdə nəzərə alınıb",
     vat: (pct) => `ƏDV ${pct} %`,
     vatOnTop: "əlavə olunur",
-    totalOver: (months, withVat) => `${months} ay üçün cəmi${withVat ? ", ƏDV ilə" : ""}`,
+    blockTotal: (block, withVat) => `${block}${withVat ? ", ƏDV ilə" : ""}`,
     total: (withVat) => `Cəmi${withVat ? ", ƏDV ilə" : ""}`,
     accept: "Təkliflə razıyam",
     ask: "Menecerə sual ver",
@@ -169,7 +171,7 @@ const WORDS: Record<ClientLocale, {
     inPrices: "учтена в ценах",
     vat: (pct) => `НДС ${pct} %`,
     vatOnTop: "сверху",
-    totalOver: (months, withVat) => `Всего за ${months} мес.${withVat ? ", с НДС" : ""}`,
+    blockTotal: (block, withVat) => `${block}${withVat ? ", с НДС" : ""}`,
     total: (withVat) => `Итого${withVat ? ", с НДС" : ""}`,
     accept: "Согласен с предложением",
     ask: "Задать вопрос менеджеру",
@@ -232,7 +234,7 @@ const WORDS: Record<ClientLocale, {
     inPrices: "included in the prices",
     vat: (pct) => `VAT ${pct}%`,
     vatOnTop: "on top",
-    totalOver: (months, withVat) => `Total for ${months} months${withVat ? ", VAT included" : ""}`,
+    blockTotal: (block, withVat) => `${block}${withVat ? ", VAT included" : ""}`,
     total: (withVat) => `Total${withVat ? ", VAT included" : ""}`,
     accept: "I accept the quote",
     ask: "Ask the manager",
@@ -285,7 +287,8 @@ const money = (value: number, currency: string, locale: ClientLocale) => `${amou
 const count = (value: number, locale: ClientLocale) => (Number.isInteger(value) ? String(value) : amount(value, locale, 0))
 
 function longDate(day: string, locale: ClientLocale): string {
-  return new Intl.DateTimeFormat(DATE_LOCALE[locale], { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day.slice(0, 10)}T00:00:00Z`))
+  // Through the CRM's own formatter: Chromium has no Azerbaijani data and wrote «2026 M12 31».
+  return formatDate(new Date(`${day.slice(0, 10)}T00:00:00Z`), DATE_LOCALE[locale], { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
 }
 
 const CARD = "rounded-2xl border border-[#E4E6EB] bg-white"
@@ -546,9 +549,20 @@ export function QuoteClientView({ token, initialLang = null }: { token: string; 
                   </div>
                 )}
               </div>
-              <div className="flex flex-col gap-0.5 border-t border-[#EEF0F3] pt-3.5">
-                <span className="text-[13px] text-[#5F6B7A]">{view.hasRecurring ? w.totalOver(view.countedMonths, withVat) : w.total(withVat)}</span>
-                <span className="text-[28px] font-bold leading-tight tabular-nums sm:text-[30px]" data-testid="quote-client-total">{money(view.total, view.currency, locale)}</span>
+              {/* Each way of paying as it is paid, VAT included: «every month» stays a month's price; the sum over the
+                  term is not shown anywhere (owner 2026-12-11: «в КП нигде не указывай годовую сумму, это пугает»). */}
+              <div className="flex flex-col gap-2.5 border-t border-[#EEF0F3] pt-3.5">
+                {view.blocks.map((block, index) => (
+                  <div key={block.key} className="flex flex-col gap-0.5" data-quote-client-block-total={block.key}>
+                    <span className="text-[13px] text-[#5F6B7A]">{view.blocks.length === 1 && block.key === "once" ? w.total(withVat) : w.blockTotal(w.block[block.key], withVat)}</span>
+                    <span
+                      className={index === 0 ? "text-[28px] font-bold leading-tight tabular-nums sm:text-[30px]" : "text-xl font-bold leading-tight tabular-nums"}
+                      data-testid={index === 0 ? "quote-client-total" : undefined}
+                    >
+                      {money(block.total, view.currency, locale)}
+                    </span>
+                  </div>
+                ))}
               </div>
 
               {problem && <p className="rounded-[10px] bg-[#FEF2F2] px-3 py-2 text-sm text-[#991B1B]" role="alert" data-testid="quote-client-problem">{problem}</p>}
