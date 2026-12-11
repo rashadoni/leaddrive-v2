@@ -20,7 +20,10 @@ export const metadata: Metadata = {
  * GET /api/v1/public/quotes/[token] in the customer's browser, so one route decides what a person with
  * no login is told — and a messenger fetching the address for a preview opens nothing.
  */
-export default async function QuoteClientPage({ params }: { params: Promise<{ token: string }> }) {
+export default async function QuoteClientPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ lang?: string | string[] }> }) {
   const { token } = await params
-  return <QuoteClientView key={token} token={token} />
+  const { lang } = await searchParams
+  // The language the letter was written in, so the page the customer opens from it speaks the same.
+  const initialLang = lang === "az" || lang === "ru" || lang === "en" ? lang : null
+  return <QuoteClientView key={token} token={token} initialLang={initialLang} />
 }

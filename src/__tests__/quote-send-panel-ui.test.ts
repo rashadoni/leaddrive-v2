@@ -74,7 +74,7 @@ beforeEach(() => {
     vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? "GET"
       sent.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : null })
-      const queue = replies[`${method} ${url}`] ?? []
+      const queue = replies[`${method} ${url}`] ?? replies[`${method} ${url.split("?")[0]}`] ?? []
       const next = queue.length > 1 ? queue.shift()! : queue[0]
       if (!next) return { ok: false, status: 500, json: async () => ({}) } as Response
       return { ok: next.status < 300, status: next.status, json: async () => next.body } as Response
@@ -140,6 +140,7 @@ describe("«Отправить клиенту»: the letter", () => {
       subject: "Коммерческое предложение KP-2026-014 от LeadDrive MMC",
       message: "Здравствуйте! Как договаривались.",
       attachPdf: true,
+      locale: "ru",
     }])
     expect(onSent).toHaveBeenCalledTimes(1)
     expect(toasts.success).toHaveBeenCalledTimes(1)
@@ -181,6 +182,27 @@ describe("«Отправить клиенту»: the letter", () => {
   })
 })
 
+describe("«Отправить клиенту»: the language it goes in (owner 2026-12-11)", () => {
+  it("starts in the language the sender works in, and another language rewrites the words but keeps the address typed", async () => {
+    await panel()
+    // The CRM is in Russian here (useLocale), so the form is asked in Russian.
+    expect(sent[0].url).toBe(`${SEND}?lang=ru`)
+    expect(container.querySelector('[data-quote-send-lang="ru"]')!.getAttribute("aria-checked")).toBe("true")
+    await type("#quote-send-to", "arif@globalselfcare.az")
+
+    reply(`GET ${SEND}?lang=az`, 200, form({ locale: "az", subject: "KP-2026-014 kommersiya təklifi", message: "Salam, Elçin!", whatsappMessage: `Salam! ${LINK}?lang=az` }))
+    await click(container.querySelector('[data-quote-send-lang="az"]'))
+    expect(sent.at(-1)!.url).toBe(`${SEND}?lang=az`)
+    expect((container.querySelector("#quote-send-subject") as HTMLInputElement).value).toBe("KP-2026-014 kommersiya təklifi")
+    expect((container.querySelector("#quote-send-message") as HTMLTextAreaElement).value).toBe("Salam, Elçin!")
+    expect((container.querySelector("#quote-send-to") as HTMLInputElement).value).toBe("arif@globalselfcare.az")
+
+    reply(`POST ${SEND}`, 200, { success: true, data: { link: LINK, whatsappUrl: null } })
+    await click(submitButton())
+    expect(posts()).toEqual([expect.objectContaining({ channel: "email", to: "arif@globalselfcare.az", locale: "az" })])
+  })
+})
+
 describe("«Отправить клиенту»: WhatsApp and the link", () => {
   it("a contact with a number and no address opens on WhatsApp", async () => {
     await panel(form({ person: { name: "Elçin Əliyev", email: null, phone: "+994 50 123 45 67" } }))
@@ -193,7 +215,7 @@ describe("«Отправить клиенту»: WhatsApp and the link", () => {
     await click(tab("whatsapp"))
     reply(`POST ${SEND}`, 200, { success: true, data: { link: LINK, whatsappUrl: "https://wa.me/994501234567?text=hello" } })
     await click(submitButton())
-    expect(posts()).toEqual([{ channel: "whatsapp", to: "+994 50 123 45 67", message: `Здравствуйте! ${LINK}` }])
+    expect(posts()).toEqual([{ channel: "whatsapp", to: "+994 50 123 45 67", message: `Здравствуйте! ${LINK}`, locale: "ru" }])
     expect(opened).toHaveLength(1)
     expect(opened[0].location.href).toBe("https://wa.me/994501234567?text=hello")
     expect(opened[0].opener).toBeNull()
@@ -219,7 +241,7 @@ describe("«Отправить клиенту»: WhatsApp and the link", () => {
     reply(`POST ${SEND}`, 200, { success: true, data: { link: LINK, whatsappUrl: null } })
     await click(submitButton())
     expect(copied).toEqual([LINK])
-    expect(posts()).toEqual([{ channel: "link" }])
+    expect(posts()).toEqual([{ channel: "link", locale: "ru" }])
     expect(onSent).toHaveBeenCalledTimes(1)
   })
 

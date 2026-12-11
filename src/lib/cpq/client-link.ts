@@ -68,6 +68,16 @@ const QUOTE_FOR_CLIENT = {
 
 type QuoteForClient = Prisma.QuoteGetPayload<{ include: typeof QUOTE_FOR_CLIENT }>
 
+/** A language the sender picked in the send panel, if it is one the customer's page speaks. */
+export function clientLocaleOf(value: unknown): ClientLocale | null {
+  return value === "az" || value === "ru" || value === "en" ? value : null
+}
+
+/** The customer's link opens in the language the letter was written in (owner 2026-12-11). */
+function linkIn(link: string, locale: ClientLocale): string {
+  return `${link}${link.includes("?") ? "&" : "?"}lang=${locale}`
+}
+
 function localeOf(settings: unknown): ClientLocale {
   const locale = organizationLocale(settings)
   return locale === "ru" || locale === "en" ? locale : "az"
@@ -398,11 +408,12 @@ async function quoteToSend(orgId: string, quoteId: string, now: Date) {
 }
 
 /** What the send panel opens with: the link, who to write to, and the words in the customer's language. */
-export async function quoteSendForm(input: { orgId: string; quoteId: string; mayReadContacts: boolean; now?: Date }): Promise<QuoteSendForm | null> {
+export async function quoteSendForm(input: { orgId: string; quoteId: string; mayReadContacts: boolean; locale?: ClientLocale | null; now?: Date }): Promise<QuoteSendForm | null> {
   const found = await quoteToSend(input.orgId, input.quoteId, input.now ?? new Date())
   if (!found) return null
   const { quote, token } = found
-  const locale = localeOf(quote.organization.settings)
+  // The language the sender picked; without one, the language the organization writes to customers in.
+  const locale = input.locale ?? localeOf(quote.organization.settings)
   const seller = sellerOf(quote.organization).name
   const recipientId = input.mayReadContacts
     ? await quoteRecipientContactId(prisma, { organizationId: input.orgId, contactId: quote.contactId, companyId: quote.companyId, deal: quote.deal })
@@ -411,7 +422,7 @@ export async function quoteSendForm(input: { orgId: string; quoteId: string; may
     ? await prisma.contact.findFirst({ where: { id: recipientId, organizationId: input.orgId }, select: { fullName: true, email: true, phone: true } })
     : null
   const firstName = contact?.fullName?.trim().split(/\s+/)[0] || null
-  const link = quoteClientUrl(token)
+  const link = linkIn(quoteClientUrl(token), locale)
   const words = LETTER_WORDS[locale]
   return {
     link,
@@ -438,6 +449,8 @@ export async function sendQuoteToClient(input: {
   subject?: string | null
   message?: string | null
   attachPdf?: boolean
+  /** The letter's, the PDF's and the customer page's language; without one, the organization's. */
+  locale?: ClientLocale | null
   now?: Date
 }): Promise<QuoteSendResult> {
   const now = input.now ?? new Date()
@@ -445,10 +458,10 @@ export async function sendQuoteToClient(input: {
   if (!found) return { ok: false, code: "NOT_FOUND" }
   if (found.refusal) return { ok: false, code: found.refusal }
   const { quote, token } = found
-  const locale = localeOf(quote.organization.settings)
+  const locale = input.locale ?? localeOf(quote.organization.settings)
   const words = LETTER_WORDS[locale]
   const seller = sellerOf(quote.organization).name
-  const link = quoteClientUrl(token)
+  const link = linkIn(quoteClientUrl(token), locale)
   const sender = await prisma.user.findFirst({ where: { id: input.userId, organizationId: input.orgId }, select: { name: true, email: true, phone: true } })
   const typed = input.message?.replace(/\r\n?/g, "\n").trim() || ""
 

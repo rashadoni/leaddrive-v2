@@ -305,13 +305,24 @@ function migrationChecks(): string[] {
     as(SELLER)
     const form = await sendForm(draft.id)
     expect(form.status).toBe(200)
-    expect(form.body.data.link).toBe(`https://crm.quote-link.test/q/${draft.token}`)
+    // The link opens the customer's page in the letter's language.
+    expect(form.body.data.link).toBe(`https://crm.quote-link.test/q/${draft.token}?lang=az`)
     expect(form.body.data.person).toEqual({ name: "Aynur Həsənova", email: "aynur@numune.test", phone: "+994501234567" })
     expect(form.body.data.locale).toBe("az")
     expect(form.body.data.subject).toBe("Fanum MMC — KP-LINK-1 nömrəli kommersiya təklifi")
     expect(form.body.data.message).toContain("Salam, Aynur!")
     expect(form.body.data.whatsappMessage).toContain(form.body.data.link)
     expect(form.body.data.refusal).toBeNull()
+
+    // The sender picks another language (owner 2026-12-11: a CRM in Azerbaijani sent a Russian letter):
+    // the words and the link follow it, whoever's language the organization writes in.
+    const ru = await answer(await send.GET(request(`/api/v1/quotes/${draft.id}/send?lang=ru`, "GET"), id(draft.id)))
+    expect(ru.body.data.locale).toBe("ru")
+    expect(ru.body.data.subject).toBe("Коммерческое предложение KP-LINK-1 от Fanum MMC")
+    expect(ru.body.data.link).toBe(`https://crm.quote-link.test/q/${draft.token}?lang=ru`)
+    // A language the page does not speak is not one: the organization's.
+    const odd = await answer(await send.GET(request(`/api/v1/quotes/${draft.id}/send?lang=de`, "GET"), id(draft.id)))
+    expect(odd.body.data.locale).toBe("az")
   })
 
   it("a letter the mailer refused leaves the quote a draft; a sent one carries the link, the PDF and the sender's address", async () => {
@@ -333,7 +344,7 @@ function migrationChecks(): string[] {
     mail.sent.length = 0
     const sent = await sendIt(made.id, { channel: "email", to: "aynur@numune.test", message: "Salam, Aynur!\n<b>Təklif</b> əlavədədir.", attachPdf: true })
     expect(sent.status, JSON.stringify(sent.body)).toBe(200)
-    const url = `https://crm.quote-link.test/q/${made.token}`
+    const url = `https://crm.quote-link.test/q/${made.token}?lang=az`
     expect(sent.body.data).toEqual({ link: url, whatsappUrl: null })
     expect(mail.sent).toHaveLength(1)
     const letter = mail.sent[0]
@@ -355,6 +366,15 @@ function migrationChecks(): string[] {
     expect(row.status).toBe("sent")
     expect(row.sentAt).toBeInstanceOf(Date)
     expect((await events(made.id)).map((event) => [event.kind, event.channel, event.recipient, event.userId])).toEqual([["sent", "email", "aynur@numune.test", SELLER]])
+
+    // Sent again in Russian: the letter, its button and the link speak it.
+    mail.sent.length = 0
+    const again = await sendIt(made.id, { channel: "email", to: "aynur@numune.test", attachPdf: true, locale: "ru" })
+    expect(again.status, JSON.stringify(again.body)).toBe(200)
+    expect(again.body.data.link).toBe(`https://crm.quote-link.test/q/${made.token}?lang=ru`)
+    expect(mail.sent[0].subject).toBe("Коммерческое предложение KP-LINK-2 от Fanum MMC")
+    expect(mail.sent[0].html).toContain("Открыть предложение")
+    expect(mail.sent[0].html).toContain(`?lang=ru`)
   })
 
   it("the customer's page tells the offer and nothing of the CRM's own; the first opening tells the sender once", async () => {
@@ -508,7 +528,7 @@ function migrationChecks(): string[] {
     const whatsapp = new URL(sent.body.data.whatsappUrl)
     expect(`${whatsapp.origin}${whatsapp.pathname}`).toBe("https://wa.me/994501234567")
     // The manager's own words — and the link they forgot.
-    expect(whatsapp.searchParams.get("text")).toBe(`Salam! Təklifimiz hazırdır.\nhttps://crm.quote-link.test/q/${made.token}`)
+    expect(whatsapp.searchParams.get("text")).toBe(`Salam! Təklifimiz hazırdır.\nhttps://crm.quote-link.test/q/${made.token}?lang=az`)
     expect((await events(made.id)).map((event) => [event.kind, event.channel, event.recipient])).toEqual([["sent", "whatsapp", "+994501234567"]])
 
     as(null)

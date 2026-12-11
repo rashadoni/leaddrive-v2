@@ -188,6 +188,14 @@ describe("the quote as the customer reads it", () => {
     expect(text()).toContain("ƏDV")
     expect(container.querySelector(`a[href="${URL}/pdf?lang=az"]`)).not.toBeNull()
   })
+
+  it("opened from the letter's link, it speaks the letter's language, not the organization's (owner 2026-12-11)", async () => {
+    reply(`GET ${URL}`, 200, { success: true, data: view() })
+    await act(async () => root.render(createElement(QuoteClientView, { token: TOKEN, initialLang: "az" })))
+    await flush()
+    expect(container.firstElementChild!.getAttribute("lang")).toBe("az")
+    expect(container.querySelector(`a[href="${URL}/pdf?lang=az"]`)).not.toBeNull()
+  })
 })
 
 describe("«Согласен»", () => {

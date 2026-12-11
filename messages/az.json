@@ -28462,6 +28462,11 @@
     "acceptedBanner": "Müştəri {date} razılaşıb.",
     "acceptedBannerBy": "Müştəri {date} razılaşıb — {who}.",
     "send": {
+      "languageHint": "Məktub, PDF və müştərinin səhifəsi bu dildə olacaq.",
+      "language_en": "EN",
+      "language_ru": "RU",
+      "language_az": "AZ",
+      "language": "Dil",
       "open": "Müştəriyə göndər",
       "title": "Təklifi müştəriyə göndər",
       "lead": "Müştəri keçid alacaq: təklifi açacaq, PDF-i yükləyəcək və bir düymə ilə cavab verəcək.",
