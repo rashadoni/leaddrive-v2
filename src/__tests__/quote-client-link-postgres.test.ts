@@ -160,7 +160,7 @@ function migrationChecks(): string[] {
     .join("\n")
     .split(";")
     .map((statement) => statement.trim())
-    .filter((statement) => /^ALTER TABLE "quote_events" (DROP|ADD) CONSTRAINT "quote_events_(kind|answer)_check"/.test(statement))
+    .filter((statement) => /^ALTER TABLE "quote_events" (DROP|ADD) CONSTRAINT (IF EXISTS )?"quote_events_(kind|answer)_check"/.test(statement))
   if (answer.length !== 3) throw new Error(`expected the answer migration's three CHECK statements, found ${answer.length}`)
   return [...statements, ...customer, ...answer]
 }

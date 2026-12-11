@@ -1,7 +1,7 @@
 -- The manager answers the customer's question on the quote's own page (owner 2026-12-11: «первый вариант» —
 -- the answer stands under the question on /q/<token>, and the customer gets a letter about it).
 -- An answer is a row of its own, kind 'answer', pointing at its question; one answer to a question.
-ALTER TABLE "quote_events" DROP CONSTRAINT "quote_events_kind_check";
+ALTER TABLE "quote_events" DROP CONSTRAINT IF EXISTS "quote_events_kind_check";
 ALTER TABLE "quote_events" ADD CONSTRAINT "quote_events_kind_check"
   CHECK ("kind" IN ('sent', 'opened', 'question', 'answer', 'accepted', 'rejected', 'reminder'));
 
