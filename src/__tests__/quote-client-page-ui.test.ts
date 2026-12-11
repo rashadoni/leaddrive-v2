@@ -127,6 +127,10 @@ describe("the quote as the customer reads it", () => {
     expect(container.querySelector('[data-quote-client-block-total="once"]')!.textContent!.replace(/\s/g, "")).toContain("1593,00")
     expect(flat).not.toContain("4425")
     expect(flat).not.toMatch(/Всегоза12/)
+    expect(q("quote-client-term-total")).toBeNull()
+    // The VAT of each way of paying, in money: 36 on the 200 a month, 243 on the 1 350 once.
+    expect(container.querySelector('[data-quote-client-vat="month"]')!.textContent!.replace(/\s/g, "")).toContain("36,00")
+    expect(container.querySelector('[data-quote-client-vat="once"]')!.textContent!.replace(/\s/g, "")).toContain("243,00")
     // The line «by agreement» is on the page and in no total.
     expect(text()).toContain("Интеграция с 1С")
     expect(q("quote-client-terms")!.textContent).toContain("12")
@@ -192,6 +196,11 @@ describe("the quote as the customer reads it", () => {
     expect(container.firstElementChild!.getAttribute("lang")).toBe("az")
     expect(text()).toContain("ƏDV")
     expect(container.querySelector(`a[href="${URL}/pdf?lang=az"]`)).not.toBeNull()
+  })
+
+  it("the sum over the term, only when the seller ticked it on the quote (2026-12-11)", async () => {
+    await open({ ...view(), showTotal: true })
+    expect(q("quote-client-term-total")!.textContent!.replace(/\s/g, "")).toContain("4425,00")
   })
 
   it("opened from the letter's link, it speaks the letter's language, not the organization's (owner 2026-12-11)", async () => {

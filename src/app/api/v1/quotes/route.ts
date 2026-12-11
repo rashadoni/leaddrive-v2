@@ -206,6 +206,7 @@ export const POST = withRlsAuth("offers", "write", async (req, { orgId, userId, 
             vatPct: input.vatPct != null && Number(input.vatPct) > 0 ? input.vatPct.toString() : null,
             termMonths: input.termMonths ?? null,
             trialDays: input.trialDays ?? null,
+            showTermTotal: input.showTermTotal ?? false,
             notes: input.notes ?? null,
             customerName: input.customerName ?? null,
             // The opaque token of the customer's link, `/q/<token>` (and of the

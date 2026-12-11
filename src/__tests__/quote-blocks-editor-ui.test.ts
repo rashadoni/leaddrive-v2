@@ -123,8 +123,11 @@ describe("the quote page in blocks", () => {
     expect(container.querySelector<HTMLInputElement>(`[aria-label="${q.trialDays}"]`)!.value).toBe("14")
 
     expect(editorTermsBody(state.terms)).toEqual({
-      discountAmount: "0", discountPct: null, monthlyDiscountPct: null, yearlyDiscountPct: null, optionalDiscountPct: null, vatPct: 18, termMonths: 12, trialDays: 14,
+      discountAmount: "0", discountPct: null, monthlyDiscountPct: null, yearlyDiscountPct: null, optionalDiscountPct: null, vatPct: 18, termMonths: 12, trialDays: 14, showTermTotal: false,
     })
+    // The sum over the term goes to the customer only when ticked (owner 2026-12-11).
+    await click(container.querySelector("#quote-show-term-total")!)
+    expect(editorTermsBody(state.terms).showTermTotal).toBe(true)
     // 24 months: the setup once, the subscription twenty-four times.
     await click(buttonIn(container.querySelector("aside")!, "24 мес."))
     expect(totals()).toContain("4 708,20 AZN")

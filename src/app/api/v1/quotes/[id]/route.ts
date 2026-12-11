@@ -236,6 +236,7 @@ export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId,
       if (input.vatPct !== undefined) data.vatPct = percent(input.vatPct)
       if (input.termMonths !== undefined) data.termMonths = input.termMonths
       if (input.trialDays !== undefined) data.trialDays = input.trialDays
+      if (input.showTermTotal !== undefined) data.showTermTotal = input.showTermTotal
       if (input.status !== undefined) data.status = input.status
       if (input.validUntil !== undefined) {
         data.validUntil = input.validUntil ? new Date(input.validUntil) : null

@@ -333,6 +333,14 @@ function migrationChecks(migration = MIGRATION, expected = 3): string[] {
     ])
     // once: 150 + 18 % = 177; a month: 160 + 18 % = 188.80; twelve months: 177 + 188.80 × 12
     expect(await storedQuote(quoteId)).toEqual({ subtotal: 310, total: 2442.6, vatPct: 18, termMonths: 12, trialDays: 14 })
+
+    // The sum over the term is not the customer's unless the seller ticks it (owner 2026-12-11).
+    const shown = async () => (await bypass(() => prisma.quote.findUnique({ where: { id: quoteId } }))).showTermTotal
+    expect(await shown()).toBe(false)
+    expect((await changeQuote(quoteId, { showTermTotal: true })).status).toBe(200)
+    expect(await shown()).toBe(true)
+    expect((await changeQuote(quoteId, { showTermTotal: false })).status).toBe(200)
+    expect(await shown()).toBe(false)
   })
 
   it("more cameras move the line to the next step, and a discount on the subscription is the subscription's alone", async () => {

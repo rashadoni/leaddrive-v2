@@ -28385,6 +28385,8 @@
     "priceCardTitle": "Price"
   },
   "quoteBlocks": {
+    "showTermTotalHint": "Unticked, the customer sees only the monthly and one-time amounts.",
+    "showTermTotal": "Show the customer the total for the whole term",
     "lineName": "Line name",
     "unitPrice": "Price",
     "tierReached": "price by quantity",

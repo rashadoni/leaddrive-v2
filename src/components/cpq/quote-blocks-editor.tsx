@@ -401,6 +401,14 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
                 <p className="text-sm text-muted-foreground">{terms.termMonths ? t("forMonths", { months: terms.termMonths }) : t("forFirstYear")}</p>
                 <p className="whitespace-nowrap text-xl font-bold tabular-nums">{money(blocks.contractValue)}</p>
               </div>
+              {/* Off by default: the customer sees each way of paying, not the sum over the term (owner 2026-12-11). */}
+              <div className="mt-2 flex items-start gap-2">
+                <input type="checkbox" id="quote-show-term-total" className="mt-1 rounded" checked={terms.showTermTotal} disabled={disabled} onChange={(e) => patchTerms({ showTermTotal: e.target.checked })} />
+                <Label htmlFor="quote-show-term-total" className="font-normal">
+                  {t("showTermTotal")}
+                  <span className="block text-xs text-muted-foreground">{t("showTermTotalHint")}</span>
+                </Label>
+              </div>
             </div>
           )}
 

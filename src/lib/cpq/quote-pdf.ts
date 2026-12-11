@@ -54,6 +54,7 @@ export interface QuotePdfInput {
     vatPct?: Prisma.Decimal | string | null
     termMonths?: number | null
     trialDays?: number | null
+    showTermTotal?: boolean | null
     notes: string | null
     customerName: string | null
     createdAt: Date
@@ -172,6 +173,7 @@ const WORDS: Record<QuotePdfLang, {
   /** Block titles and their totals (src/lib/cpq/blocks.ts). */
   block: Record<BillingPeriod, string>
   blockTotal: Record<BillingPeriod, string>
+  forMonths: (months: number) => string
   optionalTitle: string
   notInTotal: string
   /** Under the options: the block's discount has no sum of its own — it is inside each option's amount. */
@@ -211,6 +213,7 @@ const WORDS: Record<QuotePdfLang, {
     status: { draft: "QARALAMA", sent: "GÖNDƏRİLİB", viewed: "BAXILIB", accepted: "QƏBUL EDİLİB", rejected: "RƏDD EDİLİB", expired: "MÜDDƏTİ BİTİB" },
     block: { month: "Hər ay", year: "Hər il", once: "Bir dəfə" },
     blockTotal: { month: "Aylıq cəmi", year: "İllik cəmi", once: "Birdəfəlik cəmi" },
+    forMonths: (months) => `${months} ay üçün`,
     optionalTitle: "İstəyinizə görə",
     notInTotal: "yekuna daxil deyil",
     optionalDiscount: (pct) => `Endirim ${pct}% — məbləğlərdə nəzərə alınıb`,
@@ -247,6 +250,7 @@ const WORDS: Record<QuotePdfLang, {
     status: { draft: "ЧЕРНОВИК", sent: "ОТПРАВЛЕНО", viewed: "ПРОСМОТРЕНО", accepted: "ПРИНЯТО", rejected: "ОТКЛОНЕНО", expired: "ИСТЁК СРОК" },
     block: { month: "Каждый месяц", year: "Каждый год", once: "Один раз" },
     blockTotal: { month: "Итого в месяц", year: "Итого в год", once: "Итого один раз" },
+    forMonths: (months) => `За ${months} мес.`,
     optionalTitle: "По вашему желанию",
     notInTotal: "в итог не входит",
     optionalDiscount: (pct) => `Скидка ${pct}% — учтена в суммах`,
@@ -283,6 +287,7 @@ const WORDS: Record<QuotePdfLang, {
     status: { draft: "DRAFT", sent: "SENT", viewed: "VIEWED", accepted: "ACCEPTED", rejected: "REJECTED", expired: "EXPIRED" },
     block: { month: "Every month", year: "Every year", once: "One-time" },
     blockTotal: { month: "Total per month", year: "Total per year", once: "One-time total" },
+    forMonths: (months) => `For ${months} months`,
     optionalTitle: "Optional",
     notInTotal: "not included in the total",
     optionalDiscount: (pct) => `Discount ${pct}% — included in the amounts`,
@@ -812,8 +817,9 @@ export function generateQuotePdf(input: QuotePdfInput): Uint8Array {
     if (blocks.once.lineCount > 0) boxes.push({ label: w.block.once, value: fmtMoney(blocks.once.total, currency) })
     if (blocks.month.lineCount > 0) boxes.push({ label: w.block.month, value: fmtMoney(blocks.month.total, currency) })
     if (blocks.year.lineCount > 0) boxes.push({ label: w.block.year, value: fmtMoney(blocks.year.total, currency) })
-    // No sum over the term: a customer reads a monthly price, not «a year of it» (owner 2026-12-11: «в КП нигде
-    // не указывай годовую сумму, это пугает»). The contract value stays the CRM's own figure.
+    // The sum over the term only when the seller ticked it on this quote (owner 2026-12-11: «годовая сумма пугает»,
+    // then «чтоб при желании можно указывать»). 12 months when the quote names no term, as the quote counts it.
+    if (quote.showTermTotal && blocks.hasRecurring) boxes.push({ label: w.forMonths(blocks.countedMonths), value: fmtMoney(blocks.contractValue, currency), strong: true })
     if (boxes.length > 0) {
       const boxHeight = 16
       if (y + boxHeight + 4 > bottomLimit) newPage()
