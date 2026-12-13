@@ -20,6 +20,7 @@ import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { QuoteCustomerPicker } from "@/components/cpq/quote-customer-picker"
 import { quoteCustomerLinksOf, type QuoteCustomerChoice } from "@/lib/cpq/quote-customer"
+import { vatForCustomer } from "@/lib/cpq/editor"
 import { useCurrencyField } from "@/lib/use-org-default-currency"
 
 interface QuoteCreateDialogProps {
@@ -67,6 +68,9 @@ export function QuoteCreateDialog({ open, onOpenChange, onCreated, initialCustom
       if (validUntil) body.validUntil = new Date(validUntil).toISOString()
       // A deal, or a company or a person (src/lib/cpq/quote-customer.ts).
       if (customer) Object.assign(body, quoteCustomerLinksOf(customer))
+      // A company starts with 18 % VAT on top, a private person with none (owner 2026-12-13).
+      const vat = vatForCustomer(customer)
+      if (vat) body.vatPct = Number(vat)
       if (customerName.trim()) body.customerName = customerName.trim()
       const res = await fetch("/api/v1/quotes", {
         method: "POST",

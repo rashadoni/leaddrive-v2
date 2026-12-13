@@ -35,7 +35,7 @@ import en from "../../messages/en.json"
 const stored = (replyLimit: number | null, mode: WhatsAppBookingSetting["mode"] = "book"): WhatsAppBookingSetting => ({
   mode,
   channelConfigId: null,
-  rules: { serviceIds: null, hostIds: null, hours: null, maxPrice: null, newClients: true },
+  rules: { serviceIds: null, hostIds: null, hours: null, maxPrice: null, newClients: true, confirmEvery: false },
   reminderTemplate: "salon_visit_reminder",
   changeTemplate: null,
   cancelTemplate: null,
