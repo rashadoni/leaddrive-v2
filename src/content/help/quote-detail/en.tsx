@@ -180,13 +180,13 @@ export default function quotedetailHelpEn() {
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Catalog prices are VAT excluded. If the customer needs VAT on top, tick{" "}
-            <HelpKey>Add VAT 18% on top</HelpKey>.
+            Catalog prices are VAT excluded. In the totals card, under “Who for”, choose{" "}
+            <HelpKey>Company — 18% VAT on top</HelpKey> or <HelpKey>Private person — no VAT</HelpKey>.
+            Choosing the customer sets it for you.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            VAT is added to each block, and under the totals{" "}
-            <em>«Prices are final, no VAT is added on top»</em> gives way to{" "}
-            <em>«VAT 18% included»</em>.
+            For a company VAT is added to each block and the sum grows. A private person pays none: the
+            sum is the price itself, and the quote says <em>«VAT is not charged»</em>.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>

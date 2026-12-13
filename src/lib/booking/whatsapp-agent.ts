@@ -44,6 +44,7 @@ export { clock, dayLabel, type ReplyLanguage } from "./whatsapp-format"
 import path from "node:path"
 import { OFFER_HOLD_MINUTES, readWhatsAppBookingSetting } from "./whatsapp-setting"
 import { notifyReplyLimitReached, replyLimitReached } from "./whatsapp-reply-limit"
+import { notifyBookingRequest } from "./whatsapp-request-notify"
 import { readBookingVocabulary } from "./vocabulary"
 import { BOOKING_PHOTO_DIRECTORY, bookingPhotoPath } from "./service-photo"
 import { ANY_HOST, BOOKING_FLOW_DAY_IDS, BOOKING_FLOW_SCREEN, FLOW_DAY_PREFIX, PLACEHOLDER_PHOTO } from "./whatsapp-flow"
@@ -1145,6 +1146,19 @@ async function bookOffer(input: BookingTurnInput, offerId: string, rules: Autono
       `${dayLabel(offer.startsAt.toISOString(), language, timezone)}, ${clock(offer.startsAt.toISOString(), timezone)} — ${page?.title ?? ""}${host[0] ? `, ${host[0].name}` : ""}.`,
       words.heldNote,
     ].join("\n"))
+    // The client was just promised that the salon will confirm: the people who
+    // can are told now, not when one of them happens to open «Встречи».
+    await notifyBookingRequest({
+      organizationId: input.organizationId,
+      offerId: offer.id,
+      hostUserId: offer.hostUserId,
+      clientName: input.senderName,
+      clientPhone: input.waPhone ? `+${input.waPhone.replace(/^\+/, "")}` : null,
+      serviceTitle: page?.title ?? null,
+      hostName: host[0]?.name ?? null,
+      startsAt: offer.startsAt,
+      timezone,
+    })
     return true
   }
   let result: Awaited<ReturnType<typeof createStoredBooking>>

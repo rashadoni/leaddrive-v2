@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from "@prisma/client"
 import { z } from "zod"
 
+import { correctedOrderText } from "@/lib/pharmacy-orders/order-text"
 import { runWithTenant } from "@/lib/rls-context"
 import { phoneOrderLabel, type PhoneOrderCatalog, type PhoneOrderLineInput, type PhoneOrderSaveResult } from "@/lib/voice-agent/pharmacy/phone-orders"
 import { activePromotion, catalogExpiry, catalogStock, inboundPilotConfigSchema, isLineGrant, listPrice, phoneOrderCatalog,
@@ -9,10 +10,13 @@ import type { ChatOrderCall } from "@/lib/voice-agent/pharmacy/zeytun-inbound-ho
 import type { LearnedNames } from "@/lib/voice-agent/pharmacy/zeytun-learned-names"
 import type { PharmacyAssortment } from "@/lib/voice-agent/pharmacy/zeytun-pharmacy-assortment"
 import type { PharmacyCandidate } from "@/lib/voice-agent/pharmacy/zeytun-pharmacy-identity"
+import { TRANSCRIPT_LINE_MARK } from "@/lib/voice-agent/pharmacy/zeytun-transcript-recovery"
 
 import { replyText, type ChatModel, type GeminiContent, type GeminiPart } from "./model"
 import { CHAT_ORDER_PHOTOS, type ChatOrderPhoto } from "./photo"
-import { acceptedText, CHAT_ORDER_RULES, CHAT_ORDER_TOOLS, chatOrderContext, MANAGER_MARK, NO_ANSWER_TEXT, type ContextLine } from "./prompt"
+import { acceptedText, CHAT_ORDER_RULES, CHAT_ORDER_TOOLS, CHAT_REVIEW_RULES, chatOrderContext, MANAGER_MARK, NO_ANSWER_TEXT, REVIEW_TEXT,
+  type ContextLine } from "./prompt"
+import { recordPharmacyReview, reviewOrderWhere } from "./review"
 import { chatOrderKey, senderPhone } from "./setting"
 
 /**
@@ -22,6 +26,10 @@ import { chatOrderKey, senderPhone } from "./setting"
  * reads the chat since the order began, searches 1C's catalog the line's way (typed: written words),
  * saves the order through the line's own writer and answers in the chat. The pharmacy's confirmation
  * finishes the order and tells the managers, as the end of a call does.
+ *
+ * The same agent reads the pharmacy's answer to the list of a call's order (review.ts, owner 2026-12-13):
+ * the order is then the call's own, a save is the pharmacy's correction of it, and the updated list goes
+ * back into the chat written by code (order-text.ts).
  */
 
 /** A burst of messages is answered once: the agent waits this long after the last one. */
@@ -178,9 +186,7 @@ async function answerConversation(deps: ChatOrderAgentDeps, config: InboundPilot
   let orderSeq = session.orderSeq, orderStartedAt = session.orderStartedAt
   const orderOf = (seq: number) => runWithTenant(orgId, () => db.pharmacyPhoneOrder.findUnique({
     where: { organizationId_providerCallId: { organizationId: orgId, providerCallId: chatOrderKey(conversation.id, seq) } },
-    select: { id: true, number: true, status: true, erpState: true, revision: true, stationRevision: true, finishedOnCallAt: true,
-      updatedAt: true, pharmacyName: true, pharmacyIdentification: true,
-      lines: { orderBy: { position: "asc" }, select: { externalId: true, productName: true, spokenText: true, quantity: true, unit: true, unitPrice: true } } },
+    select: ORDER_SELECT,
   }))
   let order = await orderOf(orderSeq)
   const closed = order && (order.status !== "pending_review" || order.erpState !== null || order.revision !== order.stationRevision
@@ -190,9 +196,22 @@ async function answerConversation(deps: ChatOrderAgentDeps, config: InboundPilot
     orderStartedAt = fresh[0].createdAt
     order = null
   } else if (!order && !orderStartedAt) orderStartedAt = fresh[0].createdAt
-  const next = { orderSeq, orderStartedAt, ...handled }
-  const chat: ChatOrderCall = { providerCallId: chatOrderKey(conversation.id, orderSeq), fromNumber: phone,
-    startedAt: (orderStartedAt ?? fresh[0].createdAt).toISOString(), conversationId: conversation.id }
+  // A call's order whose list the pharmacy got in this chat (review.ts): what it writes now is about that
+  // list — unless an order written here is open and began after that call.
+  const called = await runWithTenant(orgId, () => db.pharmacyPhoneOrder.findFirst({
+    where: reviewOrderWhere(orgId, conversation.id, (deps.now ?? Date.now)()), orderBy: { callStartedAt: "desc" }, select: ORDER_SELECT }))
+  const review = called && (!order || called.callStartedAt > order.createdAt) ? called : null
+  if (review) {
+    // The pharmacy read what the call confirmed (manager-notice.ts confirmedOnCall): the second reader's guesses are not its list.
+    order = { ...review, lines: review.lines.filter((line) => !line.spokenText.endsWith(TRANSCRIPT_LINE_MARK)) }
+    note.review = true
+  }
+  // The chat's own order count is not this order's: a call's order leaves it where it was.
+  const next = review ? handled : { orderSeq, orderStartedAt, ...handled }
+  const chat: ChatOrderCall = review
+    ? { providerCallId: review.providerCallId, fromNumber: phone, startedAt: review.callStartedAt.toISOString(), conversationId: conversation.id, review: true }
+    : { providerCallId: chatOrderKey(conversation.id, orderSeq), fromNumber: phone,
+        startedAt: (orderStartedAt ?? fresh[0].createdAt).toISOString(), conversationId: conversation.id }
 
   const model = await deps.model(orgId)
   if (!model) return done("no_model", next)
@@ -203,18 +222,22 @@ async function answerConversation(deps: ChatOrderAgentDeps, config: InboundPilot
 
   // The order's lines as the model sees them: o1, o2 … with their 1C products.
   const codes = new Map<string, string>()
+  /** The call's own words of each line the pharmacy is checking: a line it leaves as it is keeps them. */
+  const heard = new Map<string, { spokenText: string; quantity: number; unit: string }>()
   const contextLines: ContextLine[] = (order?.lines ?? []).map((line, index) => {
     const code = `o${index + 1}`
     if (line.externalId) codes.set(code, line.externalId)
+    if (review) heard.set(code, line)
     return { code, name: line.productName ?? line.spokenText, quantity: line.quantity, unit: line.unit,
       price: line.unitPrice ? `${line.unitPrice.toFixed(2)} AZN` : null }
   })
   const pharmacy = await pharmacyContext(deps.host, config, phone, order)
-  const system = `${CHAT_ORDER_RULES}\n\n${chatOrderContext({ pharmacy,
-    order: order ? { number: phoneOrderLabel(order.number), finished: Boolean(order.finishedOnCallAt), lines: contextLines } : null,
+  const system = `${CHAT_ORDER_RULES}${review ? `\n${CHAT_REVIEW_RULES}` : ""}\n\n${chatOrderContext({ pharmacy,
+    order: order ? { number: phoneOrderLabel(order.number), finished: Boolean(order.finishedOnCallAt), lines: contextLines, review: Boolean(review) } : null,
     today: new Date((deps.now ?? Date.now)()).toISOString().slice(0, 10) })}`
 
-  const since = orderStartedAt ?? fresh[0].createdAt
+  // A call's order: the chat since that call — the list the pharmacy got, and what it answered.
+  const since = review ? review.callStartedAt : orderStartedAt ?? fresh[0].createdAt
   const history = messages.filter((message) => message.createdAt >= since).slice(-MAX_HISTORY)
   // The pharmacy's newest photos, as pictures: a list on paper is read like a written one.
   const photos = new Map<string, ChatOrderPhoto>()
@@ -224,7 +247,7 @@ async function answerConversation(deps: ChatOrderAgentDeps, config: InboundPilot
   }
   if (history.some((row) => row.direction === "inbound" && row.messageType === "image")) note.photos = photos.size
   const contents = chatContents(history, photos)
-  let searched = 0, saved: PhoneOrderSaveResult | null = null, finalSaved = false
+  let searched = 0, saved: PhoneOrderSaveResult | null = null, finalSaved = false, changed = false, managerHasIt = false
   const tools = {
     search_products: (args: Record<string, unknown>) => {
       const query = typeof args.query === "string" ? args.query.trim().slice(0, 120) : ""
@@ -250,16 +273,26 @@ async function answerConversation(deps: ChatOrderAgentDeps, config: InboundPilot
       if (!parsedArgs.success || !deps.host.saveChatOrder) return { status: "invalid", note: "1 to 30 lines, each with text, quantity 1..100000 and unit" }
       const lines: PhoneOrderLineInput[] = parsedArgs.data.lines.map((line) => {
         const externalId = line.code ? codes.get(line.code.trim()) : undefined
-        return { ...(externalId ? { externalId } : {}), quantity: line.quantity, unit: line.unit.trim().slice(0, 24) || "qutu", spoken: line.text.trim().slice(0, 160) || "—" }
+        const unit = line.unit.trim().slice(0, 24) || "qutu"
+        // A line of the call the pharmacy left as it was keeps the call's words; a corrected one carries the correction's.
+        const kept = line.code ? heard.get(line.code.trim()) : undefined
+        const spoken = kept && kept.quantity === line.quantity && kept.unit === unit.toLowerCase() ? kept.spokenText : line.text.trim().slice(0, 160) || "—"
+        return { ...(externalId ? { externalId } : {}), quantity: line.quantity, unit, spoken }
       })
       const result = await deps.host.saveChatOrder(config, chat, orderCatalog, lines, parsedArgs.data.pharmacy?.trim() || order?.pharmacyName || undefined,
         parsedArgs.data.final)
       if (!result) return { status: "unavailable" }
-      if (result.status === "already_reviewed") return { status: "already_reviewed", note: "A manager already has this order: say a manager will contact them about changes." }
+      if (result.status === "already_reviewed") {
+        managerHasIt = true
+        return { status: "already_reviewed", note: "A manager already has this order: say a manager will contact them about changes." }
+      }
       saved = result
-      finalSaved ||= parsedArgs.data.final
+      // A call's order was finished on the call: every answer to its list is final.
+      finalSaved ||= parsedArgs.data.final || Boolean(review)
+      changed ||= result.changed
       return { status: "saved", number: phoneOrderLabel(result.number), total: `${result.total} ${result.currency}`,
-        ...(result.notFound.length ? { notFound: result.notFound } : {}), ...(result.unpriced.length ? { noPrice: result.unpriced } : {}) }
+        ...(result.notFound.length ? { notFound: result.notFound } : {}), ...(result.unpriced.length ? { noPrice: result.unpriced } : {}),
+        ...(review ? { note: "The system sends the updated list under your answer: do not write it yourself." } : {}) }
     },
     cancel_order: async () => {
       if (!deps.host.cancelChatOrder) return { status: "unavailable" }
@@ -299,6 +332,19 @@ async function answerConversation(deps: ChatOrderAgentDeps, config: InboundPilot
     to: conversation.externalId, body: body.slice(0, MAX_REPLY_CHARS), contactId: conversation.contactId,
     leadId: [...inbound].reverse().find((message) => message.leadId)?.leadId ?? null })
   const russian = /[а-яё]/iu.test(fresh.at(-1)?.body ?? "")
+  // The pharmacy answered the list of a call's order. The order remembers it (the card says the pharmacy read
+  // its list, and whether it changed it), a manager who already holds the order is called, and a changed
+  // list goes back to the pharmacy written by code — the order's own names, prices and total.
+  if (review && managerHasIt) await deps.needsPerson?.(orgId, conversation.id).catch(() => undefined)
+  if (review && kept?.status === "saved") {
+    note.changed = changed
+    await recordPharmacyReview(db, orgId, review.id, changed, new Date((deps.now ?? Date.now)())).catch(() => undefined)
+    const language = russian ? "ru" : "az"
+    if (!text) text = REVIEW_TEXT[changed ? "changed" : "unchanged"][language]
+    const now = changed && !text.includes(MANAGER_MARK) ? await runWithTenant(orgId, () => db.pharmacyPhoneOrder.findFirst({
+      where: { id: review.id, organizationId: orgId }, select: ORDER_SELECT })) : null
+    if (now) text = correctedOrderText(text, phoneOrderLabel(now.number), now, language)
+  }
   // The order is confirmed and saved, the managers have it, and the model's own last words did not come:
   // the pharmacy still hears its number.
   if (!text && finalSaved && kept?.status === "saved") text = acceptedText(phoneOrderLabel(kept.number), russian)
@@ -320,6 +366,12 @@ async function answerConversation(deps: ChatOrderAgentDeps, config: InboundPilot
   const sent = await send(text)
   return done(sent ? "answered" : "send_failed", next)
 }
+
+/** What a turn reads of an order: where it stands, and its lines as the model and the pharmacy see them. */
+const ORDER_SELECT = { id: true, number: true, status: true, erpState: true, revision: true, stationRevision: true, finishedOnCallAt: true,
+  createdAt: true, updatedAt: true, callStartedAt: true, providerCallId: true, pharmacyName: true, pharmacyIdentification: true, totalAmount: true,
+  lines: { orderBy: { position: "asc" }, select: { status: true, externalId: true, productName: true, spokenText: true, quantity: true, unit: true,
+    unitPrice: true, lineTotal: true } } } satisfies Prisma.PharmacyPhoneOrderSelect
 
 const saveArgsSchema = z.object({
   lines: z.array(z.object({ code: z.string().max(12).optional(), text: z.string().max(400), quantity: z.number().int().min(1).max(100_000),

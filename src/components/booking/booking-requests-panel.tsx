@@ -93,7 +93,9 @@ export function BookingRequestsPanel({ timezone, onReviewed }: { timezone: strin
                 {request.hostName ? ` · ${request.hostName}` : ""}
               </p>
               <p className="mt-0.5 text-sm font-semibold tabular-nums first-letter:uppercase">{day(request.startsAt)}, {time(request.startsAt)}–{time(request.endsAt)}</p>
-              {request.reason ? <p className="mt-2 inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
+              {/* «Вне правил» names the rule that stopped this one. A salon that
+                  confirms every booking set no rule to step outside of. */}
+              {request.reason && request.reason !== "confirm_every" ? <p className="mt-2 inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
                 {t("waRequestOutside", { reason: t(`waReason_${request.reason}`) })}
               </p> : null}
               {request.asked ? <p className="mt-2 break-words text-sm text-muted-foreground">{t("waRequestAsked", { text: request.asked })}</p> : null}

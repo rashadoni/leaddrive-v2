@@ -35,6 +35,8 @@ export function VideoBackground() {
     <div className="fixed inset-0 z-0 pointer-events-none">
       <video
         ref={videoRef}
+        // «Все модули» covers the dashboard and plays the wallpaper itself; it finds this copy by the mark to rest it meanwhile.
+        data-dashboard-wallpaper=""
         autoPlay
         loop
         muted

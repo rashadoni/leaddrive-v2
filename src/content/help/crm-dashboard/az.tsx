@@ -38,7 +38,7 @@ export default function CrmDashboardHelpAz() {
           <p>
             <strong>Sürətli giriş</strong> zolağı metriklərin üstündə yerləşir: sevimli və son
             istifadə olunan modullarınızı bir kliklik çiplər kimi, həmçinin tətbiq başladıcısını açan{" "}
-            <HelpKey>Bütün tətbiqlər</HelpKey> düyməsini göstərir. Bu sırf əlavədir — yeni hesabda yalnız
+            <HelpKey>Bütün modullar</HelpKey> düyməsini göstərir. Bu sırf əlavədir — yeni hesabda yalnız
             başladıcı işarəsi görünür.
           </p>
         </HelpStep>
