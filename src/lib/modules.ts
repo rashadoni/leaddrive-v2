@@ -1,6 +1,6 @@
 export const GROUP_MODULE_IDS = [
   "crm", "boards", "booking", "sales", "contracts", "marketing", "loyalty", "omnichannel", "social",
-  "voip", "support", "finance", "procurement", "approvals",
+  "voip", "support", "finance", "approvals", "procurement", "manufacturing",
   "analytics", "mtm", "health", "insurance", "public-sector", "media",
   "energy", "settings",
 ] as const
@@ -97,6 +97,10 @@ export const MODULE_REGISTRY: Record<ModuleId, ModuleDefinition> = {
   // quotes, purchase orders with approval by amount. Off unless a tenant is
   // given it — no migration writes it for anyone.
   procurement:      { name: "Procurement",         requires: [] },
+  // Production to a customer's order (docs/module-plans/manufacturing.md, owner
+  // 2026-12-13): what a thing is made of, the workshop's orders and stages, the
+  // worker's phone. Off unless a tenant is given it, like Procurement.
+  manufacturing:    { name: "Manufacturing",       requires: [] },
   // «İmza və sorğular» (docs/module-plans/sign-approvals.md, owner 2026-12-13): any
   // PDF sent for signature, and requests somebody decides.
   // Off unless a tenant is given it; contracts keep signing under their own module.
@@ -152,6 +156,7 @@ export const LEGACY_MODULE_MAP: Record<string, GroupModuleId> = {
   // suppliers, the requests sales raises from a deal, and the purchase prices,
   // costs and margins only management and finance read.
   procurement: "procurement", "purchase-requests": "procurement", "procurement-costs": "procurement",
+  manufacturing: "manufacturing",
   // «İmzalar»: documents sent for signature (docs/module-plans/sign-approvals.md).
   signatures: "approvals",
   // «Sorğular»: leave, expenses, purchases — asked by one person, decided by another.

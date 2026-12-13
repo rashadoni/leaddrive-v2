@@ -1,4 +1,4 @@
-import type { Lead } from "@prisma/client"
+import type { Lead, Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { requireFieldPermissions } from "@/lib/field-filter"
 import { applyRecordFilter } from "@/lib/sharing-rules"
@@ -17,6 +17,7 @@ import {
 } from "../execution-context"
 import { CrmCommandError, notFoundError, staleWriteError, validationError } from "../errors"
 import { requireWritableFields } from "../field-permissions"
+import { checkOwnFieldsPatch, mergeOwnFields } from "@/lib/custom-fields/own-fields-store"
 import { readLinkableCompany, requireCompanyLinkWritable } from "@/lib/leads/lead-company"
 import { updateLeadCommandSchema, type UpdateLeadCommandInput } from "../schemas/lead"
 
@@ -189,16 +190,38 @@ export async function updateLeadCommand(
   delete regularWritableData.customerStage
   delete regularWritableData.salesCallOutcomes
   delete regularWritableData.customerStageReason
+  const sentOwnFields = regularWritableData.customFields
+  delete regularWritableData.customFields
+  // Read only for an edit that names own fields: what is checked is the value before it.
+  const before = sentOwnFields
+    ? await db.lead.findFirst({ where: visibleWhere, select: { customFields: true } })
+    : null
+  if (sentOwnFields && !before) throw notFoundError("Not found")
+  const ownFields = sentOwnFields && before
+    ? await checkOwnFieldsPatch(db, orgId, "lead", { existing: before.customFields, patch: sentOwnFields, role })
+    : null
 
   let updatedCount = 0
-  if (Object.keys(regularWritableData).length > 0) {
+  if (ownFields || Object.keys(regularWritableData).length > 0) {
     const mutationWhere = expectedDate
       ? { AND: [visibleWhere, { updatedAt: expectedDate }] }
       : visibleWhere
-    const result = await db.lead.updateMany({
-      where: mutationWhere,
-      data: regularWritableData,
-    })
+    const write = async (tx: Pick<Prisma.TransactionClient, "lead" | "$executeRaw">) => {
+      const written = await tx.lead.updateMany({
+        where: mutationWhere,
+        // Own fields are written by the statement after this one; the row's version moves with them.
+        data: {
+          ...(regularWritableData as Prisma.LeadUncheckedUpdateManyInput),
+          ...(ownFields && ownFields.changes.length > 0 ? { updatedAt: new Date() } : {}),
+        },
+      })
+      if (written.count > 0 && ownFields) await mergeOwnFields(tx, "lead", orgId, leadId, ownFields)
+      return written
+    }
+    // Two statements only when own fields change, and then together or not at all.
+    const result = ownFields && !execution?.transaction
+      ? await prisma.$transaction((tx: Prisma.TransactionClient) => write(tx))
+      : await write(db)
     updatedCount = result.count
     if (result.count === 0) {
       if (expectedDate) throw staleWriteError()
@@ -232,9 +255,15 @@ export async function updateLeadCommand(
   if (!updated) throw notFoundError("Not found")
 
   const dispatchEffects = () => {
+    const { customFields: _sent, ...sentColumns } = input
+    const changed = ownFields?.changes ?? []
     logAudit(orgId, "update", "lead", leadId, updated.contactName, {
-      newValue: input,
       userId: userId ?? undefined,
+      ...(changed.length > 0 ? { oldValue: { customFields: Object.fromEntries(changed.map((change) => [change.field, change.from])) } } : {}),
+      newValue: {
+        ...sentColumns,
+        ...(changed.length > 0 ? { customFields: Object.fromEntries(changed.map((change) => [change.field, change.to])) } : {}),
+      },
     })
     const triggerEvent = input.status ? "status_changed" : "updated"
     executeWorkflows(orgId, "lead", triggerEvent, updated).catch(() => {})

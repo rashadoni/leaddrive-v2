@@ -41,6 +41,7 @@ export const WALL_MODULES: readonly WallModuleDef[] = [
 
   { id: "finance", block: "money", groups: ["Finance"] },
   { id: "procurement", block: "money", groups: ["Procurement"] },
+  { id: "manufacturing", block: "money", groups: ["Manufacturing"] },
 
   { id: "boards", block: "team", groups: ["Boards"] },
   { id: "projects", block: "team", hrefs: ["/projects"] },

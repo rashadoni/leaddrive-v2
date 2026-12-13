@@ -156,6 +156,7 @@ export const ENTITY_FIELDS: Record<string, { name: string; label: string; labelK
     { name: "score", label: "Score", labelKey: "fieldPermissions.fieldScore" },
     { name: "source", label: "Source", labelKey: "fieldPermissions.fieldSource" },
     { name: "notes", label: "Notes", labelKey: "fieldPermissions.fieldNotes" },
+    { name: "customFields", label: "Custom Fields", labelKey: "fieldPermissions.fieldCustomFields" },
   ],
   ticket: [
     { name: "subject", label: "Subject", labelKey: "fieldPermissions.fieldSubject" },

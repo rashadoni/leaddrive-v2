@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -9,6 +9,8 @@ import { Select } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
 import { findSalesPipeline } from "@/lib/pipeline-routing"
+import { OwnFieldsFormBlock, OwnFieldsWorthButtons, OwnFieldsWorthNotice, useOwnFieldsForm } from "@/components/custom-fields/own-fields-form"
+import { readOwnFieldsSave } from "@/components/custom-fields/own-fields-panel"
 import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
 
 interface SalesAssignee {
@@ -46,6 +48,8 @@ interface LeadFormInitialData {
   assignedTo?: string | null
   pipelineId?: string | null
   notes?: string | null
+  /** Values of the organisation's own fields. */
+  customFields?: Record<string, unknown> | null
 }
 
 interface LeadFormProps {
@@ -182,10 +186,28 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
     return () => controller.abort()
   }, [open, orgId])
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // Own fields belong to the lead's own route; the mention→lead one does not take them.
+  const own = useOwnFieldsForm({
+    open: open && !onSubmit, api: "/api/v1/leads", recordId: initialData?.id, stored: initialData?.customFields, orgId, idPrefix: "lead-form-own",
+  })
+  // A refusal and the question about an empty field are said at the top; the button that caused them is at the bottom.
+  const noticeRef = useRef<HTMLDivElement>(null)
+  const notice = error || own.worth.length > 0
+  useEffect(() => { if (notice) noticeRef.current?.scrollIntoView?.({ block: "nearest" }) }, [notice])
+
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    setSaving(true)
+    void submit(false)
+  }
+
+  const submit = async (skipWorth: boolean) => {
     setError("")
+    const checked = own.check(skipWorth)
+    if (!checked.go) {
+      setError(checked.error ?? "")
+      return
+    }
+    setSaving(true)
     try {
       // The link is sent only when it changed: a role that may not edit the company keeps saving
       // the rest of the lead, and «×» on a linked card sends null — the text stays, the link goes.
@@ -196,6 +218,7 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
         estimatedValue: parseFloat(form.estimatedValue) || undefined,
         assignedTo: isEdit ? undefined : form.assignedTo || undefined,
         ...(sendCompany && !onSubmit ? { companyId: company?.id ?? null } : {}),
+        ...(checked.customFields ? { customFields: checked.customFields } : {}),
       }
       if (onSubmit) {
         await onSubmit(payload)
@@ -206,7 +229,8 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
           headers: { "Content-Type": "application/json", ...(orgId ? { "x-organization-id": orgId } : {} as Record<string, string>) },
           body: JSON.stringify(payload),
         })
-        if (!res.ok) throw new Error((await res.json()).error || "Failed")
+        const saved = await readOwnFieldsSave(res)
+        if (!saved.ok) throw new Error(saved.problem ? own.refused(saved.problem) : saved.message || "Failed")
       }
       onSaved()
       onOpenChange(false)
@@ -224,7 +248,10 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
       <DialogHeader><DialogTitle>{isEdit ? t("editLead") : t("newLead")}</DialogTitle></DialogHeader>
       <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
         <DialogContent>
-          {error && <div className="text-sm text-red-500 bg-red-50 dark:bg-red-900/20 p-2 rounded mb-3">{error}</div>}
+          <div ref={noticeRef}>
+            <OwnFieldsWorthNotice form={own} />
+            {error && <div role="alert" className="text-sm text-red-500 bg-red-50 dark:bg-red-900/20 p-2 rounded mb-3">{error}</div>}
+          </div>
           <div className="grid gap-4">
             <div className="grid grid-cols-2 gap-3">
               <div><Label>{tc("name")} *</Label><Input value={form.contactName} onChange={e => u("contactName", e.target.value)} required /></div>
@@ -339,12 +366,19 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
             {isEdit && (
               <div><Label>{tc("status")}</Label><Select value={form.status} onChange={e => u("status", e.target.value)}><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="converted">Converted</option><option value="lost">Lost</option></Select></div>
             )}
+            <OwnFieldsFormBlock form={own} disabled={saving} />
             <div><Label>{tc("notes")}</Label><Textarea value={form.notes} onChange={e => u("notes", e.target.value)} rows={2} /></div>
           </div>
         </DialogContent>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{tc("cancel")}</Button>
-          <Button type="submit" disabled={saving}>{saving ? tc("saving") : isEdit ? tc("update") : tc("create")}</Button>
+          {own.worth.length > 0 ? (
+            <OwnFieldsWorthButtons form={own} disabled={saving} onSave={() => void submit(true)} />
+          ) : (
+            <>
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{tc("cancel")}</Button>
+              <Button type="submit" disabled={saving}>{saving ? tc("saving") : isEdit ? tc("update") : tc("create")}</Button>
+            </>
+          )}
         </DialogFooter>
       </form>
     </Dialog>

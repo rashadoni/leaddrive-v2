@@ -77,6 +77,34 @@ export async function newRecordOwnFields(
   )
 }
 
+/**
+ * The own fields of a record made out of another one (a converted lead → its deal): the
+ * defaults, and over them every field the two kinds share — the same name and the same type —
+ * whose value the new record's field takes. Nothing here refuses the conversion: a value that
+ * does not fit (an option the other list does not have) and a field locked for this role stay
+ * on the source.
+ */
+export async function carriedOwnFields(
+  db: Db,
+  organizationId: string,
+  input: { from: OwnFieldEntity; to: OwnFieldEntity; values: unknown; role: string | null | undefined },
+): Promise<OwnFieldValues> {
+  const defs = await loadOwnFields(db, organizationId, input.to)
+  let values = ownFieldDefaults(defs)
+  const held = (input.values ?? {}) as Record<string, unknown>
+  if (defs.length === 0 || Object.keys(held).length === 0) return values
+  const sources = await loadOwnFields(db, organizationId, input.from)
+  const mayChangeLocked = changesLockedOwnFields(input.role)
+  for (const def of defs) {
+    const value = held[def.fieldName]
+    if (value === undefined || value === null || value === "") continue
+    if (!sources.some((source) => source.fieldName === def.fieldName && source.fieldType === def.fieldType)) continue
+    const result = applyOwnFieldPatch({ defs, existing: values, patch: { [def.fieldName]: value }, mayChangeLocked })
+    if (result.ok) values = { ...values, ...result.set }
+  }
+  return values
+}
+
 export type OwnFieldsPatch = Extract<OwnFieldPatchResult, { ok: true }>
 
 /** What an edit does to a record's own fields, checked before anything is written. Throws the refusal. */
@@ -97,7 +125,7 @@ export async function checkOwnFieldsPatch(
 }
 
 /** Constants of this file, never input: the only names put into the statement as they are. */
-const OWN_FIELDS_TABLE = { deal: '"deals"', company: '"companies"', contact: '"contacts"' } as const
+const OWN_FIELDS_TABLE = { deal: '"deals"', company: '"companies"', contact: '"contacts"', lead: '"leads"' } as const
 
 /**
  * Write the patch into the stored object in the database, key by key: two cells of the

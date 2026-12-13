@@ -19,8 +19,9 @@ describe("event-platform governance catalog", () => {
 
     // 22 since 2026-11-10: meetings are the `booking` module of their own;
     // 23 since 2026-11-17: purchasing for a customer order, `procurement`;
-    // 24 since 2026-12-13: signatures and requests, `approvals`.
-    expect(Object.keys(MODULE_REGISTRY)).toHaveLength(24)
+    // 24 since 2026-12-13: signatures and requests, `approvals`;
+    // 25 the same day: the workshop, `manufacturing`.
+    expect(Object.keys(MODULE_REGISTRY)).toHaveLength(25)
     expect(BUSINESS_UNGATED_EVENT_SCOPES).toHaveLength(7)
     expect([...BUSINESS_UNGATED_EVENT_SCOPES].sort()).toEqual(
       [...INTENTIONALLY_UNGATED]

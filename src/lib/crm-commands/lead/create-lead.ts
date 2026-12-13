@@ -16,6 +16,7 @@ import {
 } from "../execution-context"
 import { validationError } from "../errors"
 import { requireWritableFields } from "../field-permissions"
+import { newRecordOwnFields } from "@/lib/custom-fields/own-fields-store"
 import { readLinkableCompany, requireCompanyLinkWritable } from "@/lib/leads/lead-company"
 import { createLeadCommandSchema, type CreateLeadCommandInput } from "../schemas/lead"
 
@@ -197,6 +198,10 @@ export async function createLeadCommand(
     pipelineId = findSalesPipeline(activePipelines)?.id
   }
 
+  // A form names own fields and is asked for every required one; anyone else (the voice, an
+  // integration) starts the lead with the defaults.
+  const customFields = await newRecordOwnFields(db, orgId, "lead", input.customFields && { patch: input.customFields, role })
+
   const duplicateCandidates = await findDuplicateCandidates(db, orgId, input)
   const lead = await db.lead.create({
     data: {
@@ -220,6 +225,7 @@ export async function createLeadCommand(
       notes: input.notes,
       assignedTo,
       pipelineId: pipelineId ?? null,
+      customFields,
     },
   })
 

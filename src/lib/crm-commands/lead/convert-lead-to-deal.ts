@@ -22,7 +22,7 @@ import { dispatchDealCreatedEffects } from "../deal/effects"
 import { readLinkableCompany } from "@/lib/leads/lead-company"
 import { withDealEvents } from "@/lib/deals/deal-events"
 import { leadPhoneSpellings } from "@/lib/inbox/lead-contact"
-import { newRecordOwnFields } from "@/lib/custom-fields/own-fields-store"
+import { carriedOwnFields, newRecordOwnFields } from "@/lib/custom-fields/own-fields-store"
 
 const OMNICHANNEL_LEAD_SOURCES = new Set([
   "facebook",
@@ -321,6 +321,7 @@ export async function convertLeadToDealCommand(
           probability: conversionStage?.probability ?? 25,
           customerNeed: lead.interest || lead.notes || null,
           assignedTo: lead.assignedTo || userId,
+          customFields: await carriedOwnFields(t, orgId, { from: "lead", to: "deal", values: lead.customFields, role }),
           // The ad click travels with the sale: a won deal is reported to the
           // organization's ad platform with it (src/lib/ad-conversions/worker.ts).
           ...(lead.adAttribution ? { metadata: { adAttribution: lead.adAttribution, sourceLeadId: lead.id } as Prisma.InputJsonValue } : {}),

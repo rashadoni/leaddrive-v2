@@ -90,6 +90,7 @@ const OF_RECORD = {
   deal: { emptyTitle: "emptyTitle", emptyAdmin: "emptyAdmin", settings: "/settings/sales-fields" },
   company: { emptyTitle: "emptyTitleCompany", emptyAdmin: "emptyAdminCompany", settings: "/settings/custom-fields" },
   contact: { emptyTitle: "emptyTitleContact", emptyAdmin: "emptyAdminContact", settings: "/settings/custom-fields" },
+  lead: { emptyTitle: "emptyTitleLead", emptyAdmin: "emptyAdminLead", settings: "/settings/sales-fields" },
 } as const
 
 interface Props extends OwnFieldsAccess {

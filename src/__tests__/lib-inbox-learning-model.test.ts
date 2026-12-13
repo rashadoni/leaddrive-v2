@@ -375,6 +375,15 @@ describe("the model's answers are read strictly", () => {
     expect(parseExtraction("no json", new Set())).toBeNull()
   })
 
+  it("takes the finished facts out of an answer cut off at the token limit", () => {
+    const cut = (tail: string) => parseExtraction(`{"knowledge":[{"type":"qa","title":"A \\"}\\"","body":"{b}","same_as":null,"message":1}${tail}`, new Set())
+    const first = [{ type: "qa", title: 'A "}"', body: "{b}", sameAs: null, messageIndex: 1 }]
+    expect(cut("")).toEqual(first)
+    expect(cut(',{"type":"price","title":"Педик')).toEqual(first)
+    expect(parseExtraction('{"knowledge":[{"type":"price","ti', new Set())).toBeNull()
+    expect(parseExtraction('{"knowledge":[]}', new Set())).toEqual([])
+  })
+
   it("reads character, phrases without placeholders", () => {
     expect(parseCharacter('{"tone":"Тёплый","address":"По имени","phrases":["Buyurun","Zəng edin [PHONE_1]"],"avoid":null}'))
       .toEqual({ tone: "Тёплый", address: "По имени", phrases: "Buyurun" })
