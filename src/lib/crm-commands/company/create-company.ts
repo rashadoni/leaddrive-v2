@@ -1,7 +1,8 @@
 import type { Company, Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { requireFieldPermissions } from "@/lib/field-filter"
-import { createNotification } from "@/lib/notifications"
+import { newCompanyNotice } from "@/lib/contract-lifecycle/notification-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { newRecordOwnFields } from "@/lib/custom-fields/own-fields-store"
 import { routeNewCompanyToTerritories } from "@/lib/territory-routing"
 import type { CrmCommandActorContext } from "../actor-context"
@@ -103,11 +104,10 @@ function dispatchCreatedCompanyEffects(
 ): void {
   const orgId = actor.organizationId
   logAudit(orgId, "create", "company", company.id, company.name)
-  createNotification({
+  notifyInLanguage({
     organizationId: orgId,
     type: "info",
-    title: "Новая компания",
-    message: `Добавлена компания «${company.name}»`,
+    text: (locale) => newCompanyNotice(locale, company.name),
     entityType: "company",
     entityId: company.id,
   }).catch(() => {})

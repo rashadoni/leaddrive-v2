@@ -1,7 +1,8 @@
 import type { Deal } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { executeWorkflows } from "@/lib/workflow-engine"
-import { createNotification } from "@/lib/notifications"
+import { newDealNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { fireWebhooks } from "@/lib/webhooks"
 import { trackContactEvent } from "@/lib/contact-events"
 import { sendSlackNotification, formatDealNotification } from "@/lib/slack"
@@ -29,11 +30,10 @@ export function dispatchDealCreatedEffects(
     userId: actorUserId ?? undefined,
   })
   executeWorkflows(organizationId, "deal", "created", deal).catch(() => {})
-  createNotification({
+  notifyInLanguage({
     organizationId,
     type: "success",
-    title: "Новая сделка",
-    message: `Создана сделка «${deal.name}»${dealValue ? ` на ${dealValue} ${deal.currency}` : ""}`,
+    text: newDealNotice({ name: deal.name, value: dealValue, currency: deal.currency }),
     entityType: "deal",
     entityId: deal.id,
   }).catch(() => {})

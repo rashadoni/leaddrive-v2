@@ -8,6 +8,3 @@ export const TELEGRAM_DRAFTS_KEY = "telegramDrafts"
 export function telegramDraftsEnabled(settings: unknown): boolean {
   return Boolean(settings && typeof settings === "object" && (settings as Record<string, unknown>)[TELEGRAM_DRAFTS_KEY] === true)
 }
-
-/** The bell's title for a waiting draft — the employees' bot recognises it (telegram-staff/notify). */
-export const AI_DRAFT_NOTICE_TITLE = "AI подготовил черновик ответа"

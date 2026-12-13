@@ -15,7 +15,8 @@
  * (`assignedTo: null` is what lets the AI answer — see «Сотрудник уходит» in CLAUDE.md).
  */
 import { prisma } from "@/lib/prisma"
-import { createNotification } from "@/lib/notifications"
+import { conversationHandedToYouNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 
 export interface HandoffCandidate {
   id: string
@@ -72,12 +73,11 @@ export async function handOffAfterAutoReply(opts: {
     })
     if (taken.count === 0) return { handedTo: null, reason: "already-held" }
 
-    await createNotification({
+    await notifyInLanguage({
       organizationId: opts.orgId,
       userId: chosen,
       type: "info",
-      title: "Вам передана переписка",
-      message: `Бот ответил клиенту по правилу «${opts.ruleName}» (${opts.channelType}) и передал переписку вам`,
+      text: conversationHandedToYouNotice({ rule: opts.ruleName, channel: opts.channelType }),
       entityType: "inbox_message",
       entityId: opts.conversationId,
       kind: "inbox.message",

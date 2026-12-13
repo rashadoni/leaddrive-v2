@@ -4,7 +4,8 @@ import { requireFieldPermissions } from "@/lib/field-filter"
 import { applyRecordFilter } from "@/lib/sharing-rules"
 import { executeWorkflows } from "@/lib/workflow-engine"
 import { fireWebhooks } from "@/lib/webhooks"
-import { createNotification } from "@/lib/notifications"
+import { leadAssignedNotice, leadStatusNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import {
   normalizeLeadReportedCustomerStages,
   setLeadReportedCustomerStages,
@@ -273,12 +274,11 @@ export async function updateLeadCommand(
       && updated.assignedTo
       && updated.assignedTo !== userId
     ) {
-      createNotification({
+      notifyInLanguage({
         organizationId: orgId,
         userId: updated.assignedTo,
         type: "info",
-        title: "Вам назначен лид",
-        message: `«${updated.contactName}»${updated.companyName ? ` (${updated.companyName})` : ""}`,
+        text: leadAssignedNotice({ name: updated.contactName, company: updated.companyName }),
         entityType: "lead",
         entityId: leadId,
         push: true,
@@ -287,11 +287,10 @@ export async function updateLeadCommand(
     }
 
     if (input.status) {
-      createNotification({
+      notifyInLanguage({
         organizationId: orgId,
         type: input.status === "converted" ? "success" : input.status === "lost" ? "warning" : "info",
-        title: input.status === "converted" ? "Лид конвертирован!" : "Смена статуса лида",
-        message: `Лид «${updated.contactName}»: статус → ${input.status}`,
+        text: leadStatusNotice({ name: updated.contactName, status: input.status }),
         entityType: "lead",
         entityId: leadId,
       }).catch(() => {})
