@@ -310,6 +310,24 @@ describe("meetings day view — the week strip", () => {
     // Three dots at most: on a phone a day is about 44 px wide.
     expect([...markup.matchAll(/rounded-full/g)]).toHaveLength(3)
   })
+
+  it("does not call a weekend a day off, and keeps the chosen one readable", () => {
+    // The strip knows only how many meetings a day has. A salon open on Saturday read «Day off» on
+    // every free Saturday, and in Azerbaijani the word ran over the edge of the day.
+    const week = ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"]
+    const html = renderToStaticMarkup(createElement(NextIntlClientProvider, {
+      locale: "ru", timeZone: "Asia/Baku", messages: ru,
+      children: createElement(BookingWeekStrip, {
+        days: week, counts: {}, selectedDay: "2026-12-13", today: "2026-12-13", loading: false,
+        onSelect: () => {}, weekdayLabel: (day: string) => day, dayNumber: (day: string) => String(Number(day.slice(-2))),
+      }),
+    } as ComponentProps<typeof NextIntlClientProvider>))
+    expect(html).not.toContain(ru.booking.dayOff)
+    const number = (day: string) => html.match(new RegExp(`<span class="([^"]*)">${day}</span>`))?.[1] ?? ""
+    expect(number("12")).toContain("text-muted-foreground/60")
+    expect(number("13")).toContain("font-bold")
+    expect(number("13")).not.toContain("text-muted-foreground")
+  })
 })
 
 describe("meetings detail — what has been sent", () => {

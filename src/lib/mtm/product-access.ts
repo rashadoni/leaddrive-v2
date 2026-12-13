@@ -25,7 +25,8 @@ export async function resolveMtmProductAccess(auth: {
   if (!actor) return null
 
   const groups = await prisma.mtmProductGroup.findMany({
-    where: { organizationId: auth.orgId },
+    // The planograms' group is kept by the planogram section: not listed, not editable here.
+    where: { organizationId: auth.orgId, systemKey: null },
     select: {
       id: true,
       parentId: true,

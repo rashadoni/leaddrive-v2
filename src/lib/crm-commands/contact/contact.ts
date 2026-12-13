@@ -1,8 +1,10 @@
 import type { Contact, Prisma } from "@prisma/client"
+import type { Locale } from "@/i18n/routing"
 import { prisma, logAudit } from "@/lib/prisma"
 import { filterWritableFields, requireFieldPermissions } from "@/lib/field-filter"
 import { executeWorkflows } from "@/lib/workflow-engine"
 import { createNotification } from "@/lib/notifications"
+import { loadOrganizationLocale } from "@/lib/ticketing/customer-locale"
 import { fireWebhooks } from "@/lib/webhooks"
 import { checkContactLimit } from "@/lib/plan-limits"
 import { trackContactEvent } from "@/lib/contact-events"
@@ -47,6 +49,13 @@ import {
  */
 
 const VOICE_FIELDS: ReadonlySet<string> = new Set(VOICE_CONTACT_FIELDS)
+
+/** The bell everybody gets about a new contact, in the organization's language: it was Russian for all (2026-12-13). */
+const NEW_CONTACT: Record<Locale, (name: string) => { title: string; message: string }> = {
+  az: (name) => ({ title: "Yeni kontakt", message: `«${name}» kontaktı əlavə olundu` }),
+  ru: (name) => ({ title: "Новый контакт", message: `Добавлен контакт «${name}»` }),
+  en: (name) => ({ title: "New contact", message: `Contact «${name}» was added` }),
+}
 
 function firstValidationMessage(error: { issues: Array<{ message: string }> }): string {
   return error.issues[0]?.message ?? "Invalid contact"
@@ -143,14 +152,13 @@ export async function createContactCommand(
       reason: `Signup bonus — ${contact.fullName || contact.email || contact.id}`,
       requireAutoEarnEnabled: true,
     }).catch((e) => console.error("[loyalty auto-earn] signup", e))
-    createNotification({
+    loadOrganizationLocale(orgId).then((locale) => createNotification({
       organizationId: orgId,
       type: "info",
-      title: "Новый контакт",
-      message: `Добавлен контакт «${contact.fullName}»`,
+      ...NEW_CONTACT[locale](contact.fullName),
       entityType: "contact",
       entityId: contact.id,
-    }).catch(() => {})
+    })).catch(() => {})
     fireWebhooks(orgId, "contact.created", { id: contact.id, fullName: contact.fullName, email: contact.email }).catch(() => {})
     if (contact.source === "portal" || contact.source === "form" || contact.source === "website") {
       trackContactEvent(orgId, contact.id, "form_submitted", { source: contact.source }).catch(() => {})

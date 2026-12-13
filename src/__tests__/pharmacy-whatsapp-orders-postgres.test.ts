@@ -567,7 +567,7 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
       expect(whatsapp.sent.map((message) => [message.template.name, message.to])).toEqual([["phone_order_review", WA_ID]])
       // Name, quantity, price, the line's sum; and the total.
       expect(params(whatsapp.sent[0])).toEqual(["TS-1001",
-        "No-şpa 2ml 40 mq № 25 — 10 qutu × 12.50 = 125.00 AZN; Ketonal 2 ml № 10 — 5 qutu × 8.00 = 40.00 AZN", "165.00"])
+        "1) No-şpa 2ml 40 mq № 25 — 10 qutu × 12.50 = 125.00 AZN; 2) Ketonal 2 ml № 10 — 5 qutu × 8.00 = 40.00 AZN", "165.00"])
       // The order remembers the chat its list went to, and the chat holds what the pharmacy was told.
       expect((await order(orderId)).conversationId).toBe(conversation)
       const written = await admin.channelMessage.findFirstOrThrow({ where: { conversationId: conversation, direction: "outbound" } })
@@ -590,14 +590,38 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
       const whatsapp = meta({ phone_order_received: "UTILITY" })
       expect(await notice.sendPharmacyReceipt(app, ZEYTUN, orderId, whatsapp.deps)).toMatchObject({ status: "sent", format: "received" })
       expect(whatsapp.sent.map((message) => message.template.name)).toEqual(["phone_order_received"])
-      await vi.waitFor(() => expect(whatsapp.created).toHaveLength(1))
-      expect(whatsapp.created[0]).toMatchObject({ name: "phone_order_review", language: "az", category: "UTILITY" })
-      expect(whatsapp.created[0].components[0].text).toContain("{{2}}")
+      // The list's own templates too, a name per number of lines.
+      const names = [...Array.from({ length: 12 }, (_, index) => `phone_order_list_${index + 1}`), "phone_order_review"]
+      await vi.waitFor(() => expect(whatsapp.created).toHaveLength(13))
+      expect(whatsapp.created.map((template) => template.name).sort()).toEqual([...names].sort())
+      for (const template of whatsapp.created) {
+        expect(template).toMatchObject({ language: "az", category: "UTILITY" })
+        const { text, example } = template.components[0] as unknown as { text: string; example: { body_text: string[][] } }
+        expect(example.body_text[0]).toHaveLength(text.match(/\{\{\d+\}\}/gu)!.length)
+      }
       // The next order of the same account does not ask again while Meta reviews it.
       await admin.pharmacyPhoneOrder.update({ where: { id: orderId }, data: { pharmacyReceipt: Prisma.DbNull } })
       await notice.sendPharmacyReceipt(app, ZEYTUN, orderId, whatsapp.deps)
       await new Promise((resolve) => setTimeout(resolve, 20))
-      expect(whatsapp.created).toHaveLength(1)
+      expect(whatsapp.created).toHaveLength(13)
+    })
+
+    // Owner 2026-12-13 (TS-1017): «делай как список нумеруя».
+    it("sends the list a row a line once Meta approved the template of that length, and the older message when Meta refuses it afterwards", async () => {
+      const orderId = await callOrder()
+      const whatsapp = meta({ phone_order_list_2: "UTILITY", phone_order_review: "UTILITY" })
+      expect(await notice.sendPharmacyReceipt(app, ZEYTUN, orderId, whatsapp.deps)).toMatchObject({ status: "sent", format: "list", messageId: "wamid.T1" })
+      expect(whatsapp.sent[0].template.name).toBe("phone_order_list_2")
+      expect(params(whatsapp.sent[0])).toEqual(["TS-1001", "No-şpa 2ml 40 mq № 25 — 10 qutu × 12.50 = 125.00 AZN", "Ketonal 2 ml № 10 — 5 qutu × 8.00 = 40.00 AZN", "165.00"])
+      expect(whatsapp.created).toEqual([])
+      // An answer to it is a correction of this order, as to any list.
+      expect(await review.phoneOrderUnderReview(app, ZEYTUN, conversation, clock)).toBe(true)
+      expect(await notice.recordPhoneOrderMessageFailure(app, ZEYTUN, "wamid.T1", 132001, new Date(clock), { fetch: whatsapp.deps.fetch, sender: whatsapp.deps.sender })).toBe(1)
+      expect(whatsapp.sent.map((message) => message.template.name)).toEqual(["phone_order_list_2", "phone_order_received"])
+      // Approved as marketing is not approved for an order: the numbered line goes.
+      const marketing = meta({ phone_order_list_2: "MARKETING", phone_order_review: "UTILITY" })
+      await admin.pharmacyPhoneOrder.update({ where: { id: orderId }, data: { pharmacyReceipt: Prisma.DbNull } })
+      expect(await notice.sendPharmacyReceipt(app, ZEYTUN, orderId, marketing.deps)).toMatchObject({ status: "sent", format: "review" })
     })
 
     it("writes the list as plain text, a line a row, while the pharmacy wrote to the number in the last day", async () => {

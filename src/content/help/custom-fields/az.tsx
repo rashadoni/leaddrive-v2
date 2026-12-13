@@ -178,6 +178,9 @@ export default function CustomFieldsHelpAz() {
         <p>
           «Şirkət» obyektinin sahələri — şirkət formasında, səhifəsinin «İcmal» tabındakı «Xüsusi sahələr» kartında və şirkətlər siyahısının cədvəlində sütun kimi. Kontaktda — formada, səhifəsində tabların üstündəki kartda və siyahıda sütun kimi. Liddə də belədir; lid çevriləndə dəyər sövdələşmənin eyni adlı və eyni növlü sahəsinə keçir.
         </p>
+        <p>
+          Müştəri siyahısını «Excel-dən idxal» düyməsi ilə yükləmək olar: adı sizin sahənin adı ilə eyni olan sütun həmin sahəyə özü düşür. Tarix 05.03.2027 kimi, işarə «bəli» və ya «xeyr» kimi, seçim isə sahənin variantlarından biri kimi yazılır; dəyəri uyğun olmayan sətir yüklənmir və pəncərə onun nömrəsini göstərir.
+        </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Qırmızı ulduz">Məcburi sahə: ona toxunan yadda saxlama sahə boş olduqca keçmir. Kartda boş məcburi sahə «doldurulmalıdır» yazılır.</HelpDef>
           <HelpDef term="Göy ulduz">Doldurmaq məsləhətdir: sistem yalnız xatırladır, onsuz da yadda saxlamaq olur.</HelpDef>

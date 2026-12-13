@@ -1,0 +1,37 @@
+name: Nightly module checks
+
+# The checks that belong to one module run on a pull request only when that
+# module's own files changed (owner, 2026-12-13: a merge waited 2.5–3.5 hours
+# to go live because every change started all of them; scripts/ci/shared-paths.json).
+# What such a pull request cannot show — a shared file that broke another
+# module — is found here: the whole set runs on main once a night.
+#
+# One job starts them, waits and goes red with the names of those that failed.
+# A night with no new commit on main is skipped.
+
+on:
+  schedule:
+    - cron: "20 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: nightly-module-checks
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: Every module check on main
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Start the checks, wait, report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/nightly-module-checks.mjs

@@ -58,7 +58,7 @@ const ADDON_ROUTES: Record<string, readonly string[]> = {
     "/settings/invoice-settings", "/settings/finance-notifications",
   ],
   mtm: [
-    "/mtm", "/mtm/map", "/mtm/routes", "/mtm/operations", "/mtm/visits", "/mtm/promotions", "/mtm/tasks",
+    "/mtm", "/mtm/map", "/mtm/routes", "/mtm/operations", "/mtm/visits", "/mtm/promotions", "/mtm/tasks", "/mtm/planograms",
     "/mtm/customers", "/mtm/photos", "/mtm/alerts",
     "/mtm/agents", "/mtm/products", "/mtm/access", "/mtm/settings",
   ],
@@ -118,7 +118,7 @@ const ENTERPRISE_MODULES = [
   "/settings/channels", "/settings/snippets", "/settings/sales-forecast",
   "/settings/field-permissions", "/settings/voip", "/support/voip",
   "/settings/custom-domains", "/reports/builder",
-  "/mtm", "/mtm/map", "/mtm/routes", "/mtm/operations", "/mtm/visits", "/mtm/promotions", "/mtm/tasks",
+  "/mtm", "/mtm/map", "/mtm/routes", "/mtm/operations", "/mtm/visits", "/mtm/promotions", "/mtm/tasks", "/mtm/planograms",
   "/mtm/customers", "/mtm/photos", "/mtm/alerts",
   "/mtm/agents", "/mtm/products", "/mtm/access", "/mtm/settings",
   "/ai-command-center",

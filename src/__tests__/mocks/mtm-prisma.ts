@@ -176,6 +176,12 @@ export interface MtmPrismaMock {
   mtmProductGroupMember: ModelMock
   mtmProduct: ModelMock
   mtmProductViewer: ModelMock
+  mtmShelfImage: ModelMock
+  mtmShelfProduct: ModelMock
+  mtmPlanogram: ModelMock
+  mtmPlanogramVersion: ModelMock
+  mtmPlanogramTarget: ModelMock
+  mtmPlanogramCheck: ModelMock
   mtmPresentationSession: ModelMock
   mtmHrmRequest: ModelMock
   mtmRoute: ModelMock
@@ -399,6 +405,12 @@ export function makeMtmPrismaMock(): MtmPrismaMock {
     mtmProductGroupMember: makeModel(),
     mtmProduct: makeModel(),
     mtmProductViewer: makeModel(),
+    mtmShelfImage: makeModel(),
+    mtmShelfProduct: makeModel(),
+    mtmPlanogram: makeModel(),
+    mtmPlanogramVersion: makeModel(),
+    mtmPlanogramTarget: makeModel(),
+    mtmPlanogramCheck: makeModel(),
     mtmPresentationSession: makeModel(),
     mtmHrmRequest: makeModel(),
     mtmRoute: makeModel(),

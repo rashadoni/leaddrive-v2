@@ -262,6 +262,9 @@ export function BookingWeekStrip({ days, counts, selectedDay, today, loading, on
     {days.map((day) => {
       const chosen = day === selectedDay
       const count = counts[day] ?? 0
+      // A weekend without meetings is only dimmed. It used to say «Day off», which
+      // the strip cannot know — a salon works on Saturday — and the word was wider
+      // than the day.
       const weekend = [0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay())
       const quiet = weekend && !count && !loading
       return <button
@@ -283,13 +286,13 @@ export function BookingWeekStrip({ days, counts, selectedDay, today, loading, on
         )}
       >
         <span className={cn("block text-[10px] font-semibold uppercase tracking-wide sm:text-[11px]", chosen ? "text-primary-foreground/85" : quiet ? "text-muted-foreground/60" : "text-muted-foreground")}>{weekdayLabel(day)}</span>
-        <span className={cn("mt-0.5 block text-lg font-bold tabular-nums sm:text-xl", quiet ? "text-muted-foreground/60" : "")}>{dayNumber(day)}</span>
-        {quiet ? <span className="mt-1 block text-[10px] text-muted-foreground/60">{t("dayOff")}</span> : <span className="mt-1.5 flex min-h-2 items-center justify-center gap-[3px]" aria-hidden="true">
+        <span className={cn("mt-0.5 block text-lg font-bold tabular-nums sm:text-xl", quiet && !chosen ? "text-muted-foreground/60" : "")}>{dayNumber(day)}</span>
+        <span className="mt-1.5 flex min-h-2 items-center justify-center gap-[3px]" aria-hidden="true">
           {/* Three dots and a number: a phone gives each day about 44 px, and a
               fourth dot squeezes the row until the dots are drawn as slivers. */}
           {loading ? <span className={cn("text-[11px] leading-none", chosen ? "text-primary-foreground/70" : "text-muted-foreground")}>…</span> : Array.from({ length: Math.min(count, 3) }, (_, index) => <span key={index} className={cn("h-1 w-1 shrink-0 rounded-full", chosen ? "bg-primary-foreground" : "bg-primary")} />)}
           {!loading && count > 3 ? <span className={cn("shrink-0 text-[10px] font-semibold leading-none tabular-nums", chosen ? "text-primary-foreground" : "text-primary")}>+{count - 3}</span> : null}
-        </span>}
+        </span>
         {day === today && !chosen ? <span className="mt-0.5 block text-[10px] font-semibold text-primary">{t("dayToday")}</span> : null}
         <span className="sr-only">{count ? t("dayCount", { count }) : t("dayEmpty")}{day === today ? ` · ${t("dayToday")}` : ""}</span>
       </button>

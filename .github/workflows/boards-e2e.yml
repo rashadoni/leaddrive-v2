@@ -14,19 +14,15 @@ on:
       - '.github/workflows/boards-e2e.yml'
       - 'scripts/boards-browser-evidence.mjs'
       - 'src/app/(dashboard)/boards/**'
-      - 'src/app/(dashboard)/layout.tsx'
       - 'src/app/api/v1/tasks/**'
       - 'src/app/api/v1/divisions/**'
       - 'src/app/api/v1/board-permissions/**'
       - 'src/components/boards/**'
       - 'src/components/tasks/**'
-      - 'src/components/sidebar.tsx'
       - 'src/components/sidebar-board-tree.tsx'
       - 'src/lib/tasks/**'
       - 'src/lib/crm-commands/task/**'
-      - 'src/lib/nav-items.ts'
       - 'src/lib/user-module-access.ts'
-      - 'src/lib/modules.ts'
       # The first-visit video window stands over every board page the script
       # has not marked as offered, and the script reads the boards' slugs from
       # the registry: #1888 split one film into four without this run seeing it.
@@ -35,9 +31,6 @@ on:
       - 'src/components/help/help-video-first-visit.tsx'
       - 'prisma/migrations/*boards*/migration.sql'
       - 'src/auth.ts'
-      - 'src/lib/auth.ts'
-      - 'prisma/schema.prisma'
-      - 'messages/*.json'
   workflow_dispatch:
 
 permissions:

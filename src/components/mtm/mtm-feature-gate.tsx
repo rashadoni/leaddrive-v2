@@ -7,6 +7,7 @@ import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { useMtmFeature } from "@/hooks/use-mtm-org-settings"
+import { PlanogramIcon } from "@/components/mtm/planogram/planogram-icon"
 import type { NavOrgSettingKey } from "@/lib/nav-items"
 
 const SETTINGS_ADMIN_ROLES = new Set(["admin", "superadmin"])
@@ -15,6 +16,7 @@ const SETTINGS_ADMIN_ROLES = new Set(["admin", "superadmin"])
 const FEATURES = {
   fieldContactsEnabled: { namespace: "mtmFieldContactsDisabled", icon: UsersRound, testId: "field-contacts" },
   pharmacyPromotionsEnabled: { namespace: "mtmPharmacyPromotionsDisabled", icon: Megaphone, testId: "pharmacy-promotions" },
+  planogramsEnabled: { namespace: "mtmPlanogramsDisabled", icon: PlanogramIcon, testId: "planograms" },
 } as const satisfies Record<Exclude<NavOrgSettingKey, "attendanceEnabled">, { namespace: string; icon: LucideIcon; testId: string }>
 
 /**

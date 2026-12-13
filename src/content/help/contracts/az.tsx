@@ -83,6 +83,9 @@ export default function ContractsHelpAz() {
           narıncı, vaxtı keçmişlər qırmızı rənglə işarələnir. Sətrə klikləməklə tam müqavilə səhifəsinə
           keçirsiniz; sağdakı göz ikonası isə yan paneldə tez baxış açır.
         </p>
+        <p>
+          Başqa sütunlar — cədvəlin üstündəki <HelpKey>Sütunlar</HelpKey> düyməsi ilə (bölmənin tam görünüşündə): başlanğıc tarixi, imzalanma tarixi, kontakt, sövdələşmə, teqlər və yaradılma tarixi əlavə edilir, artıq olanlar götürülür, sıra dəyişdirilir. Nömrə və ad həmişə birincidir. Seçim itməsin deyə onu görünüş kimi saxlayın.
+        </p>
       </HelpSection>
 
       <HelpSection title="Addım-addım: müqavilələri tap və filtrlə">

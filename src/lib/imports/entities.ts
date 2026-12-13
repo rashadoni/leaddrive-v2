@@ -50,11 +50,20 @@ export function normaliseHeader(header: string): string {
   return header.toLowerCase().normalize("NFC").replace(/[^a-z0-9а-яёəğıöşüçİ-]/giu, "").replace(/-/g, "")
 }
 
-/** The field each column most likely holds, or null — the person adjusts it on the screen. */
-export function suggestMapping(headers: readonly string[], entity: ImportEntity): (string | null)[] {
+/**
+ * The field each column most likely holds, or null — the person adjusts it on the screen. A
+ * column named exactly like one of the organisation's own fields is that field, before any
+ * synonym: «Sahə» is the area of a flat to the one who named a field so, not the industry.
+ */
+export function suggestMapping(headers: readonly string[], entity: ImportEntity, own: readonly { key: string; label: string }[] = []): (string | null)[] {
   const used = new Set<string>()
   return headers.map((header) => {
     const norm = normaliseHeader(header)
+    const ownField = norm ? own.find((candidate) => !used.has(candidate.key) && normaliseHeader(candidate.label) === norm) : undefined
+    if (ownField) {
+      used.add(ownField.key)
+      return ownField.key
+    }
     const field = IMPORT_FIELDS[entity].find((candidate) => !used.has(candidate.key) && (candidate.key.toLowerCase() === norm || candidate.synonyms.some((s) => normaliseHeader(s) === norm)))
     if (!field) return null
     used.add(field.key)

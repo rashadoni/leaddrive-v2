@@ -81,7 +81,7 @@ export function phoneOrderPdf(input: OrderPdfInput): Uint8Array<ArrayBuffer> {
   const head = () => row(COLUMNS.map(c => c.title), true, true)
   doc.setDrawColor(150)
   head()
-  input.lines.forEach((line, i) => row([String(i + 1), line.found ? line.name : `${line.name} (yoxlanılır)`, String(line.quantity),
+  input.lines.forEach((line, i) => row([String(i + 1), line.name, String(line.quantity),
     line.unit, line.price ? money(line.price) : "—", line.total ? money(line.total) : "—"], false))
 
   const unpriced = input.lines.some(line => !line.found || !line.total)

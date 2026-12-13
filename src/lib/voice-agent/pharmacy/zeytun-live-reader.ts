@@ -23,6 +23,8 @@ export type LiveOrderReader = {
   heard(callId: string, seq: number, transcript: string, read: LiveReading): boolean
   /** The lines of the call's latest reading, waiting at most waitMs for one running now; null: none yet. */
   lines(callId: string, waitMs: number): Promise<ReaderLine[] | null>
+  /** The call's lookups so far, whether or not the station sent the conversation. */
+  lookups(callId: string): readonly ReaderLookup[]
   /** The conversation as last heard and the call's lookups (zeytun-said-product.ts); null: nothing heard yet. */
   said(callId: string): { transcript: string; lookups: readonly ReaderLookup[] } | null
 }
@@ -107,6 +109,7 @@ export function createLiveOrderReader(options: { clock?: () => number; log?: (fi
       }
       return call.lines
     },
+    lookups: (callId) => calls.get(callId)?.lookups ?? [],
     said(callId) {
       const call = calls.get(callId)
       return call?.transcript ? { transcript: call.transcript, lookups: call.lookups } : null

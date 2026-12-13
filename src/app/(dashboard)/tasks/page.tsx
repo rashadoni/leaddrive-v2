@@ -11,6 +11,9 @@ import { isClosedStatus } from "@/lib/tasks/status"
 import { EntityBulkBar } from "@/components/entity-bulk-bar"
 import { CustomFieldFilterBar } from "@/components/tasks/custom-field-filter-bar"
 import { SavedViewBar, type SavedView } from "@/components/saved-view-bar"
+import { ColumnChooserButton, ColumnChooserPanel } from "@/components/list-columns/column-chooser"
+import { useTaskColumns } from "@/components/tasks/use-task-columns"
+import type { TaskColumn } from "@/lib/tasks/table-columns"
 import { TaskExportMenu } from "@/components/tasks/task-export-menu"
 import { toast } from "sonner"
 import { ColorStatCard } from "@/components/color-stat-card"
@@ -579,6 +582,12 @@ export default function TasksPage() {
   const currentUserId = session?.user?.id
   const advisorAssignedTo = searchParams.get("assignedTo")
 
+  const tableColumns = useTaskColumns(customFieldDefs)
+  const columnLabels: Record<TaskColumn, string> = {
+    category: t("colCategory"), type: t("opGbType"), eventType: t("opGbEvent"), priority: t("colPriority"),
+    status: t("colStatus"), dueDate: t("colDueDate"), assignee: t("colAssignee"), project: t("colProject"),
+  }
+
   // Roadmap #20 — current filter snapshot for the SavedViewBar. Captured
   // into a saved view on click; applied back when a view chip is clicked.
   const currentFiltersSnapshot = useMemo(() => ({
@@ -589,6 +598,7 @@ export default function TasksPage() {
     customFieldFilters,
   }), [activeFilter, projectFilter, myTasksOnly, sortBy, customFieldFilters])
 
+  const { readView: readColumnsOfView } = tableColumns
   const applySavedView = useCallback((view: SavedView) => {
     // Architect P1: each filter value is runtime-validated before being
     // written into state. A malformed JSON in the DB (e.g. someone
@@ -596,6 +606,7 @@ export default function TasksPage() {
     // crash the page. typeof checks gate primitives; the customFields
     // block validates every value is a string[] before passing in.
     const f = view.filters as Record<string, unknown>
+    readColumnsOfView(f, true)
     if (typeof f.activeFilter === "string") setActiveFilter(f.activeFilter)
     if (typeof f.projectFilter === "string") setProjectFilter(f.projectFilter)
     if (typeof f.myTasksOnly === "boolean") setMyTasksOnly(f.myTasksOnly)
@@ -609,7 +620,7 @@ export default function TasksPage() {
       }
       setCustomFieldFilters(safe)
     }
-  }, [])
+  }, [readColumnsOfView])
 
   const statusLabels: Record<string, string> = {
     backlog: t("statusBacklog"),
@@ -1256,10 +1267,29 @@ export default function TasksPage() {
               auto-applies via onDefaultLoad. */}
           <SavedViewBar
             entityType="tasks"
-            currentFilters={currentFiltersSnapshot}
+            currentFilters={{ ...currentFiltersSnapshot, ...tableColumns.snapshot }}
             onApply={applySavedView}
             onDefaultLoad={applySavedView}
+            pendingChange={tableColumns.pending}
+            onRevert={tableColumns.revert}
+            onViewSaved={(view) => readColumnsOfView(view.filters, false)}
+            onCleared={tableColumns.clearView}
+            // A phone shows cards: there is no table to choose columns for.
+            trailing={<span className="hidden md:block"><ColumnChooserButton count={tableColumns.shown.length + 1} open={tableColumns.open} onToggle={() => tableColumns.setOpen((open) => !open)} /></span>}
           />
+          {tableColumns.open && (
+            <div className="hidden md:block">
+              <ColumnChooserPanel
+                columns={tableColumns.shown}
+                onChange={tableColumns.change}
+                catalog={tableColumns.catalog}
+                standardLabel={(id) => columnLabels[id as TaskColumn]}
+                ownFields={tableColumns.fields}
+                nameLabel={t("colTask")}
+                onClose={() => tableColumns.setOpen(false)}
+              />
+            </div>
+          )}
           <CustomFieldFilterBar
             defs={customFieldDefs}
             filters={customFieldFilters}
@@ -1268,6 +1298,7 @@ export default function TasksPage() {
           <InlineTasksTable
             tasks={filtered.map(t => ({ ...t, collaborators: t.collaborators?.map(c => c.user) }))}
             loading={loading}
+            columns={tableColumns.shown}
             groupOpenClosed
           selectedIds={selectedIds}
           onToggleSelect={toggleSelect}

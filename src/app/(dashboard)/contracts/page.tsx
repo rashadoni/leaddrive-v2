@@ -33,6 +33,9 @@ import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { HelpButton } from "@/components/help/help-button"
 import { SavedViewBar, type SavedView } from "@/components/saved-view-bar"
+import { ColumnChooserButton, ColumnChooserPanel } from "@/components/list-columns/column-chooser"
+import { useColumnChoice } from "@/components/list-columns/use-column-choice"
+import { CONTRACT_COLUMN_CATALOG } from "@/lib/clm/list-columns"
 import { PageHeader } from "@/components/page-header"
 import { Switch } from "@/components/ui/switch"
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -260,6 +263,9 @@ export default function ContractsPage() {
   // Count active advanced filters
   const advancedActiveCount = [filterValueMin, filterValueMax, filterStartFrom, filterStartTo, filterEndFrom, filterEndTo, filterType, filterHasDeviations ? "1" : ""].filter(Boolean).length
 
+  // Which columns the full view's table shows; the simple view has no choice.
+  const tableColumns = useColumnChoice(CONTRACT_COLUMN_CATALOG)
+
   // Saved views (CLM Slice 4b-2) — active filter snapshot for SavedViewBar
   const currentFiltersSnapshot = useMemo(
     () => ({
@@ -283,6 +289,7 @@ export default function ContractsPage() {
   // not settled yet (the list used to be read with the filters of before the click; audit 2026-12-05).
   const applySavedView = (view: SavedView) => {
     const f = view.filters as Record<string, unknown>
+    tableColumns.readView(f, true)
     const over: Partial<ListFilters> = {}
     if (typeof f.status === "string") setActiveFilter(f.status)
     if (Array.isArray(f.tagIds)) { over.tagIds = f.tagIds as string[]; setSelectedTagIds(over.tagIds) }
@@ -796,6 +803,43 @@ export default function ContractsPage() {
         )
       },
     },
+    // Offered by «Столбцы» in the full view, not shown until chosen.
+    {
+      key: "startDate", label: t("startDate"), sortable: true,
+      render: (item: any) => <span className="whitespace-nowrap text-sm">{formatDate(item.startDate, locale)}</span>,
+    },
+    {
+      key: "signedAt", label: t("paperSignDate"), sortable: true,
+      render: (item: any) => <span className="whitespace-nowrap text-sm">{formatDate(item.signedAt, locale)}</span>,
+    },
+    {
+      key: "contact", label: t("contact"),
+      render: (item: any) => <span className="text-sm line-clamp-1">{item.contact?.fullName || "—"}</span>,
+    },
+    {
+      key: "deal", label: t("deal"),
+      render: (item: any) => <span className="text-sm line-clamp-1">{item.deal?.name || "—"}</span>,
+    },
+    {
+      key: "tags", label: t("colTags"),
+      render: (item: any) => {
+        const tags = (item.tags ?? []) as ContractTag[]
+        return tags.length === 0 ? "—" : (
+          <div className="flex flex-wrap gap-1">
+            {tags.map((tag) => (
+              <span key={tag.id} className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium">
+                {tag.color && <span className="h-2 w-2 rounded-full" style={{ background: tag.color }} aria-hidden />}
+                {tag.name}
+              </span>
+            ))}
+          </div>
+        )
+      },
+    },
+    {
+      key: "createdAt", label: t("versionsCreatedAt"), sortable: true,
+      render: (item: any) => <span className="whitespace-nowrap text-sm">{formatDate(item.createdAt, locale)}</span>,
+    },
     {
       key: "actions", label: "", className: "w-28",
       render: (item: any) => (
@@ -823,6 +867,14 @@ export default function ContractsPage() {
         </div>
       ),
     },
+  ]
+
+  // The number and the name first, the row's buttons last, between them — the chosen columns.
+  const columnOf = (key: string) => columns.filter((column) => column.key === key)
+  const shownColumns = [
+    ...columnOf("contractNumber"), ...columnOf("title"),
+    ...(simple ? CONTRACT_COLUMN_CATALOG.defaults : tableColumns.shown).flatMap(columnOf),
+    ...columnOf("actions"),
   ]
 
   // The XLSX export with the list's filters — the same link on a desktop and in a phone's «More».
@@ -1144,10 +1196,29 @@ export default function ContractsPage() {
       {!simple && (
         <SavedViewBar
           entityType="contracts"
-          currentFilters={currentFiltersSnapshot}
+          currentFilters={{ ...currentFiltersSnapshot, ...(tableColumns.columns ? { columns: tableColumns.columns } : {}) }}
           onApply={applySavedView}
           onDefaultLoad={applySavedView}
+          pendingChange={tableColumns.pending}
+          onRevert={tableColumns.revert}
+          onViewSaved={(view) => tableColumns.readView(view.filters, false)}
+          onCleared={() => tableColumns.readView({}, false)}
+          // A phone shows cards: there is no table to choose columns for.
+          trailing={<span className="hidden md:block"><ColumnChooserButton count={tableColumns.shown.length + 2} open={tableColumns.open} onToggle={() => tableColumns.setOpen((open) => !open)} /></span>}
         />
+      )}
+      {!simple && tableColumns.open && (
+        <div className="hidden md:block">
+          <ColumnChooserPanel
+            columns={tableColumns.shown}
+            onChange={tableColumns.setColumns}
+            catalog={CONTRACT_COLUMN_CATALOG}
+            standardLabel={(id) => (id === "deviationFlags" ? t("deviationsSectionTitle") : String(columns.find((column) => column.key === id)?.label ?? id))}
+            ownFields={[]}
+            nameLabel={`${t("number")} · ${t("name")}`}
+            onClose={() => tableColumns.setOpen(false)}
+          />
+        </div>
       )}
 
       {/* Tag filter bar */}
@@ -1473,7 +1544,7 @@ export default function ContractsPage() {
         </div>
       )}
 
-      <DataTable columns={columns as any} data={filtered as any} searchPlaceholder={t("searchLabelExtended")} searchKey="title" onRowClick={(row: any) => router.push(`/contracts/${row.id}`)}
+      <DataTable columns={shownColumns as any} data={filtered as any} searchPlaceholder={t("searchLabelExtended")} searchKey="title" onRowClick={(row: any) => router.push(`/contracts/${row.id}`)}
         searchValue={listSearch}
         onSearchChange={setListSearch}
         mobileToolbar={phoneToolbar}

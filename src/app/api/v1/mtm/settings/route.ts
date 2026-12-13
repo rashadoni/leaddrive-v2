@@ -30,7 +30,7 @@ import { WORKDAY_AUTO_CLOSE_ENABLED_KEY, WORKDAY_AUTO_CLOSE_HOUR_KEY, WORKDAY_AU
 
 const MODULE_TOGGLE_ROLES = ["admin", "superadmin"]
 // Whole-feature visibility switches. Only an administrator changes them.
-const MODULE_TOGGLE_KEYS = ["fieldContactsEnabled", "pharmacyPromotionsEnabled", "attendanceEnabled"] as const
+const MODULE_TOGGLE_KEYS = ["fieldContactsEnabled", "pharmacyPromotionsEnabled", "attendanceEnabled", "planogramsEnabled"] as const
 // Technical GPS-history thresholds, shown in the collapsed «Qabaqcıl (yalnız
 // administrator)» section. Same rule as the module switches.
 const ADVANCED_KEYS = [

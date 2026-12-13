@@ -3,7 +3,8 @@
  * them, on a real Postgres, connected as an application role without BYPASSRLS, the tables under the
  * standard tenant policy — the real routes and the contact command (docs/module-plans/own-fields.md).
  * What an own field is and how a list reads it is pinned by company-own-fields-postgres.test.ts; here —
- * what is a contact's own: the command shared with the voice, its standard columns, a hidden phone.
+ * what is a contact's own: the command shared with the voice, its standard columns, a hidden phone; and
+ * the Excel import into own fields, which companies share.
  *
  * Shares the database gate of src/__tests__/deal-own-fields-postgres.test.ts («Deal own fields
  * database gate» in `static-checks` and in the deploy): set DEAL_OWN_FIELDS_TEST_DATABASE_URL to an
@@ -237,6 +238,32 @@ CREATE POLICY tenant_isolation ON "${table}"
     expect((await patch(first, { position: "Həkim", customFields: { visits: 8 } })).status).toBe(200)
     await expect.poll(() => bypass(() => prisma.auditLog.findFirst({ where: { organizationId: ORG, entityId: first }, orderBy: { createdAt: "desc" }, select: { oldValue: true, newValue: true } })))
       .toMatchObject({ oldValue: { customFields: { visits: 7 } }, newValue: { position: "Həkim", customFields: { visits: 8 } } })
+  })
+
+  it("an Excel file fills them: a column named like the field, cells as people write them, a wrong one named by its row", async () => {
+    const imports = await import("@/app/api/v1/imports/route")
+    const file = new File([Buffer.from("\uFEFFAd Soyad;Telefon;Vizit;İxtisas;Kart\nNigar;+994551000001;1 200,5;KARDİOLOQ;K-1\nOrxan;+994551000002;;;\nPərvin;+994551000003;çox;;\nRəna;+994551000004;3;Cərrah;\n", "utf8")], "k.csv")
+    const send = (step: string, mapping?: unknown) => {
+      const form = new FormData()
+      form.append("entity", "contacts")
+      form.append("step", step)
+      form.append("file", file)
+      if (mapping) form.append("mapping", JSON.stringify(mapping))
+      return call(imports.POST(new NextRequest("http://localhost:3000/api/v1/imports", { method: "POST", body: form })))
+    }
+    // The locked field is not offered to a salesperson, and cannot be named past the screen.
+    as(SALES, "sales")
+    const read = await send("read")
+    expect(read.body.data.mapping).toEqual(["fullName", "phone", "own:visits", "own:speciality", null])
+    expect(read.body.data.fields.filter((one: { label?: string }) => one.label)).toEqual([{ key: "own:speciality", label: "İxtisas", required: false }, { key: "own:visits", label: "Vizit", required: false }])
+    expect((await send("import", ["fullName", "phone", "own:visits", "own:speciality", "own:card_no"])).body.code).toBe("INVALID_MAPPING")
+
+    const bad = [{ row: 4, message: "own:visits" }, { row: 5, message: "own:speciality" }]
+    expect((await send("check", read.body.data.mapping)).body.data).toMatchObject({ created: 2, errors: bad })
+    expect((await send("import", read.body.data.mapping)).body.data).toMatchObject({ created: 2, errorCount: 2, errors: bad })
+    const rows = await bypass(() => prisma.contact.findMany({ where: { organizationId: ORG, source: "import" }, orderBy: { fullName: "asc" }, select: { fullName: true, customFields: true } }))
+    // An empty required cell does not stop a row: a file is not a form. What it leaves out starts with the default.
+    expect(rows).toEqual([{ fullName: "Nigar", customFields: { speciality: "Kardioloq", visits: 1200.5 } }, { fullName: "Orxan", customFields: { visits: 1 } }])
   })
 
   describe("the list", () => {

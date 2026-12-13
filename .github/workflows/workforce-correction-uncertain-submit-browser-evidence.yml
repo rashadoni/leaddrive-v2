@@ -15,7 +15,6 @@ on:
       - "src/__tests__/workforce-self-request-submission-attempt.test.ts"
       - "src/app/api/v1/workforce/requests/route.ts"
       - "src/lib/workforce/self-request.ts"
-      - "messages/*.json"
   workflow_dispatch:
     inputs:
       expected_head:
