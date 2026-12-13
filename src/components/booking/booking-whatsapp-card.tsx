@@ -1,23 +1,41 @@
 "use client"
 
 /**
- * «Запись через WhatsApp» on the services screen: one switch — off, or book
- * right away — and, when the organization has more than one WhatsApp number,
- * the number that answers. What the agent does is
- * src/lib/booking/whatsapp-agent.ts; this only turns it on.
+ * «Запись через WhatsApp» on the services screen: one switch — off, book right
+ * away, or book only after a person confirms — and, when the organization has
+ * more than one WhatsApp number, the number that answers. What the agent does
+ * is src/lib/booking/whatsapp-agent.ts; this only turns it on.
+ *
+ * «После подтверждения» is the third answer of the same switch, not a setting
+ * of its own (owner 2026-12-13): stored as the agent being on with
+ * `rules.confirmEvery`, so every reader of «is the agent on» stays as it was.
  */
 import { useEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
-import { MessageCircle } from "lucide-react"
+import { Hourglass, MessageCircle } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Hint } from "@/components/hint"
 import { cn } from "@/lib/utils"
-import { DEFAULT_REMINDERS, OFFER_HOLD_MINUTES, REMINDER_MAX_HOURS, REMINDER_MIN_HOURS, REPLY_LIMIT_DAYS, REPLY_LIMIT_MAX, REPLY_LIMIT_MIN, type WhatsAppBookingMode, type WhatsAppBookingSetting } from "@/lib/booking/whatsapp-setting"
+import { DEFAULT_REMINDERS, OFFER_HOLD_MINUTES, REMINDER_MAX_HOURS, REMINDER_MIN_HOURS, REPLY_LIMIT_DAYS, REPLY_LIMIT_MAX, REPLY_LIMIT_MIN, type WhatsAppBookingSetting } from "@/lib/booking/whatsapp-setting"
 import { BookingWhatsAppRules, type RuleService } from "./booking-whatsapp-rules"
 
 interface Channel {
   id: string
   name: string
+}
+
+/** The switch's three answers; «confirm» is the agent on with every booking brought to a person. */
+type SwitchChoice = "off" | "book" | "confirm"
+
+function choiceOf(setting: WhatsAppBookingSetting): SwitchChoice {
+  if (setting.mode !== "book") return "off"
+  return setting.rules.confirmEvery ? "confirm" : "book"
+}
+
+/** What a press of one answer stores. Turning the agent off keeps the rest as it was. */
+function withChoice(setting: WhatsAppBookingSetting, choice: SwitchChoice): WhatsAppBookingSetting {
+  if (choice === "off") return { ...setting, mode: "off" }
+  return { ...setting, mode: "book", rules: { ...setting.rules, confirmEvery: choice === "confirm" } }
 }
 
 export function BookingWhatsAppCard({ services, hosts }: { services: RuleService[]; hosts: { id: string; name: string }[] }) {
@@ -70,9 +88,11 @@ export function BookingWhatsAppCard({ services, hosts }: { services: RuleService
   // Nothing to switch for someone the route refused, and no flicker while it loads.
   if (!setting) return null
   const noNumber = channels.length === 0
-  const modes: { mode: WhatsAppBookingMode; label: string }[] = [
-    { mode: "off", label: t("waBookingOff") },
-    { mode: "book", label: t("waBookingOn") },
+  const current = choiceOf(setting)
+  const choices: { choice: SwitchChoice; label: string }[] = [
+    { choice: "off", label: t("waBookingOff") },
+    { choice: "book", label: t("waBookingOn") },
+    { choice: "confirm", label: t("waBookingConfirm") },
   ]
 
   return (
@@ -92,18 +112,20 @@ export function BookingWhatsAppCard({ services, hosts }: { services: RuleService
             </div>
           </div>
 
-          <div role="radiogroup" aria-label={t("waBookingTitle")} className="grid w-full shrink-0 grid-cols-2 gap-1 rounded-lg bg-muted/60 p-1 text-sm font-semibold sm:w-80">
-          {modes.map(({ mode, label }) => {
-            const active = setting.mode === mode
-            const blocked = mode === "book" && noNumber
+          {/* Three answers in a row from a tablet up; stacked on a phone, where
+              «После подтверждения» would not fit a third of the width. */}
+          <div role="radiogroup" aria-label={t("waBookingTitle")} className="grid w-full shrink-0 grid-cols-1 gap-1 rounded-lg bg-muted/60 p-1 text-sm font-semibold sm:w-[32rem] sm:grid-cols-3">
+          {choices.map(({ choice, label }) => {
+            const active = current === choice
+            const blocked = choice !== "off" && noNumber
             return (
-              <Hint key={mode} text={blocked ? t("waBookingNoNumber") : null} wrap>
+              <Hint key={choice} text={blocked ? t("waBookingNoNumber") : null} wrap>
                 <button
                   type="button"
                   role="radio"
                   aria-checked={active}
                   disabled={saving || blocked || active}
-                  onClick={() => void save({ ...setting, mode })}
+                  onClick={() => void save(withChoice(setting, choice))}
                   className={cn(
                     "min-h-10 w-full rounded-md px-3 py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
                     active ? "bg-card text-primary shadow-sm ring-1 ring-primary/30" : "text-muted-foreground hover:text-foreground",
@@ -142,8 +164,17 @@ export function BookingWhatsAppCard({ services, hosts }: { services: RuleService
           <span className="text-xs text-muted-foreground">{t("waBookingHint", { minutes: OFFER_HOLD_MINUTES })}</span>
         </div>
 
-        {/* The rules only matter once the agent is on. */}
-        {setting.mode === "book" ? <BookingWhatsAppRules
+        {/* Every booking to a person: there is nothing for the rules to decide,
+            so the card says what happens instead. */}
+        {current === "confirm" ? <div data-testid="booking-confirm-every" className="mt-4 flex gap-3 rounded-xl border border-amber-300 bg-amber-50/70 px-4 py-3.5 dark:border-amber-900 dark:bg-amber-950/30">
+          <Hourglass aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300" />
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">{t("waConfirmEveryTitle")}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t("waConfirmEveryText")}</p>
+          </div>
+        </div> : null}
+        {/* The rules only matter once the agent books by itself. */}
+        {current === "book" ? <BookingWhatsAppRules
           rules={setting.rules}
           services={services}
           hosts={hosts}
