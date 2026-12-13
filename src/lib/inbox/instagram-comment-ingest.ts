@@ -23,6 +23,7 @@ import { prisma } from "@/lib/prisma"
 import { upsertSocialConversation } from "@/lib/facebook"
 import { fetchAndStoreMetaMedia } from "@/lib/inbox/meta-media"
 import { notifyConversationRecipients } from "@/lib/social/notify-recipients"
+import { newCommentNotice } from "@/lib/notifications/crm-notice-text"
 import { isDuplicateInsert } from "@/lib/social/meta-inbound-idempotency"
 import { META_APP_ECHO_SOURCE } from "@/lib/inbox/meta-dm-app-echo"
 import { sanitizeLog } from "@/lib/sanitize"
@@ -260,8 +261,7 @@ export async function ingestInstagramComment(params: {
 
   notifyConversationRecipients(channel.organizationId, conv.id, conv.assignedTo, {
     type: "info",
-    title: "New comment",
-    message: "New comment on Instagram",
+    text: newCommentNotice({ channel: "instagram" }),
     entityType: "inbox_message",
     entityId: conv.id,
     kind: "inbox.message",

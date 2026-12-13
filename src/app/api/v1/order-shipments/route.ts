@@ -15,7 +15,8 @@ import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { SHIPMENT_STATUSES } from "@/lib/oms/types"
-import { createNotification } from "@/lib/notifications"
+import { orderShippedNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 
 /**
  * Per-line snapshot — matches the `ShipmentLineSnapshot` interface
@@ -123,11 +124,10 @@ export const POST = withRlsAuth("commerce", "write", async (req: NextRequest, au
 
   // Phase 2c notification — org-wide in-app only (no specific recipient for BuyerOrder shipments).
   // Best-effort: .catch() so it never blocks the response.
-  createNotification({
+  notifyInLanguage({
     organizationId: auth.orgId,
     type: "info",
-    title: "Order shipped",
-    message: `Shipment created for order ${parsed.data.orderId}`,
+    text: orderShippedNotice({ order: parsed.data.orderId }),
     entityType: "order",
     entityId: parsed.data.orderId,
     kind: "order.shipped",

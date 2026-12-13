@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { runWithTenant } from "@/lib/rls-context"
 import { notifyConversationRecipients } from "@/lib/social/notify-recipients"
+import { newMessageNotice } from "@/lib/notifications/crm-notice-text"
 import { matchEscalationKeyword, notifyEscalationTeam } from "@/lib/inbox/escalation"
 import { stopAutoReplyForBrokenDelivery } from "@/lib/inbox/chatwoot-delivery-health"
 import { tiktokDmMetadata } from "@/lib/channels/platform-connections"
@@ -579,8 +580,7 @@ export async function ingestChatwootInbound(input: {
       })
       notifyConversationRecipients(orgId, linked.id, linked.assignedTo, {
         type: "info",
-        title: "New message",
-        message: "New message in TikTok",
+        text: newMessageNotice({ channel: "tiktok" }),
         entityType: "inbox_message",
         entityId: linked.id,
         kind: "inbox.message",

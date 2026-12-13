@@ -9,7 +9,8 @@ import {
 } from "@/lib/chatbot-engine"
 import { generateTaskKey } from "@/lib/tasks/task-key"
 import { rankSalesAssignees } from "@/lib/inbox/sales-assignment"
-import { createNotification } from "@/lib/notifications"
+import { inboxLeadAssignedNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { findSmmPipeline } from "@/lib/pipeline-routing"
 import { extractPhoneNumber } from "@/lib/inbox/customer-phone"
 import { extractCustomerPhoneNumber } from "@/lib/inbox/company-phone-policy"
@@ -682,12 +683,11 @@ export async function maybeCreateQualifiedLeadTask(opts: {
       logAudit(opts.orgId, "create", "lead", result.leadId, name, { newValue: { source: "inbox-ai-qualification" } })
       logAudit(opts.orgId, "create", "task", result.taskId, `${CATEGORY_LABEL[decision.category]} — ${name}`, { newValue: { source: "inbox-ai-qualification" } })
       if (result.salesAssigneeId) {
-        await createNotification({
+        await notifyInLanguage({
           organizationId: opts.orgId,
           userId: result.salesAssigneeId,
           type: "info",
-          title: "Yeni lid təyin edildi",
-          message: `${name}: ${decision.summary || CATEGORY_LABEL[decision.category]}`,
+          text: inboxLeadAssignedNotice({ name, summary: decision.summary, category: decision.category }),
           entityType: "lead",
           entityId: result.leadId,
           kind: "lead.created",

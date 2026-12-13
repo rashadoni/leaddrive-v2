@@ -25,7 +25,8 @@ import { withRlsAuth } from "@/lib/with-rls"
 import {
   recordPhiAccessFromRequest,
 } from "@/lib/audit/compliance-audit"
-import { createNotification } from "@/lib/notifications"
+import { recordFiledNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import {
   blindIndexForTenant,
   encryptForTenantBound,
@@ -360,12 +361,11 @@ export const POST = withRlsAuth("health", "write", async (req: NextRequest, auth
 
     // Phase 2d notification — org-wide in-app only, PII-safe (no decrypted fields).
     // Best-effort: .catch() so it never blocks the response.
-    createNotification({
+    notifyInLanguage({
       organizationId: orgId,
       userId: "",
       type: "info",
-      title: "New patient record",
-      message: "A new patient record has been created",
+      text: recordFiledNotice("patient"),
       entityType: "health_patient",
       entityId: patient.id,
       kind: "health_patient.created",

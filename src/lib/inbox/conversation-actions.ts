@@ -7,9 +7,8 @@
 //
 import { createHash, randomUUID } from "node:crypto"
 import { prisma } from "@/lib/prisma"
-import { createNotification } from "@/lib/notifications"
-import { botHandedOverNotice } from "@/lib/notifications/crm-notice-text"
-import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
+import { automationNotice, botHandedOverNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage, notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 import { createTicketWithAssignment } from "@/lib/ticket-factory"
 import { sendConversationReply, type ConversationReplyChannel } from "@/lib/inbox/send-conversation-reply"
 import { claimConversationAiReply, generateChannelAiReply, releaseConversationAiReplyClaim } from "@/lib/social/ai-autoreply"
@@ -459,12 +458,11 @@ export async function executeConversationAction(
         // "" is not an orphan: notifications are read with OR[{userId}, {userId:""}]
         // (notifications/route.ts:53), so "" is visible to every user in the org — the
         // same broadcast convention workflow-engine uses (workflow-engine.ts:208).
-        await createNotification({
+        await notifyInLanguage({
           organizationId: orgId,
           userId: (config.userId as string | undefined) ?? ctx.conversation.assignedTo ?? "",
           type: (config.type as "info" | "warning" | "error" | "success" | undefined) ?? "info",
-          title: String(config.title ?? "Conversation automation"),
-          message: String(config.message ?? `Update on conversation with ${ctx.conversation.contactName || "customer"}`),
+          text: automationNotice({ title: config.title, message: config.message, about: ctx.conversation.contactName }),
           entityType: "conversation",
           entityId: cid,
         })

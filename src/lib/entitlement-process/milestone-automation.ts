@@ -1,9 +1,11 @@
 import type { Prisma } from "@prisma/client"
 
 import { autoAssignTicket } from "@/lib/auto-assign"
-import { createNotification } from "@/lib/notifications"
+import { milestoneAtRiskNotice, milestoneEscalationNotice, milestoneMissedNotice, premiumMilestoneMissedNotice, type NoticeText } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage, notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 import { PRIORITY_TIERS } from "@/lib/sla-resolver"
 import { planEscalation } from "@/lib/entitlement-process/escalation-planner"
+import { ENTITLEMENT_MILESTONE_TEMPLATES } from "@/lib/entitlement-process/milestone-definitions"
 import { evaluateMilestoneStatus } from "@/lib/entitlement-process/milestone-status-evaluator"
 
 type AutomationDb = Prisma.TransactionClient
@@ -208,8 +210,7 @@ async function markMilestoneAtRisk(
   })
   result.notified += await notifyAssignee(milestone, {
     type: "warning",
-    title: `Support milestone at risk: ${milestone.ticket.ticketNumber}`,
-    message: `${milestoneLabel(milestone)} is due ${formatDate(milestone.dueAt)}.`,
+    text: milestoneAtRiskNotice({ ...milestoneWords(milestone), due: formatDate(milestone.dueAt) }),
     kind: "ticket.entitlement_at_risk",
   })
   result.internalNotes += await createInternalNote(
@@ -268,15 +269,13 @@ async function markMilestoneMissed(
   )
   result.notified += await notifyAssignee(milestone, {
     type: "error",
-    title: `Support milestone missed: ${milestone.ticket.ticketNumber}`,
-    message: `${milestoneLabel(milestone)} was due ${formatDate(milestone.dueAt)}.`,
+    text: milestoneMissedNotice({ ...milestoneWords(milestone), due: formatDate(milestone.dueAt) }),
     kind: "ticket.entitlement_missed",
   })
   if (isPremiumOrEnterprise(milestone)) {
     result.notified += await notifyManagers(db, milestone, {
       type: "error",
-      title: `Premium support milestone missed: ${milestone.ticket.ticketNumber}`,
-      message: `${milestoneLabel(milestone)} was missed for ${companyLabel(milestone)}.`,
+      text: premiumMilestoneMissedNotice({ ...milestoneWords(milestone), company: companyName(milestone) }),
       kind: "ticket.entitlement_missed_manager",
     })
   }
@@ -363,15 +362,13 @@ async function applyEscalationActions(
   if (level <= 1) {
     result.notified += await notifyAssignee(milestone, {
       type: "warning",
-      title: `Support milestone escalation L${level}: ${milestone.ticket.ticketNumber}`,
-      message: `${milestoneLabel(milestone)} is overdue.`,
+      text: milestoneEscalationNotice({ ...milestoneWords(milestone), level }),
       kind: "ticket.entitlement_escalated",
     })
   } else {
     result.notified += await notifyManagers(db, milestone, {
       type: level >= 3 ? "error" : "warning",
-      title: `Support milestone escalation L${level}: ${milestone.ticket.ticketNumber}`,
-      message: `${milestoneLabel(milestone)} is overdue for ${companyLabel(milestone)}.`,
+      text: milestoneEscalationNotice({ ...milestoneWords(milestone), level, company: companyName(milestone) }),
       kind: "ticket.entitlement_escalated_manager",
     })
     result.priorityRaised += await increaseTicketPriority(db, milestone)
@@ -398,18 +395,16 @@ async function notifyAssignee(
   milestone: MilestoneAutomationRow,
   input: {
     type: "info" | "warning" | "error"
-    title: string
-    message: string
+    text: NoticeText
     kind: string
   },
 ) {
   if (!milestone.ticket.assignedTo) return 0
-  await createNotification({
+  await notifyInLanguage({
     organizationId: milestone.organizationId,
     userId: milestone.ticket.assignedTo,
     type: input.type,
-    title: input.title,
-    message: input.message,
+    text: input.text,
     entityType: "ticket",
     entityId: milestone.ticket.id,
     push: true,
@@ -423,8 +418,7 @@ async function notifyManagers(
   milestone: MilestoneAutomationRow,
   input: {
     type: "info" | "warning" | "error"
-    title: string
-    message: string
+    text: NoticeText
     kind: string
   },
 ) {
@@ -437,19 +431,16 @@ async function notifyManagers(
     select: { id: true },
   })
   const ids = [...new Set(managers.map((user) => user.id))]
-  for (const userId of ids) {
-    await createNotification({
-      organizationId: milestone.organizationId,
-      userId,
-      type: input.type,
-      title: input.title,
-      message: input.message,
-      entityType: "ticket",
-      entityId: milestone.ticket.id,
-      push: true,
-      kind: input.kind,
-    })
-  }
+  await notifyPeopleInLanguage({
+    organizationId: milestone.organizationId,
+    userIds: ids,
+    type: input.type,
+    text: input.text,
+    entityType: "ticket",
+    entityId: milestone.ticket.id,
+    push: true,
+    kind: input.kind,
+  })
   return ids.length
 }
 
@@ -485,8 +476,16 @@ function milestoneLabel(milestone: MilestoneAutomationRow) {
   return milestone.definition.name || milestone.type.replace(/_/g, " ")
 }
 
-function companyLabel(milestone: MilestoneAutomationRow) {
-  return milestone.definition.entitlement.company?.name || "the customer"
+/** Names that came with a template are English for everybody; a notice says the step's type in the reader's language instead. */
+const TEMPLATE_NAMES = new Set(Object.values(ENTITLEMENT_MILESTONE_TEMPLATES).flatMap((template) => template.definitions.map((step) => step.name)))
+
+function milestoneWords(milestone: MilestoneAutomationRow) {
+  const { name } = milestone.definition
+  return { ticket: milestone.ticket.ticketNumber, name: name && !TEMPLATE_NAMES.has(name) ? name : null, type: milestone.type }
+}
+
+function companyName(milestone: MilestoneAutomationRow) {
+  return milestone.definition.entitlement.company?.name ?? null
 }
 
 function isPremiumOrEnterprise(milestone: MilestoneAutomationRow) {

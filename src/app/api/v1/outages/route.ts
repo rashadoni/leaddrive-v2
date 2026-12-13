@@ -21,7 +21,8 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { recordPiiAccessFromRequest } from "@/lib/audit/compliance-audit"
-import { createNotification } from "@/lib/notifications"
+import { recordFiledNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import {
   OUTAGE_CAUSES,
   OUTAGE_SEVERITIES,
@@ -311,12 +312,11 @@ export const POST = withRlsAuth("energy-utilities", "write", async (req, auth) =
 
     // Phase 2d notification — org-wide in-app only, PII-safe (no customer data in message).
     // type "warning" — outage requires operational response.
-    createNotification({
+    notifyInLanguage({
       organizationId: orgId,
       userId: "",
       type: "warning",
-      title: "Outage reported",
-      message: "A new outage has been reported",
+      text: recordFiledNotice("outage"),
       entityType: "outage",
       entityId: outage.id,
       kind: "outage.reported",

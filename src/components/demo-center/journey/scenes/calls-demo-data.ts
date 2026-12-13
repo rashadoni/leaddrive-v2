@@ -18,7 +18,8 @@
 import { CALLBACK_TASK_TITLES } from "@/lib/calls/callback-task-titles"
 import type { CallDisposition } from "@/lib/calls/disposition"
 import { settleCallback, summarizeLateCallbacks } from "@/lib/commitments/late-callback-summary"
-import { COMMITMENT_ALERT_TITLES, MANAGER_GRACE_MINUTES, nextEscalationStep } from "@/lib/commitments/escalation"
+import { MANAGER_GRACE_MINUTES, nextEscalationStep } from "@/lib/commitments/escalation"
+import { promiseLateNotice } from "@/lib/notifications/crm-notice-text"
 import type { LateCallbacksReport } from "@/components/leads/late-callbacks-panel"
 import { addDays, mtmDemoAt } from "./mtm-demo-data"
 
@@ -227,7 +228,7 @@ export function callsDemoAlerts(callbackAt: string) {
   const graceOver = new Date(due.getTime() + MANAGER_GRACE_MINUTES * 60_000)
   const open = { dueDate: due, overdueNotifiedAt: null, escalatedAt: null, completedAt: null }
   return [
-    { id: "assignee", type: "warning" as const, title: COMMITMENT_ALERT_TITLES.assignee, message: CALLS_DEMO_TASK_TITLE, createdAt: due.toISOString(), step: nextEscalationStep(open, due) },
-    { id: "manager", type: "error" as const, title: COMMITMENT_ALERT_TITLES.manager, message: CALLS_DEMO_TASK_TITLE, createdAt: graceOver.toISOString(), step: nextEscalationStep({ ...open, overdueNotifiedAt: due }, graceOver) },
+    { id: "assignee", type: "warning" as const, ...promiseLateNotice({ task: CALLS_DEMO_TASK_TITLE, tell: "assignee" })("az"), createdAt: due.toISOString(), step: nextEscalationStep(open, due) },
+    { id: "manager", type: "error" as const, ...promiseLateNotice({ task: CALLS_DEMO_TASK_TITLE, tell: "manager" })("az"), createdAt: graceOver.toISOString(), step: nextEscalationStep({ ...open, overdueNotifiedAt: due }, graceOver) },
   ]
 }

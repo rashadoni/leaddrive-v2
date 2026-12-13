@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
-import { createNotification } from "@/lib/notifications"
+import { automationNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { fireWebhooks } from "@/lib/webhooks"
 import { requestOutboundWebhook } from "@/lib/integrations/webhook-url-guard"
 import { sendSlackNotification, formatGenericNotification } from "@/lib/slack"
@@ -264,12 +265,11 @@ async function executeAction(
     case "send_notification":
     case "notify":
       // userId: "" means visible to all users in the org
-      await createNotification({
+      await notifyInLanguage({
         organizationId: orgId,
         userId: "",
         type: "info",
-        title: config.title || "Workflow",
-        message: config.message || config.value || `Action triggered for ${entityName}`,
+        text: automationNotice({ title: config.title, message: config.message || config.value, about: entity.title || entity.name || entity.fullName || entity.contactName }),
         entityType,
         entityId: entity.id,
       })

@@ -22,7 +22,8 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { recordPiiAccessFromRequest } from "@/lib/audit/compliance-audit"
-import { createNotification } from "@/lib/notifications"
+import { recordFiledNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import {
   CLAIM_LOSS_TYPES,
   CLAIM_SEVERITIES,
@@ -369,12 +370,11 @@ export const POST = withRlsAuth("insurance", "write", async (req, auth) => {
 
     // Phase 2d notification — org-wide in-app only, PII-safe (no PII in title/message).
     // type "warning" — claim filing requires adjuster action.
-    createNotification({
+    notifyInLanguage({
       organizationId: orgId,
       userId: "",
       type: "warning",
-      title: "New claim filed",
-      message: "A new insurance claim has been filed",
+      text: recordFiledNotice("claim"),
       entityType: "claim",
       entityId: claim.id,
       kind: "claim.filed",

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
-import { createNotification } from "@/lib/notifications"
+import type { NoticeText } from "@/lib/notifications/crm-notice-text"
+import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 
 /**
  * Notify everyone who should hear about activity on an inbox conversation: the assignee PLUS every
@@ -15,7 +16,7 @@ export async function notifyConversationRecipients(
   organizationId: string,
   socialConversationId: string | null | undefined,
   assignedTo: string | null | undefined,
-  notif: { type: "info" | "warning" | "error" | "success"; title: string; message: string; entityType: string; entityId: string; kind: string },
+  notif: { type: "info" | "warning" | "error" | "success"; text: NoticeText; entityType: string; entityId: string; kind: string },
   excludeUserId?: string | null, // e.g. the note's author — never self-notify the person who just acted
   extraUserIds?: string[], // e.g. @-mentioned colleagues — ping them even if they aren't a participant
 ): Promise<void> {
@@ -34,7 +35,6 @@ export async function notifyConversationRecipients(
     }
   }
   if (excludeUserId) recipients.delete(excludeUserId)
-  for (const userId of recipients) {
-    createNotification({ organizationId, userId, push: true, ...notif }).catch(() => {})
-  }
+  // Each in their own language. Not awaited: the provider is owed its answer.
+  void notifyPeopleInLanguage({ organizationId, userIds: [...recipients], push: true, ...notif }).catch(() => {})
 }

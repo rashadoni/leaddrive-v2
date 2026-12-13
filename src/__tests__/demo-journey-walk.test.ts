@@ -1138,7 +1138,7 @@ describe("the Call Center module", () => {
   }, 60_000)
 
   it("tells the seller when the promise falls due and the managers 45 minutes later, and judges the week by calls made", async () => {
-    const { COMMITMENT_ALERT_TITLES, MANAGER_GRACE_MINUTES } = await import("@/lib/commitments/escalation")
+    const { MANAGER_GRACE_MINUTES } = await import("@/lib/commitments/escalation")
     const { callsDemoAlerts, callsDemoCallbackAt, callsDemoLateCallbacks } = await import("@/components/demo-center/journey/scenes/calls-demo-data")
     await openCalls()
     await walkTo("cc-promise-alerts")
@@ -1147,8 +1147,8 @@ describe("the Call Center module", () => {
     expect(alerts.map((alert) => alert.step)).toEqual(["notify-assignee", "escalate-manager"])
     expect(Date.parse(alerts[1].createdAt) - Date.parse(alerts[0].createdAt)).toBe(MANAGER_GRACE_MINUTES * 60_000)
     const shown = textOf('[data-tour-id="cc-promise-alerts"]')
-    expect(shown).toContain(COMMITMENT_ALERT_TITLES.assignee)
-    expect(shown).toContain(COMMITMENT_ALERT_TITLES.manager)
+    expect(shown).toContain("Müştəriyə verilən söz gecikir")
+    expect(shown).toContain("Öhdəlik icra olunmayıb")
     const report = callsDemoLateCallbacks(today)
     expect(report.totals).toEqual({ promises: 6, onTime: 3, late: 2, missed: 1 })
     const table = textOf('[data-tour-id="cc-promise-report"]')

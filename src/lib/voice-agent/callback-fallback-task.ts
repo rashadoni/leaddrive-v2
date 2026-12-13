@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { runWithTenant } from "@/lib/rls-context"
-import { createNotification } from "@/lib/notifications"
+import { callbackUnansweredNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { resolveSalesBoardSlot } from "@/lib/tasks/sales-board"
 
 /**
@@ -98,12 +99,11 @@ export async function recordUnansweredCallback(params: {
         select: { id: true },
       })
 
-      await createNotification({
+      await notifyInLanguage({
         organizationId,
         userId: assigneeId,
         type: "warning",
-        title: "Yarımçıq söhbət",
-        message: "Avtomatik geri zəng cavabsız qaldı — müştəriyə zəng edin.",
+        text: callbackUnansweredNotice(),
         entityType: "task",
         entityId: task.id,
         push: true,

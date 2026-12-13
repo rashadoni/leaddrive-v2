@@ -25,7 +25,7 @@ import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { earnPoints } from "@/lib/loyalty/points-engine"
 import { newTierCache, resolveTier } from "@/lib/loyalty/tier-resolver"
-import { createNotification } from "@/lib/notifications"
+import { notifyTierChanged } from "@/lib/loyalty/tier-notice"
 import { AWARDS_PER_CARD_PER_DAY, awardAllowed, isLoyaltyAdmin, readPurchaseAmount } from "@/lib/loyalty/till-guard"
 import { purchaseAward, staffAwardsToday } from "@/lib/loyalty/till"
 import { mayOperateTill } from "@/lib/loyalty/till-purchase"
@@ -180,15 +180,7 @@ export const POST = withRlsAuth("loyalty", "read", async (req, auth) => {
       if (!written) continue // lost CAS → retry
 
       if (tierChanged) {
-        createNotification({
-          organizationId: orgId,
-          type: "success",
-          title: "Loyalty tier changed",
-          message: `Account promoted to ${resolved.tier ?? "new tier"}`,
-          entityType: "loyalty",
-          entityId: account.id,
-          kind: "loyalty.tier_changed",
-        }).catch(() => {})
+        void notifyTierChanged({ organizationId: orgId, tier: resolved.tier, entityId: account.id })
       }
 
       return NextResponse.json({

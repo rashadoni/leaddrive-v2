@@ -2,6 +2,9 @@ import { NextResponse } from "next/server"
 import { withRlsAuth } from "@/lib/with-rls"
 import { isAdmin } from "@/lib/constants"
 import { prisma } from "@/lib/prisma"
+import { digestSample } from "@/lib/notifications/crm-notice-text"
+import { readersLanguages } from "@/lib/notifications/notify-in-language"
+import { organizationLocale } from "@/lib/ticketing/customer-locale"
 import { DIGEST_TYPES, type DigestType } from "@/lib/digest/subscriptions"
 
 type AiDeliverySettings = {
@@ -54,8 +57,9 @@ export const POST = withRlsAuth("core", "write", async (req, auth) => {
     select: { name: true, settings: true },
   })
 
-  const subject = `🧪 Test: ${labelFor(body.type)} — ${org?.name || ""}`
-  const bodyText = sampleMessage(body.type)
+  // The bell and the letter in the person's language; the organization's chats in the organization's.
+  const own = digestSample(body.type, org?.name || "", (await readersLanguages(auth.orgId, [user.id]))(user.id))
+  const shared = digestSample(body.type, org?.name || "", organizationLocale(org?.settings))
   const deliveries: Array<{ channel: string; ok: boolean; error?: string }> = []
 
   // In-app notification
@@ -65,8 +69,8 @@ export const POST = withRlsAuth("core", "write", async (req, auth) => {
         organizationId: auth.orgId,
         userId: user.id,
         type: "info",
-        title: subject,
-        message: bodyText,
+        title: own.title,
+        message: own.message,
         entityType: "digest_test",
       },
     })
@@ -81,8 +85,8 @@ export const POST = withRlsAuth("core", "write", async (req, auth) => {
       const { sendEmail } = await import("@/lib/email")
       await sendEmail({
         to: user.email,
-        subject,
-        html: `<h2>${subject}</h2><p>Это тестовое сообщение для проверки канала доставки.</p><pre style="background:#f5f5f5;padding:12px;border-radius:6px;white-space:pre-wrap;">${bodyText}</pre>`,
+        subject: own.title,
+        html: `<h2>${own.title}</h2><p>${own.checks}</p><pre style="background:#f5f5f5;padding:12px;border-radius:6px;white-space:pre-wrap;">${own.message}</pre>`,
         organizationId: auth.orgId,
         transactional: true,
       })
@@ -105,7 +109,7 @@ export const POST = withRlsAuth("core", "write", async (req, auth) => {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             chat_id: d.telegramChatId,
-            text: `${subject}\n\n${bodyText}`,
+            text: `${shared.title}\n\n${shared.message}`,
             parse_mode: "HTML",
           }),
         },
@@ -119,7 +123,7 @@ export const POST = withRlsAuth("core", "write", async (req, auth) => {
     try {
       const { sendSlackNotification } = await import("@/lib/slack")
       const ok = await sendSlackNotification(d.slackWebhookUrl, {
-        text: `*${subject}*\n${bodyText}`,
+        text: `*${shared.title}*\n${shared.message}`,
       })
       deliveries.push({ channel: "slack", ok })
     } catch (e: unknown) {
@@ -129,22 +133,3 @@ export const POST = withRlsAuth("core", "write", async (req, auth) => {
 
   return NextResponse.json({ success: true, user: { email: user.email, name: user.name }, deliveries })
 })
-
-function labelFor(type: DigestType): string {
-  switch (type) {
-    case "daily_briefing": return "Daily AI Briefing"
-    case "anomaly_alert":  return "Anomaly Alert"
-    case "renewal":        return "Renewal Reminder"
-  }
-}
-
-function sampleMessage(type: DigestType): string {
-  switch (type) {
-    case "daily_briefing":
-      return "📊 Daily briefing (sample)\n• 3 new leads yesterday (+2 vs avg)\n• $125K in pipeline advanced to Proposal\n• 2 tickets approaching SLA\n• AI recommends: follow up with Metro Moscow today"
-    case "anomaly_alert":
-      return "⚠️ Anomaly detected (sample)\n• Pipeline drop of 30% in last 3 days\n• Win-rate fell below 12% (vs baseline 24%)\n• Suggested action: review conversion stage bottlenecks"
-    case "renewal":
-      return "📅 Renewal reminder (sample)\n• Contract «Metro RU — Q2 almonds» ends in 30 days\n• Value: $480K\n• Suggested action: schedule renewal call this week"
-  }
-}

@@ -1,7 +1,8 @@
 /**
  * The words a person reads when a campaign is refused. The server answers with
  * a code (`SEGMENT_MISSING`, `SOURCE_MISSING`, `UNFILLED_FIELDS`,
- * `CAMPAIGN_STARTED`, `MAIL_NOT_CONNECTED`, `LETTER_EMPTY`) and an English sentence for API clients; the screen
+ * `CAMPAIGN_STARTED`, `MAIL_NOT_CONNECTED`, `LETTER_EMPTY`, `NO_RECIPIENTS`,
+ * `CHANNEL_NOT_CONNECTED`, `AUDIENCE_TOO_LARGE`) and an English sentence for API clients; the screen
  * shows the code in the person's language, and the server's sentence only for
  * a refusal it does not know.
  */
@@ -15,6 +16,9 @@ const CODE_KEYS: Record<string, string> = {
   CAMPAIGN_STARTED: "refusedCampaignStarted",
   MAIL_NOT_CONNECTED: "refusedMailNotConnected",
   LETTER_EMPTY: "refusedLetterEmpty",
+  NO_RECIPIENTS: "refusedNoRecipients",
+  CHANNEL_NOT_CONNECTED: "refusedChannelNotConnected",
+  AUDIENCE_TOO_LARGE: "refusedAudienceTooLarge",
 }
 
 export function campaignRefusalText(body: unknown, t: Translate, fallback: string): string {
@@ -24,7 +28,8 @@ export function campaignRefusalText(body: unknown, t: Translate, fallback: strin
     const fields = Array.isArray(record.fields)
       ? record.fields.filter((field): field is string => typeof field === "string").map((field) => `{{${field}}}`).join(", ")
       : ""
-    return t(key, { fields })
+    const channel = { sms: "SMS", whatsapp: "WhatsApp", telegram: "Telegram" }[String(record.channel)] ?? ""
+    return t(key, { fields, channel, limit: typeof record.limit === "number" ? record.limit : "" })
   }
   return typeof record.error === "string" && record.error ? record.error : fallback
 }
