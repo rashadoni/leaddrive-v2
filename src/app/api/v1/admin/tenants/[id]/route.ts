@@ -18,6 +18,7 @@ import { runWithRlsBypass } from "@/lib/rls-context"
 import { reconcileModulesWithFeatures, withRequiredModules } from "@/lib/modules"
 import { featuresToStringArray } from "@/lib/tenant-capabilities"
 import { isTenantEditorCapabilityChanges, reconcileTenantEditorEntitlements } from "@/lib/tenant-editor-entitlements"
+import { applyTenantFlagChanges, isTenantFlagChanges } from "@/lib/tenant-module-access"
 
 // GET /api/v1/admin/tenants/[id] — Tenant details
 export async function GET(
@@ -96,6 +97,10 @@ export async function PUT(
   )) {
     return NextResponse.json({ error: "Invalid tenant capability changes" }, { status: 400 })
   }
+  // The editor names the flags it changed; modules have their own route (./modules).
+  if (body.flagChanges !== undefined && (body.features !== undefined || !isTenantFlagChanges(body.flagChanges))) {
+    return NextResponse.json({ error: "Invalid tenant flag changes" }, { status: 400 })
+  }
 
   return runWithRlsBypass(async () => {
     const existing = await prisma.organization.findUnique({ where: { id } })
@@ -141,6 +146,9 @@ export async function PUT(
         updateData.features = patch.features
         updateData.modules = patch.modules
       }
+    }
+    if (body.flagChanges !== undefined && Object.keys(body.flagChanges).length > 0) {
+      Object.assign(updateData, applyTenantFlagChanges(existing, body.flagChanges))
     }
     if (body.branding !== undefined) {
       updateData.branding = typeof body.branding === "string" ? body.branding : JSON.stringify(body.branding)

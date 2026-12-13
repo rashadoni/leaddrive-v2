@@ -200,6 +200,8 @@ try {
     assert.ok(savedFeatures.includes(workforceKey) && savedFeatures.includes("mtm"))
     assert.equal(saved.settings.fixtureMarker, ownBefore.settings.fixtureMarker)
     assert.deepEqual(saved.addons, ownBefore.addons)
+    // Modules have their own card: an ordinary Save does not write either column.
+    assert.deepEqual([saved.features, saved.modules], [ownBefore.features, ownBefore.modules])
     savedOwn = saved
     assert.deepEqual(await preservedHistory(a.id), retainedBefore)
   }
@@ -222,7 +224,16 @@ try {
   // Even a stale/raw metadata client cannot reactivate the product.
   assert.equal((await context.request.put(tenantPath(a.id), { data: { features: typeof savedOwn.features === "string" ? JSON.parse(savedOwn.features) : savedOwn.features } })).status(), 200)
   await assertCatalogWithdrawn(context, a.id)
-  assert.deepEqual(await organization(a.id), savedOwn)
+  // The raw list spells every absent module out as `false`: the row reads longer,
+  // and what is on must be exactly what was on.
+  const afterRaw = await organization(a.id)
+  const listed = row => [...(typeof row.features === "string" ? JSON.parse(row.features) : row.features)].sort()
+  const switchedOn = row => Object.keys(row.modules).filter(key => row.modules[key] === true).sort()
+  assert.deepEqual(listed(afterRaw), listed(savedOwn))
+  assert.deepEqual(switchedOn(afterRaw), switchedOn(savedOwn))
+  for (const key of Object.keys(savedOwn.modules)) assert.equal(afterRaw.modules[key], savedOwn.modules[key], key)
+  assert.deepEqual([afterRaw.name, afterRaw.settings, afterRaw.addons], [savedOwn.name, savedOwn.settings, savedOwn.addons])
+  savedOwn = afterRaw
   record("own and legacy tenants cannot reactivate via admin actions or raw retained flags")
 
   stage = "crm-navigation-and-catalog"

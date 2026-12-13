@@ -11,6 +11,8 @@ import Link from "next/link"
 import { TenantActions } from "./tenant-actions"
 import { TenantCapabilitiesPanel } from "./tenant-capabilities-panel"
 import { TenantProvisioningPanel } from "./tenant-provisioning-panel"
+import { TenantModulesCard } from "./tenant-modules-card"
+import { readTenantModules } from "@/lib/tenant-module-access"
 import { TenantAdminPasswordReset } from "./tenant-admin-password-reset"
 import { getTranslations } from "next-intl/server"
 import { usesLegacyInboxScope, isLegacyInboxScope } from "@/lib/admin/api-key-scopes"
@@ -133,9 +135,8 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
         deletionScheduledAt={tenant.deletionScheduledAt?.toISOString() || null}
       />
 
-      <TenantProvisioningPanel tenantId={tenant.id} />
-
-      <TenantCapabilitiesPanel tenantId={tenant.id} />
+      {/* Read the way the client's own menu reads it, so a switch never says «on» over a module the client does not have. */}
+      <TenantModulesCard key={tenant.id} tenantId={tenant.id} tenantName={tenant.name} initial={readTenantModules(tenant)} />
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -284,6 +285,11 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
           </div>
         </Card>
       </div>
+
+      {/* Setup steps and rights that are not modules: rarely needed, so under the client's own data. */}
+      <h2 className="pt-2 text-lg font-semibold">{t("modulesCard.rightsTitle")}</h2>
+      <TenantCapabilitiesPanel tenantId={tenant.id} />
+      <TenantProvisioningPanel tenantId={tenant.id} />
     </div>
   )
 }
