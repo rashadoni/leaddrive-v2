@@ -175,13 +175,13 @@ export default function quotedetailHelpAz() {
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Kataloqdakı qiymətlər ƏDV-sizdir. Müştəriyə üstünə ƏDV lazımdırsa,{" "}
-            <HelpKey>Üstünə ƏDV 18% əlavə et</HelpKey> işarəsini qoyun.
+            Kataloqdakı qiymətlər ƏDV-sizdir. Yekunlar kartında «Kimə» sualının altında{" "}
+            <HelpKey>Şirkət — ƏDV 18% üstə gəlir</HelpKey> və ya <HelpKey>Fiziki şəxs — ƏDV-siz</HelpKey>{" "}
+            seçin. Müştərini seçəndə bu özü qoyulur.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Hər bloka ƏDV əlavə olunur və yekunların altında{" "}
-            <em>«Qiymətlər sondur, üstünə ƏDV əlavə olunmur»</em> yerinə <em>«ƏDV 18% daxil»</em>{" "}
-            yazılır.
+            Şirkət üçün hər bloka ƏDV əlavə olunur və məbləğ artır. Fiziki şəxs ƏDV ödəmir: məbləğ
+            qiymətin özüdür və təklifdə <em>«ƏDV tətbiq edilmir»</em> yazılır.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={4}>

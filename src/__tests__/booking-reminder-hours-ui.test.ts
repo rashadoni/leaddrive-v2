@@ -30,7 +30,7 @@ import ru from "../../messages/ru.json"
 const stored = (reminders: WhatsAppBookingSetting["reminders"]): WhatsAppBookingSetting => ({
   mode: "book",
   channelConfigId: null,
-  rules: { serviceIds: null, hostIds: null, hours: null, maxPrice: null, newClients: true },
+  rules: { serviceIds: null, hostIds: null, hours: null, maxPrice: null, newClients: true, confirmEvery: false },
   reminderTemplate: null,
   changeTemplate: null,
   cancelTemplate: null,

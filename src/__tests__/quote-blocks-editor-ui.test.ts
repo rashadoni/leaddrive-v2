@@ -128,6 +128,11 @@ describe("the quote page in blocks", () => {
     // The sum over the term goes to the customer only when ticked (owner 2026-12-11).
     await click(container.querySelector("#quote-show-term-total")!)
     expect(editorTermsBody(state.terms).showTermTotal).toBe(true)
+    // A private person pays no VAT (owner 2026-12-13): the sums go back to the prices themselves.
+    await click(container.querySelector("#quote-vat-person")!)
+    expect(editorTermsBody(state.terms).vatPct).toBeNull()
+    expect(tidy(section(o.block.month)!.textContent)).toContain("160,00 AZN / мес")
+    await click(container.querySelector("#quote-vat")!)
     // 24 months: the setup once, the subscription twenty-four times.
     await click(buttonIn(container.querySelector("aside")!, "24 мес."))
     expect(totals()).toContain("4 708,20 AZN")

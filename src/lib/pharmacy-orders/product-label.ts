@@ -8,7 +8,8 @@ export function readableProductName(label: string): string {
   return label
     .replace(/\/\*\s*([^/*]*?)\s*\/\*/g, "($1)")
     .replace(/\\\*\s*([^\\*]*?)\s*\\\*/g, "($1)")
-    .replace(/\s*,\s*/g, ", ")
+    // A comma inside a number is the number's own («0,5 q», «2,5 mq»): only a comma between words gets its space.
+    .replace(/(?<!\d)\s*,\s*|\s*,\s*(?!\d)/g, ", ")
     .replace(/\(\s+/g, "(")
     .replace(/\s+\)/g, ")")
     .replace(/\s{2,}/g, " ")

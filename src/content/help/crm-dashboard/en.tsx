@@ -43,8 +43,8 @@ export default function CrmDashboardHelpEn() {
           <p>
             The <strong>Quick Access</strong> strip sits above the metrics: it shows your
             favorite and recently-used modules as one-click chips, plus an{" "}
-            <HelpKey>All apps</HelpKey> button that opens the app launcher. It&apos;s purely
-            additive — a brand-new account just sees the launcher hint.
+            <HelpKey>All modules</HelpKey> button that opens the wall of modules. It&apos;s purely
+            additive — a brand-new account just sees that button.
           </p>
         </HelpStep>
         <HelpStep n={2}>

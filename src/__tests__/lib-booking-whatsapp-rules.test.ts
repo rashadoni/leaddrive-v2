@@ -52,6 +52,16 @@ describe("what the rules let through", () => {
     expect(autonomyVerdict(OPEN_RULES, candidate({ price: null }))).toEqual({ allowed: true })
   })
 
+  it("brings every booking to a person when the salon confirms them all, whatever the other rules say", () => {
+    const every = { ...OPEN_RULES, confirmEvery: true }
+    expect(rulesAreOpen(every)).toBe(false)
+    expect(autonomyVerdict(every, candidate())).toEqual({ allowed: false, reason: "confirm_every" })
+    expect(autonomyVerdict(every, candidate({ price: 0, knownClient: true }))).toEqual({ allowed: false, reason: "confirm_every" })
+    // It is the reason shown even where a narrowing rule would also have stopped it: the
+    // salon set no rule to step outside of, it asked to see every booking.
+    expect(autonomyVerdict({ ...every, serviceIds: ["haircut"], newClients: false }, candidate({ knownClient: false }))).toEqual({ allowed: false, reason: "confirm_every" })
+  })
+
   it("holds a first-time client only when the salon asked for it", () => {
     expect(autonomyVerdict({ ...OPEN_RULES, newClients: false }, candidate({ knownClient: false }))).toEqual({ allowed: false, reason: "new_client" })
     expect(autonomyVerdict({ ...OPEN_RULES, newClients: false }, candidate())).toEqual({ allowed: true })
@@ -63,6 +73,14 @@ describe("reading the rules back", () => {
     expect(readAutonomyRules(undefined)).toEqual(OPEN_RULES)
     expect(readWhatsAppBookingSetting({ bookingWhatsApp: { mode: "book" } }).rules).toEqual(OPEN_RULES)
     expect(rulesAreOpen(readAutonomyRules({ serviceIds: [], hostIds: [], hours: {}, maxPrice: null }))).toBe(true)
+  })
+
+  it("reads «confirm every booking» only when it was chosen, so no salon starts asking by surprise", () => {
+    expect(readAutonomyRules({ confirmEvery: true }).confirmEvery).toBe(true)
+    expect(readAutonomyRules({}).confirmEvery).toBe(false)
+    expect(readAutonomyRules({ confirmEvery: "yes" }).confirmEvery).toBe(false)
+    expect(readWhatsAppBookingSetting({ bookingWhatsApp: { mode: "book", rules: { serviceIds: ["haircut"] } } }).rules.confirmEvery).toBe(false)
+    expect(readWhatsAppBookingSetting({ bookingWhatsApp: { mode: "book", rules: { confirmEvery: true } } }).rules).toEqual({ ...OPEN_RULES, confirmEvery: true })
   })
 
   it("keeps what it can read and refuses to narrow on nonsense", () => {
