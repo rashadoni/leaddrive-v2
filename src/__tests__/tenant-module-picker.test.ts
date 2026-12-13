@@ -51,13 +51,18 @@ async function mount(element: ReactNode, locale = "ru") {
 }
 const card = (fields: TenantModuleFields, locale = "ru") => {
   row = fields
-  return mount(createElement(TenantModulesCard, { tenantId: "tenant-a", initial: readTenantModules(fields) }), locale)
+  return mount(createElement(TenantModulesCard, { tenantId: "tenant-a", tenantName: "Zeytun", initial: readTenantModules(fields) }), locale)
 }
 // By value, not by selector: jsdom's engine trips over the «&» in a group's name.
-const tile = (group: string) => Array.from(container.querySelectorAll<HTMLElement>("[data-module-group]")).find((item) => item.dataset.moduleGroup === group)!
-const toggle = (group: string) => tile(group).querySelector<HTMLButtonElement>('[role="switch"]')!
-const extra = (id: string) => container.querySelector<HTMLButtonElement>(`[data-module-extra="${id}"] [role="switch"]`)
+const byData = (key: "menuModule" | "shelfModule" | "modulePart") => Array.from(container.querySelectorAll<HTMLElement>("*")).filter((item) => item.dataset[key])
+const menu = () => byData("menuModule").map((item) => item.dataset.menuModule)
+const shelf = () => byData("shelfModule").map((item) => item.dataset.shelfModule)
+const openInMenu = (group: string) => click(byData("menuModule").find((item) => item.dataset.menuModule === group)!.querySelector("button"))
+const addButton = (group: string) => byData("shelfModule").find((item) => item.dataset.shelfModule === group)!.querySelector("button")
+const part = (id: string) => byData("modulePart").find((item) => item.dataset.modulePart === id)?.querySelector<HTMLButtonElement>('[role="switch"]') ?? null
 const checked = (element: Element | null) => element?.getAttribute("aria-checked")
+const notice = () => container.querySelector("[data-notice]")?.textContent ?? ""
+const words = messages("ru").admin.modulesCard
 const button = (label: string) => Array.from(container.querySelectorAll("button")).find((item) => item.textContent?.trim() === label)!
 async function click(element: HTMLElement | null) {
   expect(element).toBeTruthy()
@@ -81,79 +86,99 @@ const ZEYTUN: TenantModuleFields = {
     omnichannel: true, procurement: true, "route-field": true, complaints_register: true, pharmacy_phone_orders: true },
 }
 
+const settled = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 600)) })
+
 describe("the module card of a tenant", () => {
-  it.each(["ru", "az", "en"])("shows every module, the switched-off ones too, in %s", async (locale) => {
+  it.each(["ru", "az", "en"])("puts every module in one of two places: the client's menu or what can be added, in %s", async (locale) => {
     await card({ plan: "starter", features: ["crm"], modules: {} }, locale)
-    for (const section of TENANT_MODULE_SECTIONS) {
-      expect(tile(section.group), section.group).toBeTruthy()
-      expect(tile(section.group).textContent).toContain(messages(locale).nav.groups[section.group])
-    }
-    expect(checked(toggle("Booking"))).toBe("false")
-    expect(tile("Booking").textContent).toContain(messages(locale).admin.modulesCard.off)
+    expect(menu()).toEqual(["CRM", "Boards"])
+    await click(Array.from(container.querySelectorAll("button")).filter((item) => item.getAttribute("aria-expanded") === "false").at(-1)!)
+    expect([...menu(), ...shelf()].sort()).toEqual(TENANT_MODULE_SECTIONS.map((section) => section.group).sort())
+    for (const group of shelf()) expect(container.textContent).toContain(messages(locale).nav.groups[group!])
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
   // Zeytun's own row on 2026-12-13: «Аналитика», «Поддержка», «Соцмониторинг» in the list, `false` in the map.
-  it("says off about a module the client does not get, whatever the list says", async () => {
+  it("shows the menu the client has, whatever the list says", async () => {
     await card(ZEYTUN)
-    for (const group of ["Support", "Analytics", "Social Monitoring", "Booking"]) expect(checked(toggle(group)), group).toBe("false")
-    for (const group of ["CRM", "Sales", "Route & Field", "Personnel", "VoIP"]) expect(checked(toggle(group)), group).toBe("true")
+    expect(shelf()).toEqual(expect.arrayContaining(["Support", "Analytics", "Social Monitoring", "Booking"]))
+    expect(menu()).toEqual(expect.arrayContaining(["CRM", "Sales", "Route & Field", "Personnel", "VoIP"]))
+    expect(menu()).not.toContain("Support")
   })
 
-  it("saves on the press, with no Save to look for, and says so on the tile", async () => {
+  it("adds a module to the menu on the press, says so, and takes it back with «Undo»", async () => {
     await card(ZEYTUN)
-    await click(toggle("Booking"))
+    await click(addButton("Booking"))
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith("/api/v1/admin/tenants/tenant-a/modules", expect.objectContaining({
       method: "PATCH", body: JSON.stringify({ ids: ["booking"], enabled: true }),
     }))
-    expect(checked(toggle("Booking"))).toBe("true")
-    expect(tile("Booking").querySelector('[role="status"]')?.textContent).toBe(messages("ru").admin.modulesCard.savedOn)
+    expect(menu()).toContain("Booking")
+    expect(byData("menuModule").find((item) => item.dataset.menuModule === "Booking")?.textContent).toContain(words.new)
+    expect(notice()).toContain("«Встречи» теперь в меню клиента")
     expect((row.modules as Record<string, boolean>).booking).toBe(true)
+    await click(button(words.undo))
+    expect(menu()).not.toContain("Booking")
+    expect((row.modules as Record<string, boolean>).booking).toBe(false)
   })
 
-  it("keeps the switch where it was when the save fails", async () => {
+  it("opens a module from the menu, removes it, and «Undo» brings back exactly what was on", async () => {
+    await card({ ...ZEYTUN, features: ["crm", "sales"], modules: { crm: true, sales: true, boards: false } })
+    await openInMenu("Sales")
+    const details = container.querySelector("[data-module-details]")!
+    expect(details.textContent).toContain("Сделки")
+    expect(checked(part("pharmacy_phone_orders"))).toBe("false")
+    await click(button(words.remove))
+    expect(menu()).not.toContain("Sales")
+    await click(button(words.undo))
+    await settled()
+    expect(menu()).toContain("Sales")
+    // Adding Sales brings its flagged page along; it was off before, so it stays off.
+    expect((row.modules as Record<string, boolean>).pharmacy_phone_orders).toBe(false)
+  })
+
+  it("switches a page that has a switch of its own", async () => {
+    await card(ZEYTUN)
+    await openInMenu("Sales")
+    await click(part("pharmacy_phone_orders"))
+    expect(checked(part("pharmacy_phone_orders"))).toBe("false")
+    expect(notice()).toContain("скрыт от клиента")
+    expect(menu()).toContain("Sales")
+  })
+
+  it("leaves the menu as it was when the save fails", async () => {
     await card(ZEYTUN)
     fetchMock.mockResolvedValueOnce(new Response("<html>", { status: 502 }))
-    await click(toggle("Booking"))
-    expect(checked(toggle("Booking"))).toBe("false")
-    expect(tile("Booking").textContent).toContain(messages("ru").admin.modulesCard.failed)
+    await click(addButton("Booking"))
+    expect(menu()).not.toContain("Booking")
+    expect(notice()).toContain(words.failed)
   })
 
-  it("holds the base module while Support needs it, and says why", async () => {
+  it("does not offer to remove the base module while Support needs it, and says why", async () => {
     await card({ plan: "starter", features: ["crm", "support"], modules: {} })
-    expect(toggle("CRM").disabled).toBe(true)
-    expect(tile("CRM").textContent).toContain("Поддержка")
-    await click(toggle("Support"))
-    expect(toggle("CRM").disabled).toBe(false)
+    await openInMenu("CRM")
+    expect(button(words.remove)).toBeUndefined()
+    expect(container.querySelector("[data-module-details]")?.textContent).toContain("Поддержка")
   })
 
-  it("puts a page with its own switch under its module", async () => {
-    await card({ plan: "starter", features: ["crm", "sales"], modules: {} })
-    expect(checked(extra("pharmacy_phone_orders"))).toBe("false")
-    expect(extra("complaints_register")).toBeNull()
-    await click(extra("pharmacy_phone_orders"))
-    expect(checked(extra("pharmacy_phone_orders"))).toBe("true")
-    await click(extra("pharmacy_phone_orders"))
-    expect(checked(extra("pharmacy_phone_orders"))).toBe("false")
-  })
-
-  it("finds a module by its name or by a page in it", async () => {
+  it("finds a module by its name or by a page in it, wherever it is", async () => {
     await card(ZEYTUN, "az")
     await type("gorus")
-    expect(tile("Booking")).toBeTruthy()
-    expect(tile("Finance")).toBeUndefined()
+    await settled()
+    expect(shelf()).toContain("Booking")
+    expect(shelf()).not.toContain("Support")
+    expect(menu()).not.toContain("Finance")
     await type("zzz")
-    expect(container.querySelector("[data-module-group]")).toBeNull()
+    await settled()
+    expect([...menu(), ...shelf()]).toEqual([])
     expect(container.textContent).toContain("zzz")
   })
 
-  it("asks before turning everything on", async () => {
+  it("asks before adding everything", async () => {
     await card(ZEYTUN)
-    const words = messages("ru").admin.modulesCard
-    await click(button(words.enableAll))
+    await click(button(words.addAll))
     expect(fetchMock).not.toHaveBeenCalled()
     await click(container.querySelector<HTMLButtonElement>("[data-confirm-all] button"))
-    for (const section of TENANT_MODULE_SECTIONS) expect(checked(toggle(section.group)), section.group).toBe("true")
+    expect(menu()).toEqual(TENANT_MODULE_SECTIONS.map((section) => section.group))
   })
 })
 

@@ -136,7 +136,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
       />
 
       {/* Read the way the client's own menu reads it, so a switch never says «on» over a module the client does not have. */}
-      <TenantModulesCard key={tenant.id} tenantId={tenant.id} initial={readTenantModules(tenant)} />
+      <TenantModulesCard key={tenant.id} tenantId={tenant.id} tenantName={tenant.name} initial={readTenantModules(tenant)} />
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">

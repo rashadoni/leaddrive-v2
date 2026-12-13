@@ -317,7 +317,7 @@ function TenantEditState({ tenantId }: { tenantId: string }) {
           {/* Modules have one place: the tenant's own page, where a switch saves at once. */}
           <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h3 className="text-base font-semibold">{t("modulesCard.title")}</h3>
+              <h3 className="text-base font-semibold">{t("modulesCard.editorTitle")}</h3>
               <p className="mt-0.5 text-sm text-muted-foreground">{t("modulesCard.editorHint")}</p>
             </div>
             <Link href={`/admin/tenants/${tenantId}#modules`} className="shrink-0">
