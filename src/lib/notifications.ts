@@ -23,6 +23,7 @@ import {
 import { MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY, MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_URL } from "@/lib/mtm/contact-create-request-notification"
 import { PUBLIC_CALENDAR_NOTIFICATION_ENTITY, PUBLIC_CALENDAR_NOTIFICATION_URL } from "@/lib/mtm/az-calendar-notification"
 import { BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, bookingReplyLimitNotificationUrl } from "@/lib/booking/whatsapp-reply-limit-notification"
+import { BOOKING_REQUEST_NOTIFICATION_ENTITY, bookingRequestNotificationUrl } from "@/lib/booking/whatsapp-request-notification"
 import { AI_BUDGET_NOTIFICATION_ENTITY, AI_BUDGET_NOTIFICATION_URL } from "@/lib/ai/budget-exhausted-notification"
 import { COMPANY_MAIL_NOTIFICATION_ENTITY, COMPANY_MAIL_NOTIFICATION_URL } from "@/lib/company-mail/notification"
 import { SEQUENCE_DIGEST_ENTITY, SEQUENCE_DIGEST_URL } from "@/lib/sequence-digest-contract"
@@ -38,6 +39,8 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     case "booking": return `/meetings?booking=${encodeURIComponent(entityId)}`
     // The booking agent reached its reply limit: the client is waiting in this conversation.
     case BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY: return bookingReplyLimitNotificationUrl(entityId)
+    // A WhatsApp client's time is held for a person: the queue «Ждут подтверждения» on «Встречи».
+    case BOOKING_REQUEST_NOTIFICATION_ENTITY: return bookingRequestNotificationUrl()
     // The monthly AI limit is used up: it is raised in «Настройки → ИИ и расходы».
     case AI_BUDGET_NOTIFICATION_ENTITY: return AI_BUDGET_NOTIFICATION_URL
     // The company mail got connected, stopped working or was given up: «Настройки → Почта компании».
