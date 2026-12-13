@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils"
 import { pharmacyNeedsManagerCheck } from "@/lib/pharmacy-orders/pharmacy-identity-trust"
 import { OrderPharmacy, type OrderPharmacyValue } from "./order-pharmacy"
 import { PhoneOrderStatus, formatMoney, formatOrderDate, type PhoneOrderStatusValue } from "./phone-order-format"
+import { PhoneOrderTranscript, type TranscriptTurn } from "./phone-order-transcript"
 
 type Line = {
   id: string; position: number; status: "resolved" | "not_found"; externalId: string | null; itemCode: string | null
@@ -26,18 +27,20 @@ type Line = {
 type Order = {
   id: string; label: string; status: PhoneOrderStatusValue; revision: number; createdAt: string; callStartedAt: string
   callerPhone: string; callerPhoneMasked: string
-  /** phone | whatsapp; a WhatsApp order has the conversation it was written in. */
+  /** phone | whatsapp; a WhatsApp order has the conversation it was written in, a call's — the one its list was sent to. */
   source?: string; conversationId?: string | null
   pharmacy: OrderPharmacyValue & { guid: string | null }
   catalog: { version: string; observedAt: string }
   total: string; currency: string
   confirmedAt: string | null; confirmedBy: string | null; rejectedAt: string | null; rejectedBy: string | null; rejectReason: string | null
   managerNotice: { status?: string; at?: string; error?: string } | null
-  pharmacyReceipt: { status?: string; at?: string; error?: string; format?: string; pdfSkipped?: string } | null
+  pharmacyReceipt: { status?: string; at?: string; error?: string; format?: string; pdfSkipped?: string
+    /** The pharmacy answered its list in WhatsApp: whether it changed the order, and how many times. */
+    review?: { at?: string; changed?: boolean; corrections?: number } } | null
   pharmacyNotice: { status?: string; kind?: "confirmed" | "rejected"; at?: string; error?: string; format?: string; pdfSkipped?: string } | null
   erp: Erp
   edits: number
-  call: { id: string; duration: number | null; recordingPlaybackUrl: string | null } | null
+  call: { id: string; duration: number | null; recordingPlaybackUrl: string | null; transcript?: TranscriptTurn[] } | null
   lines: Line[]
 }
 type Erp = {
@@ -147,7 +150,7 @@ export function PhoneOrderCard({ orderId }: { orderId: string }) {
           <Hint text={t("pdfHint")}>
             <Button asChild variant="outline"><a href={`/api/v1/pharmacy-orders/${order.id}/export/pdf`}>{t("downloadPdf")}</a></Button>
           </Hint>
-          {chat && order.conversationId ? (
+          {order.conversationId ? (
             <Button asChild variant="outline"><Link href={`/inbox?conversation=${encodeURIComponent(order.conversationId)}`}>{t("openChat")}</Link></Button>
           ) : null}
           <Button asChild variant="outline"><a href={`tel:${order.callerPhone}`}>{t("call")}</a></Button>
@@ -269,6 +272,8 @@ export function PhoneOrderCard({ orderId }: { orderId: string }) {
         </div>
       </section>
 
+      {order.call?.transcript?.length ? <PhoneOrderTranscript turns={order.call.transcript} className={cn(CARD, "overflow-hidden")} /> : null}
+
       <div className="grid gap-4 md:grid-cols-2">
         <section className={cn(CARD, "px-4 py-3")}>
           <h2 className="text-sm font-semibold">{t("pharmacyTitle")}</h2>
@@ -377,8 +382,15 @@ function PharmacyReceiptRow({ receipt, locale }: { receipt: Order["pharmacyRecei
     : receipt.status === "failed" ? [t("historyPharmacyFailed"), "text-red-600"]
     : receipt.status === "no_number" ? [t("historyPharmacyNoNumber"), "text-muted-foreground"]
     : [t("historyPharmacyOff"), "text-muted-foreground"]
-  return <HistoryRow at={receipt.at} locale={locale}><span className={colour}>{text}</span><DeliveryFormat message={receipt} />
-    {receipt.status === "failed" ? <FailureReason error={receipt.error} /> : null}</HistoryRow>
+  const review = receipt.status === "sent" ? receipt.review : undefined
+  return <>
+    <HistoryRow at={receipt.at} locale={locale}><span className={colour}>{text}</span><DeliveryFormat message={receipt} />
+      {receipt.status === "failed" ? <FailureReason error={receipt.error} /> : null}</HistoryRow>
+    {review ? <HistoryRow at={review.at} locale={locale}>
+      <span className={review.changed ? "text-amber-700 dark:text-amber-500" : "text-emerald-600"} data-testid="pharmacy-review">
+        {review.changed ? t("historyPharmacyCorrected", { count: review.corrections ?? 1 }) : t("historyPharmacyAgreed")}</span>
+    </HistoryRow> : null}
+  </>
 }
 
 /** What happened to the pharmacy's WhatsApp message about the decision. */
@@ -398,6 +410,8 @@ function PharmacyNoticeRow({ notice, locale }: { notice: Order["pharmacyNotice"]
 function DeliveryFormat({ message }: { message: { format?: string; pdfSkipped?: string } }) {
   const t = useTranslations("pharmacyPhoneOrders")
   if (message.format === "pdf") return <span className="text-muted-foreground"> · {t("historyAsPdf")}</span>
+  // The list went by the older template: its words do not ask the pharmacy for corrections (manager-notice.ts).
+  if (message.format === "received") return <span className="block text-xs text-muted-foreground">{t("historyReceiptOldTemplate")}</span>
   if (!message.pdfSkipped) return null
   return <span className="block text-xs text-muted-foreground">
     {message.pdfSkipped === "not_utility" ? t("historyPdfNotUtility") : t("historyPdfFailed", { reason: message.pdfSkipped })}</span>
