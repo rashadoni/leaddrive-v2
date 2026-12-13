@@ -219,8 +219,9 @@ const expectedDomains = sorted(new Set([
   ...intentionallyUngated,
 ]))
 // 29 since 2026-11-10: meetings became the tenant module `booking` of its own;
-// 30 since 2026-11-17: purchasing for a customer order, `procurement`.
-assert.equal(expectedDomains.length, 30, "the governed product-domain boundary changed")
+// 30 since 2026-11-17: purchasing for a customer order, `procurement`;
+// 31 since 2026-12-13: the workshop, `manufacturing`.
+assert.equal(expectedDomains.length, 31, "the governed product-domain boundary changed")
 
 const topics = await readJson("ops/event-platform/topics.v1.json")
 assert.equal(topics.status, "template-not-applied")
