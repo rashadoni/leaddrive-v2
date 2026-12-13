@@ -60,6 +60,7 @@ model Organization {
 
   // Relations
   users                 User[]
+  platformVisits PlatformVisit[]
   aiCredentials         TenantAiCredential[]
   aiUsage               AiUsage[]
   inboxLearnedItems     InboxLearnedItem[]
@@ -809,6 +810,10 @@ model User {
   lastLogin         DateTime?
   loginCount        Int          @default(0)
   isActive          Boolean      @default(true)
+  /// The platform's own visitor in this company (lib/platform-admin/visits): always inactive, never with a
+  /// password (CHECK), opened only by an open visit.
+  platformSupport   Boolean      @default(false)
+  platformVisits    PlatformVisit[] @relation("PlatformVisitor")
 
   /// Надгробие. Пользователя нельзя удалить физически: на него ссылаются
   /// журналы соответствия, снимки прогнозов и переходы этапов сделок —
@@ -26847,6 +26852,7 @@ model PlatformAdmin {
   passkeys      PlatformPasskey[]
   sessions      PlatformSession[]
   recoveryCodes PlatformRecoveryCode[]
+  visits        PlatformVisit[]
 
   @@map("platform_admins")
 }
@@ -26886,9 +26892,34 @@ model PlatformSession {
   expiresAt  DateTime
   endedAt    DateTime?
 
+  visits PlatformVisit[]
+
   @@index([userId])
   @@index([passkeyId])
   @@map("platform_sessions")
+}
+
+/// «Открыть CRM» of a client: who, whose, why, for how long (lib/platform-admin/visits.ts).
+model PlatformVisit {
+  id                String          @id @default(cuid())
+  adminUserId       String
+  admin             PlatformAdmin   @relation(fields: [adminUserId], references: [userId], onDelete: Cascade)
+  platformSessionId String
+  session           PlatformSession @relation(fields: [platformSessionId], references: [id], onDelete: Cascade)
+  organizationId    String
+  organization      Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  supportUserId     String
+  supportUser       User            @relation("PlatformVisitor", fields: [supportUserId], references: [id], onDelete: Cascade)
+  reason            String
+  ticketHash        String          @unique
+  ticketUsedAt      DateTime?
+  createdAt         DateTime        @default(now())
+  expiresAt         DateTime
+  endedAt           DateTime?
+
+  @@index([organizationId])
+  @@index([platformSessionId])
+  @@map("platform_visits")
 }
 
 model PlatformSignInStep {

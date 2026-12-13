@@ -36,6 +36,7 @@ import { HelpVideoFirstVisitPrompt } from "@/components/help/help-video-first-vi
 import { PharmacyPromotionOutboxSync } from "@/components/mtm/pharmacy-promotion-outbox-sync"
 import { dashboardAssistantVisibility } from "@/lib/dashboard-assistant-visibility"
 import { ReviewerWatermark } from "@/components/reviewer-watermark"
+import { PlatformVisitStrip } from "@/components/platform-admin/visit-strip"
 import { CrmAppearanceProvider } from "@/components/ui/crm-appearance"
 import { PageSkeleton } from "@/components/ui/page-skeleton"
 import { WebVitalsReporter } from "@/components/web-vitals-reporter"
@@ -197,6 +198,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                 fake "User" identity (recurring bug report 2026-06-11). */}
             <Sidebar org={org} sessionLoaded={sessionLoaded} />
             <div data-crm-workspace="" className="flex min-w-0 flex-1 flex-col overflow-hidden">
+              <PlatformVisitStrip />
               <Header
                 orgName={user?.organizationName}
                 userName={user?.name ?? undefined}

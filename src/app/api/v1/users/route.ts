@@ -100,7 +100,7 @@ export const GET = withRlsAuth("users", "read", async (req, authResult) => {
       // и должны показывать субъекта, а не пустоту.
       // Outside reviewers are not team members: they are listed and managed
       // in their own panel (/api/v1/reviewer-access), never offered for work.
-      where: { organizationId: orgId, anonymizedAt: null, role: { not: "reviewer" }, ...(opening ? { id: { in: opening } } : {}) },
+      where: { organizationId: orgId, anonymizedAt: null, platformSupport: false, role: { not: "reviewer" }, ...(opening ? { id: { in: opening } } : {}) },
       select: administrative ? USER_ADMIN_SELECT : USER_ROSTER_SELECT,
       orderBy: { name: "asc" },
     })

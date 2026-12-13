@@ -14,7 +14,7 @@ export const PLATFORM_EVENT_KINDS = [
   "signed_in", "sign_in_refused", "signed_out", "signed_out_everywhere",
   "device_code_sent", "device_code_wrong", "device_added", "device_removed",
   "paper_code_used", "paper_code_wrong", "paper_codes_made",
-  "password_sign_in_off", "password_sign_in_on", "alerts_changed", "changed",
+  "password_sign_in_off", "password_sign_in_on", "alerts_changed", "changed", "visit_opened", "visit_closed",
 ] as const
 export type PlatformEventKind = (typeof PLATFORM_EVENT_KINDS)[number]
 
