@@ -71,6 +71,11 @@ export async function sendStaffTelegramNotice(notice: StaffNotice): Promise<bool
         select: { chatId: true, bot: { select: { tokenCiphertext: true } } },
       })
       if (!link) return false
+      // «decide this request» is a card with buttons, not a line with a link
+      if (notice.entityType === "approval_request" && notice.kind === "request.to_decide" && notice.entityId) {
+        const { sendRequestCard } = await import("@/lib/requests/telegram")
+        return sendRequestCard(notice.organizationId, notice.userId, notice.entityId)
+      }
       const text = await staffNoticeText(notice)
       if (!text) return false
       const url = `${APP_URL.replace(/\/$/, "")}${notice.path.startsWith("/") ? notice.path : `/${notice.path}`}`

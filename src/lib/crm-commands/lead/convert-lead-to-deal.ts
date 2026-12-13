@@ -297,6 +297,7 @@ export async function convertLeadToDealCommand(
         phone: lead.phone || undefined,
         source: lead.source || undefined,
         companyId,
+        customFields: await newRecordOwnFields(tx, orgId, "contact"),
       },
     })
     if (existingContact && companyId && !existingContact.companyId) {

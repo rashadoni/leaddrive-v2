@@ -13,6 +13,7 @@ import { loadStaffActor } from "./actor"
 import { actionPreview, decideAction } from "./actions"
 import { runStaffAgent, trimTurns, type Turn } from "./agent"
 import { pressDraftCard, takeDraftCorrection } from "@/lib/inbox/ai-draft-telegram"
+import { pressRequestCard, takeRequestText } from "@/lib/requests/telegram"
 
 /**
  * The bot's own phrases. Azerbaijani always (owner 2026-10-25: «пусть говорит
@@ -73,6 +74,19 @@ export async function handleStaffUpdate(bot: StaffBotRow, update: TelegramUpdate
       }
       return
     }
+    const requestPress = /^r:([A-Za-z0-9_-]{1,40}):(ok|no|q)$/.exec(query.data ?? "")
+    if (requestPress) {
+      // A request waiting for this person's decision (lib/requests/telegram): «Təsdiqlə», «İmtina», «Sual ver».
+      const link = await prisma.telegramStaffLink.findFirst({ where: { organizationId: orgId, botId: bot.id, telegramUserId: String(query.from.id) } })
+      if (!link || query.message?.chat.type !== "private") {
+        await answerCallbackQuery(token, query.id, link ? T.gone : T.notLinked)
+        return
+      }
+      const result = await pressRequestCard({ link, actionId: requestPress[1], choice: requestPress[2] as "ok" | "no" | "q", now })
+      await answerCallbackQuery(token, query.id, result.toast).catch(() => undefined)
+      if (result.card) await editMessageText(token, String(query.message.chat.id), query.message.message_id, result.card.text, result.card.buttons).catch(() => undefined)
+      return
+    }
     const match = /^a:([A-Za-z0-9_-]{1,40}):(ok|no)$/.exec(query.data ?? "")
     const link = await prisma.telegramStaffLink.findFirst({ where: { organizationId: orgId, botId: bot.id, telegramUserId: String(query.from.id) } })
     if (!match || !link || query.message?.chat.type !== "private") {
@@ -118,6 +132,16 @@ export async function handleStaffUpdate(bot: StaffBotRow, update: TelegramUpdate
   const link = await prisma.telegramStaffLink.findFirst({ where: { organizationId: orgId, botId: bot.id, telegramUserId } })
   if (!link) {
     await sendMessage(token, chatId, T.notLinked)
+    return
+  }
+  // After «İmtina» or «Sual ver» on a request's card, the next message is the reason or the question.
+  // Before the AI check: deciding requests needs no Da Vinci.
+  const requestText = text && !start ? await takeRequestText({ link, text, now }) : null
+  if (requestText) {
+    if (requestText.card && requestText.messageId) {
+      await editMessageText(token, requestText.chatId, requestText.messageId, requestText.card.text, requestText.card.buttons).catch(() => undefined)
+    }
+    if (requestText.toast) await sendMessage(token, chatId, requestText.toast)
     return
   }
   const actorResult = await loadStaffActor(link)

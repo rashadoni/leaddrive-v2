@@ -42,7 +42,6 @@ vi.mock("@/lib/api-auth", () => ({
 vi.mock("@/lib/clm/contract-pdf-files", () => ({
   buildContractPdfFile: vi.fn(async () => ({ ok: true, bytes: new Uint8Array([37, 80, 68, 70]), filename: "c.pdf" })),
   buildDocumentPdfFile: vi.fn(async () => ({ ok: true, bytes: new Uint8Array([37, 80, 68, 70]), filename: "d.pdf" })),
-  pdfResponseHeaders: () => ({ "Content-Type": "application/pdf" }),
 }))
 
 import { GET as listDocs } from "@/app/api/v1/public/portal-documents/route"

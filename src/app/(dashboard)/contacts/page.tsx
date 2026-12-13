@@ -3,14 +3,14 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from "react"
 import { useSession } from "next-auth/react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { useCategoryLabel } from "@/lib/status-labels"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { ColorStatCard } from "@/components/color-stat-card"
 import { Select } from "@/components/ui/select"
-import { Users, Plus, Mail, Phone, Pencil, Trash2, Search, ChevronLeft, ChevronRight, CheckSquare, Square, MinusSquare, Upload, BarChart3 } from "lucide-react"
+import { Users, Plus, Mail, Phone, Pencil, Trash2, Search, ChevronLeft, ChevronRight, CheckSquare, Square, Upload, BarChart3 } from "lucide-react"
 import { ExcelImportDialog } from "@/components/excel-import-dialog"
 import { ContactForm } from "@/components/contact-form"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
@@ -21,10 +21,16 @@ import { EntityBulkBar } from "@/components/entity-bulk-bar"
 import { SavedViewBar, type SavedView } from "@/components/saved-view-bar"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
-import { InfoHint } from "@/components/info-hint"
 import { PageDescription } from "@/components/page-description"
 import { DidYouKnow } from "@/components/did-you-know"
 import { useDebouncedValue } from "@/lib/client/use-debounced-value"
+import { formatDate } from "@/lib/format-date"
+import { checkPermission, type Role } from "@/lib/permissions"
+import { ColumnChooserButton, ColumnChooserPanel } from "@/components/list-columns/column-chooser"
+import { ListTable, ListTableControls, OwnFieldsLine, readSort, useListTableWords } from "@/components/list-columns/list-table"
+import { useListTable } from "@/components/list-columns/use-list-table"
+import { CONTACT_COLUMNS, CONTACT_COLUMN_SORTS, CONTACT_COLUMN_SPECS, CONTACT_DEFAULT_COLUMNS } from "@/lib/contacts/list-columns"
+import { useOwnFieldProblemText } from "@/components/custom-fields/own-field-inputs"
 
 interface Contact {
   id: string
@@ -42,6 +48,9 @@ interface Contact {
   portalPasswordSet?: boolean
   company: { id: string; name: string } | null
   engagementScore?: number
+  createdAt?: string
+  /** Values of the organisation's own fields; absent when hidden from this role. */
+  customFields?: Record<string, unknown> | null
 }
 
 // Source field — options + label maps + per-value badge classes
@@ -86,12 +95,20 @@ const PAGE_SIZE = 20
 /** The bulk endpoint takes at most this many ids per request. */
 const BULK_CHUNK = 100
 
+/** The orders the page has always offered by name. */
+const SORT_CHOICES = ["name_asc", "name_desc", "company", "email", "active"]
+const contactDefaults = () => CONTACT_DEFAULT_COLUMNS
+
 export default function ContactsPage() {
   const router = useRouter()
   const { data: session } = useSession()
   const t = useTranslations("contacts")
   const tc = useTranslations("common")
   const te = useTranslations("engagement")
+  const tlc = useTranslations("listColumns")
+  const tlf = useTranslations("listFilters")
+  const locale = useLocale()
+  const ownProblemText = useOwnFieldProblemText()
   // known-set intentionally includes "regular" (rendered only in the bulk-set
   // dropdown below) even though CATEGORY_OPTIONS omits it — don't "align" the two
   // or the regular label silently falls back to raw.
@@ -118,6 +135,10 @@ export default function ContactsPage() {
   const [bulkTagInput, setBulkTagInput] = useState("")
   const searchParams = useSearchParams()
   const [sortBy, setSortBy] = useState("name_asc")
+  // The order the applied view holds: the table says when it was changed.
+  const [savedSort, setSavedSort] = useState("name_asc")
+  const [sortDeclined, setSortDeclined] = useState(false)
+  const [columnsOpen, setColumnsOpen] = useState(false)
   const [search, setSearch] = useState(searchParams?.get("search") || "")
   const [categoryFilter, setCategoryFilter] = useState<string>(searchParams?.get("category") || "")
   const [page, setPage] = useState(1)
@@ -133,17 +154,83 @@ export default function ContactsPage() {
   // The box follows every keystroke; the server gets the text after a pause.
   const debouncedSearch = useDebouncedValue(search.trim())
 
-  // Roadmap #20 — saved-view integration.
-  const currentFiltersSnapshot = useMemo(
-    () => ({ sortBy, search, categoryFilter }),
-    [sortBy, search, categoryFilter],
+  const role = session?.user?.role
+  const mayWrite = !role || checkPermission(role as Role, "contacts", "write")
+
+  const orgHeaders = useCallback(
+    (): Record<string, string> => (orgId ? { "x-organization-id": String(orgId) } : {}),
+    [orgId],
   )
+
+  // Search, filter, sort and paging all happen on the server: the browser
+  // used to load the first 500 contacts and search those, so the 501st could
+  // not be found at all.
+  const baseQuery = useMemo(() => {
+    const q = new URLSearchParams({ view: "list", sort: sortBy })
+    if (debouncedSearch) q.set("search", debouncedSearch)
+    if (categoryFilter) q.set("category", categoryFilter)
+    return q.toString()
+  }, [debouncedSearch, categoryFilter, sortBy])
+
+  // i18n labels for inline select cells (Source uses common namespace, Category falls back to value)
+  const SOURCE_LABELS: Record<string, string> = {
+    website: tc("website"), referral: tc("referral"), cold_call: tc("coldCall"),
+    linkedin: tc("linkedin"), email: tc("email"), sms: tc("sms"),
+    social: tc("social"), other: tc("other"),
+  }
+
+  // The table: columns, filters by column, grouping (src/components/list-columns/use-list-table.ts).
+  const table = useListTable<Contact>({
+    active: true, api: "/api/v1/contacts", rowsKey: "contacts", specs: CONTACT_COLUMN_SPECS,
+    standard: CONTACT_COLUMNS, defaults: contactDefaults, baseQuery, headers: orgHeaders, pageSize: PAGE_SIZE,
+  })
+  const words = useListTableWords(table, {
+    standardLabel: (column) => {
+      switch (column) {
+        case "company": return t("colCompany")
+        case "email": return t("colEmail")
+        case "phone": return t("colPhone")
+        case "source": return t("colSource")
+        case "category": return tc("category")
+        case "score": return tc("score")
+        case "status": return t("colStatus")
+        case "portal": return t("colPortal")
+        case "position": return tc("position")
+        case "brand": return tc("brand")
+        case "createdAt": return tc("createdAt")
+        default: return column
+      }
+    },
+    standardValue: (column, key) => {
+      switch (column) {
+        case "source": return SOURCE_LABELS[key] ?? null
+        case "category": return categoryLabel(key)
+        case "status": return key === "true" ? tc("active") : tc("inactive")
+        case "portal": return key === "true" ? tlf("yes") : tlf("no")
+        default: return null
+      }
+    },
+  })
+  const HINTS: Record<string, string> = {
+    name: t("hintColName"), company: t("hintColCompany"), email: t("hintColEmail"), phone: t("hintColPhone"), portal: t("hintColPortal"),
+  }
+
+  // Roadmap #20 — saved-view integration. The table's part is the table's own.
+  const { readView, pending: tablePending } = table
+  const currentFiltersSnapshot = { sortBy, search, categoryFilter, ...table.snapshot }
   const applySavedView = useCallback((view: SavedView) => {
-    const f = view.filters as Record<string, unknown>
-    if (typeof f.sortBy === "string") setSortBy(f.sortBy)
+    const f = (view.filters ?? {}) as Record<string, unknown>
+    const sort = typeof f.sortBy === "string" ? f.sortBy : "name_asc"
+    setSortBy(sort)
+    setSavedSort(sort)
     if (typeof f.search === "string") setSearch(f.search)
     if (typeof f.categoryFilter === "string") setCategoryFilter(f.categoryFilter)
-  }, [])
+    readView(f, true)
+  }, [readView])
+  const sortChanged = sortBy !== savedSort
+  const pendingView = tablePending || sortChanged
+    ? { ...(tablePending ?? {}), ...(sortChanged ? { sortBy } : {}) }
+    : null
   // URL query params (?search, ?category) WIN over the saved default
   // view — if a user opens a linked URL we honour the linker's intent
   // instead of silently swapping in personal preferences (architect P1).
@@ -153,28 +240,13 @@ export default function ContactsPage() {
 
   // A new search, filter or sort starts from the first page with nothing
   // selected. Adjusted during render, so the request goes out once, for page 1.
-  const queryKey = `${debouncedSearch}\u0000${categoryFilter}\u0000${sortBy}`
+  const queryKey = `${table.query}\u0000${table.groupBy}`
   const [pagedQueryKey, setPagedQueryKey] = useState(queryKey)
   if (pagedQueryKey !== queryKey) {
     setPagedQueryKey(queryKey)
     setPage(1)
     setSelected(new Set())
   }
-
-  // Search, filter, sort and paging all happen on the server: the browser
-  // used to load the first 500 contacts and search those, so the 501st could
-  // not be found at all.
-  const listQuery = useCallback((extra: Record<string, string> = {}) => {
-    const q = new URLSearchParams({ view: "list", sort: sortBy, ...extra })
-    if (debouncedSearch) q.set("search", debouncedSearch)
-    if (categoryFilter) q.set("category", categoryFilter)
-    return q.toString()
-  }, [debouncedSearch, categoryFilter, sortBy])
-
-  const orgHeaders = useCallback(
-    (): Record<string, string> => (orgId ? { "x-organization-id": String(orgId) } : {}),
-    [orgId],
-  )
 
   // Only the newest request may write the list: a slow answer for "Ba" must
   // not land after the answer for "Bakı".
@@ -183,7 +255,7 @@ export default function ContactsPage() {
     const seq = ++requestSeq.current
     setFetching(true)
     try {
-      const res = await fetch(`/api/v1/contacts?${listQuery({ page: String(page), limit: String(pageSize) })}`, {
+      const res = await fetch(`/api/v1/contacts?${table.query}&page=${page}&limit=${pageSize}`, {
         headers: orgHeaders(),
         signal,
       })
@@ -192,6 +264,7 @@ export default function ContactsPage() {
       if (json.success) {
         setContacts(json.data.contacts)
         setTotal(json.data.total)
+        setSortDeclined(json.data.sortDeclined === true)
         if (json.data.stats) setStats(json.data.stats)
         // A delete can empty the last page: step back to the one that exists.
         const lastPage = Math.max(1, Math.ceil(json.data.total / pageSize))
@@ -205,7 +278,7 @@ export default function ContactsPage() {
         setFetching(false)
       }
     }
-  }, [listQuery, page, pageSize, orgHeaders])
+  }, [table.query, page, pageSize, orgHeaders])
 
   // Auth.js replaces the session object on every token refresh; only another
   // person or organization needs a new request.
@@ -216,6 +289,11 @@ export default function ContactsPage() {
     return () => controller.abort()
   }, [fetchContacts, userId])
 
+  // After an edit: the list, and the groups with what is open in them.
+  const refreshList = () => {
+    void fetchContacts()
+    if (table.grouped) table.refreshGroups()
+  }
 
   // Inline-edit helper — PATCH /api/v1/contacts/[id] then refetch.
   // Uses a `handled` sentinel on thrown errors so the network-error toast
@@ -229,27 +307,30 @@ export default function ContactsPage() {
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        const msg = body?.error || `Update failed (${res.status})`
+        // A refusal about one of the organisation's own fields is said in the reader's language.
+        const msg = (body?.ownField ? ownProblemText(body.ownField) : "") || body?.error || `Update failed (${res.status})`
         toast.error(msg)
         throw Object.assign(new Error(msg), { handled: true })
       }
-      fetchContacts()
+      refreshList()
     } catch (err: any) {
       if (!err?.handled) toast.error("Network error — change not saved")
       throw err
     }
   }
 
-  // i18n labels for inline select cells (Source uses common namespace, Category falls back to value)
-  const SOURCE_LABELS: Record<string, string> = {
-    website: tc("website"), referral: tc("referral"), cold_call: tc("coldCall"),
-    linkedin: tc("linkedin"), email: tc("email"), sms: tc("sms"),
-    social: tc("social"), other: tc("other"),
-  }
-
-  function handleEdit(item: Contact) {
-    setEditData({ id: item.id, fullName: item.fullName, email: item.email, phone: item.phone, position: item.position, companyId: item.companyId, company: item.company, source: item.source, brand: item.brand, category: item.category })
-    setFormOpen(true)
+  // The list carries only what a row shows; the form needs the whole contact — without it
+  // «Save» wrote the portal access and the language back as unset.
+  async function handleEdit(item: Contact) {
+    try {
+      const res = await fetch(`/api/v1/contacts/${item.id}`, { headers: orgHeaders() })
+      const json = await res.json()
+      if (!res.ok || !json.success) throw new Error(json.error || tc("errorNetwork"))
+      setEditData(json.data)
+      setFormOpen(true)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : tc("errorNetwork"))
+    }
   }
 
   function handleAdd() {
@@ -270,7 +351,7 @@ export default function ContactsPage() {
     })
     if (!res.ok) throw new Error((await res.json()).error || tc("errorDeleteFailed"))
     setSelected(prev => { const next = new Set(prev); next.delete(deleteItem.id); return next })
-    fetchContacts()
+    refreshList()
   }
 
   async function confirmBulkDelete() {
@@ -311,46 +392,24 @@ export default function ContactsPage() {
         : "bulkUpdatedToast"
       toast.success(t(toastKey, { count: selected.size }))
       setSelected(new Set())
-      fetchContacts()
+      refreshList()
     } catch (err: any) {
       toast.error(`${tc("error")}: ${err.message}`)
       // Part of a chunked action may have gone through: show what is there now.
-      fetchContacts()
+      refreshList()
     } finally {
       setBulkDeleting(false)
     }
   }
 
   const totalPages = Math.ceil(total / pageSize)
-  const paginated = contacts
 
-  // Selection helpers
-  const allPageSelected = paginated.length > 0 && paginated.every(c => selected.has(c.id))
-  const somePageSelected = paginated.some(c => selected.has(c.id))
   const allFilteredSelected = total > 0 && selected.size >= total
-
-  function toggleSelectAll() {
-    if (allPageSelected) {
-      // Deselect current page
-      setSelected(prev => {
-        const next = new Set(prev)
-        paginated.forEach(c => next.delete(c.id))
-        return next
-      })
-    } else {
-      // Select current page
-      setSelected(prev => {
-        const next = new Set(prev)
-        paginated.forEach(c => next.add(c.id))
-        return next
-      })
-    }
-  }
 
   // Every contact the search and filters match, not only this page.
   async function selectAllFiltered() {
     try {
-      const res = await fetch(`/api/v1/contacts?${listQuery({ idsOnly: "1" })}`, { headers: orgHeaders() })
+      const res = await fetch(`/api/v1/contacts?${table.query}&idsOnly=1`, { headers: orgHeaders() })
       const json = await res.json()
       if (!json.success) throw new Error(json.error || "")
       setSelected(new Set<string>(json.data.ids))
@@ -366,6 +425,237 @@ export default function ContactsPage() {
       if (next.has(id)) next.delete(id); else next.add(id)
       return next
     })
+  }
+
+  // A phone's row: tap opens the contact (Roadmap #18); the table is the rest of the screens'.
+  const renderCard = (item: Contact) => {
+    const initials = item.fullName.split(" ").map((n: string) => n[0]).join("").slice(0, 2)
+    const score = item.engagementScore ?? 0
+    const scoreColor = score >= 50
+      ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
+      : score >= 20
+      ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+      : "bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
+    return (
+      <div
+        key={item.id}
+        className={cn(
+          "rounded-xl border border-border bg-card p-3 shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition-colors",
+          selected.has(item.id) && "ring-1 ring-primary/40 bg-blue-50/40 dark:bg-blue-900/10",
+        )}
+      >
+        <div className="flex items-start gap-2">
+          {/* Bulk select — 44px touch target */}
+          <button
+            type="button"
+            onClick={() => toggleSelect(item.id)}
+            aria-label={tc("select") || "Select"}
+            className="flex h-11 w-6 items-center justify-center -ml-1 shrink-0"
+          >
+            {selected.has(item.id)
+              ? <CheckSquare className="h-4 w-4 text-primary" />
+              : <Square className="h-4 w-4 text-muted-foreground" />}
+          </button>
+
+          {/* Tap content → detail page */}
+          <button
+            type="button"
+            onClick={() => router.push(`/contacts/${item.id}`)}
+            className="flex-1 min-w-0 text-left"
+          >
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm shrink-0">
+                {initials}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <h3 className="text-base font-medium leading-snug truncate">{item.fullName}</h3>
+                  {item.brand && (
+                    <span className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded-full">{item.brand}</span>
+                  )}
+                  <span className={cn("text-[10px] font-medium px-1.5 py-0.5 rounded-full", scoreColor)}>
+                    {score}
+                  </span>
+                </div>
+                {(item.position || item.company?.name) && (
+                  <div className="text-xs text-muted-foreground mt-0.5">
+                    {item.position}{item.position && item.company?.name ? " · " : ""}{item.company?.name}
+                  </div>
+                )}
+                <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+                  {item.email && (
+                    <div className="flex items-center gap-1.5">
+                      <Mail className="h-3 w-3 shrink-0" />
+                      <span className="truncate">{item.email}</span>
+                    </div>
+                  )}
+                  {item.phone && (
+                    <div className="flex items-center gap-1.5">
+                      <Phone className="h-3 w-3 shrink-0" />
+                      <span className="truncate">{item.phone}</span>
+                    </div>
+                  )}
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {item.source && SOURCE_LABELS[item.source] && (
+                    <span className={cn(
+                      "text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wide font-semibold",
+                      SOURCE_BADGE_CLASSES[item.source] || "bg-zinc-100 text-zinc-600",
+                    )}>
+                      {SOURCE_LABELS[item.source]}
+                    </span>
+                  )}
+                  {item.category && CATEGORY_BADGE_CLASSES[item.category] && (
+                    <span className={cn(
+                      "text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wide font-semibold",
+                      CATEGORY_BADGE_CLASSES[item.category] || "bg-zinc-100 text-zinc-600",
+                    )}>
+                      {categoryLabel(item.category)}
+                    </span>
+                  )}
+                  {item.portalAccessEnabled && (
+                    item.portalPasswordSet ? (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 uppercase font-semibold">Portal</span>
+                    ) : (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400 uppercase font-semibold">Pending</span>
+                    )
+                  )}
+                  {!item.isActive && (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400 uppercase font-semibold">
+                      {tc("inactive")}
+                    </span>
+                  )}
+                </div>
+                <OwnFieldsLine table={table} row={item} />
+              </div>
+            </div>
+          </button>
+
+          {/* Action strip — 44px Apple HIG targets */}
+          <div className="flex flex-col gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleEdit(item)}
+              aria-label={tc("edit")}
+              className="h-11 w-11 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+            >
+              <Pencil className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleDelete(item)}
+              aria-label={tc("delete")}
+              className="h-11 w-11 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const renderName = (item: Contact) => (
+      <div className="flex items-center gap-3">
+        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm shrink-0">
+          {item.fullName.split(" ").map((n: string) => n[0]).join("").slice(0, 2)}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <div className="font-medium">
+              <InlineTitleCell
+                value={item.fullName}
+                onSave={(v) => inlineUpdate(item.id, { fullName: v })}
+                onOpen={() => router.push(`/contacts/${item.id}`)}
+              />
+            </div>
+            {item.brand && (
+              <span className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded-full font-normal">
+                {item.brand}
+              </span>
+            )}
+          </div>
+          <div className="text-xs text-muted-foreground">{item.position || "—"}</div>
+        </div>
+      </div>
+  )
+
+  // A standard column's cell; the organisation's own fields are the table's. Empty text is
+  // saved as null so the database keeps one kind of «nothing».
+  const renderCell = (item: Contact, column: string) => {
+    switch (column) {
+      case "company": return item.company?.name || <span className="text-muted-foreground">—</span>
+      case "email": return (
+          <div className="flex items-center gap-1 text-muted-foreground">
+            <Mail className="h-3 w-3 shrink-0" />
+            <InlineTextCell
+              value={item.email ?? ""}
+              inputType="text"
+              placeholder={t("noEmail")}
+              onSave={(v) => inlineUpdate(item.id, { email: v === "" ? null : v })}
+            />
+          </div>
+      )
+      case "phone": return (
+          <div className="flex items-center gap-1 text-muted-foreground whitespace-nowrap">
+            <Phone className="h-3 w-3 shrink-0" />
+            <InlineTextCell
+              value={item.phone ?? ""}
+              inputType="text"
+              placeholder={t("noPhone")}
+              onSave={(v) => inlineUpdate(item.id, { phone: v === "" ? null : v })}
+            />
+          </div>
+      )
+      case "source": return (
+          <InlineSelectCell
+            value={item.source ?? ""}
+            options={[...SOURCE_OPTIONS]}
+            labels={SOURCE_LABELS}
+            badgeClasses={SOURCE_BADGE_CLASSES}
+            placeholder={t("selectSource")}
+            onSave={(v) => inlineUpdate(item.id, { source: v })}
+          />
+      )
+      case "category": return (
+          <InlineSelectCell
+            value={item.category ?? ""}
+            options={[...CATEGORY_OPTIONS]}
+            labels={categoryLabels}
+            badgeClasses={CATEGORY_BADGE_CLASSES}
+            placeholder={t("selectCategory")}
+            onSave={(v) => inlineUpdate(item.id, { category: v })}
+          />
+      )
+      case "score": {
+        const score = item.engagementScore ?? 0
+        const color = score >= 50 ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
+          : score >= 20 ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+          : "bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
+        return <span className={cn("text-xs font-medium px-1.5 py-0.5 rounded-full", color)}>{score}</span>
+      }
+      case "status": return (
+          <div className="flex items-center gap-2">
+            <InlineBooleanCell
+              value={item.isActive}
+              onSave={(v) => inlineUpdate(item.id, { isActive: v })}
+            />
+            <span className="text-xs text-muted-foreground">
+              {item.isActive ? tc("active") : tc("inactive")}
+            </span>
+          </div>
+      )
+      case "portal": return item.portalAccessEnabled ? (
+        item.portalPasswordSet ? (
+          <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 text-xs">Portal</Badge>
+        ) : (
+          <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400 text-xs">Pending</Badge>
+        )
+      ) : null
+      case "createdAt": return <span className="whitespace-nowrap text-muted-foreground">{formatDate(item.createdAt, locale) || "—"}</span>
+      case "position": case "brand": return <span className="text-muted-foreground">{item[column] || "—"}</span>
+      default: return null
+    }
   }
 
   if (loading) {
@@ -552,11 +842,33 @@ export default function ContactsPage() {
         currentFilters={currentFiltersSnapshot}
         onApply={applySavedView}
         onDefaultLoad={onDefaultLoadGuarded}
+        pendingChange={pendingView}
+        onRevert={() => { table.revert(); setSortBy(savedSort) }}
+        onViewSaved={(view) => {
+          const f = (view.filters ?? {}) as Record<string, unknown>
+          readView(f, false)
+          setSavedSort(typeof f.sortBy === "string" ? f.sortBy : "name_asc")
+        }}
+        onCleared={() => { readView({}, false); setSavedSort("name_asc") }}
+        trailing={<ColumnChooserButton count={table.shownColumns.length + 1} open={columnsOpen} onToggle={() => setColumnsOpen((open) => !open)} />}
       />
+      {columnsOpen && (
+        <ColumnChooserPanel
+          columns={table.shownColumns}
+          onChange={table.setColumns}
+          catalog={table.catalog}
+          standardLabel={words.columnLabel}
+          ownFields={table.ownAccess.fields}
+          nameLabel={t("colName")}
+          onClose={() => setColumnsOpen(false)}
+          defineFor={table.ownAccess.mayDefine ? "contact" : null}
+          onFieldCreated={table.reloadOwnFields}
+        />
+      )}
 
       {/* Search + Sort */}
-      <div className="flex items-center gap-3">
-        <div className="relative flex-1 max-w-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 max-w-sm max-sm:basis-full">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder={t("searchPlaceholder")}
@@ -566,7 +878,7 @@ export default function ContactsPage() {
           />
         </div>
         <span className={cn("text-sm text-muted-foreground", fetching && "opacity-60")} aria-live="polite">{tc("results", { count: total })}</span>
-        <div className="flex-1" />
+        <div className="flex-1 max-sm:hidden" />
         <Select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)} className="w-[160px]">
           <option value="">{t("allCategories")}</option>
           <option value="vip">{categoryLabel("vip")}</option>
@@ -581,325 +893,54 @@ export default function ContactsPage() {
           <option value="company">{t("sortCompany")}</option>
           <option value="email">{t("sortWithEmail")}</option>
           <option value="active">{t("sortActiveFirst")}</option>
+          {/* An order chosen in the table's head that the list above does not name. */}
+          {!SORT_CHOICES.includes(sortBy) && (() => {
+            const by = readSort(sortBy, CONTACT_COLUMN_SORTS)
+            return <option value={sortBy}>{by ? `${words.columnLabel(by.column)} ${by.direction === "asc" ? "↑" : "↓"}` : sortBy}</option>
+          })()}
         </Select>
       </div>
 
-      {/* Mobile stacked-card view — shown below md: breakpoint. Tap-friendly
-          summary that opens /contacts/[id]; the desktop table below is the
-          inline-editing surface. Roadmap #18. */}
-      <div className="md:hidden space-y-2">
-        {paginated.length === 0 ? (
-          <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-            {search ? t("noResults") : t("noContacts")}
+      <ListTableControls table={table} words={words} noun="contacts" total={total} />
+      {sortDeclined && (
+        <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">{tlc("sortDeclined")}</p>
+      )}
+
+      <ListTable<Contact>
+        table={table}
+        words={words}
+        noun="contacts"
+        rows={contacts}
+        nameLabel={t("colName")}
+        emptyText={search || Object.keys(table.columnFilters).length > 0 ? t("noResults") : t("noContacts")}
+        hintOf={(column) => HINTS[column]}
+        renderName={renderName}
+        renderCell={renderCell}
+        renderActions={(item) => (
+          <div className="flex items-center gap-0.5 opacity-50 hover:opacity-100 focus-within:opacity-100 transition-opacity">
+            <button type="button" onClick={() => { void handleEdit(item) }} className="p-1.5 rounded hover:bg-muted" title={tc("edit")} aria-label={tc("edit")}>
+              <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
+            </button>
+            <button type="button" onClick={() => handleDelete(item)} className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-900/20" title={tc("delete")} aria-label={tc("delete")}>
+              <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-red-500" />
+            </button>
           </div>
-        ) : (
-          paginated.map((item) => {
-            const initials = item.fullName.split(" ").map((n: string) => n[0]).join("").slice(0, 2)
-            const score = item.engagementScore ?? 0
-            const scoreColor = score >= 50
-              ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
-              : score >= 20
-              ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-              : "bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
-            return (
-              <div
-                key={item.id}
-                className={cn(
-                  "rounded-xl border border-border bg-card p-3 shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition-colors",
-                  selected.has(item.id) && "ring-1 ring-primary/40 bg-blue-50/40 dark:bg-blue-900/10",
-                )}
-              >
-                <div className="flex items-start gap-2">
-                  {/* Bulk select — 44px touch target */}
-                  <button
-                    type="button"
-                    onClick={() => toggleSelect(item.id)}
-                    aria-label={tc("select") || "Select"}
-                    className="flex h-11 w-6 items-center justify-center -ml-1 shrink-0"
-                  >
-                    {selected.has(item.id)
-                      ? <CheckSquare className="h-4 w-4 text-primary" />
-                      : <Square className="h-4 w-4 text-muted-foreground" />}
-                  </button>
-
-                  {/* Tap content → detail page */}
-                  <button
-                    type="button"
-                    onClick={() => router.push(`/contacts/${item.id}`)}
-                    className="flex-1 min-w-0 text-left"
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm shrink-0">
-                        {initials}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <h3 className="text-base font-medium leading-snug truncate">{item.fullName}</h3>
-                          {item.brand && (
-                            <span className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded-full">{item.brand}</span>
-                          )}
-                          <span className={cn("text-[10px] font-medium px-1.5 py-0.5 rounded-full", scoreColor)}>
-                            {score}
-                          </span>
-                        </div>
-                        {(item.position || item.company?.name) && (
-                          <div className="text-xs text-muted-foreground mt-0.5">
-                            {item.position}{item.position && item.company?.name ? " · " : ""}{item.company?.name}
-                          </div>
-                        )}
-                        <div className="mt-2 space-y-1 text-xs text-muted-foreground">
-                          {item.email && (
-                            <div className="flex items-center gap-1.5">
-                              <Mail className="h-3 w-3 shrink-0" />
-                              <span className="truncate">{item.email}</span>
-                            </div>
-                          )}
-                          {item.phone && (
-                            <div className="flex items-center gap-1.5">
-                              <Phone className="h-3 w-3 shrink-0" />
-                              <span className="truncate">{item.phone}</span>
-                            </div>
-                          )}
-                        </div>
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                          {item.source && SOURCE_LABELS[item.source] && (
-                            <span className={cn(
-                              "text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wide font-semibold",
-                              SOURCE_BADGE_CLASSES[item.source] || "bg-zinc-100 text-zinc-600",
-                            )}>
-                              {SOURCE_LABELS[item.source]}
-                            </span>
-                          )}
-                          {item.category && CATEGORY_BADGE_CLASSES[item.category] && (
-                            <span className={cn(
-                              "text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wide font-semibold",
-                              CATEGORY_BADGE_CLASSES[item.category] || "bg-zinc-100 text-zinc-600",
-                            )}>
-                              {categoryLabel(item.category)}
-                            </span>
-                          )}
-                          {item.portalAccessEnabled && (
-                            item.portalPasswordSet ? (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 uppercase font-semibold">Portal</span>
-                            ) : (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400 uppercase font-semibold">Pending</span>
-                            )
-                          )}
-                          {!item.isActive && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400 uppercase font-semibold">
-                              {tc("inactive")}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </button>
-
-                  {/* Action strip — 44px Apple HIG targets */}
-                  <div className="flex flex-col gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleEdit(item)}
-                      aria-label={tc("edit")}
-                      className="h-11 w-11 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(item)}
-                      aria-label={tc("delete")}
-                      className="h-11 w-11 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )
-          })
         )}
-      </div>
-
-      {/* Desktop table — hidden below md: */}
-      <div className="hidden md:block rounded-lg border border-border bg-card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b bg-muted/50">
-              <th className="px-3 py-3 w-10">
-                <button onClick={toggleSelectAll} className="p-0.5 rounded hover:bg-muted">
-                  {allPageSelected ? (
-                    <CheckSquare className="h-4 w-4 text-primary" />
-                  ) : somePageSelected ? (
-                    <MinusSquare className="h-4 w-4 text-primary" />
-                  ) : (
-                    <Square className="h-4 w-4 text-muted-foreground" />
-                  )}
-                </button>
-              </th>
-              <th className="px-4 py-3 text-left font-medium text-muted-foreground min-w-[200px]"><span className="inline-flex items-center gap-1">{t("colName")} <InfoHint text={t("hintColName")} size={12} /></span></th>
-              <th className="px-4 py-3 text-left font-medium text-muted-foreground min-w-[130px]"><span className="inline-flex items-center gap-1">{t("colCompany")} <InfoHint text={t("hintColCompany")} size={12} /></span></th>
-              <th className="px-4 py-3 text-left font-medium text-muted-foreground min-w-[190px]"><span className="inline-flex items-center gap-1">{t("colEmail")} <InfoHint text={t("hintColEmail")} size={12} /></span></th>
-              <th className="px-4 py-3 text-left font-medium text-muted-foreground min-w-[170px]"><span className="inline-flex items-center gap-1">{t("colPhone")} <InfoHint text={t("hintColPhone")} size={12} /></span></th>
-              <th className="px-4 py-3 text-left font-medium text-muted-foreground min-w-[110px]">{t("colSource")}</th>
-              <th className="px-4 py-3 text-left font-medium text-muted-foreground min-w-[90px]">{tc("category")}</th>
-              <th className="px-4 py-3 text-center font-medium text-muted-foreground w-16">{tc("score")}</th>
-              <th className="px-4 py-3 text-left font-medium text-muted-foreground min-w-[85px]">{t("colStatus")}</th>
-              <th className="px-4 py-3 text-left font-medium text-muted-foreground min-w-[75px]"><span className="inline-flex items-center gap-1">{t("colPortal")} <InfoHint text={t("hintColPortal")} size={12} /></span></th>
-              <th className="px-4 py-3 w-20"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {paginated.map(item => (
-              <tr
-                key={item.id}
-                className={cn(
-                  "border-b transition-colors hover:bg-muted/50 group",
-                  selected.has(item.id) && "bg-blue-50/50 dark:bg-blue-900/10"
-                )}
-              >
-                {/* Bulk select */}
-                <td className="px-3 py-3" onClick={e => e.stopPropagation()}>
-                  <button onClick={() => toggleSelect(item.id)} className="p-0.5 rounded hover:bg-muted">
-                    {selected.has(item.id) ? (
-                      <CheckSquare className="h-4 w-4 text-primary" />
-                    ) : (
-                      <Square className="h-4 w-4 text-muted-foreground" />
-                    )}
-                  </button>
-                </td>
-                {/* Name (click → /contacts/[id], double-click → rename inline) */}
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm shrink-0">
-                      {item.fullName.split(" ").map((n: string) => n[0]).join("").slice(0, 2)}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <div className="font-medium">
-                          <InlineTitleCell
-                            value={item.fullName}
-                            onSave={(v) => inlineUpdate(item.id, { fullName: v })}
-                            onOpen={() => router.push(`/contacts/${item.id}`)}
-                          />
-                        </div>
-                        {item.brand && (
-                          <span className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded-full font-normal">
-                            {item.brand}
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs text-muted-foreground">{item.position || "—"}</div>
-                    </div>
-                  </div>
-                </td>
-                {/* Company — read-only for v1 (Phase 4b will add company picker) */}
-                <td className="px-4 py-3">{item.company?.name || <span className="text-muted-foreground">—</span>}</td>
-                {/* Email (inline editable). Empty string → null so DB stays clean. */}
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-1 text-muted-foreground">
-                    <Mail className="h-3 w-3 shrink-0" />
-                    <InlineTextCell
-                      value={item.email ?? ""}
-                      inputType="text"
-                      placeholder={t("noEmail")}
-                      onSave={(v) => inlineUpdate(item.id, { email: v === "" ? null : v })}
-                    />
-                  </div>
-                </td>
-                {/* Phone (inline editable). Empty string → null. */}
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-1 text-muted-foreground whitespace-nowrap">
-                    <Phone className="h-3 w-3 shrink-0" />
-                    <InlineTextCell
-                      value={item.phone ?? ""}
-                      inputType="text"
-                      placeholder={t("noPhone")}
-                      onSave={(v) => inlineUpdate(item.id, { phone: v === "" ? null : v })}
-                    />
-                  </div>
-                </td>
-                {/* Source (inline editable select with brand colors).
-                    Clear sends null → server stores NULL (not "") so filters work. */}
-                <td className="px-4 py-3">
-                  <InlineSelectCell
-                    value={item.source ?? ""}
-                    options={[...SOURCE_OPTIONS]}
-                    labels={SOURCE_LABELS}
-                    badgeClasses={SOURCE_BADGE_CLASSES}
-                    placeholder={t("selectSource")}
-                    onSave={(v) => inlineUpdate(item.id, { source: v })}
-                  />
-                </td>
-                {/* Category (inline editable select). Clear sends null. */}
-                <td className="px-4 py-3">
-                  <InlineSelectCell
-                    value={item.category ?? ""}
-                    options={[...CATEGORY_OPTIONS]}
-                    labels={categoryLabels}
-                    badgeClasses={CATEGORY_BADGE_CLASSES}
-                    placeholder={t("selectCategory")}
-                    onSave={(v) => inlineUpdate(item.id, { category: v })}
-                  />
-                </td>
-                {/* Engagement score — read-only (calculated server-side) */}
-                <td className="px-4 py-3 text-center">
-                  {(() => {
-                    const score = item.engagementScore ?? 0
-                    const color = score >= 50 ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
-                      : score >= 20 ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-                      : "bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
-                    return <span className={cn("text-xs font-medium px-1.5 py-0.5 rounded-full", color)}>{score}</span>
-                  })()}
-                </td>
-                {/* Active status — inline toggle */}
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    <InlineBooleanCell
-                      value={item.isActive}
-                      onSave={(v) => inlineUpdate(item.id, { isActive: v })}
-                    />
-                    <span className="text-xs text-muted-foreground">
-                      {item.isActive ? tc("active") : tc("inactive")}
-                    </span>
-                  </div>
-                </td>
-                {/* Portal — read-only badge */}
-                <td className="px-4 py-3">
-                  {item.portalAccessEnabled ? (
-                    item.portalPasswordSet ? (
-                      <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 text-xs">Portal</Badge>
-                    ) : (
-                      <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400 text-xs">Pending</Badge>
-                    )
-                  ) : null}
-                </td>
-                {/* Actions */}
-                <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
-                  <div className="flex items-center gap-0.5 opacity-50 hover:opacity-100 focus-within:opacity-100 transition-opacity">
-                    <button onClick={() => handleEdit(item)} className="p-1.5 rounded hover:bg-muted" title={tc("edit")}>
-                      <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
-                    </button>
-                    <button onClick={() => handleDelete(item)} className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-900/20" title={tc("delete")}>
-                      <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-red-500" />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {paginated.length === 0 && (
-              <tr>
-                <td colSpan={11} className="px-4 py-8 text-center text-muted-foreground">
-                  {search ? t("noResults") : t("noContacts")}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+        selected={selected}
+        onSelect={(ids, on) => setSelected(prev => {
+          const next = new Set(prev)
+          for (const id of ids) { if (on) next.add(id); else next.delete(id) }
+          return next
+        })}
+        sort={sortBy}
+        sorts={CONTACT_COLUMN_SORTS}
+        onSort={setSortBy}
+        onSaveOwn={mayWrite ? (item, field, value) => inlineUpdate(item.id, { customFields: { [field]: value } }) : undefined}
+        renderCard={renderCard}
+      />
 
       {/* Pagination */}
-      {totalPages > 1 && (
+      {!table.grouped && totalPages > 1 && (
         <div className="flex items-center justify-between">
           <span className="text-sm text-muted-foreground">
             {tc("pageOf", { current: page, total: totalPages })}
@@ -915,7 +956,7 @@ export default function ContactsPage() {
         </div>
       )}
 
-      <ContactForm open={formOpen} onOpenChange={setFormOpen} onSaved={() => fetchContacts()} initialData={editData} orgId={orgId} />
+      <ContactForm open={formOpen} onOpenChange={setFormOpen} onSaved={() => refreshList()} initialData={editData} orgId={orgId} />
       <DeleteConfirmDialog open={deleteOpen} onOpenChange={setDeleteOpen} onConfirm={confirmDelete} title={t("deleteContact")} itemName={deleteItem?.fullName} />
       <DeleteConfirmDialog
         open={bulkDeleteOpen}
@@ -930,7 +971,7 @@ export default function ContactsPage() {
         open={importOpen}
         onOpenChange={setImportOpen}
         entity="contacts"
-        onImported={() => fetchContacts()}
+        onImported={() => refreshList()}
       />
     </div>
   )

@@ -905,10 +905,11 @@ function announceLineOrderLater(organizationId: string, callId: string) {
 function recoverLineOrder(callId: string, transcription: string) {
   // Loaded here, not at the top: the line's host belongs to the line process, not to every result.
   void (async () => {
-    const [{ zeytunLineHost }, { geminiJsonText }, gateway] = await Promise.all([
+    const [{ lineRegistry }, { geminiJsonText }, gateway] = await Promise.all([
       import("@/lib/voice-agent/pharmacy/zeytun-line-host"), import("@/lib/voice-agent/pharmacy/zeytun-transcript-recovery"),
       import("@/lib/ai/gateway")])
-    const host = zeytunLineHost()
+    // The line of the call's organization; with one line installed, that line.
+    const host = await lineRegistry().forCall(callId)
     if (!host.recoverOrderFromTranscript) return
     // The order's organization's Gemini key — its own or the platform's — and its journal.
     const keyFor = async (orgId: string) => {

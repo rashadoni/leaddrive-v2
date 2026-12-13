@@ -32,6 +32,7 @@ import {
   signingCodeHash,
   type CodeState,
 } from "@/lib/esign/signing-code"
+import { notifySignSender } from "@/lib/sign-docs/notify"
 import { sendSigningCode, signingSender, type WhatsAppDelivery } from "@/lib/esign/whatsapp-delivery"
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
@@ -39,7 +40,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   return runWithRlsBypass(async () => {
     const loaded = await verifyAndLoad(rawToken)
     if (loaded instanceof NextResponse) return loaded
-    const { signer, envelope, contract } = loaded
+    const { signer, envelope, contract, file } = loaded
 
     if (signer.role !== "signer") {
       return NextResponse.json({ error: "Only signers may ask for a code", code: "NOT_A_SIGNER" }, { status: 403 })
@@ -161,7 +162,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
       // (signingNoticeRecipients): otherwise nobody learns the signature is stuck.
       const notice = codeNotSentNotice(locale, { signer: signer.fullName, subject: envelope.subject })
       const day = now.toISOString().slice(0, 10)
-      void signingNoticeRecipients(contract.organizationId, contract.createdBy)
+      if (file) {
+        void notifySignSender(file.organizationId, "undelivered", { id: file.id, title: file.title, createdBy: file.createdBy }, signer.fullName, `esign-code-not-sent:${signer.id}:${day}`)
+      }
+      if (contract) void signingNoticeRecipients(contract.organizationId, contract.createdBy)
         .then((recipients) =>
           Promise.allSettled(
             recipients.map((recipient) =>

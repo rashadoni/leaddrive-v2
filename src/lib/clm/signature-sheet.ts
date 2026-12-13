@@ -95,6 +95,9 @@ const WORDS: Record<SheetLang, Record<string, string>> = {
     note:
       "Bu vərəq LeadDrive-ın imza anında qeydə aldığı məlumatlardan tərtib olunub. İmzalar sadə elektron imzadır (gücləndirilmiş deyil). " +
       "Sənədin izi imzalanmış mətni müəyyən edir: mətndə bir hərf dəyişsə, iz də dəyişir.",
+    noteFile:
+      "Bu vərəq LeadDrive-ın imza anında qeydə aldığı məlumatlardan tərtib olunub. İmzalar sadə elektron imzadır (gücləndirilmiş deyil). " +
+      "Sənədin izi imzaya göndərilən PDF faylını müəyyən edir: faylda bir simvol dəyişsə, iz də dəyişir.",
   },
   ru: {
     title: "ЛИСТ ПОДПИСЕЙ",
@@ -121,6 +124,9 @@ const WORDS: Record<SheetLang, Record<string, string>> = {
     note:
       "Лист составлен LeadDrive по данным, записанным в момент подписания. Подписи простые электронные (не усиленные). " +
       "Отпечаток определяет подписанный текст: изменится одна буква — изменится и отпечаток.",
+    noteFile:
+      "Лист составлен LeadDrive по данным, записанным в момент подписания. Подписи простые электронные (не усиленные). " +
+      "Отпечаток определяет файл PDF, отправленный на подпись: изменится один символ — изменится и отпечаток.",
   },
   en: {
     title: "SIGNATURE SHEET",
@@ -147,6 +153,9 @@ const WORDS: Record<SheetLang, Record<string, string>> = {
     note:
       "Compiled by LeadDrive from what it recorded at the moment of signing. The signatures are simple electronic signatures (not qualified). " +
       "The fingerprint identifies the signed text: change one letter and the fingerprint changes.",
+    noteFile:
+      "Compiled by LeadDrive from what it recorded at the moment of signing. The signatures are simple electronic signatures (not qualified). " +
+      "The fingerprint identifies the PDF file sent for signature: change one character and the fingerprint changes.",
   },
 }
 
@@ -238,14 +247,15 @@ export interface SignatureSheetContent {
 
 export function signatureSheetContent(
   sheet: SignatureSheet,
-  document: { contractNumber: string; title: string },
+  /** `file` — what was signed is an uploaded PDF («İmzalar»), not a text of the CRM's. */
+  document: { contractNumber: string; title: string; file?: boolean },
   lang: SheetLang,
   timeZone: string,
 ): SignatureSheetContent {
   const w = WORDS[lang]
   const time = (d: Date | null) => (d ? formatSheetTime(d, timeZone) : "—")
   const facts: Array<[string, string]> = [
-    [w.document, `${document.contractNumber} · ${document.title}`],
+    [w.document, [document.contractNumber, document.title].filter(Boolean).join(" · ")],
     ...(sheet.versionNo !== null ? ([[w.version, `№ ${sheet.versionNo}`]] as Array<[string, string]>) : []),
     [w.fingerprint, sheet.contentHash],
     [w.sent, time(sheet.sentAt)],
@@ -288,15 +298,16 @@ export function signatureSheetContent(
     facts,
     signers,
     copies: copyList.length > 0 ? `${w.copies}: ${copyList.join(", ")}` : null,
-    note: w.note,
+    note: document.file ? w.noteFile : w.note,
   }
 }
 
 /**
  * Draws the sheet from a fresh page. `font` is the Unicode font already
- * registered on `doc` (Azerbaijani and Cyrillic need it).
+ * registered on `doc` (Azerbaijani and Cyrillic need it). `hand`, when given,
+ * names the registered handwriting a typed signature is drawn in.
  */
-export function drawSignatureSheet(doc: jsPDF, font: string, content: SignatureSheetContent): void {
+export function drawSignatureSheet(doc: jsPDF, font: string, content: SignatureSheetContent, hand?: (name: string) => string): void {
   const pageWidth = doc.internal.pageSize.getWidth()
   const pageHeight = doc.internal.pageSize.getHeight()
   const margin = 14
@@ -361,7 +372,7 @@ export function drawSignatureSheet(doc: jsPDF, font: string, content: SignatureS
     doc.setDrawColor(200, 200, 200)
     doc.setLineWidth(0.2)
     doc.line(markX, markY + markHeight, markX + markWidth, markY + markHeight)
-    drawMark(doc, font, signer.mark, markX, markY, markWidth, markHeight)
+    drawMark(doc, font, signer.mark, markX, markY, markWidth, markHeight, hand)
 
     y += boxHeight + 5
   }
@@ -381,11 +392,12 @@ export function drawSignatureSheet(doc: jsPDF, font: string, content: SignatureS
   }
 }
 
-function drawMark(doc: jsPDF, font: string, mark: SignatureMark, x: number, y: number, width: number, height: number) {
+function drawMark(doc: jsPDF, font: string, mark: SignatureMark, x: number, y: number, width: number, height: number, hand?: (name: string) => string) {
   if (mark.kind === "typed") {
-    doc.setFont(font, "bold")
+    if (hand) doc.setFont(hand(mark.text), "normal")
+    else doc.setFont(font, "bold")
     doc.setTextColor(26, 26, 46)
-    let size = 18
+    let size = hand ? 26 : 18
     doc.setFontSize(size)
     while (size > 9 && doc.getTextWidth(mark.text) > width) {
       size -= 1

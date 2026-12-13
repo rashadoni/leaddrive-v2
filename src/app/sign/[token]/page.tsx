@@ -20,6 +20,7 @@
 import { useEffect, useRef, useState, useCallback } from "react"
 import { useParams } from "next/navigation"
 import { useTranslations } from "next-intl"
+import { HandwritingFonts, handwritingFamily, SignFileDocument, type SignFile } from "@/components/signatures/sign-file-document"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -59,10 +60,17 @@ interface ContractData {
   renderedBody: string | null
 }
 
+/** Back to the CRM for a colleague who came from «İmzalar»: only that page of this site, nothing else a link could name. */
+function crmReturn(): string | null {
+  if (typeof window === "undefined") return null
+  const back = new URLSearchParams(window.location.search).get("back")
+  return back && /^\/signatures\/[A-Za-z0-9_-]{1,64}$/.test(back) ? back : null
+}
+
 type PortalState =
   | { phase: "loading" }
   | { phase: "error"; reason: ErrorReason }
-  | { phase: "ready"; signer: SignerData; envelope: EnvelopeData; contract: ContractData; canSignNow: boolean; code: CodeData }
+  | { phase: "ready"; signer: SignerData; envelope: EnvelopeData; contract: ContractData; file: SignFile | null; canSignNow: boolean; code: CodeData }
   | { phase: "signed"; signed: SignedData; returning?: boolean }
   | { phase: "completed"; copyToken: string | null }
   | { phase: "declined"; returning?: boolean }
@@ -112,12 +120,13 @@ function DrawCanvas({
   const pathPoints = useRef<Array<{ x: number; y: number; type: "M" | "L" }>>([])
 
   const getPos = (e: React.MouseEvent | React.TouchEvent, canvas: HTMLCanvasElement) => {
+    // The canvas is 600 × 180 and is shown as wide as the screen: on a phone the line ran away from the
+    // finger and the signature came out small in the corner. A point is where the finger is, in its units.
     const rect = canvas.getBoundingClientRect()
-    if ("touches" in e) {
-      const touch = e.touches[0]
-      return { x: touch.clientX - rect.left, y: touch.clientY - rect.top }
-    }
-    return { x: (e as React.MouseEvent).clientX - rect.left, y: (e as React.MouseEvent).clientY - rect.top }
+    const at = "touches" in e ? e.touches[0] : e
+    const kx = rect.width > 0 ? canvas.width / rect.width : 1
+    const ky = rect.height > 0 ? canvas.height / rect.height : 1
+    return { x: (at.clientX - rect.left) * kx, y: (at.clientY - rect.top) * ky }
   }
 
   const buildSvgPath = () => {
@@ -310,6 +319,11 @@ export default function SignPortalPage() {
 
   // Load on mount, and again on «try again»
   const [attempt, setAttempt] = useState(0)
+  // A PDF from «İmzalar»: what the signer writes into their text fields, and which ones are still empty.
+  const [placeValues, setPlaceValues] = useState<Record<string, string>>({})
+  const [missingPlaces, setMissingPlaces] = useState<string[]>([])
+  const panel = useRef<HTMLDivElement>(null)
+  const toPanel = () => panel.current?.scrollIntoView?.({ behavior: "smooth", block: "start" })
   useEffect(() => {
     if (!rawToken) return
     let stale = false
@@ -323,7 +337,7 @@ export default function SignPortalPage() {
           if (!endedBy(json, res.status)) setState({ phase: "error", reason: "load" })
           return
         }
-        const { signer, envelope, contract, canSignNow, code: codeData } = json.data
+        const { signer, envelope, contract, file, canSignNow, code: codeData } = json.data
         // Whoever already answered sees their answer, not the form again.
         if (signer.status === "signed") {
           setState({
@@ -342,6 +356,7 @@ export default function SignPortalPage() {
           signer,
           envelope,
           contract,
+          file: file ?? null,
           canSignNow: canSignNow !== false,
           code: { required: codeData?.required === true, phoneMasked: codeData?.phoneMasked ?? null },
         })
@@ -427,6 +442,13 @@ export default function SignPortalPage() {
     setSignError(null)
     const signature = signaturePayload()
     if (!signature) return
+    const empty = (state.file?.places ?? []).filter((p) => p.kind === "text" && !placeValues[p.id]?.trim()).map((p) => p.id)
+    setMissingPlaces(empty)
+    if (empty.length > 0) {
+      setSignError(t("fillPlaces"))
+      document.getElementById(`sign-place-${empty[0]}`)?.focus()
+      return
+    }
 
     const needsCode = state.code.required
     if (needsCode && codeStep !== "entry") {
@@ -444,7 +466,7 @@ export default function SignPortalPage() {
       const res = await fetch(`/api/v1/sign/${encodeURIComponent(rawToken)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(needsCode ? { ...signature, code: digits } : signature),
+        body: JSON.stringify({ ...signature, ...(needsCode ? { code: digits } : {}), ...(state.file ? { placeValues } : {}) }),
       })
       const json = await res.json().catch(() => null)
       if (!res.ok || !json) {
@@ -460,9 +482,12 @@ export default function SignPortalPage() {
           CODE_LOCKED: t("codeLocked"),
           CODE_NONE: t("codeExpired"),
           CODE_REQUIRED: t("codeNeedsDigits"),
+          PLACES_REQUIRED: t("fillPlaces"),
+          FILE_UNAVAILABLE: t("fileUnavailable"),
         }
         setSignError(refusal[json?.code as string] ?? refusalText(json?.code))
         if (json?.code === "CODE_WRONG") setCode("")
+        if (json?.code === "PLACES_REQUIRED" && Array.isArray(json.places)) setMissingPlaces(json.places)
         return
       }
       setState({
@@ -624,6 +649,9 @@ export default function SignPortalPage() {
               )}
             </p>
           )}
+          {crmReturn() && (
+            <a href={crmReturn()!} className="block text-sm font-medium text-indigo-700 underline" data-testid="sign-back-to-crm">{t("backToCrm")}</a>
+          )}
         </div>
       </div>
     )
@@ -648,7 +676,7 @@ export default function SignPortalPage() {
   }
 
   // phase === "ready"
-  const { signer, envelope, contract, canSignNow } = state
+  const { signer, envelope, contract, file, canSignNow } = state
 
   return (
     <div className="min-h-screen bg-zinc-50">
@@ -659,7 +687,7 @@ export default function SignPortalPage() {
             <svg className="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
-            <span className="font-semibold text-zinc-800 text-sm">{t("documentTitle")}</span>
+            <span className="font-semibold text-zinc-800 text-sm">{file?.organizationName ?? t("documentTitle")}</span>
           </div>
           <div className="text-sm text-zinc-500">
             <span className="font-medium text-zinc-700">{t("signedBy")}:</span>{" "}
@@ -675,13 +703,38 @@ export default function SignPortalPage() {
           {envelope.message && (
             <p className="text-indigo-700 text-sm">{envelope.message}</p>
           )}
-          <p className="text-xs text-indigo-500 font-medium uppercase tracking-wide mt-1">
-            #{contract.contractNumber} — {contract.title}
-          </p>
+          {!file && (
+            <p className="text-xs text-indigo-500 font-medium uppercase tracking-wide mt-1">
+              #{contract.contractNumber} — {contract.title}
+            </p>
+          )}
         </div>
 
+        {/* A PDF is shown as it is, with this signer's own places on it */}
+        {file && (
+          <SignFileDocument
+            url={`/api/v1/sign/${encodeURIComponent(rawToken)}/file`}
+            file={file}
+            preview={signMode === "typed" ? { typedName } : { svgPath: drawnPath, ...drawnSize }}
+            values={placeValues}
+            missing={missingPlaces}
+            locked={!canSignNow || signing}
+            onValue={(id, value) => {
+              setPlaceValues((all) => ({ ...all, [id]: value }))
+              setMissingPlaces((all) => all.filter((one) => one !== id))
+            }}
+            onSignaturePress={toPanel}
+          />
+        )}
+        {/* under the finger while the document is read; it stays where the signature begins */}
+        {file && canSignNow && (
+          <div className="sticky bottom-0 z-10 -mx-4 border-t border-zinc-200 bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
+            <button type="button" onClick={toPanel} className="w-full rounded-lg bg-orange-600 py-3 text-sm font-semibold text-white hover:bg-orange-700" data-testid="sign-go">{t("goToSignature")}</button>
+          </div>
+        )}
+
         {/* Contract body */}
-        <div className="bg-white border border-zinc-200 rounded-xl shadow-sm overflow-hidden">
+        {!file && <div className="bg-white border border-zinc-200 rounded-xl shadow-sm overflow-hidden">
           <div className="border-b border-zinc-100 px-5 py-3">
             <h2 className="text-sm font-medium text-zinc-700">{contract.title}</h2>
           </div>
@@ -697,7 +750,7 @@ export default function SignPortalPage() {
               <p className="text-zinc-400 italic text-sm">{t("noDocumentBody")}</p>
             )}
           </div>
-        </div>
+        </div>}
 
         {/* Waiting for earlier signers */}
         {!canSignNow && (
@@ -714,8 +767,8 @@ export default function SignPortalPage() {
 
         {/* Signature capture */}
         {canSignNow && (
-        <div className="bg-white border border-zinc-200 rounded-xl shadow-sm p-6 space-y-5">
-          <p className="text-sm text-zinc-600">{t("scrollToSign")}</p>
+        <div ref={panel} className="scroll-mt-4 bg-white border border-zinc-200 rounded-xl shadow-sm p-6 space-y-5">
+          <p className="text-sm text-zinc-600">{t(file ? "fileSignHint" : "scrollToSign")}</p>
 
           {/* Mode tabs */}
           <div className="flex gap-1 bg-zinc-100 rounded-lg p-1 w-fit">
@@ -754,7 +807,7 @@ export default function SignPortalPage() {
                 <div className="border border-zinc-200 rounded-lg p-4 bg-zinc-50">
                   <p
                     className="text-3xl text-zinc-800"
-                    style={{ fontFamily: "'Dancing Script', cursive" }}
+                    style={{ fontFamily: handwritingFamily(typedName) }}
                   >
                     {typedName}
                   </p>
@@ -815,7 +868,7 @@ export default function SignPortalPage() {
               type="button"
               onClick={handleSign}
               disabled={signing || codeStep === "sending"}
-              className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 rounded-lg text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className={`flex-1 ${file ? "bg-orange-600 hover:bg-orange-700" : "bg-indigo-600 hover:bg-indigo-700"} text-white font-medium py-2.5 rounded-lg text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed`}
               data-testid="sign-submit"
             >
               {signing ? t("signingInProgress") : codeStep === "sending" ? t("codeSending") : codeStep === "entry" ? t("codeConfirm") : t("signButton")}
@@ -843,11 +896,8 @@ export default function SignPortalPage() {
         />
       )}
 
-      {/* Google Font for typed signature */}
-      {/* eslint-disable-next-line @next/next/no-head-element */}
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;600&display=swap');
-      `}</style>
+      {/* The same hands the PDF is signed with, from this site: the page asks nobody else for a font */}
+      <HandwritingFonts />
     </div>
   )
 }

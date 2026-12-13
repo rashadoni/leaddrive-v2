@@ -27,10 +27,13 @@ import { BOOKING_REQUEST_NOTIFICATION_ENTITY, bookingRequestNotificationUrl } fr
 import { AI_BUDGET_NOTIFICATION_ENTITY, AI_BUDGET_NOTIFICATION_URL } from "@/lib/ai/budget-exhausted-notification"
 import { COMPANY_MAIL_NOTIFICATION_ENTITY, COMPANY_MAIL_NOTIFICATION_URL } from "@/lib/company-mail/notification"
 import { SEQUENCE_DIGEST_ENTITY, SEQUENCE_DIGEST_URL } from "@/lib/sequence-digest-contract"
+import { discussionNoticeUrl } from "@/lib/discussions/model"
 
 /** Derive a click-through URL from the entity type + id. */
 function deriveNotificationUrl(entityType?: string, entityId?: string): string {
   if (!entityType || !entityId) return "/notifications"
+  const discussion = discussionNoticeUrl(entityType, entityId)
+  if (discussion) return discussion
   switch (entityType) {
     // Phase 1 — CRM core entities
     case "booking": return `/meetings?booking=${encodeURIComponent(entityId)}`
@@ -55,6 +58,9 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     // Phase 2a — CRM + Finance
     case "quote":   return `/quotes/${entityId}`
     case "invoice": return `/invoices/${entityId}`
+    // «İmzalar» — the document itself (src/app/(dashboard)/signatures/[id]).
+    case "sign_document":  return `/signatures/${entityId}`
+    case "approval_request": return `/requests/${entityId}`
     // Procurement — the order or request card itself.
     case "purchase_order":   return `/procurement/orders/${entityId}`
     case "purchase_request": return `/procurement/requests/${entityId}`

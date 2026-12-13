@@ -280,6 +280,7 @@ export function SignerLine({
   statusLabel,
   statusClassName,
   actionsUrl,
+  openFix = false,
   onChanged,
 }: {
   signer: SignerView
@@ -287,13 +288,15 @@ export function SignerLine({
   statusClassName?: string
   /** `…/esign/<envelopeId>/signers` — absent when nothing may be done (closed envelope, reader). */
   actionsUrl?: string | null
+  /** Open the number's window at once: the person came here by «Nömrəni düzəlt». */
+  openFix?: boolean
   onChanged?: () => void
 }) {
   const t = useTranslations("contracts")
   const locale = useLocale()
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<{ kind: "ok" | "error"; text: string } | null>(null)
-  const [fixing, setFixing] = useState(false)
+  const [fixing, setFixing] = useState(openFix)
   const waiting = signer.role === "signer" && WAITING.includes(signer.status)
   const nextReminder = signer.nextReminderAt && new Date(signer.nextReminderAt).getTime() > Date.now() ? signer.nextReminderAt : null
 
@@ -324,7 +327,7 @@ export function SignerLine({
   const address = [formatSignerPhone(signer.phone), signer.email].filter(Boolean).join(" · ")
   return (
     <div className="flex flex-wrap items-start justify-between gap-2 py-2 text-xs" data-testid={`signer-line-${signer.id}`}>
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="min-w-0 flex-1 basis-56 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className={statusClassName ?? MARK_PLAIN}>{statusLabel}</span>
           <span className="break-words text-sm font-medium">{signer.fullName}</span>

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { requireCronAuth } from "@/lib/cron-auth"
-import { warmZeytunLine } from "@/lib/voice-agent/pharmacy/zeytun-line-host"
+import { warmExtraLines, warmZeytunLine } from "@/lib/voice-agent/pharmacy/zeytun-line-host"
 import { rehearseStationRoute } from "@/lib/voice-agent/pharmacy/zeytun-station-rehearsal"
 
 export const dynamic = "force-dynamic"
@@ -19,5 +19,8 @@ export async function POST(req: NextRequest) {
   })
   // The route the station asks, once the line's own reads are in memory. Never the warm-up's failure.
   const route = result.outcome === "warm" ? await rehearseStationRoute() : undefined
-  return NextResponse.json({ ...result, ...(route ? { route } : {}) }, { status: result.outcome === "failed" ? 502 : 200 })
+  // Other organizations' lines, if any are installed; never the first line's failure.
+  const lines = await warmExtraLines().catch(() => [])
+  return NextResponse.json({ ...result, ...(route ? { route } : {}), ...(lines.length ? { lines: lines.map(warmed => warmed.outcome) } : {}) },
+    { status: result.outcome === "failed" ? 502 : 200 })
 }

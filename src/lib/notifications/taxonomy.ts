@@ -62,6 +62,9 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // src/lib/sequence-touch-digest.ts) — Sales, where the touch queue lives.
   sequence_touches: "deals",
   task:           "tasks",
+  // «Müzakirə» in a record's card (src/lib/discussions/notify.ts): seen by whoever may open the record.
+  deal_discussion:     "deals",
+  contract_discussion: "contracts",
   deal:           "deals",       // → sales group (LEGACY_MODULE_MAP deals→sales)
   lead:           "leads",       // → sales group (LEGACY_MODULE_MAP leads→sales)
   contact:        "core",
@@ -104,6 +107,10 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // and the push gate refused it.
   purchase_order:   "procurement",
   purchase_request: "purchase-requests",
+  // A document sent for signature (src/lib/sign-docs/notify.ts) — «İmzalar».
+  sign_document:    "signatures",
+  // A request to decide, or an answer to mine (src/lib/requests/notify.ts) — «Sorğular».
+  approval_request: "requests",
   survey:         "campaigns",   // Survey response — gated by campaigns module (Marketing group)
   loyalty:        "loyalty",     // Loyalty tier/redeem — gated by loyalty module (Loyalty Program group)
   // Phase 2d — Industry Cloud emitters (one notable gated kind per vertical)
@@ -204,6 +211,9 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "deal.won",         entityType: "deal" },
     { kind: "deal.lost",        entityType: "deal" },
     { kind: "deal.stage",       entityType: "deal" },
+    // Called with @ in the record's «Müzakirə». Followers get a bell row alone — nothing to switch off here.
+    { kind: "deal.discussion_mention",     entityType: "deal_discussion" },
+    { kind: "contract.discussion_mention", entityType: "contract_discussion" },
     // Sales sequences («Сценарии продаж»): the 9 o'clock line, and a deal starting one by itself.
     { kind: "sequence.touchesToday", entityType: "sequence_touches" },
     { kind: "sequence.autoStarted",  entityType: "deal" },
@@ -270,6 +280,17 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "procurement.order.overdue",          entityType: "purchase_order" },
     { kind: "procurement.order.cancelled",        entityType: "purchase_order" },
     { kind: "procurement.deal.changed",           entityType: "purchase_order" },
+    // «İmzalar»: my turn to sign, everybody signed, somebody refused, a code that did not go.
+    { kind: "signature.your_turn",   entityType: "sign_document" },
+    { kind: "signature.completed",   entityType: "sign_document" },
+    { kind: "signature.declined",    entityType: "sign_document" },
+    { kind: "signature.undelivered", entityType: "sign_document" },
+    // «Sorğular»: somebody waits for my decision, mine was decided, a question and its answer.
+    { kind: "request.to_decide", entityType: "approval_request" },
+    { kind: "request.approved",  entityType: "approval_request" },
+    { kind: "request.rejected",  entityType: "approval_request" },
+    { kind: "request.question",  entityType: "approval_request" },
+    { kind: "request.answer",    entityType: "approval_request" },
     // Phase 2c — Marketing: survey response (gated by campaigns module)
     { kind: "survey.response",     entityType: "survey" },
     // Phase 2c — Loyalty Program: notable low-volume loyalty events only (NOT per-earn spam)

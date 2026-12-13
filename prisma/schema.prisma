@@ -76,6 +76,10 @@ model Organization {
   purchaseOrderApprovals PurchaseOrderApprovalStep[]
   purchaseOrderEvents   PurchaseOrderEvent[]
   dealFiles             DealFile[]
+  teamThreads           TeamThread[]
+  teamThreadMembers     TeamThreadMember[]
+  teamMessages          TeamMessage[]
+  teamMessageFiles      TeamMessageFile[]
   dealChangeApprovals   DealChangeApproval[]
   productCosts          ProductCost[]
   companies             Company[]
@@ -677,6 +681,13 @@ model Organization {
   callEvents                CallEvent[]
 
   workforceReconciliationState WorkforceReconciliationTenantState?
+  signTemplates SignTemplate[]
+  signDocuments SignDocument[]
+  approvalTypes ApprovalType[]
+  approvalRequests ApprovalRequest[]
+  approvalSteps ApprovalStep[]
+  approvalEvents ApprovalEvent[]
+  approvalFiles ApprovalFile[]
 
   @@index([plan])
   @@map("organizations")
@@ -770,6 +781,11 @@ model User {
   avatar            String?
   phone             String?
   department        String?
+  /// «Rəhbəri» — who this person answers to: the first to decide their requests
+  /// (src/lib/requests). Set by an admin on the user card; null — administrators.
+  managerId         String?
+  manager           User?        @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
+  reports           User[]       @relation("UserManager")
   totpSecret        String?
   totpEnabled       Boolean      @default(false)
   smsAuthEnabled    Boolean      @default(false) // SMS 2FA flag — when true, login requires SMS code after password
@@ -878,6 +894,9 @@ model User {
   // S6 CPQ — quotes created by this user (audit, NOT ownership).
   createdQuotes        Quote[]                 @relation("QuoteCreator")
   taskComments         TaskComment[]           @relation("TaskComments")
+  teamThreadMembers    TeamThreadMember[]
+  teamMessages         TeamMessage[]
+  teamMessageFiles     TeamMessageFile[]
   managedProjects      Project[]               @relation("ProjectManager")
   assignedProjectTasks ProjectTask[]           @relation("ProjectTaskAssignee")
   digestSubscriptions  DigestSubscription[]
@@ -1646,6 +1665,8 @@ model Company {
   supplierQuotes SupplierQuote[]
   supplierPurchaseOrders PurchaseOrder[]
   suppliedProducts ProductCost[] @relation("ProductDefaultSupplier")
+  signDocuments SignDocument[]
+  approvalRequests ApprovalRequest[]
 
   @@unique([organizationId, externalSource, externalId])
   @@index([organizationId])
@@ -1681,6 +1702,10 @@ model Contact {
   engagementScore   Int          @default(0)
   lastActivityAt    DateTime?
   preferredLanguage String? // "ru" | "en" | "az" — null = use org default
+  /// Values of the organisation's own fields (CustomField, entityType "contact"):
+  /// { fieldName: string | number | boolean }. Written only through
+  /// src/lib/custom-fields/own-fields.ts, as on a deal.
+  customFields      Json         @default("{}")
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
 
@@ -1718,6 +1743,8 @@ model Contact {
 
   // T8 Cobrowse — sessions where this contact was the customer side.
   cobrowseSessions CobrowseSession[] @relation("CobrowseContact")
+  signDocuments SignDocument[]
+  approvalRequests ApprovalRequest[]
 
   @@index([organizationId])
   @@index([organizationId, companyId])
@@ -1887,7 +1914,10 @@ model Deal {
   purchaseRequests PurchaseRequest[]
   purchaseOrders PurchaseOrder[]
   files DealFile[]
+  /// «Müzakirə»: what colleagues say to each other about this deal (src/lib/discussions).
+  discussion TeamThread?
   changeApprovals DealChangeApproval[]
+  signDocuments SignDocument[]
 
   @@index([organizationId])
   @@index([organizationId, stage])
@@ -2728,6 +2758,8 @@ model Contract {
   spawnedFromQuoteId String? @unique(map: "contracts_spawned_from_quote_uniq")
 
   files                  ContractFile[]
+  /// «Müzakirə»: what colleagues say to each other about this contract (src/lib/discussions).
+  discussion             TeamThread?
   invoices               Invoice[]
   approvalStages         ContractApprovalStage[]
   escalationEvents       ContractApprovalEscalationEvent[]
@@ -16224,8 +16256,14 @@ model EsignEnvelope {
   id                 String               @id @default(cuid())
   organizationId     String
   organization       Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  contractId         String
-  contract           Contract             @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  /**
+   * What the envelope signs: a contract (or a document of its chain), or any
+   * PDF sent from «İmzalar» — `signDocumentId`. Exactly one (DB CHECK).
+   */
+  contractId         String?
+  contract           Contract?            @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  signDocumentId     String?
+  signDocument       SignDocument?        @relation(fields: [signDocumentId], references: [id], onDelete: Cascade)
   subject            String
   message            String?
   /**
@@ -16304,6 +16342,7 @@ model EsignEnvelope {
   @@index([contractVersionId])
   @@index([providerConfigId])
   @@index([documentId])
+  @@index([signDocumentId])
   @@map("esign_envelopes")
 }
 
@@ -16406,6 +16445,10 @@ model EsignSigner {
   emailSentAt         DateTime?
   /** «Напомнить» from the contract card; the cron keeps its own pair above. */
   manualRemindedAt    DateTime?
+  /** A colleague who signs: they also sign from the CRM («İmzala»). NULL — a person outside it. */
+  userId              String?
+  /** What the signer typed into the text places of a PDF: `{ placeId: text }`. */
+  placeValues         Json?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 
@@ -16415,7 +16458,231 @@ model EsignSigner {
   @@index([organizationId, envelopeId])
   @@index([email])
   @@index([whatsappMessageId])
+  @@index([organizationId, userId])
   @@map("esign_signers")
+}
+
+// «İmzalar» — any PDF sent for signature (docs/module-plans/sign-approvals.md,
+// owner 2026-12-13). The file is written once, sealed with the organization's
+// key, and never changes (DB trigger): another file is another document. Who
+// signs and where is a draft here until the document is sent; then the envelope
+// and its signers carry it. The finished file is the same PDF with the
+// signatures in their places and the signature sheet at the end.
+model SignDocument {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  title          String
+  fileName       String
+  /** `sign-documents/<orgId>/<hex>.pdf`, the sealed original. */
+  fileKey        String
+  fileSize       Int
+  /** SHA-256 of the original, checked before every signature. */
+  fileHash       String
+  /** `[{ width, height }]` in points, as a reader shows the page. */
+  pages          Json
+  /** `[{ id, signer, kind, page, x, y, w, h, label }]` — src/lib/sign-docs/places.ts. */
+  places         Json         @default("[]")
+  /** Who signs, who gets a copy, how long the link lives — until it is sent. */
+  draft          Json         @default("{}")
+  companyId      String?
+  company        Company?     @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  contactId      String?
+  contact        Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  dealId         String?
+  deal           Deal?        @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  /** The finished file, written once when the last signature lands. */
+  signedFileKey  String?
+  signedFileHash String?
+  signedAt       DateTime?
+  createdBy      String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  /**
+   * «Hərəyə öz nüsxəsi»: one sending of one file to many people, each with their own copy — the id of the first
+   * copy. The copies of a sending share the original on disk.
+   */
+  batchId String?
+
+  envelopes       EsignEnvelope[]
+  approvalRequest ApprovalRequest?
+
+  @@index([organizationId, createdAt])
+  @@index([organizationId, batchId])
+  @@index([companyId])
+  @@index([contactId])
+  @@index([dealId])
+  @@map("sign_documents")
+}
+
+/**
+ * A PDF kept with its places for signatures, to be sent again («İmzalar» → «Şablonlar»): colleagues stay named,
+ * the other side is asked for each time. The file is the template's own, sealed like the documents'.
+ */
+model SignTemplate {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  title          String
+  fileName       String
+  fileKey        String
+  fileSize       Int
+  fileHash       String
+  pages          Json
+  places         Json
+  draft          Json
+  createdBy      String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, title])
+  @@map("sign_templates")
+}
+
+/// «Sorğular» (docs/module-plans/sign-approvals.md): a kind of request as the
+/// organization set it — its fields and who decides. The four ready kinds live in
+/// src/lib/requests/types.ts and get a row only once an administrator changes them.
+model ApprovalType {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// "leave" | "expense" | "purchase" | "free" for a ready kind, the row's own otherwise.
+  key            String
+  /// Null: a ready kind under its own name, in the reader's language.
+  name           String?
+  fields         Json
+  steps          Json
+  /// What «Təsdiqlə» prepares: "payment" | "purchase" | "none". Null: as the ready kind came.
+  after          String?
+  remindDaily    Boolean      @default(true)
+  isActive       Boolean      @default(true)
+  sortOrder      Int          @default(0)
+  updatedBy      String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, key])
+  @@map("approval_types")
+}
+
+/// One request of one person. What it asks never changes after it is sent.
+model ApprovalRequest {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  number         Int
+  typeKey        String
+  typeName       String?
+  title          String?
+  note           String?
+  amount         Decimal?     @db.Decimal(14, 2)
+  currency       String?
+  date           DateTime?    @db.Date
+  periodStart    DateTime?    @db.Date
+  periodEnd      DateTime?    @db.Date
+  /// "HH:MM" — a few hours of one day.
+  startTime      String?
+  endTime        String?
+  /// `[{ name, quantity }]`
+  items          Json         @default("[]")
+  companyId      String?
+  company        Company?     @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  contactId      String?
+  contact        Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  /// pending | approved | rejected | withdrawn
+  status         String       @default("pending")
+  remindDaily    Boolean      @default(true)
+  createdBy      String
+  /// One press of «Göndər» is one request, however often it arrives.
+  requestKey     String
+  /// What its approval prepares, as the kind said when it was sent: "payment" | "purchase".
+  after          String?
+  /// What was prepared: "payment_order" | "purchase_request", and which.
+  outcomeKind    String?
+  outcomeId      String?
+  /// The approved request put on paper and sent to «İmzalar».
+  signDocumentId String?       @unique
+  signDocument   SignDocument? @relation(fields: [signDocumentId], references: [id], onDelete: SetNull)
+  decidedAt      DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  steps  ApprovalStep[]
+  events ApprovalEvent[]
+  files  ApprovalFile[]
+
+  @@unique([organizationId, number])
+  @@unique([organizationId, createdBy, requestKey])
+  @@index([organizationId, status, createdAt])
+  @@index([companyId])
+  @@index([contactId])
+  @@map("approval_requests")
+}
+
+model ApprovalStep {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  requestId      String
+  request        ApprovalRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  order          Int
+  /// manager | user | role | admin — where the people of the step come from.
+  who            String
+  /// Any one of them decides; resolved when the request is sent.
+  approverIds    String[]
+  /// waiting | active | approved | rejected | closed
+  status         String          @default("waiting")
+  activatedAt    DateTime?
+  remindedAt     DateTime?
+  reminders      Int             @default(0)
+  decidedBy      String?
+  /// The approver the decider stood in for (their deputy), when not their own.
+  onBehalfOf     String?
+  decidedAt      DateTime?
+  /// crm | telegram
+  via            String?
+
+  @@unique([requestId, order])
+  @@index([organizationId, status, activatedAt])
+  @@map("approval_steps")
+}
+
+/// What happened with a request, append-only.
+model ApprovalEvent {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  requestId      String
+  request        ApprovalRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  /// submitted | approved | rejected | question | answer | withdrawn | reminded
+  kind           String
+  userId         String?
+  text           String?
+  via            String?
+  createdAt      DateTime        @default(now())
+
+  @@index([requestId, createdAt])
+  @@index([organizationId])
+  @@map("approval_events")
+}
+
+model ApprovalFile {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  requestId      String
+  request        ApprovalRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  fileName       String
+  /// `approval-files/<orgId>/<hex>.<ext>`, sealed.
+  fileKey        String
+  fileSize       Int
+  mimeType       String
+  createdAt      DateTime        @default(now())
+
+  @@index([requestId])
+  @@index([organizationId])
+  @@map("approval_files")
 }
 
 // Append-only audit trail. DB trigger blocks any UPDATE on this
@@ -26147,3 +26414,103 @@ model DealChangeApproval {
   @@map("deal_change_approvals")
 }
 
+/// «Müzakirə» — the staff's own conversation about one record (owner 2026-12-13, mock «Обсуждение в карточке»
+/// — «начинай»; src/lib/discussions, plan docs/module-plans/team-chat.md). One thread per record; the record is
+/// named by its own column with a cascading foreign key, so a deleted deal or contract takes its discussion with
+/// it whoever deletes it. Exactly one of the record columns is filled (CHECK of 20270208090000_record_discussions).
+/// The customer never sees any of this.
+model TeamThread {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  dealId         String?      @unique
+  deal           Deal?        @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  contractId     String?      @unique
+  contract       Contract?    @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  /// The newest message; a new one is always stamped later than this, under the thread's row lock.
+  lastMessageAt  DateTime?
+  /// Anything an open panel must read again: a message sent, changed or removed (shell event `teamchat`).
+  changedAt      DateTime     @default(now())
+  createdAt      DateTime     @default(now())
+
+  members  TeamThreadMember[]
+  messages TeamMessage[]
+  files    TeamMessageFile[]
+
+  @@index([organizationId, changedAt])
+  @@map("team_threads")
+}
+
+/// A person of a discussion: whether they follow it and how far they have read.
+model TeamThreadMember {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  threadId       String
+  thread         TeamThread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// False — only an @-mention reaches them; the row stays, so nothing follows them back in by itself.
+  following      Boolean      @default(true)
+  /// The time of the newest message they have seen.
+  lastReadAt     DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@unique([threadId, userId])
+  @@index([organizationId, userId])
+  @@map("team_thread_members")
+}
+
+model TeamMessage {
+  id              String       @id @default(cuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  threadId        String
+  thread          TeamThread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  authorId        String?
+  author          User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  /// Sealed with the organization's data key; null — only files, or the message was removed.
+  body            String?
+  /// Ids of the people called with @.
+  mentions        String[]     @default([])
+  replyToId       String?
+  replyTo         TeamMessage? @relation("TeamMessageReply", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies         TeamMessage[] @relation("TeamMessageReply")
+  /// Made by the browser once per message: a repeated send is the same message, not a second one.
+  clientMessageId String
+  createdAt       DateTime     @default(now())
+  editedAt        DateTime?
+  /// Removed by its author: the text and the files are gone, «Mesaj silinib» stays.
+  deletedAt       DateTime?
+
+  files TeamMessageFile[]
+
+  @@unique([threadId, authorId, clientMessageId])
+  @@index([threadId, createdAt])
+  @@index([organizationId])
+  @@map("team_messages")
+}
+
+/// A file of a discussion, sealed on disk under uploads/discussion-files. Uploaded first, then named by its
+/// message; one no message ever named is removed a day later.
+model TeamMessageFile {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  threadId       String
+  thread         TeamThread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  messageId      String?
+  message        TeamMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  fileName       String
+  originalName   String
+  fileSize       Int
+  mimeType       String
+  uploadedById   String?
+  uploadedBy     User?        @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, fileName])
+  @@index([threadId])
+  @@index([messageId])
+  @@map("team_message_files")
+}
