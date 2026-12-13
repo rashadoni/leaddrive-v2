@@ -27,7 +27,7 @@ export default function dealdetailHelpEn() {
       </HelpScenario>
 
       <HelpSection title={"What's on the page"}>
-        <p>At the top is the <strong>header</strong>: the deal name, a coloured stage badge, the company, the contact and tags. On the right are <HelpKey>Reach out</HelpKey>, <HelpKey>Add a record</HelpKey>, <HelpKey>Da Vinci</HelpKey>, <HelpKey>Edit</HelpKey> and the bin. Under it is the <strong>stage track</strong>: passed stages carry a tick, the current one is filled, and <HelpKey>Lost</HelpKey> stands apart on the right because it is an outcome, not the next step.</p>
+        <p>At the top is the <strong>header</strong>: the deal name, a coloured stage badge, the company, the contact and tags. On the right are <HelpKey>Discussion</HelpKey>, <HelpKey>Reach out</HelpKey>, <HelpKey>Add a record</HelpKey>, <HelpKey>Da Vinci</HelpKey>, <HelpKey>Edit</HelpKey> and the bin. Under it is the <strong>stage track</strong>: passed stages carry a tick, the current one is filled, and <HelpKey>Lost</HelpKey> stands apart on the right because it is an outcome, not the next step.</p>
         <p>Then come <strong>four tiles</strong> (amount, payment, owner, next step), the <strong>What to do now</strong> block and a row of four sections: <HelpKey>Customer</HelpKey>, <HelpKey>Sale</HelpKey>, <HelpKey>Money and purchasing</HelpKey>, <HelpKey>History</HelpKey>. Hover any tile, section or stage for a hint about what it is and what a click does.</p>
         <dl className="rounded-md border p-3">
           <HelpDef term={"Tile"}>One number of the deal. A click leads to where it is worked on: amount opens products, payment opens invoices, owner opens the choice of a person, next step opens planning.</HelpDef>
@@ -65,6 +65,21 @@ export default function dealdetailHelpEn() {
         <HelpStep n={3}>
           <p>To lose it click <HelpKey>Lost</HelpKey>, choose a reason and click <HelpKey>Mark as lost</HelpKey>.</p>
           <HelpCallout kind="see" label={"What you'll see"}>The deal is not marked without a reason. The reason is saved in the deal and goes into the report on lost deals. A lost deal can be taken back with <HelpKey>Take back to work</HelpKey>.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title={"Step by step: discuss the deal with colleagues"}>
+        <HelpStep n={1}>
+          <p>Press <HelpKey>Discussion</HelpKey> at the top of the page.</p>
+          <HelpCallout kind="see" label={"What you'll see"}>The talk about this deal opens on the right. Colleagues who can open deals see it; the customer never does. The orange number on the button is the new messages of your colleagues.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Write a message and press Enter (Shift + Enter is a new line). To call a colleague, type @ and pick the name. <HelpKey>File</HelpKey> attaches a file or a picture, or paste a picture straight into the field.</p>
+          <HelpCallout kind="see" label={"What you'll see"}>The colleague you called is notified, and pressing the notification opens this page on your message. If it did not go, with no internet for example, the message stays in the talk with <HelpKey>Send again</HelpKey> next to it.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Point at a message: <HelpKey>Reply</HelpKey> works on any, <HelpKey>Edit</HelpKey> and <HelpKey>Delete</HelpKey> only on your own.</p>
+          <HelpCallout kind="see" label={"What you'll see"}>A changed message says “edited”, and “Message deleted” stays where a removed one was. <HelpKey>Follow</HelpKey> tells you about every new message; without it you are notified only when somebody calls you.</HelpCallout>
         </HelpStep>
       </HelpSection>
 
