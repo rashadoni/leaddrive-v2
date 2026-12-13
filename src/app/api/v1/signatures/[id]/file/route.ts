@@ -9,7 +9,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
-import { pdfResponseHeaders } from "@/lib/clm/contract-pdf-files"
+import { pdfResponseHeaders } from "@/lib/pdf/response-headers"
 import { organizationLocale } from "@/lib/ticketing/customer-locale"
 import { visibleSignDocuments } from "@/lib/sign-docs/access"
 import { buildCurrentPdf, ensureSignedFile, readSignFile, signFileName, STAMP_SIGNER_SELECT } from "@/lib/sign-docs/files"
