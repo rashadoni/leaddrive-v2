@@ -1962,7 +1962,11 @@
         "needs_resume": "Bərpa lazımdır",
         "active": "Aktiv"
       }
-    }
+    },
+    "colVoen": "VÖEN",
+    "colScore": "Bal",
+    "colCreated": "Yaradılıb",
+    "colDeals": "Sövdələşmələr"
   },
   "dashboard": {
     "title": "İdarə paneli",
@@ -28395,6 +28399,9 @@
     "priceCardTitle": "Qiymət"
   },
   "quoteBlocks": {
+    "vatPerson": "Fiziki şəxs — ƏDV-siz",
+    "vatCompany": "Şirkət — ƏDV {pct}% üstə gəlir",
+    "vatWho": "Kimə",
     "showTermTotalHint": "Söndürülübsə, müştəri yalnız aylıq və birdəfəlik məbləği görür.",
     "showTermTotal": "Müştəriyə bütün müddət üçün cəmi göstər",
     "lineName": "Sətrin adı",
@@ -28430,13 +28437,12 @@
     "totalsTitle": "Müştəri üçün yekun",
     "totalsEmpty": "Sətir əlavə edin — yekun burada görünəcək.",
     "withVat": "ƏDV {pct}% daxil",
-    "withoutVat": "Qiymətlər sondur, üstünə ƏDV əlavə olunmur",
+    "withoutVat": "ƏDV-siz: müştəri ƏDV ödəmir",
     "termTitle": "Müqavilə müddəti",
     "termMonths": "{months} ay",
     "termNone": "Müddətsiz",
     "forMonths": "{months} ay üçün",
     "forFirstYear": "İlk 12 ay üçün",
-    "vatToggle": "Üstünə ƏDV {pct}% əlavə et",
     "trialToggle": "Sınaq müddəti pulsuz",
     "trialDays": "Sınaq müddəti neçə gündür",
     "trialDaysUnit": "gün",
@@ -30723,6 +30729,7 @@
       "booking_created": "Yeni yazılış və ya görüş dəyişikliyi",
       "booking_cancelled": "Görüşün ləğvi",
       "booking_replyLimitReached": "Yazılış botu cavab limitinə görə dayandı",
+      "booking_requestPending": "WhatsApp müştərisi yazılışın təsdiqini gözləyir",
       "task_created": "Tapşırıq yaradıldı",
       "task_completed": "Tapşırıq tamamlandı",
       "deal_created": "Sövdələşmə yaradıldı",
@@ -35760,6 +35767,9 @@
     "waBookingDesc": "Süni intellekt müştəriyə cavab verir, cədvəldən boş vaxt təklif edir və yazır. Vaxtı özündən uydurmur — yalnız xidmətlərdən və ustaların qrafikindən götürür.",
     "waBookingOff": "Söndürülüb",
     "waBookingOn": "Dərhal yaz",
+    "waBookingConfirm": "Təsdiqdən sonra",
+    "waConfirmEveryTitle": "Hər yazılışı siz təsdiqləyirsiniz",
+    "waConfirmEveryText": "Süni intellekt müştəriyə boş vaxt təklif edir və onu müştəri üçün saxlayır, amma özü yazmır. Sizə bildiriş gəlir, sorğu isə «Görüşlər» səhifəsində «Təsdiqinizi gözləyir» blokunda gözləyir.",
     "waBookingChannel": "Nömrə",
     "waBookingAllNumbers": "Bütün WhatsApp nömrələri",
     "waBookingNumber": "Nömrə: {name}",
@@ -35872,6 +35882,7 @@
     "waReason_hours": "görüşün saatı",
     "waReason_price": "məbləğ",
     "waReason_new_client": "yeni müştəri",
+    "waReason_confirm_every": "hər yazılış təsdiqə gedir",
     "waBookedVia": "WhatsApp ilə yazılış, administratorsuz",
     "phoneBookedVia": "Telefonla süni intellekt yazıb, administratorsuz",
     "waBookedWhy": "Mesaj: «{asked}» → təklif olundu {offered} → seçildi {chosen}.",
@@ -36378,7 +36389,7 @@
     "historyPdfNotUtility": "Mətnlə: Meta PDF şablonunu hələ xidməti mesaj kimi təsdiqləməyib.",
     "historyPdfFailed": "Mətnlə: PDF getmədi ({reason}).",
     "downloadPdf": "PDF yüklə",
-    "pdfHint": "Aptekin WhatsApp-da aldığı eyni fayl — əl ilə göndərmək üçün.",
+    "pdfHint": "Aptekin sifariş təsdiqləndikdən sonra WhatsApp-da aldığı eyni fayl — əl ilə göndərmək üçün.",
     "historyMetaPayment": "Meta çatdırmadı: WhatsApp hesabının ödənişində problem var (Meta Business-də «Hesablar və ödəniş»).",
     "historyPharmacyNoNumber": "Zəng edənin nömrəsi telefon nömrəsi deyil — aptekə heç nə getmədi",
     "historyPharmacyOff": "WhatsApp qoşulmayıb — aptekə heç nə getmədi",
@@ -36393,6 +36404,14 @@
     "kpiWrote": "Yazılıb",
     "historyWrote": "Aptek WhatsApp-da yazdı, AI cavab verdi",
     "openChat": "Yazışmanı aç",
+    "transcriptTitle": "Zəngin mətni",
+    "transcriptHint": "Aptekin və AI operatorun dedikləri — yazı ilə, səsyazmanı dinləmədən",
+    "transcriptPharmacy": "Aptek",
+    "transcriptAgent": "AI operator",
+    "transcriptShowAll": "Bütün söhbəti göstər ({count} replika)",
+    "historyPharmacyAgreed": "Aptek siyahını WhatsApp-da oxudu və təsdiqlədi: hər şey düzdür",
+    "historyPharmacyCorrected": "Aptek WhatsApp-da düzəliş göndərdi — siyahı yeniləndi ({count} dəfə)",
+    "historyReceiptOldTemplate": "Düzəliş göndərmək dəvəti olmadan: Meta yeni mesaj şablonunu hələ təsdiqləməyib.",
     "sourceWhatsApp": "WhatsApp",
     "sourcePhone": "Telefon",
     "sourceAll": "Hamısı",
@@ -38941,7 +38960,9 @@
     "unsavedTitle": "Yadda saxlamadan bağlansın?",
     "unsavedChanged": "Dəyişdiyiniz: {fields}. Bağlasanız, dəyişikliklər itəcək.",
     "unsavedBack": "Geri qayıt",
-    "unsavedDrop": "Saxlama"
+    "unsavedDrop": "Saxlama",
+    "emptyTitleCompany": "Şirkətin hələ xüsusi sahəsi yoxdur",
+    "emptyAdminCompany": "Biznesiniz üçün vacib olanı əlavə edin — rayon, lisenziya tarixi, uçot sistemindəki nömrə. Sahə hər şirkətin kartında, formasında və siyahısında görünəcək."
   },
   "campaignTabs": {
     "resultsTitle": "Göndərişlərin nəticələri",
@@ -39252,7 +39273,12 @@
     "colOwner": "Məsul şəxs",
     "colCreated": "Yaradılıb",
     "colStageSince": "Mərhələdə olduğu gün",
-    "lockedCell": "Yalnız administrator dəyişir"
+    "lockedCell": "Yalnız administrator dəyişir",
+    "createHintCompany": "Sahə şirkətin kartında və formasında görünəcək, həm də sütun olacaq. Seçim variantları, məcburilik və kilid — «Ayarlar → Xüsusi sahələr» bölməsində.",
+    "viewMode": "Siyahının görünüşü",
+    "viewCards": "Kartlar",
+    "viewTable": "Cədvəl",
+    "sortDeclined": "Bu siyahıda 20 000-dən çox yazı var — xüsusi sahə üzrə sıralamaq üçün onu filtrlə daraldın. İndi adi qaydadadır."
   },
   "dealNaming": {
     "title": "Sövdələşmənin kodu və adı",
@@ -39414,7 +39440,6 @@
     "apply": "Tətbiq et",
     "removeFilter": "«{filter}» filtrini götür",
     "clearAll": "Hamısını götür",
-    "dealsFound": "{count} sövdələşmə",
     "dealsCount": "{count} sövdələşmə",
     "groupBy": "Qruplaşdır",
     "noGrouping": "Qruplaşdırmadan",
@@ -39432,7 +39457,10 @@
     "toOnly": "{to}-dək",
     "groupsFailed": "Qrupları oxumaq alınmadı. Yenidən cəhd edin.",
     "moreInGroup": "Daha {count} göstər",
-    "groupsCapped": "Filtrlərə 20 000-dən çox sövdələşmə uyğun gəlir: qruplar ilk 20 000-i sayır. Siyahını filtrlə daraldın."
+    "groupsCapped": "Filtrlərə 20 000-dən çox sövdələşmə uyğun gəlir: qruplar ilk 20 000-i sayır. Siyahını filtrlə daraldın.",
+    "sortBy": "«{column}» üzrə sırala",
+    "companiesCount": "{count} şirkət",
+    "groupsCappedRecords": "Filtrlərə 20 000-dən çox yazı uyğun gəlir: qruplar ilk 20 000-i sayır. Siyahını filtrlə daraldın."
   },
   "dealQuotes": {
     "part": "Kommersiya təklifləri",

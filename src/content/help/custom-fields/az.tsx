@@ -168,12 +168,15 @@ export default function CustomFieldsHelpAz() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Sövdələşmənin sahələri harada doldurulur">
+      <HelpSection title="Sövdələşmənin və şirkətin sahələri harada doldurulur">
         <p>
           «Sövdələşmə» obyektinin sahələri iki yerdə görünür: sövdələşmə formasında (yeni sövdələşmə və
           «Sövdələşməni redaktə et») — <strong>Şirkətin xüsusi sahələri</strong> bloku, və sövdələşmə
           kartında — «Satış» bölməsi, <HelpKey>Xüsusi sahələr</HelpKey> tabı; orada onlar{" "}
           <HelpKey>Sahələri dəyiş</HelpKey> düyməsi ilə yerində dəyişdirilir.
+        </p>
+        <p>
+          «Şirkət» obyektinin sahələri — şirkət formasında, səhifəsinin «İcmal» tabındakı «Xüsusi sahələr» kartında və şirkətlər siyahısının cədvəlində sütun kimi.
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Qırmızı ulduz">Məcburi sahə: ona toxunan yadda saxlama sahə boş olduqca keçmir. Kartda boş məcburi sahə «doldurulmalıdır» yazılır.</HelpDef>

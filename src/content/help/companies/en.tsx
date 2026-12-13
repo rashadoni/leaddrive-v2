@@ -106,6 +106,32 @@ export default function CompaniesHelpEn() {
         </HelpCallout>
       </HelpSection>
 
+      <HelpSection title="Step by step: the list as a table with your own columns">
+        <HelpStep n={1}>
+          <p>
+            Above the list, on the right, switch <HelpKey>Cards</HelpKey> to <HelpKey>Table</HelpKey>. The fields your company made come first, then status, city, phone and the number of contacts and deals. The browser remembers your choice.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Press <HelpKey>Columns</HelpKey>: <HelpKey>Add</HelpKey> puts a column into the table, the arrows move it, <HelpKey>Remove</HelpKey> takes it out. An administrator can create a new field right here.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Press a column&apos;s name to sort by it, press again for the other way; empty ones always stay last. The filter icon next to it picks values, and <HelpKey>Group by</HelpKey> above the table gathers companies, for example by district or status.
+          </p>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>
+            To keep the columns, the filter and the order, press <HelpKey>Save to this view</HelpKey> or <HelpKey>Save as a new view</HelpKey> in the yellow line above the table.
+          </p>
+          <HelpCallout kind="see" label="What you will see">
+            Custom fields are edited right in the cell. A locked field is changed by an administrator only. On a phone there are cards instead of a table, each with up to four filled custom fields.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Step by step: add a new company">
         <HelpStep n={1}>
           <p>

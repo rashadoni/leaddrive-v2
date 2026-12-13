@@ -44,6 +44,9 @@ const body = z.object({
     hours: z.record(z.string(), z.array(interval).max(6)).nullable(),
     maxPrice: z.number().min(0).max(1_000_000_000).nullable(),
     newClients: z.boolean(),
+    // «После подтверждения»: the agent books nothing itself. A screen opened
+    // before the field existed leaves it out, and that reads as «no».
+    confirmEvery: z.boolean().optional(),
   }).optional(),
   // The approved template names. A screen that does not know them leaves them
   // out and keeps what is stored; "" clears one.

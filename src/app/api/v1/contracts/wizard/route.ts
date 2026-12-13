@@ -88,6 +88,7 @@ import {
 import { contentHashOf } from "@/lib/clm/create-contract-draft"
 import { returnToDraftForReapproval } from "@/lib/clm/contract-safety"
 import { moveProtocolsWithContractEnd } from "@/lib/clm/protocol-term"
+import { newRecordOwnFields } from "@/lib/custom-fields/own-fields-store"
 
 const COMPANY_SELECT = {
   id: true,
@@ -879,7 +880,8 @@ export const POST = withRlsAuth("contracts", "write", async (req, { orgId, userI
           fieldPerms,
           role,
         )
-        const created = await tx.company.create({ data: { organizationId: orgId, name: counterpartyInput.name, ...data } })
+        const customFields = await newRecordOwnFields(tx, orgId, "company")
+        const created = await tx.company.create({ data: { organizationId: orgId, name: counterpartyInput.name, ...data, customFields } })
         companyRef = { id: created.id, name: created.name, created: true }
       }
       return { company: companyRef, contact: contactRef }

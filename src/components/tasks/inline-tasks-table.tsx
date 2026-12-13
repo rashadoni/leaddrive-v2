@@ -1396,13 +1396,15 @@ export function InlineSelectCell({ value, options, labels, badgeClasses, onSave,
 
 // ─── Inline Date Cell ────────────────────────────────────────────
 // Exported for reuse across entity tables (deals expectedClose, etc.).
-export function InlineDateCell({ value, status, onSave, overdueDays = false }: {
+export function InlineDateCell({ value, status, onSave, overdueDays = false, text }: {
   value: string | null; status: string; onSave: (v: string | null) => Promise<void>
   /** When true, an overdue date shows "{n}d overdue" instead of the date
       (task due-date semantics — user feedback 2026-06-12). Default false
       keeps the plain date for other consumers (deals expectedClose, custom
       date fields), where the actual date is what the user wants to see. */
   overdueDays?: boolean
+  /** The date as the caller writes it, in place of «15 mar»: an organisation's own day may be years away. */
+  text?: string | null
 }) {
   const t = useTranslations("tasks")
   const tcommon = useTranslations("common")
@@ -1449,7 +1451,7 @@ export function InlineDateCell({ value, status, onSave, overdueDays = false }: {
         <CalendarIcon className={cn("h-3.5 w-3.5 shrink-0", overdue ? "text-red-600" : "text-muted-foreground")} />
         {overdue && overdueDays
           ? t("dueOverdue", { days: daysOverdueOf(value) })
-          : value && isTodayStr(value) ? tcommon("today") : formatDate(value, locale)}
+          : value && isTodayStr(value) ? tcommon("today") : text ?? formatDate(value, locale)}
         {saving && <Loader2 className="h-3 w-3 animate-spin" />}
       </button>
       {open && (
@@ -1834,7 +1836,7 @@ export function InlineCustomFieldCell({ def, value, onSave }: {
         <InlineTextCell
           value={value === null || value === undefined ? "" : String(value)}
           inputType="number"
-          placeholder="0"
+          placeholder="—"
           onSave={(v) => onSave(v === "" ? null : Number(v))}
         />
       )

@@ -1,10 +1,15 @@
-import type { Prisma } from "@prisma/client"
+import { Prisma } from "@prisma/client"
 import { CrmCommandError } from "@/lib/crm-commands/errors"
 import {
+  applyOwnFieldPatch,
+  changesLockedOwnFields,
+  ownFieldDefaults,
   ownFieldProblemMessage,
   type OwnFieldDef,
   type OwnFieldEntity,
+  type OwnFieldPatchResult,
   type OwnFieldProblem,
+  type OwnFieldValues,
 } from "./own-fields"
 
 type Db = Pick<Prisma.TransactionClient, "customField">
@@ -46,4 +51,69 @@ export function ownFieldError(problem: OwnFieldProblem): CrmCommandError {
 export function ownFieldProblemOf(error: CrmCommandError): OwnFieldProblem | null {
   const problem = error.safeDetails?.ownField
   return problem && typeof problem === "object" ? (problem as OwnFieldProblem) : null
+}
+
+/**
+ * The own fields a new record starts with: the defaults, and over them what the person
+ * sent. Only a record sent WITH own fields (a form) has to have every required one filled;
+ * one made without them — an import, 1C, a converted lead, the voice — is not refused for
+ * fields nobody was asked about. Throws the refusal (`ownFieldError`).
+ */
+export async function newRecordOwnFields(
+  db: Db,
+  organizationId: string,
+  entityType: OwnFieldEntity,
+  sent?: { patch: Record<string, unknown>; role: string | null | undefined },
+): Promise<OwnFieldValues> {
+  const defs = await loadOwnFields(db, organizationId, entityType)
+  const defaults = ownFieldDefaults(defs)
+  if (!sent) return defaults
+  const result = applyOwnFieldPatch({
+    defs, existing: defaults, patch: sent.patch, mayChangeLocked: changesLockedOwnFields(sent.role), requireAll: true,
+  })
+  if (!result.ok) throw ownFieldError(result.problem)
+  return Object.fromEntries(
+    Object.entries({ ...defaults, ...result.set }).filter(([field]) => !result.remove.includes(field)),
+  )
+}
+
+export type OwnFieldsPatch = Extract<OwnFieldPatchResult, { ok: true }>
+
+/** What an edit does to a record's own fields, checked before anything is written. Throws the refusal. */
+export async function checkOwnFieldsPatch(
+  db: Db,
+  organizationId: string,
+  entityType: OwnFieldEntity,
+  input: { existing: unknown; patch: Record<string, unknown>; role: string | null | undefined },
+): Promise<OwnFieldsPatch> {
+  const result = applyOwnFieldPatch({
+    defs: await loadOwnFields(db, organizationId, entityType),
+    existing: (input.existing ?? {}) as Record<string, unknown>,
+    patch: input.patch,
+    mayChangeLocked: changesLockedOwnFields(input.role),
+  })
+  if (!result.ok) throw ownFieldError(result.problem)
+  return result
+}
+
+/** Constants of this file, never input: the only names put into the statement as they are. */
+const OWN_FIELDS_TABLE = { deal: '"deals"', company: '"companies"' } as const
+
+/**
+ * Write the patch into the stored object in the database, key by key: two cells of the
+ * list saved one after the other must not undo each other, which writing the whole object
+ * back would. Runs in the transaction that writes the record itself.
+ */
+export async function mergeOwnFields(
+  tx: Pick<Prisma.TransactionClient, "$executeRaw">,
+  entityType: keyof typeof OWN_FIELDS_TABLE,
+  organizationId: string,
+  id: string,
+  patch: Pick<OwnFieldsPatch, "set" | "remove" | "changes">,
+): Promise<void> {
+  if (patch.changes.length === 0) return
+  await tx.$executeRaw`
+    UPDATE ${Prisma.raw(OWN_FIELDS_TABLE[entityType])}
+       SET "customFields" = (COALESCE("customFields", '{}'::jsonb) || ${JSON.stringify(patch.set)}::jsonb) - ${patch.remove}::text[]
+     WHERE "id" = ${id} AND "organizationId" = ${organizationId}`
 }
