@@ -36,6 +36,7 @@ import { HelpVideoFirstVisitPrompt } from "@/components/help/help-video-first-vi
 import { PharmacyPromotionOutboxSync } from "@/components/mtm/pharmacy-promotion-outbox-sync"
 import { dashboardAssistantVisibility } from "@/lib/dashboard-assistant-visibility"
 import { ReviewerWatermark } from "@/components/reviewer-watermark"
+import { PlatformVisitStrip } from "@/components/platform-admin/visit-strip"
 import { CrmAppearanceProvider } from "@/components/ui/crm-appearance"
 import { PageSkeleton } from "@/components/ui/page-skeleton"
 import { WebVitalsReporter } from "@/components/web-vitals-reporter"

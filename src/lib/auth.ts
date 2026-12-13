@@ -37,6 +37,7 @@ import { requiresTwoFactorSetup, resolveTwoFactorMethod } from "./two-factor-pol
 import { checkRateLimit, hashForRateLimit, RATE_LIMIT_CONFIG } from "./rate-limit"
 import { REVIEWER_ROLE, reviewerAccessOpen } from "./reviewer-grant"
 import { crmSessionRole } from "./platform-admin/password-sign-in"
+import { PLATFORM_VISIT_PROVIDER, PLATFORM_VISIT_ROLE, takeVisitTicket, visitUntil } from "./platform-admin/visits"
 
 const AUTH_SECRET = requireAuthSecret()
 
@@ -75,7 +76,7 @@ async function crmSessionAuthority(user: { id: string; organizationId: string; r
  * the fresh row (with the role the authority names), the identity claims to keep, and a
  * reviewer's end date. The fingerprint is checked by the caller against its own token.
  */
-async function readSessionFacts(refreshWhere: { id: string }, identityCrmHint: unknown) {
+async function readSessionFacts(refreshWhere: { id: string }, identityCrmHint: unknown, platformVisitId?: unknown) {
   // RLS: token-rotation refresh also precedes any tenant context — bypass-wrapped.
   const row = await runWithRlsBypass(() => prisma.user.findUnique({
     where: refreshWhere,
@@ -102,6 +103,7 @@ async function readSessionFacts(refreshWhere: { id: string }, identityCrmHint: u
       hiddenModules: true,
       hiddenChannelConfigIds: true,
       settingsSections: true,
+      platformSupport: true,
       organization: {
         select: { isActive: true, slug: true, plan: true, addons: true, features: true, modules: true, settings: true },
       },
@@ -111,6 +113,15 @@ async function readSessionFacts(refreshWhere: { id: string }, identityCrmHint: u
   // exists → invalidate rather than let a stale
   // role/org token keep working until 8h expiry. (Codex review.)
   if (!row) return null
+  // The platform's own visitor (lib/platform-admin/visits): its row is never active, and only the visit
+  // this session was opened for lets it in. Nobody else's session can carry a visit.
+  if (row.platformSupport || platformVisitId) {
+    if (!row.platformSupport || row.organization?.isActive !== true) return null
+    const until = await visitUntil(platformVisitId, row.id)
+    return until
+      ? { user: { ...row, role: PLATFORM_VISIT_ROLE }, claims: undefined, reviewerAccessUntil: null, platformVisitUntil: until }
+      : null
+  }
   // Fail CLOSED for a deactivated user — org-deactivation is caught in
   // requireAuth, but per-user isActive=false was not enforced here.
   if (!row.isActive) return null
@@ -126,7 +137,7 @@ async function readSessionFacts(refreshWhere: { id: string }, identityCrmHint: u
   // moment an admin closes it, whichever comes first.
   const reviewerAccessUntil = await reviewerAccessUntilFor(user)
   if (reviewerAccessUntil === false) return null
-  return { user, claims: authority.claims, reviewerAccessUntil }
+  return { user, claims: authority.claims, reviewerAccessUntil, platformVisitUntil: undefined }
 }
 
 /**
@@ -160,6 +171,26 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   secret: AUTH_SECRET,
   adapter: bypassAdapter(PrismaAdapter(prisma)),
   providers: [
+    // «Открыть CRM» from the platform administration: a one-time ticket, sixty seconds (lib/platform-admin/visits).
+    Credentials({
+      id: PLATFORM_VISIT_PROVIDER,
+      name: PLATFORM_VISIT_PROVIDER,
+      credentials: { ticket: {} },
+      async authorize(credentials) {
+        const taken = await takeVisitTicket(credentials?.ticket)
+        if (!taken) return null
+        const visitor = await runWithRlsBypass(() => prisma.user.findUnique({
+          where: { id: taken.userId }, select: { id: true, name: true, email: true, passwordHash: true, passwordChangedAt: true },
+        }))
+        if (!visitor) return null
+        return {
+          id: visitor.id, name: visitor.name, email: visitor.email, platformVisitId: taken.visitId,
+          sessionFingerprint: createSessionFingerprint({
+            principalId: visitor.id, passwordHash: visitor.passwordHash, passwordChangedAt: visitor.passwordChangedAt, secret: AUTH_SECRET,
+          }),
+        }
+      },
+    }),
     Credentials({
       name: "credentials",
       credentials: {
@@ -402,7 +433,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       // here: a federated identity arriving at this callback would previously
       // have been handed a brand-new organization with an admin role and an
       // empty password. Refuse anything that is not the credentials provider.
-      if (account && account.provider !== "credentials") return false
+      if (account && account.provider !== "credentials" && account.provider !== PLATFORM_VISIT_PROVIDER) return false
       return true // Credentials — already authorized in authorize()
     },
     async jwt({ token, user, account, trigger, session: updateData }) {
@@ -424,9 +455,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         // JWT issuance is itself an authorization boundary. Credentials login
         // filters inactive users earlier, but OAuth and adapter flows arrive
         // here directly, so repeat both revocation checks against fresh rows.
-        if (!dbUser.isActive) {
+        const visitId = account?.provider === PLATFORM_VISIT_PROVIDER ? (user as { platformVisitId?: string }).platformVisitId : undefined
+        const visitEnds = dbUser.platformSupport ? await visitUntil(visitId, dbUser.id) : null
+        if (dbUser.platformSupport !== (account?.provider === PLATFORM_VISIT_PROVIDER)) return null
+        if (dbUser.platformSupport ? !visitEnds : !dbUser.isActive) {
           return null
         }
+        token.platformVisitId = visitEnds ? visitId : undefined
+        token.platformVisitUntil = visitEnds ?? undefined
         // Preserve the existing, explicit superadmin exception used by
         // credentials auth and resolveCookieSession: a platform superadmin may
         // administer tenants even when their home/system org is inactive.
@@ -437,7 +473,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         // Only this provider can issue canonical password authority. Adapter
         // profiles and browser session updates cannot bootstrap a private hint.
         if (hint !== undefined && account?.provider !== "credentials") return null
-        const authority = await crmSessionAuthority(dbUser, hint)
+        const authority = visitEnds ? { role: PLATFORM_VISIT_ROLE, claims: undefined } : await crmSessionAuthority(dbUser, hint)
         if (!authority) return null
         dbUser = { ...dbUser, role: await crmSessionRole(dbUser.id, authority.role) }
         if (authority.claims) token.identityCrm = authority.claims
@@ -546,7 +582,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           // The read itself — the person, their CRM eligibility, a reviewer's grant — is shared
           // by requests that arrive together (lib/auth-refresh-flight). A session update always
           // reads for itself. Each request gets its own copy: nothing below can reach another's.
-          const read = () => readSessionFacts(refreshWhere, token.identityCrm)
+          const read = () => readSessionFacts(refreshWhere, token.identityCrm, token.platformVisitId)
           const facts = structuredClone(trigger === "update"
             ? await read()
             : await shareSessionRead(sessionReadKey(token), read))
@@ -555,6 +591,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           if (facts.claims) token.identityCrm = facts.claims
           else delete token.identityCrm
           token.reviewerAccessUntil = facts.reviewerAccessUntil ?? undefined
+          token.platformVisitUntil = facts.platformVisitUntil
           const currentSessionFingerprint = createSessionFingerprint({
             principalId: freshUser.id,
             passwordHash: freshUser.passwordHash,
@@ -670,6 +707,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           landingPath: (token.landingPath as string | undefined) || undefined,
           roleAccess: (token.roleAccess as RoleAccessMap | undefined) || {},
           reviewerAccessUntil: (token.reviewerAccessUntil as string | undefined) || undefined,
+          platformVisit: token.platformVisitId && token.platformVisitUntil
+            ? { id: token.platformVisitId, until: token.platformVisitUntil } : undefined,
           needs2fa: token.needs2fa as boolean | undefined,
           twoFactorMethod: token.twoFactorMethod as "totp" | "sms" | undefined,
           needsSetup2fa: token.needsSetup2fa as boolean | undefined,

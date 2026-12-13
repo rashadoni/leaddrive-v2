@@ -67,6 +67,8 @@ export function eventText(kind: string, detail: Record<string, unknown>, company
     case "password_sign_in_off": return "Прежний вход по паролю выключен"
     case "password_sign_in_on": return "Прежний вход по паролю включён"
     case "alerts_changed": return detail.telegram ? "Сообщения о входах: Telegram" : "Сообщения о входах: почта"
+    case "visit_opened": return `Открыта CRM «${detail.company ?? ""}»: ${detail.reason ?? ""}`
+    case "visit_closed": return "Выход из CRM клиента"
     case "changed": {
       const path = String(detail.path ?? "")
       if (detail.method === "DELETE" && /\/tenants\/[^/]+$/.test(path)) return `Удаление клиента${about}`

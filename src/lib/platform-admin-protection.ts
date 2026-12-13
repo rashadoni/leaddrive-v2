@@ -5,7 +5,9 @@
  * Only a platform administrator manages a platform administrator's account. Every route by which one
  * person changes ANOTHER person's login asks this; the routes under `users/me` are the owner's own.
  */
-export function mayManageAccount(actorRole: string, targetRole: string): boolean {
+export function mayManageAccount(actorRole: string, targetRole: string, target?: { platformSupport?: boolean }): boolean {
+  // The platform's visitor (lib/platform-admin/visits) is nobody's account to manage.
+  if (target?.platformSupport) return false
   return targetRole !== "superadmin" || actorRole === "superadmin"
 }
 
