@@ -672,6 +672,11 @@ model Organization {
 
   workforceReconciliationState WorkforceReconciliationTenantState?
   signDocuments SignDocument[]
+  approvalTypes ApprovalType[]
+  approvalRequests ApprovalRequest[]
+  approvalSteps ApprovalStep[]
+  approvalEvents ApprovalEvent[]
+  approvalFiles ApprovalFile[]
 
   @@index([plan])
   @@map("organizations")
@@ -765,6 +770,11 @@ model User {
   avatar            String?
   phone             String?
   department        String?
+  /// «Rəhbəri» — who this person answers to: the first to decide their requests
+  /// (src/lib/requests). Set by an admin on the user card; null — administrators.
+  managerId         String?
+  manager           User?        @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
+  reports           User[]       @relation("UserManager")
   totpSecret        String?
   totpEnabled       Boolean      @default(false)
   smsAuthEnabled    Boolean      @default(false) // SMS 2FA flag — when true, login requires SMS code after password
@@ -1638,6 +1648,7 @@ model Company {
   supplierPurchaseOrders PurchaseOrder[]
   suppliedProducts ProductCost[] @relation("ProductDefaultSupplier")
   signDocuments SignDocument[]
+  approvalRequests ApprovalRequest[]
 
   @@unique([organizationId, externalSource, externalId])
   @@index([organizationId])
@@ -1711,6 +1722,7 @@ model Contact {
   // T8 Cobrowse — sessions where this contact was the customer side.
   cobrowseSessions CobrowseSession[] @relation("CobrowseContact")
   signDocuments SignDocument[]
+  approvalRequests ApprovalRequest[]
 
   @@index([organizationId])
   @@index([organizationId, companyId])
@@ -16266,6 +16278,141 @@ model SignDocument {
   @@index([contactId])
   @@index([dealId])
   @@map("sign_documents")
+}
+
+/// «Sorğular» (docs/module-plans/sign-approvals.md): a kind of request as the
+/// organization set it — its fields and who decides. The four ready kinds live in
+/// src/lib/requests/types.ts and get a row only once an administrator changes them.
+model ApprovalType {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// "leave" | "expense" | "purchase" | "free" for a ready kind, the row's own otherwise.
+  key            String
+  /// Null: a ready kind under its own name, in the reader's language.
+  name           String?
+  fields         Json
+  steps          Json
+  remindDaily    Boolean      @default(true)
+  isActive       Boolean      @default(true)
+  sortOrder      Int          @default(0)
+  updatedBy      String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, key])
+  @@map("approval_types")
+}
+
+/// One request of one person. What it asks never changes after it is sent.
+model ApprovalRequest {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  number         Int
+  typeKey        String
+  typeName       String?
+  title          String?
+  note           String?
+  amount         Decimal?     @db.Decimal(14, 2)
+  currency       String?
+  date           DateTime?    @db.Date
+  periodStart    DateTime?    @db.Date
+  periodEnd      DateTime?    @db.Date
+  /// "HH:MM" — a few hours of one day.
+  startTime      String?
+  endTime        String?
+  /// `[{ name, quantity }]`
+  items          Json         @default("[]")
+  companyId      String?
+  company        Company?     @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  contactId      String?
+  contact        Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  /// pending | approved | rejected | withdrawn
+  status         String       @default("pending")
+  remindDaily    Boolean      @default(true)
+  createdBy      String
+  /// One press of «Göndər» is one request, however often it arrives.
+  requestKey     String
+  decidedAt      DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  steps  ApprovalStep[]
+  events ApprovalEvent[]
+  files  ApprovalFile[]
+
+  @@unique([organizationId, number])
+  @@unique([organizationId, createdBy, requestKey])
+  @@index([organizationId, status, createdAt])
+  @@index([companyId])
+  @@index([contactId])
+  @@map("approval_requests")
+}
+
+model ApprovalStep {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  requestId      String
+  request        ApprovalRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  order          Int
+  /// manager | user | role | admin — where the people of the step come from.
+  who            String
+  /// Any one of them decides; resolved when the request is sent.
+  approverIds    String[]
+  /// waiting | active | approved | rejected | closed
+  status         String          @default("waiting")
+  activatedAt    DateTime?
+  remindedAt     DateTime?
+  reminders      Int             @default(0)
+  decidedBy      String?
+  /// The approver the decider stood in for (their deputy), when not their own.
+  onBehalfOf     String?
+  decidedAt      DateTime?
+  /// crm | telegram
+  via            String?
+
+  @@unique([requestId, order])
+  @@index([organizationId, status, activatedAt])
+  @@map("approval_steps")
+}
+
+/// What happened with a request, append-only.
+model ApprovalEvent {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  requestId      String
+  request        ApprovalRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  /// submitted | approved | rejected | question | answer | withdrawn | reminded
+  kind           String
+  userId         String?
+  text           String?
+  via            String?
+  createdAt      DateTime        @default(now())
+
+  @@index([requestId, createdAt])
+  @@index([organizationId])
+  @@map("approval_events")
+}
+
+model ApprovalFile {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  requestId      String
+  request        ApprovalRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  fileName       String
+  /// `approval-files/<orgId>/<hex>.<ext>`, sealed.
+  fileKey        String
+  fileSize       Int
+  mimeType       String
+  createdAt      DateTime        @default(now())
+
+  @@index([requestId])
+  @@index([organizationId])
+  @@map("approval_files")
 }
 
 // Append-only audit trail. DB trigger blocks any UPDATE on this

@@ -66,6 +66,7 @@ const notificationEntityUrls: Record<string, string> = {
   invoice: "/invoices",
   quote: "/quotes",
   sign_document: "/signatures",
+  approval_request: "/requests",
   purchase_order: "/procurement/orders",
   purchase_request: "/procurement/requests",
 }

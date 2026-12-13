@@ -9,6 +9,7 @@ import { COMMITMENT_CALL_FIELD } from "@/lib/commitments/record-call-commitment"
 import { COMMITMENT_ALERT_TITLES, nextEscalationStep } from "@/lib/commitments/escalation"
 import { runTaskReminders } from "@/lib/tasks/task-reminders"
 import { runQuoteSilenceReminders } from "@/lib/cpq/client-link"
+import { runRequestReminders } from "@/lib/requests/reminders"
 
 /**
  * Missed-promise escalation.
@@ -65,7 +66,14 @@ export async function POST(req: NextRequest) {
                 return { reminded: 0 }
               })
             : null
-          return { ...escalation, reminders, ...(quotes ? { quotes } : {}) }
+          // «Sorğular»: a request nobody has answered for a day asks again (lib/requests/reminders).
+          const requests = now.getUTCMinutes() % 10 === 7
+            ? await runRequestReminders(now).catch((error) => {
+                console.error("[commitment-escalation] request reminders failed", error instanceof Error ? error.name : typeof error)
+                return { reminded: 0 }
+              })
+            : null
+          return { ...escalation, reminders, ...(quotes ? { quotes } : {}), ...(requests ? { requests } : {}) }
         },
       )
       if (run.status === "skipped") {

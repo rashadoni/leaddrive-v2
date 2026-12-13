@@ -25,7 +25,7 @@ import {
   Settings, DollarSign, Target, Send, Clock,
   TrendingUp, Filter, Workflow, Server, Bell, CalendarDays, Headphones, Package, RefreshCw,
   FolderKanban, Wallet, MapPin, Route, Camera, AlertTriangle,
-  ClipboardList, UserCog, GitBranch, Plug, Keyboard, Shield, Phone, PhoneIncoming,
+  ClipboardCheck, ClipboardList, UserCog, GitBranch, Plug, Keyboard, Shield, Phone, PhoneIncoming,
   Trophy, Activity, FileBarChart, Bot, Sparkles, GraduationCap, Inbox, MessageSquareWarning, Key, Gauge, ChartPie, Award,
   Tag, Wrench, ScanLine, LayoutTemplate, Columns3, Library,
   Globe, Globe2, Hash, LayoutGrid, SearchCheck, Reply, Scale,
@@ -409,6 +409,7 @@ export const navItems: NavItem[] = [
   // ── Signatures & Requests ────────────────────────────────────────────────
   // «İmza və sorğular» (docs/module-plans/sign-approvals.md, owner 2026-12-13):
   // its own module, off unless a tenant is given it.
+  { module: "approvals", href: "/requests", icon: ClipboardCheck, tKey: "requests", group: "Signatures & Requests", permissionScope: "requests" },
   { module: "approvals", href: "/signatures", icon: FileSignature, tKey: "signatures", group: "Signatures & Requests", permissionScope: "signatures" },
   // ── Procurement ──────────────────────────────────────────────────────────
   // Purchasing for a customer order (docs/sales-procurement/README.md): its own

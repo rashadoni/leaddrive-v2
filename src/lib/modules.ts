@@ -98,7 +98,7 @@ export const MODULE_REGISTRY: Record<ModuleId, ModuleDefinition> = {
   // given it — no migration writes it for anyone.
   procurement:      { name: "Procurement",         requires: [] },
   // «İmza və sorğular» (docs/module-plans/sign-approvals.md, owner 2026-12-13): any
-  // PDF sent for signature, and — the next step — requests somebody decides.
+  // PDF sent for signature, and requests somebody decides.
   // Off unless a tenant is given it; contracts keep signing under their own module.
   approvals:        { name: "Signatures & Requests", requires: [] },
   analytics:        { name: "Analytics",           requires: [] },
@@ -154,6 +154,8 @@ export const LEGACY_MODULE_MAP: Record<string, GroupModuleId> = {
   procurement: "procurement", "purchase-requests": "procurement", "procurement-costs": "procurement",
   // «İmzalar»: documents sent for signature (docs/module-plans/sign-approvals.md).
   signatures: "approvals",
+  // «Sorğular»: leave, expenses, purchases — asked by one person, decided by another.
+  requests: "approvals",
   invoices: "finance", budgeting: "finance", profitability: "finance",
   pricing: "finance", payments: "finance", subscriptions: "finance", finance: "finance",
   reports: "analytics",
