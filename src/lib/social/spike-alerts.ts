@@ -16,6 +16,13 @@ import { withSocialMonitoringTenantCollectionFence } from "@/lib/social/monitori
 const DEFAULT_MIN = 5
 const DEFAULT_MULT = 3
 
+/**
+ * The Telegram poller once kept its offset among the mentions, in a row of this name; it is not a mention. Excluded by
+ * the exact name, as everywhere else in the module, never by `startsWith: "__"`: Prisma does not escape `_`, which is
+ * «any character» in LIKE, so that condition dropped every mention and the alarm never rang (2026-12-13).
+ */
+const POLLER_CURSOR_ROW = "__tg_offset__"
+
 interface SpikeConfig {
   minAbsolute: number
   multiplier: number
@@ -56,7 +63,7 @@ export async function detectNegativeSpikes(organizationId?: string): Promise<Arr
           organizationId: org.id,
           sentiment: "negative",
           publishedAt: { gt: hourAgo },
-          externalId: { not: { startsWith: "__" } },
+          externalId: { not: POLLER_CURSOR_ROW },
           purgedAt: null,
           deletedAtSource: null,
         },
@@ -68,7 +75,7 @@ export async function detectNegativeSpikes(organizationId?: string): Promise<Arr
           organizationId: org.id,
           sentiment: "negative",
           publishedAt: { gt: dayAgo, lte: hourAgo },
-          externalId: { not: { startsWith: "__" } },
+          externalId: { not: POLLER_CURSOR_ROW },
           purgedAt: null,
           deletedAtSource: null,
         },
