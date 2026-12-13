@@ -226,6 +226,15 @@ export const SECTION_DESCRIPTORS: Record<string, SectionDescriptor> = {
     createdField: "createdAt",
     amountField: "totalAmount", currencyField: "currency",
   },
+  manufacturing_orders: {
+    model: "productionOrder",
+    permission: "manufacturing", module: "manufacturing",
+    statusField: "status",
+    closedStatuses: ["delivered", "cancelled"],
+    assigneeField: "masterId",
+    dueField: "dueDate",
+    createdField: "createdAt",
+  },
   contracts_milestones: {
     model: "contractMilestone",
     permission: "contracts", module: "contracts",
@@ -330,6 +339,10 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   procurement_suppliers: "surface",
   procurement_settings: "config",
   procurement_reports: "surface",
+  // What a worker does now: their own stages, read off the orders below.
+  "manufacturing_my-work": "surface",
+  manufacturing_specs: "surface",
+  manufacturing_reports: "surface",
   mtm: "surface",
   mtm_map: "surface",
   mtm_analytics: "surface",

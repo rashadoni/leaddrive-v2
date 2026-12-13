@@ -33,7 +33,7 @@ import {
   // Phase 7 Industry Cloud icons
   HeartPulse, Umbrella, Landmark, Tv2, Flame,
   ClipboardPlus, FileBadge, FileCheck, Radio, PackageOpen,
-  KeyRound, Truck, PackageCheck, ShieldCheck,
+  KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3,
   MessageSquareText,
 } from "lucide-react"
 
@@ -414,6 +414,13 @@ export const navItems: NavItem[] = [
   { module: "procurement", href: "/procurement/suppliers", icon: Truck, tKey: "procurementSuppliers", group: "Procurement", permissionScope: "procurement" },
   { module: "procurement", href: "/procurement/reports", icon: BarChart3, tKey: "procurementReports", group: "Procurement", permissionScope: "procurement-costs" },
   { module: "procurement", href: "/procurement/settings", icon: ShieldCheck, tKey: "procurementSettings", group: "Procurement", permissionScope: "procurement" },
+  // ── Manufacturing ────────────────────────────────────────────────────────
+  // Production to a customer's order (docs/module-plans/manufacturing.md): its
+  // own module, off unless a tenant is given it.
+  { module: "manufacturing", href: "/manufacturing/orders", icon: Factory, tKey: "manufacturingOrders", group: "Manufacturing", permissionScope: "manufacturing" },
+  { module: "manufacturing", href: "/manufacturing/my-work", icon: Hammer, tKey: "manufacturingMyWork", group: "Manufacturing", permissionScope: "manufacturing" },
+  { module: "manufacturing", href: "/manufacturing/specs", icon: Layers3, tKey: "manufacturingSpecs", group: "Manufacturing", permissionScope: "manufacturing" },
+  { module: "manufacturing", href: "/manufacturing/reports", icon: BarChart3, tKey: "manufacturingReports", group: "Manufacturing", permissionScope: "manufacturing" },
   { module: "analytics", href: "/reports", icon: BarChart3, tKey: "reports", group: "Analytics" },
   { module: "analytics", href: "/reports/builder", icon: FileSpreadsheet, tKey: "reportBuilder", group: "Analytics" },
   { module: "analytics", href: "/ai/actions", icon: Inbox, tKey: "aiActions", group: "Analytics", addon: "ai" },
@@ -636,6 +643,7 @@ export const GROUP_LAUNCHER_STYLE: Record<string, { chip: string; icon: string; 
   Support:              { chip: "bg-emerald-500/15", icon: "text-emerald-500", dot: "bg-emerald-500" },
   Finance:              { chip: "bg-amber-500/15",   icon: "text-amber-600",   dot: "bg-amber-500" },
   Procurement:          { chip: "bg-orange-500/15",  icon: "text-orange-600",  dot: "bg-orange-500" },
+  Manufacturing:        { chip: "bg-stone-500/15",   icon: "text-stone-600",   dot: "bg-stone-500" },
   Analytics:            { chip: "bg-purple-500/15",  icon: "text-purple-500",  dot: "bg-purple-500" },
   ERP:                  { chip: "bg-indigo-500/15",  icon: "text-indigo-500",  dot: "bg-indigo-500" },
   "Route & Field":      { chip: "bg-cyan-500/15",    icon: "text-cyan-500",    dot: "bg-cyan-500" },

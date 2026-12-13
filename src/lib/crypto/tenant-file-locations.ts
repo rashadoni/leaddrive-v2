@@ -72,6 +72,12 @@ export function tenantFileLocations(): TenantFileLocation[] {
       ownersBy<{ fileName: string; organizationId: string }>((row) => row.fileName)(
         await prisma.dealFile.findMany({ where: { fileName: { in: names } }, select: { fileName: true, organizationId: true } }),
       )),
+    // A drawing is named by its recipe and by every order made while it was there.
+    ownedFileLocation("production-drawings", runtimePublicUploadDirectory("production-drawings"), async (names) =>
+      ownersBy<{ drawingFile: string | null; organizationId: string }>((row) => row.drawingFile ?? "")([
+        ...(await prisma.productionSpec.findMany({ where: { drawingFile: { in: names } }, select: { drawingFile: true, organizationId: true } })),
+        ...(await prisma.productionOrder.findMany({ where: { drawingFile: { in: names } }, select: { drawingFile: true, organizationId: true } })),
+      ])),
     ownedFileLocation("tickets", runtimePublicUploadDirectory("tickets"), async (names) =>
       ownersBy<{ fileName: string; organizationId: string }>((row) => row.fileName)(
         await prisma.ticketAttachment.findMany({ where: { fileName: { in: names } }, select: { fileName: true, organizationId: true } }),

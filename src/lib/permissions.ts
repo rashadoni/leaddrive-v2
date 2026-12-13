@@ -26,6 +26,8 @@ export type Module =
   // not read. None of the three is a member of MODULES: a purchase order is
   // approved by a person, never by the organization's API key.
   | "procurement" | "purchase-requests" | "procurement-costs"
+  // Production to a customer's order (docs/module-plans/manufacturing.md).
+  | "manufacturing"
   | "inbox" | "journeys" | "segments" | "voip"
   // Social Monitoring — its own scope since the 2026-08-01 module split. It
   // shares the `social` name with the group-module it bridges to (identity entry
@@ -277,6 +279,8 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     procurement: ["read", "write", "delete", "export"],
     "purchase-requests": ["read", "write", "delete"],
     "procurement-costs": ["read", "export"],
+    // The manager is the workshop's foreman: recipes, orders, who does what.
+    manufacturing: ["read", "write", "delete", "export"],
     projects: ["read", "write", "delete"],
     events: ["read", "write"],
     pricing: ["read"],
@@ -359,6 +363,9 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     // it does not see purchase prices or margins (procurement-costs).
     "purchase-requests": ["read", "write"],
     procurement: ["read"],
+    // Sales hands a deal's line to the workshop and follows it; recipes, stages
+    // and costs are not its work (src/lib/manufacturing/access.ts).
+    manufacturing: ["read"],
     tickets: ["read"],
     kb: ["read"],
     campaigns: ["read"],
@@ -528,6 +535,7 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     procurement: [],
     "purchase-requests": [],
     "procurement-costs": [],
+    manufacturing: [],
     workforce: [],
     ai: ["read"],
     settings: [],
@@ -579,6 +587,7 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     procurement: [],
     "purchase-requests": [],
     "procurement-costs": [],
+    manufacturing: [],
     workforce: [],
     ai: ["read"],
     settings: [],
@@ -599,6 +608,8 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     procurement: ["read", "write", "delete", "export"],
     "purchase-requests": ["read", "write"],
     "procurement-costs": ["read", "export"],
+    // What the workshop is waiting for.
+    manufacturing: ["read"],
     reports: ["read", "export"],
     ai: ["read"],
   },
@@ -621,6 +632,7 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     procurement: ["read", "export"],
     "purchase-requests": ["read"],
     "procurement-costs": ["read", "export"],
+    manufacturing: ["read", "export"],
     reports: ["read", "export"],
     ai: ["read"],
   },
@@ -657,6 +669,7 @@ export const ROUTE_MODULE_MAP: Record<string, Module> = {
   "/api/v1/pharmacy-orders": "deals",
   "/api/v1/leads": "leads",
   "/api/v1/procurement": "procurement",
+  "/api/v1/manufacturing": "manufacturing",
   "/api/v1/tasks": "tasks",
   "/api/v1/bookings": "bookings",
   "/api/v1/booking-pages": "bookings",
@@ -1192,6 +1205,7 @@ export const ALL_MODULES: { id: Module; group: string }[] = [
   { id: "procurement", group: "Procurement" },
   { id: "purchase-requests", group: "Procurement" },
   { id: "procurement-costs", group: "Procurement" },
+  { id: "manufacturing", group: "Manufacturing" },
   { id: "revenue-recognition", group: "Finance" },
   { id: "education", group: "Industry" },
   { id: "financial-services", group: "Industry" },

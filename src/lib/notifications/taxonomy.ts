@@ -101,6 +101,10 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // and the push gate refused it.
   purchase_order:   "procurement",
   purchase_request: "purchase-requests",
+  // Production (src/lib/manufacturing/notify.ts). An order opens its card; a stage — the
+  // worker's own list, where its two buttons are.
+  production_order: "manufacturing",
+  production_stage: "manufacturing",
   survey:         "campaigns",   // Survey response — gated by campaigns module (Marketing group)
   loyalty:        "loyalty",     // Loyalty tier/redeem — gated by loyalty module (Loyalty Program group)
   // Phase 2d — Industry Cloud emitters (one notable gated kind per vertical)
@@ -266,6 +270,12 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "procurement.order.overdue",          entityType: "purchase_order" },
     { kind: "procurement.order.cancelled",        entityType: "purchase_order" },
     { kind: "procurement.deal.changed",           entityType: "purchase_order" },
+    // Manufacturing: the kinds src/lib/manufacturing/notify.ts writes (`manufacturing.<event.kind>`).
+    { kind: "manufacturing.order.assigned",       entityType: "production_order" },
+    { kind: "manufacturing.stage.next",           entityType: "production_stage" },
+    { kind: "manufacturing.order.problem",        entityType: "production_order" },
+    { kind: "manufacturing.order.ready",          entityType: "production_order" },
+    { kind: "manufacturing.order.overdue",        entityType: "production_order" },
     // Phase 2c — Marketing: survey response (gated by campaigns module)
     { kind: "survey.response",     entityType: "survey" },
     // Phase 2c — Loyalty Program: notable low-volume loyalty events only (NOT per-earn spam)

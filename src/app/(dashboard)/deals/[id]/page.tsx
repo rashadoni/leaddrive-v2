@@ -46,6 +46,7 @@ import { HelpButton } from "@/components/help/help-button"
 import { Hint } from "@/components/hint"
 import { DealLineItems } from "@/components/deals/deal-line-items"
 import { DealProcurementTab } from "@/components/deals/deal-procurement-tab"
+import { DealProductionTab } from "@/components/deals/deal-production-tab"
 import { DealFiles } from "@/components/deals/deal-files"
 import { DealChangeApprovals } from "@/components/deals/deal-change-approvals"
 import { OffersTab } from "@/components/deals/offers-tab"
@@ -377,6 +378,10 @@ export default function DealDetailPage() {
     && checkPermission(role, "purchase-requests", "read")
     && hasModule({ plan: sessionUser?.plan || "", addons: sessionUser?.addons, modules: sessionUser?.modules }, "procurement"),
   )
+  // «Production»: the line of the deal goes to the workshop and shows where it stands (docs/module-plans/manufacturing.md).
+  const tmfg = useTranslations("manufacturing.deal")
+  const showProduction = may("manufacturing", "read")
+    && hasModule({ plan: sessionUser?.plan || "", addons: sessionUser?.addons, modules: sessionUser?.modules }, "manufacturing")
   const canWrite = may("deals", "write")
   const canSeeInvoices = may("invoices", "read")
   const orgId = session?.user?.organizationId ? String(session.user.organizationId) : undefined
@@ -857,6 +862,7 @@ export default function DealDetailPage() {
         ...(canSeeInvoices && orgId ? [{ id: "invoices", label: tc("invoicesTitle"), count: summary.count, render: () => <InvoicesTab key={moneyKey} dealId={id} orgId={orgId} /> }] : []),
         // Purchasing (docs/sales-procurement/README.md) — only with the module, mounted on open.
         ...(showProcurement ? [{ id: "procurement", label: tp("tab"), render: () => <DealProcurementTab dealId={id} dealName={deal.name} /> }] : []),
+        ...(showProduction ? [{ id: "production", label: tmfg("tab"), render: () => <DealProductionTab dealId={id} /> }] : []),
         // Customer approvals — the journal of agreed changes (task 5.2).
         { id: "approvals", label: ta("tab"), render: () => <DealChangeApprovals dealId={id} canWrite={canWrite} /> },
       ],

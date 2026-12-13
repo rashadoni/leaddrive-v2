@@ -119,6 +119,7 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "mtm/agents/[id]": "pending",
   "procurement/requests/[id]": "pending",
   "procurement/orders/[id]": "pending",
+  "manufacturing/orders/[id]": "pending",
   // A boards team (its people's tasks). A grouping of people, not a record the
   // assistant reads aloud; like the boards themselves, not registered for voice.
   "boards/team/[teamId]": "pending",

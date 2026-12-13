@@ -62,6 +62,8 @@ const MAP = {
   // procurement (docs/sales-procurement/README.md) — mirror only: no legacy
   // record carries these ids, so no re-run is needed (BACKFILL_VERSION stays).
   procurement: "procurement", "purchase-requests": "procurement", "procurement-costs": "procurement",
+  // manufacturing (docs/module-plans/manufacturing.md) — mirror only, like procurement.
+  manufacturing: "manufacturing",
   // analytics
   reports: "analytics",
   // settings

@@ -55,6 +55,9 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     // Procurement — the order or request card itself.
     case "purchase_order":   return `/procurement/orders/${entityId}`
     case "purchase_request": return `/procurement/requests/${entityId}`
+    case "production_order": return `/manufacturing/orders/${entityId}`
+    // A worker's stage is started and finished on their own list.
+    case "production_stage": return `/manufacturing/my-work`
     // Phase 2b — Support + Communication
     case "complaint":     return `/complaints`
     case "inbox_message": return `/inbox`

@@ -53,6 +53,8 @@ export const DEFAULT_SECTION_PUSH: Record<string, boolean> = {
   // supplier, check a purchase the deal changed under — and the module was built to
   // tell its people with a push (docs/sales-procurement/README.md, 6.3). Few a day.
   Procurement: true,
+  // The same for the workshop: your stage can start, work has stopped, the order is ready or late.
+  Manufacturing: true,
   Analytics: false,
   Communication: false,
   VoIP: false,

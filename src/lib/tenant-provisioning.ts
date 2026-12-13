@@ -581,7 +581,7 @@ function isWorkforceRetentionTriggerError(error: unknown): boolean {
 /** Upload subdirectories a tenant's own files can live in. Deliberately a fixed
  *  list rather than "everything under uploads": avatars and shared assets are
  *  not tenant content, and a purge must never be able to walk outside these. */
-const TENANT_UPLOAD_DIRS = ["contracts", "contract-images", "tasks", "deal-files", "mtm-photos", "inbox", "e-qaime"] as const
+const TENANT_UPLOAD_DIRS = ["contracts", "contract-images", "tasks", "deal-files", "production-drawings", "mtm-photos", "inbox", "e-qaime"] as const
 
 /**
  * File names owned by one tenant, gathered under the Organization row lock and
@@ -591,17 +591,19 @@ const TENANT_UPLOAD_DIRS = ["contracts", "contract-images", "tasks", "deal-files
  */
 async function collectTenantFileNames(
   orgId: string,
-  client: Pick<Prisma.TransactionClient, "contractFile" | "taskAttachment" | "dealFile" | "mtmDocument" | "eQaimeInvoice">,
+  client: Pick<Prisma.TransactionClient, "contractFile" | "taskAttachment" | "dealFile" | "mtmDocument" | "eQaimeInvoice" | "productionSpec" | "productionOrder">,
 ): Promise<string[]> {
-  const [contractFiles, taskAttachments, dealFiles, mtmDocuments, eQaimePdfs] = await Promise.all([
+  const [contractFiles, taskAttachments, dealFiles, mtmDocuments, eQaimePdfs, specDrawings, orderDrawings] = await Promise.all([
     client.contractFile.findMany({ where: { organizationId: orgId }, select: { fileName: true } }),
     client.taskAttachment.findMany({ where: { organizationId: orgId }, select: { fileName: true } }),
     client.dealFile.findMany({ where: { organizationId: orgId }, select: { fileName: true } }),
     client.mtmDocument.findMany({ where: { organizationId: orgId }, select: { fileName: true } }),
     client.eQaimeInvoice.findMany({ where: { organizationId: orgId, pdfFile: { not: null } }, select: { pdfFile: true } }),
+    client.productionSpec.findMany({ where: { organizationId: orgId, drawingFile: { not: null } }, select: { drawingFile: true } }),
+    client.productionOrder.findMany({ where: { organizationId: orgId, drawingFile: { not: null } }, select: { drawingFile: true } }),
   ])
   return [...new Set(
-    [...contractFiles, ...taskAttachments, ...dealFiles, ...mtmDocuments, ...eQaimePdfs.map((row) => ({ fileName: row.pdfFile }))]
+    [...contractFiles, ...taskAttachments, ...dealFiles, ...mtmDocuments, ...eQaimePdfs.map((row) => ({ fileName: row.pdfFile })), ...[...specDrawings, ...orderDrawings].map((row) => ({ fileName: row.drawingFile }))]
       .map((row) => row.fileName)
       .filter((name): name is string => Boolean(name)),
   )]

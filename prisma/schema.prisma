@@ -75,6 +75,12 @@ model Organization {
   purchaseOrderItems    PurchaseOrderItem[]
   purchaseOrderApprovals PurchaseOrderApprovalStep[]
   purchaseOrderEvents   PurchaseOrderEvent[]
+  productionSpecs       ProductionSpec[]
+  productionSpecVersions ProductionSpecVersion[]
+  productionOrders      ProductionOrder[]
+  productionMaterials   ProductionOrderMaterial[]
+  productionStages      ProductionOrderStage[]
+  productionEvents      ProductionOrderEvent[]
   dealFiles             DealFile[]
   dealChangeApprovals   DealChangeApproval[]
   productCosts          ProductCost[]
@@ -1875,6 +1881,7 @@ model Deal {
   // (src/lib/deals/line-items.ts).
   lineItems DealLineItem[]
   purchaseRequests PurchaseRequest[]
+  productionOrders ProductionOrder[]
   purchaseOrders PurchaseOrder[]
   files DealFile[]
   changeApprovals DealChangeApproval[]
@@ -25666,6 +25673,7 @@ model DealLineItem {
 
   purchaseRequestItems PurchaseRequestItem[]
   purchaseOrderItems   PurchaseOrderItem[]
+  productionOrders     ProductionOrder[]
 
   @@index([organizationId, dealId])
   @@map("deal_line_items")
@@ -25723,6 +25731,7 @@ model PurchaseRequestItem {
 
   quoteItems SupplierQuoteItem[]
   orderItems PurchaseOrderItem[]
+  productionMaterials ProductionOrderMaterial[]
 
   @@index([organizationId, requestId])
   @@map("purchase_request_items")
@@ -25935,3 +25944,175 @@ model DealChangeApproval {
   @@map("deal_change_approvals")
 }
 
+// ─── Production to a customer's order (docs/module-plans/manufacturing.md) ───
+// What a thing is made of and by which stages, and the orders the workshop
+// makes. No stock is counted here: «have it» is a person's mark until the
+// Warehouse module exists. Money and quantities are Decimal(18,4); user ids are
+// plain strings, as on PurchaseOrder.
+
+/// What one piece is made of. The recipe itself lives in the versions; an order
+/// keeps the version it was started with.
+model ProductionSpec {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  /// A catalog product, when the thing is sold from the catalog. Plain id: a
+  /// one-off made to order has none.
+  productId      String?
+  unit           String?
+  /// Currency of the material prices in the versions.
+  currency       String       @default("AZN")
+  /// The version new orders take.
+  version        Int          @default(1)
+  /// Drawing or photo: a sealed file, uploads/production-drawings/<name>.
+  drawingFile    String?
+  archivedAt     DateTime?
+  createdById    String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  versions ProductionSpecVersion[]
+  orders   ProductionOrder[]
+
+  @@index([organizationId, archivedAt])
+  @@index([organizationId, productId])
+  @@map("production_specs")
+}
+
+/// One version of a recipe; written once, never edited.
+model ProductionSpecVersion {
+  id             String         @id @default(cuid())
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  specId         String
+  spec           ProductionSpec @relation(fields: [specId], references: [id], onDelete: Cascade)
+  version        Int
+  /// Why it changed — asked for every version after the first.
+  reason         String?
+  /// [{ name, productId, quantity, unit, wastePct, unitCost }] per one piece (src/lib/manufacturing/recipe.ts).
+  materials      Json           @default("[]")
+  /// [{ name, minutes, assigneeId }] per one piece, in working order.
+  stages         Json           @default("[]")
+  createdById    String?
+  createdAt      DateTime       @default(now())
+
+  @@unique([specId, version])
+  @@index([organizationId])
+  @@map("production_spec_versions")
+}
+
+model ProductionOrder {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  seq            Int
+  name           String
+  quantity       Decimal         @db.Decimal(18, 4)
+  unit           String?
+  specId         String?
+  spec           ProductionSpec? @relation(fields: [specId], references: [id], onDelete: SetNull)
+  specVersion    Int?
+  dealId         String?
+  deal           Deal?           @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  dealLineItemId String?
+  dealLineItem   DealLineItem?   @relation(fields: [dealLineItemId], references: [id], onDelete: SetNull)
+  /// Whom it is for, as written when the order was made.
+  customerName   String?
+  dueDate        DateTime        @db.Date
+  /// The person who answers for the order.
+  masterId       String?
+  /// planned | in_work | ready | delivered | cancelled. The first three follow the
+  /// stages (src/lib/manufacturing/order-state.ts); nobody sets them by hand.
+  status         String          @default("planned")
+  currency       String          @default("AZN")
+  /// What the customer pays for one piece; null when the order has no price.
+  unitPrice      Decimal?        @db.Decimal(18, 4)
+  hourlyRate     Decimal?        @db.Decimal(18, 4)
+  /// no_material | broken_machine | unclear_size | other — what stopped the work.
+  problem        String?
+  problemNote    String?
+  problemStageId String?
+  problemAt      DateTime?
+  /// What is special about this order — a size, a colour. The worker reads it.
+  note           String?
+  /// The recipe's drawing when the order was made.
+  drawingFile    String?
+  overdueNotifiedAt DateTime?
+  readyAt        DateTime?
+  deliveredAt    DateTime?
+  cancelReason   String?
+  createdById    String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  materials ProductionOrderMaterial[]
+  stages    ProductionOrderStage[]
+  events    ProductionOrderEvent[]
+
+  @@unique([organizationId, seq])
+  @@index([organizationId, status, dueDate])
+  @@index([organizationId, dealId])
+  @@map("production_orders")
+}
+
+/// A material of one order, for the whole quantity, waste not included.
+model ProductionOrderMaterial {
+  id                    String               @id @default(cuid())
+  organizationId        String
+  organization          Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  orderId               String
+  order                 ProductionOrder      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  name                  String
+  productId             String?
+  quantity              Decimal              @db.Decimal(18, 4)
+  unit                  String?
+  wastePct              Decimal              @default(0) @db.Decimal(5, 2)
+  unitCost              Decimal?             @db.Decimal(18, 4)
+  /// have | buy | asked (a purchase request was sent)
+  state                 String               @default("buy")
+  purchaseRequestItemId String?
+  purchaseRequestItem   PurchaseRequestItem? @relation(fields: [purchaseRequestItemId], references: [id], onDelete: SetNull)
+  sortOrder             Int                  @default(0)
+
+  @@index([organizationId, orderId])
+  @@map("production_order_materials")
+}
+
+model ProductionOrderStage {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  orderId        String
+  order          ProductionOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  name           String
+  plannedMinutes Int             @default(0)
+  assigneeId     String?
+  /// waiting | running | done
+  status         String          @default("waiting")
+  startedAt      DateTime?
+  finishedAt     DateTime?
+  /// Minutes of work, not the time on the clock: a night between start and finish is not work.
+  actualMinutes  Int?
+  sortOrder      Int             @default(0)
+
+  @@index([organizationId, orderId])
+  @@index([organizationId, assigneeId, status])
+  @@map("production_order_stages")
+}
+
+model ProductionOrderEvent {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  orderId        String
+  order          ProductionOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// created | stage_started | stage_done | materials_asked | material | problem | resolved | edited | ready | delivered | reopened | cancelled | overdue
+  type           String
+  actorId        String?
+  data           Json?
+  createdAt      DateTime        @default(now())
+
+  @@index([organizationId, orderId, createdAt])
+  @@map("production_order_events")
+}

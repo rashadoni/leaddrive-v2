@@ -75,6 +75,7 @@ const entityUrls: Record<string, string> = {
   invoice:   "/invoices",
   purchase_order:   "/procurement/orders",
   purchase_request: "/procurement/requests",
+  production_order: "/manufacturing/orders",
 }
 
 function getEntityUrl(type?: string, id?: string) {
@@ -88,6 +89,7 @@ function getEntityUrl(type?: string, id?: string) {
   if (type === BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY) return bookingReplyLimitNotificationUrl(id)
   if (type === AI_BUDGET_NOTIFICATION_ENTITY) return AI_BUDGET_NOTIFICATION_URL
   if (type === COMPANY_MAIL_NOTIFICATION_ENTITY) return COMPANY_MAIL_NOTIFICATION_URL
+  if (type === "production_stage") return "/manufacturing/my-work"
   if (!type || !id) return null
   const base = entityUrls[type]
   return base ? `${base}/${id}` : null
