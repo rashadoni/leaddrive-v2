@@ -4533,6 +4533,38 @@ WhatsApp, ИИ находит товары в каталоге 1С, отвеча
 - Стерегут `booking-client-link-postgres.test.ts`, `online-booking-postgres.test.ts`, `phone-agent-booking-postgres.test.ts`,
   `ad-conversions-postgres.test.ts` (гейты в `static-checks` и в деплое), `booking-clients-ui.test.ts`.
 
+## Необязательные поля клиента и «Ad günləri» — `src/lib/booking/client-details.ts`, `birthdays.ts`, `src/lib/contacts/birthday.ts` (2026-12-13)
+
+Владелец: «еще добавь некоторые строки не обязательные, такие как день рождение… завтра, если, например, поздравить»;
+макет — «Давай». В форме клиента «Встреч» под «Əlavə məlumat (vacib deyil)»: день рождения, Instagram, откуда узнал,
+любимый мастер и свои поля компании.
+
+- **День рождения — день и месяц, год по желанию.** Колонка прежняя, `Contact.dateOfBirth` (по ней же начисляет баллы
+  лояльность); без года она хранит **1604**. Год из неё никто не печатает сам: читать — `readBirthday`, писать —
+  `birthdayToIso`, показывать — `birthdayText`, поле ввода — `BirthdayInput` (стоит и на странице контакта). 29 февраля
+  в обычный год отмечают 28-го.
+- **Поля хранит контакт** (`instagram`, `heardFrom`, `preferredHostUserId`, свои поля — `customFields`), поэтому **клиент,
+  который ещё лид, с первым таким полем становится контактом** (`promoteToContact`): контакт с этим номером уже есть —
+  он и берётся, встречи переписываются на него, лид в «Продажах» остаётся как был. Отказ (лимит тарифа, неверное
+  поле) не оставляет ничего написанного наполовину (`allOrNothing`).
+- **Отказ называет поле** (`field`: `birthday`, `instagram`; свои поля — `ownField`), форма говорит это рядом с полем.
+  Обязательное своё поле новая карточка требует, а переименование прежней — нет. «Öz sahənizi əlavə edin» заводит поле
+  контакта прямо в форме — тому, кто правит настройки.
+- **Любимый мастер выбран сразу при «Vizitə yaz»** (`preferredHostId` у `BookingCreatePanel`), если он делает услугу;
+  иначе — «любой». Уволенный любимым не показывается.
+- **«Ad günləri» никому ничего не отправляет.** «Təbrik et» открывает WhatsApp сотрудника с текстом компании
+  (`settings.bookingBirthday`, пишет администратор; свой текст CRM скидок не обещает), нажатие пишет
+  `birthdayGreetedAt`, и коллега видит «Təbrik edilib». Автоматическая отправка — рекламный шаблон Meta и ~9 центов за
+  сообщение: не делали, решает владелец.
+- **Утром накануне, с 9 до 12 по часам компании** — одна строка в колокольчик и пуш каждому, чьи это клиенты, и про
+  сегодняшних, кого ещё не поздравили (`booking_birthday`, вид `booking.birthday`). Своей строки в crontab нет: тик
+  `booking-reminders`. Кто чьих клиентов видит — тот же `peopleSql`, что у списка.
+- Не сделано: форма записи по ссылке и WhatsApp день рождения не спрашивают; клиенты CRM без единой записи в блок
+  не попадают.
+- Стерегут случаи «what is kept besides the number» в `booking-client-link-postgres.test.ts` и «files a canonical meeting
+  on the contact its lead becomes» в `online-booking-postgres.test.ts` (гейты в `static-checks` и в деплое),
+  `booking-clients-ui.test.ts`, `booking-create-panel-choice-ui.test.ts`, `lib-contact-birthday.test.ts`.
+
 ## Лимит ответов бота записи в WhatsApp — `src/lib/booking/whatsapp-reply-limit.ts`
 
 Владелец 2026-12-01. Бот записи не ответил на его голосовые: в переписке было 53 ответа ИИ, а общий лимит

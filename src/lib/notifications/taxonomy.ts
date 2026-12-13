@@ -46,6 +46,9 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // A WhatsApp client's time held for a person to confirm (BOOKING_REQUEST_NOTIFICATION_ENTITY,
   // src/lib/booking/whatsapp-request-notification.ts).
   booking_request: "bookings",
+  // Clients whose birthday is tomorrow, the morning before (BOOKING_BIRTHDAY_NOTIFICATION_ENTITY,
+  // src/lib/booking/birthday-notification.ts).
+  booking_birthday: "bookings",
   // The organization's monthly AI limit is used up (AI_BUDGET_NOTIFICATION_ENTITY,
   // src/lib/ai/budget-exhausted-notification.ts). "settings" — the always-on module where the
   // limit is raised — not "ai": the limit stops the booking agent and the inbox AI of an
@@ -204,6 +207,7 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "booking.cancelled", entityType: "booking" },
     { kind: "booking.replyLimitReached", entityType: "booking_reply_limit" },
     { kind: "booking.requestPending", entityType: "booking_request" },
+    { kind: "booking.birthday", entityType: "booking_birthday" },
     { kind: "task.created",     entityType: "task" },
     { kind: "task.completed",   entityType: "task" },
     // «Напомнить» from the inbox panel (lib/tasks/task-reminders): the person asked for it himself.

@@ -38,7 +38,7 @@ export interface BookingReadiness {
   waiting?: boolean
 }
 
-export function BookingCreatePanel({ pages, hosts, timezone, onSaved, initial, onStartChange, onChoiceChange, clash, alternatives, onPickAlternative, checks, initialClient }: {
+export function BookingCreatePanel({ pages, hosts, timezone, onSaved, initial, onStartChange, onChoiceChange, clash, alternatives, onPickAlternative, checks, initialClient, preferredHostId }: {
   pages: { id: string; title: string; hostIds: string[]; category?: string | null }[]
   hosts: { id: string; name: string }[]
   timezone: string
@@ -56,12 +56,17 @@ export function BookingCreatePanel({ pages, hosts, timezone, onSaved, initial, o
   checks?: BookingReadiness[]
   /** The customer the meeting is for, when the screen already knows him (the inbox panel). */
   initialClient?: ComponentProps<typeof BookingScheduler>["initialClient"]
+  /** The person this client prefers (their card): chosen first wherever they do the service; staff may change it. */
+  preferredHostId?: string
 }) {
   const words = useBookingWords()
   const t = useTranslations("booking"), locale = useLocale()
   const presetPage = initial?.pageId
-  const [pageId, setPageId] = useState(presetPage && pages.some((page) => page.id === presetPage) ? presetPage : pages[0]?.id ?? "")
-  const [hostId, setHostId] = useState(initial?.hostId ?? "")
+  const preferred = (id: string) => preferredHostId && hosts.some((host) => host.id === preferredHostId) && pages.find((page) => page.id === id)?.hostIds.includes(preferredHostId) ? preferredHostId : ""
+  const [pageId, setPageId] = useState(() => presetPage && pages.some((page) => page.id === presetPage)
+    ? presetPage
+    : (pages.find((page) => preferred(page.id)) ?? pages[0])?.id ?? "")
+  const [hostId, setHostId] = useState(() => initial?.hostId ?? preferred(pageId))
   const [day, setDay] = useState(() => initial?.day ?? dateInputValueInTimezone(new Date(), timezone))
   const [error, setError] = useState("")
   const available = useQuery({
@@ -103,7 +108,7 @@ export function BookingCreatePanel({ pages, hosts, timezone, onSaved, initial, o
     {!pages.length ? <p className="text-sm">{t("noAvailablePages")}</p> : <>
       <div className="space-y-1.5">
         <Label className={FIELD_LABEL} htmlFor="create-meeting-page">{words.vocabulary.item ?? t("colPage")}</Label>
-        <select id="create-meeting-page" className={FIELD} value={pageId} onChange={(event) => { setPageId(event.target.value); setHostId(""); onStartChange?.(null) }}>
+        <select id="create-meeting-page" className={FIELD} value={pageId} onChange={(event) => { setPageId(event.target.value); setHostId(preferred(event.target.value)); onStartChange?.(null) }}>
           {/* A salon with twenty services reads them by group; one that never
               filed them sees the plain list it had before. */}
           {groups.length > 1 || groups[0]?.category ? groups.map((group) => <optgroup key={group.category ?? "__none"} label={group.category ?? t("categoryNone")}>

@@ -35,6 +35,14 @@
  *    and says who holds it only to a person who may see numbers;
  *  - a salon with Meetings and no CRM finds its own clients in the staff form.
  *
+ * And what is kept besides the number (owner, 2026-12-13, mockup «Ad günləri» — «Давай»):
+ *  - the birthday, the Instagram, where they heard of the business, the person they prefer and the
+ *    organisation's own fields are stored, cleared, refused field by field, and none of it half-written;
+ *  - a client who is still a lead becomes the contact their number belongs to, with their visits;
+ *  - «Ad günləri» names each person's own clients, hides numbers from whom numbers are hidden, and a
+ *    greeting is marked once for everyone;
+ *  - the notice goes out once, the morning before, to those whose clients they are.
+ *
  * Set BOOKING_CLIENT_LINK_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55503:5432 postgres:16
  *   BOOKING_CLIENT_LINK_TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55503/postgres
@@ -480,7 +488,7 @@ pgDescribe("booking a customer the CRM already has", () => {
       expect(of(ids.anar)).toMatchObject({ origin: "link", visits: 0, missed: 2, lastVisit: null, nextVisit: null })
       expect(of(ids.old)).toMatchObject({ type: "lead", name: "Köhnə Lid", visits: 1 })
       expect(of(ids.writer)).toBeUndefined()
-      expect(page.stats).toEqual({ total: 4, fresh: 2, upcoming: 1, away: 1 })
+      expect(page.stats).toEqual({ total: 4, fresh: 2, upcoming: 1, away: 1, heard: [] })
       expect((await list({ filter: "upcoming" })).items.map((item) => item.id)).toEqual([ids.nigar])
       expect((await list({ filter: "away" })).items.map((item) => item.id)).toEqual([ids.lale])
       expect((await list({ q: "055 123 45 67" })).items.map((item) => item.id)).toEqual([ids.nigar])
@@ -577,6 +585,176 @@ pgDescribe("booking a customer the CRM already has", () => {
       const answer = await add({ name: "Yoxlama", phone: "0501112233" })
       expect(answer.status).toBe(409)
       expect(answer.body).toMatchObject({ code: "CLIENT_EXISTS", existing: null, visible: false })
+    })
+
+    describe("what is kept besides the number", () => {
+      const contactRow = (id: string) => bypass(() => prisma.contact.findFirstOrThrow({ where: { id } }))
+      let birthdaysGet!: typeof import("@/app/api/v1/bookings/clients/birthdays/route").GET
+      let birthdaysPut!: typeof import("@/app/api/v1/bookings/clients/birthdays/route").PUT
+      let greetRoute!: typeof import("@/app/api/v1/bookings/clients/[type]/[id]/greet/route")
+      let notify!: typeof import("@/lib/booking/birthdays").sendBookingBirthdayNotices
+      let bell!: typeof import("@/app/api/v1/notifications/route").GET
+      const person = (fullName: string, phone: string | null, data: Record<string, unknown> = {}) => bypass(async () => (await prisma.contact.create({ data: { organizationId: SALON, fullName, phone, source: "booking", ...data } })).id)
+      const board = async () => {
+        const res = await birthdaysGet(get("/api/v1/bookings/clients/birthdays"))
+        const body = await res.json()
+        expect(res.status, JSON.stringify(body)).toBe(200)
+        return body.data as { items: Array<{ id: string; name: string; phone: string | null; inDays: number; turns: number | null; greetedAt: string | null }>; known: boolean; text: string; textIsDefault: boolean; mayEditText: boolean }
+      }
+      const greet = (id: string, method: "POST" | "DELETE" = "POST") => greetRoute[method](new NextRequest(`http://localhost:3000/api/v1/bookings/clients/contact/${id}/greet`, { method }), at("contact", id))
+      /** «MM-DD» of a day counted from today in Baku. */
+      const bakuDay = (days: number) => new Date(Date.now() + 4 * 3_600_000 + days * DAY).toISOString().slice(0, 10)
+
+      beforeAll(async () => {
+        ({ GET: birthdaysGet, PUT: birthdaysPut } = await import("@/app/api/v1/bookings/clients/birthdays/route"))
+        greetRoute = await import("@/app/api/v1/bookings/clients/[type]/[id]/greet/route")
+        notify = (await import("@/lib/booking/birthdays")).sendBookingBirthdayNotices
+        bell = (await import("@/app/api/v1/notifications/route")).GET
+        await bypass(() => prisma.customField.create({ data: { organizationId: SALON, entityType: "contact", fieldName: "sach_tipi", fieldLabel: "Saç tipi", fieldType: "text" } }))
+      })
+
+      it("is stored with the client, read back, changed and cleared one thing at a time", async () => {
+        const made = await add({
+          name: "Günay Səfərova", phone: "0500004567", birthday: { day: 14, month: 12, year: null }, instagram: "https://instagram.com/Gunay.S/",
+          heardFrom: "friend", preferredHostUserId: `sales-${SALON}`, customFields: { sach_tipi: "Qıvrım" },
+        })
+        expect(made.status, JSON.stringify(made.body)).toBe(201)
+        const id = made.body.data.client.id
+        expect((await contactRow(id)).dateOfBirth?.toISOString()).toBe("1604-12-14T00:00:00.000Z")
+        expect((await card("contact", id)).body.data).toMatchObject({
+          canEditDetails: true,
+          details: { birthday: { day: 14, month: 12, year: null }, instagram: "gunay.s", heardFrom: "friend", preferredHost: { id: `sales-${SALON}`, name: "sales" }, customFields: { sach_tipi: "Qıvrım" } },
+        })
+        expect((await list()).stats).toMatchObject({ heard: [{ from: "friend", count: 1 }] })
+        expect((await edit("contact", id, { birthday: { day: 14, month: 12, year: 1990 }, heardFrom: null })).status).toBe(200)
+        expect((await card("contact", id)).body.data.details).toMatchObject({ birthday: { day: 14, month: 12, year: 1990 }, instagram: "gunay.s", heardFrom: null, customFields: { sach_tipi: "Qıvrım" } })
+        expect((await edit("contact", id, { birthday: null, instagram: null, preferredHostUserId: null, customFields: { sach_tipi: null } })).status).toBe(200)
+        expect((await card("contact", id)).body.data.details).toEqual({ birthday: null, instagram: null, heardFrom: null, preferredHost: null, customFields: {} })
+      })
+
+      it("says which field is wrong, and writes nothing of the rest", async () => {
+        const id = await person("Yoxlama Müştərisi", "+994500004568")
+        for (const [body, field] of [[{ birthday: { day: 31, month: 2, year: null } }, "birthday"], [{ birthday: { day: 1, month: 1, year: 2090 } }, "birthday"], [{ instagram: "Günay Səfərova" }, "instagram"]] as const) {
+          const answer = await edit("contact", id, { name: "Dəyişməməli", ...body })
+          expect([answer.status, answer.body.field]).toEqual([400, field])
+        }
+        // Somebody else's master, and an own field that is not there.
+        expect((await edit("contact", id, { name: "Dəyişməməli", preferredHostUserId: `admin-${ORG}` })).status).toBe(400)
+        const own = await edit("contact", id, { name: "Dəyişməməli", customFields: { yoxdur: "x" } })
+        expect(own.status).toBe(400)
+        expect(own.body.ownField).toBeTruthy()
+        expect(await contactRow(id)).toMatchObject({ fullName: "Yoxlama Müştərisi", dateOfBirth: null, instagram: null, preferredHostUserId: null })
+      })
+
+      it("makes a contact of a client who is still a lead, with the visits and the note, and leaves the lead in Sales", async () => {
+        const lead = async (name: string, phone: string | null) => {
+          const id = await bypass(async () => (await prisma.lead.create({ data: { organizationId: SALON, contactName: name, phone, notes: "ammonyaksız" } })).id)
+          const made = await meeting(SALON, { leadId: id }, { hours: -24 * 6, source: "whatsapp" })
+          await bypass(() => prisma.booking.update({ where: { id: made.id }, data: { version: 1 } }))
+          return id
+        }
+        for (const [name, phone] of [["Nərgiz Lid", "+994500004569"], ["Telefonsuz Lid", null]] as const) {
+          const id = await lead(name, phone)
+          // Nothing said — nothing made: a rename is still the lead's own.
+          expect((await edit("lead", id, { birthday: null, instagram: "" })).body.data.client).toMatchObject({ type: "lead", id })
+          const answer = await edit("lead", id, { birthday: { day: 2, month: 3, year: 1985 }, heardFrom: "google" })
+          expect(answer.status, JSON.stringify(answer.body)).toBe(200)
+          const client = answer.body.data.client
+          expect(client).toMatchObject({ type: "contact", name })
+          expect((await card("contact", client.id)).body.data).toMatchObject({ type: "contact", id: client.id, visits: 1, origin: "whatsapp", note: "ammonyaksız", details: { birthday: { day: 2, month: 3, year: 1985 }, heardFrom: "google" } })
+          expect((await list({ q: name })).items).toHaveLength(1)
+          expect(await bypass(() => prisma.lead.findFirstOrThrow({ where: { id } }))).toMatchObject({ contactName: name, notes: "ammonyaksız" })
+        }
+      })
+
+      it("uses the contact that already has the lead's number, and at the plan's limit changes nothing at all", async () => {
+        const lead = await bypass(async () => (await prisma.lead.create({ data: { organizationId: SALON, contactName: "Vüsal L.", phone: "0500004570" } })).id)
+        const made = await meeting(SALON, { leadId: lead }, { hours: -24 * 4 })
+        await bypass(() => prisma.booking.update({ where: { id: made.id }, data: { version: 1 } }))
+        await bypass(() => prisma.organization.update({ where: { id: SALON }, data: { maxContacts: 1 } }))
+        try {
+          const refused = await edit("lead", lead, { phone: "0500004571", heardFrom: "google" })
+          expect([refused.status, refused.body.code]).toEqual([409, "CONTACT_LIMIT"])
+          expect(await bypass(() => prisma.lead.findFirstOrThrow({ where: { id: lead } }))).toMatchObject({ phone: "0500004570" })
+          // A CRM contact who never booked and holds this number: they are the same person, and no new card is needed.
+          const known = await person("Vüsal Quliyev", "+994500004570", { source: "whatsapp" })
+          const answer = await edit("lead", lead, { heardFrom: "google" })
+          expect(answer.body.data.client).toEqual({ type: "contact", id: known, name: "Vüsal Quliyev" })
+          expect(await bypass(() => prisma.booking.findFirstOrThrow({ where: { id: made.id } }))).toMatchObject({ contactId: known, leadId: lead })
+        } finally {
+          await bypass(() => prisma.organization.update({ where: { id: SALON }, data: { maxContacts: -1 } }))
+        }
+      })
+
+      it("shows the birthdays of a week to those whose clients they are, and a greeting once for everyone", async () => {
+        const born = (days: number, year = 1604) => ({ dateOfBirth: new Date(`${year}${bakuDay(days).slice(4)}T00:00:00Z`) })
+        const sabah = await person("Sabah Doğulan", "+994500004580", born(1, 1990))
+        const later = await person("Həftəyə Doğulan", null, born(7))
+        await person("Keçən Doğulan", "+994500004582", born(-1))
+        await person("Uzaq Doğulan", "+994500004583", born(9))
+        const theirs = await person("Satışın Müştərisi", "+994500004584", born(0))
+        await meeting(SALON, { contactId: theirs }, { hours: -30, host: `sales-${SALON}` })
+        const week = await board()
+        expect(week.items.map((item) => [item.id, item.inDays])).toEqual([[theirs, 0], [sabah, 1], [later, 7]])
+        expect(week.items[1]).toMatchObject({ phone: "+994500004580", turns: Number(bakuDay(1).slice(0, 4)) - 1990, greetedAt: null })
+        expect(week.items[2]).toMatchObject({ phone: null, turns: null })
+        expect(week).toMatchObject({ known: true, textIsDefault: true, mayEditText: true })
+
+        // Support sees those nobody has booked yet, not the seller's client — and cannot mark them either.
+        signIn(SALON, "support")
+        expect((await board()).items.map((item) => item.id)).toEqual([sabah, later])
+        expect((await greet(theirs)).status).toBe(404)
+        expect((await greet(sabah)).status).toBe(200)
+        signIn(SALON, "admin")
+        expect((await board()).items.find((item) => item.id === sabah)!.greetedAt).toBeTruthy()
+        expect((await greet(sabah, "DELETE")).status).toBe(200)
+        expect((await board()).items.find((item) => item.id === sabah)!.greetedAt).toBeNull()
+        // Last year's greeting is not this year's.
+        await bypass(() => prisma.contact.update({ where: { id: sabah }, data: { birthdayGreetedAt: new Date(Date.now() - 364 * DAY) } }))
+        expect((await board()).items.find((item) => item.id === sabah)!.greetedAt).toBeNull()
+        signIn(OTHER_ORG, "admin")
+        expect(await board()).toMatchObject({ items: [], known: false })
+        expect((await greet(sabah)).status).toBe(404)
+      })
+
+      it("wishes in the organisation's own words, written by the administrator, and can go back to ours", async () => {
+        const put = async (text: unknown) => {
+          const res = await birthdaysPut(new NextRequest("http://localhost:3000/api/v1/bookings/clients/birthdays", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) }), { params: Promise.resolve({}) } as never)
+          return { status: res.status, body: await res.json() }
+        }
+        expect((await put("{{name}}, təbriklər! Bu ay sizə -10%.")).body.data).toMatchObject({ text: "{{name}}, təbriklər! Bu ay sizə -10%.", textIsDefault: false })
+        // The rest of the organisation's settings is not this screen's.
+        expect((await bypass(() => prisma.organization.findUniqueOrThrow({ where: { id: SALON }, select: { settings: true } }))).settings).toMatchObject({ timezone: "Asia/Baku" })
+        signIn(SALON, "sales")
+        expect((await put("başqa")).status).toBe(403)
+        signIn(SALON, "admin")
+        expect((await put("x".repeat(701))).status).toBe(400)
+        expect((await put("")).body.data.textIsDefault).toBe(true)
+      })
+
+      it("tells each person once, the morning before, and only about their own clients", async () => {
+        const told = (org = SALON) => bypass(() => prisma.notification.findMany({ where: { organizationId: org, entityType: "booking_birthday" }, orderBy: { userId: "asc" }, select: { userId: true, title: true, message: true } }))
+        const today = bakuDay(0)
+        const morning = new Date(`${today}T06:30:00Z`) // 10:30 in Baku
+        expect(await notify(new Date(`${today}T04:30:00Z`))).toEqual({ told: 0 }) // 08:30: too early
+        expect(await notify(new Date(`${today}T09:00:00Z`))).toEqual({ told: 0 }) // 13:00: the morning is over
+        expect(await told()).toEqual([])
+        expect((await notify(morning)).told).toBe(3)
+        expect((await notify(new Date(morning.getTime() + 300_000))).told).toBe(0)
+        const rows: Array<{ userId: string | null; title: string; message: string }> = await told()
+        expect(rows.map((row) => row.userId)).toEqual([`admin-${SALON}`, `sales-${SALON}`, `support-${SALON}`])
+        const [admin, sales, support] = rows
+        expect(admin.title).toContain("Sabah Doğulan")
+        expect(admin.message).toContain("Satışın Müştərisi")
+        expect(sales.message).toContain("Satışın Müştərisi")
+        expect(`${support.title} ${support.message}`).not.toContain("Satışın")
+        expect(`${admin.title} ${admin.message}`).not.toMatch(/\+994|Uzaq|Keçən|Həftəyə/)
+        // What the person sees in the bell, not only what lies in the table.
+        signIn(SALON, "sales")
+        const bellBody = await (await bell(get("/api/v1/notifications"), { params: Promise.resolve({}) } as never)).json()
+        expect(JSON.stringify(bellBody)).toContain("booking_birthday")
+        expect(JSON.stringify(bellBody)).toContain("/meetings/clients")
+      })
     })
 
     // Filming the guide on the demo stand, 2026-12-13: Leyla, Günel and Kənan stood in the list twice.
