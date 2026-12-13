@@ -35,6 +35,10 @@
  *    Somebody already in the base, under any spelling of the number or by e-mail, gets no second
  *    card, and neither does a second press or turning the lead into a deal. A reached contact limit
  *    costs the card, not the lead. Another organization's contacts are neither found nor touched.
+ *  - The platform administrator's account is not the company's to manage (owner 2026-12-13,
+ *    lib/platform-admin-protection): the administrators of the company it is a row of can neither
+ *    change it, reset its password nor delete it, and «Forgot password» leaves no working link in a
+ *    mail log their staff read — the platform administrator's letter does not touch the company at all.
  *
  * Set USER_HANDOVER_INBOX_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55498:5432 postgres:16
@@ -95,7 +99,7 @@ vi.mock("@/lib/api-auth", () => {
 
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
-const RLS_TABLES = ["social_conversations", "web_chat_sessions", "channel_messages", "conversation_participants", "leads", "tickets", "audit_logs", "whatsapp_history_chunks", "contacts", "companies", "deals"]
+const RLS_TABLES = ["social_conversations", "web_chat_sessions", "channel_messages", "conversation_participants", "leads", "tickets", "audit_logs", "whatsapp_history_chunks", "contacts", "companies", "deals", "email_logs"]
 
 const ORG = "org-handover"
 const OTHER = "org-handover-other"
@@ -1206,6 +1210,84 @@ type Chat = { id: string; assignedUserId: string | null; status: string; aiPause
       } finally {
         await bypass(() => prisma.organization.update({ where: { id: BASE }, data: { maxContacts: 500 } }))
       }
+    })
+  })
+
+  describe("the platform administrator's account inside a company", () => {
+    const HOME = "org-platform-home"
+    const COMPANY_ADMIN = "user-ph-admin"
+    const PLATFORM = "user-ph-platform"
+    const STAFF = "user-ph-staff"
+    const mail = (id: string) => `${id}@example.test`
+    type Account = { name: string; passwordHash: string | null; resetToken: string | null }
+    const account = (id: string) => bypass<Account>(() => prisma.user.findUniqueOrThrow({ where: { id } }))
+    let reset!: typeof import("@/app/api/v1/users/[id]/reset-password/route")
+    let forgot!: typeof import("@/app/api/v1/auth/forgot-password/route")
+
+    beforeAll(async () => {
+      reset = await import("@/app/api/v1/users/[id]/reset-password/route")
+      forgot = await import("@/app/api/v1/auth/forgot-password/route")
+      await bypass(async () => {
+        await prisma.organization.create({ data: { id: HOME, name: "Home", slug: HOME } })
+        for (const [id, role] of [[COMPANY_ADMIN, "admin"], [PLATFORM, "superadmin"], [STAFF, "sales"]]) {
+          await prisma.user.create({ data: { id, organizationId: HOME, email: mail(id), name: id, role, passwordHash: "x", totpEnabled: true } })
+        }
+      })
+    })
+
+    it("a company's administrator cannot change it, reset its password or delete it", async () => {
+      as(HOME, COMPANY_ADMIN)
+      const before = await account(PLATFORM)
+      const attempts = [
+        ...[{ email: "taken@example.test" }, { role: "viewer" }, { isActive: false }, { resetTotp: true }, { phone: "+994501112233" }, { name: "Başqa ad" }]
+          .map((body) => () => users.PUT(request(`/api/v1/users/${PLATFORM}`, "PUT", body), idCtx(PLATFORM))),
+        () => reset.POST(request(`/api/v1/users/${PLATFORM}/reset-password`, "POST", { password: "Yeni-Parol-2026!", confirmPassword: "Yeni-Parol-2026!" }), idCtx(PLATFORM)),
+        () => users.DELETE(request(`/api/v1/users/${PLATFORM}`, "DELETE"), idCtx(PLATFORM)),
+      ]
+      for (const attempt of attempts) {
+        const res = await attempt()
+        expect(res.status).toBe(403)
+        expect((await res.json()).code).toBe("PLATFORM_ADMIN_PROTECTED")
+      }
+      expect(await account(PLATFORM)).toEqual(before)
+    })
+
+    it("the same administrator still manages the company's own people, and the platform administrator their own account", async () => {
+      as(HOME, COMPANY_ADMIN)
+      const password = { password: "Yeni-Parol-2026!", confirmPassword: "Yeni-Parol-2026!" }
+      expect((await reset.POST(request(`/api/v1/users/${STAFF}/reset-password`, "POST", password), idCtx(STAFF))).status).toBe(200)
+      expect((await account(STAFF)).passwordHash).not.toBe("x")
+      as(HOME, PLATFORM, "superadmin")
+      expect((await users.PUT(request(`/api/v1/users/${PLATFORM}`, "PUT", { name: "Platforma" }), idCtx(PLATFORM))).status).toBe(200)
+      expect((await account(PLATFORM)).name).toBe("Platforma")
+    })
+
+    it("«Forgot password» puts no working link in the company's mail log, and the platform administrator's letter is not there at all", async () => {
+      const letters: Array<{ to: string | string[]; from: string; html: string }> = []
+      vi.stubEnv("RESEND_API_KEY", "fixture-only")
+      vi.stubEnv("EMAIL_FROM_ADDRESS", "platform@example.test")
+      vi.stubGlobal("fetch", vi.fn(async (_url: unknown, init?: RequestInit) => {
+        letters.push(JSON.parse(String(init?.body)))
+        return Response.json({ id: `letter-${letters.length}` })
+      }))
+      try {
+        for (const id of [STAFF, PLATFORM]) {
+          expect((await forgot.POST(request("/api/v1/auth/forgot-password", "POST", { email: mail(id) }))).status).toBe(200)
+        }
+      } finally {
+        vi.unstubAllGlobals()
+        vi.unstubAllEnvs()
+      }
+      // Both people get a link that works…
+      expect(letters.map((letter) => [letter.to].flat()[0])).toEqual([mail(STAFF), mail(PLATFORM)])
+      for (const letter of letters) expect(letter.html).toMatch(/reset-password\?token=[\w-]{20,}/)
+      expect(letters[1].from).not.toContain("Home")
+      for (const id of [STAFF, PLATFORM]) expect((await account(id)).resetToken).toBeTruthy()
+      // …and the log the staff read says only that a letter went to a colleague.
+      const log = await bypass<Array<{ toEmail: string; body: string | null; status: string }>>(() =>
+        prisma.emailLog.findMany({ select: { toEmail: true, body: true, status: true } }))
+      expect(log.map(({ toEmail, status }) => ({ toEmail, status }))).toEqual([{ toEmail: mail(STAFF), status: "sent" }])
+      expect(log[0].body).not.toContain("token=")
     })
   })
 })

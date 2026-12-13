@@ -12,8 +12,8 @@ export const POST = withRouteFieldWebRlsAuth("write", planogramDesk(async (req, 
   try {
     const product = await prisma.mtmShelfProduct.create({
       data: {
-        organizationId: ctx.orgId, name: input.name, category: input.category || null, barcode: input.barcode || null,
-        widthMm: input.widthMm, heightMm: input.heightMm, imageId: input.imageId || null, createdByUserId: ctx.auth.userId || null,
+        organizationId: ctx.orgId, name: input.name, category: input.category || null, ...(input.brand === undefined ? {} : { brand: input.brand || null }), ...(input.isKey === undefined ? {} : { isKey: input.isKey }), barcode: input.barcode || null,
+        widthMm: input.widthMm, heightMm: input.heightMm, ...(input.depthMm === undefined ? {} : { depthMm: input.depthMm }), imageId: input.imageId || null, createdByUserId: ctx.auth.userId || null,
       },
       select: SHELF_PRODUCT_SELECT,
     })

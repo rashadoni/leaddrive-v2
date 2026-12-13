@@ -1,7 +1,7 @@
 import { jsPDF } from "jspdf"
 import sharp from "sharp"
 import { PDF_FONT, registerUnicodeFont } from "@/lib/pdf/unicode-font"
-import { RACK, rackLayout, versionSizes, type VersionShelf } from "@/lib/mtm/planogram/shelf"
+import { RACK, packsDeep, rackLayout, versionSizes, type VersionShelf } from "@/lib/mtm/planogram/shelf"
 import { planogramWords, shelfName, type PlanogramLocale } from "@/lib/mtm/planogram/words"
 
 /**
@@ -56,6 +56,7 @@ export async function planogramPdf(input: {
   name: string
   number: number
   widthMm: number
+  depthMm: number | null
   shelves: readonly VersionShelf[]
   images: ReadonlyMap<string, Buffer>
   publishedOn: string
@@ -101,10 +102,11 @@ export async function planogramPdf(input: {
     doc.setFont(PDF_FONT, "bold").setFontSize(11.5).setTextColor(26, 35, 50).text(shelfName(input.locale, index + 1), page.left, y)
     y += 6
     for (const item of shelf.items) {
-      const lines = doc.setFont(PDF_FONT, "normal").setFontSize(10.5).splitTextToSize(item.name, page.width - 42) as string[]
+      const deep = packsDeep(item, input.depthMm)
+      const lines = doc.setFont(PDF_FONT, "normal").setFontSize(10.5).splitTextToSize(item.name, page.width - 66) as string[]
       if (y + lines.length * 5 > page.bottom) { doc.addPage(); y = 18 }
       doc.setTextColor(26, 35, 50).text(lines, page.left, y)
-      doc.setTextColor(86, 98, 115).text(words.facings(item.facings), page.left + page.width, y, { align: "right" })
+      doc.setTextColor(86, 98, 115).text(deep ? `${words.facings(item.facings)}, ${words.packs(deep * item.facings)}` : words.facings(item.facings), page.left + page.width, y, { align: "right" })
       y += lines.length * 5 + 1
     }
     y += 4

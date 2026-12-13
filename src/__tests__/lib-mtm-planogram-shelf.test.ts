@@ -1,8 +1,9 @@
 /** The planogram's arithmetic: what fits, what an edit does, the score, the frame on a photo. */
 import { describe, expect, it } from "vitest"
-import { addPack, dropPlace, movePack, removePack, setFacings, setShelfCount, setWidth, shiftPack, type Draft } from "@/lib/mtm/planogram/editor"
+import { addPack, dropPlace, movePack, removePack, setDepth, setFacings, setShelfCount, setShelfHeight, setWidth, shiftPack, type Draft } from "@/lib/mtm/planogram/editor"
+import { autoLayout, shelvesByEye, type AutoProduct } from "@/lib/mtm/planogram/auto-layout"
 import { START_CORNERS, convexCorners, drawnLines, photoCells, project, rackHeightAt, readPhotoFrame } from "@/lib/mtm/planogram/photo-frame"
-import { freeWidthMm, layoutKey, layoutProblem, newMark, percentOf, readMarks, readShelves, scoreOf, shelfHeightsMm, type VersionShelf } from "@/lib/mtm/planogram/shelf"
+import { freeWidthMm, fullShelf, layoutKey, layoutProblem, newMark, ownShare, packsDeep, percentOf, readMarks, readShelves, scoreOf, shelfHeightsMm, type VersionShelf } from "@/lib/mtm/planogram/shelf"
 
 const sizes = { soap: { widthMm: 60, heightMm: 170 }, cream: { widthMm: 45, heightMm: 120 }, wipes: { widthMm: 150, heightMm: 90 } }
 const draft = (): Draft => ({
@@ -117,5 +118,97 @@ describe("the planogram over a photo", () => {
     expect(readPhotoFrame({ corners: START_CORNERS, lines: [] }, 2)).toBeNull()
     expect(readPhotoFrame({ corners: START_CORNERS, lines: [0.6, 0.4] }, 3)).toBeNull()
     expect(convexCorners([START_CORNERS[1], START_CORNERS[0], START_CORNERS[2], START_CORNERS[3]])).toBe(false)
+  })
+})
+
+describe("the height and the depth of a shelf", () => {
+  const deep = { soap: { widthMm: 60, heightMm: 170, depthMm: 70 }, cream: { widthMm: 45, heightMm: 120, depthMm: null }, tall: { widthMm: 80, heightMm: 320, depthMm: 80 } }
+  const rack = (): Draft => ({ widthMm: 300, depthMm: 300, shelves: [{ heightMm: 200, items: [{ productId: "soap", facings: 2 }] }, { heightMm: 350, items: [] }] })
+
+  it("does not stand a tall pack on a low shelf, and finds the one it fits", () => {
+    expect(addPack(rack(), deep, "tall", [0, 0])).toEqual({ ok: false, problem: { code: "TOO_TALL", missingMm: 120, productId: "tall", shelf: 0 } })
+    const found = addPack(rack(), deep, "tall", null)
+    expect(found.ok && found.selected).toEqual([1, 0])
+    const low: Draft = { ...rack(), shelves: [{ heightMm: 200, items: [] }, { heightMm: 300, items: [] }] }
+    expect(addPack(low, deep, "tall", null)).toEqual({ ok: false, problem: { code: "TOO_TALL", missingMm: 20, productId: "tall", shelf: 1 } })
+    const both = addPack(rack(), deep, "tall", null)
+    expect(both.ok && movePack(both.draft, deep, [1, 0], [0, 0])).toMatchObject({ ok: false, problem: { code: "TOO_TALL" } })
+  })
+  it("does not lower or narrow a shelf under what stands on it", () => {
+    expect(setShelfHeight(rack(), deep, 0, 160)).toEqual({ ok: false, problem: { code: "TOO_TALL", missingMm: 10, productId: "soap", shelf: 0 } })
+    const open = setShelfHeight(rack(), deep, 0, null)
+    expect(open.ok && addPack(open.draft, deep, "tall", [0, 0]).ok).toBe(true)
+    expect(setDepth({ ...rack(), shelves: [{ items: [{ productId: "tall", facings: 1 }] }] }, { tall: { ...deep.tall, depthMm: 400 } }, 350)).toMatchObject({ ok: false, problem: { code: "TOO_DEEP", missingMm: 50 } })
+    const added = setShelfCount(rack(), 3)
+    expect(added.ok && added.draft.shelves[2]).toEqual({ heightMm: 350, items: [] })
+  })
+  it("counts a full shelf only from depths it knows", () => {
+    expect([packsDeep(deep.soap, 300), packsDeep(deep.soap, null), packsDeep(deep.cream, 300)]).toEqual([4, null, null])
+    const shelves = [{ items: [{ productId: "soap", facings: 2 }, { productId: "cream", facings: 3 }] }]
+    expect(fullShelf(shelves, deep, 300)).toEqual({ packs: 8, unknown: 1 })
+  })
+  it("stores a draft a product outgrew, says so, and never over a worse fault", () => {
+    const shelves = [{ heightMm: 100, items: [{ productId: "soap", facings: 1 }] }]
+    expect(layoutProblem(300, shelves, deep, true, 300)).toEqual({ code: "TOO_TALL", missingMm: 70, shelf: 0, productId: "soap" })
+    expect(layoutProblem(300, [...shelves, { items: [{ productId: "gone", facings: 1 }] }], deep, false, 300)).toEqual({ code: "UNKNOWN_PRODUCT", productId: "gone" })
+  })
+  it("draws a shelf at its own height and keeps the key of a shelf that has none", () => {
+    expect(shelfHeightsMm([{ heightMm: 250, items: [] }, { heightMm: 100, items: [{ productId: "soap", facings: 1 }] }], deep)).toEqual([268, 188])
+    expect(layoutKey(300, [{ items: [{ productId: "a", facings: 2 }] }, { items: [] }])).toBe("300|a*2/")
+    expect(layoutKey(300, [{ heightMm: 200, items: [] }], 300)).not.toBe(layoutKey(300, [{ heightMm: 210, items: [] }], 300))
+    expect(readShelves([{ heightMm: 200, items: [] }, { heightMm: "x", items: [] }])).toEqual([{ heightMm: 200, items: [] }, { items: [] }])
+  })
+})
+
+describe("the automatic layout", () => {
+  const product = (id: string, widthMm: number, more: Partial<AutoProduct> = {}): AutoProduct => ({ id, widthMm, heightMm: 150, depthMm: 60, category: null, brand: null, isKey: false, ...more })
+  const rack = (shelves: number, widthMm = 1000, heightMm = 300) => ({ widthMm, depthMm: 300, shelves: Array.from({ length: shelves }, () => ({ heightMm })) })
+  const where = (layout: ReturnType<typeof autoLayout>, id: string) => layout.shelves.flatMap((shelf, index) => (shelf.items.some((item) => item.productId === id) ? [index] : []))
+  const sizesOf = (products: AutoProduct[]) => Object.fromEntries(products.map((row) => [row.id, row]))
+
+  it("looks at the eye level first, not at the top", () => {
+    expect([1, 2, 3, 5, 6].map((count) => shelvesByEye(count)[0])).toEqual([0, 0, 1, 1, 2])
+    expect(shelvesByEye(4)).toEqual([1, 0, 2, 3])
+    const products = [product("main", 80, { isKey: true }), ...Array.from({ length: 11 }, (_, n) => product(`p${n}`, 80))]
+    expect(where(autoLayout(rack(4), products), "main")).toEqual([1])
+  })
+  it("fills every shelf until nothing more fits, and gives a main product more room", () => {
+    const products = [product("main", 70, { isKey: true }), ...Array.from({ length: 8 }, (_, n) => product(`p${n}`, 60 + 7 * n))]
+    const { shelves, rejected } = autoLayout(rack(3), products)
+    expect(rejected).toEqual([])
+    for (const shelf of shelves) {
+      const free = freeWidthMm(shelf, 1000, sizesOf(products))
+      expect(free).toBeGreaterThanOrEqual(0)
+      expect(free).toBeLessThan(Math.min(...shelf.items.map((item) => sizesOf(products)[item.productId].widthMm)))
+    }
+    expect(new Set(shelves.flatMap((shelf) => shelf.items.map((item) => item.productId))).size).toBe(9)
+    const eye = shelves[1].items
+    const main = eye.find((item) => item.productId === "main")!
+    expect(main.facings).toBeGreaterThan(Math.max(...eye.filter((item) => item !== main).map((item) => item.facings)))
+    expect(layoutProblem(1000, shelves, sizesOf(products), true, 300)).toBeNull()
+  })
+  it("keeps a category together and answers the same twice", () => {
+    const products = ["tea", "soap", "tea", "soap", "tea", "soap"].map((category, n) => product(`${category}${n}`, 150, { category }))
+    const layout = autoLayout(rack(2), products)
+    for (const shelf of layout.shelves) {
+      const kinds = shelf.items.map((item) => item.productId.slice(0, 3))
+      expect(kinds.filter((kind, index) => kind !== kinds[index - 1]).length).toBe(new Set(kinds).size)
+    }
+    expect(autoLayout(rack(2), [...products].reverse())).toEqual(layout)
+  })
+  it("names what it could not place and why, and leaves no shelf bare while something fits it", () => {
+    const products = [product("tall", 50, { heightMm: 500 }), product("deep", 50, { depthMm: 400 }), product("wide", 1200), product("ok", 100)]
+    const { shelves, rejected } = autoLayout(rack(3), products)
+    expect(Object.fromEntries(rejected.map((row) => [row.productId, row.code]))).toEqual({ tall: "TOO_TALL", deep: "TOO_DEEP", wide: "NO_ROOM" })
+    expect(shelves.map((shelf) => shelf.items)).toEqual(Array(3).fill([{ productId: "ok", facings: 10 }]))
+    expect(autoLayout(rack(2), []).shelves.every((shelf) => !shelf.items.length)).toBe(true)
+  })
+})
+
+describe("the share of the shelf", () => {
+  it("counts an own pack outside the plan as own, and nothing uncounted", () => {
+    expect(ownShare(6, { rival: 4, extraOwn: 0 })).toBe(60)
+    expect(ownShare(6, { rival: 4, extraOwn: 6 })).toBe(75)
+    expect([ownShare(6, null), ownShare(0, { rival: 0, extraOwn: 0 })]).toEqual([null, null])
   })
 })

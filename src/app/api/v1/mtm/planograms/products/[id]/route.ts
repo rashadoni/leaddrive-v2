@@ -17,7 +17,7 @@ export const PUT = withRouteFieldWebRlsAuth<Route>("write", planogramDesk<Route>
   try {
     const changed = await prisma.mtmShelfProduct.updateMany({
       where: { id, organizationId: ctx.orgId, archivedAt: null },
-      data: { name: input.name, category: input.category || null, barcode: input.barcode || null, widthMm: input.widthMm, heightMm: input.heightMm, imageId: input.imageId || null },
+      data: { name: input.name, category: input.category || null, ...(input.brand === undefined ? {} : { brand: input.brand || null }), ...(input.isKey === undefined ? {} : { isKey: input.isKey }), barcode: input.barcode || null, widthMm: input.widthMm, heightMm: input.heightMm, ...(input.depthMm === undefined ? {} : { depthMm: input.depthMm }), imageId: input.imageId || null },
     })
     if (!changed.count) return refuse(404, "MTM_SHELF_PRODUCT_NOT_FOUND")
   } catch (error) {

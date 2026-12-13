@@ -134,14 +134,14 @@ export async function publishPlanogram(ctx: PlanogramContext, input: { planogram
   const { orgId, auth } = ctx
   const planogram = await prisma.mtmPlanogram.findFirst({
     where: { id: input.planogramId, organizationId: orgId, archivedAt: null },
-    select: { id: true, name: true, widthMm: true, shelves: true, revision: true, publishedKey: true, publishedNumber: true, productId: true },
+    select: { id: true, name: true, widthMm: true, depthMm: true, shelves: true, revision: true, publishedKey: true, publishedNumber: true, productId: true },
   })
   if (!planogram || planogram.revision !== input.revision) return { ok: false, code: "STALE" }
 
   const products = await loadShelfProducts(orgId)
   const byId = new Map(products.map((product) => [product.id, product]))
   const shelves = readShelves(planogram.shelves)
-  const problem = layoutProblem(planogram.widthMm, shelves, sizesFrom(products), true)
+  const problem = layoutProblem(planogram.widthMm, shelves, sizesFrom(products), true, planogram.depthMm)
   if (problem) return { ok: false, code: "LAYOUT", problem }
 
   const targets = await resolveTargets(ctx, input.choice, now)
@@ -151,15 +151,16 @@ export async function publishPlanogram(ctx: PlanogramContext, input: { planogram
   if (!storeCount) return { ok: false, code: "NO_STORES" }
   const agentIds = await servingAgentIds(orgId, where, now)
 
-  const key = publishKey(planogram.widthMm, shelves, byId)
+  const key = publishKey(planogram.widthMm, shelves, byId, planogram.depthMm)
   const newVersion = planogram.publishedNumber === 0 || planogram.publishedKey !== key
   const number = planogram.publishedNumber + (newVersion ? 1 : 0)
   const locale = planogramLocale(await loadOrganizationLocale(orgId))
   const words = planogramWords(locale)
   const frozen: VersionShelf[] = shelves.map((shelf) => ({
+    ...(shelf.heightMm ? { heightMm: shelf.heightMm } : {}),
     items: shelf.items.map((item) => {
       const product = byId.get(item.productId)!
-      return { productId: product.id, name: product.name, barcode: product.barcode, widthMm: product.widthMm, heightMm: product.heightMm, imageId: product.imageId, facings: item.facings }
+      return { productId: product.id, name: product.name, barcode: product.barcode, widthMm: product.widthMm, heightMm: product.heightMm, depthMm: product.depthMm, imageId: product.imageId, facings: item.facings }
     }),
   }))
 
@@ -168,7 +169,7 @@ export async function publishPlanogram(ctx: PlanogramContext, input: { planogram
   if (newVersion) {
     const images = await shelfImages(orgId, [...new Set(frozen.flatMap((shelf) => shelf.items.flatMap((item) => (item.imageId ? [item.imageId] : []))))])
     const bytes = await planogramPdf({
-      name: planogram.name, number, widthMm: planogram.widthMm, shelves: frozen, images, locale,
+      name: planogram.name, number, widthMm: planogram.widthMm, depthMm: planogram.depthMm, shelves: frozen, images, locale,
       publishedOn: formatInTimezone(now, ctx.timezone, { day: "2-digit", month: "2-digit", year: "numeric" }, "ru-RU"),
     })
     const storageKey = createMobileDocumentStorageKey()
@@ -199,7 +200,7 @@ export async function publishPlanogram(ctx: PlanogramContext, input: { planogram
         })
         await tx.mtmPlanogramVersion.create({
           data: {
-            organizationId: orgId, planogramId: planogram.id, number, name: planogram.name, widthMm: planogram.widthMm,
+            organizationId: orgId, planogramId: planogram.id, number, name: planogram.name, widthMm: planogram.widthMm, depthMm: planogram.depthMm,
             shelves: frozen as unknown as Prisma.InputJsonValue, facings: totalFacings(shelves), productCount: productIds(shelves).length,
             documentId: document.id, publishedByUserId: auth.userId || null, publishedAt: now,
           },

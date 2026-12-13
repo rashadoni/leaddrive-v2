@@ -6,9 +6,12 @@ export type PackProduct = {
   id: string
   name: string
   category: string | null
+  brand: string | null
+  isKey: boolean
   barcode: string | null
   widthMm: number
   heightMm: number
+  depthMm: number | null
   imageId: string | null
   isSample: boolean
   archivedAt: string | null
@@ -18,6 +21,9 @@ export type Planogram = {
   id: string
   name: string
   widthMm: number
+  depthMm: number | null
+  /** Department or brand, as the agent picks the shelf in a store. */
+  section: string | null
   shelves: Shelf[]
   revision: number
   /** Number of the published version; 0 — nobody has seen it yet. */

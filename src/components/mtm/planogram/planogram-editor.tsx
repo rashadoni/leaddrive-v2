@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, ArrowRight, ChevronLeft, Plus, Search, Undo2 } from "lucide-react"
+import { ArrowLeft, ArrowRight, ChevronLeft, LayoutGrid, Plus, Search, Undo2 } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -11,16 +11,18 @@ import { Input } from "@/components/ui/input"
 import { ConfirmDialog } from "@/components/delete-confirm-dialog"
 import { mtmChipClass } from "@/components/mtm/calm-classes"
 import { cm, packImageUrl, planogramRequest, refusalKey, type PackProduct, type Planogram } from "@/components/mtm/planogram/planogram-client"
+import { AutoLayoutDialog } from "@/components/mtm/planogram/auto-layout-dialog"
 import { ProductDialog } from "@/components/mtm/planogram/product-dialog"
 import { PublishDialog } from "@/components/mtm/planogram/publish-dialog"
 import { PackPicture, ShelfRack } from "@/components/mtm/planogram/shelf-rack"
 import { Stepper } from "@/components/mtm/planogram/stepper"
-import { addPack, dropPlace, movePack, removePack, setFacings, setShelfCount, setWidth, shiftPack, type Draft, type Place, type Step } from "@/lib/mtm/planogram/editor"
-import { PLANOGRAM_LIMITS, RACK, freeWidthMm, placeAt, placeKey, productIds, rackLayout, sizesFrom } from "@/lib/mtm/planogram/shelf"
+import { addPack, dropPlace, movePack, removePack, setDepth, setFacings, setShelfCount, setShelfHeight, setWidth, shiftPack, type Draft, type Place, type Step } from "@/lib/mtm/planogram/editor"
+import { PLANOGRAM_LIMITS, RACK, freeWidthMm, fullShelf, packMisfit, packsDeep, placeAt, placeKey, productIds, rackLayout, sizesFrom } from "@/lib/mtm/planogram/shelf"
 import { planogramLocale, shelfName } from "@/lib/mtm/planogram/words"
 
 type Loaded = { planogram: Planogram; products: PackProduct[] }
 type Drag = { from: Place | null; productId: string; x: number; y: number; moved: boolean }
+type Unsaved = { draft: Draft; name: string; section: string }
 type SaveState = "saved" | "saving" | "failed" | "stale"
 
 const SAVE_AFTER_MS = 700
@@ -56,8 +58,9 @@ function Editor({ planogram, products: firstProducts }: Loaded) {
   const locale = useLocale()
   const router = useRouter()
   const [products, setProducts] = useState(firstProducts)
-  const [draft, setDraft] = useState<Draft>({ widthMm: planogram.widthMm, shelves: planogram.shelves })
+  const [draft, setDraft] = useState<Draft>({ widthMm: planogram.widthMm, depthMm: planogram.depthMm, shelves: planogram.shelves })
   const [name, setName] = useState(planogram.name)
+  const [section, setSection] = useState(planogram.section ?? "")
   const [nameProblem, setNameProblem] = useState("")
   const [history, setHistory] = useState<Draft[]>([])
   const [selected, setSelected] = useState<Place | null>(null)
@@ -66,6 +69,7 @@ function Editor({ planogram, products: firstProducts }: Loaded) {
   const [save, setSave] = useState<SaveState>("saved")
   const [publishing, setPublishing] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [arranging, setArranging] = useState(false)
   const [productOpen, setProductOpen] = useState<PackProduct | "new" | null>(null)
   const [editingProducts, setEditingProducts] = useState(false)
   const [search, setSearch] = useState("")
@@ -80,12 +84,13 @@ function Editor({ planogram, products: firstProducts }: Loaded) {
   // A shelf may still hold a product that was taken out of the list: it is drawn, not offered.
   const allSizes = byId
   const placed = useMemo(() => new Set(productIds(draft.shelves)), [draft.shelves])
+  const stock = useMemo(() => fullShelf(draft.shelves, allSizes, draft.depthMm ?? null), [draft, allSizes])
   const shelf = (index: number) => shelfName(planogramLocale(locale), index + 1)
 
   /* ---- saving: one request at a time, always the newest draft ---- */
   const revision = useRef(planogram.revision)
   const savedName = useRef(planogram.name)
-  const pending = useRef<{ draft: Draft; name: string } | null>(null)
+  const pending = useRef<Unsaved | null>(null)
   const running = useRef<Promise<boolean> | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -98,7 +103,7 @@ function Editor({ planogram, products: firstProducts }: Loaded) {
     setSave("saving")
     const run = (async () => {
       const answer = await planogramRequest<{ revision: number; changed: boolean; name: string }>(`/${planogram.id}`, "PUT", {
-        revision: revision.current, name: next.name, widthMm: next.draft.widthMm, shelves: next.draft.shelves,
+        revision: revision.current, name: next.name, section: next.section || null, widthMm: next.draft.widthMm, depthMm: next.draft.depthMm ?? null, shelves: next.draft.shelves,
       })
       if (answer.ok) {
         revision.current = answer.data.revision
@@ -111,7 +116,7 @@ function Editor({ planogram, products: firstProducts }: Loaded) {
         // The name goes back to what it was; the shelf laid out beside it is still saved.
         setNameProblem(t("refusals.MTM_PLANOGRAM_NAME_TAKEN"))
         setName(savedName.current)
-        pending.current = { draft: (pending.current ?? next).draft, name: savedName.current }
+        pending.current = { ...(pending.current ?? next), name: savedName.current }
         return true
       }
       pending.current ??= next
@@ -124,7 +129,7 @@ function Editor({ planogram, products: firstProducts }: Loaded) {
     return ok && pending.current ? flush() : ok
   }, [planogram.id, t])
 
-  const schedule = useCallback((next: { draft: Draft; name: string }) => {
+  const schedule = useCallback((next: Unsaved) => {
     pending.current = next
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(() => void flush(), SAVE_AFTER_MS)
@@ -147,21 +152,23 @@ function Editor({ planogram, products: firstProducts }: Loaded) {
   function put(next: Draft) {
     setDraft(next)
     setSave((state) => (state === "stale" ? state : "saving"))
-    schedule({ draft: next, name })
+    schedule({ draft: next, name, section })
   }
-  function apply(step: Step) {
+  function apply(step: Step): boolean {
     if (!step.ok) {
       const { problem: why } = step
-      setProblem(why.code === "NO_ROOM" ? t("noRoom", { cm: cm(why.missingMm, locale) })
+      const tall = "productId" in why ? { name: byId[why.productId]?.name ?? "", shelf: shelf(why.shelf), cm: cm(why.missingMm, locale) } : null
+      setProblem(tall ? t(why.code === "TOO_TALL" ? "tooTall" : "tooDeep", tall) : why.code === "NO_ROOM" ? t("noRoom", { cm: cm(why.missingMm, locale) })
         : why.code === "SHELF_NOT_EMPTY" ? t("emptyShelfFirst", { shelf: shelf(why.shelf) })
           : why.code === "TOO_NARROW" ? t("tooNarrow") : t("limit"))
-      return
+      return false
     }
     setProblem("")
     setSelected(step.selected)
-    if (step.draft === draft) return
+    if (step.draft === draft) return true
     setHistory((past) => [...past.slice(-49), draft])
     put(step.draft)
+    return true
   }
   function undo() {
     const before = history.at(-1)
@@ -178,7 +185,14 @@ function Editor({ planogram, products: firstProducts }: Loaded) {
     if (next === name) return
     setName(next)
     setSave("saving")
-    schedule({ draft, name: next })
+    schedule({ draft, name: next, section })
+  }
+  function relabel(value: string) {
+    const next = value.trim()
+    if (next === section) return
+    setSection(next)
+    setSave("saving")
+    schedule({ draft, name, section: next })
   }
 
   /* ---- dragging, with a mouse or a pen; a finger taps and uses the buttons ---- */
@@ -247,9 +261,10 @@ function Editor({ planogram, products: firstProducts }: Loaded) {
   const [made, setMade] = useState<ReadonlySet<string>>(() => new Set())
   const live = products.filter((product) => !product.archivedAt)
   const categories = [...new Set(live.map((product) => product.category).filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b, locale))
+  const brands = [...new Set(live.map((product) => product.brand).filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b, locale))
   const needle = search.trim().toLocaleLowerCase(locale)
   const found = live
-    .filter((product) => (!category || product.category === category) && (!needle || `${product.name} ${product.barcode ?? ""}`.toLocaleLowerCase(locale).includes(needle)))
+    .filter((product) => (!category || product.category === category) && (!needle || `${product.name} ${product.brand ?? ""} ${product.barcode ?? ""}`.toLocaleLowerCase(locale).includes(needle)))
     .sort((a, b) => Number(made.has(b.id)) - Number(made.has(a.id)) || Number(order.has(a.id)) - Number(order.has(b.id)))
   const tiles = more || needle ? found : found.slice(0, FIRST_TILES)
 
@@ -279,6 +294,7 @@ function Editor({ planogram, products: firstProducts }: Loaded) {
           <div className="flex flex-wrap items-center gap-2">
             {save === "stale" ? <Button variant="outline" onClick={() => window.location.reload()}>{t("reload")}</Button> : null}
             {save === "failed" ? <Button variant="outline" onClick={() => void flush()}>{t("retry")}</Button> : null}
+            <Button variant="outline" disabled={!live.length} onClick={() => setArranging(true)}><LayoutGrid aria-hidden="true" />{t("autoLayout")}</Button>
             <Button variant="outline" disabled={!history.length} onClick={undo}><Undo2 aria-hidden="true" />{t("undo")}</Button>
             {published
               ? <Button variant="outline" onClick={() => void openPublish()}>{t("stores")}</Button>
@@ -331,9 +347,13 @@ function Editor({ planogram, products: firstProducts }: Loaded) {
               ) : null}
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
                 <dt className="text-muted-foreground">{t("size")}</dt>
-                <dd className="text-right tabular-nums">{cm(product.widthMm, locale)} × {cm(product.heightMm, locale)} {t("cm")}</dd>
+                <dd className="text-right tabular-nums">{cm(product.widthMm, locale)} × {cm(product.heightMm, locale)}{product.depthMm ? ` × ${cm(product.depthMm, locale)}` : ""} {t("cm")}</dd>
                 <dt className="text-muted-foreground">{t("where")}</dt>
                 <dd className="text-right">{shelf(selected[0])}</dd>
+                {(() => {
+                  const deep = packsDeep(product, draft.depthMm ?? null)
+                  return deep === null ? null : <><dt className="text-muted-foreground">{t("onFullShelf")}</dt><dd className="text-right tabular-nums">{t("packCount", { count: deep * item.facings })}</dd></>
+                })()}
               </dl>
               {mayEdit ? (
                 <div className="space-y-2">
@@ -357,10 +377,20 @@ function Editor({ planogram, products: firstProducts }: Loaded) {
                     <Input key={name} id="planogram-title" className="mt-1.5" defaultValue={name} maxLength={120} aria-invalid={Boolean(nameProblem)} onBlur={(event) => rename(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur() }} />
                     {nameProblem ? <p role="alert" className="mt-1 text-sm text-red-700 dark:text-red-400">{nameProblem}</p> : null}
                   </div>
+                  <div>
+                    <label htmlFor="planogram-section" className="text-sm font-medium">{t("section")}</label>
+                    <Input key={section} id="planogram-section" className="mt-1.5" defaultValue={section} maxLength={60} list="planogram-sections" placeholder={t("sectionPlaceholder")} onBlur={(event) => relabel(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur() }} />
+                    <datalist id="planogram-sections">{[...new Set([...categories, ...brands])].map((value) => <option key={value} value={value} />)}</datalist>
+                  </div>
                   <Stepper
                     label={t("widthCm")} value={draft.widthMm} text={cm(draft.widthMm, locale)} less={t("narrower")} more={t("wider")}
                     onStep={(by) => apply(setWidth(draft, allSizes, draft.widthMm + by * PLANOGRAM_LIMITS.widthStepMm))}
                     onType={(value) => apply(setWidth(draft, allSizes, Math.round(value * 10)))}
+                  />
+                  <Stepper
+                    label={t("depthCm")} value={draft.depthMm ?? 0} text={draft.depthMm ? cm(draft.depthMm, locale) : "—"} less={t("shallower")} more={t("deeper")} canLess={Boolean(draft.depthMm)}
+                    onStep={(by) => apply(setDepth(draft, sizes, draft.depthMm ? draft.depthMm + by * PLANOGRAM_LIMITS.depthStepMm : 300))}
+                    onType={(value) => apply(setDepth(draft, sizes, Math.round(value * 10)))}
                   />
                   <Stepper
                     label={t("shelfCount")} value={draft.shelves.length} less={t("shelfLess")} more={t("shelfMore")} canLess={draft.shelves.length > 1} canMore={draft.shelves.length < PLANOGRAM_LIMITS.maxShelves}
@@ -369,24 +399,51 @@ function Editor({ planogram, products: firstProducts }: Loaded) {
                 </>
               ) : null}
               <div>
-                <h3 className="text-sm font-medium">{t("freeSpace")}</h3>
-                <ul className="mt-2 space-y-2.5 text-sm">
+                <h3 className="text-sm font-medium">{t("shelves")}</h3>
+                <ul className="mt-2 space-y-3 text-sm">
                   {draft.shelves.map((row, index) => {
                     const free = freeWidthMm(row, draft.widthMm, allSizes)
+                    const tall = row.items.find((place) => packMisfit(allSizes[place.productId], row, draft.depthMm ?? null))
                     return (
                       <li key={index}>
                         <span className="flex justify-between gap-3">
                           <span>{shelf(index)}</span>
-                          <span className={free < 0 ? "font-medium text-red-700 dark:text-red-400" : "text-muted-foreground"}>{free < 0 ? t("overBy", { cm: cm(-free, locale) }) : free < 10 ? t("full") : `${cm(free, locale)} ${t("cm")}`}</span>
+                          <span className={free < 0 ? "font-medium text-red-700 dark:text-red-400" : "text-muted-foreground"}>{free < 0 ? t("overBy", { cm: cm(-free, locale) }) : free < 10 ? t("full") : t("freeCm", { cm: cm(free, locale) })}</span>
                         </span>
                         <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
                           <span className={`block h-full rounded-full ${free < 0 ? "bg-red-600" : "bg-slate-500"}`} style={{ width: `${Math.min(100, Math.max(0, 100 - (100 * free) / draft.widthMm))}%` }} />
                         </span>
+                        {mayEdit ? (
+                          <label className="mt-1.5 flex items-center justify-between gap-3 text-muted-foreground">
+                            <span>{t("shelfHeight")}</span>
+                            <span className="flex items-center gap-1.5">
+                              <Input
+                                key={row.heightMm ?? ""} inputMode="decimal" defaultValue={row.heightMm ? cm(row.heightMm, locale) : ""} placeholder={t("shelfHeightAny")} aria-label={t("shelfHeightOf", { shelf: shelf(index) })} className="h-9 w-20 text-right tabular-nums text-foreground"
+                                onBlur={(event) => {
+                                  const typed = event.target.value.trim().replace(",", ".")
+                                  const next = typed ? Math.round(Number(typed) * 10) : null
+                                  if (next === (row.heightMm ?? null)) return
+                                  // What is refused goes back to what the shelf is.
+                                  if (!apply(setShelfHeight(draft, sizes, index, next))) event.target.value = row.heightMm ? cm(row.heightMm, locale) : ""
+                                }}
+                                onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur() }}
+                              />
+                              {t("cm")}
+                            </span>
+                          </label>
+                        ) : null}
+                        {tall ? <span className="mt-1 block font-medium text-red-700 dark:text-red-400">{t("outgrew", { name: byId[tall.productId]?.name ?? "" })}</span> : null}
                       </li>
                     )
                   })}
                 </ul>
               </div>
+              {stock.packs ? (
+                <div className="border-t border-border pt-3 text-sm">
+                  <p className="flex justify-between gap-3"><span>{t("onFullShelf")}</span><span className="font-semibold tabular-nums">{t("packCount", { count: stock.packs })}</span></p>
+                  {stock.unknown ? <p className="mt-1 text-muted-foreground">{t("depthUnknown", { count: stock.unknown })}</p> : null}
+                </div>
+              ) : null}
               {mayEdit ? <Button variant="ghost" className="w-full" onClick={() => setDeleting(true)}>{t("delete")}</Button> : null}
             </>
           )}
@@ -451,6 +508,7 @@ function Editor({ planogram, products: firstProducts }: Loaded) {
       <ProductDialog
         product={productOpen}
         categories={categories}
+        brands={brands}
         onClose={() => setProductOpen(null)}
         onSaved={(saved) => {
           if (!byId[saved.id]) setMade((ids) => new Set([...ids, saved.id]))
@@ -460,6 +518,13 @@ function Editor({ planogram, products: firstProducts }: Loaded) {
           setCategory("")
         }}
         onDeleted={(productId) => setProducts((list) => list.filter((row) => row.id !== productId))}
+      />
+      <AutoLayoutDialog
+        open={arranging}
+        draft={draft}
+        products={live}
+        onClose={() => setArranging(false)}
+        onArranged={(shelves) => apply({ ok: true, draft: { ...draft, shelves }, selected: null })}
       />
       <PublishDialog
         open={publishing}

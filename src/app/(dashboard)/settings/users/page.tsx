@@ -11,7 +11,7 @@ import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { StatCard } from "@/components/stat-card"
 import {
   Users, Plus, Pencil, Trash2, Shield, ShieldCheck, Eye,
-  Headphones, KeyRound, Loader2, UserCheck, UserX,
+  Headphones, KeyRound, Loader2, Lock, UserCheck, UserX,
 } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 import { formatDate } from "@/lib/format-date"
@@ -30,6 +30,7 @@ import {
   type User,
 } from "@/components/settings/user-card-dialogs"
 import { orgFromSession } from "@/lib/nav-items"
+import { mayManageAccount } from "@/lib/platform-admin-protection"
 import { tenantHideableModules } from "@/lib/user-module-access"
 
 const COLOR_MAP: Record<string, string> = {
@@ -55,6 +56,8 @@ const ROLE_ICONS: Record<string, React.ReactNode> = {
   viewer: <Eye className="h-3 w-3" />,
 }
 
+/** The cells that change the account on a press. */
+const SWITCH_COLUMNS = new Set(["isAvailable", "isActive", "totpEnabled", "voiceEnabled", "boardReports"])
 
 export default function UsersSettingsPage() {
   const { data: session } = useSession()
@@ -209,11 +212,19 @@ export default function UsersSettingsPage() {
   const roleLabel = (id: string, fallbackName?: string) =>
     ts.has(`role_${id}`) ? ts(`role_${id}` as never) : (fallbackName || id)
 
+  // The platform administrator's account: its row is read here, never changed — the API refuses too.
+  const locked = (user: User) => !mayManageAccount(session?.user?.role ?? "", user.role)
+
   const actionsColumn = {
     key: "actions",
     label: tu("colActions"),
     className: "w-[15rem] whitespace-nowrap",
-    render: (item: User) => (
+    render: (item: User) => locked(item) ? (
+      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" title={tu("error_PLATFORM_ADMIN_PROTECTED")}>
+        <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        {tu("platformAdminLocked")}
+      </span>
+    ) : (
       <div className="flex items-center gap-1">
         <Button
           variant="outline"
@@ -531,7 +542,10 @@ export default function UsersSettingsPage() {
         )
       },
     }] : []),
-  ]
+  ].map((column) => SWITCH_COLUMNS.has(column.key) ? {
+    ...column,
+    render: (item: User) => locked(item) ? <div inert className="opacity-50">{column.render(item)}</div> : column.render(item),
+  } : column)
 
   if (loading) {
     return (
