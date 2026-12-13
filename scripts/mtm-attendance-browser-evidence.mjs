@@ -1081,7 +1081,7 @@ try {
     await history.getByTestId('employment-event').waitFor()
     // The job title is saved from the same page.
     await page.locator('#employee-position').fill('Fixture clerk')
-    await clickResponse(page.getByRole('button', { name: pt('employeeSave'), exact: true }), `${apiRoot}/employees/${card.id}`)
+    await clickResponse(page.locator('form').filter({ has: page.locator('#employee-position') }).getByRole('button', { name: pt('employeeSave'), exact: true }), `${apiRoot}/employees/${card.id}`)
     const saved = await rosterCard('Fixture roster 01')
     assert.equal(saved.role, 'EMPLOYEE'); assert.equal(saved.position, 'Fixture clerk')
   })
