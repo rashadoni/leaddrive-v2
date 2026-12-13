@@ -5,8 +5,10 @@ import { leaveActor } from "@/lib/mtm/leave-http"
 import { readLeaveOrderPaper } from "@/lib/mtm/leave-orders"
 import { buildLeaveOrderPdf } from "@/lib/mtm/leave-order-pdf"
 
+type Context = { params: Promise<{ id: string }> }
+
 /** An issued order by its id, or the draft of one by the id of the leave. */
-export const GET = withMtmAttendanceAuth<{ params: Promise<{ id: string }> }>("read", async (_req, auth, { params }) => {
+export const GET = withMtmAttendanceAuth<Context>("read", async (_req, auth, { params }) => {
   try {
     const paper = await readLeaveOrderPaper(leaveActor(auth), (await params).id)
     const pdf = buildLeaveOrderPdf({ ...paper, voided: "voidedAt" in paper && Boolean(paper.voidedAt) })

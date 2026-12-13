@@ -3,7 +3,9 @@ import { attendanceRequestFailure, attendanceRequestResponse } from "@/lib/mtm/a
 import { leaveActor } from "@/lib/mtm/leave-http"
 import { readLeaveEmployee } from "@/lib/mtm/leave-store"
 
-export const GET = withMtmAttendanceAuth<{ params: Promise<{ agentId: string }> }>("read", async (_req, auth, { params }) => {
+type Context = { params: Promise<{ agentId: string }> }
+
+export const GET = withMtmAttendanceAuth<Context>("read", async (_req, auth, { params }) => {
   try { return attendanceRequestResponse(await readLeaveEmployee(leaveActor(auth), (await params).agentId)) }
   catch (error) { return attendanceRequestFailure(error) }
 })
