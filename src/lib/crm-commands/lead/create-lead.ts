@@ -2,7 +2,8 @@ import type { Lead, Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { requireFieldPermissions } from "@/lib/field-filter"
 import { executeWorkflows } from "@/lib/workflow-engine"
-import { createNotification } from "@/lib/notifications"
+import { leadAssignedNotice, newLeadNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { applyLeadAssignmentRules } from "@/lib/lead-assignment"
 import { fireWebhooks } from "@/lib/webhooks"
 import { refreshProfileForSource } from "@/lib/unified-profile/profile-builder"
@@ -120,21 +121,19 @@ function dispatchCreatedLeadEffects(
   refreshProfileForSource(prisma, orgId, "lead", lead.id).catch((error) =>
     console.error("[createLeadCommand] profile refresh failed", error),
   )
-  createNotification({
+  notifyInLanguage({
     organizationId: orgId,
     type: "info",
-    title: "Новый лид",
-    message: `Создан лид «${lead.contactName}»${lead.companyName ? ` (${lead.companyName})` : ""}`,
+    text: newLeadNotice({ name: lead.contactName, company: lead.companyName }),
     entityType: "lead",
     entityId: lead.id,
   }).catch(() => {})
   if (lead.assignedTo && lead.assignedTo !== userId) {
-    createNotification({
+    notifyInLanguage({
       organizationId: orgId,
       userId: lead.assignedTo,
       type: "info",
-      title: "Вам назначен лид",
-      message: `«${lead.contactName}»${lead.companyName ? ` (${lead.companyName})` : ""}`,
+      text: leadAssignedNotice({ name: lead.contactName, company: lead.companyName }),
       entityType: "lead",
       entityId: lead.id,
       push: true,

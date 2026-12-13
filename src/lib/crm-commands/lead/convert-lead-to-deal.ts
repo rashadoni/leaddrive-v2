@@ -4,7 +4,8 @@ import { prisma, logAudit } from "@/lib/prisma"
 import { requireFieldPermissions } from "@/lib/field-filter"
 import { applyRecordFilter } from "@/lib/sharing-rules"
 import { executeWorkflows } from "@/lib/workflow-engine"
-import { createNotification } from "@/lib/notifications"
+import { leadConvertedNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { fireWebhooks } from "@/lib/webhooks"
 import { triggerSurveysOnLeadConverted } from "@/lib/survey-triggers"
 import type { CrmCommandActorContext } from "../actor-context"
@@ -155,11 +156,10 @@ function dispatchLeadConvertedEffects(
     userId: actorUserId ?? undefined,
   })
   executeWorkflows(organizationId, "lead", "status_changed", lead).catch(() => {})
-  createNotification({
+  notifyInLanguage({
     organizationId,
     type: "success",
-    title: "Лид конвертирован!",
-    message: `Лид «${lead.contactName}» преобразован в сделку «${result.deal.name}»`,
+    text: leadConvertedNotice({ lead: lead.contactName, deal: result.deal.name }),
     entityType: "lead",
     entityId: lead.id,
   }).catch(() => {})

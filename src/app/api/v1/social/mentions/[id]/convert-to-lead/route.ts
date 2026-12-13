@@ -5,7 +5,8 @@ import { prisma, logAudit } from "@/lib/prisma"
 import { scoreLeadNow } from "@/lib/ai/lead-scoring"
 import { withSocialMonitoringMutationFence } from "@/lib/social/with-monitoring-mutation-fence"
 import { executeWorkflows } from "@/lib/workflow-engine"
-import { createNotification } from "@/lib/notifications"
+import { newLeadNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { fireWebhooks } from "@/lib/webhooks"
 import { refreshProfileForSource } from "@/lib/unified-profile/profile-builder"
 import { CONVERTED_STATUS } from "@/lib/social/mention-status"
@@ -181,11 +182,10 @@ export const POST = withSocialMonitoringMutationFence("leads", "write", async (r
   await refreshProfileForSource(prisma, orgId, "lead", lead.id).catch((error) => {
     console.error("[cdp-hook] social-convert lead profile refresh failed", error)
   })
-  await createNotification({
+  await notifyInLanguage({
     organizationId: orgId,
     type: "info",
-    title: "Новый лид",
-    message: `Создан лид «${lead.contactName}» из ${mention.platform}`,
+    text: newLeadNotice({ name: lead.contactName, source: mention.platform }),
     entityType: "lead",
     entityId: lead.id,
   }).catch((error) => {

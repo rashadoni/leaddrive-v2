@@ -18,6 +18,9 @@ vi.mock("@/lib/prisma", () => ({
     user: {
       findMany: vi.fn(),
     },
+    organization: {
+      findUnique: vi.fn(async () => ({ settings: { language: "az" } })),
+    },
   },
 }))
 vi.mock("@/lib/notifications", () => ({ createNotification: vi.fn(async () => {}) }))
@@ -371,7 +374,7 @@ describe("social coverage alerts", () => {
       },
     ])
     updateSources.mockResolvedValue({ count: 1 })
-    findUsers.mockResolvedValue([{ id: "admin-1" }, { id: "manager-1" }])
+    findUsers.mockResolvedValue([{ id: "admin-1", preferredLanguage: null }, { id: "manager-1", preferredLanguage: "ru" }])
 
     const result = await runSocialCoverageSloChecks({ organizationId: "org-1", now })
 
@@ -390,6 +393,11 @@ describe("social coverage alerts", () => {
       awaitPush: true,
       kind: "social.coverage",
     }))
+    // The organization's language, or the person's own.
+    expect(vi.mocked(createNotification).mock.calls.map(([notice]) => [notice.userId, notice.title])).toEqual([
+      ["admin-1", "Monitorinq: məlumat toplanmır"],
+      ["manager-1", "Мониторинг: сбой сбора"],
+    ])
   })
 
   // Prod 2026-11-08: thirty LeadDrive Inc. sources broken since July raised

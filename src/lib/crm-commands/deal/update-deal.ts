@@ -3,7 +3,8 @@ import { prisma, logAudit } from "@/lib/prisma"
 import { requireFieldPermissions } from "@/lib/field-filter"
 import { applyRecordFilter } from "@/lib/sharing-rules"
 import { executeWorkflows } from "@/lib/workflow-engine"
-import { createNotification } from "@/lib/notifications"
+import { cashbackDueNotice, dealStageNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { fireWebhooks } from "@/lib/webhooks"
 import { recordStageTransition } from "@/lib/revenue-intelligence/transition-recorder"
 import { wonStageNames, lostStageNames } from "@/lib/marketing-attribution/won-stages"
@@ -628,11 +629,10 @@ export async function updateDealCommand(
     // Notification for stage change
     if (parsed.data.stage && existing?.stage !== parsed.data.stage) {
       const isWon = isWonRequest
-      createNotification({
+      notifyInLanguage({
         organizationId: orgId,
         type: isWon ? "success" : isLostRequest ? "error" : "info",
-        title: isWon ? "Сделка выиграна!" : isLostRequest ? "Сделка проиграна" : "Смена стадии сделки",
-        message: `Сделка «${updated.name}»: ${existing?.stage} → ${parsed.data.stage}`,
+        text: dealStageNotice({ name: updated.name, from: existing?.stage, to: parsed.data.stage, outcome: isWon ? "won" : isLostRequest ? "lost" : null }),
         entityType: "deal",
         entityId: id,
         // Deal-won targets the owner (assignedTo) so the best-effort push
@@ -659,15 +659,10 @@ export async function updateDealCommand(
           )
 
           for (const r of rolesWithCashback) {
-            const name = contactMap[r.contactId] || "Контакт"
-            const amount = r.cashbackType === "percent"
-              ? `${r.cashbackValue}% от суммы сделки`
-              : `$${r.cashbackValue}`
-            createNotification({
+            notifyInLanguage({
               organizationId: orgId,
               type: "warning",
-              title: "💰 Кэшбек к выплате",
-              message: `Сделка «${updated.name}» выиграна — выплатить кэшбек ${amount} контакту ${name}`,
+              text: cashbackDueNotice({ deal: updated.name, contact: contactMap[r.contactId], type: r.cashbackType, value: r.cashbackValue }),
               entityType: "deal",
               entityId: id,
             }).catch(() => {})

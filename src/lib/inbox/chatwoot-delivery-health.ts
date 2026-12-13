@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
-import { createNotification } from "@/lib/notifications"
+import { deliveryBreakdownNotice, titlesInEveryLanguage } from "@/lib/notifications/crm-notice-text"
+import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 
 /**
  * What "delivered" is allowed to mean for a Chatwoot-bridged reply.
@@ -159,9 +160,6 @@ export async function deliveryFailureStreak(
   return { streak, providerError, newestFailureAt }
 }
 
-/** Stored on every breakdown alert; it is also how the daily de-duplication finds them. */
-const DELIVERY_BREAKDOWN_TITLE = "Ответы не доходят до клиента"
-
 /**
  * Tell the inbox team that a channel stopped carrying our replies.
  *
@@ -185,15 +183,19 @@ export async function notifyDeliveryBreakdown(
   db: Pick<PrismaClient, "notification" | "user"> = prisma,
 ): Promise<boolean> {
   try {
+    const text = deliveryBreakdownNotice({
+      platform: opts.platform, failures: opts.failures, contact: opts.contactName, providerError: opts.providerError,
+    })
     // Notification stores no event kind — the `kind` below only gates the push
     // preference — so the de-duplication keys on stored columns that do
-    // identify this alert: the conversation it is about, and its title.
+    // identify this alert: the conversation it is about, and its title — in any
+    // language, colleagues are told in their own.
     const recent = await db.notification.findFirst({
       where: {
         organizationId: opts.orgId,
         entityType: "inbox_message",
         entityId: opts.conversationId,
-        title: DELIVERY_BREAKDOWN_TITLE,
+        title: { in: titlesInEveryLanguage(text) },
         createdAt: { gte: new Date(Date.now() - DELIVERY_BREAKDOWN_NOTICE_WINDOW_MS) },
       },
       select: { id: true },
@@ -208,22 +210,16 @@ export async function notifyDeliveryBreakdown(
       },
       select: { id: true },
     })
-    const detail = opts.providerError ? ` Ошибка канала: ${opts.providerError}` : ""
-    await Promise.all(
-      team.map((member: { id: string }) =>
-        createNotification({
-          organizationId: opts.orgId,
-          userId: member.id,
-          type: "warning",
-          title: DELIVERY_BREAKDOWN_TITLE,
-          message: `${opts.platform}: ${opts.failures} ответа подряд не доставлены клиенту ${opts.contactName}. Автоответы в этом диалоге остановлены.${detail}`,
-          entityType: "inbox_message",
-          entityId: opts.conversationId,
-          kind: "inbox.delivery_failure",
-          push: true,
-        }).catch(() => {}),
-      ),
-    )
+    await notifyPeopleInLanguage({
+      organizationId: opts.orgId,
+      userIds: team.map((member: { id: string }) => member.id),
+      type: "warning",
+      text,
+      entityType: "inbox_message",
+      entityId: opts.conversationId,
+      kind: "inbox.delivery_failure",
+      push: true,
+    })
     return true
   } catch {
     /* the alert is best-effort; it must never break the reply path */

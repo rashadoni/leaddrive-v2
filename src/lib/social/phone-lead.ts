@@ -2,7 +2,8 @@ import { prisma, logAudit } from "@/lib/prisma"
 import { matchInboundLeadId } from "@/lib/inbound-lead-match"
 import { CONVERTED_STATUS } from "@/lib/social/mention-status"
 import { executeWorkflows } from "@/lib/workflow-engine"
-import { createNotification } from "@/lib/notifications"
+import { newLeadNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { fireWebhooks } from "@/lib/webhooks"
 import { refreshProfileForSource } from "@/lib/unified-profile/profile-builder"
 import { deliverSocialLeadToWhatsAppGroup } from "@/lib/social/whatsapp-group-delivery"
@@ -158,11 +159,10 @@ export async function processSocialPhoneLead(input: ProcessSocialPhoneLeadInput)
   refreshProfileForSource(prisma, input.organizationId, "lead", lead.id).catch((e) =>
     console.error("[social-phone-lead] profile refresh failed", e),
   )
-  createNotification({
+  notifyInLanguage({
     organizationId: input.organizationId,
     type: "info",
-    title: "Новый лид",
-    message: `Создан лид «${lead.contactName}» из ${input.platform}`,
+    text: newLeadNotice({ name: lead.contactName, source: input.platform }),
     entityType: "lead",
     entityId: lead.id,
   }).catch(() => {})

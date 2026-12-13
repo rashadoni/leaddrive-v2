@@ -9,7 +9,8 @@ import { PiiMasker } from "@/lib/ai/pii-masker"
 import { sanitizeForPrompt } from "@/lib/sanitize"
 import { checkAiBudget, calculateAiCost, getAiLimits, checkConversationAiLimits } from "@/lib/ai/budget"
 import { recordInboundAttack, screenInboundCustomerTexts } from "@/lib/ai/inbound-screen"
-import { createNotification } from "@/lib/notifications"
+import { botHandedOverNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 import { buildInboxKbContextDetailed } from "@/lib/inbox/kb-context"
 import { scoreAiResponse, qualityMetadata, type AiQualityMetadata } from "@/lib/ai/response-scorer"
 import { readAiReplyPolicy, decideAiReplyAction, isInAiRollout } from "@/lib/inbox/ai-reply-gate"
@@ -1427,21 +1428,16 @@ export async function maybeAiAutoReply(opts: {
           where: { organizationId: opts.orgId, role: { in: ["admin", "manager", "support"] }, isActive: true },
           select: { id: true },
         })
-        await Promise.all(
-          team.map((u: { id: string }) =>
-            createNotification({
-              organizationId: opts.orgId,
-              userId: u.id,
-              type: "warning",
-              title: "Бот эскалировал диалог",
-              message: `AI-ассистент передал диалог (${opts.platform}) оператору — нужен ответ человека`,
-              entityType: "inbox_message",
-              entityId: opts.conversationId,
-              kind: "inbox.message",
-              push: true,
-            }).catch(() => {}),
-          ),
-        )
+        await notifyPeopleInLanguage({
+          organizationId: opts.orgId,
+          userIds: team.map((u: { id: string }) => u.id),
+          type: "warning",
+          text: botHandedOverNotice({ platform: opts.platform }),
+          entityType: "inbox_message",
+          entityId: opts.conversationId,
+          kind: "inbox.message",
+          push: true,
+        })
       } catch {
         /* notification failure must not affect the reply */
       }

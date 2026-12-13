@@ -8,6 +8,8 @@
 import { createHash, randomUUID } from "node:crypto"
 import { prisma } from "@/lib/prisma"
 import { createNotification } from "@/lib/notifications"
+import { botHandedOverNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 import { createTicketWithAssignment } from "@/lib/ticket-factory"
 import { sendConversationReply, type ConversationReplyChannel } from "@/lib/inbox/send-conversation-reply"
 import { claimConversationAiReply, generateChannelAiReply, releaseConversationAiReplyClaim } from "@/lib/social/ai-autoreply"
@@ -228,21 +230,16 @@ async function notifyEscalationTeam(orgId: string, platform: string, conversatio
       where: { organizationId: orgId, role: { in: ["admin", "manager", "support"] }, isActive: true },
       select: { id: true },
     })
-    await Promise.all(
-      team.map((u: { id: string }) =>
-        createNotification({
-          organizationId: orgId,
-          userId: u.id,
-          type: "warning",
-          title: "Бот эскалировал диалог",
-          message: `AI-ассистент передал диалог (${platform}) оператору — нужен ответ человека`,
-          entityType: "inbox_message",
-          entityId: conversationId,
-          kind: "inbox.message",
-          push: true,
-        }).catch(() => {}),
-      ),
-    )
+    await notifyPeopleInLanguage({
+      organizationId: orgId,
+      userIds: team.map((u: { id: string }) => u.id),
+      type: "warning",
+      text: botHandedOverNotice({ platform }),
+      entityType: "inbox_message",
+      entityId: conversationId,
+      kind: "inbox.message",
+      push: true,
+    })
   } catch {
     /* notification failure must not affect the reply */
   }

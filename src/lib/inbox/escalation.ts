@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
-import { createNotification } from "@/lib/notifications"
+import { botHandedOverNotice, escalationKeywordNotice, titlesInEveryLanguage } from "@/lib/notifications/crm-notice-text"
+import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 
 /**
  * Keyword auto-escalation for the omnichannel inbox. When a customer's inbound message
@@ -43,21 +44,16 @@ export async function notifyEscalationTeam(opts: {
       where: { organizationId: opts.orgId, role: { in: ["admin", "manager", "support"] }, isActive: true },
       select: { id: true },
     })
-    await Promise.all(
-      team.map((u: { id: string }) =>
-        createNotification({
-          organizationId: opts.orgId,
-          userId: u.id,
-          type: "warning",
-          title: "Диалог требует оператора",
-          message: `Клиент ${opts.contactName} написал ключевое слово «${opts.keyword}» (${opts.platform}) — нужен ответ человека`,
-          entityType: "inbox_message",
-          entityId: opts.conversationId,
-          kind: "inbox.message",
-          push: true,
-        }).catch(() => {}),
-      ),
-    )
+    await notifyPeopleInLanguage({
+      organizationId: opts.orgId,
+      userIds: team.map((u: { id: string }) => u.id),
+      type: "warning",
+      text: escalationKeywordNotice({ contact: opts.contactName, keyword: opts.keyword, platform: opts.platform }),
+      entityType: "inbox_message",
+      entityId: opts.conversationId,
+      kind: "inbox.message",
+      push: true,
+    })
   } catch {
     /* notification failure must never block the webhook 200 */
   }
@@ -65,7 +61,6 @@ export async function notifyEscalationTeam(opts: {
 
 /** How long one «the bot handed this conversation over» notice covers the conversation. */
 const NEEDS_PERSON_NOTICE_WINDOW_MS = 60 * 60 * 1000
-const NEEDS_PERSON_NOTICE_TITLE = "Бот эскалировал диалог"
 
 /**
  * The AI could not finish a conversation and a person has to take it — on a channel whose messages
@@ -85,12 +80,14 @@ export async function notifyConversationNeedsPerson(opts: {
   platform: string
 }): Promise<boolean> {
   try {
+    const text = botHandedOverNotice({ platform: opts.platform })
     const recent = await prisma.notification.findFirst({
       where: {
         organizationId: opts.orgId,
         entityType: "inbox_message",
         entityId: opts.conversationId,
-        title: NEEDS_PERSON_NOTICE_TITLE,
+        // Colleagues are told in their own languages, so the notice may already be there in any of them.
+        title: { in: titlesInEveryLanguage(text) },
         createdAt: { gt: new Date(Date.now() - NEEDS_PERSON_NOTICE_WINDOW_MS) },
       },
       select: { id: true },
@@ -100,21 +97,16 @@ export async function notifyConversationNeedsPerson(opts: {
       where: { organizationId: opts.orgId, role: { in: ["admin", "manager", "support"] }, isActive: true },
       select: { id: true },
     })
-    await Promise.all(
-      team.map((u: { id: string }) =>
-        createNotification({
-          organizationId: opts.orgId,
-          userId: u.id,
-          type: "warning",
-          title: NEEDS_PERSON_NOTICE_TITLE,
-          message: `AI-ассистент передал диалог (${opts.platform}) оператору — нужен ответ человека`,
-          entityType: "inbox_message",
-          entityId: opts.conversationId,
-          kind: "inbox.message",
-          push: true,
-        }).catch(() => {}),
-      ),
-    )
+    await notifyPeopleInLanguage({
+      organizationId: opts.orgId,
+      userIds: team.map((u: { id: string }) => u.id),
+      type: "warning",
+      text,
+      entityType: "inbox_message",
+      entityId: opts.conversationId,
+      kind: "inbox.message",
+      push: true,
+    })
     return team.length > 0
   } catch {
     return false
