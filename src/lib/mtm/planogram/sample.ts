@@ -7,6 +7,9 @@ import { productIds, readShelves } from "@/lib/mtm/planogram/shelf"
 import { SAMPLE_GROUPS, SAMPLE_PACKS, SAMPLE_PICTURE_B64, SAMPLE_PLANOGRAMS } from "@/lib/mtm/planogram/sample-packs"
 import { planogramLocale } from "@/lib/mtm/planogram/words"
 
+/** Two of them show what «a main product» does when the example is laid out automatically. */
+const KEY_PACKS: ReadonlySet<string> = new Set(["cvit", "omeqa"])
+
 /**
  * The example set: packs and two draft shelves, so the section can be shown
  * and tried before anybody photographed a product. Nothing is published to
@@ -42,7 +45,7 @@ export async function addSample(orgId: string, userId: string | null): Promise<{
       }
       const product = await tx.mtmShelfProduct.create({
         data: {
-          organizationId: orgId, name, category: SAMPLE_GROUPS[pack.group][language], widthMm: pack.widthMm, heightMm: pack.heightMm,
+          organizationId: orgId, name, category: SAMPLE_GROUPS[pack.group][language], widthMm: pack.widthMm, heightMm: pack.heightMm, depthMm: Math.min(pack.widthMm, 60), isKey: KEY_PACKS.has(pack.key),
           imageId: images.get(sha256), isSample: true, createdByUserId: userId,
         },
         select: { id: true },
@@ -56,7 +59,7 @@ export async function addSample(orgId: string, userId: string | null): Promise<{
       if (names.has(name)) continue
       await tx.mtmPlanogram.create({
         data: {
-          organizationId: orgId, name, widthMm: planogram.widthMm, isSample: true, createdByUserId: userId,
+          organizationId: orgId, name, widthMm: planogram.widthMm, depthMm: 300, isSample: true, createdByUserId: userId,
           shelves: planogram.shelves.map((shelf) => ({ items: shelf.map(([key, facings]) => ({ productId: ids.get(key)!, facings })) })),
         },
       })

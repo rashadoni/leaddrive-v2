@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { MTM_TAB_ROW, mtmTabClass } from "@/components/mtm/calm-classes"
+import { MTM_TAB_ROW, mtmChipClass, mtmTabClass } from "@/components/mtm/calm-classes"
 import { MtmPageHeader } from "@/components/mtm/page-header"
 import { PhotoThumbnailImg } from "@/components/mtm/photo-thumbnail-img"
 import { CheckView } from "@/components/mtm/planogram/check-view"
@@ -36,6 +36,7 @@ export function PlanogramWorkspace() {
   const [failed, setFailed] = useState(false)
   const [naming, setNaming] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [section, setSection] = useState("")
 
   const load = useCallback(async () => {
     const answer = await planogramRequest<Home>("")
@@ -45,6 +46,8 @@ export function PlanogramWorkspace() {
   useEffect(() => { void load() }, [load, tab])
 
   const open = (next: Tab, rest = "") => router.push(next === "list" ? "/mtm/planograms" : `/mtm/planograms?tab=${next}${rest}`, { scroll: false })
+  const sections = [...new Set((home?.planograms ?? []).flatMap((planogram) => (planogram.section ? [planogram.section] : [])))].sort((a, b) => a.localeCompare(b))
+  const shown = (home?.planograms ?? []).filter((planogram) => !section || !sections.includes(section) || planogram.section === section)
   const products = Object.fromEntries((home?.products ?? []).map((product) => [product.id, product]))
 
   async function sample(method: "POST" | "DELETE") {
@@ -105,9 +108,14 @@ export function PlanogramWorkspace() {
             </section>
           ) : null}
 
+          {sections.length > 1 ? (
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("section")}>
+              {["", ...sections].map((value) => <button key={value} type="button" aria-pressed={section === value} onClick={() => setSection(value)} className={`min-h-9 rounded-full border px-3 text-sm ${mtmChipClass(section === value)}`}>{value || t("all")}</button>)}
+            </div>
+          ) : null}
           {home.planograms.length ? (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-              {home.planograms.map((planogram) => {
+              {shown.map((planogram) => {
                 const kinds = productIds(planogram.shelves).length
                 return (
                   <Link key={planogram.id} href={`/mtm/planograms/${planogram.id}`} className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-foreground/40">
@@ -116,6 +124,7 @@ export function PlanogramWorkspace() {
                     </span>
                     <span className="flex flex-1 flex-col gap-1 p-4 text-sm">
                       <span className="text-base font-semibold">{planogram.name}</span>
+                      {planogram.section ? <span className="font-medium">{planogram.section}</span> : null}
                       <span className="text-muted-foreground">
                         {planogram.number ? t("storesProducts", { stores: planogram.stores, products: kinds }) : t("shelvesProducts", { shelves: planogram.shelves.length, products: kinds })}
                       </span>
@@ -144,21 +153,22 @@ export function PlanogramWorkspace() {
           {home.hasSample ? <Button variant="ghost" size="sm" disabled={busy} onClick={() => void sample("DELETE")}>{t("sampleRemove")}</Button> : null}
         </>
       ) : null}
-      <NewPlanogramDialog open={naming} onOpenChange={setNaming} onCreated={(id) => router.push(`/mtm/planograms/${id}`)} />
+      <NewPlanogramDialog open={naming} sections={[...new Set([...sections, ...(home?.products ?? []).flatMap((product) => [product.category, product.brand].filter((value): value is string => Boolean(value)))])]} onOpenChange={setNaming} onCreated={(id) => router.push(`/mtm/planograms/${id}`)} />
     </div>
   )
 }
 
-function NewPlanogramDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (open: boolean) => void; onCreated: (id: string) => void }) {
+function NewPlanogramDialog({ open, sections, onOpenChange, onCreated }: { open: boolean; sections: string[]; onOpenChange: (open: boolean) => void; onCreated: (id: string) => void }) {
   const t = useTranslations("mtmPlanograms")
   const [name, setName] = useState("")
+  const [section, setSection] = useState("")
   const [problem, setProblem] = useState("")
   const [busy, setBusy] = useState(false)
-  useEffect(() => { if (open) { setName(""); setProblem("") } }, [open])
+  useEffect(() => { if (open) { setName(""); setSection(""); setProblem("") } }, [open])
   async function create() {
     if (!name.trim()) return setProblem(t("nameRequired"))
     setBusy(true)
-    const answer = await planogramRequest<{ id: string }>("", "POST", { name: name.trim() })
+    const answer = await planogramRequest<{ id: string }>("", "POST", { name: name.trim(), section: section.trim() || null })
     setBusy(false)
     if (!answer.ok) return setProblem(t(refusalKey(answer)))
     onCreated(answer.data.id)
@@ -171,6 +181,10 @@ function NewPlanogramDialog({ open, onOpenChange, onCreated }: { open: boolean; 
           <Label htmlFor="planogram-name">{t("name")}</Label>
           <Input id="planogram-name" data-dialog-initial-focus="" value={name} maxLength={120} placeholder={t("namePlaceholder")} onChange={(event) => { setName(event.target.value); setProblem("") }} aria-invalid={Boolean(problem)} />
           {problem ? <p role="alert" className="text-sm text-red-700 dark:text-red-400">{problem}</p> : null}
+          <Label htmlFor="planogram-new-section" className="pt-2">{t("section")}</Label>
+          <Input id="planogram-new-section" value={section} maxLength={60} list="planogram-new-sections" placeholder={t("sectionPlaceholder")} onChange={(event) => setSection(event.target.value)} />
+          <datalist id="planogram-new-sections">{sections.map((value) => <option key={value} value={value} />)}</datalist>
+          <p className="text-sm text-muted-foreground">{t("sectionHint")}</p>
         </DialogContent>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{t("cancel")}</Button>

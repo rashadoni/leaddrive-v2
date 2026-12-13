@@ -5,7 +5,7 @@ import { mayEditPlanogram, refuse, planogramDesk } from "@/lib/mtm/planogram/acc
 import { withRouteFieldWebRlsAuth } from "@/lib/with-mtm-rls-auth"
 import { loadShelfProducts, planogramView } from "@/lib/mtm/planogram/catalogue"
 import { checkQueue } from "@/lib/mtm/planogram/checks"
-import { planogramName, readInput } from "@/lib/mtm/planogram/inputs"
+import { planogramName, planogramSection, readInput } from "@/lib/mtm/planogram/inputs"
 import { percentOf } from "@/lib/mtm/planogram/shelf"
 import { targetStoresWhere, type Target } from "@/lib/mtm/planogram/stores"
 import { fieldScopeAgentIdWhere } from "@/lib/mtm/field-access"
@@ -18,7 +18,7 @@ export const GET = withRouteFieldWebRlsAuth("read", planogramDesk(async (_req, c
       where: { organizationId: ctx.orgId, archivedAt: null },
       orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
       select: {
-        id: true, name: true, widthMm: true, shelves: true, revision: true, publishedKey: true, publishedNumber: true, publishedAt: true, isSample: true, createdByUserId: true,
+        id: true, name: true, widthMm: true, depthMm: true, section: true, shelves: true, revision: true, publishedKey: true, publishedNumber: true, publishedAt: true, isSample: true, createdByUserId: true,
         targets: { select: { customerId: true, objectType: true, category: true } },
       },
     }) as Promise<(Parameters<typeof planogramView>[0] & { createdByUserId: string | null; targets: Target[] })[]>,
@@ -53,14 +53,14 @@ export const GET = withRouteFieldWebRlsAuth("read", planogramDesk(async (_req, c
   })
 }))
 
-/** A new draft: three empty shelves a metre wide. */
+/** A new draft: three empty shelves, a metre wide, 30 cm high and 30 cm deep. */
 export const POST = withRouteFieldWebRlsAuth("write", planogramDesk(async (req, ctx) => {
-  const input = await readInput(req, z.object({ name: planogramName }).strict())
+  const input = await readInput(req, z.object({ name: planogramName, section: planogramSection }).strict())
   if (!input) return refuse(400, "MTM_PLANOGRAM_INVALID")
   try {
     const created = await prisma.mtmPlanogram.create({
       data: {
-        organizationId: ctx.orgId, name: input.name, widthMm: 1000, shelves: [{ items: [] }, { items: [] }, { items: [] }],
+        organizationId: ctx.orgId, name: input.name, section: input.section || null, widthMm: 1000, depthMm: 300, shelves: [1, 2, 3].map(() => ({ heightMm: 300, items: [] })),
         createdByUserId: ctx.auth.userId || null,
       },
       select: { id: true },

@@ -13,8 +13,13 @@ export default function MtmPlanogramsHelpAz() {
       </HelpScenario>
 
       <HelpSection title="Rəfi düzmək">
-        <p><HelpKey>Yeni planoqram</HelpKey> düyməsini basın və ad verin. Soldakı məhsula klik onu rəfə qoyur; məhsulu siçanla istədiyiniz yerə çəkin. <HelpKey>Feysinq</HelpKey> — yan-yana neçə ədəd durduğudur. Dəyişikliklər özü yadda qalır.</p>
+        <p><HelpKey>Yeni planoqram</HelpKey> düyməsini basın və ad verin. <HelpKey>Şöbə və ya brend</HelpKey> xanasına bunun hansı rəf olduğunu yazın: agent mağazada onu bu ada görə tapır. Soldakı məhsula klik onu rəfə qoyur; məhsulu siçanla istədiyiniz yerə çəkin. <HelpKey>Feysinq</HelpKey> — yan-yana neçə ədəd durduğudur. Dəyişikliklər özü yadda qalır.</p>
         <HelpCallout kind="tip">Məhsulun fotosunu ağ fonda, düz qarşıdan çəkin: fon özü silinir, eni yazanda hündürlüyü özü hesablanır.</HelpCallout>
+      </HelpSection>
+
+      <HelpSection title="Ölçülər və avtomatik düzülüş">
+        <p>Hər rəfin hündürlüyü var: ondan hündür məhsul həmin rəfə qoyulmur. Məhsulun və rəfin dərinliyi yazılıbsa, dolu rəfə neçə ədəd lazım olduğu görünür.</p>
+        <p><HelpKey>Avtomatik düz</HelpKey> hansı məhsulları götürməyi soruşur və nəticəni dərhal göstərir. <HelpKey>Əsas məhsul</HelpKey> işarəsi olanlar göz səviyyəsində durur və daha çox yer tutur. Xoşunuza gəlməsə, <HelpKey>Geri qaytar</HelpKey> basın.</p>
       </HelpSection>
 
       <HelpSection title="Mağazalara göndərmək">
@@ -26,6 +31,10 @@ export default function MtmPlanogramsHelpAz() {
         <p>Agent ziyarətdə adi qaydada foto çəkir. <HelpKey>Yoxlama</HelpKey> bölməsində foto ilə planoqram yan-yana durur. Yerində olmayan məhsulu planoqramda basın: <HelpKey>Yoxdur</HelpKey>, <HelpKey>Azdır</HelpKey> və ya <HelpKey>Başqa məhsul</HelpKey>.</p>
         <p><HelpKey>Qəbul et</HelpKey> nəticəni yazır. <HelpKey>Düzəliş istə</HelpKey> agentə tapşırıq göndərir. Foto qaranlıqdırsa və ya rəf tam görünmürsə, o foto nəticələrə düşmür.</p>
         <HelpCallout kind="tip">Fotoda məhsulları tapmaq çətindirsə, <HelpKey>Planoqramı fotonun üstünə qoy</HelpKey> basın və dörd nöqtəni rəfin künclərinə çəkin.</HelpCallout>
+      </HelpSection>
+
+      <HelpSection title="Rəf payı">
+        <p>Yoxlama zamanı <HelpKey>Rəf payını say</HelpKey> basın və fotoda rəqiblərin neçə feysinqi olduğunu, sizin planda olmayan neçə feysinqinizin durduğunu yazın. Planda olmayan məhsulunuz rəqibə yox, sizə sayılır. Saymaq məcburi deyil: saymasanız, pay nəticələrdə görünmür.</p>
       </HelpSection>
 
       <HelpSection title="Həftənin nəticəsi">

@@ -15,10 +15,12 @@ type Pack = { productId: string; name: string; imageId: string | null }
 type Results = {
   week: { monday: string; sunday: string; current: boolean }
   percent: number | null
+  /** Own packs among all that stand on the shelves; null — nobody counted this week. */
+  share: number | null
   previousPercent: number | null
   checkedStores: number
   plannedStores: number
-  stores: { customerId: string; name: string; agentName: string; percent: number; lacks: Pack[] }[]
+  stores: { customerId: string; name: string; agentName: string; percent: number; share: number | null; lacks: Pack[] }[]
   products: (Pack & { missing: number; few: number; tasked: boolean })[]
 }
 
@@ -67,6 +69,7 @@ export function ResultsView() {
         </h2>
         <dl className="flex flex-wrap gap-x-7 gap-y-1 text-sm">
           {data.previousPercent !== null ? <div className="flex items-baseline gap-2"><dt className="text-muted-foreground">{t("lastWeek")}</dt><dd className="text-base font-semibold tabular-nums">{data.previousPercent} %</dd></div> : null}
+          {data.share !== null ? <div className="flex items-baseline gap-2"><dt className="text-muted-foreground">{t("share")}</dt><dd className="text-base font-semibold tabular-nums">{data.share} %</dd></div> : null}
           <div className="flex items-baseline gap-2"><dt className="text-muted-foreground">{t("checked")}</dt><dd className="text-base font-semibold tabular-nums">{t("checkedOf", { checked: data.checkedStores, planned: data.plannedStores })}</dd></div>
         </dl>
       </section>
@@ -81,7 +84,7 @@ export function ResultsView() {
               </div>
               {data.stores.map((store) => (
                 <div key={store.customerId} role="row" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-border py-2.5 last:border-b-0 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,.7fr)]">
-                  <span role="cell" className="min-w-0"><span className="block font-semibold">{store.name}</span><span className="block text-muted-foreground">{store.agentName}</span></span>
+                  <span role="cell" className="min-w-0"><span className="block font-semibold">{store.name}</span><span className="block text-muted-foreground">{store.agentName}</span>{store.share !== null ? <span className="block text-muted-foreground tabular-nums">{t("shareOf", { percent: store.share })}</span> : null}</span>
                   <span role="cell" className="flex items-center gap-3"><span className="w-12 font-semibold tabular-nums">{store.percent} %</span><PercentBar percent={store.percent} className="hidden flex-1 md:block" /></span>
                   <span role="cell" className="col-span-2 flex flex-wrap items-center gap-1.5 md:col-span-1">
                     {store.lacks.slice(0, 6).map((pack) => <span key={pack.productId} title={pack.name}><PackPicture imageId={pack.imageId} className="h-9 w-7" /><span className="sr-only">{pack.name}</span></span>)}

@@ -13,8 +13,13 @@ export default function MtmPlanogramsHelpEn() {
       </HelpScenario>
 
       <HelpSection title="Lay a shelf out">
-        <p>Press <HelpKey>New planogram</HelpKey> and name it. A press on a product on the left puts it on the shelf; drag it with the mouse where you need it. <HelpKey>Facings</HelpKey> is how many packs stand side by side. Changes are saved by themselves.</p>
+        <p>Press <HelpKey>New planogram</HelpKey> and name it. In <HelpKey>Department or brand</HelpKey> say which shelf this is: the agent finds it in the store by that name. A press on a product on the left puts it on the shelf; drag it with the mouse where you need it. <HelpKey>Facings</HelpKey> is how many packs stand side by side. Changes are saved by themselves.</p>
         <HelpCallout kind="tip">Photograph a product from the front on a white background: the background is removed, and when you type the width, the height follows from the photo.</HelpCallout>
+      </HelpSection>
+
+      <HelpSection title="Sizes and automatic layout">
+        <p>Every shelf has a height: a taller product cannot stand on it. When the product and the shelf have a depth, you see how many packs a full shelf needs.</p>
+        <p><HelpKey>Arrange automatically</HelpKey> asks which products to take and shows the result at once. Products marked <HelpKey>Main product</HelpKey> go to eye level and take more room. If you do not like it, press <HelpKey>Undo</HelpKey>.</p>
       </HelpSection>
 
       <HelpSection title="Send it to stores">
@@ -26,6 +31,10 @@ export default function MtmPlanogramsHelpEn() {
         <p>Agents take visit photos as usual. On the <HelpKey>Check</HelpKey> tab the photo stands beside the planogram. Press the product that is not in its place: <HelpKey>Missing</HelpKey>, <HelpKey>Too few</HelpKey> or <HelpKey>Another product</HelpKey>.</p>
         <p><HelpKey>Accept</HelpKey> records the result. <HelpKey>Ask for a fix</HelpKey> sends the agent a task. A dark photo or a shelf cut off does not count in the results.</p>
         <HelpCallout kind="tip">If products are hard to find on the photo, press <HelpKey>Lay the planogram over the photo</HelpKey> and pull the four points to the shelf’s corners.</HelpCallout>
+      </HelpSection>
+
+      <HelpSection title="Share of shelf">
+        <p>While checking a photo press <HelpKey>Count share of shelf</HelpKey> and enter how many facings competitors have on it and how many of yours stand outside the plan. Your own product outside the plan counts as yours. Counting is optional: without it the share is simply not shown in the results.</p>
       </HelpSection>
 
       <HelpSection title="The week">

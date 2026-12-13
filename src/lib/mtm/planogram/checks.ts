@@ -6,7 +6,7 @@ import { quickTaskDueDate } from "@/lib/mtm/task-quick-due"
 import { AGENT_LANGUAGE_SELECT, agentLanguage } from "@/lib/mtm/agent-language"
 import type { PlanogramContext } from "@/lib/mtm/planogram/access"
 import { drawnLines, readPhotoFrame, type PhotoFrame } from "@/lib/mtm/planogram/photo-frame"
-import { percentOf, placeAt, readMarks, readVersionShelves, scoreOf, type Marks, type VersionShelf } from "@/lib/mtm/planogram/shelf"
+import { percentOf, placeAt, readMarks, readVersionShelves, scoreOf, type Marks, type ShelfCount, type VersionShelf } from "@/lib/mtm/planogram/shelf"
 import { targetMatches, targetStoresWhere, type Store, type Target } from "@/lib/mtm/planogram/stores"
 import { planogramLocale, planogramWords } from "@/lib/mtm/planogram/words"
 
@@ -187,6 +187,8 @@ export type CheckInput = {
   photoId: string
   marks: unknown
   frame: unknown
+  /** Counted on the photo by whoever looked; null — nobody counted. */
+  share: ShelfCount | null
   action: "ACCEPT" | "FIX" | "SKIP"
   reasons: CheckReason[]
   note: string | null
@@ -226,6 +228,8 @@ export async function saveCheck(ctx: PlanogramContext, input: CheckInput, now = 
   const note = input.note?.trim() || null
   if (fix && !note && !input.reasons.length && !Object.keys(marks).length) return { ok: false, code: "NOTHING_TO_FIX" }
   const score = scoreOf(shelves, marks)
+  // A photo nobody can read has no share to count either.
+  const share = input.action === "SKIP" || photoUnusable ? null : input.share
   const agent = await prisma.mtmAgent.findFirst({
     where: { id: item.agentId, organizationId: orgId },
     select: { id: true, ...AGENT_LANGUAGE_SELECT },
@@ -262,6 +266,7 @@ export async function saveCheck(ctx: PlanogramContext, input: CheckInput, now = 
           organizationId: orgId, planogramId: item.planogramId, versionId: item.version.id, customerId: item.customerId, visitId: item.visitId, agentId: item.agentId,
           photoId: input.photoId, ...(frame ? { frame: frame as unknown as Prisma.InputJsonValue } : {}), marks: marks as unknown as Prisma.InputJsonValue,
           expectedFacings: score.expected, presentFacings: score.present,
+          rivalFacings: share?.rival ?? null, extraOwnFacings: share?.extraOwn ?? null,
           status: input.action === "ACCEPT" ? "ACCEPTED" : fix ? "FIX_REQUESTED" : "SKIPPED",
           scored: input.action === "SKIP" ? false : !photoUnusable,
           reasons: fix ? input.reasons : [], note: fix ? note : null, taskId, requestKey: input.requestKey,
