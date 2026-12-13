@@ -15,6 +15,9 @@
  *  - 30 minutes without work or 12 hours end a session.
  *  - The old password closes only after two devices have signed in and paper exists; from then on the CRM
  *    session of the same person is an ordinary administrator's.
+ *  - «Открыть CRM» of a client: a reason first, a ticket that works once, an administrator's session of
+ *    that one company for half an hour — and it ends the moment the visit, the device or its session does.
+ *    The visitor's row can never sign in by itself, and nobody at the client manages it.
  *  - The journal cannot be changed or removed, and no tenant context reads any of the six tables.
  *
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55498:5432 postgres:16
@@ -26,7 +29,7 @@ import { createRequire } from "node:module"
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { NextRequest, NextResponse } from "next/server"
+import { NextRequest, type NextResponse } from "next/server"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { SoftAuthenticator } from "./fixtures/soft-authenticator"
 
@@ -54,20 +57,21 @@ const scratch = vi.hoisted(() => {
 const outside = vi.hoisted(() => ({
   letters: [] as { to: string; subject: string; html: string; organizationId?: string; oneTimeLink?: boolean }[],
   telegram: [] as { chatId: string; text: string }[],
-  crm: null as null | { orgId: string; userId: string; role: string; email: string; name: string },
+  nextAuth: null as any, // eslint-disable-line @typescript-eslint/no-explicit-any -- next-auth's own config
+  crm: null as null | { orgId: string; userId: string; role: string; email: string; name: string; platformVisit?: unknown },
 }))
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn(async (letter: (typeof outside.letters)[number]) => { outside.letters.push(letter); return { success: true } }) }))
 vi.mock("@/lib/telegram-staff/bot-api", () => ({ sendMessage: vi.fn(async (_token: string, chatId: string, text: string) => { outside.telegram.push({ chatId, text }) }) }))
 vi.mock("@/lib/telegram-staff/bot-config", () => ({ decryptBotToken: vi.fn(() => "token") }))
-vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => (outside.crm ? { user: outside.crm } : null)) }))
-vi.mock("@/lib/api-auth", () => ({
-  requireAuth: vi.fn(async () => outside.crm ?? NextResponse.json({ error: "Unauthorized" }, { status: 401 })),
-}))
+vi.mock("next-auth", () => ({ default: vi.fn((config: unknown) => { outside.nextAuth = config; return { handlers: {}, signIn: vi.fn(), signOut: vi.fn(), auth: vi.fn() } }) }))
+vi.mock("next-auth/providers/credentials", () => ({ default: vi.fn((config: unknown) => config) }))
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => (outside.crm ? { user: { ...outside.crm, id: outside.crm.userId, organizationId: outside.crm.orgId } } : null)) }))
 
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const MIGRATION = "prisma/migrations/20270214090000_platform_admin_sign_in/migration.sql"
-const TABLES = ["platform_admins", "platform_passkeys", "platform_sessions", "platform_sign_in_steps", "platform_recovery_codes", "platform_events"]
+const VISITS = "prisma/migrations/20270214100000_platform_visits/migration.sql"
+const TABLES = ["platform_visits", "platform_admins", "platform_passkeys", "platform_sessions", "platform_sign_in_steps", "platform_recovery_codes", "platform_events"]
 const ORIGIN = "https://admin.leaddrivecrm.org"
 const RP = "admin.leaddrivecrm.org"
 const ORG = "org-platform"
@@ -124,7 +128,7 @@ const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 
   let rls!: typeof import("@/lib/rls-context")
   let secrets!: typeof import("@/lib/platform-admin/secrets")
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- route handlers of different shapes
-  const routes = {} as Record<"setup" | "finger" | "fingerCheck" | "letter" | "letterCheck" | "paper" | "devices" | "devicesCheck" | "device" | "paperCodes" | "password" | "alerts" | "signOut" | "touch" | "modules", Record<string, any>>
+  const routes = {} as Record<"setup" | "finger" | "fingerCheck" | "letter" | "letterCheck" | "paper" | "devices" | "devicesCheck" | "device" | "paperCodes" | "password" | "alerts" | "signOut" | "touch" | "modules" | "visits" | "leave" | "users" | "user", Record<string, any>>
   let createdDb = false
   let createdRole = false
 
@@ -177,7 +181,8 @@ const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 
     cli(["db", "push", "--schema", schemaWithoutEmbeddings(), "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb })
     // The migration itself, not what the schema would make of it: policies, checks and the journal's triggers.
     sql(scratch!.adminDb, TABLES.map((table) => `DROP TABLE "${table}" CASCADE;`).join("\n"))
-    sql(scratch!.adminDb, readFileSync(path.join(ROOT, MIGRATION), "utf8"))
+    sql(scratch!.adminDb, `ALTER TABLE "users" DROP COLUMN "platformSupport"`)
+    for (const file of [MIGRATION, VISITS]) sql(scratch!.adminDb, readFileSync(path.join(ROOT, file), "utf8"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
 
     prisma = (await import("@/lib/prisma")).prisma
@@ -198,6 +203,12 @@ const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 
     routes.signOut = await import("@/app/api/v1/platform/sign-out/route")
     routes.touch = await import("@/app/api/v1/platform/touch/route")
     routes.modules = await import("@/app/api/v1/admin/tenants/[id]/modules/route")
+
+    routes.visits = await import("@/app/api/v1/platform/visits/route")
+    routes.leave = await import("@/app/api/v1/platform-visit/leave/route")
+    routes.users = await import("@/app/api/v1/users/route")
+    routes.user = await import("@/app/api/v1/users/[id]/route")
+    await vi.importActual("@/lib/auth")
 
     await bypass(async () => {
       for (const id of [ORG, CLIENT]) await prisma.organization.create({ data: { id, name: id, slug: id } })
@@ -221,6 +232,8 @@ const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 
     outside.letters.length = 0
     outside.telegram.length = 0
     outside.crm = null
+    await bypass(() => prisma.user.deleteMany({ where: { platformSupport: true } }))
+    await bypass(() => prisma.organization.updateMany({ where: { id: CLIENT }, data: { isActive: true } }))
     await bypass(() => prisma.platformAdmin.deleteMany({}))
     await bypass(() => prisma.platformSignInStep.deleteMany({}))
   })
@@ -421,6 +434,121 @@ const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 
     expect(outside.letters).toHaveLength(1)
   })
 
+  describe("«Открыть CRM» of a client", () => {
+    const open = (browser: Browser, body: unknown = { organizationId: CLIENT, reason: "Клиент попросил помочь" }) =>
+      browser.send(routes.visits.POST, "/api/v1/platform/visits", "POST", body)
+    const provider = () => outside.nextAuth.providers.find((one: { id?: string }) => one.id === "platform-visit")
+    type Token = Record<string, unknown> | null
+    const jwt = (args: Record<string, unknown>): Promise<Token> => outside.nextAuth.callbacks.jwt(args)
+    const again = (token: Token) => jwt({ token: { ...token }, user: undefined })
+    async function enter(url: string): Promise<Token> {
+      const visitor = await provider().authorize({ ticket: url.split("#")[1] })
+      return visitor && jwt({ token: { sub: visitor.id, email: visitor.email }, user: visitor, account: { provider: "platform-visit" } })
+    }
+
+    it("takes a reason and gives an administrator's session of that company alone, for half an hour", async () => {
+      const browser = await firstMac()
+      for (const body of [{ organizationId: CLIENT }, { organizationId: CLIENT, reason: "  x " }, { organizationId: CLIENT, reason: "я".repeat(201) }]) {
+        expect((await open(browser, body)).body).toEqual({ code: "REASON_REQUIRED" })
+      }
+      expect((await open(mac())).status).toBe(401)
+      const { url } = (await open(browser)).body
+      expect(url).toMatch(/^https?:\/\/[^/]+\/login\/visit#[\w-]{40,}$/)
+      const token = await enter(url)
+      expect(token).toMatchObject({ role: "admin", organizationId: CLIENT, name: "LeadDrive dəstəyi" })
+      const { session } = await outside.nextAuth.callbacks.session({ session: { user: {} }, token }).then((session: unknown) => ({ session })) as { session: { user: { role: string; platformVisit: { until: string } } } }
+      expect(session.user.role).toBe("admin")
+      const left = Date.parse(session.user.platformVisit.until) - Date.now()
+      expect(left).toBeGreaterThan(29 * 60_000)
+      expect(left).toBeLessThanOrEqual(30 * 60_000)
+      expect(await again(token)).toMatchObject({ role: "admin", organizationId: CLIENT })
+      // The ticket was for one time.
+      expect(await provider().authorize({ ticket: url.split("#")[1] })).toBeNull()
+      const line = await bypass(() => prisma.platformEvent.findFirst({ where: { kind: "visit_opened" }, orderBy: { at: "desc" } }))
+      expect(line).toMatchObject({ userId: OWNER, detail: { organizationId: CLIENT, company: CLIENT, reason: "Клиент попросил помочь" } })
+    })
+
+    it("opens nothing with a ticket that is late, made up, or taken twice at once", async () => {
+      const browser = await firstMac()
+      for (const ticket of ["", "made-up", undefined, "x".repeat(500)]) expect(await provider().authorize({ ticket })).toBeNull()
+      const twice = (await open(browser)).body.url.split("#")[1]
+      const both = await Promise.all([provider().authorize({ ticket: twice }), provider().authorize({ ticket: twice })])
+      expect(both.filter(Boolean)).toHaveLength(1)
+      const late = (await open(browser)).body.url.split("#")[1]
+      await bypass(() => prisma.platformVisit.updateMany({ where: { ticketUsedAt: null }, data: { createdAt: new Date(Date.now() - 61_000), expiresAt: new Date(Date.now() + 60_000) } }))
+      expect(await provider().authorize({ ticket: late })).toBeNull()
+    })
+
+    it("ends with «Выйти от клиента», with its half hour, with the sign-out and with the device", async () => {
+      const browser = await firstMac()
+      const visit = async () => {
+        const token = await enter((await open(browser)).body.url)
+        expect(await again(token)).not.toBeNull()
+        return token!
+      }
+      let token = await visit()
+      outside.crm = { orgId: CLIENT, userId: token.sub as string, role: "admin", email: "", name: "", platformVisit: { id: token.platformVisitId, until: token.platformVisitUntil } }
+      const left = await routes.leave.POST(new NextRequest("https://app.leaddrivecrm.org/api/v1/platform-visit/leave", { method: "POST" })) as Response
+      expect(await left.json()).toEqual({ back: `${ORIGIN}/admin/tenants/${CLIENT}` })
+      outside.crm = null
+      expect(await again(token)).toBeNull()
+
+      token = await visit()
+      await bypass(() => prisma.platformVisit.updateMany({ where: { endedAt: null }, data: { createdAt: new Date(Date.now() - 31 * 60_000), expiresAt: new Date(Date.now() - 60_000) } }))
+      expect(await again(token)).toBeNull()
+
+      token = await visit()
+      await bypass(() => prisma.platformPasskey.updateMany({ data: { revokedAt: new Date() } }))
+      expect(await again(token)).toBeNull()
+      await bypass(() => prisma.platformPasskey.updateMany({ data: { revokedAt: null } }))
+
+      token = await visit()
+      await browser.send(routes.signOut.POST, "/api/v1/platform/sign-out", "POST", {})
+      expect(await again(token)).toBeNull()
+    })
+
+    it("keeps the visitor's row nobody's: no sign-in of its own, not in the people list, not managed by the client", async () => {
+      const browser = await firstMac()
+      const token = await enter((await open(browser)).body.url)
+      await enter((await open(browser)).body.url)
+      const rows = await bypass(() => prisma.user.findMany({ where: { platformSupport: true } }))
+      expect(rows).toHaveLength(1)
+      expect(rows[0]).toMatchObject({ organizationId: CLIENT, isActive: false, passwordHash: "none" })
+      const id = rows[0].id
+
+      const person = { id, name: "x", email: "x" }
+      for (const provider of ["credentials", undefined]) {
+        expect(await jwt({ token: { sub: id }, user: person, ...(provider ? { account: { provider } } : {}) })).toBeNull()
+      }
+      expect(await again({ ...token, platformVisitId: undefined })).toBeNull()
+      // A visit in somebody else's token is worth nothing, not even his own session.
+      expect(await again({ ...token, sub: OWNER_ELSEWHERE })).toBeNull()
+
+      outside.crm = { orgId: CLIENT, userId: OWNER_ELSEWHERE, role: "admin", email: "owner@example.test", name: "x" }
+      const url = `https://app.leaddrivecrm.org/api/v1/users/${id}`
+      const params = { params: Promise.resolve({ id }) }
+      const activate = await routes.user.PUT(new NextRequest(url, { method: "PUT", body: JSON.stringify({ isActive: true }), headers: { "content-type": "application/json" } }), params) as Response
+      expect(activate.status).toBe(403)
+      const removed = await routes.user.DELETE(new NextRequest(url, { method: "DELETE" }), params) as Response
+      expect(removed.status).toBe(403)
+      const list = await (await routes.users.GET(new NextRequest("https://app.leaddrivecrm.org/api/v1/users"), { params: Promise.resolve({}) }) as Response).json()
+      expect(list.data.map((one: { id: string }) => one.id)).toEqual([OWNER_ELSEWHERE])
+      outside.crm = null
+      for (const data of [{ isActive: true }, { passwordHash: "x" }, { role: "superadmin" }]) {
+        await expect(bypass(() => prisma.user.update({ where: { id }, data }))).rejects.toThrow()
+      }
+    })
+
+    it("does not go into a client that is switched off", async () => {
+      const browser = await firstMac()
+      const token = await enter((await open(browser)).body.url)
+      await bypass(() => prisma.organization.update({ where: { id: CLIENT }, data: { isActive: false } }))
+      expect((await open(browser)).body).toEqual({ code: "CLIENT_OFF" })
+      expect(await again(token)).toBeNull()
+      expect((await open(browser, { organizationId: "nobody", reason: "Проверить" })).status).toBe(404)
+    })
+  })
+
   it("keeps the journal as written and every table out of a tenant's reach", async () => {
     await firstMac()
     const event = await bypass(() => prisma.platformEvent.findFirst({ orderBy: { at: "desc" } }))
@@ -429,7 +557,7 @@ const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 
     for (const table of TABLES) {
       const all = await bypass(() => prisma.$queryRawUnsafe<{ n: bigint }[]>(`SELECT count(*) AS n FROM "${table}"`))
       const tenant = await rls.runWithTenant(ORG, async () => await prisma.$queryRawUnsafe<{ n: bigint }[]>(`SELECT count(*) AS n FROM "${table}"`))
-      if (table !== "platform_recovery_codes") expect(Number(all[0].n), table).toBeGreaterThan(0)
+      if (!["platform_recovery_codes", "platform_visits"].includes(table)) expect(Number(all[0].n), table).toBeGreaterThan(0)
       expect(Number(tenant[0].n), table).toBe(0)
     }
     expect(secrets.readRecoveryCode("2345-6789-ABC")).toBeNull()

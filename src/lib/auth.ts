@@ -171,26 +171,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   secret: AUTH_SECRET,
   adapter: bypassAdapter(PrismaAdapter(prisma)),
   providers: [
-    // «Открыть CRM» from the platform administration: a one-time ticket, sixty seconds (lib/platform-admin/visits).
-    Credentials({
-      id: PLATFORM_VISIT_PROVIDER,
-      name: PLATFORM_VISIT_PROVIDER,
-      credentials: { ticket: {} },
-      async authorize(credentials) {
-        const taken = await takeVisitTicket(credentials?.ticket)
-        if (!taken) return null
-        const visitor = await runWithRlsBypass(() => prisma.user.findUnique({
-          where: { id: taken.userId }, select: { id: true, name: true, email: true, passwordHash: true, passwordChangedAt: true },
-        }))
-        if (!visitor) return null
-        return {
-          id: visitor.id, name: visitor.name, email: visitor.email, platformVisitId: taken.visitId,
-          sessionFingerprint: createSessionFingerprint({
-            principalId: visitor.id, passwordHash: visitor.passwordHash, passwordChangedAt: visitor.passwordChangedAt, secret: AUTH_SECRET,
-          }),
-        }
-      },
-    }),
     Credentials({
       name: "credentials",
       credentials: {
@@ -372,6 +352,26 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     // already had passwords. Keeping them meant keeping a first-login branch
     // that minted an organization and an admin account for any federated
     // identity that appeared. Password login is now the only method.
+    // «Открыть CRM» from the platform administration: a one-time ticket, sixty seconds (lib/platform-admin/visits).
+    Credentials({
+      id: PLATFORM_VISIT_PROVIDER,
+      name: PLATFORM_VISIT_PROVIDER,
+      credentials: { ticket: {} },
+      async authorize(credentials) {
+        const taken = await takeVisitTicket(credentials?.ticket)
+        if (!taken) return null
+        const visitor = await runWithRlsBypass(() => prisma.user.findUnique({
+          where: { id: taken.userId }, select: { id: true, name: true, email: true, passwordHash: true, passwordChangedAt: true },
+        }))
+        if (!visitor) return null
+        return {
+          id: visitor.id, name: visitor.name, email: visitor.email, platformVisitId: taken.visitId,
+          sessionFingerprint: createSessionFingerprint({
+            principalId: visitor.id, passwordHash: visitor.passwordHash, passwordChangedAt: visitor.passwordChangedAt, secret: AUTH_SECRET,
+          }),
+        }
+      },
+    }),
   ],
   // The longest a session can live: 30 days, for "Remember me". A session
   // without it still ends after 8 idle hours — enforced in the jwt callback by
@@ -457,7 +457,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         // here directly, so repeat both revocation checks against fresh rows.
         const visitId = account?.provider === PLATFORM_VISIT_PROVIDER ? (user as { platformVisitId?: string }).platformVisitId : undefined
         const visitEnds = dbUser.platformSupport ? await visitUntil(visitId, dbUser.id) : null
-        if (dbUser.platformSupport !== (account?.provider === PLATFORM_VISIT_PROVIDER)) return null
+        if (!!dbUser.platformSupport !== (account?.provider === PLATFORM_VISIT_PROVIDER)) return null
         if (dbUser.platformSupport ? !visitEnds : !dbUser.isActive) {
           return null
         }

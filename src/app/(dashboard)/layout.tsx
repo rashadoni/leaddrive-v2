@@ -198,6 +198,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                 fake "User" identity (recurring bug report 2026-06-11). */}
             <Sidebar org={org} sessionLoaded={sessionLoaded} />
             <div data-crm-workspace="" className="flex min-w-0 flex-1 flex-col overflow-hidden">
+              <PlatformVisitStrip />
               <Header
                 orgName={user?.organizationName}
                 userName={user?.name ?? undefined}

@@ -2,10 +2,10 @@
 --
 -- The visitor is a row of the client's own `users`, one per company, so that everything done on a visit
 -- names «LeadDrive dəstəyi» and not one of the client's people. The row can never sign in by itself:
--- it is inactive and has no password, and the database keeps it so. Only an open visit opens it.
+-- it is inactive, and 'none' is not a hash any password gives; the database keeps both. Only a visit opens it.
 ALTER TABLE "users" ADD COLUMN "platformSupport" BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE "users" ADD CONSTRAINT "users_platform_support_check"
-  CHECK (NOT "platformSupport" OR (NOT "isActive" AND "passwordHash" IS NULL AND "role" = 'admin')) NOT VALID;
+  CHECK (NOT "platformSupport" OR (NOT "isActive" AND "passwordHash" = 'none' AND "role" = 'admin')) NOT VALID;
 ALTER TABLE "users" VALIDATE CONSTRAINT "users_platform_support_check";
 CREATE UNIQUE INDEX "users_platform_support_key" ON "users"("organizationId") WHERE "platformSupport";
 

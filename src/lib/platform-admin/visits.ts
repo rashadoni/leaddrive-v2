@@ -17,6 +17,8 @@ export const TICKET_MS = 60_000
 export const PLATFORM_VISIT_PROVIDER = "platform-visit"
 export const PLATFORM_VISIT_ROLE = "admin"
 export const SUPPORT_NAME = "LeadDrive dəstəyi"
+/** Not a bcrypt hash: no password matches it (the database check wants exactly this). */
+const NO_PASSWORD = "none"
 
 async function supportUser(organizationId: string): Promise<string> {
   const find = () => prisma.user.findFirst({ where: { organizationId, platformSupport: true }, select: { id: true } })
@@ -26,7 +28,7 @@ async function supportUser(organizationId: string): Promise<string> {
     return (await prisma.user.create({
       data: {
         organizationId, name: SUPPORT_NAME, email: `support+${organizationId}@leaddrivecrm.org`,
-        role: PLATFORM_VISIT_ROLE, isActive: false, passwordHash: null, platformSupport: true,
+        role: PLATFORM_VISIT_ROLE, isActive: false, passwordHash: NO_PASSWORD, platformSupport: true,
       },
       select: { id: true },
     })).id
