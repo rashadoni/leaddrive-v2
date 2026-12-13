@@ -46,13 +46,16 @@ function readConfig(settings: unknown): SpikeConfig {
 }
 
 export async function detectNegativeSpikes(organizationId?: string): Promise<Array<{ orgId: string; hourCount: number; baseline: number }>> {
-  const orgs = organizationId
-    ? await prisma.organization.findMany({ where: { id: organizationId }, select: { id: true, settings: true } })
-    : await prisma.organization.findMany({ where: { isActive: true }, select: { id: true, settings: true } })
-
   const now = new Date()
   const hourAgo = new Date(now.getTime() - 60 * 60 * 1000)
   const dayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000)
+  // The scheduled pass opens a fence only for organizations with something negative this hour — most passes, none.
+  const orgs = await prisma.organization.findMany({
+    where: organizationId
+      ? { id: organizationId }
+      : { isActive: true, socialMentions: { some: { sentiment: "negative", publishedAt: { gt: hourAgo } } } },
+    select: { id: true, settings: true },
+  })
   const alerts: Array<{ orgId: string; hourCount: number; baseline: number }> = []
 
   for (const org of orgs) {

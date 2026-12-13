@@ -640,10 +640,10 @@ const ORGS: Array<{ language: Locale; settings: Record<string, unknown>; own: Lo
         await prisma.user.create({ data: { id: `${who}-${organizationId}`, organizationId, email: `${who}@${organizationId}.test`, name: who, passwordHash: "-", role, preferredLanguage } })
       }
     }
-    /** The scheduled pass itself: no account to poll, then the alarm for every organization. */
+    /** The scheduled pass itself, over every organization. */
     const pass = async (organizationId: string): Promise<Array<{ hourCount: number; baseline: number }>> => {
-      const { POST } = await import("@/app/api/cron/social-poll/route")
-      const response = await POST(new NextRequest("http://localhost:3000/api/cron/social-poll", { method: "POST", headers: { "x-cron-secret": "crm-notices-language-cron" } }))
+      const { POST } = await import("@/app/api/cron/social-negative-spikes/route")
+      const response = await POST(new NextRequest("http://localhost:3000/api/cron/social-negative-spikes", { method: "POST", headers: { "x-cron-secret": "crm-notices-language-cron" } }))
       const body = await response.json()
       expect(response.status, JSON.stringify(body)).toBe(200)
       return body.data.spikes
