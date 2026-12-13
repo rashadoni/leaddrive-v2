@@ -1055,7 +1055,7 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
     expect(sent.map(message => [message.template.name, message.to])).toEqual([["phone_order_new", "994501112233"], ["phone_order_received", PHONE.slice(1)]])
     expect(texts(0)).toEqual(["TS-1001", "—", "125.00"])
     expect(texts(1)).toEqual(["TS-1001",
-      "No-şpa 2ml 40 mq № 25 — 10 qutu × 12.50 = 125.00 AZN; Кетонал 2 мл № 10 — 5 ədəd; fluimusil altı yüz, üç qutu (yoxlanılır) — 3 qutu", "125.00"])
+      "1) No-şpa 2ml 40 mq № 25 — 10 qutu × 12.50 = 125.00 AZN; 2) Кетонал 2 мл № 10 — 5 ədəd (qiyməti menecer bildirəcək); 3) fluimusil altı yüz, üç qutu — 3 qutu (qiyməti menecer bildirəcək)", "125.00"])
     expect((await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { id: order.id } })).pharmacyReceipt).toMatchObject({ status: "sent" })
     expect(await announce(ZEYTUN, callId(41))).toEqual({ manager: null, pharmacy: null })
     // A call that left no order, and another organization's call id, send nothing.
@@ -1220,12 +1220,12 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
     const sent = (calls: Array<{ url: string; body: unknown }>) =>
       calls.filter(call => call.url.endsWith("/messages")).map(call => call.body as { template: { name: string; components: Array<{ type: string; parameters: unknown[] }> } })
 
-    // Every template is utility, the PDF's too: the list still goes as text, by the template that asks for corrections.
+    // Every template is utility, the PDF's too: the list still goes as text, a row a line.
     const utility = meta("UTILITY")
     expect(await sendPharmacyReceipt(app as unknown as PrismaClient, ZEYTUN, order.id, { fetch: utility.doFetch, sender: sender("waba-u") }))
-      .toMatchObject({ status: "sent", format: "review" })
+      .toMatchObject({ status: "sent", format: "list" })
     expect(utility.calls.some(call => call.url.endsWith("/media"))).toBe(false)
-    expect(sent(utility.calls).map(body => body.template.name)).toEqual(["phone_order_review"])
+    expect(sent(utility.calls).map(body => body.template.name)).toEqual(["phone_order_list_3"])
 
     // Meta took that template, then refused it on the webhook: the older list goes, once, and the card says which.
     const { recordPhoneOrderMessageFailure: listRefused } = await import("@/lib/pharmacy-orders/manager-notice")
