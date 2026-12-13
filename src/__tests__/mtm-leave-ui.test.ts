@@ -21,7 +21,7 @@ const az = messages.az.personnelLeave
 const TODAY = "2026-12-13", HOLIDAYS = ["2026-12-31", "2027-01-01", "2027-01-02", "2027-01-20"]
 const names = { leave: { az: "İllik məzuniyyət", ru: "Ежегодный отпуск", en: "Annual leave" }, sick: { az: "Xəstəlik", ru: "Больничный", en: "Sick leave" }, trip: { az: "Ezamiyyət", ru: "Командировка", en: "Business trip" }, other: { az: "Ödənişsiz məzuniyyət", ru: "Без сохранения", en: "Unpaid leave" } }
 const person = (id: string, name: string, department: string | null, hireDate: string | null, over: Partial<LeaveFacts> = {}, extra: Partial<LeavePerson> = {}): LeavePerson => ({ id, name, position: "Mütəxəssis", departmentId: department, departmentName: department,
-  entitlementVersion: 0, ownBaseDays: null, editable: true, balance: leaveBalance({ hireDate, cardSince: "2026-10-14", entitlements: [], opening: null, norms: [{ since: null, days: 21 }], taken: new Map(), ...over }, TODAY), ...extra })
+  entitlementVersion: 0, ownBaseDays: null, ownExtraDays: over.entitlements?.at(-1)?.extraDays ?? 0, editable: true, balance: leaveBalance({ hireDate, cardSince: "2026-10-14", entitlements: [], opening: null, norms: [{ since: null, days: 21 }], taken: new Map(), ...over }, TODAY), ...extra })
 const opening = (workYearStart: string, usedDays: number, carryDays = 0) => ({ workYearStart, usedDays, carryDays })
 const span = (id: string, agentId: string, tone: LeaveSpan["tone"], from: string, to: string, status: LeaveSpan["status"] = "APPROVED"): LeaveSpan => ({ id, agentId, annual: tone === "leave", tone, names: names[tone], from, to, status, days: leaveChargedDates(from, to, new Set(HOLIDAYS)).length })
 const spans = [span("s1", "aygun", "leave", "2027-01-18", "2027-01-31", "PENDING"), span("s2", "rauf", "leave", "2027-01-25", "2027-02-03"), span("s3", "leyla", "trip", "2026-12-14", "2026-12-18"), span("s4", "nigar", "sick", "2026-12-10", "2026-12-15"), span("s5", "orxan", "leave", "2026-12-28", "2027-01-10"), span("s6", "tural", "other", "2027-02-08", "2027-02-10", "PENDING")]
@@ -35,7 +35,7 @@ const queue = [
 const overview = (over: Partial<LeaveOverview> = {}): LeaveOverview => ({ today: TODAY, from: "2026-12-01", to: "2027-02-28", canManage: true, canDecide: true, norm: { days: 21, version: null }, people: [
   person("aygun", "Aygün Nəbiyeva", "Satış", "2023-04-10", { opening: opening("2026-04-10", 8, 3), entitlements: [{ since: "2026-11-01", baseDays: null, extraDays: 2 }] }), person("rauf", "Rauf Əliyev", "Satış", "2024-02-01", { opening: opening("2026-02-01", 14), taken: new Map(leaveChargedDates("2027-01-25", "2027-02-03", new Set()).map(date => [date, 1])) }),
   person("leyla", "Leyla Məmmədova", "Satış", "2026-08-03"), person("nigar", "Nigar Hüseynova", "Mühasibatlıq", "2021-09-15", { opening: opening("2026-09-15", 0, 6) }), person("orxan", "Orxan Vəliyev", "Mühasibatlıq", "2022-01-17", { opening: opening("2026-01-17", 20), taken: new Map(leaveChargedDates("2026-12-28", "2027-01-10", new Set(HOLIDAYS)).map(date => [date, 1])) }),
-  person("tural", "Tural Quliyev", "Anbar", null), person("samir", "Samir Abbasov", "Anbar", "2020-03-02")], spans, queue, queueHasMore: false, holidays: HOLIDAYS, weekendDays: [0, 6], yearsWithoutHolidays: [], ...over })
+  person("tural", "Tural Quliyev", "Anbar", null), person("samir", "Samir Abbasov", "Anbar", "2020-03-02", { entitlements: [{ since: "2026-11-01", baseDays: null, extraDays: 2 }] })], spans, queue, queueHasMore: false, holidays: HOLIDAYS, weekendDays: [0, 6], yearsWithoutHolidays: [], ...over })
 const facts = { company: "Nümunə MMC", employee: "Orxan Vəliyev", position: "Mühasib", department: "Mühasibatlıq", director: "Vüqar Cəfərov", directorTitle: "Direktor" }
 const order = { leaveRequestId: "s5", agentId: "orxan", from: "2026-12-28", to: "2027-01-10", days: 11, returnDate: "2027-01-11", workYear: { from: "2026-01-17", to: "2027-01-16" }, facts }
 const orders = (over: Partial<LeaveOrders> = {}): LeaveOrders => ({ today: TODAY, nextNumber: "47-M", waiting: [{ ...order, noticeDays: 15 }], orders: [{ ...order, id: "o1", leaveRequestId: "old", number: "46-M", year: 2026, issuedOn: "2026-11-20", voidedAt: null, voidReason: null, leaveCancelled: false, facts: { ...facts, employee: "Rauf Əliyev" } }], ...over })
@@ -142,9 +142,10 @@ describe("Personnel → Leave, the screens", () => {
     await submit(form)
     const bodies = () => calls.filter(call => call.method === "POST").map(call => call.body)
     expect(bodies()[0]).toMatchObject({ agentId: "tural", hireDate: "2024-05-06", expectedVersion: 0 }); expect(bodies()[0]).not.toHaveProperty("opening")
+    // The additional days HR gave before are sent back as they are, not as the unknown balance shows them.
     await type([...q("leave-opening-samir")!.querySelectorAll("input")][0], "7.5")
     await submit(q("leave-opening-samir")!)
-    expect(bodies()[1]).toMatchObject({ agentId: "samir", opening: { usedDays: 7.5, carryDays: 0 } }); expect(bodies()[1]).not.toHaveProperty("hireDate")
+    expect(bodies()[1]).toMatchObject({ agentId: "samir", extraDays: 2, opening: { usedDays: 7.5, carryDays: 0 } }); expect(bodies()[1]).not.toHaveProperty("hireDate")
     expect(used).toBeTruthy()
   })
   it("gives a manager the same screens without what only HR may do", async () => {

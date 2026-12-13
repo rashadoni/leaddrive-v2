@@ -34,7 +34,7 @@ export type LeaveKindNames = { az: string; ru: string; en: string }
 export type LeaveSpan = { id: string; agentId: string; annual: boolean; tone: LeaveSpanTone; names: LeaveKindNames; from: string; to: string
   status: "PENDING" | "APPROVED"; days: number }
 export type LeavePerson = { id: string; name: string; position: string | null; departmentId: string | null; departmentName: string | null
-  entitlementVersion: number; ownBaseDays: number | null; editable: boolean; balance: LeaveBalance }
+  entitlementVersion: number; ownBaseDays: number | null; ownExtraDays: number; editable: boolean; balance: LeaveBalance }
 /** A request waiting for a decision, with what the person deciding has to know. */
 export type LeaveQueueItem = AttendanceReviewItem & {
   position: string | null; departmentName: string | null; departmentSize: number; annual: boolean; tone: LeaveSpanTone; days: number

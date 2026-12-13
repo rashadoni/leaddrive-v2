@@ -37,7 +37,7 @@ export function LeaveEmployeeSection({ agentId, revision = 0 }: { agentId: strin
             {balance.eligibleFrom ? <p className="text-sm text-amber-700 dark:text-amber-300">{t("eligibleFrom", { date: leaveDay(balance.eligibleFrom, locale, true) })}</p> : null}</>}
       </section>
       <section className={`${card} flex flex-col gap-4`} aria-label={t("madeOf")}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold">{t("madeOf")}</h2>{person.editable && balance.state === "READY" ? <Button type="button" variant="outline" size="sm" className="min-h-10 rounded-full" aria-expanded={editing} onClick={() => setEditing(value => !value)}>{t(editing ? "close" : "change")}</Button> : null}</div>
-        <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-y-2 text-sm">{([["base", balance.baseDays ?? person.ownBaseDays ?? data.norm], ["extra", balance.extraDays], ["carry", balance.carryDays]] as const).map(([key, value]) => <div key={key} className="contents"><dt className="pr-4 text-muted-foreground">{t(key)}</dt><dd className="text-right font-semibold tabular-nums">{key !== "base" && !value ? "—" : `${key !== "base" && value! > 0 ? "+" : ""}${days(value)}`}</dd></div>)}
+        <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-y-2 text-sm">{([["base", balance.baseDays ?? person.ownBaseDays ?? data.norm], ["extra", balance.extraDays ?? person.ownExtraDays], ["carry", balance.carryDays]] as const).map(([key, value]) => <div key={key} className="contents"><dt className="pr-4 text-muted-foreground">{t(key)}</dt><dd className="text-right font-semibold tabular-nums">{key !== "base" && !value ? "—" : `${key !== "base" && value! > 0 ? "+" : ""}${days(value)}`}</dd></div>)}
           <dt className="border-t pt-2 text-muted-foreground">{t("total")}</dt><dd className="border-t pt-2 text-right text-base font-bold tabular-nums">{days(balance.entitledDays)}</dd></dl>
         {editing ? <LeaveEntitlementForm person={person} norm={data.norm} onSaved={saved} /> : null}
         {message ? <p role="status" className="text-sm font-medium text-emerald-700 dark:text-emerald-300">{message}</p> : null}
@@ -57,7 +57,7 @@ export function LeaveEmployeeSection({ agentId, revision = 0 }: { agentId: strin
 
 function LeaveEntitlementForm({ person, norm, onSaved }: { person: LeavePerson; norm: number; onSaved: (message: string) => void }) {
   const t = useTranslations("personnelLeave")
-  const [base, setBase] = useState(String(person.ownBaseDays ?? norm)), [extra, setExtra] = useState(String(person.balance.extraDays ?? 0)), [reason, setReason] = useState(""), [busy, setBusy] = useState(false), [problem, setProblem] = useState<string | null>(null)
+  const [base, setBase] = useState(String(person.ownBaseDays ?? norm)), [extra, setExtra] = useState(String(person.ownExtraDays)), [reason, setReason] = useState(""), [busy, setBusy] = useState(false), [problem, setProblem] = useState<string | null>(null)
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const baseDays = Number(base), extraDays = Number(extra)

@@ -122,7 +122,7 @@ const mayEdit = (viewer: Viewer, card: CardRow) => isPersonnelManager(viewer) &&
 function toPerson(card: CardRow, book: LeaveFactsBook, viewer: Viewer, today: string): LeavePerson {
   const facts = book.facts.get(card.id)!, unit = unitOf(card), entitlement = book.versions.get(card.id)
   return { id: card.id, name: card.name, position: card.position, departmentId: unit.id, departmentName: unit.name,
-    entitlementVersion: entitlement?.version ?? 0, ownBaseDays: entitlement?.list.at(-1)?.baseDays ?? null, editable: mayEdit(viewer, card), balance: leaveBalance(facts, today) }
+    entitlementVersion: entitlement?.version ?? 0, ownBaseDays: entitlement?.list.at(-1)?.baseDays ?? null, ownExtraDays: entitlement?.list.at(-1)?.extraDays ?? 0, editable: mayEdit(viewer, card), balance: leaveBalance(facts, today) }
 }
 async function viewerOf(tx: Tx, reviewer: AttendanceReviewer): Promise<Viewer> {
   const user = await tx.user.findFirst({ where: { id: reviewer.userId, organizationId: reviewer.organizationId }, select: { id: true, role: true, hiddenModules: true, mtmAttendanceAll: true } })

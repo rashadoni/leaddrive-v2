@@ -1133,7 +1133,7 @@ try {
     await page.getByTestId('leave-norm').getByRole('button', { name: lt('change'), exact: true }).click()
     const form = page.getByTestId('leave-norm-form')
     await form.locator('input').fill('21')
-    await clickResponse(form.getByRole('button', { name: lt('save'), exact: true }), `${apiRoot}/leave/norm`)
+    await clickResponse(form.getByRole('button', { name: lt('save'), exact: true }), `${apiRoot}/leave/norm`, 'PUT')
     assert.equal((await leavePerson(fixture.agents.employee.id)).balance.baseDays, 21)
   })
   await run('browser-month-preview-close-blockers', 'browser-action+synthetic-historical-facts', async () => {

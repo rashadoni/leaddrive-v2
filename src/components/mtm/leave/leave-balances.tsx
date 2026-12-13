@@ -71,7 +71,7 @@ export function LeaveOpeningForm({ person, onSaved }: { person: LeavePerson; onS
     if ((needsHire && !hireDate) || (!needsHire && used === "") || ![usedDays * 2, carryDays * 2].every(Number.isInteger)) { setProblem(needsHire && !hireDate ? "problemHireRequired" : "problemInvalid"); return }
     setBusy(true); setProblem(null)
     const result = await leaveRequest(`${LEAVE_API}/entitlements`, { method: "POST", json: { requestId: crypto.randomUUID(), agentId: person.id, expectedVersion: person.entitlementVersion, ...(needsHire ? { hireDate } : {}),
-      baseDays: person.ownBaseDays, extraDays: balance.extraDays ?? 0, ...(needsHire && used === "" && carry === "" ? {} : { opening: { usedDays, carryDays } }), reason: t("openingReason") } })
+      baseDays: person.ownBaseDays, extraDays: person.ownExtraDays, ...(needsHire && used === "" && carry === "" ? {} : { opening: { usedDays, carryDays } }), reason: t("openingReason") } })
     setBusy(false)
     if (!result.ok) { setProblem(leaveProblem(result.code)); return }
     onSaved(t("openingSaved", { name: person.name }))
