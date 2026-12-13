@@ -15,6 +15,7 @@ vi.mock("next/navigation", () => ({ useParams: () => ({ id: navigation.id }), us
 vi.mock("next/link", () => ({ default: ({ children, href }: { children?: ReactNode; href: string }) => createElement("a", { href }, children) }))
 // The phone numbers panel loads its own list; this suite counts the tenant page's own requests.
 vi.mock("@/components/admin/voice-numbers-panel", () => ({ VoiceNumbersPanel: () => null }))
+vi.mock("@/components/admin/voice-callers-panel", () => ({ VoiceCallersPanel: () => null }))
 const IntlProvider = NextIntlClientProvider as FunctionComponent<Omit<ComponentProps<typeof NextIntlClientProvider>, "children"> & { children?: ReactNode }>
 const messages = (locale = "en") => JSON.parse(readFileSync(`messages/${locale}.json`, "utf8"))
 const row = (enabled = false): CapabilityRow => ({
