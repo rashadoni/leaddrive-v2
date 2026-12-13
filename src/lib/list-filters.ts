@@ -2,7 +2,7 @@
  * Filters by column and grouping of a list — the rules every list shares (deals since
  * 2026-12-07, mock «Шаги этапа и группировка»; companies since 2026-12-13, «Свои поля у
  * компаний»). What columns a list has is its own file's business (`ListColumnSpecs`):
- * src/lib/deals/list-filters.ts, src/lib/companies/list-columns.ts.
+ * src/lib/deals/list-filters.ts, src/lib/companies/list-columns.ts, src/lib/contacts/list-columns.ts.
  *
  * A filter belongs to a column of the list (src/lib/list-columns.ts) and reads as that
  * column does:
@@ -41,6 +41,8 @@ export interface ListColumnSpec {
   nullable?: boolean
   /** Free text where an empty string and no value are the same «not set». */
   blankable?: boolean
+  /** A yes/no column of the table itself: its values are «true» and «false». */
+  boolean?: boolean
   /** A date that groups by its month. A `values` column always groups. */
   groupByMonth?: boolean
 }
@@ -133,7 +135,9 @@ function standardWhere(spec: ListColumnSpec, filter: ColumnFilter): Where | null
     if (kind !== "values") return null
     const set = filter.values.filter((value) => value !== "")
     const parts: Where[] = []
-    if (set.length > 0) parts.push({ [field]: { in: set } })
+    if (spec.boolean) {
+      for (const value of set) if (value === "true" || value === "false") parts.push({ [field]: value === "true" })
+    } else if (set.length > 0) parts.push({ [field]: { in: set } })
     if (filter.values.includes("")) {
       const empty = notSet(spec)
       if (empty) parts.push(empty)

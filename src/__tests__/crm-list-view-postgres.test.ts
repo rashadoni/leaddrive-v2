@@ -225,7 +225,7 @@ pgDescribe("the contacts, companies and deals lists on a real Postgres", () => {
       const data = await contacts("view=list&search=zeynalov")
       const [row] = data.contacts
       expect(Object.keys(row).sort()).toEqual([
-        "brand", "category", "company", "companyId", "email", "engagementScore", "fullName", "id",
+        "brand", "category", "company", "companyId", "createdAt", "customFields", "email", "engagementScore", "fullName", "id",
         "isActive", "phone", "portalAccessEnabled", "portalPasswordSet", "position", "source",
       ])
       expect(row.portalPasswordSet).toBe(true)

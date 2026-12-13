@@ -12,6 +12,7 @@ import type { ShellEventKind } from "./watcher"
  *   the tenant-module and hidden-module checks the proxy makes for that path)
  * - webchat → GET /api/v1/web-chat/sessions/unread-count (`inbox`, read)
  * - inbox → GET /api/v1/inbox/unread-count (`inbox`, read)
+ * - teamchat → «Müzakirə» of a deal or a contract (`deals` or `contracts`, read)
  * - notifications → GET /api/v1/notifications, the person's own rows; the
  *   stream sends only the events naming this person or everyone.
  *
@@ -28,5 +29,7 @@ export async function shellEventKindsFor(auth: AuthResult): Promise<Set<ShellEve
   }
   // → GET /api/v1/procurement/deals/[id] and the purchasing lists (`purchase-requests`, read).
   if (!moduleAccessDenial(auth, orgContext, "purchase-requests", "read")) kinds.add("procurement")
+  // → GET /api/v1/deals/[id]/discussion and the same under a contract. A reviewer reads neither.
+  if ((auth.role as string) !== "reviewer" && (!moduleAccessDenial(auth, orgContext, "deals", "read") || !moduleAccessDenial(auth, orgContext, "contracts", "read"))) kinds.add("teamchat")
   return kinds
 }

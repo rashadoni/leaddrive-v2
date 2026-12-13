@@ -2,7 +2,7 @@
  * The shell event watcher: one look at the database every two seconds for all
  * connected organisations, and an event only for what a tab would see change.
  *
- * Prisma is a stub that answers like the real tables do for its six queries;
+ * Prisma is a stub that answers like the real tables do for its queries;
  * the test moves rows in and out of it and reads which events come out.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -18,6 +18,7 @@ const db = vi.hoisted(() => ({
   purchaseOrders: [] as Recent[],
   purchaseRequests: [] as Recent[],
   conversations: [] as Recent[],
+  discussions: [] as Recent[],
   fail: false,
   queries: 0,
 }))
@@ -68,6 +69,14 @@ vi.mock("@/lib/prisma", () => {
           }))
         }),
       },
+      teamThread: {
+        groupBy: vi.fn(async ({ where }: { where: { organizationId: { in: string[] } } }) => {
+          guard()
+          return db.discussions.filter((row) => inOrgs(where, row)).map((row) => ({
+            organizationId: row.organizationId, _count: { _all: row.count }, _max: { changedAt: row.newest },
+          }))
+        }),
+      },
       socialConversation: {
         groupBy: vi.fn(async ({ where }: { where: { organizationId: { in: string[] } } }) => {
           guard()
@@ -114,6 +123,7 @@ beforeEach(() => {
   db.purchaseOrders = []
   db.purchaseRequests = []
   db.conversations = []
+  db.discussions = []
   db.fail = false
   db.queries = 0
   vi.clearAllMocks()
@@ -189,6 +199,17 @@ describe("shell event watcher", () => {
     expect(tab.heard.at(-1)).toEqual({ kind: "webchat" })
   })
 
+  it("announces a colleague's message in a record's «Müzakirə», and a change of one already there", async () => {
+    db.discussions = [{ organizationId: ORG, count: 1, newest: at("2026-10-27T08:59:00.000Z") }]
+    const tab = listen()
+    await vi.advanceTimersByTimeAsync(0)
+    await tick()
+    expect(tab.heard).toEqual([])
+    db.discussions = [{ organizationId: ORG, count: 1, newest: at("2026-10-27T09:00:03.000Z") }]
+    await tick()
+    expect(tab.heard).toEqual([{ kind: "teamchat" }])
+  })
+
   it("names the recipients of new notifications", async () => {
     db.notifications = [{ organizationId: ORG, userId: "synthetic-user-a", count: 1, newest: at("2026-10-27T08:59:00.000Z") }]
     const tab = listen()
@@ -218,8 +239,8 @@ describe("shell event watcher", () => {
     await vi.advanceTimersByTimeAsync(0)
     db.queries = 0
     await tick(5)
-    // Seven queries a look: calls, notifications, tickets, chats, purchase orders and requests, conversations.
-    expect(db.queries).toBe(5 * 7)
+    // Eight queries a look: calls, notifications, tickets, chats, purchase orders and requests, conversations, discussions.
+    expect(db.queries).toBe(5 * 8)
 
     for (const tab of tabs) tab.unsubscribe()
     db.queries = 0

@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { CONTACT_LIFECYCLE_STAGES } from "@/lib/contact-lifecycle"
+import { ownFieldsInput } from "./own-fields"
 
 /**
  * Контакт — человек у клиента. Схемы те же, что принимал экран
@@ -26,6 +27,8 @@ export const createContactCommandSchema = z.object({
   lifecycleStage: contactLifecycleStageSchema.optional(),
   tags: z.array(z.string()).optional(),
   preferredLanguage: z.enum(["ru", "en", "az"]).nullable().optional(),
+  // The organisation's own fields, by name. Sent by the form: every required one is asked for.
+  customFields: ownFieldsInput.optional(),
 })
 
 export type CreateContactCommandInput = z.infer<typeof createContactCommandSchema>
@@ -51,6 +54,8 @@ export const updateContactCommandSchema = z.object({
   isActive: z.boolean().optional(),
   portalAccessEnabled: z.boolean().optional(),
   preferredLanguage: z.enum(["ru", "en", "az"]).nullable().optional(),
+  /** The organisation's own fields, by name; only the named ones are touched. */
+  customFields: ownFieldsInput.optional(),
   /**
    * Версия, которую видел подтверждающий. Голос обязан её передать: правка,
    * пришедшая поверх чужой, — отказ, а не тихая перезапись. Экран не передаёт

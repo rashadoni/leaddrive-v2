@@ -19,6 +19,7 @@ export const PROXIED_UPLOAD_SUBDIRS = [
   "avatars",
   "tasks",
   "deal-files",
+  "discussion-files",
   "tickets",
 ] as const
 

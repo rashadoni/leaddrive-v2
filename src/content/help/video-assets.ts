@@ -52,6 +52,7 @@ const HELP_VIDEO_ENTRIES_RAW = [
   // One screen, one address, one short film: the section's own tabs became
   // pages so a person gets the video of the screen they opened, not a
   // four-minute tour of all four (owner, 2026-11-10).
+  { slug: "meetings-clients", routes: ["/meetings/clients"] },
   { slug: "meetings-services", routes: ["/meetings/services"] },
   { slug: "meetings-whatsapp", routes: ["/meetings/whatsapp"] },
   { slug: "meetings-team", routes: ["/meetings/team"] },
@@ -271,6 +272,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "loyalty-pos": "Loyalty POS",
   "loyalty-promo-codes": "Loyalty Promo Codes",
   "loyalty-tiers": "Loyalty Tiers",
+  "meetings-clients": "Meetings · Clients",
   "meetings-services": "Meetings · Services",
   "meetings-team": "Meetings · Team",
   "meetings-whatsapp": "Meetings · WhatsApp",

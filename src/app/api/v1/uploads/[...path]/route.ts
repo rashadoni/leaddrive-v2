@@ -25,7 +25,8 @@ import { Readable } from "stream"
 import path from "path"
 import { prisma } from "@/lib/prisma"
 import { withRlsSessionAuth } from "@/lib/with-rls"
-import { orgHasModule } from "@/lib/api-auth"
+import { getOrgModuleContext, moduleAccessDenial, orgHasModule } from "@/lib/api-auth"
+import { discussionFileOf } from "@/lib/discussions/files"
 import {
   checkPermission,
   PERMISSION_MODULE_TO_MODULE_ID,
@@ -653,6 +654,15 @@ const authenticatedGET = withRlsSessionAuth(async (req, auth, { params }: RouteC
       select: { id: true, originalName: true },
     })
     if (!df) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 })
+    }
+    taskFile = { saveAs: announcedFileName(df.originalName, fileName), download: new URL(req.url).searchParams.get("download") === "1" }
+  } else if (subdir === "discussion-files") {
+    // «Müzakirə» in a record's card (src/lib/discussions): whoever may open the record may open the file.
+    // A reviewer under an NDA reads the record and not what the staff say about it.
+    const fileName = parts[1] ?? ""
+    const df = fileName && (auth.role as string) !== "reviewer" ? await discussionFileOf(auth.orgId, auth.userId, fileName) : null
+    if (!df || (auth.role !== "superadmin" && moduleAccessDenial(auth, await getOrgModuleContext(auth.orgId), df.scope, "read"))) {
       return NextResponse.json({ error: "Not found" }, { status: 404 })
     }
     taskFile = { saveAs: announcedFileName(df.originalName, fileName), download: new URL(req.url).searchParams.get("download") === "1" }
