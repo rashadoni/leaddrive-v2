@@ -20,6 +20,7 @@ export const ENTITY_FIELDS: Record<string, { name: string; label: string; labelK
     { name: "description", label: "Description", labelKey: "fieldPermissions.fieldDescription" },
     { name: "voen", label: "VOEN", labelKey: "fieldPermissions.fieldVoen", sensitive: true },
     { name: "director", label: "Director", labelKey: "fieldPermissions.fieldDirector" },
+    { name: "customFields", label: "Custom Fields", labelKey: "fieldPermissions.fieldCustomFields" },
   ],
   contact: [
     { name: "fullName", label: "Full Name", labelKey: "fieldPermissions.fieldFullName" },

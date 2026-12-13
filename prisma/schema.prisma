@@ -1608,6 +1608,10 @@ model Company {
   externalSyncedAt  DateTime?
   /// Set when the company left the register's list; cleared when it returns.
   externalRemovedAt DateTime?
+  /// Values of the organisation's own fields (CustomField, entityType "company"):
+  /// { fieldName: string | number | boolean }. Written only through
+  /// src/lib/custom-fields/own-fields.ts, as on a deal — on a company from 1C too.
+  customFields    Json         @default("{}")
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
