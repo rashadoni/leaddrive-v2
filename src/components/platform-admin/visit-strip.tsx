@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useEffectEvent, useState } from "react"
 import { signOut, useSession } from "next-auth/react"
 import { Button } from "@/components/ui/button"
 
@@ -24,14 +24,15 @@ export function PlatformVisitStrip() {
     window.location.assign(back ?? "/login")
   }
 
+  const over = useEffectEvent(() => { if (!leaving) void leave() })
   useEffect(() => {
     if (!until) return
-    const timer = window.setInterval(() => setNow(Date.now()), 10_000)
+    const timer = window.setInterval(() => {
+      setNow(Date.now())
+      if (Date.now() >= until) over()
+    }, 10_000)
     return () => window.clearInterval(timer)
   }, [until])
-  useEffect(() => {
-    if (until && now >= until && !leaving) void leave()
-  })
 
   if (!visit || !until) return null
   const minutes = Math.max(0, Math.ceil((until - now) / 60_000))

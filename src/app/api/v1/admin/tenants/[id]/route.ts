@@ -273,7 +273,7 @@ export async function DELETE(
       let completedDeletionRecipients: string[] = []
       try {
         const adminUsers = await prisma.user.findMany({
-          where: { organizationId: id, role: "admin" },
+          where: { organizationId: id, role: "admin", platformSupport: false },
           select: { email: true },
         })
         completedDeletionRecipients = adminUsers.map((user) => user.email)
@@ -321,7 +321,7 @@ export async function DELETE(
       // Notify admin users (best-effort)
       try {
         const adminUsers = await prisma.user.findMany({
-          where: { organizationId: id, role: "admin" },
+          where: { organizationId: id, role: "admin", platformSupport: false },
           select: { email: true },
         })
         const emailData = getDeletionScheduledEmail({

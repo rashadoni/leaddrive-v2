@@ -24,6 +24,7 @@ async function listRoutingAgents(orgId: string) {
     where: {
       organizationId: orgId,
       role: { in: [...ROUTABLE_AGENT_ROLES] },
+      platformSupport: false,
     },
     select: {
       id: true,

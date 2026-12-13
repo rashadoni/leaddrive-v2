@@ -250,7 +250,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
     ;(async () => {
       try {
         const recipients = await prisma.user.findMany({
-          where: { organizationId: survey.organizationId, role: { in: ["admin", "manager", "support", "superadmin"] } },
+          where: { organizationId: survey.organizationId, role: { in: ["admin", "manager", "support", "superadmin"] }, platformSupport: false },
           select: { email: true },
         })
         if (recipients.length === 0) return

@@ -9,8 +9,8 @@
  * The finger is Chrome's own virtual authenticator, so the browser's rules about which address may ask
  * for which passkey are the real ones. The path: the old administration → «Настроить вход отпечатком» →
  * the code from the letter → the finger → paper codes → the phone → a sign-in with each → the old
- * password switched off → the CRM session of the same person no longer opens the administration → the
- * Mac is lost and the phone cuts it off → everything is lost and paper lets a new Mac in.
+ * password switched off → the CRM session of the same person no longer opens the administration → into a
+ * client's CRM with a reason and back → the Mac is lost and the phone cuts it off → everything is lost and paper lets a new Mac in.
  */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -45,8 +45,9 @@ function prepare() {
   assert.match(password ?? '', /^[a-f0-9]{48}$/)
   execFileSync('psql', [adminURL, '-X', '-q', '-v', 'ON_ERROR_STOP=1'], { stdio: ['pipe', 'pipe', 'pipe'], input: `
     CREATE ROLE ${NAME} LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
-    DROP TABLE platform_sign_in_steps, platform_recovery_codes, platform_sessions, platform_passkeys, platform_admins, platform_events CASCADE;
-    ${readFileSync('prisma/migrations/20270214090000_platform_admin_sign_in/migration.sql', 'utf8')}
+    DROP TABLE platform_visits, platform_sign_in_steps, platform_recovery_codes, platform_sessions, platform_passkeys, platform_admins, platform_events CASCADE;
+    ALTER TABLE users DROP COLUMN "platformSupport";
+    ${['20270214090000_platform_admin_sign_in', '20270214100000_platform_visits'].map((name) => readFileSync(`prisma/migrations/${name}/migration.sql`, 'utf8')).join('\n')}
     GRANT USAGE ON SCHEMA public TO ${NAME}; GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO ${NAME};
     GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA public TO ${NAME};
     DO $$ DECLARE t record; BEGIN FOR t IN SELECT c.relname FROM pg_class c JOIN pg_attribute a ON a.attrelid=c.oid WHERE c.relnamespace='public'::regnamespace AND c.relkind='r' AND a.attname='organizationId' AND NOT a.attisdropped AND NOT c.relrowsecurity LOOP
@@ -89,7 +90,7 @@ async function main() {
   await db.$executeRaw`SELECT set_config('app.rls_bypass', 'on', false)`
   const password = `Fixture!${randomUUID()}`
   const org = await db.organization.create({ data: { name: 'LeadDrive Test', slug: 'platform-e2e', plan: 'enterprise', settings: { language: 'ru' } } })
-  await db.organization.create({ data: { name: 'Nümunə müştəri', slug: 'platform-e2e-client', plan: 'enterprise' } })
+  const client = await db.organization.create({ data: { name: 'Nümunə müştəri', slug: 'platform-e2e-client', plan: 'enterprise' } })
   const owner = await db.user.create({ data: { organizationId: org.id, email: 'owner@example.test', name: 'Администратор', role: 'superadmin', passwordHash: await bcrypt.hash(password, 4) } })
 
   const browser = await chromium.launch()
@@ -182,6 +183,27 @@ async function main() {
     await mac.page.getByText('Nümunə müştəri').first().waitFor(WAIT)
     await shot(mac.page, 'tenants')
     assert.equal((await mac.page.goto(`${ADMIN}/contacts`, WAIT)).status(), 404)
+
+    // Into the client's CRM with a reason, under the strip, and back.
+    await mac.page.goto(`${ADMIN}/admin/tenants/${client.id}`, WAIT)
+    await press(mac.page, 'Открыть CRM')
+    await mac.page.getByRole('button', { name: 'Клиент попросил помочь' }).waitFor(WAIT)
+    await shot(mac.page, 'why')
+    await press(mac.page, 'Клиент попросил помочь')
+    const strip = mac.page.getByTestId('platform-visit-strip')
+    await strip.waitFor(WAIT)
+    assert.equal(new URL(mac.page.url()).origin, CRM)
+    assert.match(await strip.innerText(), /«Nümunə müştəri» · ещё (30|29|28|27) мин/)
+    await mac.page.goto(`${CRM}/settings/users`, WAIT)
+    await strip.waitFor(WAIT)
+    await shot(mac.page, 'client-crm')
+    const inside = async () => (await (await mac.context.request.get(`${CRM}/api/auth/session`, WAIT)).json())?.user
+    assert.equal((await inside()).organizationId, client.id)
+    assert.equal((await inside()).role, 'admin')
+    assert.equal((await mac.context.request.get(`${CRM}/api/v1/admin/tenants`, WAIT)).status(), 403, 'inside a client there is no administration')
+    await strip.getByRole('button', { name: 'Выйти от клиента' }).click(WAIT)
+    await mac.page.waitForURL(`${ADMIN}/admin/tenants/${client.id}`, WAIT)
+    assert.equal(await inside(), undefined)
     await mac.page.goto(`${ADMIN}/admin/devices`, WAIT)
     await heading(mac.page, 'Устройства')
 
@@ -213,6 +235,7 @@ async function main() {
     await phone.page.waitForURL(/\/sign-in/, WAIT)
     await fresh.page.goto(`${ADMIN}/admin/journal`, WAIT)
     await fresh.page.getByText('Вход по запасному коду, осталось 7').waitFor(WAIT)
+    await fresh.page.getByText('Открыта CRM «Nümunə müştəri»: Клиент попросил помочь').waitFor(WAIT)
     await shot(fresh.page, 'journal')
 
     for (const one of [mac, phone, fresh]) assert.deepEqual(one.errors, [])

@@ -18,6 +18,8 @@ on:
       - 'src/app/admin/journal/**'
       - 'src/app/api/v1/platform/**'
       - 'src/app/setup/**'
+      - 'src/app/login/visit/**'
+      - 'src/app/api/v1/platform-visit/**'
       - 'src/app/sign-in/**'
       - 'src/components/platform-admin/**'
       - 'src/lib/platform-admin/**'
