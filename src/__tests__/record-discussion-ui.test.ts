@@ -38,7 +38,8 @@ vi.mock("next-intl", async (importOriginal) => {
   }
 })
 
-import { RecordDiscussion, panelPlace } from "@/components/discussions/record-discussion"
+import { RecordDiscussion } from "@/components/discussions/record-discussion"
+import { panelPlace } from "@/components/side-panel"
 import type { DiscussionMessage, DiscussionView } from "@/lib/discussions/model"
 
 const NIGAR = { id: "nigar", name: "Nigar Məmmədova" }
