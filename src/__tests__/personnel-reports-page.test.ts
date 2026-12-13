@@ -9,7 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 vi.mock("next-intl/server", () => ({ getTranslations: async () => (key: string) => key }))
 const { default: PersonnelReportsPage } = await import("@/app/(dashboard)/mtm/attendance/reports/page")
 const { MtmAttendanceReportViewer } = await import("@/components/mtm/attendance-report-viewer")
-const { MtmAttendanceLeaveBalances } = await import("@/components/mtm/attendance-leave-balances")
 const { buildMtmAttendanceReport } = await import("@/lib/mtm/attendance-report")
 const { attendanceDayKindPresetCodes, defaultAttendanceDayKinds } = await import("@/lib/mtm/attendance-day-kinds")
 
@@ -24,6 +23,7 @@ describe("Personnel → Reports page", () => {
     const cards = [...html.matchAll(/data-testid="attendance-report-card-([a-zA-Z0-9]+)"/g)].map(match => match[1])
     expect(cards).toEqual(["day", "absent", "timesheet", "n1t", "summary", "balance", "late", "overtime", "absenceKinds", "leaveBalances", "teams", "journal", "decisions"])
     expect(html).toContain('href="/mtm/attendance/timesheet"')
+    expect(html).toContain('href="/mtm/attendance/leave?tab=balances"')
     expect(html).toContain('href="/mtm/attendance/reports?report=n1t"')
     expect(html.match(/reportsNew/g)).toHaveLength(6)
   })
@@ -43,15 +43,14 @@ describe("Personnel → Reports page", () => {
     expect(texts(await open({ report: "balance" }))).toContain("reports.balance.example")
   })
 
-  it("opens a table report in the viewer and a ready screen for leave balances, each with a way back", async () => {
+  it("opens a table report in the viewer, with a way back", async () => {
     const n1t = await open({ report: "n1t" })
     const children = n1t.props.children as ReactElement<{ href?: string; report?: string; children?: unknown }>[]
     expect(children[0].props.href).toBe("/mtm/attendance/reports")
     const viewer = (children[1].props.children as ReactElement<{ report?: string }>[]).find(child => child?.type === MtmAttendanceReportViewer)!
     expect(viewer.props.report).toBe("n1t")
-    expect(((await open({ report: "leaveBalances" })).props.children as ReactElement[])[1].type).toBe(MtmAttendanceLeaveBalances)
-    // Unknown keys and the timesheet (its own page) fall back to the cards.
-    for (const report of ["nothing", "timesheet"]) expect(renderToStaticMarkup(await open({ report }))).toContain("attendance-reports-hub")
+    // Unknown keys, the timesheet and leave (pages of their own) fall back to the cards.
+    for (const report of ["nothing", "timesheet", "leaveBalances"]) expect(renderToStaticMarkup(await open({ report }))).toContain("attendance-reports-hub")
   })
 })
 

@@ -6,6 +6,8 @@ import { createTranslator, NextIntlClientProvider } from "next-intl"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 const push = vi.hoisted(() => ({ calls: [] as string[] }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: (href: string) => push.calls.push(href) }) }))
+// The leave section reads its own address; mtm-leave-ui.test.ts draws it.
+vi.mock("@/components/mtm/leave/leave-employee", () => ({ LeaveEmployeeSection: () => null }))
 const { MtmAttendanceEmployeePage } = await import("@/components/mtm/attendance-employee-page")
 import type { AttendanceEmployeeDetail } from "@/lib/mtm/attendance-employee-contract"
 

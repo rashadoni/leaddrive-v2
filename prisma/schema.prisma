@@ -308,6 +308,8 @@ model Organization {
   attendanceShiftMembers MtmAttendanceShiftMember[]
   attendanceLeavePolicies MtmAttendanceLeavePolicy[]
   attendanceLeaveProfiles MtmAttendanceLeaveProfile[]
+  leaveEntitlements MtmLeaveEntitlement[]
+  leaveOrders MtmLeaveOrder[]
   mtmAttendanceBranches MtmAttendanceBranch[]
   mtmAttendanceBranchRevisions MtmAttendanceBranchRevision[]
   mtmAttendancePrimaryBranchRevisions MtmAttendancePrimaryBranchRevision[]
@@ -837,6 +839,8 @@ model User {
   attendanceShiftPlansCreated MtmAttendanceShiftPlan[]
   attendanceLeavePoliciesCreated MtmAttendanceLeavePolicy[]
   attendanceLeaveProfilesCreated MtmAttendanceLeaveProfile[]
+  leaveEntitlementsCreated MtmLeaveEntitlement[]
+  leaveOrdersIssued MtmLeaveOrder[]
   mtmAttendanceBranchRevisionsCreated MtmAttendanceBranchRevision[]
   mtmAttendancePrimaryBranchRevisionsCreated MtmAttendancePrimaryBranchRevision[]
   workforceSitesCreated               WorkforceSite[]                @relation("WorkforceSiteCreatedBy")
@@ -7274,6 +7278,8 @@ model MtmAgent {
   attendanceReminderRecipients MtmAttendanceReminderNotice[] @relation("AttendanceReminderRecipient")
   attendanceShiftMembers MtmAttendanceShiftMember[]
   attendanceLeaveProfiles MtmAttendanceLeaveProfile[]
+  leaveEntitlements MtmLeaveEntitlement[]
+  leaveOrders MtmLeaveOrder[]
   attendanceQrEvidence MtmAttendanceQrEvidence[]
   attendanceBreakLabels MtmAttendanceBreakLabel[]
   attendanceDeskScreens MtmAttendanceBranchScreen[]
@@ -10034,6 +10040,7 @@ model MtmHrmRequest {
 
   workforceTimeCorrections WorkforceTimeCorrection[]
   workforceExceptionEmployeeResponses WorkforceExceptionEmployeeResponse[]
+  leaveOrders MtmLeaveOrder[]
 
   @@unique([organizationId, agentId, clientRequestId])
   @@unique([organizationId, id])
@@ -24827,6 +24834,68 @@ model MtmAttendanceLeaveProfile {
   @@unique([organizationId, requestId])
   @@unique([organizationId, agentId, year, version])
   @@map("mtm_attendance_leave_profiles")
+}
+
+/// What annual leave an employee is entitled to each WORK year — the year counted from the hire date,
+/// not the calendar one (src/lib/mtm/leave-year.ts). Append-only versions: the latest applies to the work
+/// year in which it was written and to later ones. Where someone used leave before the company came to
+/// LeadDrive, `opening*` says how much, for the work year that was running then.
+model MtmLeaveEntitlement {
+  id String @id
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: NoAction)
+  version Int
+  requestId String
+  /// Null: the company's own norm (mtm_settings «annualLeaveNorm», 21 days until HR changes it).
+  baseDays Decimal? @db.Decimal(5, 1)
+  /// On top of the basic leave every year: seniority, children, working conditions.
+  extraDays Decimal @default(0) @db.Decimal(5, 1)
+  openingWorkYearStart DateTime? @db.Date
+  openingUsedDays Decimal? @db.Decimal(5, 1)
+  openingCarryDays Decimal? @db.Decimal(6, 1)
+  reason String @db.VarChar(1000)
+  createdBy String
+  author User @relation(fields: [organizationId, createdBy], references: [organizationId, id], onDelete: NoAction)
+  createdAt DateTime @default(now())
+  @@unique([organizationId, requestId])
+  @@unique([organizationId, agentId, version])
+  @@map("mtm_leave_entitlements")
+}
+
+/// A leave order («əmr») printed from an approved annual leave. `snapshot` holds what the paper says: the
+/// card, the company and the director as they were that day. A wrong one is voided, never rewritten; its
+/// number stays taken.
+model MtmLeaveOrder {
+  id String @id
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: NoAction)
+  leaveRequestId String
+  leaveRequest MtmHrmRequest @relation(fields: [organizationId, leaveRequestId], references: [organizationId, id], onDelete: NoAction)
+  year Int
+  number String @db.VarChar(32)
+  issuedOn DateTime @db.Date
+  startDate DateTime @db.Date
+  endDate DateTime @db.Date
+  returnDate DateTime @db.Date
+  days Decimal @db.Decimal(5, 1)
+  workYearStart DateTime @db.Date
+  workYearEnd DateTime @db.Date
+  snapshot Json
+  createdBy String
+  author User @relation(fields: [organizationId, createdBy], references: [organizationId, id], onDelete: NoAction)
+  createdAt DateTime @default(now())
+  voidedAt DateTime?
+  voidedBy String?
+  voidReason String? @db.VarChar(1000)
+  @@unique([organizationId, year, number])
+  /// One live order per leave: a partial unique index in migration 20270209090000_mtm_leave_entitlements_orders.
+  @@index([organizationId, leaveRequestId])
+  @@index([organizationId, createdAt])
+  @@map("mtm_leave_orders")
 }
 
 

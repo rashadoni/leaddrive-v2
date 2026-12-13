@@ -20,6 +20,8 @@ const V2_MTM_MOBILE_EXACT_PATHS = new Set([
   "/api/v2/mtm/mobile/route-field/attendance/location-consent",
   "/api/v2/mtm/mobile/route-field/attendance/installation",
   "/api/v2/mtm/mobile/route-field/attendance/explanations",
+  // The employee's own leave balance, before they ask for leave (2026-12-13).
+  "/api/v2/mtm/mobile/route-field/attendance/leave",
   // The employee's own computer as a workplace (owner, 2026-11-04): pairing and the list.
   "/api/v2/mtm/mobile/route-field/attendance/desk-pairing",
   "/api/v2/mtm/mobile/route-field/attendance/desks",
