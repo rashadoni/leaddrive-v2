@@ -163,6 +163,9 @@ export default function CompanydetailHelpEn() {
       </HelpSection>
 
       <HelpSection title="Step by step: edit the company details">
+        <p>
+          The fields your company made come first on the Overview tab — the <HelpKey>Custom fields</HelpKey> card. Press <HelpKey>Edit fields</HelpKey> to change them in place; the company form has them too.
+        </p>
         <HelpStep n={1}>
           <p>
             Click the <HelpKey>Edit</HelpKey> button (pencil icon) in the top-right corner.

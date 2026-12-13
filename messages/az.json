@@ -1955,7 +1955,11 @@
         "needs_resume": "Bərpa lazımdır",
         "active": "Aktiv"
       }
-    }
+    },
+    "colVoen": "VÖEN",
+    "colScore": "Bal",
+    "colCreated": "Yaradılıb",
+    "colDeals": "Sövdələşmələr"
   },
   "dashboard": {
     "title": "İdarə paneli",
@@ -38496,7 +38500,9 @@
     "unsavedTitle": "Yadda saxlamadan bağlansın?",
     "unsavedChanged": "Dəyişdiyiniz: {fields}. Bağlasanız, dəyişikliklər itəcək.",
     "unsavedBack": "Geri qayıt",
-    "unsavedDrop": "Saxlama"
+    "unsavedDrop": "Saxlama",
+    "emptyTitleCompany": "Şirkətin hələ xüsusi sahəsi yoxdur",
+    "emptyAdminCompany": "Biznesiniz üçün vacib olanı əlavə edin — rayon, lisenziya tarixi, uçot sistemindəki nömrə. Sahə hər şirkətin kartında, formasında və siyahısında görünəcək."
   },
   "campaignTabs": {
     "resultsTitle": "Göndərişlərin nəticələri",
@@ -38807,7 +38813,12 @@
     "colOwner": "Məsul şəxs",
     "colCreated": "Yaradılıb",
     "colStageSince": "Mərhələdə olduğu gün",
-    "lockedCell": "Yalnız administrator dəyişir"
+    "lockedCell": "Yalnız administrator dəyişir",
+    "createHintCompany": "Sahə şirkətin kartında və formasında görünəcək, həm də sütun olacaq. Seçim variantları, məcburilik və kilid — «Ayarlar → Xüsusi sahələr» bölməsində.",
+    "viewMode": "Siyahının görünüşü",
+    "viewCards": "Kartlar",
+    "viewTable": "Cədvəl",
+    "sortDeclined": "Bu siyahıda 20 000-dən çox yazı var — xüsusi sahə üzrə sıralamaq üçün onu filtrlə daraldın. İndi adi qaydadadır."
   },
   "dealNaming": {
     "title": "Sövdələşmənin kodu və adı",
@@ -38969,7 +38980,6 @@
     "apply": "Tətbiq et",
     "removeFilter": "«{filter}» filtrini götür",
     "clearAll": "Hamısını götür",
-    "dealsFound": "{count} sövdələşmə",
     "dealsCount": "{count} sövdələşmə",
     "groupBy": "Qruplaşdır",
     "noGrouping": "Qruplaşdırmadan",
@@ -38987,7 +38997,10 @@
     "toOnly": "{to}-dək",
     "groupsFailed": "Qrupları oxumaq alınmadı. Yenidən cəhd edin.",
     "moreInGroup": "Daha {count} göstər",
-    "groupsCapped": "Filtrlərə 20 000-dən çox sövdələşmə uyğun gəlir: qruplar ilk 20 000-i sayır. Siyahını filtrlə daraldın."
+    "groupsCapped": "Filtrlərə 20 000-dən çox sövdələşmə uyğun gəlir: qruplar ilk 20 000-i sayır. Siyahını filtrlə daraldın.",
+    "sortBy": "«{column}» üzrə sırala",
+    "companiesCount": "{count} şirkət",
+    "groupsCappedRecords": "Filtrlərə 20 000-dən çox yazı uyğun gəlir: qruplar ilk 20 000-i sayır. Siyahını filtrlə daraldın."
   },
   "dealQuotes": {
     "part": "Kommersiya təklifləri",

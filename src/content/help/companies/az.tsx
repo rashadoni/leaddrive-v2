@@ -107,6 +107,32 @@ export default function CompaniesHelpAz() {
         </HelpCallout>
       </HelpSection>
 
+      <HelpSection title="Addım-addım: siyahı öz sütunlarınızla cədvəl kimi">
+        <HelpStep n={1}>
+          <p>
+            Siyahının üstündə sağda <HelpKey>Kartlar</HelpKey> əvəzinə <HelpKey>Cədvəl</HelpKey> seçin. Əvvəlcə şirkətinizin yaratdığı sahələr, sonra status, şəhər, telefon, kontakt və sövdələşmə sayı gəlir. Brauzer seçiminizi yadda saxlayır.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            <HelpKey>Sütunlar</HelpKey> düyməsini basın: <HelpKey>Əlavə et</HelpKey> sütunu cədvələ qoyur, oxlar yerini dəyişir, <HelpKey>Çıxar</HelpKey> onu götürür. Administrator yeni sahəni elə burada yarada bilər.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Sütunun adına basın — şirkətlər ona görə çeşidlənir, bir də basın — tərsinə; boş olanlar həmişə sonda qalır. Yanındakı filtr işarəsi dəyərə görə seçir, cədvəlin üstündəki <HelpKey>Qruplaşdır</HelpKey> isə şirkətləri, məsələn, rayona və ya statusa görə yığır.
+          </p>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>
+            Sütunlar, filtr və sıra qalsın deyə cədvəlin üstündəki sarı sətirdə <HelpKey>Bu görünüşə saxla</HelpKey> və ya <HelpKey>Yeni görünüş kimi saxla</HelpKey> basın.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Xüsusi sahələr elə xanada dəyişdirilir. Kilidli sahəni yalnız administrator dəyişir. Telefonda cədvəl əvəzinə kartlar görünür, hər birinin altında dörd dolu xüsusi sahəyə qədər.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Addım-addım: yeni şirkət əlavə etmək">
         <HelpStep n={1}>
           <p>

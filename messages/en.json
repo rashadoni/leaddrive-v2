@@ -1955,7 +1955,11 @@
         "needs_resume": "Needs resume",
         "active": "Active"
       }
-    }
+    },
+    "colVoen": "VÖEN",
+    "colScore": "Score",
+    "colCreated": "Created",
+    "colDeals": "Deals"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -38500,7 +38504,9 @@
     "unsavedTitle": "Close without saving?",
     "unsavedChanged": "You changed: {fields}. If you close, the changes are lost.",
     "unsavedBack": "Go back",
-    "unsavedDrop": "Don't save"
+    "unsavedDrop": "Don't save",
+    "emptyTitleCompany": "A company has no custom fields yet",
+    "emptyAdminCompany": "Add what matters to your business — district, licence date, the number in your accounting system. The field appears on the card, in the form and in the list of companies."
   },
   "campaignTabs": {
     "resultsTitle": "Campaign results",
@@ -38811,7 +38817,12 @@
     "colOwner": "Owner",
     "colCreated": "Created",
     "colStageSince": "In stage since",
-    "lockedCell": "Only an administrator changes this"
+    "lockedCell": "Only an administrator changes this",
+    "createHintCompany": "The field appears on the company card and in its form, and becomes a column. Choice options, the required level and the lock are in Settings → Custom fields.",
+    "viewMode": "How the list looks",
+    "viewCards": "Cards",
+    "viewTable": "Table",
+    "sortDeclined": "This list holds more than 20 000 records — narrow it with a filter to sort by a custom field. The usual order is shown now."
   },
   "dealNaming": {
     "title": "Deal code & name",
@@ -38973,7 +38984,6 @@
     "apply": "Apply",
     "removeFilter": "Remove the filter «{filter}»",
     "clearAll": "Remove all",
-    "dealsFound": "{count, plural, one {# deal} other {# deals}}",
     "dealsCount": "{count, plural, one {# deal} other {# deals}}",
     "groupBy": "Group by",
     "noGrouping": "No grouping",
@@ -38991,7 +39001,10 @@
     "toOnly": "up to {to}",
     "groupsFailed": "Could not read the groups. Try again.",
     "moreInGroup": "{count, plural, one {Show # more} other {Show # more}}",
-    "groupsCapped": "More than 20 000 deals match: the groups count the first 20 000. Narrow the list with a filter."
+    "groupsCapped": "More than 20 000 deals match: the groups count the first 20 000. Narrow the list with a filter.",
+    "sortBy": "Sort by «{column}»",
+    "companiesCount": "{count, plural, one {# company} other {# companies}}",
+    "groupsCappedRecords": "More than 20 000 records match: the groups count the first 20 000. Narrow the list with a filter."
   },
   "dealQuotes": {
     "part": "Quotes",

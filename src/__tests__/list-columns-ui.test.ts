@@ -313,7 +313,7 @@ describe("an own field is edited in its cell by whoever may change it", () => {
     server.ownFields = { ...server.ownFields, mayChangeLocked: true }
     await openList()
 
-    expect(document.querySelector('th[data-list-column="own:erp_code"] [title]')).toBeNull()
+    expect(document.querySelector(`th[data-list-column="own:erp_code"] [title="${copy.lockedCell}"]`)).toBeNull()
     expect(row("Внедрение CRM").querySelector('[data-own-cell="erp_code"] button, [data-own-cell="erp_code"] [role="button"]')).not.toBeNull()
   })
 

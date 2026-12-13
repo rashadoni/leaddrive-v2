@@ -19,6 +19,7 @@ import { createRestActorContext } from "@/lib/crm-commands/actor-context"
 import { CrmCommandError } from "@/lib/crm-commands/errors"
 import { createDealCommand } from "@/lib/crm-commands/deal/create-deal"
 import { loadOwnFields, ownFieldProblemOf } from "@/lib/custom-fields/own-fields-store"
+import { inOrderOf, ownSortValue, parseOwnSort, valueSortedPage } from "@/lib/list-own-sort"
 import { Prisma as PrismaRuntime } from "@prisma/client"
 import { columnFiltersWhere, columnPermissionField, groupFilter, groupableColumn, readColumnFilters } from "@/lib/deals/list-filters"
 import { dealListGroups } from "@/lib/deals/list-groups"
@@ -148,6 +149,8 @@ export const GET = withRls(async (req, { orgId, session }) => {
     // Filters by column and grouping (src/lib/deals/list-filters.ts) — the list screen only.
     const columnFilters = listView ? readColumnFilters(searchParams.get("cf")) : {}
     const groupBy = listView ? searchParams.get("groupBy") || "" : ""
+    // `sort=own:<field>:asc` — by one of the organisation's own fields (src/lib/list-own-sort.ts).
+    const ownSort = listView && visible("customFields") ? parseOwnSort(searchParams.get("sort") || "") : null
     // The deals of one group: the list's filters and that group's value — both, not one for the other.
     const inGroup = listView ? searchParams.get("inGroup") || "" : ""
     if (Object.keys(columnFilters).length > 0 || groupBy || inGroup) {
@@ -186,16 +189,28 @@ export const GET = withRls(async (req, { orgId, session }) => {
     const sort = (DEAL_SORT_FIELD[sortKey] && !visible(DEAL_SORT_FIELD[sortKey]) ? undefined : DEAL_LIST_SORTS[sortKey])
       ?? DEAL_LIST_SORTS.newest
 
+    const ownSortDef = ownSort ? (await loadOwnFields(prisma, orgId, "deal")).find((def) => def.fieldName === ownSort.field) : undefined
+    const ownPage = ownSort && ownSortDef
+      ? await valueSortedPage({
+          read: (take) => prisma.deal.findMany({ where, select: { id: true, name: true, customFields: true }, orderBy: { id: "asc" }, take })
+            .then((rows: { id: string; name: string; customFields: unknown }[]) => rows.map((row) => ({ id: row.id, name: row.name, value: ownSortValue(row.customFields, ownSortDef.fieldName) }))),
+          def: ownSortDef, direction: ownSort.direction, locale: req.cookies?.get("NEXT_LOCALE")?.value || "az", skip, take: limit,
+        })
+      : undefined
+
     const [deals, total] = await Promise.all([
       listView
-        ? prisma.deal.findMany({
-            where,
-            skip,
-            take: limit,
-            // id last: equal values must not swap places between two pages.
-            orderBy: [...sort, { id: "asc" }],
-            select: DEAL_LIST_SELECT,
-          })
+        ? ownPage
+          ? prisma.deal.findMany({ where: { AND: [where, { id: { in: ownPage } }] }, select: DEAL_LIST_SELECT })
+              .then((rows: { id: string }[]) => inOrderOf(ownPage, rows))
+          : prisma.deal.findMany({
+              where,
+              skip,
+              take: limit,
+              // id last: equal values must not swap places between two pages.
+              orderBy: [...sort, { id: "asc" }],
+              select: DEAL_LIST_SELECT,
+            })
         : prisma.deal.findMany({
             where,
             skip,
@@ -322,7 +337,7 @@ export const GET = withRls(async (req, { orgId, session }) => {
 
     return NextResponse.json({
       success: true,
-      data: { deals: filteredDeals, total, page, limit, pipelineSummary, ...(stageTotals ? { stageTotals } : {}) },
+      data: { deals: filteredDeals, total, page, limit, pipelineSummary, ...(stageTotals ? { stageTotals } : {}), ...(ownPage === null ? { sortDeclined: true } : {}) },
     })
   } catch (e) {
     console.error(e)
