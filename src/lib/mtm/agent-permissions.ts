@@ -123,6 +123,9 @@ export const AGENT_PERMISSION_ROWS = [
     surfaces: ["app"],
   },
   { id: "visitPhotos", group: "visits", kind: "always" },
+  // Only while the organization has the section on (`planogramsEnabled`): the
+  // whole section is switched there, not his part of it.
+  { id: "planogramOwnShelf", group: "visits", kind: "always" },
   { id: "presentations", group: "visits", kind: "always" },
   { id: "brandPotential", group: "visits", kind: "always" },
   { id: "doctorAssessment", group: "visits", kind: "never" },

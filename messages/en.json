@@ -12591,6 +12591,8 @@
     "perm_checkInOutsideZone_hint": "The visit is stored with its distance from the client and raises an alert; a manager reviews where it was recorded on the visits page. While off, a check-in outside the client's zone is refused.",
     "perm_visitPhotos": "Take and attach photos in a visit",
     "perm_visitPhotos_hint": "Only in their own visits.",
+    "perm_planogramOwnShelf": "Check the shelf against the planogram during a visit",
+    "perm_planogramOwnShelf_hint": "While the Planogram section is on, and only in their own stores.",
     "perm_presentations": "Show presentations to a client",
     "perm_presentations_hint": "The showing is recorded in the visit.",
     "perm_brandPotential": "Record a client's potential by brand",
@@ -34856,6 +34858,8 @@
     "done": "Done",
     "before": "was {percent} %",
     "facingsPresent": "In place: {present} of {expected} facings",
+    "agentSaid": "{name} checked the shelf: {percent} %. Change it if it is not right.",
+    "stage": { "BEFORE": "Before", "AFTER": "After" },
     "markHow": "Press the product on the planogram that is not in its place.",
     "whatToTell": "What should the agent hear?",
     "reasons": {

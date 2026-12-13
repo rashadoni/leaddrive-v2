@@ -12587,6 +12587,8 @@
     "perm_checkInOutsideZone_hint": "Ziyarət müştəriyə qədər məsafə ilə yazılır və xəbərdarlıqlara düşür; harada qeyd olunduğunu rəhbər ziyarətlərdə yoxlayır. Söndürülübsə, müştəri zonasından kənarda qeydiyyat qəbul edilmir.",
     "perm_visitPhotos": "Vizitdə foto çəkmək və əlavə etmək",
     "perm_visitPhotos_hint": "Yalnız öz vizitlərində.",
+    "perm_planogramOwnShelf": "Ziyarətdə rəfi planoqramla yoxlamaq",
+    "perm_planogramOwnShelf_hint": "«Planoqram» bölməsi açıq olanda və yalnız öz mağazalarında.",
     "perm_presentations": "Müştəriyə təqdimat göstərmək",
     "perm_presentations_hint": "Göstəriş vizitə yazılır.",
     "perm_brandPotential": "Müştərinin brendlər üzrə potensialını yazmaq",
@@ -34852,6 +34854,8 @@
     "done": "Hazırdır",
     "before": "əvvəl {percent} %",
     "facingsPresent": "Yerində: {present} / {expected} feysinq",
+    "agentSaid": "{name} rəfi özü yoxlayıb: {percent} %. Düz deyilsə, dəyişin.",
+    "stage": { "BEFORE": "Əvvəl", "AFTER": "Sonra" },
     "markHow": "Yerində olmayan məhsulu planoqramda basın.",
     "whatToTell": "Agentə nə demək lazımdır?",
     "reasons": {

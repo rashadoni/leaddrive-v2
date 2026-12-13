@@ -5,7 +5,7 @@ import { syncAgentPlanograms } from "@/lib/mtm/planogram/stores"
 import { mtmPhoneProductWhere } from "@/lib/mtm/product-visibility"
 import { withMobileRls } from "@/lib/with-mobile-rls"
 
-export const GET = withMobileRls(async (_req, auth) => {
+export const GET = withMobileRls(async (req, auth) => {
   const forbidden = requireMobileCapability(auth, "FIELD_EXECUTE")
   if (forbidden) return forbidden
 
@@ -16,7 +16,11 @@ export const GET = withMobileRls(async (_req, auth) => {
       .catch((error) => console.warn("[MTM/mobile/products GET] planogram sync failed", error))
     // Each presentation has its own list of who sees it (`mtmPhoneProductWhere`).
     const products = await prisma.mtmProduct.findMany({
-      where: mtmPhoneProductWhere({ orgId: auth.orgId, agentId: auth.agentId }),
+      where: {
+        ...mtmPhoneProductWhere({ orgId: auth.orgId, agentId: auth.agentId }),
+        // An app with its own «Planoqram» button does not want the same shelf among the presentations.
+        ...(new URL(req.url).searchParams.get("planograms") === "0" ? { planogram: { is: null } } : {}),
+      },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       select: {
         id: true,

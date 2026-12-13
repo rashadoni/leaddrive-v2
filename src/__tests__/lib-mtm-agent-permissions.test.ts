@@ -230,6 +230,12 @@ const FACTS: Partial<Record<AgentPermissionId, Fact[]>> = {
   }],
   visitExecute: [{ check: () => mobileCapabilities("AGENT").includes("FIELD_EXECUTE") && canMutateMtmVisit(agent, "agent-1") }],
   visitPhotos: [{ check: () => canMutateMtmVisit(agent, "agent-1") && !canMutateMtmVisit(agent, "agent-2") }],
+  planogramOwnShelf: [
+    { file: "src/app/api/v1/mtm/mobile/planograms/reports/route.ts", contains: 'requireMobileCapability(auth, "FIELD_EXECUTE")' },
+    // His own visit only, and only while the section is on.
+    { file: "src/lib/mtm/planogram/phone.ts", contains: "where: { id: input.visitId, organizationId: orgId, agentId, deletedAt: null" },
+    { file: "src/lib/mtm/planogram/phone.ts", contains: 'if (!(await planogramsOn(orgId))) return { ok: false, code: "DISABLED" }' },
+  ],
   presentations: [{
     file: "src/app/api/v1/mtm/mobile/presentation-sessions/route.ts",
     contains: 'requireMobileCapability(auth, "FIELD_EXECUTE")',

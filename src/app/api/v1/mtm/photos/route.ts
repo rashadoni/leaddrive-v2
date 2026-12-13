@@ -52,6 +52,7 @@ import { mtmPhotoThumbnailUrl } from "@/lib/mtm/photo-thumbnail-url"
 // runtime.
 import heicConvert from "heic-convert"
 import { sealTenantFile } from "@/lib/crypto/tenant-file-encryption"
+import { madeDuringVisit, PHOTO_STAGES, PHOTOS_PER_SHELF, type PhotoStage } from "@/lib/mtm/planogram/visit-photo"
 
 // F-39: server-side HEIC→JPEG quality. 0.85 is the Instagram/Apple
 // default for "high-quality photo" — visually indistinguishable from
@@ -65,6 +66,8 @@ const MAX_PHOTO_MULTIPART_BYTES = MAX_PHOTO_BYTES + 1_024 * 1_024
 
 type ScopedPhotoVisit = {
   status: string
+  checkInAt: Date
+  checkOutAt: Date | null
   requirementSnapshot: { requirements: Array<{ mode: string }> } | null
   customer: { id: string; latitude: number | null; longitude: number | null }
 }
@@ -228,6 +231,9 @@ export const POST = withRouteFieldRlsAuth("write", async (req, auth) => {
     const category = (formData.get("category") as string) || null
     const latitude = formData.get("latitude") ? parseFloat(formData.get("latitude") as string) : null
     const longitude = formData.get("longitude") ? parseFloat(formData.get("longitude") as string) : null
+    const planogramId = String(formData.get("planogramId") ?? "").trim() || null
+    const planogramStage = PHOTO_STAGES.find((stage) => stage === formData.get("planogramStage")) ?? null
+    const takenAt = new Date(String(formData.get("takenAt") ?? ""))
 
     if (!file || !requestedAgentId) {
       return NextResponse.json({ error: "file and agentId are required" }, { status: 400 })
@@ -310,6 +316,7 @@ export const POST = withRouteFieldRlsAuth("write", async (req, auth) => {
     }
 
     let scopedVisit: ScopedPhotoVisit | null = null
+    let shelf: { planogramId: string; stage: PhotoStage } | null = null
     if (visitId) {
       scopedVisit = await prisma.mtmVisit.findFirst({
         where: {
@@ -318,6 +325,8 @@ export const POST = withRouteFieldRlsAuth("write", async (req, auth) => {
         },
         select: {
           status: true,
+          checkInAt: true,
+          checkOutAt: true,
           customer: { select: { id: true, latitude: true, longitude: true } },
           requirementSnapshot: {
             select: { requirements: { where: { actionKey: "PHOTO" }, select: { mode: true } } },
@@ -327,10 +336,18 @@ export const POST = withRouteFieldRlsAuth("write", async (req, auth) => {
       if (!scopedVisit) {
         return NextResponse.json({ error: "Visit not found or not assigned to agent", code: "MTM_VISIT_NOT_FOUND" }, { status: 404 })
       }
-      if (scopedVisit.status !== "CHECKED_IN") {
+      // Taken during the visit and kept by the phone until there was coverage: the
+      // check-out travels first, so a finished visit still takes its own photo.
+      const late = scopedVisit.status === "CHECKED_OUT" && clientPhotoId !== null && !Number.isNaN(takenAt.getTime()) && madeDuringVisit(scopedVisit, takenAt)
+      if (scopedVisit.status !== "CHECKED_IN" && !late) {
         return NextResponse.json({ error: "Visit is not active", code: "MTM_VISIT_NOT_ACTIVE" }, { status: 409 })
       }
-      if (scopedVisit.requirementSnapshot?.requirements[0]?.mode === "HIDDEN") {
+      if (planogramId && planogramStage) {
+        // A shelf deleted meanwhile: the photo is kept, as any other of the visit.
+        const planogram = await prisma.mtmPlanogram.findFirst({ where: { id: planogramId, organizationId: orgId }, select: { id: true } })
+        if (planogram) shelf = { planogramId: planogram.id, stage: planogramStage }
+      }
+      if (!shelf && scopedVisit.requirementSnapshot?.requirements[0]?.mode === "HIDDEN") {
         return NextResponse.json({ error: "Photo is hidden for this visit", code: "MTM_VISIT_ACTION_HIDDEN" }, { status: 403 })
       }
     }
@@ -350,10 +367,13 @@ export const POST = withRouteFieldRlsAuth("write", async (req, auth) => {
     // maxPhotosPerVisit (org setting): reject uploads beyond the per-visit cap.
     // Only applies when the upload is tied to a visit — ad-hoc photos are uncapped.
     let maxPhotosPerVisit: number | null = null
+    // Photos of a planogram's shelf have their own cap: before, after and a retake
+    // on three shelves would otherwise leave none for the visit itself.
+    const cappedWith: Prisma.MtmPhotoWhereInput = { visitId, organizationId: orgId, planogramPhoto: shelf ? { is: { planogramId: shelf.planogramId } } : { is: null } }
     if (visitId) {
       const settings = await getMtmSettings(orgId)
-      maxPhotosPerVisit = settings.maxPhotosPerVisit
-      const existing = await prisma.mtmPhoto.count({ where: { visitId, organizationId: orgId } })
+      maxPhotosPerVisit = shelf ? PHOTOS_PER_SHELF : settings.maxPhotosPerVisit
+      const existing = await prisma.mtmPhoto.count({ where: cappedWith })
       if (existing >= maxPhotosPerVisit) {
         return NextResponse.json(
           { error: `Photo limit reached (${maxPhotosPerVisit} per visit)`, code: "MAX_PHOTOS_REACHED" },
@@ -524,22 +544,23 @@ export const POST = withRouteFieldRlsAuth("write", async (req, auth) => {
     // Write the server-enforced target identity. For visit photos the
     // transaction also locks/revalidates the active primary-owned visit before
     // the child row is created, closing the check-to-write reassignment window.
+    const visitStatus = scopedVisit?.status === "CHECKED_OUT" ? "CHECKED_OUT" as const : "CHECKED_IN" as const
     let photo
     try {
       photo = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
         if (visitId) {
           const locked = await tx.mtmVisit.updateMany({
             where: {
-              ...mutableVisitWhere(actor, orgId, { id: visitId, status: "CHECKED_IN" }),
+              ...mutableVisitWhere(actor, orgId, { id: visitId, status: visitStatus }),
               agentId: authenticatedAgentId,
             },
-            data: { status: "CHECKED_IN" },
+            data: { status: visitStatus },
           })
           if (locked.count !== 1) throw new PhotoVisitMutationFenceError()
 
           // Recheck the cap while the visit row is locked. Parallel uploads for
           // one visit serialize on this fence instead of racing the early check.
-          const count = await tx.mtmPhoto.count({ where: { visitId, organizationId: orgId } })
+          const count = await tx.mtmPhoto.count({ where: cappedWith })
           if (maxPhotosPerVisit !== null && count >= maxPhotosPerVisit) {
             throw new PhotoLimitFenceError(maxPhotosPerVisit)
           }
@@ -568,6 +589,7 @@ export const POST = withRouteFieldRlsAuth("write", async (req, auth) => {
             watermarkedAt: decision.watermarkedAt,
             gpsMatchedAt: decision.gpsMatchedAt,
             reviewNote: decision.reviewNote,
+            ...(shelf ? { planogramPhoto: { create: { organizationId: orgId, planogramId: shelf.planogramId, stage: shelf.stage } } } : {}),
           },
         })
         if (mediaObjectId) {

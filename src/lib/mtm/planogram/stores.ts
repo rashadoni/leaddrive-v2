@@ -17,6 +17,19 @@ export type Store = { id: string; objectType: string; category: string }
 
 const TARGET_SELECT = { customerId: true, objectType: true, category: true } as const
 
+/** Stores in this agent's app now, with what a target is matched by. */
+export async function agentStores(orgId: string, agentId: string, now: Date): Promise<Store[]> {
+  return prisma.mtmCustomer.findMany({
+    where: { AND: [{ organizationId: orgId, ...LIVE_STORE }, customerScopeForActor({ agentId, role: "AGENT", scopedAgentIds: [agentId] }, now)] },
+    select: { id: true, objectType: true, category: true },
+  })
+}
+
+export async function planogramsOn(orgId: string): Promise<boolean> {
+  const setting = await prisma.mtmSetting.findFirst({ where: { organizationId: orgId, key: "planogramsEnabled" }, select: { value: true } })
+  return coerceMtmBooleanSetting(setting?.value, false)
+}
+
 const LIVE_STORE = { deletedAt: null, status: "ACTIVE" } as const
 
 export const targetMatches = (targets: readonly Target[], store: Store) =>
@@ -69,18 +82,14 @@ export async function syncAgentPlanograms(orgId: string, agentId: string, now = 
     select: { productId: true, targets: { select: TARGET_SELECT } },
   })
   if (!planograms.length) return
-  const [setting, current, stores] = await Promise.all([
-    prisma.mtmSetting.findFirst({ where: { organizationId: orgId, key: "planogramsEnabled" }, select: { value: true } }),
+  const [on, current, stores] = await Promise.all([
+    planogramsOn(orgId),
     prisma.mtmProductViewer.findMany({
       where: { organizationId: orgId, agentId, product: { planogram: { isNot: null } } },
       select: { productId: true },
     }) as Promise<{ productId: string }[]>,
-    prisma.mtmCustomer.findMany({
-      where: { AND: [{ organizationId: orgId, ...LIVE_STORE }, customerScopeForActor({ agentId, role: "AGENT", scopedAgentIds: [agentId] }, now)] },
-      select: { id: true, objectType: true, category: true },
-    }) as Promise<Store[]>,
+    agentStores(orgId, agentId, now),
   ])
-  const on = coerceMtmBooleanSetting(setting?.value, false)
   const wanted = new Set(on ? planograms.filter((planogram) => stores.some((store) => targetMatches(planogram.targets, store))).map((planogram) => planogram.productId!) : [])
   const has = new Set(current.map((row) => row.productId))
   const add = [...wanted].filter((id) => !has.has(id))
