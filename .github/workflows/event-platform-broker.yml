@@ -22,9 +22,6 @@ on:
       - 'src/__tests__/event-platform-worker-artifact.test.ts'
       - 'scripts/ci/fixtures/fund-shadow/**'
       - 'scripts/ci/test-event-platform-migrations.mjs'
-      - 'prisma/migrations/**'
-      - 'prisma/schema.prisma'
-      - 'package-lock.json'
       - '.github/workflows/event-platform-broker.yml'
   workflow_dispatch: {}
 

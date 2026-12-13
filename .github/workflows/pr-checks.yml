@@ -536,6 +536,11 @@ jobs:
         env:
           BOOKING_RELEASE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
 
+      - name: Identity release admission contract
+        # Reads deploy.yml itself. Until 2026-12-13 a change of deploy.yml started
+        # the whole identity workflow for this one file.
+        run: node --test scripts/identity/release-contract.test.mjs
+
       - name: Booking client link database gate
         # Staff booking a customer the CRM already has, on a real Postgres: a
         # number typed in another format than the stored one finds them, the
