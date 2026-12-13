@@ -21,6 +21,7 @@ import { namesFormOrStrength, spokenWordsApart } from "./name-search"
 import { CALLBACK_MARKER, callbackMarker, callbackNote, callbackOpening, type CallbackMarker } from "./zeytun-waitlist-callback"
 import type { LiveOrderReader } from "./zeytun-live-reader"
 import type { ReaderGenerate } from "./zeytun-order-reader"
+import { productsAsSaid } from "./zeytun-said-product"
 import { recoveredOrderLines, TRANSCRIPT_LINE_MARK } from "./zeytun-transcript-recovery"
 
 const id = z.string().trim().min(1).max(128)
@@ -763,6 +764,8 @@ const LISTEN_BODY_MAX_BYTES = 49_152
  * that much later at most; a reading of a long call takes 5-10 s, so the wait mostly takes the last finished one, and
  * whatever it missed the reading of the transcript after the call adds (zeytun-transcript-recovery.ts). */
 export const FINAL_READ_WAIT_MS = 1_000
+/** The assistant's turns in the conversation the station sends (listen), as the readers get it. */
+const AGENT_TURN = "AI operator: "
 /** Every action but a phrase's audio stays this small. */
 const BODY_MAX_BYTES = 16_384, UTTERANCE_BODY_MAX_BYTES = Math.ceil(UTTERANCE_MAX_BYTES / 3) * 4 + 512
 const denied = () => searchResponse({ enabled: false, status: "pilot_not_authorized", candidates: [], ...searchRestrictions }, 403)
@@ -1121,6 +1124,21 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
           console.log("[zeytun-line] reader final", JSON.stringify({ call: input.callId, read: read?.length ?? null,
             added: lines.length - input.lines.length, resolved: lines.slice(input.lines.length).filter((line) => line.externalId).length }))
         }
+        // The order holds the product the assistant said it wrote (zeytun-said-product.ts): call b01eda41, TS-1015 —
+        // «Nurofen 200 mq № 10-u qeyd etdim» was said and agreed to, and the saved id was the suspension's.
+        const talk = isLineGrant(config) ? dependencies.liveReader?.said(input.callId) ?? null : null
+        if (talk) {
+          const agent = talk.transcript.split("\n").filter((turn) => turn.startsWith(AGENT_TURN)).map((turn) => turn.slice(AGENT_TURN.length))
+          const fixes = productsAsSaid(lines, agent, talk.lookups).filter((fix) => orderCatalog.find(fix.to))
+          if (fixes.length) {
+            lines = lines.map((entry, index) => {
+              const fix = fixes.find((found) => found.index === index)
+              return fix ? { ...entry, externalId: fix.to } : entry
+            })
+            // How many, never which: the line's quality report counts them.
+            console.log("[zeytun-line] said product", JSON.stringify({ call: input.callId, corrected: fixes.length }))
+          }
+        }
         const saved = await dependencies.saveOrder({ ...config, orderOrganizationId }, finalCall, orderCatalog, lines,
           input.pharmacy, { seq: input.seq, afterCall: finalCall.endedAt !== null, final: input.final, ...(waiting ? { waiting } : {}) })
         if (saved.status === "already_reviewed") return searchResponse({ status: "already_reviewed", orderNumber: phoneOrderLabel(saved.number) })
@@ -1143,8 +1161,8 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         if (!isLineGrant(config) || !reader || !generate || !config.orderOrganizationId || finalCall.endedAt !== null) {
           return searchResponse({ status: "off" }, 202)
         }
-        const transcript = input.turns.map((turn) => ({ who: turn.role === "agent" ? "AI operator" : "Müştəri", text: turn.text.replace(/\s+/g, " ").trim() }))
-          .filter((turn) => turn.text).map((turn) => `${turn.who}: ${turn.text}`).join("\n")
+        const transcript = input.turns.map((turn) => ({ who: turn.role === "agent" ? AGENT_TURN : "Müştəri: ", text: turn.text.replace(/\s+/g, " ").trim() }))
+          .filter((turn) => turn.text).map((turn) => `${turn.who}${turn.text}`).join("\n")
         const taken = reader.heard(input.callId, input.seq, transcript, { generate: generate(config.orderOrganizationId),
           search: (name) => catalog.search({ text: name }).candidates.map((item) => ({ externalId: item.externalId, name: item.name, nameAz: item.nameAz })) })
         return searchResponse({ status: taken ? "accepted" : "stale" }, 202)

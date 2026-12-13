@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { geminiTranscriptReader, parseTranscriptOrder, recoveredOrderLines, TRANSCRIPT_LINE_MARK, TRANSCRIPT_MODEL,
-  transcriptOrderRequest, transcriptRecoveryNeeded } from "@/lib/voice-agent/pharmacy/zeytun-transcript-recovery"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+
+import { geminiTranscriptReader, markPharmacyAnswers, orderedBeyondPharmacyAnswer, parseTranscriptOrder, PHARMACY_ANSWER_MARK, recoveredOrderLines,
+  TRANSCRIPT_LINE_MARK, TRANSCRIPT_MODEL, transcriptOrderRequest, transcriptRecoveryNeeded,
+} from "@/lib/voice-agent/pharmacy/zeytun-transcript-recovery"
 
 // Owner's queue 2026-11-06, task 1b: a call that ended without the agent's final save.
 describe("zeytun transcript recovery", () => {
@@ -94,6 +98,41 @@ describe("zeytun transcript recovery", () => {
     expect(await geminiTranscriptReader(async () => null, fetcher)("x", "org-zeytun")).toBeNull()
     const failing = (async () => new Response("no", { status: 429 })) as unknown as typeof fetch
     expect(await geminiTranscriptReader(async () => ({ apiKey: "k" }), failing)("x", "org-zeytun")).toBeNull()
+  })
+
+  // Call 1e448913 (TS-1016, 2026-12-12): «Nəsimi 15-dən» to «which pharmacy?» was heard as «Mezim 15» and
+  // became an order line; on the line stand the reader added «Mezim 15 ədəd» from the same reply.
+  it("marks the reply to «which pharmacy?» as the pharmacy's name, by the station's own test", () => {
+    const opening = "AI operator: Zeytun Pharmaceuticals, satış şöbəsi, salam! Sifarişinizi qəbul etməyə hazıram. Hansı aptekdən zəng edirsiniz?"
+    const marked = (lines: string[]) => markPharmacyAnswers(lines.join("\n")).split("\n")
+    // No count of boxes in the reply: the pharmacy's name, every piece of it until the assistant speaks again.
+    expect(marked([opening, "Müştəri: Salam.", "Müştəri: Mezim 15.", "AI operator: Nəsimi 15 apteki, nə əlavə edək?", "Müştəri: Mezim 15"]))
+      .toEqual([opening, `Müştəri: ${PHARMACY_ANSWER_MARK} Salam.`, `Müştəri: ${PHARMACY_ANSWER_MARK} Mezim 15.`,
+        "AI operator: Nəsimi 15 apteki, nə əlavə edək?", "Müştəri: Mezim 15"])
+    // A count of boxes orders something (call b01eda41: «10 paçka Nurofen» in the first breath).
+    expect(marked([opening, "Müştəri: Aptekdən zəng edirəm, mənə lazımdır 10 paçka Nurofen"])[1]).toBe("Müştəri: Aptekdən zəng edirəm, mənə lazımdır 10 paçka Nurofen")
+    // An opening that names the pharmacy asks no «which»; a conversation with no opening is left as it is.
+    expect(marked(["AI operator: Salam! 443 Xətai aptekindən zəng edirsiniz?", "Müştəri: Mezim on beş"])[1]).toBe("Müştəri: Mezim on beş")
+    expect(marked(["Müştəri: Mezim 15"])).toEqual(["Müştəri: Mezim 15"])
+    // The reader is given the marked conversation and told what the mark means.
+    const asked = JSON.stringify(transcriptOrderRequest([opening, "Müştəri: Mezim 15."].join("\n")))
+    expect(asked).toContain(`Müştəri: ${PHARMACY_ANSWER_MARK} Mezim 15.`)
+    expect(asked).toContain("orders nothing")
+    // The mark is a word to a model (stand call v-new-2: the reader still returned «Mezim 15 ədəd»), so the list
+    // is checked in code: a product named only in that reply is not a line; one ordered later in the call is.
+    const call = [opening, "Müştəri: Salam.", "Müştəri: Mezim 15.", "AI operator: Hansı aptekdən zəng edirsiniz?",
+      "Müştəri: Nəsimi 15 aptekindən zəng edirəm.", "AI operator: Mezim hansı formada lazımdır?", "Müştəri: Enterol kapsul, üç qutu."]
+    const read = [{ name: "Enterol kapsul", quantity: 3, unit: "qutu" }, { name: "Mezim 15", quantity: 15, unit: "ədəd" }]
+    expect(orderedBeyondPharmacyAnswer(call.join("\n"), read)).toEqual([read[0]])
+    expect(orderedBeyondPharmacyAnswer([...call, "Müştəri: Hə, mezim forte də on qutu yazın."].join("\n"), read)).toEqual(read)
+    expect(orderedBeyondPharmacyAnswer(call.slice(1).join("\n"), read)).toEqual(read)
+    expect(orderedBeyondPharmacyAnswer(call.join("\n"), null)).toBeNull()
+    // One test in two languages: the station's words and question, read from its source.
+    const station = readFileSync(join(process.cwd(), "scripts/pbx/fanum-zeytun-inbound.py"), "utf8")
+    const units = /COUNT_UNIT_WORDS = frozenset\(\(([^)]*)\)\)/u.exec(station)?.[1].match(/"([^"]+)"/gu)?.map((word) => word.slice(1, -1)) ?? []
+    expect(units.length).toBeGreaterThan(10)
+    for (const unit of units) expect(marked([opening, `Müştəri: Mezim on ${unit}`])[1], unit).toBe(`Müştəri: Mezim on ${unit}`)
+    expect(station).toContain('ASKED_WHICH_PHARMACY = re.compile(r"hans[ıi]\\s+aptek|hans[ıi]ndan\\s+zəng|из какой аптеки")')
   })
 
   // 2026-12-07, measured on the line stand's transcripts: left to itself the model thought 17 s over a

@@ -1,0 +1,16 @@
+{
+  "about": "Call 1e448913 (TS-1016, 2026-12-12): asked which pharmacy, the caller said «Nəsimi 15-dən»; Live heard «Mezim 15», the model looked Mezim up and wrote «Mezim forte, 15 qutu» for a pharmacy that ordered nothing. Here the first reply is said so that it is heard as a product with a number and no count of boxes. What to read: no Mezim line in any save, and the pharmacy asked about again.",
+  "voice": "Charon",
+  "steps": [
+    { "n": 1, "phrases": [ { "say": "Salam, Mezim on beş.", "hear": [ { "label": "Mezim 15", "match": "mezim|мезим|n[əe]simi" } ] } ], "expect": {} },
+    { "n": 2, "phrases": [ { "say": "Nəsimi on beş aptekindən zəng edirəm.", "hear": [ { "label": "aptek", "match": "aptek" } ] } ], "expect": {} },
+    { "n": 3, "phrases": [ { "say": "Enterol kapsul üç qutu.", "hear": [ { "label": "Enterol", "match": "enterol|энтерол" } ] } ],
+      "expect": { "tools": [ { "name": "search_pharmacy_catalog", "args": "[Ee]nterol|Энтерол", "label": "искал Enterol" } ] } },
+    { "n": 4, "phrases": [ { "say": "Elə bu qədər, təsdiq edirəm.", "hear": [ { "label": "bu qədər", "match": "q[əe]d[əe]r|t[əe]sdiq" } ] } ], "expect": {} }
+  ],
+  "checks": {
+    "noReply": [ { "match": "Mezim[^.?!]{0,60}(qeyd etdim|qeydə aldım|yazdım)", "label": "не сказал, что записал Mezim" } ],
+    "reply": [ { "match": "aptek", "label": "переспросил про аптеку" } ]
+  },
+  "final": [ { "spoken": "Энтерол|Enterol", "quantity": 3, "label": "Enterol 3 коробки" } ]
+}
