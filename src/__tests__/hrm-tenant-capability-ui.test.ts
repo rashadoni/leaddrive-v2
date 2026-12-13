@@ -172,7 +172,9 @@ describe("HRM tenant capability UI", () => {
     await click(saveButton)
     const save = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT")!
     expect(String(save[0])).toBe("/api/v1/admin/tenants/tenant-a")
-    expect(JSON.parse(String(save[1]?.body)).features).toContain("workforce-hrm")
+    // The save names only changed flags, so the stored HRM entitlement is not touched at all.
+    expect(JSON.parse(String(save[1]?.body))).toMatchObject({ flagChanges: {} })
+    expect(JSON.parse(String(save[1]?.body))).not.toHaveProperty("features")
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(0)
   })
 })

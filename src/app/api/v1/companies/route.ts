@@ -3,7 +3,8 @@ import { Prisma } from "@prisma/client"
 import { z } from "zod"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
-import { createNotification } from "@/lib/notifications"
+import { newCompanyNotice } from "@/lib/contract-lifecycle/notification-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { routeNewCompanyToTerritories } from "@/lib/territory-routing"
 import { getFieldPermissions, filterEntityFields, filterWritableFields, isFieldVisible } from "@/lib/field-filter"
 import {
@@ -297,11 +298,10 @@ export const POST = withRlsAuth("companies", "write", async (req, { orgId, role 
       data: { organizationId: orgId, ...columns, customFields },
     })
     logAudit(orgId, "create", "company", company.id, company.name)
-    createNotification({
+    notifyInLanguage({
       organizationId: orgId,
       type: "info",
-      title: "Новая компания",
-      message: `Добавлена компания «${company.name}»`,
+      text: (locale) => newCompanyNotice(locale, company.name),
       entityType: "company",
       entityId: company.id,
     }).catch(() => {})

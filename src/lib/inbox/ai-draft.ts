@@ -11,10 +11,10 @@
  * discards via /api/v1/inbox/conversations/[id]/ai-draft → metadata.aiDraft cleared.
  */
 import { prisma } from "@/lib/prisma"
-import { createNotification } from "@/lib/notifications"
+import { aiDraftReadyNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 import type { AiQualityMetadata } from "@/lib/ai/response-scorer"
 import type { AiDraftReason } from "@/lib/inbox/ai-reply-gate"
-import { AI_DRAFT_NOTICE_TITLE } from "@/lib/inbox/ai-draft-telegram-settings"
 
 export type ConversationAiDraft = {
   text: string
@@ -77,21 +77,16 @@ export async function saveConversationAiDraft(opts: {
               select: { id: true },
             })
           ).map((u: { id: string }) => u.id)
-      await Promise.all(
-        recipients.map((userId) =>
-          createNotification({
-            organizationId,
-            userId,
-            type: "info",
-            title: AI_DRAFT_NOTICE_TITLE,
-            message: `Черновик AI-ответа (${draft.channel}) ждёт проверки — откройте диалог, чтобы отправить или изменить`,
-            entityType: "inbox_message",
-            entityId: conversationId,
-            kind: "inbox.message",
-            push: true,
-          }).catch(() => {}),
-        ),
-      )
+      await notifyPeopleInLanguage({
+        organizationId,
+        userIds: recipients,
+        type: "info",
+        text: aiDraftReadyNotice({ channel: draft.channel }),
+        entityType: "inbox_message",
+        entityId: conversationId,
+        kind: "inbox.message",
+        push: true,
+      })
     } catch {
       /* notification failure must not undo the saved draft */
     }

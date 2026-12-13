@@ -1595,8 +1595,8 @@ describe("maybeAiAutoReply — who answers is the channel's one choice", () => {
   })
 
   it("notifies the inbox team on [ESCALATE] — no dead-promise (adversarial #7)", async () => {
-    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ features: ["aiAutoReply"] } as never)
-    vi.mocked(prisma.user.findMany).mockResolvedValue([{ id: "agent1" }, { id: "agent2" }] as never)
+    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ features: ["aiAutoReply"], settings: { language: "az" } } as never)
+    vi.mocked(prisma.user.findMany).mockResolvedValue([{ id: "agent1", preferredLanguage: null }, { id: "agent2", preferredLanguage: "en" }] as never)
     anthropicCreate.mockResolvedValue({ content: [{ type: "text", text: "Передаю менеджеру [ESCALATE]" }], usage: { input_tokens: 10, output_tokens: 5 } })
     const send = vi.fn().mockResolvedValue(true)
     const r = await maybeAiAutoReply({
@@ -1604,7 +1604,11 @@ describe("maybeAiAutoReply — who answers is the channel's one choice", () => {
       pageId: "PAGE", externalId: "psid", userMessage: "хочу менеджера", senderName: "X", send,
     })
     expect(r.escalated).toBe(true)
-    expect(createNotification).toHaveBeenCalledTimes(2) // one per inbox-team member
+    // One per inbox-team member: in the organization's language, or in the person's own.
+    expect(vi.mocked(createNotification).mock.calls.map(([notice]) => [notice.userId, notice.title])).toEqual([
+      ["agent1", "Bot dialoqu operatora ötürdü"],
+      ["agent2", "The bot handed a conversation over"],
+    ])
   })
 
   it("SAFETY: a forbidden callback time is never sent and forces a real escalation", async () => {

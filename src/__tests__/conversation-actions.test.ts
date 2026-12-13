@@ -8,6 +8,7 @@ const checkAiCaps = vi.hoisted(() => vi.fn())
 vi.mock("@/lib/ai/budget", () => ({ checkConversationAiLimits: checkAiCaps }))
 
 const updateMany = vi.hoisted(() => vi.fn())
+const organizationFindUnique = vi.hoisted(() => vi.fn(async () => ({ settings: { language: "az" } })))
 const socialConversationFindFirst = vi.hoisted(() => vi.fn())
 // A2 — the ai_reply gate loads the channel's reply policy; null = gating off (send).
 const channelConfigFindFirst = vi.hoisted(() => vi.fn(async () => null))
@@ -33,6 +34,7 @@ const maybeCreateQualifiedLeadTask = vi.hoisted(() => vi.fn(async () => ({ creat
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    organization: { findUnique: organizationFindUnique },
     socialConversation: { updateMany, findFirst: socialConversationFindFirst },
     channelMessage: { findFirst: channelMessageFindFirst },
     conversationParticipant: { upsert },
@@ -487,7 +489,10 @@ describe("ai_reply", () => {
     const r = await executeConversationAction({ type: "ai_reply" }, ctx)
     expect(r).toEqual({ ok: true, action: "ai_reply", detail: { messageId: "m_1", status: "delivered", escalated: true } })
     expect(userFindMany).toHaveBeenCalled()
-    expect(createNotification).toHaveBeenCalled()
+    // In the organization's language: it was Russian for everybody until 2026-12-13.
+    expect(createNotification).toHaveBeenCalledWith(expect.objectContaining({
+      userId: "u_admin", title: "Bot dialoqu operatora ötürdü", message: expect.stringContaining("(telegram)"),
+    }))
     expect(emitConversationEvent).toHaveBeenCalledWith({
       organizationId: "org_1",
       conversationId: "c_1",

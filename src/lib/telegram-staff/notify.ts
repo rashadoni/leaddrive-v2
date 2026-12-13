@@ -14,7 +14,8 @@ import { runWithTenant } from "@/lib/rls-context"
 import { APP_URL } from "@/lib/domains"
 import { sendMessage } from "./bot-api"
 import { decryptBotToken } from "./bot-config"
-import { AI_DRAFT_NOTICE_TITLE, telegramDraftsEnabled } from "@/lib/inbox/ai-draft-telegram-settings"
+import { telegramDraftsEnabled } from "@/lib/inbox/ai-draft-telegram-settings"
+import { isAiDraftNoticeTitle } from "@/lib/notifications/crm-notice-text"
 
 export interface StaffNotice {
   organizationId: string
@@ -55,7 +56,7 @@ export async function staffNoticeText(notice: StaffNotice): Promise<string | nul
   }
   // A waiting AI draft on a channel with «Черновики в Telegram» already came as a card with buttons
   // (lib/inbox/ai-draft-telegram); the bell's plain copy would only repeat it.
-  if (entityType === "inbox_message" && entityId && notice.title === AI_DRAFT_NOTICE_TITLE) {
+  if (entityType === "inbox_message" && entityId && isAiDraftNoticeTitle(notice.title)) {
     const conversation = await prisma.socialConversation.findFirst({ where: { id: entityId, organizationId: orgId }, select: { channelConfig: { select: { settings: true } } } })
     if (telegramDraftsEnabled(conversation?.channelConfig?.settings)) return null
   }
