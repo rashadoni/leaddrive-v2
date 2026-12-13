@@ -38,6 +38,11 @@ interface CapabilitiesResponse {
   error?: string
 }
 
+/** Switched in the module card above; listed here only while the client's own request for one waits. */
+const SWITCHED_AS_MODULES: ReadonlySet<string> = new Set([
+  "crm-core", "sales-core", "settings-core", "brand-monitoring", "route-field", "personnel",
+])
+
 export function TenantCapabilitiesPanel({ tenantId }: { tenantId: string }) {
   return <TenantCapabilitiesState key={tenantId} tenantId={tenantId} />
 }
@@ -88,20 +93,20 @@ function TenantCapabilitiesState({ tenantId }: { tenantId: string }) {
     [capabilities],
   )
   const grantable = useMemo(
-    () => capabilities.filter(isCapabilityGrantable),
+    () => capabilities.filter((capability) => !SWITCHED_AS_MODULES.has(capability.id) && isCapabilityGrantable(capability)),
     [capabilities],
   )
   const active = useMemo(
-    () => capabilities.filter((capability) =>
+    () => capabilities.filter((capability) => !SWITCHED_AS_MODULES.has(capability.id) && (
       capability.status === "included" ||
       capability.status === "enabled" ||
       capability.status === "hidden" ||
-      capability.status === "setup_required",
-    ),
+      capability.status === "setup_required"
+    )),
     [capabilities],
   )
   const advisorSuiteActive = useMemo(() => isAdvisorSuiteActive(capabilities), [capabilities])
-  const disabled = useMemo(() => capabilities.filter((capability) => capability.status === "disabled"), [capabilities])
+  const disabled = useMemo(() => capabilities.filter((capability) => !SWITCHED_AS_MODULES.has(capability.id) && capability.status === "disabled"), [capabilities])
 
   async function mutate(capability: CapabilityRow, action: "approve" | "reject_request" | "disable") {
     if (inFlight.current) return
