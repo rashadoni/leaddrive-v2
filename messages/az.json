@@ -4295,7 +4295,8 @@
     "tagCreateDuplicate": "Bu adda teq artıq var.",
     "fromTemplateNumberPlaceholder": "Məsələn: 2026-15",
     "fromTemplateValuePlaceholder": "Məsələn: 3569.40",
-    "invoicesLoadFailed": "Hesabları oxumaq alınmadı. Müqaviləni açın və yenidən cəhd edin."
+    "invoicesLoadFailed": "Hesabları oxumaq alınmadı. Müqaviləni açın və yenidən cəhd edin.",
+    "colTags": "Teqlər"
   },
   "campaigns": {
     "whatsappSender": "Göndərən WhatsApp kanalı",

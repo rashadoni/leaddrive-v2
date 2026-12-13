@@ -4295,7 +4295,8 @@
     "tagCreateDuplicate": "A tag with this name already exists.",
     "fromTemplateNumberPlaceholder": "For example: 2026-15",
     "fromTemplateValuePlaceholder": "For example: 3569.40",
-    "invoicesLoadFailed": "The invoices could not be read. Open the contract and try again."
+    "invoicesLoadFailed": "The invoices could not be read. Open the contract and try again.",
+    "colTags": "Tags"
   },
   "campaigns": {
     "whatsappSender": "Sending WhatsApp channel",

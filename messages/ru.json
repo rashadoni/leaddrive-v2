@@ -4295,7 +4295,8 @@
     "tagCreateDuplicate": "Тег с таким названием уже есть.",
     "fromTemplateNumberPlaceholder": "Например: 2026-15",
     "fromTemplateValuePlaceholder": "Например: 3569.40",
-    "invoicesLoadFailed": "Не удалось прочитать счета. Откройте договор и попробуйте ещё раз."
+    "invoicesLoadFailed": "Не удалось прочитать счета. Откройте договор и попробуйте ещё раз.",
+    "colTags": "Теги"
   },
   "campaigns": {
     "whatsappSender": "Канал WhatsApp для отправки",

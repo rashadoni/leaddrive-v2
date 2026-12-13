@@ -65,7 +65,7 @@ interface Props {
   /** The label of a standard column. */
   standardLabel: (id: string) => string
   /** The organisation's own fields the reader may see. */
-  ownFields: readonly OwnFieldDef[]
+  ownFields: readonly Pick<OwnFieldDef, "fieldName" | "fieldLabel">[]
   /** The record's name — always the first column. */
   nameLabel: string
   onClose: () => void
