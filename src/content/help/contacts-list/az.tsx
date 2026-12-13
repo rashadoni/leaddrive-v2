@@ -133,6 +133,27 @@ export default function contactslistHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Addım-addım: öz sütunlarınız, filtr və qruplar">
+        <HelpStep n={1}>
+          <p>
+            Cədvəlin üstündə sağda <HelpKey>Sütunlar</HelpKey> basın: <HelpKey>Əlavə et</HelpKey> cədvələ standart sütunu və ya şirkətinizin sahəsini qoyur, oxlar yerini dəyişir, <HelpKey>Çıxar</HelpKey> onu götürür. Administrator yeni sahəni elə burada yarada bilər.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Sütunun adına basın — kontaktlar ona görə çeşidlənir, bir də basın — tərsinə; boş olanlar həmişə sonda qalır. Yanındakı filtr işarəsi dəyərə görə seçir, cədvəlin üstündəki <HelpKey>Qruplaşdır</HelpKey> isə kontaktları, məsələn, şirkətə və ya mənbəyə görə yığır.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Sütunlar, filtr və sıra qalsın deyə sarı sətirdə <HelpKey>Bu görünüşə saxla</HelpKey> və ya <HelpKey>Yeni görünüş kimi saxla</HelpKey> basın.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Xüsusi sahələr elə xanada dəyişdirilir. Kilidli sahəni yalnız administrator dəyişir. Kontaktın kartında onlar tabların üstündə durur.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Addım-addım: çox kontaktla bir anda işlə">
         <HelpStep n={1}>
           <p>

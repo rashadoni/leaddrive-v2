@@ -9,7 +9,13 @@ import { createRestActorContext } from "@/lib/crm-commands/actor-context"
 import { createContactCommand } from "@/lib/crm-commands/contact/contact"
 import { CrmCommandError } from "@/lib/crm-commands/errors"
 import { crmCommandErrorResponse } from "@/lib/crm-commands/rest-response"
+import { ownFieldProblemOf } from "@/lib/custom-fields/own-fields-store"
+import { ownFieldRefusal } from "@/lib/custom-fields/own-fields-response"
 import { customerPhonesHiddenFrom } from "@/lib/customer-phone-privacy"
+import { CONTACT_COLUMN_SPECS, CONTACT_TEXT_SORTS } from "@/lib/contacts/list-columns"
+import { countListGroups } from "@/lib/list-groups"
+import { inOrderOf } from "@/lib/list-own-sort"
+import { pageByValue, readListQuery } from "@/lib/list-query"
 import {
   LIST_IDS_MAX,
   LIST_VIEW_MAX_LIMIT,
@@ -36,6 +42,8 @@ const CONTACT_LIST_SELECT = {
   // (stripNeverReturned), and the list gets `portalPasswordSet` instead.
   portalPasswordHash: true,
   engagementScore: true,
+  createdAt: true,
+  customFields: true,
   company: { select: { id: true, name: true } },
 } satisfies Prisma.ContactSelect
 
@@ -48,6 +56,21 @@ const CONTACT_LIST_SORTS: Record<string, Prisma.ContactOrderByWithRelationInput[
   // ascending would lead with the "" rows, descending ends with them, then NULL.
   email: [{ email: { sort: "desc", nulls: "last" } }, { fullName: "asc" }],
   active: [{ isActive: "desc" }, { fullName: "asc" }],
+  company_desc: [{ company: { name: "desc" } }, { fullName: "asc" }],
+  score_asc: [{ engagementScore: "asc" }, { fullName: "asc" }],
+  score_desc: [{ engagementScore: "desc" }, { fullName: "asc" }],
+  status_asc: [{ isActive: "asc" }, { fullName: "asc" }],
+  portal_asc: [{ portalAccessEnabled: "asc" }, { fullName: "asc" }],
+  portal_desc: [{ portalAccessEnabled: "desc" }, { fullName: "asc" }],
+  created_asc: [{ createdAt: "asc" }],
+  created_desc: [{ createdAt: "desc" }],
+}
+
+/** The field an order reads: ordering by a column the role cannot see would leak it. */
+const SORT_FIELDS: Record<string, string> = {
+  company: "companyId", company_desc: "companyId", email: "email", active: "isActive", status_asc: "isActive",
+  score_asc: "engagementScore", score_desc: "engagementScore", portal_asc: "portalAccessEnabled", portal_desc: "portalAccessEnabled",
+  created_asc: "createdAt", created_desc: "createdAt",
 }
 
 /** Above this many contacts the legacy (picker) shape stops; campaign-form asks for 1000. */
@@ -96,9 +119,21 @@ export const GET = withRls(async (req, { orgId, session }) => {
           }
         : { fullName: containsInsensitive(search) }
 
+    // Filters by column, grouping and orders by a value (src/lib/list-query.ts) — the list screen only.
+    const query = listView
+      ? await readListQuery({
+          params: searchParams, db: prisma, orgId, entity: "contact", specs: CONTACT_COLUMN_SPECS, visible,
+          textSorts: CONTACT_TEXT_SORTS, locale: req.cookies?.get("NEXT_LOCALE")?.value || "az",
+        })
+      : undefined
+    if (query === null) {
+      return NextResponse.json({ error: "This column cannot group the list", code: "NOT_GROUPABLE" }, { status: 400 })
+    }
+
     let where: Prisma.ContactWhereInput = {
       organizationId: orgId,
       ...searchWhere,
+      ...(query && query.where.length > 0 ? { AND: [searchWhere, ...query.where] as Prisma.ContactWhereInput[] } : {}),
       ...(companyId ? { companyId } : {}),
       ...(lifecycleStage ? { lifecycleStage } : {}),
       ...(category ? { category } : {}),
@@ -111,6 +146,30 @@ export const GET = withRls(async (req, { orgId, session }) => {
       "contact",
       where,
     )) as Prisma.ContactWhereInput
+
+    if (query?.groupBy) {
+      const { groupBy } = query
+      const [{ groups, capped }, total] = await Promise.all([
+        countListGroups({
+          specs: CONTACT_COLUMN_SPECS,
+          groupBy,
+          ownFields: query.ownDefs,
+          locale: query.locale,
+          countBy: async (field) => {
+            const rows = await prisma.contact.groupBy({ by: [field as "source"], where, _count: { _all: true } })
+            return rows.map((row: Record<string, unknown> & { _count: { _all: number } }) => ({ value: row[field], count: row._count._all }))
+          },
+          readOwn: (take) => prisma.contact.findMany({ where, select: { customFields: true }, orderBy: { id: "asc" }, take }),
+          labelsOf: async (column, keys) => {
+            if (column !== "company" || keys.length === 0) return new Map()
+            const rows: { id: string; name: string }[] = await prisma.company.findMany({ where: { organizationId: orgId, id: { in: keys } }, select: { id: true, name: true } })
+            return new Map(rows.map((row) => [row.id, row.name]))
+          },
+        }),
+        prisma.contact.count({ where }),
+      ])
+      return NextResponse.json({ success: true, data: { groupBy, groups, total, capped } })
+    }
 
     // "Select all N found": the ids of every match, so a bulk action can reach
     // past the page on screen.
@@ -126,12 +185,21 @@ export const GET = withRls(async (req, { orgId, session }) => {
 
     // A sort by a hidden column would leak its order; fall back to the name.
     const sortKey = searchParams.get("sort") || ""
-    const sortField: Record<string, string> = { company: "companyId", email: "email", active: "isActive" }
-    const sort = (sortField[sortKey] && !visible(sortField[sortKey]) ? undefined : CONTACT_LIST_SORTS[sortKey])
+    const sort = (SORT_FIELDS[sortKey] && !visible(SORT_FIELDS[sortKey]) ? undefined : CONTACT_LIST_SORTS[sortKey])
       ?? CONTACT_LIST_SORTS.name_asc
+    // The page's ids in the order of a value; null — more contacts match than are sorted.
+    const valuePage = query?.valueSort
+      ? await pageByValue(query, query.valueSort, {
+          read: (select, take) => prisma.contact.findMany({ where, select, orderBy: { id: "asc" }, take }),
+          nameField: "fullName", skip, take: limit,
+        })
+      : undefined
     const [contacts, total, stats] = await Promise.all([
       listView
-        ? prisma.contact.findMany({
+        ? valuePage
+          ? prisma.contact.findMany({ where: { AND: [where, { id: { in: valuePage } }] }, select: CONTACT_LIST_SELECT })
+              .then((rows: { id: string }[]) => inOrderOf(valuePage, rows))
+          : prisma.contact.findMany({
             where,
             skip,
             take: limit,
@@ -160,7 +228,7 @@ export const GET = withRls(async (req, { orgId, session }) => {
 
     return NextResponse.json({
       success: true,
-      data: { contacts: filteredContacts, total, page, limit, ...(stats ? { stats } : {}) },
+      data: { contacts: filteredContacts, total, page, limit, ...(stats ? { stats } : {}), ...(valuePage === null ? { sortDeclined: true } : {}) },
     })
   } catch (e) {
     console.error(e)
@@ -223,7 +291,7 @@ export const POST = withRls(async (req, { orgId, session }) => {
     // every raw-row response by hand.
     return NextResponse.json({ success: true, data: stripNeverReturned(contact) }, { status: 201 })
   } catch (e) {
-    if (e instanceof CrmCommandError) return crmCommandErrorResponse(e)
+    if (e instanceof CrmCommandError) return ownFieldProblemOf(e) ? ownFieldRefusal(e) : crmCommandErrorResponse(e)
     console.error(e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
