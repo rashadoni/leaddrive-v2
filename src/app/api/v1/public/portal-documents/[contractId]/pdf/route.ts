@@ -9,7 +9,8 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { runWithTenant } from "@/lib/rls-context"
 import { PORTAL_DOCUMENT_STATUSES, portalContractWhere, portalDocumentsAccess } from "@/lib/portal-documents"
-import { buildContractPdfFile, buildDocumentPdfFile, pdfResponseHeaders } from "@/lib/clm/contract-pdf-files"
+import { buildContractPdfFile, buildDocumentPdfFile } from "@/lib/clm/contract-pdf-files"
+import { pdfResponseHeaders } from "@/lib/pdf/response-headers"
 
 export async function GET(req: Request, { params }: { params: Promise<{ contractId: string }> }) {
   const access = await portalDocumentsAccess()
