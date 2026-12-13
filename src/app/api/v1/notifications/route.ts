@@ -71,11 +71,13 @@ const notificationEntityUrls: Record<string, string> = {
   approval_request: "/requests",
   purchase_order: "/procurement/orders",
   purchase_request: "/procurement/requests",
+  production_order: "/manufacturing/orders",
 }
 
 /** Entities that open a list, not a card of their own: the id is not part of the address. */
 const notificationListUrls: Record<string, string> = {
   [ATTENDANCE_REMINDER_ENTITY]: ATTENDANCE_REMINDER_URL,
+  production_stage: "/manufacturing/my-work",
   [MTM_LOCATION_REQUEST_NOTIFICATION_ENTITY]: MTM_LOCATION_REQUEST_NOTIFICATION_URL,
   [MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY]: MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_URL,
   [MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY]: MTM_ATTENDANCE_RISK_NOTIFICATION_URL,

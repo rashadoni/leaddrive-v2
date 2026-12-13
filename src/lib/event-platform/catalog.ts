@@ -165,6 +165,16 @@ export const EVENT_DOMAIN_CATALOG = [
     implementation: planned,
   },
   {
+    domainId: "manufacturing",
+    title: "Manufacturing",
+    // Production to a customer's order, a tenant module of its own since
+    // 2026-12-13 (docs/module-plans/manufacturing.md); off unless given.
+    scopes: ["manufacturing"],
+    profiles: ["B"],
+    migrationWave: 3,
+    implementation: planned,
+  },
+  {
     domainId: "approvals",
     title: "Signatures and requests",
     // Documents sent for signature, a tenant module of its own since

@@ -25,6 +25,8 @@ vi.mock("@/lib/prisma", () => ({
     teamMessageFile: { findMany: vi.fn() },
     mtmDocument: { findMany: vi.fn() },
     eQaimeInvoice: { findMany: vi.fn() },
+    productionSpec: { findMany: vi.fn() },
+    productionOrder: { findMany: vi.fn() },
     $executeRaw: vi.fn(),
     $executeRawUnsafe: vi.fn(),
     $transaction: vi.fn(),
@@ -59,6 +61,8 @@ type RetentionPrisma = {
   teamMessageFile: { findMany: ReturnType<typeof vi.fn> }
   mtmDocument: { findMany: ReturnType<typeof vi.fn> }
   eQaimeInvoice: { findMany: ReturnType<typeof vi.fn> }
+  productionSpec: { findMany: ReturnType<typeof vi.fn> }
+  productionOrder: { findMany: ReturnType<typeof vi.fn> }
   $executeRaw: ReturnType<typeof vi.fn>
   $executeRawUnsafe: ReturnType<typeof vi.fn>
   $transaction: ReturnType<typeof vi.fn>
@@ -94,6 +98,8 @@ beforeEach(() => {
   db.teamMessageFile.findMany.mockResolvedValue([])
   db.mtmDocument.findMany.mockResolvedValue([])
   db.eQaimeInvoice.findMany.mockResolvedValue([])
+  db.productionSpec.findMany.mockResolvedValue([])
+  db.productionOrder.findMany.mockResolvedValue([])
   db.$transaction.mockImplementation(async (callback: (tx: RetentionPrisma) => unknown) => callback(db))
 })
 

@@ -119,6 +119,7 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "mtm/agents/[id]": "pending",
   "procurement/requests/[id]": "pending",
   "procurement/orders/[id]": "pending",
+  "manufacturing/orders/[id]": "pending",
   // A document out for signature: a file and who signs it, seen only by those it concerns.
   "signatures/[id]": "pending",
   // One sending of a file to many people: the same people, the same rule.

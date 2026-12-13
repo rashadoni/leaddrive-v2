@@ -943,7 +943,7 @@ jobs:
         # block is hidden from learns nothing, another organisation has none
         # of it — the real routes on a real Postgres under the tenant policy
         # and the migration's CHECK.
-        run: npx vitest run src/__tests__/deal-own-fields-postgres.test.ts src/__tests__/company-own-fields-postgres.test.ts src/__tests__/contact-own-fields-postgres.test.ts
+        run: npx vitest run src/__tests__/deal-own-fields-postgres.test.ts src/__tests__/company-own-fields-postgres.test.ts src/__tests__/contact-own-fields-postgres.test.ts src/__tests__/lead-own-fields-postgres.test.ts
         env:
           DEAL_OWN_FIELDS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           DEAL_OWN_FIELDS_DB_GATE: required
@@ -1040,6 +1040,17 @@ jobs:
         env:
           PROCUREMENT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           PROCUREMENT_DB_GATE: required
+
+      - name: Manufacturing database gate
+        # The workshop (docs/module-plans/manufacturing.md): an order keeps the
+        # recipe it was made with, stages go one after another and two presses
+        # make one, costs reach only those who may see them, what is missing
+        # goes to purchasing once, a late order is told once, and a tenant
+        # without the module gets nothing — read back from a real Postgres.
+        run: npx vitest run src/__tests__/manufacturing-postgres.test.ts
+        env:
+          MANUFACTURING_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          MANUFACTURING_DB_GATE: required
 
       - name: WhatsApp ticket path database gate
         # Which ticket a customer's WhatsApp message lands on, read off the
