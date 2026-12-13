@@ -13,6 +13,7 @@ import { readableProductName } from "@/lib/pharmacy-orders/product-label"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { PHONE_ORDERS_TABLE, PHONE_ORDER_MAX_LINES, phoneOrderLabel } from "@/lib/voice-agent/pharmacy/phone-orders"
+import { customerTurnsFromTranscript } from "@/lib/voice-agent/post-call"
 import { ZeytunAvailableBalances } from "@/lib/voice-agent/pharmacy/zeytun-available-balances"
 import { orderPrice } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
 import { pharmacyNeedsManagerCheck } from "./pharmacy-identity-trust"
@@ -128,8 +129,11 @@ export async function getPhoneOrder(orgId: string, id: string) {
   // the playback route checks who may listen, this only says whether there is one.
   const call = await prisma.callLog.findFirst({
     where: { organizationId: orgId, provider: "asterisk", providerCallId: order.providerCallId },
-    select: { id: true, recordingUrl: true, duration: true },
+    select: { id: true, recordingUrl: true, duration: true, transcription: true },
   })
+  // What was said on the call, turn by turn (owner 2026-12-13: the manager has no time to listen to every
+  // recording to learn what was ordered): the transcript the call's end stored, read instead of heard.
+  const transcript = call?.transcription ? customerTurnsFromTranscript(call.transcription).map(turn => ({ role: turn.role, text: turn.text })) : []
   return {
     id: order.id, label: phoneOrderLabel(order.number), status: order.status, revision: order.revision,
     createdAt: order.createdAt.toISOString(), updatedAt: order.updatedAt.toISOString(),
@@ -152,7 +156,7 @@ export async function getPhoneOrder(orgId: string, id: string) {
       differences: result.differences ?? [], error: result.error ?? null },
     edits: Array.isArray(order.managerEdits) ? order.managerEdits.length : 0,
     call: call ? { id: call.id, duration: call.duration,
-      recordingPlaybackUrl: call.recordingUrl ? `/api/v1/calls/${encodeURIComponent(call.id)}/recording` : null } : null,
+      recordingPlaybackUrl: call.recordingUrl ? `/api/v1/calls/${encodeURIComponent(call.id)}/recording` : null, transcript } : null,
     lines: order.lines.map(line => ({
       id: line.id, position: line.position, status: line.status, externalId: line.externalId, itemCode: line.itemCode,
       productName: line.productName, spokenText: line.spokenText, quantity: line.quantity, unit: line.unit,

@@ -38,7 +38,7 @@ const SERVICES = [
 /** A salon the size of the one that showed the problem. */
 const HOSTS = Array.from({ length: 27 }, (ignored, index) => ({ id: `h${index}`, name: `Usta ${index}` }))
 
-const ALL: AutonomyRules = { serviceIds: null, hostIds: null, hours: null, maxPrice: null, newClients: true }
+const ALL: AutonomyRules = { serviceIds: null, hostIds: null, hours: null, maxPrice: null, newClients: true, confirmEvery: false }
 
 function render(rules: AutonomyRules, options: { locale?: "az" | "en" | "ru"; open?: boolean } = {}) {
   const locale = options.locale ?? "ru"
