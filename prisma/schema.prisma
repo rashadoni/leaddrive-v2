@@ -76,6 +76,10 @@ model Organization {
   purchaseOrderApprovals PurchaseOrderApprovalStep[]
   purchaseOrderEvents   PurchaseOrderEvent[]
   dealFiles             DealFile[]
+  teamThreads           TeamThread[]
+  teamThreadMembers     TeamThreadMember[]
+  teamMessages          TeamMessage[]
+  teamMessageFiles      TeamMessageFile[]
   dealChangeApprovals   DealChangeApproval[]
   productCosts          ProductCost[]
   companies             Company[]
@@ -876,6 +880,9 @@ model User {
   // S6 CPQ — quotes created by this user (audit, NOT ownership).
   createdQuotes        Quote[]                 @relation("QuoteCreator")
   taskComments         TaskComment[]           @relation("TaskComments")
+  teamThreadMembers    TeamThreadMember[]
+  teamMessages         TeamMessage[]
+  teamMessageFiles     TeamMessageFile[]
   managedProjects      Project[]               @relation("ProjectManager")
   assignedProjectTasks ProjectTask[]           @relation("ProjectTaskAssignee")
   digestSubscriptions  DigestSubscription[]
@@ -1612,6 +1619,10 @@ model Company {
   externalSyncedAt  DateTime?
   /// Set when the company left the register's list; cleared when it returns.
   externalRemovedAt DateTime?
+  /// Values of the organisation's own fields (CustomField, entityType "company"):
+  /// { fieldName: string | number | boolean }. Written only through
+  /// src/lib/custom-fields/own-fields.ts, as on a deal — on a company from 1C too.
+  customFields    Json         @default("{}")
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
@@ -1881,6 +1892,8 @@ model Deal {
   purchaseRequests PurchaseRequest[]
   purchaseOrders PurchaseOrder[]
   files DealFile[]
+  /// «Müzakirə»: what colleagues say to each other about this deal (src/lib/discussions).
+  discussion TeamThread?
   changeApprovals DealChangeApproval[]
 
   @@index([organizationId])
@@ -2722,6 +2735,8 @@ model Contract {
   spawnedFromQuoteId String? @unique(map: "contracts_spawned_from_quote_uniq")
 
   files                  ContractFile[]
+  /// «Müzakirə»: what colleagues say to each other about this contract (src/lib/discussions).
+  discussion             TeamThread?
   invoices               Invoice[]
   approvalStages         ContractApprovalStage[]
   escalationEvents       ContractApprovalEscalationEvent[]
@@ -26004,3 +26019,103 @@ model DealChangeApproval {
   @@map("deal_change_approvals")
 }
 
+/// «Müzakirə» — the staff's own conversation about one record (owner 2026-12-13, mock «Обсуждение в карточке»
+/// — «начинай»; src/lib/discussions, plan docs/module-plans/team-chat.md). One thread per record; the record is
+/// named by its own column with a cascading foreign key, so a deleted deal or contract takes its discussion with
+/// it whoever deletes it. Exactly one of the record columns is filled (CHECK of 20270208090000_record_discussions).
+/// The customer never sees any of this.
+model TeamThread {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  dealId         String?      @unique
+  deal           Deal?        @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  contractId     String?      @unique
+  contract       Contract?    @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  /// The newest message; a new one is always stamped later than this, under the thread's row lock.
+  lastMessageAt  DateTime?
+  /// Anything an open panel must read again: a message sent, changed or removed (shell event `teamchat`).
+  changedAt      DateTime     @default(now())
+  createdAt      DateTime     @default(now())
+
+  members  TeamThreadMember[]
+  messages TeamMessage[]
+  files    TeamMessageFile[]
+
+  @@index([organizationId, changedAt])
+  @@map("team_threads")
+}
+
+/// A person of a discussion: whether they follow it and how far they have read.
+model TeamThreadMember {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  threadId       String
+  thread         TeamThread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// False — only an @-mention reaches them; the row stays, so nothing follows them back in by itself.
+  following      Boolean      @default(true)
+  /// The time of the newest message they have seen.
+  lastReadAt     DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@unique([threadId, userId])
+  @@index([organizationId, userId])
+  @@map("team_thread_members")
+}
+
+model TeamMessage {
+  id              String       @id @default(cuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  threadId        String
+  thread          TeamThread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  authorId        String?
+  author          User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  /// Sealed with the organization's data key; null — only files, or the message was removed.
+  body            String?
+  /// Ids of the people called with @.
+  mentions        String[]     @default([])
+  replyToId       String?
+  replyTo         TeamMessage? @relation("TeamMessageReply", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies         TeamMessage[] @relation("TeamMessageReply")
+  /// Made by the browser once per message: a repeated send is the same message, not a second one.
+  clientMessageId String
+  createdAt       DateTime     @default(now())
+  editedAt        DateTime?
+  /// Removed by its author: the text and the files are gone, «Mesaj silinib» stays.
+  deletedAt       DateTime?
+
+  files TeamMessageFile[]
+
+  @@unique([threadId, authorId, clientMessageId])
+  @@index([threadId, createdAt])
+  @@index([organizationId])
+  @@map("team_messages")
+}
+
+/// A file of a discussion, sealed on disk under uploads/discussion-files. Uploaded first, then named by its
+/// message; one no message ever named is removed a day later.
+model TeamMessageFile {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  threadId       String
+  thread         TeamThread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  messageId      String?
+  message        TeamMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  fileName       String
+  originalName   String
+  fileSize       Int
+  mimeType       String
+  uploadedById   String?
+  uploadedBy     User?        @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, fileName])
+  @@index([threadId])
+  @@index([messageId])
+  @@map("team_message_files")
+}

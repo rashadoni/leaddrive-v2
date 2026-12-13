@@ -24,7 +24,7 @@ import { requireWritableFields } from "../field-permissions"
 import { updateDealCommandSchema, type UpdateDealCommandInput } from "../schemas/deal"
 import { withDealEvents } from "@/lib/deals/deal-events"
 import { applyOwnFieldPatch, changesLockedOwnFields, type OwnFieldPatchResult } from "@/lib/custom-fields/own-fields"
-import { loadOwnFields, ownFieldError } from "@/lib/custom-fields/own-fields-store"
+import { loadOwnFields, mergeOwnFields, ownFieldError } from "@/lib/custom-fields/own-fields-store"
 import { editTouchesDealName, type DealNameStandardPart } from "@/lib/deals/deal-naming"
 import { cleanDealNameNote, loadDealNaming, renameDealByRule } from "@/lib/deals/deal-naming-store"
 
@@ -372,10 +372,7 @@ export async function updateDealCommand(
     // whole object: two people filling different fields of one deal — two cells
     // of the list, one after the other — must not undo each other.
     if (written.count > 0 && ownFields && ownFields.changes.length > 0) {
-      await tx.$executeRaw`
-        UPDATE "deals"
-           SET "customFields" = (COALESCE("customFields", '{}'::jsonb) || ${JSON.stringify(ownFields.set)}::jsonb) - ${ownFields.remove}::text[]
-         WHERE "id" = ${id} AND "organizationId" = ${orgId}`
+      await mergeOwnFields(tx, "deal", orgId, id, ownFields)
     }
     // The name assembled again when an edit changed what it is made of — in the same
     // transaction, so the deal is never seen with a new company and its old name.

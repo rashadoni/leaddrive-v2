@@ -11,6 +11,7 @@ import { DEFAULT_CURRENCY } from "@/lib/constants"
 import { SUPPLIER_CATEGORY } from "@/lib/procurement/suppliers"
 import { IMPORT_FIELDS, type ImportEntity } from "./entities"
 import type { Sheet } from "./spreadsheet"
+import { newRecordOwnFields } from "@/lib/custom-fields/own-fields-store"
 
 /**
  * Turning the rows of a customer's spreadsheet into CRM records (task 7.4).
@@ -115,9 +116,10 @@ export async function applyImport(input: {
       })
     })
     if (!input.dryRun) {
+      const customFields = await newRecordOwnFields(prisma, orgId, "company")
       for (let i = 0; i < toCreate.length; i += 500) {
         const chunk = toCreate.slice(i, i + 500)
-        const result = await prisma.company.createMany({ data: chunk.map((item) => item.data) })
+        const result = await prisma.company.createMany({ data: chunk.map((item) => ({ ...item.data, customFields })) })
         outcome.created += result.count
       }
     } else {

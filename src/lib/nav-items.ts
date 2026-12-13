@@ -227,6 +227,9 @@ export const navItems: NavItem[] = [
   // the help video belongs to the screen a person opened.
   ...(BOOKING_WORKSPACE_ENABLED ? [
     { module: "booking", href: "/meetings", icon: CalendarCheck, tKey: "bookingWorkspace", searchKeys: ["onlineBooking"], group: "Booking", permissionScope: "bookings" },
+    // Everyone who booked and everyone added by hand (owner, 2026-12-13): every Meetings operator
+    // works with clients, so — unlike the three set-up screens below — it is not for admins only.
+    { module: "booking", href: "/meetings/clients", icon: BookUser, tKey: "bookingClients", group: "Booking", permissionScope: "bookings" },
     // The other three set the section up, and only an administrator may
     // (`canConfigure`). As tabs they were simply absent for everyone else; as
     // menu entries they would be three links to a screen that refuses the

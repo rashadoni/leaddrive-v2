@@ -6,8 +6,8 @@
  * card). A field waiting for a value says which kind it is: a required one in
  * red, a recommended one in blue; a locked one carries its lock.
  *
- * The panel knows nothing about deals: the owner of the card hands it the
- * fields, the stored values and a `save` that returns the server's refusal.
+ * The owner of the card hands it the fields, the stored values and a `save`
+ * that returns the server's refusal; `record` only picks the words.
  */
 
 import { useState } from "react"
@@ -85,7 +85,15 @@ export function useOwnValueText(): (def: Pick<OwnFieldDef, "fieldType">, value: 
   }
 }
 
+/** Whose card it is: what an empty block says, and where its fields are set up. */
+const OF_RECORD = {
+  deal: { emptyTitle: "emptyTitle", emptyAdmin: "emptyAdmin", settings: "/settings/sales-fields" },
+  company: { emptyTitle: "emptyTitleCompany", emptyAdmin: "emptyAdminCompany", settings: "/settings/custom-fields" },
+} as const
+
 interface Props extends OwnFieldsAccess {
+  /** The kind of record; a deal's card asked nothing before there were others. */
+  record?: keyof typeof OF_RECORD
   /** The record's stored `customFields`. */
   values: unknown
   /** The person may change this record at all. */
@@ -95,11 +103,12 @@ interface Props extends OwnFieldsAccess {
   idPrefix: string
 }
 
-export function OwnFieldsPanel({ fields, editable, mayChangeLocked, mayDefine, values, canWrite, save, onSaved, idPrefix }: Props) {
+export function OwnFieldsPanel({ record = "deal", fields, editable, mayChangeLocked, mayDefine, values, canWrite, save, onSaved, idPrefix }: Props) {
   const t = useTranslations("ownFields")
   const tc = useTranslations("common")
   const valueText = useOwnValueText()
   const problemText = useOwnFieldProblemText()
+  const of = OF_RECORD[record]
   const [draft, setDraft] = useState<OwnFieldDraft | null>(null)
   const [saving, setSaving] = useState(false)
   const [refusal, setRefusal] = useState<{ field: string | null; text: string } | null>(null)
@@ -107,11 +116,11 @@ export function OwnFieldsPanel({ fields, editable, mayChangeLocked, mayDefine, v
   if (fields.length === 0) {
     return (
       <div className="space-y-3 rounded-lg border border-dashed border-border px-4 py-6 text-sm" data-own-fields-empty>
-        <p className="font-medium">{t("emptyTitle")}</p>
-        <p className="text-muted-foreground">{mayDefine ? t("emptyAdmin") : t("emptyOther")}</p>
+        <p className="font-medium">{t(of.emptyTitle)}</p>
+        <p className="text-muted-foreground">{mayDefine ? t(of.emptyAdmin) : t("emptyOther")}</p>
         {mayDefine && (
           <Button asChild size="sm" className="gap-1.5">
-            <Link href="/settings/sales-fields"><Plus className="h-4 w-4" />{t("createField")}</Link>
+            <Link href={of.settings}><Plus className="h-4 w-4" />{t("createField")}</Link>
           </Button>
         )}
       </div>
@@ -207,7 +216,7 @@ export function OwnFieldsPanel({ fields, editable, mayChangeLocked, mayDefine, v
           )}
           {mayDefine && (
             <Button asChild size="sm" variant="ghost" className="gap-1.5">
-              <Link href="/settings/sales-fields"><Settings2 className="h-4 w-4" />{t("configure")}</Link>
+              <Link href={of.settings}><Settings2 className="h-4 w-4" />{t("configure")}</Link>
             </Button>
           )}
         </div>
