@@ -1444,7 +1444,20 @@ async function processMessages(
     // Orders written in WhatsApp (src/lib/pharmacy-orders/whatsapp-orders): on a number that takes
     // pharmacy orders, the order agent in the jobs process answers this sender, so no demo, booking,
     // ticket, rule bot or support AI runs for the message. A failed hand-over leaves the ordinary path.
-    if (!flowTookOwnership && convId && takesOrdersFrom(channelConfig.settings, waId)) {
+    //
+    // The same agent reads an answer to the list of a call's order (whatsapp-orders/review.ts, owner
+    // 2026-12-13): the pharmacy got that list in this conversation when its call ended, and what it
+    // writes next — on any number, whether or not the number takes written orders — corrects that order.
+    let orderAgentReads = !flowTookOwnership && Boolean(convId) && takesOrdersFrom(channelConfig.settings, waId)
+    if (!orderAgentReads && !flowTookOwnership && convId) {
+      try {
+        const { phoneOrderUnderReview } = await import("@/lib/pharmacy-orders/whatsapp-orders/review")
+        orderAgentReads = await phoneOrderUnderReview(prisma as unknown as PrismaClient, orgId, convId)
+      } catch (e) {
+        console.error("[WA Webhook] phone order review check failed:", e)
+      }
+    }
+    if (orderAgentReads && convId) {
       let handedOver: (() => Promise<void>) | null = null
       try {
         const { handOverChatOrderMessage, pokeChatOrderAgent } = await import("@/lib/pharmacy-orders/whatsapp-orders/hand-over")

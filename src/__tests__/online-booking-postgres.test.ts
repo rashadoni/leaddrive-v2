@@ -2111,6 +2111,85 @@ pgDescribe("online booking on a real Postgres", () => {
     }, { bookingWhatsApp: null })
   })
 
+  // «После подтверждения» (owner 2026-12-13: «чтоб только после подтверждения можно было встречу
+  // назначать»). Before it, a salon could only narrow what the agent books itself; and a held time
+  // told nobody — the client was promised a confirmation while the request waited for whoever
+  // happened to open «Встречи».
+  it("WhatsApp: «После подтверждения» holds even a time inside every rule, and tells exactly those who can confirm it", async () => {
+    const suffix = randomUUID().slice(0, 8)
+    const coordinator = `user-coord-${suffix}`
+    const watcher = `user-watch-${suffix}`
+    const hidden = `user-hidden-req-${suffix}`
+    await bypass(() => prisma.user.createMany({ data: [
+      // Manages Leyla's diary: may press «Подтвердить» for her.
+      { id: coordinator, organizationId: ORG, email: `coord-${suffix}@example.test`, name: "Coordinator", passwordHash: "-", role: "manager" },
+      // Sees Leyla's diary but may not manage it: the queue would refuse their press.
+      { id: watcher, organizationId: ORG, email: `watch-${suffix}@example.test`, name: "Watcher", passwordHash: "-", role: "manager" },
+      // Allowed to manage Leyla, but an administrator hid Meetings from them.
+      { id: hidden, organizationId: ORG, email: `hidden-req-${suffix}@example.test`, name: "Hidden", passwordHash: "-", role: "manager", hiddenModules: ["booking"] },
+    ] }))
+    await bypass(() => prisma.bookingCoordinatorGrant.createMany({ data: [
+      { organizationId: ORG, coordinatorUserId: coordinator, hostUserId: HOST_A, canManage: true, createdBy: `user-admin-${ORG}` },
+      { organizationId: ORG, coordinatorUserId: watcher, hostUserId: HOST_A, canManage: false, createdBy: `user-admin-${ORG}` },
+      { organizationId: ORG, coordinatorUserId: hidden, hostUserId: HOST_A, canManage: true, createdBy: `user-admin-${ORG}` },
+    ] }))
+    const noticesOf = (offerId: string) => bypass(() => prisma.notification.findMany({
+      where: { entityType: "booking_request", entityId: offerId }, orderBy: { userId: "asc" },
+    }))
+    try {
+      await withWhatsAppBooking(async () => {
+        // Cheap, a known kind of service, any hour: nothing a narrowing rule would stop.
+        const slug = await newPage({ title: "Saç yuma", durationMinutes: 30, price: 10, maxDaysAhead: 2 })
+        const page = await bypass(() => prisma.bookingPage.findFirstOrThrow({ where: { slug } }))
+        const conversation = await conversationWith("994551234567", "Nigar", "Saç yuma olar?")
+        await turnIn(conversation, { client: decides({ action: "offer", language: "az", serviceId: page.id }) })
+        const [offer] = await offersOf(conversation)
+        expect(await turnIn(conversation, { replyId: `bk:${offer.id}`, text: "tap" })).toEqual({ handled: true })
+
+        // Held, not booked, for the reason the salon chose — and the client was told so.
+        expect(await bypass(() => prisma.bookingOffer.findUniqueOrThrow({ where: { id: offer.id } }))).toMatchObject({ status: "pending", reviewReason: "confirm_every", bookingId: null })
+        expect(await bypass(() => prisma.booking.count({ where: { organizationId: ORG, bookingPageId: page.id } }))).toBe(0)
+        expect(whatsapp.texts.at(-1)!.message).toMatch(/^Vaxtı sizin üçün saxladıq/)
+
+        // Told: the administrator, the master, the coordinator who manages her — one row each.
+        const told = await noticesOf(offer.id)
+        const toldIds = told.map((row) => row.userId)
+        expect(toldIds).toEqual(expect.arrayContaining([`user-admin-${ORG}`, HOST_A, coordinator]))
+        expect(toldIds).not.toContain(HOST_B)
+        expect(toldIds).not.toContain(watcher)
+        expect(toldIds).not.toContain(hidden)
+        expect(new Set(toldIds).size, "one row per person").toBe(toldIds.length)
+        for (const row of told) {
+          expect(row.organizationId).toBe(ORG)
+          expect(row.message).toContain("Nigar (+994551234567)")
+          expect(row.message).toContain("Saç yuma")
+          expect(row.message).toContain("Leyla")
+        }
+        // Whoever else is told works in this organization, in Meetings, and may confirm for Leyla.
+        const people = await bypass(() => prisma.user.findMany({ where: { id: { in: toldIds } }, select: { id: true, organizationId: true, role: true } }))
+        for (const person of people) {
+          expect(person.organizationId).toBe(ORG)
+          expect(["admin", "superadmin"].includes(person.role) || person.id === HOST_A || person.id === coordinator).toBe(true)
+        }
+
+        // A second tap says nothing new and rings nobody again.
+        await turnIn(conversation, { replyId: `bk:${offer.id}`, text: "tap" })
+        expect(await noticesOf(offer.id)).toHaveLength(told.length)
+
+        // The queue says it is the salon's own choice, not a rule broken.
+        signIn("admin")
+        const queue = (await (await requestsGet(json("GET", "/api/v1/bookings/requests"))).json()).data.requests
+        expect(queue.find((item: { id: string }) => item.id === offer.id)).toMatchObject({ reason: "confirm_every" })
+        expect((await requestsPost(json("POST", "/api/v1/bookings/requests", { id: offer.id, approve: true }))).status).toBe(200)
+        expect(await bypass(() => prisma.booking.count({ where: { organizationId: ORG, bookingPageId: page.id, status: "confirmed" } }))).toBe(1)
+      }, { bookingWhatsApp: { rules: { confirmEvery: true } } })
+    } finally {
+      await bypass(() => prisma.notification.deleteMany({ where: { userId: { in: [coordinator, watcher, hidden] } } }))
+      await bypass(() => prisma.bookingCoordinatorGrant.deleteMany({ where: { coordinatorUserId: { in: [coordinator, watcher, hidden] } } }))
+      await bypass(() => prisma.user.deleteMany({ where: { id: { in: [coordinator, watcher, hidden] } } }))
+    }
+  })
+
   it("WhatsApp: «Отклонить» lets the chair go and says so, and inside the rules nothing waits at all", async () => {
     await withWhatsAppBooking(async () => {
       const slug = await newPage({ title: "Keratin", durationMinutes: 60, price: 150, maxDaysAhead: 2 })

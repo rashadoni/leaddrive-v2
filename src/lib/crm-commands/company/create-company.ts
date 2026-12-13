@@ -2,6 +2,7 @@ import type { Company, Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { requireFieldPermissions } from "@/lib/field-filter"
 import { createNotification } from "@/lib/notifications"
+import { newRecordOwnFields } from "@/lib/custom-fields/own-fields-store"
 import { routeNewCompanyToTerritories } from "@/lib/territory-routing"
 import type { CrmCommandActorContext } from "../actor-context"
 import {
@@ -156,6 +157,9 @@ export async function createCompanyCommand(
       city: input.city,
       country: input.country,
       description: input.description,
+      // Свои поля организации начинаются со своих значений по умолчанию; обязательные
+      // спрашивает форма, а не голос.
+      customFields: await newRecordOwnFields(db, orgId, "company"),
     },
   })
 

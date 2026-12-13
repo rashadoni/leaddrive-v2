@@ -7,6 +7,7 @@
  */
 import { previewLineTotal, quoteBlocks, type QuoteBlocks } from "@/lib/cpq/blocks"
 import { isDecimalLineType } from "@/lib/cpq/line-types"
+import type { QuoteCustomerChoice } from "@/lib/cpq/quote-customer"
 import {
   billingPeriodOf,
   catalogOfferOf,
@@ -20,6 +21,18 @@ import {
 
 /** VAT in Azerbaijan; the rate a quote adds when the manager ticks «add VAT on top». */
 export const DEFAULT_VAT_PCT = 18
+
+/**
+ * The VAT a quote starts with for the customer just chosen (owner 2026-12-13: «физ лицо не платит 18%, у него это
+ * число меняется»): a company — 18 % on top; a private person (no company of their own) — none. A deal tells
+ * nothing by itself: null, leave the quote as it is.
+ */
+export function vatForCustomer(customer: Pick<QuoteCustomerChoice, "kind" | "companyId"> | null): string | null {
+  if (!customer) return null
+  if (customer.kind === "company") return String(DEFAULT_VAT_PCT)
+  if (customer.kind === "person") return customer.companyId ? String(DEFAULT_VAT_PCT) : ""
+  return null
+}
 export const DEFAULT_TRIAL_DAYS = 14
 export const TERM_CHOICES = [12, 24, 36] as const
 

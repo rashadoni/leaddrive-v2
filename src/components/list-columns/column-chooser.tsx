@@ -214,7 +214,7 @@ export function ColumnChooserPanel({ columns, onChange, catalog, standardLabel, 
                   </Select>
                 </div>
               </div>
-              <p className="text-xs text-muted-foreground">{t("createHint")}</p>
+              <p className="text-xs text-muted-foreground">{defineFor === "company" ? t("createHintCompany") : t("createHint")}</p>
               {createError && <p role="alert" className="text-sm text-red-600">{createError}</p>}
               <div className="flex flex-wrap gap-2">
                 <Button type="submit" size="sm" variant="outline" disabled={busy || !draft.label.trim() || full}>{busy ? tc("saving") : t("createSubmit")}</Button>

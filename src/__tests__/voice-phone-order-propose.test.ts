@@ -89,7 +89,7 @@ describe("phone order by voice: words to an order, a line and a catalog product"
   it("asks which product when the catalog has several, and takes the one named exactly", async () => {
     const asked = await resolvePhoneOrderProposal(auth, "propose_change_phone_order_line", { order: "1015", line: "1", product: "ketonal" }, {})
     expect(asked).toMatchObject({ kind: "clarify", code: "PRODUCT_AMBIGUOUS", field: "product" })
-    if (asked.kind === "clarify") expect(asked.candidates.map(candidate => candidate.label)).toEqual(["Ketonal krem 5% 50 q · 6.20 / qutu", "Ketonal gel 2, 5% 100 q · 9.10 / qutu"])
+    if (asked.kind === "clarify") expect(asked.candidates.map(candidate => candidate.label)).toEqual(["Ketonal krem 5% 50 q · 6.20 / qutu", "Ketonal gel 2,5% 100 q · 9.10 / qutu"])
     const chosen = await resolvePhoneOrderProposal(auth, "propose_change_phone_order_line", { order: "1015", line: "1", product: "Ketonal krem 5% 50 q" }, {})
     expect(chosen).toEqual({ kind: "resolved", actionType: "update_phone_order_line", payload: {
       orderId: "order-1015", revision: 3, lineId: "line-1",

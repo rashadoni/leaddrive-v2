@@ -1959,7 +1959,11 @@
         "needs_resume": "Нужно возобновить",
         "active": "Активен"
       }
-    }
+    },
+    "colVoen": "VÖEN",
+    "colScore": "Балл",
+    "colCreated": "Создана",
+    "colDeals": "Сделки"
   },
   "dashboard": {
     "title": "Панель",
@@ -28390,6 +28394,9 @@
     "priceCardTitle": "Цена"
   },
   "quoteBlocks": {
+    "vatPerson": "Физлицо — без НДС",
+    "vatCompany": "Компания — НДС {pct}% сверху",
+    "vatWho": "Кому",
     "showTermTotalHint": "Без галочки клиент видит только сумму в месяц и разовую.",
     "showTermTotal": "Показать клиенту сумму за весь срок",
     "lineName": "Название строки",
@@ -28425,13 +28432,12 @@
     "totalsTitle": "Итог для клиента",
     "totalsEmpty": "Добавьте строки — здесь появится итог.",
     "withVat": "С НДС {pct}%",
-    "withoutVat": "Цены конечные, НДС сверху не добавляется",
+    "withoutVat": "Без НДС: клиент НДС не платит",
     "termTitle": "Срок договора",
     "termMonths": "{months} мес.",
     "termNone": "Без срока",
     "forMonths": "За {months} мес.",
     "forFirstYear": "За первые 12 мес.",
-    "vatToggle": "Добавить НДС {pct}% сверху",
     "trialToggle": "Пробный период бесплатно",
     "trialDays": "Сколько дней пробного периода",
     "trialDaysUnit": "дн.",
@@ -30713,6 +30719,7 @@
       "booking_created": "Новая запись или изменение встречи",
       "booking_cancelled": "Отмена встречи",
       "booking_replyLimitReached": "Бот записи остановлен по лимиту ответов",
+      "booking_requestPending": "Клиент WhatsApp ждёт подтверждения записи",
       "task_created": "Задача создана",
       "task_completed": "Задача выполнена",
       "deal_created": "Сделка создана",
@@ -35547,6 +35554,9 @@
     "waBookingDesc": "ИИ отвечает клиенту, предлагает свободное время из расписания и записывает. Время он не придумывает — берёт только из услуг и графиков мастеров.",
     "waBookingOff": "Выключено",
     "waBookingOn": "Записывать сразу",
+    "waBookingConfirm": "После подтверждения",
+    "waConfirmEveryTitle": "Каждую запись подтверждаете вы",
+    "waConfirmEveryText": "ИИ предлагает клиенту свободное время и держит его за ним, но сам не записывает. Вам придёт уведомление, а запрос будет ждать на странице «Встречи» в блоке «Ждут подтверждения».",
     "waBookingChannel": "Номер",
     "waBookingAllNumbers": "Все номера WhatsApp",
     "waBookingNumber": "Номер: {name}",
@@ -35659,6 +35669,7 @@
     "waReason_hours": "час встречи",
     "waReason_price": "сумма",
     "waReason_new_client": "новый клиент",
+    "waReason_confirm_every": "каждая запись — на подтверждение",
     "waBookedVia": "Запись через WhatsApp, без администратора",
     "phoneBookedVia": "Записал ИИ по телефону, без администратора",
     "waBookedWhy": "Сообщение: «{asked}» → предложено {offered} → выбрано {chosen}.",
@@ -36165,7 +36176,7 @@
     "historyPdfNotUtility": "Текстом: Meta ещё не одобрила шаблон с PDF как служебный.",
     "historyPdfFailed": "Текстом: PDF не прошёл ({reason}).",
     "downloadPdf": "Скачать PDF",
-    "pdfHint": "Тот же файл, что аптека получает в WhatsApp, — чтобы переслать его вручную.",
+    "pdfHint": "Тот же файл, что аптека получает в WhatsApp после подтверждения заказа, — чтобы переслать его вручную.",
     "historyMetaPayment": "Meta не доставила: проблема с оплатой WhatsApp-аккаунта («Счета и оплата» в Meta Business).",
     "historyPharmacyNoNumber": "Номер звонящего не телефонный — аптеке ничего не ушло",
     "historyPharmacyOff": "WhatsApp не подключён — аптеке ничего не ушло",
@@ -36180,6 +36191,14 @@
     "kpiWrote": "Написали",
     "historyWrote": "Аптека написала в WhatsApp, ответил ИИ",
     "openChat": "Открыть переписку",
+    "transcriptTitle": "Расшифровка звонка",
+    "transcriptHint": "Что сказали аптека и ИИ-оператор — текстом, без прослушивания записи",
+    "transcriptPharmacy": "Аптека",
+    "transcriptAgent": "ИИ-оператор",
+    "transcriptShowAll": "Показать весь разговор ({count, plural, one {# реплика} few {# реплики} many {# реплик} other {# реплики}})",
+    "historyPharmacyAgreed": "Аптека прочитала список в WhatsApp и подтвердила: всё верно",
+    "historyPharmacyCorrected": "Аптека прислала поправки в WhatsApp — список обновлён ({count, plural, one {# раз} few {# раза} many {# раз} other {# раза}})",
+    "historyReceiptOldTemplate": "Без приглашения прислать поправки: Meta ещё не одобрила новый шаблон сообщения.",
     "sourceWhatsApp": "WhatsApp",
     "sourcePhone": "Телефон",
     "sourceAll": "Все",
@@ -38728,7 +38747,9 @@
     "unsavedTitle": "Закрыть без сохранения?",
     "unsavedChanged": "Вы поменяли: {fields}. Если закрыть, изменения пропадут.",
     "unsavedBack": "Вернуться",
-    "unsavedDrop": "Не сохранять"
+    "unsavedDrop": "Не сохранять",
+    "emptyTitleCompany": "Своих полей у компании пока нет",
+    "emptyAdminCompany": "Добавьте то, что важно именно вашему бизнесу — район, срок лицензии, номер в учётной системе. Поле появится в карточке, форме и списке компаний."
   },
   "campaignTabs": {
     "resultsTitle": "Результаты рассылок",
@@ -39039,7 +39060,12 @@
     "colOwner": "Ответственный",
     "colCreated": "Создана",
     "colStageSince": "На этапе с",
-    "lockedCell": "Меняет только администратор"
+    "lockedCell": "Меняет только администратор",
+    "createHintCompany": "Поле появится в карточке и форме компании и станет столбцом. Варианты выбора, обязательность и замок — в «Настройки → Пользовательские поля».",
+    "viewMode": "Вид списка",
+    "viewCards": "Карточки",
+    "viewTable": "Таблица",
+    "sortDeclined": "В списке больше 20 000 записей — чтобы отсортировать по своему полю, сузьте его фильтром. Сейчас порядок обычный."
   },
   "dealNaming": {
     "title": "Код и название сделки",
@@ -39201,7 +39227,6 @@
     "apply": "Применить",
     "removeFilter": "Снять фильтр «{filter}»",
     "clearAll": "Снять все",
-    "dealsFound": "{count, plural, one {# сделка} few {# сделки} many {# сделок} other {# сделки}}",
     "dealsCount": "{count, plural, one {# сделка} few {# сделки} many {# сделок} other {# сделки}}",
     "groupBy": "Группировать",
     "noGrouping": "Без группировки",
@@ -39219,7 +39244,10 @@
     "toOnly": "до {to}",
     "groupsFailed": "Не удалось прочитать группы. Попробуйте ещё раз.",
     "moreInGroup": "{count, plural, one {Показать ещё #} few {Показать ещё #} many {Показать ещё #} other {Показать ещё #}}",
-    "groupsCapped": "Под фильтры подходит больше 20 000 сделок: группы считают первые 20 000. Сузьте список фильтром."
+    "groupsCapped": "Под фильтры подходит больше 20 000 сделок: группы считают первые 20 000. Сузьте список фильтром.",
+    "sortBy": "Сортировать по «{column}»",
+    "companiesCount": "{count, plural, one {# компания} few {# компании} many {# компаний} other {# компании}}",
+    "groupsCappedRecords": "Под фильтры подходит больше 20 000 записей: группы считают первые 20 000. Сузьте список фильтром."
   },
   "dealQuotes": {
     "part": "Коммерческие предложения",
