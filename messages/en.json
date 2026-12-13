@@ -39332,6 +39332,10 @@
         "name": "Personnel",
         "desc": "Who came in, timesheet, leave"
       },
+      "approvals": {
+        "name": "Signatures and requests",
+        "desc": "Send any PDF for signature"
+      },
       "reports": {
         "name": "Reports",
         "desc": "Ready reports and the report builder"

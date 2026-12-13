@@ -41,7 +41,8 @@ function pdfJs(): Promise<PdfJs> {
 
 /** Opens the PDF at an address of this site. Throws when it cannot be read — the caller offers the file itself. */
 export async function openPdf(url: string): Promise<PdfDocument> {
-  const [lib, res] = await Promise.all([pdfJs(), fetch(url)])
+  // ten megabytes over a slow phone fit in two minutes; silence after that is an error the page can say
+  const [lib, res] = await Promise.all([pdfJs(), fetch(url, { signal: AbortSignal.timeout(120_000) })])
   if (!res.ok) throw new Error(`pdf ${res.status}`)
   const data = new Uint8Array(await res.arrayBuffer())
   return lib.getDocument({ data, isEvalSupported: false, standardFontDataUrl: `${BASE}/standard_fonts/` }).promise

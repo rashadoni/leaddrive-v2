@@ -39328,6 +39328,10 @@
         "name": "Kadr uçotu",
         "desc": "Kim gəlib, tabel, məzuniyyətlər"
       },
+      "approvals": {
+        "name": "İmza və sorğular",
+        "desc": "İstənilən PDF-i imzaya göndərin"
+      },
       "reports": {
         "name": "Hesabatlar",
         "desc": "Hazır hesabatlar və hesabat qurucusu"
