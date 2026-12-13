@@ -67,6 +67,13 @@ const RETIRED_AI_MODELS = new Set([
   "claude-sonnet-4-6-20250514",
 ])
 
+/**
+ * Priced and served, but not for an agent: the agents' calls send a temperature and count their
+ * answer's tokens without any thinking, and Haiku 5.5 refuses the first with a 400 and spends the
+ * second on thinking. It is called only through `src/lib/ai/small-task.ts`.
+ */
+const NOT_AN_AGENT_MODEL = new Set(["claude-haiku-5-5"])
+
 /** What an un-configured caller gets, and what a retired ID falls back to. */
 export const DEFAULT_AI_MODEL = "claude-sonnet-4-6"
 
@@ -79,7 +86,7 @@ export const DEFAULT_AI_MODEL = "claude-sonnet-4-6"
 export const KNOWN_AI_MODELS = Object.keys(MODEL_PRICING)
   // Agents talk through the Claude client; the price table also prices the
   // gateway's other providers, which an agent cannot be configured to.
-  .filter((model) => model.startsWith("claude-") && !RETIRED_AI_MODELS.has(model))
+  .filter((model) => model.startsWith("claude-") && !RETIRED_AI_MODELS.has(model) && !NOT_AN_AGENT_MODEL.has(model))
 
 /**
  * The model to actually call, given whatever a tenant's config happens to hold.

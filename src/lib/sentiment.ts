@@ -1,4 +1,5 @@
 import { anthropicFor, isAiUnavailable } from "@/lib/ai/gateway"
+import { answerText, smallTask } from "@/lib/ai/small-task"
 import { PiiMasker } from "@/lib/ai/pii-masker"
 
 const POSITIVE_WORDS = [
@@ -9,11 +10,6 @@ const NEGATIVE_WORDS = [
   "hate", "bad", "terrible", "worst", "awful", "broken", "sucks",
   "problem", "issue", "плохо", "ужас", "проблема", "pis", "xarab",
 ]
-
-interface SentimentTextBlock {
-  type?: string
-  text?: string
-}
 
 export type AiSentimentErrorClass =
   | "MISSING_KEY"
@@ -87,21 +83,12 @@ export async function aiSentimentDetailed(
     const piiMasker = new PiiMasker()
     const maskedText = piiMasker.mask(truncated)
     const res = await client.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 4,
+      ...smallTask(20),
       system:
         "Classify the sentiment of the text. Respond with exactly one lowercase word: positive, neutral, or negative. No punctuation.",
       messages: [{ role: "user", content: maskedText }],
     }, { signal: abortController.signal })
-    const out = res.content
-      .map((b) => {
-        if (b.type !== "text" || !("text" in b)) return ""
-        const text = (b as SentimentTextBlock).text
-        return typeof text === "string" ? text : ""
-      })
-      .join("")
-      .trim()
-      .toLowerCase()
+    const out = answerText(res.content).trim().toLowerCase()
     if (out === "positive" || out === "neutral" || out === "negative") {
       return { sentiment: out, errorClass: null }
     }

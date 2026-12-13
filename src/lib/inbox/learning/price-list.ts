@@ -13,11 +13,11 @@
  */
 import { anthropicAvailable, anthropicFor } from "@/lib/ai/gateway"
 import { checkAiBudget } from "@/lib/ai/budget"
-import { LEARNING_MODEL } from "@/lib/inbox/learning/judge"
+import { answerText, smallTask } from "@/lib/ai/small-task"
 
 export const PRICE_LIST_MAX_CHARS = 6000
 export const PRICE_LIST_MAX_PACKAGES = 20
-const TIMEOUT_MS = 30_000
+const TIMEOUT_MS = 60_000
 
 export type PricePackage = {
   title: string
@@ -98,15 +98,11 @@ export async function parsePriceList(params: { organizationId: string; text: str
   try {
     const client = await anthropicFor(params.organizationId, "inbox-learning", { timeout: TIMEOUT_MS, maxRetries: 0 })
     const res = await client.messages.create({
-      model: LEARNING_MODEL,
-      max_tokens: 2000,
-      temperature: 0,
+      ...smallTask(2000),
       system: SYSTEM,
       messages: [{ role: "user", content: `ПРАЙС:\n${text}` }],
     })
-    const raw = res.content
-      .map((b: unknown) => (b && typeof b === "object" && typeof (b as { text?: unknown }).text === "string" ? (b as { text: string }).text : ""))
-      .join("")
+    const raw = answerText(res.content)
     const packages = parsePriceListReply(raw, text)
     return packages.length ? { ok: true, packages } : { ok: false, error: "nothing_found" }
   } catch (error) {

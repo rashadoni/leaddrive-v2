@@ -10,20 +10,14 @@
  * a failed call, never a guess.
  */
 import { anthropicAvailable, anthropicFor } from "@/lib/ai/gateway"
+import { answerText, smallTask } from "@/lib/ai/small-task"
 import { PiiMasker } from "@/lib/ai/pii-masker"
 import {
   DIFF_REASONS, KNOWLEDGE_TYPES,
   type ComparedVerdict, type DiffReason, type KnowledgeType, type TraitType,
 } from "@/lib/inbox/learning/model"
 
-export const LEARNING_MODEL = "claude-haiku-4-5-20251001"
 const TIMEOUT_MS = 30_000
-
-function text(res: { content: Array<unknown> }): string {
-  return res.content
-    .map((b) => (b && typeof b === "object" && typeof (b as { text?: unknown }).text === "string" ? (b as { text: string }).text : ""))
-    .join("")
-}
 
 function jsonObject(raw: string): Record<string, unknown> | null {
   const m = raw.match(/\{[\s\S]*\}/)
@@ -79,13 +73,11 @@ export async function compareAnswers(params: {
   try {
     const client = await anthropicFor(params.organizationId, "inbox-learning", { timeout: TIMEOUT_MS, maxRetries: 0 })
     const res = await client.messages.create({
-      model: LEARNING_MODEL,
-      max_tokens: 120,
-      temperature: 0,
+      ...smallTask(120),
       system: COMPARE_SYSTEM,
       messages: [{ role: "user", content }],
     })
-    return parseComparison(text(res))
+    return parseComparison(answerText(res.content))
   } catch (error) {
     console.error("[inbox-learning compare]", error instanceof Error ? error.message : error)
     return null
@@ -156,8 +148,8 @@ export function parseExtraction(raw: string, knownIds: ReadonlySet<string>): Ext
 
 /**
  * What came of reading a conversation:
- *  - "unreadable": the model answered, and the answer is not the list that was asked for. At
- *    temperature 0 the same conversation gets the same answer, so it is not asked again;
+ *  - "unreadable": the model answered, and the answer is not the list that was asked for. It
+ *    was paid for, and so would every next reading be, so the conversation is not read again;
  *  - "failed": no answer came (timeout, network, the provider) — worth another try later;
  *  - "off": there is no key to ask with.
  */
@@ -187,13 +179,11 @@ export async function extractKnowledge(params: {
   try {
     const client = await anthropicFor(params.organizationId, "inbox-learning", { timeout: EXTRACT_TIMEOUT_MS, maxRetries: 0 })
     const res = await client.messages.create({
-      model: LEARNING_MODEL,
-      max_tokens: EXTRACT_MAX_TOKENS,
-      temperature: 0,
+      ...smallTask(EXTRACT_MAX_TOKENS),
       system: EXTRACT_SYSTEM,
       messages: [{ role: "user", content: `ИЗВЕСТНО:\n${known || "(пусто)"}\n\nПЕРЕПИСКА:\n${transcript}` }],
     })
-    const facts = parseExtraction(text(res), new Set(params.known.map((k) => k.id)))
+    const facts = parseExtraction(answerText(res.content), new Set(params.known.map((k) => k.id)))
     return facts ? { facts } : "unreadable"
   } catch (error) {
     console.error("[inbox-learning extract]", error instanceof Error ? error.message : error)
@@ -240,13 +230,11 @@ export async function extractCharacter(params: { organizationId: string; answers
   try {
     const client = await anthropicFor(params.organizationId, "inbox-learning", { timeout: TIMEOUT_MS, maxRetries: 0 })
     const res = await client.messages.create({
-      model: LEARNING_MODEL,
-      max_tokens: 500,
-      temperature: 0,
+      ...smallTask(500),
       system: CHARACTER_SYSTEM,
       messages: [{ role: "user", content: body }],
     })
-    return parseCharacter(text(res))
+    return parseCharacter(answerText(res.content))
   } catch (error) {
     console.error("[inbox-learning character]", error instanceof Error ? error.message : error)
     return null

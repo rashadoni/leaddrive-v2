@@ -2,6 +2,8 @@ import { NextResponse } from "next/server"
 import { withRls } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
 import { anthropicFor, isAiUnavailable } from "@/lib/ai/gateway"
+import { calculateAiCost } from "@/lib/ai/budget"
+import { SMALL_TASK_MODEL, answerText, smallTask } from "@/lib/ai/small-task"
 import { PiiMasker } from "@/lib/ai/pii-masker"
 import { isSupportAiEnabled, SUPPORT_AI_DISABLED_ERROR } from "@/lib/ai/support-feature"
 
@@ -16,7 +18,7 @@ async function logAiInteraction(
   try {
     const promptTokens = usage?.input_tokens || 0
     const completionTokens = usage?.output_tokens || 0
-    const costUsd = (promptTokens * 0.00025 + completionTokens * 0.00125) / 1000 // Haiku pricing
+    const costUsd = calculateAiCost(model, promptTokens, completionTokens)
 
     await prisma.aiInteractionLog.create({
       data: {
@@ -193,13 +195,12 @@ Comments:\n${commentsText || "No comments yet"}`)
       if (client) {
         const t0 = Date.now()
         const msg = await client.messages.create({
-          model: "claude-haiku-4-5-20251001",
-          max_tokens: 300,
+          ...smallTask(300),
           system: `Summarize this support ticket in 2-3 sentences. Include the main issue, current status, and any key actions taken. ALWAYS write in ${langName} language regardless of the ticket language.`,
           messages: [{ role: "user", content: context }],
         })
-        const text = piiMasker.unmask(msg.content[0].type === "text" ? msg.content[0].text : "")
-        await logAiInteraction(orgId, `[ticket-summary] ${ticket.subject}`, text, Date.now() - t0, "claude-haiku-4-5-20251001", msg.usage)
+        const text = piiMasker.unmask(answerText(msg.content))
+        await logAiInteraction(orgId, `[ticket-summary] ${ticket.subject}`, text, Date.now() - t0, SMALL_TASK_MODEL, msg.usage)
         return NextResponse.json({ success: true, data: { text } })
       }
       return NextResponse.json({
