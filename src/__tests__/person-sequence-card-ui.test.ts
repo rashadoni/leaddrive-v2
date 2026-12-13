@@ -235,6 +235,8 @@ describe("a deal: «Что сейчас с клиентом?»", () => {
     reply = () => deal({ autoStarts: [{ name: "Переговоры", stage: "NEGOTIATION", stageName: "Negotiation", quote: false }, { name: "Монтаж", stage: "INSTALL", stageName: "Монтаж", quote: false }] })
     await render(createElement(PersonSequenceCard, { mode: "deal", dealId: "deal-1", canStart: true }))
     expect(text()).toContain("Эльвин Гулиев: не потеряйте связь")
+    // The texts come in the language of the screen.
+    expect(String(vi.mocked(fetch).mock.calls[0][0])).toContain("&locale=ru")
     expect(text()).toContain("Сама клиенту ничего не отправляет.")
     expect(option("after-quote").getAttribute("aria-checked")).toBe("true")
     expect(option("after-quote").textContent).toContain("Подходит для этого этапаОтправил КП, клиент молчит2 шага")
@@ -255,20 +257,20 @@ describe("a deal: «Что сейчас с клиентом?»", () => {
     await render(createElement(PersonSequenceCard, { mode: "deal", dealId: "deal-1", canStart: true }))
     await act(async () => { button("Начать план")!.click() })
     await flush()
-    expect(posted).toEqual([{ url: "/api/v1/sequences/for-deal", method: "POST", body: { dealId: "deal-1", planKey: "after-quote" } }])
+    expect(posted).toEqual([{ url: "/api/v1/sequences/for-deal", method: "POST", body: { dealId: "deal-1", locale: "ru", planKey: "after-quote" } }])
     expect(announced).toBe(1)
 
     await act(async () => { document.querySelector<HTMLButtonElement>('[role="switch"]')!.click() })
     await act(async () => { button("Начать план")!.click() })
     await flush()
-    expect(posted.at(-1)!.body).toEqual({ dealId: "deal-1", planKey: "after-quote", autoStartOnQuote: true })
+    expect(posted.at(-1)!.body).toEqual({ dealId: "deal-1", locale: "ru", planKey: "after-quote", autoStartOnQuote: true })
 
     await act(async () => { option("seq-c").click() })
     expect(document.querySelector('[role="switch"]')).toBeNull()
     answer = json({ error: "x", code: "IN_ANOTHER_SEQUENCE", name: "Холодный" }, 409)
     await act(async () => { button("Начать план")!.click() })
     await flush()
-    expect(posted.at(-1)!.body).toEqual({ dealId: "deal-1", sequenceId: "seq-c" })
+    expect(posted.at(-1)!.body).toEqual({ dealId: "deal-1", locale: "ru", sequenceId: "seq-c" })
     expect(text()).toContain("Клиент уже в другом сценарии: «Холодный».")
   })
 

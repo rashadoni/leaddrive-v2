@@ -21,13 +21,15 @@ const PLAN_ICON = { "after-quote": FileText, "website-lead": Inbox, "cold-contac
 const OWN_SHOWN = 3
 export const planId = (plan: DealPlan) => plan.key ?? plan.sequenceId!
 
-function planDays(plan: DealPlan, from: Date): Date[] {
+function planDays(plan: DealPlan, from: Date, timeZone: string): Date[] {
   let previous = from
-  return plan.steps.map((step) => (previous = computeNextStepAt(previous, step.delayDays, { workdaysOnly: plan.workdaysOnly })))
+  return plan.steps.map((step) => (previous = computeNextStepAt(previous, step.delayDays, { workdaysOnly: plan.workdaysOnly, timeZone })))
 }
 
-export function DealPlanPicker({ plans, person, owner, busy, error, onStart }: {
+export function DealPlanPicker({ plans, timeZone, person, owner, busy, error, onStart }: {
   plans: DealPlan[]
+  /** The company's zone: its weekend is skipped, as the server plans it. */
+  timeZone: string
   person: { name: string; company: string | null; email: string | null }
   owner: string | null
   busy: boolean
@@ -47,7 +49,7 @@ export function DealPlanPicker({ plans, person, owner, busy, error, onStart }: {
   const ready = plans.filter((plan) => plan.key)
   const own = plans.filter((plan) => !plan.key)
   const ownShown = allOwn ? own : own.slice(0, OWN_SHOWN)
-  const days = planDays(chosen, now)
+  const days = planDays(chosen, now, timeZone)
   const touch: ComposerTouch = { enrollmentId: "", entityName: person.name, entityCompany: person.company, entityEmail: person.email, stepSubject: null, stepBody: null }
   const autoOn = auto[planId(chosen)] ?? chosen.autoStartOnQuote
 
@@ -55,7 +57,7 @@ export function DealPlanPicker({ plans, person, owner, busy, error, onStart }: {
     const id = planId(plan)
     const Icon = plan.key ? PLAN_ICON[plan.key] : Zap
     const on = plan === chosen
-    const last = planDays(plan, now).at(-1)!
+    const last = planDays(plan, now, timeZone).at(-1)!
     return (
       <button
         key={id}

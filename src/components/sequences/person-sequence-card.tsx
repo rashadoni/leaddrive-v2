@@ -33,6 +33,7 @@ type Loaded = {
   owner: { id: string; name: string | null } | null
   autoStarts: { name: string; stage: string | null; stageName?: string | null; quote: boolean }[]
   plans: DealPlan[]
+  timeZone: string
 }
 
 type Props =
@@ -136,7 +137,7 @@ export function PersonSequenceCard(props: Props) {
     const tz = new Date().getTimezoneOffset()
     const url = props.mode === "entity"
       ? `/api/v1/sequences/for-entity?entityType=${props.entityType}&entityId=${encodeURIComponent(props.entityId)}&tzOffset=${tz}`
-      : `/api/v1/sequences/for-deal?dealId=${encodeURIComponent(props.dealId)}&tzOffset=${tz}`
+      : `/api/v1/sequences/for-deal?dealId=${encodeURIComponent(props.dealId)}&tzOffset=${tz}&locale=${locale}`
     try {
       const res = await fetch(url)
       const body = await res.json().catch(() => null)
@@ -149,12 +150,13 @@ export function PersonSequenceCard(props: Props) {
         owner: body.data?.owner ?? null,
         autoStarts: list<Loaded["autoStarts"][number]>(body.data?.autoStarts),
         plans: list<DealPlan>(body.data?.plans),
+        timeZone: body.data?.timeZone ?? "Asia/Baku",
       })
     } catch {
       setFailed(true)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
+  }, [key, locale])
   // Read again when the page says the person or the deal changed (the deal moved to a stage that starts a
   // sequence, a sequence was added from the header): the menu's number is told, as after a touch closed here.
   const [firstToken] = useState(props.reloadToken)
@@ -204,6 +206,7 @@ export function PersonSequenceCard(props: Props) {
     try {
       const res = await fetch("/api/v1/sequences/for-deal", json("POST", {
         dealId: props.dealId,
+        locale,
         ...(plan.sequenceId ? { sequenceId: plan.sequenceId } : { planKey: plan.key }),
         ...(autoStartOnQuote === undefined ? {} : { autoStartOnQuote }),
       }))
@@ -470,7 +473,7 @@ export function PersonSequenceCard(props: Props) {
             : <Button variant="ghost" size="sm" aria-expanded onClick={() => fold(true)}>{t("hide")}</Button>}
         </div>
         {last && !finished && <p className="text-sm text-muted-foreground">{t("lastEnded", { name: last.sequenceName })}</p>}
-        <DealPlanPicker plans={data.plans} person={person} owner={data.owner?.name ?? null} busy={busy === "start"} error={startNote} onStart={(plan, autoStart) => void start(plan, autoStart)} />
+        <DealPlanPicker plans={data.plans} timeZone={data.timeZone} person={person} owner={data.owner?.name ?? null} busy={busy === "start"} error={startNote} onStart={(plan, autoStart) => void start(plan, autoStart)} />
         {auto.length > 0 && (
           <ul className="space-y-1 text-[13px] text-muted-foreground" data-auto-starts="">
             {auto.map((row, i) => (

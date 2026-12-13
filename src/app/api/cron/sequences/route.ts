@@ -5,7 +5,7 @@ import { Prisma } from "@prisma/client"
 import { computeNextStepAt } from "@/lib/sequences"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import type { Locale } from "@/i18n/routing"
-import { loadOrganizationLocale } from "@/lib/ticketing/customer-locale"
+import { loadOrganizationLocale, loadOrganizationZone } from "@/lib/ticketing/customer-locale"
 import { sequenceWords, stepKindWord } from "@/lib/sequence-text"
 import { sendSequenceTouchDigests } from "@/lib/sequence-touch-digest"
 import { withEntry } from "@/lib/sequence-step-log"
@@ -74,6 +74,11 @@ export async function POST(req: NextRequest) {
     if (!locales.has(organizationId)) locales.set(organizationId, await loadOrganizationLocale(organizationId))
     return locales.get(organizationId)!
   }
+  const zones = new Map<string, string>()
+  const zoneOf = async (organizationId: string) => {
+    if (!zones.has(organizationId)) zones.set(organizationId, await loadOrganizationZone(organizationId))
+    return zones.get(organizationId)!
+  }
 
   for (const enrollment of ready) {
     const steps = enrollment.sequence.steps
@@ -113,6 +118,7 @@ export async function POST(req: NextRequest) {
       const nextStep = steps[newCurrentStep] ?? null
       const locale = await localeOf(enrollment.organizationId)
       const words = sequenceWords(locale)
+      const timeZone = await zoneOf(enrollment.organizationId)
       const kind = stepKindWord(locale, step.type)
       const stepLog = withEntry(enrollment.stepLog, {
         step: enrollment.currentStep, what: "task", at: now.toISOString(), by: null, dueAt: enrollment.nextStepAt?.toISOString() ?? null,
@@ -131,7 +137,7 @@ export async function POST(req: NextRequest) {
           data: nextStep
             ? {
                 currentStep: newCurrentStep,
-                nextStepAt: computeNextStepAt(now, nextStep.delayDays, { workdaysOnly: enrollment.sequence.workdaysOnly }),
+                nextStepAt: computeNextStepAt(now, nextStep.delayDays, { workdaysOnly: enrollment.sequence.workdaysOnly, timeZone }),
                 stepLog,
               }
             : {

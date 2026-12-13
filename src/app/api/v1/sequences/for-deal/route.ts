@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
+import { defaultLocale, locales, type Locale } from "@/i18n/routing"
 import { withRlsAuth } from "@/lib/with-rls"
 import { readEntitySequences } from "@/lib/sequence-entity-view"
 import { startSequenceForDeal } from "@/lib/sequence-deal-start"
 import { PLAN_KEYS, readDealPlans, takeReadyPlan } from "@/lib/sequence-deal-plans"
+
+const screenLanguage = (value: string | null | undefined): Locale => (locales.includes(value as Locale) ? (value as Locale) : defaultLocale)
 
 /**
  * GET /api/v1/sequences/for-deal?dealId=…&tzOffset=…
@@ -52,7 +55,7 @@ export const GET = withRlsAuth("deals", "read", async (req, auth) => {
   const tzOffsetMin = Number.parseInt(searchParams.get("tzOffset") ?? "0", 10) || 0
   const [view, plans] = await Promise.all([
     readEntitySequences({ orgId: auth.orgId, entityType: "contact", entityId: deal.contactId, tzOffsetMin, userId: auth.userId ?? null }),
-    readDealPlans({ orgId: auth.orgId, dealId: deal.id, stage: deal.stage }),
+    readDealPlans({ orgId: auth.orgId, dealId: deal.id, stage: deal.stage, locale: screenLanguage(searchParams.get("locale")) }),
   ])
   return NextResponse.json({
     success: true,
@@ -62,6 +65,7 @@ export const GET = withRlsAuth("deals", "read", async (req, auth) => {
       sequences: view?.sequences ?? [],
       autoStarts,
       plans,
+      timeZone: view?.timeZone,
     },
   })
 })
@@ -73,6 +77,8 @@ const startSchema = z.object({
   sequenceId: z.string().min(1).optional(),
   /** «Начинать сам, когда отправлено КП» — for every deal of the company; absent: left as it is. */
   autoStartOnQuote: z.boolean().optional(),
+  /** The language of the screen: a ready plan is saved in the words the person has just read. */
+  locale: z.string().optional(),
 }).refine((body) => !!body.planKey !== !!body.sequenceId, { message: "Name either a ready plan or a sequence" })
 
 /**
@@ -89,7 +95,7 @@ export const POST = withRlsAuth(undefined, undefined, async (req, auth) => {
   const deal = await prisma.deal.findFirst({ where: { id: dealId, organizationId: auth.orgId }, select: { contactId: true } })
   if (!deal) return refuse(404, "DEAL_NOT_FOUND")
   if (!deal.contactId) return refuse(422, "DEAL_HAS_NO_CONTACT")
-  const sequenceId = planKey ? await takeReadyPlan({ orgId: auth.orgId, userId: auth.userId ?? null, key: planKey }) : parsed.data.sequenceId!
+  const sequenceId = planKey ? await takeReadyPlan({ orgId: auth.orgId, userId: auth.userId ?? null, key: planKey, locale: screenLanguage(parsed.data.locale) }) : parsed.data.sequenceId!
   if (!sequenceId) return refuse(409, "PLAN_SWITCHED_OFF")
 
   const started = await startSequenceForDeal({ orgId: auth.orgId, userId: auth.userId ?? null, dealId, sequenceId })
