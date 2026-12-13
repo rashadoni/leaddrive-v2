@@ -16,7 +16,7 @@
  */
 import { z } from "zod"
 
-import { parseTranscriptOrder, transcriptOrderRequest, TRANSCRIPT_MODEL, TRANSCRIPT_THINKING, type GeminiRequest,
+import { orderedBeyondPharmacyAnswer, parseTranscriptOrder, transcriptOrderRequest, TRANSCRIPT_MODEL, TRANSCRIPT_THINKING, type GeminiRequest,
   type TranscriptOrderLine } from "./zeytun-transcript-recovery"
 
 export const ORDER_READER_MODEL = TRANSCRIPT_MODEL
@@ -118,7 +118,7 @@ export type ReaderGenerate = (request: GeminiRequest) => Promise<string | null>
  */
 export function createOrderReader(generate: ReaderGenerate, search: (name: string) => ReaderCandidate[]) {
   return async (transcript: string, lookups: readonly ReaderLookup[] = []): Promise<ReaderLine[] | null> => {
-    const read = parseTranscriptOrder(await generate(transcriptOrderRequest(transcript)))
+    const read = orderedBeyondPharmacyAnswer(transcript, parseTranscriptOrder(await generate(transcriptOrderRequest(transcript))))
     if (!read) return null
     if (!read.length) return []
     const lines: ChoiceLine[] = read.map((line) => ({ ...line, candidates: candidatesFor(line.name, lookups, search) }))
