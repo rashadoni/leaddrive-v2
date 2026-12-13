@@ -83,6 +83,9 @@ export default function ContractsHelpEn() {
           the right. Rows ending within 90 days are tinted orange, already-expired ones red. Click a
           row to open the full contract page; the eye icon on the right opens a quick-view side panel.
         </p>
+        <p>
+          For other columns use the <HelpKey>Columns</HelpKey> button above the table (in the full view of the section): add the start date, the date signed, the contact, the deal, tags and the creation date, remove what you do not need and change the order. The number and the name always come first. Save the choice as a view so it is not lost.
+        </p>
       </HelpSection>
 
       <HelpSection title="Step by step: find and filter contracts">

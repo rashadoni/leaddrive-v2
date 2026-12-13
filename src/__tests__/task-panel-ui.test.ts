@@ -148,7 +148,7 @@ describe("task card panel", () => {
     const status = [...container.querySelectorAll("select")].find((s) => [...s.options].some((o) => o.text === "Completed"))!
     expect(status.value).toBe("in_progress")
     expect(text).toContain("#meta")
-    expect(text).toContain("потрачено 1:30")
+    expect(text).toContain("1 ч 30 мин")
     expect(text).toContain("pixel quraşdırılması")
     expect(text).toContain("Sabina Hasanova поставил(а) срок 12 мар. 2026 г.")
     expect(text).toContain("Sabina Hasanova completed the subtask: pixel quraşdırılması")

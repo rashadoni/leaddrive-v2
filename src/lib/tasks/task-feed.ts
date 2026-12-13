@@ -69,8 +69,11 @@ export function feedPersonIds(activities: readonly ActivityRow[]): string[] {
   return [...ids]
 }
 
+/** The longest a finished entry may be — the table's own CHECK; a timer left for months still has to stop. */
+const MAX_TIMER_MINUTES = 100_000
+
 /** Minutes between two instants, rounded, at least one for a timer that ran at all. */
 export function timerMinutes(startedAt: Date, endedAt: Date): number {
   const ms = Math.max(0, endedAt.getTime() - startedAt.getTime())
-  return ms === 0 ? 0 : Math.max(1, Math.round(ms / 60_000))
+  return ms === 0 ? 0 : Math.min(MAX_TIMER_MINUTES, Math.max(1, Math.round(ms / 60_000)))
 }

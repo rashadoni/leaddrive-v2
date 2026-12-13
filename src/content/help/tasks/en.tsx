@@ -121,6 +121,12 @@ export default function TasksHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Columns of the list">
+        <p>
+          In the List view the <HelpKey>Columns</HelpKey> button above the table opens a panel: on the left what the table shows and in what order, on the right what can be added, your own task fields included. With no saved view the choice is remembered by this browser; with a view applied the columns belong to it, and <HelpKey>Save to this view</HelpKey> keeps the change.
+        </p>
+      </HelpSection>
+
       <HelpSection title="Status & lifecycle">
         <dl className="rounded-md border p-3">
           <HelpDef term="Pending">Default state for new tasks. Filterable from the toolbar.</HelpDef>

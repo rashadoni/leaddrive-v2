@@ -244,7 +244,7 @@ function pagesSeen(value: unknown, lastPage: number | null): number {
 
 async function presentations(input: FieldReportInput): Promise<FieldReport> {
   const sessions: Array<{ productId: string; customerId: string; openedAt: Date; activeDurationSeconds: number; pagesViewed: unknown; lastPage: number | null; product: { name: string } | null }> = await prisma.mtmPresentationSession.findMany({
-    where: { organizationId: input.organizationId, openedAt: inPeriod(input), ...agentWhere(input) },
+    where: { organizationId: input.organizationId, openedAt: inPeriod(input), ...agentWhere(input), product: { planogram: { is: null } } },
     select: { productId: true, customerId: true, openedAt: true, activeDurationSeconds: true, pagesViewed: true, lastPage: true, product: { select: { name: true } } },
   }) ?? []
   const groups = new Map<string, { name: string; shows: number; clients: Set<string>; seconds: number; pages: number }>()
