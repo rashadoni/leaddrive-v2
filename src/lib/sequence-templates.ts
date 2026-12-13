@@ -2,7 +2,8 @@
  * Ready examples on the empty «Сценарии продаж» page (owner 2026-12-08, step 1 of the section's plan:
  * «Пустая страница без подсказок»). An example only fills the form — nothing is saved until the person
  * presses «Сохранить», and the text is theirs to reword. Fields in the text are the composer's own
- * ({{first_name}}, {{company_name}}), filled when the touch is worked.
+ * ({{first_name}}), filled when the touch is worked. A text is ready to send as it is: no «…» to fill in and no
+ * company name — a deal starts these plans in one press, often for a person without a company.
  */
 import type { Locale } from "@/i18n/routing"
 
@@ -89,7 +90,7 @@ const TEXT: Record<Locale, Record<string, Text>> = {
       steps: [
         ["Уточнить, получил ли КП", "Позвонить: получил ли клиент предложение, есть ли вопросы, кто ещё решает."],
         ["Ответы на вопросы по предложению", "Здравствуйте, {{first_name}}!\n\nЕсли по предложению остались вопросы — отвечу письмом или созвонимся на 10 минут. Что удобнее?"],
-        ["Напоминание в WhatsApp", "{{first_name}}, добрый день! Удалось посмотреть наше предложение для {{company_name}}?"],
+        ["Напоминание в WhatsApp", "{{first_name}}, добрый день! Удалось посмотреть наше предложение?"],
         ["Решить: продолжать или закрыть", "Нет ответа после трёх касаний — решить с руководителем: другой контакт, новая цена или закрыть сделку."],
       ],
     },
@@ -97,7 +98,7 @@ const TEXT: Record<Locale, Record<string, Text>> = {
       name: "Знакомство с новым клиентом",
       description: "Первое письмо, звонок, напоминание и вежливое последнее письмо.",
       steps: [
-        ["Знакомство: чем можем быть полезны {{company_name}}", "Здравствуйте, {{first_name}}!\n\nМы помогаем компаниям вроде {{company_name}} … (одно предложение о пользе). Удобно ли созвониться на 15 минут на этой неделе?"],
+        ["Знакомство: чем можем быть полезны", "Здравствуйте, {{first_name}}!\n\nДумаю, мы можем быть вам полезны. Удобно ли созвониться на 15 минут на этой неделе? Коротко расскажу, чем занимаемся."],
         ["Звонок после письма", "Позвонить: получил ли письмо, кто у них отвечает за этот вопрос."],
         ["Коротко напомню о себе", "{{first_name}}, коротко напомню о письме. Если сейчас не время — скажите, когда вернуться к разговору."],
         ["Последнее письмо", "{{first_name}}, больше не буду беспокоить. Если вопрос станет актуальным — просто ответьте на это письмо."],
@@ -109,7 +110,7 @@ const TEXT: Record<Locale, Record<string, Text>> = {
       steps: [
         ["Сообщение в WhatsApp", "{{first_name}}, добрый день! Давно не общались — как у вас дела? Есть новости, которые могут быть интересны."],
         ["Звонок", "Позвонить: что изменилось у клиента, почему перестал покупать, что можем предложить."],
-        ["Предложение для возвращения", "Здравствуйте, {{first_name}}!\n\nДля {{company_name}} подготовили … (условие или скидка). Предложение действует до … — ответьте, если интересно."],
+        ["Предложение для возвращения", "Здравствуйте, {{first_name}}!\n\nХотим снова поработать с вами и готовы сделать предложение под вашу задачу. Если интересно — просто ответьте на это письмо."],
       ],
     },
   },
@@ -130,7 +131,7 @@ const TEXT: Record<Locale, Record<string, Text>> = {
       steps: [
         ["Təklifi alıbmı — dəqiqləşdirin", "Zəng edin: müştəri təklifi alıbmı, sualı varmı, qərarı başqa kim verir."],
         ["Təklif üzrə suallara cavab", "Salam, {{first_name}}!\n\nTəklif üzrə sualınız qalıbsa — məktubla cavab verərəm və ya 10 dəqiqəlik zəng edək. Hansı rahatdır?"],
-        ["WhatsApp-da xatırlatma", "{{first_name}}, salam! {{company_name}} üçün təklifimizə baxmaq mümkün oldumu?"],
+        ["WhatsApp-da xatırlatma", "{{first_name}}, salam! Təklifimizə baxmaq mümkün oldumu?"],
         ["Qərar: davam etmək, yoxsa bağlamaq", "Üç toxunuşdan sonra cavab yoxdursa — rəhbərlə həll edin: başqa kontakt, yeni qiymət və ya sövdələşməni bağlamaq."],
       ],
     },
@@ -138,7 +139,7 @@ const TEXT: Record<Locale, Record<string, Text>> = {
       name: "Yeni müştəri ilə tanışlıq",
       description: "İlk məktub, zəng, xatırlatma və nəzakətli son məktub.",
       steps: [
-        ["Tanışlıq: {{company_name}} üçün nə edə bilərik", "Salam, {{first_name}}!\n\nBiz {{company_name}} kimi şirkətlərə … (fayda haqqında bir cümlə) kömək edirik. Bu həftə 15 dəqiqəlik zəng rahatdırmı?"],
+        ["Tanışlıq: sizə necə faydalı ola bilərik", "Salam, {{first_name}}!\n\nDüşünürəm ki, sizə faydalı ola bilərik. Bu həftə 15 dəqiqəlik zəng rahatdırmı? Nə ilə məşğul olduğumuzu qısaca danışaram."],
         ["Məktubdan sonra zəng", "Zəng edin: məktubu alıbmı, bu məsələyə onlarda kim baxır."],
         ["Qısaca xatırladıram", "{{first_name}}, məktubu qısaca xatırladıram. İndi vaxt deyilsə — nə vaxt qayıdaq, deyin."],
         ["Son məktub", "{{first_name}}, daha narahat etməyəcəyəm. Məsələ aktual olsa — sadəcə bu məktuba cavab yazın."],
@@ -150,7 +151,7 @@ const TEXT: Record<Locale, Record<string, Text>> = {
       steps: [
         ["WhatsApp mesajı", "{{first_name}}, salam! Çoxdandır danışmırıq — işləriniz necədir? Sizə maraqlı ola biləcək yeniliklərimiz var."],
         ["Zəng", "Zəng edin: müştəridə nə dəyişib, niyə almır, nə təklif edə bilərik."],
-        ["Qayıtmaq üçün təklif", "Salam, {{first_name}}!\n\n{{company_name}} üçün … (şərt və ya endirim) hazırladıq. Təklif … tarixinədək qüvvədədir — maraqlıdırsa, cavab yazın."],
+        ["Qayıtmaq üçün təklif", "Salam, {{first_name}}!\n\nSizinlə yenidən işləmək istəyirik və sizə uyğun təklif hazırlaya bilərik. Maraqlıdırsa, sadəcə bu məktuba cavab yazın."],
       ],
     },
   },
@@ -171,7 +172,7 @@ const TEXT: Record<Locale, Record<string, Text>> = {
       steps: [
         ["Check the quote arrived", "Call: did they get the quote, any questions, who else decides."],
         ["Answers about the quote", "Hello {{first_name}},\n\nIf any questions about the quote remain, I'll answer by email or we can talk for 10 minutes. Which suits you?"],
-        ["WhatsApp reminder", "{{first_name}}, hello! Did you have a chance to look at our quote for {{company_name}}?"],
+        ["WhatsApp reminder", "{{first_name}}, hello! Did you have a chance to look at our quote?"],
         ["Decide: continue or close", "No answer after three touches — decide with your manager: another contact, a new price or close the deal."],
       ],
     },
@@ -179,7 +180,7 @@ const TEXT: Record<Locale, Record<string, Text>> = {
       name: "Introducing yourself",
       description: "A first email, a call, a reminder and a polite last email.",
       steps: [
-        ["How we can help {{company_name}}", "Hello {{first_name}},\n\nWe help companies like {{company_name}} … (one sentence on the benefit). Would a 15-minute call this week work?"],
+        ["How we can be useful to you", "Hello {{first_name}},\n\nI think we can be useful to you. Would a 15-minute call this week work? I'll briefly explain what we do."],
         ["Call after the email", "Call: did they get the email, who handles this at their company."],
         ["A short reminder", "{{first_name}}, a short reminder about my email. If now isn't the time, tell me when to come back to it."],
         ["Last email", "{{first_name}}, I won't bother you again. If this becomes relevant, just reply to this email."],
@@ -191,7 +192,7 @@ const TEXT: Record<Locale, Record<string, Text>> = {
       steps: [
         ["WhatsApp message", "{{first_name}}, hello! It's been a while — how are things? We have news you may find useful."],
         ["Call", "Call: what changed for the client, why they stopped buying, what we can offer."],
-        ["An offer to come back", "Hello {{first_name}},\n\nFor {{company_name}} we've prepared … (a term or a discount). It's valid until … — reply if you're interested."],
+        ["An offer to come back", "Hello {{first_name}},\n\nWe would like to work with you again and can prepare an offer for your task. If you're interested, just reply to this email."],
       ],
     },
   },

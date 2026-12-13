@@ -676,6 +676,7 @@ export default function DealDetailPage() {
 
   const stageInfo = STAGES.find(s => s.key === deal.stage)
   const kind = stageKind(trackStages.find(s => s.name === deal.stage), deal.stage)
+  const lostStage = trackStages.find(s => stageKind(s) === "lost")
   const summary = paymentSummary(invoices, now)
   // How long it stands where it stands: a number on the current stage, the dates under the cursor.
   const timing = stageTiming({ createdAt: deal.createdAt, stageChangedAt: deal.stageChangedAt, kind, now })
@@ -1150,10 +1151,17 @@ export default function DealDetailPage() {
           onOpenSection={openSection}
           onEditDeal={() => setEditOpen(true)}
         />
-        {/* The sequence of the deal's contact: its touch to do now, or «Начать сценарий» (mockup
-            «Ssenari kartda, sövdələşmədə və menyuda», owner 2026-12-08). Part of «what to do now». */}
-        <div className="mt-4">
-          <PersonSequenceCard mode="deal" dealId={id} canStart={canWrite} reloadToken={`${deal.stage}|${deal.contactId ?? ""}|${deal.assignedTo ?? ""}`} />
+        {/* The plan of touches with the deal's contact: the step to do now, or «что сейчас с клиентом?» with
+            the ready plans (mockup «План касаний в сделке», owner 2026-12-13). Part of «what to do now». */}
+        <div className="mt-4 empty:hidden">
+          <PersonSequenceCard
+            mode="deal"
+            dealId={id}
+            canStart={canWrite}
+            closed={kind !== "open"}
+            onCloseDeal={lostStage && canWrite ? () => void pickStage(lostStage) : undefined}
+            reloadToken={`${deal.stage}|${deal.contactId ?? ""}|${deal.assignedTo ?? ""}`}
+          />
         </div>
       </div>
 

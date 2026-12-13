@@ -7,7 +7,7 @@
 import type { Locale } from "@/i18n/routing"
 
 export type SequenceStepKind = "email" | "call" | "task" | "sms" | "whatsapp"
-export type SequenceOutcome = "done" | "no_answer" | "skipped" | "opt_out" | "sent"
+export type SequenceOutcome = "done" | "no_answer" | "skipped" | "opt_out" | "sent" | "agreed"
 export type SequenceExitTrigger = "replied" | "meeting_booked" | "deal_closed"
 
 type Words = {
@@ -41,7 +41,7 @@ type Words = {
 const WORDS: Record<Locale, Words> = {
   az: {
     step: { email: "Məktub", call: "Zəng", task: "Tapşırıq", sms: "SMS", whatsapp: "WhatsApp" },
-    outcome: { done: "edildi", no_answer: "cavab vermədi", skipped: "ötürüldü", opt_out: "bir daha əlaqə istəmir", sent: "göndərildi" },
+    outcome: { done: "edildi", no_answer: "cavab vermədi", skipped: "ötürüldü", opt_out: "bir daha əlaqə istəmir", sent: "göndərildi", agreed: "razılaşdıq" },
     stepTask: (kind, sequence) => `${kind} — «${sequence}» ssenarisi`,
     stepDone: (sequence, step, steps, outcome, subject) =>
       `«${sequence}», addım ${step}/${steps} — ${outcome}${subject ? ` — ${subject}` : ""}`,
@@ -69,7 +69,7 @@ const WORDS: Record<Locale, Words> = {
   },
   ru: {
     step: { email: "Письмо", call: "Звонок", task: "Задача", sms: "SMS", whatsapp: "WhatsApp" },
-    outcome: { done: "сделано", no_answer: "не дозвонился", skipped: "пропущено", opt_out: "просит больше не связываться", sent: "отправлено" },
+    outcome: { done: "сделано", no_answer: "не дозвонился", skipped: "пропущено", opt_out: "просит больше не связываться", sent: "отправлено", agreed: "договорились" },
     stepTask: (kind, sequence) => `${kind} — сценарий «${sequence}»`,
     stepDone: (sequence, step, steps, outcome, subject) =>
       `«${sequence}», шаг ${step} из ${steps} — ${outcome}${subject ? ` — ${subject}` : ""}`,
@@ -97,7 +97,7 @@ const WORDS: Record<Locale, Words> = {
   },
   en: {
     step: { email: "Email", call: "Call", task: "Task", sms: "SMS", whatsapp: "WhatsApp" },
-    outcome: { done: "done", no_answer: "no answer", skipped: "skipped", opt_out: "asked not to be contacted", sent: "sent" },
+    outcome: { done: "done", no_answer: "no answer", skipped: "skipped", opt_out: "asked not to be contacted", sent: "sent", agreed: "agreed" },
     stepTask: (kind, sequence) => `${kind} — sequence «${sequence}»`,
     stepDone: (sequence, step, steps, outcome, subject) =>
       `«${sequence}», step ${step} of ${steps} — ${outcome}${subject ? ` — ${subject}` : ""}`,

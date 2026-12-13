@@ -16,7 +16,7 @@ export const GET = withRlsAuth(undefined, undefined, async (req, auth) => {
     return NextResponse.json({ error: "entityType (lead|contact) and entityId are required" }, { status: 400 })
   }
   const tzOffsetMin = Number.parseInt(searchParams.get("tzOffset") ?? "0", 10) || 0
-  const view = await readEntitySequences({ orgId: auth.orgId, entityType, entityId, tzOffsetMin })
+  const view = await readEntitySequences({ orgId: auth.orgId, entityType, entityId, tzOffsetMin, userId: auth.userId ?? null })
   if (!view) return NextResponse.json({ error: "Not found" }, { status: 404 })
   return NextResponse.json({ success: true, data: view })
 })
