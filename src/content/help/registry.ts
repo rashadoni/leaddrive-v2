@@ -16,6 +16,10 @@ import type { Locale } from "@/i18n/routing"
 export type HelpLocale = Locale
 export type HelpSlug =
   | "quotes"
+  | "manufacturing-orders"
+  | "manufacturing-my-work"
+  | "manufacturing-specs"
+  | "manufacturing-reports"
   | "signatures"
   | "requests"
   | "procurement-requests"
@@ -270,6 +274,74 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./inbox-automation/en")),
       ru: lazy(() => import("./inbox-automation/ru")),
       az: lazy(() => import("./inbox-automation/az")),
+    },
+  },
+  "manufacturing-orders": {
+    title: {
+      en: "Production orders",
+      ru: "Производственные заказы",
+      az: "İstehsal sifarişləri",
+    },
+    subtitle: {
+      en: "What the workshop makes, who does each stage now, what is missing and when it is due.",
+      ru: "Что делает цех, кто на каком этапе, чего не хватает и к какому дню.",
+      az: "Sex nə hazırlayır, hansı mərhələdə kim işləyir, nə çatmır və müddət nə vaxtdır.",
+    },
+    content: {
+      en: lazy(() => import("./manufacturing-orders/en")),
+      ru: lazy(() => import("./manufacturing-orders/ru")),
+      az: lazy(() => import("./manufacturing-orders/az")),
+    },
+  },
+  "manufacturing-my-work": {
+    title: {
+      en: "My work",
+      ru: "Мои работы",
+      az: "Mənim işlərim",
+    },
+    subtitle: {
+      en: "The worker's phone: started, done, there is a problem.",
+      ru: "Телефон рабочего: начал, готово, есть проблема.",
+      az: "İşçinin telefonu: başladım, hazırdır, problem var.",
+    },
+    content: {
+      en: lazy(() => import("./manufacturing-my-work/en")),
+      ru: lazy(() => import("./manufacturing-my-work/ru")),
+      az: lazy(() => import("./manufacturing-my-work/az")),
+    },
+  },
+  "manufacturing-specs": {
+    title: {
+      en: "What products are made of",
+      ru: "Состав изделий",
+      az: "Məhsulun tərkibi",
+    },
+    subtitle: {
+      en: "Materials and stages of one piece, its versions, the drawing and the cost.",
+      ru: "Материалы и этапы одной штуки, версии, чертёж и себестоимость.",
+      az: "Bir ədədin materialları və mərhələləri, versiyalar, çertyoj və maya dəyəri.",
+    },
+    content: {
+      en: lazy(() => import("./manufacturing-specs/en")),
+      ru: lazy(() => import("./manufacturing-specs/ru")),
+      az: lazy(() => import("./manufacturing-specs/az")),
+    },
+  },
+  "manufacturing-reports": {
+    title: {
+      en: "Production report",
+      ru: "Отчёт по производству",
+      az: "İstehsal hesabatı",
+    },
+    subtitle: {
+      en: "On time or not, planned and actual time, planned profit.",
+      ru: "Вовремя или нет, время по плану и по факту, плановая прибыль.",
+      az: "Vaxtında olub-olmadığı, plan və fakt vaxt, planlanan mənfəət.",
+    },
+    content: {
+      en: lazy(() => import("./manufacturing-reports/en")),
+      ru: lazy(() => import("./manufacturing-reports/ru")),
+      az: lazy(() => import("./manufacturing-reports/az")),
     },
   },
   "requests": {

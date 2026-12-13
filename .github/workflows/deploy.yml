@@ -997,6 +997,14 @@ jobs:
           PROCUREMENT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           PROCUREMENT_DB_GATE: required
 
+      - name: Manufacturing database gate
+        # Same gate as in pr-checks: the workshop's orders, stages, costs and
+        # what each person may do with them (see the test's header).
+        run: npx vitest run src/__tests__/manufacturing-postgres.test.ts
+        env:
+          MANUFACTURING_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          MANUFACTURING_DB_GATE: required
+
       - name: WhatsApp ticket path database gate
         # Same gate as in pr-checks: each WhatsApp message lands on exactly one
         # right ticket of its sender's, and an old closure link does not close a

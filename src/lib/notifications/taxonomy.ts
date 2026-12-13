@@ -107,6 +107,10 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // and the push gate refused it.
   purchase_order:   "procurement",
   purchase_request: "purchase-requests",
+  // Production (src/lib/manufacturing/notify.ts). An order opens its card; a stage — the
+  // worker's own list, where its two buttons are.
+  production_order: "manufacturing",
+  production_stage: "manufacturing",
   // A document sent for signature (src/lib/sign-docs/notify.ts) — «İmzalar».
   sign_document:    "signatures",
   // A request to decide, or an answer to mine (src/lib/requests/notify.ts) — «Sorğular».
@@ -280,6 +284,12 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "procurement.order.overdue",          entityType: "purchase_order" },
     { kind: "procurement.order.cancelled",        entityType: "purchase_order" },
     { kind: "procurement.deal.changed",           entityType: "purchase_order" },
+    // Manufacturing: the kinds src/lib/manufacturing/notify.ts writes (`manufacturing.<event.kind>`).
+    { kind: "manufacturing.order.assigned",       entityType: "production_order" },
+    { kind: "manufacturing.stage.next",           entityType: "production_stage" },
+    { kind: "manufacturing.order.problem",        entityType: "production_order" },
+    { kind: "manufacturing.order.ready",          entityType: "production_order" },
+    { kind: "manufacturing.order.overdue",        entityType: "production_order" },
     // «İmzalar»: my turn to sign, everybody signed, somebody refused, a code that did not go.
     { kind: "signature.your_turn",   entityType: "sign_document" },
     { kind: "signature.completed",   entityType: "sign_document" },
