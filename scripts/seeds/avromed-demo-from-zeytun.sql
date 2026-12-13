@@ -11,6 +11,8 @@
 --   * boards: folders, boards, columns, teams, task types, access rows, and the
 --     30 most recently created tasks of every board with their checklists,
 --     comments, followers, plans, time entries and history;
+--     the customers' requests of the support boards keep their shape only —
+--     every word of them is invented here (section ">>> customer requests");
 --   * the people those rows name — as scenery, not accounts: inactive users on
 --     the reserved `.invalid` domain with a password nobody has seen
 --     (scripts/demo-teammates.mjs says why), under invented names;
@@ -682,6 +684,102 @@ SELECT pg_temp.nid('ra:' || r.day), cfg.dst, pg_temp.nid('route:' || r.day), pg_
   FROM route_days r, cfg
  WHERE EXISTS (SELECT 1 FROM mtm_routes x WHERE x.id = pg_temp.nid('route:' || r.day))
 ON CONFLICT DO NOTHING;
+
+-- >>> customer requests are invented
+-- The support boards (named "… MX" in the source, Müştəri Xidmətləri) are what
+-- real customers wrote and said: names, social handles, pharmacies, medicines
+-- they take. No pattern takes a person out of free text reliably — found on
+-- 2026-12-13, an hour after the first run, in the handles of the September to
+-- December boards. So these tasks keep their shape (status, dates, people,
+-- department, history) and lose their words: title, description, comments and
+-- renames are written here. On the other boards only handles are replaced.
+--
+-- Touches demo rows alone (`avd…` of :dst_slug), gives the same words on every
+-- run. The section stands by itself, so it can be run over rows already copied:
+--   (echo "\\set ON_ERROR_STOP on"; echo "BEGIN;"; echo "\\set dst_slug biznesdoktor";
+--    sed -n '/^-- >>> customer/,/^-- <<< customer/p' this-file.sql; echo "ROLLBACK;") | psql …
+
+CREATE TEMP TABLE said_dst ON COMMIT DROP AS SELECT id AS dst FROM organizations WHERE slug = :'dst_slug';
+
+CREATE TEMP TABLE said_request (dept text, n int, title text, body text) ON COMMIT DROP;
+INSERT INTO said_request VALUES
+  ('apteklerin_idareedilmesi_departamenti', 0, 'Müştəri şikayəti / Xidmət sürəti', 'Müştəri aptekdə növbənin uzun olduğunu və kassada yalnız bir əməkdaşın işlədiyini bildirib. Növbə cədvəlinin yoxlanılmasını xahiş edir.'),
+  ('apteklerin_idareedilmesi_departamenti', 1, 'Müştəri şikayəti / Dərman çatışmazlığı', 'Müştəri saytda mövcud göstərilən məhsulu aptekdə tapa bilməyib. Qalığın yoxlanılması və məhsulun olduğu ən yaxın aptekin bildirilməsi lazımdır.'),
+  ('apteklerin_idareedilmesi_departamenti', 2, 'Müştəri şikayəti / Qaytarılma', 'Müştəri açılmamış məhsulu qaytarmaq istəyib, aptekdə qaydalar izah edilməyib. Aptek müdirindən izahat alınmalıdır.'),
+  ('apteklerin_idareedilmesi_departamenti', 3, 'Müştəri təşəkkürü / Aptek əməkdaşı', 'Müştəri əczaçının diqqətli münasibətinə görə təşəkkür edib və bunun əməkdaşa çatdırılmasını istəyib.'),
+  ('apteklerin_idareedilmesi_departamenti', 4, 'Müştəri şikayəti / İş saatı', 'Müştəri elan olunan iş saatında aptekin bağlı olduğunu bildirib. İş qrafiki və xəritədəki məlumat yoxlanılmalıdır.'),
+  ('kommersiya_departamenti', 0, 'Müştəri müraciəti / Aksiya şərtləri', 'Müştəri aksiyanın hansı məhsullara aid olduğunu soruşur. Şərtlərin dəqiqləşdirilib cavablandırılması lazımdır.'),
+  ('kommersiya_departamenti', 1, 'Müştəri şikayəti / Qiymət fərqi', 'Müştəri rəfdəki qiymətlə kassadakı qiymətin fərqli olduğunu bildirib. Qiymət etiketi yoxlanılmalıdır.'),
+  ('kommersiya_departamenti', 2, 'Müştəri müraciəti / Yeni məhsul', 'Müştəri çeşiddə olmayan məhsulun gətirilib-gətirilməyəcəyi ilə maraqlanır. Məhsul meneceri cavab verməlidir.'),
+  ('kommersiya_departamenti', 3, 'Müştəri müraciəti / Endirim kartı', 'Müştərinin endirim kartı kassada tanınmayıb. Kartın statusu yoxlanılmalı və müştəriyə məlumat verilməlidir.'),
+  ('insan_resurslari_departamenti', 0, 'Müştəri şikayəti / Əməkdaş davranışı', 'Müştəri əməkdaşın suala kobud cavab verdiyini bildirib. Növbədə olan komanda ilə söhbət aparılmalıdır.'),
+  ('insan_resurslari_departamenti', 1, 'Vakansiya müraciəti', 'Namizəd əczaçı vakansiyası ilə maraqlanır. CV göndərilməsi üçün ünvan bildirilməlidir.'),
+  ('insan_resurslari_departamenti', 2, 'Müştəri şikayəti / Məsləhət verilməməsi', 'Müştəri əczaçının məhsul haqqında məlumat vermədiyini bildirib. Əməkdaş üçün qısa təlim planlaşdırılmalıdır.'),
+  ('daxili_aptekler_departamenti', 0, 'Daxili müraciət / Rəf düzülüşü', 'Aptekdən vitrin və rəf düzülüşünün yenilənməsi üçün sorğu daxil olub. Yeni plan göndərilməlidir.'),
+  ('daxili_aptekler_departamenti', 1, 'Daxili müraciət / Avadanlıq', 'Aptekdə soyuducunun temperatur göstəricisi yoxlanılmalıdır. Texniki xidmətlə vaxt razılaşdırılsın.'),
+  ('daxili_aptekler_departamenti', 2, 'Müştəri müraciəti / Filial ünvanı', 'Müştəri yaxınlıqdakı filialın ünvanını və iş saatını soruşur.'),
+  ('techizat_departamenti', 0, 'Müştəri müraciəti / Məhsulun gəlişi', 'Müştəri anbarda bitmiş məhsulun nə vaxt gələcəyini soruşur. Təxmini tarix öyrənilib bildirilməlidir.'),
+  ('techizat_departamenti', 1, 'Təchizat sorğusu / Qalığın artırılması', 'Aptek tələbatın artdığını bildirib və həftəlik sifariş miqdarının yenidən hesablanmasını xahiş edir.'),
+  ('anbarlarin_idareedilmesi_departamenti', 0, 'Anbar müraciəti / Çatdırılma gecikməsi', 'Aptek sifarişin vaxtında çatdırılmadığını bildirib. Marşrut və yüklənmə vaxtı yoxlanılmalıdır.'),
+  ('anbarlarin_idareedilmesi_departamenti', 1, 'Anbar müraciəti / Qablaşdırma', 'Çatdırılan qutulardan birinin qablaşdırması zədələnib. Akt tərtib edilib məhsul dəyişdirilməlidir.'),
+  ('maliyye_ve_hesabatliliq_departamenti', 0, 'Müştəri müraciəti / Ödənişin qaytarılması', 'Müştərinin kartından məbləğ iki dəfə tutulub. Əməliyyat yoxlanılmalı və artıq məbləğ qaytarılmalıdır.'),
+  ('maliyye_ve_hesabatliliq_departamenti', 1, 'Korporativ müştəri / Üzləşmə aktı', 'Korporativ müştəri ayın sonu üçün üzləşmə aktı istəyir.'),
+  ('it_departamenti', 0, 'Texniki müraciət / Mobil tətbiq', 'Müştəri mobil tətbiqdə sifariş səhifəsinin açılmadığını bildirib. Xəta təkrarlanıb yoxlanılmalıdır.'),
+  ('', 0, 'Müştəri müraciəti / Ümumi sual', 'Müştəri şirkətin xidmətləri barədə məlumat istəyir. Aidiyyəti şöbə cavab verməlidir.'),
+  ('', 1, 'Müştəri müraciəti / Təklif', 'Müştəri xidmətin yaxşılaşdırılması üçün təklif göndərib. Təklif aidiyyəti şöbə ilə müzakirə edilməlidir.');
+
+CREATE TEMP TABLE said_task ON COMMIT DROP AS
+SELECT t.id, r.title, r.body
+  FROM said_dst o
+  JOIN divisions d ON d."organizationId" = o.dst AND d.id LIKE 'avd%' AND d.name ~ '\sMX$'
+  JOIN tasks t ON t."divisionId" = d.id AND t."organizationId" = o.dst AND t.id LIKE 'avd%'
+ CROSS JOIN LATERAL (SELECT CASE WHEN EXISTS (SELECT 1 FROM said_request q WHERE q.dept = t.type) THEN t.type ELSE '' END AS dept) k
+ CROSS JOIN LATERAL (SELECT count(*)::int AS n FROM said_request q WHERE q.dept = k.dept) c
+  JOIN said_request r ON r.dept = k.dept AND r.n = (('x' || substr(md5('request:' || t.id), 1, 7))::bit(28)::int % c.n);
+
+UPDATE tasks t SET title = s.title, description = s.body, "descriptionHtml" = NULL FROM said_task s WHERE t.id = s.id;
+
+UPDATE task_checklists c SET title = 'Müraciət üzrə addım' FROM said_task s WHERE c."taskId" = s.id AND c.id LIKE 'avd%';
+
+UPDATE task_activities a SET "oldValue" = 'Müştəri müraciəti', "newValue" = s.title
+  FROM said_task s WHERE a."taskId" = s.id AND a.id LIKE 'avd%' AND a.action = 'title_changed';
+
+-- First the request is taken, then somebody works on it, the last word closes it.
+WITH talk AS (
+  SELECT c.id, row_number() OVER w AS n, count(*) OVER (PARTITION BY c."taskId") AS total,
+         ('x' || substr(md5('comment:' || c.id), 1, 7))::bit(28)::int AS seed
+    FROM task_comments c JOIN said_task s ON s.id = c."taskId" WHERE c.id LIKE 'avd%'
+  WINDOW w AS (PARTITION BY c."taskId" ORDER BY c."createdAt", c.id))
+UPDATE task_comments c SET content = CASE
+    WHEN t.n = 1 THEN (ARRAY['Müraciət qəbul edildi, aidiyyəti şöbəyə yönləndirildi.', 'Araşdırmaya götürüldü.',
+      'Aptek müdiri məlumatlandırıldı, cavab gözlənilir.', 'Müştəriyə müraciətin qeydə alındığı bildirildi.'])[1 + t.seed % 4]
+    WHEN t.n = t.total THEN (ARRAY['Müştəri ilə əlaqə saxlanıldı, məsələ həll olundu.', 'Cavab müştəriyə çatdırıldı, müraciət bağlanır.',
+      'Müştəri məmnun qaldı, əlavə sual yoxdur.'])[1 + t.seed % 3]
+    ELSE (ARRAY['Aptekdən izahat alındı, yoxlanılır.', 'Müştəriyə zəng edildi, cavab vermədi. Sabah yenidən zəng ediləcək.',
+      'Aidiyyəti şöbənin rəyi gözlənilir.', 'Məlumat dəqiqləşdirildi, müştəriyə cavab hazırlanır.'])[1 + t.seed % 4] END
+  FROM talk t WHERE c.id = t.id;
+
+-- Everywhere else: somebody's handle. A colleague of this demo mentioned by first name stays.
+CREATE FUNCTION pg_temp.no_handles(v text) RETURNS text LANGUAGE sql STABLE AS $f$
+  SELECT regexp_replace(v, '(^|[^[:alnum:]._%+@-])@(?!(?:' || (SELECT coalesce(string_agg(DISTINCT split_part(u.name, ' ', 1), '|'), '-')
+           FROM users u, said_dst o WHERE u."organizationId" = o.dst) || ')\M(?![._]))[[:alnum:]_.]{3,}', '\1@istifadəçi', 'g')
+$f$;
+UPDATE tasks t SET title = pg_temp.no_handles(title), description = pg_temp.no_handles(description), "descriptionHtml" = pg_temp.no_handles("descriptionHtml")
+  FROM said_dst o WHERE t."organizationId" = o.dst AND t.id LIKE 'avd%' AND concat_ws(' ', title, description, "descriptionHtml") ~ '@[[:alnum:]_.]{3,}';
+UPDATE task_comments c SET content = pg_temp.no_handles(content)
+  FROM said_dst o WHERE c."organizationId" = o.dst AND c.id LIKE 'avd%' AND content ~ '@[[:alnum:]_.]{3,}';
+UPDATE task_activities a SET "oldValue" = pg_temp.no_handles("oldValue"), "newValue" = pg_temp.no_handles("newValue")
+  FROM said_dst o WHERE a."organizationId" = o.dst AND a.id LIKE 'avd%' AND concat_ws(' ', "oldValue", "newValue") ~ '@[[:alnum:]_.]{3,}';
+
+SELECT 'customer requests rewritten' AS what, (SELECT count(*) FROM said_task) AS n
+UNION ALL SELECT 'leftover: handles', (SELECT count(*) FROM (
+    SELECT concat_ws(' ', title, description, "descriptionHtml") AS x FROM tasks t, said_dst o WHERE t."organizationId" = o.dst AND t.id LIKE 'avd%'
+    UNION ALL SELECT content FROM task_comments c, said_dst o WHERE c."organizationId" = o.dst AND c.id LIKE 'avd%'
+    UNION ALL SELECT concat_ws(' ', "oldValue", "newValue") FROM task_activities a, said_dst o WHERE a."organizationId" = o.dst AND a.id LIKE 'avd%') q
+  WHERE pg_temp.no_handles(replace(q.x, '@istifadəçi', '')) IS DISTINCT FROM replace(q.x, '@istifadəçi', ''))
+UNION ALL SELECT 'leftover: a support task in its own words', (SELECT count(*) FROM tasks t JOIN said_task s ON s.id = t.id
+  WHERE NOT EXISTS (SELECT 1 FROM said_request r WHERE r.title = t.title AND r.body = t.description));
+-- <<< customer requests are invented
 
 -- ───────────────────────── what is there now ─────────────────────────
 
