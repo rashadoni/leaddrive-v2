@@ -578,14 +578,14 @@
     "searchPlaceholder": "Menyu axtarışı… ({shortcut})",
     "searchClear": "Axtarışı təmizlə",
     "searchNoResults": "Heç nə tapılmadı",
-    "allApps": "Bütün tətbiqlər",
+    "allApps": "Bütün modullar",
     "searchApps": "Tətbiqləri axtar…",
     "favorites": "Seçilmişlər",
     "recentlyUsed": "Son istifadə",
     "goTo": "Keçid",
     "pinApp": "Sancaqla",
     "unpinApp": "Çıxar",
-    "quickAccessEmpty": "Tətbiqlərə bax",
+    "quickAccessEmpty": "Modullara bax",
     "moduleNotEnabledTitle": "Modul aktiv deyil",
     "moduleNotEnabledBody": "Bu modul təşkilatınızın planına daxil deyil. Aktivləşdirmək üçün administratora müraciət edin.",
     "moduleDisabled": {
@@ -7423,7 +7423,7 @@
   "tour": {
     "dashboard": {
       "launcherTitle": "Bölmələri tez tapın",
-      "launcherDesc": "Çoxlu menyu? Bütün tətbiqləri bir gözdə açmaq üçün buraya basın (və ya ⌘⇧K) — axtarın, sevimliləri sancaqlayın və istənilən yerə keçin.",
+      "launcherDesc": "Çoxlu menyu? Bütün modulları bir ekranda görmək üçün buraya basın (və ya ⌘⇧K): modula basın — bölmələri açılacaq; axtarın, sevimliləri sancaqlayın və istənilən yerə keçin.",
       "statsTitle": "Səhər yoxlaması",
       "statsDesc": "Hər gün buradan başlayın. Gəlir düşüb — sövdələri yoxlayın. Biletlər artıb — SLA-nı yoxlayın. Hər karta klikləyib bölməyə keçin.",
       "pipelineTitle": "Pul haradadır?",
@@ -38985,5 +38985,146 @@
     "emptyCanCreate": "Bu sövdələşmə üzrə hələ kommersiya təklifi yoxdur — «Yeni təklif» basın, sövdələşmə artıq seçilmiş olacaq.",
     "validUntil": "{date} tarixinədək qüvvədədir",
     "noValidUntil": "müddət göstərilməyib"
+  },
+  "moduleWall": {
+    "title": "Bütün modullar",
+    "close": "Bağla",
+    "greeting": "Xoş gəldiniz, {name}",
+    "greetingNoName": "Xoş gəldiniz",
+    "hint": "Bütün modullar bir ekranda. Modula basın — bölmələri dərhal açılacaq.",
+    "searchPlaceholder": "Modul və ya bölmə adı yazın — məsələn, «təklif»",
+    "searchLabel": "Modul və ya bölmə axtarışı",
+    "clear": "Təmizlə",
+    "recent": "Son açdıqlarınız:",
+    "moduleCount": "{count} modul",
+    "sectionCount": "{count} bölmə",
+    "moduleWithSections": "Modul · {count} bölmə",
+    "open": "Aç",
+    "openModule": "Modulu aç",
+    "fold": "Gizlət",
+    "sections": "Bölmələr · {count}",
+    "setup": "Tənzimləmə · {count}",
+    "sectionsOf": "{name} — bölmələr",
+    "found": "Tapıldı: {count}",
+    "nothingTitle": "«{query}» üzrə heç nə tapılmadı",
+    "nothingHint": "Başqa söz yoxlayın — məsələn, «müqavilə», «tabel» və ya «WhatsApp».",
+    "settings": "Parametrlər",
+    "settingsDesc": "Şirkət, istifadəçilər, kanallar və təhlükəsizlik",
+    "allSettings": "Bütün parametrlər · {count}",
+    "blocks": {
+      "sales": "Müştərilər və satış",
+      "talk": "Müştəri ilə ünsiyyət",
+      "marketing": "Marketinq və sadiqlik",
+      "money": "Maliyyə və təchizat",
+      "team": "Komanda və iş",
+      "insight": "Analitika və AI",
+      "industry": "Sahə həlləri"
+    },
+    "modules": {
+      "crm": {
+        "name": "Müştəri bazası",
+        "desc": "Şirkətlər, kontaktlar, müştəri analitikası"
+      },
+      "sales": {
+        "name": "Satış",
+        "desc": "Lidlər, sövdələşmələr, təkliflər, proqnoz"
+      },
+      "contracts": {
+        "name": "Müqavilələr",
+        "desc": "Şablondan imzaya və ödənişə qədər"
+      },
+      "meetings": {
+        "name": "Görüşlər",
+        "desc": "Cədvəl, onlayn yazılış, WhatsApp botu"
+      },
+      "omni": {
+        "name": "Omni-Channel",
+        "desc": "WhatsApp, Instagram, Telegram bir qutuda"
+      },
+      "support": {
+        "name": "Dəstək",
+        "desc": "Tiketlər, şikayətlər, SLA, bilik bazası"
+      },
+      "calls": {
+        "name": "Zənglər",
+        "desc": "Zəng jurnalı və söhbət analitikası"
+      },
+      "social": {
+        "name": "Sosial monitorinq",
+        "desc": "Brendiniz haqqında nə yazırlar"
+      },
+      "marketing": {
+        "name": "Marketinq",
+        "desc": "Göndərişlər, auditoriya, avtomatlaşdırma"
+      },
+      "loyalty": {
+        "name": "Sadiqlik proqramı",
+        "desc": "Bonus kartı, kassa, mükafatlar"
+      },
+      "finance": {
+        "name": "Maliyyə",
+        "desc": "Hesab-fakturalar, abunəliklər, gəlirlilik"
+      },
+      "procurement": {
+        "name": "Təchizat",
+        "desc": "Sorğular, sifarişlər, təchizatçılar"
+      },
+      "boards": {
+        "name": "Lövhələr",
+        "desc": "Komandanın tapşırıqları bir lövhədə"
+      },
+      "projects": {
+        "name": "Layihələr",
+        "desc": "Müştəri layihələri və mərhələləri"
+      },
+      "field": {
+        "name": "Marşrut & Sahə",
+        "desc": "Agentlər, vizitlər, canlı xəritə"
+      },
+      "personnel": {
+        "name": "Kadr uçotu",
+        "desc": "Kim gəlib, tabel, məzuniyyətlər"
+      },
+      "reports": {
+        "name": "Hesabatlar",
+        "desc": "Hazır hesabatlar və hesabat qurucusu"
+      },
+      "davinci": {
+        "name": "Da Vinci Mərkəzi",
+        "desc": "AI köməkçi: soruşun və tapşırın"
+      },
+      "advisor": {
+        "name": "AI məsləhətçi",
+        "desc": "AI siqnalları və növbəti addımlar"
+      },
+      "kpi": {
+        "name": "KPI Arena",
+        "desc": "Komandanın nəticələr reytinqi"
+      },
+      "hrm": {
+        "name": "Kadrlar",
+        "desc": "İş vaxtı, tabel və sorğular"
+      },
+      "health": {
+        "name": "Health Cloud",
+        "desc": "Xəstələr, ziyarətlər, müalicə planları"
+      },
+      "insurance": {
+        "name": "Sığorta",
+        "desc": "Polislər, iddialar, sığortaçılar"
+      },
+      "publicSector": {
+        "name": "Dövlət sektoru",
+        "desc": "Vətəndaşlar, işlər, lisenziyalar"
+      },
+      "media": {
+        "name": "Media",
+        "desc": "Abunəçilər, məzmun, reklam"
+      },
+      "energy": {
+        "name": "Enerji",
+        "desc": "Müştərilər, uçot, qəzalar"
+      }
+    }
   }
 }
