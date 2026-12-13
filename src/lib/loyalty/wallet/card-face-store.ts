@@ -6,7 +6,8 @@ import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
 import { organizationLocale } from "@/lib/ticketing/customer-locale"
 import { cardToken, cardUrl, maskedMemberNumber } from "../card-link"
-import { tierProgress } from "../member-card"
+import { tierProgressIn } from "../member-card"
+import { seedLanguage, type StoredTier } from "../seed-texts"
 import type { CardLocale } from "../member-card-types"
 import { walletColor, type WalletCardFace } from "./card-face"
 
@@ -48,12 +49,12 @@ export async function loadWalletFace(account: WalletAccountRow): Promise<WalletC
     const [organization, contact, tiers, reward]: [
       { name: string; settings: unknown; branding: unknown } | null,
       { fullName: string | null } | null,
-      Array<{ name: string; minLifetimePoints: number }>,
+      StoredTier[],
       { name: string; pointsCost: number } | null,
     ] = await Promise.all([
       prisma.organization.findUnique({ where: { id: orgId }, select: { name: true, settings: true, branding: true } }),
       prisma.contact.findFirst({ where: { id: account.contactId, organizationId: orgId }, select: { fullName: true } }),
-      prisma.loyaltyTier.findMany({ where: { organizationId: orgId, isActive: true }, select: { name: true, minLifetimePoints: true } }),
+      prisma.loyaltyTier.findMany({ where: { organizationId: orgId, isActive: true }, select: { code: true, name: true, description: true, minLifetimePoints: true } }),
       prisma.loyaltyReward.findFirst({
         where: { organizationId: orgId, isActive: true },
         orderBy: [{ pointsCost: "asc" }, { createdAt: "asc" }],
@@ -61,7 +62,7 @@ export async function loadWalletFace(account: WalletAccountRow): Promise<WalletC
       }),
     ])
     if (!organization) return null
-    const progress = tierProgress(tiers, account.lifetimePoints)
+    const progress = tierProgressIn(tiers, account.lifetimePoints, seedLanguage(organizationLocale(organization.settings)))
     return {
       accountId: account.id,
       organizationId: orgId,

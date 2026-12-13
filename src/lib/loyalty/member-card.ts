@@ -15,6 +15,7 @@ import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
 import { organizationLocale } from "@/lib/ticketing/customer-locale"
 import { maskedMemberNumber, readCardToken } from "./card-link"
 import { readLoyaltyWhatsAppSetting } from "./whatsapp-notices"
+import { seedLanguage, shownTier, type SeedLanguage, type StoredTier } from "./seed-texts"
 import { walletsAvailable } from "./wallet/config"
 import type { CardHistoryKind, MemberCardView } from "./member-card-types"
 
@@ -48,6 +49,22 @@ export function tierProgress(tiers: readonly TierRow[], lifetimePoints: number) 
   return { tier: current?.name ?? null, next: { name: next.name, pointsToGo: next.minLifetimePoints - lifetimePoints, progressPct } }
 }
 
+/** The same progress with the default tiers named in `language`. */
+export function tierProgressIn(tiers: readonly StoredTier[], lifetimePoints: number, language: SeedLanguage) {
+  return tierProgress(
+    tiers.map((tier) => ({ name: shownTier(tier, language).name, minLifetimePoints: tier.minLifetimePoints })),
+    lifetimePoints,
+  )
+}
+
+function tierInEachLanguage(tiers: readonly StoredTier[], lifetimePoints: number): NonNullable<MemberCardView["tierIn"]> {
+  const said = (language: SeedLanguage) => {
+    const progress = tierProgressIn(tiers, lifetimePoints, language)
+    return { tier: progress.tier, next: progress.next?.name ?? null }
+  }
+  return { az: said("az"), ru: said("ru"), en: said("en") }
+}
+
 async function qrOf(value: string): Promise<string | null> {
   try {
     return await QRCode.toDataURL(value, { margin: 1, width: 320 })
@@ -62,8 +79,8 @@ async function organizationCard(orgId: string) {
     select: { name: true, settings: true },
   })
   if (!organization) return null
-  const [tiers, rewards]: [TierRow[], Array<{ name: string; pointsCost: number }>] = await Promise.all([
-    prisma.loyaltyTier.findMany({ where: { organizationId: orgId, isActive: true }, select: { name: true, minLifetimePoints: true } }),
+  const [tiers, rewards]: [StoredTier[], Array<{ name: string; pointsCost: number }>] = await Promise.all([
+    prisma.loyaltyTier.findMany({ where: { organizationId: orgId, isActive: true }, select: { code: true, name: true, description: true, minLifetimePoints: true } }),
     prisma.loyaltyReward.findMany({
       where: { organizationId: orgId, isActive: true },
       orderBy: [{ pointsCost: "asc" }, { createdAt: "asc" }],
@@ -86,7 +103,7 @@ async function sampleCard(orgId: string): Promise<MemberCardAnswer> {
     const organization = await organizationCard(orgId)
     if (!organization) return { state: "invalid" as const }
     const lifetimePoints = 640
-    const progress = tierProgress(organization.tiers, lifetimePoints)
+    const progress = tierProgressIn(organization.tiers, lifetimePoints, seedLanguage(organization.locale))
     const day = 86_400_000
     const now = Date.now()
     return {
@@ -98,6 +115,7 @@ async function sampleCard(orgId: string): Promise<MemberCardAnswer> {
       points: 170,
       tier: progress.tier,
       next: progress.next,
+      tierIn: tierInEachLanguage(organization.tiers, lifetimePoints),
       rewards: organization.rewards,
       history: [
         { kind: "redeem" as const, delta: -150, at: new Date(now - 3_600_000).toISOString(), reward: organization.rewards[0]?.name ?? null },
@@ -191,7 +209,7 @@ export async function loadMemberCard(
         .catch(() => {})
     }
 
-    const progress = tierProgress(organization.tiers, account.lifetimePoints)
+    const progress = tierProgressIn(organization.tiers, account.lifetimePoints, seedLanguage(organization.locale))
     const notices: MemberCardView["notices"] = !organization.messagesOn
       ? "none"
       : stop
@@ -208,6 +226,7 @@ export async function loadMemberCard(
       points: account.points,
       tier: progress.tier,
       next: progress.next,
+      tierIn: tierInEachLanguage(organization.tiers, account.lifetimePoints),
       rewards: organization.rewards,
       history: movements.map((movement) => ({
         kind: KIND[movement.type] ?? "credit",

@@ -57,7 +57,7 @@ export default function LoyaltytiersHelpEn() {
           </HelpDef>
         </dl>
         <p>
-          Each tier card shows, on the left, a colored code badge, the name, and a description if
+          Each tier card shows, on the left, a coloured bar, the name, and a description if
           set; on the right, three columns — <strong>Threshold</strong>, <strong>Multiplier</strong>{" "}
           (in ×0.00 format), <strong>Status</strong> (active in green, inactive in grey) — and next
           to them two action buttons: edit (pencil icon) and delete (red trash icon).

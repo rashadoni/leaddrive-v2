@@ -10,9 +10,10 @@
  * step 3a-ii adds the quick-start template wizard. The 4 existing pages stay
  * fully routable (UI-protection) — this screen does not remove them.
  */
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
+import { seedLanguage, shownTier } from "@/lib/loyalty/seed-texts"
 import { Sparkles, Trophy, Zap, Ticket, LayoutDashboard, ArrowRight, Loader2, AlertCircle, CheckCircle2, Circle, PlayCircle } from "lucide-react"
 import { MotionPage, MotionCard } from "@/components/ui/motion"
 import { HelpButton } from "@/components/help/help-button"
@@ -53,6 +54,7 @@ type BuilderTab = (typeof TABS)[number]
 export default function LoyaltyBuilderPage() {
   const t = useTranslations("slice2.loyaltyBuilder")
   const tc = useTranslations("slice2.common")
+  const locale = useLocale()
   useAutoTour("loyaltyBuilder")
 
   const [state, setState] = useState<LoadState | null>(null)
@@ -70,7 +72,9 @@ export default function LoyaltyBuilderPage() {
 
   // load() is reusable: the quick-start wizard calls it after applying a
   // template so the preview lights up immediately.
+  const reads = useRef(0)
   const load = useCallback(async () => {
+    const read = ++reads.current
     try {
       const [tiersR, rulesR, promosR, rewardsR, overviewR] = await Promise.all([
         fetch("/api/v1/loyalty-tiers").then((r) => r.json()),
@@ -79,6 +83,9 @@ export default function LoyaltyBuilderPage() {
         fetch("/api/v1/loyalty-rewards").then((r) => r.json()).catch(() => ({ rewards: [] })),
         fetch("/api/v1/loyalty-overview").then((r) => r.json()).catch(() => null),
       ])
+      // An answer to an older question does not overwrite a newer one.
+      if (read !== reads.current) return
+      setError(null)
       setState({
         tiers: tiersR.tiers ?? [],
         rules: rulesR.rules ?? [],
@@ -87,16 +94,18 @@ export default function LoyaltyBuilderPage() {
         overview: overviewR,
       })
     } catch {
-      setError(tc("errorFetchFailed"))
+      if (read === reads.current) setError(tc("errorFetchFailed"))
     } finally {
       setLoading(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Read again on every return to the overview: the other tabs save on their own, and a reward added there left the
+  // launch list saying «Edilməlidir» until the page was reloaded (owner, 2026-12-14).
   useEffect(() => {
-    load()
-  }, [load])
+    if (tab === "overview") void load()
+  }, [load, tab])
 
   useEffect(() => {
     fetch("/api/v1/loyalty-settings")
@@ -483,7 +492,7 @@ export default function LoyaltyBuilderPage() {
               </h2>
               <LoyaltyPreviewPanel
                 rules={state!.rules}
-                tiers={state!.tiers}
+                tiers={state!.tiers.map((tier) => ({ ...tier, ...shownTier({ ...tier, name: tier.name ?? tier.code }, seedLanguage(locale)) }))}
                 promos={state!.promos}
               />
             </div>

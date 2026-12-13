@@ -39,6 +39,8 @@ const PAGE_SIZE = 25
 export function MembersSection() {
   const t = useTranslations("slice2.loyaltyMembers")
   const locale = useLocale()
+  const to = useTranslations("slice2.loyaltyOverview")
+  const tierLabel = (code: string) => (to.has(`tierLabels.${code}`) ? to(`tierLabels.${code}`) : code)
   const tc = useTranslations("slice2.common")
 
   const [members, setMembers] = useState<Member[]>([])
@@ -141,7 +143,7 @@ export function MembersSection() {
             onClick={() => setTierFilter(tier)}
             className={`rounded-full border px-2.5 py-1 text-xs capitalize ${tierFilter === tier ? "crm-choice-selected " : "hover:bg-muted"}`}
           >
-            {tier}
+            {tierLabel(tier)}
           </button>
         ))}
         <select
@@ -231,7 +233,7 @@ export function MembersSection() {
                             m.tier,
                           )}`}
                         >
-                          {m.tier}
+                          {tierLabel(m.tier)}
                         </span>
                       ) : (
                         <span className="text-muted-foreground">{t("noTier")}</span>

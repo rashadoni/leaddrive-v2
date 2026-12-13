@@ -22,7 +22,7 @@ export default function loyaltybuilderHelpAz() {
     <div className="space-y-6">
       <HelpScenario
         persona="Marketinq və ya loyallıq proqramına cavabdeh əməliyyat administratorusunuz"
-        goal="Sadiqlik proqramının hamısını — səviyyələr, qazanma qaydaları, promo kodlar və iştirakçılar — bir səhifədən qurmaq və üzvlərin nə qazanacağını saxlamazdan əvvəl dəqiq görmək"
+        goal="Loyallıq proqramının hamısını — səviyyələr, qazanma qaydaları, promo kodlar və iştirakçılar — bir səhifədən qurmaq və üzvlərin nə qazanacağını saxlamazdan əvvəl dəqiq görmək"
       >
         Səhifəyə <HelpKey>Loyallıq</HelpKey> → <HelpKey>Loyallıq Konstruktoru</HelpKey> yolu ilə
         çatırsınız. Bu, proqramın <strong>vahid idarəetmə ekranıdır</strong>: yuxarıdakı tab şeriti
@@ -34,7 +34,7 @@ export default function loyaltybuilderHelpAz() {
       <HelpSection title="Səhifədə nə var">
         <p>
           Başlıqda parıltı ikonası ilə <HelpKey>Loyallıq Konstruktoru</HelpKey> adı, altında
-          «Sadiqlik proqramını qurun və üzvlərin nə qazanacağını — saxlamazdan əvvəl — dəqiq görün»
+          «Loyallıq proqramını qurun və üzvlərin nə qazanacağını — saxlamazdan əvvəl — dəqiq görün»
           izahı var. Başlığın altında <strong>altı tablı şerit</strong> gəlir:{" "}
           <HelpKey>İcmal</HelpKey>, <HelpKey>Səviyyələr</HelpKey>,{" "}
           <HelpKey>Qazanma qaydaları</HelpKey>, <HelpKey>Promo kodlar</HelpKey>,{" "}
@@ -87,7 +87,7 @@ export default function loyaltybuilderHelpAz() {
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Sağ yuxarıda <HelpKey>Yeni səviyyə</HelpKey> və yeniləmə düymələri görünür; səviyyə
             yoxdursa, yanında <HelpKey>Defoltları yarat</HelpKey> da olur. Səviyyələr varsa, hər biri
-            kod nişanı, ad, eşik (Min ömürlük xal), multiplikator və aktiv/qeyri-aktiv statusu ilə
+            rəngli zolaq, ad, eşik (Min ömürlük xal), multiplikator və aktiv/qeyri-aktiv statusu ilə
             sətir-sətir sadalanır.
           </HelpCallout>
         </HelpStep>

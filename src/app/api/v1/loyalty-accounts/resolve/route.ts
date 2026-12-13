@@ -157,7 +157,7 @@ export const POST = withRlsAuth("loyalty", "read", async (req: NextRequest, auth
     tier: account?.tier ?? null,
     lifetimePoints: account?.lifetimePoints ?? 0,
     maskedPhone: callable ? maskSignerPhone(callable) : null,
-  })
+  }, req.cookies?.get("NEXT_LOCALE")?.value)
 
   return NextResponse.json({
     success: true,

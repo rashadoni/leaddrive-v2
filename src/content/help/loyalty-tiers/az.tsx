@@ -2,8 +2,8 @@
 
 /**
  * Loyalty Tiers — help article (Azerbaijani).
- * Köhnə birgə sadiqlik məqaləsindən ayrılıb: yalnız
- * Sadiqlik səviyyələri səhifəsini əhatə edir (səviyyə pilləkəni —
+ * Köhnə birgə loyallıq məqaləsindən ayrılıb: yalnız
+ * Loyallıq səviyyələri səhifəsini əhatə edir (səviyyə pilləkəni —
  * kod, ad, hədd, qazanma əmsalı, aktiv/söndürülmüş vəziyyət;
  * standart səviyyələrin yaradılması, yaratma/redaktə/silmə).
  * Qazanma qaydaları, hesablar və ballar bura DAXİL DEYİL.
@@ -21,10 +21,10 @@ export default function LoyaltytiersHelpAz() {
   return (
     <div className="space-y-6">
       <HelpScenario
-        persona="Sadiqlik proqramının administratoru və ya əməliyyat menecerisiniz"
+        persona="Loyallıq proqramının administratoru və ya əməliyyat menecerisiniz"
         goal="Üzvlərin topladıqları ümumi ballara görə qalxdığı səviyyə pilləkənini qurmaq — hər səviyyəyə ad, hədd və qazanma əmsalı təyin etmək"
       >
-        Bu səhifə sadiqlik <strong>səviyyə pilləkənini</strong> idarə edir: hansı səviyyələrin
+        Bu səhifə loyallıq <strong>səviyyə pilləkənini</strong> idarə edir: hansı səviyyələrin
         olduğunu, onlara qalxmaq üçün neçə ümumi bal lazım olduğunu və hər səviyyədə balların
         hansı əmsalla qazanıldığını siz təyin edirsiniz. Üzvün topladığı ümumi ballar bir həddi
         keçdikcə o, avtomatik olaraq növbəti səviyyəyə qalxır. Bütün səviyyələr yalnız sizin
@@ -33,7 +33,7 @@ export default function LoyaltytiersHelpAz() {
 
       <HelpSection title="Səhifədə nə var">
         <p>
-          Başlıqda tac ikonası ilə <HelpKey>Sadiqlik səviyyələri</HelpKey> adı, altında qısa izah
+          Başlıqda tac ikonası ilə <HelpKey>Loyallıq səviyyələri</HelpKey> adı, altında qısa izah
           durur. Sağ yuxarıda əməliyyat düymələri var: hələ heç bir səviyyə yoxdursa{" "}
           <HelpKey>Standart səviyyələri yarat (Bürünc → Brilyant)</HelpKey> düyməsi (yalnız boş
           siyahıda görünür), həmişə görünən <HelpKey>Yeni səviyyə</HelpKey> düyməsi və yenidən
@@ -58,7 +58,7 @@ export default function LoyaltytiersHelpAz() {
           </HelpDef>
         </dl>
         <p>
-          Hər səviyyə kartında solda rəngli kod nişanı, ad və varsa təsvir; sağda üç sütun —{" "}
+          Hər səviyyə kartında solda rəngli zolaq, ad və varsa təsvir; sağda üç sütun —{" "}
           <strong>Hədd</strong>, <strong>Əmsal</strong> (×0.00 formatında), <strong>Status</strong>{" "}
           (aktiv yaşıl, söndürülmüş boz) — və onların yanında iki əməliyyat düyməsi: redaktə (qələm
           ikonası) və sil (qırmızı zibil qutusu ikonası) olur.
@@ -84,8 +84,8 @@ export default function LoyaltytiersHelpAz() {
             uyğunlaşdırın (hədd və əmsalları dəyişin).
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Beş kart bir-birinin altında, hər birinin öz rəngli kod nişanı (bronze, silver, gold,
-            platinum, diamond) ilə düzülür. Hər kartda hədd, əmsal və status sütunları doldurulmuş
+            Beş kart bir-birinin altında, hər birinin öz rəngli zolağı və adı (Bürünc, Gümüş, Qızıl,
+            Platin, Brilyant) ilə düzülür. Hər kartda hədd, əmsal və status sütunları doldurulmuş
             olur.
           </HelpCallout>
         </HelpStep>

@@ -35,6 +35,11 @@ export function organizationLocale(settings: unknown): Locale {
   return asLocale(record.language) ?? asLocale(record.locale) ?? defaultLocale
 }
 
+/** The language of a screen: the one its reader chose (the `NEXT_LOCALE` cookie), else the organization's. */
+export function screenLocale(cookie: string | null | undefined, settings: unknown): Locale {
+  return asLocale(cookie) ?? organizationLocale(settings)
+}
+
 export function customerLocale(input: { contactLanguage?: string | null; organizationSettings?: unknown }): Locale {
   return asLocale(input.contactLanguage) ?? organizationLocale(input.organizationSettings)
 }

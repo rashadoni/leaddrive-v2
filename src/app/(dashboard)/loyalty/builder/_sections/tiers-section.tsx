@@ -19,6 +19,7 @@ import { InfoHint } from "@/components/info-hint"
 import { LoyaltyFormActions } from "@/components/loyalty/loyalty-form-actions"
 import { LoyaltyConfirmDialog } from "@/components/loyalty/loyalty-confirm-dialog"
 import { MAX_TIER_MULTIPLIER } from "@/lib/loyalty/limits"
+import { seedLanguage, shownTier } from "@/lib/loyalty/seed-texts"
 import { tierColor } from "@/lib/loyalty/tier-colors"
 import {
   AlertCircle,
@@ -75,6 +76,7 @@ const EMPTY_FORM: FormState = {
 export function TiersSection({ embedded = false }: { embedded?: boolean } = {}) {
   const t = useTranslations("slice2.loyaltyTiers")
   const locale = useLocale()
+  const shown = (row: LoyaltyTierRow) => shownTier(row, seedLanguage(locale))
   const tc = useTranslations("slice2.common")
 
   const [data, setData] = useState<ListResponse | null>(null)
@@ -118,8 +120,8 @@ export function TiersSection({ embedded = false }: { embedded?: boolean } = {}) 
     setEditingId(row.id)
     setForm({
       code: row.code,
-      name: row.name,
-      description: row.description ?? "",
+      name: shown(row).name,
+      description: shown(row).description ?? "",
       minLifetimePoints: String(row.minLifetimePoints),
       multiplier: String(row.multiplier),
       isActive: row.isActive,
@@ -170,13 +172,16 @@ export function TiersSection({ embedded = false }: { embedded?: boolean } = {}) 
 
       let res: Response
       if (editingId) {
-        // PATCH — drop `code` (immutable).
+        // PATCH — drop `code` (immutable). The words go only when they were changed, and then both: a default tier
+        // shown in this screen's language stays a default one for readers of the other languages.
+        const before = tiers.find((row) => row.id === editingId)
+        const words = { name: form.name.trim(), description: form.description.trim() || null }
+        const wordsChanged = !before || words.name !== shown(before).name || words.description !== (shown(before).description || null)
         res = await fetch(`/api/v1/loyalty-tiers/${editingId}`, {
           method: "PATCH",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            name: form.name.trim(),
-            description: form.description.trim() || null,
+            ...(wordsChanged ? words : {}),
             minLifetimePoints: minLp,
             multiplier: mult,
             isActive: form.isActive,
@@ -438,16 +443,12 @@ export function TiersSection({ embedded = false }: { embedded?: boolean } = {}) 
             <MotionCard key={row.id} className="p-4 border border-border rounded-lg">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-3 min-w-0">
-                  <span
-                    className={`px-2 py-0.5 rounded text-xs font-medium ${tierColor(row.code)}`}
-                  >
-                    {row.code}
-                  </span>
+                  <span aria-hidden="true" className={`h-9 w-2 shrink-0 rounded-full ${tierColor(row.code)}`} />
                   <div className="min-w-0">
-                    <p className="font-medium truncate">{row.name}</p>
-                    {row.description && (
+                    <p className="font-medium truncate">{shown(row).name}</p>
+                    {shown(row).description && (
                       <p className="text-xs text-muted-foreground truncate">
-                        {row.description}
+                        {shown(row).description}
                       </p>
                     )}
                   </div>
@@ -505,8 +506,8 @@ export function TiersSection({ embedded = false }: { embedded?: boolean } = {}) 
       )}
       <LoyaltyConfirmDialog
         open={!!deleteTarget}
-        title={deleteTarget ? t("deleteDialogTitle", { name: deleteTarget.name }) : ""}
-        description={deleteTarget ? t("confirmDelete", { name: deleteTarget.name }) : ""}
+        title={deleteTarget ? t("deleteDialogTitle", { name: shown(deleteTarget).name }) : ""}
+        description={deleteTarget ? t("confirmDelete", { name: shown(deleteTarget).name }) : ""}
         confirmLabel={tc("delete")}
         cancelLabel={tc("cancel")}
         busy={busy}
