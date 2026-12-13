@@ -161,6 +161,62 @@ describe("the loyalty till", () => {
     expect(text()).not.toContain("Сегодня на кассе")
   })
 
+  // Owner 2026-12-13: «там сканер будет QR». It types like a US keyboard, wherever the focus is, then presses Enter.
+  async function scan(code: string, target: Element = document.body) {
+    await act(async () => {
+      for (const character of code) {
+        const physical = /[a-z]/i.test(character) ? `Key${character.toUpperCase()}` : /\d/.test(character) ? `Digit${character}` : character === "." ? "Period" : "Minus"
+        // The computer is set to Russian: the letters that arrive are not the card's.
+        target.dispatchEvent(new KeyboardEvent("keydown", { key: "ы", code: physical, shiftKey: /[A-Z_]/.test(character), bubbles: true, cancelable: true }))
+      }
+    })
+    let pageGotEnter = true
+    await act(async () => {
+      pageGotEnter = target.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true }))
+    })
+    await wait(0)
+    return pageGotEnter
+  }
+
+  it("a QR scanner opens the customer without a click, and the next card opens the next customer", async () => {
+    const first = "acc-a00001.1.Ab-dEfGhIjKl_nOpQrStUw"
+    const second = "acc-b00002.3.Zb-dEfGhIjKl_nOpQrStUw"
+    await render({
+      "/api/v1/loyalty-accounts/resolve": (body) =>
+        answer(200, { success: true, mayOperate: true, member: body?.code === second ? { ...MEMBER, contactId: "ct-b", name: "Leyla Həsənova" } : MEMBER }),
+    })
+    // Nothing is focused: the cashier has only picked the scanner up.
+    expect(await scan(first)).toBe(false)
+    expect(lastCall("/api/v1/loyalty-accounts/resolve")!.body).toEqual({ code: first })
+    expect(byId("till-member")!.textContent).toContain("Aynur Məmmədova")
+
+    // The next card is read while the cursor stands in the amount: the bill of the previous customer does not stay.
+    await type("#till-amount", "48,50")
+    await quoted()
+    expect(await scan(second, container.querySelector("#till-amount")!)).toBe(false)
+    expect(byId("till-member")!.textContent).toContain("Leyla Həsənova")
+    expect((container.querySelector("#till-amount") as HTMLInputElement).value).toBe("")
+    expect(calls.filter((call) => call.url === "/api/v1/loyalty-accounts/resolve")).toHaveLength(2)
+    expect(calls.some((call) => call.url === "/api/v1/loyalty-accounts/till/purchase")).toBe(false)
+  })
+
+  it("says why the camera did not open", async () => {
+    vi.stubGlobal("BarcodeDetector", class { detect = async () => [] })
+    const refuse = vi.fn(async () => { throw Object.assign(new Error("denied"), { name: "NotAllowedError" }) })
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: refuse } })
+    try {
+      await render()
+      await click(button("Сканировать QR"))
+      expect(byId("till-find-error")!.textContent).toContain("Браузер не разрешает камеру")
+      Object.defineProperty(document, "permissionsPolicy", { configurable: true, value: { allowsFeature: () => false } })
+      await click(button("Сканировать QR"))
+      expect(byId("till-find-error")!.textContent).toContain("Обновите страницу")
+    } finally {
+      Reflect.deleteProperty(navigator, "mediaDevices")
+      Reflect.deleteProperty(document, "permissionsPolicy")
+    }
+  })
+
   it("the cashier types the bill; the summary is the server's: promo code, points with the customer's code, then done", async () => {
     let purchases = 0
     // The card is read again after the purchase and after the cancel: it says what the server holds now.
