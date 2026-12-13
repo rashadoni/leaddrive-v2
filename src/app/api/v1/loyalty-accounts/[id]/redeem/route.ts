@@ -22,7 +22,8 @@ import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { redeemPoints } from "@/lib/loyalty/points-engine"
-import { createNotification } from "@/lib/notifications"
+import { loyaltyRedeemedNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { isLoyaltyAdmin } from "@/lib/loyalty/till-guard"
 
 interface AccountRow {
@@ -142,11 +143,10 @@ export const POST = withRlsAuth("loyalty", "write", async (req: NextRequest, aut
       // Phase 2c notification — notable event (manual redemption by operator).
       // Org-wide in-app only (no specific recipient userId readily available).
       // Best-effort: .catch() so it never blocks the redeem response.
-      createNotification({
+      notifyInLanguage({
         organizationId: orgId,
         type: "info",
-        title: "Loyalty points redeemed",
-        message: `${Math.abs(result.delta)} points redeemed from account`,
+        text: loyaltyRedeemedNotice({ points: Math.abs(result.delta) }),
         entityType: "loyalty",
         entityId: account.id,
         kind: "loyalty.redeemed",

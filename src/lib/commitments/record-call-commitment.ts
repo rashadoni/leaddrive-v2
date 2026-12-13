@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
-import { createNotification } from "@/lib/notifications"
+import { PROMISE_LETTER, promiseToCustomerNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage, readersLanguages } from "@/lib/notifications/notify-in-language"
 import { sendEmail } from "@/lib/email"
 import { recipientWantsTaskEmails } from "@/lib/notifications/task-emails"
 import { buildCommitmentTask } from "@/lib/commitments/call-commitment"
@@ -263,12 +264,11 @@ export async function recordCallCommitment(input: {
       return { created: false, reason: persisted.kind }
     }
 
-    await createNotification({
+    await notifyInLanguage({
       organizationId: input.organizationId,
       userId: persisted.assigneeId,
       type: draft.statedByCustomer ? "warning" : "info",
-      title: "Müştəriyə verilən söz",
-      message: draft.title,
+      text: promiseToCustomerNotice({ task: draft.title }),
       entityType: "task",
       entityId: persisted.taskId,
       push: true,
@@ -280,14 +280,13 @@ export async function recordCallCommitment(input: {
     })
     // The person may have switched off mail about tasks; the bell above still tells her (task-emails.ts).
     if (assignee?.email && await recipientWantsTaskEmails(persisted.assigneeId)) {
-      const when = draft.statedByCustomer
-        ? `Müştərinin dediyi vaxt: ${draft.dueDate.toISOString()}`
-        : `Son tarix (standart): ${draft.dueDate.toISOString()}`
+      const words = PROMISE_LETTER[(await readersLanguages(input.organizationId, [persisted.assigneeId]))(persisted.assigneeId)]
+      const when = `${draft.statedByCustomer ? words.statedByCustomer : words.standard}: ${draft.dueDate.toISOString()}`
       await sendEmail({
         to: assignee.email,
         organizationId: input.organizationId,
         transactional: true,
-        subject: `Zəngdən sonra öhdəlik: ${draft.title}`.slice(0, 180),
+        subject: words.subject(draft.title).slice(0, 180),
         html: `<p>${escapeHtml(draft.title)}</p><p>${escapeHtml(when)}</p><pre>${escapeHtml(draft.description)}</pre>`,
         text: `${draft.title}\n\n${when}\n\n${draft.description}`,
       }).catch(() => {})

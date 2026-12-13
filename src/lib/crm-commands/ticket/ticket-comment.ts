@@ -4,7 +4,8 @@ import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { sendWhatsAppMessage } from "@/lib/whatsapp"
 import { selectWhatsAppTicketChannel } from "@/lib/channels/whatsapp-settings-channel"
-import { createNotification } from "@/lib/notifications"
+import { ticketCommentNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { markTicketMilestonesMet } from "@/lib/entitlement-process/ticket-milestones"
 import type { CrmCommandActorContext } from "../actor-context"
 import {
@@ -215,12 +216,11 @@ export async function addTicketCommentCommand(
   const notifyAssignee = () => {
     // Notify ticket assignee about new comment (if commenter is not the assignee)
     if (!replayed && ticket.assignedTo && ticket.assignedTo !== userId) {
-      createNotification({
+      notifyInLanguage({
         organizationId: orgId,
         userId: ticket.assignedTo,
         type: "info",
-        title: `Tiketə şərh əlavə edildi: ${ticket.subject}`,
-        message: `${ticket.ticketNumber} — yeni şərh`,
+        text: ticketCommentNotice({ number: ticket.ticketNumber, subject: ticket.subject }),
         entityType: "ticket",
         entityId: ticketId,
         push: true,

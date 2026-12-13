@@ -21,6 +21,8 @@ import {
   type FinanceNotifSettings,
 } from "@/lib/finance/notification-settings"
 import { sendFinanceTelegram } from "@/lib/finance/telegram-send"
+import { billPaymentNotice, overduePaymentsNotice, paymentOrderNotice, upcomingDeadlinesNotice, type NoticeText } from "@/lib/notifications/crm-notice-text"
+import { readersLanguages } from "@/lib/notifications/notify-in-language"
 
 /** Load notification settings for an organization */
 /** The organization's currency sign; the deployment's when there is no organization or it cannot be read. */
@@ -54,8 +56,7 @@ async function sendToChannels(
   telegramText: string,
   emailSubject: string,
   emailHtml: string,
-  inAppTitle: string,
-  inAppMessage: string,
+  inApp: NoticeText,
   entityType?: string,
   entityId?: string,
 ) {
@@ -96,13 +97,13 @@ async function sendToChannels(
             select: { id: true },
             take: 5,
           })
+          const languageOf = await readersLanguages(orgId, users.map((user: { id: string }) => user.id))
           await prisma.notification.createMany({
-            data: users.map((u: any) => ({
-              organizationId: orgId!,
+            data: users.map((u: { id: string }) => ({
+              organizationId: orgId,
               userId: u.id,
               type: "finance",
-              title: inAppTitle,
-              message: inAppMessage,
+              ...inApp(languageOf(u.id)),
               entityType: entityType || "finance",
               entityId: entityId || "",
             })),
@@ -150,7 +151,7 @@ export async function notifyOverdueBills(bills: { billNumber: string; vendorName
 
   await sendToChannels(settings.overdue, settings, orgId, tgText,
     `Overdue: ${bills.length} bill(s) for ${fmt(total)} ${cur}`, emailHtml,
-    "Overdue payments", `${bills.length} bill(s) for ${fmt(total)} ${cur}`, "bill")
+    overduePaymentsNotice({ of: "bills", count: bills.length, total: `${fmt(total)} ${cur}` }), "bill")
 }
 
 /** New overdue invoices detected */
@@ -168,7 +169,7 @@ export async function notifyOverdueInvoices(invoices: { invoiceNumber: string; c
 
   await sendToChannels(settings.overdue, settings, orgId, tgText,
     `Overdue A/R: ${invoices.length} invoice(s) for ${fmt(total)} ${cur}`, emailHtml,
-    "Overdue invoices", `${invoices.length} invoice(s) for ${fmt(total)} ${cur}`, "invoice")
+    overduePaymentsNotice({ of: "invoices", count: invoices.length, total: `${fmt(total)} ${cur}` }), "invoice")
 }
 
 /** Upcoming deadlines */
@@ -213,7 +214,7 @@ export async function notifyUpcomingDeadlines(
 
   await sendToChannels(settings.advance, settings, orgId, tgText,
     `Deadlines: ${summary}`, emailHtml,
-    "Upcoming deadlines", summary)
+    upcomingDeadlinesNotice({ toPay: bills.length, awaiting: invoices.length }))
 }
 
 /** Payment order executed */
@@ -226,7 +227,7 @@ export async function notifyPaymentOrderExecuted(order: {
 
   await sendToChannels(settings.paymentOrders, settings, orgId, tgText,
     `PO ${order.orderNumber} executed — ${fmt(order.amount)} ${order.currency}`, emailHtml,
-    "Payment order executed", `${order.orderNumber}: ${fmt(order.amount)} ${order.currency} — ${order.counterpartyName}`, "payment_order")
+    paymentOrderNotice({ number: order.orderNumber, counterparty: order.counterpartyName, amount: `${fmt(order.amount)} ${order.currency}`, state: "executed" }), "payment_order")
 }
 
 /** Payment order submitted for approval */
@@ -239,7 +240,7 @@ export async function notifyPaymentOrderPending(order: {
 
   await sendToChannels(settings.paymentOrders, settings, orgId, tgText,
     `PO ${order.orderNumber} pending — ${fmt(order.amount)} ${order.currency}`, emailHtml,
-    "Payment order pending", `${order.orderNumber}: ${fmt(order.amount)} ${order.currency} — ${order.counterpartyName}`, "payment_order")
+    paymentOrderNotice({ number: order.orderNumber, counterparty: order.counterpartyName, amount: `${fmt(order.amount)} ${order.currency}`, state: "pending" }), "payment_order")
 }
 
 /** Bill payment recorded */
@@ -255,5 +256,9 @@ export async function notifyBillPaymentRecorded(bill: {
 
   await sendToChannels(settings.billPayments, settings, orgId, tgText,
     `Payment: ${bill.billNumber} — ${fmt(bill.paymentAmount)} ${bill.currency}`, emailHtml,
-    "Bill payment recorded", `${bill.billNumber}: ${fmt(bill.paymentAmount)} ${bill.currency}. ${status}`, "bill")
+    billPaymentNotice({
+      number: bill.billNumber,
+      paid: `${fmt(bill.paymentAmount)} ${bill.currency}`,
+      remaining: bill.remainingBalance <= 0 ? null : `${fmt(bill.remainingBalance)} ${bill.currency}`,
+    }), "bill")
 }

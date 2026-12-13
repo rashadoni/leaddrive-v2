@@ -8,6 +8,7 @@ import { clientIp } from "@/lib/request-ip"
 import { reopenTicketForCustomerReply } from "@/lib/ticket-reopen"
 import { ensureConversation } from "@/lib/inbox-ensure-conversation"
 import { notifyConversationRecipients } from "@/lib/social/notify-recipients"
+import { newEmailNotice } from "@/lib/notifications/crm-notice-text"
 import { Prisma } from "@prisma/client"
 import { createTicketWithAssignment } from "@/lib/ticket-factory"
 import { lockTicketNumberSequence, nextTicketNumber } from "@/lib/ticket-number"
@@ -293,8 +294,7 @@ export async function POST(req: NextRequest) {
 
         await notifyConversationRecipients(contact.organizationId, conv.id, conv.assignedTo, {
           type: "info",
-          title: "New email reply",
-          message: `Inbound email from ${payload.from}`,
+          text: newEmailNotice({ from: payload.from, about: "reply" }),
           entityType: "inbox_message",
           entityId: conv.id,
           kind: "inbox.message",
@@ -652,8 +652,7 @@ async function ingestInboundEmailConversation(input: {
 
   await notifyConversationRecipients(input.orgId, conv.id, conv.assignedTo, {
     type: input.intakeTarget === "complaint" ? "warning" : "info",
-    title: input.intakeTarget === "complaint" ? "New complaint email" : "New support email",
-    message: `Inbound email from ${input.payload.from}`,
+    text: newEmailNotice({ from: input.payload.from, about: input.intakeTarget === "complaint" ? "complaint" : "support" }),
     entityType: "inbox_message",
     entityId: conv.id,
     kind: "inbox.message",

@@ -23,7 +23,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
-import { createNotification } from "@/lib/notifications"
+import { notifyTierChanged } from "@/lib/loyalty/tier-notice"
 import { AWARDS_PER_CARD_PER_DAY, isLoyaltyAdmin, readRewardCode, rewardCodeSecret, type Confirmation } from "@/lib/loyalty/till-guard"
 import { mayOperateTill, readRequestKey } from "@/lib/loyalty/till-purchase"
 import { commitTillPurchase } from "@/lib/loyalty/till-purchase-store"
@@ -119,15 +119,7 @@ export const POST = withRlsAuth("loyalty", "read", async (req: NextRequest, auth
   }
 
   if (outcome.tierChanged) {
-    createNotification({
-      organizationId: orgId,
-      type: "success",
-      title: "Loyalty tier changed",
-      message: `Account promoted to ${outcome.tier ?? "new tier"}`,
-      entityType: "loyalty",
-      entityId: outcome.purchase.id,
-      kind: "loyalty.tier_changed",
-    }).catch(() => {})
+    void notifyTierChanged({ organizationId: orgId, tier: outcome.tier, entityId: outcome.purchase.id })
   }
   return NextResponse.json({
     success: true,

@@ -6,6 +6,8 @@ import { requireFieldPermissions } from "@/lib/field-filter"
 import { applyRecordFilter } from "@/lib/sharing-rules"
 import { executeWorkflows } from "@/lib/workflow-engine"
 import { createNotification } from "@/lib/notifications"
+import { recurringTaskFailedNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { taskNotificationLocale, taskNotificationText } from "@/lib/tasks/task-notification-text"
 import { resolveTaskWatcher } from "@/lib/tasks/task-watcher"
 import { resolveRelated } from "@/lib/resolve-related"
@@ -534,11 +536,10 @@ export async function updateTaskCommand(
         // Architect P1 — surface failure to admins so the chain doesn't
         // silently break. Without this, an ops issue could go undetected
         // until someone notices the recurring task stopped reappearing.
-        createNotification({
+        notifyInLanguage({
           organizationId: orgId,
           type: "error",
-          title: "Recurring task spawn failed",
-          message: `Could not spawn next instance of "${task.title}". Series may have broken.`,
+          text: recurringTaskFailedNotice({ title: task.title }),
           entityType: "task",
           entityId: taskId,
         }).catch(() => {})

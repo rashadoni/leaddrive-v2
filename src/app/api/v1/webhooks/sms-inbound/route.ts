@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { ensureConversation } from "@/lib/inbox-ensure-conversation"
 import { notifyConversationRecipients } from "@/lib/social/notify-recipients"
+import { newSmsNotice } from "@/lib/notifications/crm-notice-text"
 import { normalizePhone } from "@/lib/phone"
 import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
 import { readRequestSecret, readSettingsSecret, webhookSecretMatches } from "@/lib/webhook-secret"
@@ -192,8 +193,7 @@ export async function POST(req: NextRequest) {
 
       await notifyConversationRecipients(orgId, conv.id, conv.assignedTo, {
         type: "info",
-        title: "New SMS",
-        message: `Inbound SMS from ${from}`,
+        text: newSmsNotice({ from }),
         entityType: "inbox_message",
         entityId: conv.id,
         kind: "inbox.message",

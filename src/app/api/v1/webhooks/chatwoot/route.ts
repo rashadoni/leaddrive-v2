@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { sanitizeLog } from "@/lib/sanitize"
 import { notifyConversationRecipients } from "@/lib/social/notify-recipients"
+import { newMessageNotice } from "@/lib/notifications/crm-notice-text"
 import { runWithTenant, runWithRlsBypass } from "@/lib/rls-context"
 import { matchEscalationKeyword, notifyEscalationTeam } from "@/lib/inbox/escalation"
 import { stopAutoReplyForBrokenDelivery } from "@/lib/inbox/chatwoot-delivery-health"
@@ -292,8 +293,7 @@ export async function POST(req: NextRequest) {
       })
       notifyConversationRecipients(orgId, conv.id, conv.assignedTo, {
         type: "info",
-        title: "New message",
-        message: `New message in TikTok`,
+        text: newMessageNotice({ channel: "tiktok" }),
         entityType: "inbox_message",
         entityId: conv.id,
         kind: "inbox.message",

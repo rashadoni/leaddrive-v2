@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { upsertSocialConversation } from "@/lib/facebook"
 import { notifyConversationRecipients } from "@/lib/social/notify-recipients"
+import { newMessageNotice } from "@/lib/notifications/crm-notice-text"
 import { isIgLogin } from "@/lib/social/tenant-meta-app"
 import { isDuplicateInsert } from "@/lib/social/meta-inbound-idempotency"
 import { sanitizeLog } from "@/lib/sanitize"
@@ -359,8 +360,7 @@ export async function POST(req: NextRequest) {
         // Fail-soft, never blocks the 200 owed to Meta.
         notifyConversationRecipients(channel.organizationId, conv.id, conv.assignedTo, {
           type: "info",
-          title: "New message",
-          message: `New message in ${platform}`,
+          text: newMessageNotice({ channel: platform }),
           entityType: "inbox_message",
           entityId: conv.id,
           kind: "inbox.message",

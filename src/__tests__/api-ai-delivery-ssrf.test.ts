@@ -4,6 +4,7 @@ import { NextRequest } from "next/server"
 const mockUpdate = vi.fn()
 const mockFindUnique = vi.fn()
 const mockSendSlackNotification = vi.fn()
+const mockBellRow = vi.fn(async (_row: { data: { title: string } }) => ({}))
 
 type TestAuth = { orgId: string; userId: string; role: string }
 type TestRouteHandler = (req: NextRequest, auth: TestAuth) => unknown
@@ -29,9 +30,10 @@ vi.mock("@/lib/prisma", () => ({
     },
     user: {
       findFirst: vi.fn(async () => ({ id: "user-1", email: null, name: "Admin" })),
+      findMany: vi.fn(async () => [{ id: "user-1", preferredLanguage: "en" }]),
     },
     notification: {
-      create: vi.fn(async () => ({})),
+      create: (row: { data: { title: string } }) => mockBellRow(row),
     },
   },
 }))
@@ -75,6 +77,7 @@ describe("ai-delivery Slack webhook SSRF hardening", () => {
     mockFindUnique.mockResolvedValue({
       name: "Acme",
       settings: {
+        language: "az",
         aiDelivery: {
           slackWebhookUrl: "https://hooks.slack.com/services/T/B/x",
         },
@@ -89,7 +92,9 @@ describe("ai-delivery Slack webhook SSRF hardening", () => {
     expect(res.status).toBe(200)
     expect(mockSendSlackNotification).toHaveBeenCalledWith(
       "https://hooks.slack.com/services/T/B/x",
-      expect.objectContaining({ text: expect.stringContaining("Daily AI Briefing") }),
+      expect.objectContaining({ text: expect.stringContaining("Gündəlik AI icmalı") }),
     )
+    // The chat is the organization's; the bell is this administrator's, who reads in English.
+    expect(mockBellRow.mock.calls[0][0].data.title).toBe("🧪 Test: Daily AI Briefing — Acme")
   })
 })

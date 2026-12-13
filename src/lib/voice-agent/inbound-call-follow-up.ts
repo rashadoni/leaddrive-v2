@@ -5,7 +5,8 @@ import { scoreLeadNow } from "@/lib/ai/lead-scoring"
 import { matchCallParty } from "@/lib/calls/party-match"
 import { qualificationDueDate } from "@/lib/inbox/lead-qualification"
 import { applyLeadAssignmentRules } from "@/lib/lead-assignment"
-import { createNotification } from "@/lib/notifications"
+import { callNeedsPersonNotice, leadAssignedNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { resolveSalesBoardSlot } from "@/lib/tasks/sales-board"
 import {
   customerReallySpoke,
@@ -263,12 +264,11 @@ async function fileFollowUpTask(input: {
   if (!created) return null
 
   logAudit(organizationId, "create", "task", taskId, title, { newValue: { source: "ai-call-follow-up" } })
-  await createNotification({
+  await notifyInLanguage({
     organizationId,
     userId: input.assigneeId,
     type: "warning",
-    title: input.personal ? "Müştəri sizi soruşub" : "Zəngdən sonra insan lazımdır",
-    message: title,
+    text: callNeedsPersonNotice({ personal: input.personal, name: input.name }),
     entityType: "task",
     entityId: taskId,
     kind: "task.created",
@@ -363,12 +363,11 @@ export async function recordInboundCallFollowUp(input: {
         })
       : null
     if (party.leadCreated && party.leadId && lead?.assignedTo && stored.outcome !== "not_qualified") {
-      await createNotification({
+      await notifyInLanguage({
         organizationId,
         userId: lead.assignedTo,
         type: "info",
-        title: "Yeni lid təyin edildi",
-        message: `${displayName}: ${summary}`.slice(0, 300),
+        text: leadAssignedNotice({ name: displayName, about: summary }),
         entityType: "lead",
         entityId: party.leadId,
         kind: "lead.created",

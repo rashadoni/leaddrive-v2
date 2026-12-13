@@ -6,7 +6,8 @@ import { sendSms, isSmsConfigured } from "@/lib/sms"
 import { withSignedRedirect } from "@/lib/tracking-link"
 import { enqueueWhatsAppCampaign, normalizeCampaignPhone, type WhatsAppDispatchRecipient, type WhatsAppDispatchPayload } from "@/lib/campaigns/whatsapp-dispatch"
 import { sendTelegramText } from "@/lib/telegram"
-import { createNotification } from "@/lib/notifications"
+import { campaignSentNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { trackContactEvent } from "@/lib/contact-events"
 import { recordTouchpointsSafe, touchpointSourceKey } from "@/lib/marketing-attribution/touchpoint-recorder"
 import { parseWhatsAppTemplateConfig, type WhatsAppTemplateConfig } from "@/lib/campaigns/social-broadcast"
@@ -271,7 +272,7 @@ async function prepareSmsCampaign({ orgId, campaign }: CampaignSendContext): Pro
   if (!smsOk) {
     return {
       response: sendResult(
-        { error: "SMS provider not configured. Go to Settings → VoIP to set up Twilio, Vonage or ATL first." },
+        { code: "CHANNEL_NOT_CONNECTED", channel: "sms", error: "SMS provider not configured. Go to Settings → VoIP to set up Twilio, Vonage or ATL first." },
         { status: 422 }
       ),
     }
@@ -293,7 +294,7 @@ async function prepareSmsCampaign({ orgId, campaign }: CampaignSendContext): Pro
 async function resolveSmsRecipients({ campaign, orgId }: CampaignSendContext): Promise<CampaignRecipientResult> {
   const mode = campaign.recipientMode || "all"
   if (mode === "manual" && getRecipientIds(campaign.recipientIds).length === 0) {
-    return { response: sendResult({ error: "No recipients selected" }, { status: 400 }) }
+    return { response: sendResult({ code: "NO_RECIPIENTS", error: "No recipients selected" }, { status: 400 }) }
   }
 
   const contactSelect = { id: true, phone: true, fullName: true, email: true, company: { select: { name: true } } } as const
@@ -403,12 +404,11 @@ async function sendSmsCampaign({
     },
   })
 
-  createNotification({
+  notifyInLanguage({
     organizationId: orgId,
     userId: "",
     type: sentSms > 0 ? "success" : "warning",
-    title: `SMS campaign sent: ${campaign.name}`,
-    message: `${sentSms} / ${recipients.length} SMS delivered`,
+    text: campaignSentNotice({ name: campaign.name, channel: "sms", sent: sentSms, total: recipients.length }),
     entityType: "campaign",
     entityId: campaign.id,
   }).catch(() => {})
@@ -498,7 +498,7 @@ async function prepareEmailCampaign({ campaign, orgId }: CampaignSendContext): P
 async function resolveEmailRecipients({ campaign, orgId }: CampaignSendContext): Promise<CampaignRecipientResult> {
   const mode = campaign.recipientMode || "all"
   if (mode === "manual" && getRecipientIds(campaign.recipientIds).length === 0) {
-    return { response: sendResult({ error: "Не выбраны получатели" }, { status: 400 }) }
+    return { response: sendResult({ code: "NO_RECIPIENTS", error: "Не выбраны получатели" }, { status: 400 }) }
   }
 
   const base: Prisma.ContactWhereInput = { organizationId: orgId, email: { not: null }, NOT: { email: "" }, ...channelNotRefused(orgId, "email") }
@@ -562,7 +562,7 @@ export async function previewEmailAudience(
   }
   const mode = record.recipientMode || "all"
   if (mode === "manual" && getRecipientIds(record.recipientIds).length === 0) {
-    return { refusal: { error: "Не выбраны получатели" } }
+    return { refusal: { code: "NO_RECIPIENTS", error: "Не выбраны получатели" } }
   }
 
   type Row = CampaignRecipient & { refusedEmail?: boolean }
@@ -809,12 +809,11 @@ async function sendEmailCampaign({
   }
 
   // Notify org about campaign sent.
-  createNotification({
+  notifyInLanguage({
     organizationId: orgId,
     userId: "",
     type: sentCount > 0 ? "success" : "warning",
-    title: `Kampaniya göndərildi: ${campaign.name}`,
-    message: `${sentCount} / ${recipients.length} alıcıya göndərildi`,
+    text: campaignSentNotice({ name: campaign.name, channel: "email", sent: sentCount, total: recipients.length }),
     entityType: "campaign",
     entityId: campaign.id,
   }).catch(() => {})
@@ -830,7 +829,7 @@ async function prepareWhatsAppCampaign({ orgId, campaign }: CampaignSendContext)
   if (!config) {
     return {
       response: sendResult(
-        { error: "WhatsApp provider not configured or sender not selected. Select an active sending channel; configure it in Settings → Channels → WhatsApp." },
+        { code: "CHANNEL_NOT_CONNECTED", channel: "whatsapp", error: "WhatsApp provider not configured or sender not selected. Select an active sending channel; configure it in Settings → Channels → WhatsApp." },
         { status: 422 },
       ),
     }
@@ -897,7 +896,7 @@ async function resolveWhatsAppRecipients({ campaign, orgId }: CampaignSendContex
 
   if (mode === "manual") {
     const ids = getRecipientIds(campaign.recipientIds)
-    if (ids.length === 0) return { response: sendResult({ error: "No recipients selected" }, { status: 400 }) }
+    if (ids.length === 0) return { response: sendResult({ code: "NO_RECIPIENTS", error: "No recipients selected" }, { status: 400 }) }
     const contacts = await prisma.contact.findMany({
       where: { ...contactBaseWhere, id: { in: ids } },
       select: { id: true, phone: true, fullName: true, email: true, company: { select: { name: true } } },
@@ -996,7 +995,7 @@ async function prepareTelegramCampaign({ orgId, campaign }: CampaignSendContext)
   })
   if (!channel?.botToken) {
     return {
-      response: sendResult({ error: "Telegram бот не настроен" }, { status: 422 }),
+      response: sendResult({ code: "CHANNEL_NOT_CONNECTED", channel: "telegram", error: "Telegram бот не настроен" }, { status: 422 }),
     }
   }
 
@@ -1054,7 +1053,7 @@ async function resolveTelegramRecipients({ campaign, orgId }: CampaignSendContex
 
   if (mode === "manual") {
     const ids = getRecipientIds(campaign.recipientIds)
-    if (ids.length === 0) return { response: sendResult({ error: "No recipients selected" }, { status: 400 }) }
+    if (ids.length === 0) return { response: sendResult({ code: "NO_RECIPIENTS", error: "No recipients selected" }, { status: 400 }) }
     const contacts = await prisma.contact.findMany({
       where: { ...contactBaseWhere, id: { in: ids } },
       select: { id: true, fullName: true, email: true, phone: true, company: { select: { name: true } } },
@@ -1168,12 +1167,11 @@ async function sendTelegramCampaign({
     },
   })
 
-  createNotification({
+  notifyInLanguage({
     organizationId: orgId,
     userId: "",
     type: sent > 0 ? "success" : "warning",
-    title: `Telegram campaign sent: ${campaign.name}`,
-    message: `${sent} / ${recipients.length} Telegram messages delivered`,
+    text: campaignSentNotice({ name: campaign.name, channel: "telegram", sent, total: recipients.length }),
     entityType: "campaign",
     entityId: campaign.id,
   }).catch(() => {})
@@ -1261,11 +1259,11 @@ export async function sendCampaign(campaign: CampaignRecord, orgId: string): Pro
 
     prepared = preparedResult.prepared
     if (recipientResult.recipients.length > adapter.maxBatchSize) {
-      return { ...sendResult({ error: `Campaign exceeds the ${adapter.maxBatchSize} recipient limit. Narrow the audience; no messages were sent.` }, { status: 422 }), reachedSend: false }
+      return { ...sendResult({ code: "AUDIENCE_TOO_LARGE", limit: adapter.maxBatchSize, error: `Campaign exceeds the ${adapter.maxBatchSize} recipient limit. Narrow the audience; no messages were sent.` }, { status: 422 }), reachedSend: false }
     }
     recipients = recipientResult.recipients
     if (!recipients.length || (adapter.channel === "whatsapp" && !recipients.some(r => normalizeCampaignPhone(r.whatsAppTo)))) {
-      return { ...sendResult({ error: "No eligible recipients" }, { status: 422 }), reachedSend: false }
+      return { ...sendResult({ code: "NO_RECIPIENTS", error: "No eligible recipients" }, { status: 422 }), reachedSend: false }
     }
   } catch (e) {
     console.error("[campaigns/send] failed before sending:", e)

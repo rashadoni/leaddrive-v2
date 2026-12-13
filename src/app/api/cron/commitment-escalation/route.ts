@@ -5,8 +5,10 @@ import { requireCronAuth } from "@/lib/cron-auth"
 import { withJobLease } from "@/lib/cron/job-lease"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { createNotification, deliverNotificationPush } from "@/lib/notifications"
+import { promiseLateNotice } from "@/lib/notifications/crm-notice-text"
+import { readersLanguages } from "@/lib/notifications/notify-in-language"
 import { COMMITMENT_CALL_FIELD } from "@/lib/commitments/record-call-commitment"
-import { COMMITMENT_ALERT_TITLES, nextEscalationStep } from "@/lib/commitments/escalation"
+import { nextEscalationStep } from "@/lib/commitments/escalation"
 import { runTaskReminders } from "@/lib/tasks/task-reminders"
 import { runQuoteSilenceReminders } from "@/lib/cpq/client-link"
 import { runRequestReminders } from "@/lib/requests/reminders"
@@ -143,13 +145,14 @@ async function runEscalationTick(now: Date) {
     if (step === "none") continue
 
     if (step === "notify-assignee") {
+      // The languages are read before the transaction that writes the rows.
+      const languageOf = await readersLanguages(task.organizationId, task.assignedTo ? [task.assignedTo] : [])
       const reminders: CommitmentReminder[] = task.assignedTo
         ? [{
           organizationId: task.organizationId,
           userId: task.assignedTo,
           type: "warning",
-          title: COMMITMENT_ALERT_TITLES.assignee,
-          message: task.title,
+          ...promiseLateNotice({ task: task.title, tell: "assignee" })(languageOf(task.assignedTo)),
           entityType: "task",
           entityId: task.id,
           idempotencyKey: commitmentNotificationKey(task, "assignee", task.assignedTo),
@@ -178,12 +181,12 @@ async function runEscalationTick(now: Date) {
     // No recipient means there is nothing durable to prove. Leave the stamp
     // empty so adding a manager later makes the next tick deliver the alert.
     if (managers.length === 0) continue
+    const languageOf = await readersLanguages(task.organizationId, managers.map((manager: { id: string }) => manager.id))
     const reminders: CommitmentReminder[] = managers.map((manager) => ({
       organizationId: task.organizationId,
       userId: manager.id,
       type: "error",
-      title: COMMITMENT_ALERT_TITLES.manager,
-      message: task.title,
+      ...promiseLateNotice({ task: task.title, tell: "manager" })(languageOf(manager.id)),
       entityType: "task",
       entityId: task.id,
       idempotencyKey: commitmentNotificationKey(task, "manager", manager.id),
