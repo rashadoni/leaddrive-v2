@@ -15,6 +15,8 @@ import { getDailyLimitStatus } from "@/lib/sequence-send-limit"
 import { loadOrganizationLocale } from "@/lib/ticketing/customer-locale"
 import { outcomeWord, sequenceWords } from "@/lib/sequence-text"
 import { withRlsAuth } from "@/lib/with-rls"
+import { withEntry } from "@/lib/sequence-step-log"
+import type { Prisma } from "@prisma/client"
 
 const bodySchema = z.object({
   subject: z.string().min(1).max(500),
@@ -164,6 +166,9 @@ export const POST = withRlsAuth(undefined, undefined, async (req, auth, { params
   // Sent — now advance (race-safe). Log what was sent.
   const now = new Date()
   const nextStep = steps[enrollment.currentStep + 1]
+  const stepLog = withEntry(enrollment.stepLog, {
+    step: enrollment.currentStep, what: "sent", at: now.toISOString(), by: auth.userId ?? null, dueAt: enrollment.nextStepAt?.toISOString() ?? null,
+  }) as unknown as Prisma.InputJsonValue
   await prisma.activity.create({
     data: {
       organizationId: auth.orgId,
@@ -180,8 +185,8 @@ export const POST = withRlsAuth(undefined, undefined, async (req, auth, { params
   await prisma.sequenceEnrollment.updateMany({
     where: { id: enrollment.id, organizationId: auth.orgId, status: "active", currentStep: enrollment.currentStep },
     data: nextStep
-      ? { currentStep: enrollment.currentStep + 1, nextStepAt: computeNextStepAt(now, nextStep.delayDays, { workdaysOnly: enrollment.sequence.workdaysOnly }), lastOutcome: "done", threading: plan.nextThreading }
-      : { currentStep: enrollment.currentStep + 1, status: "completed", completedAt: now, nextStepAt: null, lastOutcome: "done", threading: plan.nextThreading },
+      ? { currentStep: enrollment.currentStep + 1, nextStepAt: computeNextStepAt(now, nextStep.delayDays, { workdaysOnly: enrollment.sequence.workdaysOnly }), lastOutcome: "done", threading: plan.nextThreading, stepLog }
+      : { currentStep: enrollment.currentStep + 1, status: "completed", completedAt: now, nextStepAt: null, lastOutcome: "done", threading: plan.nextThreading, stepLog },
   })
 
   return NextResponse.json({ success: true, messageId: result.messageId, subject: plan.subject, threaded: !!plan.headers["In-Reply-To"] })

@@ -29,15 +29,19 @@ export default function SequencesHelpAz() {
 
       <HelpSection title="Toxunuşu bağlamaq">
         <dl className="rounded-md border p-3">
-          <HelpDef term="Məktub"><HelpKey>Məktubu yaz</HelpKey> — mətn addımdan gəlir, məktub şirkətin poçtundan gedir</HelpDef>
-          <HelpDef term="Zəng"><HelpKey>Danışdım</HelpKey> və ya <HelpKey>Cavab vermədi</HelpKey> — addım bağlanır, ssenari davam edir</HelpDef>
-          <HelpDef term="WhatsApp və SMS"><HelpKey>WhatsApp-ı mətnlə aç</HelpKey> sizin WhatsApp-ı hazır mətnlə açır, sonra <HelpKey>Göndərdim</HelpKey></HelpDef>
+          <HelpDef term="Məktub">mövzu və mətn artıq kartdadır, düzəldin və <HelpKey>Məktubu göndər</HelpKey> basın — şirkətin poçtundan gedir</HelpDef>
+          <HelpDef term="Zəng">nömrə və nə danışmalı. <HelpKey>Danışdıq</HelpKey> və ya <HelpKey>Cavab vermədi</HelpKey> — plan davam edir, <HelpKey>Razılaşdıq</HelpKey> — plan bitir</HelpDef>
+          <HelpDef term="WhatsApp və SMS"><HelpKey>WhatsApp-da aç</HelpKey> sizin WhatsApp-ı hazır mətnlə açır, sonra <HelpKey>Göndərdim</HelpKey></HelpDef>
           <HelpDef term="Tapşırıq"><HelpKey>Edildi</HelpKey></HelpDef>
         </dl>
         <p>
           <HelpKey>Sabaha keçir</HelpKey> toxunuşu bir gün sürüşdürür, <HelpKey>Ötür</HelpKey> növbəti addıma keçir,
-          <HelpKey>Bir daha əlaqə saxlama</HelpKey> (siyahıda) ssenarini dayandırır və bu ünvana daha yazmır. Öz
+          <HelpKey>Müştəri cavab yazdı</HelpKey> planı dayandırır: söhbəti siz davam etdirirsiniz. <HelpKey>Bir daha əlaqə saxlama</HelpKey> (siyahıda) ssenarini dayandırır və bu ünvana daha yazmır. Öz
           günündə edilməyən toxunuş bağlanana qədər gecikmiş qalır.
+        </p>
+        <p>
+          Səhv basdınızsa — ekranın aşağısındakı mesajda və ya kartın özündə <HelpKey>Geri qaytar</HelpKey>, on dəqiqə
+          ərzində. Göndərilmiş məktubu geri qaytarmaq olmur.
         </p>
       </HelpSection>
 
@@ -50,9 +54,11 @@ export default function SequencesHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Sövdələşmədən — «Satış ssenarisi» blokunda <HelpKey>Ssenarini başlat</HelpKey>. Ssenari sövdələşmənin
-            kontaktı üçün gedir, toxunuşları sövdələşmənin məsulu edir. Kontaktı olmayan sövdələşmədə başlatmaq
-            olmur — blok bunu deyəcək.
+            Sövdələşmədən — «Satış ssenarisi» blokunda «Müştəri ilə indi vəziyyət necədir?» sualına cavab verin. Sağda
+            hansı gün nə edəcəyiniz görünür; mətni oxumaq üçün addımın üstünə basın. Sonra <HelpKey>Planı başlat</HelpKey>.
+            Dörd hazır plan dərhal var, öz ssenariləriniz aşağıdadır. Başladığınız plan «Satış ssenariləri» bölməsinə
+            düşür — orada mətnləri və günləri bütün şirkət üçün dəyişmək olar. Addımları sövdələşmənin məsulu edir.
+            Kontaktı olmayan sövdələşmədə başlatmaq olmur — blok bunu deyəcək.
           </p>
         </HelpStep>
         <HelpStep n={3}>
@@ -67,7 +73,7 @@ export default function SequencesHelpAz() {
       <HelpSection title="Ssenari nə vaxt dayanır">
         <p>
           Özü — müştəri cavab verəndə, görüş təyin olunanda və ya sövdələşmə bağlananda (qazanılan və ya
-          uduzulan); nəyin dayandırdığını ssenaridə seçirsiniz. Əl ilə — kartda <HelpKey>Ssenarini dayandır</HelpKey>.
+          uduzulan); nəyin dayandırdığını ssenaridə seçirsiniz. Əl ilə — kartda <HelpKey>Planı dayandır</HelpKey>.
           Kart son ssenarinin necə bitdiyini göstərir.
         </p>
         <HelpCallout kind="tip">

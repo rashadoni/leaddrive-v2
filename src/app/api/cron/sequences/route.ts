@@ -8,6 +8,7 @@ import type { Locale } from "@/i18n/routing"
 import { loadOrganizationLocale } from "@/lib/ticketing/customer-locale"
 import { sequenceWords, stepKindWord } from "@/lib/sequence-text"
 import { sendSequenceTouchDigests } from "@/lib/sequence-touch-digest"
+import { withEntry } from "@/lib/sequence-step-log"
 
 /**
  * S3 Sales Sequences runner cron — the touches that have NOBODY to do them.
@@ -113,6 +114,9 @@ export async function POST(req: NextRequest) {
       const locale = await localeOf(enrollment.organizationId)
       const words = sequenceWords(locale)
       const kind = stepKindWord(locale, step.type)
+      const stepLog = withEntry(enrollment.stepLog, {
+        step: enrollment.currentStep, what: "task", at: now.toISOString(), by: null, dueAt: enrollment.nextStepAt?.toISOString() ?? null,
+      }) as unknown as Prisma.InputJsonValue
 
       // Atomic: guarded claim + side-effect in one transaction. Claim FIRST so
       // a lost race skips the side-effect; a failed side-effect rolls back the claim.
@@ -128,12 +132,14 @@ export async function POST(req: NextRequest) {
             ? {
                 currentStep: newCurrentStep,
                 nextStepAt: computeNextStepAt(now, nextStep.delayDays, { workdaysOnly: enrollment.sequence.workdaysOnly }),
+                stepLog,
               }
             : {
                 status: "completed",
                 completedAt: now,
                 nextStepAt: null,
                 currentStep: newCurrentStep,
+                stepLog,
               },
         })
         if (claim.count === 0) return false

@@ -28,15 +28,19 @@ export default function SequencesHelpEn() {
 
       <HelpSection title="Closing a touch">
         <dl className="rounded-md border p-3">
-          <HelpDef term="Email"><HelpKey>Write the email</HelpKey> — the text comes from the step, the letter goes from the company&apos;s mail</HelpDef>
-          <HelpDef term="Call"><HelpKey>We talked</HelpKey> or <HelpKey>No answer</HelpKey> — the step closes, the sequence goes on</HelpDef>
-          <HelpDef term="WhatsApp and SMS"><HelpKey>Open WhatsApp with the text</HelpKey> opens your WhatsApp with the text ready, then <HelpKey>Sent</HelpKey></HelpDef>
+          <HelpDef term="Email">the subject and text are already on the card; edit them and press <HelpKey>Send the email</HelpKey> — it goes from the company&apos;s mail</HelpDef>
+          <HelpDef term="Call">the number and what to talk about. <HelpKey>We talked</HelpKey> or <HelpKey>No answer</HelpKey> — the plan goes on, <HelpKey>Agreed</HelpKey> — the plan is over</HelpDef>
+          <HelpDef term="WhatsApp and SMS"><HelpKey>Open WhatsApp</HelpKey> opens your WhatsApp with the text ready, then <HelpKey>I sent it</HelpKey></HelpDef>
           <HelpDef term="Task"><HelpKey>Done</HelpKey></HelpDef>
         </dl>
         <p>
           <HelpKey>Move to tomorrow</HelpKey> shifts the touch by a day, <HelpKey>Skip</HelpKey> moves to the next step,
-          <HelpKey>Don&apos;t contact again</HelpKey> (in the list) stops the sequence and never writes to that address
+          <HelpKey>The client replied</HelpKey> stops the plan: you carry on the conversation. <HelpKey>Don&apos;t contact again</HelpKey> (in the list) stops the sequence and never writes to that address
           again. A touch not done on its day stays overdue until it is closed.
+        </p>
+        <p>
+          Pressed the wrong thing? <HelpKey>Undo</HelpKey> in the message at the bottom of the screen or on the card, for
+          ten minutes. A letter that has been sent cannot be taken back.
         </p>
       </HelpSection>
 
@@ -46,8 +50,11 @@ export default function SequencesHelpEn() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            From a deal — <HelpKey>Start a sequence</HelpKey> in the «Sales sequence» block. It runs for the deal&apos;s
-            contact; the deal&apos;s owner does the touches. A deal without a contact cannot start one — the block says so.
+            From a deal — answer «How are things with the client now?» in the «Sales sequence» block. On the right you see
+            what to do on which day; press a step to read its text. Then <HelpKey>Start the plan</HelpKey>. Four ready
+            plans are there at once, your own sequences stand below. A started plan appears in «Sales sequences», where
+            its texts and days can be changed for the whole company. The deal&apos;s owner does the steps. A deal without a
+            contact cannot start one — the block says so.
           </p>
         </HelpStep>
         <HelpStep n={3}>
@@ -61,7 +68,7 @@ export default function SequencesHelpEn() {
       <HelpSection title="When a sequence stops">
         <p>
           By itself — when the client replies, a meeting is booked or the deal closes (won or lost); the sequence
-          says which of these stop it. By hand — <HelpKey>Stop the sequence</HelpKey> on the card. The card shows
+          says which of these stop it. By hand — <HelpKey>Stop the plan</HelpKey> on the card. The card shows
           how the last sequence ended.
         </p>
         <HelpCallout kind="tip">

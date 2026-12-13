@@ -39,6 +39,28 @@ export async function lineNumberOwner(dialled: string | null | undefined): Promi
   return row ?? null
 }
 
+/**
+ * The organization a caller's phone is listed for on somebody else's number,
+ * or null. Owner, 2026-12-13: the demo organization has no number, and calls
+ * from its own phones to the client's number are its calls. Both numbers must
+ * match a row a superadmin wrote; a withheld number matches none. The number
+ * answers a client's pharmacies: a failed read here is "no such phone", and the
+ * call goes to the number's holder as it did before the list existed.
+ */
+export async function callerLineOwner(dialled: string | null | undefined, caller: string | null | undefined): Promise<LineOwner | null> {
+  const lineE164 = normalizeLineNumber(dialled), callerE164 = normalizeLineNumber(caller)
+  if (!lineE164 || !callerE164) return null
+  try {
+    const row: LineOwner | null = await runWithRlsBypass(() => prisma.voiceLineCaller.findUnique({
+      where: { lineE164_callerE164: { lineE164, callerE164 } }, select: { organizationId: true, channelConfigId: true },
+    }))
+    return row ?? null
+  } catch (error) {
+    console.warn("[voice-line] caller list not read", error instanceof Error ? error.name : typeof error)
+    return null
+  }
+}
+
 /** The organization an Asterisk call already belongs to, or null when there is
  * no such call or (never expected: the station mints a UUID per call) the id
  * appears in two organizations. */
@@ -53,26 +75,29 @@ export async function callOrganization(callId: string): Promise<string | null> {
 
 /**
  * The organization a PBX callback acts in: the call's own when it exists, else
- * the holder of the number dialled, else the installation default. Null only
- * when nothing is configured at all.
+ * the one the caller's phone is listed for on this number, else the holder of
+ * the number dialled, else the installation default. Null only when nothing is
+ * configured at all.
  */
-export async function voiceOrganizationFor(input: { callId?: string | null; dialled?: string | null }): Promise<LineOwner | null> {
+export async function voiceOrganizationFor(input: { callId?: string | null; dialled?: string | null; caller?: string | null }): Promise<LineOwner | null> {
   if (input.callId) {
     const owner = await callOrganization(input.callId)
     if (owner) return { organizationId: owner, channelConfigId: null }
   }
-  const line = await lineNumberOwner(input.dialled)
+  const line = await callerLineOwner(input.dialled, input.caller) ?? await lineNumberOwner(input.dialled)
   if (line) return line
   const fallback = process.env.VOICE_AGENT_ORGANIZATION_ID?.trim()
   return fallback ? { organizationId: fallback, channelConfigId: null } : null
 }
 
-/** Whether the organization holds a number routed to this channel: what lets a
- * phone line's agent run in an organization other than the default one. */
+/** Whether the organization holds a number routed to this channel, or takes
+ * some callers of another's number on it: what lets a phone line's agent run in
+ * an organization other than the default one. */
 export async function organizationHoldsLine(organizationId: string, channelConfigId: string): Promise<boolean> {
   if (!organizationId || !channelConfigId) return false
-  const row: { id: string } | null = await runWithRlsBypass(() => prisma.voiceLineNumber.findFirst({
-    where: { organizationId, channelConfigId }, select: { id: true },
-  }))
+  const where = { organizationId, channelConfigId }
+  const row: { id: string } | null = await runWithRlsBypass(async () =>
+    await prisma.voiceLineNumber.findFirst({ where, select: { id: true } })
+      ?? await prisma.voiceLineCaller.findFirst({ where, select: { id: true } }))
   return row !== null
 }

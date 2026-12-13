@@ -17,13 +17,15 @@
  * internal ids); promo codes filtered to active + in-window + under the
  * member's per-customer limit. No cross-member or cross-tenant data.
  */
-import { NextResponse } from "next/server"
+import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { runWithTenant } from "@/lib/rls-context"
 import { getPortalUser } from "@/lib/portal-auth"
 import { resolveTierFromList, type ActiveTierRow } from "@/lib/loyalty/tier-resolver"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import QRCode from "qrcode"
+import { screenLocale } from "@/lib/ticketing/customer-locale"
+import { seedLanguage, shownTier } from "@/lib/loyalty/seed-texts"
 
 /** Org.features is stored as a JSON string OR a native string[] depending on
  *  vintage — normalize to string[] (same as portal-tickets/portal-config). */
@@ -47,7 +49,7 @@ type PortalTier = {
   benefits: unknown
 }
 
-export async function GET() {
+export async function GET(req?: NextRequest) {
   const user = await getPortalUser()
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
@@ -58,7 +60,7 @@ export async function GET() {
     // ── feature gate ──────────────────────────────────────────────
     const org = await prisma.organization.findFirst({
       where: { id: orgId },
-      select: { features: true },
+      select: { features: true, settings: true },
     })
     const enabled = parseFeatures(org?.features).includes("loyalty_portal")
     if (!enabled) return NextResponse.json({ success: true, enabled: false })
@@ -75,12 +77,13 @@ export async function GET() {
     const tierRows = await prisma.loyaltyTier.findMany({
       where: { organizationId: orgId, isActive: true },
       orderBy: [{ minLifetimePoints: "asc" }, { code: "asc" }],
-      select: { code: true, name: true, minLifetimePoints: true, multiplier: true, benefits: true },
+      select: { code: true, name: true, description: true, minLifetimePoints: true, multiplier: true, benefits: true },
     })
+    const language = seedLanguage(screenLocale(req?.cookies?.get("NEXT_LOCALE")?.value, org?.settings))
     const tiers: PortalTier[] = tierRows.map(
-      (t: { code: string; name: string; minLifetimePoints: number; multiplier: unknown; benefits: unknown }) => ({
+      (t: { code: string; name: string; description: string | null; minLifetimePoints: number; multiplier: unknown; benefits: unknown }) => ({
         code: t.code,
-        name: t.name,
+        name: shownTier(t, language).name,
         minLifetimePoints: t.minLifetimePoints,
         multiplier: decimalToNumber(t.multiplier),
         benefits: t.benefits,

@@ -126,6 +126,7 @@ model Organization {
   pharmacyPhoneOrders   PharmacyPhoneOrder[]
   pharmacyChatSessions  PharmacyChatSession[]
   voiceLineNumbers      VoiceLineNumber[]
+  voiceLineCallers      VoiceLineCaller[]
   pharmacyPhoneOrderLines PharmacyPhoneOrderLine[]
   pharmacyWaitlistItems PharmacyWaitlistItem[]
   reviewerAccessGrants  ReviewerAccessGrant[]
@@ -23168,6 +23169,9 @@ model SalesSequence {
   /// to the client. Consumed by src/lib/sequence-deal-start.ts.
   autoStartStage    String?
   autoStartOnQuote  Boolean              @default(false)
+  /// The ready plan it was made from when started on a deal (SequenceTemplate.key,
+  /// src/lib/sequence-deal-plans.ts): one sequence per plan in an organization.
+  templateKey       String?
   createdBy         String?
   creator           User?                @relation("SequenceCreator", fields: [createdBy], references: [id], onDelete: SetNull)
   createdAt         DateTime             @default(now())
@@ -23175,6 +23179,7 @@ model SalesSequence {
   steps             SequenceStep[]
   enrollments       SequenceEnrollment[]
 
+  @@unique([organizationId, templateKey])
   @@index([organizationId])
   @@index([organizationId, isActive])
   @@map("sales_sequences")
@@ -23234,11 +23239,14 @@ model SequenceEnrollment {
   repliedAt       DateTime? // inbound reply from the enrolled person detected
   meetingBookedAt DateTime? // meeting activity logged with the enrolled person
   lastOutcome     String? // outcome of the most recent completed step: "done" | "no_answer" | "skipped"
-  exitReason      String? // "replied" | "meeting_booked" | "deal_closed" | "manual"
+  exitReason      String? // "replied" | "meeting_booked" | "deal_closed" | "manual" | "opted_out" | "agreed"
   /// E1 email threading state: { rootSubject, messageIds: string[] } — the
   /// RFC Message-IDs WE minted for this enrollment's sent emails (cap 20).
   /// Shape owned by src/lib/sequence-threading.ts.
   threading       Json?
+  /// How each step ended, and what is needed to take a mistaken press back.
+  /// Shape owned by src/lib/sequence-step-log.ts.
+  stepLog         Json          @default("[]")
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
@@ -26206,8 +26214,32 @@ model VoiceLineNumber {
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
+  callers VoiceLineCaller[]
+
   @@index([organizationId])
   @@map("voice_line_numbers")
+}
+
+/// A phone whose calls on another organization's number belong to this one: the
+/// demo organization has no number of its own. Every other caller stays with the
+/// number's holder (src/lib/voip/line-numbers.ts).
+model VoiceLineCaller {
+  id              String          @id @default(cuid())
+  organizationId  String
+  organization    Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// This organization's VoIP channel the calls belong to.
+  channelConfigId String
+  lineE164        String
+  line            VoiceLineNumber @relation(fields: [lineE164], references: [e164], onDelete: Cascade)
+  callerE164      String
+  label           String?
+  createdById     String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@unique([lineE164, callerE164])
+  @@index([organizationId])
+  @@map("voice_line_callers")
 }
 
 /// A product line of a deal (owner 2026-10-26: «товары в сделке: строки с
