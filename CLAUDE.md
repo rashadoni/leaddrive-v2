@@ -3151,6 +3151,23 @@ kimi açıq qalmasın»; на проде 9 дней агента из 11 не з
 - Новый модуль появляется в карточке сам (из `navItems`); рисунок и строка «что это» — из `module-wall.ts`.
 - Стерегут `api-admin-tenant-modules.test.ts` (настоящие маршруты до пунктов меню клиента) и `tenant-module-picker.test.ts`.
 
+## Сайт отвечает только через Cloudflare — `ops/nginx/leaddrive-cloudflare-edge*.conf` (2026-12-13)
+
+Запрос, пришедший на прод по адресу сервера, получает 403 в каждом блоке `server`. Напрямую проходят только станция АТС
+(`/api/internal/asterisk/*`, `/api/internal/voice-agent/*` — она ходит мимо Cloudflare, у неё свой токен) и проверка
+сертификата (`/.well-known/acme-challenge/*`).
+
+- **На проде включено с 2026-12-13** (владелец: «Да, включай»). Ставит `scripts/nginx-install-cloudflare-edge.sh --apply` (root; `--remove` — обратно). После перезагрузки nginx
+  он спрашивает живой сайт через Cloudflare, станционный путь и прямой вход; ответ не тот — сам возвращает прежние файлы.
+- **Перед правкой — репетиция `scripts/rehearse-cloudflare-edge.sh`** на копии `/etc/nginx` прода: `nginx -t` доказывает только
+  синтаксис. 2026-08-29 такое правило отказало всем: сравнивался `$remote_addr`, уже подменённый адресом посетителя. Здесь —
+  `$realip_remote_addr`, адрес самого соединения.
+- **Новый блок `server` — с `include snippets/leaddrive-cloudflare-edge-guard.conf;`**, иначе он и есть обход. Новый путь для того, кто
+  ходит мимо Cloudflare, — в `map` того же файла. Список сетей Cloudflare — тот же, что в `src/lib/request-ip.ts`.
+- **Свой домен клиента обязан идти через Cloudflare** (на 2026-12-13 ни один не направлен на прод).
+- Не сделано: подпись запросов Cloudflare (Authenticated Origin Pulls) и сторож, который скажет, что правило снято.
+- Стережёт `nginx-cloudflare-edge.test.ts`.
+
 ## Учётку администратора платформы не правит компания — `src/lib/platform-admin-protection.ts` (2026-12-13)
 
 Администратор платформы (`superadmin`) — строка обычной компании, но управляет всеми клиентами, поэтому администраторы
