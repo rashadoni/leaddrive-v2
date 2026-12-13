@@ -6,6 +6,7 @@ import {
   validateLeadReportedCustomerStages,
 } from "@/lib/inbox/customer-stage"
 import { nonNegativeFinancialAmountSchema } from "@/lib/validation/numeric"
+import { ownFieldsInput } from "./own-fields"
 
 const optionalPhone = z.string().max(50).refine(
   (value) => !value.trim() || isPlausibleLeadPhone(value),
@@ -33,6 +34,8 @@ export const createLeadCommandSchema = z.strictObject({
   assignedTo: z.string().min(1).optional(),
   pipelineId: z.string().min(1).optional(),
   notes: z.string().max(5000).optional(),
+  /** Own fields by name; each value is checked against its field (src/lib/custom-fields/own-fields.ts). */
+  customFields: ownFieldsInput.optional(),
 })
 
 export type CreateLeadCommandInput = z.infer<typeof createLeadCommandSchema>
@@ -67,6 +70,8 @@ export const updateLeadCommandSchema = z.strictObject({
   customerStage: z.enum(LEAD_REPORTED_CUSTOMER_STAGES).optional(),
   salesCallOutcomes: z.array(z.enum(LEAD_REPORTED_CUSTOMER_STAGES)).max(7).optional(),
   customerStageReason: z.string().max(2000).nullable().optional(),
+  /** Only the own fields named here change; null empties one. */
+  customFields: ownFieldsInput.optional(),
   expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
 }).superRefine((value, context) => {
   const outcomes = value.salesCallOutcomes

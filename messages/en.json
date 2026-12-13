@@ -39150,7 +39150,9 @@
     "emptyTitleCompany": "A company has no custom fields yet",
     "emptyAdminCompany": "Add what matters to your business — district, licence date, the number in your accounting system. The field appears on the card, in the form and in the list of companies.",
     "emptyTitleContact": "A contact has no custom fields yet",
-    "emptyAdminContact": "Add what matters to your business — speciality, preferred way to reach them, a card number. The field appears on the card, in the form and in the list of contacts."
+    "emptyAdminContact": "Add what matters to your business — speciality, preferred way to reach them, a card number. The field appears on the card, in the form and in the list of contacts.",
+    "emptyTitleLead": "A lead has no custom fields yet",
+    "emptyAdminLead": "Add what matters to your business — property type, budget, district. The field appears on the card, in the form and in the list of leads, and its value moves to the deal when the deal has a field of the same name."
   },
   "campaignTabs": {
     "resultsTitle": "Campaign results",
@@ -39467,7 +39469,8 @@
     "viewCards": "Cards",
     "viewTable": "Table",
     "sortDeclined": "This list holds more than 20 000 records — narrow it with a filter to sort by a custom field. The usual order is shown now.",
-    "createHintContact": "The field appears on the contact card and in its form, and becomes a column. Choice options, the required level and the lock are in Settings → Custom fields."
+    "createHintContact": "The field appears on the contact card and in its form, and becomes a column. Choice options, the required level and the lock are in Settings → Custom fields.",
+    "createHintLead": "The field appears on the lead card and in its form, and becomes a column. Choice options, the required level and the lock are in Sales → Custom fields."
   },
   "dealNaming": {
     "title": "Deal code & name",
@@ -39650,7 +39653,8 @@
     "sortBy": "Sort by «{column}»",
     "companiesCount": "{count, plural, one {# company} other {# companies}}",
     "groupsCappedRecords": "More than 20 000 records match: the groups count the first 20 000. Narrow the list with a filter.",
-    "contactsCount": "{count, plural, one {# contact} other {# contacts}}"
+    "contactsCount": "{count, plural, one {# contact} other {# contacts}}",
+    "leadsCount": "{count, plural, one {# lead} other {# leads}}"
   },
   "dealQuotes": {
     "part": "Quotes",
