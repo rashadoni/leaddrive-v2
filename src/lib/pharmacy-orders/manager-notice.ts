@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma"
 import { runWithTenant } from "@/lib/rls-context"
 import { decryptForTenantBound } from "@/lib/crypto/tenant-pii-encryption"
 import { phoneOrderPdf, type OrderPdfInput } from "@/lib/pharmacy-orders/order-pdf"
+import { orderListOneLine, orderReceiptText, type OrderTextLine } from "@/lib/pharmacy-orders/order-text"
 import { readableProductName } from "@/lib/pharmacy-orders/product-label"
 import { PHONE_ORDERS_TABLE, phoneOrderLabel } from "@/lib/voice-agent/pharmacy/phone-orders"
 import { TRANSCRIPT_LINE_MARK } from "@/lib/voice-agent/pharmacy/zeytun-transcript-recovery"
@@ -144,23 +145,31 @@ async function sendTemplate(sender: WhatsAppConfig, to: string,
  */
 export const PDF_TEMPLATES = { received: "phone_order_received_pdf", confirmed: "phone_order_confirmed_pdf" } as const
 const TEMPLATE_CHECK_MS = 10 * 60_000
-const templateChecks = new Map<string, { at: number; utility: boolean }>()
+/** Meta's word on one of our templates: usable as a utility message, there but not that, or not there at all. */
+type TemplateState = "utility" | "other" | "missing"
+const templateChecks = new Map<string, { at: number; state: TemplateState }>()
 
-export async function templateIsUtility(sender: WhatsAppConfig, name: string, doFetch: Fetch, now = Date.now()): Promise<boolean> {
-  if (!sender.businessAccountId) return false
+/** The Azerbaijani template of this name in the sender's account, as Meta holds it now; null — Meta could not be asked. */
+async function templateState(sender: WhatsAppConfig, name: string, doFetch: Fetch, now = Date.now()): Promise<TemplateState | null> {
+  if (!sender.businessAccountId) return null
   const key = `${sender.businessAccountId}:${name}`
   const cached = templateChecks.get(key)
-  if (cached && now - cached.at < TEMPLATE_CHECK_MS) return cached.utility
+  if (cached && now - cached.at < TEMPLATE_CHECK_MS) return cached.state
   try {
     const response = await doFetch(`${GRAPH_API_BASE}/${sender.businessAccountId}/message_templates?name=${encodeURIComponent(name)}&fields=name,status,category,language&limit=20`,
       { headers: { Authorization: `Bearer ${sender.accessToken}` }, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) })
     const body = await response.json().catch(() => null) as { data?: Array<{ name?: string; status?: string; category?: string; language?: string }> } | null
     // A failed look is not remembered: the next message asks again.
-    if (!response.ok || !body?.data) return false
-    const utility = body.data.some(t => t.name === name && t.language === "az" && t.status === "APPROVED" && t.category === "UTILITY")
-    templateChecks.set(key, { at: now, utility })
-    return utility
-  } catch { return false }
+    if (!response.ok || !body?.data) return null
+    const own = body.data.filter(t => t.name === name && t.language === "az")
+    const state: TemplateState = own.some(t => t.status === "APPROVED" && t.category === "UTILITY") ? "utility" : own.length ? "other" : "missing"
+    templateChecks.set(key, { at: now, state })
+    return state
+  } catch { return null }
+}
+
+export async function templateIsUtility(sender: WhatsAppConfig, name: string, doFetch: Fetch, now = Date.now()): Promise<boolean> {
+  return (await templateState(sender, name, doFetch, now)) === "utility"
 }
 
 async function uploadPdf(sender: WhatsAppConfig, bytes: Uint8Array<ArrayBuffer>, filename: string, doFetch: Fetch): Promise<string | null> {
@@ -312,33 +321,37 @@ export async function announceCallOrder(db: PrismaClient, orgId: string, provide
  * a line break) and the total, to the number that called.
  */
 export const PHARMACY_RECEIPT_TEMPLATE = "phone_order_received"
+/**
+ * Owner, 2026-12-13: the pharmacy reads its order as text and writes back what to correct. The same three
+ * values as the receipt's, and words that ask for the correction. Ours to submit to the sender's account
+ * (below) and Meta's to approve; until it is approved as a utility message the older receipt goes.
+ */
+export const PHARMACY_REVIEW_TEMPLATE = "phone_order_review"
+const REVIEW_TEMPLATE_BODY = "Sifarişiniz {{1}} qeydə alındı: {{2}}. Cəmi: {{3}} AZN. Düzəliş lazımdırsa, bu mesaja cavab yazın və ya səsli mesaj göndərin."
+const REVIEW_TEMPLATE_SAMPLE = ["TS-1012", "Ketonal 2 ml № 10 — 5 qutu × 8.00 = 40.00 AZN; No-şpa 40 mq № 25 — 10 qutu × 12.50 = 125.00 AZN", "165.00"]
 /** Room for the lines inside Meta's 1024-character body, next to the template's own words. */
 const RECEIPT_LINES_MAX = 700
+/** WhatsApp takes plain text only inside a day of the customer's last message; an hour is kept in hand. */
+const FREE_TEXT_WINDOW_MS = 23 * 60 * 60_000
 
 export type PharmacyReceipt =
-  | { status: "sent"; at: string; messageId: string | null; format?: "pdf"; pdfSkipped?: string }
+  | { status: "sent"; at: string; messageId: string | null
+      /** text — plain text in the open chat; review / received — the template that went; pdf — before 2026-12-13. */
+      format?: "text" | "review" | "received" | "pdf"; pdfSkipped?: string
+      /** The pharmacy answered the list in WhatsApp (whatsapp-orders/agent.ts): when, and whether it changed the order. */
+      review?: { at: string; changed: boolean; corrections: number } }
   | { status: "failed"; at: string; error: string; pdfSkipped?: string }
   | { status: "not_connected" | "no_number"; at: string }
 
-type ReceiptLine = { status: string; productName: string | null; spokenText: string; quantity: number; unit: string }
+type ReceiptLine = Omit<OrderTextLine, "unitPrice" | "lineTotal"> & Partial<Pick<OrderTextLine, "unitPrice" | "lineTotal">>
 
 /**
- * The order's lines as the pharmacy reads them: the catalog name of a found
- * line, the caller's own words for one the manager still has to find. Whole
- * lines only; what does not fit is counted, not cut in the middle.
+ * The order's lines as the pharmacy reads them in a template: the catalog name of a found line, the
+ * caller's own words for one the manager still has to find, the quantity, the price and the line's sum.
+ * Whole lines only; what does not fit is counted, not cut in the middle.
  */
 export function receiptLines(lines: ReceiptLine[]): string {
-  const items = lines.map(line => oneLine(`${line.status === "resolved" && line.productName ? readableProductName(line.productName)
-    : `${line.spokenText} (yoxlanılır)`} — ${line.quantity} ${line.unit}`, RECEIPT_LINES_MAX - 40))
-  let text = ""
-  for (const [index, item] of items.entries()) {
-    const rest = items.length - index - 1
-    const next = text ? `${text}; ${item}` : item
-    const tail = rest ? `; və daha ${rest} mövqe` : ""
-    if (text && `${next}${tail}`.length > RECEIPT_LINES_MAX) return `${text}; və daha ${items.length - index} mövqe`
-    text = next
-  }
-  return text || "—"
+  return orderListOneLine(lines.map(line => ({ ...line, unitPrice: line.unitPrice ?? null, lineTotal: line.lineTotal ?? null })), RECEIPT_LINES_MAX)
 }
 
 /**
@@ -354,11 +367,67 @@ export function confirmedOnCall<T extends { totalAmount: Prisma.Decimal; lines: 
   return { ...order, lines, totalAmount }
 }
 
+/** One plain-text message into the pharmacy's chat; the provider's id of it, or null when it did not go. */
+type SendText = (input: { organizationId: string; conversationId: string; channelConfigId: string; to: string; body: string
+  metadata: Record<string, unknown> }) => Promise<{ messageId: string | null } | null>
+
 type PharmacyDeps = { fetch?: Fetch; now?: () => Date; sender?: (orgId: string) => Promise<WhatsAppConfig | null>
   /** Meta refused the PDF after accepting it: send the plain message, and say why on the order. */
-  pdfFailed?: string }
+  pdfFailed?: string
+  /** Meta refused the list after accepting it (its text, or the template that asks for corrections): the older template, once. */
+  listRefused?: string
+  /** Plain text into the chat (the inbox's own sender by default), while WhatsApp's day is open. */
+  sendText?: SendText }
 
-/** Send the pharmacy its list once, on the number it called from; claimed first (pharmacyReceipt still empty). */
+/** The inbox's sender: it records the message in the conversation, as a person's or the order agent's reply is. */
+const sendChatText: SendText = async (input) => {
+  const { sendConversationReply } = await import("@/lib/inbox/send-conversation-reply")
+  const result = await sendConversationReply({ organizationId: input.organizationId, channel: "whatsapp", to: input.to, body: input.body,
+    conversationId: input.conversationId, channelConfigId: input.channelConfigId, extraMetadata: input.metadata })
+  if (!result.success) return null
+  const id = (result.data as { id?: unknown } | undefined)?.id
+  const row = typeof id === "string" ? await prisma.channelMessage.findFirst({ where: { id, organizationId: input.organizationId }, select: { externalId: true } }) : null
+  return { messageId: row?.externalId ?? null }
+}
+
+/** What marks a message of the pharmacy's chat as the order line's own (the order agent reads it as its own words). */
+const receiptMetadata = (orderId: string) => ({ pharmacyChatOrder: true, phoneOrderReceipt: orderId })
+
+/**
+ * The review template is ours to put into the sender's account: asked for once when Meta holds none, and
+ * used once Meta approved it. A refusal changes nothing — the older receipt goes meanwhile.
+ */
+async function submitReviewTemplate(sender: WhatsAppConfig, doFetch: Fetch) {
+  if (!sender.businessAccountId) return
+  templateChecks.set(`${sender.businessAccountId}:${PHARMACY_REVIEW_TEMPLATE}`, { at: Date.now(), state: "other" })
+  try {
+    const response = await doFetch(`${GRAPH_API_BASE}/${sender.businessAccountId}/message_templates`, { method: "POST",
+      headers: { Authorization: `Bearer ${sender.accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ name: PHARMACY_REVIEW_TEMPLATE, language: "az", category: "UTILITY",
+        components: [{ type: "BODY", text: REVIEW_TEMPLATE_BODY, example: { body_text: [REVIEW_TEMPLATE_SAMPLE] } }] }),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS) })
+    console.log(`[phone-order] review template submitted ${JSON.stringify({ status: response.status })}`)
+  } catch { /* asked again after the next look that finds none */ }
+}
+
+/** Which template carries the list now: the one that asks for corrections once Meta approved it. */
+async function receiptTemplate(sender: WhatsAppConfig, doFetch: Fetch): Promise<{ name: string; format: "review" | "received" }> {
+  const state = await templateState(sender, PHARMACY_REVIEW_TEMPLATE, doFetch)
+  if (state === "utility") return { name: PHARMACY_REVIEW_TEMPLATE, format: "review" }
+  if (state === "missing") void submitReviewTemplate(sender, doFetch)
+  return { name: PHARMACY_RECEIPT_TEMPLATE, format: "received" }
+}
+
+/**
+ * Send the pharmacy its list once, on the number it called from; claimed first (pharmacyReceipt still empty).
+ *
+ * Owner, 2026-12-13: as text, not as the PDF — the pharmacy reads what it ordered (name, quantity, price,
+ * total) and answers in the same chat with what to correct; the PDF comes with the manager's confirmation.
+ * The list is written into the pharmacy's WhatsApp conversation and the order remembers that conversation:
+ * an answer there is the order agent's to read against this order (whatsapp-orders/review.ts). Plain text
+ * while the pharmacy wrote to this number in the last day — every line on its own row; a template otherwise,
+ * the only thing WhatsApp lets a company send first.
+ */
 export async function sendPharmacyReceipt(db: PrismaClient, orgId: string, orderId: string,
   deps: PharmacyDeps = {}): Promise<PharmacyReceipt | null> {
   const now = deps.now ?? (() => new Date())
@@ -374,8 +443,9 @@ export async function sendPharmacyReceipt(db: PrismaClient, orgId: string, order
           unit: true, unitPrice: true, lineTotal: true } } } })
     if (!found) return null
     const order = confirmedOnCall(found)
-    const record = async (receipt: PharmacyReceipt) => {
-      await db.pharmacyPhoneOrder.updateMany({ where: { id: orderId, organizationId: orgId }, data: { pharmacyReceipt: receipt } })
+    const record = async (receipt: PharmacyReceipt, conversationId?: string) => {
+      await db.pharmacyPhoneOrder.updateMany({ where: { id: orderId, organizationId: orgId },
+        data: { pharmacyReceipt: receipt, ...(conversationId ? { conversationId } : {}) } })
       return receipt
     }
     const at = () => now().toISOString()
@@ -383,14 +453,42 @@ export async function sendPharmacyReceipt(db: PrismaClient, orgId: string, order
     if (!/^\+[1-9]\d{7,14}$/u.test(phone)) return record({ status: "no_number", at: at() })
     const sender = await (deps.sender ?? ((id: string) => phoneOrderSender(id, db)))(orgId)
     if (!sender) return record({ status: "not_connected", at: at() })
-    const withPdf = deps.pdfFailed ? { ok: false as const, pdfSkipped: deps.pdfFailed }
-      : await sendOrderDocument(sender, phone, PDF_TEMPLATES.received, orderDocument(order, { kind: "received" }), deps.fetch ?? fetch)
-    if (withPdf.ok) return record({ status: "sent", at: at(), messageId: withPdf.id, format: "pdf" })
-    logPdfSkipped(orderId, PDF_TEMPLATES.received, withPdf.pdfSkipped)
-    const result = await sendTemplate(sender, phone, { name: PHARMACY_RECEIPT_TEMPLATE,
-      body: [phoneOrderLabel(order.number), receiptLines(order.lines), order.totalAmount.toFixed(2)] }, deps.fetch ?? fetch)
-    const pdfSkipped = withPdf.pdfSkipped
-    return record(result.ok ? { status: "sent", at: at(), messageId: result.id, pdfSkipped } : { status: "failed", at: at(), error: result.error, pdfSkipped })
+    const doFetch = deps.fetch ?? fetch
+    const label = phoneOrderLabel(order.number)
+    const text = orderReceiptText(label, order)
+    const waId = phone.slice(1)
+    // The pharmacy's conversation with the company, as its own first message would open it (the webhook
+    // keys a WhatsApp conversation by the sender's number): the list is read there by people and by the agent.
+    const conversation = await db.socialConversation.upsert({
+      where: { organizationId_platform_externalId: { organizationId: orgId, platform: "whatsapp", externalId: waId } },
+      create: { organizationId: orgId, platform: "whatsapp", externalId: waId, channelConfigId: sender.id,
+        contactName: order.company?.name ?? order.pharmacyName ?? "", lastMessage: text.slice(0, 200), lastMessageAt: now() },
+      update: {}, select: { id: true },
+    }).catch(() => null)
+    const pdfSkipped = deps.pdfFailed
+    const plainOnly = Boolean(pdfSkipped ?? deps.listRefused)
+    if (conversation && !plainOnly) {
+      const wrote = await db.channelMessage.findFirst({ where: { organizationId: orgId, conversationId: conversation.id, direction: "inbound",
+        channelType: "whatsapp", channelConfigId: sender.id, historyImportedAt: null, createdAt: { gt: new Date(now().getTime() - FREE_TEXT_WINDOW_MS) } },
+        select: { id: true } })
+      const sent = wrote ? await (deps.sendText ?? sendChatText)({ organizationId: orgId, conversationId: conversation.id, channelConfigId: sender.id,
+        to: waId, body: text, metadata: receiptMetadata(orderId) }).catch(() => null) : null
+      if (sent) return record({ status: "sent", at: at(), messageId: sent.messageId, format: "text" }, conversation.id)
+    }
+    const template = plainOnly ? { name: PHARMACY_RECEIPT_TEMPLATE, format: "received" as const } : await receiptTemplate(sender, doFetch)
+    const result = await sendTemplate(sender, phone, { name: template.name,
+      body: [label, receiptLines(order.lines), order.totalAmount.toFixed(2)] }, doFetch)
+    if (!result.ok) return record({ status: "failed", at: at(), error: result.error, ...(pdfSkipped ? { pdfSkipped } : {}) })
+    if (conversation) {
+      // The template's own words are Meta's; the conversation keeps what the pharmacy was told.
+      await db.channelMessage.create({ data: { organizationId: orgId, channelConfigId: sender.id, direction: "outbound", channelType: "whatsapp",
+        from: sender.phoneNumberId, to: waId, body: text, status: "sent", externalId: result.id ?? undefined, conversationId: conversation.id,
+        createdAt: now(), metadata: { channel: "whatsapp", template: template.name, ...(result.id ? { waMessageId: result.id } : {}), ...receiptMetadata(orderId) } } })
+        .then(() => db.socialConversation.updateMany({ where: { id: conversation.id, organizationId: orgId },
+          data: { lastMessage: text.slice(0, 200), lastMessageAt: now() } }))
+        .catch((error: unknown) => console.warn("[phone-order] receipt not written to the chat", error instanceof Error ? error.name : typeof error))
+    }
+    return record({ status: "sent", at: at(), messageId: result.id, format: template.format, ...(pdfSkipped ? { pdfSkipped } : {}) }, conversation?.id)
   })
 }
 
@@ -469,7 +567,7 @@ export async function notifyPharmacyOfDecision(db: PrismaClient, orgId: string, 
  * code; the card shows it in red like any other failure.
  */
 export async function recordPhoneOrderMessageFailure(db: PrismaClient, orgId: string, messageId: string, code: unknown, now = new Date(),
-  deps: Omit<PharmacyDeps, "pdfFailed" | "now"> = {}) {
+  deps: Omit<PharmacyDeps, "pdfFailed" | "listRefused" | "now"> = {}) {
   const error = `meta_${typeof code === "number" || typeof code === "string" ? String(code).slice(0, 16) : "unknown"}`
   return runWithTenant(orgId, async () => {
     let changed = 0
@@ -492,14 +590,17 @@ export async function recordPhoneOrderMessageFailure(db: PrismaClient, orgId: st
       for (const order of orders) {
         const previous = order[column] as { status?: unknown; kind?: unknown; format?: unknown } | null
         if (previous?.status !== "sent") continue
-        if (previous.format === "pdf") {
+        // The list after the call went as text or by the template that asks for corrections, and Meta refused
+        // it afterwards: the pharmacy still learns what was written down, by the older template, once.
+        const listRefused = column === "pharmacyReceipt" && (previous.format === "text" || previous.format === "review")
+        if (previous.format === "pdf" || listRefused) {
           // The PDF itself was refused (its file, its template): the pharmacy
           // still gets the plain message, once — the column is freed only
           // while it still names this message, and the send claims it again.
           const freed = await db.pharmacyPhoneOrder.updateMany({ where: { id: order.id, organizationId: orgId,
             [column]: { path: ["messageId"], equals: messageId } }, data: { [column]: Prisma.DbNull } })
           if (freed.count !== 1) continue
-          const resend = { ...deps, pdfFailed: error, now: () => now }
+          const resend = { ...deps, ...(listRefused ? { listRefused: error } : { pdfFailed: error }), now: () => now }
           await (column === "pharmacyReceipt" ? sendPharmacyReceipt(db, orgId, order.id, resend) : notifyPharmacyOfDecision(db, orgId, order.id, resend))
           changed += 1
           continue

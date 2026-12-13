@@ -184,7 +184,7 @@ const WORDS: Record<QuotePdfLang, {
   priceScale: string
   /** VAT added on top (owner 2026-12-09: «если цена без ндс пусть пишет что без ндс, если с ндс — что с ндс»). */
   vatNote: (pct: string) => string
-  /** No VAT on top: the prices are final, VAT inside them. */
+  /** No VAT: a private person, or a seller that charges none (2026-12-13: not «VAT inside»). */
   vatIncludedNote: string
   unit: string
 }> = {
@@ -223,7 +223,7 @@ const WORDS: Record<QuotePdfLang, {
     priceScale: "Miqdara görə qiymət",
     unit: "Vahid",
     vatNote: (pct) => `Qiymətlər ƏDV-siz göstərilib. ƏDV ${pct}% ayrıca sətirdə hesablanıb və cəmə daxildir.`,
-    vatIncludedNote: "Qiymətlər ƏDV daxil olmaqla göstərilib.",
+    vatIncludedNote: "ƏDV tətbiq edilmir.",
   },
   ru: {
     title: "КОММЕРЧЕСКОЕ ПРЕДЛОЖЕНИЕ",
@@ -260,7 +260,7 @@ const WORDS: Record<QuotePdfLang, {
     priceScale: "Цена по количеству",
     unit: "Ед.",
     vatNote: (pct) => `Цены указаны без НДС. НДС ${pct}% начислен отдельной строкой и входит в итог.`,
-    vatIncludedNote: "Цены указаны с НДС.",
+    vatIncludedNote: "НДС не начисляется.",
   },
   en: {
     title: "QUOTE",
@@ -297,7 +297,7 @@ const WORDS: Record<QuotePdfLang, {
     priceScale: "Price by quantity",
     unit: "Unit",
     vatNote: (pct) => `Prices exclude VAT. ${pct}% VAT is added on its own line and included in the total.`,
-    vatIncludedNote: "Prices include VAT.",
+    vatIncludedNote: "VAT is not charged.",
   },
 }
 

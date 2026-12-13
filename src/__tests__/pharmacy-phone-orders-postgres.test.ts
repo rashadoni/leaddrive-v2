@@ -1055,7 +1055,7 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
     expect(sent.map(message => [message.template.name, message.to])).toEqual([["phone_order_new", "994501112233"], ["phone_order_received", PHONE.slice(1)]])
     expect(texts(0)).toEqual(["TS-1001", "—", "125.00"])
     expect(texts(1)).toEqual(["TS-1001",
-      "No-şpa 2ml 40 mq № 25 — 10 qutu; Кетонал 2 мл № 10 — 5 ədəd; fluimusil altı yüz, üç qutu (yoxlanılır) — 3 qutu", "125.00"])
+      "No-şpa 2ml 40 mq № 25 — 10 qutu × 12.50 = 125.00 AZN; Кетонал 2 мл № 10 — 5 ədəd; fluimusil altı yüz, üç qutu (yoxlanılır) — 3 qutu", "125.00"])
     expect((await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { id: order.id } })).pharmacyReceipt).toMatchObject({ status: "sent" })
     expect(await announce(ZEYTUN, callId(41))).toEqual({ manager: null, pharmacy: null })
     // A call that left no order, and another organization's call id, send nothing.
@@ -1182,7 +1182,7 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
     const sender = async () => ({ id: "ch", organizationId: ZEYTUN, accessToken: "token", phoneNumberId: "pn1",
       businessAccountId: "waba-r", verifyToken: null, appSecret: null, displayName: null })
     expect(await sendPharmacyReceipt(app as unknown as PrismaClient, ZEYTUN, order.id, { fetch: doFetch, sender }))
-      .toMatchObject({ status: "sent", pdfSkipped: "not_utility" })
+      .toMatchObject({ status: "sent", format: "received" })
     const [number, lines, total] = calls[0].body.template.components[0].parameters.map(parameter => parameter.text)
     expect(number).toBe("TS-" + order.number)
     expect(lines).toBe(receiptLines([order.lines[1], order.lines[2]]))
@@ -1195,7 +1195,9 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
   })
 
   // Owner, 2026-10-29: the order as a PDF like Zeytun's 1C printout, «если точно уверен, что это не будет маркетинговое».
-  it("sends the order as a 1C-named PDF only while Meta holds the template for utility, and the plain list otherwise", async () => {
+  // Owner, 2026-12-13: «не посылать при заказе PDF-файл, чтоб файл был после подтверждения заказа» — the list after
+  // the call is text the pharmacy can answer; the file belongs to the manager's confirmation.
+  it("sends the list after the call as text, and the 1C-named PDF only with the confirmation while Meta holds its template for utility", async () => {
     const { sendPharmacyReceipt, notifyPharmacyOfDecision } = await import("@/lib/pharmacy-orders/manager-notice")
     await saveCall(52, LIST)
     const order = await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { providerCallId: callId(52) },
@@ -1218,26 +1220,37 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
     const sent = (calls: Array<{ url: string; body: unknown }>) =>
       calls.filter(call => call.url.endsWith("/messages")).map(call => call.body as { template: { name: string; components: Array<{ type: string; parameters: unknown[] }> } })
 
-    // Utility: the PDF goes, uploaded to WhatsApp, with the number and the total in the text.
+    // Every template is utility, the PDF's too: the list still goes as text, by the template that asks for corrections.
     const utility = meta("UTILITY")
     expect(await sendPharmacyReceipt(app as unknown as PrismaClient, ZEYTUN, order.id, { fetch: utility.doFetch, sender: sender("waba-u") }))
-      .toMatchObject({ status: "sent", format: "pdf" })
-    const upload = utility.calls.find(call => call.url.endsWith("/media"))!.body as FormData
-    const file = upload.get("file") as File
-    // The upload's own name is ASCII; the pharmacy sees the message's filename.
-    expect([upload.get("type"), file.name, file.size > 1000]).toEqual(["application/pdf", "Sifaris-TS-1001.pdf", true])
-    expect(new TextDecoder("latin1").decode(new Uint8Array(await file.arrayBuffer())).startsWith("%PDF")).toBe(true)
-    expect(sent(utility.calls)).toHaveLength(1)
-    expect(sent(utility.calls)[0].template.name).toBe("phone_order_received_pdf")
-    expect(sent(utility.calls)[0].template.components).toEqual([
-      { type: "header", parameters: [{ type: "document", document: { id: "media-1", filename: "Sifariş TS-1001.pdf" } }] },
-      { type: "body", parameters: [{ type: "text", text: "TS-1001" }, { type: "text", text: "125.00" }] }])
+      .toMatchObject({ status: "sent", format: "review" })
+    expect(utility.calls.some(call => call.url.endsWith("/media"))).toBe(false)
+    expect(sent(utility.calls).map(body => body.template.name)).toEqual(["phone_order_review"])
 
-    // Meta moved it to marketing: no PDF, the plain utility list instead.
+    // Meta took that template, then refused it on the webhook: the older list goes, once, and the card says which.
+    const { recordPhoneOrderMessageFailure: listRefused } = await import("@/lib/pharmacy-orders/manager-notice")
+    const reviewId = ((await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { id: order.id } })).pharmacyReceipt as { messageId: string }).messageId
+    const older = meta("UTILITY")
+    const refusedAt = new Date("2026-12-13T09:00:00.000Z")
+    const refuseList = () => listRefused(app as unknown as PrismaClient, ZEYTUN, reviewId, 132001, refusedAt,
+      { fetch: older.doFetch, sender: sender("waba-u") })
+    expect(await refuseList()).toBe(1)
+    expect(await refuseList()).toBe(0)
+    expect(sent(older.calls).map(body => body.template.name)).toEqual(["phone_order_received"])
+    const afterRefusal = (await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { id: order.id } })).pharmacyReceipt as { messageId: string }
+    expect(afterRefusal).toMatchObject({ status: "sent", format: "received", at: refusedAt.toISOString() })
+    // The older template refused too: failed, with Meta's code, and nothing more is sent.
+    expect(await listRefused(app as unknown as PrismaClient, ZEYTUN, afterRefusal.messageId, 131042, refusedAt,
+      { fetch: older.doFetch, sender: sender("waba-u") })).toBe(1)
+    expect(sent(older.calls)).toHaveLength(1)
+    expect((await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { id: order.id } })).pharmacyReceipt)
+      .toEqual({ status: "failed", at: refusedAt.toISOString(), error: "meta_131042" })
+
+    // Meta holds that template for marketing: the older plain list instead.
     await admin.pharmacyPhoneOrder.update({ where: { id: order.id }, data: { pharmacyReceipt: Prisma.DbNull } })
     const marketing = meta("MARKETING")
     expect(await sendPharmacyReceipt(app as unknown as PrismaClient, ZEYTUN, order.id, { fetch: marketing.doFetch, sender: sender("waba-m") }))
-      .toMatchObject({ status: "sent", pdfSkipped: "not_utility" })
+      .toMatchObject({ status: "sent", format: "received" })
     expect(marketing.calls.some(call => call.url.endsWith("/media"))).toBe(false)
     expect(sent(marketing.calls).map(body => body.template.name)).toEqual(["phone_order_received"])
 
@@ -1254,6 +1267,15 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
     expect(await notifyPharmacyOfDecision(app as unknown as PrismaClient, ZEYTUN, order.id, { fetch: confirmed.doFetch, sender: sender("waba-c") }))
       .toMatchObject({ status: "sent", kind: "confirmed", format: "pdf" })
     expect(sent(confirmed.calls).map(body => body.template.name)).toEqual(["phone_order_confirmed_pdf"])
+    // The file is uploaded to WhatsApp, with the number and the total in the text.
+    const upload = confirmed.calls.find(call => call.url.endsWith("/media"))!.body as FormData
+    const file = upload.get("file") as File
+    // The upload's own name is ASCII; the pharmacy sees the message's filename.
+    expect([upload.get("type"), file.name, file.size > 1000]).toEqual(["application/pdf", "Sifaris-TS-1001.pdf", true])
+    expect(new TextDecoder("latin1").decode(new Uint8Array(await file.arrayBuffer())).startsWith("%PDF")).toBe(true)
+    expect(sent(confirmed.calls)[0].template.components).toEqual([
+      { type: "header", parameters: [{ type: "document", document: { id: "media-1", filename: "Sifariş TS-1001.pdf" } }] },
+      { type: "body", parameters: [{ type: "text", text: "TS-1001" }, { type: "text", text: "125.00" }] }])
 
     // Meta took the PDF, then refused it on the webhook: the plain confirmation goes, once, and the card says why.
     const { recordPhoneOrderMessageFailure } = await import("@/lib/pharmacy-orders/manager-notice")
@@ -1268,6 +1290,37 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
     expect(fallback.calls.some(call => call.url.endsWith("/media"))).toBe(false)
     expect((await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { id: order.id } })).pharmacyNotice)
       .toMatchObject({ status: "sent", kind: "confirmed", pdfSkipped: "meta_131053", at: at.toISOString() })
+  })
+
+  // Owner, 2026-12-13: the manager has no time to listen to every recording to learn what was ordered.
+  it("gives the card the call's transcript, turn by turn, and none of another organization's call", async () => {
+    await saveCall(54, LIST)
+    const order = await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { providerCallId: callId(54) } })
+    const read = async () => (await (await card.GET(json("GET", `/api/v1/pharmacy-orders/${order.id}`), params(order.id))).json()).data.call
+    // No call log: no call on the card.
+    expect(await read()).toBeNull()
+    // The same call id in another organization is not this order's call.
+    await admin.callLog.create({ data: { organizationId: OTHER, direction: "inbound", fromNumber: PHONE, toNumber: "+994125550000", provider: "asterisk",
+      providerCallId: callId(54), callMode: "ai", status: "completed", wasAnswered: true, startedAt: new Date(), endedAt: new Date(),
+      transcription: "Müştəri: başqa təşkilatın zəngi" } })
+    expect(await read()).toBeNull()
+    const call = await admin.callLog.create({ data: { organizationId: ZEYTUN, direction: "inbound", fromNumber: PHONE, toNumber: "+994125550000",
+      provider: "asterisk", providerCallId: callId(54), callMode: "ai", status: "completed", wasAnswered: true, startedAt: new Date(), endedAt: new Date(),
+      duration: 95 } })
+    // A call whose transcript has not arrived yet: the block is simply not there.
+    expect(await read()).toMatchObject({ id: call.id, duration: 95, transcript: [] })
+    await admin.callLog.update({ where: { id: call.id }, data: { transcription: [
+      "AI operator: Salam! Zeytun Pharmaceuticals, sifarişinizi deyin.", "Müştəri: Noşpa ampula, on qutu.", "AI operator: No-şpa on qutu, qeyd etdim. Başqa?",
+      "Müştəri: Ketonal beş ədəd.", "Bu qədər.", "AI operator: Sifarişiniz qəbul olundu."].join("\n") } })
+    expect((await read()).transcript).toEqual([
+      { role: "agent", text: "Salam! Zeytun Pharmaceuticals, sifarişinizi deyin." },
+      { role: "customer", text: "Noşpa ampula, on qutu." },
+      { role: "agent", text: "No-şpa on qutu, qeyd etdim. Başqa?" },
+      // A turn that ran over a line break stays one turn.
+      { role: "customer", text: "Ketonal beş ədəd. Bu qədər." },
+      { role: "agent", text: "Sifarişiniz qəbul olundu." },
+    ])
+    await admin.callLog.deleteMany({})
   })
 
   // Owner, 2026-10-30: the manager downloads the same PDF from the card, to forward it by hand.

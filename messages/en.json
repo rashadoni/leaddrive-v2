@@ -1955,7 +1955,11 @@
         "needs_resume": "Needs resume",
         "active": "Active"
       }
-    }
+    },
+    "colVoen": "VÖEN",
+    "colScore": "Score",
+    "colCreated": "Created",
+    "colDeals": "Deals"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -28385,6 +28389,9 @@
     "priceCardTitle": "Price"
   },
   "quoteBlocks": {
+    "vatPerson": "Private person — no VAT",
+    "vatCompany": "Company — {pct}% VAT on top",
+    "vatWho": "Who for",
     "showTermTotalHint": "Unticked, the customer sees only the monthly and one-time amounts.",
     "showTermTotal": "Show the customer the total for the whole term",
     "lineName": "Line name",
@@ -28420,13 +28427,12 @@
     "totalsTitle": "Total for the customer",
     "totalsEmpty": "Add lines — the total will appear here.",
     "withVat": "VAT {pct}% included",
-    "withoutVat": "Prices are final, no VAT is added on top",
+    "withoutVat": "No VAT: the customer pays none",
     "termTitle": "Contract term",
     "termMonths": "{months} mo",
     "termNone": "No term",
     "forMonths": "For {months} months",
     "forFirstYear": "For the first 12 months",
-    "vatToggle": "Add VAT {pct}% on top",
     "trialToggle": "Free trial period",
     "trialDays": "Days of the trial period",
     "trialDaysUnit": "days",
@@ -35927,7 +35933,7 @@
     "historyPdfNotUtility": "As text: Meta has not approved the PDF template as a utility message yet.",
     "historyPdfFailed": "As text: the PDF did not go through ({reason}).",
     "downloadPdf": "Download PDF",
-    "pdfHint": "The same file the pharmacy gets in WhatsApp — to forward it by hand.",
+    "pdfHint": "The same file the pharmacy gets on WhatsApp once the order is confirmed — to forward it by hand.",
     "historyMetaPayment": "Meta did not deliver it: a payment problem on the WhatsApp Business account (Billing in Meta Business).",
     "historyPharmacyNoNumber": "The caller's number is not a phone number — nothing sent to the pharmacy",
     "historyPharmacyOff": "WhatsApp is not connected — nothing sent to the pharmacy",
@@ -35942,6 +35948,14 @@
     "kpiWrote": "Written",
     "historyWrote": "The pharmacy wrote in WhatsApp, the AI answered",
     "openChat": "Open the chat",
+    "transcriptTitle": "Call transcript",
+    "transcriptHint": "What the pharmacy and the AI operator said — to read instead of listening to the recording",
+    "transcriptPharmacy": "Pharmacy",
+    "transcriptAgent": "AI operator",
+    "transcriptShowAll": "Show the whole call ({count, plural, one {# turn} other {# turns}})",
+    "historyPharmacyAgreed": "The pharmacy read its list on WhatsApp and confirmed it",
+    "historyPharmacyCorrected": "The pharmacy sent corrections on WhatsApp — the list was updated ({count, plural, one {# time} other {# times}})",
+    "historyReceiptOldTemplate": "Without the invitation to send corrections: Meta has not approved the new message template yet.",
     "sourceWhatsApp": "WhatsApp",
     "sourcePhone": "Phone",
     "sourceAll": "All",
@@ -38490,7 +38504,9 @@
     "unsavedTitle": "Close without saving?",
     "unsavedChanged": "You changed: {fields}. If you close, the changes are lost.",
     "unsavedBack": "Go back",
-    "unsavedDrop": "Don't save"
+    "unsavedDrop": "Don't save",
+    "emptyTitleCompany": "A company has no custom fields yet",
+    "emptyAdminCompany": "Add what matters to your business — district, licence date, the number in your accounting system. The field appears on the card, in the form and in the list of companies."
   },
   "campaignTabs": {
     "resultsTitle": "Campaign results",
@@ -38801,7 +38817,12 @@
     "colOwner": "Owner",
     "colCreated": "Created",
     "colStageSince": "In stage since",
-    "lockedCell": "Only an administrator changes this"
+    "lockedCell": "Only an administrator changes this",
+    "createHintCompany": "The field appears on the company card and in its form, and becomes a column. Choice options, the required level and the lock are in Settings → Custom fields.",
+    "viewMode": "How the list looks",
+    "viewCards": "Cards",
+    "viewTable": "Table",
+    "sortDeclined": "This list holds more than 20 000 records — narrow it with a filter to sort by a custom field. The usual order is shown now."
   },
   "dealNaming": {
     "title": "Deal code & name",
@@ -38963,7 +38984,6 @@
     "apply": "Apply",
     "removeFilter": "Remove the filter «{filter}»",
     "clearAll": "Remove all",
-    "dealsFound": "{count, plural, one {# deal} other {# deals}}",
     "dealsCount": "{count, plural, one {# deal} other {# deals}}",
     "groupBy": "Group by",
     "noGrouping": "No grouping",
@@ -38981,7 +39001,10 @@
     "toOnly": "up to {to}",
     "groupsFailed": "Could not read the groups. Try again.",
     "moreInGroup": "{count, plural, one {Show # more} other {Show # more}}",
-    "groupsCapped": "More than 20 000 deals match: the groups count the first 20 000. Narrow the list with a filter."
+    "groupsCapped": "More than 20 000 deals match: the groups count the first 20 000. Narrow the list with a filter.",
+    "sortBy": "Sort by «{column}»",
+    "companiesCount": "{count, plural, one {# company} other {# companies}}",
+    "groupsCappedRecords": "More than 20 000 records match: the groups count the first 20 000. Narrow the list with a filter."
   },
   "dealQuotes": {
     "part": "Quotes",
