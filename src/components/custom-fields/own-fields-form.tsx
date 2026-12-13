@@ -8,7 +8,7 @@
  * footer (`OwnFieldsWorthButtons`), before the save goes out.
  */
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { TriangleAlert } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
@@ -42,6 +42,10 @@ export function useOwnFieldsForm({ open, api, recordId, stored, orgId, idPrefix 
   const [problemField, setProblemField] = useState<string | null>(null)
   const [worth, setWorth] = useState<OwnFieldDef[]>([])
 
+  const read = useCallback(() => fetch(`${api}/own-fields`, { headers: orgId ? { "x-organization-id": orgId } : {} as Record<string, string> })
+    .then((response) => response.json())
+    .then(readOwnFieldsAccess), [api, orgId])
+
   useEffect(() => {
     if (!open) return
     let alive = true
@@ -49,17 +53,28 @@ export function useOwnFieldsForm({ open, api, recordId, stored, orgId, idPrefix 
     setDraft({})
     setProblemField(null)
     setWorth([])
-    fetch(`${api}/own-fields`, { headers: orgId ? { "x-organization-id": orgId } : {} as Record<string, string> })
-      .then((response) => response.json())
-      .then((json) => {
+    read()
+      .then((next) => {
         if (!alive) return
-        const next = readOwnFieldsAccess(json)
         setAccess(next)
         setDraft(ownFieldDraft(next.fields, recordId ? stored : ownFieldDefaults(next.fields)))
       })
       .catch(() => { /* no own fields shown; the record's other fields still save */ })
     return () => { alive = false }
-  }, [open, api, orgId, recordId, stored])
+  }, [open, read, recordId, stored])
+
+  /** Reads the fields again after one was added from the form, keeping what is already typed. */
+  const reload = useCallback(async () => {
+    const next = await read()
+    setAccess(next)
+    setDraft((current) => ({ ...ownFieldDraft(next.fields, recordId ? stored : ownFieldDefaults(next.fields)), ...current }))
+  }, [read, recordId, stored])
+
+  /** Whether anything differs from what the form opened with. */
+  const touched = useMemo(() => {
+    const first = ownFieldDraft(access.fields, recordId ? stored : ownFieldDefaults(access.fields))
+    return access.fields.some((def) => draft[def.fieldName] !== undefined && draft[def.fieldName] !== first[def.fieldName])
+  }, [access.fields, draft, recordId, stored])
 
   const change = useCallback((field: string, value: string | boolean) => {
     setDraft((current) => ({ ...current, [field]: value }))
@@ -94,7 +109,7 @@ export function useOwnFieldsForm({ open, api, recordId, stored, orgId, idPrefix 
     return problemText(problem)
   }
 
-  return { ...access, draft, change, check, refused, problemField, worth, clearWorth: () => setWorth([]), idPrefix }
+  return { ...access, draft, change, check, refused, reload, touched, problemField, worth, clearWorth: () => setWorth([]), idPrefix }
 }
 
 export type OwnFieldsForm = ReturnType<typeof useOwnFieldsForm>

@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { CONTACT_LIFECYCLE_STAGES } from "@/lib/contact-lifecycle"
+import { HEARD_FROM } from "@/lib/booking/client-details"
 import { ownFieldsInput } from "./own-fields"
 
 /**
@@ -10,6 +11,13 @@ import { ownFieldsInput } from "./own-fields"
  */
 
 const contactLifecycleStageSchema = z.enum(CONTACT_LIFECYCLE_STAGES)
+
+/** What «Müştərilər» of Meetings keeps about a client (src/lib/booking/client-details.ts). Not for the voice. */
+const clientDetails = {
+  instagram: z.string().regex(/^[a-z0-9._]{1,30}$/i).nullable().optional(),
+  heardFrom: z.enum(HEARD_FROM).nullable().optional(),
+  preferredHostUserId: z.string().min(1).max(64).nullable().optional(),
+}
 
 export const createContactCommandSchema = z.object({
   fullName: z.string().min(1).max(200),
@@ -27,6 +35,7 @@ export const createContactCommandSchema = z.object({
   lifecycleStage: contactLifecycleStageSchema.optional(),
   tags: z.array(z.string()).optional(),
   preferredLanguage: z.enum(["ru", "en", "az"]).nullable().optional(),
+  ...clientDetails,
   // The organisation's own fields, by name. Sent by the form: every required one is asked for.
   customFields: ownFieldsInput.optional(),
 })
@@ -54,6 +63,7 @@ export const updateContactCommandSchema = z.object({
   isActive: z.boolean().optional(),
   portalAccessEnabled: z.boolean().optional(),
   preferredLanguage: z.enum(["ru", "en", "az"]).nullable().optional(),
+  ...clientDetails,
   /** The organisation's own fields, by name; only the named ones are touched. */
   customFields: ownFieldsInput.optional(),
   /**

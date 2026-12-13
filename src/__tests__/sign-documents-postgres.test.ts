@@ -650,5 +650,19 @@ async function qualifiedPaper(): Promise<Buffer> {
       const users = (await read(await linksRoute.GET(req("/api/v1/signatures/links?everyone=1")))).body.data.users as Array<{ id: string }>
       expect(users.map((user) => user.id).sort()).toEqual(Object.values(USERS).sort())
     })
+
+    it("«I sign too» finds the person themselves however many colleagues stand before them", async () => {
+      const crowd = Array.from({ length: 8 }, (_, i) => ({ id: `u-crowd-${i}`, organizationId: ORG, name: `  Aaa ${i}`, email: `crowd-${i}@papers.test`, passwordHash: "x", role: "sales" }))
+      await bypass(() => prisma.user.createMany({ data: crowd }))
+      try {
+        as("sender")
+        const users = (await read(await linksRoute.GET(req("/api/v1/signatures/links")))).body.data.users as Array<{ id: string }>
+        expect(users[0].id).toBe(USERS.sender)
+        expect(users).toHaveLength(6)
+        expect(new Set(users.map((user) => user.id)).size).toBe(6)
+      } finally {
+        await bypass(() => prisma.user.deleteMany({ where: { id: { in: crowd.map((user) => user.id) } } }))
+      }
+    })
   })
 })

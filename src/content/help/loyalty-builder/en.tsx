@@ -89,7 +89,7 @@ export default function loyaltybuilderHelpEn() {
           <HelpCallout kind="see" label="What you'll see">
             The top-right shows <HelpKey>New tier</HelpKey> and a refresh button; if there are no
             tiers, <HelpKey>Seed defaults</HelpKey> appears next to them. When tiers exist, each is
-            listed as a row with a code badge, name, threshold (Min lifetime points), multiplier, and
+            listed as a row with a coloured bar, name, threshold (Min lifetime points), multiplier, and
             active/inactive status.
           </HelpCallout>
         </HelpStep>

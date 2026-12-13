@@ -8,6 +8,7 @@ import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { Editor } from "@tiptap/react"
 import az from "../../messages/az.json"
 
 const nav = vi.hoisted(() => ({ search: "", replaced: [] as string[], pushed: [] as string[], rerender: () => {} }))
@@ -44,7 +45,8 @@ import { BookingClientsPanel } from "@/components/booking/booking-clients-panel"
 const t = az.booking
 const NIGAR = { type: "contact", id: "c-nigar", name: "Nigar Əliyeva", phone: "+994551234567", email: null, origin: "whatsapp", visits: 2, missed: 0, lastVisit: "2026-12-02T11:00:00Z", nextVisit: "2026-12-19T11:00:00Z", firstAt: "2026-11-14T08:00:00Z" }
 const ANAR = { type: "contact", id: "c-anar", name: "Anar Hüseynov", phone: null, email: null, origin: "manual", visits: 0, missed: 0, lastVisit: null, nextVisit: null, firstAt: "2026-12-10T08:00:00Z" }
-const CARD = { ...NIGAR, note: "Leyla ilə", canEdit: true, canLink: true, visitsList: [
+const NO_DETAILS = { birthday: null, instagram: null, heardFrom: null, preferredHost: null, customFields: {} }
+const CARD = { ...NIGAR, note: "Leyla ilə", details: NO_DETAILS as Record<string, unknown>, canEditDetails: true, canEdit: true, canLink: true, visitsList: [
   { id: "b3", startsAt: "2026-12-19T11:00:00Z", state: "upcoming", title: "Saç kəsimi", hostName: "Leyla", bookedAs: "Qızı Aylin" },
   { id: "b2", startsAt: "2026-12-02T11:00:00Z", state: "done", title: "Rəngləmə", hostName: "Leyla", bookedAs: null },
 ] }
@@ -55,6 +57,11 @@ let requests: Array<{ url: string; method: string; body: unknown }>
 let answerWrite: () => Response
 let items: unknown[]
 let mayAdd: boolean
+let ownFields: Array<Record<string, unknown>>
+let mayDefine: boolean
+let birthdays: { items: Array<Record<string, unknown>>; known: boolean; text: string; textLocale: string; textIsDefault: boolean; mayEditText: boolean }
+let nigarDetails: Record<string, unknown>
+const own = (fieldLabel: string, more: Record<string, unknown> = {}) => ({ id: `f-${fieldLabel}`, fieldName: fieldLabel === "Saç tipi" ? "sach_tipi" : fieldLabel, fieldLabel, fieldType: "text", options: [], isRequired: false, isRecommended: false, adminOnly: false, defaultValue: null, sortOrder: 0, description: null, ...more })
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 
 beforeEach(() => {
@@ -62,16 +69,25 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn()
   nav.search = ""; nav.replaced = []; nav.pushed = []; modules.on = new Set(); booking.props = null
   requests = []; items = [NIGAR, ANAR]; mayAdd = true
+  ownFields = []; mayDefine = false; nigarDetails = NO_DETAILS
+  birthdays = { items: [], known: false, text: "{{name}}, ad gününüz mübarək!", textLocale: "az", textIsDefault: true, mayEditText: true }
   answerWrite = () => json({ success: true, data: { client: { type: "contact", id: "c-new", name: "Səbinə" } } }, 201)
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
     const url = String(input), method = init?.method ?? "GET"
     requests.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : null })
+    if (url === "/api/v1/custom-fields") { ownFields = [...ownFields, own(String((init?.body && JSON.parse(String(init.body)).fieldLabel)))]; return json({ success: true }, 201) }
+    if (url.endsWith("/greet")) return json({ success: true })
+    if (url.endsWith("/clients/birthdays")) {
+      if (method === "PUT") birthdays = { ...birthdays, text: requests.at(-1)!.body ? (requests.at(-1)!.body as { text: string }).text : "", textIsDefault: false }
+      return json({ success: true, data: birthdays })
+    }
+    if (url.endsWith("/clients/own-fields")) return json({ success: true, data: { fields: ownFields, editable: true, mayChangeLocked: mayDefine, mayDefine } })
     if (method !== "GET") return answerWrite()
     if (url.includes("view=list")) {
       const filtered = url.includes("q=yoxdur") ? [] : items
       return json({ success: true, data: { items: filtered, matching: filtered.length, stats: { total: 7, fresh: 3, upcoming: 2, away: 1 }, nextOffset: null, mayAdd } })
     }
-    if (url.endsWith("/contact/c-nigar")) return json({ success: true, data: CARD })
+    if (url.endsWith("/contact/c-nigar")) return json({ success: true, data: { ...CARD, details: nigarDetails } })
     return json({ error: "Not found" }, 404)
   }))
   container = document.createElement("div")
@@ -101,6 +117,10 @@ async function type(id: string, value: string) {
   const element = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${id}`)!
   const proto = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
   await act(async () => { Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(element, value); element.dispatchEvent(new Event("input", { bubbles: true })) })
+}
+async function choose(id: string, value: string) {
+  const element = document.querySelector<HTMLSelectElement>(`#${id}`)!
+  await act(async () => { element.value = value; element.dispatchEvent(new Event("change", { bubbles: true })) })
 }
 const writes = () => requests.filter((request) => request.method !== "GET")
 
@@ -217,5 +237,164 @@ describe("«Müştərilər»", () => {
     await open()
     expect(button(t.clientsNew)).toBeUndefined()
     expect(container.textContent).toContain(t.clientsEmpty)
+  })
+})
+
+// Owner, 2026-12-13: «еще добавь некоторые строки не обязательные, такие как день рождение» — «Давай».
+describe("what is kept besides the number", () => {
+  it("stays out of the way until asked for, and goes with the client when filled", async () => {
+    await open()
+    await press(button(t.clientsNew))
+    expect(document.querySelector("#booking-client-birthday-day")).toBeNull()
+    await type("booking-client-name", "Günay")
+    await press(button(t.clientsExtra))
+    await choose("booking-client-birthday-day", "14")
+    await choose("booking-client-birthday-month", "12")
+    await type("booking-client-instagram", "@gunay.s")
+    await choose("booking-client-heard", "friend")
+    await choose("booking-client-host", "h")
+    await press(button(t.clientsSave))
+    expect(writes()[0].body).toEqual({ name: "Günay", phone: null, email: null, note: null, birthday: { day: 14, month: 12, year: null }, instagram: "@gunay.s", heardFrom: "friend", preferredHostUserId: "h" })
+  })
+
+  it("says beside the field that there is no such day, and sends nothing", async () => {
+    await open()
+    await press(button(t.clientsNew))
+    await type("booking-client-name", "Günay")
+    await press(button(t.clientsExtra))
+    await choose("booking-client-birthday-month", "2")
+    // February offers no 31st, and a month without a day is not a birthday.
+    expect(document.querySelectorAll("#booking-client-birthday-day option")).toHaveLength(30)
+    await press(button(t.clientsSave))
+    expect(document.querySelector('[data-testid="field-problem"]')?.textContent).toBe(az.birthday.problem)
+    expect(writes()).toEqual([])
+    await choose("booking-client-birthday-day", "29")
+    answerWrite = () => json({ code: "INVALID", field: "instagram" }, 400)
+    await type("booking-client-instagram", "Günay Səfərova")
+    await press(button(t.clientsSave))
+    expect(document.querySelector('[data-testid="field-problem"]')?.textContent).toBe(t.clientsInstagramProblem)
+  })
+
+  it("shows only what is filled, and an edit sends only what changed", async () => {
+    ownFields = [own("Saç tipi")]
+    nigarDetails = { birthday: { day: 14, month: 12, year: 1990 }, instagram: "nigar.a", heardFrom: null, preferredHost: { id: "h", name: "Leyla" }, customFields: { sach_tipi: "Qıvrım" } }
+    nav.search = "client=contact:c-nigar"
+    await open()
+    const text = card()!.textContent!
+    expect(text).toContain("14 dekabr 1990")
+    expect(text).toContain("Saç tipi")
+    expect(text).toContain("Qıvrım")
+    expect(text).not.toContain(t.clientsHeard)
+    expect(card()!.querySelector('a[href="https://www.instagram.com/nigar.a/"]')?.textContent).toBe("@nigar.a")
+    await press(button(t.clientsEdit))
+    // Filled details are there at once: nobody should look for what they came to change.
+    expect(document.querySelector<HTMLInputElement>("#booking-client-birthday-year")?.value).toBe("1990")
+    await type("booking-client-birthday-year", "")
+    answerWrite = () => json({ success: true, data: { client: { type: "contact", id: "c-nigar", name: "Nigar Əliyeva" } } })
+    await press(button(t.clientsSaveChanges))
+    expect(writes()[0].body).toEqual({ birthday: { day: 14, month: 12, year: null } })
+    // «Vizitə yaz» starts with the person they prefer.
+    await press(button(t.clientsBook))
+    expect(booking.props?.preferredHostId).toBe("h")
+  })
+
+  it("lets an administrator add the business's own field in place, keeping what is typed", async () => {
+    mayDefine = true
+    await open()
+    await press(button(t.clientsNew))
+    await type("booking-client-name", "Günay")
+    await press(button(t.clientsExtra))
+    await type("booking-client-instagram", "gunay")
+    await press(button(t.clientsOwnAdd))
+    await type("booking-own-name", "Saç tipi")
+    await press(button(t.clientsOwnCreate))
+    expect(writes()[0]).toMatchObject({ url: "/api/v1/custom-fields", body: { entityType: "contact", fieldName: "sach_tipi", fieldLabel: "Saç tipi", fieldType: "text" } })
+    expect(document.querySelector<HTMLInputElement>("#booking-client-instagram")?.value).toBe("gunay")
+    await type("booking-client-own-sach_tipi", "Qıvrım")
+    await press(button(t.clientsSave))
+    expect(writes().at(-1)!.body).toMatchObject({ name: "Günay", instagram: "gunay", customFields: { sach_tipi: "Qıvrım" } })
+  })
+
+  it("does not let a new client go without a field the business made required, and leaves a rename alone", async () => {
+    ownFields = [own("Saç tipi", { isRequired: true })]
+    await open()
+    await press(button(t.clientsNew))
+    await type("booking-client-name", "Günay")
+    expect(document.querySelector("#booking-client-own-sach_tipi")).toBeTruthy()
+    await press(button(t.clientsSave))
+    expect(writes()).toEqual([])
+    act(() => root.unmount()); root = createRoot(container); nav.search = "client=contact:c-nigar"
+    await open()
+    await press(button(t.clientsEdit))
+    await type("booking-client-name", "Nigar Ə.")
+    await press(button(t.clientsSaveChanges))
+    expect(writes().at(-1)!.body).toEqual({ name: "Nigar Ə." })
+  })
+})
+
+describe("«Ad günləri»", () => {
+  const block = () => document.querySelector<HTMLElement>('[data-testid="booking-birthdays"]')
+  const GUNAY = { id: "c-gunay", name: "Günay Səfərova", phone: "+994500004567", day: 14, month: 12, turns: null, inDays: 1, on: "2026-12-14", greetedAt: null }
+
+  it("is not there until somebody's birthday is known", async () => {
+    await open()
+    expect(block()).toBeNull()
+    act(() => root.unmount()); root = createRoot(container); birthdays = { ...birthdays, known: true }
+    await open()
+    expect(block()!.textContent).toContain(t.birthdaysNone)
+  })
+
+  it("opens WhatsApp with the client's name in the text, marks them greeted, and takes it back", async () => {
+    birthdays = { ...birthdays, known: true, items: [GUNAY, { ...GUNAY, id: "c-2", name: "Leyla", phone: null, inDays: 5 }] }
+    await open()
+    expect(block()!.textContent).toContain(t.birthdaysTomorrow)
+    expect(block()!.textContent).toContain(t.birthdaysNoPhone)
+    const link = block()!.querySelector<HTMLAnchorElement>('a[href^="https://wa.me/994500004567"]')!
+    expect(new URL(link.href).searchParams.get("text")).toBe("Günay, ad gününüz mübarək!")
+    link.addEventListener("click", (event) => event.preventDefault())
+    await press(link)
+    expect(writes()).toEqual([{ url: "/api/v1/bookings/clients/contact/c-gunay/greet", method: "POST", body: null }])
+    expect(block()!.textContent).toContain(t.birthdaysGreeted)
+    await press(button(t.birthdaysUndo))
+    expect(writes().at(-1)).toMatchObject({ method: "DELETE" })
+    expect(block()!.querySelector('a[href^="https://wa.me/"]')).toBeTruthy()
+  })
+
+  // Owner, 2026-12-13, about the first version with «[Müştərinin adı]» typed into a plain field: «случайно
+  // если скобку заденет, то потом будет жаловаться, что не ушло».
+  it("keeps the client's name as one tag, says when it is gone and puts it back, and adds a gift by a press", async () => {
+    birthdays = { ...birthdays, known: true, items: [GUNAY] }
+    await open()
+    await press(button(t.birthdaysText))
+    await settle(60)
+    const field = () => document.querySelector<HTMLElement & { editor: Editor }>('[data-testid="booking-greeting-text"]')!
+    const preview = () => document.querySelector('[data-testid="booking-greeting-preview"]')?.textContent
+    const tag = () => field().querySelector("[data-client-name]")
+    expect(tag()?.textContent).toBe(t.birthdaysInsertName)
+    expect(tag()?.getAttribute("contenteditable")).toBe("false")
+    expect(preview()).toBe("Günay, ad gününüz mübarək!")
+
+    // One Backspace right after it takes the whole tag, never a letter of it.
+    await act(async () => { field().editor.commands.setTextSelection(2); field().editor.commands.deleteSelection(); field().editor.commands.setNodeSelection(1); field().editor.commands.deleteSelection() })
+    expect(tag()).toBeNull()
+    expect(document.querySelector('[data-testid="booking-greeting-nameless"]')?.textContent).toContain(t.birthdaysNameLost)
+    await press(button(t.birthdaysNameBack))
+    expect(tag()).toBeTruthy()
+    expect(preview()).toBe("Günay, ad gününüz mübarək!")
+    expect(document.querySelector('[data-testid="booking-greeting-nameless"]')).toBeNull()
+
+    await press(button(t.birthdaysGift_off10))
+    expect(preview()).toBe("Günay, ad gününüz mübarək!\nBu ay sizə 10% endirim edirik.")
+    await press(button(t.birthdaysGift_off20))
+    expect(button(t.birthdaysGift_off20)?.getAttribute("aria-pressed")).toBe("true")
+    await act(async () => { field().editor.commands.insertContentAt(field().editor.state.doc.content.size - 1, " Gözləyirik!") })
+    await press(button(t.birthdaysTextSave))
+    const text = "{{name}}, ad gününüz mübarək!\nBu ay sizə 20% endirim edirik. Gözləyirik!"
+    expect(writes()).toEqual([{ url: "/api/v1/bookings/clients/birthdays", method: "PUT", body: { text } }])
+    const link = block()!.querySelector<HTMLAnchorElement>('a[href^="https://wa.me/"]')!
+    expect(new URL(link.href).searchParams.get("text")).toBe(text.replace("{{name}}", "Günay"))
+    act(() => root.unmount()); root = createRoot(container); birthdays = { ...birthdays, mayEditText: false }
+    await open()
+    expect(button(t.birthdaysText)).toBeUndefined()
   })
 })

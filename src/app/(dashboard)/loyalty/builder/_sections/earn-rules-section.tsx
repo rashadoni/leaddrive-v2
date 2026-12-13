@@ -11,7 +11,8 @@
  * Slice-2-full earn-pipeline (D8 Phase C) reads from this table.
  */
 import { useCallback, useEffect, useState } from "react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
+import { seedLanguage, shownRuleName } from "@/lib/loyalty/seed-texts"
 import { MotionCard } from "@/components/ui/motion"
 import { HelpButton } from "@/components/help/help-button"
 import { InfoHint } from "@/components/info-hint"
@@ -132,6 +133,8 @@ function toLocalInput(iso: string | null): string {
 export function EarnRulesSection({ embedded = false }: { embedded?: boolean } = {}) {
   const t = useTranslations("slice2.loyaltyEarnRules")
   const tc = useTranslations("slice2.common")
+  const locale = useLocale()
+  const shownName = (row: LoyaltyEarnRuleRow) => shownRuleName(row.name, seedLanguage(locale))
 
   const [data, setData] = useState<ListResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -183,7 +186,7 @@ export function EarnRulesSection({ embedded = false }: { embedded?: boolean } = 
   function openEdit(row: LoyaltyEarnRuleRow) {
     setEditingId(row.id)
     setForm({
-      name: row.name,
+      name: shownName(row),
       trigger: row.trigger as Trigger,
       pointsRate: row.pointsRate === null ? "" : String(row.pointsRate),
       pointsFlat: row.pointsFlat === null ? "" : String(row.pointsFlat),
@@ -274,8 +277,11 @@ export function EarnRulesSection({ embedded = false }: { embedded?: boolean } = 
           validUntil: toIsoOrNull(form.validUntil),
         }
         // PATCH — drop `trigger` (immutable for taxonomy stability).
-        const { trigger: _trigger, ...patchable } = payload
+        // The name goes only when it was changed: a default one is shown in the screen's language, not rewritten into it.
+        const before = data?.rules.find((row) => row.id === editingId)
+        const { trigger: _trigger, name, ...rest } = payload
         void _trigger
+        const patchable = before && name === shownName(before) ? rest : { ...rest, name }
         res = await fetch(`/api/v1/loyalty-earn-rules/${editingId}`, {
           method: "PATCH",
           headers: { "content-type": "application/json" },
@@ -725,7 +731,7 @@ export function EarnRulesSection({ embedded = false }: { embedded?: boolean } = 
                 <div className="flex items-start justify-between gap-3 flex-wrap">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 mb-1">
-                      <p className="font-medium truncate">{row.name}</p>
+                      <p className="font-medium truncate">{shownName(row)}</p>
                       <span className="px-2 py-0.5 bg-muted text-xs rounded">
                         {t(`triggers.${row.trigger}`)}
                       </span>
@@ -813,8 +819,8 @@ export function EarnRulesSection({ embedded = false }: { embedded?: boolean } = 
         )}
         <LoyaltyConfirmDialog
           open={!!deleteTarget}
-          title={deleteTarget ? t("deleteDialogTitle", { name: deleteTarget.name }) : ""}
-          description={deleteTarget ? t("confirmDelete", { name: deleteTarget.name }) : ""}
+          title={deleteTarget ? t("deleteDialogTitle", { name: shownName(deleteTarget) }) : ""}
+          description={deleteTarget ? t("confirmDelete", { name: shownName(deleteTarget) }) : ""}
           confirmLabel={tc("delete")}
           cancelLabel={tc("cancel")}
           busy={busy}

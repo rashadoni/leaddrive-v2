@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { withRls } from "@/lib/with-rls"
 import { checkAiBudget, calculateAiCost } from "@/lib/ai/budget"
 import { prisma } from "@/lib/prisma"
+import { SMALL_TASK_MODEL, answerText, smallTask } from "@/lib/ai/small-task"
 import { PiiMasker } from "@/lib/ai/pii-masker"
 import { anthropicFor } from "@/lib/ai/gateway"
 import { normalizeAiTicketCategory } from "@/lib/ticketing/categories"
@@ -35,8 +36,7 @@ export const POST = withRls(async (req, { orgId }) => {
     const input = piiMasker.mask(`Subject: ${(subject || "").slice(0, 200)}\nDescription: ${(description || "").slice(0, 500)}`)
 
     const response = await anthropic.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 100,
+      ...smallTask(100),
       messages: [
         {
           role: "user",
@@ -49,7 +49,7 @@ ${input}`,
       ],
     })
 
-    const text = response.content[0]?.type === "text" ? response.content[0].text : ""
+    const text = answerText(response.content)
 
     // Parse JSON from response
     const jsonMatch = text.match(/\{[^}]+\}/)
@@ -73,7 +73,7 @@ ${input}`,
     // Log the interaction
     const inputTokens = response.usage?.input_tokens || 0
     const outputTokens = response.usage?.output_tokens || 0
-    const cost = calculateAiCost("claude-haiku-4-5-20251001", inputTokens, outputTokens)
+    const cost = calculateAiCost(SMALL_TASK_MODEL, inputTokens, outputTokens)
 
     await prisma.aiInteractionLog.create({
       data: {
@@ -83,7 +83,7 @@ ${input}`,
         promptTokens: inputTokens,
         completionTokens: outputTokens,
         costUsd: cost,
-        model: "claude-haiku-4-5-20251001",
+        model: SMALL_TASK_MODEL,
         agentType: "ticket_categorizer",
         isCopilot: true,
       },

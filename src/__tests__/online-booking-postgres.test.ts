@@ -633,6 +633,37 @@ pgDescribe("online booking on a real Postgres", () => {
     },
   )
 
+  // Owner, 2026-12-13: a client who is still a lead becomes a contact the moment their birthday is kept, and
+  // the meetings move with them. Those are canonical rows: the guard of the migrations is what could refuse.
+  it("files a canonical meeting on the contact its lead becomes", async () => {
+    const slug = await newPage()
+    const response = await pagePost(json("POST", `/api/v1/public/booking/${slug}`, {
+      idempotencyKey: randomUUID(), recoverySecret: randomUUID(), startsAt: await someSlot(slug, 20), name: "Köhnə Lid", phone: "+994500000077",
+    }), slugParams(slug))
+    expect(response.status, await response.clone().text()).toBe(201)
+    const { data: { id } } = await response.json()
+    await bypass(() => drain(ORG, 50))
+    // As a meeting booked before 2026-12-13 stands: on a lead, with no contact.
+    const lead = await bypass(() => prisma.lead.create({ data: { organizationId: ORG, contactName: "Köhnə Lid", phone: "+994500000077" } }))
+    const made = await bypass(() => prisma.booking.findUniqueOrThrow({ where: { id } }))
+    await bypass(() => prisma.booking.update({ where: { id }, data: { contactId: null, leadId: lead.id } }))
+    await bypass(() => prisma.contact.delete({ where: { id: made.contactId! } }))
+
+    const { updateBookingClient } = await import("@/lib/booking/clients")
+    const { createRestActorContext } = await import("@/lib/crm-commands/actor-context")
+    const { runWithTenant } = await import("@/lib/rls-context")
+    const sees = { phone: true, email: true }
+    const result = await runWithTenant(ORG, () => updateBookingClient(
+      { orgId: ORG, userId: HOST_A, administrator: true, hostIds: null, writableHostIds: null, phoneRestricted: false },
+      createRestActorContext({ organizationId: ORG, userId: HOST_A, role: "admin" }),
+      { contact: sees, lead: sees },
+      { type: "lead", id: lead.id, birthday: { day: 14, month: 12, year: null }, permits: () => true },
+    ))
+    expect(result).toMatchObject({ ok: true, client: { type: "contact", name: "Köhnə Lid" } })
+    const after = await bypass(() => prisma.booking.findUniqueOrThrow({ where: { id } }))
+    expect(after).toMatchObject({ contactId: result.ok ? result.client.id : "", leadId: lead.id, version: made.version })
+  })
+
   it("eight customers on the same time get one meeting", async () => {
     const slug = await newPage()
     const startsAt = await someSlot(slug)

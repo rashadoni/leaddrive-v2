@@ -101,7 +101,7 @@ export async function enrollOne(opts: {
             status: "active", currentStep: 0, nextStepAt,
             enrolledBy: userId, ownerId, dealId,
             completedAt: null, stoppedAt: null, repliedAt: null,
-            meetingBookedAt: null, lastOutcome: null, exitReason: null,
+            meetingBookedAt: null, lastOutcome: null, exitReason: null, stepLog: [],
           },
         })
       : await prisma.sequenceEnrollment.create({

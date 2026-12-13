@@ -126,6 +126,7 @@ model Organization {
   pharmacyPhoneOrders   PharmacyPhoneOrder[]
   pharmacyChatSessions  PharmacyChatSession[]
   voiceLineNumbers      VoiceLineNumber[]
+  voiceLineCallers      VoiceLineCaller[]
   pharmacyPhoneOrderLines PharmacyPhoneOrderLine[]
   pharmacyWaitlistItems PharmacyWaitlistItem[]
   reviewerAccessGrants  ReviewerAccessGrant[]
@@ -326,6 +327,8 @@ model Organization {
   attendanceShiftMembers MtmAttendanceShiftMember[]
   attendanceLeavePolicies MtmAttendanceLeavePolicy[]
   attendanceLeaveProfiles MtmAttendanceLeaveProfile[]
+  leaveEntitlements MtmLeaveEntitlement[]
+  leaveOrders MtmLeaveOrder[]
   mtmAttendanceBranches MtmAttendanceBranch[]
   mtmAttendanceBranchRevisions MtmAttendanceBranchRevision[]
   mtmAttendancePrimaryBranchRevisions MtmAttendancePrimaryBranchRevision[]
@@ -867,6 +870,8 @@ model User {
   attendanceShiftPlansCreated MtmAttendanceShiftPlan[]
   attendanceLeavePoliciesCreated MtmAttendanceLeavePolicy[]
   attendanceLeaveProfilesCreated MtmAttendanceLeaveProfile[]
+  leaveEntitlementsCreated MtmLeaveEntitlement[]
+  leaveOrdersIssued MtmLeaveOrder[]
   mtmAttendanceBranchRevisionsCreated MtmAttendanceBranchRevision[]
   mtmAttendancePrimaryBranchRevisionsCreated MtmAttendancePrimaryBranchRevision[]
   workforceSitesCreated               WorkforceSite[]                @relation("WorkforceSiteCreatedBy")
@@ -965,6 +970,8 @@ model User {
   // Telegram bot for employees (task 8): the user's linked Telegram account.
   telegramStaffLink       TelegramStaffLink?
   telegramStaffLinkTokens TelegramStaffLinkToken[]
+
+  preferredByContacts Contact[] @relation("ContactPreferredHost")
 
   @@unique([organizationId, email])
   @@unique([organizationId, id])
@@ -1696,6 +1703,14 @@ model Contact {
   department        String?
   avatar            String?
   dateOfBirth       DateTime? // D8 Loyalty — birthday auto-earn trigger (month+day matched by the loyalty-birthday cron)
+  // A birthday given without a year is stored under 1604 (src/lib/contacts/birthday.ts): never print the year of this column yourself.
+  /// When staff last wished this client a happy birthday from «Müştərilər» of Meetings.
+  birthdayGreetedAt DateTime?
+  instagram         String? // the handle, without «@» (src/lib/booking/client-details.ts)
+  heardFrom         String? // friend | instagram | facebook | tiktok | google | passing | other
+  /// The person this client prefers to be served by; offered first when they are booked.
+  preferredHostUserId String?
+  preferredHost     User?        @relation("ContactPreferredHost", fields: [preferredHostUserId], references: [id], onDelete: SetNull)
   source            String? // website, referral, cold_call, sms, email, social, event, other
   brand             String? // product brand the contact is associated with (TT §3.3)
   category          String? // contact category: vip, regular, partner, prospect, inactive (TT §3.3)
@@ -7332,6 +7347,8 @@ model MtmAgent {
   attendanceReminderRecipients MtmAttendanceReminderNotice[] @relation("AttendanceReminderRecipient")
   attendanceShiftMembers MtmAttendanceShiftMember[]
   attendanceLeaveProfiles MtmAttendanceLeaveProfile[]
+  leaveEntitlements MtmLeaveEntitlement[]
+  leaveOrders MtmLeaveOrder[]
   attendanceQrEvidence MtmAttendanceQrEvidence[]
   attendanceBreakLabels MtmAttendanceBreakLabel[]
   attendanceDeskScreens MtmAttendanceBranchScreen[]
@@ -10355,6 +10372,7 @@ model MtmHrmRequest {
 
   workforceTimeCorrections WorkforceTimeCorrection[]
   workforceExceptionEmployeeResponses WorkforceExceptionEmployeeResponse[]
+  leaveOrders MtmLeaveOrder[]
 
   @@unique([organizationId, agentId, clientRequestId])
   @@unique([organizationId, id])
@@ -23217,6 +23235,9 @@ model SalesSequence {
   /// to the client. Consumed by src/lib/sequence-deal-start.ts.
   autoStartStage    String?
   autoStartOnQuote  Boolean              @default(false)
+  /// The ready plan it was made from when started on a deal (SequenceTemplate.key,
+  /// src/lib/sequence-deal-plans.ts): one sequence per plan in an organization.
+  templateKey       String?
   createdBy         String?
   creator           User?                @relation("SequenceCreator", fields: [createdBy], references: [id], onDelete: SetNull)
   createdAt         DateTime             @default(now())
@@ -23224,6 +23245,7 @@ model SalesSequence {
   steps             SequenceStep[]
   enrollments       SequenceEnrollment[]
 
+  @@unique([organizationId, templateKey])
   @@index([organizationId])
   @@index([organizationId, isActive])
   @@map("sales_sequences")
@@ -23283,11 +23305,14 @@ model SequenceEnrollment {
   repliedAt       DateTime? // inbound reply from the enrolled person detected
   meetingBookedAt DateTime? // meeting activity logged with the enrolled person
   lastOutcome     String? // outcome of the most recent completed step: "done" | "no_answer" | "skipped"
-  exitReason      String? // "replied" | "meeting_booked" | "deal_closed" | "manual"
+  exitReason      String? // "replied" | "meeting_booked" | "deal_closed" | "manual" | "opted_out" | "agreed"
   /// E1 email threading state: { rootSubject, messageIds: string[] } — the
   /// RFC Message-IDs WE minted for this enrollment's sent emails (cap 20).
   /// Shape owned by src/lib/sequence-threading.ts.
   threading       Json?
+  /// How each step ended, and what is needed to take a mistaken press back.
+  /// Shape owned by src/lib/sequence-step-log.ts.
+  stepLog         Json          @default("[]")
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
@@ -25388,6 +25413,68 @@ model MtmAttendanceLeaveProfile {
   @@map("mtm_attendance_leave_profiles")
 }
 
+/// What annual leave an employee is entitled to each WORK year — the year counted from the hire date,
+/// not the calendar one (src/lib/mtm/leave-year.ts). Append-only versions: the latest applies to the work
+/// year in which it was written and to later ones. Where someone used leave before the company came to
+/// LeadDrive, `opening*` says how much, for the work year that was running then.
+model MtmLeaveEntitlement {
+  id String @id
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: NoAction)
+  version Int
+  requestId String
+  /// Null: the company's own norm (mtm_settings «annualLeaveNorm», 21 days until HR changes it).
+  baseDays Decimal? @db.Decimal(5, 1)
+  /// On top of the basic leave every year: seniority, children, working conditions.
+  extraDays Decimal @default(0) @db.Decimal(5, 1)
+  openingWorkYearStart DateTime? @db.Date
+  openingUsedDays Decimal? @db.Decimal(5, 1)
+  openingCarryDays Decimal? @db.Decimal(6, 1)
+  reason String @db.VarChar(1000)
+  createdBy String
+  author User @relation(fields: [organizationId, createdBy], references: [organizationId, id], onDelete: NoAction)
+  createdAt DateTime @default(now())
+  @@unique([organizationId, requestId])
+  @@unique([organizationId, agentId, version])
+  @@map("mtm_leave_entitlements")
+}
+
+/// A leave order («əmr») printed from an approved annual leave. `snapshot` holds what the paper says: the
+/// card, the company and the director as they were that day. A wrong one is voided, never rewritten; its
+/// number stays taken.
+model MtmLeaveOrder {
+  id String @id
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: NoAction)
+  leaveRequestId String
+  leaveRequest MtmHrmRequest @relation(fields: [organizationId, leaveRequestId], references: [organizationId, id], onDelete: NoAction)
+  year Int
+  number String @db.VarChar(32)
+  issuedOn DateTime @db.Date
+  startDate DateTime @db.Date
+  endDate DateTime @db.Date
+  returnDate DateTime @db.Date
+  days Decimal @db.Decimal(5, 1)
+  workYearStart DateTime @db.Date
+  workYearEnd DateTime @db.Date
+  snapshot Json
+  createdBy String
+  author User @relation(fields: [organizationId, createdBy], references: [organizationId, id], onDelete: NoAction)
+  createdAt DateTime @default(now())
+  voidedAt DateTime?
+  voidedBy String?
+  voidReason String? @db.VarChar(1000)
+  @@unique([organizationId, year, number])
+  /// One live order per leave: a partial unique index in migration 20270209090000_mtm_leave_entitlements_orders.
+  @@index([organizationId, leaveRequestId])
+  @@index([organizationId, createdAt])
+  @@map("mtm_leave_orders")
+}
+
 
 model MtmAttendanceMonthClose {
   id String @id
@@ -26193,8 +26280,32 @@ model VoiceLineNumber {
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
+  callers VoiceLineCaller[]
+
   @@index([organizationId])
   @@map("voice_line_numbers")
+}
+
+/// A phone whose calls on another organization's number belong to this one: the
+/// demo organization has no number of its own. Every other caller stays with the
+/// number's holder (src/lib/voip/line-numbers.ts).
+model VoiceLineCaller {
+  id              String          @id @default(cuid())
+  organizationId  String
+  organization    Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// This organization's VoIP channel the calls belong to.
+  channelConfigId String
+  lineE164        String
+  line            VoiceLineNumber @relation(fields: [lineE164], references: [e164], onDelete: Cascade)
+  callerE164      String
+  label           String?
+  createdById     String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@unique([lineE164, callerE164])
+  @@index([organizationId])
+  @@map("voice_line_callers")
 }
 
 /// A product line of a deal (owner 2026-10-26: «товары в сделке: строки с

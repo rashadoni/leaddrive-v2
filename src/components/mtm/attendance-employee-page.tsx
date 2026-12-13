@@ -10,6 +10,7 @@ import { PhoneInput } from "@/components/ui/phone-input"
 import { HomePill, type HomeTone } from "@/components/mtm/home-parts"
 import { MtmAttendanceEmployeeRemove } from "@/components/mtm/attendance-employee-remove"
 import { MtmAttendanceDepartmentField, applyAttendanceUnitRename, departmentPayload, emptyDepartmentValue, type DepartmentValue } from "@/components/mtm/attendance-department-field"
+import { LeaveEmployeeSection } from "@/components/mtm/leave/leave-employee"
 import { MtmAttendanceEmployeePreparation } from "@/components/mtm/attendance-employee-preparation"
 import { createDateFormatter, formatTime } from "@/lib/format-date"
 import { formatAttendanceDuration } from "@/lib/mtm/attendance-presentation"
@@ -200,6 +201,7 @@ export function MtmAttendanceEmployeePage({ agentId, back }: { agentId: string; 
         </form>
       </Section>
     </div>
+    <LeaveEmployeeSection agentId={agentId} revision={employee.history.length} />
     <MtmAttendanceEmployeeRemove detail={detail} back={back} onDismissed={() => { void load(); setSaved("removeDismissed") }} />
   </div>
 }

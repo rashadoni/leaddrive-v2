@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { Fragment, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -15,6 +15,18 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useOrgModules } from "@/lib/client/use-org-modules"
 import { formatSignerPhone } from "@/lib/esign/signer-contact"
 import { formatDate, formatTime } from "@/lib/format-date"
+import { birthdayText, nextBirthday } from "@/lib/contacts/birthday"
+import { birthdayDraft, birthdayOf } from "@/components/contacts/birthday-input"
+import { OwnFieldsWorthButtons, OwnFieldsWorthNotice, useOwnFieldsForm } from "@/components/custom-fields/own-fields-form"
+import { readOwnFieldsAccess, useOwnValueText } from "@/components/custom-fields/own-fields-panel"
+import { isEmptyOwnValue, type OwnFieldProblem, type OwnFieldValue } from "@/lib/custom-fields/own-fields"
+import { dateInputValueInTimezone } from "@/lib/timezone"
+import { whatsAppLink } from "@/lib/booking/birthday-greeting"
+import type { HeardFrom } from "@/lib/booking/client-details"
+import type { BookingClientDetails } from "@/lib/booking/clients"
+import { avatarStyle, initials } from "./booking-client-face"
+import { BIRTHDAYS_KEY, BookingBirthdays } from "./booking-birthdays"
+import { BookingClientExtra, useFavouriteLabel, type ClientExtra } from "./booking-client-extra"
 import { BookingCreatePanel } from "./booking-create-panel"
 
 /**
@@ -45,18 +57,22 @@ export interface BookingClientListRow {
 interface ListPage {
   items: BookingClientListRow[]
   matching: number
-  stats: { total: number; fresh: number; upcoming: number; away: number }
+  stats: { total: number; fresh: number; upcoming: number; away: number; heard?: Array<{ from: HeardFrom; count: number }> }
   nextOffset: number | null
   mayAdd: boolean
 }
 interface ClientCard extends BookingClientListRow {
   note: string | null
+  details: BookingClientDetails
+  canEditDetails: boolean
   canEdit: boolean
   canLink: boolean
   visitsList: Array<{ id: string; startsAt: string; state: VisitState; title: string; hostName: string | null; bookedAs: string | null }>
 }
 interface ClientRef { type: ClientType; id: string; name: string }
 
+const CLIENTS_API = "/api/v1/bookings/clients"
+const NO_DETAILS: BookingClientDetails = { birthday: null, instagram: null, heardFrom: null, preferredHost: null, customFields: {} }
 const INTL: Record<string, string> = { az: "az-AZ", ru: "ru-RU", en: "en-GB" }
 const ORIGIN_STYLE: Record<Origin, string> = {
   whatsapp: "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300",
@@ -70,30 +86,6 @@ const STATE_STYLE: Record<VisitState, string> = {
   upcoming: "bg-primary/10 text-primary",
   cancelled: "bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300",
   no_show: "bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300",
-}
-const AVATARS = [
-  "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200",
-  "bg-pink-100 text-pink-800 dark:bg-pink-950 dark:text-pink-200",
-  "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200",
-  "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200",
-  "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200",
-  "bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-200",
-]
-
-function avatarStyle(id: string) {
-  let sum = 0
-  for (const char of id) sum = (sum + char.charCodeAt(0)) % 997
-  return AVATARS[sum % AVATARS.length]
-}
-function initials(name: string) {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase()).join("") || "?"
-}
-/** wa.me wants the number with its country code and nothing else. */
-function whatsAppLink(phone: string | null): string | null {
-  if (!phone) return null
-  let digits = phone.replace(/\D/g, "")
-  if (/^0\d{9}$/.test(digits)) digits = `994${digits.slice(1)}`
-  return digits.length >= 10 ? `https://wa.me/${digits}` : null
 }
 /** One look for every number: a card made here keeps «+994501234567», an older one «+994 50 123 45 67». */
 function shownPhone(phone: string): string {
@@ -164,6 +156,7 @@ export function BookingClientsPanel({ timezone, pages, hosts }: {
     // The staff form's own search keeps its answers for half a minute.
     void queryClient.invalidateQueries({ queryKey: ["booking-clients"] })
     void queryClient.invalidateQueries({ queryKey: ["booking-client"] })
+    void queryClient.invalidateQueries({ queryKey: BIRTHDAYS_KEY })
   }
 
   const tiles = [
@@ -191,6 +184,13 @@ export function BookingClientsPanel({ timezone, pages, hosts }: {
           </div>
         ))}
       </div>
+      {first?.stats.heard?.length ? (
+        <p className="text-xs text-muted-foreground" data-testid="booking-clients-heard">
+          {t("clientsHeardAll")}: {first.stats.heard.map((row) => `${t(`clientsHeard_${row.from}`)} — ${row.count}`).join(" · ")}
+        </p>
+      ) : null}
+
+      <BookingBirthdays onOpen={select} />
 
       <CrmSection className="overflow-hidden p-0 sm:p-0">
         <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
@@ -275,6 +275,7 @@ export function BookingClientsPanel({ timezone, pages, hosts }: {
             card={card.data}
             dayOf={dayOf}
             momentOf={momentOf}
+            timezone={timezone}
             canBook={pages.length > 0}
             onBook={() => setVisitFor(card.data!)}
             onEdit={() => setEditing({ mode: "edit", client: card.data! })}
@@ -290,6 +291,7 @@ export function BookingClientsPanel({ timezone, pages, hosts }: {
           mode={editing.mode}
           client={editing.client}
           initialName={editing.name}
+          hosts={hosts}
           onClose={() => setEditing(null)}
           onSaved={(client, mode) => {
             setEditing(null)
@@ -301,7 +303,7 @@ export function BookingClientsPanel({ timezone, pages, hosts }: {
           onOpenExisting={(client) => { setEditing(null); select(client) }}
           onBookExisting={(client, phone, email) => {
             setEditing(null)
-            setVisitFor({ ...client, phone, email, origin: "manual", visits: 0, missed: 0, lastVisit: null, nextVisit: null, firstAt: "", note: null, canEdit: false, canLink: true, visitsList: [] })
+            setVisitFor({ ...client, phone, email, origin: "manual", visits: 0, missed: 0, lastVisit: null, nextVisit: null, firstAt: "", note: null, details: NO_DETAILS, canEditDetails: false, canEdit: false, canLink: true, visitsList: [] })
           }}
         />
       ) : null}
@@ -315,6 +317,7 @@ export function BookingClientsPanel({ timezone, pages, hosts }: {
                 pages={pages}
                 hosts={hosts}
                 timezone={timezone}
+                preferredHostId={visitFor.details.preferredHost?.id}
                 initialClient={{ link: { type: visitFor.type, id: visitFor.id, name: visitFor.name, subtitle: visitFor.phone ?? visitFor.email ?? "" }, phone: visitFor.phone ?? "", email: visitFor.email, linkable: visitFor.canLink }}
                 onSaved={() => { setVisitFor(null); toast.success(t("clientsVisitSaved")); refresh() }}
               />
@@ -326,10 +329,11 @@ export function BookingClientsPanel({ timezone, pages, hosts }: {
   )
 }
 
-function ClientCardView({ card, dayOf, momentOf, canBook, onBook, onEdit, onClose, onOpenVisit }: {
+function ClientCardView({ card, dayOf, momentOf, timezone, canBook, onBook, onEdit, onClose, onOpenVisit }: {
   card: ClientCard
   dayOf: (iso: string) => string
   momentOf: (iso: string) => string
+  timezone: string
   canBook: boolean
   onBook: () => void
   onEdit: () => void
@@ -396,6 +400,7 @@ function ClientCardView({ card, dayOf, momentOf, canBook, onBook, onEdit, onClos
             <dt className="text-muted-foreground">{t("clientsPhone")}</dt><dd className="tabular-nums">{card.phone ? shownPhone(card.phone) : "—"}</dd>
             <dt className="text-muted-foreground">{t("clientsEmail")}</dt><dd className="break-all">{card.email ?? "—"}</dd>
             <dt className="text-muted-foreground">{t("clientsCame")}</dt><dd>{t(`clientsOrigin_${card.origin}`)}</dd>
+            <DetailRows details={card.details} timezone={timezone} />
             <dt className="text-muted-foreground">{t("clientsNote")}</dt><dd className="whitespace-pre-line">{card.note ?? "—"}</dd>
           </dl>
           {/* The same card in the CRM, where the organisation has it and this person may open it. */}
@@ -410,10 +415,36 @@ function ClientCardView({ card, dayOf, momentOf, canBook, onBook, onEdit, onClos
   )
 }
 
-function ClientDialog({ mode, client, initialName, onClose, onSaved, onOpenExisting, onBookExisting }: {
+/** The optional details, only those somebody filled: an empty row of «—» for each would bury the number. */
+function DetailRows({ details, timezone }: { details: BookingClientDetails; timezone: string }) {
+  const t = useTranslations("booking")
+  const locale = useLocale()
+  const favourite = useFavouriteLabel()
+  const valueText = useOwnValueText()
+  const filled = Object.entries(details.customFields).filter(([, value]) => !isEmptyOwnValue(value))
+  const own = useQuery({
+    queryKey: ["booking-client-own-fields"], enabled: filled.length > 0, retry: false,
+    queryFn: ({ signal }) => fetch(`${CLIENTS_API}/own-fields`, { signal, cache: "no-store" }).then((response) => response.json()).then(readOwnFieldsAccess),
+  })
+  const { birthday, instagram, heardFrom, preferredHost } = details
+  const inDays = birthday ? nextBirthday(birthday, dateInputValueInTimezone(new Date(), timezone)).inDays : null
+  const term = "text-muted-foreground"
+  return <>
+    {birthday ? <><dt className={term}>{t("clientsBirthday")}</dt><dd>{birthdayText(birthday, locale)}{inDays !== null && inDays <= 7 ? <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">{inDays === 0 ? t("birthdaysToday") : inDays === 1 ? t("birthdaysTomorrow") : t("birthdaysIn", { count: inDays })}</span> : null}</dd></> : null}
+    {instagram ? <><dt className={term}>{t("clientsInstagram")}</dt><dd><a className="break-all text-primary hover:underline" href={`https://www.instagram.com/${encodeURIComponent(instagram)}/`} target="_blank" rel="noopener noreferrer">@{instagram}</a></dd></> : null}
+    {heardFrom ? <><dt className={term}>{t("clientsHeard")}</dt><dd>{t(`clientsHeard_${heardFrom}`)}</dd></> : null}
+    {preferredHost ? <><dt className={term}>{favourite ?? t("clientsPreferredHost")}</dt><dd>{preferredHost.name}</dd></> : null}
+    {(own.data?.fields ?? []).filter((def) => filled.some(([field]) => field === def.fieldName)).map((def) => (
+      <Fragment key={def.id}><dt className={`break-words ${term}`}>{def.fieldLabel}</dt><dd className="whitespace-pre-line break-words">{valueText(def, details.customFields[def.fieldName] as OwnFieldValue)}</dd></Fragment>
+    ))}
+  </>
+}
+
+function ClientDialog({ mode, client, initialName, hosts, onClose, onSaved, onOpenExisting, onBookExisting }: {
   mode: "new" | "edit"
   client?: ClientCard
   initialName?: string
+  hosts: { id: string; name: string }[]
   onClose: () => void
   onSaved: (client: ClientRef, mode: "new" | "edit") => void
   onOpenExisting: (client: ClientRef) => void
@@ -421,21 +452,61 @@ function ClientDialog({ mode, client, initialName, onClose, onSaved, onOpenExist
 }) {
   const t = useTranslations("booking")
   const [form, setForm] = useState({ name: client?.name ?? initialName ?? "", phone: client?.phone ?? "", email: client?.email ?? "", note: client?.note ?? "" })
+  const before = client?.details ?? NO_DETAILS
+  const [extra, setExtra] = useState<ClientExtra>({
+    birthday: birthdayDraft(before.birthday), instagram: before.instagram ?? "", heardFrom: before.heardFrom ?? "", preferredHostUserId: before.preferredHost?.id ?? "",
+  })
+  const mayDetail = mode === "new" || client!.canEditDetails
+  // A contact keeps the organisation's own fields; a client who is still a lead starts with their defaults.
+  const own = useOwnFieldsForm({ open: mayDetail, api: CLIENTS_API, recordId: client?.type === "contact" ? client.id : undefined, stored: client?.details.customFields, idPrefix: "booking-client-own" })
+  const [opened, setOpened] = useState<boolean | null>(null)
+  const held = Boolean(before.birthday || before.instagram || before.heardFrom || before.preferredHost || Object.keys(before.customFields).length)
+  // Open by itself when there is something in it, or something a new client may not be saved without.
+  const extraOpen = opened ?? (held || (mode === "new" && own.fields.some((def) => def.isRequired)))
+  const [problem, setProblem] = useState<"birthday" | "instagram" | null>(null)
   const [nameMissing, setNameMissing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [existing, setExisting] = useState<{ client: ClientRef | null; visible: boolean } | null>(null)
 
-  async function save() {
+  /** The details that differ from what the card has, or the name of the field that is not right. */
+  function changedDetails(): { ok: true; body: Record<string, unknown> } | { ok: false; field: "birthday" } {
+    if (!mayDetail) return { ok: true, body: {} }
+    const birthday = birthdayOf(extra.birthday)
+    if (!birthday.ok) return { ok: false, field: "birthday" }
+    const first = birthdayDraft(before.birthday)
+    const sameDay = first.day === extra.birthday.day && first.month === extra.birthday.month && first.year === extra.birthday.year
+    const instagram = extra.instagram.trim()
+    return {
+      ok: true,
+      body: {
+        ...(sameDay ? {} : { birthday: birthday.birthday }),
+        ...(instagram !== (before.instagram ?? "") ? { instagram: instagram || null } : {}),
+        ...(extra.heardFrom !== (before.heardFrom ?? "") ? { heardFrom: extra.heardFrom || null } : {}),
+        ...(extra.preferredHostUserId !== (before.preferredHost?.id ?? "") ? { preferredHostUserId: extra.preferredHostUserId || null } : {}),
+      },
+    }
+  }
+
+  async function save(skipWorth = false) {
     if (!form.name.trim()) { setNameMissing(true); return }
-    setBusy(true); setError(""); setExisting(null)
+    setError(""); setExisting(null); setProblem(null)
+    const details = changedDetails()
+    if (!details.ok) { setProblem(details.field); setOpened(true); return }
+    // A card being edited is asked about its own fields only when they, or a lead's first details, are touched.
+    const asksOwn = mayDetail && (mode === "new" || own.touched || (client!.type === "lead" && Object.keys(details.body).length > 0))
+    const ownCheck = asksOwn ? own.check(skipWorth) : { go: true as const, customFields: undefined }
+    if (!ownCheck.go) { setOpened(true); if (ownCheck.error) setError(ownCheck.error); return }
+    setBusy(true)
+    const more = { ...details.body, ...(ownCheck.customFields ? { customFields: ownCheck.customFields } : {}) }
     const body = mode === "new"
-      ? { name: form.name, phone: form.phone || null, email: form.email || null, note: form.note || null }
+      ? { name: form.name, phone: form.phone || null, email: form.email || null, note: form.note || null, ...more }
       : {
         ...(form.name !== client!.name ? { name: form.name } : {}),
         ...(form.phone !== (client!.phone ?? "") ? { phone: form.phone || null } : {}),
         ...(form.email !== (client!.email ?? "") ? { email: form.email || null } : {}),
         ...(form.note !== (client!.note ?? "") ? { note: form.note || null } : {}),
+        ...more,
       }
     try {
       const response = await fetch(mode === "new" ? "/api/v1/bookings/clients" : `/api/v1/bookings/clients/${client!.type}/${encodeURIComponent(client!.id)}`, {
@@ -443,12 +514,14 @@ function ClientDialog({ mode, client, initialName, onClose, onSaved, onOpenExist
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       })
-      const result = await response.json().catch(() => null) as { data?: { client: ClientRef }; code?: string; existing?: ClientRef | null; visible?: boolean } | null
+      const result = await response.json().catch(() => null) as { data?: { client: ClientRef }; code?: string; existing?: ClientRef | null; visible?: boolean; field?: string; ownField?: OwnFieldProblem } | null
       if (response.ok && result?.data?.client) { onSaved(result.data.client, mode); return }
       if (result?.code === "CLIENT_EXISTS") {
         setExisting({ client: result.existing ?? null, visible: result.visible === true })
         return
       }
+      if (result?.ownField) { setOpened(true); setError(own.refused(result.ownField)); return }
+      if (result?.field === "birthday" || result?.field === "instagram") { setOpened(true); setProblem(result.field); return }
       setError(t(result?.code === "CONTACT_LIMIT" ? "clientsLimit" : result?.code === "FORBIDDEN" ? "clientsForbidden" : result?.code === "INVALID" ? "clientsInvalid" : "clientsSaveFailed"))
     } catch {
       setError(t("clientsSaveFailed"))
@@ -470,6 +543,7 @@ function ClientDialog({ mode, client, initialName, onClose, onSaved, onOpenExist
           {mode === "new" ? <DialogDescription>{t("clientsNewHint")}</DialogDescription> : null}
         </DialogHeader>
         <DialogContent>
+          <OwnFieldsWorthNotice form={own} />
           <div className="space-y-4" data-testid="booking-client-dialog">
             <div className="space-y-1.5">
               <Label htmlFor="booking-client-name">{t("clientsFieldName")} *</Label>
@@ -501,12 +575,26 @@ function ClientDialog({ mode, client, initialName, onClose, onSaved, onOpenExist
               <Label htmlFor="booking-client-note">{t("clientsFieldNote")}</Label>
               <textarea id="booking-client-note" rows={2} placeholder={t("clientsFieldNotePlaceholder")} className="block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" {...field("note")} />
             </div>
+            {mayDetail ? (
+              <BookingClientExtra
+                open={extraOpen}
+                onToggle={() => setOpened(!extraOpen)}
+                value={extra}
+                onChange={(next) => { setExtra(next); setProblem(null) }}
+                hosts={before.preferredHost && !hosts.some((host) => host.id === before.preferredHost!.id) ? [...hosts, before.preferredHost] : hosts}
+                own={own}
+                problem={problem}
+                disabled={busy}
+              />
+            ) : null}
             {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
           </div>
         </DialogContent>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>{t("clientsCancel")}</Button>
-          <Button type="submit" disabled={busy}>{mode === "new" ? t("clientsSave") : t("clientsSaveChanges")}</Button>
+          {own.worth.length > 0 ? <OwnFieldsWorthButtons form={own} disabled={busy} onSave={() => void save(true)} /> : <>
+            <Button type="button" variant="outline" onClick={onClose}>{t("clientsCancel")}</Button>
+            <Button type="submit" disabled={busy}>{mode === "new" ? t("clientsSave") : t("clientsSaveChanges")}</Button>
+          </>}
         </DialogFooter>
       </form>
     </Dialog>

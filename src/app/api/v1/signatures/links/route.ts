@@ -35,7 +35,10 @@ export const GET = withRlsAuth("signatures", "read", async (req, { orgId, userId
   // A role that does not see a contact's phone or e-mail does not see it here either.
   const contactFields = may("contacts") ? await getFieldPermissions(orgId, role, "contact") : {}
   try {
-    const [users, contacts, companies, deals] = await Promise.all([
+    const [self, others, contacts, companies, deals] = await Promise.all([
+      // «Mən də imzalayıram» is the person themselves, whatever letter their name starts with: in a
+      // company of seven people or more the first six by name did not always include them.
+      !q && userId ? prisma.user.findFirst({ where: { id: userId, organizationId: orgId, isActive: true, role: { not: "reviewer" } }, select: { id: true, name: true, email: true, phone: true } }) : Promise.resolve(null),
       prisma.user.findMany({
         where: { organizationId: orgId, isActive: true, role: { not: "reviewer" }, ...(q ? { OR: [{ name: named }, { email: named }] } : {}) },
         select: { id: true, name: true, email: true, phone: true },
@@ -59,6 +62,7 @@ export const GET = withRlsAuth("signatures", "read", async (req, { orgId, userId
           )
         : Promise.resolve(null),
     ])
+    const users = self ? [self, ...others.filter((user) => user.id !== self.id)].slice(0, PER_GROUP) : others
     return NextResponse.json({ success: true, data: { me: userId ?? null, users, contacts: contacts ? contacts.map((contact: Record<string, unknown>) => filterEntityFields(contact, contactFields, role)) : null, companies, deals } })
   } catch (error) {
     console.error("[signatures/links GET]", error instanceof Error ? error.name : typeof error)

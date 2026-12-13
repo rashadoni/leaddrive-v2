@@ -10,8 +10,8 @@ import { HelpScenario, HelpSection, HelpStep, HelpCallout, HelpKey, HelpDef } fr
 export default function LoyaltyPosHelpAz() {
   return (
     <div className="space-y-6">
-      <HelpScenario persona="Siz mağazanın, salonun, kafenin kassiri və ya administratorusunuz" goal="Sadiqlik kartı ilə alışı yarım dəqiqəyə keçirmək: müştərini tapmaq, məbləği yazmaq — qalanını proqram hesablayacaq">
-        Kassa menyuda <HelpKey>Sadiqlik proqramı</HelpKey> → <HelpKey>Loyallıq kassası</HelpKey> ilə açılır. Siz yalnız alış məbləğini, istəsəniz promokodu və müştərinin neçə xal xərclədiyini yazırsınız. Nə qədər ödəniləcəyini və neçə xal yazılacağını server proqramınızın qaydaları ilə hesablayır — kassir xalı əllə yazmır.
+      <HelpScenario persona="Siz mağazanın, salonun, kafenin kassiri və ya administratorusunuz" goal="Loyallıq kartı ilə alışı yarım dəqiqəyə keçirmək: müştərini tapmaq, məbləği yazmaq — qalanını proqram hesablayacaq">
+        Kassa menyuda <HelpKey>Loyallıq proqramı</HelpKey> → <HelpKey>Loyallıq kassası</HelpKey> ilə açılır. Siz yalnız alış məbləğini, istəsəniz promokodu və müştərinin neçə xal xərclədiyini yazırsınız. Nə qədər ödəniləcəyini və neçə xal yazılacağını server proqramınızın qaydaları ilə hesablayır — kassir xalı əllə yazmır.
       </HelpScenario>
 
       <HelpSection title="Ekranda nə var">

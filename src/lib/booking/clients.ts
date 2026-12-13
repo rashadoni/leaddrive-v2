@@ -25,11 +25,15 @@ import { prisma } from "@/lib/prisma"
 import { createContactCommand, updateContactCommand } from "@/lib/crm-commands/contact/contact"
 import { updateLeadCommand } from "@/lib/crm-commands/lead/update-lead"
 import { CrmCommandError } from "@/lib/crm-commands/errors"
+import { ownFieldProblemOf } from "@/lib/custom-fields/own-fields-store"
+import type { OwnFieldProblem, OwnFieldValue } from "@/lib/custom-fields/own-fields"
+import { birthdayToIso, readBirthday, type Birthday } from "@/lib/contacts/birthday"
 import type { CrmCommandActorContext } from "@/lib/crm-commands/actor-context"
 import { dispatchCollectedCommandEffects, type CrmCommandPostCommitEffect } from "@/lib/crm-commands/execution-context"
 import { bookingScope, type BookingAccess } from "./access"
 import { getFieldPermissions, isFieldVisible } from "@/lib/field-filter"
 import { phoneNeedle } from "./client-search"
+import { instagramHandle, isHeardFrom, type HeardFrom } from "./client-details"
 import { BOOKING_CLIENT_SOURCE, bookingClientPhone, findClientByPhone, lockClientNumber, phoneKeySql, type BookingClientRef, type BookingClientType } from "./client-match"
 
 /** How the client came first: the source of their first meeting, or by hand. */
@@ -57,7 +61,8 @@ export function originOf(firstSource: string | null | undefined): BookingClientO
  * «this number is a client» is the masking undone.
  */
 export interface ClientSight {
-  contact: { phone: boolean; email: boolean }
+  /** `own` — the organisation's own fields of a contact («Свои поля»); absent means they are not hidden. */
+  contact: { phone: boolean; email: boolean; own?: boolean }
   lead: { phone: boolean; email: boolean }
 }
 
@@ -70,7 +75,7 @@ export async function clientSight(organizationId: string, role: string, phonesHi
     phone: !phonesHidden && isFieldVisible(fields, role, "phone"),
     email: isFieldVisible(fields, role, "email"),
   })
-  return { contact: of(contact), lead: of(lead) }
+  return { contact: { ...of(contact), own: isFieldVisible(contact, role, "customFields") }, lead: of(lead) }
 }
 
 /** What this person's role allows on the card behind a client. */
@@ -97,6 +102,8 @@ export interface BookingClientStats {
   fresh: number
   upcoming: number
   away: number
+  /** «Bizi haradan tanıyıb»: what brings clients, most first. Empty until somebody was asked. */
+  heard: Array<{ from: HeardFrom; count: number }>
 }
 
 type RawRow = {
@@ -127,7 +134,7 @@ const utc = (moment: Date) => Prisma.sql`(${moment}::timestamptz AT TIME ZONE 'U
  * The clients this person may see, one row each, as a CTE named `people`. A meeting linked to both a
  * contact and a lead belongs to the contact; leads with one number are one person (see the header).
  */
-function peopleSql(access: BookingAccess, now: Date): Prisma.Sql {
+export function peopleSql(access: BookingAccess, now: Date): Prisma.Sql {
   const org = access.orgId
   const hosts = access.hostIds
   const hostFilter = hosts === null
@@ -240,29 +247,34 @@ export async function listBookingClients(access: BookingAccess, options: {
   const offset = Math.max(options.offset ?? 0, 0)
   const people = peopleSql(access, now)
   const where = filterSql({ ...options, now })
-  const [rows, [matching], [stats]] = await Promise.all([
+  const [rows, [matching], [stats], heard] = await Promise.all([
     prisma.$queryRaw<RawRow[]>`WITH ${people}
       SELECT * FROM people ${where}
        ORDER BY COALESCE(last_visit, first_at) DESC, name, id
        LIMIT ${limit + 1} OFFSET ${offset}`,
     prisma.$queryRaw<Array<{ count: number }>>`WITH ${people} SELECT count(*)::int AS count FROM people ${where}`,
-    prisma.$queryRaw<BookingClientStats[]>`WITH ${people}
+    prisma.$queryRaw<Array<Omit<BookingClientStats, "heard">>>`WITH ${people}
       SELECT count(*)::int AS total,
              (count(*) FILTER (WHERE first_at >= ${utc(new Date(now.getTime() - NEW_CLIENT_DAYS * DAY_MS))}))::int AS fresh,
              (count(*) FILTER (WHERE next_visit IS NOT NULL))::int AS upcoming,
              (count(*) FILTER (WHERE next_visit IS NULL AND last_visit < ${utc(new Date(now.getTime() - AWAY_DAYS * DAY_MS))}))::int AS away
         FROM people`,
+    prisma.$queryRaw<Array<{ from: string; count: number }>>`WITH ${people}
+      SELECT c."heardFrom" AS "from", count(*)::int AS count
+        FROM people JOIN contacts c ON people.type = 'contact' AND c.id = people.id AND c."organizationId" = ${access.orgId}
+       WHERE c."heardFrom" IS NOT NULL
+       GROUP BY 1 ORDER BY 2 DESC, 1`,
   ])
   return {
     items: rows.slice(0, limit).map((row: RawRow) => rowOf(row, options.sight)),
     matching: Number(matching?.count ?? 0),
-    stats: { total: Number(stats.total), fresh: Number(stats.fresh), upcoming: Number(stats.upcoming), away: Number(stats.away) },
+    stats: { total: Number(stats.total), fresh: Number(stats.fresh), upcoming: Number(stats.upcoming), away: Number(stats.away), heard: heard.flatMap((row: { from: string; count: number }) => isHeardFrom(row.from) ? [{ from: row.from, count: Number(row.count) }] : []) },
     nextOffset: rows.length > limit ? offset + limit : null,
   }
 }
 
 /** One client as the list has them, found by any of their cards, or null when this person may not see them. */
-async function visibleClient(access: BookingAccess, type: BookingClientType, id: string, now: Date): Promise<RawRow | null> {
+export async function visibleClient(access: BookingAccess, type: BookingClientType, id: string, now: Date): Promise<RawRow | null> {
   const [row] = await prisma.$queryRaw<RawRow[]>`WITH ${peopleSql(access, now)}
     SELECT * FROM people WHERE ${`${type}:${id}`} = ANY(members) LIMIT 1`
   return row ?? null
@@ -291,8 +303,40 @@ async function mayEdit(access: BookingAccess, row: RawRow, permits: ClientPermit
 
 export type BookingClientVisitState = "done" | "upcoming" | "cancelled" | "no_show"
 
+/** What the business keeps about a client besides the number; every bit of it may be empty. */
+export interface BookingClientDetails {
+  birthday: Birthday | null
+  instagram: string | null
+  heardFrom: HeardFrom | null
+  preferredHost: { id: string; name: string } | null
+  /** Values of the organisation's own contact fields; empty when this role may not see them. */
+  customFields: Record<string, OwnFieldValue>
+}
+
+export const NO_CLIENT_DETAILS: BookingClientDetails = { birthday: null, instagram: null, heardFrom: null, preferredHost: null, customFields: {} }
+
+async function clientDetails(organizationId: string, row: RawRow, sight: ClientSight): Promise<BookingClientDetails> {
+  if (row.type !== "contact") return NO_CLIENT_DETAILS
+  const contact = await prisma.contact.findFirst({
+    where: { organizationId, id: row.id },
+    select: { dateOfBirth: true, instagram: true, heardFrom: true, customFields: true, preferredHost: { select: { id: true, name: true, isActive: true } } },
+  })
+  if (!contact) return NO_CLIENT_DETAILS
+  return {
+    birthday: readBirthday(contact.dateOfBirth),
+    instagram: contact.instagram,
+    heardFrom: isHeardFrom(contact.heardFrom) ? contact.heardFrom : null,
+    // Somebody who left is nobody's favourite any more: the card says nothing rather than a name that cannot be booked.
+    preferredHost: contact.preferredHost?.isActive ? { id: contact.preferredHost.id, name: contact.preferredHost.name } : null,
+    customFields: sight.contact.own === false ? {} : (contact.customFields ?? {}) as Record<string, OwnFieldValue>,
+  }
+}
+
 export interface BookingClientCard extends BookingClientRow {
   note: string | null
+  details: BookingClientDetails
+  /** The details live on a contact, so writing them takes the right to contacts as well. */
+  canEditDetails: boolean
   canEdit: boolean
   /** A meeting may be filed on this card by this person; without it the number finds the card by itself. */
   canLink: boolean
@@ -336,7 +380,7 @@ export async function bookingClientCard(access: BookingAccess, input: {
   const now = input.now ?? new Date()
   const row = await visibleClient(access, input.type, input.id, now)
   if (!row) return null
-  const [bookings, note, canEdit] = await Promise.all([
+  const [bookings, note, canEdit, details] = await Promise.all([
     prisma.booking.findMany({
       where: { AND: [bookingScope(access), meetingsOf(row)] },
       orderBy: [{ startsAt: "desc" }, { id: "desc" }],
@@ -348,11 +392,14 @@ export async function bookingClientCard(access: BookingAccess, input: {
       : !input.permits("leads", "read") ? Promise.resolve(null)
         : prisma.lead.findFirst({ where: { organizationId: access.orgId, id: row.id }, select: { notes: true } }).then((found: { notes: string | null } | null) => found?.notes ?? null),
     mayEdit(access, row, input.permits),
+    clientDetails(access.orgId, row, input.sight),
   ])
   return {
     ...rowOf(row, input.sight),
     note,
+    details,
     canEdit,
+    canEditDetails: canEdit && input.permits("contacts", "write"),
     canLink: input.permits(row.type === "contact" ? "contacts" : "leads", "read"),
     visitsList: (bookings as Array<{ id: string; name: string; startsAt: Date; status: string; snapshot: unknown; bookingPage: { title: string }; hostUser: { name: string } | null }>).map((booking) => {
       const snapshot = booking.snapshot as { title?: unknown } | null
@@ -373,15 +420,39 @@ export interface BookingClientInput {
   phone?: string | null
   email?: string | null
   note?: string | null
+  birthday?: Birthday | null
+  instagram?: string | null
+  heardFrom?: HeardFrom | null
+  preferredHostUserId?: string | null
+  /** The organisation's own contact fields, by name; only the named ones are touched. */
+  customFields?: Record<string, unknown>
 }
+
+/** The field a refusal is about, so the form can say it beside that field. */
+export type BookingClientField = "name" | "birthday" | "instagram"
 
 export type BookingClientWriteResult =
   | { ok: true; client: BookingClientRef }
   /** `visible` — whether the card opens for this person; a CRM contact who never booked is on no list yet. */
   | { ok: false; code: "CLIENT_EXISTS"; existing: BookingClientRef | null; visible: boolean }
-  | { ok: false; code: "CONTACT_LIMIT" | "NOT_FOUND" | "FORBIDDEN" | "INVALID"; message?: string }
+  | { ok: false; code: "CONTACT_LIMIT" | "NOT_FOUND" | "FORBIDDEN" | "INVALID"; message?: string; field?: BookingClientField; ownField?: OwnFieldProblem }
 
+type Refusal = Extract<BookingClientWriteResult, { code: "CONTACT_LIMIT" | "NOT_FOUND" | "FORBIDDEN" | "INVALID" }>
 type Attempt = { ok: true; client: BookingClientRef } | { ok: false; taken: BookingClientRef } | Exclude<BookingClientWriteResult, { ok: true } | { code: "CLIENT_EXISTS" }>
+
+/** A refusal met half way: thrown, so that nothing written before it stays. */
+class Refused extends Error {
+  constructor(readonly refusal: Refusal) { super(refusal.code) }
+}
+
+async function allOrNothing(write: (tx: Prisma.TransactionClient) => Promise<Attempt>): Promise<Attempt> {
+  try {
+    return await prisma.$transaction(write)
+  } catch (error) {
+    if (error instanceof Refused) return error.refusal
+    throw error
+  }
+}
 
 /** Somebody already holds the number. Who, is said only to a person who may see numbers. */
 async function settle(access: BookingAccess, sight: ClientSight, attempt: Attempt, effects: CrmCommandPostCommitEffect[]): Promise<BookingClientWriteResult> {
@@ -397,6 +468,41 @@ async function settle(access: BookingAccess, sight: ClientSight, attempt: Attemp
 
 const clean = (value: string | null | undefined) => value?.trim() || null
 
+type DetailColumns = { dateOfBirth?: string; instagram?: string | null; heardFrom?: HeardFrom | null; preferredHostUserId?: string | null; customFields?: Record<string, unknown> }
+
+/** The details as the contact's own command takes them; only what was sent. An empty string clears the birthday there. */
+function detailColumns(input: BookingClientInput): { ok: true; columns: DetailColumns; filled: boolean } | Refusal {
+  const columns: DetailColumns = {}
+  if (input.birthday !== undefined) {
+    const iso = input.birthday ? birthdayToIso(input.birthday) : ""
+    if (iso === null) return { ok: false, code: "INVALID", field: "birthday" }
+    columns.dateOfBirth = iso
+  }
+  if (input.instagram !== undefined) {
+    const written = clean(input.instagram)
+    const handle = written ? instagramHandle(written) : null
+    if (written && !handle) return { ok: false, code: "INVALID", field: "instagram" }
+    columns.instagram = handle
+  }
+  if (input.heardFrom !== undefined) columns.heardFrom = input.heardFrom
+  if (input.preferredHostUserId !== undefined) columns.preferredHostUserId = clean(input.preferredHostUserId)
+  if (input.customFields !== undefined) columns.customFields = input.customFields
+  const { customFields, ...own } = columns
+  const says = (value: unknown) => value !== null && value !== "" && value !== false && value !== undefined
+  return { ok: true, columns, filled: Object.values(own).some(says) || Object.values(customFields ?? {}).some(says) }
+}
+
+/** A command's refusal in this screen's words; anything else is a fault and goes on. */
+function refusalOf(error: unknown, forbidden: "CONTACT_LIMIT" | "FORBIDDEN"): Refusal {
+  if (!(error instanceof CrmCommandError)) throw error
+  const ownField = ownFieldProblemOf(error)
+  if (ownField) return { ok: false, code: "INVALID", ownField }
+  if (error.status === 403) return { ok: false, code: forbidden, message: error.message }
+  if (error.status === 400) return { ok: false, code: "INVALID", message: error.message }
+  if (error.status === 404) return { ok: false, code: "NOT_FOUND" }
+  throw error
+}
+
 /**
  * «Новый клиент»: a contact made by the same command as the contact form (plan limit, field
  * permissions, effects after the commit), unless somebody already holds the number — then the screen
@@ -405,10 +511,12 @@ const clean = (value: string | null | undefined) => value?.trim() || null
 export async function createBookingClient(access: BookingAccess, actor: CrmCommandActorContext, sight: ClientSight, input: BookingClientInput): Promise<BookingClientWriteResult> {
   const organizationId = access.orgId
   const name = clean(input.name)
-  if (!name) return { ok: false, code: "INVALID", message: "name" }
+  if (!name) return { ok: false, code: "INVALID", field: "name" }
+  const details = detailColumns(input)
+  if (!details.ok) return details
   const phone = clean(input.phone), email = clean(input.email), note = clean(input.note)?.slice(0, MAX_NOTE) ?? null
   const effects: CrmCommandPostCommitEffect[] = []
-  const attempt = await prisma.$transaction(async (tx: Prisma.TransactionClient): Promise<Attempt> => {
+  const attempt = await allOrNothing(async (tx) => {
     if (phone) {
       await lockClientNumber(tx, organizationId, phone)
       const existing = await findClientByPhone(tx, organizationId, phone)
@@ -419,20 +527,52 @@ export async function createBookingClient(access: BookingAccess, actor: CrmComma
         fullName: name.slice(0, 200),
         ...(phone ? { phone: bookingClientPhone(phone)! } : {}),
         ...(email ? { email } : {}),
+        ...details.columns,
         source: BOOKING_CLIENT_SOURCE,
       }, { transaction: tx, postCommitEffects: effects })
       if (note) await writeClientNote(tx, organizationId, entity.id, note, actor.userId)
       return { ok: true, client: { type: "contact", id: entity.id, name: entity.fullName } }
     } catch (error) {
-      if (error instanceof CrmCommandError && error.status === 403) return { ok: false, code: "CONTACT_LIMIT" }
-      if (error instanceof CrmCommandError && error.status === 400) return { ok: false, code: "INVALID", message: error.message }
-      throw error
+      throw new Refused(refusalOf(error, "CONTACT_LIMIT"))
     }
   })
   return settle(access, sight, attempt, effects)
 }
 
-/** «Изменить»: name, number, e-mail and the note, by the card's own command. */
+/**
+ * The lead a client was before 2026-12-13 becomes a contact: a lead has nowhere to keep a birthday. The
+ * contact that already holds the number is theirs, otherwise one is made by the same command as «Новый
+ * клиент»; their meetings are filed on it, and the lead stays in Sales as it was. From then on the
+ * client is this contact, so the next booking finds it too.
+ */
+async function promoteToContact(tx: Prisma.TransactionClient, organizationId: string, actor: CrmCommandActorContext, row: RawRow, input: {
+  name: string
+  phone: string | null
+  email: string | null
+  columns: DetailColumns
+  /** What the person changed by hand in this save: it is said to the contact that already exists too. */
+  changed: { fullName?: string; email?: string | null }
+  effects: CrmCommandPostCommitEffect[]
+}): Promise<{ id: string; fullName: string }> {
+  const leads = cardsOf(row).filter((card) => card.type === "lead").map((card) => card.id)
+  if (input.phone) await lockClientNumber(tx, organizationId, input.phone)
+  const holder = input.phone ? await findClientByPhone(tx, organizationId, input.phone, cardsOf(row)) : null
+  const execution = { transaction: tx, postCommitEffects: input.effects }
+  const { entity } = holder?.type === "contact"
+    ? await updateContactCommand(actor, holder.id, { ...input.changed, ...input.columns }, execution)
+    : await createContactCommand(actor, {
+      fullName: input.name.slice(0, 200),
+      ...(input.phone ? { phone: bookingClientPhone(input.phone)! } : {}),
+      ...(input.email ? { email: input.email } : {}),
+      ...input.columns,
+      source: BOOKING_CLIENT_SOURCE,
+    }, execution)
+  // A meeting from before the event journal (version 0) may not be touched; the number still finds it.
+  await tx.booking.updateMany({ where: { organizationId, contactId: null, leadId: { in: leads }, version: { gte: 1 } }, data: { contactId: entity.id } })
+  return entity
+}
+
+/** «Изменить»: name, number, e-mail, the note and the details, by the card's own command. */
 export async function updateBookingClient(access: BookingAccess, actor: CrmCommandActorContext, sight: ClientSight, input: BookingClientInput & {
   type: BookingClientType
   id: string
@@ -443,12 +583,17 @@ export async function updateBookingClient(access: BookingAccess, actor: CrmComma
   if (!row) return { ok: false, code: "NOT_FOUND" }
   if (!(await mayEdit(access, row, input.permits))) return { ok: false, code: "FORBIDDEN" }
   const name = input.name === undefined ? undefined : clean(input.name)
-  if (name === null) return { ok: false, code: "INVALID", message: "name" }
+  if (name === null) return { ok: false, code: "INVALID", field: "name" }
+  const details = detailColumns(input)
+  if (!details.ok) return details
+  // Details are written on a contact. Emptied ones on a lead have nothing to empty.
+  const promote = row.type === "lead" && details.filled
+  if ((row.type === "contact" || promote) && Object.keys(details.columns).length && !input.permits("contacts", "write")) return { ok: false, code: "FORBIDDEN" }
   const phone = input.phone === undefined ? undefined : clean(input.phone)
   const email = input.email === undefined ? undefined : clean(input.email)
   const note = input.note === undefined ? undefined : clean(input.note)?.slice(0, MAX_NOTE) ?? null
   const effects: CrmCommandPostCommitEffect[] = []
-  const attempt = await prisma.$transaction(async (tx: Prisma.TransactionClient): Promise<Attempt> => {
+  const attempt = await allOrNothing(async (tx) => {
     if (phone) {
       await lockClientNumber(tx, organizationId, phone)
       const existing = await findClientByPhone(tx, organizationId, phone, cardsOf(row))
@@ -463,6 +608,7 @@ export async function updateBookingClient(access: BookingAccess, actor: CrmComma
           ...(name !== undefined ? { fullName: name.slice(0, 200) } : {}),
           ...(phone !== undefined ? { phone: phone ? bookingClientPhone(phone) : null } : {}),
           ...(email !== undefined ? { email } : {}),
+          ...details.columns,
         }
         const { entity } = Object.keys(changes).length
           ? await updateContactCommand(actor, row.id, changes, { transaction: tx, postCommitEffects: effects })
@@ -470,19 +616,39 @@ export async function updateBookingClient(access: BookingAccess, actor: CrmComma
         if (note !== undefined) await writeClientNote(tx, organizationId, row.id, note, actor.userId)
         return { ok: true, client: { type: "contact", id: entity.id, name: entity.fullName } }
       }
-      const { entity } = await updateLeadCommand(actor, row.id, {
+      if (promote) {
+        const held = note !== undefined ? note : (await tx.lead.findFirst({ where: { organizationId, id: row.id }, select: { notes: true } }))?.notes ?? null
+        const entity = await promoteToContact(tx, organizationId, actor, row, {
+          name: name ?? row.name, phone: phone !== undefined ? phone : row.phone, email: email !== undefined ? email : row.email, columns: details.columns, effects,
+          changed: { ...(name !== undefined ? { fullName: name.slice(0, 200) } : {}), ...(email !== undefined ? { email } : {}) },
+        })
+        if (held) await writeClientNote(tx, organizationId, entity.id, held.slice(0, MAX_NOTE), actor.userId)
+        return { ok: true, client: { type: "contact", id: entity.id, name: entity.fullName } }
+      }
+      const changes = {
         ...(name !== undefined ? { contactName: name.slice(0, 255) } : {}),
         ...(phone !== undefined ? { phone } : {}),
         ...(email !== undefined ? { email } : {}),
         ...(note !== undefined ? { notes: note } : {}),
-      }, { transaction: tx, postCommitEffects: effects })
+      }
+      if (!Object.keys(changes).length) return { ok: true, client: { type: "lead", id: row.id, name: row.name } }
+      const { entity } = await updateLeadCommand(actor, row.id, changes, { transaction: tx, postCommitEffects: effects })
       return { ok: true, client: { type: "lead", id: entity.id, name: entity.contactName } }
     } catch (error) {
-      if (error instanceof CrmCommandError && error.status === 403) return { ok: false, code: "FORBIDDEN", message: error.message }
-      if (error instanceof CrmCommandError && error.status === 400) return { ok: false, code: "INVALID", message: error.message }
-      if (error instanceof CrmCommandError && error.status === 404) return { ok: false, code: "NOT_FOUND" }
-      throw error
+      throw new Refused(refusalOf(error, promote ? "CONTACT_LIMIT" : "FORBIDDEN"))
     }
   })
   return settle(access, sight, attempt, effects)
+}
+
+/**
+ * Whether somebody has wished this client a happy birthday this time. Anyone who sees the client may say
+ * so — the greeting is sent by the one who opened WhatsApp, not by the one who keeps the card. Returns
+ * false when the client is not theirs to see.
+ */
+export async function markBookingClientGreeted(access: BookingAccess, contactId: string, greeted: boolean): Promise<boolean> {
+  const row = await visibleClient(access, "contact", contactId, new Date())
+  if (!row || row.type !== "contact") return false
+  const written = await prisma.contact.updateMany({ where: { organizationId: access.orgId, id: row.id }, data: { birthdayGreetedAt: greeted ? new Date() : null } })
+  return written.count > 0
 }

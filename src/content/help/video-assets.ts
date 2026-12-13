@@ -22,7 +22,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261213-meetings-guides"
+const HELP_VIDEO_ASSET_VERSION = "20261214-signatures-requests"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -118,6 +118,12 @@ const HELP_VIDEO_ENTRIES_RAW = [
     routes: ["/settings/approval-rules", "/settings/approval-delegates"],
     helpSlugs: ["approval-rules", "approval-delegates"],
   },
+  // «İmza və sorğular» (filmed 2026-12-14 on a made-up company, owner: «не просто вписывай, а имитируй, создавай»): an act
+  // sent and signed by both sides, an instruction every employee signs, an expense asked for, decided in Telegram and
+  // turned into a payment draft. WhatsApp and Telegram are imitated with what the app really sent.
+  { slug: "signatures", routes: ["/signatures", "/signatures/*"], more: ["signatures-everyone"] },
+  { slug: "signatures-everyone", routes: ["/signatures/templates", "/signatures/batch/*"] },
+  { slug: "requests", routes: ["/requests", "/requests/*"] },
   { slug: "cdp-insights", routes: ["/cdp/insights"] },
   { slug: "cdp-merge-queue", routes: ["/cdp/merge-queue"] },
   { slug: "campaigns", routes: ["/campaigns"] },
@@ -296,6 +302,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "procurement-suppliers": "Procurement · Suppliers",
   "sales-forecast-settings": "Sales Forecast Settings",
   "settings-voip": "Settings VoIP",
+  "signatures-everyone": "Templates & a Copy for Everyone",
   "skill-routing": "Skill Routing",
   "sla-policies": "SLA Policies",
   "voip-insights": "VoIP Insights",
@@ -485,6 +492,15 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "custom-fields": { az: "Xüsusi sahələr", ru: "Пользовательские поля" },
   "deal-naming": { az: "Sövdələşmənin kodu və adı", ru: "Код и название сделки" },
   sequences: { az: "Satış ssenariləri", ru: "Сценарии продаж" },
+  signatures: { az: "İmzalar", ru: "Подписи" },
+  "signatures-everyone": { az: "Şablon və hərəyə öz nüsxəsi", ru: "Шаблон и каждому свой экземпляр" },
+  requests: { az: "Sorğular", ru: "Запросы" },
+  "loyalty-builder": { az: "Loyallıq konstruktoru", ru: "Конструктор лояльности" },
+  "loyalty-dashboard": { az: "Loyallıq paneli", ru: "Панель лояльности" },
+  "loyalty-tiers": { az: "Loyallıq səviyyələri", ru: "Уровни лояльности" },
+  "loyalty-earn-rules": { az: "Qazanma qaydaları", ru: "Правила начисления" },
+  "loyalty-promo-codes": { az: "Promo kodlar", ru: "Промокоды" },
+  "loyalty-pos": { az: "Loyallıq kassası", ru: "Касса лояльности" },
 }
 
 export function formatHelpVideoTitle(slug: string, locale: HelpVideoLocale = "en") {
