@@ -13,7 +13,10 @@ import { useWorkshopText, workshopRequest } from "@/components/manufacturing/wor
 
 interface Setting { hourlyRate: number | null; currency: string | null; mayEdit: boolean }
 
-export function HourlyRate() {
+export function HourlyRate({ onSaved }: {
+  /** The page counts the cost of a piece by this price: it reads its product again. */
+  onSaved?: () => void
+}) {
   const t = useTranslations("manufacturing.specs")
   const tc = useTranslations("manufacturing.common")
   const say = useWorkshopText()
@@ -38,6 +41,7 @@ export function HourlyRate() {
       setSetting(await workshopRequest<Setting>("/settings", { method: "PUT", body: { hourlyRate: rate } }))
       toast.success(t("rateSaved"))
       setOpen(false)
+      onSaved?.()
     } catch (error) {
       toast.error(say.problem(error))
     } finally {

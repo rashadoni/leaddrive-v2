@@ -38685,6 +38685,7 @@
     },
     "deal": {
       "tab": "İstehsal",
+      "inSection": "istehsal",
       "toProduction": "İstehsala ver",
       "toProductionMore": "Daha bir sifariş",
       "open": "Sifarişi aç",

@@ -859,7 +859,8 @@ export default function DealDetailPage() {
       id: "money",
       label: showProcurement ? td("secMoneyBuying") : td("secMoney"),
       icon: <Wallet />,
-      summary: showProcurement ? td("secMoneyBuyingSummary", { invoices: summary.count }) : td("secMoneySummary", { invoices: summary.count }),
+      // «To production» lives here, and nothing in the section's name says so: the summary does.
+      summary: [showProcurement ? td("secMoneyBuyingSummary", { invoices: summary.count }) : td("secMoneySummary", { invoices: summary.count }), showProduction && tmfg("inSection")].filter(Boolean).join(" · "),
       hint: td("secMoneyHint"),
       parts: [
         ...(canSeeInvoices && orgId ? [{ id: "invoices", label: tc("invoicesTitle"), count: summary.count, render: () => <InvoicesTab key={moneyKey} dealId={id} orgId={orgId} /> }] : []),

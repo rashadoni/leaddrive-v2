@@ -87,6 +87,8 @@ export default function SpecsPage() {
   const open = (id: string) => leave(() => router.replace(`/manufacturing/specs?id=${id}`, { scroll: false }))
   const spec = opened && opened.spec.id === selected ? opened.spec : null
   const blank = list !== null && list.length === 0 && !archive && !creating
+  // The very first product is written with nothing to choose from: an empty list beside it only says «not found».
+  const first = creating && list?.length === 0
 
   return (
     <div className="mx-auto w-full max-w-[1280px] flex-1 space-y-5 p-4 pb-16 md:p-6">
@@ -99,7 +101,7 @@ export default function SpecsPage() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {costs && <HourlyRate />}
+          {costs && <HourlyRate onSaved={() => { if (selected) void loadSpec(selected) }} />}
           {manage && !creating && !blank && <Button onClick={() => leave(() => router.replace("/manufacturing/specs?new=1", { scroll: false }))}><Plus />{t("new")}</Button>}
         </div>
       </div>
@@ -113,8 +115,8 @@ export default function SpecsPage() {
           {manage && <Button className="mt-4" onClick={() => router.replace("/manufacturing/specs?new=1")}><Plus />{t("new")}</Button>}
         </div>
       ) : (
-        <div className="grid items-start gap-4 min-[56.25rem]:grid-cols-[290px_minmax(0,1fr)]">
-          <div className={cn("min-w-0 space-y-2", (creating || editing) && "max-[56.24rem]:hidden")}>
+        <div className={cn("grid items-start gap-4", !first && "min-[56.25rem]:grid-cols-[290px_minmax(0,1fr)]")}>
+          <div className={cn("min-w-0 space-y-2", (creating || editing) && "max-[56.24rem]:hidden", first && "hidden")}>
             {(list.length > 7 || query) && <Input type="search" aria-label={t("search")} placeholder={t("search")} value={query} onChange={(event) => setQuery(event.target.value)} />}
             <ul className="overflow-hidden rounded-xl border bg-card">
               {shown.map((item) => (
