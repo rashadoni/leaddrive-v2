@@ -761,6 +761,7 @@ pgDescribe("MTM report reads the real saved workday and journal", () => {
         cycle: [{ kind: "WORK" as const, startTime: "22:00", endTime: "06:00", nextDay: true, lunchMinutes: 60, lateGraceMinutes: 10 }, { kind: "OFF" as const }] } }
   }
   it("publishes a shift roster atomically once and rejects later changes to its membership", async () => {
+    await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { plan: "enterprise", modules: { mtm: true, "route-field": true }, features: ["mtm"] } }))
     const shifts = await import("@/lib/mtm/attendance-shift-store"), input = await shiftInput()
     const saved = await Promise.all([0, 1].map(() => tenant(ORG, () => shifts.publishAttendanceShiftPlan(shiftReviewer, input))))
     expect(saved[0].id).toBe(saved[1].id); expect(saved[0].memberCount).toBe(1)
