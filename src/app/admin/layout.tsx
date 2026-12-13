@@ -16,6 +16,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     redirect(platform ? `${PLATFORM_SIGN_IN_PATH}?closed=1` : "/dashboard")
   }
   const signInExists = platform || await platformSignInExists()
+  const names = platform
+    ? { dashboard: "Обзор", tenants: "Клиенты", plans: "Тарифы" }
+    : { dashboard: "Dashboard", tenants: "Tenants", plans: "Plans" }
   const link = "text-muted-foreground hover:text-foreground transition-colors"
 
   return (
@@ -30,13 +33,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           </Link>
           <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
             <Link href="/admin" className={link}>
-              Dashboard
+              {names.dashboard}
             </Link>
             <Link href="/admin/tenants" className={link}>
-              Tenants
+              {names.tenants}
             </Link>
             <Link href="/admin/plans" className={link}>
-              Plans
+              {names.plans}
             </Link>
             <Link href="/admin/demo-requests" className={link}>
               Demo Center

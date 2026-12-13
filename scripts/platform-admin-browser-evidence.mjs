@@ -70,6 +70,7 @@ async function device(browser, { transport = 'internal', keys = [], viewport = {
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', (error) => errors.push(String(error)))
+  page.on('console', (message) => { if (message.type() === 'error') console.log(`browser: ${message.text().slice(0, 300)}`) })
   const cdp = await context.newCDPSession(page)
   await cdp.send('WebAuthn.enable')
   const add = async (kind) => (await cdp.send('WebAuthn.addVirtualAuthenticator', { options: {
@@ -78,7 +79,8 @@ async function device(browser, { transport = 'internal', keys = [], viewport = {
   const own = await add(transport)
   for (const credential of keys) await cdp.send('WebAuthn.addCredential', { authenticatorId: own, credential })
   const held = async (id = own) => (await cdp.send('WebAuthn.getCredentials', { authenticatorId: id })).credentials
-  return { context, page, errors, add, own, held }
+  const drop = (id) => cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: id })
+  return { context, page, errors, add, drop, held }
 }
 
 async function main() {
@@ -144,6 +146,9 @@ async function main() {
     await press(mac.page, 'Показать код для телефона')
     await mac.page.getByText('Телефон', { exact: true }).waitFor(WAIT)
     await shot(mac.page, 'devices-two')
+    // The phone goes back into the pocket: from here the Mac has only its own key.
+    const inThePhone = await mac.held(phoneKey)
+    await mac.drop(phoneKey)
     assert.ok(await mac.page.getByRole('button', { name: 'Выключить прежний вход' }).isDisabled(), 'the password must not close before both devices signed in')
 
     // Each signs in on its own.
@@ -152,7 +157,7 @@ async function main() {
     await shot(mac.page, 'sign-in')
     await press(mac.page, 'Войти отпечатком')
     await mac.page.waitForURL(`${ADMIN}/admin`, WAIT)
-    const phone = await device(browser, { keys: await mac.held(phoneKey), viewport: { width: 390, height: 844 } })
+    const phone = await device(browser, { keys: inThePhone, viewport: { width: 390, height: 844 } })
     await phone.page.goto(`${ADMIN}/`, WAIT)
     await phone.page.waitForURL(`${ADMIN}/sign-in`, WAIT)
     await shot(phone.page, 'phone-sign-in')
