@@ -22,6 +22,7 @@ import { dispatchDealCreatedEffects } from "../deal/effects"
 import { readLinkableCompany } from "@/lib/leads/lead-company"
 import { withDealEvents } from "@/lib/deals/deal-events"
 import { leadPhoneSpellings } from "@/lib/inbox/lead-contact"
+import { newRecordOwnFields } from "@/lib/custom-fields/own-fields-store"
 
 const OMNICHANNEL_LEAD_SOURCES = new Set([
   "facebook",
@@ -259,7 +260,7 @@ export async function convertLeadToDealCommand(
           },
           select: { id: true, name: true },
         }) ?? await tx.company.create({
-          data: { organizationId: orgId, name: byName, status: "active" },
+          data: { organizationId: orgId, name: byName, status: "active", customFields: await newRecordOwnFields(tx, orgId, "company") },
           select: { id: true, name: true },
         })
       }

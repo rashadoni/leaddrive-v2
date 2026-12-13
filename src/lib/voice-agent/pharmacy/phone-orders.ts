@@ -54,7 +54,18 @@ export type PhoneOrderSaveInput = {
   /** Written in WhatsApp (whatsapp-orders/agent.ts), with its inbox conversation; set when the order is created. */
   source?: "whatsapp"
   conversationId?: string
+  /**
+   * The pharmacy's own correction of a call's order, written in WhatsApp after its list reached it (owner
+   * 2026-12-13). Only an order that exists is corrected. The pharmacy the call named stays; no later save of
+   * the call replaces what the pharmacy wrote; a line whose product has since left the catalog keeps the
+   * product and the price the order already had; and the pharmacy's receipt stays — the chat answers with
+   * the new list. The managers hear of a changed order again.
+   */
+  correction?: boolean
 }
+
+/** The order holds the pharmacy's own written correction: every save of the call is older than that. */
+export const STATION_SEQ_CLOSED = 2_147_483_647
 
 export type PhoneOrderSaveResult =
   | { status: "saved"; orderId: string; number: number; revision: number; created: boolean; changed: boolean
@@ -91,6 +102,24 @@ export function resolvePhoneOrderLines(catalog: PhoneOrderCatalog, lines: PhoneO
   })
 }
 
+/**
+ * A correction names the lines it keeps by their products. One whose product has left the catalog since the
+ * call (sold out an hour later) is still the product the order holds: it keeps that name and that price,
+ * with the quantity the pharmacy now wants, instead of turning into words for a manager to find again.
+ */
+function keepKnownProducts(resolved: ResolvedLine[], asked: PhoneOrderLineInput[],
+  held: Array<{ status: string; externalId: string | null; itemCode: string | null; productName: string | null; sourceName: string | null
+    unitPrice: Prisma.Decimal | null }>): ResolvedLine[] {
+  return resolved.map((line, index) => {
+    const wanted = asked[index].externalId?.toLowerCase()
+    if (line.status !== "not_found" || !wanted) return line
+    const known = held.find(row => row.status === "resolved" && row.externalId?.toLowerCase() === wanted)
+    if (!known) return line
+    return { ...line, status: "resolved", externalId: known.externalId, itemCode: known.itemCode, productName: known.productName,
+      sourceName: known.sourceName, unitPrice: known.unitPrice, lineTotal: known.unitPrice ? known.unitPrice.mul(line.quantity).toDecimalPlaces(2) : null }
+  })
+}
+
 function sameLines(before: Array<Omit<ResolvedLine, "unitPrice" | "lineTotal"> & { unitPrice: Prisma.Decimal | null }>, after: ResolvedLine[]) {
   const key = (l: { position: number; externalId: string | null; spokenText: string; quantity: number; unit: string; unitPrice: Prisma.Decimal | null }) =>
     JSON.stringify([l.position, l.externalId, l.spokenText, l.quantity, l.unit, l.unitPrice?.toFixed(4) ?? null])
@@ -111,8 +140,6 @@ function sameLines(before: Array<Omit<ResolvedLine, "unitPrice" | "lineTotal"> &
  */
 export async function savePhoneOrderFromCall(db: PrismaClient, input: PhoneOrderSaveInput): Promise<PhoneOrderSaveResult> {
   if (input.lines.length < 1 || input.lines.length > PHONE_ORDER_MAX_LINES) throw new Error("invalid_order_lines")
-  const lines = resolvePhoneOrderLines(input.catalog, input.lines)
-  const total = lines.reduce((sum, line) => line.lineTotal ? sum.add(line.lineTotal) : sum, new Prisma.Decimal(0)).toDecimalPlaces(2)
   const orgId = input.organizationId
   return runWithTenant(orgId, () => db.$transaction(async tx => {
     // Serializes numbering and the per-call upsert for this organization.
@@ -121,6 +148,10 @@ export async function savePhoneOrderFromCall(db: PrismaClient, input: PhoneOrder
       where: { organizationId_providerCallId: { organizationId: orgId, providerCallId: input.providerCallId } },
       include: { lines: { orderBy: { position: "asc" } } },
     })
+    if (input.correction && !existing) throw new Error("no_order_to_correct")
+    const lines = input.correction ? keepKnownProducts(resolvePhoneOrderLines(input.catalog, input.lines), input.lines, existing!.lines)
+      : resolvePhoneOrderLines(input.catalog, input.lines)
+    const total = lines.reduce((sum, line) => line.lineTotal ? sum.add(line.lineTotal) : sum, new Prisma.Decimal(0)).toDecimalPlaces(2)
     const lineRows = lines.map(line => ({ ...line, organizationId: orgId }))
     // The pharmacy's card, when 1C's list is loaded into companies.
     const company = input.pharmacyGuid ? await tx.company.findFirst({
@@ -163,12 +194,12 @@ export async function savePhoneOrderFromCall(db: PrismaClient, input: PhoneOrder
       // (possible once the call is over) wins over the call's list.
       const bumped = await tx.pharmacyPhoneOrder.updateMany({
         where: { id: existing.id, organizationId: orgId, revision: existing.revision, status: "pending_review", erpState: null },
-        data: { ...(input.pharmacyName ? { pharmacyName: input.pharmacyName, pharmacyIdentification: input.identification,
+        data: { ...(input.pharmacyName && !input.correction ? { pharmacyName: input.pharmacyName, pharmacyIdentification: input.identification,
             pharmacyGuid: input.pharmacyGuid ?? null, pharmacyAddress: input.pharmacyAddress ?? null, companyId: company?.id ?? null } : {}),
           totalAmount: total, revision: { increment: 1 }, catalogSource: input.catalog.source, catalogScopeKey: input.catalog.scopeKey,
           catalogVersion: input.catalog.version, catalogObservedAt: new Date(input.catalog.observedAt),
-          stationSeq: seq, stationRevision: existing.revision + 1, ...(existing.finishedOnCallAt ? {} : finished),
-          ...(input.afterCall ? { managerNotice: Prisma.DbNull, pharmacyReceipt: Prisma.DbNull } : {}) },
+          stationSeq: input.correction ? STATION_SEQ_CLOSED : seq, stationRevision: existing.revision + 1, ...(existing.finishedOnCallAt ? {} : finished),
+          ...(input.afterCall ? { managerNotice: Prisma.DbNull, ...(input.correction ? {} : { pharmacyReceipt: Prisma.DbNull }) } : {}) },
       })
       if (bumped.count !== 1) return { status: "already_reviewed" as const, number: existing.number }
       await tx.pharmacyPhoneOrderLine.deleteMany({ where: { orderId: existing.id, organizationId: orgId } })

@@ -63,6 +63,7 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
+      if (url.endsWith("/own-fields")) return { ok: true, status: 200, json: async () => ({ success: true, data: { fields: [] } }) } as Response
       requested.push(url)
       const partner = new URL(url, "http://x").searchParams.get("category") === "partner"
       const companies = partner ? [company("co-partner", "Tərəfdaş MMC")] : [company("co-toys", "Oyuncaq mağazası")]

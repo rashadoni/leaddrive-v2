@@ -1964,7 +1964,11 @@
         "needs_resume": "Bərpa lazımdır",
         "active": "Aktiv"
       }
-    }
+    },
+    "colVoen": "VÖEN",
+    "colScore": "Bal",
+    "colCreated": "Yaradılıb",
+    "colDeals": "Sövdələşmələr"
   },
   "dashboard": {
     "title": "İdarə paneli",
@@ -35950,7 +35954,7 @@
     "historyPdfNotUtility": "Mətnlə: Meta PDF şablonunu hələ xidməti mesaj kimi təsdiqləməyib.",
     "historyPdfFailed": "Mətnlə: PDF getmədi ({reason}).",
     "downloadPdf": "PDF yüklə",
-    "pdfHint": "Aptekin WhatsApp-da aldığı eyni fayl — əl ilə göndərmək üçün.",
+    "pdfHint": "Aptekin sifariş təsdiqləndikdən sonra WhatsApp-da aldığı eyni fayl — əl ilə göndərmək üçün.",
     "historyMetaPayment": "Meta çatdırmadı: WhatsApp hesabının ödənişində problem var (Meta Business-də «Hesablar və ödəniş»).",
     "historyPharmacyNoNumber": "Zəng edənin nömrəsi telefon nömrəsi deyil — aptekə heç nə getmədi",
     "historyPharmacyOff": "WhatsApp qoşulmayıb — aptekə heç nə getmədi",
@@ -35965,6 +35969,14 @@
     "kpiWrote": "Yazılıb",
     "historyWrote": "Aptek WhatsApp-da yazdı, AI cavab verdi",
     "openChat": "Yazışmanı aç",
+    "transcriptTitle": "Zəngin mətni",
+    "transcriptHint": "Aptekin və AI operatorun dedikləri — yazı ilə, səsyazmanı dinləmədən",
+    "transcriptPharmacy": "Aptek",
+    "transcriptAgent": "AI operator",
+    "transcriptShowAll": "Bütün söhbəti göstər ({count} replika)",
+    "historyPharmacyAgreed": "Aptek siyahını WhatsApp-da oxudu və təsdiqlədi: hər şey düzdür",
+    "historyPharmacyCorrected": "Aptek WhatsApp-da düzəliş göndərdi — siyahı yeniləndi ({count} dəfə)",
+    "historyReceiptOldTemplate": "Düzəliş göndərmək dəvəti olmadan: Meta yeni mesaj şablonunu hələ təsdiqləməyib.",
     "sourceWhatsApp": "WhatsApp",
     "sourcePhone": "Telefon",
     "sourceAll": "Hamısı",
@@ -38841,7 +38853,9 @@
     "unsavedTitle": "Yadda saxlamadan bağlansın?",
     "unsavedChanged": "Dəyişdiyiniz: {fields}. Bağlasanız, dəyişikliklər itəcək.",
     "unsavedBack": "Geri qayıt",
-    "unsavedDrop": "Saxlama"
+    "unsavedDrop": "Saxlama",
+    "emptyTitleCompany": "Şirkətin hələ xüsusi sahəsi yoxdur",
+    "emptyAdminCompany": "Biznesiniz üçün vacib olanı əlavə edin — rayon, lisenziya tarixi, uçot sistemindəki nömrə. Sahə hər şirkətin kartında, formasında və siyahısında görünəcək."
   },
   "campaignTabs": {
     "resultsTitle": "Göndərişlərin nəticələri",
@@ -39152,7 +39166,12 @@
     "colOwner": "Məsul şəxs",
     "colCreated": "Yaradılıb",
     "colStageSince": "Mərhələdə olduğu gün",
-    "lockedCell": "Yalnız administrator dəyişir"
+    "lockedCell": "Yalnız administrator dəyişir",
+    "createHintCompany": "Sahə şirkətin kartında və formasında görünəcək, həm də sütun olacaq. Seçim variantları, məcburilik və kilid — «Ayarlar → Xüsusi sahələr» bölməsində.",
+    "viewMode": "Siyahının görünüşü",
+    "viewCards": "Kartlar",
+    "viewTable": "Cədvəl",
+    "sortDeclined": "Bu siyahıda 20 000-dən çox yazı var — xüsusi sahə üzrə sıralamaq üçün onu filtrlə daraldın. İndi adi qaydadadır."
   },
   "dealNaming": {
     "title": "Sövdələşmənin kodu və adı",
@@ -39314,7 +39333,6 @@
     "apply": "Tətbiq et",
     "removeFilter": "«{filter}» filtrini götür",
     "clearAll": "Hamısını götür",
-    "dealsFound": "{count} sövdələşmə",
     "dealsCount": "{count} sövdələşmə",
     "groupBy": "Qruplaşdır",
     "noGrouping": "Qruplaşdırmadan",
@@ -39332,7 +39350,10 @@
     "toOnly": "{to}-dək",
     "groupsFailed": "Qrupları oxumaq alınmadı. Yenidən cəhd edin.",
     "moreInGroup": "Daha {count} göstər",
-    "groupsCapped": "Filtrlərə 20 000-dən çox sövdələşmə uyğun gəlir: qruplar ilk 20 000-i sayır. Siyahını filtrlə daraldın."
+    "groupsCapped": "Filtrlərə 20 000-dən çox sövdələşmə uyğun gəlir: qruplar ilk 20 000-i sayır. Siyahını filtrlə daraldın.",
+    "sortBy": "«{column}» üzrə sırala",
+    "companiesCount": "{count} şirkət",
+    "groupsCappedRecords": "Filtrlərə 20 000-dən çox yazı uyğun gəlir: qruplar ilk 20 000-i sayır. Siyahını filtrlə daraldın."
   },
   "dealQuotes": {
     "part": "Kommersiya təklifləri",
