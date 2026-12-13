@@ -40,7 +40,7 @@ import {
   newTierCache,
   resolveTier,
 } from "@/lib/loyalty/tier-resolver"
-import { createNotification } from "@/lib/notifications"
+import { notifyTierChanged } from "@/lib/loyalty/tier-notice"
 import { isLoyaltyAdmin } from "@/lib/loyalty/till-guard"
 
 interface AccountRow {
@@ -186,15 +186,7 @@ export const POST = withRlsAuth("loyalty", "write", async (req, auth, context: {
       // Org-wide in-app only (no specific recipient userId available here).
       // Best-effort: .catch() so it never blocks the earn response.
       if (updated.tierChanged) {
-        createNotification({
-          organizationId: orgId,
-          type: "success",
-          title: "Loyalty tier changed",
-          message: `Account promoted to ${updated.newTier ?? "new tier"}`,
-          entityType: "loyalty",
-          entityId: account.id,
-          kind: "loyalty.tier_changed",
-        }).catch(() => {})
+        void notifyTierChanged({ organizationId: orgId, tier: updated.newTier, entityId: account.id })
       }
 
       return NextResponse.json({

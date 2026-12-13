@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
-import { createNotification } from "@/lib/notifications"
+import { negativeSpikeNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 import { withSocialMonitoringTenantCollectionFence } from "@/lib/social/monitoring-import-fence"
 
 /**
@@ -104,17 +105,14 @@ export async function detectNegativeSpikes(organizationId?: string): Promise<Arr
           where: { organizationId: org.id, role: { in: ["admin", "manager"] } },
           select: { id: true },
         })
-        for (const admin of admins) {
-          await createNotification({
-            organizationId: org.id,
-            userId: admin.id,
-            type: "warning",
-            title: "Negative sentiment spike",
-            message: `${hourCount} negative mentions in the last hour (baseline ${baseline.toFixed(1)}/h).`,
-            entityType: "social_mention",
-            entityId: "spike",
-          }).catch(() => {})
-        }
+        await notifyPeopleInLanguage({
+          organizationId: org.id,
+          userIds: admins.map((admin: { id: string }) => admin.id),
+          type: "warning",
+          text: negativeSpikeNotice({ count: hourCount, perHour: baseline.toFixed(1) }),
+          entityType: "social_mention",
+          entityId: "spike",
+        })
       } catch (error) {
         console.error("[spike-alert] notify failed:", error)
       }

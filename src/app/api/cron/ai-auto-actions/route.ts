@@ -4,7 +4,8 @@ import { Prisma } from "@prisma/client"
 import { logAudit, prisma } from "@/lib/prisma"
 import { requireCronAuth } from "@/lib/cron-auth"
 import { runWithRlsBypass } from "@/lib/rls-context"
-import { createNotification } from "@/lib/notifications"
+import { advisorAlertNotice, aiActionExecutedNotice, creditLimitNotice, dealNeedsFollowUpNotice, hotLeadNotice, paymentReminderStartedNotice, ticketAutoAcknowledgedNotice, unhappyCustomerNotice, viralMentionNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage, notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 import { isAiFeatureEnabled, checkAiBudget } from "@/lib/ai/budget"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { recordStageTransition } from "@/lib/revenue-intelligence/transition-recorder"
@@ -330,12 +331,11 @@ async function runAutoAcknowledge(orgId: string, now: Date, shadow: boolean): Pr
         select: { assignedTo: true },
       })
       if (updatedTicket?.assignedTo) {
-        await createNotification({
+        await notifyInLanguage({
           organizationId: orgId,
           userId: updatedTicket.assignedTo,
           type: "info",
-          title: `Auto-acknowledged: ${ticket.ticketNumber}`,
-          message: `AI auto-responded to "${ticket.subject}" (SLA ${Math.round(percentElapsed * 100)}% elapsed)`,
+          text: ticketAutoAcknowledgedNotice({ number: ticket.ticketNumber, subject: ticket.subject, slaPercent: Math.round(percentElapsed * 100) }),
           entityType: "ticket",
           entityId: ticket.id,
         })
@@ -450,12 +450,11 @@ async function runAutoFollowUp(orgId: string, now: Date, shadow: boolean): Promi
       })
 
       if (deal.assignedTo) {
-        await createNotification({
+        await notifyInLanguage({
           organizationId: orgId,
           userId: deal.assignedTo,
           type: "info",
-          title: `AI: Follow-up needed`,
-          message: `"${deal.name}" has no activity for ${daysSinceActivity} days`,
+          text: dealNeedsFollowUpNotice({ name: deal.name, days: daysSinceActivity }),
           entityType: "deal",
           entityId: deal.id,
         })
@@ -565,17 +564,14 @@ async function runAutoPaymentReminder(orgId: string, now: Date, shadow: boolean)
             select: { id: true },
             take: 3,
           })
-          for (const admin of admins) {
-            await createNotification({
-              organizationId: orgId,
-              userId: admin.id,
-              type: "info",
-              title: `Auto-enrolled: Payment Reminder`,
-              message: `Invoice ${invoice.invoiceNumber} (${companyName}) overdue ${daysOverdue}d — enrolled in reminder journey`,
-              entityType: "invoice",
-              entityId: invoice.id,
-            })
-          }
+          await notifyPeopleInLanguage({
+            organizationId: orgId,
+            userIds: admins.map((admin: { id: string }) => admin.id),
+            type: "info",
+            text: paymentReminderStartedNotice({ number: invoice.invoiceNumber, company: companyName, days: daysOverdue }),
+            entityType: "invoice",
+            entityId: invoice.id,
+          })
         }
       }
       count++
@@ -1006,17 +1002,14 @@ async function executeApprovedShadowActions(now: Date): Promise<number> {
             select: { id: true },
             take: 5,
           })
-          for (const recipient of recipients) {
-            await createNotification({
-              organizationId: action.organizationId,
-              userId: recipient.id,
-              type: advisorAlertNotificationType(action.riskLevel, payload),
-              title: String(payload.title || "Advisor alert"),
-              message: String(payload.description || "Advisor detected an item that needs attention."),
-              entityType: String(payload.relatedType || action.entityType),
-              entityId: String(payload.relatedId || action.entityId),
-            })
-          }
+          await notifyPeopleInLanguage({
+            organizationId: action.organizationId,
+            userIds: recipients.map((recipient: { id: string }) => recipient.id),
+            type: advisorAlertNotificationType(action.riskLevel, payload),
+            text: advisorAlertNotice({ title: payload.title, message: payload.description }),
+            entityType: String(payload.relatedType || action.entityType),
+            entityId: String(payload.relatedId || action.entityId),
+          })
           break
         }
 
@@ -1164,12 +1157,11 @@ async function executeApprovedShadowActions(now: Date): Promise<number> {
             },
           })
           if (payload.suggestedAssigneeId) {
-            await createNotification({
+            await notifyInLanguage({
               organizationId: action.organizationId,
               userId: payload.suggestedAssigneeId,
               type: "warning",
-              title: `⚠️ Negative sentiment: ${payload.ticketNumber || action.entityId}`,
-              message: `${payload.reasoning || "AI detected frustrated customer"}. Key phrases: ${(payload.keyPhrases || []).slice(0, 2).join(" · ")}`,
+              text: unhappyCustomerNotice({ number: payload.ticketNumber || action.entityId, reasoning: payload.reasoning, phrases: (payload.keyPhrases || []).slice(0, 2) }),
               entityType: "ticket",
               entityId: action.entityId,
             })
@@ -1272,17 +1264,20 @@ async function executeApprovedShadowActions(now: Date): Promise<number> {
                 },
               })
             }
-            for (const u of seniors) {
-              await createNotification({
-                organizationId: action.organizationId,
-                userId: u.id,
-                type: payload.sentiment === "negative" ? "warning" : "info",
-                title: `🚨 Viral: ${handleLabel} on ${payload.platform}`,
-                message: payload.reason || "",
-                entityType: "social_mention",
-                entityId: action.entityId,
-              })
-            }
+            await notifyPeopleInLanguage({
+              organizationId: action.organizationId,
+              userIds: seniors.map((senior: { id: string }) => senior.id),
+              type: payload.sentiment === "negative" ? "warning" : "info",
+              text: viralMentionNotice({
+                author: payload.authorHandle ? `@${payload.authorHandle}` : payload.authorName,
+                platform: payload.platform,
+                reach: payload.reach || 0,
+                engagement: payload.engagement || 0,
+                negative: payload.sentiment === "negative",
+              }),
+              entityType: "social_mention",
+              entityId: action.entityId,
+            })
           }
           break
         }
@@ -1321,17 +1316,20 @@ async function executeApprovedShadowActions(now: Date): Promise<number> {
                 },
               })
             }
-            for (const u of seniors) {
-              await createNotification({
-                organizationId: action.organizationId,
-                userId: u.id,
-                type: "warning",
-                title: `💳 Credit limit: ${payload.companyName}`,
-                message: payload.reasoning,
-                entityType: "company",
-                entityId: action.entityId,
-              })
-            }
+            await notifyPeopleInLanguage({
+              organizationId: action.organizationId,
+              userIds: seniors.map((senior: { id: string }) => senior.id),
+              type: "warning",
+              text: creditLimitNotice({
+                name: payload.companyName,
+                outstanding: payload.outstandingAmount,
+                limit: payload.creditLimit,
+                currency: payload.creditCurrency,
+                percentUsed: payload.percentUsed,
+              }),
+              entityType: "company",
+              entityId: action.entityId,
+            })
           }
           break
         }
@@ -1425,12 +1423,11 @@ async function executeApprovedShadowActions(now: Date): Promise<number> {
             where: { id: action.entityId, organizationId: action.organizationId },
             data: { assignedTo: payload.suggestedAssigneeId, priority: "high" },
           })
-          await createNotification({
+          await notifyInLanguage({
             organizationId: action.organizationId,
             userId: payload.suggestedAssigneeId,
             type: "info",
-            title: `🔥 Hot lead: ${payload.leadName || "unknown"}`,
-            message: `Score ${payload.score}. ${payload.reasoning || "Escalated by AI"}`,
+            text: hotLeadNotice({ name: payload.leadName, score: payload.score }),
             entityType: "lead",
             entityId: action.entityId,
           })
@@ -1558,17 +1555,14 @@ async function executeApprovedShadowActions(now: Date): Promise<number> {
           select: { id: true },
           take: 3,
         })
-        for (const user of recipients) {
-          await createNotification({
-            organizationId: action.organizationId,
-            userId: user.id,
-            type: "success",
-            title: `AI action executed: ${action.actionType}`,
-            message: `Approved shadow action (${action.featureName}) for ${action.entityType} has been executed`,
-            entityType: action.entityType,
-            entityId: action.entityId,
-          })
-        }
+        await notifyPeopleInLanguage({
+          organizationId: action.organizationId,
+          userIds: recipients.map((user: { id: string }) => user.id),
+          type: "success",
+          text: aiActionExecutedNotice({ actionType: action.actionType }),
+          entityType: action.entityType,
+          entityId: action.entityId,
+        })
 
         executed++
       } catch (err) {

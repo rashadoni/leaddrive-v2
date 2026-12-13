@@ -14,7 +14,8 @@ import { prisma } from "@/lib/prisma"
 import { calculateBalance } from "@/lib/invoice-calculations"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { refreshProfileForSource } from "@/lib/unified-profile/profile-builder"
-import { createNotification } from "@/lib/notifications"
+import { invoicePaidNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { applyAutoEarn } from "@/lib/loyalty"
 
 export interface RecordInvoicePaymentInput {
@@ -145,12 +146,11 @@ export function afterInvoicePaymentRecorded(orgId: string, invoice: InvoiceRow, 
 
   // Org-wide (userId: "") so Finance-team members with access see it.
   // Org-wide = in-app only (no per-recipient push target).
-  createNotification({
+  notifyInLanguage({
     organizationId: orgId,
     userId: "",
     type: "success",
-    title: "Invoice paid",
-    message: `Invoice ${invoice.invoiceNumber} paid`,
+    text: invoicePaidNotice({ number: invoice.invoiceNumber }),
     entityType: "invoice",
     entityId: invoice.id,
     kind: "invoice.paid",

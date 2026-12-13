@@ -1,5 +1,7 @@
 import type { Prisma } from "@prisma/client"
 import { createNotification } from "@/lib/notifications"
+import { taskMentionNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 
 /**
  * Who hears about a message on a task (Bordio's «Following»): everyone
@@ -18,8 +20,8 @@ export async function notifyTaskMessage(
   for (const userId of mentions) {
     if (sent.has(userId)) continue
     sent.add(userId)
-    jobs.push(createNotification({
-      organizationId, userId, type: "info", title: `${authorName} sizi qeyd etdi: ${taskLabel}`, message: preview,
+    jobs.push(notifyInLanguage({
+      organizationId, userId, type: "info", text: taskMentionNotice({ author: authorName, task: taskLabel, words: preview }),
       entityType: "task", entityId: taskId, push: true, kind: "task.mentioned",
     }))
   }

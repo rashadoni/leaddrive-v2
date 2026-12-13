@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
-import { createNotification } from "@/lib/notifications"
+import { scheduledCampaignInterruptedNotice, scheduledCampaignNotSentNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { sendCampaign } from "@/lib/campaigns/send-campaign"
 
 /**
@@ -77,29 +78,26 @@ async function sendOneScheduled(
     const outcome = await sendCampaign(campaign, orgId)
     if (outcome.reachedSend) return "sent"
 
-    const reason = typeof outcome.body.error === "string" ? outcome.body.error : `HTTP ${outcome.status}`
     await prisma.campaign.updateMany({
       where: { id, organizationId: orgId, status: "sending" },
       data: { status: "draft" },
     })
-    await createNotification({
+    await notifyInLanguage({
       organizationId: orgId,
       userId: "",
       type: "warning",
-      title: `Scheduled campaign not sent: ${campaign.name}`,
-      message: `${reason}. The campaign is back in drafts; fix the cause and send it manually.`,
+      text: scheduledCampaignNotSentNotice({ name: campaign.name, refusal: outcome.body }),
       entityType: "campaign",
       entityId: campaign.id,
     }).catch(() => {})
     return "refused"
   } catch (e) {
     console.error(`[campaigns/scheduled-send] campaign ${id} failed while sending:`, e)
-    await createNotification({
+    await notifyInLanguage({
       organizationId: orgId,
       userId: "",
       type: "error",
-      title: `Scheduled campaign interrupted: ${campaign.name}`,
-      message: "Sending stopped partway. Some recipients may already have the message — check before sending again.",
+      text: scheduledCampaignInterruptedNotice({ name: campaign.name }),
       entityType: "campaign",
       entityId: campaign.id,
     }).catch(() => {})

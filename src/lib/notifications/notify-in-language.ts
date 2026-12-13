@@ -32,6 +32,15 @@ async function ownLanguages(organizationId: string, userIds: string[]): Promise<
   return own
 }
 
+/**
+ * The language each of these people reads in: their own, else the organization's. For a sender that writes its rows
+ * itself (inside a transaction, or many at once); the rest call the two functions below.
+ */
+export async function readersLanguages(organizationId: string, userIds: string[]): Promise<(userId: string) => Locale> {
+  const [own, organization] = await Promise.all([ownLanguages(organizationId, userIds), loadOrganizationLocale(organizationId)])
+  return (userId) => own.get(userId) ?? organization
+}
+
 /** One notice: to `userId` when there is one, else to the whole organization. */
 export async function notifyInLanguage({ text, ...notice }: LocalizedNotice & { userId?: string }) {
   const own = await ownLanguages(notice.organizationId, notice.userId ? [notice.userId] : [])
@@ -42,13 +51,10 @@ export async function notifyInLanguage({ text, ...notice }: LocalizedNotice & { 
 /** The same notice to several people, each in their own language. One that fails does not stop the others. */
 export async function notifyPeopleInLanguage({ text, userIds, ...notice }: LocalizedNotice & { userIds: string[] }): Promise<void> {
   if (userIds.length === 0) return
-  const [own, organization] = await Promise.all([
-    ownLanguages(notice.organizationId, userIds),
-    loadOrganizationLocale(notice.organizationId),
-  ])
+  const languageOf = await readersLanguages(notice.organizationId, userIds)
   await Promise.all(userIds.map(async (userId) => {
     try {
-      await createNotification({ ...notice, userId, ...text(own.get(userId) ?? organization) })
+      await createNotification({ ...notice, userId, ...text(languageOf(userId)) })
     } catch (error) {
       console.error("[notify-in-language] notice was not written:", error)
     }

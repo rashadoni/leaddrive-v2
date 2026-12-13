@@ -11,8 +11,12 @@
  *    is its letter;
  *  - «already told within the hour» and «this is an AI draft» are recognised whatever language the notice went out in.
  *
- * Four more places are checked where their own tests already stand: lib-ai-autoreply, conversation-actions,
- * lib-social-coverage-alerts, api-tiktok-business-webhook.
+ * The second table is what the first pass left: notices written in English or in Azerbaijani for every organization
+ * (a paid invoice, a quote, a new message, a promise to a customer, what the AI did by itself…).
+ *
+ * More places are checked where their own tests already stand: lib-ai-autoreply, conversation-actions,
+ * lib-social-coverage-alerts, lib-social-spike-alerts, api-tiktok-business-webhook, lib-notify-recipients,
+ * api-ai-delivery-ssrf. That every notice there is has words in all three languages — lib-crm-notice-text.
  *
  * Runs on CRM_LIST_VIEW_TEST_DATABASE_URL, in the same CI step as the list-view gate.
  */
@@ -33,6 +37,7 @@ if (!adminUrl && process.env.CRM_LIST_VIEW_DB_GATE === "required") {
 const scratch = vi.hoisted(() => {
   process.env.TENANT_PII_MASTER_KEY = "7".repeat(64)
   process.env.AUTH_SECRET = process.env.AUTH_SECRET || "crm-notices-language-test-secret"
+  process.env.CRON_SECRET = "crm-notices-language-cron"
   const admin = process.env.CRM_LIST_VIEW_TEST_DATABASE_URL
   if (!admin) return null
   const name = `crm_notices_language_${process.pid}`
@@ -62,7 +67,7 @@ vi.mock("@/lib/workflow-engine", () => ({ executeWorkflows: vi.fn(async () => {}
 
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
-const RLS_TABLES = ["users", "notifications", "leads", "deals", "companies", "contacts", "tickets", "social_conversations", "channel_configs", "mtm_agents", "pipelines"]
+const RLS_TABLES = ["users", "notifications", "leads", "deals", "companies", "contacts", "tickets", "social_conversations", "channel_configs", "mtm_agents", "pipelines", "invoices", "quotes", "campaigns", "surveys", "tasks", "call_logs", "ai_shadow_actions", "loyalty_tiers"]
 
 function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
   const result = spawnSync(process.execPath, [PRISMA_CLI, ...args], { input, encoding: "utf8", env, timeout: 240_000, maxBuffer: 16 * 1024 * 1024 })
@@ -118,6 +123,52 @@ const SAID: Record<Locale, Record<string, string>> = {
   },
 }
 
+/** The same for what used to be one fixed string: title, or title and message. */
+const ALSO_SAID: Record<Locale, Record<string, string>> = {
+  az: {
+    paid: "Hesab-faktura ödənildi", paidMessage: "INV-1 nömrəli hesab-faktura tam ödənildi", overdue: "Hesab-fakturanın vaxtı keçib",
+    quoteSent: "Kommersiya təklifi göndərildi", quoteRejected: "Kommersiya təklifi rədd edildi",
+    campaign: "Planlaşdırılmış kampaniya göndərilmədi: Novruz", campaignReason: "SMS kanalı qoşulmayıb.",
+    message: "Yeni mesaj", messageText: "WhatsApp kanalında yeni mesaj", note: "Yeni qeyd",
+    survey: "Sorğuya yeni cavab", complaint: "Yeni şikayət", territory: "Ərazinizdə yeni şirkət",
+    comment: "Biletə şərh yazıldı: Qapı açılmır", commentMessage: "yeni şərh",
+    promise: "Müştəriyə verilən söz", letter: "Zəngdən sonra öhdəlik: ", promiseLate: "Müştəriyə verilən söz gecikir", promiseBroken: "Öhdəlik icra olunmayıb",
+    mention: "Aysel sizi qeyd etdi: TSK-7", tier: "Üzvün yeni səviyyəsi: Qızıl",
+    callback: "Yarımçıq söhbət", milestone: "Dəstək müddəti bitmək üzrədir: T-1", milestoneStep: "«İlk cavab»",
+    hotLead: "🔥 İsti lid: Kamran", done: "AI əməliyyatı icra olundu", doneWhat: "lid başqa əməkdaşa verildi",
+    credit: "💳 Kredit limiti: Nur MMC", creditMessage: "Borc 900 AZN — kredit limitinin 90 faizi",
+    digest: "🧪 Test: Gündəlik AI icmalı", bills: "Gecikmiş ödənişlər",
+  },
+  ru: {
+    paid: "Счёт оплачен", paidMessage: "Счёт INV-1 оплачен полностью", overdue: "Счёт просрочен",
+    quoteSent: "Коммерческое предложение отправлено", quoteRejected: "Коммерческое предложение отклонено",
+    campaign: "Запланированная кампания не отправлена: Novruz", campaignReason: "Канал SMS не подключён.",
+    message: "Новое сообщение", messageText: "Новое сообщение в WhatsApp", note: "Новая заметка",
+    survey: "Новый ответ на опрос", complaint: "Новая жалоба", territory: "Новая компания на вашей территории",
+    comment: "Комментарий к тикету: Qapı açılmır", commentMessage: "новый комментарий",
+    promise: "Обещание клиенту", letter: "Обещание после звонка: ", promiseLate: "Обещание клиенту опаздывает", promiseBroken: "Обещание клиенту не выполнено",
+    mention: "Вас упомянули в задаче — Aysel: TSK-7", tier: "Новый уровень участника: Золото",
+    callback: "Разговор прервался", milestone: "Срок поддержки под угрозой: T-1", milestoneStep: "«Первый ответ»",
+    hotLead: "🔥 Горячий лид: Kamran", done: "Действие AI выполнено", doneWhat: "лид передан другому сотруднику",
+    credit: "💳 Кредитный лимит: Nur MMC", creditMessage: "Долг 900 AZN — это 90% кредитного лимита",
+    digest: "🧪 Тест: Ежедневная AI-сводка", bills: "Просроченные платежи",
+  },
+  en: {
+    paid: "Invoice paid", paidMessage: "Invoice INV-1 is paid in full", overdue: "Invoice overdue",
+    quoteSent: "Quote sent", quoteRejected: "Quote rejected",
+    campaign: "Scheduled campaign not sent: Novruz", campaignReason: "SMS is not connected.",
+    message: "New message", messageText: "New message in WhatsApp", note: "New note",
+    survey: "New survey response", complaint: "New complaint", territory: "A new company in your territory",
+    comment: "A comment on a ticket: Qapı açılmır", commentMessage: "new comment",
+    promise: "A promise to a customer", letter: "A promise after a call: ", promiseLate: "A promise to a customer is late", promiseBroken: "A promise to a customer was not kept",
+    mention: "Aysel mentioned you: TSK-7", tier: "The member's new tier: Gold",
+    callback: "An unfinished conversation", milestone: "Support milestone at risk: T-1", milestoneStep: "«First response»",
+    hotLead: "🔥 Hot lead: Kamran", done: "AI action executed", doneWhat: "a lead was reassigned",
+    credit: "💳 Credit limit: Nur MMC", creditMessage: "Outstanding 900 AZN is 90% of the credit limit",
+    digest: "🧪 Test: Daily AI Briefing", bills: "Overdue payments",
+  },
+}
+
 /** An organization's language, and another one its polyglot seller reads in. */
 const ORGS: Array<{ language: Locale; settings: Record<string, unknown>; own: Locale }> = [
   { language: "az", settings: { language: "az" }, own: "en" },
@@ -156,6 +207,10 @@ const ORGS: Array<{ language: Locale; settings: Record<string, unknown>; own: Lo
   const post = (url: string, body: unknown) => new NextRequest(`http://localhost:3000${url}`, {
     method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" },
   })
+  const cron = async (handler: (req: NextRequest) => Promise<Response>, url: string) => {
+    const response = await handler(new NextRequest(`http://localhost:3000${url}`, { method: "POST", headers: { "x-cron-secret": "crm-notices-language-cron" } }))
+    expect(response.status, await response.clone().text()).toBe(200)
+  }
   const to = (rows: Bell[], userId: string) => rows.filter((row) => row.userId === userId)
 
   beforeAll(async () => {
@@ -174,7 +229,7 @@ const ORGS: Array<{ language: Locale; settings: Record<string, unknown>; own: Lo
     await bypass(async () => {
       for (const { language, settings, own } of ORGS) {
         const organizationId = orgId(language)
-        await prisma.organization.create({ data: { id: organizationId, name: organizationId, slug: organizationId, settings, modules: { crm: true, sales: true, support: true, omnichannel: true, mtm: true } } })
+        await prisma.organization.create({ data: { id: organizationId, name: organizationId, slug: organizationId, settings, modules: { crm: true, sales: true, support: true, omnichannel: true, mtm: true, finance: true, marketing: true, ai: true } } })
         for (const [who, role, preferredLanguage] of [["admin", "admin", null], ["seller", "sales", own], ["plain", "sales", null]] as const) {
           await prisma.user.create({ data: { id: person(who, language), organizationId, email: `${who}@${organizationId}.test`, name: who, passwordHash: "-", role, preferredLanguage } })
         }
@@ -367,6 +422,197 @@ const ORGS: Array<{ language: Locale; settings: Record<string, unknown>; own: Lo
       }
       const rows = await bell(`visit-says-${language}`, 3)
       expect(rows.map((row) => row.title)).toEqual([toSeller.visitAssigned, toSeller.visitUnassigned, toSeller.visitCancelled])
+    })
+  })
+
+  describe.each(ORGS)("what was one fixed string, organization language $language", ({ language, settings, own }) => {
+    const says = ALSO_SAID[language]
+    const toSeller = ALSO_SAID[own]
+    const seller = person("seller", language)
+    const organizationId = orgId(language)
+
+    it("an invoice paid and an invoice late", async () => {
+      const { afterInvoicePaymentRecorded } = await import("@/lib/invoices/record-invoice-payment")
+      const { POST } = await import("@/app/api/v1/invoices/overdue/route")
+      const invoice = (invoiceNumber: string, dueDate?: Date) => bypass(() => prisma.invoice.create({ data: { organizationId, invoiceNumber, title: "Xidmət", status: "sent", dueDate } }))
+      const paid = await invoice("INV-1")
+      await within(language, async () => afterInvoicePaymentRecorded(organizationId, paid, 0))
+      expect(await bell(paid.id, 1)).toEqual([{ userId: "", title: says.paid, message: says.paidMessage }])
+      const late = await invoice("INV-2", new Date(Date.now() - 86_400_000))
+      signIn(language)
+      expect((await POST(post("/api/v1/invoices/overdue", {}))).status).toBe(200)
+      const [row] = await bell(late.id, 1)
+      expect(row).toMatchObject({ userId: "", title: says.overdue, message: expect.stringContaining("INV-2") })
+    })
+
+    it("a quote a colleague sent and closed — to whoever made it, in their own language", async () => {
+      const { PATCH } = await import("@/app/api/v1/quotes/[id]/route")
+      const quote = await bypass(() => prisma.quote.create({ data: { organizationId, quoteNumber: "KP-7", createdBy: seller } }))
+      signIn(language)
+      for (const [status, count, title] of [["sent", 1, toSeller.quoteSent], ["rejected", 2, toSeller.quoteRejected]] as const) {
+        const response = await PATCH(post(`/api/v1/quotes/${quote.id}`, { status }), { params: Promise.resolve({ id: quote.id }) })
+        expect(response.status, await response.clone().text()).toBe(200)
+        expect((await bell(quote.id, count)).at(-1)).toMatchObject({ userId: seller, title, message: expect.stringContaining("KP-7") })
+      }
+    })
+
+    it("a scheduled campaign that did not go out, with the reason in words", async () => {
+      const { runScheduledCampaignSends } = await import("@/lib/campaigns/scheduled-send-job")
+      const campaign = await bypass(() => prisma.campaign.create({ data: { organizationId, name: "Novruz", type: "sms", status: "scheduled", scheduledAt: new Date(Date.now() - 60_000) } }))
+      expect(await runScheduledCampaignSends()).toMatchObject({ refused: 1 })
+      const [row] = await bell(campaign.id, 1)
+      expect(row).toMatchObject({ userId: "", title: says.campaign, message: expect.stringContaining(says.campaignReason) })
+    })
+
+    it("a new message and a colleague's note: the seller in their own language, the participant in the organization's", async () => {
+      const { notifyConversationRecipients } = await import("@/lib/social/notify-recipients")
+      const { newMessageNotice } = await import("@/lib/notifications/crm-notice-text")
+      const conversation = await bypass(() => prisma.socialConversation.create({ data: { organizationId, platform: "whatsapp", externalId: `said-${language}`, assignedTo: seller } }))
+      await bypass(() => prisma.conversationParticipant.create({ data: { organizationId, socialConversationId: conversation.id, userId: person("plain", language) } }))
+      await within(language, () => notifyConversationRecipients(organizationId, conversation.id, seller, {
+        type: "info", text: newMessageNotice({ channel: "whatsapp" }), entityType: "inbox_message", entityId: conversation.id, kind: "inbox.message",
+      }))
+      const rows = await bell(conversation.id, 2)
+      expect(to(rows, seller)).toEqual([{ userId: seller, title: toSeller.message, message: toSeller.messageText }])
+      expect(to(rows, person("plain", language)).map((row) => [row.title, row.message])).toEqual([[says.message, says.messageText]])
+
+      const { POST } = await import("@/app/api/v1/inbox/conversations/[id]/notes/route")
+      signIn(language)
+      const response = await POST(post(`/api/v1/inbox/conversations/${conversation.id}/notes`, { body: "Qiyməti dəqiqləşdirin" }), { params: Promise.resolve({ id: conversation.id }) })
+      expect(response.status, await response.clone().text()).toBe(201)
+      const notes = (await bell(conversation.id, 4)).slice(2)
+      expect(to(notes, seller).map((row) => row.title)).toEqual([toSeller.note])
+      expect(to(notes, person("plain", language)).map((row) => row.title)).toEqual([says.note])
+    })
+
+    it("a survey answered and a complaint registered", async () => {
+      const { POST: answer } = await import("@/app/api/v1/public/surveys/[slug]/route")
+      const survey = await bypass(() => prisma.survey.create({ data: { organizationId, name: "Çatdırılma", publicSlug: `said-${language}`, status: "active" } }))
+      const answered = await answer(post(`/api/v1/public/surveys/said-${language}`, { score: 9 }), { params: Promise.resolve({ slug: `said-${language}` }) })
+      expect(answered.status, await answered.clone().text()).toBe(200)
+      expect((await bell(survey.id, 1))[0]).toMatchObject({ userId: "", title: says.survey, message: expect.stringContaining("«Çatdırılma»") })
+
+      const { POST: complain } = await import("@/app/api/v1/complaints/route")
+      signIn(language)
+      const response = await complain(post("/api/v1/complaints", { content: "Qutu əzilib" }))
+      const body = await response.json()
+      expect(response.status, JSON.stringify(body)).toBe(201)
+      expect(await bell(body.data.id, 1)).toEqual([{ userId: "", title: says.complaint, message: "Qutu əzilib" }])
+    })
+
+    it("a company in a seller's territory, a comment on their ticket", async () => {
+      const { routeNewCompanyToTerritories } = await import("@/lib/territory-routing")
+      const territory = await bypass(() => prisma.territory.create({ data: { organizationId, name: "Bakı", rules: {}, members: { create: [{ userId: seller }, { userId: person("plain", language) }] } } }))
+      await within(language, () => routeNewCompanyToTerritories(prisma, { orgId: organizationId, company: { id: `territory-${language}`, name: "Nur MMC", country: null, industry: null, employeeCount: null } }))
+      const rows = await bell(`territory-${language}`, 2)
+      expect(to(rows, seller)).toEqual([{ userId: seller, title: toSeller.territory, message: "«Nur MMC» → Bakı" }])
+      expect(to(rows, person("plain", language)).map((row) => row.title)).toEqual([says.territory])
+      await bypass(() => prisma.territory.delete({ where: { id: territory.id } }))
+
+      const { addTicketCommentCommand } = await import("@/lib/crm-commands/ticket/ticket-comment")
+      const ticket = await bypass(() => prisma.ticket.create({ data: { organizationId, ticketNumber: "T-9", subject: "Qapı açılmır", assignedTo: seller } }))
+      await within(language, () => addTicketCommentCommand(admin(language), ticket.id, { comment: "Baxıram", isInternal: true }))
+      expect(await bell(ticket.id, 1)).toEqual([{ userId: seller, title: toSeller.comment, message: `T-9 — ${toSeller.commentMessage}` }])
+    })
+
+    it("a member's new tier: a default name in the language of the organization, its own name as written", async () => {
+      const { seedTierTexts } = await import("@/lib/loyalty/seed-texts")
+      const { notifyTierChanged } = await import("@/lib/loyalty/tier-notice")
+      const gold = { code: "gold", name: "gold", minLifetimePoints: 1000 }
+      await bypass(() => prisma.loyaltyTier.createMany({ data: [
+        // Seeded in Russian in all three: until 2026-12-14 a company's first language stayed on its tiers for ever.
+        { organizationId, ...gold, ...seedTierTexts(gold, "ru") },
+        { organizationId, code: "club", name: "VIP klub", minLifetimePoints: 5000 },
+      ] }))
+      for (const tier of ["gold", "club"]) await within(language, () => notifyTierChanged({ organizationId, tier, entityId: `card-${tier}-${language}` }))
+      expect((await bell(`card-gold-${language}`, 1)).map((row) => row.message)).toEqual([says.tier])
+      expect((await bell(`card-club-${language}`, 1))[0].message).toContain("VIP klub")
+    })
+
+    it("a colleague called in a task's discussion", async () => {
+      const { notifyTaskMessage } = await import("@/lib/tasks/task-notify")
+      const task = await bypass(() => prisma.task.create({ data: { organizationId, title: "Müqavilə" } }))
+      expect(await within(language, () => notifyTaskMessage(prisma as never, {
+        organizationId, taskId: task.id, taskLabel: "TSK-7", authorId: person("admin", language), authorName: "Aysel", mentions: [seller, person("plain", language)], text: "Baxın",
+      }))).toBe(2)
+      const rows = await bell(task.id, 2)
+      expect(to(rows, seller)).toEqual([{ userId: seller, title: toSeller.mention, message: "Baxın" }])
+      expect(to(rows, person("plain", language)).map((row) => row.title)).toEqual([says.mention])
+    })
+
+    it("a promise made on a call: the bell and the letter, then late, then told to the managers", async () => {
+      const { recordCallCommitment } = await import("@/lib/commitments/record-call-commitment")
+      const { POST } = await import("@/app/api/cron/commitment-escalation/route")
+      const call = await bypass(() => prisma.callLog.create({ data: { organizationId, direction: "outbound", fromNumber: "+994120000000", toNumber: "+994501112233" } }))
+      sendEmail.mockClear()
+      const result = await within(language, () => recordCallCommitment({
+        organizationId, callId: call.id, leadId: null, callAt: new Date(), assigneeId: seller,
+        insight: { version: 1, sentiment: "neutral", sentimentScore: 0.5, summary: "Qiymət", topics: [], competitorMentions: [], coachingHints: [], actionItems: [{ text: "Qiyməti göndərmək", owner: "agent", dueDateHint: null }] } as never,
+      }))
+      if (!result.created) throw new Error(`not recorded: ${result.reason}`)
+      expect(await bell(result.taskId, 1)).toMatchObject([{ userId: seller, title: toSeller.promise }])
+      expect(sendEmail.mock.calls.map(([letter]) => letter.subject.startsWith(toSeller.letter))).toEqual([true])
+
+      await bypass(() => prisma.task.update({ where: { id: result.taskId }, data: { dueDate: new Date(Date.now() - 3_600_000) } }))
+      await cron(POST, "/api/cron/commitment-escalation")
+      expect((await bell(result.taskId, 2)).at(-1)).toMatchObject({ userId: seller, title: toSeller.promiseLate })
+      await cron(POST, "/api/cron/commitment-escalation")
+      expect((await bell(result.taskId, 3)).at(-1)).toMatchObject({ userId: person("admin", language), title: says.promiseBroken })
+    })
+
+    it("a call-back nobody answered", async () => {
+      const { recordUnansweredCallback } = await import("@/lib/voice-agent/callback-fallback-task")
+      const calls = { organizationId, direction: "outbound", fromNumber: "+994120000000", toNumber: "+994501112233" }
+      const broken = await bypass(() => prisma.callLog.create({ data: calls }))
+      const callback = await bypass(() => prisma.callLog.create({ data: { ...calls, continuesCallId: broken.id, wasAnswered: false, userId: seller } }))
+      const result = await recordUnansweredCallback({ organizationId, callLogId: callback.id })
+      if (!result.created) throw new Error(`not recorded: ${result.reason}`)
+      expect(await bell(result.taskId, 1)).toMatchObject([{ userId: seller, title: toSeller.callback }])
+    })
+
+    it("a support step running out, under the name its template gave it", async () => {
+      const { evaluateEntitlementMilestones } = await import("@/lib/entitlement-process/milestone-automation")
+      const ticketId = await bypass(async () => {
+        const company = await prisma.company.create({ data: { organizationId, name: "Nur MMC" } })
+        const sla = await prisma.slaPolicy.create({ data: { organizationId, name: "Standart", priority: "medium", firstResponseHours: 4, resolutionHours: 24 } })
+        const entitlement = await prisma.entitlement.create({ data: { organizationId, companyId: company.id, slaPolicyId: sla.id, validFrom: new Date() } })
+        const definition = await prisma.entitlementMilestoneDefinition.create({ data: { organizationId, entitlementId: entitlement.id, type: "first_response", name: "First response", dueWithinSeconds: 3600 } })
+        const ticket = await prisma.ticket.create({ data: { organizationId, ticketNumber: "T-1", subject: "İşləmir", assignedTo: seller } })
+        await prisma.entitlementTicketMilestone.create({ data: { organizationId, ticketId: ticket.id, definitionId: definition.id, type: "first_response", status: "in_progress", dueAt: new Date(Date.now() + 3_600_000) } })
+        return ticket.id
+      })
+      expect(await bypass(() => evaluateEntitlementMilestones(prisma as never))).toMatchObject({ atRisk: 1, notified: 1, errors: 0 })
+      expect(await bell(ticketId, 1)).toMatchObject([{ userId: seller, title: toSeller.milestone, message: expect.stringContaining(toSeller.milestoneStep) }])
+    })
+
+    it("what the AI did after a person approved it", async () => {
+      const { POST } = await import("@/app/api/cron/ai-auto-actions/route")
+      const lead = await bypass(() => prisma.lead.create({ data: { organizationId, contactName: "Kamran" } }))
+      const companyId = `credit-${language}`
+      const approved = { organizationId, approved: true, reviewedAt: new Date(), reviewedBy: person("admin", language) }
+      await bypass(() => prisma.aiShadowAction.create({ data: { ...approved, featureName: "ai_auto_hot_lead_shadow", entityType: "lead", entityId: lead.id, actionType: "reassign_lead", payload: { leadName: "Kamran", score: 91, suggestedAssigneeId: seller, reasoning: "Score 91 exceeded escalation threshold (80)" } } }))
+      await bypass(() => prisma.aiShadowAction.create({ data: { ...approved, featureName: "ai_auto_credit_limit_shadow", entityType: "company", entityId: companyId, actionType: "credit_warning", payload: { companyName: "Nur MMC", creditLimit: 1000, creditCurrency: "AZN", outstandingAmount: 900, percentUsed: 0.9, overdueCount: 0, reasoning: "Outstanding 900 AZN is 90% of credit limit (1000 AZN)." } } }))
+      await cron(POST, "/api/cron/ai-auto-actions")
+      const aboutLead = await bell(lead.id, 2)
+      expect(to(aboutLead, seller)).toMatchObject([{ title: toSeller.hotLead, message: expect.stringContaining("91") }])
+      expect(to(aboutLead, person("admin", language))).toMatchObject([{ title: says.done, message: expect.stringContaining(says.doneWhat) }])
+      expect((await bell(companyId, 2))[0]).toMatchObject({ userId: person("admin", language), title: says.credit, message: expect.stringContaining(says.creditMessage) })
+    })
+
+    it("the sample digest an administrator sends a colleague, and the finance reminder", async () => {
+      const { POST } = await import("@/app/api/v1/digest-subscriptions/test/route")
+      signIn(language)
+      sendEmail.mockClear()
+      const response = await POST(post("/api/v1/digest-subscriptions/test", { userId: seller, type: "daily_briefing" }))
+      expect(response.status, await response.clone().text()).toBe(200)
+      const title = `${toSeller.digest} — ${organizationId}`
+      expect(await bypass(() => prisma.notification.findMany({ where: { organizationId, entityType: "digest_test" }, select: { userId: true, title: true } }))).toEqual([{ userId: seller, title }])
+      expect(sendEmail.mock.calls.map(([letter]) => letter.subject)).toEqual([title])
+
+      const { notifyOverdueBills } = await import("@/lib/finance/telegram-notify")
+      await bypass(() => prisma.organization.update({ where: { id: organizationId }, data: { settings: { ...settings, financeNotifications: { overdue: { enabled: true, channels: ["inApp"] } } } } }))
+      await within(language, () => notifyOverdueBills([{ billNumber: "B-1", vendorName: "Təchizat", amount: 120, dueDate: new Date() }], organizationId))
+      expect(await bypass(() => prisma.notification.findMany({ where: { organizationId, entityType: "bill" }, select: { userId: true, title: true } }))).toEqual([{ userId: person("admin", language), title: says.bills }])
     })
   })
 })

@@ -1,0 +1,136 @@
+/**
+ * Every notice of the CRM has words of its own in all three languages (src/lib/notifications/crm-notice-text.ts). Until
+ * 2026-12-13 most of them were one string for everybody — Russian, English or Azerbaijani.
+ *
+ * Read by what a person would see, not by repeating the strings: the sample data is plain Latin, so a Cyrillic letter
+ * in an Azerbaijani notice, or an Azerbaijani one in a Russian notice, is a text in the wrong language; two languages
+ * that say the same are a text nobody translated; and what the notice is about must be in it whatever the language.
+ * Who gets which language is checked on a real Postgres: crm-notices-language-postgres.
+ */
+import { describe, expect, it } from "vitest"
+import { locales, type Locale } from "@/i18n/routing"
+import * as notices from "@/lib/notifications/crm-notice-text"
+import type { NoticeText } from "@/lib/notifications/crm-notice-text"
+
+const milestone = { ticket: "T-1", name: null, type: "first_response" }
+
+/** One of each — and what must be read in it in every language. A notice with several wordings stands here once per wording. */
+const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
+  newLeadNotice: [[notices.newLeadNotice({ name: "Kamran", company: "Nur", source: "tiktok" }), ["Kamran", "Nur", "tiktok"]]],
+  leadAssignedNotice: [[notices.leadAssignedNotice({ name: "Kamran" }), ["Kamran"]], [notices.leadAssignedNotice({ name: "Kamran", about: "AC-12" }), ["Kamran: AC-12"]]],
+  inboxLeadAssignedNotice: ["price", "size", "difference", "credit", "characteristics", "special_question"].map((category) => [notices.inboxLeadAssignedNotice({ name: "Kamran", summary: null, category }), ["Kamran: "]]),
+  leadConvertedNotice: [[notices.leadConvertedNotice({ lead: "Kamran", deal: "D-5" }), ["Kamran", "D-5"]]],
+  leadStatusNotice: ["new", "contacted", "qualified", "converted", "lost"].map((status) => [notices.leadStatusNotice({ name: "Kamran", status }), ["Kamran"]]),
+  newDealNotice: [[notices.newDealNotice({ name: "D-5", value: 500, currency: "AZN" }), ["D-5", "500 AZN"]]],
+  dealStageNotice: (["won", "lost", null] as const).map((outcome) => [notices.dealStageNotice({ name: "D-5", from: "A", to: "B", outcome }), ["D-5", "A → B"]]),
+  cashbackDueNotice: [[notices.cashbackDueNotice({ deal: "D-5", contact: "Kamran", type: "percent", value: 5 }), ["D-5", "Kamran", "5"]], [notices.cashbackDueNotice({ deal: "D-5", contact: null, type: "fixed", value: 70 }), ["70"]]],
+  newTicketNotice: [[notices.newTicketNotice({ number: "T-1", subject: "AC-12", critical: true }), ["T-1", "AC-12"]]],
+  newComplaintNotice: [[notices.newComplaintNotice({ number: "T-1" }), ["T-1"]]],
+  ticketCommentNotice: [[notices.ticketCommentNotice({ number: "T-1", subject: "AC-12" }), ["T-1", "AC-12"]]],
+  milestoneAtRiskNotice: [[notices.milestoneAtRiskNotice({ ...milestone, due: "2026-12-14" }), ["T-1", "2026-12-14"]]],
+  milestoneMissedNotice: ["problem_identified", "workaround_delivered", "resolution", "escalation"].map((type) => [notices.milestoneMissedNotice({ ...milestone, type, due: "2026-12-14" }), ["T-1"]]),
+  premiumMilestoneMissedNotice: [[notices.premiumMilestoneMissedNotice({ ...milestone, company: "Nur" }), ["T-1", "Nur"]], [notices.premiumMilestoneMissedNotice({ ...milestone, name: "SLA-A", company: null }), ["SLA-A"]]],
+  milestoneEscalationNotice: [[notices.milestoneEscalationNotice({ ...milestone, level: 3, company: "Nur" }), ["T-1", "3", "Nur"]]],
+  newMessageNotice: [[notices.newMessageNotice({ channel: "instagram" }), ["Instagram"]]],
+  newSmsNotice: [[notices.newSmsNotice({ from: "+994501112233" }), ["+994501112233"]]],
+  newWebChatMessageNotice: [[notices.newWebChatMessageNotice({ visitor: "Kamran" }), ["Kamran"]], [notices.newWebChatMessageNotice({ visitor: null }), []]],
+  newEmailNotice: (["reply", "support", "complaint"] as const).map((about) => [notices.newEmailNotice({ from: "a@nur.test", about }), ["a@nur.test"]]),
+  newCommentNotice: [[notices.newCommentNotice({ channel: "instagram" }), ["Instagram"]]],
+  newNoteNotice: [[notices.newNoteNotice({ author: "Kamran" }), ["Kamran"]], [notices.newNoteNotice({ author: null }), []]],
+  botHandedOverNotice: [[notices.botHandedOverNotice({ platform: "whatsapp" }), ["whatsapp"]]],
+  escalationKeywordNotice: [[notices.escalationKeywordNotice({ contact: "Kamran", keyword: "AC-12", platform: "whatsapp" }), ["Kamran", "AC-12"]]],
+  conversationHandedToYouNotice: [[notices.conversationHandedToYouNotice({ rule: "R-1", channel: "whatsapp" }), ["R-1"]]],
+  aiDraftReadyNotice: [[notices.aiDraftReadyNotice({ channel: "whatsapp" }), ["whatsapp"]]],
+  deliveryBreakdownNotice: [[notices.deliveryBreakdownNotice({ platform: "tiktok", failures: 3, contact: "Kamran", providerError: "40002" }), ["3", "Kamran", "40002"]]],
+  coverageBreakageNotice: [[notices.coverageBreakageNotice({ sources: 4, sample: "tiktok" }), ["4", "tiktok"]]],
+  visitChangeNotice: (["assigned", "unassigned", "cancelled"] as const).map((change) => [notices.visitChangeNotice(change), []]),
+  invoicePaidNotice: [[notices.invoicePaidNotice({ number: "INV-1" }), ["INV-1"]]],
+  invoiceOverdueNotice: [[notices.invoiceOverdueNotice({ number: "INV-1" }), ["INV-1"]]],
+  quoteStatusNotice: (["sent", "accepted", "rejected"] as const).map((status) => [notices.quoteStatusNotice({ number: "Q-7", status }), ["Q-7"]]),
+  overduePaymentsNotice: (["bills", "invoices"] as const).map((of) => [notices.overduePaymentsNotice({ of, count: 2, total: "900 AZN" }), ["2", "900 AZN"]]),
+  upcomingDeadlinesNotice: [[notices.upcomingDeadlinesNotice({ toPay: 2, awaiting: 3 }), ["2", "3"]]],
+  paymentOrderNotice: (["executed", "pending"] as const).map((state) => [notices.paymentOrderNotice({ number: "PO-1", counterparty: "Nur", amount: "900 AZN", state }), ["PO-1", "Nur", "900 AZN"]]),
+  billPaymentNotice: [null, "70 AZN"].map((remaining) => [notices.billPaymentNotice({ number: "B-1", paid: "900 AZN", remaining }), ["B-1", "900 AZN", remaining ?? ""]]),
+  campaignSentNotice: (["email", "sms", "telegram"] as const).map((channel) => [notices.campaignSentNotice({ name: "C-1", channel, sent: 7, total: 9 }), ["C-1", "7", "9"]]),
+  scheduledCampaignNotSentNotice: [
+    ...["SEGMENT_MISSING", "SOURCE_MISSING", "MAIL_NOT_CONNECTED", "LETTER_EMPTY", "NO_RECIPIENTS"].map((code): [NoticeText, string[]] => [notices.scheduledCampaignNotSentNotice({ name: "C-1", refusal: { code, error: "An English sentence" } }), ["C-1"]]),
+    [notices.scheduledCampaignNotSentNotice({ name: "C-1", refusal: { code: "UNFILLED_FIELDS", fields: ["promo"] } }), ["{{promo}}"]],
+    [notices.scheduledCampaignNotSentNotice({ name: "C-1", refusal: { code: "CHANNEL_NOT_CONNECTED", channel: "telegram" } }), ["Telegram"]],
+    [notices.scheduledCampaignNotSentNotice({ name: "C-1", refusal: { code: "AUDIENCE_TOO_LARGE", limit: 5000 } }), ["5000"]],
+    [notices.scheduledCampaignNotSentNotice({ name: "C-1", refusal: {} }), ["C-1"]],
+  ],
+  scheduledCampaignInterruptedNotice: [[notices.scheduledCampaignInterruptedNotice({ name: "C-1" }), ["C-1"]]],
+  surveyResponseNotice: [[notices.surveyResponseNotice({ name: "S-1" }), ["S-1"]]],
+  loyaltyTierNotice: [[notices.loyaltyTierNotice({ tier: "Gold" }), ["Gold"]], [notices.loyaltyTierNotice({ tier: null }), []]],
+  loyaltyRedeemedNotice: [[notices.loyaltyRedeemedNotice({ points: 120 }), ["120"]]],
+  ticketAutoAcknowledgedNotice: [[notices.ticketAutoAcknowledgedNotice({ number: "T-1", subject: "AC-12", slaPercent: 60 }), ["T-1", "AC-12", "60"]]],
+  dealNeedsFollowUpNotice: [[notices.dealNeedsFollowUpNotice({ name: "D-5", days: 12 }), ["D-5", "12"]]],
+  paymentReminderStartedNotice: [[notices.paymentReminderStartedNotice({ number: "INV-1", company: "Nur", days: 3 }), ["INV-1", "Nur", "3"]]],
+  advisorAlertNotice: [[notices.advisorAlertNotice({}), []]],
+  unhappyCustomerNotice: [[notices.unhappyCustomerNotice({ number: "T-1", phrases: ["AC-12"] }), ["T-1", "AC-12"]]],
+  viralMentionNotice: [[notices.viralMentionNotice({ author: "@nur", platform: "tiktok", reach: 12000, engagement: 300, negative: true }), ["@nur", "TikTok", "12000", "300"]], [notices.viralMentionNotice({ author: null, platform: "tiktok", reach: 1, engagement: 1, negative: false }), []]],
+  creditLimitNotice: [[notices.creditLimitNotice({ name: "Nur", outstanding: 900, limit: 1000, currency: "AZN", percentUsed: 0.9 }), ["Nur", "900 AZN", "1000 AZN", "90"]]],
+  hotLeadNotice: [[notices.hotLeadNotice({ name: "Kamran", score: 91 }), ["Kamran", "91"]], [notices.hotLeadNotice({ name: null, score: 91 }), ["91"]]],
+  aiActionExecutedNotice: ["create_task", "create_alert", "create_note", "draft_followup", "suggest_budget_change", "send_template", "enroll_journey", "escalate_ticket", "support_escalation", "kb_close_ticket", "post_social_reply", "viral_alert", "credit_warning", "merge_contact", "advance_deal_stage", "triage_ticket", "priority_update", "assign_ticket_owner", "assign_task", "assign_owner", "reassign_lead", "send_meeting_recap", "send_renewal_proposal", "invoice_reminder", "contract_review", "campaign_review", "flag_route_issue", "kpi_plan_review"]
+    .map((actionType) => [notices.aiActionExecutedNotice({ actionType }), []]),
+  dailyBriefingNotice: [[notices.dailyBriefingNotice("AC-12"), ["AC-12"]]],
+  negativeSpikeNotice: [[notices.negativeSpikeNotice({ count: 9, perHour: "0.5" }), ["9", "0.5"]]],
+  automationNotice: [[notices.automationNotice({ about: "D-5" }), ["D-5"]], [notices.automationNotice({ about: null }), []]],
+  promiseToCustomerNotice: [[notices.promiseToCustomerNotice({ task: "AC-12" }), ["AC-12"]]],
+  promiseLateNotice: (["assignee", "manager"] as const).map((tell) => [notices.promiseLateNotice({ task: "AC-12", tell }), ["AC-12"]]),
+  callbackUnansweredNotice: [[notices.callbackUnansweredNotice(), []]],
+  callNeedsPersonNotice: [true, false].map((personal) => [notices.callNeedsPersonNotice({ personal, name: "Kamran" }), ["Kamran"]]),
+  taskMentionNotice: [[notices.taskMentionNotice({ author: "Kamran", task: "TSK-7", words: "AC-12" }), ["Kamran", "TSK-7", "AC-12"]]],
+  recurringTaskFailedNotice: [[notices.recurringTaskFailedNotice({ title: "AC-12" }), ["AC-12"]]],
+  territoryCompanyNotice: [[notices.territoryCompanyNotice({ company: "Nur", territory: "R-1" }), ["Nur", "R-1"]]],
+  contractRequestNotice: [[notices.contractRequestNotice({ name: "F-1" }), ["F-1"]]],
+  orderReturnNotice: [[notices.orderReturnNotice({ rma: "RMA-1", order: "O-1" }), ["RMA-1", "O-1"]]],
+  orderShippedNotice: [[notices.orderShippedNotice({ order: "O-1" }), ["O-1"]]],
+  recordFiledNotice: (["claim", "patient", "outage", "subscriber", "publicCase"] as const).map((record) => [notices.recordFiledNotice(record), []]),
+}
+
+const CYRILLIC = /\p{Script=Cyrillic}/u
+const AZERBAIJANI = /[əğışçöüƏĞİŞÇÖÜ]/
+
+describe("the CRM's notices in three languages", () => {
+  it("a new notice is checked here too", () => {
+    const written = Object.keys(notices).filter((name) => name.endsWith("Notice"))
+    expect(Object.keys(SAMPLES).sort()).toEqual(written.sort())
+  })
+
+  it.each(Object.entries(SAMPLES))("%s", (_name, wordings) => {
+    for (const [text, about] of wordings) {
+      const said = Object.fromEntries(locales.map((locale) => [locale, text(locale)])) as Record<Locale, { title: string; message: string }>
+      const whole = (locale: Locale) => `${said[locale].title}\n${said[locale].message}`
+      expect(new Set(locales.map((locale) => said[locale].title)).size, JSON.stringify(said)).toBe(locales.length)
+      expect(whole("az"), "Cyrillic in an Azerbaijani notice").not.toMatch(CYRILLIC)
+      expect(whole("en"), "Cyrillic in an English notice").not.toMatch(CYRILLIC)
+      expect(whole("ru"), "no Russian in a Russian notice").toMatch(CYRILLIC)
+      expect(whole("ru") + whole("en"), "Azerbaijani in another language").not.toMatch(AZERBAIJANI)
+      for (const locale of locales) {
+        expect(whole(locale)).not.toMatch(/undefined|null|NaN/)
+        for (const fact of about) expect(whole(locale)).toContain(fact)
+      }
+    }
+  })
+
+  it("the advisor's and a rule's own words are kept as they were written", () => {
+    expect(notices.advisorAlertNotice({ title: "A", message: "B" })("az")).toEqual({ title: "A", message: "B" })
+    expect(notices.automationNotice({ title: "A", message: "B", about: "D-5" })("ru")).toEqual({ title: "A", message: "B" })
+  })
+
+  it("Russian days agree with their number", () => {
+    const days = (count: number) => notices.paymentReminderStartedNotice({ number: "INV-1", company: "Nur", days: count })("ru").message
+    expect([1, 3, 12, 21].map((count) => /просрочен на (\d+ \S+)/.exec(days(count))?.[1])).toEqual(["1 день", "3 дня", "12 дней", "21 день"])
+  })
+
+  it("the sample digest and the letters around a notice speak the same three languages", () => {
+    for (const digest of ["daily_briefing", "anomaly_alert", "renewal"] as const) {
+      const said = locales.map((locale) => notices.digestSample(digest, "Nur", locale))
+      expect(new Set(said.map((one) => one.message)).size).toBe(locales.length)
+      expect(new Set(said.map((one) => one.checks)).size).toBe(locales.length)
+      expect(said.every((one) => one.title.endsWith("— Nur"))).toBe(true)
+    }
+    for (const words of [notices.DAILY_BRIEFING, notices.PROMISE_LETTER]) expect(Object.keys(words).sort()).toEqual([...locales].sort())
+  })
+})

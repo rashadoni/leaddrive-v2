@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server"
+import { defaultLocale, locales, type Locale } from "@/i18n/routing"
 import { prisma } from "@/lib/prisma"
 import { requireCronAuth } from "@/lib/cron-auth"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { createNotification } from "@/lib/notifications"
+import { DAILY_BRIEFING, dailyBriefingNotice } from "@/lib/notifications/crm-notice-text"
 import { canRunAiAutomation, calculateAiCost } from "@/lib/ai/budget"
 import { PiiMasker } from "@/lib/ai/pii-masker"
 import { getDigestRecipients, markDigestSent } from "@/lib/digest/subscriptions"
@@ -81,6 +83,8 @@ export async function POST(req: NextRequest) {
         const narrative = narrativeByLang.get(lang)
         if (!narrative) continue
 
+        const locale = asLocale(lang)
+
         for (const user of users) {
           const channels = user.channels || ["email", "in_app"]
 
@@ -90,8 +94,7 @@ export async function POST(req: NextRequest) {
               organizationId: org.id,
               userId: user.id,
               type: "info",
-              title: "Daily AI Briefing",
-              message: narrative,
+              ...dailyBriefingNotice(narrative)(locale),
               entityType: "briefing",
             })
           }
@@ -102,8 +105,8 @@ export async function POST(req: NextRequest) {
               const { sendEmail } = await import("@/lib/email")
               await sendEmail({
                 to: user.email,
-                subject: `📊 Daily AI Briefing — ${org.name}`,
-                html: formatBriefingEmail(narrative, org.name, user.name || ""),
+                subject: `📊 ${DAILY_BRIEFING[locale].title} — ${org.name}`,
+                html: formatBriefingEmail(narrative, org.name, user.name || "", locale),
                 organizationId: org.id,
               })
             } catch { /* non-critical — email config may not be set */ }
@@ -115,12 +118,13 @@ export async function POST(req: NextRequest) {
       }
 
       // Slack delivery — org language (shared channel)
+      const channelTitle = DAILY_BRIEFING[asLocale(orgLang)].title
       const slackNarrative = narrativeByLang.get(orgLang) || narrativeByLang.values().next().value
       if (orgSettings.slackWebhookUrl && slackNarrative) {
         try {
           const { sendSlackNotification } = await import("@/lib/slack")
           await sendSlackNotification(orgSettings.slackWebhookUrl, {
-            text: `*Daily AI Briefing*\n${slackNarrative}`,
+            text: `*${channelTitle}*\n${slackNarrative}`,
           })
         } catch { /* non-critical */ }
       }
@@ -135,7 +139,7 @@ export async function POST(req: NextRequest) {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               chat_id: orgSettings.telegramChatId,
-              text: `📊 *Daily AI Briefing*\n\n${slackNarrative}`,
+              text: `📊 *${channelTitle}*\n\n${slackNarrative}`,
               parse_mode: "Markdown",
             }),
           })
@@ -429,7 +433,11 @@ async function generateNarrative(orgId: string, data: BriefingData, lang: string
   }
 }
 
-function formatBriefingEmail(narrative: string, orgName: string, userName: string): string {
+/** A language the notices are not written in (the AI's text may be in any) gets the application's default. */
+const asLocale = (language: string): Locale => locales.find((locale) => locale === language) ?? defaultLocale
+
+function formatBriefingEmail(narrative: string, orgName: string, userName: string, locale: Locale): string {
+  const words = DAILY_BRIEFING[locale]
   const lines = narrative.split("\n").map(l => {
     const trimmed = l.trim()
     if (trimmed.startsWith("•") || trimmed.startsWith("-") || trimmed.startsWith("*")) {
@@ -442,14 +450,14 @@ function formatBriefingEmail(narrative: string, orgName: string, userName: strin
   return `
     <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:600px;margin:0 auto;padding:24px;color:#1a1a1a">
       <div style="border-bottom:2px solid #6366f1;padding-bottom:12px;margin-bottom:20px">
-        <h2 style="margin:0;font-size:18px;color:#6366f1">Daily AI Briefing</h2>
+        <h2 style="margin:0;font-size:18px;color:#6366f1">${words.title}</h2>
         <p style="margin:4px 0 0;font-size:13px;color:#666">${orgName} — ${new Date().toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" })}</p>
       </div>
-      ${userName ? `<p style="margin:0 0 16px;font-size:14px">Hi ${userName},</p>` : ""}
+      ${userName ? `<p style="margin:0 0 16px;font-size:14px">${words.hello(userName)}</p>` : ""}
       <div style="font-size:14px;line-height:1.6;background:#f8f9fa;border-radius:8px;padding:16px">
         ${lines.includes("<li") ? `<ul style="margin:0;padding-left:20px">${lines}</ul>` : lines}
       </div>
-      <p style="margin:20px 0 0;font-size:12px;color:#999">Generated by Da Vinci AI · <a href="https://app.leaddrivecrm.org" style="color:#6366f1">Open CRM</a></p>
+      <p style="margin:20px 0 0;font-size:12px;color:#999">${words.madeBy} · <a href="https://app.leaddrivecrm.org" style="color:#6366f1">${words.open}</a></p>
     </div>
   `
 }

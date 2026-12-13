@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    organization: { findMany: mocks.findOrganizations },
+    organization: { findMany: mocks.findOrganizations, findUnique: vi.fn(async () => ({ settings: { language: "az" } })) },
     socialMention: { count: mocks.countMentions },
     auditLog: { findFirst: mocks.findAudit, create: mocks.createAudit },
     user: { findMany: mocks.findUsers },
@@ -90,5 +90,17 @@ describe("negative social spike visibility", () => {
     expect(mocks.createAudit).toHaveBeenCalledTimes(1)
     expect(mocks.findUsers).not.toHaveBeenCalled()
     expect(mocks.createNotification).not.toHaveBeenCalled()
+  })
+
+  it("tells each manager in their own language, the organization's for who has none", async () => {
+    mocks.findAudit.mockResolvedValue(null)
+    mocks.findUsers.mockResolvedValue([{ id: "admin", preferredLanguage: null }, { id: "manager", preferredLanguage: "ru" }])
+
+    await detectNegativeSpikes("org-1")
+
+    expect(mocks.createNotification.mock.calls.map(([row]) => [row.userId, row.title, row.message])).toEqual([
+      ["admin", "Mənfi rəylər kəskin artıb", "Son bir saatda mənfi rəy: 5 (adətən saatda 0.0)."],
+      ["manager", "Всплеск негатива", "Негативных упоминаний за последний час: 5 (обычно 0.0 в час)."],
+    ])
   })
 })

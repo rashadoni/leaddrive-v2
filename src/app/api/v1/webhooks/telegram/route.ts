@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { sanitizeLog } from "@/lib/sanitize"
 import { notifyConversationRecipients } from "@/lib/social/notify-recipients"
+import { newMessageNotice } from "@/lib/notifications/crm-notice-text"
 import { fetchAndStoreTelegramMedia } from "@/lib/telegram-media"
 import { transcribeInboundVoice, voiceMessageBody, type VoiceTranscription } from "@/lib/inbox/inbound-voice-transcript"
 import { matchInboundLeadId } from "@/lib/inbound-lead-match"
@@ -180,8 +181,7 @@ export async function POST(req: NextRequest) {
       // Phase 2b + collaborators — notify the assignee AND every internal participant (deduped).
       notifyConversationRecipients(orgId, conv.id, conv.assignedTo, {
         type: "info",
-        title: "New message",
-        message: `New message in Telegram`,
+        text: newMessageNotice({ channel: "telegram" }),
         entityType: "inbox_message",
         entityId: conv.id,
         kind: "inbox.message",
