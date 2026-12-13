@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
-import { Columns3, Plus, ArrowRight, X, Loader2, Pencil, Archive, ChevronDown, ChevronRight, FolderTree } from "lucide-react"
+import { Columns3, Plus, ArrowRight, X, Loader2, Pencil, Archive, ChevronDown, ChevronRight, Clock, FolderTree } from "lucide-react"
 import { announceBoardsChanged } from "@/lib/tasks/boards-changed"
 import { BoardColumnsEditor, COLUMN_STAGES, type EditCol } from "@/components/boards/board-columns-editor"
 import { HelpButton } from "@/components/help/help-button"
@@ -241,6 +241,9 @@ export default function BoardsIndexPage() {
   const [divisions, setDivisions] = useState<Division[]>([])
   // Entries of «Архив досок» this person may open (folders count once).
   const [archivedCount, setArchivedCount] = useState(0)
+  // «Vaxt hesabatı» names colleagues' hours: shown to whoever the boards' reports are open for.
+  const [reportsOpen, setReportsOpen] = useState(false)
+  const tTime = useTranslations("taskTime")
   const [loading, setLoading] = useState(true)
   const [showCreate, setShowCreate] = useState(false)
   const [editTarget, setEditTarget] = useState<Division | null>(null)
@@ -252,6 +255,7 @@ export default function BoardsIndexPage() {
       if (res.ok) {
         const j = await res.json()
         setDivisions(j?.data?.divisions ?? [])
+        setReportsOpen(j?.data?.me?.boardReports === true)
         setArchivedCount(typeof j?.data?.archivedCount === "number" ? j.data.archivedCount : 0)
       }
     } finally {
@@ -290,7 +294,7 @@ export default function BoardsIndexPage() {
           <Columns3 className="h-6 w-6 text-primary" />
           <h1 className="text-2xl font-bold flex items-center gap-2">{t("boardsTitle")} <HelpButton slug="boards" variant="label" /></h1>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
         {archivedCount > 0 && (
           <Link
             href="/boards/archive"
@@ -298,6 +302,11 @@ export default function BoardsIndexPage() {
             className="inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-sm hover:bg-muted"
           >
             <Archive className="h-4 w-4" /> {tArchive("pageTitle")} <span className="tabular-nums text-muted-foreground">{archivedCount}</span>
+          </Link>
+        )}
+        {reportsOpen && (
+          <Link href="/boards/time" data-testid="boards-time-link" className="inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-sm hover:bg-muted">
+            <Clock className="h-4 w-4" /> {tTime("report")}
           </Link>
         )}
         {canManage && (

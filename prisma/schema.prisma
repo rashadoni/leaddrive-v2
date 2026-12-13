@@ -2243,8 +2243,6 @@ model TaskFollower {
   @@map("task_followers")
 }
 
-/// Time spent on a task (Bordio «Start timer» / «Log time»). A running timer is
-/// a row without `endedAt`; one per person (partial unique index in the migration).
 // The day a person plans to work on a task — their own, as in Bordio's
 // calendar, where each assignee places the same task on their own day (owner,
 // 2026-11-10: «Да, свой у каждого»). «Mənim işlərim → Təqvim» lays one's open
@@ -2272,6 +2270,8 @@ model TaskPlan {
   @@map("task_plans")
 }
 
+/// Time spent on a task (Bordio «Start timer» / «Log time»). A running timer is
+/// a row without `endedAt`; one per person (partial unique index in the migration).
 model TaskTimeEntry {
   id             String       @id @default(cuid())
   organizationId String
@@ -2286,8 +2286,12 @@ model TaskTimeEntry {
   minutes        Int?
   note           String?
   createdAt      DateTime     @default(now())
+  /// Who corrected the entry last, and when; null = as it was written.
+  editedAt       DateTime?
+  editedBy       String?
 
   @@index([organizationId, taskId])
+  @@index([organizationId, startedAt])
   @@index([userId, endedAt])
   @@map("task_time_entries")
 }

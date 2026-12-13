@@ -23,6 +23,10 @@ import { taskLink } from "@/lib/tasks/task-in-address"
 import { saveTaskFiles } from "@/lib/tasks/save-task-files"
 import { filesFromDrop, filesFromPicker, sendTaskFiles, type TaskFileFailure, type TaskFileToSend, type TaskFilesProgress } from "@/lib/tasks/task-file-upload"
 import { formatFileSize } from "@/lib/format-file-size"
+import { LogTimeForm, type TimeDraft } from "@/components/tasks/time/log-time-form"
+import { TaskTimeEntries, type TimeEntry } from "@/components/tasks/time/task-time-entries"
+import { useDuration } from "@/components/tasks/time/use-duration"
+import { TIME_CHANGED_EVENT, announceTimeChanged } from "@/lib/tasks/time-changed"
 
 /**
  * The task card as a panel on the right of the board — Bordio's card (owner,
@@ -67,7 +71,7 @@ interface PanelTask {
   /** What the reader may do with it — the server's rule (lib/tasks/task-ownership.ts). */
   you?: { mayManage: boolean; mayDelete: boolean }
 }
-interface TimeSummary { totalMinutes: number; running: { startedAt: string } | null }
+interface TimeSummary { totalMinutes: number; running: { startedAt: string } | null; entries?: TimeEntry[]; today?: string }
 export interface PanelColumn { key: string; label: string; columnKey?: string }
 
 const PRIORITIES = ["low", "medium", "high", "urgent", "critical"] as const
@@ -77,8 +81,6 @@ const dayInput = (iso: string | null | undefined) => {
   const d = new Date(iso)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
 }
-/** «1:30» — hours and minutes, the same in every language. */
-const hoursText = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`
 
 export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canEdit: canEditBoard, onClose, onMutated, onOpenTask }: {
   taskId: string
@@ -93,6 +95,8 @@ export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canE
   onOpenTask?: (taskId: string) => void
 }) {
   const t = useTranslations("taskPanel")
+  const tTime = useTranslations("taskTime")
+  const { duration } = useDuration()
   const locale = useLocale()
   const [task, setTask] = useState<PanelTask | null>(null)
   // The board's team offers its own types (lib/tasks/team-task-types.ts); the task's own type stays.
@@ -113,7 +117,7 @@ export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canE
   const [splitting, setSplitting] = useState(false)
   const [splitNote, setSplitNote] = useState<string | null>(null)
   const [tagDraft, setTagDraft] = useState<string | null>(null)
-  const [logDraft, setLogDraft] = useState<string | null>(null)
+  const [logging, setLogging] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [moveOpen, setMoveOpen] = useState(false)
@@ -127,6 +131,11 @@ export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canE
   const folderRef = useRef<HTMLInputElement>(null)
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), [])
+  // Time changed here or in the strip above the board: the card reads its own again.
+  useEffect(() => {
+    window.addEventListener(TIME_CHANGED_EVENT, reload)
+    return () => window.removeEventListener(TIME_CHANGED_EVENT, reload)
+  }, [reload])
   // Edits show at once and go to the server behind the screen. While any is
   // on its way a load must not paint the card over it: the load started
   // before the edit landed and would put the old value back for a moment.
@@ -286,14 +295,22 @@ export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canE
     onOpenTask?.(copyId)
   }
 
-  const timeAction = async (body: Record<string, unknown>) => {
-    const res = await fetch(`/api/v1/tasks/${encodeURIComponent(taskId)}/time`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify(body),
+  /** Anything about the card's time; resolves to the words of a refusal, or null once it is saved. */
+  const changeTime = async (method: "POST" | "PATCH" | "DELETE", body?: Record<string, unknown>, query = ""): Promise<string | null> => {
+    const res = await fetch(`/api/v1/tasks/${encodeURIComponent(taskId)}/time${query}`, {
+      method, credentials: "include", ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
     }).catch(() => null)
-    if (res?.ok) setTime((await res.json()).data)
-    else setError(t("saveFailed"))
-    reload()
+    const json = await res?.json().catch(() => null)
+    if (!res?.ok || !json?.data) return json?.code === "DAY_AHEAD" ? tTime("dayAhead") : t("saveFailed")
+    setTime(json.data)
+    announceTimeChanged()
+    return null
   }
+  const timeAction = async (body: Record<string, unknown>) => {
+    const refused = await changeTime("POST", body)
+    if (refused) setError(refused)
+  }
+  const timeFields = ({ minutes, day, note }: TimeDraft) => ({ minutes, day, note })
 
   const [removing, setRemoving] = useState<string | null>(null)
   // Several files at once (Xayala, 2026-11-12: «qrup halında silmək imkanı olsun»).
@@ -368,7 +385,10 @@ export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canE
   }, [columns])
   const statusLabel = useCallback((value: string) => columns.find((c) => c.key === shownStatus(value))?.label ?? value, [columns, shownStatus])
   const statusValue = useMemo(() => (task ? shownStatus(task.status) : ""), [shownStatus, task])
+  const timeToday = time?.today ?? dayInput(new Date().toISOString())
   const runningSeconds = time?.running ? Math.max(0, Math.floor((now - new Date(time.running.startedAt).getTime()) / 1000)) : 0
+  const spentMinutes = (time?.totalMinutes ?? 0) + Math.floor(runningSeconds / 60)
+  const estimateMinutes = Math.round(Number(task?.estimatedHours ?? 0) * 60)
   // Whoever is already on the task stays in its fields, member of the board or not.
   const peopleShown = useMemo(
     () => withPeopleOnTask(people, task ? [task.assignee, task.reporter, ...task.collaborators.map((c) => c.user), ...task.checklist.map((item) => item.assignee)] : []) as Person[],
@@ -569,17 +589,24 @@ export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canE
                     {brandOptions.map((brand) => <option key={brand} value={brand}>{brand}</option>)}
                   </select>
                 ))}
-                {field(t("estimate"), (
-                  <div className="flex flex-wrap items-center gap-2">
+                {field(tTime("time"), (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="task-panel-time">
+                    <span className="font-semibold tabular-nums">{duration(spentMinutes)}</span>
+                    <span className="text-muted-foreground">/</span>
                     <input
-                      type="number" min={0} step={0.5} disabled={!canEdit}
+                      type="number" min={0} step={0.5} disabled={!canEdit} aria-label={t("estimate")} placeholder="—"
                       defaultValue={task.estimatedHours === null ? "" : String(Number(task.estimatedHours))}
                       key={`est-${task.estimatedHours}`}
                       onBlur={(e) => { const v = e.target.value === "" ? null : Number(e.target.value); if (v !== (task.estimatedHours === null ? null : Number(task.estimatedHours))) void patch({ estimatedHours: v }) }}
-                      className="w-20 rounded-md border bg-transparent px-1.5 py-0.5"
+                      className="w-16 rounded-md border bg-transparent px-1.5 py-0.5"
                     />
-                    <span className="text-muted-foreground">{t("hoursShort")}</span>
-                    <span className="text-muted-foreground">· {t("spent")} {hoursText((time?.totalMinutes ?? 0) + Math.floor(runningSeconds / 60))}</span>
+                    <span className="text-muted-foreground">{tTime("hoursEstimated")}</span>
+                    {estimateMinutes > 0 && (
+                      <span className="h-1.5 w-28 overflow-hidden rounded-full bg-muted" aria-hidden data-testid="task-panel-time-bar" data-over={spentMinutes > estimateMinutes}>
+                        <span data-crm-color-role="status" className={`block h-full rounded-full ${spentMinutes > estimateMinutes ? "bg-red-600" : "bg-teal-600"}`} style={{ width: `${Math.min(100, Math.round((spentMinutes / estimateMinutes) * 100))}%` }} />
+                      </span>
+                    )}
+                    {estimateMinutes > 0 && spentMinutes > estimateMinutes && <span className="text-xs font-medium text-red-700 dark:text-red-400">{tTime("overBy", { time: duration(spentMinutes - estimateMinutes) })}</span>}
                   </div>
                 ), <Clock className="h-4 w-4" />)}
                 {task.tags.length > 0 && field(t("tags"), (
@@ -609,15 +636,7 @@ export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canE
                   ) : (
                     <button type="button" data-crm-button="" onClick={() => void timeAction({ action: "start" })} className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-sm"><Play className="h-4 w-4" /> {t("startTimer")}</button>
                   )}
-                  {logDraft === null ? (
-                    <button type="button" data-crm-button="" onClick={() => setLogDraft("")} className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-sm"><Hourglass className="h-4 w-4" /> {t("logTime")}</button>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-sm">
-                      <input autoFocus type="number" min={1} placeholder={t("minutes")} value={logDraft} onChange={(e) => setLogDraft(e.target.value)} className="w-20 bg-transparent outline-none" />
-                      <button type="button" onClick={() => { const m = Number(logDraft); if (m > 0) void timeAction({ action: "log", minutes: Math.round(m) }); setLogDraft(null) }} className="font-medium text-primary">{t("save")}</button>
-                      <button type="button" aria-label={t("cancel")} onClick={() => setLogDraft(null)}><X className="h-3.5 w-3.5" /></button>
-                    </span>
-                  )}
+                  <button type="button" data-crm-button="" aria-expanded={logging} onClick={() => setLogging(!logging)} data-testid="task-panel-log-time" className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-sm"><Hourglass className="h-4 w-4" /> {t("logTime")}</button>
                   {tagDraft === null ? (
                     <button type="button" data-crm-button="" onClick={() => setTagDraft("")} className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-sm"><Tag className="h-4 w-4" /> {t("addTag")}</button>
                   ) : (
@@ -640,6 +659,21 @@ export function TaskPanel({ taskId, columns: givenColumns, path: givenPath, canE
                   </label>
                 </div>
               )}
+
+              {canEdit && logging && (
+                <div className="mb-4">
+                  <LogTimeForm
+                    title={t("logTime")} today={timeToday}
+                    onCancel={() => setLogging(false)}
+                    onSubmit={async (draft) => { const refused = await changeTime("POST", { action: "log", ...timeFields(draft) }); if (!refused) setLogging(false); return refused }}
+                  />
+                </div>
+              )}
+              <TaskTimeEntries
+                entries={time?.entries ?? []} totalMinutes={time?.totalMinutes ?? 0} today={timeToday}
+                onEdit={(entryId, draft) => changeTime("PATCH", { entryId, ...timeFields(draft) })}
+                onRemove={async (entryId) => { const refused = await changeTime("DELETE", undefined, `?entryId=${encodeURIComponent(entryId)}`); if (refused) setError(refused) }}
+              />
 
               {sending && (
                 <div className="mb-4 rounded-md border px-3 py-2" role="status" data-testid="task-files-sending">
