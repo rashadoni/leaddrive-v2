@@ -404,7 +404,7 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   // One screen per address since 2026-11-10; the same grant still has to be
   // applied before any of them can be read aloud as numbers.
   ...(BOOKING_WORKSPACE_ENABLED
-    ? { meetings_services: "pending", meetings_whatsapp: "pending", meetings_team: "pending" } as const
+    ? { meetings_clients: "pending", meetings_services: "pending", meetings_whatsapp: "pending", meetings_team: "pending" } as const
     : {}),
   "settings_ad-conversions": "config",
   "settings_intake-forms": "config",
