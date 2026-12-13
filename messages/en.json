@@ -38998,7 +38998,9 @@
       "sku": "Code (SKU)",
       "price": "Price",
       "currency": "Currency"
-    }
+    },
+    "ownFields": "Custom fields",
+    "errorOwn": "“{label}” — the value does not fit the field"
   },
   "ourRequisites": {
     "fromFile": "From a file",

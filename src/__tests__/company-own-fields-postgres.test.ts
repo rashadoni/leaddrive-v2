@@ -290,6 +290,36 @@ CREATE POLICY tenant_isolation ON "${table}"
     await bypass(() => prisma.company.delete({ where: { id: pharmacy.id } }))
   })
 
+  it("an Excel workbook fills them over the defaults; a manager the block is hidden from is not offered the fields", async () => {
+    const ExcelJS = (await import("exceljs")).default
+    const imports = await import("@/app/api/v1/imports/route")
+    const workbook = new ExcelJS.Workbook()
+    const sheet = workbook.addWorksheet("Müştərilər")
+    sheet.addRow(["Ad", "Rayon", "Lisenziya", "Filial sayı", "Uçot kodu", "VIP"])
+    sheet.addRow(["Excel Bir", "yasamal", new Date(Date.UTC(2027, 4, 9)), 3, "X-7", "bəli"])
+    sheet.addRow(["Excel İki", "", "", "", "", ""])
+    const book = new File([Buffer.from(await workbook.xlsx.writeBuffer())], "c.xlsx")
+    const send = (step: string, mapping?: unknown) => {
+      const form = new FormData()
+      form.append("entity", "companies")
+      form.append("step", step)
+      form.append("file", book)
+      if (mapping) form.append("mapping", JSON.stringify(mapping))
+      return call(imports.POST(new NextRequest("http://localhost:3000/api/v1/imports", { method: "POST", body: form })))
+    }
+    as(MANAGER, "manager")
+    expect((await send("read")).body.data.mapping).toEqual(["name", null, null, null, null, null])
+    as(ADMIN, "admin")
+    const { mapping } = (await send("read")).body.data
+    expect(mapping).toEqual(["name", "own:district", "own:licence_until", "own:branches", "own:erp_code", "own:vip"])
+    expect((await send("import", mapping)).body.data).toMatchObject({ created: 2, errorCount: 0 })
+    const rows = await bypass(() => prisma.company.findMany({ where: { organizationId: ORG, name: { startsWith: "Excel" } }, orderBy: { name: "asc" }, select: { customFields: true } }))
+    expect(rows.map((row: { customFields: unknown }) => row.customFields)).toEqual([
+      { district: "Yasamal", licence_until: "2027-05-09", branches: 3, erp_code: "X-7", vip: true }, { branches: 1 },
+    ])
+    await bypass(() => prisma.company.deleteMany({ where: { organizationId: ORG, name: { startsWith: "Excel" } } }))
+  })
+
   describe("the list", () => {
     beforeAll(async () => {
       await bypass(async () => {

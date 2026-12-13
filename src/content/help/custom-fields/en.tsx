@@ -178,6 +178,9 @@ export default function CustomFieldsHelpEn() {
         <p>
           Fields of the «Company» entity are in the company form, on the «Custom fields» card of the Overview tab of its page, and as columns of the table in the companies list. A contact has them in its form, on a card above the tabs of its page and as columns of the list. A lead is the same; on conversion a value moves to the deal field of the same name and type.
         </p>
+        <p>
+          A customer list can be loaded with the «Import from Excel» button: a column named like your own field goes to it by itself. Dates are written as 05.03.2027, a checkbox as «yes» or «no», a choice as one of the field’s options; a row whose value does not fit is not loaded, and the window names its number.
+        </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Red star">A required field: a save that touches it is refused while it is empty. On the card an empty required field reads «needs a value».</HelpDef>
           <HelpDef term="Blue star">Worth filling in: the system only reminds; saving without it works.</HelpDef>

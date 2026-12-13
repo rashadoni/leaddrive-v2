@@ -38994,7 +38994,9 @@
       "sku": "Kod (artikul)",
       "price": "Qiymət",
       "currency": "Valyuta"
-    }
+    },
+    "ownFields": "Xüsusi sahələr",
+    "errorOwn": "«{label}» — dəyər sahəyə uyğun deyil"
   },
   "ourRequisites": {
     "fromFile": "Fayldan",
