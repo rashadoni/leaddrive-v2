@@ -1,0 +1,173 @@
+/**
+ * «Все модули» — the menu laid out as a wall of modules (owner 2026-12-13, after an
+ * Odoo advert: «как красиво сгруппированы и очень понятны»). The sidebar lists some two
+ * hundred sections on one level; here they are folded twice: sections into about
+ * twenty modules, modules into a handful of blocks. Nothing is invented — every
+ * tile is made of menu entries the person may already open (`accessibleNavItems`).
+ *
+ * A module takes entries by exact address first, then by sidebar group, so a new
+ * entry in a known group lands in its module by itself. A new GROUP needs a line
+ * here; until it has one its entries show as a module of their own rather than
+ * vanish, and `lib-module-wall.test.ts` goes red.
+ */
+import type { NavItem } from "@/lib/nav-items"
+
+export const WALL_BLOCK_ORDER = ["sales", "talk", "marketing", "money", "team", "insight", "industry"] as const
+export type WallBlockId = (typeof WALL_BLOCK_ORDER)[number]
+
+export interface WallModuleDef {
+  /** Also the icon's file name: `/icons/modules/<id>.svg`. */
+  id: string
+  block: WallBlockId
+  /** Entries taken by address, wherever the sidebar keeps them. Win over `groups`. */
+  hrefs?: readonly string[]
+  /** Sidebar groups whose remaining entries belong here. */
+  groups?: readonly string[]
+}
+
+export const WALL_MODULES: readonly WallModuleDef[] = [
+  { id: "crm", block: "sales", groups: ["CRM"] },
+  { id: "sales", block: "sales", groups: ["Sales"] },
+  { id: "contracts", block: "sales", groups: ["Contracts Control"] },
+  { id: "meetings", block: "sales", groups: ["Booking"] },
+
+  { id: "omni", block: "talk", groups: ["Communication"] },
+  { id: "support", block: "talk", groups: ["Support"] },
+  { id: "calls", block: "talk", hrefs: ["/inbox/voip", "/support/voip", "/settings/voip", "/settings/call-tasks"], groups: ["VoIP"] },
+  { id: "social", block: "talk", groups: ["Social Monitoring"] },
+
+  { id: "marketing", block: "marketing", groups: ["Marketing"] },
+  { id: "loyalty", block: "marketing", groups: ["Loyalty Program"] },
+
+  { id: "finance", block: "money", groups: ["Finance"] },
+  { id: "procurement", block: "money", groups: ["Procurement"] },
+
+  { id: "boards", block: "team", groups: ["Boards"] },
+  { id: "projects", block: "team", hrefs: ["/projects"] },
+  { id: "field", block: "team", groups: ["Route & Field"] },
+  { id: "personnel", block: "team", groups: ["Personnel"] },
+
+  { id: "reports", block: "insight", groups: ["Analytics"] },
+  { id: "davinci", block: "insight", hrefs: ["/ai-command-center"] },
+  { id: "advisor", block: "insight", hrefs: ["/ai/actions"] },
+  { id: "kpi", block: "insight", hrefs: ["/leaderboard", "/settings/leaderboard"] },
+
+  { id: "hrm", block: "industry", groups: ["HRM"] },
+  { id: "health", block: "industry", groups: ["Health Cloud"] },
+  { id: "insurance", block: "industry", groups: ["Insurance Cloud"] },
+  { id: "publicSector", block: "industry", groups: ["Public Sector"] },
+  { id: "media", block: "industry", groups: ["Media Cloud"] },
+  { id: "energy", block: "industry", groups: ["Energy & Utilities"] },
+]
+
+/** The organization's settings are not a module tile: they are the strip under the blocks. */
+export const WALL_SETTINGS_GROUP = "Settings"
+
+/** The settings the strip names itself; the rest are behind «all settings». */
+export const WALL_SETTINGS_FIRST: readonly string[] = [
+  "/settings/organization", "/settings/users", "/settings/roles", "/settings/channels", "/settings/integrations",
+  "/settings/smtp-settings", "/settings/ai-spend", "/settings/security", "/settings/audit-log", "/settings/billing",
+]
+
+export interface WallSection {
+  item: NavItem
+  /** A page where the module is set up, not worked in: listed apart, after the working ones. */
+  setup: boolean
+}
+
+export interface WallModule {
+  id: string
+  block: WallBlockId
+  /** Set for a sidebar group no module claims: the tile is named by the group. */
+  group?: string
+  sections: WallSection[]
+  /** Where «open the module» leads: its first working section. */
+  home: NavItem
+}
+
+export interface WallBlock {
+  id: WallBlockId
+  modules: WallModule[]
+}
+
+export interface ModuleWall {
+  blocks: WallBlock[]
+  settings: NavItem[]
+}
+
+export function isSetupHref(href: string): boolean {
+  const [path, query = ""] = href.split("?")
+  return path.startsWith("/settings/") || path.endsWith("/settings") || /(?:^|&)view=settings(?:&|$)/.test(query)
+}
+
+/**
+ * Lays the given menu entries out as the wall. Pass what the person may open —
+ * a module with nothing in it is not drawn, a block with no modules neither.
+ */
+export function buildModuleWall(items: readonly NavItem[]): ModuleWall {
+  const byHref = new Map<string, string>()
+  const byGroup = new Map<string, string>()
+  for (const def of WALL_MODULES) {
+    for (const href of def.hrefs ?? []) byHref.set(href, def.id)
+    for (const group of def.groups ?? []) byGroup.set(group, def.id)
+  }
+
+  const taken = new Map<string, NavItem[]>()
+  const strays = new Map<string, NavItem[]>()
+  const settings: NavItem[] = []
+  const put = (map: Map<string, NavItem[]>, key: string, item: NavItem) => {
+    const list = map.get(key)
+    if (list) list.push(item)
+    else map.set(key, [item])
+  }
+  for (const item of items) {
+    const owner = byHref.get(item.href) ?? byGroup.get(item.group)
+    if (owner) put(taken, owner, item)
+    else if (item.group === WALL_SETTINGS_GROUP) settings.push(item)
+    else put(strays, item.group, item)
+  }
+
+  const moduleOf = (id: string, block: WallBlockId, entries: NavItem[], group?: string): WallModule | null => {
+    // Two addresses of one page (the call journal sits in both the inbox and support) are one section.
+    const seen = new Set<string>()
+    const sections: WallSection[] = []
+    for (const item of entries) {
+      if (seen.has(item.tKey)) continue
+      seen.add(item.tKey)
+      sections.push({ item, setup: isSetupHref(item.href) })
+    }
+    if (sections.length === 0) return null
+    sections.sort((a, b) => Number(a.setup) - Number(b.setup))
+    return { id, block, group, sections, home: sections[0].item }
+  }
+
+  const blocks: WallBlock[] = WALL_BLOCK_ORDER.map((id) => ({ id, modules: [] }))
+  const blockOf = (id: WallBlockId) => blocks[WALL_BLOCK_ORDER.indexOf(id)]
+  for (const def of WALL_MODULES) {
+    const built = moduleOf(def.id, def.block, taken.get(def.id) ?? [])
+    if (built) blockOf(def.block).modules.push(built)
+  }
+  for (const [group, entries] of strays) {
+    const built = moduleOf(`group:${group}`, "industry", entries, group)
+    if (built) blockOf("industry").modules.push(built)
+  }
+
+  return { blocks: blocks.filter((block) => block.modules.length > 0), settings }
+}
+
+/** The file of a module's icon; a group without a module of its own gets the common one. */
+export function moduleIconSrc(id: string): string {
+  return `/icons/modules/${id.startsWith("group:") ? "module" : id}.svg`
+}
+
+/**
+ * Search text without case and without the Azerbaijani letters a Latin keyboard
+ * lacks: «satis» finds «Satış», «musteri» finds «Müştəri».
+ */
+export function foldWallText(text: string): string {
+  return text
+    .toLocaleLowerCase("az")
+    .replace(/ə/g, "e").replace(/ı/g, "i").replace(/ö/g, "o").replace(/ü/g, "u")
+    .replace(/ş/g, "s").replace(/ç/g, "c").replace(/ğ/g, "g")
+    .replace(/ё/g, "е")
+}
