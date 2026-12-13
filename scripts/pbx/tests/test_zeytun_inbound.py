@@ -1133,6 +1133,30 @@ class TransportTests(unittest.TestCase):
         bridge.save_order({"lines": [line("Analgin 5 qutu", 5, 6)]})
         self.assertEqual([item["spoken"] for item in sent[-1]["lines"]], ["Noşpa 20 qutu", "Adefa 5 qutu", "Nimesil 100 mq", "Analgin 5 qutu"])
 
+    def test_another_variant_of_a_product_takes_its_place_only_in_a_whole_list(self):
+        # Call b01eda41 (TS-1015): the suspension saved first, the tablets chosen. Both in the order is a double line,
+        # and the CRM's own check (zeytun-said-product.ts) leaves two lines of one brand alone.
+        line = self.held_line
+        noshpa, syrup, tablets = line("Noşpa 10 qutu", 10, 1), line("Nurofen suspenziya", 3, 2), line("Nurofen 200 mq həb", 3, 3)
+        bridge, sent = self.held_bridge()
+        bridge.save_order({"lines": [noshpa, syrup]})
+        bridge.note_content({"inputTranscription": {"text": "Həb olsun"}})
+        bridge.save_order({"lines": [noshpa, tablets]})
+        self.assertEqual(sent[-1]["lines"], [noshpa, tablets])
+        # The only line of the order, its variant chosen.
+        bridge, sent = self.held_bridge()
+        bridge.save_order({"lines": [syrup]})
+        bridge.save_order({"lines": [tablets]})
+        self.assertEqual(sent[-1]["lines"], [tablets])
+        # A save of one batch leaves Noşpa out as well, so it says nothing of the syrup: two lines.
+        bridge, sent = self.held_bridge()
+        bridge.save_order({"lines": [noshpa, syrup]})
+        bridge.save_order({"lines": [tablets]})
+        self.assertEqual(sent[-1]["lines"], [noshpa, syrup, tablets])
+        # Both variants ordered and both named by the model: both stay.
+        bridge.save_order({"lines": [noshpa, syrup, tablets]})
+        self.assertEqual(sent[-1]["lines"], [noshpa, syrup, tablets])
+
     def test_the_words_that_take_a_line_out(self):
         leaves = bridge_module.ZeytunInboundBridge.LEAVES_WORDS
         for said in ("qoy qalsın, qeyd eləməyin", "lazım deyil", "nurofen yox, nimesil", "bu deyil", "onu silin", "çıxarın onu",

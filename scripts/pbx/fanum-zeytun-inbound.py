@@ -3032,7 +3032,8 @@ class ZeytunInboundBridge:
     # final list in two, both now ruled below: a product looked up again and found (the found line takes the place
     # of the "not found" one) and a product the caller declined.
     #   - a line of the save replaces the held line of the same product (its quantity, unit and words);
-    #   - a new line is added after the held ones;
+    #   - a new line is added after the held ones; in a save of the whole list, another variant of a held product
+    #     (one name, another externalId) takes that product's place;
     #   - a held line the save does not name stays, unless the caller took it back: a word that drops or replaces
     #     (LEAVES_WORDS) said since the previous save right after the product's name («Nurofen yox», «Ketonal lazım
     #     deyil»; in Russian the name follows: «не надо Кетонал»), or with no product named, in answer to the agent's
@@ -3134,7 +3135,15 @@ class ZeytunInboundBridge:
         # A product found on a later lookup takes the place of its "not found" line.
         found_now = [cls.product_word(line.get("spoken")) for line in saved
                      if line.get("externalId") and cls.line_key(line) not in held_keys]
-        gone = cls.taken_back([line for line in held if cls.line_key(line) not in by_key], said)
+        missing = [line for line in held if cls.line_key(line) not in by_key]
+        gone = cls.taken_back(missing, said)
+        # Another variant of the same name (the suspension saved first, then the tablets the pharmacy chose) takes the
+        # place of the first when the save is the whole list: every other held line is in it. In a save of one batch
+        # the two are two lines — the model named neither list whole there, and a line lost is an order short.
+        renamed = {cls.line_key(line) for line in missing if line.get("externalId") and any(
+            cls.same_product_word(cls.product_word(line.get("spoken")), word) for word in found_now)}
+        if all(cls.line_key(line) in renamed or cls.line_key(line) in gone or not line.get("externalId") for line in missing):
+            gone |= renamed
         merged = []
         for line in held:
             key = cls.line_key(line)
