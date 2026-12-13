@@ -16,8 +16,8 @@ export type OrderTextLine = { status: string; productName: string | null; spoken
   unitPrice: Amount | null; lineTotal: Amount | null }
 
 const WORDS = {
-  az: { checking: "yoxlanılır", total: "Cəmi", more: (count: number) => `və daha ${count} mövqe` },
-  ru: { checking: "уточняется", total: "Итого", more: (count: number) => `и ещё ${count} поз.` },
+  az: { noPrice: "qiyməti menecer bildirəcək", total: "Cəmi", more: (count: number) => `və daha ${count} mövqe` },
+  ru: { noPrice: "цену сообщит менеджер", total: "Итого", more: (count: number) => `и ещё ${count} поз.` },
 } as const
 
 /** 1C keeps four decimals; a price is shown with two unless the other two say something. */
@@ -26,14 +26,23 @@ function priceText(price: Amount) {
   return exact.endsWith("00") ? exact.slice(0, -2) : exact
 }
 
+/** The caller's words without the count they end with: the line writes it itself («Nurofen 3 qutu» — 3 qutu). */
+function withoutCount(line: OrderTextLine) {
+  const words = line.spokenText.replace(/\s+/gu, " ").trim()
+  const tail = `${line.quantity} ${line.unit}`.toLocaleLowerCase("az")
+  const short = words.toLocaleLowerCase("az").endsWith(` ${tail}`) ? words.slice(0, -tail.length).replace(/[\s,;—-]+$/u, "") : words
+  return short || words
+}
+
 /**
- * One line: 1C's name of a found product, the pharmacy's own words for one a manager still has to find;
- * the quantity; and, when the line has a price, the price of one and the line's sum.
+ * One line: 1C's name of a found product, the pharmacy's own words for one the catalog does not have;
+ * the quantity; the price of one and the line's sum. A line without a price says who will name it: it is
+ * not in the total. Owner 2026-12-13 (TS-1017): no «yoxlanılır» — the manager's check is the manager's.
  */
 export function orderLineText(line: OrderTextLine, language: OrderTextLanguage = "az"): string {
   const name = line.status === "resolved" && line.productName ? readableProductName(line.productName)
-    : `${line.spokenText} (${WORDS[language].checking})`
-  const sum = line.unitPrice && line.lineTotal ? ` × ${priceText(line.unitPrice)} = ${line.lineTotal.toFixed(2)} AZN` : ""
+    : withoutCount(line)
+  const sum = line.unitPrice && line.lineTotal ? ` × ${priceText(line.unitPrice)} = ${line.lineTotal.toFixed(2)} AZN` : ` (${WORDS[language].noPrice})`
   return `${name} — ${line.quantity} ${line.unit}${sum}`.replace(/\s+/gu, " ").trim()
 }
 
@@ -49,7 +58,7 @@ export function orderListText(order: { lines: readonly OrderTextLine[]; totalAmo
  * cut in the middle.
  */
 export function orderListOneLine(lines: readonly OrderTextLine[], max: number): string {
-  const items = lines.map(line => orderLineText(line).slice(0, max - 40) || "—")
+  const items = lines.map((line, index) => `${index + 1}) ${orderLineText(line).slice(0, max - 40) || "—"}`)
   let text = ""
   for (const [index, item] of items.entries()) {
     const rest = items.length - index - 1

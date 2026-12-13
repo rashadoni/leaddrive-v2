@@ -17,7 +17,6 @@ on:
       - 'src/lib/api-auth.ts'
       - 'src/lib/two-factor-*.ts'
       - 'src/types/next-auth.d.ts'
-      - 'prisma/schema.prisma'
       - 'prisma/migrations/20261103120000_identity_foundation/**'
       - 'prisma/migrations/20261103121000_identity_contact_revision/**'
       - 'prisma/migrations/20261103122000_identity_proof_authority/**'
@@ -27,7 +26,6 @@ on:
       - 'prisma/migrations/20261103126000_identity_common_password_recovery/**'
       - 'prisma/migrations/20261103127000_identity_onboarding_intent/**'
       - 'prisma/migrations/20261103128000_identity_onboarding_time/**'
-      - 'package-lock.json'
   workflow_dispatch:
 
 permissions:

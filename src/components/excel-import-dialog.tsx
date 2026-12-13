@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 
 export type ExcelImportEntity = "companies" | "suppliers" | "contacts" | "products"
 
-interface ReadResult { headers: string[]; sample: string[][]; total: number; mapping: (string | null)[]; fields: { key: string; required: boolean }[] }
+interface ReadResult { headers: string[]; sample: string[][]; total: number; mapping: (string | null)[]; fields: { key: string; required: boolean; /** One of the organisation's own fields, by its name. */ label?: string }[] }
 interface Outcome { total: number; created: number; duplicateCount: number; errorCount: number; duplicates: { row: number; value: string }[]; errors: { row: number; message: string }[] }
 
 export function ExcelImportDialog({ open, onOpenChange, entity, onImported }: {
@@ -79,7 +79,10 @@ export function ExcelImportDialog({ open, onOpenChange, entity, onImported }: {
   }
 
   const fieldLabel = (key: string) => (t.has(`fields.${key}`) ? t(`fields.${key}` as never) : key)
-  const errorLabel = (message: string) => (t.has(`errorField.${message}`) ? t(`errorField.${message}` as never) : message)
+  const standard = read?.fields.filter((field) => !field.label) ?? []
+  const own = read?.fields.filter((field) => field.label) ?? []
+  const ownError = (message: string) => { const field = own.find((one) => one.key === message); return field && t("errorOwn", { label: field.label! }) }
+  const errorLabel = (message: string) => ownError(message) ?? (t.has(`errorField.${message}`) ? t(`errorField.${message}` as never) : message)
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (busy) return; onOpenChange(next); if (!next) reset() }} widthClassName="max-w-[52rem]">
@@ -120,7 +123,12 @@ export function ExcelImportDialog({ open, onOpenChange, entity, onImported }: {
                             onChange={(e) => { const next = [...mapping]; next[i] = e.target.value || null; setMapping(next); setCheck(null) }}
                           >
                             <option value="">{t("skip")}</option>
-                            {read.fields.map((field) => <option key={field.key} value={field.key}>{fieldLabel(field.key)}{field.required ? " *" : ""}</option>)}
+                            {standard.map((field) => <option key={field.key} value={field.key}>{fieldLabel(field.key)}{field.required ? " *" : ""}</option>)}
+                            {own.length > 0 && (
+                              <optgroup label={t("ownFields")}>
+                                {own.map((field) => <option key={field.key} value={field.key}>{field.label}</option>)}
+                              </optgroup>
+                            )}
                           </select>
                         </th>
                       ))}

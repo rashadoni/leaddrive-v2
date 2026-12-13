@@ -1115,6 +1115,140 @@ class TransportTests(unittest.TestCase):
         with patch.dict(os.environ, {"ZEYTUN_SWAP_ENABLED": "0"}):
             self.assertIsNone(opened({"swapTokens": 10000}).swap_tokens)
 
+    def held_bridge(self, extra=None):
+        sent = []
+        def request(body):
+            if body.get("action") == "order":
+                sent.append(body)
+                return {"status": "saved", "orderNumber": "TS-9001", "changed": True, "total": "90.80",
+                        "currency": "AZN", "notFound": [], "unpriced": []}
+            return {"enabled": True, "variant": "pharmacy_inbound_preview", "prompt": "Test rules",
+                    "opening": "Test greeting", "maxSeconds": 60, **(extra or {})}
+        bridge = bridge_module.ZeytunInboundBridge(URL, "t" * 48, CALL, request, lambda: self.now)
+        bridge.open()
+        return bridge, sent
+
+    @staticmethod
+    def held_line(spoken, quantity=1, product=None, unit="qutu"):
+        return {"quantity": quantity, "unit": unit, "spoken": spoken,
+                **({"externalId": "00000000-0000-4000-8000-%012d" % product} if product else {})}
+
+    def test_the_station_holds_the_order_and_a_save_of_one_batch_loses_nothing(self):
+        # Owner, 2026-12-13: «удешевление не повлияет на качество?». Line stand 2026-12-03 (e1): dictated to in
+        # batches, the model saved 3 lines, then only the next 3, then only the next 4 — and the final save was
+        # 5 lines of 19. The planned swap carried each such part as "the list saved so far".
+        bridge, sent = self.held_bridge({"swapTokens": 10000})
+        line = self.held_line
+        first = [line("Klimaksen nömrə 40, 1 qutu", 1, 1), line("Flukanazol 150 həb, 10 ədəd", 10, 2, "ədəd"), line("Xolodeksan 250", 24, 3)]
+        second = [line("Ritmogen 5 mq", 1, 4), line("Plumaktiv nömrə 10", 1, 5), line("Teldon 40 + 10", 1, 6)]
+        third = [line("Trentilin 400", 1, 7), line("Albentoks 400", 3, 8)]
+        for said, batch in (("Klimaksan bir qutu, Flukonazol on ədəd", first), ("Ritmogen, Blumaktiv, Teldon", second),
+                            ("Trentillin, Albentoks üç qutu", third)):
+            bridge.note_content({"inputTranscription": {"text": said}})
+            self.assertEqual(bridge.save_order({"lines": batch})["status"], "recorded")
+        self.assertEqual([len(body["lines"]) for body in sent], [3, 6, 8])
+        self.assertEqual(sent[-1]["lines"], first + second + third)
+        # What a fresh session is given — after a planned swap and after a drop — is the whole order, every product.
+        for note in (bridge.swap_note(), bridge_module.zeytun_restore_note(bridge)):
+            for product in range(1, 9):
+                self.assertIn("00000000-0000-4000-8000-%012d" % product, note)
+        # The final save of a part is the whole order too (stand 2026-12-07, d-new: 5 lines sent, 14 saved before).
+        bridge.note_content({"modelTurn": {"parts": [{"text": "Başqa nə əlavə edək?"}]}, "turnComplete": True})
+        bridge.note_content({"inputTranscription": {"text": "Bu qədər, təsdiq edirəm"}})
+        self.assertEqual(bridge.save_order({"lines": third + [line("Metilurasil şam", 5, 9)], "final": True})["status"], "saved")
+        self.assertIs(sent[-1]["final"], True)
+        self.assertEqual(sent[-1]["lines"], first + second + third + [line("Metilurasil şam", 5, 9)])
+
+    def test_a_held_line_changes_with_its_product_and_leaves_only_by_the_callers_words(self):
+        bridge, sent = self.held_bridge()
+        line = self.held_line
+        bridge.save_order({"lines": [line("Noşpa 10 qutu", 10, 1), line("Ketonal gel 2 qutu", 2, 2), line("Adelfa 5 qutu", 5)]})
+        # The same product again is that line, with its new quantity; the others stay where they were.
+        bridge.note_content({"inputTranscription": {"text": "Noşpa on yox, iyirmi qutu olsun"}})
+        bridge.save_order({"lines": [line("Noşpa 20 qutu", 20, 1)]})
+        self.assertEqual(sent[-1]["lines"], [line("Noşpa 20 qutu", 20, 1), line("Ketonal gel 2 qutu", 2, 2), line("Adelfa 5 qutu", 5)])
+        # A product looked up again and found takes the place of its "not found" line (stand 2026-12-09, b2).
+        bridge.save_order({"lines": [line("Adefa 5 qutu", 5, 3)]})
+        self.assertEqual(sent[-1]["lines"], [line("Noşpa 20 qutu", 20, 1), line("Ketonal gel 2 qutu", 2, 2), line("Adefa 5 qutu", 5, 3)])
+        # The caller takes a product back: named by the agent, dropped by the caller's words.
+        bridge.note_content({"outputTranscription": {"text": "Ketonal gel iki qutu, düzdür?"}})
+        bridge.note_content({"inputTranscription": {"text": "Yox, onu qeyd eləməyin"}})
+        bridge.save_order({"lines": [line("Noşpa 20 qutu", 20, 1), line("Adefa 5 qutu", 5, 3)]})
+        self.assertEqual(sent[-1]["lines"], [line("Noşpa 20 qutu", 20, 1), line("Adefa 5 qutu", 5, 3)])
+        # «Not Nurofen, Nimesil»: the replaced product leaves, the new one is added.
+        bridge.save_order({"lines": [line("Noşpa 20 qutu", 20, 1), line("Adefa 5 qutu", 5, 3), line("Nurofen 200 mq", 3, 4)]})
+        bridge.note_content({"inputTranscription": {"text": "Nurofen deyil, Nimesil nəzərdə tuturdum"}})
+        bridge.note_content({"outputTranscription": {"text": "Nimesil 100 mq, üç qutu?"}})
+        bridge.note_content({"inputTranscription": {"text": "Bəli"}})
+        bridge.save_order({"lines": [line("Noşpa 20 qutu", 20, 1), line("Adefa 5 qutu", 5, 3), line("Nimesil 100 mq", 3, 5)]})
+        self.assertEqual(sent[-1]["lines"], [line("Noşpa 20 qutu", 20, 1), line("Adefa 5 qutu", 5, 3), line("Nimesil 100 mq", 3, 5)])
+        whole = ["Noşpa 20 qutu", "Adefa 5 qutu", "Nimesil 100 mq", "Analgin 5 qutu"]
+        # A word that drops another product, a product named with no such word, the agent's «out of stock»,
+        # a «no» to the agent's words about two products: none takes a held line out.
+        for said in ([("caller", "Aspirin lazım deyil. Noşpa var da, hə? Analgin beş qutu")],
+                     [("caller", "Adefa beş qutu idi, hə. Analgin də beş")],
+                     [("agent", "Adefa hazırda yoxdur."), ("caller", "Aha, Analgin beş qutu")],
+                     [("agent", "Noşpa iyirmi, Nimesil üç qutu, düzdür?"), ("caller", "Yox, Analgin də yazın")]):
+            for who, text in said:
+                bridge.note_content({"inputTranscription" if who == "caller" else "outputTranscription": {"text": text}})
+            bridge.save_order({"lines": [line("Analgin 5 qutu", 5, 6)]})
+            self.assertEqual([item["spoken"] for item in sent[-1]["lines"]], whole, said)
+        # In Russian the product follows the word; pieces of one phrase arrive apart and are one phrase.
+        for piece in (" не на", "до Anal", "gin, а Noşpa", " оставьте"):
+            bridge.note_content({"inputTranscription": {"text": piece}})
+        bridge.save_order({"lines": [line("Adefa 5 qutu", 5, 3)]})
+        self.assertEqual([item["spoken"] for item in sent[-1]["lines"]], ["Noşpa 20 qutu", "Adefa 5 qutu", "Nimesil 100 mq"])
+        # The words that took a line out are spent with that save: a later part of the order does not repeat it.
+        self.assertEqual(bridge.said_since_save, [])
+        bridge.save_order({"lines": [line("Analgin 5 qutu", 5, 6)]})
+        self.assertEqual([item["spoken"] for item in sent[-1]["lines"]], ["Noşpa 20 qutu", "Adefa 5 qutu", "Nimesil 100 mq", "Analgin 5 qutu"])
+
+    def test_another_variant_of_a_product_takes_its_place_only_in_a_whole_list(self):
+        # Call b01eda41 (TS-1015): the suspension saved first, the tablets chosen. Both in the order is a double line,
+        # and the CRM's own check (zeytun-said-product.ts) leaves two lines of one brand alone.
+        line = self.held_line
+        noshpa, syrup, tablets = line("Noşpa 10 qutu", 10, 1), line("Nurofen suspenziya", 3, 2), line("Nurofen 200 mq həb", 3, 3)
+        bridge, sent = self.held_bridge()
+        bridge.save_order({"lines": [noshpa, syrup]})
+        bridge.note_content({"inputTranscription": {"text": "Həb olsun"}})
+        bridge.save_order({"lines": [noshpa, tablets]})
+        self.assertEqual(sent[-1]["lines"], [noshpa, tablets])
+        # The only line of the order, its variant chosen.
+        bridge, sent = self.held_bridge()
+        bridge.save_order({"lines": [syrup]})
+        bridge.save_order({"lines": [tablets]})
+        self.assertEqual(sent[-1]["lines"], [tablets])
+        # A save of one batch leaves Noşpa out as well, so it says nothing of the syrup: two lines.
+        bridge, sent = self.held_bridge()
+        bridge.save_order({"lines": [noshpa, syrup]})
+        bridge.save_order({"lines": [tablets]})
+        self.assertEqual(sent[-1]["lines"], [noshpa, syrup, tablets])
+        # Both variants ordered and both named by the model: both stay.
+        bridge.save_order({"lines": [noshpa, syrup, tablets]})
+        self.assertEqual(sent[-1]["lines"], [noshpa, syrup, tablets])
+
+    def test_the_words_that_take_a_line_out(self):
+        leaves = bridge_module.ZeytunInboundBridge.LEAVES_WORDS
+        for said in ("qoy qalsın, qeyd eləməyin", "lazım deyil", "nurofen yox, nimesil", "bu deyil", "onu silin", "çıxarın onu",
+                     "не надо", "нет, не то", "вместо него нимесил"):
+            self.assertTrue(leaves.search(said), said)
+        # «Yoxdur» is the agent's «out of stock», a product name is not a word that drops.
+        for said in ("adelfa yoxdur", "aspirin beş qutu", "silikon", "bəli, düzdür"):
+            self.assertFalse(leaves.search(said), said)
+        same = bridge_module.ZeytunInboundBridge.same_product_word
+        self.assertTrue(same("flukanazol", "flukonazol"))
+        self.assertTrue(same("klimaksen", "klimaksan"))
+        self.assertFalse(same("klimaksan", "klimadinon"))
+        self.assertFalse(same("urso", "ursa"))
+        self.assertFalse(same("", ""))
+
+    def test_an_order_longer_than_one_save_may_be_goes_as_the_model_sent_it(self):
+        bridge, sent = self.held_bridge()
+        line = self.held_line
+        bridge.save_order({"lines": [line("Məhsul %d" % n, 1, n) for n in range(1, 31)]})
+        bridge.save_order({"lines": [line("Əlavə", 1, 99)]})
+        self.assertEqual(sent[-1]["lines"], [line("Əlavə", 1, 99)])
+
     def test_a_phone_agent_session_is_never_lean(self):
         def request(body):
             return {"enabled": True, "variant": "agent_tools", "prompt": "Clinic rules", "opening": "Salam",

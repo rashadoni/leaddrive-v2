@@ -3304,4 +3304,89 @@ pgDescribe("client categories on a real Postgres", () => {
       }
     })
   })
+
+  // Prod, 2026-12-13, owner's screenshot of «Delete Permanently» on a tenant
+  // with four employees: «Workforce employee team membership history is
+  // immutable». The tenant's cascade reaches that history before the employees
+  // themselves, and past it the open task's tombstone was addressed to an
+  // organization already gone. Only triggers and cascades decide this.
+  //
+  // Last in the file: it installs the phone journal's triggers for good.
+  describe("deleting a whole tenant that has employees", () => {
+    const run = (sql: string) => prismaCli(["db", "execute", "--url", scratch!.url, "--stdin"], process.env, sql)
+    const migration = (name: string) => readFileSync(path.join(ROOT, "prisma/migrations", name, "migration.sql"), "utf8")
+
+    /** A tenant in mid-work: a team, an employee in it, and an open task, route and visit. */
+    async function tenant(id: string) {
+      await bypass(async () => {
+        await prisma.organization.create({ data: { id, name: id, slug: id } })
+        await prisma.mtmTeam.create({ data: { id: `${id}-team`, organizationId: id, name: "Bakı" } })
+        await prisma.mtmAgent.create({ data: { id: `${id}-agent`, organizationId: id, name: "Aynur", teamId: `${id}-team` } })
+        await prisma.mtmCustomer.create({ data: { id: `${id}-client`, organizationId: id, name: "Mərkəzi Klinika" } })
+        await prisma.mtmTask.create({ data: { id: `${id}-task`, organizationId: id, agentId: `${id}-agent`, title: "Açıq tapşırıq" } })
+        await prisma.mtmRoute.create({ data: { id: `${id}-route`, organizationId: id, agentId: `${id}-agent`, date: new Date("2026-12-14T00:00:00.000Z") } })
+        await prisma.mtmVisit.create({ data: { id: `${id}-visit`, organizationId: id, agentId: `${id}-agent`, customerId: `${id}-client`, status: "CHECKED_IN" } })
+      })
+    }
+    const left = (id: string) => bypass(async () => {
+      const where = { organizationId: id }
+      return {
+        organizations: await prisma.organization.count({ where: { id } }),
+        agents: await prisma.mtmAgent.count({ where }),
+        teamHistory: await prisma.workforceEmployeeTeamMembership.count({ where }),
+        tasks: await prisma.mtmTask.count({ where }),
+        routes: await prisma.mtmRoute.count({ where }),
+        visits: await prisma.mtmVisit.count({ where }),
+        phoneJournal: await prisma.mtmMobileSyncChange.count({ where }),
+        phoneScopes: await prisma.mtmMobileSyncAgentScope.count({ where }),
+      }
+    })
+    const NOTHING = { organizations: 0, agents: 0, teamHistory: 0, tasks: 0, routes: 0, visits: 0, phoneJournal: 0, phoneScopes: 0 }
+    const erase = async (id: string) => {
+      const { hardDeleteTenant } = await import("@/lib/tenant-provisioning")
+      return bypass(() => hardDeleteTenant(id))
+    }
+
+    beforeAll(async () => {
+      // `db push` knows no triggers: the phone journal's, as production has them.
+      for (const name of [
+        "20260828120000_mtm_mobile_sync_v2_foundation",
+        "20260829100000_mtm_mobile_sync_v2_visits_tasks_readonly",
+      ]) {
+        const statements = migration(name).match(/CREATE OR REPLACE FUNCTION mtm_mobile_sync_[\s\S]*?\n\$\$;|CREATE TRIGGER mtm_mobile_sync_[\s\S]*?;/g)
+        if (!statements || statements.length < 10) throw new Error(`phone journal triggers not found in ${name}`)
+        run(statements.join("\n"))
+      }
+      // The cascade runs in the order the keys were created, so which of the
+      // two refusals comes first differs between databases. Either is the bug.
+      await tenant("tenant-stuck")
+      await expect(erase("tenant-stuck")).rejects.toThrow(/Workforce|mtm_mobile_sync_(?:streams|changes|agent_scopes)/)
+      run(migration("20270212090000_tenant_delete_reaches_field_records"))
+    }, 120_000)
+
+    it("is refused before the migration and leaves everything in place; after it nothing of the tenant stays", async () => {
+      expect(await left("tenant-stuck")).toMatchObject({ organizations: 1, agents: 1, teamHistory: 1, tasks: 1, routes: 1, visits: 1 })
+      await erase("tenant-stuck")
+      expect(await left("tenant-stuck")).toEqual(NOTHING)
+    })
+
+    it("takes nothing from the tenant next to it", async () => {
+      await tenant("tenant-goes")
+      await tenant("tenant-stays")
+      const before = await left("tenant-stays")
+      await erase("tenant-goes")
+      expect(await left("tenant-goes")).toEqual(NOTHING)
+      expect(await left("tenant-stays")).toEqual(before)
+    })
+
+    it("still tells the phones about a task deleted in a living organization, and still holds its team history", async () => {
+      await tenant("tenant-works")
+      await bypass(() => prisma.mtmTask.delete({ where: { id: "tenant-works-task" } }))
+      expect(await bypass(() => prisma.mtmMobileSyncChange.count({
+        where: { organizationId: "tenant-works", changeType: "TOMBSTONE", entityId: "tenant-works-task" },
+      }))).toBe(1)
+      await expect(bypass(() => prisma.$executeRaw`DELETE FROM "workforce_employee_team_memberships" WHERE "organizationId" = 'tenant-works'`))
+        .rejects.toThrow(/immutable/i)
+    })
+  })
 })

@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma"
 import { runWithTenant } from "@/lib/rls-context"
 import { decryptForTenantBound } from "@/lib/crypto/tenant-pii-encryption"
 import { phoneOrderPdf, type OrderPdfInput } from "@/lib/pharmacy-orders/order-pdf"
-import { orderListOneLine, orderReceiptText, type OrderTextLine } from "@/lib/pharmacy-orders/order-text"
+import { orderLineText, orderListOneLine, orderReceiptText, type OrderTextLine } from "@/lib/pharmacy-orders/order-text"
 import { readableProductName } from "@/lib/pharmacy-orders/product-label"
 import { PHONE_ORDERS_TABLE, phoneOrderLabel } from "@/lib/voice-agent/pharmacy/phone-orders"
 import { TRANSCRIPT_LINE_MARK } from "@/lib/voice-agent/pharmacy/zeytun-transcript-recovery"
@@ -329,6 +329,22 @@ export const PHARMACY_RECEIPT_TEMPLATE = "phone_order_received"
 export const PHARMACY_REVIEW_TEMPLATE = "phone_order_review"
 const REVIEW_TEMPLATE_BODY = "Sifarişiniz {{1}} qeydə alındı: {{2}}. Cəmi: {{3}} AZN. Düzəliş lazımdırsa, bu mesaja cavab yazın və ya səsli mesaj göndərin."
 const REVIEW_TEMPLATE_SAMPLE = ["TS-1012", "Ketonal 2 ml № 10 — 5 qutu × 8.00 = 40.00 AZN; No-şpa 40 mq № 25 — 10 qutu × 12.50 = 125.00 AZN", "165.00"]
+/**
+ * Owner, 2026-12-13 (TS-1017: eight products in one run of text): «делай как список нумеруя». A template's
+ * value holds no line break, so the rows are the template's own: one template per number of lines, the
+ * order's lines its values. All of them are submitted together the first time one is missing; until Meta
+ * approves the one an order needs, its lines go numbered on one line.
+ */
+export const PHARMACY_LIST_TEMPLATE_LINES = 12
+export const pharmacyListTemplate = (lines: number) => `phone_order_list_${lines}`
+/** What a list template holds: the number, a row per line, the total, how to correct it. */
+export function listTemplateBody(lines: number) {
+  const rows = Array.from({ length: lines }, (_, index) => `${index + 1}. {{${index + 2}}}`)
+  return [`Salam! {{1}} nömrəli sifarişiniz qeydə alındı:`, "", ...rows, "", `Sifarişin ümumi məbləği: {{${lines + 2}}} AZN.`, "",
+    "Düzəliş lazımdırsa, bu mesaja cavab yazın və ya səsli mesaj göndərin. Hər şey düzdürsə, cavab yazmağa ehtiyac yoxdur: menecer sifarişi təsdiqləyəcək və sizə ayrıca bildiriş gələcək."].join("\n")
+}
+/** A list template's whole message stays inside Meta's 1024 characters; a longer order goes on one line. */
+const LIST_MESSAGE_MAX = 1024
 /** Room for the lines inside Meta's 1024-character body, next to the template's own words. */
 const RECEIPT_LINES_MAX = 700
 /** WhatsApp takes plain text only inside a day of the customer's last message; an hour is kept in hand. */
@@ -336,8 +352,8 @@ const FREE_TEXT_WINDOW_MS = 23 * 60 * 60_000
 
 export type PharmacyReceipt =
   | { status: "sent"; at: string; messageId: string | null
-      /** text — plain text in the open chat; review / received — the template that went; pdf — before 2026-12-13. */
-      format?: "text" | "review" | "received" | "pdf"; pdfSkipped?: string
+      /** text — plain text in the open chat; list / review / received — the template that went; pdf — before 2026-12-13. */
+      format?: "text" | "list" | "review" | "received" | "pdf"; pdfSkipped?: string
       /** The pharmacy answered the list in WhatsApp (whatsapp-orders/agent.ts): when, and whether it changed the order. */
       review?: { at: string; changed: boolean; corrections: number } }
   | { status: "failed"; at: string; error: string; pdfSkipped?: string }
@@ -397,25 +413,52 @@ const receiptMetadata = (orderId: string) => ({ pharmacyChatOrder: true, phoneOr
  * The review template is ours to put into the sender's account: asked for once when Meta holds none, and
  * used once Meta approved it. A refusal changes nothing — the older receipt goes meanwhile.
  */
-async function submitReviewTemplate(sender: WhatsAppConfig, doFetch: Fetch) {
+async function submitTemplate(sender: WhatsAppConfig, doFetch: Fetch, name: string, text: string, sample: string[]) {
   if (!sender.businessAccountId) return
-  templateChecks.set(`${sender.businessAccountId}:${PHARMACY_REVIEW_TEMPLATE}`, { at: Date.now(), state: "other" })
+  templateChecks.set(`${sender.businessAccountId}:${name}`, { at: Date.now(), state: "other" })
   try {
     const response = await doFetch(`${GRAPH_API_BASE}/${sender.businessAccountId}/message_templates`, { method: "POST",
       headers: { Authorization: `Bearer ${sender.accessToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ name: PHARMACY_REVIEW_TEMPLATE, language: "az", category: "UTILITY",
-        components: [{ type: "BODY", text: REVIEW_TEMPLATE_BODY, example: { body_text: [REVIEW_TEMPLATE_SAMPLE] } }] }),
+      body: JSON.stringify({ name, language: "az", category: "UTILITY",
+        components: [{ type: "BODY", text, example: { body_text: [sample] } }] }),
       signal: AbortSignal.timeout(SEND_TIMEOUT_MS) })
-    console.log(`[phone-order] review template submitted ${JSON.stringify({ status: response.status })}`)
+    // Meta's own code when it refuses (too many values for the words around them, a name already there): never the text.
+    const refused = response.ok ? null : await response.json().catch(() => null) as { error?: { code?: number; error_subcode?: number } } | null
+    console.log(`[phone-order] template submitted ${JSON.stringify({ name, status: response.status,
+      ...(refused?.error ? { code: refused.error.code, subcode: refused.error.error_subcode } : {}) })}`)
   } catch { /* asked again after the next look that finds none */ }
 }
 
-/** Which template carries the list now: the one that asks for corrections once Meta approved it. */
-async function receiptTemplate(sender: WhatsAppConfig, doFetch: Fetch): Promise<{ name: string; format: "review" | "received" }> {
+/** Every list template, one after another: an order of any length finds its own the next time. */
+async function submitListTemplates(sender: WhatsAppConfig, doFetch: Fetch) {
+  const samples = ["Ketonal 2 ml № 10 — 5 qutu × 8.00 = 40.00 AZN", "No-şpa 40 mq № 25 — 10 qutu × 12.50 = 125.00 AZN"]
+  const missing = Array.from({ length: PHARMACY_LIST_TEMPLATE_LINES }, (_, index) => index + 1)
+  // Remembered first: a second order ending meanwhile does not submit them again.
+  for (const lines of missing) templateChecks.set(`${sender.businessAccountId}:${pharmacyListTemplate(lines)}`, { at: Date.now(), state: "other" })
+  for (const lines of missing) {
+    await submitTemplate(sender, doFetch, pharmacyListTemplate(lines), listTemplateBody(lines),
+      ["TS-1012", ...Array.from({ length: lines }, (_, index) => samples[index % samples.length]), "165.00"])
+  }
+}
+
+type ReceiptMessage = { name: string; format: "list" | "review" | "received"; body: string[] }
+
+/** Which template carries the list now: a row a line, then the one that asks for corrections, each once Meta approved it. */
+async function receiptTemplate(sender: WhatsAppConfig, label: string, lines: ReceiptLine[], total: string, doFetch: Fetch): Promise<ReceiptMessage> {
+  const onOneLine = [label, receiptLines(lines), total]
+  const rows = lines.map(line => oneLine(orderLineText({ ...line, unitPrice: line.unitPrice ?? null, lineTotal: line.lineTotal ?? null }), 300))
+  if (rows.length >= 1 && rows.length <= PHARMACY_LIST_TEMPLATE_LINES) {
+    const values = [label, ...rows, total]
+    const state = await templateState(sender, pharmacyListTemplate(rows.length), doFetch)
+    if (state === "missing") void submitListTemplates(sender, doFetch)
+    if (state === "utility" && listTemplateBody(rows.length).length + values.join("").length <= LIST_MESSAGE_MAX) {
+      return { name: pharmacyListTemplate(rows.length), format: "list", body: values }
+    }
+  }
   const state = await templateState(sender, PHARMACY_REVIEW_TEMPLATE, doFetch)
-  if (state === "utility") return { name: PHARMACY_REVIEW_TEMPLATE, format: "review" }
-  if (state === "missing") void submitReviewTemplate(sender, doFetch)
-  return { name: PHARMACY_RECEIPT_TEMPLATE, format: "received" }
+  if (state === "utility") return { name: PHARMACY_REVIEW_TEMPLATE, format: "review", body: onOneLine }
+  if (state === "missing") void submitTemplate(sender, doFetch, PHARMACY_REVIEW_TEMPLATE, REVIEW_TEMPLATE_BODY, REVIEW_TEMPLATE_SAMPLE)
+  return { name: PHARMACY_RECEIPT_TEMPLATE, format: "received", body: onOneLine }
 }
 
 /**
@@ -475,9 +518,10 @@ export async function sendPharmacyReceipt(db: PrismaClient, orgId: string, order
         to: waId, body: text, metadata: receiptMetadata(orderId) }).catch(() => null) : null
       if (sent) return record({ status: "sent", at: at(), messageId: sent.messageId, format: "text" }, conversation.id)
     }
-    const template = plainOnly ? { name: PHARMACY_RECEIPT_TEMPLATE, format: "received" as const } : await receiptTemplate(sender, doFetch)
-    const result = await sendTemplate(sender, phone, { name: template.name,
-      body: [label, receiptLines(order.lines), order.totalAmount.toFixed(2)] }, doFetch)
+    const total = order.totalAmount.toFixed(2)
+    const template: ReceiptMessage = plainOnly ? { name: PHARMACY_RECEIPT_TEMPLATE, format: "received", body: [label, receiptLines(order.lines), total] }
+      : await receiptTemplate(sender, label, order.lines, total, doFetch)
+    const result = await sendTemplate(sender, phone, { name: template.name, body: template.body }, doFetch)
     if (!result.ok) return record({ status: "failed", at: at(), error: result.error, ...(pdfSkipped ? { pdfSkipped } : {}) })
     if (conversation) {
       // The template's own words are Meta's; the conversation keeps what the pharmacy was told.
@@ -592,7 +636,7 @@ export async function recordPhoneOrderMessageFailure(db: PrismaClient, orgId: st
         if (previous?.status !== "sent") continue
         // The list after the call went as text or by the template that asks for corrections, and Meta refused
         // it afterwards: the pharmacy still learns what was written down, by the older template, once.
-        const listRefused = column === "pharmacyReceipt" && (previous.format === "text" || previous.format === "review")
+        const listRefused = column === "pharmacyReceipt" && (previous.format === "text" || previous.format === "list" || previous.format === "review")
         if (previous.format === "pdf" || listRefused) {
           // The PDF itself was refused (its file, its template): the pharmacy
           // still gets the plain message, once — the column is freed only

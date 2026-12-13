@@ -21,6 +21,7 @@ import { namesFormOrStrength, spokenWordsApart } from "./name-search"
 import { CALLBACK_MARKER, callbackMarker, callbackNote, callbackOpening, type CallbackMarker } from "./zeytun-waitlist-callback"
 import type { LiveOrderReader } from "./zeytun-live-reader"
 import type { ReaderGenerate } from "./zeytun-order-reader"
+import { lineProducts } from "./zeytun-line-products"
 import { productsAsSaid } from "./zeytun-said-product"
 import { recoveredOrderLines, TRANSCRIPT_LINE_MARK } from "./zeytun-transcript-recovery"
 
@@ -1140,6 +1141,24 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
           if (merged) lines = merged
           console.log("[zeytun-line] reader final", JSON.stringify({ call: input.callId, read: read?.length ?? null,
             added: lines.length - input.lines.length, resolved: lines.slice(input.lines.length).filter((line) => line.externalId).length }))
+        }
+        // A line the model saved in words alone carries its product (zeytun-line-products.ts): call bc4985f9, TS-1017 —
+        // eight products looked up and found, and an order of eight wordings without a price. The second reader's own
+        // lines keep waiting for a manager: the pharmacy has not confirmed them.
+        // An id nobody has ever heard of — neither the catalog nor what sold out lately — is the same as none.
+        const bare = (entry: (typeof lines)[number]) => !entry.externalId || (!orderCatalog.find(entry.externalId) && !byId?.(entry.externalId))
+        if (isLineGrant(config) && lines.some((entry) => bare(entry) && !entry.spoken.endsWith(TRANSCRIPT_LINE_MARK))) {
+          const own = lines.filter((entry) => !entry.spoken.endsWith(TRANSCRIPT_LINE_MARK))
+            .map((entry) => (bare(entry) ? { ...entry, externalId: undefined } : entry))
+          const known = lineProducts(own, {
+            lookups: dependencies.liveReader?.lookups(input.callId) ?? [],
+            read: await dependencies.liveReader?.lines(input.callId, 0).catch(() => null) ?? null,
+            search: (text) => catalog.search({ text }).candidates.map((item) => ({ externalId: item.externalId, name: item.name, nameAz: item.nameAz })),
+            sold: (externalId) => Boolean(orderCatalog.find(externalId)),
+            usual: [dependencies.pharmacyAssortment?.(config, finalCall)?.ordered ?? [], dependencies.learnedNames?.(config)?.ordered(3000) ?? []],
+          })
+          if (known.filled) lines = [...known.lines, ...lines.filter((entry) => entry.spoken.endsWith(TRANSCRIPT_LINE_MARK))]
+          console.log("[zeytun-line] line products", JSON.stringify({ call: input.callId, bare: own.filter((entry) => !entry.externalId).length, filled: known.filled }))
         }
         // The order holds the product the assistant said it wrote (zeytun-said-product.ts): call b01eda41, TS-1015 —
         // «Nurofen 200 mq № 10-u qeyd etdim» was said and agreed to, and the saved id was the suspension's.

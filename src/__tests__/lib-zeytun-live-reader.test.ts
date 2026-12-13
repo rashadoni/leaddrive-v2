@@ -205,6 +205,25 @@ describe("the line keeps the order from the conversation", () => {
     expect(none.saved[0].lines).toEqual([wrong])
   })
 
+  // Owner's call bc4985f9 (TS-1017, 2026-12-13): eight lookups answered, eight wordings saved, a total of 0.00.
+  it("gives a line the voice model saved in words alone the product it looked up, on every save and without the reader too", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined)
+    const f = routeFixture({ answers: [] })
+    await f.send({ action: "search", callId, query: { text: "Nurofen 200 mg tablet" } })
+    const bare = { quantity: 3, unit: "qutu", spoken: "Nurofen 3 qutu" }
+    const nobody = { quantity: 2, unit: "qutu", spoken: "Ferson 2 qutu" }
+    const invented = { externalId: "dddddddd-0000-4111-8111-111111111111", quantity: 4, unit: "qutu", spoken: "No-şpa 4 qutu" }
+    await f.send(order([bare, ADEFA_LINE, nobody, invented]))
+    expect(f.saved[0].lines).toEqual([{ ...bare, externalId: TABLETS.externalId }, ADEFA_LINE, nobody, { ...invented, externalId: NOSPA.externalId }])
+    // The agent hears only of what the catalog does not have.
+    expect(await (await f.send(order([bare, nobody], true))).json()).toMatchObject({ notFound: ["Ferson 2 qutu"] })
+    expect(log.mock.calls.map((call) => call.join(" ")).filter((entry) => entry.includes("line products"))[0])
+      .toBe(`[zeytun-line] line products {"call":"${callId}","bare":3,"filled":2}`)
+    const none = routeFixture({ reader: false })
+    await none.send(order([{ quantity: 5, unit: "qutu", spoken: "Adefa beş qutu" }], true))
+    expect(none.saved[0].lines).toEqual([ADEFA_LINE])
+  })
+
   it("does not hold the final save longer than its bound for a reading, and saves the voice model's list without one", async () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined)
     const f = routeFixture({ answers: [] })

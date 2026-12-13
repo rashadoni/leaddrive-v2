@@ -34,7 +34,7 @@ export default function contactslistHelpAz() {
         <p>
           Başlıqda <HelpKey>Kontaktlar</HelpKey> adı və «Kontakt bazasını idarə et» izahı var. Sağ
           yuxarıda üç düymə durur: <HelpKey>Insights</HelpKey> (kontakt analitikasına keçir),{" "}
-          <HelpKey>CSV Import</HelpKey> (fayldan toplu idxal) və <HelpKey>Kontakt əlavə et</HelpKey>.
+          <HelpKey>Excel-dən idxal</HelpKey> (fayldan toplu idxal) və <HelpKey>Kontakt əlavə et</HelpKey>.
           Altda dörd statistika kartı, sonra rəngli nöqtələrlə <strong>Əlaqə</strong> (engagement)
           icmalı, axtarış/filtr/sıralama sətri və nəhayət kontakt cədvəli gəlir.
         </p>
@@ -187,7 +187,7 @@ export default function contactslistHelpAz() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: yeni kontakt əlavə et və ya CSV idxal et">
+      <HelpSection title="Addım-addım: yeni kontakt əlavə et və ya Excel-dən yüklə">
         <HelpStep n={1}>
           <p>
             Tək kontakt üçün sağ yuxarıdakı <HelpKey>Kontakt əlavə et</HelpKey> düyməsini basın.
@@ -200,10 +200,10 @@ export default function contactslistHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Çoxlu kontaktı fayldan gətirmək üçün <HelpKey>CSV Import</HelpKey> düyməsini basın.
+            Çoxlu kontaktı fayldan gətirmək üçün <HelpKey>Excel-dən idxal</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            CSV idxal pəncərəsi açılır: faylı seçib sütunları kontakt sahələrinə uyğunlaşdırırsınız.
+            Yükləmə pəncərəsi açılır: .xlsx və ya .csv faylını seçib sütunları kontakt sahələrinə uyğunlaşdırırsınız. Adı sizin sahənin adı ilə eyni olan sütun həmin sahəyə özü düşür.
             İdxal bitdikdə cədvəl avtomatik yenilənir və yeni kontaktlar görünür.
           </HelpCallout>
         </HelpStep>

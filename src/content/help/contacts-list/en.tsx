@@ -34,7 +34,7 @@ export default function contactslistHelpEn() {
         <p>
           The header shows the <HelpKey>Contacts</HelpKey> title and the "Manage contact database"
           subtitle. Three buttons sit top-right: <HelpKey>Insights</HelpKey> (go to contact
-          analytics), <HelpKey>CSV Import</HelpKey> (bulk import from a file) and{" "}
+          analytics), <HelpKey>Import from Excel</HelpKey> (bulk import from a file) and{" "}
           <HelpKey>Add Contact</HelpKey>. Below come four stat cards, then a color-dot{" "}
           <strong>Engagement</strong> overview, the search/filter/sort row, and finally the contacts
           table.
@@ -189,7 +189,7 @@ export default function contactslistHelpEn() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Step by step: add a contact or import a CSV">
+      <HelpSection title="Step by step: add a contact or import from Excel">
         <HelpStep n={1}>
           <p>
             For a single contact, click <HelpKey>Add Contact</HelpKey> at the top right.
@@ -202,10 +202,10 @@ export default function contactslistHelpEn() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            To bring in many contacts from a file, click <HelpKey>CSV Import</HelpKey>.
+            To bring in many contacts from a file, click <HelpKey>Import from Excel</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The CSV import dialog opens: pick the file and map its columns to contact fields. When the
+            The import window opens: pick an .xlsx or .csv file and map its columns to contact fields. A column named like your own field goes to it by itself. When the
             import finishes, the table refreshes automatically and the new contacts appear.
           </HelpCallout>
         </HelpStep>

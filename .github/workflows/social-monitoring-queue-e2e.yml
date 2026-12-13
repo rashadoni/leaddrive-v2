@@ -15,9 +15,6 @@ on:
       - "src/components/social/monitoring-profile-list.tsx"
       - "src/components/social/monitoring-source-watchlist.tsx"
       - "src/lib/social/**"
-      - "src/lib/prisma.ts"
-      - "src/lib/rls-context.ts"
-      - "src/lib/with-rls.ts"
       - ".github/workflows/social-monitoring-queue-e2e.yml"
   workflow_dispatch:
 
