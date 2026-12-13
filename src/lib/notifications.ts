@@ -24,6 +24,7 @@ import { MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY, MTM_CONTACT_CREATE_REQU
 import { PUBLIC_CALENDAR_NOTIFICATION_ENTITY, PUBLIC_CALENDAR_NOTIFICATION_URL } from "@/lib/mtm/az-calendar-notification"
 import { BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, bookingReplyLimitNotificationUrl } from "@/lib/booking/whatsapp-reply-limit-notification"
 import { BOOKING_REQUEST_NOTIFICATION_ENTITY, bookingRequestNotificationUrl } from "@/lib/booking/whatsapp-request-notification"
+import { BOOKING_BIRTHDAY_NOTIFICATION_ENTITY, bookingBirthdayNotificationUrl } from "@/lib/booking/birthday-notification"
 import { AI_BUDGET_NOTIFICATION_ENTITY, AI_BUDGET_NOTIFICATION_URL } from "@/lib/ai/budget-exhausted-notification"
 import { COMPANY_MAIL_NOTIFICATION_ENTITY, COMPANY_MAIL_NOTIFICATION_URL } from "@/lib/company-mail/notification"
 import { SEQUENCE_DIGEST_ENTITY, SEQUENCE_DIGEST_URL } from "@/lib/sequence-digest-contract"
@@ -41,6 +42,8 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     case BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY: return bookingReplyLimitNotificationUrl(entityId)
     // A WhatsApp client's time is held for a person: the queue «Ждут подтверждения» on «Встречи».
     case BOOKING_REQUEST_NOTIFICATION_ENTITY: return bookingRequestNotificationUrl()
+    // A client's birthday tomorrow: the block «Ad günləri» over the client list.
+    case BOOKING_BIRTHDAY_NOTIFICATION_ENTITY: return bookingBirthdayNotificationUrl()
     // The monthly AI limit is used up: it is raised in «Настройки → ИИ и расходы».
     case AI_BUDGET_NOTIFICATION_ENTITY: return AI_BUDGET_NOTIFICATION_URL
     // The company mail got connected, stopped working or was given up: «Настройки → Почта компании».

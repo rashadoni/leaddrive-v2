@@ -144,9 +144,12 @@ import { HealthScoreBadge, type HealthScoreFactors } from "@/components/proactiv
 import { ActiveAlertsPanel } from "@/components/proactive/active-alerts-panel"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
+import { BirthdayInput, EMPTY_BIRTHDAY, birthdayDraft, birthdayOf, type BirthdayDraft } from "@/components/contacts/birthday-input"
+import { birthdayText, birthdayToIso, readBirthday } from "@/lib/contacts/birthday"
 
 export default function ContactDetailPage() {
   const t = useTranslations("contacts")
+  const locale = useLocale()
   const tc = useTranslations("common")
   const tcp = useTranslations("companyPicker")
   const recReason = useDavinciReason()
@@ -255,10 +258,13 @@ export default function ContactDetailPage() {
   // Edit dialog
   const [showEdit, setShowEdit] = useState(false)
   const [editData, setEditData] = useState({
-    fullName: "", email: "", phone: "", position: "", department: "", dateOfBirth: "", source: "",
+    fullName: "", email: "", phone: "", position: "", department: "", source: "",
     brand: "", category: "",
     companyId: "", isActive: true, phones: [] as string[],
   })
+  // Day and month; the year only when the person gave it (src/lib/contacts/birthday.ts).
+  const [editBirthday, setEditBirthday] = useState<BirthdayDraft>(EMPTY_BIRTHDAY)
+  const [birthdayWrong, setBirthdayWrong] = useState(false)
   const [saving, setSaving] = useState(false)
   // The company is searched for, not picked from the first 500 (src/components/companies/company-picker.tsx).
   const [editCompany, setEditCompany] = useState<PickedCompany | null>(null)
@@ -290,7 +296,6 @@ export default function ContactDetailPage() {
       phone: contact.phone || "",
       position: contact.position || "",
       department: contact.department || "",
-      dateOfBirth: contact.dateOfBirth ? contact.dateOfBirth.slice(0, 10) : "",
       source: contact.source || "",
       brand: contact.brand || "",
       category: contact.category || "",
@@ -298,12 +303,17 @@ export default function ContactDetailPage() {
       isActive: contact.isActive,
       phones: contact.phones || [],
     })
+    setEditBirthday(birthdayDraft(readBirthday(contact.dateOfBirth)))
+    setBirthdayWrong(false)
     setEditCompany(contact.company ? { id: contact.company.id, name: contact.company.name } : null)
     setEditCompanyText("")
     setShowEdit(true)
   }
 
   const handleSave = async () => {
+    const birthday = birthdayOf(editBirthday)
+    setBirthdayWrong(!birthday.ok)
+    if (!birthday.ok) return
     setSaving(true)
     try {
       const res = await fetch(`/api/v1/contacts/${id}`, {
@@ -318,8 +328,8 @@ export default function ContactDetailPage() {
           phone: editData.phone || undefined,
           position: editData.position || undefined,
           department: editData.department || undefined,
-          // send "" → null so the date can be CLEARED (|| undefined would skip it)
-          dateOfBirth: editData.dateOfBirth || null,
+          // null clears the date (a key left out would keep it)
+          dateOfBirth: birthday.birthday ? birthdayToIso(birthday.birthday) : null,
           source: editData.source || undefined,
           brand: editData.brand || undefined,
           category: editData.category || undefined,
@@ -366,6 +376,9 @@ export default function ContactDetailPage() {
       </div>
     )
   }
+
+  const birthday = readBirthday(contact.dateOfBirth)
+  const birthdayLine = birthday ? birthdayText(birthday, locale) : "—"
 
   const ownFieldsCard = isVisible("customFields") && (
     <OwnFieldsCard
@@ -608,7 +621,7 @@ export default function ContactDetailPage() {
                 </div>
                 <div>
                   <span className="text-muted-foreground">{tc("dateOfBirth")}:</span>
-                  <span className="ml-2 font-medium">{contact.dateOfBirth ? contact.dateOfBirth.slice(0, 10) : "—"}</span>
+                  <span className="ml-2 font-medium">{birthdayLine}</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground">{tc("brand")}:</span>
@@ -802,7 +815,9 @@ export default function ContactDetailPage() {
             </div>
             <div>
               <Label className="text-sm font-medium">{tc("dateOfBirth")}</Label>
-              <Input type="date" value={editData.dateOfBirth} onChange={e => setEditData(d => ({ ...d, dateOfBirth: e.target.value }))} disabled={!isEditable("dateOfBirth")} className="mt-1" />
+              <div className="mt-1">
+                <BirthdayInput idPrefix="contact-birthday" value={editBirthday} problem={birthdayWrong} disabled={!isEditable("dateOfBirth")} onChange={(next) => { setEditBirthday(next); setBirthdayWrong(false) }} />
+              </div>
             </div>
             <div>
               <Label className="text-sm font-medium">{tc("company")}</Label>

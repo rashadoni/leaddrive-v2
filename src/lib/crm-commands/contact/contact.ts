@@ -101,6 +101,13 @@ async function checkCompany(
   if (!company) throw validationError("Invalid companyId")
 }
 
+/** The person a client prefers to be served by — somebody of the same organization, for the same reason as the company. */
+async function checkPreferredHost(actor: CrmCommandActorContext, db: Pick<typeof prisma, "user">, userId: unknown): Promise<void> {
+  if (typeof userId !== "string") return
+  const host = await db.user.findFirst({ where: { id: userId, organizationId: actor.organizationId, isActive: true }, select: { id: true } })
+  if (!host) throw validationError("Invalid preferredHostUserId")
+}
+
 export interface CreateContactCommandResult {
   entity: Contact
 }
@@ -124,6 +131,7 @@ export async function createContactCommand(
   if (requested.companyId === "") delete requested.companyId
   const data = await writableContactFields(actor, requested as Record<string, unknown>) as CreateContactCommandInput
   await checkCompany(actor, db, data.companyId)
+  await checkPreferredHost(actor, db, data.preferredHostUserId)
 
   // Own fields: a form names them and is asked for every required one; anyone else
   // (the voice, an integration) starts the contact with the defaults.
@@ -193,6 +201,7 @@ export async function updateContactCommand(
   const data = await writableContactFields(actor, changes as Record<string, unknown>) as typeof changes
   if (actor.source === "voice" && Object.keys(data).length === 0) throw validationError("No writable fields")
   await checkCompany(actor, db, data.companyId)
+  await checkPreferredHost(actor, db, data.preferredHostUserId)
 
   const expectedDate = expectedUpdatedAt ? new Date(expectedUpdatedAt) : null
   const { customFields: sentOwnFields, ...columns } = data

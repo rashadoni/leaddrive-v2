@@ -968,6 +968,8 @@ model User {
   telegramStaffLink       TelegramStaffLink?
   telegramStaffLinkTokens TelegramStaffLinkToken[]
 
+  preferredByContacts Contact[] @relation("ContactPreferredHost")
+
   @@unique([organizationId, email])
   @@unique([organizationId, id])
   bookingHostSchedules BookingHostSchedule[]
@@ -1698,6 +1700,14 @@ model Contact {
   department        String?
   avatar            String?
   dateOfBirth       DateTime? // D8 Loyalty — birthday auto-earn trigger (month+day matched by the loyalty-birthday cron)
+  // A birthday given without a year is stored under 1604 (src/lib/contacts/birthday.ts): never print the year of this column yourself.
+  /// When staff last wished this client a happy birthday from «Müştərilər» of Meetings.
+  birthdayGreetedAt DateTime?
+  instagram         String? // the handle, without «@» (src/lib/booking/client-details.ts)
+  heardFrom         String? // friend | instagram | facebook | tiktok | google | passing | other
+  /// The person this client prefers to be served by; offered first when they are booked.
+  preferredHostUserId String?
+  preferredHost     User?        @relation("ContactPreferredHost", fields: [preferredHostUserId], references: [id], onDelete: SetNull)
   source            String? // website, referral, cold_call, sms, email, social, event, other
   brand             String? // product brand the contact is associated with (TT §3.3)
   category          String? // contact category: vip, regular, partner, prospect, inactive (TT §3.3)
