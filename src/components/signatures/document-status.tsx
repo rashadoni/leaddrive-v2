@@ -5,7 +5,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
-import { Building2, Download, Loader2, PenLine, Undo2 } from "lucide-react"
+import { Building2, Download, Loader2, PenLine, Undo2, Users } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { SignerLine } from "@/components/contracts/contract-signers"
@@ -14,6 +14,7 @@ import { Hint } from "@/components/hint"
 import { PageHeader } from "@/components/page-header"
 import { DocumentHistory } from "@/components/signatures/document-history"
 import { PdfPage, usePdf } from "@/components/signatures/pdf-pages"
+import { SaveTemplate } from "@/components/signatures/save-template"
 import { SIGNER_STATE_CLASS, STATUS_CLASS, StatusDot } from "@/components/signatures/shared"
 import { cardHref, cardOf, type SignDocumentView } from "@/components/signatures/types"
 import { formatDate, formatDateTime } from "@/lib/format-date"
@@ -71,6 +72,8 @@ export function DocumentStatus({ doc, onChanged }: { doc: SignDocumentView; onCh
         actions={
           <>
             {card && <Button asChild variant="outline"><Link href={cardHref(card)}><Building2 /> {t("openCard", { name: card.name })}</Link></Button>}
+            {doc.batchId && <Button asChild variant="outline"><Link href={`/signatures/batch/${doc.batchId}`}><Users /> {t("openBatch")}</Link></Button>}
+            {doc.may.manage && !doc.batchId && doc.places.length > 0 && <SaveTemplate documentId={doc.id} title={doc.title} />}
             {doc.may.manage && doc.status === "waiting" && (
               <Hint text={t("recallHint")}><Button type="button" variant="outline" onClick={() => setRecalling(true)} data-testid="signature-recall"><Undo2 /> {t("recall")}</Button></Hint>
             )}

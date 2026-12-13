@@ -143,7 +143,9 @@ export interface ReadySigner {
  * two presses of «send» send once. The hash the signers will be held to is
  * the uploaded file's.
  */
-export async function createSignEnvelope(input: {
+export const createSignEnvelope = (input: SendInput) => prisma.$transaction((tx: Prisma.TransactionClient) => createSignEnvelopeIn(tx, input)) as ReturnType<typeof createSignEnvelopeIn>
+
+export interface SendInput {
   orgId: string
   documentId: string
   /** As the sender saw it: an edit in another tab refuses the send. */
@@ -156,52 +158,53 @@ export async function createSignEnvelope(input: {
   secret: string
   actor: Actor
   now: Date
-}): Promise<{ envelopeId: string; invited: InvitedNext }> {
-  return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-    await tx.$queryRaw`SELECT id FROM "sign_documents" WHERE id = ${input.documentId} AND "organizationId" = ${input.orgId} FOR UPDATE`
-    const document = await tx.signDocument.findFirst({
-      where: { id: input.documentId, organizationId: input.orgId },
-      select: { title: true, fileHash: true, updatedAt: true, envelopes: { where: { status: { in: [...OPEN_ENVELOPE_STATUSES, "completed"] } }, select: { id: true, status: true, expiresAt: true } } },
-    })
-    if (!document) throw new SignDocumentConflict("CHANGED")
-    const open = (document.envelopes as Array<{ id: string; status: string; expiresAt: Date | null }>)
-    if (open.some((e) => e.status === "completed" || !e.expiresAt || e.expiresAt > input.now)) throw new SignDocumentConflict("ALREADY_SENT")
-    if (document.updatedAt.getTime() !== input.updatedAt.getTime()) throw new SignDocumentConflict("CHANGED")
-    // One whose link has run out is closed here, so a document never has two envelopes out.
-    if (open.length > 0) {
-      await tx.esignEnvelope.updateMany({ where: { id: { in: open.map((e) => e.id) } }, data: { status: "expired" } })
-      await tx.esignSigner.updateMany({ where: { envelopeId: { in: open.map((e) => e.id) }, status: { in: ["pending", "sent", "viewed"] } }, data: { tokenHash: null } })
-      for (const envelope of open) await audit(tx, { orgId: input.orgId, envelopeId: envelope.id, event: "envelope_expired", actor: input.actor, at: input.now })
-    }
-    const envelope = await tx.esignEnvelope.create({
-      data: {
-        organizationId: input.orgId,
-        signDocumentId: input.documentId,
-        subject: document.title,
-        message: input.message,
-        status: "sent",
-        sentAt: input.now,
-        expiresAt: input.expiresAt,
-        boundContentHash: document.fileHash,
-        createdBy: input.actor.userId,
-      },
-      select: { id: true },
-    })
-    const rows = [
-      ...input.signers.map((s) => ({ ...s, role: "signer", codeRequired: Boolean(s.phone) && input.codeAvailable })),
-      ...input.copies.map((c) => ({ ...c, userId: null, role: "copy", codeRequired: false })),
-    ]
-    for (const [index, row] of rows.entries()) {
-      await tx.esignSigner.create({
-        data: { organizationId: input.orgId, envelopeId: envelope.id, order: index + 1, status: "pending", ...row },
-      })
-    }
-    await audit(tx, { orgId: input.orgId, envelopeId: envelope.id, event: "envelope_created", actor: input.actor, metadata: { signDocumentId: input.documentId }, at: input.now })
-    await audit(tx, { orgId: input.orgId, envelopeId: envelope.id, event: "envelope_sent", actor: input.actor, metadata: { signDocumentId: input.documentId, signerCount: input.signers.length }, at: input.now })
-    const invited = await inviteNextSigner(tx, { orgId: input.orgId, envelopeId: envelope.id, expiresAt: input.expiresAt, secret: input.secret, at: input.now, actor: input.actor })
-    if (!invited) throw new Error("the first signer was not invited")
-    return { envelopeId: envelope.id, invited }
+}
+
+/** The same inside the caller's transaction: one sending to many people makes all its envelopes or none. */
+export async function createSignEnvelopeIn(tx: Prisma.TransactionClient, input: SendInput): Promise<{ envelopeId: string; invited: InvitedNext }> {
+  await tx.$queryRaw`SELECT id FROM "sign_documents" WHERE id = ${input.documentId} AND "organizationId" = ${input.orgId} FOR UPDATE`
+  const document = await tx.signDocument.findFirst({
+    where: { id: input.documentId, organizationId: input.orgId },
+    select: { title: true, fileHash: true, updatedAt: true, envelopes: { where: { status: { in: [...OPEN_ENVELOPE_STATUSES, "completed"] } }, select: { id: true, status: true, expiresAt: true } } },
   })
+  if (!document) throw new SignDocumentConflict("CHANGED")
+  const open = (document.envelopes as Array<{ id: string; status: string; expiresAt: Date | null }>)
+  if (open.some((e) => e.status === "completed" || !e.expiresAt || e.expiresAt > input.now)) throw new SignDocumentConflict("ALREADY_SENT")
+  if (document.updatedAt.getTime() !== input.updatedAt.getTime()) throw new SignDocumentConflict("CHANGED")
+  // One whose link has run out is closed here, so a document never has two envelopes out.
+  if (open.length > 0) {
+    await tx.esignEnvelope.updateMany({ where: { id: { in: open.map((e) => e.id) } }, data: { status: "expired" } })
+    await tx.esignSigner.updateMany({ where: { envelopeId: { in: open.map((e) => e.id) }, status: { in: ["pending", "sent", "viewed"] } }, data: { tokenHash: null } })
+    for (const envelope of open) await audit(tx, { orgId: input.orgId, envelopeId: envelope.id, event: "envelope_expired", actor: input.actor, at: input.now })
+  }
+  const envelope = await tx.esignEnvelope.create({
+    data: {
+      organizationId: input.orgId,
+      signDocumentId: input.documentId,
+      subject: document.title,
+      message: input.message,
+      status: "sent",
+      sentAt: input.now,
+      expiresAt: input.expiresAt,
+      boundContentHash: document.fileHash,
+      createdBy: input.actor.userId,
+    },
+    select: { id: true },
+  })
+  const rows = [
+    ...input.signers.map((s) => ({ ...s, role: "signer", codeRequired: Boolean(s.phone) && input.codeAvailable })),
+    ...input.copies.map((c) => ({ ...c, userId: null, role: "copy", codeRequired: false })),
+  ]
+  for (const [index, row] of rows.entries()) {
+    await tx.esignSigner.create({
+      data: { organizationId: input.orgId, envelopeId: envelope.id, order: index + 1, status: "pending", ...row },
+    })
+  }
+  await audit(tx, { orgId: input.orgId, envelopeId: envelope.id, event: "envelope_created", actor: input.actor, metadata: { signDocumentId: input.documentId }, at: input.now })
+  await audit(tx, { orgId: input.orgId, envelopeId: envelope.id, event: "envelope_sent", actor: input.actor, metadata: { signDocumentId: input.documentId, signerCount: input.signers.length }, at: input.now })
+  const invited = await inviteNextSigner(tx, { orgId: input.orgId, envelopeId: envelope.id, expiresAt: input.expiresAt, secret: input.secret, at: input.now, actor: input.actor })
+  if (!invited) throw new Error("the first signer was not invited")
+  return { envelopeId: envelope.id, invited }
 }
 
 /** The sender takes it back: every link dies, the document is a draft again. */

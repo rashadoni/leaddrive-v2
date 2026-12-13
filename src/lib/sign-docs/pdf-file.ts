@@ -14,6 +14,7 @@ import type { PageSize } from "@/lib/sign-docs/places"
 
 export const SIGN_FILE_MAX_BYTES = 10 * 1024 * 1024
 export const SIGN_FILE_MAX_PAGES = 100
+export const SIGN_FILES_MAX = 10
 
 export type PdfProblem = "NOT_PDF" | "PASSWORD" | "SIGNED" | "BROKEN" | "TOO_MANY_PAGES" | "TOO_LARGE"
 
@@ -68,4 +69,22 @@ export async function inspectPdf(bytes: Buffer): Promise<{ ok: true; pages: Page
   } catch {
     return { ok: false, problem: "BROKEN" }
   }
+}
+
+/**
+ * Several files signed as one: their pages one after another, in the order given. Each was read by `inspectPdf`
+ * first, so none is protected or carries somebody's certificate. A form's values become part of its page.
+ */
+export async function mergePdfs(files: readonly Buffer[]): Promise<Buffer> {
+  const whole = await PDFDocument.create()
+  for (const bytes of files) {
+    const one = await PDFDocument.load(bytes, { updateMetadata: false })
+    try {
+      if (one.getForm().getFields().length > 0) one.getForm().flatten()
+    } catch {
+      // a form pdf-lib cannot draw stays on its page as the file shows it
+    }
+    for (const page of await whole.copyPages(one, one.getPageIndices())) whole.addPage(page)
+  }
+  return Buffer.from(await whole.save())
 }

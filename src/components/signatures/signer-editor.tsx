@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils"
 
 export interface SignerProblems { name?: string; contact?: string; place?: string }
 
-export function SignerEditor({ number, count, signer, me, places, selected, editing, problems, onSelect, onEdit, onChange, onRemove, onMove }: {
+export function SignerEditor({ number, count, signer, me, places, selected, editing, problems, onSelect, onEdit, onChange, onRemove, onMove, each = false }: {
   number: number
   count: number
   signer: DraftSigner
@@ -32,6 +32,8 @@ export function SignerEditor({ number, count, signer, me, places, selected, edit
   onChange: (signer: DraftSigner) => void
   onRemove: () => void
   onMove: (by: -1 | 1) => void
+  /** One of many who each get a copy: no order and no places of their own. */
+  each?: boolean
 }) {
   const t = useTranslations("signatures")
   const [typing, setTyping] = useState(false)
@@ -58,7 +60,7 @@ export function SignerEditor({ number, count, signer, me, places, selected, edit
       data-selected={selected}
     >
       <div className="flex items-start gap-3">
-        <button
+        {!each && <button
           type="button"
           onClick={onSelect}
           aria-pressed={selected}
@@ -67,7 +69,7 @@ export function SignerEditor({ number, count, signer, me, places, selected, edit
           style={{ borderColor: color, color }}
         >
           {number}
-        </button>
+        </button>}
         <div className="min-w-0 flex-1">
           {editing ? (
             <div className="space-y-3">
@@ -117,7 +119,7 @@ export function SignerEditor({ number, count, signer, me, places, selected, edit
               <p className="break-words text-xs text-muted-foreground">{address || t("noAddress")}</p>
             </button>
           )}
-          <div className="mt-1.5 text-xs">
+          {!each && <div className="mt-1.5 text-xs">
             {problems.place ? (
               <Problem text={problems.place} />
             ) : kinds.length > 0 ? (
@@ -125,16 +127,16 @@ export function SignerEditor({ number, count, signer, me, places, selected, edit
             ) : (
               <span className="text-muted-foreground">{selected ? t("pressOnPage") : t("noPlaceYet")}</span>
             )}
-          </div>
+          </div>}
           {!editing && (problems.name || problems.contact) && <div className="mt-1"><Problem text={(problems.name || problems.contact)!} /></div>}
         </div>
-        <div className="flex shrink-0 flex-col items-center">
+        <div className={cn("flex shrink-0 items-center", !each && "flex-col")}>
           {!editing && (
             <Hint text={t("editSigner")}><Button type="button" variant="ghost" size="icon" className="h-7 w-7" aria-label={t("editSigner")} onClick={() => onEdit(true)}><Pencil /></Button></Hint>
           )}
           <Hint text={t("removeSigner")}><Button type="button" variant="ghost" size="icon" className="h-7 w-7" aria-label={t("removeSigner")} onClick={onRemove}><X /></Button></Hint>
-          {count > 1 && number > 1 && <Hint text={t("moveUp")}><Button type="button" variant="ghost" size="icon" className="h-7 w-7" aria-label={t("moveUp")} onClick={() => onMove(-1)}><ArrowUp /></Button></Hint>}
-          {count > 1 && number === 1 && <Hint text={t("moveDown")}><Button type="button" variant="ghost" size="icon" className="h-7 w-7" aria-label={t("moveDown")} onClick={() => onMove(1)}><ArrowDown /></Button></Hint>}
+          {!each && count > 1 && number > 1 && <Hint text={t("moveUp")}><Button type="button" variant="ghost" size="icon" className="h-7 w-7" aria-label={t("moveUp")} onClick={() => onMove(-1)}><ArrowUp /></Button></Hint>}
+          {!each && count > 1 && number === 1 && <Hint text={t("moveDown")}><Button type="button" variant="ghost" size="icon" className="h-7 w-7" aria-label={t("moveDown")} onClick={() => onMove(1)}><ArrowDown /></Button></Hint>}
         </div>
       </div>
     </div>

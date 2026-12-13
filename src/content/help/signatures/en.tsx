@@ -44,6 +44,14 @@ export default function SignaturesHelpEn() {
         </dl>
       </HelpSection>
 
+      <HelpSection title="Repeated documents and many people">
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Save as a template">the file, the places and your colleagues stay. Next time open <HelpKey>Templates</HelpKey> and only name the other side.</HelpDef>
+          <HelpDef term="Own copy for everyone">for instructions and policies: choose colleagues or paste a list from Excel, up to 100 people. Each signs their own copy; you see in one line who has not.</HelpDef>
+          <HelpDef term="Several files">chosen together they become one PDF in the order chosen and are signed once.</HelpDef>
+        </dl>
+      </HelpSection>
+
       <HelpCallout kind="tip">A signature sheet is added at the end of the signed PDF: who, when, the number, the IP address and the fingerprint of the file. The original does not change.</HelpCallout>
 
       <HelpCallout kind="warning">This is a simple electronic signature confirmed by a code. It is not for employment contracts or documents that need a notary. A PDF that already carries a digital signature is not accepted: writing over it would break it.</HelpCallout>

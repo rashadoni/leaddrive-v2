@@ -24,12 +24,14 @@ import { PdfPage, usePdf } from "@/components/signatures/pdf-pages"
 import { OPTION, useLinkSearch } from "@/components/signatures/person-search"
 import { PLACE_ICON, PlaceBox } from "@/components/signatures/place-box"
 import { Problem, STATUS_CLASS, StatusDot } from "@/components/signatures/shared"
+import { EachPeople } from "@/components/signatures/each-people"
+import { SaveTemplate } from "@/components/signatures/save-template"
 import { SignerEditor, type SignerProblems } from "@/components/signatures/signer-editor"
 import { cardHref, cardOf, type Card, type SignDocumentView } from "@/components/signatures/types"
 import { NO_AUTOFILL } from "@/lib/client/no-autofill"
 import { readSignerContact } from "@/lib/esign/signer-contact"
 import { formatDate } from "@/lib/format-date"
-import { LINK_DAYS, MAX_SIGNERS, placeAt, PLACE_LABEL_MAX, sendProblems, swapSigners, withoutSigner, type DraftSigner, type PlaceKind, type SignPlace } from "@/lib/sign-docs/places"
+import { LINK_DAYS, MAX_EACH, MAX_SIGNERS, placeAt, PLACE_LABEL_MAX, sendProblems, swapSigners, withoutSigner, type DraftSigner, type PlaceKind, type SignPlace } from "@/lib/sign-docs/places"
 import { announceSignaturesChanged } from "@/lib/sign-docs/signatures-changed"
 
 const KINDS: PlaceKind[] = ["signature", "date", "text"]
@@ -43,13 +45,14 @@ export function DocumentPrepare({ doc, onSent }: { doc: SignDocumentView; onSent
 
   const [title, setTitle] = useState(doc.title)
   const [signers, setSigners] = useState<DraftSigner[]>(doc.draft.signers)
+  const [each, setEach] = useState(doc.draft.each)
   const [places, setPlaces] = useState<SignPlace[]>(doc.places)
   const [copies, setCopies] = useState(doc.draft.copies.map((c) => c.email).filter(Boolean).join(", "))
   const [days, setDays] = useState(doc.draft.expiresInDays)
   const [message, setMessage] = useState(doc.draft.message)
   const [card, setCard] = useState<Card | null>(cardOf(doc))
   const [active, setActive] = useState(1)
-  const [editing, setEditing] = useState<number | null>(null)
+  const [editing, setEditing] = useState<number | null>(() => (!doc.draft.each && doc.draft.signers.some((s) => !s.fullName) ? doc.draft.signers.findIndex((s) => !s.fullName) + 1 : null)) // a template's other side is asked for at once
   const [kind, setKind] = useState<PlaceKind>("signature")
   const [chosen, setChosen] = useState<string | null>(null)
   const [busy, setBusy] = useState<"save" | "send" | null>(null)
@@ -63,13 +66,13 @@ export function DocumentPrepare({ doc, onSent }: { doc: SignDocumentView; onSent
   const body = useMemo(
     () => ({
       title: title.trim() || doc.title,
-      draft: { signers, copies: emails(copies).map((email) => ({ fullName: "", phone: "", email })), expiresInDays: days, message },
+      draft: { signers, copies: emails(copies).map((email) => ({ fullName: "", phone: "", email })), expiresInDays: days, message, each },
       places,
       companyId: card?.kind === "company" ? card.id : null,
       contactId: card?.kind === "contact" ? card.id : null,
       dealId: card?.kind === "deal" ? card.id : null,
     }),
-    [title, doc.title, signers, copies, days, message, places, card],
+    [title, doc.title, signers, copies, days, message, places, card, each],
   )
   const snapshot = JSON.stringify(body)
   const saved = useRef(snapshot)
@@ -88,7 +91,7 @@ export function DocumentPrepare({ doc, onSent }: { doc: SignDocumentView; onSent
   }
   const removeSigner = (number: number) => {
     setSigners(signers.filter((_, i) => i !== number - 1))
-    setPlaces(withoutSigner(places, number))
+    if (!each) setPlaces(withoutSigner(places, number))
     setActive(Math.max(1, active > number ? active - 1 : Math.min(active, signers.length - 1)))
     setEditing(null)
     setChosen(null)
@@ -106,15 +109,27 @@ export function DocumentPrepare({ doc, onSent }: { doc: SignDocumentView; onSent
     changed()
   }
 
+  const switchMode = (many: boolean) => {
+    if (many === each) return
+    setEach(many)
+    // everybody signs at the first one's places; together, ten people at most
+    if (many) setPlaces(places.filter((p) => p.signer === 1))
+    else setSigners(signers.slice(0, MAX_SIGNERS))
+    setActive(1)
+    setEditing(null)
+    setChosen(null)
+    changed()
+  }
+
   // ── the places ────────────────────────────────────────────────────────────────────────────
   const put = (page: number, at: { x: number; y: number }) => {
     if (chosen) return setChosen(null)
-    if (signers.length === 0) {
+    if (signers.length === 0 && !each) {
       addSigner()
       aside.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" })
       return
     }
-    const signer = Math.min(active, signers.length)
+    const signer = each ? 1 : Math.min(active, signers.length)
     const id = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
     const place: SignPlace = { id, signer, kind, page, ...placeAt(kind, doc.pages[page - 1], at) }
     const next = [...places, place]
@@ -122,7 +137,7 @@ export function DocumentPrepare({ doc, onSent }: { doc: SignDocumentView; onSent
     changed()
     if (kind === "text") return setChosen(id)
     // the next person without a place is usually who comes next
-    const later = signers.findIndex((_, i) => !next.some((p) => p.signer === i + 1 && p.kind === "signature"))
+    const later = each ? -1 : signers.findIndex((_, i) => !next.some((p) => p.signer === i + 1 && p.kind === "signature"))
     if (kind === "signature" && later >= 0) setActive(later + 1)
   }
   const change = (place: SignPlace) => { setPlaces((all) => all.map((p) => (p.id === place.id ? place : p))); changed() }
@@ -135,9 +150,9 @@ export function DocumentPrepare({ doc, onSent }: { doc: SignDocumentView; onSent
     if (!checked && !refusal) return signers.map(() => ({}))
     const list = signers.map<SignerProblems>(() => ({}))
     if (checked) {
-      for (const p of sendProblems({ ...doc.draft, signers }, places)) {
+      for (const p of sendProblems({ ...doc.draft, each, signers }, places)) {
         if (p.code === "SIGNER_NAME") list[p.signer].name = t("needName")
-        if (p.code === "NO_PLACE") list[p.signer].place = t("needPlace")
+        if (p.code === "NO_PLACE" && !each) list[p.signer].place = t("needPlace")
       }
       signers.forEach((signer, i) => {
         // the number is written with its country by the field; the server has the last word
@@ -148,7 +163,7 @@ export function DocumentPrepare({ doc, onSent }: { doc: SignDocumentView; onSent
     if (refusal?.signer !== undefined && list[refusal.signer]) list[refusal.signer].contact = refusal.text
     return list
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [checked, refusal, signers, places])
+  }, [checked, refusal, signers, places, each])
   const wrongAt = problems.findIndex((p) => p.name || p.contact || p.place)
 
   const save = async (): Promise<boolean> => {
@@ -187,11 +202,12 @@ export function DocumentPrepare({ doc, onSent }: { doc: SignDocumentView; onSent
     setRefusal(null)
     setChecked(true)
     if (signers.length === 0) {
-      addSigner()
-      setRefusal({ text: t("needSigner") })
+      if (!each) addSigner()
+      setRefusal({ text: t(each ? "needPeople" : "needSigner") })
       return
     }
-    const missing = sendProblems({ ...doc.draft, signers }, places)
+    if (each && !places.some((p) => p.kind === "signature")) return setRefusal({ text: t("needPlaceEach") })
+    const missing = sendProblems({ ...doc.draft, each, signers }, places)
     const contactless = signers.findIndex((s) => !readSignerContact(s).ok)
     const first = Math.min(...missing.map((p) => ("signer" in p ? p.signer : 0)), contactless < 0 ? Infinity : contactless)
     if (Number.isFinite(first)) {
@@ -202,7 +218,7 @@ export function DocumentPrepare({ doc, onSent }: { doc: SignDocumentView; onSent
         place: "x",
       })
     }
-    const badCopy = emails(copies).find((email) => !readSignerContact({ email }).ok)
+    const badCopy = each ? undefined : emails(copies).find((email) => !readSignerContact({ email }).ok)
     if (badCopy) {
       setRefusal({ text: t("badCopy", { email: badCopy }) })
       document.getElementById("signature-copies")?.focus()
@@ -215,6 +231,12 @@ export function DocumentPrepare({ doc, onSent }: { doc: SignDocumentView; onSent
       const answer = await res.json().catch(() => null)
       if (res.ok && answer?.data) {
         announceSignaturesChanged()
+        if (answer.data.batchId) {
+          if (answer.data.reached === answer.data.total) toast.success(t("sentToCount", { count: answer.data.total }))
+          else toast.error(t("sentToSome", { reached: answer.data.reached, total: answer.data.total }))
+          router.push(`/signatures/batch/${answer.data.batchId}`)
+          return
+        }
         if (answer.data.mine && answer.data.signingPath) {
           window.location.assign(`${answer.data.signingPath}?back=${encodeURIComponent(`/signatures/${doc.id}`)}`)
           return
@@ -259,11 +281,12 @@ export function DocumentPrepare({ doc, onSent }: { doc: SignDocumentView; onSent
           {!doc.envelope && (
             <Hint text={t("deleteDraft")}><Button type="button" variant="ghost" size="icon" aria-label={t("deleteDraft")} onClick={() => setDeleting(true)}><Trash2 /></Button></Hint>
           )}
+          <SaveTemplate documentId={doc.id} title={title.trim() || doc.title} before={save} disabled={busy !== null || places.length === 0} />
           <Button type="button" variant="outline" onClick={() => void saveDraft()} disabled={busy !== null || !dirty} data-testid="signature-save">
             {busy === "save" && <Loader2 className="animate-spin" />} {t("saveDraft")}
           </Button>
           <Button type="button" onClick={() => void send()} disabled={busy !== null} data-testid="signature-send">
-            {busy === "send" ? <Loader2 className="animate-spin" /> : <Send />} {t(byWhatsApp ? "sendWhatsApp" : "sendEmail")}
+            {busy === "send" ? <Loader2 className="animate-spin" /> : <Send />} {each ? t("sendEach", { count: signers.length }) : t(byWhatsApp ? "sendWhatsApp" : "sendEmail")}
           </Button>
         </div>
       </div>
@@ -297,7 +320,7 @@ export function DocumentPrepare({ doc, onSent }: { doc: SignDocumentView; onSent
             {chosenPlace?.kind === "text" ? (
               <Input autoFocus value={chosenPlace.label ?? ""} onChange={(e) => change({ ...chosenPlace, label: e.target.value.slice(0, PLACE_LABEL_MAX) })} placeholder={t("textLabelPlaceholder")} aria-label={t("textLabel")} className="h-8 w-56 text-sm" data-testid="place-label" />
             ) : (
-              <span className="text-xs text-muted-foreground">{signers.length > 0 ? t("putFor", { name: signers[Math.min(active, signers.length) - 1].fullName || t("signerN", { number: active }) }) : t("putFirst")}</span>
+              <span className="text-xs text-muted-foreground">{each ? t("putEach") : signers.length > 0 ? t("putFor", { name: signers[Math.min(active, signers.length) - 1].fullName || t("signerN", { number: active }) }) : t("putFirst")}</span>
             )}
           </div>
           <div className="space-y-6 rounded-b-xl bg-slate-200/70 p-3 dark:bg-slate-900/60 sm:p-8">
@@ -315,7 +338,7 @@ export function DocumentPrepare({ doc, onSent }: { doc: SignDocumentView; onSent
                   <p className="mb-1.5 text-right text-xs text-muted-foreground">{t("pageOf", { page: i + 1, total: doc.pages.length })}</p>
                   <PdfPage pdf={file.status === "ready" ? file.pdf : null} number={i + 1} size={size} label={t("pageOf", { page: i + 1, total: doc.pages.length })} onPress={(at) => put(i + 1, at)}>
                     {places.filter((p) => p.page === i + 1).map((place) => (
-                      <PlaceBox key={place.id} place={place} name={signers[place.signer - 1]?.fullName || t("signerN", { number: place.signer })} selected={chosen === place.id} onSelect={() => { setChosen(place.id); setActive(place.signer) }} onChange={change} onRemove={() => drop(place.id)} />
+                      <PlaceBox key={place.id} place={place} name={each ? t("eachPerson") : signers[place.signer - 1]?.fullName || t("signerN", { number: place.signer })} selected={chosen === place.id} onSelect={() => { setChosen(place.id); setActive(place.signer) }} onChange={change} onRemove={() => drop(place.id)} />
                     ))}
                   </PdfPage>
                 </div>
@@ -327,7 +350,19 @@ export function DocumentPrepare({ doc, onSent }: { doc: SignDocumentView; onSent
         <div ref={aside} className="order-1 space-y-5 lg:order-2">
           <section className="rounded-xl border bg-card p-5">
             <h2 className="font-semibold">{t("whoSigns")}</h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">{t("inTurn")}</p>
+            {doc.history.length === 0 && !doc.batchId && (
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {([false, true] as const).map((many) => (
+                  <Hint key={String(many)} text={t(many ? "modeEachHint" : "modeTogetherHint")}>
+                    <Button type="button" size="sm" variant={each === many ? "selected" : "outline"} aria-pressed={each === many} onClick={() => switchMode(many)} className="h-auto whitespace-normal py-2" data-testid={many ? "mode-each" : "mode-together"}>{t(many ? "modeEach" : "modeTogether")}</Button>
+                  </Hint>
+                ))}
+              </div>
+            )}
+            <p className="mt-2 text-xs text-muted-foreground">{t(each ? "eachText" : "inTurn")}</p>
+            {each ? (
+              <EachPeople signers={signers} me={people?.me ?? null} editing={editing} problems={problems} onEdit={setEditing} onChange={(next) => { setSigners(next.slice(0, MAX_EACH)); changed() }} onRemove={removeSigner} />
+            ) : (
             <div className="mt-3 space-y-3">
               {signers.map((signer, i) => (
                 <SignerEditor
@@ -354,6 +389,7 @@ export function DocumentPrepare({ doc, onSent }: { doc: SignDocumentView; onSent
                 <Button type="button" variant="ghost" size="sm" className="w-full" onClick={() => addSigner({ fullName: me.name ?? "", phone: me.phone ?? "", email: me.email ?? "", userId: me.id })} data-testid="signer-add-me">{t("addMe")}</Button>
               )}
             </div>
+            )}
           </section>
 
           <section className="rounded-xl border bg-card p-5 text-sm">
@@ -372,10 +408,10 @@ export function DocumentPrepare({ doc, onSent }: { doc: SignDocumentView; onSent
                 <span className="text-muted-foreground">{t("reminders")}</span>
                 <span className="text-right font-medium">{t("remindersText")}</span>
               </div>
-              <div>
+              {!each && <div>
                 <Label htmlFor="signature-copies" className="text-muted-foreground">{t("copiesTo")}</Label>
                 <Input id="signature-copies" value={copies} onChange={(e) => { setCopies(e.target.value); changed() }} placeholder={t("copiesPlaceholder")} autoComplete={NO_AUTOFILL} inputMode="email" className="mt-1 h-9" />
-              </div>
+              </div>}
               <div>
                 <Label htmlFor="signature-message" className="text-muted-foreground">{t("note")}</Label>
                 <Textarea id="signature-message" value={message} onChange={(e) => setMessage(e.target.value)} rows={2} maxLength={1000} placeholder={t("notePlaceholder")} className="mt-1" />

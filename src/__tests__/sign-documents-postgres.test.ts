@@ -168,6 +168,13 @@ async function qualifiedPaper(): Promise<Buffer> {
   let codeRoute!: typeof import("@/app/api/v1/sign/[token]/code/route")
   let copyRoute!: typeof import("@/app/api/v1/sign/copy/[token]/route")
   let bell!: typeof import("@/app/api/v1/notifications/route")
+  let linksRoute!: typeof import("@/app/api/v1/signatures/links/route")
+  let templates!: typeof import("@/app/api/v1/signatures/templates/route")
+  let template!: typeof import("@/app/api/v1/signatures/templates/[id]/route")
+  let useTemplate!: typeof import("@/app/api/v1/signatures/templates/[id]/use/route")
+  let batchRoute!: typeof import("@/app/api/v1/signatures/batch/[id]/route")
+  let batchRemind!: typeof import("@/app/api/v1/signatures/batch/[id]/remind/route")
+  let batchRecall!: typeof import("@/app/api/v1/signatures/batch/[id]/recall/route")
   let createdDb = false
   let createdRole = false
   const meta: Array<{ template: string | null; to: string | null; body: Record<string, unknown> | null }> = []
@@ -247,6 +254,7 @@ async function qualifiedPaper(): Promise<Buffer> {
     sql(scratch!.adminDb, esign.join(";\n"))
     sql(scratch!.adminDb, migration("20270107090000_esign_signer_phone_code").split(/;\s*(?:\n|$)/).filter((s) => /\b(ADD|DROP) CONSTRAINT\b/.test(s)).join(";\n"))
     sql(scratch!.adminDb, leftovers(migration("20270207090000_sign_documents")))
+    sql(scratch!.adminDb, leftovers(migration("20270211090000_sign_templates_batches")))
     sql(scratch!.adminDb, RLS_TABLES.map(tenantPolicy).join("\n"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
 
@@ -274,6 +282,13 @@ async function qualifiedPaper(): Promise<Buffer> {
     codeRoute = await import("@/app/api/v1/sign/[token]/code/route")
     copyRoute = await import("@/app/api/v1/sign/copy/[token]/route")
     bell = await import("@/app/api/v1/notifications/route")
+    linksRoute = await import("@/app/api/v1/signatures/links/route")
+    templates = await import("@/app/api/v1/signatures/templates/route")
+    template = await import("@/app/api/v1/signatures/templates/[id]/route")
+    useTemplate = await import("@/app/api/v1/signatures/templates/[id]/use/route")
+    batchRoute = await import("@/app/api/v1/signatures/batch/[id]/route")
+    batchRemind = await import("@/app/api/v1/signatures/batch/[id]/remind/route")
+    batchRecall = await import("@/app/api/v1/signatures/batch/[id]/recall/route")
 
     await bypass(async () => {
       for (const [id, modules] of [[ORG, { approvals: true, contracts: true }], [OTHER, { approvals: true }], [NO_MODULE, { contracts: true }]] as const) {
@@ -541,5 +556,99 @@ async function qualifiedPaper(): Promise<Buffer> {
     const results = await Promise.all([sign(token, body), sign(token, body)])
     expect(results.map((r) => r.status).sort()).toEqual([200, 409])
     expect(invitations().length).toBe(before + 1)
+  })
+  describe("several files, templates, a copy for everyone", () => {
+    it("several files are one document in the order given; one that cannot be signed is named and nothing is kept", async () => {
+      as("sender")
+      const before = stored().length
+      const several = async (files: Array<[string, Buffer]>) => {
+        const form = new FormData()
+        for (const [name, bytes] of files) form.append("file", new File([new Uint8Array(bytes)], name, { type: "application/pdf" }))
+        return read(await list.POST(new NextRequest("http://localhost:3000/api/v1/signatures", { method: "POST", body: form })))
+      }
+      expect(await several([["a.pdf", await paper()], ["sima.pdf", await qualifiedPaper()]])).toMatchObject({ status: 400, body: { code: "SIGNED", file: "sima.pdf" } })
+      expect((await several(Array.from({ length: 11 }, (_, i) => [`${i}.pdf`, Buffer.from("%PDF-")] as [string, Buffer]))).body.code).toBe("TOO_MANY_FILES")
+      expect(stored()).toHaveLength(before)
+      const made = await several([["Muqavile.pdf", await paper({ pages: 2 })], ["Elave.pdf", await paper({ turned: true })]])
+      expect(made).toMatchObject({ status: 201, body: { data: { title: "Muqavile" } } })
+      const doc = (await get(made.body.data.id)).body.data
+      expect(doc.pages.map((size: { width: number }) => Math.round(size.width))).toEqual([595, 595, 842])
+    })
+
+    it("a template keeps the places and the colleagues, not the other side; one name is one template", async () => {
+      const id = await ready("Təhvil aktı", { colleague: true })
+      const keep = async (documentId: string, title: string, replace?: boolean) => read(await templates.POST(req("/api/v1/signatures/templates", "POST", { documentId, title, ...(replace ? { replace } : {}) })))
+      const made = await keep(id, "Akt şablonu")
+      expect(made.status).toBe(201)
+      expect((await keep(id, "akt Şablonu")).body).toMatchObject({ code: "NAME_TAKEN", mayReplace: true })
+      expect((await keep(id, "Akt şablonu", true)).status).toBe(200)
+      as("bystander", "manager")
+      expect((await keep(id, "Özgə")).status).toBe(404) // somebody else's draft is not a way to its file
+      const rows = (await read(await templates.GET(req("/api/v1/signatures/templates")))).body.data.templates
+      expect(rows).toMatchObject([{ title: "Akt şablonu", pages: 2, places: 3, signers: ["Aysel Məmmədova", ""], mayDelete: false }])
+      expect((await template.DELETE(req("/x", "DELETE"), p({ id: rows[0].id }))).status).toBe(403)
+      const used = await read(await useTemplate.POST(req("/x", "POST"), p({ id: rows[0].id })))
+      const doc = (await get(used.body.data.id)).body.data
+      expect(doc).toMatchObject({ title: "Akt şablonu", status: "draft", places: [{ id: "a" }, { id: "b" }, { id: "c" }] })
+      expect(doc.draft.signers).toEqual([person("Aysel Məmmədova", { phone: "055 000 00 11", userId: USERS.colleague }), person("", {})])
+      expect(JSON.stringify(await bypass(() => prisma.signTemplate.findMany()))).not.toContain("Кенан")
+      // the document has a file of its own: the template goes, the document stays readable
+      as("sender")
+      expect((await template.DELETE(req("/x", "DELETE"), p({ id: rows[0].id }))).status).toBe(200)
+      as("bystander", "manager")
+      expect((await fileRoute.GET(req(`/x?original=1`), p({ id: used.body.data.id }))).status).toBe(200)
+      as("other")
+      expect((await useTemplate.POST(req("/x", "POST"), p({ id: rows[0].id }))).status).toBe(404)
+    })
+
+    it("everyone gets a copy of their own at once; the sender follows one line, a signer sees only their copy", async () => {
+      as("sender")
+      await bypass(() => prisma.notification.deleteMany({}))
+      const id = (await upload(await paper(), "Tehlukesizlik telimati.pdf")).body.data.id as string
+      const people = [person("Aysel Məmmədova", { phone: "055 000 00 21", userId: USERS.colleague }), person("Tural", { phone: "055 000 00 22" }), person("Nigar", { email: "nigar@papers.test" })]
+      expect((await save(id, { draft: { each: true, signers: people }, places: [place("a", 2)] })).body.code).toBe("PLACES_INVALID")
+      await save(id, { draft: { each: true, signers: [people[0], person("", {})] }, places: [place("a", 1)] })
+      expect((await send(id)).body).toMatchObject({ code: "SIGNER_NAME", signer: 1 })
+      await save(id, { draft: { each: true, signers: people }, places: [place("a", 1)] })
+      const before = stored().length
+      const messages = invitations().length
+      const [first, second] = await Promise.all([send(id), send(id)])
+      expect([first.status, second.status].sort()).toEqual([201, 409])
+      expect((first.status === 201 ? first : second).body.data).toEqual({ batchId: id, total: 3, reached: 3 })
+      expect(invitations().slice(messages).sort()).toEqual(["994550000021", "994550000022"])
+      expect(stored()).toHaveLength(before) // the copies are one original on disk
+      expect(await bypass(() => prisma.signDocument.count({ where: { batchId: id } }))).toBe(3)
+
+      const rowOf = async (tab: string) => ((await read(await list.GET(req(`/api/v1/signatures?tab=${tab}&q=telimati`)))).body.data.rows as Array<Record<string, unknown>>)
+      expect(await rowOf("waiting")).toMatchObject([{ id, kind: "batch", signed: 0, total: 3, href: `/signatures/batch/${id}`, action: { kind: "remind" } }])
+      // Aysel signs hers: nobody else's is touched
+      as("colleague")
+      const [own] = (await read(await list.GET(req("/api/v1/signatures?tab=waiting&q=telimati")))).body.data.rows
+      expect(own).toMatchObject({ kind: "pdf", total: 1, action: { kind: "sign" } })
+      expect((await batchRoute.GET(req("/x"), p({ id }))).status).toBe(404)
+      expect((await get(own.id)).body.data.batchId).toBeNull()
+      expect((await signedByCode(tokenTo("994550000021")!, "994550000021", "Aysel Məmmədova")).body.data).toMatchObject({ envelopeCompleted: true })
+
+      as("sender")
+      const batch = (await read(await batchRoute.GET(req("/x"), p({ id })))).body.data
+      expect(batch).toMatchObject({ total: 3, signed: 1, status: "waiting" })
+      expect(batch.people.map((one: { fullName: string; state: string }) => [one.fullName, one.state])).toEqual([["Aysel Məmmədova", "signed"], ["Tural", "sent"], ["Nigar", "sent"]])
+      const remind = async () => read(await batchRemind.POST(req("/x", "POST"), p({ id })))
+      expect((await remind()).body.data).toEqual({ reminded: 2, recently: 0 })
+      expect((await remind()).body.code).toBe("REMINDED_RECENTLY")
+      // taken back: the signed copy stays signed, the rest close
+      expect((await read(await batchRecall.POST(req("/x", "POST"), p({ id })))).body.data).toEqual({ recalled: 2 })
+      expect((await open(tokenTo("994550000022")!)).status).not.toBe(200)
+      expect(await rowOf("waiting")).toEqual([])
+      expect(await rowOf("closed")).toMatchObject([{ id, signed: 1, total: 3 }])
+      as("other")
+      expect((await batchRoute.GET(req("/x"), p({ id }))).status).toBe(404)
+    }, 60_000)
+
+    it("all the colleagues are offered at once, and only this organization's", async () => {
+      as("sender")
+      const users = (await read(await linksRoute.GET(req("/api/v1/signatures/links?everyone=1")))).body.data.users as Array<{ id: string }>
+      expect(users.map((user) => user.id).sort()).toEqual(Object.values(USERS).sort())
+    })
   })
 })

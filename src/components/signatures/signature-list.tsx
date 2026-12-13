@@ -9,7 +9,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
-import { BellRing, FileCheck2, FileText, Loader2, PenLine, Phone, Search, Send, Upload } from "lucide-react"
+import { BellRing, FileCheck2, FileStack, FileText, Loader2, PenLine, Phone, Search, Send, Upload, Users } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -75,6 +75,17 @@ function Tile({ label, value, note, hint, strong }: { label: string; value: numb
   )
 }
 
+/** How far a sending to many has got: the bar and the number, not a row of faces. */
+export function BatchProgress({ signed, total }: { signed: number; total: number }) {
+  const t = useTranslations("signatures")
+  return (
+    <div className="w-full max-w-sm self-center">
+      <p className="text-sm">{t("batchProgress", { signed, total })}</p>
+      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden><div className="h-full rounded-full bg-green-600" style={{ width: `${total > 0 ? Math.round((signed / total) * 100) : 0}%` }} /></div>
+    </div>
+  )
+}
+
 export function SignatureList() {
   const t = useTranslations("signatures")
   const router = useRouter()
@@ -94,7 +105,7 @@ export function SignatureList() {
   const [over, setOver] = useState(false)
   const reads = useRef(0)
   const picker = useRef<HTMLInputElement>(null)
-  const { upload, busy: uploading, problem } = useSignUpload()
+  const { upload, busy: uploading, problem, problemFile } = useSignUpload()
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(query.trim()), 300)
@@ -127,7 +138,7 @@ export function SignatureList() {
         window.location.assign(`${body.data.path}?back=${encodeURIComponent(row.href)}`)
         return
       }
-      if (row.action.kind === "remind" && res.ok) toast.success(t("reminded"))
+      if (row.action.kind === "remind" && res.ok) toast.success(row.kind === "batch" ? t("remindedCount", { count: body?.data?.reminded ?? 0 }) : t("reminded"))
       else toast.error(body?.code === "REMINDED_RECENTLY" ? t("remindedRecently") : row.action.kind === "sign" ? t("openFailed") : t("remindFailed"))
       announceSignaturesChanged()
       await load()
@@ -151,7 +162,7 @@ export function SignatureList() {
   const onDrop = (e: DragEvent) => {
     e.preventDefault()
     setOver(false)
-    if (maySend) void upload(e.dataTransfer.files?.[0])
+    if (maySend) void upload(e.dataTransfer.files)
   }
 
   return (
@@ -160,16 +171,17 @@ export function SignatureList() {
         titleTourId="signatures-title"
         title={<>{t("title")} <HelpButton slug="signatures" variant="label" /></>}
         description={<p className="text-sm text-muted-foreground">{t("subtitle")}</p>}
-        actions={maySend && (
+        actions={maySend && (<>
+          <Hint text={t("templatesHint")}><Button asChild variant="outline"><Link href="/signatures/templates" data-testid="signatures-templates"><FileStack /> {t("templates")}</Link></Button></Hint>
           <Hint text={t("sendHint")}>
             <Button type="button" onClick={() => picker.current?.click()} disabled={uploading} data-testid="signatures-upload">
               {uploading ? <Loader2 className="animate-spin" /> : <Send />} {uploading ? t("uploading") : t("send")}
             </Button>
           </Hint>
-        )}
+        </>)}
       />
-      <input ref={picker} type="file" accept="application/pdf,.pdf" className="hidden" data-testid="signatures-file" aria-label={t("send")} onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = "" }} />
-      {problem && <div className="rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3"><Problem text={t(problem)} testId="upload-problem" /></div>}
+      <input ref={picker} type="file" accept="application/pdf,.pdf" multiple className="hidden" data-testid="signatures-file" aria-label={t("send")} onChange={(e) => { void upload(e.target.files); e.target.value = "" }} />
+      {problem && <div className="rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3"><Problem text={problemFile ? `${problemFile}: ${t(problem)}` : t(problem)} testId="upload-problem" /></div>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <Tile label={t("tileMine")} hint={t("tileMineHint")} value={tiles?.mine.count ?? null} note={tiles?.mine.first ?? ""} strong />
@@ -223,14 +235,15 @@ export function SignatureList() {
             {data.rows.map((row) => (
               <li key={`${row.kind}-${row.id}`} className="relative grid items-center gap-x-4 gap-y-3 px-4 py-4 transition-colors hover:bg-muted/40 md:grid-cols-[minmax(0,1.5fr)_minmax(0,2fr)_8.5rem_9.5rem]" data-testid={`signature-row-${row.id}`}>
                 <div className="flex min-w-0 items-start gap-3">
-                  {row.kind === "contract" ? <FileCheck2 className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden /> : <FileText className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />}
+                  {row.kind === "contract" ? <FileCheck2 className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden /> : row.kind === "batch" ? <Users className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden /> : <FileText className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />}
                   <div className="min-w-0">
                     {/* the whole row opens the document; its button stays above this link */}
                     <Link href={row.href} className="break-words font-semibold after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">{row.title}</Link>
-                    <p className="truncate text-xs text-muted-foreground">{[row.kind === "contract" ? t("kindContract") : "PDF", row.about].filter(Boolean).join(" · ")}</p>
+                    <p className="truncate text-xs text-muted-foreground">{[row.kind === "contract" ? t("kindContract") : row.kind === "batch" ? t("kindBatch") : "PDF", row.about].filter(Boolean).join(" · ")}</p>
                   </div>
                 </div>
                 <div className="flex min-w-0 flex-wrap gap-x-5 gap-y-2">
+                  {row.kind === "batch" && <BatchProgress signed={row.signed} total={row.total} />}
                   {row.signers.slice(0, 2).map((signer) => (
                     <div key={signer.id} className="flex min-w-[10rem] max-w-full flex-1 items-center gap-2">
                       <Avatar name={signer.fullName} />

@@ -671,6 +671,7 @@ model Organization {
   callEvents                CallEvent[]
 
   workforceReconciliationState WorkforceReconciliationTenantState?
+  signTemplates SignTemplate[]
   signDocuments SignDocument[]
   approvalTypes ApprovalType[]
   approvalRequests ApprovalRequest[]
@@ -16275,14 +16276,45 @@ model SignDocument {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
+  /**
+   * «Hərəyə öz nüsxəsi»: one sending of one file to many people, each with their own copy — the id of the first
+   * copy. The copies of a sending share the original on disk.
+   */
+  batchId String?
+
   envelopes       EsignEnvelope[]
   approvalRequest ApprovalRequest?
 
   @@index([organizationId, createdAt])
+  @@index([organizationId, batchId])
   @@index([companyId])
   @@index([contactId])
   @@index([dealId])
   @@map("sign_documents")
+}
+
+/**
+ * A PDF kept with its places for signatures, to be sent again («İmzalar» → «Şablonlar»): colleagues stay named,
+ * the other side is asked for each time. The file is the template's own, sealed like the documents'.
+ */
+model SignTemplate {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  title          String
+  fileName       String
+  fileKey        String
+  fileSize       Int
+  fileHash       String
+  pages          Json
+  places         Json
+  draft          Json
+  createdBy      String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, title])
+  @@map("sign_templates")
 }
 
 /// «Sorğular» (docs/module-plans/sign-approvals.md): a kind of request as the

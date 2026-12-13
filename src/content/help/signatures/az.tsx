@@ -44,6 +44,14 @@ export default function SignaturesHelpAz() {
         </dl>
       </HelpSection>
 
+      <HelpSection title="Təkrar sənədlər və çox adam">
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Şablon kimi saxla">fayl, imza yerləri və öz əməkdaşlarınız qalır. Növbəti dəfə <HelpKey>Şablonlar</HelpKey> açın, yalnız qarşı tərəfi yazın.</HelpDef>
+          <HelpDef term="Hərəyə öz nüsxəsi">təlimat və qaydalar üçün: əməkdaşları seçin və ya siyahını Excel-dən yapışdırın, 100 nəfərə qədər. Hər kəs öz nüsxəsini imzalayır, siz kimin imzalamadığını bir sətirdə görürsünüz.</HelpDef>
+          <HelpDef term="Bir neçə fayl">birlikdə seçsəniz, seçdiyiniz ardıcıllıqla bir PDF olur və bir dəfə imzalanır.</HelpDef>
+        </dl>
+      </HelpSection>
+
       <HelpCallout kind="tip">İmzalı PDF-in sonuna imza vərəqi əlavə olunur: kim, nə vaxt, hansı nömrə və IP ünvan, faylın barmaq izi. Orijinal fayl dəyişmir.</HelpCallout>
 
       <HelpCallout kind="warning">Bu, kodla təsdiqlənən sadə elektron imzadır. Əmək müqaviləsi və notariat tələb edən sənədlər üçün uyğun deyil. Artıq rəqəmsal imzası olan PDF qəbul edilmir — üzərinə yazmaq o imzanı pozardı.</HelpCallout>

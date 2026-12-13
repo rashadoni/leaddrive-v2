@@ -10,7 +10,7 @@ import { orgRoleAccess } from "@/lib/role-access-server"
 import { readerHasModule } from "@/lib/org-module-check"
 import { mayManageSignDocument, visibleSignDocuments, type SignReader } from "@/lib/sign-docs/access"
 import { SIGNER_VIEW_SELECT, signerView, type SignerRow } from "@/lib/esign/signer-view"
-import { readDraft, readPlaces } from "@/lib/sign-docs/places"
+import { placedSigners, readDraft, readPlaces } from "@/lib/sign-docs/places"
 import { documentStatus, signerState, type SignerFacts } from "@/lib/sign-docs/view"
 import type { Actor } from "@/lib/sign-docs/envelope"
 
@@ -57,7 +57,7 @@ export async function loadSignDocument(auth: AuthResult, id: string, now: Date =
   const document = await prisma.signDocument.findFirst({
     where: { AND: [{ id }, visibleSignDocuments(reader)] },
     select: {
-      id: true, title: true, fileName: true, fileSize: true, pages: true, places: true, draft: true, createdBy: true, createdAt: true, updatedAt: true,
+      id: true, title: true, fileName: true, fileSize: true, pages: true, places: true, draft: true, createdBy: true, createdAt: true, updatedAt: true, batchId: true,
       ...LINKS,
       envelopes: {
         orderBy: { createdAt: "desc" },
@@ -84,16 +84,18 @@ export async function loadSignDocument(auth: AuthResult, id: string, now: Date =
 
   const draft = readDraft(document.draft)
   const pageCount = Array.isArray(document.pages) ? document.pages.length : 0
-  const signerCount = latest && status !== "recalled" ? latest.signers.filter((s) => s.role === "signer").length : draft.signers.length
+  const signerCount = latest && status !== "recalled" ? latest.signers.filter((s) => s.role === "signer").length : placedSigners(draft)
   return {
     id: document.id,
     title: document.title,
     fileName: document.fileName,
     fileSize: document.fileSize,
     pages: document.pages,
-    places: readPlaces(document.places, pageCount, Math.max(signerCount, draft.signers.length)) ?? [],
+    places: readPlaces(document.places, pageCount, Math.max(signerCount, placedSigners(draft))) ?? [],
     draft,
     status,
+    // the other copies of the sending are its sender's business, not a signer's
+    batchId: manage ? document.batchId : null,
     company: document.company,
     contact: document.contact,
     deal: document.deal,

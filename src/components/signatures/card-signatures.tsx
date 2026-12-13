@@ -23,7 +23,7 @@ export function CardSignatures(card: { companyId?: string; contactId?: string; d
   const maySend = shown && checkPermission(role, "signatures", "write")
   const [rows, setRows] = useState<SignRow[] | null>(null)
   const picker = useRef<HTMLInputElement>(null)
-  const { upload, busy, problem } = useSignUpload(card)
+  const { upload, busy, problem, problemFile } = useSignUpload(card)
   const { companyId, contactId, dealId } = card
   useEffect(() => {
     if (!shown) return
@@ -43,12 +43,12 @@ export function CardSignatures(card: { companyId?: string; contactId?: string; d
         <h3 className="font-semibold">{t("cardTitle")}{rows.length > 0 && <span className="ml-1.5 font-normal text-muted-foreground">{rows.length}</span>}</h3>
         {maySend && (
           <>
-            <input ref={picker} type="file" accept="application/pdf,.pdf" className="hidden" aria-label={t("send")} onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = "" }} />
+            <input ref={picker} type="file" accept="application/pdf,.pdf" multiple className="hidden" aria-label={t("send")} onChange={(e) => { void upload(e.target.files); e.target.value = "" }} />
             <Button type="button" size="sm" variant="outline" onClick={() => picker.current?.click()} disabled={busy}>{busy ? <Loader2 className="animate-spin" /> : <Send />} {t("send")}</Button>
           </>
         )}
       </div>
-      {problem && <div className="mt-2"><Problem text={t(problem)} /></div>}
+      {problem && <div className="mt-2"><Problem text={problemFile ? `${problemFile}: ${t(problem)}` : t(problem)} /></div>}
       {rows.length === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">{t("cardEmpty")}</p>
       ) : (

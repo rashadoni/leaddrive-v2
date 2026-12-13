@@ -87,7 +87,8 @@ export function signerState(signer: SignerFacts, envelope: EnvelopeFacts, reader
 
 export interface SignRow {
   id: string
-  kind: "pdf" | "contract"
+  /** `batch` — one file sent to many, each with their own copy: the signers are counted, not listed. */
+  kind: "pdf" | "contract" | "batch"
   title: string
   /** The card it belongs to, or the contract's number. */
   about: string | null

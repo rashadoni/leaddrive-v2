@@ -7,6 +7,8 @@
  *    reads contacts — contacts with the number and address the link would go to;
  *  - companies, contacts, deals: names only, each for a role that reads them, else `null`.
  *
+ * `?everyone=1` — all the colleagues and nothing else: the list a document is sent to each of.
+ *
  * Only what this organization's role would see in those lists; a phone hidden from operators stays
  * hidden here too (with-rls masks it).
  */
@@ -21,7 +23,12 @@ import { applyRecordFilter } from "@/lib/sharing-rules"
 const PER_GROUP = 6
 
 export const GET = withRlsAuth("signatures", "read", async (req, { orgId, userId, role }) => {
-  const q = (new URL(req.url).searchParams.get("q") ?? "").trim().slice(0, 100)
+  const query = new URL(req.url).searchParams
+  if (query.get("everyone") === "1") {
+    const users = await prisma.user.findMany({ where: { organizationId: orgId, isActive: true, role: { not: "reviewer" } }, select: { id: true, name: true, email: true, phone: true }, orderBy: { name: "asc" }, take: 500 })
+    return NextResponse.json({ success: true, data: { me: userId ?? null, users, contacts: null, companies: null, deals: null } })
+  }
+  const q = (query.get("q") ?? "").trim().slice(0, 100)
   const access = orgRoleAccess(orgId)
   const may = (scope: "companies" | "contacts" | "deals") => checkPermission(role as Role, scope, "read", access)
   const named = { contains: q, mode: "insensitive" as const }

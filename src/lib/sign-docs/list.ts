@@ -9,6 +9,7 @@
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { mayManageSignDocument, visibleSignDocuments, type SignReader } from "@/lib/sign-docs/access"
+import { batchRows, singleDocuments } from "@/lib/sign-docs/batch"
 import { documentStatus, LIST_SIGNER_SELECT, rowAction, rowSigners, type EnvelopeFacts, type SignRow } from "@/lib/sign-docs/view"
 
 export const SIGN_TABS = ["waiting", "signed", "closed", "draft"] as const
@@ -93,7 +94,7 @@ export async function listSignatures(
   const { now } = input
   const q = input.q.trim().slice(0, 100)
   const named = { contains: q, mode: "insensitive" as const }
-  const visible = visibleSignDocuments(reader)
+  const visible: Prisma.SignDocumentWhereInput = { AND: [visibleSignDocuments(reader), singleDocuments(reader)] }
   const documentSearch: Prisma.SignDocumentWhereInput = q
     ? { OR: [{ title: named }, { fileName: named }, { company: { name: named } }, { contact: { fullName: named } }, { deal: { name: named } }, { envelopes: { some: { signers: { some: { fullName: named } } } } }] }
     : {}
@@ -103,7 +104,10 @@ export async function listSignatures(
   const limit = Math.min(LIST_MAX, Math.max(1, input.limit))
   const contractWhere = input.contracts ? contractTabWhere(input.tab, reader.orgId, now) : null
 
-  const [documents, envelopes, ...counted] = await Promise.all([
+  const tabOf = (row: SignRow): SignTab => (row.status === "waiting" || row.status === "signed" ? row.status : "closed")
+  const [batches, found, documents, envelopes, ...counted] = await Promise.all([
+    batchRows(reader, {}, now),
+    q ? batchRows(reader, documentSearch, now) : Promise.resolve(null),
     prisma.signDocument.findMany({
       where: { AND: [visible, tabWhere(input.tab, now), documentSearch] },
       orderBy: { createdAt: "desc" },
@@ -147,10 +151,11 @@ export async function listSignatures(
       action: null,
     })
   }
+  rows.push(...(found ?? batches).filter((row) => tabOf(row) === input.tab))
   // What waits for this very reader stands first; the rest — the newest first.
   const mine = (row: SignRow) => (row.action?.kind === "sign" ? 0 : 1)
   rows.sort((a, b) => mine(a) - mine(b) || b.at.localeCompare(a.at))
-  const counts = Object.fromEntries(SIGN_TABS.map((tab, i) => [tab, (counted[i * 2] as number) + (counted[i * 2 + 1] as number)])) as Record<SignTab, number>
+  const counts = Object.fromEntries(SIGN_TABS.map((tab, i) => [tab, (counted[i * 2] as number) + (counted[i * 2 + 1] as number) + batches.filter((row) => tabOf(row) === tab).length])) as Record<SignTab, number>
   return { rows: rows.slice(0, limit), more: rows.length > limit, counts }
 }
 
@@ -201,11 +206,14 @@ export async function signatureTiles(reader: SignReader, input: { contracts: boo
 /** The documents of one card — a company's, a person's or a deal's — that this reader sees. */
 export async function cardSignatures(reader: SignReader, card: { companyId?: string | null; contactId?: string | null; dealId?: string | null }, now: Date): Promise<SignRow[]> {
   const where: Prisma.SignDocumentWhereInput = card.companyId ? { companyId: card.companyId } : card.contactId ? { contactId: card.contactId } : { dealId: card.dealId ?? "" }
-  const rows = (await prisma.signDocument.findMany({
-    where: { AND: [visibleSignDocuments(reader), where] },
-    orderBy: { createdAt: "desc" },
-    take: 100,
-    select: DOCUMENT_ROW_SELECT,
-  })) as DocumentRow[]
-  return rows.map((row) => documentRow(row, reader, now))
+  const [rows, batches] = await Promise.all([
+    prisma.signDocument.findMany({
+      where: { AND: [visibleSignDocuments(reader), singleDocuments(reader), where] },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      select: DOCUMENT_ROW_SELECT,
+    }) as Promise<DocumentRow[]>,
+    batchRows(reader, where, now),
+  ])
+  return [...rows.map((row) => documentRow(row, reader, now)), ...batches].sort((a, b) => b.at.localeCompare(a.at))
 }

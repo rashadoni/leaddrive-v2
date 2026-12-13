@@ -13,7 +13,7 @@ import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { mayManageSignDocument, visibleSignDocuments } from "@/lib/sign-docs/access"
 import { removeSignFile } from "@/lib/sign-docs/files"
-import { readDraft, readPlaces } from "@/lib/sign-docs/places"
+import { placedSigners, readDraft, readPlaces } from "@/lib/sign-docs/places"
 import { loadSignDocument, readerOf, readLinks } from "@/lib/sign-docs/server"
 import { documentStatus } from "@/lib/sign-docs/view"
 
@@ -63,7 +63,7 @@ export const PATCH = withRlsAuth("signatures", "write", async (req, auth, { para
       if (!onlyLinks && (status === "waiting" || status === "signed")) return { status: 409, code: "ALREADY_SENT" } as const
       const draft = input.draft === undefined ? readDraft(document.draft) : readDraft(input.draft)
       const pageCount = Array.isArray(document.pages) ? document.pages.length : 0
-      const places = readPlaces(input.places === undefined ? document.places : input.places, pageCount, draft.signers.length)
+      const places = readPlaces(input.places === undefined ? document.places : input.places, pageCount, placedSigners(draft))
       if (!places) return { status: 400, code: "PLACES_INVALID" } as const
       const saved = await tx.signDocument.update({
         where: { id },

@@ -20,6 +20,8 @@ vi.mock("@/lib/client/pdf-view", () => ({ canvasDensity: () => 1, openPdf: vi.fn
 
 import SignPortalPage from "@/app/sign/[token]/page"
 import { CardSignatures } from "@/components/signatures/card-signatures"
+import { BatchPage } from "@/components/signatures/batch-page"
+import { TemplateList } from "@/components/signatures/template-list"
 import { SignDocumentPage } from "@/components/signatures/document-page"
 import { SignatureList } from "@/components/signatures/signature-list"
 
@@ -66,7 +68,7 @@ const type = async (el: Element | null, value: string) => {
 const calls = (method: string) => sent.filter((c) => c.method === method)
 
 const doc = (over: Record<string, unknown> = {}) => ({
-  id: "d1", title: "Akt № 14", fileName: "akt.pdf", fileSize: 10, pages: [{ width: 595, height: 842 }], places: [], draft: { signers: [], copies: [], expiresInDays: 14, message: "" },
+  id: "d1", title: "Akt № 14", fileName: "akt.pdf", fileSize: 10, pages: [{ width: 595, height: 842 }], places: [], draft: { signers: [], copies: [], expiresInDays: 14, message: "", each: false },
   status: "draft", company: null, contact: null, deal: null, createdAt: "2026-12-13T08:00:00Z", updatedAt: "2026-12-13T08:00:00Z", sentBy: null, may: { manage: true, edit: true, sign: false }, envelope: null, history: [], ...over,
 })
 
@@ -118,7 +120,7 @@ describe("preparing a document", () => {
   })
 
   it("a number the server cannot read is said at that person", async () => {
-    const draft = { signers: [{ fullName: "A", phone: "+994550000011", email: "", userId: null }, { fullName: "B", phone: "+994500000000", email: "", userId: null }], copies: [], expiresInDays: 14, message: "" }
+    const draft = { signers: [{ fullName: "A", phone: "+994550000011", email: "", userId: null }, { fullName: "B", phone: "+994500000000", email: "", userId: null }], copies: [], expiresInDays: 14, message: "", each: false }
     const places = [1, 2].map((signer) => ({ id: `p${signer}`, signer, kind: "signature", page: 1, x: 0.1 * signer, y: 0.5, w: 0.2, h: 0.05 }))
     server = (m, u) => {
       if (m === "PATCH") return { body: { success: true } }
@@ -134,7 +136,7 @@ describe("preparing a document", () => {
   it("the one who signs first goes straight to their own signing page", async () => {
     const assign = vi.fn()
     vi.stubGlobal("location", { ...window.location, assign, href: "http://localhost/signatures/d1", origin: "http://localhost", pathname: "/signatures/d1", search: "" })
-    const draft = { signers: [{ fullName: "Aysel", phone: "+994550000011", email: "", userId: "u-me" }], copies: [], expiresInDays: 14, message: "" }
+    const draft = { signers: [{ fullName: "Aysel", phone: "+994550000011", email: "", userId: "u-me" }], copies: [], expiresInDays: 14, message: "", each: false }
     server = (m, u) => {
       if (m === "PATCH") return { body: { success: true } }
       if (u.endsWith("/send")) return { status: 201, body: { data: { signer: { fullName: "Aysel" }, mine: true, signingPath: "/sign/abc", delivery: null } } }
@@ -223,5 +225,68 @@ describe("signing a PDF by the link", () => {
     await click(q("sign-submit"))
     expect(container.textContent).toContain("imza qəbul edilmədi")
     expect(container.textContent).not.toContain("English")
+  })
+})
+
+describe("a copy for everyone, and templates", () => {
+  const any = (id: string) => document.querySelector(`[data-testid="${id}"]`) as HTMLElement | null
+  const signature = { id: "p", signer: 1, kind: "signature", page: 1, x: 0.1, y: 0.1, w: 0.2, h: 0.05 }
+
+  it("colleagues are ticked, the places stay one, and the sending opens its own page", async () => {
+    server = (m, u) => {
+      if (u.endsWith("everyone=1")) return { body: { data: { me: "u-me", users: [{ id: "u1", name: "Aysel", phone: "+994550000011", email: "a@n.az" }, { id: "u2", name: "Tural", phone: "", email: "t@n.az" }], contacts: null, companies: null, deals: null } } }
+      if (m === "PATCH") return { body: { success: true } }
+      if (u.endsWith("/send")) return { status: 201, body: { data: { batchId: "d1", total: 2, reached: 2 } } }
+      if (u === "/api/v1/signatures/d1") return { body: { data: doc({ places: [signature, { ...signature, id: "p2", signer: 2 }], draft: { signers: [{ fullName: "X", phone: "", email: "", userId: null }, { fullName: "Y", phone: "", email: "", userId: null }], copies: [], expiresInDays: 14, message: "", each: false } }) } }
+    }
+    await show(createElement(SignDocumentPage, { id: "d1" }))
+    await click(q("mode-each"))
+    for (const label of ["removeSigner", "removeSigner"]) await click(container.querySelector(`[aria-label="${(az as never as { signatures: Record<string, string> }).signatures[label]}"]`))
+    await click(q("each-choose"))
+    await click(any("each-everyone"))
+    await click(any("each-chosen"))
+    expect(q("each-count")?.textContent).toBe("2 nəfər")
+    await click(q("signature-send"))
+    const saved = calls("PATCH")[0].body as { draft: { each: boolean; signers: Array<{ userId: string }> }; places: Array<{ id: string }> }
+    expect(saved.draft).toMatchObject({ each: true, signers: [{ userId: "u1" }, { userId: "u2" }] })
+    expect(saved.places.map((one) => one.id)).toEqual(["p"])
+    expect(router.push).toHaveBeenCalledWith("/signatures/batch/d1")
+  })
+
+  it("a taken template name is said in the dialog and replaced only when pressed", async () => {
+    server = (m, u, body) => {
+      if (m === "PATCH") return { body: { success: true } }
+      if (m === "POST") return (body as { replace?: boolean }).replace ? { body: { data: { id: "t" } } } : { status: 409, body: { code: "NAME_TAKEN", mayReplace: true } }
+      if (u === "/api/v1/signatures/d1") return { body: { data: doc({ places: [signature], draft: { signers: [{ fullName: "Aysel", phone: "+994550000011", email: "", userId: "u-me" }], copies: [], expiresInDays: 14, message: "", each: false } }) } }
+    }
+    await show(createElement(SignDocumentPage, { id: "d1" }))
+    await click(q("template-save"))
+    await act(async () => void document.querySelector("#template-name")!.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })))
+    await flush()
+    expect(any("template-problem")?.textContent).toContain("Bu adda şablon var")
+    await click(any("template-replace"))
+    expect(calls("POST").map((c) => c.body)).toEqual([{ documentId: "d1", title: "Akt № 14" }, { documentId: "d1", title: "Akt № 14", replace: true }])
+    expect(any("template-problem")).toBeNull()
+  })
+
+  it("a template opens a new document; a sending reminds everybody in one press", async () => {
+    server = (m, u) => {
+      if (u.endsWith("/use")) return { status: 201, body: { data: { id: "d9" } } }
+      if (u.endsWith("/templates")) return { body: { data: { templates: [{ id: "t1", title: "Akt", pages: 2, places: 3, each: false, signers: ["Aysel", ""], mayDelete: false }] } } }
+      if (u.endsWith("/remind")) return { body: { data: { reminded: 2, recently: 0 } } }
+      if (u.endsWith("/batch/b1")) return { body: { data: { id: "b1", title: "Təlimat", status: "waiting", signed: 1, total: 3, sentAt: null, expiresAt: null, people: [["a", "signed", "signed"], ["b", "waiting", "sent"], ["c", "waiting", "viewed"]].map(([id, status, state]) => ({ documentId: id, status, state, fullName: id, at: null })) } } }
+    }
+    await show(createElement(TemplateList))
+    expect(q("template-t1")?.textContent).toContain("Aysel, Qarşı tərəf")
+    await click(q("template-use-t1"))
+    expect(router.push).toHaveBeenCalledWith("/signatures/d9")
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    await show(createElement(BatchPage, { id: "b1" }))
+    expect(container.textContent).toContain("3 nəfərdən 1 nəfər imzalayıb")
+    await click(q("batch-waiting"))
+    expect(container.querySelectorAll('[data-testid^="batch-person-"]')).toHaveLength(2)
+    await click(q("batch-remind"))
+    expect(calls("POST").at(-1)?.url).toBe("/api/v1/signatures/batch/b1/remind")
   })
 })

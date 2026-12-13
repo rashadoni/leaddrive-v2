@@ -18,6 +18,8 @@ export interface SignDocumentView {
   createdAt: string
   updatedAt: string
   sentBy: string | null
+  /** The sending «hərəyə öz nüsxəsi» this is a copy of — for who follows it. */
+  batchId?: string | null
   may: { manage: boolean; edit: boolean; sign: boolean }
   envelope: null | {
     id: string

@@ -76,6 +76,7 @@ export function fileProblemKey(code: unknown): string {
     case "SIGNED": return "fileSigned"
     case "TOO_LARGE": return "fileTooLarge"
     case "TOO_MANY_PAGES": return "fileTooManyPages"
+    case "TOO_MANY_FILES": return "fileTooMany"
     case "BROKEN": return "fileBroken"
     default: return "uploadFailed"
   }

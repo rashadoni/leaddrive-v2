@@ -43,6 +43,8 @@ export const PLACE_SIZE: Record<PlaceKind, { w: number; h: number }> = {
 export const MAX_PLACES = 200
 export const MAX_SIGNERS = 10
 export const MAX_COPIES = 10
+/** «Hərəyə öz nüsxəsi»: how many people one sending reaches. */
+export const MAX_EACH = 100
 export const PLACE_LABEL_MAX = 60
 export const PLACE_VALUE_MAX = 120
 export const LINK_DAYS = [3, 7, 14, 30, 60] as const
@@ -110,7 +112,12 @@ export interface SignDraft {
   copies: DraftCopy[]
   expiresInDays: number
   message: string
+  /** Everybody gets a copy of their own instead of signing one document together; the places are the first signer's. */
+  each: boolean
 }
+
+/** Whose places there are on the page: in a sending to many everyone signs at the same ones. */
+export const placedSigners = (draft: Pick<SignDraft, "each" | "signers">) => (draft.each ? 1 : draft.signers.length)
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "")
 
@@ -123,13 +130,14 @@ export function readDraft(value: unknown): SignDraft {
   }
   const days = num(r.expiresInDays)
   return {
-    signers: (Array.isArray(r.signers) ? r.signers.slice(0, MAX_SIGNERS) : []).map(person),
+    signers: (Array.isArray(r.signers) ? r.signers.slice(0, r.each === true ? MAX_EACH : MAX_SIGNERS) : []).map(person),
     copies: (Array.isArray(r.copies) ? r.copies.slice(0, MAX_COPIES) : []).map((raw) => {
       const { fullName, phone, email } = person(raw)
       return { fullName, phone, email }
     }),
     expiresInDays: days !== null && Number.isInteger(days) && days >= 1 && days <= 365 ? days : DEFAULT_LINK_DAYS,
     message: text(r.message, 1000),
+    each: r.each === true,
   }
 }
 
@@ -145,6 +153,7 @@ export function sendProblems(draft: SignDraft, places: readonly SignPlace[]): Se
   const problems: SendProblem[] = []
   draft.signers.forEach((signer, index) => {
     if (!signer.fullName.trim()) problems.push({ code: "SIGNER_NAME", signer: index })
+    if (draft.each && index > 0) return
     if (!places.some((place) => place.signer === index + 1 && place.kind === "signature")) problems.push({ code: "NO_PLACE", signer: index })
   })
   return problems
@@ -175,4 +184,27 @@ export function withoutSigner(places: readonly SignPlace[], signer: number): Sig
 /** Two signers changing places in the order take their places on the page with them. */
 export function swapSigners(places: readonly SignPlace[], a: number, b: number): SignPlace[] {
   return places.map((p) => (p.signer === a ? { ...p, signer: b } : p.signer === b ? { ...p, signer: a } : p))
+}
+
+/** A signer of a template: a colleague stays, the other side is asked for every time. */
+export function templateDraft(draft: SignDraft): SignDraft {
+  return { ...draft, copies: [], signers: draft.signers.map((signer) => (signer.userId ? signer : { fullName: "", phone: "", email: "", userId: null })) }
+}
+
+/**
+ * People pasted from a sheet or a message, one a line: «Aynur Məmmədova; 050 123 45 67; aynur@firma.az», in any
+ * order, the columns apart by a tab, «;» or «,». A line with no name in it is not a person.
+ */
+export function readPeopleList(pasted: string): Array<Pick<DraftSigner, "fullName" | "phone" | "email">> {
+  const people: Array<Pick<DraftSigner, "fullName" | "phone" | "email">> = []
+  for (const line of pasted.split(/\r?\n/)) {
+    let email = ""
+    let phone = ""
+    const rest = line
+      .replace(/[^\s;,<>()]+@[^\s;,<>()]+\.[^\s;,<>()]+/, (found) => { email = found; return ";" })
+      .replace(/\+?\d[\d\s()-]{6,}\d/, (found) => { phone = found.trim(); return ";" })
+    const fullName = rest.split(/[\t;,<>()]+/).map((part) => part.trim()).filter((part) => /\p{L}/u.test(part)).join(" ").replace(/^\d+[.)]?\s*/, "").slice(0, 200)
+    if (fullName) people.push({ fullName, phone, email })
+  }
+  return people
 }
