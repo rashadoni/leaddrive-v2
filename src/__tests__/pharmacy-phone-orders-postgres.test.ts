@@ -1206,6 +1206,8 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
     expect(order.lines.map(line => line.sourceName)).toEqual(["Но-шпа 2мл 40 мг № 25", "Кетонал 2 мл № 10", null])
     const sender = (waba: string) => async () => ({ id: "ch", organizationId: ZEYTUN, accessToken: "token", phoneNumberId: "pn1",
       businessAccountId: waba, verifyToken: null, appSecret: null, displayName: null })
+    // Meta gives every message its own id: a receipt's and a decision's of one order never match.
+    let messages = 0
     const meta = (category: string, upload = true) => {
       const calls: Array<{ url: string; body: unknown }> = []
       const doFetch = (async (url: string, init?: { body?: unknown }) => {
@@ -1213,7 +1215,7 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
         if (url.includes("/message_templates")) return new Response(JSON.stringify({ data: [
           { name: new URL(url).searchParams.get("name"), language: "az", status: "APPROVED", category }] }), { status: 200 })
         if (url.endsWith("/media")) return upload ? new Response(JSON.stringify({ id: "media-1" }), { status: 200 }) : new Response("{}", { status: 500 })
-        return new Response(JSON.stringify({ messages: [{ id: `wamid.${calls.length}` }] }), { status: 200 })
+        return new Response(JSON.stringify({ messages: [{ id: `wamid.own-${++messages}` }] }), { status: 200 })
       }) as unknown as typeof fetch
       return { calls, doFetch }
     }
