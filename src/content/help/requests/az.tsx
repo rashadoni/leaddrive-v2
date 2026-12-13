@@ -34,12 +34,14 @@ export default function RequestsHelpAz() {
           <HelpDef term="Sual ver">sorğu sizdə qalır, sual göndərənə gedir.</HelpDef>
           <HelpDef term="Geri götür">qərar verilməyibsə, göndərən sorğunu dayandırır.</HelpDef>
         </dl>
+        <p className="mt-3">«Məndən gözləyir»in altında «Digər bölmələrdən» — sizin qərarınızı gözləyən müqavilələr, təchizatçı sifarişləri və ödənişlər. Qərar onların öz səhifəsində verilir. Təsdiqlənmiş sorğunu <HelpKey>PDF</HelpKey> kimi açmaq və ya <HelpKey>İmzaya göndər</HelpKey> ilə «İmzalar»a keçirmək olar.</p>
       </HelpSection>
 
       <HelpCallout kind="tip">Telegram-da əməkdaş botuna qoşulmusunuzsa, sorğu ora da gəlir: <HelpKey>Təsdiqlə</HelpKey>, <HelpKey>İmtina</HelpKey> və <HelpKey>Sual ver</HelpKey> düymələri ilə. Bir gün cavab yoxdursa, CRM xatırladır — üç dəfəyə qədər.</HelpCallout>
 
       <HelpSection title="Qaydalar (administrator)">
         <p><HelpKey>Sorğu növləri</HelpKey>: hər növdə hansı sahə soruşulur və kim, hansı məbləğdən yuxarı qərar verir. Öz növünüzü də yarada bilərsiniz. «Əməkdaşın rəhbəri» istifadəçi kartındakı «Rəhbəri» sahəsindən götürülür; boşdursa, administratorlar baxır.</p>
+        <p className="mt-3">Təsdiqdən sonra xərc Maliyyədə ödəniş tapşırığının qaralaması, satınalma isə Təchizatda sorğu olur — bu bölmələr sizdə varsa. Növün səhifəsində söndürmək olar.</p>
       </HelpSection>
 
       <HelpCallout kind="warning">Öz sorğusuna heç kim özü qərar vermir. İş günləri Kadr uçotunda aparılan əməkdaş məzuniyyəti orada istəyir — qalıq və tabel oradadır. Təsdiq pul göndərmir.</HelpCallout>

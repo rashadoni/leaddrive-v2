@@ -34,12 +34,14 @@ export default function RequestsHelpEn() {
           <HelpDef term="Ask">the request stays with you, the question goes to its author.</HelpDef>
           <HelpDef term="Withdraw">until it is decided, the author can stop the request.</HelpDef>
         </dl>
+        <p className="mt-3">Below what waits for you is “From other sections”: contracts, supplier orders and payments waiting for your decision. They are decided on their own pages. An approved request opens as a <HelpKey>PDF</HelpKey> or goes to Signatures with <HelpKey>Send for signature</HelpKey>.</p>
       </HelpSection>
 
       <HelpCallout kind="tip">If you are connected to the staff bot in Telegram, the request arrives there too — with <HelpKey>Approve</HelpKey>, <HelpKey>Decline</HelpKey> and <HelpKey>Ask</HelpKey>. No answer for a day — the CRM reminds you, up to three times.</HelpCallout>
 
       <HelpSection title="Rules (administrator)">
         <p><HelpKey>Kinds of requests</HelpKey>: which fields each kind asks for and who decides, including above what amount. You can add a kind of your own. “The person’s manager” comes from “Manager” on the user card; when it is empty, administrators decide.</p>
+        <p className="mt-3">After approval an expense becomes a draft payment order in Finance and a purchase becomes a request in Procurement, if you have those sections. Switch it off on the kind’s page.</p>
       </HelpSection>
 
       <HelpCallout kind="warning">Nobody decides their own request. A person whose working days are kept in Personnel asks for leave there — the balance and the timesheet are there. An approval does not send money.</HelpCallout>

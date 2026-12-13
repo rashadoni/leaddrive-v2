@@ -135,6 +135,7 @@ async function act(link: LinkRow, card: { id: string }, payload: CardPayload, wh
   const person = { userId: loaded.actor.userId, role: loaded.actor.role }
   // lazy: notify.ts sends cards through this file
   const { notifyDecision, notifyTalk } = await import("@/lib/requests/notify")
+  const { settleOutcome } = await import("@/lib/requests/outcome")
   try {
     if (what === "ask") {
       await askAboutRequest({ orgId, person, requestId: payload.requestId, stepId: payload.stepId, text: text ?? "", via: "telegram", now })
@@ -144,6 +145,7 @@ async function act(link: LinkRow, card: { id: string }, payload: CardPayload, wh
     }
     const decided = await decideRequest({ orgId, person, requestId: payload.requestId, stepId: payload.stepId, decision: what, text, via: "telegram", now })
     await prisma.telegramStaffAction.update({ where: { id: card.id }, data: { status: "done", resultId: payload.requestId, decidedAt: now } })
+    if (decided.status === "approved") await settleOutcome(orgId, payload.requestId, now)
     await notifyDecision(orgId, payload.requestId, { status: decided.status, deciderId: person.userId, text })
     const words = what === "approve" ? `${T.approved}${decided.status === "pending" ? `. ${T.next}` : ""}` : `${T.rejected}: ${text}`
     return { toast: what === "approve" ? T.approved : T.rejected, card: { text: `${payload.text}\n\n${words}`, buttons: openButton(payload.requestId) } }

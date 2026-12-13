@@ -55,6 +55,8 @@ export async function createRequest(input: {
   currency: string
   files: NewRequestFile[]
   requestKey: string
+  /** What the approval prepares; the caller has checked that the organization has the module. */
+  after?: "payment" | "purchase" | null
   now?: Date
 }): Promise<{ id: string; number: number; repeated: boolean }> {
   const { orgId, userId, type, data } = input
@@ -90,6 +92,7 @@ export async function createRequest(input: {
         remindDaily: type.remindDaily,
         createdBy: userId,
         requestKey: input.requestKey,
+        after: input.after ?? null,
         createdAt: now,
       },
       select: { id: true, number: true },

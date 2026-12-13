@@ -12,15 +12,16 @@ import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { listRequestTypes } from "@/lib/requests/type-store"
 import { leaveBelongsToPersonnel } from "@/lib/requests/server"
 import { readTypeInput } from "@/lib/requests/type-input"
+import { possibleOutcomes } from "@/lib/requests/outcome"
 
 export const GET = withRlsAuth("requests", "read", async (_req, auth) => {
   const admin = isAdmin(auth.role)
-  const [types, currency, leaveElsewhere] = await Promise.all([listRequestTypes(auth.orgId), resolveOrgDefaultCurrency(auth.orgId), leaveBelongsToPersonnel(auth.orgId, auth.userId)])
+  const [types, outcomes, currency, leaveElsewhere] = await Promise.all([listRequestTypes(auth.orgId), possibleOutcomes(auth.orgId), resolveOrgDefaultCurrency(auth.orgId), leaveBelongsToPersonnel(auth.orgId, auth.userId)])
   const people = admin
     ? ((await prisma.user.findMany({ where: { organizationId: auth.orgId, isActive: true, anonymizedAt: null, role: { not: "reviewer" } }, orderBy: { name: "asc" }, select: { id: true, name: true, role: true, hiddenModules: true } })) as Array<{ id: string; name: string; role: string; hiddenModules: unknown }>)
         .filter((person) => userOpensModule(person, "approvals")).map(({ id, name, role }) => ({ id, name, role }))
     : []
-  return NextResponse.json({ success: true, data: { types: admin ? types : types.filter((type) => type.isActive), currency, leaveElsewhere, mayManage: admin, people } })
+  return NextResponse.json({ success: true, data: { types: admin ? types : types.filter((type) => type.isActive), outcomes, currency, leaveElsewhere, mayManage: admin, people } })
 })
 
 export const POST = withRlsAuth("requests", "write", async (req, auth) => {

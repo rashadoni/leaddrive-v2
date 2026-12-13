@@ -16275,7 +16275,8 @@ model SignDocument {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  envelopes EsignEnvelope[]
+  envelopes       EsignEnvelope[]
+  approvalRequest ApprovalRequest?
 
   @@index([organizationId, createdAt])
   @@index([companyId])
@@ -16297,6 +16298,8 @@ model ApprovalType {
   name           String?
   fields         Json
   steps          Json
+  /// What «Təsdiqlə» prepares: "payment" | "purchase" | "none". Null: as the ready kind came.
+  after          String?
   remindDaily    Boolean      @default(true)
   isActive       Boolean      @default(true)
   sortOrder      Int          @default(0)
@@ -16338,6 +16341,14 @@ model ApprovalRequest {
   createdBy      String
   /// One press of «Göndər» is one request, however often it arrives.
   requestKey     String
+  /// What its approval prepares, as the kind said when it was sent: "payment" | "purchase".
+  after          String?
+  /// What was prepared: "payment_order" | "purchase_request", and which.
+  outcomeKind    String?
+  outcomeId      String?
+  /// The approved request put on paper and sent to «İmzalar».
+  signDocumentId String?       @unique
+  signDocument   SignDocument? @relation(fields: [signDocumentId], references: [id], onDelete: SetNull)
   decidedAt      DateTime?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt

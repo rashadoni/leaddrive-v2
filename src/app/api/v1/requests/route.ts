@@ -15,6 +15,8 @@ import { loadRequestType } from "@/lib/requests/type-store"
 import { dropRequestFile, fileKind, REQUEST_FILE_MAX_BYTES, REQUEST_FILES_MAX, storeRequestFile } from "@/lib/requests/files"
 import { createRequest, type NewRequestFile } from "@/lib/requests/store"
 import { notifyStep } from "@/lib/requests/notify"
+import { outcomeFor } from "@/lib/requests/outcome"
+import { waitingElsewhere } from "@/lib/requests/elsewhere"
 import { listRequests, REQUEST_PAGE, REQUEST_TABS, type RequestTab } from "@/lib/requests/view"
 import { leaveBelongsToPersonnel, readCustomer, refusal } from "@/lib/requests/server"
 
@@ -37,12 +39,14 @@ const schema = z.strictObject({
 export const GET = withRlsAuth("requests", "read", async (req, auth) => {
   const query = new URL(req.url).searchParams
   const asked = query.get("tab") as RequestTab
+  const tab = REQUEST_TABS.includes(asked) ? asked : "waiting"
   try {
-    const data = await listRequests(
-      { orgId: auth.orgId, userId: auth.userId, role: auth.role },
-      { tab: REQUEST_TABS.includes(asked) ? asked : "waiting", typeKey: query.get("type"), limit: Number.parseInt(query.get("limit") ?? "", 10) || REQUEST_PAGE },
-    )
-    return NextResponse.json({ success: true, data })
+    const [data, elsewhere] = await Promise.all([
+      listRequests({ orgId: auth.orgId, userId: auth.userId, role: auth.role }, { tab, typeKey: query.get("type"), limit: Number.parseInt(query.get("limit") ?? "", 10) || REQUEST_PAGE }),
+      waitingElsewhere(auth),
+    ])
+    const counts = { ...data.counts, waiting: data.counts.waiting + elsewhere.length }
+    return NextResponse.json({ success: true, data: { ...data, counts, elsewhere: tab === "waiting" && !query.get("type") ? elsewhere : [] } })
   } catch (error) {
     console.error("[requests GET]", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
@@ -84,7 +88,7 @@ export const POST = withRlsAuth("requests", "write", async (req, auth) => {
         stored.push({ fileName: (file.name || `file.${kind.ext}`).slice(0, 255), fileKey: await storeRequestFile(orgId, bytes, kind.ext), fileSize: bytes.length, mimeType: kind.mime })
       }
     }
-    const created = await createRequest({ orgId, userId, type, data: data as RequestInput, currency: await resolveOrgDefaultCurrency(orgId), files: stored, requestKey })
+    const created = await createRequest({ orgId, userId, type, data: data as RequestInput, currency: await resolveOrgDefaultCurrency(orgId), files: stored, requestKey, after: await outcomeFor(orgId, type.after) })
     written = !created.repeated
     if (written) {
       logAudit(orgId, "create", "approval_request", created.id, `№ ${created.number}`, { newValue: { typeKey }, userId })

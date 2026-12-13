@@ -103,6 +103,9 @@ const PDF = Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer<<>>\n%%EOF")
   let userRoute!: typeof import("@/app/api/v1/users/[id]/route")
   let staff!: typeof import("@/lib/telegram-staff/handle-update")
   let reminders!: typeof import("@/lib/requests/reminders")
+  let outcomes!: typeof import("@/lib/requests/outcome")
+  let signRoute!: typeof import("@/app/api/v1/requests/[id]/sign/route")
+  let pdfRoute!: typeof import("@/app/api/v1/requests/[id]/pdf/route")
   let createdDb = false
   let createdRole = false
   const tg: Array<{ method: string; body: Record<string, unknown> }> = []
@@ -167,6 +170,7 @@ const PDF = Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer<<>>\n%%EOF")
     createdDb = true
     cli(["db", "push", "--schema", schemaWithoutEmbeddings(), "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb })
     sql(scratch!.adminDb, leftovers(migration("20270208090000_approval_requests")))
+    sql(scratch!.adminDb, leftovers(migration("20270210090000_approval_outcomes")))
     for (const table of ["notifications", "telegram_staff_bots", "telegram_staff_links", "telegram_staff_actions"]) {
       sql(scratch!.adminDb, `ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY; ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY; CREATE POLICY tenant_isolation ON "${table}" USING ("organizationId" = current_setting('app.org_id', true) OR current_setting('app.rls_bypass', true) = 'on') WITH CHECK ("organizationId" = current_setting('app.org_id', true) OR current_setting('app.rls_bypass', true) = 'on');`)
     }
@@ -196,6 +200,9 @@ const PDF = Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer<<>>\n%%EOF")
     userRoute = await import("@/app/api/v1/users/[id]/route")
     staff = await import("@/lib/telegram-staff/handle-update")
     reminders = await import("@/lib/requests/reminders")
+    outcomes = await import("@/lib/requests/outcome")
+    signRoute = await import("@/app/api/v1/requests/[id]/sign/route")
+    pdfRoute = await import("@/app/api/v1/requests/[id]/pdf/route")
     const { encryptForTenantBound } = await import("@/lib/crypto/tenant-pii-encryption")
 
     await bypass(async () => {
@@ -414,5 +421,128 @@ const PDF = Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer<<>>\n%%EOF")
     await decide("aysel", id, await stepOf(id), "reject", "yox")
     await expect(bypass(() => prisma.approvalRequest.update({ where: { id }, data: { status: "approved" } }))).rejects.toThrow(/already decided/)
     expect(await rls.runWithTenant(OTHER, async () => prisma.approvalRequest.count())).toBe(0)
+  })
+
+  describe("what an approval prepares, and what waits in the other sections", () => {
+    const modules = (on: Record<string, boolean>) => bypass(() => prisma.organization.update({ where: { id: ORG }, data: { modules: { approvals: true, crm: true, ...on } } }))
+    /** Sent by `who` and approved by whoever its steps ask, as an administrator. */
+    const approved = async (who: string, data: Record<string, unknown>) => {
+      const sent = await ask(who, data)
+      expect(sent.status).toBe(201)
+      const id = sent.body.data.id as string
+      let last: Awaited<ReturnType<typeof decide>> | null = null
+      for (let step = await stepOf(id); step; step = await stepOf(id)) last = await decide("rauf", id, step, "approve")
+      expect(last?.status).toBe(200)
+      return { id, view: last!.body.data }
+    }
+    const sign = async (who: string, id: string) => { as(who); return read(await signRoute.POST(req(`/api/v1/requests/${id}/sign`, "POST"), p({ id }))) }
+
+    it("an expense becomes one draft payment order in the name of who asked; without Finance — nothing", async () => {
+      await modules({})
+      const bare = await approved("elvin", expense("Taksi", 12))
+      expect(bare.view).toMatchObject({ after: null, outcome: null })
+      await modules({ finance: true })
+      as("rauf")
+      expect((await read(await typesRoute.GET(req("/api/v1/requests/types")))).body.data.outcomes).toEqual({ payment: true, purchase: false })
+      const { id, view } = await approved("elvin", expense("Gəncəyə ezamiyyət", 86.4))
+      expect(view.outcome).toMatchObject({ kind: "payment_order", number: "ПП-001" })
+      const orders = await bypass(() => prisma.paymentOrder.findMany({ where: { organizationId: ORG } }))
+      expect(orders).toHaveLength(1)
+      expect(orders[0]).toMatchObject({ status: "draft", amount: 86.4, currency: "AZN", counterpartyName: "elvin", createdBy: "elvin" })
+      expect(orders[0].purpose).toContain("Gəncəyə ezamiyyət")
+      await rls.runWithTenant(ORG, async () => Promise.all([outcomes.settleOutcome(ORG, id), outcomes.settleOutcome(ORG, id)]))
+      expect(await bypass(() => prisma.paymentOrder.count({ where: { organizationId: ORG } }))).toBe(1)
+    })
+
+    it("a refused request prepares nothing, and the database holds that an outcome needs an approval", async () => {
+      await modules({ finance: true })
+      const sent = await ask("elvin", expense("Saat", 900))
+      const id = sent.body.data.id as string
+      await decide("rauf", id, await stepOf(id), "reject", "Büdcə yoxdur")
+      expect((await get("elvin", id)).body.data).toMatchObject({ status: "rejected", after: "payment", outcome: null })
+      await expect(bypass(() => prisma.approvalRequest.update({ where: { id }, data: { outcomeKind: "payment_order", outcomeId: "x" } }))).rejects.toThrow()
+    })
+
+    it("what could not be prepared at once is prepared by the tick, once, and its number does not collide", async () => {
+      await modules({ finance: true })
+      const { id } = await approved("elvin", expense("Otel", 200))
+      const two = await approved("nigar", expense("Yanacaq", 50))
+      const numbers = (await bypass(() => prisma.paymentOrder.findMany({ where: { organizationId: ORG }, select: { orderNumber: true } }))).map((o: { orderNumber: string }) => o.orderNumber)
+      expect(new Set(numbers).size).toBe(numbers.length)
+      expect(two.view.outcome).not.toBeNull()
+      // as if the server had stopped between the decision and its outcome
+      const lost = await ask("elvin", expense("Kitab", 30))
+      const lostId = lost.body.data.id as string
+      await bypass(async () => {
+        await prisma.approvalStep.updateMany({ where: { requestId: lostId }, data: { status: "approved", decidedBy: "rauf", decidedAt: new Date(), via: "crm" } })
+        await prisma.approvalRequest.update({ where: { id: lostId }, data: { status: "approved", decidedAt: new Date(Date.now() - 5 * 60_000) } })
+      })
+      const before = await bypass(() => prisma.paymentOrder.count({ where: { organizationId: ORG } }))
+      expect(await outcomes.runPendingOutcomes()).toEqual({ prepared: 1 })
+      expect(await outcomes.runPendingOutcomes()).toEqual({ prepared: 0 })
+      expect(await bypass(() => prisma.paymentOrder.count({ where: { organizationId: ORG } }))).toBe(before + 1)
+      expect((await get("elvin", id)).body.data.outcome).not.toBeNull()
+    })
+
+    it("a purchase goes to the purchasers with its list", async () => {
+      await modules({ procurement: true })
+      const { view } = await approved("elvin", { typeKey: "purchase", title: "Ofis kresloları", items: [{ name: "Kreslo", quantity: 2 }, { name: "Masa", quantity: 1.5 }] })
+      expect(view.outcome).toMatchObject({ kind: "purchase_request", number: "PR-0001" })
+      const made = await bypass(() => prisma.purchaseRequest.findFirst({ where: { organizationId: ORG }, include: { items: { orderBy: { sortOrder: "asc" } } } }))
+      expect(made).toMatchObject({ status: "submitted", title: "Ofis kresloları", requestedById: "elvin" })
+      expect(made.items.map((item: { name: string; quantity: unknown }) => [item.name, Number(item.quantity)])).toEqual([["Kreslo", 2], ["Masa", 1.5]])
+      const told = await bypass(() => prisma.notification.findMany({ where: { organizationId: ORG, entityType: "purchase_request" }, select: { userId: true } }))
+      expect(told.map((n: { userId: string }) => n.userId)).toEqual(["aysel"])
+    })
+
+    it("an approved request is put on paper and opens in «İmzalar» once, with both people named", async () => {
+      await modules({})
+      const waitingOne = (await ask("elvin", { typeKey: "free", title: "Uzaqdan iş" })).body.data.id as string
+      expect((await sign("elvin", waitingOne)).status).toBe(409)
+      const { id } = await approved("elvin", { typeKey: "free", title: "Noutbuk evdə" })
+      expect((await sign("nigar", id)).status).toBe(404)
+      expect((await sign("other", id)).status).toBe(404)
+      const [a, b] = await Promise.all([sign("elvin", id), sign("elvin", id)])
+      expect(a.body.data.id).toBe(b.body.data.id)
+      const documents = await bypass(() => prisma.signDocument.findMany({ where: { organizationId: ORG } }))
+      expect(documents).toHaveLength(1)
+      expect(documents[0]).toMatchObject({ id: a.body.data.id, title: "Sərbəst sorğu: Noutbuk evdə", createdBy: "elvin" })
+      expect(documents[0].draft.signers.map((s: { userId: string }) => s.userId)).toEqual(["elvin", "rauf"])
+      as("elvin")
+      const paper = await pdfRoute.GET(req(`/api/v1/requests/${id}/pdf?lang=ru`), p({ id }))
+      expect(paper.headers.get("content-type")).toBe("application/pdf")
+      expect(Buffer.from(await paper.arrayBuffer()).subarray(0, 5).toString()).toBe("%PDF-")
+      as("nigar")
+      expect((await pdfRoute.GET(req(`/api/v1/requests/${id}/pdf`), p({ id }))).status).toBe(404)
+    })
+
+    it("contracts, supplier orders and payments wait here only for those who may decide them there", async () => {
+      await modules({})
+      const elsewhere = async (who: string) => { as(who); const r = (await read(await list.GET(req("/api/v1/requests?tab=waiting")))).body.data; return { ids: (r.elsewhere as Array<{ id: string }>).map((i) => i.id).sort(), all: r } }
+      await bypass(async () => {
+        const contract = await prisma.contract.create({ data: { id: "con-1", organizationId: ORG, contractNumber: "2026-043", title: "Xidmət", status: "pending_approval", currentApprovalStage: 1, valueAmount: 12400, currency: "AZN", createdBy: "nigar" } })
+        await prisma.contractApprovalStage.create({ data: { organizationId: ORG, contractId: contract.id, order: 1, label: "Satış", assigneeUserId: "elvin" } })
+        await prisma.contractApprovalStage.create({ data: { organizationId: ORG, contractId: contract.id, order: 2, label: "Menecer", assigneeUserId: "aysel" } })
+        await prisma.company.create({ data: { id: "sup-1", organizationId: ORG, name: "Təchizatçı" } })
+        const order = await prisma.purchaseOrder.create({ data: { id: "po-1", organizationId: ORG, seq: 7, supplierId: "sup-1", status: "pending_approval", totalAmount: 500, createdById: "elvin" } })
+        await prisma.purchaseOrderApprovalStep.create({ data: { organizationId: ORG, orderId: order.id, revision: 1, stepNo: 1, approverRole: "manager" } })
+        await prisma.paymentOrder.create({ data: { id: "pay-1", organizationId: ORG, orderNumber: "ПП-118", counterpartyName: "Qaimə", amount: 2150, purpose: "x", status: "pending_approval", createdBy: "aysel" } })
+        await prisma.paymentOrder.create({ data: { id: "pay-2", organizationId: ORG, orderNumber: "ПП-119", counterpartyName: "Qaimə", amount: 10, purpose: "x", status: "pending_approval", createdBy: "rauf" } })
+      })
+      // no module — the section is not read at all
+      expect((await elsewhere("rauf")).ids).toEqual([])
+      await modules({ contracts: true, finance: true, procurement: true })
+      const own = await waitingRequestsOf("aysel")
+      expect((await elsewhere("elvin")).ids).toEqual(["con-1"])
+      const aysel = await elsewhere("aysel")
+      expect(aysel.ids).toEqual(["pay-2", "po-1"]) // the second stage has not come, her own payment is not hers
+      expect(aysel.all.counts.waiting).toBe(own + 2)
+      expect(await waiting("aysel")).toBe(own + 2)
+      expect((await elsewhere("rauf")).ids).toEqual(["con-1", "pay-1", "pay-2", "po-1"])
+      expect((await elsewhere("other")).ids).toEqual([])
+      const row = aysel.all.elsewhere.find((i: { id: string }) => i.id === "po-1")
+      expect(row).toMatchObject({ number: "PO-0007", about: "Təchizatçı", amount: 500, author: "elvin", href: "/procurement/orders/po-1" })
+    })
+    const waitingRequestsOf = async (who: string) => { as(who); return ((await read(await list.GET(req("/api/v1/requests?tab=waiting")))).body.data.rows as unknown[]).length }
   })
 })

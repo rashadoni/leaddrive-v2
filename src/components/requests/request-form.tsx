@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils"
 
 interface Decider { who: string; above: number | null; people: Array<{ id: string; name: string | null }> }
 interface Customer { kind: "company" | "contact"; id: string; name: string }
-interface Setup { types: RequestType[]; currency: string; leaveElsewhere: boolean }
+interface Setup { types: RequestType[]; outcomes?: { payment: boolean; purchase: boolean }; currency: string; leaveElsewhere: boolean }
 const newKey = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9_-]/g, "")
 
 function CustomerField({ id, value, onChange, invalid }: { id: string; value: Customer | null; onChange: (next: Customer | null) => void; invalid: boolean }) {
@@ -332,6 +332,9 @@ export function RequestForm({ initialType }: { initialType?: string }) {
                   </li>
                 ))}
               </ol>
+            )}
+            {type.after !== "none" && setup.outcomes?.[type.after] && (
+              <div className="mt-5 rounded-lg border bg-muted/40 p-3 text-sm" data-testid="request-after"><p className="font-semibold">{t("afterTitle")}</p><p className="mt-0.5 text-xs text-muted-foreground">{t(`after_${type.after}`)}</p></div>
             )}
           </section>
           <Button type="button" className="w-full sm:hidden" disabled={busy} onClick={() => void send()} data-testid="request-send-phone">{busy ? <Loader2 className="animate-spin" /> : <Send />} {t("send")}</Button>

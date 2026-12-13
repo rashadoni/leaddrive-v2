@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
-import { Loader2, Paperclip, Plus, Settings2 } from "lucide-react"
+import { ArrowRight, Banknote, FileText, Loader2, PackageCheck, Paperclip, Plus, Settings2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { HelpButton } from "@/components/help/help-button"
 import { Hint } from "@/components/hint"
@@ -16,11 +16,15 @@ import { REQUEST_STATUS_CLASS, TypeIcon } from "@/components/requests/shared"
 import { Avatar, StatusDot } from "@/components/signatures/shared"
 import { useDayText } from "@/components/signatures/signature-list"
 import { amountLabel, requestHeading, typeLabel, workingDaysLabel } from "@/lib/requests/text"
+import type { ElsewhereItem } from "@/lib/requests/elsewhere"
 import type { RequestType } from "@/lib/requests/types"
 import type { RequestView } from "@/lib/requests/view"
+import { cn } from "@/lib/utils"
 
 type Tab = "waiting" | "mine" | "all"
-interface ListData { rows: RequestView[]; more: boolean; counts: { waiting: number; mine: number } }
+interface ListData { rows: RequestView[]; elsewhere?: ElsewhereItem[]; more: boolean; counts: { waiting: number; mine: number } }
+
+const ELSEWHERE_ICON = { contract: FileText, purchase_order: PackageCheck, payment_order: Banknote } as const
 
 /** Who the request waits for now, in one line. */
 export function useStepLine() {
@@ -68,6 +72,7 @@ export function RequestList() {
   }, [])
 
   const counts = data?.counts
+  const elsewhere = data?.elsewhere ?? []
   const tabs: Tab[] = ["waiting", "mine", "all"]
   return (
     <div className="flex-1 space-y-5 p-4 md:p-6">
@@ -103,7 +108,7 @@ export function RequestList() {
           </div>
         ) : !data ? (
           <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
-        ) : data.rows.length === 0 ? (
+        ) : data.rows.length === 0 && elsewhere.length === 0 ? (
           <div className="space-y-1 p-10 text-center text-sm text-muted-foreground" data-testid="requests-none">
             <p className="font-medium text-foreground">{t(`none_${tab}`)}</p>
             <p>{t(`none_${tab}_text`)}</p>
@@ -126,10 +131,11 @@ export function RequestList() {
                     <p className="flex flex-wrap items-center gap-2 text-sm"><Avatar name={request.author.name ?? "—"} /> {request.author.name ?? "—"} <span className="text-muted-foreground">· {day(request.createdAt, true)}</span></p>
                     {request.note && <p className="line-clamp-2 break-words text-sm text-muted-foreground">{request.note}</p>}
                     {request.items.length > 0 && <p className="break-words text-sm text-muted-foreground">{request.items.slice(0, 4).map((item) => `${item.name} × ${item.quantity}`).join(", ")}{request.items.length > 4 ? "…" : ""}</p>}
-                    {(request.files.length > 0 || line) && (
+                    {(request.files.length > 0 || line || (request.after && request.status === "pending")) && (
                       <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                         {request.files.length > 0 && <span className="inline-flex items-center gap-1"><Paperclip className="h-3.5 w-3.5" aria-hidden /> {request.files.map((f) => f.fileName).join(", ")}</span>}
                         {line && <span>{line}</span>}
+                        {request.after && request.status === "pending" && <span>{t(`afterLine_${request.after}`)}</span>}
                       </p>
                     )}
                   </div>
@@ -142,6 +148,30 @@ export function RequestList() {
               )
             })}
           </ul>
+        )}
+        {!failed && elsewhere.length > 0 && (
+          <div data-testid="requests-elsewhere">
+            <h2 className={cn("border-b bg-muted/40 px-4 py-2 text-sm font-medium text-muted-foreground", (data?.rows.length ?? 0) > 0 && "border-t")}>{t("elsewhere")}</h2>
+            <ul className="divide-y">
+              {elsewhere.map((item) => {
+                const Icon = ELSEWHERE_ICON[item.kind]
+                return (
+                  <li key={`${item.kind}-${item.id}`} className="flex flex-wrap items-start gap-x-4 gap-y-3 px-4 py-4" data-testid={`elsewhere-${item.id}`}>
+                    <Icon className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+                    <div className="min-w-0 flex-1 basis-64 space-y-1.5">
+                      <p className="flex flex-wrap items-baseline gap-x-3 font-semibold">
+                        <span className="break-words">{t(`elsewhere_${item.kind}`, { number: item.number })}</span>
+                        {item.amount !== null && item.currency && <span className="tabular-nums">{amountLabel(locale, item.amount, item.currency)}</span>}
+                      </p>
+                      {item.about && <p className="line-clamp-2 break-words text-sm text-muted-foreground">{item.about}</p>}
+                      <p className="flex flex-wrap items-center gap-2 text-sm">{item.author && <><Avatar name={item.author} /> {item.author}</>} <span className="text-muted-foreground">{item.author ? "· " : ""}{day(item.at, true)}</span></p>
+                    </div>
+                    <Button asChild size="sm" variant="outline"><Link href={item.href}><ArrowRight /> {t(`open_${item.kind}`)}</Link></Button>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
         )}
         {data?.more && !failed && <div className="border-t p-3 text-center"><Button type="button" variant="ghost" size="sm" onClick={() => setLimit((n) => n + 30)}>{t("showMore")}</Button></div>}
       </section>

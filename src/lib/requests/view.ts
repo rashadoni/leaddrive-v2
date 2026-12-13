@@ -57,7 +57,7 @@ export async function waitingRequests(reader: RequestReader, now: Date): Promise
 
 const REQUEST_SELECT = {
   id: true, number: true, typeKey: true, typeName: true, title: true, note: true, amount: true, currency: true, date: true, periodStart: true, periodEnd: true, startTime: true, endTime: true,
-  items: true, status: true, createdBy: true, createdAt: true, decidedAt: true,
+  items: true, status: true, createdBy: true, createdAt: true, decidedAt: true, after: true, outcomeKind: true, outcomeId: true, signDocumentId: true,
   company: { select: { id: true, name: true } },
   contact: { select: { id: true, fullName: true } },
   steps: { orderBy: { order: "asc" as const }, select: { id: true, order: true, who: true, approverIds: true, status: true, decidedBy: true, onBehalfOf: true, decidedAt: true, via: true } },
@@ -69,6 +69,7 @@ interface Row {
   id: string; number: number; typeKey: string; typeName: string | null; title: string | null; note: string | null
   amount: { toString(): string } | null; currency: string | null; date: Date | null; periodStart: Date | null; periodEnd: Date | null; startTime: string | null; endTime: string | null
   items: unknown; status: string; createdBy: string; createdAt: Date; decidedAt: Date | null
+  after: string | null; outcomeKind: string | null; outcomeId: string | null; signDocumentId: string | null
   company: { id: string; name: string } | null; contact: { id: string; fullName: string } | null
   steps: Array<{ id: string; order: number; who: string; approverIds: string[]; status: string; decidedBy: string | null; onBehalfOf: string | null; decidedAt: Date | null; via: string | null }>
   events: Array<{ id: string; kind: string; userId: string | null; text: string | null; via: string | null; createdAt: Date }>
@@ -110,7 +111,11 @@ export interface RequestView {
   events: Array<{ id: string; kind: string; person: RequestPerson | null; text: string | null; via: string | null; at: string }>
   /** The step this reader answers now. */
   stepId: string | null
-  may: { decide: boolean; answer: boolean; withdraw: boolean }
+  may: { decide: boolean; answer: boolean; withdraw: boolean; sign: boolean }
+  /** What the approval prepares, and — once it did — what exactly. */
+  after: "payment" | "purchase" | null
+  outcome: { kind: "payment_order" | "purchase_request"; id: string; number: string } | null
+  signDocumentId: string | null
 }
 
 const day = (value: Date | null) => value?.toISOString().slice(0, 10) ?? null
@@ -139,7 +144,10 @@ async function toViews(reader: RequestReader, rows: Row[], now: Date): Promise<R
       files: row.files,
       events: row.events.map((e) => ({ id: e.id, kind: e.kind, person: person(e.userId), text: e.text, via: e.via, at: e.createdAt.toISOString() })),
       stepId: standing.ok ? (active?.id ?? null) : null,
-      may: { decide: standing.ok, answer: mine && row.status === "pending" && lastTalk?.kind === "question", withdraw: mine && row.status === "pending" },
+      may: { decide: standing.ok, answer: mine && row.status === "pending" && lastTalk?.kind === "question", withdraw: mine && row.status === "pending", sign: row.status === "approved" && (mine || isRequestAdmin(reader.role) || row.steps.some((s) => s.decidedBy === reader.userId)) },
+      after: row.after === "payment" || row.after === "purchase" ? row.after : null,
+      outcome: row.outcomeKind && row.outcomeId ? { kind: row.outcomeKind as "payment_order" | "purchase_request", id: row.outcomeId, number: row.events.find((e) => e.kind === row.outcomeKind)?.text ?? "" } : null,
+      signDocumentId: row.signDocumentId,
     }
   }))
 }

@@ -28,12 +28,17 @@ export const READY_KEYS = ["leave", "expense", "purchase", "free"] as const
 export type ReadyKey = (typeof READY_KEYS)[number]
 export const isReadyKey = (key: string): key is ReadyKey => (READY_KEYS as readonly string[]).includes(key)
 
+/** What an approval prepares: a draft payment order, a request in «Təchizat», nothing. */
+export const AFTERS = ["none", "payment", "purchase"] as const
+export type After = (typeof AFTERS)[number]
+
 export interface RequestType {
   key: string
   /** Null: a ready kind under its own name in the reader's language. */
   name: string | null
   fields: TypeFields
   steps: TypeStep[]
+  after: After
   remindDaily: boolean
   isActive: boolean
 }
@@ -50,13 +55,13 @@ const off: TypeFields = { amount: "off", date: "off", period: "off", file: "off"
 const byManager: TypeStep[] = [{ who: "manager" }]
 
 export const READY_TYPES: Record<ReadyKey, RequestType> = {
-  leave: { key: "leave", name: null, fields: { ...off, period: "required", note: "optional" }, steps: byManager, remindDaily: true, isActive: true },
-  expense: { key: "expense", name: null, fields: { ...off, amount: "required", date: "optional", file: "optional", customer: "optional", note: "optional" }, steps: byManager, remindDaily: true, isActive: true },
-  purchase: { key: "purchase", name: null, fields: { ...off, amount: "optional", items: "required", file: "optional", note: "optional" }, steps: byManager, remindDaily: true, isActive: true },
-  free: { key: "free", name: null, fields: { ...off, file: "optional", note: "optional" }, steps: byManager, remindDaily: true, isActive: true },
+  leave: { key: "leave", name: null, fields: { ...off, period: "required", note: "optional" }, steps: byManager, after: "none", remindDaily: true, isActive: true },
+  expense: { key: "expense", name: null, fields: { ...off, amount: "required", date: "optional", file: "optional", customer: "optional", note: "optional" }, steps: byManager, after: "payment", remindDaily: true, isActive: true },
+  purchase: { key: "purchase", name: null, fields: { ...off, amount: "optional", items: "required", file: "optional", note: "optional" }, steps: byManager, after: "purchase", remindDaily: true, isActive: true },
+  free: { key: "free", name: null, fields: { ...off, file: "optional", note: "optional" }, steps: byManager, after: "none", remindDaily: true, isActive: true },
 }
 
-export const NEW_TYPE: Omit<RequestType, "key" | "name"> = { fields: { ...off, note: "optional" }, steps: byManager, remindDaily: true, isActive: true }
+export const NEW_TYPE: Omit<RequestType, "key" | "name"> = { fields: { ...off, note: "optional" }, steps: byManager, after: "none", remindDaily: true, isActive: true }
 
 const isObject = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value)
 
@@ -93,6 +98,16 @@ export type TypeProblem =
   | { code: "ABOVE_WITHOUT_AMOUNT"; step: number }
   /** Below the threshold nobody would decide. */
   | { code: "NO_STEP_ALWAYS" }
+
+/** The field an outcome is made of: a payment needs a sum, a purchase its list. */
+export const afterNeeds = (after: After): "amount" | "items" | null => (after === "payment" ? "amount" : after === "purchase" ? "items" : null)
+
+/** What this kind really prepares: nothing while the field it is made of may be left empty. */
+export function effectiveAfter(after: unknown, fields: TypeFields): After {
+  const known = AFTERS.includes(after as After) ? (after as After) : "none"
+  const needs = afterNeeds(known)
+  return needs && fields[needs] !== "required" ? "none" : known
+}
 
 export function typeProblems(type: Pick<RequestType, "key" | "name" | "fields" | "steps">): TypeProblem[] {
   const problems: TypeProblem[] = []

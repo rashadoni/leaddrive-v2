@@ -72,7 +72,7 @@ const formData = () => JSON.parse((calls("POST").at(-1)!.body as FormData).get("
 const request = (over: Record<string, unknown> = {}) => ({
   id: "r1", number: 7, typeKey: "expense", typeName: null, title: "Nahar", note: null, amount: 86.4, currency: "AZN", date: null, periodStart: null, periodEnd: null, startTime: null, endTime: null, items: [], customer: null,
   status: "pending", author: { id: "u-x", name: "Tural Vəliyev" }, createdAt: "2026-12-13T08:00:00Z", decidedAt: null, files: [], events: [],
-  steps: [{ id: "s1", who: "manager", status: "active", people: [{ id: "u-me", name: "Aysel Məmmədova" }], decidedBy: null, onBehalfOf: null, decidedAt: null }], stepId: "s1", may: { decide: true, answer: false, withdraw: false }, ...over,
+  steps: [{ id: "s1", who: "manager", status: "active", people: [{ id: "u-me", name: "Aysel Məmmədova" }], decidedBy: null, onBehalfOf: null, decidedAt: null }], stepId: "s1", may: { decide: true, answer: false, withdraw: false, sign: false }, after: null, outcome: null, signDocumentId: null, ...over,
 })
 
 describe("a new request", () => {
@@ -216,5 +216,44 @@ describe("the kinds of requests", () => {
     await show(createElement(TypeSettings, { typeKey: "expense" }))
     expect(container.textContent).toContain("yalnız administrator")
     expect(q("type-save")).toBeNull()
+  })
+})
+
+describe("after the approval, and what waits elsewhere", () => {
+  const done = { status: "approved", stepId: null, may: { decide: false, answer: false, withdraw: false, sign: true }, after: "payment", outcome: { kind: "payment_order", id: "p1", number: "ПП-012" } }
+  afterEach(() => { session.user = { id: "u-me", role: "sales", modules: { approvals: true } } })
+
+  it("the prepared payment is named to everyone and linked only for who can open Finance", async () => {
+    server = () => ({ body: { data: request(done) } })
+    await show(createElement(RequestPage, { id: "r1" }))
+    expect(q("request-outcome")?.textContent).toContain("ПП-012")
+    expect(q("request-outcome")?.querySelector("a")).toBeNull()
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    session.user = { id: "u-me", role: "admin", modules: { approvals: true, finance: true } }
+    await show(createElement(RequestPage, { id: "r1" }))
+    expect(q("request-outcome")?.querySelector("a")?.getAttribute("href")).toBe("/finance?tab=payments")
+  })
+
+  it("«İmzaya göndər» opens the document it made", async () => {
+    server = (m) => (m === "POST" ? { status: 201, body: { data: { id: "doc1" } } } : { body: { data: request(done) } })
+    await show(createElement(RequestPage, { id: "r1" }))
+    await click(q("request-sign"))
+    expect(calls("POST")[0].url).toBe("/api/v1/requests/r1/sign")
+    expect(router.push).toHaveBeenCalledWith("/signatures/doc1")
+  })
+
+  it("a contract waiting for this person is listed even when no request does", async () => {
+    server = (m, u) => (u.startsWith("/api/v1/requests?") ? { body: { data: { rows: [], more: false, counts: { waiting: 1, mine: 0 }, elsewhere: [{ kind: "contract", id: "c1", number: "2026-043", about: "Xidmət", amount: 12400, currency: "AZN", author: "Leyla", at: "2026-12-12T08:00:00Z", href: "/contracts/c1" }] } } } : undefined)
+    await show(createElement(RequestList))
+    expect(q("elsewhere-c1")?.textContent).toContain("Müqavilə 2026-043")
+    expect(q("elsewhere-c1")?.querySelector("a")?.getAttribute("href")).toBe("/contracts/c1")
+  })
+
+  it("the switch of a section the company does not have is not offered, and one whose field is not required is off", async () => {
+    server = (m, u) => (m === "GET" && u === "/api/v1/requests/types" ? { body: { data: { ...setup, outcomes: { payment: true, purchase: false } } } } : undefined)
+    await show(createElement(TypeSettings, { typeKey: "free" }))
+    expect(q("type-after-purchase")).toBeNull()
+    expect((q("type-after-payment") as HTMLButtonElement).disabled).toBe(true)
   })
 })

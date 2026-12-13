@@ -18,10 +18,10 @@ import { TypeIcon } from "@/components/requests/shared"
 import { Problem } from "@/components/signatures/shared"
 import { typedNumber } from "@/lib/clm/contract-documents"
 import { amountLabel, typeLabel } from "@/lib/requests/text"
-import { FIELD_MODES, FIELD_NAMES, isReadyKey, MAX_STEP_USERS, MAX_STEPS, NEW_TYPE, STEP_ROLES, typeProblems, type RequestType, type TypeStep } from "@/lib/requests/types"
+import { effectiveAfter, FIELD_MODES, FIELD_NAMES, isReadyKey, MAX_STEP_USERS, MAX_STEPS, NEW_TYPE, STEP_ROLES, typeProblems, type RequestType, type TypeStep } from "@/lib/requests/types"
 
 interface Person { id: string; name: string; role: string }
-interface Setup { types: RequestType[]; currency: string; mayManage: boolean; people: Person[] }
+interface Setup { types: RequestType[]; outcomes?: { payment: boolean; purchase: boolean }; currency: string; mayManage: boolean; people: Person[] }
 /** A threshold is kept as typed until it is saved. */
 interface DraftStep extends Omit<TypeStep, "above"> { above: string; limited: boolean }
 interface Draft extends Omit<RequestType, "steps"> { steps: DraftStep[] }
@@ -234,6 +234,15 @@ export function TypeSettings({ typeKey }: { typeKey: string }) {
           {tried && !now.steps.some(badSum) && problems.some((p) => p.code === "NO_STEP_ALWAYS") && <Problem text={t("problem_noStepAlways")} />}
           {now.steps.length < MAX_STEPS && <Button type="button" variant="outline" size="sm" onClick={() => setDraft({ ...now, steps: [...now.steps, { who: "user", userIds: [], above: "", limited: false }] })} data-testid="type-step-add"><Plus /> {t("stepAdd")}</Button>}
           <div className="divide-y border-t">
+            {(["payment", "purchase"] as const).filter((after) => setup.outcomes?.[after]).map((after) => {
+              const possible = effectiveAfter(after, now.fields) !== "none"
+              return (
+                <div key={after} className="flex items-center justify-between gap-3 py-3">
+                  <label htmlFor={`type-after-${after}`} className="text-sm"><span className="font-medium">{t(`setAfter_${after}`)}</span><span className="block text-xs text-muted-foreground">{t(possible ? `setAfter_${after}_text` : `setAfter_${after}_needs`)}</span></label>
+                  <Switch id={`type-after-${after}`} disabled={!possible} checked={possible && now.after === after} onCheckedChange={(on) => setDraft({ ...now, after: on ? after : "none" })} data-testid={`type-after-${after}`} />
+                </div>
+              )
+            })}
             <div className="flex items-center justify-between gap-3 py-3">
               <label htmlFor="type-remind" className="text-sm"><span className="font-medium">{t("remind")}</span><span className="block text-xs text-muted-foreground">{t("remindText")}</span></label>
               <Switch id="type-remind" checked={now.remindDaily} onCheckedChange={(remindDaily) => setDraft({ ...now, remindDaily })} />

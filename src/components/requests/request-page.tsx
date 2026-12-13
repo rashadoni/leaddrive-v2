@@ -3,8 +3,10 @@
 /** One request: what is asked, who has decided and who is next, what was said. */
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
-import { BellRing, Check, Clock, Loader2, MessageCircle, Paperclip, Send, Undo2, X } from "lucide-react"
+import { Banknote, BellRing, Check, Clock, FileDown, Loader2, MessageCircle, PackageCheck, Paperclip, PenLine, Send, Undo2, X } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -15,6 +17,8 @@ import { REQUEST_STATUS_CLASS } from "@/components/requests/shared"
 import { Avatar, Problem, StatusDot } from "@/components/signatures/shared"
 import { useDayText } from "@/components/signatures/signature-list"
 import { formatDateTime } from "@/lib/format-date"
+import { accessibleNavItems, orgFromSession } from "@/lib/nav-items"
+import { checkPermission, type Role } from "@/lib/permissions"
 import { amountLabel, dayLabel, periodLabel, requestHeading, workingDaysLabel } from "@/lib/requests/text"
 import { announceRequestsChanged } from "@/lib/requests/requests-changed"
 import type { RequestStepView, RequestView } from "@/lib/requests/view"
@@ -27,7 +31,7 @@ const STEP = {
   waiting: { bar: "bg-muted-foreground/25", text: "text-muted-foreground", icon: Clock },
   closed: { bar: "bg-muted-foreground/25", text: "text-muted-foreground", icon: Clock },
 } as const
-const EVENT_ICON = { submitted: Send, approved: Check, rejected: X, question: MessageCircle, answer: MessageCircle, withdrawn: Undo2, reminded: BellRing } as const
+const EVENT_ICON = { submitted: Send, approved: Check, rejected: X, question: MessageCircle, answer: MessageCircle, withdrawn: Undo2, reminded: BellRing, payment_order: Banknote, purchase_request: PackageCheck, sign_document: PenLine } as const
 
 function Step({ step }: { step: RequestStepView }) {
   const t = useTranslations("requests")
@@ -45,6 +49,9 @@ function Step({ step }: { step: RequestStepView }) {
   )
 }
 
+/** The draft an approval prepared lives in another section: its link is for those who can open that section. */
+const OUTCOME_HOME = { payment_order: { page: "/finance", href: () => "/finance?tab=payments" }, purchase_request: { page: "/procurement/requests", href: (id: string) => `/procurement/requests/${id}` } } as const
+
 export function RequestPage({ id }: { id: string }) {
   const t = useTranslations("requests")
   const locale = useLocale()
@@ -54,6 +61,9 @@ export function RequestPage({ id }: { id: string }) {
   const [empty, setEmpty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState(false)
+  const router = useRouter()
+  const { data: session } = useSession()
+  const opens = (page: string) => accessibleNavItems(orgFromSession(session?.user)).some((item) => item.href === page)
 
   const load = useCallback(async () => {
     try {
@@ -92,6 +102,20 @@ export function RequestPage({ id }: { id: string }) {
     setBusy(false)
   }
 
+  const sign = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      const res = await fetch(`/api/v1/requests/${id}/sign`, { method: "POST" })
+      const body = await res.json().catch(() => null)
+      if (res.ok && body?.data?.id) return router.push(`/signatures/${body.data.id}`) // busy until the page opens
+      toast.error(t("failed"))
+    } catch {
+      toast.error(t("failed"))
+    }
+    setBusy(false)
+  }
+
   if (state !== "ready" || !request) {
     return (
       <div className="flex-1 p-6">
@@ -113,6 +137,10 @@ export function RequestPage({ id }: { id: string }) {
   if (request.date) facts.push([t("field_date"), dayLabel(locale, request.date, year)])
   if (request.customer) facts.push([t("field_customer"), <Link key="c" className="text-primary hover:underline" href={`/${request.customer.kind === "company" ? "companies" : "contacts"}/${request.customer.id}`}>{request.customer.name}</Link>])
 
+  const role = (session?.user as { role?: string } | undefined)?.role
+  const maySign = request.may.sign && opens("/signatures") && checkPermission((role || "viewer") as Role, "signatures", "write")
+  const home = request.outcome ? OUTCOME_HOME[request.outcome.kind] : null
+
   return (
     <div className="flex-1 space-y-5 p-4 md:p-6">
       <PageHeader
@@ -126,6 +154,10 @@ export function RequestPage({ id }: { id: string }) {
           <>
             {request.may.withdraw && !asking && (
               <Hint text={t("withdrawHint")}><Button type="button" variant="outline" onClick={() => setAsking(true)} data-testid="request-withdraw"><Undo2 /> {t("withdraw")}</Button></Hint>
+            )}
+            <Hint text={t("pdfHint")}><Button asChild variant="outline"><a href={`/api/v1/requests/${request.id}/pdf?lang=${locale}`} target="_blank" rel="noreferrer" data-testid="request-pdf"><FileDown /> PDF</a></Button></Hint>
+            {maySign && (
+              <Hint text={t("signHint")}><Button type="button" variant="outline" disabled={busy} onClick={() => void sign()} data-testid="request-sign">{busy ? <Loader2 className="animate-spin" /> : <PenLine />} {t(request.signDocumentId ? "signOpen" : "signSend")}</Button></Hint>
             )}
           </>
         }
@@ -144,6 +176,12 @@ export function RequestPage({ id }: { id: string }) {
             {request.amount !== null && request.currency && <p className="text-2xl font-bold tabular-nums">{amountLabel(locale, request.amount, request.currency)}</p>}
           </div>
           <ol className="flex flex-wrap gap-3">{request.steps.map((step) => <Step key={step.id} step={step} />)}</ol>
+          {request.after && (request.status === "pending" || request.outcome) && (
+            <p className="rounded-lg border bg-muted/40 px-4 py-3 text-sm" data-testid="request-outcome">
+              {request.outcome ? t(`outcome_${request.outcome.kind}`, { number: request.outcome.number }) : t(`after_${request.after}`)}
+              {request.outcome && home && opens(home.page) && <> <Link href={home.href(request.outcome.id)} className="text-primary hover:underline">{t("open")}</Link></>}
+            </p>
+          )}
           <RequestDecision request={request} onDone={(next) => (next ? setRequest(next) : void load())} />
           {facts.length > 0 && (
             <dl className="divide-y border-t text-sm">
@@ -173,8 +211,8 @@ export function RequestPage({ id }: { id: string }) {
                 <li key={event.id} className="flex gap-3 py-3 first:pt-0">
                   <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", event.kind === "approved" ? "text-green-700 dark:text-green-400" : event.kind === "rejected" ? "text-red-700 dark:text-red-400" : "text-muted-foreground")} aria-hidden />
                   <div className="min-w-0">
-                    <p className="break-words font-medium">{t(`event_${event.kind}`, { name: event.person?.name ?? "—" })}</p>
-                    {event.text && <p className="whitespace-pre-wrap break-words">{event.text}</p>}
+                    <p className="break-words font-medium">{t(`event_${event.kind}`, { name: event.person?.name ?? "—", number: event.text ?? "" })}</p>
+                    {event.text && event.kind !== "payment_order" && event.kind !== "purchase_request" && <p className="whitespace-pre-wrap break-words">{event.text}</p>}
                     <p className="text-xs text-muted-foreground">{formatDateTime(event.at, locale, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}{event.via === "telegram" ? ` · ${t("viaTelegram")}` : ""}</p>
                   </div>
                 </li>

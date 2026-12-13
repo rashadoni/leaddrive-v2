@@ -16,9 +16,9 @@ const adminOnly = () => NextResponse.json({ error: "Administrators only", code: 
 export const PUT = withRlsAuth("requests", "write", async (req, auth, { params }: Params) => {
   if (!isAdmin(auth.role)) return adminOnly()
   const { key } = await params
-  const before = await prisma.approvalType.findFirst({ where: { organizationId: auth.orgId, key }, select: { name: true, fields: true, steps: true, remindDaily: true, isActive: true } })
+  const before = await prisma.approvalType.findFirst({ where: { organizationId: auth.orgId, key }, select: { name: true, fields: true, steps: true, after: true, remindDaily: true, isActive: true } })
   if (!before && !isReadyKey(key)) return NextResponse.json({ error: "Not found", code: "TYPE_NOT_FOUND" }, { status: 404 })
-  const read = await readTypeInput(auth.orgId, key, await req.json().catch(() => null))
+  const read = await readTypeInput(auth.orgId, key, await req.json().catch(() => null), before?.after)
   if (!read.ok) return NextResponse.json({ error: "The kind is not complete", code: "TYPE", problems: read.problems }, { status: 400 })
   await prisma.approvalType.upsert({
     where: { organizationId_key: { organizationId: auth.orgId, key } },
