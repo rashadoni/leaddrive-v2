@@ -8,6 +8,8 @@ import { createRestActorContext } from "@/lib/crm-commands/actor-context"
 import { updateContactCommand } from "@/lib/crm-commands/contact/contact"
 import { CrmCommandError } from "@/lib/crm-commands/errors"
 import { crmCommandErrorResponse } from "@/lib/crm-commands/rest-response"
+import { ownFieldProblemOf } from "@/lib/custom-fields/own-fields-store"
+import { ownFieldRefusal } from "@/lib/custom-fields/own-fields-response"
 
 export const GET = withRls(async (req, { orgId, session }, { params }: { params: Promise<{ id: string }> }) => {
   const role = session?.role || "admin"
@@ -45,7 +47,7 @@ export const PUT = withRls(async (req, { orgId, session }, { params }: { params:
     // fields; this path filtered nothing at all.
     return NextResponse.json({ success: true, data: stripNeverReturned(updated) })
   } catch (e) {
-    if (e instanceof CrmCommandError) return crmCommandErrorResponse(e)
+    if (e instanceof CrmCommandError) return ownFieldProblemOf(e) ? ownFieldRefusal(e) : crmCommandErrorResponse(e)
     console.error(e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }

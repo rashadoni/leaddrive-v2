@@ -97,7 +97,7 @@ const HIDEABLE = new Set<string>(USER_HIDEABLE_MODULE_IDS)
  * 20270127090000_user_hidden_procurement hid it from every restricted card.
  *
  * İstehsal (manufacturing) starts the same way: it is the workshop's, and the admin ticks it for
- * the people who work there (20270208090100_user_hidden_manufacturing).
+ * the people who work there (20270210090100_user_hidden_manufacturing).
  */
 export const NEW_USER_HIDDEN_MODULES: readonly UserHideableId[] = ["procurement", "manufacturing"]
 

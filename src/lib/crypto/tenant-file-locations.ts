@@ -78,6 +78,11 @@ export function tenantFileLocations(): TenantFileLocation[] {
         ...(await prisma.productionSpec.findMany({ where: { drawingFile: { in: names } }, select: { drawingFile: true, organizationId: true } })),
         ...(await prisma.productionOrder.findMany({ where: { drawingFile: { in: names } }, select: { drawingFile: true, organizationId: true } })),
       ])),
+    // Files of «Müzakirə», the staff's conversation in a record's card (src/lib/discussions/files.ts).
+    ownedFileLocation("discussion-files", runtimePublicUploadDirectory("discussion-files"), async (names) =>
+      ownersBy<{ fileName: string; organizationId: string }>((row) => row.fileName)(
+        await prisma.teamMessageFile.findMany({ where: { fileName: { in: names } }, select: { fileName: true, organizationId: true } }),
+      )),
     ownedFileLocation("tickets", runtimePublicUploadDirectory("tickets"), async (names) =>
       ownersBy<{ fileName: string; organizationId: string }>((row) => row.fileName)(
         await prisma.ticketAttachment.findMany({ where: { fileName: { in: names } }, select: { fileName: true, organizationId: true } }),

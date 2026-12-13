@@ -201,7 +201,7 @@ const recipe = (over: { mdf?: number; people?: [string | null, string | null] } 
     createdDb = true
     cli(["db", "push", "--schema", schemaWithoutEmbeddings(), "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb })
     // The migration's own checks and policies, which `db push` does not know.
-    const migration = readFileSync(path.join(ROOT, "prisma/migrations/20270208090000_production_orders/migration.sql"), "utf8")
+    const migration = readFileSync(path.join(ROOT, "prisma/migrations/20270210090000_production_orders/migration.sql"), "utf8")
     const own = migration.slice(migration.indexOf("-- Closed vocabularies"))
     expect(own.match(/CREATE POLICY/g)).toHaveLength(6)
     sql(scratch!.adminDb, `${own}\n${RLS_TABLES.map(tenantPolicy).join("\n")}`)

@@ -27,7 +27,7 @@ export default function dealdetailHelpAz() {
       </HelpScenario>
 
       <HelpSection title={"Səhifədə nə var"}>
-        <p>Yuxarıda <strong>başlıq</strong>: sövdələşmənin adı, rəngli mərhələ rozeti, şirkət, kontakt və teqlər. Sağda <HelpKey>Əlaqə saxla</HelpKey>, <HelpKey>Qeyd əlavə et</HelpKey>, <HelpKey>Da Vinci</HelpKey>, <HelpKey>Redaktə et</HelpKey> düymələri və zibil qutusu. Başlığın altında <strong>mərhələ zolağı</strong>: keçilmiş mərhələlər işarə ilə, cari mərhələ rənglənib, <HelpKey>İtirildi</HelpKey> isə sağda ayrıca durur, çünki bu növbəti addım yox, nəticədir.</p>
+        <p>Yuxarıda <strong>başlıq</strong>: sövdələşmənin adı, rəngli mərhələ rozeti, şirkət, kontakt və teqlər. Sağda <HelpKey>Müzakirə</HelpKey>, <HelpKey>Əlaqə saxla</HelpKey>, <HelpKey>Qeyd əlavə et</HelpKey>, <HelpKey>Da Vinci</HelpKey>, <HelpKey>Redaktə et</HelpKey> düymələri və zibil qutusu. Başlığın altında <strong>mərhələ zolağı</strong>: keçilmiş mərhələlər işarə ilə, cari mərhələ rənglənib, <HelpKey>İtirildi</HelpKey> isə sağda ayrıca durur, çünki bu növbəti addım yox, nəticədir.</p>
         <p>Sonra <strong>dörd plitə</strong> (məbləğ, ödəniş, məsul şəxs, növbəti addım), <strong>İndi nə etmək lazımdır</strong> bloku və dörd bölmədən ibarət sıra gəlir: <HelpKey>Müştəri</HelpKey>, <HelpKey>Satış</HelpKey>, <HelpKey>Pul və təchizat</HelpKey>, <HelpKey>Tarixçə</HelpKey>. Kursoru istənilən plitənin, bölmənin və ya mərhələnin üzərinə gətirin: bunun nə olduğu və klikin nə edəcəyi barədə ipucu görünəcək.</p>
         <dl className="rounded-md border p-3">
           <HelpDef term={"Plitə"}>Sövdələşmənin bir rəqəmi. Plitəyə klik onunla işlənilən yerə aparır: məbləğ məhsulları, ödəniş hesab-fakturaları, məsul şəxs əməkdaş seçimini, növbəti addım planlaşdırmanı açır.</HelpDef>
@@ -65,6 +65,21 @@ export default function dealdetailHelpAz() {
         <HelpStep n={3}>
           <p>İtirmək üçün <HelpKey>İtirildi</HelpKey> basın, səbəbi seçin və <HelpKey>İtirilmiş kimi qeyd et</HelpKey> basın.</p>
           <HelpCallout kind="see" label={"Ekranda görəcəksiniz"}>Səbəb olmadan sövdələşmə qeyd olunmur. Səbəb sövdələşmədə saxlanılır və itirilmiş sövdələşmələr hesabatına düşür. İtirilmiş sövdələşməni <HelpKey>İşə qaytar</HelpKey> düyməsi ilə qaytarmaq olar.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title={"Addım-addım: sövdələşməni həmkarlarla müzakirə etmək"}>
+        <HelpStep n={1}>
+          <p>Səhifənin yuxarısında <HelpKey>Müzakirə</HelpKey> düyməsini basın.</p>
+          <HelpCallout kind="see" label={"Nə görəcəksiniz"}>Sağda bu sövdələşmənin yazışması açılır. Onu sövdələşmələr açıq olan əməkdaşlar görür; müştəriyə getmir. Düymədəki narıncı rəqəm — həmkarların yeni mesajlarıdır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Mesajı yazın və Enter basın (yeni sətir — Shift + Enter). Həmkarınızı çağırmaq üçün @ yazın və adını seçin. Faylı və ya şəkli <HelpKey>Fayl</HelpKey> əlavə edir, ya da şəkli birbaşa sahəyə yapışdırın.</p>
+          <HelpCallout kind="see" label={"Nə görəcəksiniz"}>Çağırdığınız həmkara bildiriş gedir, ona basanda bu səhifə sizin mesajınızda açılır. Göndərilmədisə, məsələn internet yoxdursa, mesaj yazışmada <HelpKey>Yenidən göndər</HelpKey> düyməsi ilə qalır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Kursoru mesajın üzərinə gətirin: <HelpKey>Cavab ver</HelpKey> — istənilən mesaja, <HelpKey>Redaktə et</HelpKey> və <HelpKey>Sil</HelpKey> — yalnız öz mesajınıza.</p>
+          <HelpCallout kind="see" label={"Nə görəcəksiniz"}>Dəyişdirilmiş mesajda «redaktə edilib» yazılır, silinmişin yerində «Mesaj silinib» qalır. <HelpKey>İzlə</HelpKey> — hər yeni mesajdan xəbər tutmaq üçündür; onsuz bildiriş yalnız sizi çağıranda gəlir.</HelpCallout>
         </HelpStep>
       </HelpSection>
 

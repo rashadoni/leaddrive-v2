@@ -12,6 +12,7 @@ import { CheckSquare, ListFilter, Loader2, Lock, MinusSquare, Square } from "luc
 import { useLocale, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { InfoHint } from "@/components/info-hint"
 import { InlineCustomFieldCell, InlineDateCell } from "@/components/tasks/inline-tasks-table"
 import { ActiveFilters, ColumnFilterPopover, GroupHeaderRow, SortButton, type GroupRow, type ListNoun } from "@/components/deals/list-filters"
 import { useOwnValueText, type OwnFieldsAccess } from "@/components/custom-fields/own-fields-panel"
@@ -155,6 +156,8 @@ interface Props<Row extends ListTableRow> {
   renderName: (row: Row) => ReactNode
   renderCell: (row: Row, column: string) => ReactNode
   renderActions?: (row: Row) => ReactNode
+  /** What a column means, on ⓘ beside its name; "name" is the first column. */
+  hintOf?: (column: string) => string | undefined
   /** Right-aligned standard columns (numbers). */
   numeric?: readonly string[]
   selected: ReadonlySet<string>
@@ -168,7 +171,7 @@ interface Props<Row extends ListTableRow> {
 }
 
 export function ListTable<Row extends ListTableRow>({
-  table, words, noun, rows, nameLabel, emptyText, renderName, renderCell, renderActions, numeric = [],
+  table, words, noun, rows, nameLabel, emptyText, renderName, renderCell, renderActions, hintOf, numeric = [],
   selected, onSelect, sort, sorts, onSort, onSaveOwn, renderCard,
 }: Props<Row>) {
   const t = useTranslations("listFilters")
@@ -191,6 +194,7 @@ export function ListTable<Row extends ListTableRow>({
         {sortKeys
           ? <SortButton name={name} direction={sorted?.column === column ? sorted.direction : null} onSort={(direction) => onSort(sortKeys[direction])}>{label}</SortButton>
           : label}
+        {hintOf?.(column) && <InfoHint text={hintOf(column)!} size={12} />}
         {filterable && (
           <button
             type="button"

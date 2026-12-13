@@ -13,7 +13,7 @@ import { logOperationalFailure } from "@/lib/telemetry/operational-failure"
  * costing the single web process ~0.05 s of its one core, almost all of it
  * authentication rather than the query. Here one watcher per process looks at
  * the database every two seconds for every organisation with a tab connected,
- * whatever the number of tabs: seven small indexed queries per tick in total.
+ * whatever the number of tabs: eight small indexed queries per tick in total.
  *
  * It reads the database rather than being told by the writers, because calls,
  * notifications and tickets are written from the web process, the jobs
@@ -23,7 +23,7 @@ import { logOperationalFailure } from "@/lib/telemetry/operational-failure"
  * route it always used, with that route's permission check.
  */
 
-export type ShellEventKind = "calls" | "notifications" | "tickets" | "webchat" | "procurement" | "inbox"
+export type ShellEventKind = "calls" | "notifications" | "tickets" | "webchat" | "procurement" | "inbox" | "teamchat"
 
 /** `userIds` names the recipients of a notifications event; "" is everyone in the organisation. */
 export type ShellEvent = { kind: ShellEventKind; userIds?: string[] }
@@ -149,7 +149,7 @@ function requestTick(w: Watcher, delayMs: number) {
 async function readSignals(orgs: string[], now: number) {
   const since = new Date(now - RECENT_WINDOW_MS)
   return runWithRlsBypass(async () => {
-    const [calls, notifications, tickets, chats, orders, requests, conversations] = await Promise.all([
+    const [calls, notifications, tickets, chats, orders, requests, conversations, discussions] = await Promise.all([
       prisma.callLog.findMany({
         where: {
           organizationId: { in: orgs },
@@ -201,8 +201,16 @@ async function readSignals(orgs: string[], now: number) {
         _count: { _all: true },
         _max: { lastMessageAt: true },
       }),
+      // «Müzakirə»: colleagues wrote, changed or removed something in a record's card — only the cards
+      // of records are listening (src/components/discussions).
+      prisma.teamThread.groupBy({
+        by: ["organizationId"],
+        where: { organizationId: { in: orgs }, changedAt: { gt: since } },
+        _count: { _all: true },
+        _max: { changedAt: true },
+      }),
     ])
-    return { calls, notifications, tickets, chats, conversations, procurement: [...orders, ...requests] }
+    return { calls, notifications, tickets, chats, conversations, discussions, procurement: [...orders, ...requests] }
   })
 }
 
@@ -231,7 +239,7 @@ async function tick(w: Watcher) {
   const events: Array<{ orgId: string; event: ShellEvent }> = []
   try {
     const now = Date.now()
-    const { calls, notifications, tickets, chats, conversations, procurement } = await withinTime(readSignals(orgs, now), TICK_TIMEOUT_MS)
+    const { calls, notifications, tickets, chats, conversations, discussions, procurement } = await withinTime(readSignals(orgs, now), TICK_TIMEOUT_MS)
 
     // Which calls a popup shows depends on status and on whether a browser
     // claim is still fresh — and a claim lapses without anything being written.
@@ -260,6 +268,9 @@ async function tick(w: Watcher) {
     for (const row of conversations) {
       nextRecent.set(`inbox:${row.organizationId}`, { count: row._count._all, newest: row._max.lastMessageAt?.getTime() ?? 0 })
     }
+    for (const row of discussions) {
+      nextRecent.set(`teamchat:${row.organizationId}`, { count: row._count._all, newest: row._max.changedAt?.getTime() ?? 0 })
+    }
     for (const row of notifications) {
       nextRecent.set(`notifications:${row.organizationId}:${row.userId}`, { count: row._count._all, newest: row._max.createdAt?.getTime() ?? 0 })
     }
@@ -273,7 +284,7 @@ async function tick(w: Watcher) {
       if (known && w.calls.get(callsKey) !== print) events.push({ orgId, event: { kind: "calls" } })
       w.calls.set(callsKey, print)
 
-      for (const kind of ["tickets", "webchat", "procurement", "inbox"] as const) {
+      for (const kind of ["tickets", "webchat", "procurement", "inbox", "teamchat"] as const) {
         const key = `${kind}:${orgId}`
         const next = nextRecent.get(key)
         if (next) {

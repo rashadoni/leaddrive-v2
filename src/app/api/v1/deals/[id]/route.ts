@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { discussionFileNames, removeDiscussionFiles } from "@/lib/discussions/files"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRls } from "@/lib/with-rls"
 import { getFieldPermissions, filterEntityFields, filterWritableFields } from "@/lib/field-filter"
@@ -134,11 +135,14 @@ export const DELETE = withRls(async (_req, { orgId }, { params }: { params: Prom
 
   try {
     const existing = await prisma.deal.findFirst({ where: { id, organizationId: orgId }, select: { name: true } })
+    const discussionFiles = await discussionFileNames(orgId, { deals: [id] })
     const result = await withDealEvents(prisma, orgId, [id], async (tx) => ({
       value: await tx.deal.deleteMany({ where: { id, organizationId: orgId } }),
     }))
 
     if (result.count === 0) return NextResponse.json({ error: "Deal not found" }, { status: 404 })
+    // «Müzakirə» went with the deal (foreign key); its files are still on the disk.
+    await removeDiscussionFiles(discussionFiles)
     // Null out tasks that linked to this now-deleted deal (no FK → not auto-nulled).
     await clearTaskRelations(orgId, "deal", id)
     logAudit(orgId, "delete", "deal", id, existing?.name || "")

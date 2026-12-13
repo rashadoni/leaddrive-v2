@@ -660,17 +660,18 @@ except module.ZeytunPilotUnavailable:
     expect((await callRow(call.id)).leadId).toBe(fromCall[0].id)
   })
 
-  it("keeps one lead for one new caller when the meeting's follow-up runs before the call ends", async () => {
+  it("keeps one card for one new caller when the meeting's follow-up runs before the call ends: the client it made", async () => {
     await bypass(() => prisma.channelConfig.update({ where: { id: CLINIC_VOIP }, data: { settings: voip({ aiCallLeadsEnabled: true }) } }))
     const call = await answeredCall()
     await tool(call.callId, "book_appointment", { service: "s1", date: bakuDate(1), time: "11:00", name: "Elvin" })
     await drain(CLINIC)
-    const fromMeeting = await leads(CLINIC)
-    expect(fromMeeting).toHaveLength(1)
-    expect(fromMeeting[0]).toMatchObject({ phone: ELVIN, source: `booking:${DENTIST}` })
+    // Somebody who booked is a client — a contact (owner, 2026-12-13) — and the call joins that card.
+    const [client, ...others] = await bypass(() => prisma.contact.findMany({ where: { organizationId: CLINIC } }))
+    expect(others).toEqual([])
+    expect(client).toMatchObject({ phone: ELVIN, source: "booking" })
     expect((await endCall(call)).status).toBe(200)
-    expect(await leads(CLINIC)).toHaveLength(1)
-    expect((await callRow(call.id)).leadId).toBe(fromMeeting[0].id)
+    expect(await leads(CLINIC)).toEqual([])
+    expect(await callRow(call.id)).toMatchObject({ contactId: client.id, leadId: null })
   })
 
   describe("an organization with its own Gemini key (owner, 2026-11-23)", () => {

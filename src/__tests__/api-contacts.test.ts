@@ -11,6 +11,7 @@ vi.mock("@/lib/prisma", () => ({
       updateMany: vi.fn(),
       deleteMany: vi.fn(),
     },
+    customField: { findMany: vi.fn(async () => []) },
   },
   logAudit: vi.fn(),
 }))

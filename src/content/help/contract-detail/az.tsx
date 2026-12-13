@@ -91,6 +91,21 @@ export default function ContractDetailHelpAz() {
         </dl>
       </HelpSection>
 
+      <HelpSection title={"Addım-addım: müqaviləni həmkarlarla müzakirə etmək"}>
+        <HelpStep n={1}>
+          <p>Səhifənin yuxarısında <HelpKey>Müzakirə</HelpKey> düyməsini basın.</p>
+          <HelpCallout kind="see" label={"Nə görəcəksiniz"}>Sağda bu müqavilənin yazışması açılır. Onu müqavilələr açıq olan əməkdaşlar görür; qarşı tərəfə getmir. Düymədəki narıncı rəqəm — həmkarların yeni mesajlarıdır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Mesajı yazın və Enter basın (yeni sətir — Shift + Enter). Həmkarınızı çağırmaq üçün @ yazın və adını seçin. Faylı və ya şəkli <HelpKey>Fayl</HelpKey> əlavə edir, ya da şəkli birbaşa sahəyə yapışdırın.</p>
+          <HelpCallout kind="see" label={"Nə görəcəksiniz"}>Çağırdığınız həmkara bildiriş gedir, ona basanda bu səhifə sizin mesajınızda açılır. Göndərilmədisə, məsələn internet yoxdursa, mesaj yazışmada <HelpKey>Yenidən göndər</HelpKey> düyməsi ilə qalır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Kursoru mesajın üzərinə gətirin: <HelpKey>Cavab ver</HelpKey> — istənilən mesaja, <HelpKey>Redaktə et</HelpKey> və <HelpKey>Sil</HelpKey> — yalnız öz mesajınıza.</p>
+          <HelpCallout kind="see" label={"Nə görəcəksiniz"}>Dəyişdirilmiş mesajda «redaktə edilib» yazılır, silinmişin yerində «Mesaj silinib» qalır. <HelpKey>İzlə</HelpKey> — hər yeni mesajdan xəbər tutmaq üçündür; onsuz bildiriş yalnız sizi çağıranda gəlir.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Addım-addım: müqaviləni razılaşdırmaya göndər">
         <HelpStep n={1}>
           <p>

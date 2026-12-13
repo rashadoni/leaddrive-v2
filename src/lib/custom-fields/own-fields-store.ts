@@ -97,7 +97,7 @@ export async function checkOwnFieldsPatch(
 }
 
 /** Constants of this file, never input: the only names put into the statement as they are. */
-const OWN_FIELDS_TABLE = { deal: '"deals"', company: '"companies"' } as const
+const OWN_FIELDS_TABLE = { deal: '"deals"', company: '"companies"', contact: '"contacts"' } as const
 
 /**
  * Write the patch into the stored object in the database, key by key: two cells of the

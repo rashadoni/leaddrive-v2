@@ -88,6 +88,21 @@ export default function ContractDetailHelpEn() {
         </dl>
       </HelpSection>
 
+      <HelpSection title={"Step by step: discuss the contract with colleagues"}>
+        <HelpStep n={1}>
+          <p>Press <HelpKey>Discussion</HelpKey> at the top of the page.</p>
+          <HelpCallout kind="see" label={"What you'll see"}>The talk about this contract opens on the right. Colleagues who can open contracts see it; the other side never does. The orange number on the button is the new messages of your colleagues.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Write a message and press Enter (Shift + Enter is a new line). To call a colleague, type @ and pick the name. <HelpKey>File</HelpKey> attaches a file or a picture, or paste a picture straight into the field.</p>
+          <HelpCallout kind="see" label={"What you'll see"}>The colleague you called is notified, and pressing the notification opens this page on your message. If it did not go, with no internet for example, the message stays in the talk with <HelpKey>Send again</HelpKey> next to it.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Point at a message: <HelpKey>Reply</HelpKey> works on any, <HelpKey>Edit</HelpKey> and <HelpKey>Delete</HelpKey> only on your own.</p>
+          <HelpCallout kind="see" label={"What you'll see"}>A changed message says “edited”, and “Message deleted” stays where a removed one was. <HelpKey>Follow</HelpKey> tells you about every new message; without it you are notified only when somebody calls you.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Step by step: submit the contract for approval">
         <HelpStep n={1}>
           <p>

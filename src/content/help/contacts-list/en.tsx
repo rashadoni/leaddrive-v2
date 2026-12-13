@@ -134,6 +134,27 @@ export default function contactslistHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Step by step: your own columns, filters and groups">
+        <HelpStep n={1}>
+          <p>
+            Press <HelpKey>Columns</HelpKey> above the table, on the right: <HelpKey>Add</HelpKey> puts a standard column or a field of your company into the table, the arrows move it, <HelpKey>Remove</HelpKey> takes it out. An administrator can create a new field right here.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Press a column&apos;s name to sort by it, press again for the other way; empty ones always stay last. The filter icon next to it picks values, and <HelpKey>Group by</HelpKey> above the table gathers contacts, for example by company or source.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            To keep the columns, the filter and the order, press <HelpKey>Save to this view</HelpKey> or <HelpKey>Save as a new view</HelpKey> in the yellow line.
+          </p>
+          <HelpCallout kind="see" label="What you will see">
+            Custom fields are edited right in the cell. A locked field is changed by an administrator only. On the contact card they stand above the tabs.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Step by step: act on many contacts at once">
         <HelpStep n={1}>
           <p>

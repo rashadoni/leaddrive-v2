@@ -25,13 +25,10 @@ vi.mock("next/navigation", () => ({
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string, values?: Record<string, unknown>) =>
     values ? `${key}:${JSON.stringify(values)}` : key,
+  useLocale: () => "en",
 }))
 vi.mock("@/lib/status-labels", () => ({ useCategoryLabel: () => (value: string) => value }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
-vi.mock("lucide-react", () => Object.fromEntries(
-  ["Users", "Plus", "Mail", "Phone", "Pencil", "Trash2", "Search", "ChevronLeft", "ChevronRight",
-    "CheckSquare", "Square", "MinusSquare", "Upload", "BarChart3"].map((name) => [name, () => null]),
-))
 vi.mock("@/components/excel-import-dialog", () => ({ ExcelImportDialog: () => null }))
 vi.mock("@/components/contact-form", () => ({ ContactForm: () => null }))
 vi.mock("@/components/delete-confirm-dialog", () => ({
@@ -43,6 +40,8 @@ vi.mock("@/components/tasks/inline-tasks-table", () => ({
   InlineTextCell: () => null,
   InlineSelectCell: () => null,
   InlineBooleanCell: () => null,
+  InlineCustomFieldCell: () => null,
+  InlineDateCell: () => null,
 }))
 vi.mock("@/components/entity-bulk-bar", () => ({
   EntityBulkBar: ({ children, selectedCount }: { children: ReactNode; selectedCount: number }) =>
@@ -93,7 +92,8 @@ function listResponse(page: number) {
 function respond(url: string): Response {
   const u = new URL(url, "http://localhost")
   let body: unknown
-  if (u.pathname === "/api/v1/contacts/bulk") body = { success: true }
+  if (u.pathname === "/api/v1/contacts/own-fields") body = { success: true, data: { fields: [] } }
+  else if (u.pathname === "/api/v1/contacts/bulk") body = { success: true }
   else if (u.searchParams.get("idsOnly") === "1") body = { success: true, data: { ids: Array.from({ length: TOTAL }, (_, i) => `c${i + 1}`), capped: false } }
   else body = listResponse(Number(u.searchParams.get("page") || "1"))
   return { ok: true, status: 200, json: async () => body } as Response

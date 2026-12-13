@@ -168,7 +168,7 @@ export default function CustomFieldsHelpEn() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Where the fields of a deal and a company are filled in">
+      <HelpSection title="Where the fields of a deal, a company and a contact are filled in">
         <p>
           Fields of the «Deal» entity appear in two places: in the deal form (a new deal and «Edit
           Deal») under <strong>Custom fields of your company</strong>, and on the deal card — the
@@ -176,7 +176,7 @@ export default function CustomFieldsHelpEn() {
           with <HelpKey>Edit fields</HelpKey>.
         </p>
         <p>
-          Fields of the «Company» entity are in the company form, on the «Custom fields» card of the Overview tab of its page, and as columns of the table in the companies list.
+          Fields of the «Company» entity are in the company form, on the «Custom fields» card of the Overview tab of its page, and as columns of the table in the companies list. A contact has them in its form, on a card above the tabs of its page and as columns of the list.
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Red star">A required field: a save that touches it is refused while it is empty. On the card an empty required field reads «needs a value».</HelpDef>
