@@ -33,8 +33,14 @@ const BOOKING_TABLES = [
   "booking_resources",
 ]
 
+/**
+ * A guard of these tables is part of them: a stand that replays the tables but not the latest body
+ * of `booking_event_head_guard_fn` proves the rules of a release that is gone (2026-12-13).
+ */
+const BOOKING_FUNCTION = /CREATE\s+(OR\s+REPLACE\s+)?FUNCTION\s+(public\.)?"?booking_\w+/i
+
 function touchesBookingTable(sql: string): boolean {
-  return BOOKING_TABLES.some((table) =>
+  return BOOKING_FUNCTION.test(sql) || BOOKING_TABLES.some((table) =>
     new RegExp(`(CREATE TABLE|ALTER TABLE|CREATE INDEX|CREATE UNIQUE INDEX)[^;]*?"${table}"`, "is").test(sql))
 }
 

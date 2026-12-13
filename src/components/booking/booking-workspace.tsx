@@ -27,6 +27,7 @@ import { BookingResourcesPanel } from "./booking-resources-panel"
 import { BookingHostSchedulePanel } from "./booking-host-schedule-panel"
 import { BookingStatus } from "./booking-status"
 import { BookingFirstSteps } from "./booking-first-steps"
+import { BookingClientsPanel } from "./booking-clients-panel"
 import type { DaySlots } from "@/lib/booking/availability"
 import { dateInputValueInTimezone, localDateTimeToUtc } from "@/lib/timezone"
 import { formatDate, formatTime } from "@/lib/format-date"
@@ -113,12 +114,13 @@ function weekWindow(day: string) {
   return { start, end: addDays(start, 7), days: Array.from({ length: 7 }, (_, index) => addDays(start, index)) }
 }
 
-/** The four screens of the section; each one is a page of its own. */
-export type BookingSection = "meetings" | "pages" | "whatsapp" | "team"
+/** The screens of the section; each one is a page of its own. */
+export type BookingSection = "meetings" | "clients" | "pages" | "whatsapp" | "team"
 
 /** Where each section lives, so the nav is links and the help video can differ per screen. */
 export const BOOKING_SECTION_PATHS: Record<BookingSection, string> = {
   meetings: "/meetings",
+  clients: "/meetings/clients",
   pages: "/meetings/services",
   whatsapp: "/meetings/whatsapp",
   team: "/meetings/team",
@@ -443,7 +445,7 @@ function BookingWorkspaceScreens({ section = "meetings" }: { section?: BookingSe
       <div><h1 className="text-2xl font-semibold tracking-tight">{t("workspaceTitle")}</h1><p className="mt-1 max-w-3xl text-sm text-muted-foreground">{t("workspaceHint")}</p></div>
       <div className="flex flex-wrap items-center gap-2">
         {tab === "meetings" ? viewSwitch : null}
-        {bookablePages.length && !creating ? <Button onClick={() => startBooking(null)}><CalendarPlus aria-hidden="true" className="h-4 w-4" />{t("createMeeting")}</Button> : null}
+        {bookablePages.length && !creating && tab !== "clients" ? <Button onClick={() => startBooking(null)}><CalendarPlus aria-hidden="true" className="h-4 w-4" />{t("createMeeting")}</Button> : null}
         <Button variant="outline" onClick={() => { void contextQuery.refetch(); setRevision((value) => value + 1) }} disabled={loading} aria-label={t("refresh")}><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin motion-reduce:animate-none" : ""}`} />{t("refresh")}</Button>
       </div>
     </header>
@@ -451,7 +453,7 @@ function BookingWorkspaceScreens({ section = "meetings" }: { section?: BookingSe
         the browser remembers it, it can be sent to a colleague, and the help
         video belongs to the screen a person actually opened. */}
     <nav data-crm-tabs="" className="flex flex-wrap gap-1 border-b" aria-label={t("workspaceSections")}>
-      {(["meetings", ...(context?.canConfigure ? ["pages", "whatsapp", "team"] : [])] as BookingSection[]).map((item) => <Button
+      {(["meetings", "clients", ...(context?.canConfigure ? ["pages", "whatsapp", "team"] : [])] as BookingSection[]).map((item) => <Button
         key={item}
         asChild
         data-crm-tab=""
@@ -460,7 +462,7 @@ function BookingWorkspaceScreens({ section = "meetings" }: { section?: BookingSe
         className="min-h-11 rounded-b-none"
       >
         <Link href={BOOKING_SECTION_PATHS[item]} aria-current={tab === item ? "page" : undefined}>
-          {t(item === "meetings" ? "workspaceMeetings" : item === "pages" ? "workspacePages" : item === "whatsapp" ? "waBookingTitle" : "workspaceTeam")}
+          {t(item === "meetings" ? "workspaceMeetings" : item === "clients" ? "clientsTab" : item === "pages" ? "workspacePages" : item === "whatsapp" ? "waBookingTitle" : "workspaceTeam")}
         </Link>
       </Button>)}
     </nav>
@@ -474,7 +476,7 @@ function BookingWorkspaceScreens({ section = "meetings" }: { section?: BookingSe
       // client has booked, the card gives this place back to the link.
       ? <BookingFirstSteps identity={identity} fallback={myLinkSection(context)} onChanged={() => { void contextQuery.refetch(); setRevision((value) => value + 1) }} />
       : myLinkSection(context) : null}
-    {tab === "pages" || tab === "whatsapp" ? context?.canConfigure ? <BookingPagesPanel show={tab === "whatsapp" ? "whatsapp" : "services"} /> : <p role="status">{loading ? t("workspaceLoading") : t("workspaceForbidden")}</p> : tab === "team" ? context?.canConfigure ? <div className="space-y-5"><div className="grid items-start gap-5 lg:grid-cols-2"><BookingHostSchedulePanel /><BookingCoordinatorsPanel /></div><BookingResourcesPanel /><BookingBoardPanel hosts={context.hosts.filter((host) => host.isActive).map(({ id, name }) => ({ id, name }))} /></div> : <p role="status">{loading ? t("workspaceLoading") : t("workspaceForbidden")}</p> : <>
+    {tab === "pages" || tab === "whatsapp" ? context?.canConfigure ? <BookingPagesPanel show={tab === "whatsapp" ? "whatsapp" : "services"} /> : <p role="status">{loading ? t("workspaceLoading") : t("workspaceForbidden")}</p> : tab === "team" ? context?.canConfigure ? <div className="space-y-5"><div className="grid items-start gap-5 lg:grid-cols-2"><BookingHostSchedulePanel /><BookingCoordinatorsPanel /></div><BookingResourcesPanel /><BookingBoardPanel hosts={context.hosts.filter((host) => host.isActive).map(({ id, name }) => ({ id, name }))} /></div> : <p role="status">{loading ? t("workspaceLoading") : t("workspaceForbidden")}</p> : tab === "clients" ? context ? <BookingClientsPanel timezone={timezone} pages={bookablePages} hosts={hostsBooking} /> : <p role="status">{error || t("workspaceLoading")}</p> : <>
       <BookingRequestsPanel timezone={timezone} onReviewed={() => { void contextQuery.refetch(); setRevision((value) => value + 1) }} />
       {view === "day" ? null : <section className="flex flex-wrap items-end gap-3" aria-label={t("workspaceFilters")}>
         {searchField}
