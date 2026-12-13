@@ -17,6 +17,7 @@ export type HelpLocale = Locale
 export type HelpSlug =
   | "quotes"
   | "signatures"
+  | "requests"
   | "procurement-requests"
   | "procurement-orders"
   | "procurement-suppliers"
@@ -269,6 +270,23 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./inbox-automation/en")),
       ru: lazy(() => import("./inbox-automation/ru")),
       az: lazy(() => import("./inbox-automation/az")),
+    },
+  },
+  "requests": {
+    title: {
+      en: "Requests",
+      ru: "Заявки",
+      az: "Sorğular",
+    },
+    subtitle: {
+      en: "Leave, expenses, purchases: who asks, who decides, and what was decided.",
+      ru: "Отпуск, расход, покупка: кто просит, кто решает и что решили.",
+      az: "Məzuniyyət, xərc, satınalma: kim istəyir, kim qərar verir və nə qərar verilib.",
+    },
+    content: {
+      en: lazy(() => import("./requests/en")),
+      ru: lazy(() => import("./requests/ru")),
+      az: lazy(() => import("./requests/az")),
     },
   },
   "signatures": {

@@ -303,7 +303,7 @@ export const navItems: NavItem[] = [
   // (not buried in the Parametrlər catch-all). The /settings landing no longer
   // duplicates these tiles.
   { module: "contracts", href: "/settings/approval-rules", icon: GitBranch, tKey: "approvalRulesNav", group: "Contracts Control" },
-  { module: "contracts", href: "/settings/approval-delegates", icon: UserCog, tKey: "approvalDelegatesNav", group: "Contracts Control" },
+  { module: "contracts", href: "/settings/approval-delegates", icon: UserCog, tKey: "approvalDelegatesNav", group: "Contracts Control", homeFallback: { module: "approvals", group: "Signatures & Requests" } },
   { module: "contracts", href: "/contracts/milestones", icon: CheckSquare, tKey: "contractMilestonesNav", group: "Contracts Control" },
   { module: "contracts", href: "/contracts/analytics", icon: BarChart3, tKey: "contractAnalyticsNav", group: "Contracts Control" },
   { module: "crm", href: "/notifications", icon: Bell, tKey: "notifications", group: "CRM" },

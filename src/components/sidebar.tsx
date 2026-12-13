@@ -28,6 +28,7 @@ import { useTicketBadge } from "@/contexts/ticket-badge-context"
 import { useShellRefresh } from "@/components/shell-events-provider"
 import { startVisibleInterval } from "@/lib/client/visible-interval"
 import { SIGNATURES_CHANGED } from "@/lib/sign-docs/signatures-changed"
+import { REQUESTS_CHANGED } from "@/lib/requests/requests-changed"
 import { SEQUENCE_TOUCHES_CHANGED } from "@/lib/client/sequence-touch-events"
 import { SidebarBoardTree } from "@/components/sidebar-board-tree"
 
@@ -132,8 +133,10 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
   const [inboxNotifCount, setInboxNotifCount] = useState(0)
   const sequencesEnabled = accessibleItems.some((item) => item.href === "/sequences")
   const signaturesEnabled = accessibleItems.some((item) => item.href === "/signatures")
+  const requestsEnabled = accessibleItems.some((item) => item.href === "/requests")
   const [sequenceTouches, setSequenceTouches] = useState({ due: 0, overdue: 0 })
   const [mySignatures, setMySignatures] = useState(0)
+  const [myRequests, setMyRequests] = useState(0)
   const prevUnread = useRef(0)
 
   // Sidebar menu search — flat fuzzy match over translated labels so users
@@ -295,6 +298,30 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
       window.removeEventListener(SIGNATURES_CHANGED, onChanged)
     }
   }, [signaturesEnabled])
+
+  // «Sorğular» badge — requests waiting for this person's decision; read the same way.
+  useEffect(() => {
+    if (!requestsEnabled) {
+      setMyRequests(0)
+      return
+    }
+    const read = async () => {
+      try {
+        const res = await fetch("/api/v1/requests/count")
+        if (!res.ok) return
+        const body = await res.json()
+        if (mounted.current && body?.success) setMyRequests(body.data.waiting || 0)
+      } catch {}
+    }
+    void read()
+    const stop = startVisibleInterval(() => void read(), 5 * 60_000)
+    const onChanged = () => { void read() }
+    window.addEventListener(REQUESTS_CHANGED, onChanged)
+    return () => {
+      stop()
+      window.removeEventListener(REQUESTS_CHANGED, onChanged)
+    }
+  }, [requestsEnabled])
 
   // Filter sidebar items by org modules/features/plan. The gate logic lives in
   // `accessibleNavItems` (@/lib/nav-items) so the sidebar, App Launcher, Cmd+K
@@ -534,6 +561,15 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
               {mySignatures > 99 ? "99+" : mySignatures}
             </span>
           )}
+          {item.href === "/requests" && myRequests > 0 && (
+            <span
+              data-requests-badge=""
+              title={t("requestsBadge", { count: myRequests })}
+              className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-primary text-white text-[10px] flex items-center justify-center font-bold px-1"
+            >
+              {myRequests > 99 ? "99+" : myRequests}
+            </span>
+          )}
           {item.href === "/sequences" && sequenceTouches.due > 0 && (
             <span
               data-sequence-touch-badge=""
@@ -685,6 +721,11 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
                       {item.href === "/signatures" && mySignatures > 0 && (
                         <span className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-primary text-white text-[10px] flex items-center justify-center font-bold px-1">
                           {mySignatures > 99 ? "99+" : mySignatures}
+                        </span>
+                      )}
+                      {item.href === "/requests" && myRequests > 0 && (
+                        <span className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-primary text-white text-[10px] flex items-center justify-center font-bold px-1">
+                          {myRequests > 99 ? "99+" : myRequests}
                         </span>
                       )}
                       {item.href === "/sequences" && sequenceTouches.due > 0 && (

@@ -41,6 +41,8 @@ export interface RequestType {
 export const MAX_STEPS = 5
 export const MAX_STEP_USERS = 10
 export const MAX_ITEMS = 30
+export const REQUEST_FILE_MAX_BYTES = 10 * 1024 * 1024
+export const REQUEST_FILES_MAX = 5
 /** The roles a step may name: those a person of the CRM holds. */
 export const STEP_ROLES = ["admin", "manager", "sales", "support"] as const
 

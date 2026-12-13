@@ -22,7 +22,3 @@ export const REQUEST_STATUS_CLASS: Record<string, string> = {
   rejected: "text-red-700 dark:text-red-400",
   withdrawn: "text-muted-foreground",
 }
-
-export const REQUESTS_CHANGED = "leaddrive:requests-changed"
-/** A decision here changes the number in the menu at once. */
-export const announceRequestsChanged = () => window.dispatchEvent(new Event(REQUESTS_CHANGED))

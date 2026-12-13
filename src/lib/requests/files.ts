@@ -11,8 +11,7 @@ import { runtimePrivateUploadDirectory } from "@/lib/runtime-paths"
 import { isSafeOrganizationPathSegment } from "@/lib/upload-path-policy"
 
 export const APPROVAL_FILES_DIRECTORY = "approval-files"
-export const REQUEST_FILE_MAX_BYTES = 10 * 1024 * 1024
-export const REQUEST_FILES_MAX = 5
+export { REQUEST_FILE_MAX_BYTES, REQUEST_FILES_MAX } from "@/lib/requests/types"
 
 const starts = (bytes: Uint8Array, head: number[], at = 0) => head.every((value, i) => bytes[at + i] === value)
 

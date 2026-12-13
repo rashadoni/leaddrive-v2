@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Hint } from "@/components/hint"
 import { Problem } from "@/components/signatures/shared"
-import { announceRequestsChanged } from "@/components/requests/shared"
+import { announceRequestsChanged } from "@/lib/requests/requests-changed"
 import type { RequestView } from "@/lib/requests/view"
 
 const REFUSALS = ["ALREADY_DECIDED", "STEP_MOVED", "OWN_REQUEST", "NOT_YOURS", "NOT_FOUND", "TEXT_REQUIRED"]
