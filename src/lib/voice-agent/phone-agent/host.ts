@@ -28,8 +28,9 @@ type CallRow = {
 }
 
 export function createPhoneAgentHost(options: {
-  /** The pharmacy line's grant as its host reads it; null when no line is set up. */
-  lineGrant: () => Promise<unknown>
+  /** The pharmacy line's grant as its host reads it; null when no line is set up.
+   * With several lines installed, the grant of the line of the call's organization. */
+  lineGrant: (call?: { organizationId: string }) => Promise<unknown>
 }): PhoneAgentDependencies {
   return {
     async loadCall(callId) {
@@ -60,7 +61,7 @@ export function createPhoneAgentHost(options: {
 
     async heldByLine(call) {
       try {
-        const grant = await options.lineGrant()
+        const grant = await options.lineGrant(call)
         if (grant === null || grant === undefined) return false
         const value = grant as { organizationId?: unknown; channelConfigId?: unknown }
         // A grant that cannot be read as one still names a line: leave its calls to it.
@@ -117,7 +118,7 @@ const KEY = Symbol.for("leaddrive.phoneAgentRoute")
 type Route = ReturnType<typeof createPhoneAgentHandler>
 
 /** The agent's route handler, one per process (its per-call budget lives in it). */
-export function phoneAgentRoute(lineGrant: () => Promise<unknown>): Route {
+export function phoneAgentRoute(lineGrant: (call?: { organizationId: string }) => Promise<unknown>): Route {
   const store = globalThis as typeof globalThis & { [KEY]?: Route }
   return store[KEY] ??= createPhoneAgentHandler(process.env.FANUM_VOICE_RUNTIME_TOKEN ?? "", createPhoneAgentHost({ lineGrant }))
 }

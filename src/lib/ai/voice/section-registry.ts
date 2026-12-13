@@ -330,6 +330,8 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   procurement_suppliers: "surface",
   procurement_settings: "config",
   procurement_reports: "surface",
+  signatures: "surface",
+  requests: "surface",
   mtm: "surface",
   mtm_map: "surface",
   mtm_analytics: "surface",

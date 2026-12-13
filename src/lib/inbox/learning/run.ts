@@ -31,7 +31,7 @@ import { commentVenueRule, messageForModel } from "@/lib/inbox/ai-suggest-reply"
 import { storedInstagramComment } from "@/lib/social/instagram-comments"
 import { compareAnswers, extractCharacter, extractKnowledge, measuredCharacter } from "@/lib/inbox/learning/judge"
 import { planMerge } from "@/lib/inbox/learning/merge"
-import { readLearningStart } from "@/lib/inbox/learning/settings"
+import { readLearningRun, readLearningStart, type FailingRead } from "@/lib/inbox/learning/settings"
 import { adoptOrphanConversations } from "@/lib/inbox/adopt-orphan-conversations"
 
 /** A person's turn may come in several messages; read it once they stopped typing. */
@@ -42,6 +42,13 @@ const CANDIDATES_PER_RUN = 60
 const DRAFTS_PER_CHANNEL_PER_RUN = 12
 const DRAFTS_PER_ORG_PER_DAY = 300
 const EXTRACTIONS_PER_CHANNEL_PER_RUN = 6
+/**
+ * Runs in a row a conversation may go without an answer from the model before it is passed over.
+ * Every try is paid for, and the conversation stands first in the queue: from 27 November to
+ * 13 December 2026 one dialogue whose answer did not fit was read every five minutes, day and night —
+ * some 4,000 calls, $57 — and nothing behind it was learned.
+ */
+const EXTRACTION_TRIES = 3
 const THREAD_MESSAGES = 40
 /** Follow-up messages of the same person counted as one answer. */
 const ANSWER_TAIL_MS = 10 * 60_000
@@ -71,15 +78,16 @@ export async function runInboxLearning(options: { now?: Date } = {}): Promise<Le
   const draftsToday = new Map<string, number>()
   for (const channel of channels) {
     let stopped: string | null = null
+    const failing: { read: FailingRead | null } = { read: readLearningRun(channel.settings)?.failing ?? null }
     try {
-      await runWithTenant(channel.organizationId, () => learnChannel(channel, now, summary, draftsToday))
+      await runWithTenant(channel.organizationId, () => learnChannel(channel, now, summary, draftsToday, failing))
       stopped = summary.stopped.find((s) => s.startsWith(`${channel.id}:`))?.slice(channel.id.length + 1) ?? null
     } catch (error) {
       console.error("[inbox-learning]", channel.id, error instanceof Error ? error.message : error)
       summary.stopped.push(`${channel.id}:error`)
       stopped = "error"
     }
-    await runWithTenant(channel.organizationId, () => markRun(channel, now, stopped)).catch((error: unknown) => {
+    await runWithTenant(channel.organizationId, () => markRun(channel, now, stopped, failing.read)).catch((error: unknown) => {
       console.error("[inbox-learning mark]", channel.id, error instanceof Error ? error.message : error)
     })
   }
@@ -92,8 +100,8 @@ export async function runInboxLearning(options: { now?: Date } = {}): Promise<Le
  * read at the start would undo whatever an admin changed meanwhile (the reply mode itself).
  * The time is the run's own, as an ISO string: the database's clock runs in Europe/Berlin.
  */
-async function markRun(channel: Channel, now: Date, stopped: string | null) {
-  const run = JSON.stringify({ at: now.toISOString(), stopped })
+async function markRun(channel: Channel, now: Date, stopped: string | null, failing: FailingRead | null) {
+  const run = JSON.stringify({ at: now.toISOString(), stopped, ...(failing ? { failing } : {}) })
   await prisma.$executeRaw`
     UPDATE "channel_configs"
        SET "settings" = jsonb_set(COALESCE("settings", '{}'::jsonb), '{learningRun}', ${run}::jsonb, true)
@@ -129,7 +137,9 @@ function threadOf(rows: Array<ThreadMessage>): ThreadMessage[] {
  */
 const forModel = (m: ThreadMessage) => messageForModel(m.body ?? "", m.metadata)
 
-async function learnChannel(channel: Channel, now: Date, summary: LearningRunSummary, draftsToday: Map<string, number>) {
+async function learnChannel(
+  channel: Channel, now: Date, summary: LearningRunSummary, draftsToday: Map<string, number>, failing: { read: FailingRead | null },
+) {
   const organizationId = channel.organizationId
   const started = readLearningStart(channel.settings) ?? now
   const since = new Date(Math.max(started.getTime() - LEARNING_BACKFILL_DAYS * 86_400_000, now.getTime() - 21 * 86_400_000))
@@ -296,16 +306,24 @@ async function learnChannel(channel: Channel, now: Date, summary: LearningRunSum
       take: 200,
       select: { id: true, type: true, title: true, body: true, status: true, alternatives: true, removedAt: true, editedAt: true, seenCount: true },
     })
-    const facts = lines.some((l) => l.who === "person")
+    const read = lines.some((l) => l.who === "person")
       ? await extractKnowledge({
           organizationId,
           lines,
           known: existing.filter((e: { removedAt: Date | null }) => !e.removedAt).slice(0, 80),
           knownNames: conversation.contactName ? [conversation.contactName] : [],
         })
-      : []
-    if (facts === null) { summary.stopped.push(`${channel.id}:extract_failed`); break }
-    const ops = planMerge(existing, facts, now)
+      : { facts: [] }
+    if (read === "off") { summary.stopped.push(`${channel.id}:extract_failed`); break }
+    if (read === "failed") {
+      const tries = (failing.read?.conversationId === conversation.id ? failing.read.tries : 0) + 1
+      summary.stopped.push(`${channel.id}:extract_failed`)
+      if (tries < EXTRACTION_TRIES) { failing.read = { conversationId: conversation.id, tries }; break }
+    }
+    failing.read = null
+    // A conversation that cannot be read teaches nothing and is marked read all the same: a new answer
+    // in it brings it back. Left unmarked, it would be asked about — and paid for — on every run.
+    const ops = typeof read === "string" ? [] : planMerge(existing, read.facts, now)
     await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       for (const op of ops) {
         if (op.op === "create") {

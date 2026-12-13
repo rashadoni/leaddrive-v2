@@ -21,6 +21,7 @@ import { createNotification } from "@/lib/notifications"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { contractEventNotice } from "@/lib/contract-lifecycle/notification-text"
 import { recipientLocales } from "@/lib/contract-lifecycle/recipient-locales"
+import { notifySignSender } from "@/lib/sign-docs/notify"
 import type { EnvelopeStatus, SignerStatus } from "@/lib/esign/types"
 
 // ─── POST — decline ───────────────────────────────────────────────────────────
@@ -226,7 +227,16 @@ export async function POST(
 
   // Best-effort: notify the contract owner when the envelope is declined.
   // NEVER block the public decline response on a notification error.
-  if (envelopeDeclined) {
+  // A PDF from «İmzalar»: its sender hears it, with the person who refused.
+  const declinedFileId = (envelope as { signDocumentId?: string | null }).signDocumentId
+  if (envelopeDeclined && declinedFileId) {
+    const who = signer.fullName
+    void prisma.signDocument
+      .findFirst({ where: { id: declinedFileId, organizationId: signer.organizationId }, select: { id: true, title: true, createdBy: true } })
+      .then((row: { id: string; title: string; createdBy: string | null } | null) => (row ? notifySignSender(signer.organizationId, "declined", row, who) : undefined))
+      .catch(() => {})
+  }
+  if (envelopeDeclined && envelope.contractId) {
     ;(async () => {
       try {
         const contractRow = await prisma.contract.findFirst({

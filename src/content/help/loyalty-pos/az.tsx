@@ -16,7 +16,7 @@ export default function LoyaltyPosHelpAz() {
 
       <HelpSection title="Ekranda nə var">
         <dl className="rounded-md border p-3">
-          <HelpDef term="Müştəri">Telefon, kart nömrəsi (kartdakı 8 işarə, boşluqla da olar: 7Q4K D2XA) və ya müştərinin kartındakı QR ilə axtarış. <HelpKey>QR-ı skan et</HelpKey> düyməsi kameranı açır.</HelpDef>
+          <HelpDef term="Müştəri">Telefon, kart nömrəsi (kartdakı 8 işarə, boşluqla da olar: 7Q4K D2XA) və ya müştərinin kartındakı QR ilə axtarış. <HelpKey>QR-ı skan et</HelpKey> düyməsi kameranı açır. USB və ya Bluetooth QR skaner qoşulubsa, kartı sadəcə oxudun: sahəyə klikləmək lazım deyil, kompüterin dili də fərq etmir.</HelpDef>
           <HelpDef term="Müştəri kartı">Ad, xal balansı və onun pulla dəyəri, səviyyə və onun əmsalı, növbəti səviyyəyə nə qədər qaldığı və müştərinin sonuncu dəfə nə vaxt gəldiyi.</HelpDef>
           <HelpDef term="Alış">Alış məbləği, promokod, <HelpKey>Bir hissəsini xalla ödə</HelpKey> işarəsi və sağda yekun: ödəniləcək məbləğ və neçə xal yazılacaq.</HelpDef>
           <HelpDef term="Mükafat ver">Proqramın xal qiyməti olan mükafatları və müştərinin şəxsi kabinetdə sifariş edib hələ götürmədiyi mükafatlar.</HelpDef>

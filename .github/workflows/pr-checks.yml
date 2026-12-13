@@ -773,6 +773,28 @@ jobs:
           CONTRACT_SIGNING_CODE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           CONTRACT_SIGNING_CODE_DB_GATE: required
 
+      - name: Signatures database gate
+        # «İmzalar»: any PDF sent for signature — who sees it, the turn that
+        # passes only with the signature before it, the places and text fields
+        # of each signer, the sealed file served whole, the signed PDF, the
+        # recalled link, and that a contract's envelope is untouched — the
+        # real routes on a real Postgres under the tenant policy.
+        run: npx vitest run src/__tests__/sign-documents-postgres.test.ts
+        env:
+          SIGN_DOCUMENTS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          SIGN_DOCUMENTS_DB_GATE: required
+
+      - name: Approval requests database gate
+        # «Sorğular»: who is asked and in what turn, two people deciding at
+        # once, a decision named by the step it was made for, nobody deciding
+        # their own, deputies, questions and answers, the Telegram card, the
+        # reminders, the files and who sees a request — the real routes on a
+        # real Postgres under the tenant policy.
+        run: npx vitest run src/__tests__/approval-requests-postgres.test.ts
+        env:
+          APPROVAL_REQUESTS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          APPROVAL_REQUESTS_DB_GATE: required
+
       - name: Contract closing database gate
         # Termination (at once or from a later day, withdrawable until then,
         # moved by the scheduled pass on that day), cancellation of a contract
