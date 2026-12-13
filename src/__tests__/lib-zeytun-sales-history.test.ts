@@ -5,7 +5,7 @@ import type { PrismaClient } from "@prisma/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
-  bakuNight, HISTORY_DAYS, nextNightStart, REQUEST_GAP_MS, salesReadOpen,
+  AGREED_HOURS, bakuNight, HISTORY_DAYS, nextNightStart, REQUEST_GAP_MS, salesReadOpen,
   decodeSalesSoap, parseValueTable, productsOfSale, rankSalesProducts, refreshZeytunSalesHistory, salesFromSettlements,
   saleLines, seriesExpiry,
   popularSalesProducts, salesHistorySource, SalesHistoryStore, ZEYTUN_SALES_CONNECTION_FILE, type SalesFetch,
@@ -460,6 +460,27 @@ describe("a pharmacy's 1C sales history", () => {
       // The list and one sale fit before 07:00; the next request would start after it.
       expect(late).toHaveBeenCalledTimes(2)
       expect(run).toMatchObject({ outcome: "done", sales: 1 })
+    })
+
+    // Owner 2026-12-13, with the 1C programmer's word: one hour on the night to Tuesday, the line's callers first.
+    it("also reads in the one agreed hour, and stops when the hour ends", async () => {
+      for (const { from, until } of AGREED_HOURS) expect(Date.parse(until) - Date.parse(from)).toBeLessThanOrEqual(3_600_000)
+      expect(salesReadOpen(Date.parse("2026-12-14T20:59:59Z"))).toBe(false) // Tuesday 00:59:59 Baku
+      expect(salesReadOpen(Date.parse("2026-12-14T21:00:00Z"))).toBe(true) // 01:00
+      expect(salesReadOpen(Date.parse("2026-12-14T21:59:59Z"))).toBe(true)
+      expect(salesReadOpen(Date.parse("2026-12-14T22:00:00Z"))).toBe(false) // 02:00
+      expect(salesReadOpen(Date.parse("2026-12-15T21:30:00Z"))).toBe(false) // the next night: not agreed
+
+      const env = { grantFile: grantFile(), cacheDir: root }
+      let clock = Date.parse("2026-12-14T21:59:54Z")
+      listed = [["ZN000000001", "2026-12-10T10:00:00"], ["ZN000000002", "2026-12-11T10:00:00"]]
+      const late = vi.fn<SalesFetch>(async (url, options) => { clock += 1_000; return download(url, options) })
+      expect(await refreshZeytunSalesHistory({ sleep: async ms => { clock += ms }, db: db([PHARMACY]), env, now: () => clock, download: late }))
+        .toMatchObject({ outcome: "done", sales: 1 })
+      expect(late).toHaveBeenCalledTimes(2) // the list and one sale; the next request would start after 02:00
+      expect(await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY]), env, now: () => Date.parse("2026-12-14T22:03:00Z"), download: late }))
+        .toEqual({ outcome: "outside_hours" })
+      expect(late).toHaveBeenCalledTimes(2)
     })
 
     // Owner 2026-11-21: «завтра не рабочий день, включи с утра до вечера».

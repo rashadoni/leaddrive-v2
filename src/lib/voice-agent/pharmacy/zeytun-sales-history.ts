@@ -607,9 +607,21 @@ export function bakuNight(now: number): boolean {
 // Owner 2026-11-21: «завтра не рабочий день, включи с утра до вечера».
 export const QUIET_DAYS: ReadonlySet<string> = new Set(["2026-11-22"])
 
-/** May the job ask 1C at this moment: at night, or on a day the owner named. */
+/**
+ * Single hours outside the Saturday night, each agreed with Zeytun's 1C programmer through the owner and named by
+ * its exact start and end: same pace, same stand-down, the line's callers first. An hour that has passed stays
+ * closed for good; another one needs his word again.
+ */
+// Owner 2026-12-13: «сделай… чтоб не занимало больше часа», and on whether the 1C programmer agrees — «Согласен,
+// готовь». The pilot pharmacy 443 has no list yet. Tuesday 2026-12-15, 01:00-02:00 Baku.
+export const AGREED_HOURS: readonly { from: string; until: string }[] = [
+  { from: "2026-12-14T21:00:00Z", until: "2026-12-14T22:00:00Z" },
+]
+
+/** May the job ask 1C at this moment: on the Saturday night, in an agreed hour, or on a day the owner named. */
 export function salesReadOpen(now: number): boolean {
-  return bakuNight(now) || QUIET_DAYS.has(new Date(now + BAKU_OFFSET_MS).toISOString().slice(0, 10))
+  return bakuNight(now) || AGREED_HOURS.some(({ from, until }) => now >= Date.parse(from) && now < Date.parse(until))
+    || QUIET_DAYS.has(new Date(now + BAKU_OFFSET_MS).toISOString().slice(0, 10))
 }
 
 /** The next Saturday 22:00 in Baku strictly after `now`. */
@@ -636,7 +648,7 @@ let running = false
 /**
  * One tick: the due pharmacies, line callers first, then every other pharmacy
  * of 1C's directory, the longest unread first, until the budget or the night
- * runs out. Only on the Saturday night in Baku or on a QUIET_DAYS date, one request at a time with REQUEST_GAP_MS
+ * runs out. Only on the Saturday night in Baku, in AGREED_HOURS or on a QUIET_DAYS date, one request at a time with REQUEST_GAP_MS
  * between them: 1C is Zeytun's working system, shared with other clients. A
  * request slower than SLOW_REQUEST_MS, or 1C refusing or down, stands the job
  * down until the next Saturday night. A pharmacy cut off by the budget keeps what was
