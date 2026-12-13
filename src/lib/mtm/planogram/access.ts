@@ -6,8 +6,6 @@ import { fieldScopeForActor, type MtmFieldScope } from "@/lib/mtm/field-access"
 import { canManageFieldMasterData } from "@/lib/mtm/field-scope"
 import { resolveMtmRouteActor, type MtmRouteActor } from "@/lib/mtm/route-permissions"
 import { isValidTimezone } from "@/lib/timezone"
-import { withRouteFieldWebRlsAuth } from "@/lib/with-mtm-rls-auth"
-import type { Action } from "@/lib/permissions"
 
 /**
  * Who works with planograms: the organization switched the section on, and the
@@ -33,8 +31,12 @@ export function mayEditPlanogram(ctx: Pick<PlanogramContext, "actor" | "auth">, 
 
 type Handler<C> = (req: NextRequest, ctx: PlanogramContext, route: C) => Promise<Response>
 
-export function withPlanograms<C = unknown>(action: Action, handler: Handler<C>) {
-  return withRouteFieldWebRlsAuth<C>(action, async (req, auth, route) => {
+/**
+ * The section's own gate, inside `withRouteFieldWebRlsAuth` (which every route
+ * names itself: src/__tests__/rls-route-context-coverage.test.ts reads it there).
+ */
+export function planogramDesk<C = unknown>(handler: Handler<C>) {
+  return async (req: NextRequest, auth: AuthResult, route: C): Promise<Response> => {
     const settings = await getMtmSettings(auth.orgId)
     if (settings.planogramsEnabled !== true) return refuse(403, "MTM_PLANOGRAMS_DISABLED")
     const actor = await resolveMtmRouteActor(prisma, { organizationId: auth.orgId, userId: auth.userId, webRole: auth.role })
@@ -51,5 +53,5 @@ export function withPlanograms<C = unknown>(action: Action, handler: Handler<C>)
       console.error(`[MTM/planograms ${req.method}]`, error)
       return refuse(500, "MTM_PLANOGRAM_FAILED")
     }
-  })
+  }
 }

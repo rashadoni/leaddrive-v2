@@ -47,7 +47,7 @@ afterEach(async () => {
 
 const settle = (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 async function show(element: React.ReactElement) {
-  await act(async () => root.render(createElement(NextIntlClientProvider, { locale: "az", messages: az as never, timeZone: "Asia/Baku" }, element)))
+  await act(async () => root.render(createElement(NextIntlClientProvider, { locale: "az", messages: az as never, timeZone: "Asia/Baku", children: element })))
   await settle()
 }
 const button = (name: string) => {

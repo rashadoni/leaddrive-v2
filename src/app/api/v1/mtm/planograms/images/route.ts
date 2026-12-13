@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { refuse, withPlanograms } from "@/lib/mtm/planogram/access"
+import { refuse, planogramDesk } from "@/lib/mtm/planogram/access"
+import { withRouteFieldWebRlsAuth } from "@/lib/with-mtm-rls-auth"
 import { MAX_PACK_IMAGE_BYTES, preparePackImage } from "@/lib/mtm/planogram/pack-image"
 
 export const runtime = "nodejs"
 
 /** A photo of a pack → its picture on the shelf. The same picture twice is one row. */
-export const POST = withPlanograms("write", async (req, ctx) => {
+export const POST = withRouteFieldWebRlsAuth("write", planogramDesk(async (req, ctx) => {
   const form = await req.formData().catch(() => null)
   const file = form?.get("file")
   if (!(file instanceof File) || file.size < 1) return refuse(400, "MTM_SHELF_IMAGE_INVALID")
@@ -20,4 +21,4 @@ export const POST = withPlanograms("write", async (req, ctx) => {
     select: { id: true, widthPx: true, heightPx: true },
   })
   return NextResponse.json({ success: true, data: row }, { status: 201 })
-})
+}))

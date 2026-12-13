@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { refuse, withPlanograms } from "@/lib/mtm/planogram/access"
+import { refuse, planogramDesk } from "@/lib/mtm/planogram/access"
+import { withRouteFieldWebRlsAuth } from "@/lib/with-mtm-rls-auth"
 import { SHELF_PRODUCT_SELECT } from "@/lib/mtm/planogram/catalogue"
 import { ProductInput, readInput } from "@/lib/mtm/planogram/inputs"
 import { productIds, readShelves } from "@/lib/mtm/planogram/shelf"
@@ -8,7 +9,7 @@ import { productIds, readShelves } from "@/lib/mtm/planogram/shelf"
 type Route = { params: Promise<{ id: string }> }
 
 /** A published planogram keeps the product as it was; drafts take the new size and picture. */
-export const PUT = withPlanograms<Route>("write", async (req, ctx, { params }) => {
+export const PUT = withRouteFieldWebRlsAuth<Route>("write", planogramDesk<Route>(async (req, ctx, { params }) => {
   const { id } = await params
   const input = await readInput(req, ProductInput)
   if (!input) return refuse(400, "MTM_SHELF_PRODUCT_INVALID")
@@ -24,9 +25,9 @@ export const PUT = withPlanograms<Route>("write", async (req, ctx, { params }) =
     throw error
   }
   return NextResponse.json({ success: true, data: await prisma.mtmShelfProduct.findFirst({ where: { id, organizationId: ctx.orgId }, select: SHELF_PRODUCT_SELECT }) })
-})
+}))
 
-export const DELETE = withPlanograms<Route>("delete", async (_req, ctx, { params }) => {
+export const DELETE = withRouteFieldWebRlsAuth<Route>("delete", planogramDesk<Route>(async (_req, ctx, { params }) => {
   const { id } = await params
   const planograms: { name: string; shelves: unknown }[] = await prisma.mtmPlanogram.findMany({
     where: { organizationId: ctx.orgId, archivedAt: null },
@@ -36,4 +37,4 @@ export const DELETE = withPlanograms<Route>("delete", async (_req, ctx, { params
   if (holding.length) return refuse(409, "MTM_SHELF_PRODUCT_IN_USE", { planograms: holding })
   const changed = await prisma.mtmShelfProduct.updateMany({ where: { id, organizationId: ctx.orgId, archivedAt: null }, data: { archivedAt: new Date() } })
   return changed.count ? NextResponse.json({ success: true }) : refuse(404, "MTM_SHELF_PRODUCT_NOT_FOUND")
-})
+}))

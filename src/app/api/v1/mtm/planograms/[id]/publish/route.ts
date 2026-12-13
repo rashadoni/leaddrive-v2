@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { writeMtmAudit } from "@/lib/mtm-audit"
-import { mayEditPlanogram, refuse, withPlanograms } from "@/lib/mtm/planogram/access"
+import { mayEditPlanogram, refuse, planogramDesk } from "@/lib/mtm/planogram/access"
+import { withRouteFieldWebRlsAuth } from "@/lib/with-mtm-rls-auth"
 import { ChoiceInput, readInput } from "@/lib/mtm/planogram/inputs"
 import { publishPlanogram } from "@/lib/mtm/planogram/publish"
 import { z } from "zod"
+
+type Route = { params: Promise<{ id: string }> }
 
 export const runtime = "nodejs"
 
@@ -16,7 +19,7 @@ const REFUSALS = {
   STORE_OUT_OF_REACH: [403, "MTM_PLANOGRAM_STORE_OUT_OF_REACH"],
 } as const
 
-export const POST = withPlanograms<{ params: Promise<{ id: string }> }>("write", async (req, ctx, { params }) => {
+export const POST = withRouteFieldWebRlsAuth<Route>("write", planogramDesk<Route>(async (req, ctx, { params }) => {
   const { id } = await params
   const input = await readInput(req, PublishInput)
   if (!input) return refuse(400, "MTM_PLANOGRAM_INVALID")
@@ -33,4 +36,4 @@ export const POST = withPlanograms<{ params: Promise<{ id: string }> }>("write",
     metadataKind: "planogram_publish", newData: { name: row.name, version: result.number, newVersion: result.newVersion, ...result.audience }, req,
   }).catch((error) => console.warn("[MTM/planograms] audit failed", error))
   return NextResponse.json({ success: true, data: { number: result.number, newVersion: result.newVersion, ...result.audience } })
-})
+}))

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
-import { mayEditPlanogram, refuse, withPlanograms } from "@/lib/mtm/planogram/access"
+import { mayEditPlanogram, refuse, planogramDesk } from "@/lib/mtm/planogram/access"
+import { withRouteFieldWebRlsAuth } from "@/lib/with-mtm-rls-auth"
 import { loadShelfProducts, planogramView } from "@/lib/mtm/planogram/catalogue"
 import { checkQueue } from "@/lib/mtm/planogram/checks"
 import { planogramName, readInput } from "@/lib/mtm/planogram/inputs"
@@ -10,7 +11,7 @@ import { targetStoresWhere, type Target } from "@/lib/mtm/planogram/stores"
 import { fieldScopeAgentIdWhere } from "@/lib/mtm/field-access"
 
 /** The first screen: photos that wait, the planograms, and the packs they are drawn with. */
-export const GET = withPlanograms("read", async (_req, ctx) => {
+export const GET = withRouteFieldWebRlsAuth("read", planogramDesk(async (_req, ctx) => {
   const since = new Date(Date.now() - 30 * 86_400_000)
   const [rows, products, queue, checks] = await Promise.all([
     prisma.mtmPlanogram.findMany({
@@ -50,10 +51,10 @@ export const GET = withPlanograms("read", async (_req, ctx) => {
       hasSample: rows.some((row) => row.isSample && row.publishedNumber === 0) || products.some((product) => product.isSample && !product.archivedAt),
     },
   })
-})
+}))
 
 /** A new draft: three empty shelves a metre wide. */
-export const POST = withPlanograms("write", async (req, ctx) => {
+export const POST = withRouteFieldWebRlsAuth("write", planogramDesk(async (req, ctx) => {
   const input = await readInput(req, z.object({ name: planogramName }).strict())
   if (!input) return refuse(400, "MTM_PLANOGRAM_INVALID")
   try {
@@ -69,4 +70,4 @@ export const POST = withPlanograms("write", async (req, ctx) => {
     if ((error as { code?: string })?.code === "P2002") return refuse(409, "MTM_PLANOGRAM_NAME_TAKEN")
     throw error
   }
-})
+}))

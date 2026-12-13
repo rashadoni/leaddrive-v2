@@ -2,7 +2,8 @@ import type { Prisma } from "@prisma/client"
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { writeMtmAudit } from "@/lib/mtm-audit"
-import { mayEditPlanogram, refuse, withPlanograms } from "@/lib/mtm/planogram/access"
+import { mayEditPlanogram, refuse, planogramDesk } from "@/lib/mtm/planogram/access"
+import { withRouteFieldWebRlsAuth } from "@/lib/with-mtm-rls-auth"
 import { loadShelfProducts, planogramView } from "@/lib/mtm/planogram/catalogue"
 import { DraftInput, readInput } from "@/lib/mtm/planogram/inputs"
 import { archivePlanogram } from "@/lib/mtm/planogram/publish"
@@ -11,7 +12,7 @@ import { targetStoresWhere } from "@/lib/mtm/planogram/stores"
 
 type Route = { params: Promise<{ id: string }> }
 
-export const GET = withPlanograms<Route>("read", async (_req, ctx, { params }) => {
+export const GET = withRouteFieldWebRlsAuth<Route>("read", planogramDesk<Route>(async (_req, ctx, { params }) => {
   const { id } = await params
   const [row, products] = await Promise.all([
     prisma.mtmPlanogram.findFirst({
@@ -32,10 +33,10 @@ export const GET = withPlanograms<Route>("read", async (_req, ctx, { params }) =
       products,
     },
   })
-})
+}))
 
 /** Saves the draft. `revision` is the one the screen started from: a newer one means somebody else saved. */
-export const PUT = withPlanograms<Route>("write", async (req, ctx, { params }) => {
+export const PUT = withRouteFieldWebRlsAuth<Route>("write", planogramDesk<Route>(async (req, ctx, { params }) => {
   const { id } = await params
   const input = await readInput(req, DraftInput)
   if (!input) return refuse(400, "MTM_PLANOGRAM_INVALID")
@@ -76,9 +77,9 @@ export const PUT = withPlanograms<Route>("write", async (req, ctx, { params }) =
   }
   const view = planogramView({ ...row, name: input.name ?? row.name, widthMm, shelves, revision: input.revision + 1 }, new Map(products.map((product) => [product.id, product])))
   return NextResponse.json({ success: true, data: { revision: view.revision, changed: view.changed, name: view.name } })
-})
+}))
 
-export const DELETE = withPlanograms<Route>("delete", async (req, ctx, { params }) => {
+export const DELETE = withRouteFieldWebRlsAuth<Route>("delete", planogramDesk<Route>(async (req, ctx, { params }) => {
   const { id } = await params
   const row = await prisma.mtmPlanogram.findFirst({
     where: { id, organizationId: ctx.orgId, archivedAt: null },
@@ -92,4 +93,4 @@ export const DELETE = withPlanograms<Route>("delete", async (req, ctx, { params 
     metadataKind: "planogram_delete", oldData: { name: row.name, version: row.publishedNumber }, req,
   }).catch((error) => console.warn("[MTM/planograms] audit failed", error))
   return NextResponse.json({ success: true })
-})
+}))
