@@ -16,6 +16,7 @@ import { checkPermission, type Role } from "@/lib/permissions"
 import { REVIEWER_ROLE, reviewerPageClosed } from "@/lib/reviewer-access"
 import { settingsGrantOpensPage } from "@/lib/settings-sections"
 import { isMtmNavigationItemActive } from "@/lib/mtm/navigation"
+import { PlanogramIcon } from "@/components/mtm/planogram/planogram-icon"
 import {
   Megaphone,
   CalendarCheck,
@@ -138,12 +139,12 @@ export interface NavItem {
 }
 
 /** MTM menu switches. Legacy surfaces default on; attendance defaults off. */
-export const NAV_ORG_SETTING_KEYS = ["fieldContactsEnabled", "pharmacyPromotionsEnabled", "attendanceEnabled"] as const
+export const NAV_ORG_SETTING_KEYS = ["fieldContactsEnabled", "pharmacyPromotionsEnabled", "attendanceEnabled", "planogramsEnabled"] as const
 export type NavOrgSettingKey = (typeof NAV_ORG_SETTING_KEYS)[number]
 
-/** New attendance surfaces require explicit opt-in, including while loading. */
+/** Attendance and planograms require explicit opt-in, including while loading. */
 export function isNavOrgSettingOn(key: NavOrgSettingKey, value: boolean | undefined): boolean {
-  return key === "attendanceEnabled" ? value === true : value !== false
+  return key === "attendanceEnabled" || key === "planogramsEnabled" ? value === true : value !== false
 }
 
 export type SupportNavSection = "work" | "team" | "rules"
@@ -457,6 +458,7 @@ export const navItems: NavItem[] = [
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/map", icon: MapPin, tKey: "mtmMap", group: "Route & Field", mtmSection: "daily" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/visits", icon: CheckSquare, tKey: "mtmVisits", group: "Route & Field", mtmSection: "daily" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/tasks", icon: ClipboardList, tKey: "mtmTasks", group: "Route & Field", mtmSection: "daily" },
+  { module: "mtm", tenantCapability: "route-field", href: "/mtm/planograms", icon: PlanogramIcon, tKey: "mtmPlanograms", group: "Route & Field", mtmSection: "daily", orgSetting: "planogramsEnabled" },
   { module: "mtm", href: "/mtm/promotions", icon: FileBadge, tKey: "mtmPromotions", group: "Route & Field", mtmSection: "daily", orgSetting: "pharmacyPromotionsEnabled" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/customers", icon: Building2, tKey: "mtmCustomers", group: "Route & Field", mtmSection: "reference" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/contacts", icon: Users, tKey: "mtmContacts", group: "Route & Field", mtmSection: "reference", orgSetting: "fieldContactsEnabled" },

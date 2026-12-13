@@ -1,0 +1,37 @@
+"use client"
+
+/**
+ * Planogram — help (English).
+ */
+import { HelpCallout, HelpKey, HelpScenario, HelpSection } from "@/components/help/help-content"
+
+export default function MtmPlanogramsHelpEn() {
+  return (
+    <div className="space-y-6">
+      <HelpScenario persona="You look after store shelves" goal="Show agents how a shelf should stand and check it by photos">
+        Lay the shelf out once, agents open it on the phone during a visit, and you see their photo beside the planogram.
+      </HelpScenario>
+
+      <HelpSection title="Lay a shelf out">
+        <p>Press <HelpKey>New planogram</HelpKey> and name it. A press on a product on the left puts it on the shelf; drag it with the mouse where you need it. <HelpKey>Facings</HelpKey> is how many packs stand side by side. Changes are saved by themselves.</p>
+        <HelpCallout kind="tip">Photograph a product from the front on a white background: the background is removed, and when you type the width, the height follows from the photo.</HelpCallout>
+      </HelpSection>
+
+      <HelpSection title="Send it to stores">
+        <p><HelpKey>Publish</HelpKey> asks for stores: a whole category or a single store. The agents who serve them are notified, and the planogram opens in the visit’s <HelpKey>Presentation</HelpKey> list.</p>
+        <p>If you change something later, agents keep seeing the old layout until you press <HelpKey>Publish</HelpKey> again.</p>
+      </HelpSection>
+
+      <HelpSection title="Check a photo">
+        <p>Agents take visit photos as usual. On the <HelpKey>Check</HelpKey> tab the photo stands beside the planogram. Press the product that is not in its place: <HelpKey>Missing</HelpKey>, <HelpKey>Too few</HelpKey> or <HelpKey>Another product</HelpKey>.</p>
+        <p><HelpKey>Accept</HelpKey> records the result. <HelpKey>Ask for a fix</HelpKey> sends the agent a task. A dark photo or a shelf cut off does not count in the results.</p>
+        <HelpCallout kind="tip">If products are hard to find on the photo, press <HelpKey>Lay the planogram over the photo</HelpKey> and pull the four points to the shelf’s corners.</HelpCallout>
+      </HelpSection>
+
+      <HelpSection title="The week">
+        <p><HelpKey>Results</HelpKey> takes each store’s last checked photo, starts with the weakest and shows what is missing most often. <HelpKey>Give a task</HelpKey> sends a task to the agent of every store where the product is missing.</p>
+        <HelpCallout kind="warning">The percentage comes from your marks: the system does not recognise products on a photo by itself.</HelpCallout>
+      </HelpSection>
+    </div>
+  )
+}

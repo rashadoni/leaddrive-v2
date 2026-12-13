@@ -251,6 +251,13 @@ jobs:
           if [ "$answer_columns" = "0" ] && [ -f prisma/migrations/20270206090000_quote_question_answer/migration.sql ]; then
             psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -1 -f prisma/migrations/20270206090000_quote_question_answer/migration.sql
           fi
+          # Planograms: one system group of presentations per organization — a new
+          # column and a unique index on mtm_product_groups, beside six new tables.
+          # Same rule: the real migration when the PR's base does not carry it yet.
+          planogram_columns="$(psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -c "SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'mtm_product_groups' AND column_name = 'systemKey'")"
+          if [ "$planogram_columns" = "0" ] && [ -f prisma/migrations/20270208090000_mtm_planograms/migration.sql ]; then
+            psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -1 -f prisma/migrations/20270208090000_mtm_planograms/migration.sql
+          fi
           DATABASE_URL="$ADMIN_DATABASE_URL" npx prisma db push --schema prisma/schema.prisma --skip-generate
           # Auth.js now reads the irreversible identity marker. The restricted
           # role was granted before this table existed in the historical base.

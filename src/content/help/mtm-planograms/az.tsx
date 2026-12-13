@@ -1,0 +1,37 @@
+"use client"
+
+/**
+ * Planoqram — kömək (azərbaycanca).
+ */
+import { HelpCallout, HelpKey, HelpScenario, HelpSection } from "@/components/help/help-content"
+
+export default function MtmPlanogramsHelpAz() {
+  return (
+    <div className="space-y-6">
+      <HelpScenario persona="Siz mağaza rəflərinə cavabdehsiniz" goal="Rəfin necə düzülməli olduğunu agentlərə göstərmək və fotolarla yoxlamaq">
+        Rəfi bir dəfə düzürsünüz, agentlər onu ziyarət zamanı telefonda açır, siz isə onların fotosunu planoqramla yan-yana görürsünüz.
+      </HelpScenario>
+
+      <HelpSection title="Rəfi düzmək">
+        <p><HelpKey>Yeni planoqram</HelpKey> düyməsini basın və ad verin. Soldakı məhsula klik onu rəfə qoyur; məhsulu siçanla istədiyiniz yerə çəkin. <HelpKey>Feysinq</HelpKey> — yan-yana neçə ədəd durduğudur. Dəyişikliklər özü yadda qalır.</p>
+        <HelpCallout kind="tip">Məhsulun fotosunu ağ fonda, düz qarşıdan çəkin: fon özü silinir, eni yazanda hündürlüyü özü hesablanır.</HelpCallout>
+      </HelpSection>
+
+      <HelpSection title="Mağazalara göndərmək">
+        <p><HelpKey>Dərc et</HelpKey> mağazaları soruşur: bütöv kateqoriya və ya ayrıca mağaza. Həmin mağazalara təhkim edilmiş agentlərə bildiriş gedir, planoqram ziyarətdə <HelpKey>Təqdimat</HelpKey> siyahısında açılır.</p>
+        <p>Sonra nəyisə dəyişsəniz, agentlər köhnəsini görür, siz yenidən <HelpKey>Dərc et</HelpKey> basana qədər.</p>
+      </HelpSection>
+
+      <HelpSection title="Fotonu yoxlamaq">
+        <p>Agent ziyarətdə adi qaydada foto çəkir. <HelpKey>Yoxlama</HelpKey> bölməsində foto ilə planoqram yan-yana durur. Yerində olmayan məhsulu planoqramda basın: <HelpKey>Yoxdur</HelpKey>, <HelpKey>Azdır</HelpKey> və ya <HelpKey>Başqa məhsul</HelpKey>.</p>
+        <p><HelpKey>Qəbul et</HelpKey> nəticəni yazır. <HelpKey>Düzəliş istə</HelpKey> agentə tapşırıq göndərir. Foto qaranlıqdırsa və ya rəf tam görünmürsə, o foto nəticələrə düşmür.</p>
+        <HelpCallout kind="tip">Fotoda məhsulları tapmaq çətindirsə, <HelpKey>Planoqramı fotonun üstünə qoy</HelpKey> basın və dörd nöqtəni rəfin künclərinə çəkin.</HelpCallout>
+      </HelpSection>
+
+      <HelpSection title="Həftənin nəticəsi">
+        <p><HelpKey>Nəticələr</HelpKey> hər mağazanın son yoxlanmış fotosunu götürür, ən zəif mağazadan başlayır və ən çox çatmayan məhsulları göstərir. <HelpKey>Tapşırıq ver</HelpKey> məhsul olmayan hər mağazanın agentinə tapşırıq göndərir.</p>
+        <HelpCallout kind="warning">Faizi siz qoyduğunuz işarələr verir: sistem fotodakı məhsulu özü tanımır.</HelpCallout>
+      </HelpSection>
+    </div>
+  )
+}

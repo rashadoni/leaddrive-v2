@@ -239,6 +239,27 @@ export default function BoardsHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Time spent on tasks">
+        <HelpStep n={1}>
+          <p>Open a task card. Press <HelpKey>Timer</HelpKey> when you start and <HelpKey>Stop</HelpKey> when you finish. To write it later, use <HelpKey>Log time</HelpKey>: how long, which day and, if you like, a note. Type the time as <code>1:30</code>, <code>1.5</code> or <code>90 min</code> — what was understood is shown below.</p>
+          <HelpCallout kind="see" label="What you'll see">
+            The card lists its «Time entries»: who, which day, how long. You change your own with <b>Edit</b> and <b>Delete</b>; an administrator changes anyone&apos;s.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>To write a whole week at once, open <HelpKey>My work</HelpKey> → <HelpKey>My time</HelpKey> and click the cell of a day. Zero deletes the entry.</p>
+          <HelpCallout kind="see" label="What you'll see">
+            A running timer shows in the strip at the top. Past 10 hours it asks how long it really was.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>For the team's time, press <HelpKey>Time report</HelpKey> on this page: choose the period and the grouping, open a row into its tasks, take the file with <HelpKey>Download Excel</HelpKey>.</p>
+          <HelpCallout kind="see" label="What you'll see">
+            Only people whose board «Reports» are open see the button, and only time on their own boards.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpCallout kind="tip">
         <p>
           Clicking a board card (its key or name) opens the board's INTERIOR — the Kanban page — not the

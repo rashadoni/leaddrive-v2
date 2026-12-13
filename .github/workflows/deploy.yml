@@ -679,7 +679,7 @@ jobs:
       - name: Task import database gate
         # Same gate as in pr-checks: another tool's tasks onto a board and the
         # board's paging past 200 tasks (see the test's header).
-        run: npx vitest run src/__tests__/task-external-import-postgres.test.ts src/__tests__/board-notes-postgres.test.ts src/__tests__/task-card-postgres.test.ts src/__tests__/board-teams-postgres.test.ts src/__tests__/task-watcher-postgres.test.ts src/__tests__/task-duplicate-postgres.test.ts src/__tests__/board-copy-archive-postgres.test.ts
+        run: npx vitest run src/__tests__/task-external-import-postgres.test.ts src/__tests__/board-notes-postgres.test.ts src/__tests__/task-card-postgres.test.ts src/__tests__/board-teams-postgres.test.ts src/__tests__/task-watcher-postgres.test.ts src/__tests__/task-duplicate-postgres.test.ts src/__tests__/board-copy-archive-postgres.test.ts src/__tests__/task-time-report-postgres.test.ts
         env:
           TASK_EXTERNAL_IMPORT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           TASK_EXTERNAL_IMPORT_DB_GATE: required
@@ -1139,6 +1139,15 @@ jobs:
         env:
           MTM_PRODUCT_VIEWERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           MTM_PRODUCT_VIEWERS_DB_GATE: required
+
+      - name: MTM planogram database gate
+        # Same gate as in pr-checks: one version for two presses, the file on
+        # the phones of the stores' agents only, one check per photo, and the
+        # week's figures (see the test's header).
+        run: npx vitest run src/__tests__/mtm-planogram-postgres.test.ts
+        env:
+          MTM_PLANOGRAM_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          MTM_PLANOGRAM_DB_GATE: required
 
       - name: Tenant data keys database gate
         # Same gate as in pr-checks: one data key per organization, FORCE RLS

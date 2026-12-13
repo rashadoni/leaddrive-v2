@@ -241,6 +241,27 @@ export default function BoardsHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Tapşırıqlara sərf olunan vaxt">
+        <HelpStep n={1}>
+          <p>Tapşırığın kartını açın. İşə başlayanda <HelpKey>Taymer</HelpKey>, bitirəndə <HelpKey>Dayandır</HelpKey> basın. Sonradan yazmaq üçün <HelpKey>Vaxt yaz</HelpKey> düyməsi var: nə qədər, hansı gün, istəsəniz qeyd. Vaxtı <code>1:30</code>, <code>1,5</code> və ya <code>90 dəq</code> kimi yazın — altında necə başa düşüldüyü görünür.</p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            Kartda «Vaxt qeydləri»: kim, hansı gün, nə qədər. Öz qeydinizi <b>Düzəlt</b> və ya <b>Sil</b> ilə dəyişirsiniz, administrator — hamınınkını.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Bütün həftəni bir yerdə yazmaq üçün <HelpKey>Mənim işlərim</HelpKey> → <HelpKey>Vaxtım</HelpKey> açın və günün xanasına basın. 0 yazsanız, qeyd silinir.</p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            İşləyən taymer yuxarıdakı zolaqda görünür. 10 saatdan çox işləyibsə, əslində nə qədər olduğunu soruşur.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Komandanın vaxtına baxmaq üçün bu səhifədə <HelpKey>Vaxt hesabatı</HelpKey> düyməsini basın: dövrü və qruplaşdırmanı seçin, sətri açıb tapşırıqları görün, <HelpKey>Excel-ə yüklə</HelpKey> ilə faylı götürün.</p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            Düymə yalnız lövhə «Hesabatlar»ı açıq olanlara görünür və yalnız öz lövhələri üzrə vaxtı göstərir.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpCallout kind="tip">
         <p>
           Lövhə kartının üzərinə (açar və ya ad) klikləsəniz, redaktə pəncərəsi yox, lövhənin İÇİ —

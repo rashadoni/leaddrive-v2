@@ -48,6 +48,14 @@ function recentRouteWindow(
   }
 }
 
+/**
+ * The same tie read from the other end: the routes that make a customer visible
+ * to the agents on them (`customerScopeForActor` asks it per agent).
+ */
+export function customerVisibleRouteWhere(date: Date): Pick<Prisma.MtmRouteWhereInput, "status" | "date" | "deletedAt"> {
+  return { deletedAt: null, ...recentRouteWindow(date, VISIBLE_ROUTE_STATUSES) }
+}
+
 function agentIds(actor: MtmRouteActor): string[] {
   if (actor.role === "AGENT") return actor.agentId ? [actor.agentId] : []
   return actor.scopedAgentIds ? [...actor.scopedAgentIds] : []
