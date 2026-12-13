@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma"
 import { PiiMasker } from "@/lib/ai/pii-masker"
 import type Anthropic from "@anthropic-ai/sdk"
 import { anthropicFor, isAiUnavailable } from "@/lib/ai/gateway"
+import { calculateAiCost } from "@/lib/ai/budget"
+import { SMALL_TASK_MODEL, answerText, smallTask } from "@/lib/ai/small-task"
 import { checkRateLimit, RATE_LIMIT_CONFIG } from "@/lib/rate-limit"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { getOrgModuleContext } from "@/lib/api-auth"
@@ -34,7 +36,7 @@ async function logAiCall(
   try {
     const promptTokens = usage?.input_tokens || 0
     const completionTokens = usage?.output_tokens || 0
-    const costUsd = (promptTokens * 0.00025 + completionTokens * 0.00125) / 1000
+    const costUsd = calculateAiCost(model, promptTokens, completionTokens)
     await prisma.aiInteractionLog.create({
       data: {
         organizationId: orgId,
@@ -217,9 +219,7 @@ async function handleSentiment(orgId: string, contextBlock: string, contextName:
     const maskedContextBlock = piiMasker.mask(contextBlock)
     const t0 = Date.now()
     const response = await client.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 1024,
-      temperature: 0.3,
+      ...smallTask(1024),
       system: `You are an AI analyst. Analyze client data and provide a sentiment assessment — focus on the client-vendor relationship, never reference the CRM software or any platform. Respond ONLY with valid JSON, no markdown. All text content MUST be in ${langName}.`,
       messages: [{
         role: "user",
@@ -227,11 +227,11 @@ async function handleSentiment(orgId: string, contextBlock: string, contextName:
       }],
     })
 
-    let text = response.content.filter(b => b.type === "text").map(b => b.text).join("")
+    let text = answerText(response.content)
     text = piiMasker.unmask(text)
     text = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim()
     const data = JSON.parse(text)
-    await logAiCall(orgId, `[sentiment] ${contextName}`, text.slice(0, 500), Date.now() - t0, "claude-haiku-4-5-20251001", response.usage)
+    await logAiCall(orgId, `[sentiment] ${contextName}`, text.slice(0, 500), Date.now() - t0, SMALL_TASK_MODEL, response.usage)
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error("Claude sentiment error:", error)

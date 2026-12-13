@@ -1,6 +1,7 @@
 import { prisma } from "./prisma"
 import { anthropicFor } from "./ai/gateway"
 import { checkAiBudget, calculateAiCost } from "./ai/budget"
+import { SMALL_TASK_MODEL, answerText, smallTask } from "@/lib/ai/small-task"
 import { PiiMasker } from "./ai/pii-masker"
 import { isSupportAiEnabled } from "./ai/support-feature"
 
@@ -11,9 +12,8 @@ export type ComplaintAiResult = {
   confidence: number
 }
 
-const MODEL = "claude-haiku-4-5-20251001"
 
-// Run the Haiku categorizer and return a structured label. Safe to call
+// Run the categorizer and return a structured label. Safe to call
 // in the background (caller can `.catch(() => {})`). Silently returns null
 // when the AI budget is exhausted or the API fails.
 export async function categorizeComplaint(
@@ -50,12 +50,11 @@ Product: ${input.productCategory || "unknown"}
 Complaint: ${masked}`
 
     const response = await anthropic.messages.create({
-      model: MODEL,
-      max_tokens: 150,
+      ...smallTask(150),
       messages: [{ role: "user", content: prompt }],
     })
 
-    const text = response.content[0]?.type === "text" ? response.content[0].text : ""
+    const text = answerText(response.content)
     const m = text.match(/\{[\s\S]*\}/)
     if (!m) return null
     const p = JSON.parse(m[0])
@@ -77,8 +76,8 @@ Complaint: ${masked}`
         aiResponse: JSON.stringify(result),
         promptTokens: it,
         completionTokens: ot,
-        costUsd: calculateAiCost(MODEL, it, ot),
-        model: MODEL,
+        costUsd: calculateAiCost(SMALL_TASK_MODEL, it, ot),
+        model: SMALL_TASK_MODEL,
         agentType: "complaint_categorizer",
         isCopilot: true,
       },
