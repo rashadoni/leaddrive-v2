@@ -37,6 +37,8 @@ import { InfoHint } from "@/components/info-hint"
 import { InteractionTimeline } from "@/components/interaction-timeline"
 import { ClickToCallButton } from "@/components/call-widget"
 import { useFieldPermissions } from "@/hooks/use-field-permissions"
+import { OwnFieldsCard, useOwnFieldsAccess } from "@/components/custom-fields/own-fields-card"
+import { checkPermission, type Role } from "@/lib/permissions"
 import { HelpButton } from "@/components/help/help-button"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 import { LeadOverview, LeadStatBoxes, LeadEvaluationCard, useLeadTimelineStats } from "@/components/leads/lead-overview"
@@ -86,6 +88,8 @@ interface Lead {
   score: number
   scoreDetails: any
   estimatedValue: number | null
+  /** Values of the organisation's own fields; absent when hidden from this role. */
+  customFields?: Record<string, unknown> | null
   notes: string | null
   customerStage: string | null
   salesCallOutcomes: string[]
@@ -186,6 +190,7 @@ export default function LeadDetailPage() {
   const { isVisible, isEditable } = useFieldPermissions("lead")
   const id = params.id as string
   const orgId = session?.user?.organizationId
+  const ownFields = useOwnFieldsAccess("/api/v1/leads", orgId ? String(orgId) : undefined)
   const timelineStats = useLeadTimelineStats(id, orgId ? String(orgId) : undefined)
   const locale = useLocale()
 
@@ -748,6 +753,13 @@ export default function LeadDetailPage() {
   // the same set of roles that may override a sales report. A seller moving
   // their own lead off their plate is exactly what this must not allow.
   const canReassign = canOverrideSalesReport
+  const ownFieldsCard = isVisible("customFields") && (
+    <OwnFieldsCard
+      access={ownFields} record="lead" api="/api/v1/leads" recordId={id} values={lead.customFields}
+      canWrite={!role || checkPermission(role as Role, "leads", "write")}
+      orgId={orgId ? String(orgId) : undefined} onSaved={() => void fetchLead()}
+    />
+  )
 
   return (
     <div className="space-y-6">
@@ -1003,6 +1015,8 @@ export default function LeadDetailPage() {
         <div className="space-y-6 [grid-area:main] min-w-0">
       {/* The sequence this lead is in, and the touch to do now — renders nothing when there is none. */}
       <PersonSequenceCard mode="entity" entityType="lead" entityId={id} reloadToken={sequenceReload} />
+      {/* The organisation's own fields stand over the tabs: they are what it keeps this card for. */}
+      {ownFields.fields.length > 0 && ownFieldsCard}
       {/* KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <ColorStatCard
@@ -1317,6 +1331,7 @@ export default function LeadDetailPage() {
           </div>
         </CardContent>
       </Card>
+      {ownFields.fields.length === 0 && ownFieldsCard}
       </div>
       )}
 

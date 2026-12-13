@@ -161,6 +161,27 @@ export default function leadsHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Addım-addım: öz sütunlarınız, filtr və qruplar">
+        <HelpStep n={1}>
+          <p>
+            Cədvəldə <HelpKey>Sütunlar</HelpKey> basın: <HelpKey>Əlavə et</HelpKey> standart sütunu və ya şirkətinizin sahəsini qoyur, oxlar yerini dəyişir, <HelpKey>Çıxar</HelpKey> onu götürür. Administrator yeni sahəni elə burada yarada bilər.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Sütunun adına basın — lidlər ona görə çeşidlənir, bir də basın — tərsinə; boş olanlar həmişə sonda qalır. Yanındakı filtr işarəsi dəyərə görə seçir, <HelpKey>Qruplaşdır</HelpKey> isə lidləri, məsələn, icraçıya və ya mənbəyə görə yığır. Cədvəl bütün lidlər üzrə axtarır və onları səhifədə 50-50 göstərir.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Sütunlar, filtr və sıra qalsın deyə sarı sətirdə <HelpKey>Bu görünüşə saxla</HelpKey> və ya <HelpKey>Yeni görünüş kimi saxla</HelpKey> basın.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Xüsusi sahələr elə xanada, lidin formasında və kartında tabların üstündə dəyişdirilir. Lid sövdələşməyə çevriləndə, sövdələşmədə eyni adlı və eyni növlü sahə varsa, dəyər ora keçir.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Addım-addım: kütləvi əməliyyatlar (yalnız cədvəl)">
         <HelpStep n={1}>
           <p>

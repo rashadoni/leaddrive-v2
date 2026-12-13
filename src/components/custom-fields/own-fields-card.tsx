@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * «Свои поля» as a card of a record's page — companies, contacts (2026-12-13,
+ * «Свои поля» as a card of a record's page — companies, contacts, leads (2026-12-13,
  * docs/module-plans/own-fields.md). The fields are read from `<api>/own-fields`, a save is
  * a PATCH of the record. Without any field the block is drawn only for the person who can
  * add the first one.
@@ -30,7 +30,7 @@ export function useOwnFieldsAccess(api: string, orgId: string | undefined): OwnF
 
 export function OwnFieldsCard({ access, record, api, recordId, values, canWrite, orgId, onSaved }: {
   access: OwnFieldsAccess
-  record: "company" | "contact"
+  record: "company" | "contact" | "lead"
   /** `/api/v1/contacts` — the record is `<api>/<recordId>`. */
   api: string
   recordId: string

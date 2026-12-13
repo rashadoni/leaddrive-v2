@@ -13,8 +13,9 @@ test('each service identity gets only the access its job needs', () => {
   const connect = grantsFor(PRINCIPALS.connect)
   // 29 since 2026-11-10: the `booking` domain of the meetings module;
   // 30 since 2026-11-17: the `procurement` domain;
-  // 31 since 2026-12-13: the `approvals` domain.
-  assert.equal(connect.filter((g) => /--topic ld\.prod\.[a-z-]+\.events\.v1 /.test(g)).length, 31)
+  // 31 since 2026-12-13: the `approvals` domain;
+  // 32 the same day: the `manufacturing` domain.
+  assert.equal(connect.filter((g) => /--topic ld\.prod\.[a-z-]+\.events\.v1 /.test(g)).length, 32)
   for (const g of connect.filter((g) => /\.events\.v1 /.test(g))) assert.doesNotMatch(g, /--operation Read/, 'connect never reads business events')
   assert.ok(!connect.some((g) => /(replay|quarantine)\.v1/.test(g)), 'connect cannot reach replay or quarantine')
   assert.ok(!connect.some((g) => /--operation (Create|Alter|Delete|All)\b/.test(g)))
