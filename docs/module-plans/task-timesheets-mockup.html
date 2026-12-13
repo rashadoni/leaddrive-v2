@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tapşırıqlar üzrə vaxt — maket</title>
+<!-- Макет к docs/module-plans/task-timesheets.md. Экран выбирается адресом: ?s=card | mine | report. Имена и задачи выдуманы. -->
+<style>
+  :root {
+    --bg: #F3F4F7; --card: #FFFFFF; --text: #1A2332; --muted: #5F6B7A; --line: #E6E8EC; --soft: #F6F7F9;
+    --primary: #EA580C; --primary-soft: #FFF1E8; --green: #15803D; --green-soft: #E9F6EE; --red: #C2410C; --red-strong: #B91C1C; --red-soft: #FDECEC;
+    --blue: #2563EB; --violet: #7D55C7; --teal: #0E9488;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.45 Inter, "Noto Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  button, input, select { font: inherit; color: inherit; }
+  .num { font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); }
+
+  /* shell */
+  .top { height: 52px; background: var(--card); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 24px; padding: 0 24px; }
+  .logo { font-weight: 700; letter-spacing: -.01em; }
+  .logo b { color: var(--primary); }
+  .topnav { display: flex; gap: 4px; }
+  .topnav span { padding: 6px 12px; border-radius: 8px; color: var(--muted); font-weight: 500; }
+  body:not([data-s="mine"]) .n-b, body[data-s="mine"] .n-m { background: var(--soft); color: var(--text) !important; }
+  .me { margin-left: auto; display: flex; align-items: center; gap: 10px; color: var(--muted); }
+  .page { max-width: 1240px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 22px; line-height: 1.25; margin: 0; letter-spacing: -.01em; }
+  h2 { font-size: 15px; margin: 0; }
+
+  .av { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 11px; font-weight: 600; font-style: normal; flex: none; }
+  .av.s { width: 22px; height: 22px; font-size: 10px; }
+  .a1 { background: #7D55C7; } .a2 { background: #0E9488; } .a3 { background: #2563EB; } .a4 { background: #DB2777; } .a5 { background: #CA8A04; } .a6 { background: #475569; } .a7 { background: #EA580C; }
+
+  .btn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); font-weight: 500; white-space: nowrap; cursor: pointer; }
+  .btn.sm { height: 32px; padding: 0 11px; font-size: 13px; }
+  .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+  .link { color: var(--primary); font-weight: 500; cursor: pointer; }
+  .seg { display: inline-flex; background: #E9EBEF; border-radius: 9px; padding: 3px; gap: 2px; }
+  .seg span { padding: 5px 13px; border-radius: 7px; font-size: 13px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+  .seg .on { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(16,24,40,.08); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+  .ico { width: 16px; height: 16px; flex: none; }
+
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .tile { padding: 14px 16px; }
+  .tile .k { color: var(--muted); font-size: 13px; }
+  .tile .v { font-size: 22px; font-weight: 650; letter-spacing: -.01em; margin-top: 2px; }
+  .tile .n { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+  .bar { height: 6px; border-radius: 99px; background: #E9EBEF; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 99px; background: var(--teal); }
+  .bar.over i { background: var(--red-strong); }
+
+  /* timer chip */
+  .timer { display: inline-flex; align-items: center; gap: 10px; height: 36px; padding: 0 6px 0 12px; border-radius: 9px; background: var(--primary-soft); border: 1px solid #FBD3B8; }
+  .timer .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 4px rgba(234,88,12,.18); }
+  .timer b { font-weight: 600; }
+  .timer .clock { font-weight: 650; }
+  .timer .btn { height: 26px; border-color: #F3B58E; color: var(--red); padding: 0 10px; font-size: 13px; }
+
+  body:not([data-s="card"]) #s-card, body:not([data-s="mine"]) #s-mine, body:not([data-s="report"]) #s-report { display: none; }
+
+  /* ───────── screen 1: task card ───────── */
+  .board { display: grid; grid-template-columns: 1fr 600px; gap: 0; min-height: 880px; }
+  .behind { padding: 24px; opacity: .45; }
+  .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
+  .col { background: #E9EBEF; border-radius: 12px; padding: 10px; }
+  .col h3 { margin: 2px 4px 10px; font-size: 13px; color: var(--muted); font-weight: 600; }
+  .tk { background: #fff; border-radius: 9px; padding: 10px 12px; margin-bottom: 8px; font-size: 13px; }
+  .tk small { display: block; color: var(--muted); margin-top: 6px; }
+  .panel { background: var(--card); border-left: 1px solid var(--line); padding: 22px 26px 28px; box-shadow: -12px 0 32px rgba(16,24,40,.08); }
+  .panel .key { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 8px; }
+  .panel h1 { margin-top: 8px; font-size: 20px; }
+  .fields { margin-top: 18px; display: grid; grid-template-columns: 132px 1fr; row-gap: 12px; align-items: center; }
+  .fields .l { color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; background: #E8F0FE; color: #1D4ED8; font-size: 13px; font-weight: 500; }
+  .timefield { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .timefield .big { font-weight: 650; }
+  .timefield .bar { width: 120px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 0; }
+  .logbox { margin-top: 14px; border: 1px solid #FBD3B8; background: #FFFBF8; border-radius: 12px; padding: 14px 16px 16px; }
+  .logbox h2 { margin-bottom: 12px; }
+  .frow { display: grid; grid-template-columns: 150px 190px 1fr; gap: 10px; }
+  .f label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 4px; }
+  .f .in { height: 38px; border: 1px solid #D5D9E0; border-radius: 9px; background: #fff; padding: 0 11px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .f .in.focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(234,88,12,.15); font-weight: 600; }
+  .f .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .logbox .btns { margin-top: 12px; display: flex; gap: 8px; }
+  .entries { margin-top: 22px; }
+  .entries .head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+  .entry { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: start; padding: 11px 0; border-top: 1px solid var(--line); }
+  .entry .who { font-weight: 500; }
+  .entry .meta { color: var(--muted); font-size: 13px; }
+  .entry .note { font-size: 13px; margin-top: 2px; }
+  .entry .dur { font-weight: 650; text-align: right; }
+  .entry .own { font-size: 13px; text-align: right; margin-top: 2px; white-space: nowrap; }
+  .entry .own span { color: var(--muted); cursor: pointer; }
+  .entry .own span + span { margin-left: 10px; }
+  .tag { font-size: 11.5px; padding: 1px 7px; border-radius: 99px; background: var(--soft); color: var(--muted); margin-left: 6px; }
+  .total { display: flex; justify-content: space-between; padding: 12px 0 0; border-top: 1px solid var(--line); font-weight: 600; }
+
+  /* ───────── screen 2: my time ───────── */
+  .headrow { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .headrow .right { margin-left: auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .weeknav { display: flex; align-items: center; gap: 8px; margin: 18px 0 14px; flex-wrap: wrap; }
+  .weeknav .btn:not(.sm) { width: 36px; padding: 0; justify-content: center; }
+  .weeknav .range { font-weight: 600; font-size: 15px; margin: 0 6px; }
+  .grid { width: 100%; border-collapse: collapse; }
+  .grid th, .grid td { padding: 0; border-top: 1px solid var(--line); }
+  .grid thead th { border-top: 0; font-weight: 500; color: var(--muted); font-size: 13px; padding: 12px 6px; text-align: center; }
+  .grid thead th:first-child { text-align: left; padding-left: 18px; }
+  .grid thead th b { display: block; color: var(--text); font-size: 15px; font-weight: 600; }
+  .grid .today { background: #FFF7F1; }
+  .grid thead .today b { color: var(--primary); }
+  .grid td.t { padding: 11px 12px 11px 18px; }
+  .grid td.t .name { font-weight: 500; }
+  .grid td.t .where { color: var(--muted); font-size: 12.5px; display: flex; align-items: center; gap: 6px; margin-top: 1px; }
+  .grid td.c { text-align: center; width: 84px; height: 56px; color: var(--text); }
+  .grid td.c.e { color: #C3C8D0; }
+  .grid td.c .edit { display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 34px; border: 1px solid var(--primary); border-radius: 8px; box-shadow: 0 0 0 3px rgba(234,88,12,.15); font-weight: 600; background: #fff; }
+  .grid td.sum, .grid th.sum { width: 96px; text-align: right; padding-right: 18px; font-weight: 650; }
+  .grid tfoot td { font-weight: 650; background: var(--soft); height: 48px; }
+  .grid tfoot td.t { color: var(--muted); font-weight: 500; }
+  .addrow { padding: 12px 18px; border-top: 1px solid var(--line); }
+  .live, .grid td.c.live { color: var(--primary); font-weight: 650; }
+  .daylist { display: none; }
+
+  /* ───────── screen 3: report ───────── */
+  .filters { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 16px 0; }
+  .filters .lbl { color: var(--muted); font-size: 13px; }
+  .filters .sp { margin-left: auto; }
+  .rep { width: 100%; border-collapse: collapse; }
+  .rep th { text-align: left; font-size: 12.5px; font-weight: 500; color: var(--muted); padding: 12px 14px; }
+  .rep td { padding: 12px 14px; border-top: 1px solid var(--line); vertical-align: middle; }
+  .rep .r { text-align: right; white-space: nowrap; }
+  .rep .person { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+  .rep .hrs { font-weight: 650; }
+  .rep .wide { width: 22%; }
+  .rep .wide .bar { height: 8px; }
+  .rep .chev { color: var(--muted); width: 28px; }
+  .rep tr.open td { background: #FAFBFC; }
+  .rep tr.sub td { border-top: 1px dashed var(--line); padding: 9px 14px; background: #FAFBFC; font-size: 13px; }
+  .rep tr.sub td:first-child { padding-left: 52px; }
+  .rep tr.sub .where { color: var(--muted); }
+  .rep .overtxt { color: var(--red-strong); font-weight: 500; }
+  .rep tfoot td { font-weight: 650; background: var(--soft); }
+  .two { display: grid; grid-template-columns: 1fr 380px; gap: 14px; margin-top: 14px; align-items: start; }
+  .side { padding: 16px 18px; }
+  .side h2 { margin-bottom: 12px; }
+  .brow { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 8px 0; align-items: center; }
+  .brow .bar { grid-column: 1 / -1; height: 8px; }
+  .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; height: 120px; margin-top: 6px; }
+  .days div { background: #CFE9E6; border-radius: 6px 6px 2px 2px; position: relative; }
+  .days div.t { background: var(--teal); }
+  .days div em { position: absolute; top: -18px; left: 0; right: 0; text-align: center; font-style: normal; font-size: 11.5px; color: var(--muted); }
+  .dayl { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; text-align: center; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .pcards { display: none; }
+  .access { margin-top: 14px; padding: 12px 16px; font-size: 13px; color: var(--muted); display: flex; gap: 10px; align-items: flex-start; }
+
+  @media (max-width: 720px) {
+    .top { padding: 0 14px; gap: 12px; }
+    .topnav, .me span { display: none; }
+    .page { padding: 16px 14px 28px; }
+    h1 { font-size: 20px; }
+    .tiles { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .tile .v { font-size: 19px; }
+    /* card */
+    .board { display: block; min-height: 0; }
+    .behind { display: none; }
+    .panel { border-left: 0; box-shadow: none; padding: 16px 14px 28px; }
+    .fields { grid-template-columns: 112px 1fr; }
+    .frow { grid-template-columns: 1fr 1fr; }
+    .frow .f:last-child { grid-column: 1 / -1; }
+    .logbox .btns .btn { flex: 1; justify-content: center; }
+    .actions .btn { flex: 1; justify-content: center; }
+    /* mine */
+    .headrow .right { margin-left: 0; width: 100%; }
+    .timer { width: 100%; height: auto; padding: 9px 9px 9px 12px; flex-wrap: wrap; row-gap: 6px; }
+    .timer .tname { flex: 1 1 60%; }
+    .timer .btn { margin-left: auto; height: 32px; }
+    .gridcard { display: none; }
+    .daylist { display: block; }
+    .day { margin-top: 12px; }
+    .day .dh { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 14px; }
+    .day .dh b { font-size: 15px; }
+    .day .it { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 11px 14px; border-top: 1px solid var(--line); }
+    .day .it .where { color: var(--muted); font-size: 12.5px; grid-column: 1; }
+    .day .it .d { font-weight: 650; grid-row: 1; grid-column: 2; }
+    .day .add { padding: 10px 14px 14px; border-top: 1px solid var(--line); }
+    .day .add .btn { width: 100%; justify-content: center; }
+    /* report */
+    .filters { gap: 8px; }
+    .filters .seg { width: 100%; overflow: hidden; }
+    .filters .seg span { flex: 1; text-align: center; padding: 6px 4px; font-size: 12.5px; }
+    .filters .lbl { display: none; }
+    .filters .sp { margin-left: 0; width: 100%; }
+    .filters .sp .btn { width: 100%; justify-content: center; }
+    .two { grid-template-columns: 1fr; }
+    .reptable { display: none; }
+    .pcards { display: block; }
+    .pc { padding: 13px 14px; margin-top: 10px; }
+    .pc .l1 { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+    .pc .l1 .h { margin-left: auto; font-weight: 650; }
+    .pc .bar { height: 8px; margin: 10px 0 8px; }
+    .pc .l2 { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+    .pc .subs { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; font-size: 13px; }
+    .pc .subs div { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; }
+  }
+</style>
+</head>
+<body data-s="card">
+
+<div class="top">
+  <div class="logo">Lead<b>Drive</b></div>
+  <div class="topnav"><span class="n-b">Lövhələr</span><span class="n-m">Mənim işlərim</span><span>Komandalar</span></div>
+  <div class="me"><span>Aynur Məmmədova</span><i class="av a1">AM</i></div>
+</div>
+
+<!-- ═════════ 1. Tapşırıq kartı ═════════ -->
+<section id="s-card">
+  <div class="board">
+    <div class="behind">
+      <h1>Digital Marketing</h1>
+      <div class="cols">
+        <div class="col"><h3>Görüləcək · 6</h3><div class="tk">Yanvar kontent planı<small>DM-418</small></div><div class="tk">Yeni il kampaniyası — video<small>DM-415</small></div><div class="tk">Sayt üçün FAQ mətnləri<small>DM-409</small></div></div>
+        <div class="col"><h3>İcrada · 4</h3><div class="tk">Dekabr aksiyası üçün banner<small>DM-412</small></div><div class="tk">Instagram postları (həftəlik)<small>DM-411</small></div></div>
+        <div class="col"><h3>Bitib · 23</h3><div class="tk">Noyabr hesabatı<small>DM-398</small></div><div class="tk">E-mail şablonu<small>DM-395</small></div></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="key"><span class="dot" style="background:var(--violet)"></span> Digital Marketing · DM-412</div>
+      <h1>Dekabr aksiyası üçün banner</h1>
+
+      <div class="fields">
+        <div class="l">Status</div><div><span class="pill">İcrada</span></div>
+        <div class="l">İcraçı</div><div style="display:flex;align-items:center;gap:8px"><i class="av s a1">AM</i> Aynur Məmmədova</div>
+        <div class="l">Son tarix</div><div>16 dekabr</div>
+        <div class="l">Vaxt</div>
+        <div class="timefield">
+          <span class="big num">3 s 30 dəq</span><span class="muted num">/ 6 s təxmini</span>
+          <span class="bar"><i style="width:58%"></i></span>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn"><svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Taymeri başlat</button>
+        <button class="btn primary"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Vaxt yaz</button>
+        <button class="btn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 11l-8.5 8.5a5 5 0 01-7-7L14 4a3.3 3.3 0 014.7 4.7l-8.5 8.5a1.7 1.7 0 01-2.4-2.4L15 7.5"/></svg> Fayl əlavə et</button>
+      </div>
+
+      <div class="logbox">
+        <h2>Vaxt yaz</h2>
+        <div class="frow">
+          <div class="f"><label>Nə qədər</label><div class="in focus num">1:30</div><div class="hint">1:30, 1.5 və ya 90 dəq</div></div>
+          <div class="f"><label>Gün</label><div class="in">Bu gün, 13 dekabr <span class="muted">▾</span></div></div>
+          <div class="f"><label>Qeyd (istəyə görə)</label><div class="in muted">Məs.: ikinci variant</div></div>
+        </div>
+        <div class="btns"><button class="btn primary">Yadda saxla</button><button class="btn">Ləğv et</button></div>
+      </div>
+
+      <div class="entries">
+        <div class="head"><h2>Vaxt qeydləri</h2><span class="muted">3 qeyd</span></div>
+        <div class="entry">
+          <i class="av a1">AM</i>
+          <div><div class="who">Aynur Məmmədova <span class="tag">taymer</span></div><div class="meta">12 dekabr, şənbə</div><div class="note">Əsas vizual, iki ölçü</div></div>
+          <div><div class="dur num">2 s 00 dəq</div><div class="own"><span>Düzəlt</span><span>Sil</span></div></div>
+        </div>
+        <div class="entry">
+          <i class="av a3">KƏ</i>
+          <div><div class="who">Kamran Əliyev</div><div class="meta">11 dekabr, cümə</div><div class="note">Mətnlərin yoxlanması</div></div>
+          <div><div class="dur num">0 s 45 dəq</div></div>
+        </div>
+        <div class="entry">
+          <i class="av a1">AM</i>
+          <div><div class="who">Aynur Məmmədova</div><div class="meta">10 dekabr, cümə axşamı</div><div class="note muted">Qeyd yoxdur</div></div>
+          <div><div class="dur num">0 s 45 dəq</div><div class="own"><span>Düzəlt</span><span>Sil</span></div></div>
+        </div>
+        <div class="total"><span>Cəmi</span><span class="num">3 s 30 dəq</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 2. Mənim işlərim → Vaxtım ═════════ -->
+<section id="s-mine">
+  <div class="page">
+    <div class="headrow">
+      <h1>Mənim işlərim</h1>
+      <div class="seg"><span>Siyahı</span><span>Təqvim</span><span class="on">Vaxtım</span></div>
+      <div class="right">
+        <div class="timer">
+          <span class="pulse"></span>
+          <span class="tname">Taymer işləyir: <b>Instagram postları (həftəlik)</b></span>
+          <span class="clock num">00:42:15</span>
+          <button class="btn">Dayandır</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="weeknav">
+      <button class="btn">‹</button><button class="btn">›</button>
+      <span class="range">7 – 13 dekabr 2026</span>
+      <button class="btn sm">Bu həftə</button>
+    </div>
+
+    <div class="tiles">
+      <div class="card tile"><div class="k">Bu gün</div><div class="v num">3 s 15 dəq</div><div class="n">taymerlə birlikdə</div></div>
+      <div class="card tile"><div class="k">Bu həftə</div><div class="v num">25 s 40 dəq</div><div class="n">keçən həftə 24 s 10 dəq</div></div>
+      <div class="card tile"><div class="k">Tapşırıq</div><div class="v num">6</div><div class="n">vaxt yazdığım</div></div>
+      <div class="card tile"><div class="k">Təxmindən artıq</div><div class="v num">1</div><div class="n">«Noyabr hesabatı»</div></div>
+    </div>
+
+    <div class="card gridcard" style="margin-top:14px; overflow:hidden">
+      <table class="grid num">
+        <thead><tr>
+          <th>Tapşırıq</th>
+          <th>B.e.<b>7</b></th><th>Ç.a.<b>8</b></th><th>Ç.<b>9</b></th><th>C.a.<b>10</b></th><th>C.<b>11</b></th><th>Ş.<b>12</b></th><th class="today">B.<b>13</b></th>
+          <th class="sum">Cəmi</th>
+        </tr></thead>
+        <tbody>
+          <tr><td class="t"><div class="name">Instagram postları (həftəlik)</div><div class="where"><span class="dot" style="background:var(--violet)"></span>Digital Marketing</div></td>
+            <td class="c">1:00</td><td class="c">1:30</td><td class="c e">+</td><td class="c">1:00</td><td class="c">0:45</td><td class="c e">+</td><td class="c today live">0:42</td><td class="sum">4:57</td></tr>
+          <tr><td class="t"><div class="name">Dekabr aksiyası üçün banner</div><div class="where"><span class="dot" style="background:var(--violet)"></span>Digital Marketing</div></td>
+            <td class="c e">+</td><td class="c e">+</td><td class="c e">+</td><td class="c">0:45</td><td class="c e">+</td><td class="c">2:00</td><td class="c today"><span class="edit">1:30</span></td><td class="sum">4:15</td></tr>
+          <tr><td class="t"><div class="name">Yeni il kampaniyası — video</div><div class="where"><span class="dot" style="background:var(--violet)"></span>Digital Marketing</div></td>
+            <td class="c">2:30</td><td class="c">3:00</td><td class="c">2:00</td><td class="c e">+</td><td class="c">1:30</td><td class="c e">+</td><td class="c today e">+</td><td class="sum">9:00</td></tr>
+          <tr><td class="t"><div class="name">Aptek üçün plakat (A2)</div><div class="where"><span class="dot" style="background:var(--teal)"></span>Traditional Marketing</div></td>
+            <td class="c e">+</td><td class="c">1:00</td><td class="c">1:15</td><td class="c e">+</td><td class="c e">+</td><td class="c e">+</td><td class="c today">1:03</td><td class="sum">3:18</td></tr>
+          <tr><td class="t"><div class="name">Noyabr hesabatı</div><div class="where"><span class="dot" style="background:var(--violet)"></span>Digital Marketing · <span style="color:var(--red-strong)">təxmindən 40 dəq artıq</span></div></td>
+            <td class="c">1:40</td><td class="c e">+</td><td class="c e">+</td><td class="c e">+</td><td class="c e">+</td><td class="c e">+</td><td class="c today e">+</td><td class="sum">1:40</td></tr>
+          <tr><td class="t"><div class="name">Həftəlik komanda görüşü</div><div class="where"><span class="dot" style="background:#94A3B8"></span>Ümumi</div></td>
+            <td class="c">1:00</td><td class="c e">+</td><td class="c e">+</td><td class="c">0:30</td><td class="c">1:00</td><td class="c e">+</td><td class="c today e">+</td><td class="sum">2:30</td></tr>
+        </tbody>
+        <tfoot><tr><td class="t">Günün cəmi</td><td class="c">6:10</td><td class="c">5:30</td><td class="c">3:15</td><td class="c">2:15</td><td class="c">3:15</td><td class="c">2:00</td><td class="c today">3:15</td><td class="sum">25:40</td></tr></tfoot>
+      </table>
+      <div class="addrow"><span class="link">+ Tapşırıq əlavə et</span> <span class="muted">— açıq tapşırıqlarımdan seç və vaxt yaz</span></div>
+    </div>
+
+    <!-- telefon: günlər üzrə siyahı -->
+    <div class="daylist">
+      <div class="card day">
+        <div class="dh"><b>Bu gün, 13 dekabr</b><span class="num" style="font-weight:650">3 s 15 dəq</span></div>
+        <div class="it"><div>Instagram postları (həftəlik)</div><div class="d num live">0:42</div><div class="where">Digital Marketing · taymer işləyir</div></div>
+        <div class="it"><div>Dekabr aksiyası üçün banner</div><div class="d num">1:30</div><div class="where">Digital Marketing · ikinci variant</div></div>
+        <div class="it"><div>Aptek üçün plakat (A2)</div><div class="d num">1:03</div><div class="where">Traditional Marketing</div></div>
+        <div class="add"><button class="btn primary">+ Vaxt yaz</button></div>
+      </div>
+      <div class="card day">
+        <div class="dh"><b>Şənbə, 12 dekabr</b><span class="num" style="font-weight:650">2 s 00 dəq</span></div>
+        <div class="it"><div>Dekabr aksiyası üçün banner</div><div class="d num">2:00</div><div class="where">Digital Marketing · əsas vizual, iki ölçü</div></div>
+      </div>
+      <div class="card day">
+        <div class="dh"><b>Cümə, 11 dekabr</b><span class="num" style="font-weight:650">3 s 15 dəq</span></div>
+        <div class="it"><div>Yeni il kampaniyası — video</div><div class="d num">1:30</div><div class="where">Digital Marketing</div></div>
+        <div class="it"><div>Həftəlik komanda görüşü</div><div class="d num">1:00</div><div class="where">Ümumi</div></div>
+        <div class="it"><div>Instagram postları (həftəlik)</div><div class="d num">0:45</div><div class="where">Digital Marketing</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 3. Vaxt hesabatı (rəhbər) ═════════ -->
+<section id="s-report">
+  <div class="page">
+    <div class="headrow">
+      <div><div class="muted" style="font-size:13px">Lövhələr</div><h1>Vaxt hesabatı</h1></div>
+    </div>
+
+    <div class="filters">
+      <div class="seg"><span>Bu həftə</span><span class="on">Bu ay</span><span>Keçən ay</span><span>Tarix seç</span></div>
+      <span class="lbl">Qruplaşdır:</span>
+      <div class="seg"><span class="on">İşçilər</span><span>Lövhələr</span><span>Tapşırıq növü</span><span>Müştərilər</span></div>
+      <div class="sp"><button class="btn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg> Excel-ə yüklə</button></div>
+    </div>
+
+    <div class="tiles">
+      <div class="card tile"><div class="k">Cəmi vaxt</div><div class="v num">186 s 30 dəq</div><div class="n">1 – 13 dekabr</div></div>
+      <div class="card tile"><div class="k">Vaxt yazan</div><div class="v num">7 / 9 nəfər</div><div class="n">2 nəfər heç yazmayıb</div></div>
+      <div class="card tile"><div class="k">Tapşırıq</div><div class="v num">64</div><div class="n">vaxt yazılmış</div></div>
+      <div class="card tile"><div class="k">Təxmindən artıq</div><div class="v num">5 tapşırıq</div><div class="n">cəmi 9 s 20 dəq artıq</div></div>
+    </div>
+
+    <div class="two">
+      <div>
+        <div class="card reptable" style="overflow:hidden">
+          <table class="rep num">
+            <thead><tr><th>İşçi</th><th class="wide"></th><th class="r">Vaxt</th><th class="r">Tapşırıq</th><th class="r">Təxmindən artıq</th><th></th></tr></thead>
+            <tbody>
+              <tr class="open"><td><div class="person"><i class="av a1">AM</i>Aynur Məmmədova</div></td><td class="wide"><div class="bar"><i style="width:100%"></i></div></td><td class="r hrs">42 s 10 dəq</td><td class="r">14</td><td class="r"><span class="overtxt">2 tapşırıq</span></td><td class="chev">▾</td></tr>
+              <tr class="sub"><td colspan="2">Yeni il kampaniyası — video <span class="where">· Digital Marketing</span></td><td class="r">14 s 30 dəq</td><td></td><td class="r">təxmini 12 s <span class="overtxt">+2 s 30 dəq</span></td><td></td></tr>
+              <tr class="sub"><td colspan="2">Instagram postları (həftəlik) <span class="where">· Digital Marketing</span></td><td class="r">9 s 45 dəq</td><td></td><td class="r">təxmini 10 s</td><td></td></tr>
+              <tr class="sub"><td colspan="2">Dekabr aksiyası üçün banner <span class="where">· Digital Marketing</span></td><td class="r">4 s 15 dəq</td><td></td><td class="r">təxmini 6 s</td><td></td></tr>
+              <tr class="sub"><td colspan="2"><span class="link">Daha 11 tapşırıq göstər</span></td><td class="r">13 s 40 dəq</td><td></td><td></td><td></td></tr>
+              <tr><td><div class="person"><i class="av a3">KƏ</i>Kamran Əliyev</div></td><td class="wide"><div class="bar"><i style="width:86%"></i></div></td><td class="r hrs">36 s 20 dəq</td><td class="r">11</td><td class="r muted">—</td><td class="chev">▸</td></tr>
+              <tr><td><div class="person"><i class="av a2">LH</i>Leyla Hüseynova</div></td><td class="wide"><div class="bar"><i style="width:74%"></i></div></td><td class="r hrs">31 s 15 dəq</td><td class="r">12</td><td class="r"><span class="overtxt">2 tapşırıq</span></td><td class="chev">▸</td></tr>
+              <tr><td><div class="person"><i class="av a4">NQ</i>Nigar Quliyeva</div></td><td class="wide"><div class="bar"><i style="width:66%"></i></div></td><td class="r hrs">27 s 50 dəq</td><td class="r">9</td><td class="r muted">—</td><td class="chev">▸</td></tr>
+              <tr><td><div class="person"><i class="av a5">RS</i>Rəşad Səfərov</div></td><td class="wide"><div class="bar"><i style="width:55%"></i></div></td><td class="r hrs">23 s 05 dəq</td><td class="r">8</td><td class="r muted">—</td><td class="chev">▸</td></tr>
+              <tr><td><div class="person"><i class="av a6">TB</i>Tural Bağırov</div></td><td class="wide"><div class="bar"><i style="width:39%"></i></div></td><td class="r hrs">16 s 30 dəq</td><td class="r">6</td><td class="r muted">—</td><td class="chev">▸</td></tr>
+              <tr><td><div class="person"><i class="av a7">SM</i>Səbinə Mustafayeva</div></td><td class="wide"><div class="bar"><i style="width:22%"></i></div></td><td class="r hrs">9 s 20 dəq</td><td class="r">4</td><td class="r"><span class="overtxt">1 tapşırıq</span></td><td class="chev">▸</td></tr>
+            </tbody>
+            <tfoot><tr><td colspan="2">Cəmi</td><td class="r">186 s 30 dəq</td><td class="r">64</td><td class="r">5 tapşırıq</td><td></td></tr></tfoot>
+          </table>
+        </div>
+
+        <!-- telefon -->
+        <div class="pcards">
+          <div class="card pc">
+            <div class="l1"><i class="av a1">AM</i>Aynur Məmmədova<span class="h num">42 s 10 dəq</span></div>
+            <div class="bar"><i style="width:100%"></i></div>
+            <div class="l2"><span>14 tapşırıq</span><span class="num"><span style="color:var(--red-strong)">2 təxmindən artıq</span></span></div>
+            <div class="subs num"><div><span>Yeni il kampaniyası — video</span><b>14:30</b></div><div><span>Instagram postları (həftəlik)</span><b>9:45</b></div><div><span>Dekabr aksiyası üçün banner</span><b>4:15</b></div><div><span class="link">Daha 11 tapşırıq göstər</span></div></div>
+          </div>
+          <div class="card pc"><div class="l1"><i class="av a3">KƏ</i>Kamran Əliyev<span class="h num">36 s 20 dəq</span></div><div class="bar"><i style="width:86%"></i></div><div class="l2"><span>11 tapşırıq</span></div></div>
+          <div class="card pc"><div class="l1"><i class="av a2">LH</i>Leyla Hüseynova<span class="h num">31 s 15 dəq</span></div><div class="bar"><i style="width:74%"></i></div><div class="l2"><span>12 tapşırıq</span><span class="num"><span style="color:var(--red-strong)">2 təxmindən artıq</span></span></div></div>
+          <div class="card pc"><div class="l1"><i class="av a4">NQ</i>Nigar Quliyeva<span class="h num">27 s 50 dəq</span></div><div class="bar"><i style="width:66%"></i></div><div class="l2"><span>9 tapşırıq</span></div></div>
+          <div class="card pc" style="text-align:center"><span class="link">Daha 3 işçi göstər</span></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card side">
+          <h2>Lövhələr üzrə</h2>
+          <div class="brow"><span><span class="dot" style="background:var(--violet)"></span> Digital Marketing</span><b class="num">98 s 40 dəq</b><div class="bar"><i style="width:100%;background:var(--violet)"></i></div></div>
+          <div class="brow"><span><span class="dot" style="background:var(--teal)"></span> Traditional Marketing</span><b class="num">61 s 10 dəq</b><div class="bar"><i style="width:62%"></i></div></div>
+          <div class="brow"><span><span class="dot" style="background:var(--blue)"></span> Cust-Serv / MX</span><b class="num">19 s 50 dəq</b><div class="bar"><i style="width:20%;background:var(--blue)"></i></div></div>
+          <div class="brow"><span><span class="dot" style="background:#94A3B8"></span> Ümumi</span><b class="num">6 s 50 dəq</b><div class="bar"><i style="width:7%;background:#94A3B8"></i></div></div>
+        </div>
+        <div class="card side" style="margin-top:14px">
+          <h2>Son 7 gün</h2>
+          <div class="days num" style="margin-top:26px">
+            <div style="height:78%"><em>18:40</em></div><div style="height:92%"><em>22:10</em></div><div style="height:70%"><em>16:45</em></div><div style="height:100%"><em>24:00</em></div><div style="height:84%"><em>20:15</em></div><div style="height:16%"><em>4:00</em></div><div class="t" style="height:38%"><em>9:10</em></div>
+          </div>
+          <div class="dayl"><span>B.e.</span><span>Ç.a.</span><span>Ç.</span><span>C.a.</span><span>C.</span><span>Ş.</span><span>B.</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card access">
+      <svg class="ico" style="margin-top:2px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+      <span>Bu hesabatı «Hesabatlar» açıq olan istifadəçilər görür — yalnız öz lövhələri üzrə. Qalanları yalnız öz vaxtını «Mənim işlərim → Vaxtım» bölməsində görür.</span>
+    </div>
+  </div>
+</section>
+
+<script>
+  const s = new URLSearchParams(location.search).get("s");
+  if (["card", "mine", "report"].includes(s)) document.body.dataset.s = s;
+</script>
+</body>
+</html>
