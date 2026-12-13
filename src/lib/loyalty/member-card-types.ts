@@ -16,6 +16,8 @@ export interface MemberCardView {
   points: number
   tier: string | null
   next: { name: string; pointsToGo: number; progressPct: number } | null
+  /** The tier and the next one as each language of the card's switch says them; absent in an older answer. */
+  tierIn?: Record<CardLocale, { tier: string | null; next: string | null }>
   rewards: Array<{ name: string; cost: number }>
   history: Array<{ kind: CardHistoryKind; delta: number; at: string; reward: string | null }>
   qr: string | null

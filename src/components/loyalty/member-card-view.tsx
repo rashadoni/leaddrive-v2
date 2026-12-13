@@ -372,7 +372,7 @@ export function MemberCardView({ token, go = goTo }: { token: string; go?: (url:
                   {load.card.member.name && <h1 className="mt-1 truncate text-xl font-extrabold">{load.card.member.name}</h1>}
                 </div>
                 {load.card.tier && (
-                  <span className="shrink-0 rounded-full bg-white/20 px-3 py-1 text-[13px] font-bold">{load.card.tier}</span>
+                  <span className="shrink-0 rounded-full bg-white/20 px-3 py-1 text-[13px] font-bold">{load.card.tierIn?.[locale].tier ?? load.card.tier}</span>
                 )}
               </div>
               <div>
@@ -384,7 +384,7 @@ export function MemberCardView({ token, go = goTo }: { token: string; go?: (url:
               </div>
               {load.card.next ? (
                 <div className="flex flex-col gap-2">
-                  <div className="text-sm font-semibold">{w.toNext(load.card.next.name, load.card.next.pointsToGo)}</div>
+                  <div className="text-sm font-semibold">{w.toNext(load.card.tierIn?.[locale].next ?? load.card.next.name, load.card.next.pointsToGo)}</div>
                   <div className="h-2 overflow-hidden rounded bg-white/25" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={load.card.next.progressPct}>
                     <div className="h-2 rounded bg-white" style={{ width: `${load.card.next.progressPct}%` }} />
                   </div>

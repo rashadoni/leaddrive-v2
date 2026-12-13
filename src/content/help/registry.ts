@@ -953,7 +953,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "loyalty-dashboard": {
-    title: { en: "Loyalty dashboard", ru: "Панель лояльности", az: "Sadiqlik paneli" },
+    title: { en: "Loyalty dashboard", ru: "Панель лояльности", az: "Loyallıq paneli" },
     subtitle: {
       en: "How the program is going: who came and came back, sales on cards, what to do now and the till's operations.",
       ru: "Как идёт программа: кто пришёл и вернулся, продажи по картам, что сделать сейчас и операции кассы.",
@@ -979,7 +979,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "loyalty-tiers": {
-    title: { en: "Loyalty tiers", ru: "Уровни лояльности", az: "Sadiqlik səviyyələri" },
+    title: { en: "Loyalty tiers", ru: "Уровни лояльности", az: "Loyallıq səviyyələri" },
     subtitle: {
       en: "Set up the tier ladder — code, name, threshold and earn multiplier per tier.",
       ru: "Настройте лестницу уровней — код, название, порог и множитель начисления.",
@@ -2781,7 +2781,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "loyalty-account-detail": {
-    title: { en: "Loyalty account detail", ru: "Карточка счёта лояльности", az: "Sadiqlik hesabı detalları" },
+    title: { en: "Loyalty account detail", ru: "Карточка счёта лояльности", az: "Loyallıq hesabı detalları" },
     subtitle: {
       en: "Review a member's points balance, manually credit or redeem points, track history.",
       ru: "Просмотр баланса баллов участника, ручное начисление или списание баллов, история транзакций.",

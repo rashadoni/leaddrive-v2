@@ -485,6 +485,12 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "custom-fields": { az: "Xüsusi sahələr", ru: "Пользовательские поля" },
   "deal-naming": { az: "Sövdələşmənin kodu və adı", ru: "Код и название сделки" },
   sequences: { az: "Satış ssenariləri", ru: "Сценарии продаж" },
+  "loyalty-builder": { az: "Loyallıq konstruktoru", ru: "Конструктор лояльности" },
+  "loyalty-dashboard": { az: "Loyallıq paneli", ru: "Панель лояльности" },
+  "loyalty-tiers": { az: "Loyallıq səviyyələri", ru: "Уровни лояльности" },
+  "loyalty-earn-rules": { az: "Qazanma qaydaları", ru: "Правила начисления" },
+  "loyalty-promo-codes": { az: "Promo kodlar", ru: "Промокоды" },
+  "loyalty-pos": { az: "Loyallıq kassası", ru: "Касса лояльности" },
 }
 
 export function formatHelpVideoTitle(slug: string, locale: HelpVideoLocale = "en") {
