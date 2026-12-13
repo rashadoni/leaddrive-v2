@@ -114,6 +114,9 @@ const nextConfig: NextConfig = {
     if (process.env.LEADDRIVE_COLD_PRODUCTION_BUILD === "1") {
       config.cache = false
     }
+    // pdf-lib as its own one-file build instead of its 139 modules: the server graph is already
+    // near the build heap (2026-12-13: «JavaScript heap out of memory» on the PR that added it).
+    config.resolve.alias = { ...config.resolve.alias, "pdf-lib$": "pdf-lib/dist/pdf-lib.esm.min.js" }
     config.ignoreWarnings = [
       ...(config.ignoreWarnings ?? []),
       {

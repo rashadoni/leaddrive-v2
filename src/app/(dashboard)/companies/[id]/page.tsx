@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { CardSignatures } from "@/components/signatures/card-signatures"
 import { CompanyContracts, useCompanyContracts } from "@/components/contracts/company-contracts"
 import {
   ArrowLeft, Building2, Globe, Mail, Phone, MapPin, Users, Pencil,
@@ -27,9 +28,7 @@ import { useStageLabel } from "@/lib/status-labels"
 import { pipelineText } from "@/lib/companies/pipeline-text"
 import { useFieldPermissions } from "@/hooks/use-field-permissions"
 import { checkPermission, type Role } from "@/lib/permissions"
-import {
-  NO_OWN_FIELDS, OwnFieldsPanel, readOwnFieldsAccess, readOwnFieldsSave, type OwnFieldsAccess,
-} from "@/components/custom-fields/own-fields-panel"
+import { OwnFieldsCard, useOwnFieldsAccess } from "@/components/custom-fields/own-fields-card"
 import { ClickToCallButton } from "@/components/call-widget"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 import { CompanyMonitoringLink } from "@/components/social/company-monitoring-link"
@@ -151,8 +150,7 @@ export default function CompanyDetailPage() {
   const { isVisible, isEditable } = useFieldPermissions("company")
   const role = session?.user?.role
   const mayWrite = !role || checkPermission(role as Role, "companies", "write")
-  const tof = useTranslations("ownFields")
-  const [ownFields, setOwnFields] = useState<OwnFieldsAccess>(NO_OWN_FIELDS)
+  const ownFields = useOwnFieldsAccess("/api/v1/companies", orgId ? String(orgId) : undefined)
   // A new deal from this page is this company's. One object for as long as the
   // company is the same: the form starts over whenever its initial data changes.
   const companyId = company?.id
@@ -213,16 +211,6 @@ export default function CompanyDetailPage() {
 
   useEffect(() => { if (params.id) fetchCompany() }, [params.id, session?.user?.id, session?.user?.organizationId])
   useEffect(() => { if (params.id && orgId) { fetchPricing(); fetchTimeline() } }, [params.id, orgId])
-  // The organisation's own fields of a company, as this person may see them.
-  useEffect(() => {
-    let alive = true
-    fetch("/api/v1/companies/own-fields", { headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string> })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => { if (alive) setOwnFields(readOwnFieldsAccess(json)) })
-      .catch(() => { /* the card works without them */ })
-    return () => { alive = false }
-  }, [orgId])
-
   if (loading) {
     return <div className="space-y-6"><div className="animate-pulse"><div className="h-64 bg-muted rounded-lg" /></div></div>
   }
@@ -346,28 +334,13 @@ export default function CompanyDetailPage() {
         <TabsContent value="overview" className="space-y-4">
           {/* The organisation's own fields come first: they are what it keeps this card for. Without
               any, the block is there only for the person who can add the first one. */}
-          {(ownFields.fields.length > 0 || ownFields.mayDefine) && isVisible("customFields") && (
-            <Card className="border-none shadow-sm bg-card" data-company-own-fields>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">{tof("title")}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <OwnFieldsPanel
-                  {...ownFields}
-                  record="company"
-                  values={company.customFields}
-                  canWrite={mayWrite}
-                  idPrefix="company-own"
-                  onSaved={refresh}
-                  save={async (patch) => readOwnFieldsSave(await fetch(`/api/v1/companies/${company.id}`, {
-                    method: "PATCH",
-                    headers: { "Content-Type": "application/json", ...(orgId ? { "x-organization-id": String(orgId) } : {}) },
-                    body: JSON.stringify({ customFields: patch }),
-                  }))}
-                />
-              </CardContent>
-            </Card>
+          {isVisible("customFields") && (
+            <OwnFieldsCard
+              access={ownFields} record="company" api="/api/v1/companies" recordId={company.id} values={company.customFields}
+              canWrite={mayWrite} orgId={orgId ? String(orgId) : undefined} onSaved={refresh}
+            />
           )}
+          <CardSignatures companyId={company.id} />
           <div className="grid md:grid-cols-2 gap-4">
             <Card className="border-none shadow-sm bg-card">
               <CardHeader className="pb-3">

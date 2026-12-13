@@ -16,7 +16,6 @@
  * for a copy token again (signing-session.ts, the spent mark) — a signer who
  * comes back to the link is not left without the document.
  */
-import { createHmac } from "node:crypto"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -27,31 +26,10 @@ import { signedCopyEmail } from "@/lib/contract-lifecycle/notification-text"
 import { organizationLocale, organizationTimezone } from "@/lib/ticketing/customer-locale"
 import { buildContractPdfFile, buildDocumentPdfFile, type PdfFile } from "@/lib/clm/contract-pdf-files"
 import { buildAuditEvent } from "@/lib/esign/audit-event-builder"
-import { issueToken, verifyToken } from "@/lib/esign/token-issuer"
 import { sendSignedCopy, signingSender } from "@/lib/esign/whatsapp-delivery"
+import { buildCurrentPdf, ensureSignedFile, signFileName, STAMP_SIGNER_SELECT } from "@/lib/sign-docs/files"
+import type { StampSigner } from "@/lib/sign-docs/stamp"
 import type { WhatsAppConfig } from "@/lib/whatsapp"
-
-/** How long «download my copy» works after signing. */
-export const COPY_TOKEN_DAYS = 30
-
-function copySecret(secret: string): string {
-  return createHmac("sha256", secret).update("esign-copy:v1").digest("hex")
-}
-
-export function issueCopyToken(secret: string, claims: { eid: string; sid: string }, now: Date = new Date()): string {
-  const exp = Math.floor(now.getTime() / 1000) + COPY_TOKEN_DAYS * 86_400
-  return issueToken({ claims: { ...claims, exp }, secret: copySecret(secret) }).token
-}
-
-export function verifyCopyToken(
-  secret: string,
-  token: string,
-  now: Date = new Date(),
-): { ok: true; eid: string; sid: string } | { ok: false; reason: "expired" | "invalid" } {
-  const verified = verifyToken({ token, secret: copySecret(secret), asOfUnix: Math.floor(now.getTime() / 1000) })
-  if (verified.ok) return { ok: true, eid: verified.claims.eid, sid: verified.claims.sid }
-  return { ok: false, reason: verified.reason === "expired" ? "expired" : "invalid" }
-}
 
 /**
  * The PDF of what an envelope's signers put their names to: the final signed
@@ -60,13 +38,35 @@ export function verifyCopyToken(
  */
 export async function buildEnvelopeCopyPdf(
   orgId: string,
-  envelope: { id: string; contractId: string; documentId: string | null; status: string },
+  envelope: { id: string; contractId: string | null; documentId: string | null; signDocumentId?: string | null; status: string },
   opts: { lang?: string | null; tz?: string | null },
 ): Promise<PdfFile> {
   const completed = envelope.status === "completed"
   if (!completed && envelope.status !== "sent" && envelope.status !== "in_progress") {
     return { ok: false, status: 410, error: "This signing session is no longer active" }
   }
+  // A PDF from «İmzalar»: the same file with the signatures in their places — with the signature
+  // sheet once everybody has signed (src/lib/sign-docs/files.ts).
+  if (envelope.signDocumentId) {
+    try {
+      const organization = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } })
+      const suffix = organizationLocale(organization?.settings)
+      if (completed) {
+        const signed = await ensureSignedFile(orgId, envelope.signDocumentId)
+        return signed ? { ok: true, bytes: signed.bytes, filename: signFileName(signed.title, suffix) } : { ok: false, status: 404, error: "Not found" }
+      }
+      const [document, signers] = await Promise.all([
+        prisma.signDocument.findFirst({ where: { id: envelope.signDocumentId, organizationId: orgId } }),
+        prisma.esignSigner.findMany({ where: { envelopeId: envelope.id, organizationId: orgId }, orderBy: { order: "asc" }, select: STAMP_SIGNER_SELECT }),
+      ])
+      if (!document) return { ok: false, status: 404, error: "Not found" }
+      return { ok: true, bytes: await buildCurrentPdf(document, signers as StampSigner[]), filename: signFileName(document.title, suffix) }
+    } catch (error) {
+      console.error(`[esign] PDF of envelope ${envelope.id} not built:`, error instanceof Error ? error.message : typeof error)
+      return { ok: false, status: 503, error: "The document cannot be read" }
+    }
+  }
+  if (!envelope.contractId) return { ok: false, status: 404, error: "Not found" }
   if (envelope.documentId) {
     return buildDocumentPdfFile(orgId, envelope.contractId, envelope.documentId, {
       ...opts,
@@ -105,6 +105,7 @@ export async function sendSignedCopies(
           id: true,
           contractId: true,
           documentId: true,
+          signDocumentId: true,
           status: true,
           subject: true,
           signers: { orderBy: { order: "asc" }, select: { id: true, fullName: true, email: true, phone: true } },

@@ -353,7 +353,6 @@ function withCspHeaders(response: NextResponse, nonce: string, allowSameOriginFr
     response.headers.set("X-Robots-Tag", "noindex, nofollow")
   }
   response.headers.set("X-XSS-Protection", "1; mode=block")
-  const cameraPolicy = pathname === "/loyalty/pos" ? "camera=(self)" : "camera=()"
   // `pathname` is optional here — 29 of the 31 call sites omit it (marketing-host
   // redirects among them), so the guard is what keeps this from throwing on
   // `undefined`, exactly like crossOriginEmbeddable above.
@@ -380,6 +379,9 @@ function withCspHeaders(response: NextResponse, nonce: string, allowSameOriginFr
   // is given a code (owner, 2026-10-30): it may ask too, and only it.
   const branchScreen = !!pathname && matchesPublicPath(pathname, "/screen")
   const geoPolicy = signedInApp || branchScreen ? "geolocation=(self)" : "geolocation=()"
+  // The camera (the loyalty till's QR) follows them too. Until 2026-12-13 only `/loyalty/pos` carried the grant, so the
+  // till opened from the menu — the way everyone opens it — had no camera: «Kameraya giriş alınmadı», with no prompt.
+  const cameraPolicy = signedInApp ? "camera=(self)" : "camera=()"
   response.headers.set("Permissions-Policy", `${cameraPolicy}, ${micPolicy}, ${geoPolicy}`)
   response.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
   return response
