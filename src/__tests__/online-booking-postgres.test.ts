@@ -214,7 +214,7 @@ pgDescribe("online booking on a real Postgres", () => {
     // Only in this newly created scratch DB: replace the empty booking subset
     // with its original schema, then apply both actual forward migrations.
     prismaCli(["db", "execute", "--url", scratch!.url, "--stdin"], process.env, `DROP TABLE IF EXISTS booking_resources, booking_reminders, booking_offers, booking_change_notes, booking_integration_bindings, booking_secrets, booking_coordinator_grants, bookings, booking_pages CASCADE;`)
-    for (const migration of ["20261101090000_online_booking", "20261102090000_booking_workspace", "20261102100000_booking_commands", "20261120090000_booking_page_price_category", "20261121090000_booking_offers", "20261122090000_booking_offer_review", "20261123090000_booking_reminders", "20261129090000_booking_page_host_variants", "20261130090000_booking_page_add_ons", "20261201090000_booking_page_photo", "20261202090000_booking_page_capacity", "20261203090000_booking_deposit", "20261211090000_booking_contact_link", "20261215090000_booking_resources", "20261215090100_booking_resource_columns", "20261215090200_booking_chair_uniqueness"]) {
+    for (const migration of ["20261101090000_online_booking", "20261102090000_booking_workspace", "20261102100000_booking_commands", "20261120090000_booking_page_price_category", "20261121090000_booking_offers", "20261122090000_booking_offer_review", "20261123090000_booking_reminders", "20261129090000_booking_page_host_variants", "20261130090000_booking_page_add_ons", "20261201090000_booking_page_photo", "20261202090000_booking_page_capacity", "20261203090000_booking_deposit", "20261211090000_booking_contact_link", "20261215090000_booking_resources", "20261215090100_booking_resource_columns", "20261215090200_booking_chair_uniqueness", "20270207100000_booking_contact_projection"]) {
       prismaCli(["db", "execute", "--url", scratch!.url, "--stdin"], process.env, readFileSync(path.join(ROOT, `prisma/migrations/${migration}/migration.sql`), "utf8"))
       if (migration === "20261101090000_online_booking") {
         prismaCli(["db", "execute", "--url", scratch!.url, "--stdin"], process.env, `
@@ -557,7 +557,7 @@ pgDescribe("online booking on a real Postgres", () => {
     expect(body.data.days[0].slots[0].hostIds).toEqual([])
   })
 
-  it("books: the meeting, the host's task, a lead and the customer's e-mail", async () => {
+  it("books: the meeting, the host's task, the client as a contact and the customer's e-mail", async () => {
     const slug = await newPage()
     const startsAt = await someSlot(slug)
 
@@ -570,10 +570,11 @@ pgDescribe("online booking on a real Postgres", () => {
     const booking = await bypass(() => prisma.booking.findFirstOrThrow({ where: { startsAt: new Date(startsAt) } }))
     expect(booking).toMatchObject({ hostUserId: HOST_A, status: "confirmed", name: "Müştəri", organizationId: ORG })
     const task = await bypass(() => prisma.task.findUniqueOrThrow({ where: { id: booking.taskId! } }))
-    expect(task).toMatchObject({ assignedTo: HOST_A, relatedType: "lead", relatedId: booking.leadId })
+    expect(task).toMatchObject({ assignedTo: HOST_A, relatedType: "contact", relatedId: booking.contactId })
+    expect(booking.leadId).toBeNull()
     expect(task.dueDate?.toISOString()).toBe(startsAt)
-    const lead = await bypass(() => prisma.lead.findUniqueOrThrow({ where: { id: booking.leadId! } }))
-    expect(lead).toMatchObject({ contactName: "Müştəri", source: `booking:${slug}`, assignedTo: HOST_A })
+    const client = await bypass(() => prisma.contact.findUniqueOrThrow({ where: { id: booking.contactId! } }))
+    expect(client).toMatchObject({ fullName: "Müştəri", phone: "+994501234567", email: "client@example.test", source: "booking" })
     expect(mail.sent.some((item) => item.to === "client@example.test")).toBe(true)
 
     // The time is gone from the page.
@@ -596,7 +597,7 @@ pgDescribe("online booking on a real Postgres", () => {
       expect(response.status, await response.clone().text()).toBe(201)
       const { data: { id } } = await response.json()
       const before = await bypass(() => prisma.booking.findUniqueOrThrow({ where: { id } }))
-      expect(before).toMatchObject({ leadId: null, taskId: null })
+      expect(before).toMatchObject({ contactId: null, leadId: null, taskId: null })
 
       try {
         // This changes only this suite's newly created disposable database.
@@ -625,10 +626,10 @@ pgDescribe("online booking on a real Postgres", () => {
       }))
       expect(effects).toEqual([{ status: "succeeded", lastError: null }])
       const after = await bypass(() => prisma.booking.findUniqueOrThrow({ where: { id } }))
-      expect(after.leadId).not.toBeNull()
+      expect(after.contactId).not.toBeNull()
       expect(after.taskId).not.toBeNull()
       expect(await bypass(() => prisma.task.findUniqueOrThrow({ where: { id: after.taskId! } })))
-        .toMatchObject({ assignedTo: HOST_A, status: "pending", relatedId: after.leadId })
+        .toMatchObject({ assignedTo: HOST_A, status: "pending", relatedId: after.contactId })
     },
   )
 
@@ -818,7 +819,8 @@ pgDescribe("online booking on a real Postgres", () => {
     await bypass(() => drain(ORG, 50))
     const twice = await bypass(() => prisma.booking.findUniqueOrThrow({ where: { id } }))
     expect(twice.taskId).toBe(once.taskId)
-    expect(twice.leadId).toBe(once.leadId)
+    expect(once.contactId).not.toBeNull()
+    expect(twice.contactId).toBe(once.contactId)
     const head = await bypass(() => prisma.eventAggregateHead.findUniqueOrThrow({ where: { organizationId_aggregateType_aggregateId: { organizationId: ORG, aggregateType: "booking", aggregateId: id } } }))
     expect(Number(head.currentVersion)).toBe(once.version)
   })
@@ -881,6 +883,8 @@ pgDescribe("online booking on a real Postgres", () => {
     const foreignLead = await bypass(() => prisma.lead.create({ data: { organizationId: OTHER_ORG, contactName: "Foreign lead" } }))
     await expect(bypass(() => prisma.booking.update({ where: { id }, data: { taskId: foreignTask.id } }))).rejects.toThrow()
     await expect(bypass(() => prisma.booking.update({ where: { id }, data: { leadId: foreignLead.id } }))).rejects.toThrow()
+    const foreignContact = await bypass(() => prisma.contact.create({ data: { organizationId: OTHER_ORG, fullName: "Foreign contact" } }))
+    await expect(bypass(() => prisma.booking.update({ where: { id }, data: { contactId: foreignContact.id } }))).rejects.toThrow()
     await expect(bypass(() => prisma.booking.create({ data: {
       organizationId: ORG, bookingPageId: original.bookingPageId, hostUserId: HOST_A,
       startsAt: new Date("2031-01-01T08:00Z"), endsAt: new Date("2031-01-01T08:30Z"),
@@ -2109,6 +2113,85 @@ pgDescribe("online booking on a real Postgres", () => {
       expect((await requestsPost(json("POST", "/api/v1/bookings/requests", { id: offer.id, approve: true }))).status).toBe(404)
       expect(await bypass(() => prisma.booking.count({ where: { organizationId: ORG, bookingPageId: page.id } }))).toBe(1)
     }, { bookingWhatsApp: null })
+  })
+
+  // «После подтверждения» (owner 2026-12-13: «чтоб только после подтверждения можно было встречу
+  // назначать»). Before it, a salon could only narrow what the agent books itself; and a held time
+  // told nobody — the client was promised a confirmation while the request waited for whoever
+  // happened to open «Встречи».
+  it("WhatsApp: «После подтверждения» holds even a time inside every rule, and tells exactly those who can confirm it", async () => {
+    const suffix = randomUUID().slice(0, 8)
+    const coordinator = `user-coord-${suffix}`
+    const watcher = `user-watch-${suffix}`
+    const hidden = `user-hidden-req-${suffix}`
+    await bypass(() => prisma.user.createMany({ data: [
+      // Manages Leyla's diary: may press «Подтвердить» for her.
+      { id: coordinator, organizationId: ORG, email: `coord-${suffix}@example.test`, name: "Coordinator", passwordHash: "-", role: "manager" },
+      // Sees Leyla's diary but may not manage it: the queue would refuse their press.
+      { id: watcher, organizationId: ORG, email: `watch-${suffix}@example.test`, name: "Watcher", passwordHash: "-", role: "manager" },
+      // Allowed to manage Leyla, but an administrator hid Meetings from them.
+      { id: hidden, organizationId: ORG, email: `hidden-req-${suffix}@example.test`, name: "Hidden", passwordHash: "-", role: "manager", hiddenModules: ["booking"] },
+    ] }))
+    await bypass(() => prisma.bookingCoordinatorGrant.createMany({ data: [
+      { organizationId: ORG, coordinatorUserId: coordinator, hostUserId: HOST_A, canManage: true, createdBy: `user-admin-${ORG}` },
+      { organizationId: ORG, coordinatorUserId: watcher, hostUserId: HOST_A, canManage: false, createdBy: `user-admin-${ORG}` },
+      { organizationId: ORG, coordinatorUserId: hidden, hostUserId: HOST_A, canManage: true, createdBy: `user-admin-${ORG}` },
+    ] }))
+    const noticesOf = (offerId: string) => bypass(() => prisma.notification.findMany({
+      where: { entityType: "booking_request", entityId: offerId }, orderBy: { userId: "asc" },
+    }))
+    try {
+      await withWhatsAppBooking(async () => {
+        // Cheap, a known kind of service, any hour: nothing a narrowing rule would stop.
+        const slug = await newPage({ title: "Saç yuma", durationMinutes: 30, price: 10, maxDaysAhead: 2 })
+        const page = await bypass(() => prisma.bookingPage.findFirstOrThrow({ where: { slug } }))
+        const conversation = await conversationWith("994551234567", "Nigar", "Saç yuma olar?")
+        await turnIn(conversation, { client: decides({ action: "offer", language: "az", serviceId: page.id }) })
+        const [offer] = await offersOf(conversation)
+        expect(await turnIn(conversation, { replyId: `bk:${offer.id}`, text: "tap" })).toEqual({ handled: true })
+
+        // Held, not booked, for the reason the salon chose — and the client was told so.
+        expect(await bypass(() => prisma.bookingOffer.findUniqueOrThrow({ where: { id: offer.id } }))).toMatchObject({ status: "pending", reviewReason: "confirm_every", bookingId: null })
+        expect(await bypass(() => prisma.booking.count({ where: { organizationId: ORG, bookingPageId: page.id } }))).toBe(0)
+        expect(whatsapp.texts.at(-1)!.message).toMatch(/^Vaxtı sizin üçün saxladıq/)
+
+        // Told: the administrator, the master, the coordinator who manages her — one row each.
+        const told = await noticesOf(offer.id)
+        const toldIds = told.map((row) => row.userId)
+        expect(toldIds).toEqual(expect.arrayContaining([`user-admin-${ORG}`, HOST_A, coordinator]))
+        expect(toldIds).not.toContain(HOST_B)
+        expect(toldIds).not.toContain(watcher)
+        expect(toldIds).not.toContain(hidden)
+        expect(new Set(toldIds).size, "one row per person").toBe(toldIds.length)
+        for (const row of told) {
+          expect(row.organizationId).toBe(ORG)
+          expect(row.message).toContain("Nigar (+994551234567)")
+          expect(row.message).toContain("Saç yuma")
+          expect(row.message).toContain("Leyla")
+        }
+        // Whoever else is told works in this organization, in Meetings, and may confirm for Leyla.
+        const people = await bypass(() => prisma.user.findMany({ where: { id: { in: toldIds } }, select: { id: true, organizationId: true, role: true } }))
+        for (const person of people) {
+          expect(person.organizationId).toBe(ORG)
+          expect(["admin", "superadmin"].includes(person.role) || person.id === HOST_A || person.id === coordinator).toBe(true)
+        }
+
+        // A second tap says nothing new and rings nobody again.
+        await turnIn(conversation, { replyId: `bk:${offer.id}`, text: "tap" })
+        expect(await noticesOf(offer.id)).toHaveLength(told.length)
+
+        // The queue says it is the salon's own choice, not a rule broken.
+        signIn("admin")
+        const queue = (await (await requestsGet(json("GET", "/api/v1/bookings/requests"))).json()).data.requests
+        expect(queue.find((item: { id: string }) => item.id === offer.id)).toMatchObject({ reason: "confirm_every" })
+        expect((await requestsPost(json("POST", "/api/v1/bookings/requests", { id: offer.id, approve: true }))).status).toBe(200)
+        expect(await bypass(() => prisma.booking.count({ where: { organizationId: ORG, bookingPageId: page.id, status: "confirmed" } }))).toBe(1)
+      }, { bookingWhatsApp: { rules: { confirmEvery: true } } })
+    } finally {
+      await bypass(() => prisma.notification.deleteMany({ where: { userId: { in: [coordinator, watcher, hidden] } } }))
+      await bypass(() => prisma.bookingCoordinatorGrant.deleteMany({ where: { coordinatorUserId: { in: [coordinator, watcher, hidden] } } }))
+      await bypass(() => prisma.user.deleteMany({ where: { id: { in: [coordinator, watcher, hidden] } } }))
+    }
   })
 
   it("WhatsApp: «Отклонить» lets the chair go and says so, and inside the rules nothing waits at all", async () => {

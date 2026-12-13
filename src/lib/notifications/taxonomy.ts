@@ -43,6 +43,9 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // The WhatsApp booking agent reached its reply limit for a client
   // (BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, src/lib/booking/whatsapp-reply-limit-notification.ts).
   booking_reply_limit: "bookings",
+  // A WhatsApp client's time held for a person to confirm (BOOKING_REQUEST_NOTIFICATION_ENTITY,
+  // src/lib/booking/whatsapp-request-notification.ts).
+  booking_request: "bookings",
   // The organization's monthly AI limit is used up (AI_BUDGET_NOTIFICATION_ENTITY,
   // src/lib/ai/budget-exhausted-notification.ts). "settings" — the always-on module where the
   // limit is raised — not "ai": the limit stops the booking agent and the inbox AI of an
@@ -59,6 +62,9 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // src/lib/sequence-touch-digest.ts) — Sales, where the touch queue lives.
   sequence_touches: "deals",
   task:           "tasks",
+  // «Müzakirə» in a record's card (src/lib/discussions/notify.ts): seen by whoever may open the record.
+  deal_discussion:     "deals",
+  contract_discussion: "contracts",
   deal:           "deals",       // → sales group (LEGACY_MODULE_MAP deals→sales)
   lead:           "leads",       // → sales group (LEGACY_MODULE_MAP leads→sales)
   contact:        "core",
@@ -189,6 +195,7 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "booking.created", entityType: "booking" },
     { kind: "booking.cancelled", entityType: "booking" },
     { kind: "booking.replyLimitReached", entityType: "booking_reply_limit" },
+    { kind: "booking.requestPending", entityType: "booking_request" },
     { kind: "task.created",     entityType: "task" },
     { kind: "task.completed",   entityType: "task" },
     // «Напомнить» from the inbox panel (lib/tasks/task-reminders): the person asked for it himself.
@@ -200,6 +207,9 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "deal.won",         entityType: "deal" },
     { kind: "deal.lost",        entityType: "deal" },
     { kind: "deal.stage",       entityType: "deal" },
+    // Called with @ in the record's «Müzakirə». Followers get a bell row alone — nothing to switch off here.
+    { kind: "deal.discussion_mention",     entityType: "deal_discussion" },
+    { kind: "contract.discussion_mention", entityType: "contract_discussion" },
     // Sales sequences («Сценарии продаж»): the 9 o'clock line, and a deal starting one by itself.
     { kind: "sequence.touchesToday", entityType: "sequence_touches" },
     { kind: "sequence.autoStarted",  entityType: "deal" },

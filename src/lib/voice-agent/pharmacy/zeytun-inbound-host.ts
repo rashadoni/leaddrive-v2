@@ -55,8 +55,12 @@ const POPULAR_FOR_MS = 6 * 60 * 60_000
 /** A directory older than this is not used to name a caller: 1C stopped answering. */
 const PHARMACY_DIRECTORY_MAX_AGE_MS = 7 * 24 * 60 * 60_000
 
-/** A WhatsApp conversation standing for a call (saveChatOrder): its order key, the sender's number, when it began. */
-export type ChatOrderCall = { providerCallId: string; fromNumber: string; startedAt: string; conversationId: string }
+/**
+ * A WhatsApp conversation standing for a call (saveChatOrder): its order key, the sender's number, when it began.
+ * `review`: the order is a real call's, and the conversation is the pharmacy answering the list it got after
+ * that call (whatsapp-orders/review.ts) — the key is the call's own id, and a save is the pharmacy's correction.
+ */
+export type ChatOrderCall = { providerCallId: string; fromNumber: string; startedAt: string; conversationId: string; review?: boolean }
 
 /** What the call-shaped writers read of a call (saveFromCall, loadAssortment): its id, its number, its start. */
 function chatCall(config: InboundPilotConfig, chat: ChatOrderCall): InboundPilotOrderCall {
@@ -506,6 +510,11 @@ export function createInboundPilotHost(options: {
         lines: PhoneOrderLineInput[], pharmacy: string | undefined, final: boolean) => {
         if (!isLineGrant(config) || !config.orderOrganizationId || !(await allowedOrganization(config))) return null
         const orderConfig = config as typeof config & { orderOrganizationId: string }
+        // A call's order corrected in the chat: the call's pharmacy and source stay as the call left them.
+        if (chat.review) {
+          return saveFromCall(orderConfig, chatCall(config, chat), { organizationId: orderConfig.orderOrganizationId,
+            providerCallId: chat.providerCallId, callStartedAt: chat.startedAt, catalog, lines, afterCall: true, final: true, correction: true })
+        }
         return saveFromCall(orderConfig, chatCall(config, chat), { organizationId: orderConfig.orderOrganizationId,
           providerCallId: chat.providerCallId, callStartedAt: chat.startedAt, catalog, lines, afterCall: true, final,
           source: "whatsapp", conversationId: chat.conversationId }, pharmacy)

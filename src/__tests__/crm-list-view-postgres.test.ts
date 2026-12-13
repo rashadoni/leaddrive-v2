@@ -309,12 +309,12 @@ pgDescribe("the contacts, companies and deals lists on a real Postgres", () => {
       expect(data.allCount).toBe(5)
     })
 
-    it("sorts by the score the card's HOT/WARM/COLD badge is drawn from, and sends a card's columns only", async () => {
+    it("sorts by the score the card's HOT/WARM/COLD badge is drawn from, and sends the columns the card and the table can show only", async () => {
       const data = await companies("category=client&view=list&sort=hot_cold")
       expect(data.companies.map((c: { name: string }) => c.name).slice(0, 3)).toEqual(["Nur Ticarət", "Discount 50% Ltd", "Discount 500 Ltd"])
       expect(Object.keys(data.companies[0]).sort()).toEqual([
-        "_count", "category", "city", "id", "industry", "leadScore", "leadStatus", "leadTemperature",
-        "name", "slaPolicy", "status", "userCount", "website",
+        "_count", "category", "city", "createdAt", "customFields", "email", "id", "industry", "leadScore", "leadStatus", "leadTemperature",
+        "name", "phone", "slaPolicy", "status", "userCount", "voen", "website",
       ])
       const byContacts = await companies("category=client&view=list&sort=contacts&limit=1")
       expect(byContacts.companies[0]).toMatchObject({ name: "Nur Ticarət", _count: { contacts: 1, deals: 1 } })

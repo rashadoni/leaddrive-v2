@@ -14,6 +14,12 @@
  *
  * Every field is a narrowing. An empty rule set means «everything» — exactly
  * the behaviour of an organization that never opened this screen.
+ *
+ * `confirmEvery` is the other end of the same scale: nothing is booked by the
+ * agent, every time the client taps comes to a person (owner 2026-12-13, «чтоб
+ * только после подтверждения можно было встречу назначать»). It is the third
+ * answer of the card's one switch — «После подтверждения» — and the narrowing
+ * fields do not matter while it is on.
  */
 import { WEEKDAYS, minutesOfDay, type Weekday, type WeeklyHours } from "./availability"
 
@@ -32,12 +38,14 @@ export interface AutonomyRules {
   maxPrice: number | null
   /** Book a client the CRM has never seen before? */
   newClients: boolean
+  /** Every booking goes to a person; the agent books nothing by itself. */
+  confirmEvery: boolean
 }
 
-export const OPEN_RULES: AutonomyRules = { serviceIds: null, hostIds: null, hours: null, maxPrice: null, newClients: true }
+export const OPEN_RULES: AutonomyRules = { serviceIds: null, hostIds: null, hours: null, maxPrice: null, newClients: true, confirmEvery: false }
 
 /** Why a booking is the salon's call and not the agent's. */
-export type AutonomyReason = "service" | "host" | "hours" | "price" | "new_client"
+export type AutonomyReason = "confirm_every" | "service" | "host" | "hours" | "price" | "new_client"
 
 export type AutonomyVerdict =
   | { allowed: true }
@@ -100,12 +108,14 @@ export function readAutonomyRules(value: unknown): AutonomyRules {
     // Absent means yes: an organization that never opened this screen books
     // new clients exactly as it did before the rules existed.
     newClients: raw.newClients !== false,
+    // Absent means no: only a salon that chose «После подтверждения» has it.
+    confirmEvery: raw.confirmEvery === true,
   }
 }
 
 /** True when the rules narrow nothing — the agent decides every booking itself. */
 export function rulesAreOpen(rules: AutonomyRules): boolean {
-  return !rules.serviceIds && !rules.hostIds && !rules.hours && rules.maxPrice === null && rules.newClients
+  return !rules.confirmEvery && !rules.serviceIds && !rules.hostIds && !rules.hours && rules.maxPrice === null && rules.newClients
 }
 
 function insideHours(weekly: WeeklyHours, candidate: AutonomyCandidate): boolean {
@@ -123,6 +133,7 @@ function insideHours(weekly: WeeklyHours, candidate: AutonomyCandidate): boolean
  * its name is what the administrator reads on the request.
  */
 export function autonomyVerdict(rules: AutonomyRules, candidate: AutonomyCandidate): AutonomyVerdict {
+  if (rules.confirmEvery) return { allowed: false, reason: "confirm_every" }
   if (rules.serviceIds && !rules.serviceIds.includes(candidate.serviceId)) return { allowed: false, reason: "service" }
   if (rules.hostIds && !rules.hostIds.includes(candidate.hostId)) return { allowed: false, reason: "host" }
   if (rules.hours && !insideHours(rules.hours, candidate)) return { allowed: false, reason: "hours" }

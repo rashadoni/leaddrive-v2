@@ -528,6 +528,7 @@ describe("Lead Convert", () => {
         update: vi.fn(),
       },
       deal: { create: dealCreate },
+      customField: { findMany: vi.fn().mockResolvedValue([]) },
       // The deal's event reads rows by raw SQL (src/lib/deals/deal-events.ts); none here.
       $queryRawUnsafe: vi.fn().mockResolvedValue([]),
       $executeRawUnsafe: vi.fn().mockResolvedValue(0),

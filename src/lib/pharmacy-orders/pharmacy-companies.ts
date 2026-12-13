@@ -6,6 +6,7 @@ import { PHARMACY_COMPANY_SOURCE, PHONE_ORDERS_TABLE, phoneOrderLabel } from "@/
 import { pharmacyNameMatches } from "@/lib/voice-agent/pharmacy/zeytun-pharmacy-identity"
 
 import { ERP_EDITABLE, PhoneOrderError, withEdit } from "./orders"
+import { newRecordOwnFields } from "@/lib/custom-fields/own-fields-store"
 
 /**
  * Pharmacies from Zeytun's 1C list as companies in the CRM. Owner, 2026-10-26
@@ -70,11 +71,12 @@ export async function syncPharmacyCompanies(db: PrismaClient, orgId: string, row
 
     const fresh = rows.filter(row => !known.has(row.guid))
     if (fresh.length) {
+      const customFields = await newRecordOwnFields(tx, orgId, "company")
       result.created = (await tx.company.createMany({
         data: fresh.map(row => ({
           organizationId: orgId, name: row.name, address: row.address, city: row.city, phone: row.phone,
           status: "active", category: "client", externalSource: PHARMACY_COMPANY_SOURCE, externalId: row.guid,
-          externalSyncedAt: observedAt,
+          externalSyncedAt: observedAt, customFields,
         })),
         skipDuplicates: true,
       })).count
