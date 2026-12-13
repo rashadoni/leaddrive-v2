@@ -82,8 +82,8 @@ export default function LoyaltytiersHelpEn() {
             button (change the thresholds and multipliers).
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            Five cards stacked one under another, each with its own colored code badge (bronze,
-            silver, gold, platinum, diamond). Every card has its threshold, multiplier and status
+            Five cards stacked one under another, each with its own coloured bar and name (Bronze,
+            Silver, Gold, Platinum, Diamond). Every card has its threshold, multiplier and status
             columns filled in.
           </HelpCallout>
         </HelpStep>
