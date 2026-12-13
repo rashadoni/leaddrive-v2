@@ -126,6 +126,7 @@ model Organization {
   pharmacyPhoneOrders   PharmacyPhoneOrder[]
   pharmacyChatSessions  PharmacyChatSession[]
   voiceLineNumbers      VoiceLineNumber[]
+  voiceLineCallers      VoiceLineCaller[]
   pharmacyPhoneOrderLines PharmacyPhoneOrderLine[]
   pharmacyWaitlistItems PharmacyWaitlistItem[]
   reviewerAccessGrants  ReviewerAccessGrant[]
@@ -26127,8 +26128,32 @@ model VoiceLineNumber {
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
+  callers VoiceLineCaller[]
+
   @@index([organizationId])
   @@map("voice_line_numbers")
+}
+
+/// A phone whose calls on another organization's number belong to this one: the
+/// demo organization has no number of its own. Every other caller stays with the
+/// number's holder (src/lib/voip/line-numbers.ts).
+model VoiceLineCaller {
+  id              String          @id @default(cuid())
+  organizationId  String
+  organization    Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// This organization's VoIP channel the calls belong to.
+  channelConfigId String
+  lineE164        String
+  line            VoiceLineNumber @relation(fields: [lineE164], references: [e164], onDelete: Cascade)
+  callerE164      String
+  label           String?
+  createdById     String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@unique([lineE164, callerE164])
+  @@index([organizationId])
+  @@map("voice_line_callers")
 }
 
 /// A product line of a deal (owner 2026-10-26: «товары в сделке: строки с

@@ -11,6 +11,7 @@ import { Select } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
 import { ArrowLeft, Loader2, Save, Check, Upload, X, Sparkles } from "lucide-react"
 import Link from "next/link"
+import { VoiceCallersPanel } from "@/components/admin/voice-callers-panel"
 import { VoiceNumbersPanel } from "@/components/admin/voice-numbers-panel"
 import { ADDON_MODULES, featureFlagsToArray } from "@/lib/modules"
 import { TENANT_MODULE_SECTIONS, isTenantModulePageEnabled, type TenantModuleSelection } from "@/lib/admin-sidebar-catalog"
@@ -618,6 +619,7 @@ function TenantEditState({ tenantId }: { tenantId: string }) {
           </Card>
 
           <VoiceNumbersPanel tenantId={tenantId} />
+          <VoiceCallersPanel tenantId={tenantId} />
 
           <Card className="p-5">
             <h3 className="text-base font-semibold mb-4">{t("tenants.branding")}</h3>
