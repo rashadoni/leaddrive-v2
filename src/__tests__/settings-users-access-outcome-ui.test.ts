@@ -77,6 +77,7 @@ const spareCard: Card = { id: "card-spare", name: "Seymur", role: "AGENT", statu
 const takenCard: Card = { id: "card-taken", name: "Togrul", role: "MANAGER", status: "ACTIVE", userId: "u-admin", createdAt: "2026-08-01T00:00:00Z" }
 const ownCard: Card = { id: "card-own", name: "Field Manager", role: "SUPERVISOR", status: "ACTIVE", userId: "u-1", createdAt: "2026-09-10T00:00:00Z" }
 let cards: Card[] = []
+let people: Array<Omit<typeof person, "hiddenModules"> & { hiddenModules: string[] }> = [person]
 let writes: { url: string; method: string; body: unknown }[] = []
 let cardWriteStatus = 200
 /** Personnel's HR-grant list (GET /mtm/attendance/access); null = the section is off for the tenant. */
@@ -100,6 +101,8 @@ beforeEach(async () => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   person.hiddenModules = [...FIELD_ONLY]
   writes = []
+  people = [person]
+  session.data.user.role = "admin"
   cardWriteStatus = 200
   hrUsers = null
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: { method?: string; body?: string }) => {
@@ -116,7 +119,7 @@ beforeEach(async () => {
     if (url.includes("/mtm/agents")) return reply(200, { success: true, data: { agents: cards, total: cards.length } })
     if (url.includes("/settings/roles")) return reply(200, { success: true, data: { roles, permissions: {} } })
     if (url.includes("/voice-budget")) return reply(200, { success: true, data: {} })
-    return reply(200, { success: true, data: [person] })
+    return reply(200, { success: true, data: people })
   }))
   container = document.createElement("div")
   document.body.appendChild(container)
@@ -526,5 +529,36 @@ describe("new user — the password says what is missing while it is typed", () 
     expect(password()?.type).toBe("text")
     expect(password()?.value.length).toBeGreaterThanOrEqual(12)
     expect(document.querySelector('[data-testid="password-rules"]')?.textContent).toBe("Пароль подходит")
+  })
+})
+
+// Owner, 2026-12-13: the platform administrator's account is a row of an ordinary company, and that
+// company's administrators do not manage it (lib/platform-admin-protection.ts).
+describe("the platform administrator's row", () => {
+  const platform = { ...person, id: "u-platform", name: "Platform Owner", email: "owner@example.az", role: "superadmin", hiddenModules: [] }
+  const rowOf = (name: string) => [...container.querySelectorAll("tr")].find((row) => row.textContent?.includes(name))!
+  const open = async () => {
+    people = [person, platform]
+    await act(async () => { root.render(createElement(TooltipProvider, null, createElement(UsersPage))) })
+    await settle()
+  }
+  /** What a person can still press in a row: `inert` takes the rest away from the mouse and the keyboard. */
+  const pressable = (name: string) => [...rowOf(name).querySelectorAll("button")].filter((button) => !button.closest("[inert]"))
+
+  it("offers a company's administrator nothing to press and says why", async () => {
+    await open()
+    expect(rowOf("Platform Owner").textContent).toContain("Под защитой платформы")
+    expect(pressable("Platform Owner")).toEqual([])
+    expect(rowOf("Platform Owner").querySelector("[data-crm-color-role=status]")?.closest("[inert]")).not.toBeNull()
+    // A colleague's row is as it was.
+    expect(pressable("Field Manager").length).toBeGreaterThan(5)
+    expect(rowOf("Field Manager").querySelector("[inert]")).toBeNull()
+  })
+
+  it("leaves the platform administrator their own row", async () => {
+    session.data.user.role = "superadmin"
+    await open()
+    expect(rowOf("Platform Owner").textContent).not.toContain("Под защитой платформы")
+    expect(pressable("Platform Owner").length).toBeGreaterThan(5)
   })
 })

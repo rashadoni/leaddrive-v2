@@ -28055,6 +28055,8 @@
     "moduleSelectAll": "All modules",
     "moduleSelectedCount": "{selected} of {total} ticked",
     "moduleNoneSelectedWarning": "No module is ticked — this person will see only their own settings in the menu.",
+    "platformAdminLocked": "Protected by the platform",
+    "error_PLATFORM_ADMIN_PROTECTED": "This is the platform administrator's account. Only they can change it.",
     "error_SELF_DELETE": "You cannot delete your own account.",
     "error_SELF_DEACTIVATE": "You cannot deactivate your own account — you would lose access at once.",
     "error_LAST_ADMIN": "This is the organization's last active administrator. Make someone else an administrator first.",

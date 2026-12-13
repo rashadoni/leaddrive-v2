@@ -19,6 +19,7 @@ import { moduleDisabledResponse, orgHasModule } from "@/lib/api-auth"
 import { normalizeHiddenModules, parseHiddenModulesInput, roleIgnoresModuleMask } from "@/lib/user-module-access"
 import { effectiveSettingsSections, normalizeSettingsSections } from "@/lib/settings-sections"
 import { isWholePhoneNumber } from "@/lib/phone-countries"
+import { mayManageAccount, PLATFORM_ADMIN_PROTECTED } from "@/lib/platform-admin-protection"
 
 /**
  * The organization's other working administrators. A change that leaves none —
@@ -131,6 +132,9 @@ export const PUT = withRlsSessionAuth(async (req: NextRequest, authResult, { par
       where: { id, organizationId: orgId },
     })
     if (!existing) return NextResponse.json({ error: "User not found" }, { status: 404 })
+    if (!mayManageAccount(authResult.role, existing.role)) {
+      return NextResponse.json(PLATFORM_ADMIN_PROTECTED, { status: 403 })
+    }
     // A name is not an e-mail address (src/lib/user-name.ts). Only a CHANGED name is refused: a card whose
     // name already is one can still be saved for its other fields — and given its real name back.
     if (parsed.data.name !== undefined && parsed.data.name !== existing.name && nameLooksLikeEmail(parsed.data.name)) {
@@ -410,6 +414,9 @@ export const DELETE = withRlsSessionAuth(async (_req: NextRequest, authResult, {
     })
     if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 })
     if (user.anonymizedAt) return NextResponse.json({ error: "User not found" }, { status: 404 })
+    if (!mayManageAccount(authResult.role, user.role)) {
+      return NextResponse.json(PLATFORM_ADMIN_PROTECTED, { status: 403 })
+    }
     // Deleting is anonymizing, and it cannot be undone: an administrator who
     // clicks their own row would erase their own login and hand their work to
     // themselves.

@@ -8,6 +8,7 @@ import { passwordPolicyError } from "@/lib/password-policy"
 import { withRlsSessionAuth } from "@/lib/with-rls"
 import { checkPermission } from "@/lib/permissions"
 import { moduleDisabledResponse, orgHasModule } from "@/lib/api-auth"
+import { mayManageAccount, PLATFORM_ADMIN_PROTECTED } from "@/lib/platform-admin-protection"
 
 const resetPasswordSchema = z.object({
   password: z.string().min(1).max(72),
@@ -51,12 +52,16 @@ export const POST = withRlsSessionAuth(
           id: true,
           name: true,
           email: true,
+          role: true,
           isActive: true,
           passwordChangedAt: true,
         },
       })
       if (!target) {
         return NextResponse.json({ error: "User not found" }, { status: 404 })
+      }
+      if (!mayManageAccount(auth.role, target.role)) {
+        return NextResponse.json(PLATFORM_ADMIN_PROTECTED, { status: 403 })
       }
 
       const passwordHash = await bcrypt.hash(parsed.data.password, 12)

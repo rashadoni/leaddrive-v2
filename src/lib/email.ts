@@ -210,6 +210,12 @@ function isUnsubscribeLink(url: string): boolean {
   }
 }
 
+/** What the mail log shows in place of a letter with a one-time link. */
+const ONE_TIME_LINK_BODY =
+  "<p>Birdəfəlik keçid göndərilib, məktubun mətni saxlanılmır.</p>" +
+  "<p>Отправлена одноразовая ссылка, текст письма не хранится.</p>" +
+  "<p>A one-time link was sent; the text of the letter is not kept.</p>"
+
 export async function sendEmail({
   to,
   subject,
@@ -229,6 +235,7 @@ export async function sendEmail({
   transactional = false,
   allowProviderFallback = true,
   companyMailOnly = false,
+  oneTimeLink = false,
 }: {
   to: string
   subject: string
@@ -261,6 +268,11 @@ export async function sendEmail({
    * Without one the letter is not sent and the result says `MAIL_NOT_CONNECTED`.
    */
   companyMailOnly?: boolean
+  /**
+   * The letter carries a link that signs its reader in or sets a password. The mail log is read by the
+   * organization's staff, so the log keeps that the letter went, not what it said.
+   */
+  oneTimeLink?: boolean
 }) {
   let safeHeaders: Record<string, string> | undefined
   try {
@@ -281,6 +293,7 @@ export async function sendEmail({
   // that build trusted internal HTML (password reset, ticket replies) pass the
   // rich subset this profile keeps, so nothing legitimate is lost.
   html = sanitizeEmailHtml(html)
+  const loggedBody = oneTimeLink ? ONE_TIME_LINK_BODY : html
 
   // Respect global opt-out unless this is a transactional email. We look up by
   // (organizationId, email) — if any row has surveyId=null we treat it as a
@@ -299,7 +312,7 @@ export async function sendEmail({
           fromEmail: process.env.EMAIL_FROM_ADDRESS || NOREPLY_EMAIL,
           toEmail: to,
           subject,
-          body: html,
+          body: loggedBody,
           status: "skipped_unsubscribed",
           campaignId,
           templateId,
@@ -320,7 +333,7 @@ export async function sendEmail({
     if (organizationId) {
       await prisma.emailLog.create({
         data: {
-          organizationId, direction: "outbound", fromEmail: NOREPLY_EMAIL, toEmail: to, subject, body: html,
+          organizationId, direction: "outbound", fromEmail: NOREPLY_EMAIL, toEmail: to, subject, body: loggedBody,
           status: "failed", errorMessage: MAIL_NOT_CONNECTED.code, campaignId, templateId, contactId, leadId, variantId, sentBy, sequenceId,
         },
       }).catch(() => {})
@@ -372,7 +385,7 @@ export async function sendEmail({
           fromEmail,
           toEmail: to,
           subject,
-          body: html,
+          body: loggedBody,
           status: "failed",
           errorMessage: "SMTP not configured",
           campaignId,
@@ -411,7 +424,7 @@ export async function sendEmail({
             fromEmail,
             toEmail: to,
             subject,
-            body: html,
+            body: loggedBody,
             status: "pending",
             campaignId,
             templateId,
@@ -544,7 +557,7 @@ export async function sendEmail({
           fromEmail: sentFrom,
           toEmail: to,
           subject,
-          body: html,
+          body: loggedBody,
           status: "sent",
           messageId: info.messageId,
           campaignId,
@@ -569,7 +582,7 @@ export async function sendEmail({
           fromEmail,
           toEmail: to,
           subject,
-          body: html,
+          body: loggedBody,
           status: "failed",
           errorMessage,
           campaignId,

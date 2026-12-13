@@ -115,6 +115,7 @@ export async function issuePortalPasswordLink(contact: PortalPasswordLinkContact
     deliveryOutcomeAmbiguous = true
     const result = await sendEmail({
       to: contact.email,
+      oneTimeLink: true,
       subject,
       html: `
         <div style="font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1f2937;">
