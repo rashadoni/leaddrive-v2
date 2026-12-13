@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { signIn } from "next-auth/react"
+import { signIn } from "@/lib/auth-signin"
 import { PlatformFrame } from "./frame"
 
 /** Carries the ticket from the address bar into a session, and goes in. */

@@ -90,7 +90,7 @@ async function main() {
   await db.$executeRaw`SELECT set_config('app.rls_bypass', 'on', false)`
   const password = `Fixture!${randomUUID()}`
   const org = await db.organization.create({ data: { name: 'LeadDrive Test', slug: 'platform-e2e', plan: 'enterprise', settings: { language: 'ru' } } })
-  const client = await db.organization.create({ data: { name: 'Nümunə müştəri', slug: 'platform-e2e-client', plan: 'enterprise' } })
+  const client = await db.organization.create({ data: { name: 'Nümunə müştəri', slug: 'platform-e2e-client', plan: 'enterprise', features: ['crm', 'sales'], modules: { crm: true, sales: true } } })
   const owner = await db.user.create({ data: { organizationId: org.id, email: 'owner@example.test', name: 'Администратор', role: 'superadmin', passwordHash: await bcrypt.hash(password, 4) } })
 
   const browser = await chromium.launch()
