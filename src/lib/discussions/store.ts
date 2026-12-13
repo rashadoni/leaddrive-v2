@@ -327,6 +327,6 @@ export async function removeMessage(ref: RecordRef, userId: string, messageId: s
     await tx.teamMessageFile.deleteMany({ where: { organizationId: ref.orgId, messageId: message.id } })
     await tx.teamThread.updateMany({ where: { id: message.threadId, organizationId: ref.orgId }, data: { changedAt: now } })
   })
-  await removeDiscussionFiles(message.files.map((file: { id: string }) => file.fileName))
+  await removeDiscussionFiles(message.files.map((file: { fileName: string }) => file.fileName))
   return { ok: true }
 }
