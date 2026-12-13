@@ -28,6 +28,7 @@
  *  - a new client of a booking is one contact, however the second booking writes the number, and two
  *    bookings made before the follow-up ran are still one person;
  *  - at the plan's contact limit the client is written down as a lead, as before, not lost;
+ *  - the leads one person left before that day, one per meeting, are one row with all their visits;
  *  - the list, its tiles, filters and search count visits by what happened, whatever time zone the
  *    database is set to, and show each person only the clients of the meetings they may see;
  *  - «Yeni müştəri» refuses a number somebody already holds — two presses at once make one card —
@@ -576,6 +577,77 @@ pgDescribe("booking a customer the CRM already has", () => {
       const answer = await add({ name: "Yoxlama", phone: "0501112233" })
       expect(answer.status).toBe(409)
       expect(answer.body).toMatchObject({ code: "CLIENT_EXISTS", existing: null, visible: false })
+    })
+
+    // Filming the guide on the demo stand, 2026-12-13: Leyla, Günel and Kənan stood in the list twice.
+    // Every meeting before that day had filed a lead of its own.
+    describe("a person who left a lead with every meeting", () => {
+      const lead = (name: string, phone: string | null) => bypass(async () => (await prisma.lead.create({ data: { organizationId: SALON, contactName: name, phone } })).id)
+      let first = "", second = "", third = ""
+
+      beforeAll(async () => {
+        first = await lead("Aytən Rəhimli", "+994 70 421 12 11")
+        second = await lead("Aytən R.", "0704211211")
+        third = await lead("Qızı Mələk", "994704211211")
+        await meeting(SALON, { leadId: first }, { hours: -24 * 80, made: 81, source: "whatsapp", host: `support-${SALON}` })
+        await meeting(SALON, { leadId: second }, { hours: -24 * 40, made: 41, host: `sales-${SALON}` })
+        await meeting(SALON, { leadId: third }, { hours: -24 * 9, made: 10, status: "cancelled" })
+        await meeting(SALON, { leadId: third }, { hours: 26, made: 1 })
+      })
+
+      it("is one client with all the visits, under the oldest lead, and any of the leads opens the card", async () => {
+        const page = await list({ q: "70 421 12 11" })
+        expect(page.matching).toBe(1)
+        expect(page.items).toHaveLength(1)
+        expect(page.items[0]).toMatchObject({ type: "lead", id: first, name: "Aytən Rəhimli", origin: "whatsapp", visits: 2, missed: 1 })
+        expect(Date.parse(page.items[0].nextVisit!)).toBeGreaterThan(Date.now())
+        // The name one of the visits was booked under finds the person too.
+        expect((await list({ q: "Mələk" })).items.map((item) => item.id)).toEqual([first])
+        for (const id of [first, second, third]) {
+          const { status, body } = await card("lead", id)
+          expect(status).toBe(200)
+          expect(body.data).toMatchObject({ type: "lead", id: first })
+          expect(body.data.visitsList.map((visit: { state: string }) => visit.state)).toEqual(["upcoming", "cancelled", "done", "done"])
+        }
+      })
+
+      it("counts for a member of staff only the visits that are theirs", async () => {
+        signIn(SALON, "sales")
+        const page = await list({ q: "Aytən" })
+        expect(page.items).toMatchObject([{ id: second, visits: 1, missed: 0, nextVisit: null }])
+        expect((await card("lead", first)).status).toBe(404)
+      })
+
+      it("takes a corrected number as one person, not as a clash with their own older lead", async () => {
+        expect((await edit("lead", third, { phone: "+994 70 421 12 12" })).status).toBe(200)
+        expect((await list({ q: "0704211212" })).items).toMatchObject([{ id: first, visits: 2, missed: 1 }])
+        expect((await list({ q: "0704211211" })).items).toEqual([])
+      })
+
+      it("goes under the contact as soon as one holds the number, and two contacts stay two", async () => {
+        const contact = (fullName: string) => bypass(async () => (await prisma.contact.create({ data: { organizationId: SALON, fullName, phone: "+994704211212", source: "booking" } })).id)
+        const own = await contact("Aytən Rəhimova")
+        expect((await list({ q: "0704211212" })).items).toMatchObject([{ type: "contact", id: own, name: "Aytən Rəhimova", visits: 2, missed: 1, origin: "whatsapp" }])
+        expect((await card("lead", second)).body.data).toMatchObject({ type: "contact", id: own })
+        expect((await edit("lead", second, { note: "sarışın" })).status).toBe(200)
+        expect((await card("contact", own)).body.data).toMatchObject({ note: "sarışın", visits: 2 })
+        const other = await contact("Aytənin anası")
+        expect((await list({ q: "0704211212" })).items.map((item) => [item.id, item.visits]).sort()).toEqual([[own, 2], [other, 0]].sort())
+      })
+
+      it("leaves people without a number apart, and reads a number in SQL as everywhere else", async () => {
+        for (const name of ["Nömrəsiz Bir", "Nömrəsiz İki"]) await meeting(SALON, { leadId: await lead(name, null) }, { hours: -24 * 3 })
+        expect((await list({ q: "Nömrəsiz" })).items).toHaveLength(2)
+
+        const { phoneKeySql } = await import("@/lib/booking/client-match")
+        const { phoneKey } = await import("@/lib/inbox/contact-link")
+        const { Prisma: sql } = await import("@prisma/client")
+        const written = ["+994 50 123 45 67", "050 123 45 67", "501234567", "994501234567", "0501234567", "+994 12 404 55 66", "0124045566",
+          "+49 151 1234 5678", "4915112345678", "994500000123", "0505555555", "1111111111", "12345", "", "—", "994991234", "00994501234567"]
+        const read: Array<{ phone: string; num: string | null }> = await bypass(() => prisma.$queryRaw(sql.sql`
+          SELECT v.phone, ${phoneKeySql(sql.sql`v.phone`)} AS num FROM unnest(${written}::text[]) AS v(phone)`))
+        expect(Object.fromEntries(read.map((row) => [row.phone, row.num]))).toEqual(Object.fromEntries(written.map((phone) => [phone, phoneKey(phone)])))
+      })
     })
   })
 })

@@ -23,7 +23,7 @@
  * each see «nobody has this number» and each write a card.
  */
 import { createHash } from "node:crypto"
-import type { Prisma } from "@prisma/client"
+import { Prisma } from "@prisma/client"
 import { phoneKey } from "@/lib/inbox/contact-link"
 import { threeCxPhoneVariants } from "@/lib/voip/threecx-crm"
 
@@ -83,19 +83,38 @@ export async function lockClientNumber(tx: Pick<Prisma.TransactionClient, "$exec
 }
 
 /**
+ * `phoneKey` said in SQL: one spelling per number for a whole column, so cards of one person meet in a
+ * query. The two are compared number by number in booking-client-link-postgres.test.ts.
+ */
+export function phoneKeySql(column: Prisma.Sql): Prisma.Sql {
+  return Prisma.sql`(SELECT CASE
+      WHEN left(n.local, 2) IN ('10', '50', '51', '55', '60', '70', '77', '99')
+       AND substr(n.local, 3) !~ '^0000' AND substr(n.local, 3) !~ '^([0-9])\\1{5,}$' THEN '994' || n.local
+      WHEN length(n.digits) BETWEEN 10 AND 15 AND n.digits !~ '^([0-9])\\1+$' THEN n.digits
+    END
+    FROM (SELECT d.digits, CASE
+        WHEN length(d.digits) = 12 AND d.digits LIKE '994%' THEN substr(d.digits, 4)
+        WHEN length(d.digits) = 10 AND d.digits LIKE '0%' THEN substr(d.digits, 2)
+        WHEN length(d.digits) = 9 THEN d.digits
+      END AS local
+      FROM (SELECT regexp_replace(coalesce(${column}, ''), '[^0-9]', '', 'g') AS digits) d) n)`
+}
+
+/**
  * The card that already holds this number: an active contact first (the one touched last), then a
- * lead not yet turned into a contact. `except` leaves one card out — the client being edited.
+ * lead not yet turned into a contact. `except` leaves cards out — those of the client being edited.
  */
 export async function findClientByPhone(
   db: Db,
   organizationId: string,
   phone: string | null | undefined,
-  except?: { type: BookingClientType; id: string },
+  except: ReadonlyArray<{ type: BookingClientType; id: string }> = [],
 ): Promise<BookingClientRef | null> {
   const written = phone?.trim()
   if (!written) return null
   const key = phoneKey(written)
   const tail = key ? key.slice(-9) : null
+  const left = (type: BookingClientType, id: string) => except.some((card) => card.type === type && card.id === id)
 
   const contactIds = await db.$queryRaw<Array<{ id: string }>>`
     SELECT c.id FROM contacts c
@@ -116,7 +135,7 @@ export async function findClientByPhone(
       select: { id: true, fullName: true, phone: true, phones: true },
       orderBy: { updatedAt: "desc" },
     })
-    const found = contacts.find((row) => !(except?.type === "contact" && except.id === row.id)
+    const found = contacts.find((row) => !left("contact", row.id)
       && [row.phone, ...(row.phones ?? [])].some((stored) => samePhone(stored, written, key)))
     if (found) return { type: "contact", id: found.id, name: found.fullName }
   }
@@ -139,7 +158,7 @@ export async function findClientByPhone(
     select: { id: true, contactName: true, phone: true, phoneWhatsApp: true },
     orderBy: { updatedAt: "desc" },
   })
-  const lead = leads.find((row) => !(except?.type === "lead" && except.id === row.id)
+  const lead = leads.find((row) => !left("lead", row.id)
     && [row.phone, row.phoneWhatsApp].some((stored) => samePhone(stored, written, key)))
   return lead ? { type: "lead", id: lead.id, name: lead.contactName } : null
 }

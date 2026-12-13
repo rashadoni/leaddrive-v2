@@ -8,6 +8,10 @@
  * lead that meeting filed): the person a booking is linked to, or a contact Meetings created by hand
  * (`source = "booking"`). In an organization with CRM this is the same card «Контакты» shows.
  *
+ * One number is one row. Until 2026-12-13 every meeting filed a lead of its own, so a regular of five
+ * visits is five leads; they are read together here — under the contact with that number, else under
+ * the oldest of the leads — and nothing in the base is moved. Two contacts stay two: the CRM shows both.
+ *
  * Who sees whom follows the meetings themselves (lib/booking/access): an administrator sees every
  * client; anyone else the clients of the meetings they may see — their own and those of the people
  * they coordinate. A client added by hand with no meeting yet belongs to nobody's diary, so every
@@ -26,7 +30,7 @@ import { dispatchCollectedCommandEffects, type CrmCommandPostCommitEffect } from
 import { bookingScope, type BookingAccess } from "./access"
 import { getFieldPermissions, isFieldVisible } from "@/lib/field-filter"
 import { phoneNeedle } from "./client-search"
-import { BOOKING_CLIENT_SOURCE, bookingClientPhone, findClientByPhone, lockClientNumber, type BookingClientRef, type BookingClientType } from "./client-match"
+import { BOOKING_CLIENT_SOURCE, bookingClientPhone, findClientByPhone, lockClientNumber, phoneKeySql, type BookingClientRef, type BookingClientType } from "./client-match"
 
 /** How the client came first: the source of their first meeting, or by hand. */
 export type BookingClientOrigin = "whatsapp" | "link" | "phone" | "staff" | "manual"
@@ -107,6 +111,10 @@ type RawRow = {
   next_visit: Date | null
   first_at: Date
   first_source: string | null
+  /** Meetings of theirs this person may see; none — added by hand and not booked yet. */
+  meetings: number
+  /** Every card this row is read from, itself included: «contact:…», «lead:…». */
+  members: string[]
 }
 
 /**
@@ -117,7 +125,7 @@ const utc = (moment: Date) => Prisma.sql`(${moment}::timestamptz AT TIME ZONE 'U
 
 /**
  * The clients this person may see, one row each, as a CTE named `people`. A meeting linked to both a
- * contact and a lead belongs to the contact.
+ * contact and a lead belongs to the contact; leads with one number are one person (see the header).
  */
 function peopleSql(access: BookingAccess, now: Date): Prisma.Sql {
   const org = access.orgId
@@ -135,29 +143,53 @@ function peopleSql(access: BookingAccess, now: Date): Prisma.Sql {
              max(bk."startsAt") FILTER (WHERE ${done}) AS last_visit,
              min(bk."startsAt") FILTER (WHERE bk.status = 'confirmed' AND bk."startsAt" >= ${utc(now)}) AS next_visit,
              min(bk."createdAt") AS first_at,
-             (array_agg(bk.source ORDER BY bk."createdAt", bk.id))[1] AS first_source
+             (array_agg(bk.source ORDER BY bk."createdAt", bk.id))[1] AS first_source,
+             count(*)::int AS meetings
         FROM bookings bk
        WHERE bk."organizationId" = ${org}
          AND (bk."contactId" IS NOT NULL OR bk."leadId" IS NOT NULL)
          ${hostFilter}
        GROUP BY 1, 2
     ),
-    people AS (
+    cards AS (
       SELECT b.type, b.id, c."fullName" AS name, c.phone, c.email,
-             b.visits, b.missed, b.last_visit, b.next_visit, b.first_at, b.first_source
+             b.visits, b.missed, b.last_visit, b.next_visit, b.first_at, b.first_source, b.meetings
         FROM b JOIN contacts c ON c.id = b.id AND c."organizationId" = ${org}
        WHERE b.type = 'contact'
       UNION ALL
       SELECT b.type, b.id, l."contactName", l.phone, l.email,
-             b.visits, b.missed, b.last_visit, b.next_visit, b.first_at, b.first_source
+             b.visits, b.missed, b.last_visit, b.next_visit, b.first_at, b.first_source, b.meetings
         FROM b JOIN leads l ON l.id = b.id AND l."organizationId" = ${org}
        WHERE b.type = 'lead'
       UNION ALL
       SELECT 'contact', c.id, c."fullName", c.phone, c.email,
-             0, 0, NULL, NULL, c."createdAt", NULL
+             0, 0, NULL, NULL, c."createdAt", NULL, 0
         FROM contacts c
        WHERE c."organizationId" = ${org} AND c.source = ${BOOKING_CLIENT_SOURCE} AND c."isActive" = true
          AND NOT EXISTS (SELECT 1 FROM bookings x WHERE x."organizationId" = ${org} AND x."contactId" = c.id)
+    ),
+    numbered AS (SELECT cards.*, ${phoneKeySql(Prisma.sql`cards.phone`)} AS num FROM cards),
+    grouped AS (
+      SELECT n.*,
+             CASE WHEN n.type = 'contact' OR n.num IS NULL THEN n.type ELSE first_value(n.type) OVER same END AS head_type,
+             CASE WHEN n.type = 'contact' OR n.num IS NULL THEN n.id ELSE first_value(n.id) OVER same END AS head_id
+        FROM numbered n
+      WINDOW same AS (PARTITION BY n.num ORDER BY (n.type = 'contact') DESC, n.first_at, n.id)
+    ),
+    people AS (
+      SELECT g.head_type AS type, g.head_id AS id,
+             max(g.name) FILTER (WHERE g.type = g.head_type AND g.id = g.head_id) AS name,
+             max(g.phone) FILTER (WHERE g.type = g.head_type AND g.id = g.head_id) AS phone,
+             max(g.email) FILTER (WHERE g.type = g.head_type AND g.id = g.head_id) AS email,
+             string_agg(g.name, chr(10)) AS names,
+             string_agg(g.email, chr(10)) AS emails,
+             sum(g.visits)::int AS visits, sum(g.missed)::int AS missed,
+             max(g.last_visit) AS last_visit, min(g.next_visit) AS next_visit, min(g.first_at) AS first_at,
+             (array_agg(g.first_source ORDER BY g.first_at, g.id))[1] AS first_source,
+             sum(g.meetings)::int AS meetings,
+             array_agg(g.type || ':' || g.id) AS members
+        FROM grouped g
+       GROUP BY g.head_type, g.head_id
     )`
 }
 
@@ -167,8 +199,8 @@ function filterSql(options: { query?: string; filter?: BookingClientFilter; sigh
   if (query) {
     const like = `%${query.replace(/[\\%_]/g, (char) => `\\${char}`)}%`
     const { contact, lead } = options.sight
-    const by = [Prisma.sql`name ILIKE ${like}`]
-    if (contact.email && lead.email) by.push(Prisma.sql`email ILIKE ${like}`)
+    const by = [Prisma.sql`names ILIKE ${like}`]
+    if (contact.email && lead.email) by.push(Prisma.sql`emails ILIKE ${like}`)
     const needle = contact.phone && lead.phone ? phoneNeedle(query) : ""
     if (needle) by.push(Prisma.sql`regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') LIKE ${`%${needle}%`}`)
     parts.push(Prisma.sql`(${Prisma.join(by, " OR ")})`)
@@ -229,19 +261,32 @@ export async function listBookingClients(access: BookingAccess, options: {
   }
 }
 
-/** One client as the list has them, or null when this person may not see them. */
+/** One client as the list has them, found by any of their cards, or null when this person may not see them. */
 async function visibleClient(access: BookingAccess, type: BookingClientType, id: string, now: Date): Promise<RawRow | null> {
   const [row] = await prisma.$queryRaw<RawRow[]>`WITH ${peopleSql(access, now)}
-    SELECT * FROM people WHERE type = ${type} AND id = ${id} LIMIT 1`
+    SELECT * FROM people WHERE ${`${type}:${id}`} = ANY(members) LIMIT 1`
   return row ?? null
+}
+
+/** The cards of one row. */
+function cardsOf(row: RawRow): Array<{ type: BookingClientType; id: string }> {
+  return row.members.map((member) => {
+    const at = member.indexOf(":")
+    return { type: member.slice(0, at) as BookingClientType, id: member.slice(at + 1) }
+  })
+}
+
+/** The meetings of one row, whichever of its cards each is filed on. */
+function meetingsOf(row: RawRow): Prisma.BookingWhereInput {
+  const of = (type: BookingClientType) => cardsOf(row).filter((card) => card.type === type).map((card) => card.id)
+  return { OR: [{ contactId: { in: of("contact") } }, { contactId: null, leadId: { in: of("lead") } }] }
 }
 
 /** Whether this person may change this client: the right to the card, and a meeting of theirs (or none at all). */
 async function mayEdit(access: BookingAccess, row: RawRow, permits: ClientPermits): Promise<boolean> {
   if (!permits(row.type === "contact" ? "contacts" : "leads", "write")) return false
-  if (access.writableHostIds === null || !row.first_source) return true
-  const linked = row.type === "contact" ? { contactId: row.id } : { leadId: row.id, contactId: null }
-  return (await prisma.booking.count({ where: { ...bookingScope(access, true), ...linked } })) > 0
+  if (access.writableHostIds === null || !Number(row.meetings)) return true
+  return (await prisma.booking.count({ where: { AND: [bookingScope(access, true), meetingsOf(row)] } })) > 0
 }
 
 export type BookingClientVisitState = "done" | "upcoming" | "cancelled" | "no_show"
@@ -291,25 +336,24 @@ export async function bookingClientCard(access: BookingAccess, input: {
   const now = input.now ?? new Date()
   const row = await visibleClient(access, input.type, input.id, now)
   if (!row) return null
-  const linked = input.type === "contact" ? { contactId: input.id } : { leadId: input.id, contactId: null }
   const [bookings, note, canEdit] = await Promise.all([
     prisma.booking.findMany({
-      where: { ...bookingScope(access), ...linked },
+      where: { AND: [bookingScope(access), meetingsOf(row)] },
       orderBy: [{ startsAt: "desc" }, { id: "desc" }],
       take: 50,
       select: { id: true, name: true, startsAt: true, status: true, snapshot: true, bookingPage: { select: { title: true } }, hostUser: { select: { name: true } } },
     }),
-    input.type === "contact"
-      ? prisma.activity.findFirst({ where: clientNoteWhere(access.orgId, input.id), orderBy: { createdAt: "desc" }, select: { description: true } }).then((found: { description: string | null } | null) => found?.description ?? null)
+    row.type === "contact"
+      ? prisma.activity.findFirst({ where: clientNoteWhere(access.orgId, row.id), orderBy: { createdAt: "desc" }, select: { description: true } }).then((found: { description: string | null } | null) => found?.description ?? null)
       : !input.permits("leads", "read") ? Promise.resolve(null)
-        : prisma.lead.findFirst({ where: { organizationId: access.orgId, id: input.id }, select: { notes: true } }).then((found: { notes: string | null } | null) => found?.notes ?? null),
+        : prisma.lead.findFirst({ where: { organizationId: access.orgId, id: row.id }, select: { notes: true } }).then((found: { notes: string | null } | null) => found?.notes ?? null),
     mayEdit(access, row, input.permits),
   ])
   return {
     ...rowOf(row, input.sight),
     note,
     canEdit,
-    canLink: input.permits(input.type === "contact" ? "contacts" : "leads", "read"),
+    canLink: input.permits(row.type === "contact" ? "contacts" : "leads", "read"),
     visitsList: (bookings as Array<{ id: string; name: string; startsAt: Date; status: string; snapshot: unknown; bookingPage: { title: string }; hostUser: { name: string } | null }>).map((booking) => {
       const snapshot = booking.snapshot as { title?: unknown } | null
       return {
@@ -407,23 +451,26 @@ export async function updateBookingClient(access: BookingAccess, actor: CrmComma
   const attempt = await prisma.$transaction(async (tx: Prisma.TransactionClient): Promise<Attempt> => {
     if (phone) {
       await lockClientNumber(tx, organizationId, phone)
-      const existing = await findClientByPhone(tx, organizationId, phone, { type: input.type, id: input.id })
+      const existing = await findClientByPhone(tx, organizationId, phone, cardsOf(row))
       if (existing) return { ok: false, taken: existing }
+      // Their older leads follow the new number, or the person would fall apart into two rows.
+      const older = cardsOf(row).filter((card) => card.type === "lead" && card.id !== row.id).map((card) => card.id)
+      if (older.length && input.permits("leads", "write")) await tx.lead.updateMany({ where: { organizationId, id: { in: older } }, data: { phone } })
     }
     try {
-      if (input.type === "contact") {
+      if (row.type === "contact") {
         const changes = {
           ...(name !== undefined ? { fullName: name.slice(0, 200) } : {}),
           ...(phone !== undefined ? { phone: phone ? bookingClientPhone(phone) : null } : {}),
           ...(email !== undefined ? { email } : {}),
         }
         const { entity } = Object.keys(changes).length
-          ? await updateContactCommand(actor, input.id, changes, { transaction: tx, postCommitEffects: effects })
-          : { entity: { id: input.id, fullName: row.name } }
-        if (note !== undefined) await writeClientNote(tx, organizationId, input.id, note, actor.userId)
+          ? await updateContactCommand(actor, row.id, changes, { transaction: tx, postCommitEffects: effects })
+          : { entity: { id: row.id, fullName: row.name } }
+        if (note !== undefined) await writeClientNote(tx, organizationId, row.id, note, actor.userId)
         return { ok: true, client: { type: "contact", id: entity.id, name: entity.fullName } }
       }
-      const { entity } = await updateLeadCommand(actor, input.id, {
+      const { entity } = await updateLeadCommand(actor, row.id, {
         ...(name !== undefined ? { contactName: name.slice(0, 255) } : {}),
         ...(phone !== undefined ? { phone } : {}),
         ...(email !== undefined ? { email } : {}),
