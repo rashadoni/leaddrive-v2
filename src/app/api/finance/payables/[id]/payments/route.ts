@@ -118,6 +118,7 @@ export const POST = withRlsAuth<RouteContext>("finance", "write", async (req, au
 
   // After the commit, and never part of it: a Telegram outage must not undo a payment.
   await notifyBillPaymentRecorded({
+    id: applied.bill.id,
     billNumber: applied.bill.billNumber,
     vendorName: applied.bill.vendorName,
     paymentAmount: amount.toNumber(),

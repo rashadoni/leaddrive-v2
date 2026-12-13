@@ -77,8 +77,9 @@ export const POST = withRlsAuth<RouteContext>("finance", "write", async (_req, a
     throw e
   }
 
-  // Send Telegram notification
+  // After the commit: the chat, the letter and the bell, as the organization set them up.
   await notifyPaymentOrderExecuted({
+    id: order.id,
     orderNumber: order.orderNumber,
     counterpartyName: order.counterpartyName,
     amount: order.amount,

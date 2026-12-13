@@ -1,4 +1,5 @@
 import { defaultLocale, locales, type Locale } from "@/i18n/routing"
+import { formatDate } from "@/lib/format-date"
 
 /**
  * What the bell (and its push and letter) says about the CRM's own events: a lead, a deal, a ticket, a conversation
@@ -400,20 +401,32 @@ export function quoteStatusNotice(quote: { number: string; status: "sent" | "acc
   }[quote.status]
 }
 
-// ── Payables and payment orders (finance/telegram-notify, the bell's part) ──
+// ── Payables and payment orders (finance/telegram-notify) ──────────────────
 
-export function overduePaymentsNotice(input: { of: "bills" | "invoices"; count: number; total: string }): NoticeText {
-  const { count, total } = input
-  const title = {
-    bills: { az: "Gecikmiş ödənişlər", ru: "Просроченные платежи", en: "Overdue payments" },
-    invoices: { az: "Gecikmiş hesab-fakturalar", ru: "Просроченные счета", en: "Overdue invoices" },
-  }[input.of]
+/** A sum as it is written in the reader's language: «12 500,50 AZN», "12,500.50 AZN". Cents only when there are any. */
+function sumIn(locale: Locale, amount: number, currency: string): string {
+  const cents = Math.round(amount * 100) % 100 === 0 ? 0 : 2
+  const text = amount.toLocaleString("en-US", { minimumFractionDigits: cents, maximumFractionDigits: cents })
+  return `${locale === "en" ? text : text.replace(/[,.]/g, (mark) => (mark === "," ? " " : ","))} ${currency}`
+}
+
+const OVERDUE = {
+  bills: { az: "Gecikmiş ödənişlər", ru: "Просроченные платежи", en: "Overdue payments" },
+  invoices: { az: "Gecikmiş hesab-fakturalar", ru: "Просроченные счета", en: "Overdue invoices" },
+} satisfies Record<string, Record<Locale, string>>
+
+export function overduePaymentsNotice(input: { of: "bills" | "invoices"; count: number; total: number; currency: string }): NoticeText {
+  const { of, count } = input
+  const total = (locale: Locale) => sumIn(locale, input.total, input.currency)
   return say({
-    az: { title: title.az, message: `Sayı: ${count}, cəmi ${total}` },
-    ru: { title: title.ru, message: `Счетов: ${count}, на сумму ${total}` },
-    en: { title: title.en, message: `${count} ${input.of === "bills" ? "bill(s)" : "invoice(s)"} for ${total}` },
+    az: { title: OVERDUE[of].az, message: `Sayı: ${count}, cəmi ${total("az")}` },
+    ru: { title: OVERDUE[of].ru, message: `Счетов: ${count}, на сумму ${total("ru")}` },
+    en: { title: OVERDUE[of].en, message: `${count} ${of === "bills" ? "bill(s)" : "invoice(s)"} for ${total("en")}` },
   })
 }
+
+const TO_PAY: Record<Locale, string> = { az: "Ödənilməli", ru: "К оплате", en: "To pay" }
+const AWAITING: Record<Locale, string> = { az: "Ödəniş gözlənilir", ru: "Ждём оплаты", en: "Awaiting payment" }
 
 export function upcomingDeadlinesNotice(input: { toPay: number; awaiting: number }): NoticeText {
   const line = (pay: string, wait: string) => [...(input.toPay ? [`${pay}: ${input.toPay}`] : []), ...(input.awaiting ? [`${wait}: ${input.awaiting}`] : [])].join(", ")
@@ -424,24 +437,141 @@ export function upcomingDeadlinesNotice(input: { toPay: number; awaiting: number
   })
 }
 
-export function paymentOrderNotice(order: { number: string; counterparty: string; amount: string; state: "executed" | "pending" }): NoticeText {
-  const message = `${order.number}: ${order.amount} — ${order.counterparty}`
+type PaymentOrderWords = { number: string; counterparty: string; amount: number; currency: string; state: "executed" | "pending" }
+
+export function paymentOrderNotice(order: PaymentOrderWords): NoticeText {
+  const message = (locale: Locale) => `${order.number}: ${sumIn(locale, order.amount, order.currency)} — ${order.counterparty}`
   const executed = order.state === "executed"
   return say({
-    az: { title: executed ? "Ödəniş tapşırığı icra olundu" : "Ödəniş tapşırığı təsdiq gözləyir", message },
-    ru: { title: executed ? "Платёжное поручение исполнено" : "Платёжное поручение ждёт согласования", message },
-    en: { title: executed ? "Payment order executed" : "Payment order pending", message },
+    az: { title: executed ? "Ödəniş tapşırığı icra olundu" : "Ödəniş tapşırığı təsdiq gözləyir", message: message("az") },
+    ru: { title: executed ? "Платёжное поручение исполнено" : "Платёжное поручение ждёт согласования", message: message("ru") },
+    en: { title: executed ? "Payment order executed" : "Payment order pending", message: message("en") },
   })
 }
 
-/** `remaining: null` — nothing is left to pay. */
-export function billPaymentNotice(bill: { number: string; paid: string; remaining: string | null }): NoticeText {
-  const message = (full: string, left: string) => `${bill.number}: ${bill.paid}. ${bill.remaining === null ? full : `${left}: ${bill.remaining}`}`
+type BillPaymentWords = { number: string; paid: number; remaining: number; currency: string }
+
+/** What is left of a bill after a payment; a bill paid in full says so. */
+function billBalance(locale: Locale, bill: BillPaymentWords): string {
+  if (bill.remaining <= 0) return { az: "Tam ödənilib", ru: "Оплачен полностью", en: "Fully paid" }[locale]
+  return `${{ az: "Qalıq", ru: "Осталось", en: "Remaining" }[locale]}: ${sumIn(locale, bill.remaining, bill.currency)}`
+}
+
+export function billPaymentNotice(bill: BillPaymentWords): NoticeText {
+  const message = (locale: Locale) => `${bill.number}: ${sumIn(locale, bill.paid, bill.currency)}. ${billBalance(locale, bill)}`
   return say({
-    az: { title: "Hesabın ödənişi qeyd edildi", message: message("Tam ödənilib", "Qalıq") },
-    ru: { title: "Оплата входящего счёта записана", message: message("Оплачен полностью", "Осталось") },
-    en: { title: "Bill payment recorded", message: message("Fully paid", "Remaining") },
+    az: { title: "Hesabın ödənişi qeyd edildi", message: message("az") },
+    ru: { title: "Оплата входящего счёта записана", message: message("ru") },
+    en: { title: "Bill payment recorded", message: message("en") },
   })
+}
+
+// ── The same in the organization's finance chat (Telegram) and its finance letter ──
+
+/** `sum` is drawn in bold between the two texts; `icon` stands before the line in the chat alone. */
+export type FinanceLetterLine = { icon?: string; text: string; sum?: string; note?: string }
+/** `open` names the link. How a chat and a letter draw all this is in `finance/notice-letter.ts`. */
+export type FinanceLetterWords = { subject: string; title: string; groups: Array<{ heading?: string; lines: FinanceLetterLine[] }>; open: string }
+export type FinanceLetterText = (locale: Locale) => FinanceLetterWords
+
+export type FinanceDue = { number: string; party: string; amount: number; dueDate: Date | string }
+
+const OPEN_IN_CRM: Record<Locale, string> = { az: "CRM-də aç", ru: "Открыть в CRM", en: "Open in the CRM" }
+const DECIDE: Record<Locale, string> = { az: "Təsdiqlə və ya rədd et", ru: "Согласовать или отклонить", en: "Approve or reject" }
+
+const totalOf = (rows: FinanceDue[]) => rows.reduce((sum, row) => sum + row.amount, 0)
+
+/** The first `limit` of them, each with its day, and how many more there are. */
+function dueLines(locale: Locale, rows: FinanceDue[], currency: string, limit: number): FinanceLetterLine[] {
+  // A due date is a day typed into a form, kept as midnight UTC.
+  const due = (row: FinanceDue) => `${{ az: "son tarix", ru: "срок", en: "due" }[locale]} ${formatDate(row.dueDate, locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}`
+  const left = rows.length - limit
+  return [
+    ...rows.slice(0, limit).map((row) => ({ text: `${row.number} — ${row.party}: `, sum: sumIn(locale, row.amount, currency), note: ` (${due(row)})` })),
+    ...(left > 0 ? [{ text: { az: `və daha ${left}`, ru: `и ещё ${left}`, en: `and ${left} more` }[locale] }] : []),
+  ]
+}
+
+export function overduePaymentsLetter(input: { of: "bills" | "invoices"; rows: FinanceDue[]; currency: string }): FinanceLetterText {
+  return (locale) => {
+    const total = sumIn(locale, totalOf(input.rows), input.currency)
+    const title = `${OVERDUE[input.of][locale]}: ${input.rows.length}, ${{ az: `cəmi ${total}`, ru: `на сумму ${total}`, en: `${total} in total` }[locale]}`
+    return { subject: title, title, groups: [{ lines: dueLines(locale, input.rows, input.currency, 10) }], open: OPEN_IN_CRM[locale] }
+  }
+}
+
+export function upcomingDeadlinesLetter(input: { toPay: FinanceDue[]; awaiting: FinanceDue[]; days: number; currency: string }): FinanceLetterText {
+  return (locale) => {
+    const { title, message } = upcomingDeadlinesNotice({ toPay: input.toPay.length, awaiting: input.awaiting.length })(locale)
+    const group = (name: string, rows: FinanceDue[]) => (rows.length === 0 ? [] : [{
+      heading: `${name}: ${rows.length}, ${sumIn(locale, totalOf(rows), input.currency)}`,
+      lines: dueLines(locale, rows, input.currency, 5),
+    }])
+    return {
+      subject: `${title} — ${message}`,
+      title: `${title} (${daysIn[locale](input.days)})`,
+      groups: [...group(TO_PAY[locale], input.toPay), ...group(AWAITING[locale], input.awaiting)],
+      open: OPEN_IN_CRM[locale],
+    }
+  }
+}
+
+export function paymentOrderLetter(order: PaymentOrderWords & { purpose: string }): FinanceLetterText {
+  return (locale) => {
+    const { title } = paymentOrderNotice(order)(locale)
+    const amount = sumIn(locale, order.amount, order.currency)
+    return {
+      subject: `${title}: ${order.number} — ${amount}`,
+      title,
+      groups: [{ lines: [{ icon: "📋", text: order.number }, { icon: "🏢", text: order.counterparty }, { icon: "💰", text: "", sum: amount }, { icon: "📝", text: order.purpose }] }],
+      open: order.state === "pending" ? DECIDE[locale] : OPEN_IN_CRM[locale],
+    }
+  }
+}
+
+export function billPaymentLetter(bill: BillPaymentWords & { vendor: string }): FinanceLetterText {
+  return (locale) => {
+    const { title } = billPaymentNotice(bill)(locale)
+    const paid = sumIn(locale, bill.paid, bill.currency)
+    return {
+      subject: `${title}: ${bill.number} — ${paid}`,
+      title,
+      groups: [{ lines: [
+        { icon: "📋", text: `${bill.number} — ${bill.vendor}` },
+        { icon: "💰", text: { az: "Ödənilib: ", ru: "Оплачено: ", en: "Paid: " }[locale], sum: paid },
+        { icon: "📊", text: billBalance(locale, bill) },
+      ] }],
+      open: OPEN_IN_CRM[locale],
+    }
+  }
+}
+
+/** The nightly check's message to the chat: counts alone (cron/finance-deadline-job). */
+export function newlyOverdueLetter(input: { bills: number; invoices: number }): FinanceLetterText {
+  return (locale) => {
+    const title = { az: "Avtomatik yoxlama: yeni gecikmələr", ru: "Автопроверка: новые просрочки", en: "Automatic check: newly overdue" }[locale]
+    return {
+      subject: title,
+      title,
+      groups: [{ lines: [{ text: `${OVERDUE.bills[locale]}: ${input.bills}` }, { text: `${OVERDUE.invoices[locale]}: ${input.invoices}` }] }],
+      open: OPEN_IN_CRM[locale],
+    }
+  }
+}
+
+export function contractsExpiredLetter(input: { count: number }): FinanceLetterText {
+  return (locale) => {
+    const title = `${{ az: "Müddəti bitmiş müqavilələr", ru: "Истёк срок договоров", en: "Contracts that expired" }[locale]}: ${input.count}`
+    return { subject: title, title, groups: [], open: OPEN_IN_CRM[locale] }
+  }
+}
+
+/** The test message an administrator sends from the settings page. */
+export function financeChatConnectedLetter(): FinanceLetterText {
+  return (locale) => {
+    const title = { az: "Maliyyə bildirişləri bu çata qoşulub", ru: "Финансовые уведомления подключены к этому чату", en: "Finance notifications are connected to this chat" }[locale]
+    return { subject: title, title, groups: [], open: OPEN_IN_CRM[locale] }
+  }
 }
 
 // ── Campaigns ──────────────────────────────────────────────────────────────
