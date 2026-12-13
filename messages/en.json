@@ -26956,8 +26956,8 @@
     "loyaltyBuilder": {
       "title": "Loyalty Builder",
       "subtitle": "Set up the program and check what customers will see before you turn changes on.",
-      "liveSafetyTitle": "You are editing the live loyalty program",
-      "liveSafetyBody": "Active tiers, rules, promo codes, and rewards can affect customers right after save. Leave an item inactive if you are preparing a draft, then verify it in preview or POS before enabling it.",
+      "liveSafetyTitle": "Whatever you save here works for customers right away",
+      "liveSafetyBody": "If a tier, rule, promo code or reward is not ready yet, save it switched off: customers will not be affected until you switch it on.",
       "tabOverview": "Overview",
       "tabMembers": "Members",
       "tabRewards": "Rewards",

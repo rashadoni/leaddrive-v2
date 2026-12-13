@@ -29,6 +29,7 @@ import { HelpButton } from "@/components/help/help-button"
 import { TillRewards, type TillGuard } from "@/components/loyalty/till-rewards"
 import { TillOperations, cancelError } from "@/components/loyalty/till-operations"
 import { cameraProblem, createScanReader, documentAllowsCamera, type CameraProblem } from "@/lib/loyalty/till-scanner"
+import { seedLanguage, shownRuleName } from "@/lib/loyalty/seed-texts"
 import { tillMoney } from "@/components/loyalty/till-money"
 import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
 import { formatDate } from "@/lib/format-date"
@@ -904,7 +905,7 @@ export default function LoyaltyTillPage() {
                           {quote && (
                             <p className="text-xs leading-[18px] text-muted-foreground max-lg:hidden">
                               {quote.earn.points > 0 && quote.earn.ruleName
-                                ? t("sumRule", { rule: quote.earn.ruleName }) +
+                                ? t("sumRule", { rule: shownRuleName(quote.earn.ruleName, seedLanguage(locale)) }) +
                                   (quote.earn.multiplier !== 1 && member.tierName
                                     ? ` ${t("sumTier", { tier: member.tierName, multiplier: loyaltyNumber(quote.earn.multiplier, locale) })}`
                                     : "")

@@ -322,9 +322,9 @@
     "segments": "Auditoriya seqmentləri",
     "customerInsights": "Vahid müştəri profili (CDP)",
     "identityMergeQueue": "Dublikatların birləşdirilməsi",
-    "loyaltyProgram": "Sadiqlik proqramı",
-    "loyaltyBuilder": "Sadiqlik proqramını qurun",
-    "loyaltyTiers": "Sadiqlik səviyyələri",
+    "loyaltyProgram": "Loyallıq proqramı",
+    "loyaltyBuilder": "Loyallıq proqramını qurun",
+    "loyaltyTiers": "Loyallıq səviyyələri",
     "loyaltyEarnRules": "Xal qazanma qaydaları",
     "loyaltyPromoCodes": "Promokodlar və endirimlər",
     "loyaltyPos": "Kassada xal yazın",
@@ -699,9 +699,9 @@
     "customerInsights": "Müştəri analitikası",
     "subscriptionsOverview": "Abunəliklər",
     "identityMergeQueue": "Profil birləşdirmə növbəsi",
-    "loyaltyProgram": "Sadiqlik paneli",
+    "loyaltyProgram": "Loyallıq paneli",
     "loyaltyBuilder": "Loyallıq Konstruktoru",
-    "loyaltyTiers": "Sadiqlik səviyyələri",
+    "loyaltyTiers": "Loyallıq səviyyələri",
     "loyaltyEarnRules": "Qazanma qaydaları",
     "loyaltyPromoCodes": "Promo kodlar",
     "loyaltyPos": "Loyallıq kassası",
@@ -793,7 +793,7 @@
       "Sales": "Satış",
       "Contracts Control": "Müqavilə nəzarəti",
       "Marketing": "Marketinq",
-      "Loyalty Program": "Sadiqlik proqramı",
+      "Loyalty Program": "Loyallıq proqramı",
       "Communication": "Omni-Channel",
       "Social Monitoring": "Sosial monitorinq",
       "VoIP": "VoIP",
@@ -1214,7 +1214,7 @@
     "role": "Rol",
     "influence": "Təsir",
     "decisionFactor": "Qərar faktoru",
-    "loyalty": "Sadiqlik",
+    "loyalty": "Loyallıq",
     "user": "İstifadəçi",
     "selectUser": "İstifadəçi seçin...",
     "member": "Üzv",
@@ -2147,7 +2147,7 @@
     "aiValueMonthDesc": "Assistent nəyi həll edib və nəyə qənaət edib",
     "campaignStatsDesc": "Kampaniyalar üzrə göndərmə, açılma və kliklər",
     "upcomingEventsDesc": "Yaxın günlərdəki görüş və tədbirlər",
-    "loyaltyMembers": "Sadiqlik iştirakçıları",
+    "loyaltyMembers": "Loyallıq iştirakçıları",
     "loyaltyMembersDesc": "Proqramda neçə müştəri var",
     "loyaltyPoints30d": "30 gündə xallar",
     "loyaltyPoints30dDesc": "Son 30 gündə toplanan xallar",
@@ -5863,7 +5863,7 @@
     "module_signatures": "İmzalar",
     "module_offers": "Təkliflər",
     "module_campaigns": "Kampaniyalar",
-    "module_loyalty": "Sadiqlik",
+    "module_loyalty": "Loyallıq",
     "moduleHint_loyalty": "Konstruktor, dashboard, iştirakçılar, kassa, səviyyələr, qazanma qaydaları, promokodlar və mükafatları idarə edir.",
     "moduleHint_users": "Tapşırıq və sövdələşmələri təyin etmək üçün əməkdaşların siyahısı. İstifadəçilərin əlavə edildiyi və silindiyi «İstifadəçilər» səhifəsi yalnız administrator üçün açıqdır.",
     "moduleHint_settings": "Təşkilat parametrləri. Öz bildirişlərini roldan asılı olmayaraq hər kəs özü tənzimləyir.",
@@ -8103,7 +8103,7 @@
       "sales": "Satış",
       "support": "Dəstək",
       "marketing": "Marketinq",
-      "loyalty": "Sadiqlik proqramı",
+      "loyalty": "Loyallıq proqramı",
       "operations": "Əməliyyatlar"
     },
     "groupDesc": {
@@ -8188,17 +8188,17 @@
     "weeklyMetricsDesc": "7 günlük lidlər/tiketlər + SLA/CSAT",
     "segments": "Kontakt Segmentləri",
     "segmentsDesc": "Kontakt segmentlərinin vəziyyəti və hərəkəti",
-    "loyaltyMembers": "Sadiqlik iştirakçıları",
+    "loyaltyMembers": "Loyallıq iştirakçıları",
     "loyaltyMembersDesc": "Proqrama qoşulan müştəri sayı",
-    "loyaltyMembersHint": "Sadiqlik hesabı olan müştərilər",
+    "loyaltyMembersHint": "Loyallıq hesabı olan müştərilər",
     "loyaltyPoints30d": "30 gündə qazanılan xal",
     "loyaltyPoints30dDesc": "Son 30 gündə verilən xallar",
     "loyaltyPoints30dHint": "Alış, qeydiyyat, referal və ya əl ilə yazılan xallar",
     "pointsSpent": "30 gündə istifadə",
     "pointsSpentDesc": "Son 30 gündə iştirakçıların xərclədiyi xallar",
     "pointsSpentHint": "Son 30 gündə silinən xallar",
-    "loyaltyWidgetEmptyTitle": "Sadiqlik qurulmağa hazırdır",
-    "loyaltyWidgetEmptyDesc": "Sadiqlik proqramını açın, qazanma qaydaları və səviyyələr yaradın, kassada test edin.",
+    "loyaltyWidgetEmptyTitle": "Loyallıq qurulmağa hazırdır",
+    "loyaltyWidgetEmptyDesc": "Loyallıq proqramını açın, qazanma qaydaları və səviyyələr yaradın, kassada test edin.",
     "openLoyalty": "Aç",
     "recommendedActions": "Tövsiyə olunan hərəkətlər",
     "recommendedActionsDesc": "AI tərəfindən növbəti addımlar",
@@ -11493,7 +11493,7 @@
         "p4": "Pozuntuların hüquqi izlənməsi"
       },
       "loyalty": {
-        "name": "Sadiqlik proqramı",
+        "name": "Loyallıq proqramı",
         "hook": "Müştəri qayıtdı — xalları kassa yazdı.",
         "desc": "Səviyyələri və qaydaları konstruktorda qurun, xalları birbaşa kassada yazın, promokodlar buraxın — səviyyələr özü hərəkət edir.",
         "p1": "Xallar kassada, alış anında",
@@ -26952,8 +26952,8 @@
     "loyaltyBuilder": {
       "title": "Loyallıq Konstruktoru",
       "subtitle": "Proqramı qurun və dəyişiklikləri aktiv etməzdən əvvəl müştərinin nə görəcəyini yoxlayın.",
-      "liveSafetyTitle": "Canlı loyallıq proqramını redaktə edirsiniz",
-      "liveSafetyBody": "Aktiv səviyyələr, qaydalar, promo kodlar və mükafatlar saxlandıqdan dərhal sonra müştərilərə təsir edə bilər. Qaralama hazırlayırsınızsa elementi deaktiv saxlayın, sonra önizləmə və ya POS-da yoxlayın.",
+      "liveSafetyTitle": "Burada saxladığınız hər şey müştərilər üçün dərhal işə düşür",
+      "liveSafetyBody": "Səviyyə, qayda, promo kod və ya mükafat hələ hazır deyilsə, onu sönülü saxlayın: siz yandırana qədər müştərilərə təsir etməyəcək.",
       "tabOverview": "İcmal",
       "tabMembers": "İştirakçılar",
       "tabRewards": "Mükafatlar",
@@ -27035,7 +27035,7 @@
       }
     },
     "loyaltyOverview": {
-      "title": "Sadiqlik proqramı",
+      "title": "Loyallıq proqramı",
       "subtitle": "Proqram sağlamlığı: səviyyə üzrə üzv paylanması, ümumi ballar üzrə top hesablar və son 30 günün qazanma/istifadə aktivliyi.",
       "kpiMembers": "Üzvlər",
       "kpiEarned30d": "30g qazanıldı",
@@ -27054,7 +27054,7 @@
       "insights": {
         "no_members": {
           "title": "Üzv hələ yoxdur",
-          "body": "Proqram qurulub, amma heç bir müştərinin sadiqlik hesabı yoxdur.",
+          "body": "Proqram qurulub, amma heç bir müştərinin loyallıq hesabı yoxdur.",
           "cta": "POS-da xal yaz"
         },
         "no_rules": {
@@ -27106,7 +27106,7 @@
       "available": "{points} mövcud",
       "recentTransactions": "Son əməliyyatlar",
       "truncatedTxns": "30 gün pəncərəsində {cap} əməliyyata kəsilib.",
-      "emptyTitle": "Sadiqlik hesabı hələ yoxdur.",
+      "emptyTitle": "Loyallıq hesabı hələ yoxdur.",
       "emptyDesc": "Əvvəl qazanma qaydalarını qurun, sonra kassada xal yazın və ya müştəriləri kontaktlar, idxal və inteqrasiyalarla əlavə edin.",
       "emptyBuilderCta": "Proqramı qur",
       "emptyPosCta": "Kassanı aç",
@@ -27129,7 +27129,7 @@
       }
     },
     "loyaltyAccountDetail": {
-      "backLink": "Sadiqlik proqramına qayıt",
+      "backLink": "Loyallıq proqramına qayıt",
       "unknownMember": "Naməlum üzv",
       "available": "Mövcud ballar",
       "lifetime": "Ümumi ballar",
@@ -27233,8 +27233,8 @@
       "next": "Növbəti"
     },
     "loyaltyTiers": {
-      "title": "Sadiqlik səviyyələri",
-      "subtitle": "Sadiqlik səviyyələri pilləkəni. Üzvlər ümumi balları artdıqca yuxarı qalxır, yüksək səviyyələr isə əlavə bonus xal qazana bilər. Hər səviyyənin üzvlərə təyin olunmuş bir kodu var — istifadəyə başladıqdan sonra onu dəyişməyin.",
+      "title": "Loyallıq səviyyələri",
+      "subtitle": "Loyallıq səviyyələri pilləkəni. Üzvlər ümumi balları artdıqca yuxarı qalxır, yüksək səviyyələr isə əlavə bonus xal qazana bilər. Hər səviyyənin üzvlərə təyin olunmuş bir kodu var — istifadəyə başladıqdan sonra onu dəyişməyin.",
       "seedDefaults": "Standart səviyyələri yarat (Bürünc → Brilyant)",
       "newTier": "Yeni səviyyə",
       "createTier": "Səviyyə yarat",
@@ -30685,7 +30685,7 @@
       "Contracts Control": "Müqavilə nəzarəti",
       "Support": "Dəstək",
       "Marketing": "Marketinq",
-      "Loyalty Program": "Sadiqlik proqramı",
+      "Loyalty Program": "Loyallıq proqramı",
       "Finance": "Maliyyə",
       "Procurement": "Təchizat",
       "Manufacturing": "İstehsal",
@@ -40479,7 +40479,7 @@
     "blocks": {
       "sales": "Müştərilər və satış",
       "talk": "Müştəri ilə ünsiyyət",
-      "marketing": "Marketinq və sadiqlik",
+      "marketing": "Marketinq və loyallıq",
       "money": "Maliyyə və təchizat",
       "team": "Komanda və iş",
       "insight": "Analitika və AI",
@@ -40523,7 +40523,7 @@
         "desc": "Göndərişlər, auditoriya, avtomatlaşdırma"
       },
       "loyalty": {
-        "name": "Sadiqlik proqramı",
+        "name": "Loyallıq proqramı",
         "desc": "Bonus kartı, kassa, mükafatlar"
       },
       "finance": {
