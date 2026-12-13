@@ -3,7 +3,7 @@
     "functionDeclarations": [
       {
         "name": "search_pharmacy_catalog",
-        "description": "Search Zeytun's catalog by exactly one key. Candidates are unverified; listPrice is for one unit (per).",
+        "description": "Search Zeytun's catalog by exactly one key. Candidates are unverified; listPrice is for one unit (per). pharmacy_first: the words you looked up were the caller's answer to which pharmacy, with no quantity: a pharmacy's name, not a product. Write nothing from them and never call them not found or unavailable; take the pharmacy as said (ask again only if unclear) and ask what to order.",
         "parameters": {
           "type": "OBJECT",
           "properties": {

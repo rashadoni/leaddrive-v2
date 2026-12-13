@@ -647,7 +647,7 @@ describe("middleware", async () => {
     expect(forwardedRequestHeader(res, "x-nonce")).toBeTruthy()
   })
 
-  it("allows same-origin camera access only on the loyalty POS scanner", async () => {
+  it("lets any signed-in page use the camera: the till is opened from the menu, under the first page's policy", async () => {
     const session = { user: { id: "u1", organizationId: "org-1", role: "superadmin" } }
 
     const posResponse = await authMiddleware(makeReq({ pathname: "/loyalty/pos", auth: session }))
@@ -657,7 +657,7 @@ describe("middleware", async () => {
 
     const dashboardResponse = await authMiddleware(makeReq({ pathname: "/dashboard", auth: session }))
     expect(dashboardResponse.headers.get("permissions-policy")).toBe(
-      "camera=(), microphone=(self), geolocation=(self)",
+      "camera=(self), microphone=(self), geolocation=(self)",
     )
   })
 
@@ -668,19 +668,19 @@ describe("middleware", async () => {
 
     const voiceResponse = await authMiddleware(makeReq({ pathname: "/ai/voice", auth: session }))
     expect(voiceResponse.headers.get("permissions-policy")).toBe(
-      "camera=(), microphone=(self), geolocation=(self)",
+      "camera=(self), microphone=(self), geolocation=(self)",
     )
 
     // Nested paths under the console keep the grant …
     const nestedResponse = await authMiddleware(makeReq({ pathname: "/ai/voice/history", auth: session }))
     expect(nestedResponse.headers.get("permissions-policy")).toBe(
-      "camera=(), microphone=(self), geolocation=(self)",
+      "camera=(self), microphone=(self), geolocation=(self)",
     )
 
     // A sibling dashboard page gets the same persistent-orb grant.
     const siblingResponse = await authMiddleware(makeReq({ pathname: "/ai/voicemail", auth: session }))
     expect(siblingResponse.headers.get("permissions-policy")).toBe(
-      "camera=(), microphone=(self), geolocation=(self)",
+      "camera=(self), microphone=(self), geolocation=(self)",
     )
 
     // Public `/contact` must not capture the authenticated `/contacts` route.
@@ -688,13 +688,13 @@ describe("middleware", async () => {
     // every later SPA navigation, so this exact response must opt in.
     const contactsResponse = await authMiddleware(makeReq({ pathname: "/contacts", auth: session }))
     expect(contactsResponse.headers.get("permissions-policy")).toBe(
-      "camera=(), microphone=(self), geolocation=(self)",
+      "camera=(self), microphone=(self), geolocation=(self)",
     )
 
     // /inbox also hosts the same signed-in app shell.
     const inboxResponse = await authMiddleware(makeReq({ pathname: "/inbox", auth: session }))
     expect(inboxResponse.headers.get("permissions-policy")).toBe(
-      "camera=(), microphone=(self), geolocation=(self)",
+      "camera=(self), microphone=(self), geolocation=(self)",
     )
 
     // API responses must never carry the grant, even under the same prefix.
@@ -715,7 +715,7 @@ describe("middleware", async () => {
 
     const signedIn = ["/mtm/customers/c-1", "/mtm", "/dashboard"]
     expect(await Promise.all(signedIn.map((pathname) => policy(pathname, session))))
-      .toEqual(signedIn.map(() => "camera=(), microphone=(self), geolocation=(self)"))
+      .toEqual(signedIn.map(() => "camera=(self), microphone=(self), geolocation=(self)"))
 
     const elsewhere = [
       await policy("/api/v1/mtm/geocode", session),
