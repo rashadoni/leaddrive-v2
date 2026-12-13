@@ -113,6 +113,12 @@ export default function TasksHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Siyahının sütunları">
+        <p>
+          «Siyahı» görünüşündə cədvəlin üstündəki <HelpKey>Sütunlar</HelpKey> düyməsi paneli açır: solda — cədvəldə nə var və hansı sıra ilə, sağda — nə əlavə etmək olar, o cümlədən tapşırıqların xüsusi sahələri. Saxlanmış görünüş seçilməyibsə, seçimi bu brauzer yadda saxlayır; görünüş seçilibsə, sütunlar ona aiddir və dəyişikliyi <HelpKey>Bu görünüşə saxla</HelpKey> düyməsi saxlayır.
+        </p>
+      </HelpSection>
+
       <HelpSection title="Statuslar və həyat dövrü">
         <dl className="rounded-md border p-3">
           <HelpDef term="Pending">Defolt status. Alətlər panelində filtrlənir.</HelpDef>
