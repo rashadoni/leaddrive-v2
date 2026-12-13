@@ -283,7 +283,7 @@ for (const topic of topics.controlTopics) {
 }
 // 29 domains x 3 topic families, plus the control topics: 92 since 2026-11-10;
 // 95 since 2026-11-17 (the `procurement` domain).
-assert.equal(expandedNames.length, 95)
+assert.equal(expandedNames.length, 98)
 unique(expandedNames, "expanded physical topic names")
 
 const connector = await readJson("ops/event-platform/debezium/event-outbox-connector.template.json")
