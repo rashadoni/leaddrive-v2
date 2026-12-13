@@ -3,7 +3,9 @@ import { requireMobileCapability } from "@/lib/mtm/mobile-capabilities"
 import { phonePicture } from "@/lib/mtm/planogram/phone"
 import { withMobileRls } from "@/lib/with-mobile-rls"
 
-export const GET = withMobileRls<{ params: Promise<{ versionId: string }> }>(async (_req, auth, { params }) => {
+type RouteContext = { params: Promise<{ versionId: string }> }
+
+export const GET = withMobileRls<RouteContext>(async (_req, auth, { params }) => {
   const forbidden = requireMobileCapability(auth, "FIELD_EXECUTE")
   if (forbidden) return forbidden
   const picture = await phonePicture(auth.orgId, (await params).versionId)
