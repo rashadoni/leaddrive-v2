@@ -569,7 +569,10 @@ export async function assertTenantWorkforceRetentionClear(
 
 function isWorkforceRetentionTriggerError(error: unknown): boolean {
   if (!(error instanceof Error)) return false
-  return /Workforce .*cannot be (?:deleted|DELETE)|published definition cannot be deleted/i.test(error.message)
+  // The retained tables say it in three ways: «cannot be deleted», «are
+  // append-only», «is immutable». Matching only the first showed the operator
+  // the raw database error for the other two (employment events, reopened days).
+  return /Workforce .*(?:cannot be (?:deleted|DELETE)|append-only|immutable)|published definition cannot be deleted/i.test(error.message)
 }
 
 /**
