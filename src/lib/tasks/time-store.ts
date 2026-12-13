@@ -178,9 +178,9 @@ async function clientsOf(orgId: string, tasks: readonly { id: string; relatedTyp
     idsOf("deal").length ? prisma.deal.findMany({ where: { organizationId: orgId, id: { in: idsOf("deal") } }, select: { id: true, companyId: true, contactId: true } }) : [],
     idsOf("contact").length ? prisma.contact.findMany({ where: { organizationId: orgId, id: { in: idsOf("contact") } }, select: { id: true, companyId: true } }) : [],
   ])
-  const projectCompany = new Map(projects.map((row) => [row.id, row.companyId]))
-  const dealClient = new Map(deals.map((row) => [row.id, row.companyId ? `company:${row.companyId}` : row.contactId ? `contact:${row.contactId}` : null]))
-  const contactClient = new Map(contacts.map((row) => [row.id, row.companyId ? `company:${row.companyId}` : `contact:${row.id}`]))
+  const projectCompany = new Map<string, string | null>(projects.map((row: { id: string; companyId: string | null }) => [row.id, row.companyId]))
+  const dealClient = new Map<string, string | null>(deals.map((row: { id: string; companyId: string | null; contactId: string | null }) => [row.id, row.companyId ? `company:${row.companyId}` : row.contactId ? `contact:${row.contactId}` : null]))
+  const contactClient = new Map<string, string | null>(contacts.map((row: { id: string; companyId: string | null }) => [row.id, row.companyId ? `company:${row.companyId}` : `contact:${row.id}`]))
   const byTask = new Map<string, string | null>()
   for (const task of tasks) {
     const linked = !task.relatedId ? null
@@ -258,9 +258,9 @@ export async function loadTimeReport(reader: TimeReader, query: TimeReportQuery,
     id: task.id, title: task.title, taskKey: task.taskKey, boardId: task.division?.id ?? null, type: task.type || null,
     clientId: clients.byTask.get(task.id) ?? null, estimateMinutes: estimateOf(task.estimatedHours), allTimeMinutes: spent.get(task.id) ?? 0,
   }]))
-  const boards = new Map(taskRows.flatMap((task) => (task.division ? [[task.division.id, { name: boardName(task.division), color: task.division.color }] as const] : [])))
+  const boards = new Map<string, { name: string; color: string | null }>(taskRows.flatMap((task) => (task.division ? [[task.division.id, { name: boardName(task.division), color: task.division.color }] as const] : [])))
   const typeNames = new Map<string, string>((types.length ? types : DEFAULT_TASK_TYPES).map((type: { name: string; displayName: string }) => [type.name, type.displayName] as [string, string]))
-  const personNames = new Map(people.map((person) => [person.id, person.name]))
+  const personNames = new Map<string, string>(people.map((person: { id: string; name: string }) => [person.id, person.name]))
   const labelOf = (by: TimeGroup, key: string | null): string | null => {
     if (key === null) return null
     if (by === "person") return personNames.get(key) ?? null
