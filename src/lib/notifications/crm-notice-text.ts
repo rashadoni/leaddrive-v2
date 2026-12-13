@@ -410,14 +410,24 @@ function sumIn(locale: Locale, amount: number, currency: string): string {
   return `${locale === "en" ? text : text.replace(/[,.]/g, (mark) => (mark === "," ? " " : ","))} ${currency}`
 }
 
+/** A bill or an invoice in a list of them. `party` is who is paid or who pays; "" where nobody is named. */
+export type FinanceDue = { number: string; party: string; amount: number; currency: string; dueDate: Date | string }
+
+/** What the rows come to, a total for each currency: there are no exchange rates to make one of them. */
+function totalsIn(locale: Locale, rows: FinanceDue[]): string {
+  const cents = new Map<string, number>()
+  for (const row of rows) cents.set(row.currency, (cents.get(row.currency) ?? 0) + Math.round(row.amount * 100))
+  return [...cents].map(([currency, total]) => sumIn(locale, total / 100, currency)).join(", ")
+}
+
 const OVERDUE = {
   bills: { az: "Gecikmiş ödənişlər", ru: "Просроченные платежи", en: "Overdue payments" },
   invoices: { az: "Gecikmiş hesab-fakturalar", ru: "Просроченные счета", en: "Overdue invoices" },
 } satisfies Record<string, Record<Locale, string>>
 
-export function overduePaymentsNotice(input: { of: "bills" | "invoices"; count: number; total: number; currency: string }): NoticeText {
-  const { of, count } = input
-  const total = (locale: Locale) => sumIn(locale, input.total, input.currency)
+export function overduePaymentsNotice({ of, rows }: { of: "bills" | "invoices"; rows: FinanceDue[] }): NoticeText {
+  const count = rows.length
+  const total = (locale: Locale) => totalsIn(locale, rows)
   return say({
     az: { title: OVERDUE[of].az, message: `Sayı: ${count}, cəmi ${total("az")}` },
     ru: { title: OVERDUE[of].ru, message: `Счетов: ${count}, на сумму ${total("ru")}` },
@@ -474,38 +484,34 @@ export type FinanceLetterLine = { icon?: string; text: string; sum?: string; not
 export type FinanceLetterWords = { subject: string; title: string; groups: Array<{ heading?: string; lines: FinanceLetterLine[] }>; open: string }
 export type FinanceLetterText = (locale: Locale) => FinanceLetterWords
 
-export type FinanceDue = { number: string; party: string; amount: number; dueDate: Date | string }
-
 const OPEN_IN_CRM: Record<Locale, string> = { az: "CRM-də aç", ru: "Открыть в CRM", en: "Open in the CRM" }
 const DECIDE: Record<Locale, string> = { az: "Təsdiqlə və ya rədd et", ru: "Согласовать или отклонить", en: "Approve or reject" }
 
-const totalOf = (rows: FinanceDue[]) => rows.reduce((sum, row) => sum + row.amount, 0)
-
 /** The first `limit` of them, each with its day, and how many more there are. */
-function dueLines(locale: Locale, rows: FinanceDue[], currency: string, limit: number): FinanceLetterLine[] {
+function dueLines(locale: Locale, rows: FinanceDue[], limit: number): FinanceLetterLine[] {
   // A due date is a day typed into a form, kept as midnight UTC.
   const due = (row: FinanceDue) => `${{ az: "son tarix", ru: "срок", en: "due" }[locale]} ${formatDate(row.dueDate, locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}`
   const left = rows.length - limit
   return [
-    ...rows.slice(0, limit).map((row) => ({ text: `${row.number} — ${row.party}: `, sum: sumIn(locale, row.amount, currency), note: ` (${due(row)})` })),
+    ...rows.slice(0, limit).map((row) => ({ text: `${[row.number, row.party].filter(Boolean).join(" — ")}: `, sum: sumIn(locale, row.amount, row.currency), note: ` (${due(row)})` })),
     ...(left > 0 ? [{ text: { az: `və daha ${left}`, ru: `и ещё ${left}`, en: `and ${left} more` }[locale] }] : []),
   ]
 }
 
-export function overduePaymentsLetter(input: { of: "bills" | "invoices"; rows: FinanceDue[]; currency: string }): FinanceLetterText {
+export function overduePaymentsLetter({ of, rows }: { of: "bills" | "invoices"; rows: FinanceDue[] }): FinanceLetterText {
   return (locale) => {
-    const total = sumIn(locale, totalOf(input.rows), input.currency)
-    const title = `${OVERDUE[input.of][locale]}: ${input.rows.length}, ${{ az: `cəmi ${total}`, ru: `на сумму ${total}`, en: `${total} in total` }[locale]}`
-    return { subject: title, title, groups: [{ lines: dueLines(locale, input.rows, input.currency, 10) }], open: OPEN_IN_CRM[locale] }
+    const total = totalsIn(locale, rows)
+    const title = `${OVERDUE[of][locale]}: ${rows.length}, ${{ az: `cəmi ${total}`, ru: `на сумму ${total}`, en: `${total} in total` }[locale]}`
+    return { subject: title, title, groups: [{ lines: dueLines(locale, rows, 10) }], open: OPEN_IN_CRM[locale] }
   }
 }
 
-export function upcomingDeadlinesLetter(input: { toPay: FinanceDue[]; awaiting: FinanceDue[]; days: number; currency: string }): FinanceLetterText {
+export function upcomingDeadlinesLetter(input: { toPay: FinanceDue[]; awaiting: FinanceDue[]; days: number }): FinanceLetterText {
   return (locale) => {
     const { title, message } = upcomingDeadlinesNotice({ toPay: input.toPay.length, awaiting: input.awaiting.length })(locale)
     const group = (name: string, rows: FinanceDue[]) => (rows.length === 0 ? [] : [{
-      heading: `${name}: ${rows.length}, ${sumIn(locale, totalOf(rows), input.currency)}`,
-      lines: dueLines(locale, rows, input.currency, 5),
+      heading: `${name}: ${rows.length}, ${totalsIn(locale, rows)}`,
+      lines: dueLines(locale, rows, 5),
     }])
     return {
       subject: `${title} — ${message}`,
@@ -546,19 +552,7 @@ export function billPaymentLetter(bill: BillPaymentWords & { vendor: string }): 
   }
 }
 
-/** The nightly check's message to the chat: counts alone (cron/finance-deadline-job). */
-export function newlyOverdueLetter(input: { bills: number; invoices: number }): FinanceLetterText {
-  return (locale) => {
-    const title = { az: "Avtomatik yoxlama: yeni gecikmələr", ru: "Автопроверка: новые просрочки", en: "Automatic check: newly overdue" }[locale]
-    return {
-      subject: title,
-      title,
-      groups: [{ lines: [{ text: `${OVERDUE.bills[locale]}: ${input.bills}` }, { text: `${OVERDUE.invoices[locale]}: ${input.invoices}` }] }],
-      open: OPEN_IN_CRM[locale],
-    }
-  }
-}
-
+/** The finance job's message to the chat: a count alone (cron/finance-deadline-job). */
 export function contractsExpiredLetter(input: { count: number }): FinanceLetterText {
   return (locale) => {
     const title = `${{ az: "Müddəti bitmiş müqavilələr", ru: "Истёк срок договоров", en: "Contracts that expired" }[locale]}: ${input.count}`

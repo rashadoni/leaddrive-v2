@@ -5453,6 +5453,10 @@ model Invoice {
   viewedAt  DateTime?
   paidAt    DateTime?
 
+  /// The due date the finance notices already told of, as on Bill.
+  overdueToldFor DateTime?
+  dueSoonToldFor DateTime?
+
   // Payment terms
   paymentTerms     String @default("net30")
   paymentTermsDays Int?
@@ -6297,6 +6301,10 @@ model Bill {
   issueDate      DateTime     @default(now())
   dueDate        DateTime?
   paidAt         DateTime?
+  /// The due date the finance notices already told of (src/lib/finance/due-notices.ts): that it passed, and that it
+  /// was coming. Another due date is told again. Not a status: «overdue» is written by several writers.
+  overdueToldFor DateTime?
+  dueSoonToldFor DateTime?
   category       String? // "rent", "software", "services", "equipment"
   notes          String?
   createdBy      String?

@@ -16,8 +16,6 @@ import { prisma } from "@/lib/prisma"
 import { defaultLocale, type Locale } from "@/i18n/routing"
 import { sendEmail } from "@/lib/email"
 import { APP_URL } from "@/lib/domains"
-import { getCurrencySymbol } from "@/lib/constants"
-import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { organizationLocale } from "@/lib/ticketing/customer-locale"
 import {
   billPaymentLetter,
@@ -28,6 +26,7 @@ import {
   paymentOrderNotice,
   upcomingDeadlinesLetter,
   upcomingDeadlinesNotice,
+  type FinanceDue,
   type FinanceLetterText,
   type NoticeText,
 } from "@/lib/notifications/crm-notice-text"
@@ -42,15 +41,6 @@ import {
 import { financeEmailHtml, financeTelegramText } from "@/lib/finance/notice-letter"
 import { FINANCE_NOTICE_PATHS, type FinanceNoticeEntity } from "@/lib/finance/notice-paths"
 import { sendFinanceTelegram } from "@/lib/finance/telegram-send"
-
-/** The organization's currency sign; the deployment's when it cannot be read. */
-async function financeNoticeCurrencySign(orgId: string): Promise<string> {
-  try {
-    return getCurrencySymbol(await resolveOrgDefaultCurrency(orgId))
-  } catch {
-    return getCurrencySymbol()
-  }
-}
 
 /** Where the organization wants its finance notices, and the language its chat and its letter are written in. */
 async function readNoticeSettings(orgId: string): Promise<{ settings: FinanceNotifSettings; locale: Locale }> {
@@ -132,60 +122,33 @@ async function tellAdministrators(orgId: string, bell: FinanceNotice["bell"]): P
   await notifyPeopleInLanguage({ organizationId: orgId, userIds: people.map((person) => person.id), push: true, ...bell })
 }
 
-/** Get advance warning days from org settings */
-export async function getAdvanceDays(orgId: string): Promise<number> {
-  return (await readNoticeSettings(orgId)).settings.advance.daysBeforeDeadline
-}
-
 // ─── Notification types ────────────────────────────────────────────────
 
-type DueBill = { billNumber: string; vendorName: string; amount: number; dueDate: Date | string }
-type DueInvoice = { invoiceNumber: string; companyName: string; amount: number; dueDate: Date | string }
-
-const billRows = (bills: DueBill[]) => bills.map((bill) => ({ number: bill.billNumber, party: bill.vendorName, amount: bill.amount, dueDate: bill.dueDate }))
-const invoiceRows = (invoices: DueInvoice[]) => invoices.map((invoice) => ({ number: invoice.invoiceNumber, party: invoice.companyName, amount: invoice.amount, dueDate: invoice.dueDate }))
-
-/** New overdue bills detected */
-export async function notifyOverdueBills(bills: DueBill[], orgId: string) {
-  if (bills.length === 0) return
-  const currency = await financeNoticeCurrencySign(orgId)
-  const total = bills.reduce((sum, bill) => sum + bill.amount, 0)
+/** Bills or invoices that went overdue. Which of them, and that each is told of once, is due-notices.ts. */
+async function notifyOverdue(of: "bills" | "invoices", rows: FinanceDue[], orgId: string) {
+  if (rows.length === 0) return
+  const bills = of === "bills"
   await sendToChannels(orgId, {
     category: (settings) => settings.overdue,
-    letter: overduePaymentsLetter({ of: "bills", rows: billRows(bills), currency }),
+    letter: overduePaymentsLetter({ of, rows }),
     icon: "🔴",
-    path: FINANCE_NOTICE_PATHS.bill,
+    path: bills ? FINANCE_NOTICE_PATHS.bill : "/finance?tab=receivables",
     bell: {
-      text: overduePaymentsNotice({ of: "bills", count: bills.length, total, currency }),
-      type: "warning", kind: "bill.overdue", entityType: "bill",
+      text: overduePaymentsNotice({ of, rows }),
+      type: "warning", kind: bills ? "bill.overdue" : "invoice.overdue", entityType: bills ? "bill" : "invoice",
     },
   })
 }
 
-/** New overdue invoices detected */
-export async function notifyOverdueInvoices(invoices: DueInvoice[], orgId: string) {
-  if (invoices.length === 0) return
-  const currency = await financeNoticeCurrencySign(orgId)
-  const total = invoices.reduce((sum, invoice) => sum + invoice.amount, 0)
-  await sendToChannels(orgId, {
-    category: (settings) => settings.overdue,
-    letter: overduePaymentsLetter({ of: "invoices", rows: invoiceRows(invoices), currency }),
-    icon: "🔴",
-    path: "/finance?tab=receivables",
-    bell: {
-      text: overduePaymentsNotice({ of: "invoices", count: invoices.length, total, currency }),
-      type: "warning", kind: "invoice.overdue", entityType: "invoice",
-    },
-  })
-}
+export const notifyOverdueBills = (bills: FinanceDue[], orgId: string) => notifyOverdue("bills", bills, orgId)
+export const notifyOverdueInvoices = (invoices: FinanceDue[], orgId: string) => notifyOverdue("invoices", invoices, orgId)
 
 /** Upcoming deadlines */
-export async function notifyUpcomingDeadlines(bills: DueBill[], invoices: DueInvoice[], daysAhead: number, orgId: string) {
+export async function notifyUpcomingDeadlines(bills: FinanceDue[], invoices: FinanceDue[], daysAhead: number, orgId: string) {
   if (bills.length === 0 && invoices.length === 0) return
-  const currency = await financeNoticeCurrencySign(orgId)
   await sendToChannels(orgId, {
     category: (settings) => settings.advance,
-    letter: upcomingDeadlinesLetter({ toPay: billRows(bills), awaiting: invoiceRows(invoices), days: daysAhead, currency }),
+    letter: upcomingDeadlinesLetter({ toPay: bills, awaiting: invoices, days: daysAhead }),
     icon: "⏰",
     path: FINANCE_NOTICE_PATHS.finance,
     bell: {

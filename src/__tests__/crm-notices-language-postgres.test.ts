@@ -618,7 +618,7 @@ const ORGS: Array<{ language: Locale; settings: Record<string, unknown>; own: Lo
 
       const { notifyOverdueBills } = await import("@/lib/finance/telegram-notify")
       await bypass(() => prisma.organization.update({ where: { id: organizationId }, data: { settings: { ...settings, financeNotifications: { overdue: { enabled: true, channels: ["inApp"] } } } } }))
-      await within(language, () => notifyOverdueBills([{ billNumber: "B-1", vendorName: "Təchizat", amount: 120, dueDate: new Date() }], organizationId))
+      await within(language, () => notifyOverdueBills([{ number: "B-1", party: "Təchizat", amount: 120, currency: "AZN", dueDate: new Date() }], organizationId))
       expect(await bypass(() => prisma.notification.findMany({ where: { organizationId, entityType: "bill" }, select: { userId: true, title: true } }))).toEqual([{ userId: person("admin", language), title: says.bills }])
     })
   })

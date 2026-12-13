@@ -10656,7 +10656,7 @@
       "title": "Bank Hesabları"
     },
     "notif": {
-      "advanceDesc": "Yaxınlaşan son tarixlər haqqında bildiriş alın",
+      "advanceDesc": "Gündə bir dəfə, səhər — ödəniş tarixi yaxınlaşan hesabların siyahısı",
       "advanceWarning": "Əvvəlcədən xəbərdarlıq",
       "billPayments": "Hesab ödənişləri",
       "billPaymentsDesc": "Hesab ödənişi qeyd ediləndə bildiriş",
@@ -10673,7 +10673,7 @@
       "loading": "Yüklənir...",
       "notifyOverdue": "Gecikməni bildirin",
       "oneDay": "1 gün",
-      "overdueDesc": "Gecikmiş ödənişlər haqqında bildiriş alın",
+      "overdueDesc": "Gündə bir dəfə, səhər — ödəniş tarixi keçmiş yeni hesabların siyahısı",
       "overduePayments": "Gecikmiş ödənişlər",
       "paymentNotifications": "Ödəniş bildirişləri",
       "paymentOrders": "Ödəniş tapşırıqları",
