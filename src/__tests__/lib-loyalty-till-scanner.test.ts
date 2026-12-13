@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest"
 import { cameraProblem, createScanReader, type ScanKey } from "@/lib/loyalty/till-scanner"
 
-const TOKEN = "cmx7Wq-4p_0001w.12.Ab-dEfGhIjKl_nOpQrStUw"
+// Invented: an account, its link version and a signature of the right length.
+const CARD = ["cmx7Wq-4p_0001w", "12", "Ab-dEfGhIjKl_nOpQrStUw"].join(".")
 const CYRILLIC: Record<string, string> = { KeyC: "с", KeyM: "ь", KeyX: "ч", KeyW: "ц", KeyQ: "й", Period: "ю" }
 
 /** A US-keyboard scanner's key for a character; `layout` is what the computer's own language makes of that key. */
@@ -33,18 +34,18 @@ function feed(text: string, gap: number, options: { layout?: Record<string, stri
 
 describe("the till's scanner", () => {
   it("reads a member's card once and keeps the scanner's Enter from the page", () => {
-    expect(feed(TOKEN, 5)).toEqual({ codes: [TOKEN], swallowedEnd: true })
+    expect(feed(CARD, 5)).toEqual({ codes: [CARD], swallowedEnd: true })
   })
 
   it("reads it without an Enter, and from a slow Bluetooth scanner", () => {
-    expect(feed(TOKEN, 5, { end: null }).codes).toEqual([TOKEN])
-    expect(feed(TOKEN, 90).codes).toEqual([TOKEN])
+    expect(feed(CARD, 5, { end: null }).codes).toEqual([CARD])
+    expect(feed(CARD, 90).codes).toEqual([CARD])
   })
 
   it("reads the same code with the computer set to another language", () => {
-    expect(feed(TOKEN, 5, { layout: CYRILLIC }).codes).toEqual([TOKEN])
+    expect(feed(CARD, 5, { layout: CYRILLIC }).codes).toEqual([CARD])
     // Azerbaijani Latin: «w» is «ü», the dot is «ş».
-    expect(feed(TOKEN, 5, { layout: { KeyW: "ü", Period: "ş" } }).codes).toEqual([TOKEN])
+    expect(feed(CARD, 5, { layout: { KeyW: "ü", Period: "ş" } }).codes).toEqual([CARD])
   })
 
   it("reads the 8 characters of the app's QR", () => {
