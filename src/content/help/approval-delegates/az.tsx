@@ -2,7 +2,7 @@
 
 /**
  * Approval Delegation — help article (Azerbaijani).
- * Yalnız «Müqavilələr» menyusundakı «Razılaşdırma nümayəndəliyi» səhifəsini əhatə edir:
+ * Yalnız «Müqavilələr» menyusundakı «Mən olmayanda kim razılaşdırır» səhifəsini əhatə edir:
  * işdə olmadığınız müddətdə müqavilələrin razılaşdırılmasını başqa istifadəçiyə
  * yönləndirmək (nümayəndəlik yaratmaq, tarix aralığı, səbəb, silmək).
  */
@@ -23,7 +23,7 @@ export default function ApprovaldelegatesHelpAz() {
         goal="Məzuniyyət və ya iş səfəri müddətində müqavilələrin razılaşdırılmasının sizdə ilişib qalmaması üçün onları etibarlı bir həmkara yönləndirmək"
       >
         Səhifəyə «Müqavilələr» bölməsinin menyusundan (bölmənin tam görünüşündə) çatırsınız:{" "}
-        <HelpKey>Razılaşdırma nümayəndəliyi</HelpKey>. Sadə görünüşdə bu bənd menyuda gizlidir; səhifə
+        <HelpKey>Mən olmayanda kim razılaşdırır</HelpKey>. Sadə görünüşdə bu bənd menyuda gizlidir; səhifə
         ünvanı ilə yenə açılır. Bu, <strong>sizin öz nümayəndəlikləriniz</strong>dir — siz başqasını öz əvəzinizə
         təyin edirsiniz. Yaratdığınız nümayəndəlik müddətində sizə düşən razılaşdırma mərhələləri
         avtomatik olaraq seçdiyiniz həmkara yönləndirilir. Bütün məlumat yalnız sizin təşkilatınıza aiddir.
@@ -32,7 +32,7 @@ export default function ApprovaldelegatesHelpAz() {
       <HelpSection title="Səhifədə nə var">
         <p>
           Yuxarıda solda <HelpKey>Müqavilələr</HelpKey> səhifəsinə qaytaran ox düyməsi,
-          yanında insan-işarəli ikon və <HelpKey>Razılaşdırma nümayəndəliyi</HelpKey> başlığı durur. Başlığın
+          yanında insan-işarəli ikon və <HelpKey>Mən olmayanda kim razılaşdırır</HelpKey> başlığı durur. Başlığın
           altında «İşdə olmadığınız zaman müqavilələrin razılaşdırılmasının yönləndirilməsi» izahı və bir sətirlik
           səhifə təsviri var. Sağda <HelpKey>Nümayəndəlik Əlavə Et</HelpKey> düyməsi (artı işarəli) yerləşir.
           Onun altında nümayəndəlik siyahısı gəlir — hələ heç biri yoxdursa, onun yerinə boş vəziyyət göstərilir.

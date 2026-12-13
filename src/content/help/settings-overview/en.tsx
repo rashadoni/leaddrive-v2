@@ -44,7 +44,7 @@ export default function SettingsOverviewHelpEn() {
           <HelpDef term="Workspace">Organization, Billing, Roles &amp; Permissions</HelpDef>
           <HelpDef term="Channels &amp; automation">Channels, Workflows, Macros, AI Automation, Web Chat Widget</HelpDef>
           <HelpDef term="Finance">Invoice Settings, Payment Notifications, Currencies</HelpDef>
-          <HelpDef term="Support &amp; access">SLA Policies, Portal Users</HelpDef>
+          <HelpDef term="Support &amp; access">Response times (SLA), Portal Users</HelpDef>
           <HelpDef term="Platform">Dashboard Settings, Custom Fields, Custom Domains, Integrations</HelpDef>
           <HelpDef term="Governance">Security, Audit Log</HelpDef>
         </dl>

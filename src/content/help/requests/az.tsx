@@ -46,7 +46,7 @@ export default function RequestsHelpAz() {
 
       <HelpCallout kind="warning">Öz sorğusuna heç kim özü qərar vermir. İş günləri Kadr uçotunda aparılan əməkdaş məzuniyyəti orada istəyir — qalıq və tabel oradadır. Təsdiq pul göndərmir.</HelpCallout>
 
-      <HelpCallout kind="security">Sorğunu yalnız göndərən, qərar verənlər və administrator görür. Məzuniyyətdə olanda yerinizə baxan şəxsi «Razılaşdırma nümayəndəliyi»ndə seçin.</HelpCallout>
+      <HelpCallout kind="security">Sorğunu yalnız göndərən, qərar verənlər və administrator görür. Məzuniyyətdə olanda yerinizə baxan şəxsi «Mən olmayanda kim razılaşdırır»ndə seçin.</HelpCallout>
     </div>
   )
 }

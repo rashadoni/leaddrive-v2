@@ -4,7 +4,7 @@
  * Contract Lifecycle — help article (Azerbaijani).
  *
  * Köhnə birgə "contracts" məqaləsindən ayrılıb. Köhnə məqalə müqavilə
- * reyestrini izah edirdi, ona görə bu səhifə (Müqavilə həyat dövrü —
+ * reyestrini izah edirdi, ona görə bu səhifə (Uzadılma və ləngimələr —
  * yenilənmə alertləri + təsdiq növbəsi) üçün real kömək yox idi. Bu
  * məqalə YALNIZ /contracts/lifecycle səhifəsini əhatə edir: iki axınlı
  * idarə paneli — yenilənmə alertləri (qarşıdan/gecikmiş) və təsdiqdə
@@ -28,7 +28,7 @@ export default function ContractsLifecycleHelpAz() {
         persona="Satış əməliyyatları və ya müqavilə menecerisiniz"
         goal="Hansı müqavilələrin uzadılma vaxtının yaxınlaşdığını və hansılarının razılaşdırmada ilişdiyini bir ekranda görmək, ilişmiş mərhələləri razılaşdırmaq və ya rədd etmək"
       >
-        Səhifə <HelpKey>Müqavilə həyat dövrü</HelpKey> adlanır. Bu, reyestr
+        Səhifə <HelpKey>Uzadılma və ləngimələr</HelpKey> adlanır. Bu, reyestr
         (müqavilə siyahısı) deyil — burada müqavilə yaratmırsınız. Bu səhifə
         iki şeyi izləyir: <strong>uzadılma xatırlatmaları</strong> (vaxtı bitən
         müqavilələr) və <strong>razılaşdırma növbəsi</strong> (razılaşdırma gözləyən
@@ -38,7 +38,7 @@ export default function ContractsLifecycleHelpAz() {
 
       <HelpSection title="Səhifədə nə var">
         <p>
-          Başlıqda sənəd ikonası ilə <HelpKey>Müqavilə həyat dövrü</HelpKey> adı,
+          Başlıqda sənəd ikonası ilə <HelpKey>Uzadılma və ləngimələr</HelpKey> adı,
           altında qısa izah durur. Onun altında dörd statistika (KPI) kartı, daha
           sonra iki sütun gəlir: solda <strong>Uzadılma xatırlatmaları</strong>,
           sağda <strong>Razılaşdırma növbəsi</strong>. Səhifənin ən altında iki sətir

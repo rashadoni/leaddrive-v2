@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import { isMenuEntry, navItems, type NavItem } from "@/lib/nav-items"
 import {
   buildModuleWall, foldWallText, isSetupHref, moduleIconSrc,
-  WALL_BLOCK_ORDER, WALL_MODULES, WALL_SETTINGS_FIRST, WALL_SETTINGS_GROUP,
+  WALL_BLOCK_ORDER, WALL_GROUPS, WALL_MODULES, WALL_SETTINGS_FIRST, WALL_SETTINGS_GROUP,
 } from "@/lib/module-wall"
 
 /**
@@ -54,6 +54,47 @@ describe("the wall of modules", () => {
     expect(of("kpi")).toEqual(["/leaderboard", "/settings/leaderboard"])
     expect(of("reports")).toEqual(menu.filter((item) => item.group === "Analytics" && item.href.startsWith("/reports")).map((item) => item.href))
     expect(wall.settings.map((item) => item.href)).not.toContain("/settings/voip")
+  })
+
+  it("gives every section of a large module a place in one of its groups, in the order written there", () => {
+    for (const [id, defs] of Object.entries(WALL_GROUPS)) {
+      const built = modules.find((m) => m.id === id)!
+      const listed = defs.flatMap((g) => [...g.work, ...(g.setup ?? [])])
+      expect(new Set(listed).size, `${id}: a section stands twice`).toBe(listed.length)
+      // A new entry of this module is missing from WALL_GROUPS — or one that left the menu is still there.
+      expect([...listed].sort(), id).toEqual(built.sections.map((s) => s.item.tKey).sort())
+      expect(built.groups.map((g) => [g.id, g.work.map((s) => s.item.tKey), g.setup.map((s) => s.item.tKey)]), id)
+        .toEqual(defs.map((g) => [g.id, g.work, g.setup ?? []]))
+    }
+    // A long list never goes ungrouped again.
+    for (const m of modules) if (!WALL_GROUPS[m.id]) expect(m.sections.length, m.id).toBeLessThanOrEqual(5)
+  })
+
+  it("keeps a section nobody has placed yet, and draws no group the person may open nothing of", () => {
+    const newcomer: NavItem = { ...menu.find((item) => item.tKey === "deals")!, href: "/brand-new", tKey: "brandNew" }
+    const sales = buildModuleWall([...menu, newcomer]).blocks[0].modules.find((m) => m.id === "sales")!
+    expect(sales.groups.at(-1)!.work.at(-1)!.item.href).toBe("/brand-new")
+
+    const seller = buildModuleWall(menu.filter((item) => ["leads", "deals"].includes(item.tKey))).blocks[0].modules[0]
+    expect(seller.groups.map((g) => g.id)).toEqual(["find", "sell"])
+  })
+
+  it("names every group in all three languages", () => {
+    for (const lang of ["az", "ru", "en"]) {
+      const words = messages(lang).moduleWall.groups
+      for (const [id, defs] of Object.entries(WALL_GROUPS)) {
+        for (const g of defs) expect(words[id]?.[g.id], `${lang} ${id}.${g.id}`).toBeTruthy()
+      }
+    }
+  })
+
+  it("a renamed section is still found by its former name", () => {
+    const az = messages("az").nav
+    for (const [tKey, word] of [["pipelineWaterfall", "Satış boru xətti şəlaləsi"], ["webToLead", "Web-to-Lead"], ["tickets", "Service Desk"]]) {
+      const item = menu.find((entry) => entry.tKey === tKey)!
+      expect(az[tKey]).not.toBe(word)
+      expect((item.searchKeys ?? []).map((key) => az[key]), tKey).toContain(word)
+    }
   })
 
   it("lists the pages where a module is set up after the ones it is worked in", () => {

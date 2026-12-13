@@ -32,7 +32,7 @@ export default function SlaPoliciesHelpAz() {
       <HelpSection title="Səhifədə nə var">
         <p>
           Başlıqda saat ikonası ilə <HelpKey>SLA Siyasətləri</HelpKey> adı, altında «Cavab və həll
-          müddəti hədəfləri» izahı və «SLA siyasətləri: biletlər üçün cavab və həll vaxtı hədəflərini
+          müddəti hədəfləri» izahı və «Cavab müddətləri (SLA): biletlər üçün cavab və həll vaxtı hədəflərini
           müəyyən edin» ipucusu var. Sağ yuxarıda <HelpKey>Əlavə et Policy</HelpKey> düyməsi durur.
           Altda <HelpKey>SLA Siyasətləri</HelpKey> başlıqlı kart gəlir və onun içində siyasətlər
           cədvəli yerləşir. Hələ heç bir siyasət yoxdursa, cədvəlin yerində «Məlumat yoxdur» sətri

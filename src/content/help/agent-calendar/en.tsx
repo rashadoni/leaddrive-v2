@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * Agent Calendar — help article (English).
+ * Operator calendar — help article (English).
  * Video-script format: read-only weekly calendar that merges Tickets + Tasks +
  * Events + Activities from /api/v1/calendar/agent. Nothing is created/edited here —
  * it is a planning view; clicking an item opens details before source navigation.
@@ -31,7 +31,7 @@ export default function AgentCalendarHelpEn() {
 
       <HelpSection title="What's on the page">
         <p>
-          Top-left shows a calendar icon and the <HelpKey>Agent Calendar</HelpKey> title, with the current
+          Top-left shows a calendar icon and the <HelpKey>Operator calendar</HelpKey> title, with the current
           week&apos;s date range underneath (e.g. &quot;Jun 15 — Jun 21, 2026&quot;). Top-right has navigation
           arrows: <HelpKey>‹</HelpKey> (previous week) and <HelpKey>›</HelpKey> (next week), with{" "}
           <HelpKey>Today</HelpKey> between them. On a small screen, Today sits below the header.

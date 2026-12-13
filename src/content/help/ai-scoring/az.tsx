@@ -26,7 +26,7 @@ export default function AiScoringHelpAz() {
         persona="Satış meneceri və ya komanda rəhbərisiniz"
         goal="Lidləri keyfiyyətinə görə avtomatik sıralamaq — hansının daha çox çevriləcəyini Da Vinci hesablasın, siz isə əvvəlcə ən isti lidlərlə işləyəsiniz"
       >
-        Səhifə <HelpKey>Da Vinci İdarəetmə Mərkəzi</HelpKey> başlığı ilə açılır. Bütün lidlər və
+        Səhifə <HelpKey>Lidlərin reytinqi</HelpKey> başlığı ilə açılır. Bütün lidlər və
         balları yalnız sizin təşkilatınızdandır. Qiymətləndirmə avtomatik baş vermir — düyməni siz
         basırsınız; nəticələr lidin üzərində saxlanılır, ona görə səhifə artıq bala görə sıralanmış
         açılır və hesablama bitən kimi kartlar ilə sətirlər dərhal yenilənir.
@@ -34,7 +34,7 @@ export default function AiScoringHelpAz() {
 
       <HelpSection title="Səhifədə nə var">
         <p>
-          Yuxarıda beyin ikonalı başlıq kartı durur: solda <HelpKey>Da Vinci İdarəetmə Mərkəzi</HelpKey>{" "}
+          Yuxarıda beyin ikonalı başlıq kartı durur: solda <HelpKey>Lidlərin reytinqi</HelpKey>{" "}
           adı və altında «Da Vinci ilə lid qiymətləndirmə: lid keyfiyyətinin və çevrilmə ehtimalının
           avtomatik qiymətləndirilməsi» izahı, sağda isə <HelpKey>Hamısını qiymətləndir</HelpKey>{" "}
           düyməsi. Başlığın altında həmin izah bir də ayrıca məlumat zolağında təkrarlanır.
