@@ -28051,6 +28051,8 @@
     "moduleSelectAll": "Bütün modullar",
     "moduleSelectedCount": "{total} moduldan {selected} seçilib",
     "moduleNoneSelectedWarning": "Heç bir modul seçilməyib — bu şəxs menyuda yalnız öz parametrlərini görəcək.",
+    "platformAdminLocked": "Platforma qoruyur",
+    "error_PLATFORM_ADMIN_PROTECTED": "Bu, platforma administratorunun hesabıdır. Onu yalnız özü dəyişə bilər.",
     "error_SELF_DELETE": "Öz hesabınızı silə bilməzsiniz.",
     "error_SELF_DEACTIVATE": "Öz hesabınızı deaktiv edə bilməzsiniz — girişi dərhal itirərsiniz.",
     "error_LAST_ADMIN": "Bu, təşkilatın sonuncu aktiv administratorudur. Əvvəlcə başqasını administrator təyin edin.",
