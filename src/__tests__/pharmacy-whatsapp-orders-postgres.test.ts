@@ -93,11 +93,14 @@ const ITEMS = [
   { externalId: KETONAL, itemCode: "00000006612", name: "Кетонал 2 мл № 10", nameAz: "Ketonal 2 ml № 10",
     priceAsReported: "8", baseUnitAsReported: "шт", quantityAsReported: "7" },
 ]
+/** Products 1C stopped listing since the order was taken (sold out): the snapshot no longer has them. */
+const soldOut = new Set<string>()
 const CATALOG = {
   organizationId: "inspection", scopeKey: "a".repeat(64), version: "b".repeat(64), observedAt: "2026-11-28T06:00:00.000Z", source: "attachment",
   search(query: { text?: string; externalId?: string }) {
-    const items = query.externalId ? ITEMS.filter((item) => item.externalId === query.externalId)
-      : ITEMS.filter((item) => query.text!.toLowerCase().includes(item.externalId === NOSPA ? "nospa" : "ketonal"))
+    const listed = ITEMS.filter((item) => !soldOut.has(item.externalId))
+    const items = query.externalId ? listed.filter((item) => item.externalId === query.externalId)
+      : listed.filter((item) => query.text!.toLowerCase().includes(item.externalId === NOSPA ? "nospa" : "ketonal"))
     return { status: items.length ? "candidates_only" : "not_found_in_snapshot", candidateCount: items.length, candidates: items.map((item) => ({ ...item })) }
   },
 } as unknown as InboundPilotCatalog
@@ -147,7 +150,9 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
     saveChatOrder: (config: InboundPilotConfig, chat, catalog, lines, _pharmacy, final) => orders.savePhoneOrderFromCall(app, {
       organizationId: config.orderOrganizationId!, providerCallId: chat.providerCallId, callStartedAt: chat.startedAt,
       callerPhoneE164: chat.fromNumber, identification: "phone_unique", pharmacyName: PHARMACY.name, pharmacyGuid: PHARMACY.guid,
-      pharmacyAddress: PHARMACY.address, catalog, lines, afterCall: true, final, source: "whatsapp", conversationId: chat.conversationId }),
+      pharmacyAddress: PHARMACY.address, catalog, lines, afterCall: true,
+      // A call's order corrected in the chat (review.ts), as the line host composes it.
+      ...(chat.review ? { final: true, correction: true } : { final, source: "whatsapp" as const, conversationId: chat.conversationId }) }),
     cancelChatOrder: async (config: InboundPilotConfig, chat) =>
       (await orders.cancelPhoneOrderFromCall(app, { organizationId: config.orderOrganizationId!, providerCallId: chat.providerCallId })).status,
   })
@@ -231,6 +236,7 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
     conversation = (await admin.socialConversation.create({ data: { organizationId: ZEYTUN, platform: "whatsapp", externalId: WA_ID,
       channelConfigId: NUMBER, contactName: "92 Yasamal" } })).id
     rounds = []; requests = []; replies = []; announced = []; people = []; pictures = new Map()
+    soldOut.clear()
   })
 
   /** The first turn: a search, the draft saved, the list sent back for confirmation. */
@@ -489,6 +495,274 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
     await quietly()
     const all = await admin.pharmacyPhoneOrder.findMany({ orderBy: { number: "asc" }, select: { providerCallId: true, status: true } })
     expect(all).toEqual([{ providerCallId: `wa:${conversation}:1`, status: "confirmed" }, { providerCallId: `wa:${conversation}:2`, status: "pending_review" }])
+  })
+
+  /**
+   * Owner, 2026-12-13: the pharmacy's manager has no time to listen to every call. When the call is over the
+   * pharmacy gets what it ordered as text (not the PDF: that comes with the manager's confirmation), reads it,
+   * and writes or says in the same chat what to put right; the agent corrects the call's own order and sends
+   * the updated list back — name, quantity, price, total.
+   */
+  describe("the list of a call's order, read and corrected by the pharmacy in WhatsApp", () => {
+    const CALL = "9d7c0c0e-1111-4111-8111-000000000001"
+    const LIST = [
+      { externalId: NOSPA, quantity: 10, unit: "qutu", spoken: "Noşpa on qutu" },
+      { externalId: KETONAL, quantity: 5, unit: "qutu", spoken: "Ketonal beş qutu" },
+    ]
+    let review!: typeof import("@/lib/pharmacy-orders/whatsapp-orders/review")
+    let wabas = 0
+    beforeAll(async () => { review = await import("@/lib/pharmacy-orders/whatsapp-orders/review") })
+
+    /** The order as the line writes it: every line saved, the last save final after the caller's «təsdiq». */
+    async function callOrder() {
+      const { phoneOrderCatalog } = await import("@/lib/voice-agent/pharmacy/zeytun-inbound-pilot")
+      const saved = await orders.savePhoneOrderFromCall(app, { organizationId: ZEYTUN, providerCallId: CALL, callStartedAt: new Date(clock).toISOString(),
+        callerPhoneE164: `+${WA_ID}`, identification: "phone_unique", pharmacyName: PHARMACY.name, pharmacyGuid: PHARMACY.guid,
+        pharmacyAddress: PHARMACY.address, catalog: phoneOrderCatalog(CATALOG), lines: LIST, seq: 3, final: true })
+      if (saved.status !== "saved") throw new Error("the call's order was not saved")
+      return saved.orderId
+    }
+    /** Meta stood in for: the templates it holds for the number's account, and what it was asked to send or to create. */
+    function meta(templates: Record<string, string>) {
+      const sent: Array<{ to: string; template: { name: string; components: Array<{ type: string; parameters: Array<{ text?: string }> }> } }> = []
+      const created: Array<{ name: string; category: string; components: Array<{ text: string }> }> = []
+      const uploads: string[] = []
+      const doFetch = (async (url: string, init?: { method?: string; body?: unknown }) => {
+        if (url.includes("/message_templates") && init?.method === "POST") {
+          created.push(JSON.parse(String(init.body)))
+          return new Response(JSON.stringify({ id: "tpl-1", status: "PENDING" }), { status: 200 })
+        }
+        if (url.includes("/message_templates")) {
+          const name = new URL(url).searchParams.get("name")!
+          return new Response(JSON.stringify({ data: templates[name] ? [{ name, language: "az", status: "APPROVED", category: templates[name] }] : [] }), { status: 200 })
+        }
+        if (url.endsWith("/media")) { uploads.push(url); return new Response(JSON.stringify({ id: "media-1" }), { status: 200 }) }
+        sent.push(JSON.parse(String(init?.body)))
+        return new Response(JSON.stringify({ messages: [{ id: `wamid.T${sent.length}` }] }), { status: 200 })
+      }) as unknown as typeof fetch
+      // A fresh account every time: what Meta said of a template is remembered for ten minutes per account.
+      const waba = `waba-${++wabas}`
+      const sender = async () => ({ id: NUMBER, organizationId: ZEYTUN, accessToken: "token", phoneNumberId: "pn1",
+        businessAccountId: waba, verifyToken: null, appSecret: null, displayName: null })
+      return { sent, created, uploads, deps: { fetch: doFetch, sender, now: () => new Date(clock) } }
+    }
+    const params = (message: { template: { components: Array<{ type: string; parameters: Array<{ text?: string }> }> } }) =>
+      message.template.components.find((part) => part.type === "body")!.parameters.map((item) => item.text)
+    /** The list has reached the pharmacy, by the template that asks for corrections. */
+    async function listSent() {
+      const orderId = await callOrder()
+      clock += 30_000
+      const receipt = await notice.sendPharmacyReceipt(app, ZEYTUN, orderId, meta({ phone_order_review: "UTILITY" }).deps)
+      expect(receipt).toMatchObject({ status: "sent", format: "review" })
+      return orderId
+    }
+    const order = (id: string) => admin.pharmacyPhoneOrder.findUniqueOrThrow({ where: { id }, include: { lines: { orderBy: { position: "asc" } } } })
+
+    it("sends the pharmacy its order as text when the call is over — never the PDF — and writes it into the pharmacy's chat", async () => {
+      const orderId = await callOrder()
+      const whatsapp = meta({ phone_order_review: "UTILITY", phone_order_received_pdf: "UTILITY" })
+      expect(await notice.sendPharmacyReceipt(app, ZEYTUN, orderId, whatsapp.deps)).toMatchObject({ status: "sent", format: "review", messageId: "wamid.T1" })
+      // No file: the PDF is the confirmed order's (notifyPharmacyOfDecision).
+      expect(whatsapp.uploads).toEqual([])
+      expect(whatsapp.sent.map((message) => [message.template.name, message.to])).toEqual([["phone_order_review", WA_ID]])
+      // Name, quantity, price, the line's sum; and the total.
+      expect(params(whatsapp.sent[0])).toEqual(["TS-1001",
+        "No-şpa 2ml 40 mq № 25 — 10 qutu × 12.50 = 125.00 AZN; Ketonal 2 ml № 10 — 5 qutu × 8.00 = 40.00 AZN", "165.00"])
+      // The order remembers the chat its list went to, and the chat holds what the pharmacy was told.
+      expect((await order(orderId)).conversationId).toBe(conversation)
+      const written = await admin.channelMessage.findFirstOrThrow({ where: { conversationId: conversation, direction: "outbound" } })
+      expect(written).toMatchObject({ organizationId: ZEYTUN, channelConfigId: NUMBER, channelType: "whatsapp", to: WA_ID, status: "sent", externalId: "wamid.T1" })
+      expect(written.body).toBe([
+        "Sifarişiniz TS-1001 qeydə alındı:", "",
+        "1. No-şpa 2ml 40 mq № 25 — 10 qutu × 12.50 = 125.00 AZN",
+        "2. Ketonal 2 ml № 10 — 5 qutu × 8.00 = 40.00 AZN",
+        "Cəmi: 165.00 AZN", "",
+        "Düzəliş lazımdırsa, bura yazın və ya səsli mesaj göndərin. Hər şey düzdürsə, cavab yazmağa ehtiyac yoxdur: menecer sifarişi təsdiqləyəcək.",
+      ].join("\n"))
+      expect(written.metadata).toMatchObject({ pharmacyChatOrder: true, phoneOrderReceipt: orderId, template: "phone_order_review" })
+      // Once: a repeated end of the call sends nothing more.
+      expect(await notice.sendPharmacyReceipt(app, ZEYTUN, orderId, whatsapp.deps)).toBeNull()
+      expect(whatsapp.sent).toHaveLength(1)
+    })
+
+    it("sends the older receipt until Meta approves the template that asks for corrections, and asks Meta for that template once", async () => {
+      const orderId = await callOrder()
+      const whatsapp = meta({ phone_order_received: "UTILITY" })
+      expect(await notice.sendPharmacyReceipt(app, ZEYTUN, orderId, whatsapp.deps)).toMatchObject({ status: "sent", format: "received" })
+      expect(whatsapp.sent.map((message) => message.template.name)).toEqual(["phone_order_received"])
+      await vi.waitFor(() => expect(whatsapp.created).toHaveLength(1))
+      expect(whatsapp.created[0]).toMatchObject({ name: "phone_order_review", language: "az", category: "UTILITY" })
+      expect(whatsapp.created[0].components[0].text).toContain("{{2}}")
+      // The next order of the same account does not ask again while Meta reviews it.
+      await admin.pharmacyPhoneOrder.update({ where: { id: orderId }, data: { pharmacyReceipt: Prisma.DbNull } })
+      await notice.sendPharmacyReceipt(app, ZEYTUN, orderId, whatsapp.deps)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(whatsapp.created).toHaveLength(1)
+    })
+
+    it("writes the list as plain text, a line a row, while the pharmacy wrote to the number in the last day", async () => {
+      await admin.channelMessage.create({ data: { organizationId: ZEYTUN, channelConfigId: NUMBER, direction: "inbound", channelType: "whatsapp",
+        from: WA_ID, to: "zeytun", body: "Salam", conversationId: conversation, createdAt: new Date(clock - 2 * 60 * 60_000) } })
+      const orderId = await callOrder()
+      const whatsapp = meta({ phone_order_review: "UTILITY" })
+      const texts: Array<{ to: string; body: string; conversationId: string; channelConfigId: string; metadata: Record<string, unknown> }> = []
+      const receipt = await notice.sendPharmacyReceipt(app, ZEYTUN, orderId, { ...whatsapp.deps,
+        sendText: async (input) => { texts.push(input); return { messageId: "wamid.text" } } })
+      expect(receipt).toMatchObject({ status: "sent", format: "text", messageId: "wamid.text" })
+      expect(whatsapp.sent).toEqual([])
+      expect(texts).toHaveLength(1)
+      expect(texts[0]).toMatchObject({ to: WA_ID, conversationId: conversation, channelConfigId: NUMBER, metadata: { pharmacyChatOrder: true, phoneOrderReceipt: orderId } })
+      expect(texts[0].body.split("\n").slice(2, 5)).toEqual(["1. No-şpa 2ml 40 mq № 25 — 10 qutu × 12.50 = 125.00 AZN",
+        "2. Ketonal 2 ml № 10 — 5 qutu × 8.00 = 40.00 AZN", "Cəmi: 165.00 AZN"])
+      // WhatsApp refuses the plain text after all (the day ran out): the template goes instead.
+      await admin.pharmacyPhoneOrder.update({ where: { id: orderId }, data: { pharmacyReceipt: Prisma.DbNull } })
+      expect(await notice.sendPharmacyReceipt(app, ZEYTUN, orderId, { ...whatsapp.deps, sendText: async () => null })).toMatchObject({ status: "sent", format: "review" })
+      expect(whatsapp.sent.map((message) => message.template.name)).toEqual(["phone_order_review"])
+    })
+
+    it("knows which chat's next message is an answer to a call's list: this organization's, not decided, not older than a day", async () => {
+      const orderId = await listSent()
+      expect(await review.phoneOrderUnderReview(app, ZEYTUN, conversation, clock)).toBe(true)
+      expect(await review.phoneOrderUnderReview(app, OTHER, conversation, clock)).toBe(false)
+      expect(await review.phoneOrderUnderReview(app, ZEYTUN, "another-conversation", clock)).toBe(false)
+      expect(await review.phoneOrderUnderReview(app, ZEYTUN, conversation, clock + review.PHONE_ORDER_REVIEW_MS + 60_000)).toBe(false)
+      // 1C has it, or a manager decided it: a message is no longer a correction of it.
+      await admin.pharmacyPhoneOrder.update({ where: { id: orderId }, data: { erpState: "sending" } })
+      expect(await review.phoneOrderUnderReview(app, ZEYTUN, conversation, clock)).toBe(false)
+      await admin.pharmacyPhoneOrder.update({ where: { id: orderId }, data: { erpState: null, status: "confirmed" } })
+      expect(await review.phoneOrderUnderReview(app, ZEYTUN, conversation, clock)).toBe(false)
+    })
+
+    it("corrects the call's own order from what the pharmacy writes, and sends back the updated list with prices and the total", async () => {
+      const orderId = await listSent()
+      // The second reader's guess, kept for the manager; the pharmacy never saw it in its list.
+      await admin.pharmacyPhoneOrderLine.create({ data: { organizationId: ZEYTUN, orderId, position: 3, status: "not_found",
+        spokenText: "Feliks 2 qutu (transkriptdən)", quantity: 2, unit: "qutu" } })
+      await admin.pharmacyPhoneOrder.update({ where: { id: orderId }, data: { managerNotice: { status: "sent", at: new Date(clock).toISOString(), sent: 1, messageIds: [] } } })
+      await pharmacyWrites(conversation, "Noşpa 10 yox, 5 qutu olsun. Ketonal 5 yox, 2 qutu")
+      rounds = [
+        (request) => {
+          expect(request.system).toContain("THIS CHAT IS ABOUT AN ORDER GIVEN ON A PHONE CALL")
+          expect(request.system).toContain("The order so far (TS-1001, given on a phone call, its list sent to this chat for the pharmacy to check):\n"
+            + "o1: No-şpa 2ml 40 mq № 25 — 10 qutu, 12.50 AZN\no2: Ketonal 2 ml № 10 — 5 qutu, 8.00 AZN")
+          expect(request.system).not.toContain("Feliks")
+          expect(JSON.stringify(request.contents)).toContain("5 qutu olsun")
+          // The model leaves `final` false: an answer to a call's list is final all the same.
+          return call("save_order", { lines: [{ code: "o1", text: "Noşpa 5 qutu", quantity: 5, unit: "qutu" },
+            { code: "o2", text: "Ketonal 2 qutu", quantity: 2, unit: "qutu" }], final: false })
+        },
+        (request) => {
+          expect(lastToolAnswer(request)).toMatchObject({ status: "saved", number: "TS-1001", total: "78.50 AZN" })
+          return said("No-şpa 5 qutu, Ketonal 2 qutu etdim.")
+        },
+      ]
+      expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "answered" }])
+      // The agent's sentence, and under it the list written by code: the order's own names, prices and sums.
+      expect(replies).toEqual([{ to: WA_ID, body: [
+        "No-şpa 5 qutu, Ketonal 2 qutu etdim.", "",
+        "Sifariş TS-1001 indi belədir:",
+        "1. No-şpa 2ml 40 mq № 25 — 5 qutu × 12.50 = 62.50 AZN",
+        "2. Ketonal 2 ml № 10 — 2 qutu × 8.00 = 16.00 AZN",
+        "Cəmi: 78.50 AZN",
+      ].join("\n") }])
+      // The same order, not a second one: the call's, still the call's pharmacy and source.
+      expect(await admin.pharmacyPhoneOrder.count()).toBe(1)
+      const corrected = await order(orderId)
+      expect(corrected).toMatchObject({ providerCallId: CALL, source: "phone", status: "pending_review", pharmacyIdentification: "phone_unique",
+        pharmacyGuid: PHARMACY.guid, stationSeq: orders.STATION_SEQ_CLOSED })
+      expect(corrected.totalAmount.toFixed(2)).toBe("78.50")
+      expect(corrected.lines.map((line) => [line.externalId, line.quantity, line.spokenText])).toEqual([[NOSPA, 5, "Noşpa 5 qutu"], [KETONAL, 2, "Ketonal 2 qutu"]])
+      // The card learns that the pharmacy answered; the managers hear of the changed order again; the receipt stays.
+      expect(corrected.pharmacyReceipt).toMatchObject({ status: "sent", format: "review", review: { changed: true, corrections: 1, at: expect.any(String) } })
+      expect(corrected.managerNotice).toBeNull()
+      expect(announced).toEqual([CALL])
+      expect((await admin.pharmacyChatSession.findFirstOrThrow()).lastTurn).toMatchObject({ status: "answered", review: true, changed: true, saved: true })
+      // The chat's own order count did not move: the next written order is still its first.
+      expect((await admin.pharmacyChatSession.findFirstOrThrow()).orderSeq).toBe(1)
+
+      // A save of the call the station still held arrives afterwards: the pharmacy's written word stands.
+      const { phoneOrderCatalog } = await import("@/lib/voice-agent/pharmacy/zeytun-inbound-pilot")
+      expect(await orders.savePhoneOrderFromCall(app, { organizationId: ZEYTUN, providerCallId: CALL, callStartedAt: new Date(clock).toISOString(),
+        callerPhoneE164: `+${WA_ID}`, identification: "phone_unique", catalog: phoneOrderCatalog(CATALOG), lines: LIST, seq: 9, afterCall: true, final: true }))
+        .toMatchObject({ status: "saved", changed: false })
+      expect((await order(orderId)).lines.map((line) => line.quantity)).toEqual([5, 2])
+    })
+
+    it("takes «everything is right» as the pharmacy's word: the order stands, no list is sent again, the managers are not told twice", async () => {
+      const orderId = await listSent()
+      const told = { status: "sent", at: new Date(clock).toISOString(), sent: 1, messageIds: [] }
+      await admin.pharmacyPhoneOrder.update({ where: { id: orderId }, data: { managerNotice: told } })
+      await pharmacyWrites(conversation, "Hər şey düzdür, təşəkkürlər")
+      rounds = [
+        () => call("save_order", { lines: [{ code: "o1", text: "No-şpa", quantity: 10, unit: "qutu" }, { code: "o2", text: "Ketonal", quantity: 5, unit: "qutu" }], final: true }),
+        () => said("Təşəkkür edirik! Menecerimiz sifarişi təsdiqləyəcək."),
+      ]
+      expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "answered" }])
+      expect(replies).toEqual([{ to: WA_ID, body: "Təşəkkür edirik! Menecerimiz sifarişi təsdiqləyəcək." }])
+      const same = await order(orderId)
+      // The lines the pharmacy left alone keep the call's own words.
+      expect(same.lines.map((line) => [line.externalId, line.quantity, line.spokenText])).toEqual([[NOSPA, 10, "Noşpa on qutu"], [KETONAL, 5, "Ketonal beş qutu"]])
+      expect(same.pharmacyReceipt).toMatchObject({ status: "sent", review: { changed: false, corrections: 0 } })
+      expect(same.managerNotice).toEqual(told)
+    })
+
+    it("sends the list under its own words when the model saved the correction and said nothing", async () => {
+      await listSent()
+      await pharmacyWrites(conversation, "Кетонал не нужен, уберите")
+      rounds = [() => call("save_order", { lines: [{ code: "o1", text: "Но-шпа", quantity: 10, unit: "qutu" }], final: true }), () => null]
+      expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "answered" }])
+      // The pharmacy wrote in Russian: the words around the list are Russian, the names are 1C's.
+      expect(replies[0].body).toBe(["Поправку записали.", "", "Заказ TS-1001 сейчас:", "1. No-şpa 2ml 40 mq № 25 — 10 qutu × 12.50 = 125.00 AZN", "Итого: 125.00 AZN"].join("\n"))
+    })
+
+    it("leaves an order a manager already changed to the manager: nothing is corrected, the pharmacy is told, the team is called", async () => {
+      const orderId = await listSent()
+      // A manager's own change since the call (orders.ts bumps the revision past the station's).
+      await admin.pharmacyPhoneOrder.update({ where: { id: orderId }, data: { revision: { increment: 1 } } })
+      await pharmacyWrites(conversation, "Noşpa 5 qutu olsun")
+      rounds = [
+        () => call("save_order", { lines: [{ code: "o1", text: "Noşpa 5 qutu", quantity: 5, unit: "qutu" }, { code: "o2", text: "Ketonal", quantity: 5, unit: "qutu" }], final: true }),
+        (request) => {
+          expect(lastToolAnswer(request)).toMatchObject({ status: "already_reviewed" })
+          return said("Sifarişiniz artıq menecerdədir, dəyişiklik üçün menecerimiz sizinlə əlaqə saxlayacaq.")
+        },
+      ]
+      expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "answered" }])
+      expect(replies).toEqual([{ to: WA_ID, body: "Sifarişiniz artıq menecerdədir, dəyişiklik üçün menecerimiz sizinlə əlaqə saxlayacaq." }])
+      expect(people).toEqual([conversation])
+      const kept = await order(orderId)
+      expect(kept.lines.map((line) => line.quantity)).toEqual([10, 5])
+      expect((kept.pharmacyReceipt as { review?: unknown }).review).toBeUndefined()
+    })
+
+    it("keeps a line's product and price when 1C stopped listing it since the call", async () => {
+      const orderId = await listSent()
+      soldOut.add(KETONAL)
+      await pharmacyWrites(conversation, "Ketonal 3 qutu olsun")
+      rounds = [
+        () => call("save_order", { lines: [{ code: "o1", text: "No-şpa", quantity: 10, unit: "qutu" }, { code: "o2", text: "Ketonal 3 qutu", quantity: 3, unit: "qutu" }], final: true }),
+        () => said("Ketonal 3 qutu etdim."),
+      ]
+      await quietly()
+      const corrected = await order(orderId)
+      expect(corrected.lines.map((line) => [line.status, line.externalId, line.quantity, line.lineTotal?.toFixed(2)]))
+        .toEqual([["resolved", NOSPA, 10, "125.00"], ["resolved", KETONAL, 3, "24.00"]])
+      expect(corrected.totalAmount.toFixed(2)).toBe("149.00")
+      expect(replies[0].body).toContain("2. Ketonal 2 ml № 10 — 3 qutu × 8.00 = 24.00 AZN")
+    })
+
+    it("reads a message as a new written order once the call's order is decided", async () => {
+      const orderId = await listSent()
+      await admin.pharmacyPhoneOrder.update({ where: { id: orderId }, data: { status: "confirmed", confirmedAt: new Date(clock) } })
+      await pharmacyWrites(conversation, "nospa 10 qutu")
+      rounds = [(request) => {
+        expect(request.system).toContain("No order yet in this chat.")
+        expect(request.system).not.toContain("THIS CHAT IS ABOUT AN ORDER GIVEN ON A PHONE CALL")
+        return said("Nə sifariş etmək istəyirsiniz?")
+      }]
+      expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "answered" }])
+      expect((await order(orderId)).lines).toHaveLength(2)
+    })
   })
 
   it("keeps the sessions under the organization's policy", async () => {
