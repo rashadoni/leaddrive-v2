@@ -13,6 +13,7 @@ import { ArrowLeft, Pencil, Trash2, FileText, Calendar, DollarSign, Hash, Clock,
 import { ColorStatCard } from "@/components/color-stat-card"
 import { InfoHint } from "@/components/info-hint"
 import { Hint } from "@/components/hint"
+import { RecordDiscussion } from "@/components/discussions/record-discussion"
 import { EsignSignatureSheet } from "@/components/contract-esign-signature-sheet"
 import { ContractPaperSignatureButton, ContractPaperSignatureRow, type PaperSignatureInfo } from "@/components/contracts/contract-paper-signature"
 import { deleteRefusal, signedTextRefusal } from "@/lib/clm/contract-safety-rules"
@@ -1772,6 +1773,9 @@ export default function ContractDetailPage() {
               <PenLine className="h-4 w-4 mr-1.5" /> {t("openEditor")}
             </Button>
           )}
+
+          {/* «Müzakirə»: what colleagues say about this contract; the other side never sees it. */}
+          <RecordDiscussion record="contract" size="default" recordId={contract.id} title={[contract.contractNumber, contract.title].filter(Boolean).join(" · ")} />
 
           {/* View Document — always visible, secondary style */}
           <Button variant="outline" onClick={() => setDocOpen(true)}>

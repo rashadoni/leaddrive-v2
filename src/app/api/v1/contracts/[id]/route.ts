@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { Prisma } from "@prisma/client"
+import { discussionFileNames, removeDiscussionFiles } from "@/lib/discussions/files"
 import { prisma } from "@/lib/prisma"
 import { PAGE_SIZE } from "@/lib/constants"
 import { normalizeContractRow, decimalToNumber } from "@/lib/prisma-decimal"
@@ -406,6 +407,7 @@ export const DELETE = withRlsAuth("contracts", "delete", async (_req, auth, { pa
       constructor(readonly code: DeleteBlocker | "CONTRACT_STATE_CHANGED") { super(code) }
     }
     let draftInvoices = 0
+    const discussionFiles = await discussionFileNames(orgId, { contracts: [id] })
     try {
       await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
         await tx.$queryRaw`SELECT id FROM "contracts" WHERE id = ${id} AND "organizationId" = ${orgId} FOR UPDATE`
@@ -438,6 +440,8 @@ export const DELETE = withRlsAuth("contracts", "delete", async (_req, auth, { pa
       throw e
     }
 
+    // «Müzakirə» went with the contract (foreign key); its files are still on the disk.
+    await removeDiscussionFiles(discussionFiles)
     return NextResponse.json({ success: true, data: { deleted: id, draftInvoicesDeleted: draftInvoices } })
   } catch (e) {
     console.error(e)

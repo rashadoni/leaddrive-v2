@@ -214,7 +214,7 @@ pgDescribe("online booking on a real Postgres", () => {
     // Only in this newly created scratch DB: replace the empty booking subset
     // with its original schema, then apply both actual forward migrations.
     prismaCli(["db", "execute", "--url", scratch!.url, "--stdin"], process.env, `DROP TABLE IF EXISTS booking_resources, booking_reminders, booking_offers, booking_change_notes, booking_integration_bindings, booking_secrets, booking_coordinator_grants, bookings, booking_pages CASCADE;`)
-    for (const migration of ["20261101090000_online_booking", "20261102090000_booking_workspace", "20261102100000_booking_commands", "20261120090000_booking_page_price_category", "20261121090000_booking_offers", "20261122090000_booking_offer_review", "20261123090000_booking_reminders", "20261129090000_booking_page_host_variants", "20261130090000_booking_page_add_ons", "20261201090000_booking_page_photo", "20261202090000_booking_page_capacity", "20261203090000_booking_deposit", "20261211090000_booking_contact_link", "20261215090000_booking_resources", "20261215090100_booking_resource_columns", "20261215090200_booking_chair_uniqueness"]) {
+    for (const migration of ["20261101090000_online_booking", "20261102090000_booking_workspace", "20261102100000_booking_commands", "20261120090000_booking_page_price_category", "20261121090000_booking_offers", "20261122090000_booking_offer_review", "20261123090000_booking_reminders", "20261129090000_booking_page_host_variants", "20261130090000_booking_page_add_ons", "20261201090000_booking_page_photo", "20261202090000_booking_page_capacity", "20261203090000_booking_deposit", "20261211090000_booking_contact_link", "20261215090000_booking_resources", "20261215090100_booking_resource_columns", "20261215090200_booking_chair_uniqueness", "20270207100000_booking_contact_projection"]) {
       prismaCli(["db", "execute", "--url", scratch!.url, "--stdin"], process.env, readFileSync(path.join(ROOT, `prisma/migrations/${migration}/migration.sql`), "utf8"))
       if (migration === "20261101090000_online_booking") {
         prismaCli(["db", "execute", "--url", scratch!.url, "--stdin"], process.env, `
@@ -557,7 +557,7 @@ pgDescribe("online booking on a real Postgres", () => {
     expect(body.data.days[0].slots[0].hostIds).toEqual([])
   })
 
-  it("books: the meeting, the host's task, a lead and the customer's e-mail", async () => {
+  it("books: the meeting, the host's task, the client as a contact and the customer's e-mail", async () => {
     const slug = await newPage()
     const startsAt = await someSlot(slug)
 
@@ -570,10 +570,11 @@ pgDescribe("online booking on a real Postgres", () => {
     const booking = await bypass(() => prisma.booking.findFirstOrThrow({ where: { startsAt: new Date(startsAt) } }))
     expect(booking).toMatchObject({ hostUserId: HOST_A, status: "confirmed", name: "Müştəri", organizationId: ORG })
     const task = await bypass(() => prisma.task.findUniqueOrThrow({ where: { id: booking.taskId! } }))
-    expect(task).toMatchObject({ assignedTo: HOST_A, relatedType: "lead", relatedId: booking.leadId })
+    expect(task).toMatchObject({ assignedTo: HOST_A, relatedType: "contact", relatedId: booking.contactId })
+    expect(booking.leadId).toBeNull()
     expect(task.dueDate?.toISOString()).toBe(startsAt)
-    const lead = await bypass(() => prisma.lead.findUniqueOrThrow({ where: { id: booking.leadId! } }))
-    expect(lead).toMatchObject({ contactName: "Müştəri", source: `booking:${slug}`, assignedTo: HOST_A })
+    const client = await bypass(() => prisma.contact.findUniqueOrThrow({ where: { id: booking.contactId! } }))
+    expect(client).toMatchObject({ fullName: "Müştəri", phone: "+994501234567", email: "client@example.test", source: "booking" })
     expect(mail.sent.some((item) => item.to === "client@example.test")).toBe(true)
 
     // The time is gone from the page.
@@ -596,7 +597,7 @@ pgDescribe("online booking on a real Postgres", () => {
       expect(response.status, await response.clone().text()).toBe(201)
       const { data: { id } } = await response.json()
       const before = await bypass(() => prisma.booking.findUniqueOrThrow({ where: { id } }))
-      expect(before).toMatchObject({ leadId: null, taskId: null })
+      expect(before).toMatchObject({ contactId: null, leadId: null, taskId: null })
 
       try {
         // This changes only this suite's newly created disposable database.
@@ -625,10 +626,10 @@ pgDescribe("online booking on a real Postgres", () => {
       }))
       expect(effects).toEqual([{ status: "succeeded", lastError: null }])
       const after = await bypass(() => prisma.booking.findUniqueOrThrow({ where: { id } }))
-      expect(after.leadId).not.toBeNull()
+      expect(after.contactId).not.toBeNull()
       expect(after.taskId).not.toBeNull()
       expect(await bypass(() => prisma.task.findUniqueOrThrow({ where: { id: after.taskId! } })))
-        .toMatchObject({ assignedTo: HOST_A, status: "pending", relatedId: after.leadId })
+        .toMatchObject({ assignedTo: HOST_A, status: "pending", relatedId: after.contactId })
     },
   )
 
@@ -818,7 +819,8 @@ pgDescribe("online booking on a real Postgres", () => {
     await bypass(() => drain(ORG, 50))
     const twice = await bypass(() => prisma.booking.findUniqueOrThrow({ where: { id } }))
     expect(twice.taskId).toBe(once.taskId)
-    expect(twice.leadId).toBe(once.leadId)
+    expect(once.contactId).not.toBeNull()
+    expect(twice.contactId).toBe(once.contactId)
     const head = await bypass(() => prisma.eventAggregateHead.findUniqueOrThrow({ where: { organizationId_aggregateType_aggregateId: { organizationId: ORG, aggregateType: "booking", aggregateId: id } } }))
     expect(Number(head.currentVersion)).toBe(once.version)
   })
@@ -881,6 +883,8 @@ pgDescribe("online booking on a real Postgres", () => {
     const foreignLead = await bypass(() => prisma.lead.create({ data: { organizationId: OTHER_ORG, contactName: "Foreign lead" } }))
     await expect(bypass(() => prisma.booking.update({ where: { id }, data: { taskId: foreignTask.id } }))).rejects.toThrow()
     await expect(bypass(() => prisma.booking.update({ where: { id }, data: { leadId: foreignLead.id } }))).rejects.toThrow()
+    const foreignContact = await bypass(() => prisma.contact.create({ data: { organizationId: OTHER_ORG, fullName: "Foreign contact" } }))
+    await expect(bypass(() => prisma.booking.update({ where: { id }, data: { contactId: foreignContact.id } }))).rejects.toThrow()
     await expect(bypass(() => prisma.booking.create({ data: {
       organizationId: ORG, bookingPageId: original.bookingPageId, hostUserId: HOST_A,
       startsAt: new Date("2031-01-01T08:00Z"), endsAt: new Date("2031-01-01T08:30Z"),

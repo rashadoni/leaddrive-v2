@@ -22,6 +22,7 @@ import { useLocale, useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { readJsonSafely } from "@/lib/http/read-json-safely"
 import { useShellRefresh } from "@/components/shell-events-provider"
+import { calledInDiscussion } from "@/lib/discussions/model"
 import { deriveSection } from "@/lib/notifications/taxonomy"
 import { onNotificationPreferencesChanged } from "@/lib/notifications/preferences-changed"
 import {
@@ -224,10 +225,12 @@ export function NotificationBell() {
                   : n.entityType === MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY ? MTM_ATTENDANCE_REQUEST_NOTIFICATION_KIND
                   : n.entityType === ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY ? ATTENDANCE_EXPLANATION_NOTIFICATION_KIND : null
                 const waitingAgent = urgentKind !== null
-                const prefAllows = waitingAgent
+                // Called with @ in a record's «Müzakirə»: somebody waits for this person's answer.
+                const calledKind = calledInDiscussion(n.entityType, n.entityId)
+                const prefAllows = waitingAgent || calledKind
                   // Not the section's switch (off by default for «Route & Field»): this
                   // one is shown until the person switches off this very kind.
-                  ? !kindsOff.current.has(urgentKind!)
+                  ? !kindsOff.current.has((urgentKind ?? calledKind)!)
                   : pushPrefs.current === null ||
                     (section !== null && (pushPrefs.current[section] ?? true))
                 if (prefAllows) {
