@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useOrgModules } from "@/lib/client/use-org-modules"
+import { formatSignerPhone } from "@/lib/esign/signer-contact"
 import { formatDate, formatTime } from "@/lib/format-date"
 import { BookingCreatePanel } from "./booking-create-panel"
 
@@ -93,6 +94,11 @@ function whatsAppLink(phone: string | null): string | null {
   let digits = phone.replace(/\D/g, "")
   if (/^0\d{9}$/.test(digits)) digits = `994${digits.slice(1)}`
   return digits.length >= 10 ? `https://wa.me/${digits}` : null
+}
+/** One look for every number: a card made here keeps «+994501234567», an older one «+994 50 123 45 67». */
+function shownPhone(phone: string): string {
+  const compact = phone.replace(/[\s().-]/g, "")
+  return /^\+994\d{9}$/.test(compact) ? formatSignerPhone(compact) : phone
 }
 const keyOf = (client: { type: ClientType; id: string }) => `${client.type}:${client.id}`
 function parseKey(value: string | null): { type: ClientType; id: string } | null {
@@ -217,7 +223,8 @@ export function BookingClientsPanel({ timezone, pages, hosts }: {
                   <span>{t("clientsColClient")}</span><span>{t("clientsColOrigin")}</span><span>{t("clientsColVisits")}</span><span>{t("clientsColLast")}</span><span>{t("clientsColNext")}</span>
                 </div>
                 {rows.map((row) => {
-                  const active = selected !== null && keyOf(selected) === keyOf(row)
+                  // A link may name another card of the same person; the opened card says which row is theirs.
+                  const active = selected !== null && keyOf(card.data ?? selected) === keyOf(row)
                   return (
                     <div role="listitem" key={keyOf(row)} className="border-b border-border last:border-b-0">
                       <button
@@ -231,7 +238,7 @@ export function BookingClientsPanel({ timezone, pages, hosts }: {
                           <span aria-hidden="true" className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold ${avatarStyle(row.id)}`}>{initials(row.name)}</span>
                           <span className="min-w-0">
                             <span className="block truncate font-medium">{row.name}</span>
-                            <span className="block truncate text-xs text-muted-foreground tabular-nums">{row.phone ?? t("clientsNoPhone")}</span>
+                            <span className="block truncate text-xs text-muted-foreground tabular-nums">{row.phone ? shownPhone(row.phone) : t("clientsNoPhone")}</span>
                           </span>
                         </span>
                         <span className="hidden md:block"><span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${ORIGIN_STYLE[row.origin]}`}>{t(`clientsOrigin_${row.origin}`)}</span></span>
@@ -345,7 +352,7 @@ function ClientCardView({ card, dayOf, momentOf, canBook, onBook, onEdit, onClos
           <span aria-hidden="true" className={`grid h-12 w-12 shrink-0 place-items-center rounded-full text-base font-bold ${avatarStyle(card.id)}`}>{initials(card.name)}</span>
           <div className="min-w-0">
             <h2 className="truncate text-lg font-semibold">{card.name}</h2>
-            <p className="text-sm text-muted-foreground tabular-nums">{card.phone ?? t("clientsNoPhone")}</p>
+            <p className="text-sm text-muted-foreground tabular-nums">{card.phone ? shownPhone(card.phone) : t("clientsNoPhone")}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -386,7 +393,7 @@ function ClientCardView({ card, dayOf, momentOf, canBook, onBook, onEdit, onClos
         <section className="border-t border-border p-4 sm:p-5 lg:border-l lg:border-t-0" aria-label={t("clientsDetails")}>
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("clientsDetails")}</h3>
           <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
-            <dt className="text-muted-foreground">{t("clientsPhone")}</dt><dd className="tabular-nums">{card.phone ?? "—"}</dd>
+            <dt className="text-muted-foreground">{t("clientsPhone")}</dt><dd className="tabular-nums">{card.phone ? shownPhone(card.phone) : "—"}</dd>
             <dt className="text-muted-foreground">{t("clientsEmail")}</dt><dd className="break-all">{card.email ?? "—"}</dd>
             <dt className="text-muted-foreground">{t("clientsCame")}</dt><dd>{t(`clientsOrigin_${card.origin}`)}</dd>
             <dt className="text-muted-foreground">{t("clientsNote")}</dt><dd className="whitespace-pre-line">{card.note ?? "—"}</dd>

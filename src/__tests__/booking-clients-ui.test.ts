@@ -112,6 +112,7 @@ describe("«Müştərilər»", () => {
     expect(rows()).toHaveLength(2)
     expect(rows()[0].textContent).toContain("Nigar Əliyeva")
     expect(rows()[0].textContent).toContain("15:00")
+    expect(rows()[0].textContent).toContain("+994 55 123 45 67")
     expect(rows()[1].textContent).toContain(t.clientsNoPhone)
     expect(container.textContent).toContain(t.clientsPick)
   })
