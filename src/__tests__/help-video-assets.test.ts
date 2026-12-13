@@ -23,6 +23,20 @@ describe("help video availability", () => {
     expect(HELP_VIDEO_AVAILABILITY).toEqual(collectAvailability())
   })
 
+  it("opens the loyalty builder on how a customer gets the card, and keeps the builder's own film where that one is not recorded", () => {
+    const films = (path: string, locale: HelpVideoLocale) => {
+      const screen = getHelpVideoForPath(path, locale)!
+      return getHelpVideoPlaylist(screen, locale, screen).map((film) => film.slug)
+    }
+    for (const locale of ["az", "ru"] as const) {
+      expect(films("/loyalty/builder", locale)).toEqual(["loyalty-card", "loyalty-builder"])
+      expect(films("/loyalty/pos", locale)).toEqual(["loyalty-pos", "loyalty-card"])
+    }
+    expect(films("/loyalty/builder", "en")).toEqual(["loyalty-builder"])
+    expect(films("/loyalty/pos", "en")).toEqual(["loyalty-pos"])
+    expect(formatHelpVideoTitle("loyalty-card", "az")).toBe("Müştəri kartı necə alır")
+  })
+
   it("offers a video only for sections that actually have one", () => {
     for (const locale of LOCALES) {
       expect(getHelpVideoForPath("/deals", locale)?.slug).toBe("deals")
@@ -227,10 +241,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261208-sequences-guides",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261213-loyalty-card",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261208-sequences-guides",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261213-loyalty-card",
     )
   })
 
@@ -289,7 +303,7 @@ describe("help video assets", () => {
       ["/cdp/merge-queue", "cdp-merge-queue"],
       ["/campaigns", "campaigns"],
       ["/segments", "segments"],
-      ["/loyalty/builder", "loyalty-builder"],
+      ["/loyalty/builder", "loyalty-card"],
       ["/loyalty/dashboard", "loyalty-dashboard"],
       ["/loyalty/tiers", "loyalty-tiers"],
       ["/loyalty/earn-rules", "loyalty-earn-rules"],
