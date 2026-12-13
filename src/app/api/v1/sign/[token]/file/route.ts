@@ -11,7 +11,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
-import { pdfResponseHeaders } from "@/lib/clm/contract-pdf-files"
+import { pdfResponseHeaders } from "@/lib/pdf/response-headers"
 import { verifyAndLoad } from "@/lib/esign/signing-session"
 import { buildCurrentPdf, signFileName, STAMP_SIGNER_SELECT } from "@/lib/sign-docs/files"
 import type { StampSigner } from "@/lib/sign-docs/stamp"

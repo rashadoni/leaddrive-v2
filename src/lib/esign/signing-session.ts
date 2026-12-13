@@ -21,7 +21,7 @@ import { createHash, timingSafeEqual } from "crypto"
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { verifyToken } from "@/lib/esign/token-issuer"
-import { issueCopyToken } from "@/lib/esign/signed-copy"
+import { issueCopyToken } from "@/lib/esign/copy-token"
 
 /** A PDF sent for signature (`sign_documents`): its stored name and hash stay on the server. */
 export interface SigningFile {

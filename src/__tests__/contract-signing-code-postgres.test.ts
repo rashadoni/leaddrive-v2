@@ -30,6 +30,7 @@
  * signing code database gate»), where `CONTRACT_SIGNING_CODE_DB_GATE=required` turns a missing
  * URL into a failure.
  */
+import { issueCopyToken } from "@/lib/esign/copy-token"
 import { spawnSync } from "node:child_process"
 import { createRequire } from "node:module"
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
@@ -532,7 +533,7 @@ const isCheck = (statement: string) => /ADD CONSTRAINT[\s\S]*\bCHECK\b/.test(sta
     // the other signer's signing link is not a copy link…
     expect((await copy(ours.token)).status).toBe(401)
     // …and a copy token made for a signer who has not signed finds nothing
-    const early = copies.issueCopyToken(process.env.ESIGN_SECRET!, { eid: envelopeId, sid: ours.id })
+    const early = issueCopyToken(process.env.ESIGN_SECRET!, { eid: envelopeId, sid: ours.id })
     expect((await copy(early)).status).toBe(404)
     // while the copy token does not sign
     expect((await sign(counterparty.token, SIGNATURE)).status).toBe(401)
