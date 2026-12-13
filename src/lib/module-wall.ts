@@ -47,6 +47,7 @@ export const WALL_MODULES: readonly WallModuleDef[] = [
   { id: "projects", block: "team", hrefs: ["/projects"] },
   { id: "field", block: "team", groups: ["Route & Field"] },
   { id: "personnel", block: "team", groups: ["Personnel"] },
+  { id: "approvals", block: "team", groups: ["Signatures & Requests"] },
 
   { id: "reports", block: "insight", groups: ["Analytics"] },
   { id: "davinci", block: "insight", hrefs: ["/ai-command-center"] },

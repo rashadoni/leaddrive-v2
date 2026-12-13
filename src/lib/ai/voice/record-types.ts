@@ -120,6 +120,14 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "procurement/requests/[id]": "pending",
   "procurement/orders/[id]": "pending",
   "manufacturing/orders/[id]": "pending",
+  // A document out for signature: a file and who signs it, seen only by those it concerns.
+  "signatures/[id]": "pending",
+  // One sending of a file to many people: the same people, the same rule.
+  "signatures/batch/[id]": "pending",
+  // A request and its decision: seen only by the author, the deciders and administrators.
+  "requests/[id]": "pending",
+  // What a kind of request asks and who decides it — settings, not a record.
+  "requests/types/[key]": "config",
   // A boards team (its people's tasks). A grouping of people, not a record the
   // assistant reads aloud; like the boards themselves, not registered for voice.
   "boards/team/[teamId]": "pending",

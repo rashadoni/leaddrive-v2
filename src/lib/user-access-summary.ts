@@ -60,6 +60,7 @@ export const HIDEABLE_MODULE_SCOPES: Record<UserHideableId, readonly string[]> =
   finance: ["invoices", "finance", "budgeting", "profitability", "pricing"],
   procurement: ["procurement", "purchase-requests", "procurement-costs"],
   manufacturing: ["manufacturing"],
+  approvals: ["signatures", "requests"],
   analytics: ["reports"],
   mtm: ["mtm"],
   health: ["health"],

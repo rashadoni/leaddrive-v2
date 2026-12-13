@@ -25,7 +25,7 @@ import {
   Settings, DollarSign, Target, Send, Clock,
   TrendingUp, Filter, Workflow, Server, Bell, CalendarDays, Headphones, Package, RefreshCw,
   FolderKanban, Wallet, MapPin, Route, Camera, AlertTriangle,
-  ClipboardList, UserCog, GitBranch, Plug, Keyboard, Shield, Phone, PhoneIncoming,
+  ClipboardCheck, ClipboardList, UserCog, GitBranch, Plug, Keyboard, Shield, Phone, PhoneIncoming,
   Trophy, Activity, FileBarChart, Bot, Sparkles, GraduationCap, Inbox, MessageSquareWarning, Key, Gauge, ChartPie, Award,
   Tag, Wrench, ScanLine, LayoutTemplate, Columns3, Library,
   Globe, Globe2, Hash, LayoutGrid, SearchCheck, Reply, Scale,
@@ -33,7 +33,7 @@ import {
   // Phase 7 Industry Cloud icons
   HeartPulse, Umbrella, Landmark, Tv2, Flame,
   ClipboardPlus, FileBadge, FileCheck, Radio, PackageOpen,
-  KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3,
+  KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3, FileSignature,
   MessageSquareText,
 } from "lucide-react"
 
@@ -306,7 +306,7 @@ export const navItems: NavItem[] = [
   // (not buried in the Parametrlər catch-all). The /settings landing no longer
   // duplicates these tiles.
   { module: "contracts", href: "/settings/approval-rules", icon: GitBranch, tKey: "approvalRulesNav", group: "Contracts Control" },
-  { module: "contracts", href: "/settings/approval-delegates", icon: UserCog, tKey: "approvalDelegatesNav", group: "Contracts Control" },
+  { module: "contracts", href: "/settings/approval-delegates", icon: UserCog, tKey: "approvalDelegatesNav", group: "Contracts Control", homeFallback: { module: "approvals", group: "Signatures & Requests" } },
   { module: "contracts", href: "/contracts/milestones", icon: CheckSquare, tKey: "contractMilestonesNav", group: "Contracts Control" },
   { module: "contracts", href: "/contracts/analytics", icon: BarChart3, tKey: "contractAnalyticsNav", group: "Contracts Control" },
   { module: "crm", href: "/notifications", icon: Bell, tKey: "notifications", group: "CRM" },
@@ -409,6 +409,11 @@ export const navItems: NavItem[] = [
   { module: "finance", href: "/finance", icon: Wallet, tKey: "finance", group: "Finance", permissionScope: "finance" },
   { module: "finance", href: "/profitability", icon: Calculator, tKey: "profitability", group: "Finance", permissionScope: "profitability" },
   { module: "finance", href: "/pricing", icon: DollarSign, tKey: "pricing", group: "Finance" },
+  // ── Signatures & Requests ────────────────────────────────────────────────
+  // «İmza və sorğular» (docs/module-plans/sign-approvals.md, owner 2026-12-13):
+  // its own module, off unless a tenant is given it.
+  { module: "approvals", href: "/requests", icon: ClipboardCheck, tKey: "requests", group: "Signatures & Requests", permissionScope: "requests" },
+  { module: "approvals", href: "/signatures", icon: FileSignature, tKey: "signatures", group: "Signatures & Requests", permissionScope: "signatures" },
   // ── Procurement ──────────────────────────────────────────────────────────
   // Purchasing for a customer order (docs/sales-procurement/README.md): its own
   // module, off unless a tenant is given it.
@@ -647,6 +652,7 @@ export const GROUP_LAUNCHER_STYLE: Record<string, { chip: string; icon: string; 
   Finance:              { chip: "bg-amber-500/15",   icon: "text-amber-600",   dot: "bg-amber-500" },
   Procurement:          { chip: "bg-orange-500/15",  icon: "text-orange-600",  dot: "bg-orange-500" },
   Manufacturing:        { chip: "bg-stone-500/15",   icon: "text-stone-600",   dot: "bg-stone-500" },
+  "Signatures & Requests": { chip: "bg-indigo-500/15", icon: "text-indigo-500", dot: "bg-indigo-500" },
   Analytics:            { chip: "bg-purple-500/15",  icon: "text-purple-500",  dot: "bg-purple-500" },
   ERP:                  { chip: "bg-indigo-500/15",  icon: "text-indigo-500",  dot: "bg-indigo-500" },
   "Route & Field":      { chip: "bg-cyan-500/15",    icon: "text-cyan-500",    dot: "bg-cyan-500" },

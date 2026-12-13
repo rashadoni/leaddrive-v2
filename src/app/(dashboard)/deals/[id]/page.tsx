@@ -48,6 +48,7 @@ import { RecordDiscussion } from "@/components/discussions/record-discussion"
 import { DealLineItems } from "@/components/deals/deal-line-items"
 import { DealProcurementTab } from "@/components/deals/deal-procurement-tab"
 import { DealProductionTab } from "@/components/deals/deal-production-tab"
+import { CardSignatures } from "@/components/signatures/card-signatures"
 import { DealFiles } from "@/components/deals/deal-files"
 import { DealChangeApprovals } from "@/components/deals/deal-change-approvals"
 import { OffersTab } from "@/components/deals/offers-tab"
@@ -910,7 +911,10 @@ export default function DealDetailPage() {
           <DealStageHistory dealId={id} orgId={orgId} createdAt={deal.createdAt} currentStage={deal.stage} stageLabels={stageLabels} />
         ) : (
           // Layout, PDF, photo of the customer order (docs/sales-procurement/README.md, task 4.1).
-          <DealFiles dealId={id} canWrite={canWrite} />
+          <div className="space-y-4">
+            <DealFiles dealId={id} canWrite={canWrite} />
+            <CardSignatures dealId={id} />
+          </div>
         ),
       })),
     },

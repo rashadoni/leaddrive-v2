@@ -343,6 +343,8 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   "manufacturing_my-work": "surface",
   manufacturing_specs: "surface",
   manufacturing_reports: "surface",
+  signatures: "surface",
+  requests: "surface",
   mtm: "surface",
   mtm_map: "surface",
   mtm_analytics: "surface",

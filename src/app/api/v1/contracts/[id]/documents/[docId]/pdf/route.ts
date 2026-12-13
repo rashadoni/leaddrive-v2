@@ -5,7 +5,8 @@
  */
 import { NextResponse } from "next/server"
 import { withRlsAuth } from "@/lib/with-rls"
-import { buildDocumentPdfFile, pdfResponseHeaders } from "@/lib/clm/contract-pdf-files"
+import { buildDocumentPdfFile } from "@/lib/clm/contract-pdf-files"
+import { pdfResponseHeaders } from "@/lib/pdf/response-headers"
 
 export const GET = withRlsAuth("contracts", "read", async (req, { orgId }, { params }: { params: Promise<{ id: string; docId: string }> }) => {
   const { id: contractId, docId } = await params

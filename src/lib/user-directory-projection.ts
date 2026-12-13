@@ -23,6 +23,7 @@ export const USER_ADMIN_SELECT = {
   role: true,
   phone: true,
   department: true,
+  managerId: true,
   isActive: true,
   totpEnabled: true,
   require2fa: true,

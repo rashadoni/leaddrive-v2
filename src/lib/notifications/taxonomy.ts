@@ -111,6 +111,10 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // worker's own list, where its two buttons are.
   production_order: "manufacturing",
   production_stage: "manufacturing",
+  // A document sent for signature (src/lib/sign-docs/notify.ts) — «İmzalar».
+  sign_document:    "signatures",
+  // A request to decide, or an answer to mine (src/lib/requests/notify.ts) — «Sorğular».
+  approval_request: "requests",
   survey:         "campaigns",   // Survey response — gated by campaigns module (Marketing group)
   loyalty:        "loyalty",     // Loyalty tier/redeem — gated by loyalty module (Loyalty Program group)
   // Phase 2d — Industry Cloud emitters (one notable gated kind per vertical)
@@ -286,6 +290,17 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "manufacturing.order.problem",        entityType: "production_order" },
     { kind: "manufacturing.order.ready",          entityType: "production_order" },
     { kind: "manufacturing.order.overdue",        entityType: "production_order" },
+    // «İmzalar»: my turn to sign, everybody signed, somebody refused, a code that did not go.
+    { kind: "signature.your_turn",   entityType: "sign_document" },
+    { kind: "signature.completed",   entityType: "sign_document" },
+    { kind: "signature.declined",    entityType: "sign_document" },
+    { kind: "signature.undelivered", entityType: "sign_document" },
+    // «Sorğular»: somebody waits for my decision, mine was decided, a question and its answer.
+    { kind: "request.to_decide", entityType: "approval_request" },
+    { kind: "request.approved",  entityType: "approval_request" },
+    { kind: "request.rejected",  entityType: "approval_request" },
+    { kind: "request.question",  entityType: "approval_request" },
+    { kind: "request.answer",    entityType: "approval_request" },
     // Phase 2c — Marketing: survey response (gated by campaigns module)
     { kind: "survey.response",     entityType: "survey" },
     // Phase 2c — Loyalty Program: notable low-volume loyalty events only (NOT per-earn spam)

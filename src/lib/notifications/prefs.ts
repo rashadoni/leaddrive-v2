@@ -55,6 +55,8 @@ export const DEFAULT_SECTION_PUSH: Record<string, boolean> = {
   Procurement: true,
   // The same for the workshop: your stage can start, work has stopped, the order is ready or late.
   Manufacturing: true,
+  // A document waits for this very person, or one they sent was answered.
+  "Signatures & Requests": true,
   Analytics: false,
   Communication: false,
   VoIP: false,

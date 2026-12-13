@@ -240,12 +240,3 @@ export async function buildDocumentPdfFile(
     .slice(0, 80)
   return { ok: true, bytes, filename: `${base}.pdf` }
 }
-
-export function pdfResponseHeaders(filename: string, download: boolean): HeadersInit {
-  return {
-    "Content-Type": "application/pdf",
-    "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${filename}"`,
-    // Contracts are sensitive — do not let a CDN cache them.
-    "Cache-Control": "private, no-store",
-  }
-}

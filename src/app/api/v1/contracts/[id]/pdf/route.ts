@@ -23,7 +23,8 @@
 import { NextResponse } from "next/server"
 import { orgHasModule, moduleDisabledResponse } from "@/lib/api-auth"
 import { withRls } from "@/lib/with-rls"
-import { buildContractPdfFile, pdfResponseHeaders } from "@/lib/clm/contract-pdf-files"
+import { buildContractPdfFile } from "@/lib/clm/contract-pdf-files"
+import { pdfResponseHeaders } from "@/lib/pdf/response-headers"
 
 export const GET = withRls(async (req, { orgId, session }, { params }: { params: Promise<{ id: string }> }) => {
   if (session?.role !== "superadmin" && !(await orgHasModule(orgId, "contracts")))
