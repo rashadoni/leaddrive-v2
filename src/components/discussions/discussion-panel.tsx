@@ -22,7 +22,7 @@ import {
   type DiscussionRecord,
 } from "@/lib/discussions/model"
 import type { Discussion, OutgoingMessage, SendProblem } from "./use-discussion"
-import type { PanelPlace } from "./record-discussion"
+import { PANEL_FRAME, type PanelPlace } from "@/components/side-panel"
 
 const AVATAR = ["bg-[#334155]", "bg-[#9d174d]", "bg-[#0f766e]", "bg-[#1d4ed8]", "bg-[#6d28d9]", "bg-[#92400e]", "bg-[#3f6212]", "bg-[#155e75]"]
 const MINE = "border-[#fbdcc6] bg-[#fff3ea] dark:border-[#54382a] dark:bg-[#33231a]"
@@ -314,9 +314,7 @@ export function DiscussionPanel({ record, title, place, open, focus, discussion,
       onKeyDown={(event) => { if (event.key === "Escape" && !menu && !event.defaultPrevented) { event.stopPropagation(); onClose() } }}
       className={cn(
         "flex min-w-0 flex-col border-l bg-card text-sm text-foreground shadow-[-8px_0_24px_rgba(15,27,45,0.06)] [&[hidden]]:hidden",
-        place === "beside" && "relative h-full w-[420px]",
-        place === "over" && "absolute inset-y-0 right-0 z-40 w-[420px] max-w-full shadow-[-12px_0_40px_rgba(15,27,45,0.18)]",
-        place === "full" && "fixed inset-0 z-50 h-dvh border-0 shadow-none",
+        PANEL_FRAME[place],
       )}
     >
       <header className="grid flex-none gap-2.5 border-b px-4 py-3">

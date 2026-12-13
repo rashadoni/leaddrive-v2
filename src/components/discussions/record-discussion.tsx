@@ -10,30 +10,9 @@ import { Button } from "@/components/ui/button"
 import { Hint } from "@/components/hint"
 import { cn } from "@/lib/utils"
 import { DISCUSSION_PARAM, type DiscussionRecord } from "@/lib/discussions/model"
+import { SIDE_PANEL_ID, placeNow, type PanelPlace } from "@/components/side-panel"
 import { DiscussionPanel } from "./discussion-panel"
 import { useDiscussion } from "./use-discussion"
-
-/** Where the panel is drawn: beside the page, in the dashboard's own row (src/app/(dashboard)/layout.tsx). */
-export const SIDE_PANEL_ID = "dashboard-side-panel"
-const PANEL_WIDTH = 420
-/** The card keeps at least this much beside the panel; with less the panel lies over it. */
-const CARD_MIN_WIDTH = 700
-const PHONE_WIDTH = 640
-
-export type PanelPlace = "beside" | "over" | "full"
-
-/** Beside the card when both fit, over it when they do not, the whole screen on a phone. */
-export function panelPlace(windowWidth: number, workspaceWidth: number): PanelPlace {
-  if (windowWidth < PHONE_WIDTH) return "full"
-  return workspaceWidth - PANEL_WIDTH >= CARD_MIN_WIDTH ? "beside" : "over"
-}
-
-/** Measured before the panel is drawn, so it never shows in one place and jumps to another. */
-function placeNow(host: HTMLElement | null): PanelPlace {
-  const workspace = host?.previousElementSibling
-  const menu = workspace instanceof HTMLElement ? workspace.offsetLeft : 0
-  return panelPlace(window.innerWidth, (host?.parentElement?.clientWidth ?? window.innerWidth) - menu)
-}
 
 /**
  * «Müzakirə» in a card's header: the button with its number — orange when colleagues wrote something new, quiet

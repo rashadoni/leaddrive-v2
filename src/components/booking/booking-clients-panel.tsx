@@ -1,17 +1,20 @@
 "use client"
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react"
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react"
+import { createPortal } from "react-dom"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { CalendarPlus, MessageCircle, Pencil, Search, UserPlus, Users, X } from "lucide-react"
+import { ArrowDown, ArrowLeft, ArrowUp, CalendarPlus, MessageCircle, Pencil, Search, UserPlus, Users, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { CrmSection } from "@/components/ui/crm-section"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { PANEL_FRAME, SIDE_PANEL_ID, usePanelPlace, type PanelPlace } from "@/components/side-panel"
+import { cn } from "@/lib/utils"
 import { useOrgModules } from "@/lib/client/use-org-modules"
 import { formatSignerPhone } from "@/lib/esign/signer-contact"
 import { formatDate, formatTime } from "@/lib/format-date"
@@ -34,6 +37,11 @@ import { BookingCreatePanel } from "./booking-create-panel"
  * everyone added by hand, the four tiles over it, and the card of the client picked in it: their
  * visits, their details, «Записать на визит», «Написать в WhatsApp», «Изменить». Every number comes
  * from the server over the whole list (lib/booking/clients); the screen only draws it.
+ *
+ * The card stands beside the list and the list does not move (owner, the same evening: «когда нажимаю на
+ * имя, меня спускает в самый низ… а что будет, когда будет 500 клиентов»; mockup — «Давай»). It used to
+ * open under the list and scroll the page down to it. Now the pressed row stays under the pointer, the next
+ * one is a press or an arrow away, the search stays on top and the rest of the list loads as it is scrolled.
  */
 
 type ClientType = "contact" | "lead"
@@ -98,6 +106,29 @@ function parseKey(value: string | null): { type: ClientType; id: string } | null
   return match ? { type: match[1] as ClientType, id: match[2] } : null
 }
 
+/** The list keeps this much beside the card: a name, the number of visits and the next one. */
+const LIST_MIN_WIDTH = 540
+const VISITS_SHOWN = 4
+const ROW_WIDE = "md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_5rem_minmax(0,1fr)_minmax(0,1.2fr)]"
+const ROW_NARROW = "md:grid-cols-[minmax(0,2fr)_3.5rem_minmax(0,1.1fr)]"
+
+function datesIn(locale: string, timezone: string) {
+  const dayOf = (iso: string) => formatDate(iso, locale, { day: "numeric", month: "short", timeZone: timezone })
+  const momentOf = (iso: string) => `${dayOf(iso)}, ${formatTime(iso, locale, { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: timezone })}`
+  return { dayOf, momentOf }
+}
+
+/** The element whose scrolling moves this one: the dashboard scrolls inside itself, not the window. */
+function scrollerOf(element: HTMLElement | null): HTMLElement | null {
+  for (let node = element?.parentElement ?? null; node; node = node.parentElement) {
+    if (/auto|scroll/.test(window.getComputedStyle(node).overflowY)) return node
+  }
+  return null
+}
+
+const rowIn = (list: HTMLElement | null, key: string | null) =>
+  key ? [...list?.querySelectorAll<HTMLElement>("[data-client]") ?? []].find((row) => row.dataset.client === key) ?? null : null
+
 async function readJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(url, { signal, cache: "no-store" })
   const body = await response.json().catch(() => null) as { data?: T } | null
@@ -113,7 +144,6 @@ export function BookingClientsPanel({ timezone, pages, hosts }: {
   const t = useTranslations("booking")
   const locale = INTL[useLocale()] ?? "az-AZ"
   const router = useRouter()
-  const pathname = usePathname()
   const params = useSearchParams()
   const queryClient = useQueryClient()
   const [search, setSearch] = useState("")
@@ -121,8 +151,15 @@ export function BookingClientsPanel({ timezone, pages, hosts }: {
   const [filter, setFilter] = useState<Filter>("all")
   const [editing, setEditing] = useState<{ mode: "new" | "edit"; client?: ClientCard; name?: string } | null>(null)
   const [visitFor, setVisitFor] = useState<ClientCard | null>(null)
-  const cardRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const endRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLElement>(null)
+  const held = useRef<{ key: string; top: number } | null>(null)
+  const inHistory = useRef(false)
   const selected = parseKey(params.get("client"))
+  const selectedKey = selected ? keyOf(selected) : null
+  const place = usePanelPlace(selected !== null, LIST_MIN_WIDTH)
+  const narrow = place === "beside"
   useEffect(() => { const timer = window.setTimeout(() => setQuery(search.trim()), 300); return () => window.clearTimeout(timer) }, [search])
 
   const list = useInfiniteQuery({
@@ -135,22 +172,99 @@ export function BookingClientsPanel({ timezone, pages, hosts }: {
   const first = list.data?.pages[0]
   const rows = useMemo(() => list.data?.pages.flatMap((page) => page.items) ?? [], [list.data])
   const card = useQuery({
-    queryKey: ["booking-client", selected ? keyOf(selected) : null],
+    queryKey: ["booking-client", selectedKey],
     enabled: Boolean(selected),
     retry: false,
     queryFn: ({ signal }) => readJson<ClientCard>(`/api/v1/bookings/clients/${selected!.type}/${encodeURIComponent(selected!.id)}`, signal),
   })
 
-  const dayOf = (iso: string) => formatDate(iso, locale, { day: "numeric", month: "short", timeZone: timezone })
-  const momentOf = (iso: string) => `${dayOf(iso)}, ${formatTime(iso, locale, { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: timezone })}`
+  const { dayOf, momentOf } = datesIn(locale, timezone)
 
-  function select(client: { type: ClientType; id: string } | null) {
-    const next = new URLSearchParams(params.toString())
-    if (client) next.set("client", keyOf(client))
-    else next.delete("client")
-    router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false })
-    if (client) window.setTimeout(() => cardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60)
+  // A link may name another card of the same person; the opened card says which row is theirs.
+  const activeKey = card.data ? keyOf(card.data) : selectedKey
+  const at = activeKey ? rows.findIndex((row) => keyOf(row) === activeKey) : -1
+
+  /** Opening and closing the card changes the width of the page: the row it is about must not move meanwhile. */
+  function hold(key: string | null) {
+    const row = rowIn(listRef.current, key)
+    held.current = key && row ? { key, top: row.getBoundingClientRect().top } : null
   }
+  useLayoutEffect(() => {
+    const was = held.current
+    held.current = null
+    const row = rowIn(listRef.current, was?.key ?? null)
+    const scroller = row ? scrollerOf(row) : null
+    if (was && row && scroller) scroller.scrollTop += row.getBoundingClientRect().top - was.top
+  }, [selectedKey, place])
+
+  /**
+   * The picked client is in the address, so a card can be linked and «Back» closes it. The address changes
+   * without asking the server for the page again: browsing with the arrows would ask it at every press.
+   */
+  function goTo(client: { type: ClientType; id: string } | null) {
+    const url = new URL(window.location.href)
+    if (client) url.searchParams.set("client", keyOf(client))
+    else url.searchParams.delete("client")
+    const address = `${url.pathname}${url.search}${url.hash}`
+    if (client && !selected) { inHistory.current = true; window.history.pushState(null, "", address) }
+    else window.history.replaceState(null, "", address)
+  }
+  function select(client: { type: ClientType; id: string }) {
+    hold(keyOf(client))
+    goTo(client)
+  }
+  function close() {
+    const key = activeKey
+    hold(key)
+    if (inHistory.current) { inHistory.current = false; window.history.back() }
+    else goTo(null)
+    window.setTimeout(() => rowIn(listRef.current, key)?.focus({ preventScroll: true }), 60)
+  }
+  async function step(by: 1 | -1) {
+    if (at < 0) return
+    let next: BookingClientListRow | undefined = rows[at + by]
+    if (!next && by === 1 && list.hasNextPage) next = (await list.fetchNextPage()).data?.pages.flatMap((page) => page.items)[at + 1]
+    if (!next) return
+    const key = keyOf(next)
+    goTo(next)
+    window.setTimeout(() => rowIn(listRef.current, key)?.scrollIntoView({ block: "nearest" }), 30)
+  }
+
+  // One function for every row and every render: a press on one of 500 rows redraws two of them, not 500.
+  const press = useRef<(row: BookingClientListRow) => void>(() => {})
+  useEffect(() => { press.current = (row) => activeKey === keyOf(row) ? close() : select(row) })
+  const pressRow = useCallback((row: BookingClientListRow) => press.current(row), [])
+
+  const busyElsewhere = editing !== null || visitFor !== null
+  const keys = useRef<(event: KeyboardEvent) => void>(() => {})
+  useEffect(() => {
+    keys.current = (event) => {
+      if (!selected || busyElsewhere || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+      const target = event.target instanceof HTMLElement ? event.target : document.body
+      const typing = target.matches("input, textarea, select, [contenteditable=true]")
+      if (event.key === "Escape") { if (!typing || !search) close(); return }
+      const ours = target === document.body || listRef.current?.contains(target) || panelRef.current?.contains(target)
+      if (typing || !ours || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return
+      event.preventDefault()
+      void step(event.key === "ArrowDown" ? 1 : -1)
+    }
+  })
+  useEffect(() => {
+    const listen = (event: KeyboardEvent) => keys.current(event)
+    window.addEventListener("keydown", listen)
+    return () => window.removeEventListener("keydown", listen)
+  }, [])
+  // On a phone the card is the whole screen: whoever reads with a screen reader is taken to it.
+  useEffect(() => { if (place === "full") panelRef.current?.focus({ preventScroll: true }) }, [place])
+
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = list
+  useEffect(() => {
+    const end = endRef.current
+    if (!end || !hasNextPage || isFetchingNextPage || isFetchNextPageError || typeof IntersectionObserver === "undefined") return
+    const watcher = new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) void fetchNextPage() }, { root: scrollerOf(end), rootMargin: "800px 0px" })
+    watcher.observe(end)
+    return () => watcher.disconnect()
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, rows.length])
   function refresh() {
     void queryClient.invalidateQueries({ queryKey: ["booking-clients-list"] })
     // The staff form's own search keeps its answers for half a minute.
@@ -192,8 +306,9 @@ export function BookingClientsPanel({ timezone, pages, hosts }: {
 
       <BookingBirthdays onOpen={select} />
 
-      <CrmSection className="overflow-hidden p-0 sm:p-0">
-        <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
+      {/* «overflow-clip», not «hidden»: the search inside must stay on top of the page while the list is scrolled. */}
+      <CrmSection className="overflow-clip p-0 sm:p-0">
+        <div className="sticky -top-3 z-10 flex flex-wrap items-center gap-2 rounded-t-xl border-b border-border bg-card p-3 sm:-top-4 lg:-top-8">
           <div className="relative min-w-0 flex-[1_1_16rem]">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input aria-label={t("clientsSearch")} placeholder={t("clientsSearch")} className="pl-9" value={search} onChange={(event) => setSearch(event.target.value)} />
@@ -204,7 +319,7 @@ export function BookingClientsPanel({ timezone, pages, hosts }: {
             ))}
           </div>
         </div>
-        {list.isError ? <p role="alert" className="p-4 text-sm text-destructive">{t("clientsLoadFailed")}</p>
+        {list.isError && !list.data ? <p role="alert" className="p-4 text-sm text-destructive">{t("clientsLoadFailed")}</p>
           : list.isLoading ? <p role="status" className="p-8 text-center text-sm text-muted-foreground">{t("workspaceLoading")}</p>
             : rows.length === 0 ? (
               <div className="px-4 py-10 text-center">
@@ -218,72 +333,50 @@ export function BookingClientsPanel({ timezone, pages, hosts }: {
                 </>}
               </div>
             ) : (
-              <div role="list" aria-busy={list.isFetching}>
-                <div aria-hidden="true" className="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_5rem_minmax(0,1fr)_minmax(0,1.2fr)] gap-4 border-b border-border px-4 py-2 text-xs font-medium text-muted-foreground md:grid">
-                  <span>{t("clientsColClient")}</span><span>{t("clientsColOrigin")}</span><span>{t("clientsColVisits")}</span><span>{t("clientsColLast")}</span><span>{t("clientsColNext")}</span>
+              <div ref={listRef} role="list" aria-busy={list.isFetching}>
+                <div aria-hidden="true" className={cn("hidden gap-4 border-b border-border px-4 py-2 text-xs font-medium text-muted-foreground md:grid", narrow ? ROW_NARROW : ROW_WIDE)}>
+                  <span>{t("clientsColClient")}</span>{narrow ? null : <span>{t("clientsColOrigin")}</span>}<span>{t("clientsColVisits")}</span>{narrow ? null : <span>{t("clientsColLast")}</span>}<span>{t("clientsColNext")}</span>
                 </div>
-                {rows.map((row) => {
-                  // A link may name another card of the same person; the opened card says which row is theirs.
-                  const active = selected !== null && keyOf(card.data ?? selected) === keyOf(row)
-                  return (
-                    <div role="listitem" key={keyOf(row)} className="border-b border-border last:border-b-0">
-                      <button
-                        type="button"
-                        data-testid="booking-client-row"
-                        aria-pressed={active}
-                        onClick={() => select(row)}
-                        className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 text-left text-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_5rem_minmax(0,1fr)_minmax(0,1.2fr)] ${active ? "bg-primary/5" : ""}`}
-                      >
-                        <span className="flex min-w-0 items-center gap-3">
-                          <span aria-hidden="true" className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold ${avatarStyle(row.id)}`}>{initials(row.name)}</span>
-                          <span className="min-w-0">
-                            <span className="block truncate font-medium">{row.name}</span>
-                            <span className="block truncate text-xs text-muted-foreground tabular-nums">{row.phone ? shownPhone(row.phone) : t("clientsNoPhone")}</span>
-                          </span>
-                        </span>
-                        <span className="hidden md:block"><span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${ORIGIN_STYLE[row.origin]}`}>{t(`clientsOrigin_${row.origin}`)}</span></span>
-                        <span className="text-right text-xs text-muted-foreground tabular-nums md:text-left md:text-sm md:text-foreground">
-                          <span className="md:hidden">{t("clientsVisitsShort", { count: row.visits })}</span>
-                          <span className="hidden md:inline">{row.visits}</span>
-                        </span>
-                        <span className="hidden md:block">{row.lastVisit ? dayOf(row.lastVisit) : "—"}</span>
-                        <span className="col-span-2 md:col-span-1">{row.nextVisit ? <span className="text-xs font-semibold text-primary">{momentOf(row.nextVisit)}</span> : <span className="hidden text-muted-foreground md:inline">—</span>}</span>
-                      </button>
-                    </div>
-                  )
-                })}
+                {rows.map((row) => <ClientRow key={keyOf(row)} row={row} active={activeKey === keyOf(row)} narrow={narrow} locale={locale} timezone={timezone} onPress={pressRow} />)}
               </div>
             )}
         {rows.length > 0 ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground">
-            <span>{t("clientsShowing", { shown: rows.length, total: first?.matching ?? rows.length })}</span>
+          <div ref={endRef} className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground">
+            <span>{isFetchNextPageError ? <span role="alert" className="mr-2 text-destructive">{t("clientsMoreFailed")}</span> : null}{t("clientsShowing", { shown: rows.length, total: first?.matching ?? rows.length })}</span>
             {list.hasNextPage ? <Button size="sm" variant="outline" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{t("clientsMore")}</Button> : null}
           </div>
         ) : null}
       </CrmSection>
       <p className="text-xs text-muted-foreground">{t("clientsLegend")}</p>
 
-      <div ref={cardRef} className="scroll-mt-4">
-        {!selected ? (
-          rows.length ? <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">{t("clientsPick")}</p> : null
-        ) : card.isError ? (
-          <CrmSection tone="warning" role="status">{t("clientsCardMissing")}</CrmSection>
-        ) : !card.data ? (
-          <p role="status" className="py-6 text-center text-sm text-muted-foreground">{t("workspaceLoading")}</p>
-        ) : (
-          <ClientCardView
-            card={card.data}
-            dayOf={dayOf}
-            momentOf={momentOf}
-            timezone={timezone}
-            canBook={pages.length > 0}
-            onBook={() => setVisitFor(card.data!)}
-            onEdit={() => setEditing({ mode: "edit", client: card.data! })}
-            onClose={() => select(null)}
-            onOpenVisit={(id) => router.push(`/meetings?booking=${encodeURIComponent(id)}`)}
-          />
-        )}
-      </div>
+      {selected && place ? createPortal(
+        <ClientPanel
+          panelRef={panelRef}
+          place={place}
+          label={card.data?.name ?? rows[at]?.name ?? t("clientsTab")}
+          position={at < 0 ? null : `${at + 1} / ${first?.matching ?? rows.length}`}
+          onPrevious={at > 0 ? () => void step(-1) : null}
+          onNext={at >= 0 && (at < rows.length - 1 || list.hasNextPage) ? () => void step(1) : null}
+          onClose={close}
+        >
+          {card.isError ? <p role="status" className="p-5 text-sm text-muted-foreground">{t("clientsCardMissing")}</p>
+            : card.data || rows[at] ? (
+              <ClientCardView
+                key={activeKey}
+                row={card.data ?? rows[at]}
+                card={card.data ?? null}
+                dayOf={dayOf}
+                momentOf={momentOf}
+                timezone={timezone}
+                canBook={pages.length > 0}
+                onBook={setVisitFor}
+                onEdit={(client) => setEditing({ mode: "edit", client })}
+                onOpenVisit={(id) => router.push(`/meetings?booking=${encodeURIComponent(id)}`)}
+              />
+            ) : <p role="status" className="p-5 text-center text-sm text-muted-foreground">{t("workspaceLoading")}</p>}
+        </ClientPanel>,
+        document.getElementById(SIDE_PANEL_ID) ?? document.body,
+      ) : null}
 
       {editing ? (
         <ClientDialog
@@ -329,79 +422,167 @@ export function BookingClientsPanel({ timezone, pages, hosts }: {
   )
 }
 
-function ClientCardView({ card, dayOf, momentOf, timezone, canBook, onBook, onEdit, onClose, onOpenVisit }: {
-  card: ClientCard
+const ClientRow = memo(function ClientRow({ row, active, narrow, locale, timezone, onPress }: {
+  row: BookingClientListRow
+  active: boolean
+  narrow: boolean
+  locale: string
+  timezone: string
+  onPress: (row: BookingClientListRow) => void
+}) {
+  const t = useTranslations("booking")
+  const { dayOf, momentOf } = datesIn(locale, timezone)
+  return (
+    <div role="listitem" className="border-b border-border last:border-b-0">
+      <button
+        type="button"
+        data-testid="booking-client-row"
+        data-client={keyOf(row)}
+        aria-pressed={active}
+        onClick={() => onPress(row)}
+        className={cn(
+          "grid w-full scroll-mb-4 scroll-mt-32 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 text-left text-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:scroll-mt-20",
+          narrow ? ROW_NARROW : ROW_WIDE,
+          active && "bg-primary/10 shadow-[inset_3px_0_0_hsl(var(--primary))] hover:bg-primary/10",
+        )}
+      >
+        <span className="flex min-w-0 items-center gap-3">
+          <span aria-hidden="true" className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold ${avatarStyle(row.id)}`}>{initials(row.name)}</span>
+          <span className="min-w-0">
+            <span className="block truncate font-medium">{row.name}</span>
+            <span className="block truncate text-xs text-muted-foreground tabular-nums">{row.phone ? shownPhone(row.phone) : t("clientsNoPhone")}</span>
+          </span>
+        </span>
+        {narrow ? null : <span className="hidden md:block"><span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${ORIGIN_STYLE[row.origin]}`}>{t(`clientsOrigin_${row.origin}`)}</span></span>}
+        <span className="text-right text-xs text-muted-foreground tabular-nums md:text-left md:text-sm md:text-foreground">
+          <span className="md:hidden">{t("clientsVisitsShort", { count: row.visits })}</span>
+          <span className="hidden md:inline">{row.visits}</span>
+        </span>
+        {narrow ? null : <span className="hidden md:block">{row.lastVisit ? dayOf(row.lastVisit) : "—"}</span>}
+        <span className="col-span-2 md:col-span-1">{row.nextVisit ? <span className="text-xs font-semibold text-primary">{momentOf(row.nextVisit)}</span> : <span className="hidden text-muted-foreground md:inline">—</span>}</span>
+      </button>
+    </div>
+  )
+})
+
+/** The frame of the card: who of how many, the neighbours, «close» — and on a phone the way back to the list. */
+function ClientPanel({ panelRef, place, label, position, onPrevious, onNext, onClose, children }: {
+  panelRef: RefObject<HTMLElement | null>
+  place: PanelPlace
+  label: string
+  position: string | null
+  onPrevious: (() => void) | null
+  onNext: (() => void) | null
+  onClose: () => void
+  children: ReactNode
+}) {
+  const t = useTranslations("booking")
+  const full = place === "full"
+  return (
+    <aside
+      ref={panelRef}
+      tabIndex={-1}
+      aria-label={label}
+      data-testid="booking-client-panel"
+      data-place={place}
+      className={cn("flex min-w-0 flex-col border-l border-border bg-card text-sm text-card-foreground shadow-[-8px_0_24px_rgba(15,27,45,0.06)] outline-none animate-in fade-in slide-in-from-right-4 duration-200 motion-reduce:animate-none", PANEL_FRAME[place])}
+    >
+      <header className="flex flex-none items-center gap-2 border-b border-border px-3 py-2.5">
+        {full ? <Button variant="outline" onClick={onClose}><ArrowLeft aria-hidden="true" className="h-4 w-4" />{t("clientsTab")}</Button> : null}
+        <span className={cn("min-w-0 flex-1 px-1 text-xs text-muted-foreground tabular-nums", full && "text-right")} data-testid="booking-client-position">{position}</span>
+        {position ? <>
+          <Button variant="outline" size="icon" aria-label={t("clientsPrevious")} title={t("clientsPrevious")} disabled={!onPrevious} onClick={() => onPrevious?.()}><ArrowUp aria-hidden="true" className="h-4 w-4" /></Button>
+          <Button variant="outline" size="icon" aria-label={t("clientsNext")} title={t("clientsNext")} disabled={!onNext} onClick={() => onNext?.()}><ArrowDown aria-hidden="true" className="h-4 w-4" /></Button>
+        </> : null}
+        {full ? null : <Button variant="outline" size="icon" aria-label={t("clientsClose")} title={t("clientsClose")} onClick={onClose}><X aria-hidden="true" className="h-4 w-4" /></Button>}
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
+      {full || !position ? null : (
+        <footer className="flex flex-none flex-wrap items-center gap-x-1.5 gap-y-1 border-t border-border px-4 py-2 text-xs text-muted-foreground">
+          <Key>↑</Key><Key>↓</Key><span className="mr-2">{t("clientsKeys")}</span><Key>Esc</Key><span>{t("clientsKeysClose")}</span>
+        </footer>
+      )}
+    </aside>
+  )
+}
+
+function Key({ children }: { children: ReactNode }) {
+  return <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-sans text-[11px] font-semibold text-foreground">{children}</kbd>
+}
+
+/** Drawn at once from the row that was pressed; the visits and the details come with the card itself. */
+function ClientCardView({ row, card, dayOf, momentOf, timezone, canBook, onBook, onEdit, onOpenVisit }: {
+  row: BookingClientListRow
+  card: ClientCard | null
   dayOf: (iso: string) => string
   momentOf: (iso: string) => string
   timezone: string
   canBook: boolean
-  onBook: () => void
-  onEdit: () => void
-  onClose: () => void
+  onBook: (card: ClientCard) => void
+  onEdit: (card: ClientCard) => void
   onOpenVisit: (id: string) => void
 }) {
   const t = useTranslations("booking")
   const modules = useOrgModules()
-  const whatsapp = whatsAppLink(card.phone)
+  const [allVisits, setAllVisits] = useState(false)
+  const whatsapp = whatsAppLink(row.phone)
   const facts = [
-    { label: t("clientsFactVisits"), value: String(card.visits) },
-    { label: t("clientsFactMissed"), value: String(card.missed) },
-    { label: t("clientsFactLast"), value: card.lastVisit ? dayOf(card.lastVisit) : "—" },
-    { label: t("clientsFactNext"), value: card.nextVisit ? momentOf(card.nextVisit) : "—" },
+    { label: t("clientsFactVisits"), value: String(row.visits) },
+    { label: t("clientsFactMissed"), value: String(row.missed) },
+    { label: t("clientsFactLast"), value: row.lastVisit ? dayOf(row.lastVisit) : null },
+    { label: t("clientsFactNext"), value: row.nextVisit ? momentOf(row.nextVisit) : null, accent: true },
   ]
+  const visits = card ? (allVisits ? card.visitsList : card.visitsList.slice(0, VISITS_SHOWN)) : []
   return (
-    <CrmSection className="overflow-hidden p-0 sm:p-0" data-testid="booking-client-card" aria-label={card.name}>
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-4 sm:p-5">
-        <div className="flex min-w-0 items-center gap-3">
-          <span aria-hidden="true" className={`grid h-12 w-12 shrink-0 place-items-center rounded-full text-base font-bold ${avatarStyle(card.id)}`}>{initials(card.name)}</span>
-          <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold">{card.name}</h2>
-            <p className="text-sm text-muted-foreground tabular-nums">{card.phone ? shownPhone(card.phone) : t("clientsNoPhone")}</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {canBook ? <Button onClick={onBook}><CalendarPlus aria-hidden="true" className="h-4 w-4" />{t("clientsBook")}</Button> : null}
-          {whatsapp ? <Button variant="outline" asChild><a href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden="true" className="h-4 w-4" />{t("clientsWrite")}</a></Button> : null}
-          {card.canEdit ? <Button variant="outline" onClick={onEdit}><Pencil aria-hidden="true" className="h-4 w-4" />{t("clientsEdit")}</Button> : null}
-          <Button variant="ghost" size="icon" aria-label={t("clientsClose")} onClick={onClose}><X className="h-4 w-4" /></Button>
+    <div data-testid="booking-client-card" className="space-y-5 p-4 sm:p-5">
+      <div className="flex min-w-0 items-center gap-3">
+        <span aria-hidden="true" className={`grid h-12 w-12 shrink-0 place-items-center rounded-full text-base font-bold ${avatarStyle(row.id)}`}>{initials(row.name)}</span>
+        <div className="min-w-0">
+          <h2 className="break-words text-lg font-semibold leading-tight">{row.name}</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground tabular-nums">{row.phone ? shownPhone(row.phone) : t("clientsNoPhone")}</p>
         </div>
       </div>
-      <dl className="grid grid-cols-2 border-b border-border lg:grid-cols-4">
-        {facts.map((fact) => (
-          <div key={fact.label} className="border-border px-4 py-3 odd:border-r lg:border-r lg:last:border-r-0 sm:px-5">
-            <dd className="text-lg font-semibold tabular-nums">{fact.value}</dd>
+      <div className="flex flex-wrap gap-2 [&>*]:flex-auto [&>*]:px-3">
+        {canBook ? <Button disabled={!card} onClick={() => card && onBook(card)}><CalendarPlus aria-hidden="true" className="h-4 w-4" />{t("clientsBook")}</Button> : null}
+        {whatsapp ? <Button variant="outline" asChild><a href={whatsapp} target="_blank" rel="noopener noreferrer" title={t("clientsWrite")} aria-label={t("clientsWrite")}><MessageCircle aria-hidden="true" className="h-4 w-4" />WhatsApp</a></Button> : null}
+        {!card || card.canEdit ? <Button variant="outline" disabled={!card} onClick={() => card && onEdit(card)}><Pencil aria-hidden="true" className="h-4 w-4" />{t("clientsEdit")}</Button> : null}
+      </div>
+      <dl className="grid grid-cols-2 overflow-hidden rounded-xl border border-border">
+        {facts.map((fact, index) => (
+          <div key={fact.label} className={cn("flex flex-col-reverse justify-end border-border px-3.5 py-2.5 odd:border-r", index < 2 && "border-b")}>
             <dt className="text-xs text-muted-foreground">{fact.label}</dt>
+            <dd className={cn("font-semibold tabular-nums", fact.value === null ? "text-muted-foreground" : fact.accent && "text-primary")}>{fact.value ?? t("clientsFactNone")}</dd>
           </div>
         ))}
       </dl>
-      <div className="grid lg:grid-cols-2">
-        <section className="p-4 sm:p-5" aria-label={t("clientsVisits")}>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("clientsVisits")}</h3>
-          {card.visitsList.length === 0 ? <p className="text-sm text-muted-foreground">{t("clientsNoVisits")}</p> : (
-            <ul className="divide-y divide-border">
-              {card.visitsList.map((visit) => (
-                <li key={visit.id}>
-                  <button type="button" onClick={() => onOpenVisit(visit.id)} className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-2 text-left sm:grid-cols-[6.5rem_minmax(0,1fr)_auto] text-sm hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                    <span className="col-span-2 text-xs text-muted-foreground tabular-nums sm:col-span-1">{visit.state === "upcoming" ? momentOf(visit.startsAt) : dayOf(visit.startsAt)}</span>
-                    <span className="min-w-0">
-                      <span className="block break-words">{visit.title}{visit.hostName ? ` · ${visit.hostName}` : ""}</span>
-                      {visit.bookedAs ? <span className="block break-words text-xs text-muted-foreground">{t("clientsBookedAs", { name: visit.bookedAs })}</span> : null}
-                    </span>
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATE_STYLE[visit.state]}`}>{t(`clientsState_${visit.state}`)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-        <section className="border-t border-border p-4 sm:p-5 lg:border-l lg:border-t-0" aria-label={t("clientsDetails")}>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("clientsDetails")}</h3>
-          <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
-            <dt className="text-muted-foreground">{t("clientsPhone")}</dt><dd className="tabular-nums">{card.phone ? shownPhone(card.phone) : "—"}</dd>
-            <dt className="text-muted-foreground">{t("clientsEmail")}</dt><dd className="break-all">{card.email ?? "—"}</dd>
+      <section aria-label={t("clientsVisits")}>
+        <h3 className="mb-1 font-semibold">{t("clientsVisits")}</h3>
+        {!card ? <p role="status" className="py-2 text-muted-foreground">{t("workspaceLoading")}</p> : card.visitsList.length === 0 ? <p className="text-muted-foreground">{t("clientsNoVisits")}</p> : (
+          <ul className="divide-y divide-border">
+            {visits.map((visit) => (
+              <li key={visit.id}>
+                <button type="button" onClick={() => onOpenVisit(visit.id)} className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-md py-2 text-left hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <span className="min-w-0">
+                    <span className="block break-words">{visit.title}{visit.hostName ? ` · ${visit.hostName}` : ""}</span>
+                    <span className="block text-xs text-muted-foreground tabular-nums">{visit.state === "upcoming" ? momentOf(visit.startsAt) : dayOf(visit.startsAt)}</span>
+                    {visit.bookedAs ? <span className="block break-words text-xs text-muted-foreground">{t("clientsBookedAs", { name: visit.bookedAs })}</span> : null}
+                  </span>
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATE_STYLE[visit.state]}`}>{t(`clientsState_${visit.state}`)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {card && !allVisits && card.visitsList.length > VISITS_SHOWN ? <Button className="mt-2 w-full" variant="outline" size="sm" onClick={() => setAllVisits(true)}>{t("clientsVisitsAll", { count: card.visitsList.length })}</Button> : null}
+      </section>
+      {card ? (
+        <section aria-label={t("clientsDetails")}>
+          <h3 className="mb-2 font-semibold">{t("clientsDetails")}</h3>
+          <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-3 gap-y-2">
+            {card.email ? <><dt className="text-muted-foreground">{t("clientsEmail")}</dt><dd className="break-all">{card.email}</dd></> : null}
             <dt className="text-muted-foreground">{t("clientsCame")}</dt><dd>{t(`clientsOrigin_${card.origin}`)}</dd>
             <DetailRows details={card.details} timezone={timezone} />
-            <dt className="text-muted-foreground">{t("clientsNote")}</dt><dd className="whitespace-pre-line">{card.note ?? "—"}</dd>
+            {card.note ? <><dt className="text-muted-foreground">{t("clientsNote")}</dt><dd className="whitespace-pre-line break-words">{card.note}</dd></> : null}
           </dl>
           {/* The same card in the CRM, where the organisation has it and this person may open it. */}
           {card.canLink && modules.has(card.type === "contact" ? "crm" : "sales") ? (
@@ -410,8 +591,8 @@ function ClientCardView({ card, dayOf, momentOf, timezone, canBook, onBook, onEd
             </Button>
           ) : null}
         </section>
-      </div>
-    </CrmSection>
+      ) : null}
+    </div>
   )
 }
 

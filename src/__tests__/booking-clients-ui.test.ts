@@ -4,22 +4,23 @@
  * counts is proved on Postgres (booking-client-link-postgres.test.ts); here is what the person sees
  * and what their presses send.
  */
-import { act, createElement } from "react"
+import { act, createElement, useMemo, useSyncExternalStore } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { Editor } from "@tiptap/react"
 import az from "../../messages/az.json"
 
-const nav = vi.hoisted(() => ({ search: "", replaced: [] as string[], pushed: [] as string[], rerender: () => {} }))
+// The address bar as Next follows it: pushState, replaceState and «Back» reach useSearchParams without a new page.
+const nav = vi.hoisted(() => ({ search: "", pushed: [] as string[], listeners: new Set<() => void>() }))
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/meetings/clients",
-  useSearchParams: () => new URLSearchParams(nav.search),
-  useRouter: () => ({
-    replace: (url: string) => { nav.replaced.push(url); nav.search = url.split("?")[1] ?? ""; nav.rerender() },
-    push: (url: string) => { nav.pushed.push(url) },
-  }),
+  useSearchParams: () => {
+    const search = useSyncExternalStore((changed) => { nav.listeners.add(changed); return () => { nav.listeners.delete(changed) } }, () => window.location.search)
+    return useMemo(() => new URLSearchParams(search), [search])
+  },
+  useRouter: () => ({ push: (url: string) => { nav.pushed.push(url) } }),
 }))
+const follow = () => nav.listeners.forEach((changed) => changed())
 vi.mock("next-intl", async (importOriginal) => {
   const actual = await importOriginal<typeof import("next-intl")>()
   const { default: messages } = await import("../../messages/az.json")
@@ -45,6 +46,7 @@ import { BookingClientsPanel } from "@/components/booking/booking-clients-panel"
 const t = az.booking
 const NIGAR = { type: "contact", id: "c-nigar", name: "Nigar Əliyeva", phone: "+994551234567", email: null, origin: "whatsapp", visits: 2, missed: 0, lastVisit: "2026-12-02T11:00:00Z", nextVisit: "2026-12-19T11:00:00Z", firstAt: "2026-11-14T08:00:00Z" }
 const ANAR = { type: "contact", id: "c-anar", name: "Anar Hüseynov", phone: null, email: null, origin: "manual", visits: 0, missed: 0, lastVisit: null, nextVisit: null, firstAt: "2026-12-10T08:00:00Z" }
+const THIRD = { ...ANAR, id: "c-third", name: "Üçüncü Müştəri" }
 const NO_DETAILS = { birthday: null, instagram: null, heardFrom: null, preferredHost: null, customFields: {} }
 const CARD = { ...NIGAR, note: "Leyla ilə", details: NO_DETAILS as Record<string, unknown>, canEditDetails: true, canEdit: true, canLink: true, visitsList: [
   { id: "b3", startsAt: "2026-12-19T11:00:00Z", state: "upcoming", title: "Saç kəsimi", hostName: "Leyla", bookedAs: "Qızı Aylin" },
@@ -61,15 +63,27 @@ let ownFields: Array<Record<string, unknown>>
 let mayDefine: boolean
 let birthdays: { items: Array<Record<string, unknown>>; known: boolean; text: string; textLocale: string; textIsDefault: boolean; mayEditText: boolean }
 let nigarDetails: Record<string, unknown>
+let rest: { items: unknown[]; fails: boolean } | null
+let holdCard: Promise<void> | null
 const own = (fieldLabel: string, more: Record<string, unknown> = {}) => ({ id: `f-${fieldLabel}`, fieldName: fieldLabel === "Saç tipi" ? "sach_tipi" : fieldLabel, fieldLabel, fieldType: "text", options: [], isRequired: false, isRecommended: false, adminOnly: false, defaultValue: null, sortOrder: 0, description: null, ...more })
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   Element.prototype.scrollIntoView = vi.fn()
-  nav.search = ""; nav.replaced = []; nav.pushed = []; modules.on = new Set(); booking.props = null
+  nav.search = ""; nav.pushed = []; modules.on = new Set(); booking.props = null
+  for (const method of ["pushState", "replaceState"] as const) {
+    const real = History.prototype[method]
+    vi.spyOn(window.history, method).mockImplementation(function (this: History, ...args) {
+      // Next lets an entry that carries its own state through unread: the page would not hear of it.
+      expect(args[0]).toBeNull()
+      real.apply(window.history, args); follow()
+    })
+  }
+  window.addEventListener("popstate", follow)
   requests = []; items = [NIGAR, ANAR]; mayAdd = true
-  ownFields = []; mayDefine = false; nigarDetails = NO_DETAILS
+  ownFields = []; mayDefine = false; nigarDetails = NO_DETAILS; rest = null; holdCard = null
+  vi.stubGlobal("innerWidth", 1440)
   birthdays = { items: [], known: false, text: "{{name}}, ad gününüz mübarək!", textLocale: "az", textIsDefault: true, mayEditText: true }
   answerWrite = () => json({ success: true, data: { client: { type: "contact", id: "c-new", name: "Səbinə" } } }, 201)
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
@@ -84,10 +98,15 @@ beforeEach(() => {
     if (url.endsWith("/clients/own-fields")) return json({ success: true, data: { fields: ownFields, editable: true, mayChangeLocked: mayDefine, mayDefine } })
     if (method !== "GET") return answerWrite()
     if (url.includes("view=list")) {
-      const filtered = url.includes("q=yoxdur") ? [] : items
-      return json({ success: true, data: { items: filtered, matching: filtered.length, stats: { total: 7, fresh: 3, upcoming: 2, away: 1 }, nextOffset: null, mayAdd } })
+      const more = url.includes("offset=2")
+      if (more && rest?.fails) return json({ error: "down" }, 503)
+      const filtered = url.includes("q=yoxdur") ? [] : more ? rest!.items : items
+      return json({ success: true, data: { items: filtered, matching: filtered.length ? items.length + (rest?.items.length ?? 0) : 0, stats: { total: 7, fresh: 3, upcoming: 2, away: 1 }, nextOffset: rest && !more ? 2 : null, mayAdd } })
     }
+    await holdCard
     if (url.endsWith("/contact/c-nigar")) return json({ success: true, data: { ...CARD, details: nigarDetails } })
+    if (url.endsWith("/contact/c-anar")) return json({ success: true, data: { ...ANAR, note: null, details: NO_DETAILS, canEditDetails: true, canEdit: true, canLink: true, visitsList: [] } })
+    if (url.endsWith("/contact/c-third")) return json({ success: true, data: { ...THIRD, note: null, details: NO_DETAILS, canEditDetails: true, canEdit: true, canLink: true, visitsList: [1, 2, 3, 4, 5, 6].map((n) => ({ id: `v${n}`, startsAt: "2026-12-02T11:00:00Z", state: "done", title: `Vizit ${n}`, hostName: null, bookedAs: null })) } })
     return json({ error: "Not found" }, 404)
   }))
   container = document.createElement("div")
@@ -97,21 +116,25 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   document.body.innerHTML = ""
+  window.removeEventListener("popstate", follow)
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.clearAllMocks()
 })
 
 async function settle(ms = 15) { for (let turn = 0; turn < 5; turn += 1) await act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) }) }
 async function open() {
+  window.history.replaceState(null, "", `/meetings/clients${nav.search ? `?${nav.search}` : ""}`)
   const client = new QueryClient()
   const draw = () => root.render(createElement(QueryClientProvider, { client }, createElement(BookingClientsPanel, { timezone: "Asia/Baku", pages: [{ id: "p", title: "Saç kəsimi", hostIds: ["h"] }], hosts: [{ id: "h", name: "Leyla" }] })))
-  nav.rerender = draw
   await act(async () => draw())
   await settle()
 }
 const button = (label: string) => [...document.querySelectorAll("button")].find((item) => item.textContent?.trim() === label)
 const rows = () => [...document.querySelectorAll<HTMLButtonElement>('[data-testid="booking-client-row"]')]
 const card = () => document.querySelector<HTMLElement>('[data-testid="booking-client-card"]')
+const panel = () => document.querySelector<HTMLElement>('[data-testid="booking-client-panel"]')
+const address = () => `${window.location.pathname}${window.location.search}`
 const press = async (element: Element | undefined | null) => { expect(element).toBeTruthy(); await act(async () => { (element as HTMLElement).click() }); await settle() }
 async function type(id: string, value: string) {
   const element = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${id}`)!
@@ -134,13 +157,13 @@ describe("«Müştərilər»", () => {
     expect(rows()[0].textContent).toContain("15:00")
     expect(rows()[0].textContent).toContain("+994 55 123 45 67")
     expect(rows()[1].textContent).toContain(t.clientsNoPhone)
-    expect(container.textContent).toContain(t.clientsPick)
+    expect(panel()).toBeNull()
   })
 
   it("opens the picked client's card: visits, whom one was for, WhatsApp, and the visit itself", async () => {
     await open()
     await press(rows()[0])
-    expect(nav.replaced.at(-1)).toBe("/meetings/clients?client=contact%3Ac-nigar")
+    expect(address()).toBe("/meetings/clients?client=contact%3Ac-nigar")
     expect(card()!.textContent).toContain("Leyla ilə")
     expect(card()!.textContent).toContain("Qızı Aylin")
     expect(card()!.querySelector('a[href="https://wa.me/994551234567"]')).toBeTruthy()
@@ -148,6 +171,107 @@ describe("«Müştərilər»", () => {
     expect(card()!.querySelector('a[href^="/contacts/"]')).toBeNull()
     await press([...card()!.querySelectorAll("button")].find((item) => item.textContent?.includes("Rəngləmə")))
     expect(nav.pushed).toEqual(["/meetings?booking=b2"])
+  })
+
+  it("keeps the list in its place: the card stands beside it and the pressed row stays under the pointer", async () => {
+    const scroller = document.createElement("div")
+    scroller.style.overflowY = "auto"
+    document.body.appendChild(scroller); scroller.appendChild(container)
+    await open()
+    scroller.scrollTop = 3000
+    // What stands over the list takes 40 px more once the page is narrower, and gives them back on closing.
+    vi.spyOn(rows()[1], "getBoundingClientRect").mockImplementation(() => ({ top: (panel() ? 440 : 400) + 3000 - scroller.scrollTop }) as DOMRect)
+    await press(rows()[1])
+    expect(panel()?.dataset.place).toBe("beside")
+    expect(scroller.scrollTop).toBe(3040)
+    expect(rows()[1].getBoundingClientRect().top).toBe(400)
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled()
+    expect(rows()[1].getAttribute("aria-pressed")).toBe("true")
+    // The same row pressed again closes the card.
+    await press(rows()[1])
+    expect(panel()).toBeNull()
+    expect(address()).toBe("/meetings/clients")
+    expect(scroller.scrollTop).toBe(3000)
+  })
+
+  it("draws the card from the pressed row before the server has answered", async () => {
+    let answer = () => {}
+    holdCard = new Promise<void>((resolve) => { answer = resolve })
+    await open()
+    await press(rows()[0])
+    expect(card()!.textContent).toContain("Nigar Əliyeva")
+    expect(card()!.textContent).toContain("+994 55 123 45 67")
+    expect(card()!.textContent).not.toContain("Rəngləmə")
+    expect(button(t.clientsBook)?.disabled).toBe(true)
+    answer(); await settle()
+    expect(card()!.textContent).toContain("Rəngləmə")
+    expect(button(t.clientsBook)?.disabled).toBe(false)
+  })
+
+  const key = async (name: string, from: Element = document.body) => { await act(async () => { from.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })) }); await settle() }
+  const position = () => document.querySelector('[data-testid="booking-client-position"]')?.textContent
+
+  it("goes through the clients with the arrows, past what is loaded, and closes on Esc", async () => {
+    rest = { items: [THIRD], fails: false }
+    await open()
+    expect(rows()).toHaveLength(2)
+    await press(rows()[0])
+    expect(position()).toBe("1 / 3")
+    const entries = window.history.length
+    await key("ArrowDown")
+    expect(card()!.textContent).toContain("Anar Hüseynov")
+    await press(document.querySelector(`[aria-label="${t.clientsNext}"]`))
+    expect(rows()).toHaveLength(3)
+    expect(card()!.textContent).toContain("Üçüncü Müştəri")
+    expect(position()).toBe("3 / 3")
+    expect(document.querySelector<HTMLButtonElement>(`[aria-label="${t.clientsNext}"]`)!.disabled).toBe(true)
+    // Browsing is one step of «Back», not one per client, and never a new page from the server.
+    expect(window.history.length).toBe(entries)
+    // Many visits do not push the details down the card until asked for.
+    expect(card()!.textContent).not.toContain("Vizit 5")
+    await press(button(t.clientsVisitsAll.replace("{count}", "6")))
+    expect(card()!.textContent).toContain("Vizit 6")
+    await key("ArrowUp")
+    expect(position()).toBe("2 / 3")
+    // In the search the arrows belong to the text.
+    await key("ArrowUp", document.querySelector(`input[aria-label="${t.clientsSearch}"]`)!)
+    expect(position()).toBe("2 / 3")
+    await key("Escape")
+    expect(panel()).toBeNull()
+    expect(address()).toBe("/meetings/clients")
+  })
+
+  it("closes on the browser's own «Back»", async () => {
+    await open()
+    await press(rows()[0])
+    expect(panel()).toBeTruthy()
+    await act(async () => { window.history.back() }); await settle(30)
+    expect(panel()).toBeNull()
+    expect(rows()).toHaveLength(2)
+  })
+
+  it("takes the whole screen of a phone, with the way back to the list", async () => {
+    vi.stubGlobal("innerWidth", 390)
+    await open()
+    await press(rows()[0])
+    expect(panel()?.dataset.place).toBe("full")
+    expect(document.activeElement).toBe(panel())
+    await press([...panel()!.querySelectorAll("button")].find((item) => item.textContent === t.clientsTab))
+    expect(panel()).toBeNull()
+    await settle(30)
+    expect(document.activeElement).toBe(rows()[0])
+  })
+
+  it("keeps what is loaded when the rest of the list does not come", async () => {
+    rest = { items: [THIRD], fails: true }
+    await open()
+    await press(button(t.clientsMore))
+    expect(rows()).toHaveLength(2)
+    expect(container.textContent).toContain(t.clientsMoreFailed)
+    rest.fails = false
+    await press(button(t.clientsMore))
+    expect(rows()).toHaveLength(3)
+    expect(container.textContent).not.toContain(t.clientsMoreFailed)
   })
 
   it("links to the same card in the CRM where the organisation has one", async () => {
@@ -176,7 +300,7 @@ describe("«Müştərilər»", () => {
     await press(button(t.clientsSave))
     expect(writes()).toEqual([{ url: "/api/v1/bookings/clients", method: "POST", body: { name: "Səbinə", phone: "070 333 22 11", email: null, note: "allergiya" } }])
     expect(document.querySelector('[data-testid="booking-client-dialog"]')).toBeNull()
-    expect(nav.replaced.at(-1)).toBe("/meetings/clients?client=contact%3Ac-new")
+    expect(address()).toBe("/meetings/clients?client=contact%3Ac-new")
   })
 
   it("offers the card that already holds the number instead of a second one", async () => {
