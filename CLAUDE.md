@@ -4447,7 +4447,6 @@ WhatsApp, ИИ находит товары в каталоге 1С, отвеча
   контакта и не заметки коллег.
 - **Конверсия в рекламу — сама запись** (`entityType: "booking"` в `ad_conversion_events`): по ссылке, из WhatsApp и от ИИ
   по телефону, не записанная сотрудником. Запись со своим лидом считается через лида — дважды не уходит.
-- Видеоурок экрана (`meetings-clients`) ещё не снят.
 - Стерегут `booking-client-link-postgres.test.ts`, `online-booking-postgres.test.ts`, `phone-agent-booking-postgres.test.ts`,
   `ad-conversions-postgres.test.ts` (гейты в `static-checks` и в деплое), `booking-clients-ui.test.ts`.
 
