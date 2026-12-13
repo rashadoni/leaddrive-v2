@@ -12,10 +12,12 @@ import {
   INBOUND_ANSWER_MODES,
   MAX_INBOUND_GREETING_LENGTH,
   MAX_INBOUND_RULES_LENGTH,
+  MAX_OUTBOUND_GREETING_LENGTH,
   MAX_RINGS_BEFORE_AI,
   MIN_RINGS_BEFORE_AI,
   inboundRulesFitTransport,
 } from "@/lib/voip/inbound-answer";
+import { orderLineOfChannel } from "@/lib/voice-agent/pharmacy/order-line-of-channel";
 import { phoneAgentTextFits } from "@/lib/voice-agent/phone-agent/prompt";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +38,7 @@ const commonSettings = z.object({
   voiceAgentInboundRules: z.string().trim().max(MAX_INBOUND_RULES_LENGTH)
     .refine(inboundRulesFitTransport, "Incoming call rules exceed the voice connection text limit")
     .optional(),
+  voiceAgentOutboundGreeting: z.string().trim().max(MAX_OUTBOUND_GREETING_LENGTH).optional(),
   // Same rule: a tab that does not know this switch must not turn it off.
   aiCallLeadsEnabled: z.boolean().optional(),
   // «ИИ записывает на приём по телефону» (src/lib/voice-agent/phone-agent). Optional for the same reason.
@@ -209,7 +212,12 @@ export const GET = withRlsAuth("voip", "admin", async (req, auth) => {
     });
     return privateJson({
       success: true,
-      data: config ? publicChannelConfig(config, { revealVoipSettings: true }) : null,
+      data: config ? {
+        ...publicChannelConfig(config, { revealVoipSettings: true }),
+        // The order line speaks its own texts (Phone orders → Assistant's speech):
+        // the page must not offer fields this channel's calls never read.
+        orderLine: await orderLineOfChannel(auth.orgId, config.id),
+      } : null,
     });
   } catch (error) {
     return routeError(error);

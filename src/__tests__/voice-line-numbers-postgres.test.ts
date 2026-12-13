@@ -92,6 +92,8 @@ describe.skipIf(!scratch)("phone numbers to organizations on a real Postgres", (
   let route!: typeof import("@/app/api/v1/admin/tenants/[id]/voice-numbers/route")
   let callers!: typeof import("@/app/api/v1/admin/tenants/[id]/voice-callers/route")
   let lifecycle!: typeof import("@/app/api/internal/asterisk/call-lifecycle/route")
+  let voipConfig!: typeof import("@/app/api/v1/voip/config/route")
+  let continuation!: typeof import("@/app/api/internal/voice-agent/call-continuation/route")
 
   beforeAll(async () => {
     sql(adminUrl!, `DROP DATABASE IF EXISTS "${scratch!.name}" WITH (FORCE)`)
@@ -108,7 +110,7 @@ describe.skipIf(!scratch)("phone numbers to organizations on a real Postgres", (
     await admin.organization.createMany({ data: [
       { id: "org-default", name: "LeadDrive Inc.", slug: "leaddrive" },
       { id: "org-zeytun", name: "Zeytun Pharma", slug: "zeytun" },
-      { id: "org-clinic", name: "Clinic", slug: "clinic" },
+      { id: "org-clinic", name: "Clinic", slug: "clinic", plan: "enterprise", addons: ["voip"], modules: { voip: true } },
     ] })
     await admin.user.create({ data: { id: "user-root", organizationId: "org-default", email: "root@leaddrive.test", name: "Root", passwordHash: "-", role: "superadmin" } })
     await admin.channelConfig.create({ data: { id: "voip-zeytun", organizationId: "org-zeytun", channelType: "voip", configName: "Zeytun line", settings: {} } })
@@ -118,6 +120,8 @@ describe.skipIf(!scratch)("phone numbers to organizations on a real Postgres", (
     callers = await import("@/app/api/v1/admin/tenants/[id]/voice-callers/route")
     process.env.FANUM_VOICE_RUNTIME_TOKEN = STATION_TOKEN
     lifecycle = await import("@/app/api/internal/asterisk/call-lifecycle/route")
+    voipConfig = await import("@/app/api/v1/voip/config/route")
+    continuation = await import("@/app/api/internal/voice-agent/call-continuation/route")
   }, 300_000)
 
   afterAll(async () => {
@@ -179,6 +183,47 @@ describe.skipIf(!scratch)("phone numbers to organizations on a real Postgres", (
     expect(await runWithTenant("org-clinic", () => app.voiceLineNumber.count())).toBe(0)
     expect(await runWithTenant("org-zeytun", () => app.voiceLineNumber.count())).toBe(1)
     await expect(admin.voiceLineNumber.create({ data: { organizationId: "org-clinic", e164: "0125553065" } })).rejects.toThrow()
+  })
+
+  // Owner, 2026-12-14: «главное чтоб оно работало при каждом изменении». The page's own save, then the request
+  // the station makes when the call connects: nothing between them may hold an older text.
+  describe("what the AI says first", () => {
+    const save = async (texts: Record<string, string>) => {
+      session.current = { user: { id: "user-clinic", organizationId: "org-clinic", role: "admin", email: "a@clinic.test", name: "A" } }
+      const response = await voipConfig.PUT(json("PUT", "/api/v1/voip/config", { id: "voip-clinic", configName: "Line", isActive: true, settings: {
+        provider: "asterisk", voiceAgentEnabled: true, voiceAgentPrompt: "Qaydalar", inboundAnswerMode: "ai", manualLeadAiCallsEnabled: true,
+        voiceAgentMode: "both", ...texts } }), undefined as never)
+      expect([response.status, await response.clone().json()]).toMatchObject([200, { success: true }])
+    }
+    const connects = async (callId: string) => {
+      const response = await continuation.GET(new NextRequest(`http://localhost:3000/api/internal/voice-agent/call-continuation?callId=${callId}&caps=demo-v1`,
+        { headers: { authorization: `Bearer ${STATION_TOKEN}` } }))
+      return (await response.json()).opening as string | undefined
+    }
+    const call = (providerCallId: string, direction: "inbound" | "outbound", organizationId = "org-clinic", channelConfigId = "voip-clinic") =>
+      admin.callLog.create({ data: { organizationId, channelConfigId, provider: "asterisk", providerCallId, direction, callMode: "ai",
+        fromNumber: "+994552223344", toNumber: "+994125553065" } })
+
+    it("is the saved text on the very next call, every time it is changed, incoming and outgoing", async () => {
+      const { DEFAULT_INBOUND_GREETING, DEFAULT_OUTBOUND_GREETING } = await import("@/lib/voip/inbound-answer")
+      await admin.channelConfig.create({ data: { id: "voip-clinic", organizationId: "org-clinic", channelType: "voip", configName: "Line", isActive: true, settings: { provider: "asterisk" } } })
+      const id = (n: number) => `66666666-6666-4666-8666-66666666666${n}`
+      let n = 0
+      for (const [incoming, outgoing] of [["Salam, klinikadır!", "Salam, klinikadan zəng edirəm."], ["Xoş gördük!", "Salam, qəbulunuzla bağlı zəng edirəm."], ["", ""]]) {
+        await save({ voiceAgentInboundGreeting: incoming, voiceAgentOutboundGreeting: outgoing })
+        await call(id(n), "inbound"); await call(id(n + 1), "outbound")
+        expect(await connects(id(n))).toBe(incoming || DEFAULT_INBOUND_GREETING)
+        expect(await connects(id(n + 1))).toBe(outgoing || DEFAULT_OUTBOUND_GREETING)
+        n += 2
+      }
+      // A page opened before the field existed saves without it, and the stored words stay.
+      await save({ voiceAgentOutboundGreeting: "Salam, yeni mətn!" })
+      await save({ voiceAgentInboundGreeting: "Xoş gördük!" })
+      expect(await connects(id(1))).toBe("Salam, yeni mətn!")
+      // Another organization's call hears none of it.
+      await call("77777777-7777-4777-8777-777777777777", "outbound", "org-zeytun", "voip-zeytun")
+      expect(await connects("77777777-7777-4777-8777-777777777777")).toBe(DEFAULT_OUTBOUND_GREETING)
+    })
   })
 
   // Owner, 2026-12-13: «на номер, который в зейтун, также попадал в тенант biznesdoktoru» — from chosen phones.

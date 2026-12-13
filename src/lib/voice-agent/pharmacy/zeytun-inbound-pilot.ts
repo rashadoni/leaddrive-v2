@@ -745,13 +745,24 @@ export const lineOpening = (greeting: string, candidates: PharmacyCandidate[], c
   const desk = greeting || salesDesk(company)
   return openingForCandidates(`${desk} ${LINE_OPENING_QUESTION}`, candidates, desk)
 }
-/** A read that does not answer in time is the code's text: the station allows the session 5 s. */
+/**
+ * The organization's speech, read for every call: a change is heard on the next
+ * one. The station allows the session 5 s, so a read that does not answer in
+ * time, or fails, is what this process read last (owner, 2026-12-14: the
+ * greeting must hold on every call, not only while the database is quick); the
+ * code's text only when it has read nothing yet. The warm-up's rehearsal reads
+ * it before the first caller. A late read still updates what is kept.
+ */
 const LINE_SPEECH_WAIT_MS = 1500
-async function lineSpeechFor(config: LineGrant, load: InboundPilotDependencies["loadLineSpeech"]): Promise<LineSpeech> {
+type LastLineSpeech = Map<string, LineSpeech>
+async function lineSpeechFor(config: LineGrant, load: InboundPilotDependencies["loadLineSpeech"], last: LastLineSpeech): Promise<LineSpeech> {
   if (!load) return EMPTY_LINE_SPEECH
+  const key = config.orderOrganizationId ?? config.organizationId
+  const known = () => last.get(key) ?? EMPTY_LINE_SPEECH
   let timer: ReturnType<typeof setTimeout> | undefined
-  const late = new Promise<LineSpeech>(resolve => { timer = setTimeout(() => resolve(EMPTY_LINE_SPEECH), LINE_SPEECH_WAIT_MS) })
-  try { return await Promise.race([load(config).catch(() => EMPTY_LINE_SPEECH), late]) }
+  const late = new Promise<LineSpeech>(resolve => { timer = setTimeout(() => resolve(known()), LINE_SPEECH_WAIT_MS) })
+  const read = load(config).then(speech => { last.set(key, speech); return speech }, known)
+  try { return await Promise.race([read, late]) }
   finally { clearTimeout(timer) }
 }
 const bodySchema = z.discriminatedUnion("action", [
@@ -974,6 +985,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
   // Phrases have their own budget: a pharmacy dictating fast must not use up its lookups and saves.
   const perCall = new Map<string, number>(), perCallUtterances = new Map<string, number>(), perCallListens = new Map<string, number>()
   const lookups = new Map<string, { at: number; words: string[] }[]>()
+  const lastSpeech: LastLineSpeech = new Map()
   return async (request: Request): Promise<Response> => {
     const auth = Buffer.from(request.headers.get("authorization")?.match(/^Bearer ([A-Za-z0-9._~-]{32,1024})$/i)?.[1] ?? "")
     if (token.length < 32 || token.length > 1024 || auth.length !== token.length || !timingSafeEqual(auth, token)) return searchResponse({ error: "unauthorized" }, 401)
@@ -1062,7 +1074,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         const [candidates, speech, hearing, callbackPromised] = await Promise.all([
           line && dependencies.findPharmacies
             ? dependencies.findPharmacies(config, internationalNumber(call.fromNumber) ?? "").catch(() => []) : [],
-          line ? lineSpeechFor(config, dependencies.loadLineSpeech) : EMPTY_LINE_SPEECH,
+          line ? lineSpeechFor(config, dependencies.loadLineSpeech, lastSpeech) : EMPTY_LINE_SPEECH,
           // The station sends the pharmacy's phrases only when told so here: a key in place and readable.
           line && dependencies.secondEar ? dependencies.secondEar.enabled(config.orderOrganizationId).catch(() => false) : false,
           // Unread in time is no promise: the agent keeps the plain "we will let you know".

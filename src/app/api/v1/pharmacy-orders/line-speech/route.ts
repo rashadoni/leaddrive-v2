@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { logAudit, prisma } from "@/lib/prisma"
 import { phoneOrdersEnabled } from "@/lib/pharmacy-orders/orders"
 import { runWithRlsBypass } from "@/lib/rls-context"
-import { ZEYTUN_INBOUND_CLOSING, ZEYTUN_TRANSFER_PHRASE, ZEYTUN_CANCEL_PHRASE, LINE_COMPANY_USES, LINE_NOTES_MAX_CHARS, lineCompanyCost } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
+import { lineOpening, ZEYTUN_INBOUND_CLOSING, ZEYTUN_TRANSFER_PHRASE, ZEYTUN_CANCEL_PHRASE, LINE_COMPANY_USES, LINE_NOTES_MAX_CHARS, lineCompanyCost } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
 import { salesDesk, ZEYTUN_SALES_DESK } from "@/lib/voice-agent/pharmacy/zeytun-pharmacy-identity"
 import { lineNotesLength, lineSpeechSchema, readLineSpeech } from "@/lib/voice-agent/pharmacy/zeytun-line-speech"
 import { withRlsAuth } from "@/lib/with-rls"
@@ -25,6 +25,18 @@ const DEFAULTS = { greeting: ZEYTUN_SALES_DESK, closing: ZEYTUN_INBOUND_CLOSING 
 const DEFAULT_COMPANY = "Zeytun Pharmaceuticals"
 /** What a name costs the notes: the rules name the company in `uses` places, `free` characters each are the code's own. */
 const COMPANY_COST = { uses: LINE_COMPANY_USES, free: "Zeytun".length }
+/**
+ * The whole first phrase, as the caller hears it: the line adds the pharmacy
+ * question itself, and it differs by whose number calls. Built by the line's
+ * own function around a placeholder, so the page cannot show other words than
+ * a call has (owner, 2026-12-14).
+ */
+const SAMPLE = (guid: string, name: string) => ({ guid, name, address: null })
+const OPENINGS = {
+  unknown: lineOpening("{greeting}", []),
+  known: lineOpening("{greeting}", [SAMPLE("1", "92 Yasamal")]),
+  shared: lineOpening("{greeting}", [SAMPLE("1", "92 Yasamal"), SAMPLE("2", "15 Nəsimi")]),
+}
 const mayEdit = (role: string) => role === "admin" || role === "superadmin"
 
 async function settingsOf(orgId: string) {
@@ -41,7 +53,7 @@ function shown(settings: unknown) {
 export const GET = withRlsAuth("deals", "read", async (_req: NextRequest, auth) => {
   if (!(await phoneOrdersEnabled(auth.orgId))) return NextResponse.json({ error: "not_found" }, { status: 404 })
   return NextResponse.json({ data: { speech: shown(await settingsOf(auth.orgId)),
-    defaults: { ...DEFAULTS, company: DEFAULT_COMPANY, greetingFor: salesDesk("{company}") },
+    defaults: { ...DEFAULTS, company: DEFAULT_COMPANY, greetingFor: salesDesk("{company}") }, openings: OPENINGS,
     notesMax: LINE_NOTES_MAX_CHARS, companyCost: COMPANY_COST, canEdit: mayEdit(auth.role) } })
 })
 

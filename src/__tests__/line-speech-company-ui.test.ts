@@ -31,7 +31,9 @@ import en from "../../messages/en.json"
 
 const DEFAULTS = { company: "Zeytun Pharmaceuticals", greeting: "Zeytun Pharmaceuticals, satış şöbəsi, salam!", closing: "Sağ olun!",
   greetingFor: "{company}, satış şöbəsi, salam!" }
-const answer = (speech: Record<string, string>, canEdit = true) => ({ data: { speech, defaults: DEFAULTS, notesMax: 900,
+const OPENINGS = { unknown: "{greeting} Hansı aptekdən zəng edirsiniz?", known: "{greeting} Nömrəniz «92 Yasamal» kimi qeydə alınıb.",
+  shared: "{greeting} Hansından zəng edirsiniz?" }
+const answer = (speech: Record<string, string>, canEdit = true) => ({ data: { speech, defaults: DEFAULTS, openings: OPENINGS, notesMax: 900,
   companyCost: { uses: 5, free: 6 }, canEdit } })
 const stored = (over: Record<string, string> = {}) => ({ company: DEFAULTS.company, greeting: DEFAULTS.greeting, closing: DEFAULTS.closing,
   manner: "", knowledge: "", rules: "", ...over })
@@ -78,6 +80,20 @@ describe("the company name on the line's speech page", () => {
     ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   })
   afterEach(() => { act(() => root.unmount()); container.remove(); vi.unstubAllGlobals() })
+
+  // Owner, 2026-12-14: «где менять приветствие… главное чтоб оно работало при каждом изменении».
+  it("shows the whole first phrase while the greeting is being typed", async () => {
+    await mount()
+    const heard = () => [...container.querySelectorAll('[data-testid="line-speech-openings"] dd')].map(item => item.textContent)
+    expect(heard()[0]).toBe(`«${DEFAULTS.greeting} Hansı aptekdən zəng edirsiniz?»`)
+    await type(greeting(), "Salam, $& buyurun!")
+    expect(heard()).toEqual(["«Salam, $& buyurun! Hansı aptekdən zəng edirsiniz?»", "«Salam, $& buyurun! Nömrəniz «92 Yasamal» kimi qeydə alınıb.»",
+      "«Salam, $& buyurun! Hansından zəng edirsiniz?»"])
+    // Emptied, it is the default greeting of the company named on the page.
+    await type(company(), "Avromed")
+    await type(greeting(), "")
+    expect(heard()[0]).toBe("«Avromed, satış şöbəsi, salam! Hansı aptekdən zəng edirsiniz?»")
+  })
 
   it("shows whose line it is, and lets the greeting follow a new name until the greeting is the organization's own", async () => {
     await mount()

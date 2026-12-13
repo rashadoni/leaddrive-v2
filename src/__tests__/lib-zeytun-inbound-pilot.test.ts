@@ -919,6 +919,40 @@ print(json.dumps({"lean": bridge.lean, "note": bridge.language_note(), "swap": b
       expect((await session(async () => own, { findPharmacies })).opening).toBe(`${own.greeting} Nömrəniz «Zəfər Aptek» kimi qeydə alınıb. Düzdürsə, sifarişinizi deyin.`)
     })
 
+    // Owner, 2026-12-14: «главное чтоб оно работало при каждом изменении».
+    it("says every change on the next call, and the last words it read when a read fails or is late", async () => {
+      vi.useFakeTimers()
+      try {
+        const f = lineFixture()
+        const loadLineSpeech = vi.fn<(config: unknown) => Promise<LineSpeech>>()
+        const handle = createInboundPilotHandler(token, { ...f.dependencies, loadLineSpeech })
+        const opening = async () => (await (await handle(request())).json()).opening as string
+        const says = (greeting: string) => `${greeting} Sifarişinizi qəbul etməyə hazıram. Hansı aptekdən zəng edirsiniz?`
+        // Nothing read yet: the code's text, as before.
+        loadLineSpeech.mockRejectedValueOnce(new Error("database"))
+        expect(await opening()).toBe(ZEYTUN_LINE_OPENING)
+        for (const greeting of ["Salam, birinci mətn!", "Salam, ikinci mətn!", "Salam, üçüncü mətn!"]) {
+          loadLineSpeech.mockResolvedValueOnce({ ...EMPTY_LINE_SPEECH, greeting })
+          expect(await opening()).toBe(says(greeting))
+        }
+        loadLineSpeech.mockRejectedValueOnce(new Error("database"))
+        expect(await opening()).toBe(says("Salam, üçüncü mətn!"))
+        // A read that is late answers with the last words; what it brings is said from the next call on.
+        let finish!: (speech: LineSpeech) => void
+        loadLineSpeech.mockReturnValueOnce(new Promise<LineSpeech>((resolve) => { finish = resolve }))
+        const slow = opening()
+        await vi.advanceTimersByTimeAsync(1600)
+        expect(await slow).toBe(says("Salam, üçüncü mətn!"))
+        finish({ ...EMPTY_LINE_SPEECH, greeting: "Salam, dördüncü mətn!" })
+        await vi.advanceTimersByTimeAsync(0)
+        loadLineSpeech.mockRejectedValueOnce(new Error("database"))
+        expect(await opening()).toBe(says("Salam, dördüncü mətn!"))
+        // Emptied on the page: the default greeting again, not the remembered one.
+        loadLineSpeech.mockResolvedValueOnce(EMPTY_LINE_SPEECH)
+        expect(await opening()).toBe(ZEYTUN_LINE_OPENING)
+      } finally { vi.useRealTimers() }
+    })
+
     // Owner, 2026-12-13: a second organization got a line, and every word of it said "Zeytun".
     it("speaks for the company the organization named: in the greeting and in every rule", async () => {
       const body = await session(async () => ({ ...EMPTY_LINE_SPEECH, company: "Avromed" }))
