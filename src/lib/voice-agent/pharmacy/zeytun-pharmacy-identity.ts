@@ -11,6 +11,8 @@ import { spokenWordsApart } from "./name-search"
 
 /** How the line answers (owner, 2026-10-30): the company's sales desk, not «süni intellekt». */
 export const ZEYTUN_SALES_DESK = "Zeytun Pharmaceuticals, satış şöbəsi, salam!"
+/** The greeting's first sentence for an organization that named itself (line speech, `company`); else the code's. */
+export const salesDesk = (company?: string | null) => company ? `${company}, satış şöbəsi, salam!` : ZEYTUN_SALES_DESK
 
 export type PharmacyCandidate = { guid: string; name: string; address: string | null }
 

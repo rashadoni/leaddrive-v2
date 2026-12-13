@@ -16,7 +16,7 @@ export default function LoyaltyPosHelpEn() {
 
       <HelpSection title="What is on the screen">
         <dl className="rounded-md border p-3">
-          <HelpDef term="Customer">Search by phone, card number (the 8 characters on the card, a space is fine: 7Q4K D2XA) or the QR on the customer&apos;s card. <HelpKey>Scan QR</HelpKey> turns the camera on.</HelpDef>
+          <HelpDef term="Customer">Search by phone, card number (the 8 characters on the card, a space is fine: 7Q4K D2XA) or the QR on the customer&apos;s card. <HelpKey>Scan QR</HelpKey> turns the camera on. With a USB or Bluetooth QR scanner just read the card: no need to click the field, and the keyboard language does not matter.</HelpDef>
           <HelpDef term="The customer's card">Name, points balance and what it is worth in money, tier and its multiplier, how far the next tier is and when the customer last came.</HelpDef>
           <HelpDef term="Purchase">The purchase amount, a promo code, the <HelpKey>Pay part with points</HelpKey> tick and the total on the right: what to pay and how many points it earns.</HelpDef>
           <HelpDef term="Hand over a reward">The program&apos;s rewards with their price in points, and rewards the customer claimed in the portal and has not collected yet.</HelpDef>

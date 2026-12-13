@@ -648,6 +648,76 @@ class TransportTests(unittest.TestCase):
         # No words from Live: not judged.
         self.assertTrue(ends(None, one_product))
 
+    def test_the_answer_to_which_pharmacy_is_not_looked_up_as_a_product(self):
+        # Call 1e448913 (TS-1016, 2026-12-12): «Nəsimi 15-dən» to the opening's question, heard «Mezim 15»; the
+        # model looked Mezim up and wrote «Mezim forte, 15 qutu». The prompt's rule for it did not hold.
+        opening = "Zeytun Pharmaceuticals, satış şöbəsi, salam! Sifarişinizi qəbul etməyə hazıram. Hansı aptekdən zəng edirsiniz?"
+        judged = bridge_module.ZeytunInboundBridge.answers_which_pharmacy
+        self.assertTrue(judged("Salam, Mezim 15.", opening.lower()))
+        self.assertTrue(judged("Hə, salam, Nəsimi on beşdən", "hansından zəng edirsiniz?"))
+        # A count of boxes in the answer orders something: the lookup goes on (call b01eda41: «10 paçka Nurofen»).
+        self.assertFalse(judged("Aptekdən zəng edirəm, mənə lazımdır 10 paçka Nurofen, 3 paçka Enterol", opening.lower()))
+        self.assertFalse(judged("Zəfər aptekindən, Nurofen on qutu", opening.lower()))
+        # The opening that names the pharmacy asks no «which»; any later turn is not that question; no words — not judged.
+        self.assertFalse(judged("Bəli, Mezim lazımdır", "salam! 443 xətai aptekindən zəng edirsiniz?"))
+        self.assertFalse(judged("Mezim 15", "nurofenin hansı formasını istəyirsiniz?"))
+        self.assertFalse(judged(None, opening.lower()))
+
+        def lookup(caller, agent=opening, key="lookup-p"):
+            self.bridge.note_content({"outputTranscription": {"text": agent}, "turnComplete": True})
+            self.bridge.note_content({"inputTranscription": {"text": caller}})
+            asked = len(self.requests)
+            self.finished.clear()
+            self.handle(event(key, {"text": "Mezim"}))
+            self.assertTrue(self.finished.wait(2))
+            return self.sent[-1]["toolResponse"]["functionResponses"][0]["response"], len(self.requests) - asked
+        # The pharmacy's name heard as a product: no request to the CRM, nothing to choose from.
+        self.assertEqual(lookup("Salam, Mezim 15."), ({"status": "pharmacy_first"}, 0))
+        # The same word looked up again in one breath is refused again: there is no limit while the words say so.
+        for key in ("lookup-p2", "lookup-p3"):
+            self.finished.clear()
+            self.handle(event(key, {"text": "Mezim 15"}))
+            self.assertTrue(self.finished.wait(2))
+            self.assertEqual(self.sent[-1]["toolResponse"]["functionResponses"][0]["response"], {"status": "pharmacy_first"})
+        # The pharmacy is known now and the caller orders: looked up as ever.
+        found, requests = lookup("Mezim forte on qutu", agent="15 Nəsimi aptek, düzdür? Buyurun.", key="lookup-q")
+        self.assertEqual((found["status"], len(found["candidates"]), requests), ("candidates", 1, 1))
+        # Live gave no words for the answer yet (the lookup came first): still the pharmacy's name, after a short
+        # wait — and, unheard, at most twice a call, so a call Live never transcribes is not held at the question.
+        with patch.object(bridge_module.ZeytunInboundBridge, "WHICH_PHARMACY_WAIT_SECONDS", 0.05):
+            self.bridge.heard_log.clear()
+            self.bridge.note_content({"outputTranscription": {"text": opening}, "turnComplete": True})
+            for key, expected in (("lookup-r", "pharmacy_first"), ("lookup-s", "pharmacy_first"), ("lookup-t", "candidates")):
+                self.finished.clear()
+                self.handle(event(key, {"text": "Mezim"}))
+                self.assertTrue(self.finished.wait(2))
+                self.assertEqual(self.sent[-1]["toolResponse"]["functionResponses"][0]["response"]["status"], expected)
+        # The opening is played by the station, not said by the model: it is the agent's first turn all the same
+        # (line stand 2026-12-13: the first reply was never judged, only one after the model asked again itself).
+        requests = []
+        def answer(body):
+            requests.append(body)
+            return ({"enabled": True, "variant": "pharmacy_inbound_preview", "prompt": "Test rules", "opening": opening, "maxSeconds": 60}
+                    if body["action"] == "session" else result())
+        fresh = bridge_module.ZeytunInboundBridge(URL, "t" * 48, CALL, answer, lambda: self.now)
+        fresh.open()
+        self.assertEqual(fresh.last_agent_turn, opening.lower())
+        fresh.note_content({"inputTranscription": {"text": "Salam, Mezim 15."}})
+        self.assertTrue(fresh.lookup_answers_which_pharmacy())
+        # The CRM's reader gets the conversation from the opening on, so that it sees what the first reply answers.
+        def listening(body):
+            return ({"enabled": True, "variant": "pharmacy_inbound_preview", "prompt": "Test rules", "opening": opening, "maxSeconds": 60,
+                     "listen": True} if body["action"] == "session" else result())
+        heard = bridge_module.ZeytunInboundBridge(URL, "t" * 48, CALL, listening, lambda: self.now)
+        heard.open()
+        heard.note_content({"inputTranscription": {"text": "Mezim 15."}})
+        heard.note_content({"outputTranscription": {"text": "Hansı aptekdən zəng edirsiniz?"}})
+        self.assertEqual(heard.listen_turns(), [{"role": "agent", "text": opening}, {"role": "caller", "text": "Mezim 15."},
+                                                {"role": "agent", "text": "Hansı aptekdən zəng edirsiniz?"}])
+        self.assertEqual(fresh.listen_turns(), [])
+        search = next(d for d in self.bridge.tools()[0]["functionDeclarations"] if d["name"] == self.bridge.NAME)
+        self.assertIn("pharmacy_first: the words you looked up were the caller's answer to which pharmacy", search["description"])
+
     def test_a_final_save_after_a_dropped_product_keeps_the_order_open(self):
         sent = []
 
@@ -4061,13 +4131,15 @@ class ListenTests(unittest.TestCase):
         self.said(bridge, agent="Buyurun, ", done=False)
         self.said(bridge, agent="nə qeyd edək?")
         self.settled(bridge)
+        # The opening the station played is the conversation's first turn: the reader sees what the caller answers.
         self.assertEqual(self.posts, [{"action": "listen", "callId": CALL, "seq": 1, "turns": [
+            {"role": "agent", "text": "Test greeting"},
             {"role": "caller", "text": "Salam, Zəfər aptekindən."}, {"role": "agent", "text": "Buyurun, nə qeyd edək?"}]}])
         self.said(bridge, caller="Adefa beş qutu.", done=False)
         self.said(bridge, agent="Adefa, 5 qutu. Daha?")
         self.settled(bridge)
         self.assertEqual(self.posts[-1]["seq"], 2)
-        self.assertEqual([turn["role"] for turn in self.posts[-1]["turns"]], ["caller", "agent", "caller", "agent"])
+        self.assertEqual([turn["role"] for turn in self.posts[-1]["turns"]], ["agent", "caller", "agent", "caller", "agent"])
         self.assertEqual(self.logged, [])
 
     def test_the_stations_own_words_stay_out_and_a_send_never_waits_for_the_crm(self):
@@ -4089,9 +4161,10 @@ class ListenTests(unittest.TestCase):
         self.gate.set()
         self.settled(bridge)
         self.assertEqual([post["seq"] for post in self.posts], [1, 2])
-        self.assertEqual(self.posts[0]["turns"], [{"role": "caller", "text": "Adefa beş qutu."}, {"role": "agent", "text": "Adefa, 5 qutu."}])
+        self.assertEqual(self.posts[0]["turns"], [{"role": "agent", "text": "Test greeting"},
+                                                  {"role": "caller", "text": "Adefa beş qutu."}, {"role": "agent", "text": "Adefa, 5 qutu."}])
         self.assertEqual(self.posts[1]["turns"][-1], {"role": "agent", "text": "Qəbul edildi."})
-        self.assertEqual(len(self.posts[1]["turns"]), 6)
+        self.assertEqual(len(self.posts[1]["turns"]), 7)
 
     def test_nothing_is_sent_unless_the_session_asks_for_it(self):
         for bridge in (self.make(listen=False), self.make(variant=bridge_module.ZeytunInboundBridge.AGENT_VARIANT, tools=[])):

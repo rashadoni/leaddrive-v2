@@ -63,6 +63,8 @@ const updateUserSchema = z.object({
     .nullable()
     .optional(),
   department: z.string().max(100).nullable().optional(),
+  /** «Rəhbəri»: the first to decide this person's requests (lib/requests). */
+  managerId: z.string().min(1).max(64).nullable().optional(),
   isActive: z.boolean().optional(),
   resetTotp: z.boolean().optional(),
   resetSms: z.boolean().optional(),
@@ -183,12 +185,21 @@ export const PUT = withRlsSessionAuth(async (req: NextRequest, authResult, { par
       if (dup) return NextResponse.json({ error: "Email already in use", code: "EMAIL_TAKEN" }, { status: 409 })
     }
 
+    if (parsed.data.managerId && parsed.data.managerId !== existing.managerId) {
+      const manager = parsed.data.managerId === id ? null : await prisma.user.findFirst({
+        where: { id: parsed.data.managerId, organizationId: orgId, isActive: true, anonymizedAt: null, role: { not: "reviewer" } },
+        select: { id: true },
+      })
+      if (!manager) return NextResponse.json({ error: "Choose a working colleague as the manager", code: "MANAGER_INVALID" }, { status: 400 })
+    }
+
     const updateData: Prisma.UserUpdateInput = {}
     if (parsed.data.name !== undefined) updateData.name = parsed.data.name
     if (parsed.data.email !== undefined) updateData.email = parsed.data.email
     if (parsed.data.role !== undefined) updateData.role = parsed.data.role
     if (parsed.data.phone !== undefined) updateData.phone = parsed.data.phone
     if (parsed.data.department !== undefined) updateData.department = parsed.data.department
+    if (parsed.data.managerId !== undefined) updateData.manager = parsed.data.managerId ? { connect: { id: parsed.data.managerId } } : { disconnect: true }
     if (parsed.data.isActive !== undefined) updateData.isActive = parsed.data.isActive
     // Admin can reset user's 2FA
     if (parsed.data.resetTotp === true) {

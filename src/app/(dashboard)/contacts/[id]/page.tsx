@@ -22,7 +22,10 @@ import { InteractionTimeline } from "@/components/interaction-timeline"
 import { useFieldPermissions } from "@/hooks/use-field-permissions"
 import { ClickToCallButton } from "@/components/call-widget"
 import { ContactWebActivity } from "@/components/contacts/contact-web-activity"
+import { CardSignatures } from "@/components/signatures/card-signatures"
 import { PartyContracts, usePartyContracts } from "@/components/contracts/company-contracts"
+import { OwnFieldsCard, useOwnFieldsAccess } from "@/components/custom-fields/own-fields-card"
+import { checkPermission, type Role } from "@/lib/permissions"
 import { PersonDocumentPanel } from "@/components/contacts/person-document-panel"
 import { Textarea } from "@/components/ui/textarea"
 import { useCategoryLabel, useDavinciReason } from "@/lib/status-labels"
@@ -54,6 +57,8 @@ interface Contact {
   companyId?: string
   company?: { id: string; name: string }
   activities?: Activity[]
+  /** Values of the organisation's own fields; absent when hidden from this role. */
+  customFields?: Record<string, unknown> | null
 }
 
 const activityIcons: Record<string, string> = {
@@ -161,6 +166,9 @@ export default function ContactDetailPage() {
   const tcc = useTranslations("companyContracts")
   const { rows: contractRows, available: contractsAvailable } = usePartyContracts({ kind: "contact", id })
   const { isVisible, isEditable } = useFieldPermissions("contact")
+  const role = session?.user?.role
+  const mayWrite = !role || checkPermission(role as Role, "contacts", "write")
+  const ownFields = useOwnFieldsAccess("/api/v1/contacts", orgId ? String(orgId) : undefined)
 
   // T9 slice-3: Health score lookup. Null when no score has been
   // computed yet (cron hasn't run for this contact).
@@ -359,6 +367,13 @@ export default function ContactDetailPage() {
     )
   }
 
+  const ownFieldsCard = isVisible("customFields") && (
+    <OwnFieldsCard
+      access={ownFields} record="contact" api="/api/v1/contacts" recordId={id} values={contact.customFields}
+      canWrite={mayWrite} orgId={orgId ? String(orgId) : undefined} onSaved={() => void fetchContact()}
+    />
+  )
+
   const initials = contact.fullName.split(" ").map((n: string) => n[0]).join("").slice(0, 2)
 
   return (
@@ -485,6 +500,9 @@ export default function ContactDetailPage() {
         )
       })()}
 
+      {/* The organisation's own fields stand over the tabs: they are what it keeps this card for. */}
+      {ownFields.fields.length > 0 && ownFieldsCard}
+
       <Tabs
         defaultValue={openTab === "contracts" && contractsAvailable ? "contracts" : "activities"}
         key={openTab === "contracts" && contractsAvailable ? "contracts" : "default"}
@@ -573,7 +591,9 @@ export default function ContactDetailPage() {
         )}
 
         <TabsContent value="info" className="space-y-4">
+          <CardSignatures contactId={id} />
           {/* Without the contracts tab the person's document still has a place — only when there is one. */}
+          {ownFields.fields.length === 0 && ownFieldsCard}
           {!contractsAvailable && <PersonDocumentPanel contactId={id} contactName={contact.fullName} hideWhenEmpty />}
           <Card>
             <CardContent className="space-y-3 pt-6 text-sm">

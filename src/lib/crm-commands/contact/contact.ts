@@ -1,4 +1,4 @@
-import type { Contact } from "@prisma/client"
+import type { Contact, Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { filterWritableFields, requireFieldPermissions } from "@/lib/field-filter"
 import { executeWorkflows } from "@/lib/workflow-engine"
@@ -8,6 +8,7 @@ import { checkContactLimit } from "@/lib/plan-limits"
 import { trackContactEvent } from "@/lib/contact-events"
 import { refreshProfileForSource } from "@/lib/unified-profile/profile-builder"
 import { applyAutoEarn } from "@/lib/loyalty"
+import { checkOwnFieldsPatch, mergeOwnFields, newRecordOwnFields } from "@/lib/custom-fields/own-fields-store"
 import type { CrmCommandActorContext } from "../actor-context"
 import {
   dispatchOrDeferCommandEffects,
@@ -115,7 +116,12 @@ export async function createContactCommand(
   const data = await writableContactFields(actor, requested as Record<string, unknown>) as CreateContactCommandInput
   await checkCompany(actor, db, data.companyId)
 
-  const contact = await db.contact.create({ data: { organizationId: orgId, ...data } })
+  // Own fields: a form names them and is asked for every required one; anyone else
+  // (the voice, an integration) starts the contact with the defaults.
+  const { customFields: sentOwnFields, ...columns } = data
+  const customFields = await newRecordOwnFields(db, orgId, "contact", sentOwnFields && { patch: sentOwnFields, role: actor.role })
+
+  const contact = await db.contact.create({ data: { organizationId: orgId, ...columns, customFields } })
 
   dispatchOrDeferCommandEffects(execution, () => {
     logAudit(orgId, "create", "contact", contact.id, contact.fullName, {
@@ -181,14 +187,30 @@ export async function updateContactCommand(
   await checkCompany(actor, db, data.companyId)
 
   const expectedDate = expectedUpdatedAt ? new Date(expectedUpdatedAt) : null
-  const result = await db.contact.updateMany({
-    where: {
-      id: contactId,
-      organizationId: orgId,
-      ...(expectedDate ? { updatedAt: expectedDate } : {}),
-    },
-    data,
-  })
+  const { customFields: sentOwnFields, ...columns } = data
+  // Read only for an edit that names own fields: what is checked is the value before it.
+  const before = sentOwnFields
+    ? await db.contact.findFirst({ where: { id: contactId, organizationId: orgId }, select: { customFields: true } })
+    : null
+  if (sentOwnFields && !before) throw notFoundError("Not found")
+  const ownFields = sentOwnFields && before
+    ? await checkOwnFieldsPatch(db, orgId, "contact", { existing: before.customFields, patch: sentOwnFields, role: actor.role })
+    : null
+  const write = async (tx: Pick<Prisma.TransactionClient, "contact" | "$executeRaw">) => {
+    const written = await tx.contact.updateMany({
+      where: {
+        id: contactId,
+        organizationId: orgId,
+        ...(expectedDate ? { updatedAt: expectedDate } : {}),
+      },
+      // Own fields are written by the statement after this one; the row's version moves with them.
+      data: { ...columns, ...(ownFields && ownFields.changes.length > 0 ? { updatedAt: new Date() } : {}) },
+    })
+    if (written.count > 0 && ownFields) await mergeOwnFields(tx, "contact", orgId, contactId, ownFields)
+    return written
+  }
+  // Two statements only when own fields change, and then together or not at all.
+  const result = ownFields && !execution?.transaction ? await prisma.$transaction((tx: Prisma.TransactionClient) => write(tx)) : await write(db)
   if (result.count === 0) {
     if (expectedDate) {
       const exists = await db.contact.findFirst({ where: { id: contactId, organizationId: orgId }, select: { id: true } })
@@ -200,8 +222,14 @@ export async function updateContactCommand(
   if (!updated) throw notFoundError("Not found")
 
   dispatchOrDeferCommandEffects(execution, () => {
+    const { customFields: _sent, ...sentColumns } = requested
+    const changed = ownFields?.changes ?? []
     logAudit(orgId, "update", "contact", contactId, updated.fullName || "", {
-      newValue: requested,
+      ...(changed.length > 0 ? { oldValue: { customFields: Object.fromEntries(changed.map((change) => [change.field, change.from])) } } : {}),
+      newValue: {
+        ...sentColumns,
+        ...(changed.length > 0 ? { customFields: Object.fromEntries(changed.map((change) => [change.field, change.to])) } : {}),
+      },
       ...(actor.userId ? { userId: actor.userId } : {}),
     })
     executeWorkflows(orgId, "contact", "updated", updated).catch(() => {})

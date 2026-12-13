@@ -29,6 +29,8 @@ const createUserSchema = z.object({
   password: z.string().max(72),
   role: z.string().trim().min(1).max(50).optional(),
   department: z.string().trim().max(100).nullable().optional(),
+  /** «Rəhbəri»: the first to decide this person's requests (lib/requests). */
+  managerId: z.string().min(1).max(64).nullable().optional(),
   phone: z
     .union([
       z.literal("").transform(() => null),
@@ -138,6 +140,7 @@ export const POST = withRlsSessionAuth(async (req, authResult) => {
       password,
       role,
       department,
+      managerId,
       phone,
       isActive,
       skills,
@@ -212,6 +215,10 @@ export const POST = withRlsSessionAuth(async (req, authResult) => {
       }
     }
 
+    if (managerId && !(await prisma.user.findFirst({ where: { id: managerId, organizationId: orgId, isActive: true, anonymizedAt: null, role: { not: "reviewer" } }, select: { id: true } }))) {
+      return NextResponse.json({ error: "Choose a working colleague as the manager", code: "MANAGER_INVALID" }, { status: 400 })
+    }
+
     const passwordHash = await bcrypt.hash(password, 12)
 
     const userData = {
@@ -226,6 +233,7 @@ export const POST = withRlsSessionAuth(async (req, authResult) => {
       skills: skills || [],
       maxTickets: maxTickets || 10,
       preferredLanguage: preferredLanguage || null,
+      ...(managerId ? { managerId } : {}),
       ...(resolvedHiddenModules.length > 0 ? { hiddenModules: resolvedHiddenModules } : {}),
       ...(resolvedSettingsSections.length > 0 ? { settingsSections: resolvedSettingsSections } : {}),
       ...(resolvedHiddenChannels.length > 0 ? { hiddenChannelConfigIds: resolvedHiddenChannels } : {}),

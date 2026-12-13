@@ -31,6 +31,7 @@ export const ENTITY_FIELDS: Record<string, { name: string; label: string; labelK
     { name: "source", label: "Source", labelKey: "fieldPermissions.fieldSource" },
     { name: "tags", label: "Tags", labelKey: "fieldPermissions.fieldTags" },
     { name: "engagementScore", label: "Engagement Score", labelKey: "fieldPermissions.fieldEngagementScore" },
+    { name: "customFields", label: "Custom Fields", labelKey: "fieldPermissions.fieldCustomFields" },
   ],
   deal: [
     { name: "name", label: "Deal Name", labelKey: "fieldPermissions.fieldDealName" },
