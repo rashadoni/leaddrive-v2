@@ -53,6 +53,8 @@ export const DEFAULT_SECTION_PUSH: Record<string, boolean> = {
   // supplier, check a purchase the deal changed under — and the module was built to
   // tell its people with a push (docs/sales-procurement/README.md, 6.3). Few a day.
   Procurement: true,
+  // A document waits for this very person, or one they sent was answered.
+  "Signatures & Requests": true,
   Analytics: false,
   Communication: false,
   VoIP: false,
