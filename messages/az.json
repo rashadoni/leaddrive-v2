@@ -30696,6 +30696,8 @@
       "booking_replyLimitReached": "Yazılış botu cavab limitinə görə dayandı",
       "task_created": "Tapşırıq yaradıldı",
       "task_completed": "Tapşırıq tamamlandı",
+      "deal_discussion_mention": "Sövdələşmənin müzakirəsində sizi çağıranda",
+      "contract_discussion_mention": "Müqavilənin müzakirəsində sizi çağıranda",
       "deal_created": "Sövdələşmə yaradıldı",
       "deal_won": "Sövdələşmə qazanıldı",
       "deal_lost": "Sövdələşmə uduşdu",
@@ -38985,5 +38987,85 @@
     "emptyCanCreate": "Bu sövdələşmə üzrə hələ kommersiya təklifi yoxdur — «Yeni təklif» basın, sövdələşmə artıq seçilmiş olacaq.",
     "validUntil": "{date} tarixinədək qüvvədədir",
     "noValidUntil": "müddət göstərilməyib"
+  },
+  "discussion": {
+    "title": "Müzakirə",
+    "buttonHint": {
+      "deal": "Bu sövdələşmə barədə həmkarlarla yazışma. Müştəri görmür",
+      "contract": "Bu müqavilə barədə həmkarlarla yazışma. Qarşı tərəf görmür"
+    },
+    "unread": "{count} yeni mesaj",
+    "close": "Bağla",
+    "followers": "{count} nəfər izləyir",
+    "noFollowers": "Hələ heç kim izləmir",
+    "follow": "İzlə",
+    "following": "İzləyirəm",
+    "followHint": "İndi yalnız sizi çağıranda bildiriş gəlir. Basın — hər yeni mesajdan xəbəriniz olsun",
+    "followingHint": "Yeni mesajlar barədə bildiriş alırsınız. Basın — yalnız sizi çağıranda gəlsin",
+    "willTell": "Yeni mesajlar barədə bildiriş alacaqsınız",
+    "willNotTell": "Yalnız sizi çağıranda bildiriş alacaqsınız",
+    "messages": "Mesajlar",
+    "notLoaded": "Yazışma açılmadı",
+    "again": "Yenidən",
+    "loading": "Yüklənir…",
+    "emptyTitle": "Hələ heç kim yazmayıb",
+    "empty": {
+      "deal": "Bu sövdələşmə barədə həmkarlarınızla burada danışın. Yazışma sövdələşmədə qalır, müştəri onu görmür.",
+      "contract": "Bu müqavilə barədə həmkarlarınızla burada danışın. Yazışma müqavilədə qalır, qarşı tərəf onu görmür."
+    },
+    "staffOnly": "Yalnız əməkdaşlar görür, müştəriyə getmir",
+    "older": "Əvvəlki mesajlar",
+    "newMessages": "Yeni mesajlar",
+    "today": "Bu gün",
+    "yesterday": "Dünən",
+    "edited": "redaktə edilib",
+    "removed": "Mesaj silinib",
+    "gone": "Keçmiş əməkdaş",
+    "filesOnly": "Fayl: {count}",
+    "reply": "Cavab ver",
+    "edit": "Redaktə et",
+    "remove": "Sil",
+    "removeAsk": "Mesaj silinsin?",
+    "keep": "Saxla",
+    "sending": "Göndərilir…",
+    "resend": "Yenidən göndər",
+    "discard": "Götür",
+    "problem": {
+      "network": "Göndərilmədi: internet yoxdur",
+      "too_fast": "Göndərilmədi: çox tez yazırsınız, bir dəqiqə gözləyin",
+      "gone": "Göndərilmədi: cavab verdiyiniz mesaj və ya fayl artıq yoxdur",
+      "server": "Göndərilmədi"
+    },
+    "fileRefused": {
+      "too_big": "«{name}» 10 MB-dan böyükdür",
+      "type": "«{name}» göndərilmir: şəkil, PDF, Word, Excel, PowerPoint və ya mətn faylı seçin",
+      "content": "«{name}» zədələnib və ya adı başqa fayl növünə aiddir",
+      "empty": "«{name}» boş fayldır"
+    },
+    "tooManyFiles": "Bir mesajda ən çox {count} fayl olar",
+    "writeFirst": "Əvvəlcə mesaj yazın",
+    "cannotBeEmpty": "Mesaj boş qala bilməz",
+    "notSaved": "Yadda saxlanmadı, yenidən cəhd edin",
+    "told": "Bildiriş gedir: {names}",
+    "callHint": "Həmkarı çağır",
+    "who": {
+      "deal": "Bu sövdələşmə açıq olan həmkarlar",
+      "contract": "Bu müqavilə açıq olan həmkarlar"
+    },
+    "nobody": {
+      "deal": "Belə həmkar yoxdur və ya bu sövdələşmə ona açıq deyil",
+      "contract": "Belə həmkar yoxdur və ya bu müqavilə ona açıq deyil"
+    },
+    "editingNow": "Mesajı redaktə edirsiniz",
+    "replyingTo": "Cavab: {name}",
+    "cancel": "Ləğv et",
+    "takeOff": "Götür",
+    "message": "Mesaj",
+    "placeholder": "Komandaya yazın… @ ilə həmkarınızı çağırın",
+    "file": "Fayl",
+    "call": "Çağır",
+    "send": "Göndər",
+    "save": "Yadda saxla",
+    "download": "Yüklə: {name}"
   }
 }

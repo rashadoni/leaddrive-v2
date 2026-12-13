@@ -250,6 +250,9 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                 inlineLauncherAvailable={contentSearchVisible}
               />
             </div>
+            {/* Where a card's «Müzakirə» stands: beside the page, which gives way to it, or over the page
+                when they do not both fit (components/discussions/record-discussion.tsx). Empty otherwise. */}
+            <div id="dashboard-side-panel" data-crm-workspace="" className={`font-dashboard flex-none ${dashboardFont.variable}`} />
           </div>
           <TourRenderer />
           <TicketNotifier />

@@ -26,10 +26,13 @@ import { BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, bookingReplyLimitNotificationU
 import { AI_BUDGET_NOTIFICATION_ENTITY, AI_BUDGET_NOTIFICATION_URL } from "@/lib/ai/budget-exhausted-notification"
 import { COMPANY_MAIL_NOTIFICATION_ENTITY, COMPANY_MAIL_NOTIFICATION_URL } from "@/lib/company-mail/notification"
 import { SEQUENCE_DIGEST_ENTITY, SEQUENCE_DIGEST_URL } from "@/lib/sequence-digest-contract"
+import { discussionNoticeUrl } from "@/lib/discussions/model"
 
 /** Derive a click-through URL from the entity type + id. */
 function deriveNotificationUrl(entityType?: string, entityId?: string): string {
   if (!entityType || !entityId) return "/notifications"
+  const discussion = discussionNoticeUrl(entityType, entityId)
+  if (discussion) return discussion
   switch (entityType) {
     // Phase 1 — CRM core entities
     case "booking": return `/meetings?booking=${encodeURIComponent(entityId)}`

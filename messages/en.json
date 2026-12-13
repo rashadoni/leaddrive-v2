@@ -30700,6 +30700,8 @@
       "booking_replyLimitReached": "Booking bot stopped at its reply limit",
       "task_created": "Task created",
       "task_completed": "Task completed",
+      "deal_discussion_mention": "You are called in a deal's discussion",
+      "contract_discussion_mention": "You are called in a contract's discussion",
       "deal_created": "Deal created",
       "deal_won": "Deal won",
       "deal_lost": "Deal lost",
@@ -38989,5 +38991,85 @@
     "emptyCanCreate": "No quotes for this deal yet — press «New quote», the deal is chosen already.",
     "validUntil": "valid until {date}",
     "noValidUntil": "no expiry set"
+  },
+  "discussion": {
+    "title": "Discussion",
+    "buttonHint": {
+      "deal": "Talk with colleagues about this deal. The customer does not see it",
+      "contract": "Talk with colleagues about this contract. The other party does not see it"
+    },
+    "unread": "{count, plural, one {{count} new message} other {{count} new messages}}",
+    "close": "Close",
+    "followers": "{count, plural, one {{count} person follows} other {{count} people follow}}",
+    "noFollowers": "Nobody follows yet",
+    "follow": "Follow",
+    "following": "Following",
+    "followHint": "You are notified only when somebody calls you. Press to hear about every new message",
+    "followingHint": "You hear about every new message. Press to be notified only when somebody calls you",
+    "willTell": "You will hear about new messages",
+    "willNotTell": "You will be notified only when somebody calls you",
+    "messages": "Messages",
+    "notLoaded": "The discussion did not open",
+    "again": "Try again",
+    "loading": "Loading…",
+    "emptyTitle": "Nobody has written yet",
+    "empty": {
+      "deal": "Talk with your colleagues about this deal here. The discussion stays in the deal, the customer does not see it.",
+      "contract": "Talk with your colleagues about this contract here. The discussion stays in the contract, the other party does not see it."
+    },
+    "staffOnly": "Only staff see this, it is not sent to the customer",
+    "older": "Earlier messages",
+    "newMessages": "New messages",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "edited": "edited",
+    "removed": "Message deleted",
+    "gone": "Former colleague",
+    "filesOnly": "Files: {count}",
+    "reply": "Reply",
+    "edit": "Edit",
+    "remove": "Delete",
+    "removeAsk": "Delete the message?",
+    "keep": "Keep",
+    "sending": "Sending…",
+    "resend": "Send again",
+    "discard": "Discard",
+    "problem": {
+      "network": "Not sent: no internet",
+      "too_fast": "Not sent: you are writing too fast, wait a minute",
+      "gone": "Not sent: the message you reply to or the file is gone",
+      "server": "Not sent"
+    },
+    "fileRefused": {
+      "too_big": "“{name}” is larger than 10 MB",
+      "type": "“{name}” cannot be sent: choose a picture, PDF, Word, Excel, PowerPoint or text file",
+      "content": "“{name}” is damaged or has the wrong file extension",
+      "empty": "“{name}” is an empty file"
+    },
+    "tooManyFiles": "Up to {count} files in one message",
+    "writeFirst": "Write a message first",
+    "cannotBeEmpty": "The message cannot be empty",
+    "notSaved": "Not saved, try again",
+    "told": "Notifying: {names}",
+    "callHint": "Call a colleague",
+    "who": {
+      "deal": "Colleagues who can open this deal",
+      "contract": "Colleagues who can open this contract"
+    },
+    "nobody": {
+      "deal": "No such colleague, or this deal is not open to them",
+      "contract": "No such colleague, or this contract is not open to them"
+    },
+    "editingNow": "You are editing the message",
+    "replyingTo": "Reply to {name}",
+    "cancel": "Cancel",
+    "takeOff": "Remove",
+    "message": "Message",
+    "placeholder": "Write to the team… use @ to call a colleague",
+    "file": "File",
+    "call": "Call",
+    "send": "Send",
+    "save": "Save",
+    "download": "Download: {name}"
   }
 }

@@ -44,6 +44,7 @@ import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { HelpButton } from "@/components/help/help-button"
 import { Hint } from "@/components/hint"
+import { RecordDiscussion } from "@/components/discussions/record-discussion"
 import { DealLineItems } from "@/components/deals/deal-line-items"
 import { DealProcurementTab } from "@/components/deals/deal-procurement-tab"
 import { DealFiles } from "@/components/deals/deal-files"
@@ -946,6 +947,7 @@ export default function DealDetailPage() {
           </div>
         </div>
         <div data-tour-id="deal-quick-actions" className="flex flex-wrap items-center gap-2 max-sm:w-full">
+          <RecordDiscussion record="deal" recordId={id} title={deal.name} className="max-sm:flex-1" />
           <Hint text={td("reachHint")}>
             <Button variant="outline" size="sm" className="h-9 gap-1.5 max-sm:flex-1" onClick={() => openInline(inline?.kind === "reach" ? null : { kind: "reach" })}>
               <Phone className="h-4 w-4" /> {td("reach")}
@@ -1061,8 +1063,10 @@ export default function DealDetailPage() {
         onFill={fillStepField}
       />
 
-      {/* ── Four numbers; each leads to where it is worked on ── */}
-      <div data-tour-id="deal-kpi-chips" className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      {/* ── Four numbers; each leads to where it is worked on. In a row where the page is wide enough —
+             beside «Müzakirə» it is not, and they stand two by two instead of losing their ends. ── */}
+      <div className="@container">
+      <div data-tour-id="deal-kpi-chips" className="grid grid-cols-2 gap-3 @[820px]:grid-cols-4 @[820px]:gap-4">
         <DealKpiTile
           testId="deal-tile-amount"
           label={td("tileAmount")}
@@ -1109,6 +1113,7 @@ export default function DealDetailPage() {
           hint={td("tileNextHint")}
           onClick={() => openForm("plan")}
         />
+      </div>
       </div>
 
       {/* ── What to do now ── */}

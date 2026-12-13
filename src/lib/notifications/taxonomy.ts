@@ -59,6 +59,9 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // src/lib/sequence-touch-digest.ts) — Sales, where the touch queue lives.
   sequence_touches: "deals",
   task:           "tasks",
+  // «Müzakirə» in a record's card (src/lib/discussions/notify.ts): seen by whoever may open the record.
+  deal_discussion:     "deals",
+  contract_discussion: "contracts",
   deal:           "deals",       // → sales group (LEGACY_MODULE_MAP deals→sales)
   lead:           "leads",       // → sales group (LEGACY_MODULE_MAP leads→sales)
   contact:        "core",
@@ -200,6 +203,9 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "deal.won",         entityType: "deal" },
     { kind: "deal.lost",        entityType: "deal" },
     { kind: "deal.stage",       entityType: "deal" },
+    // Called with @ in the record's «Müzakirə». Followers get a bell row alone — nothing to switch off here.
+    { kind: "deal.discussion_mention",     entityType: "deal_discussion" },
+    { kind: "contract.discussion_mention", entityType: "contract_discussion" },
     // Sales sequences («Сценарии продаж»): the 9 o'clock line, and a deal starting one by itself.
     { kind: "sequence.touchesToday", entityType: "sequence_touches" },
     { kind: "sequence.autoStarted",  entityType: "deal" },
