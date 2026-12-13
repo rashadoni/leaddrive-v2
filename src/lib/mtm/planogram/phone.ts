@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { rackPicture } from "@/lib/mtm/planogram/pdf"
 import { RACK, placeKey, rackLayout, readMarks, readVersionShelves, scoreOf, versionSizes } from "@/lib/mtm/planogram/shelf"
 import { shelfImages } from "@/lib/mtm/planogram/publish"
-import { madeDuringVisit } from "@/lib/mtm/planogram/visit-photo"
+import { tooLate } from "@/lib/mtm/planogram/visit-photo"
 import { agentStores, planogramsOn, targetMatches, type Target } from "@/lib/mtm/planogram/stores"
 
 /**
@@ -74,10 +74,10 @@ export async function saveReport(orgId: string, agentId: string, input: ReportIn
   if (!(await planogramsOn(orgId))) return { ok: false, code: "DISABLED" }
   const visit = await prisma.mtmVisit.findFirst({
     where: { id: input.visitId, organizationId: orgId, agentId, deletedAt: null, status: { not: "CANCELLED" } },
-    select: { checkInAt: true, checkOutAt: true },
+    select: { checkOutAt: true },
   })
   if (!visit) return { ok: false, code: "VISIT_NOT_FOUND" }
-  if (!madeDuringVisit(visit, input.madeAt, now)) return { ok: false, code: "VISIT_OVER" }
+  if (tooLate(visit, now)) return { ok: false, code: "VISIT_OVER" }
   const version = await prisma.mtmPlanogramVersion.findFirst({
     where: { id: input.versionId, planogramId: input.planogramId, organizationId: orgId, planogram: { archivedAt: null } },
     select: { shelves: true },
@@ -87,10 +87,12 @@ export async function saveReport(orgId: string, agentId: string, input: ReportIn
   const marks = readMarks(input.marks, shelves)
   if (!marks) return { ok: false, code: "MARKS_INVALID" }
   const score = scoreOf(shelves, marks)
-  const data = { versionId: input.versionId, marks: marks as unknown as Prisma.InputJsonValue, expectedFacings: score.expected, presentFacings: score.present, madeAt: input.madeAt }
+  // A phone whose clock runs ahead must not make its first answer the last word.
+  const madeAt = input.madeAt > now ? now : input.madeAt
+  const data = { versionId: input.versionId, marks: marks as unknown as Prisma.InputJsonValue, expectedFacings: score.expected, presentFacings: score.present, madeAt }
   const key = { visitId: input.visitId, planogramId: input.planogramId }
   // One statement for «the latest word wins»: two answers at once leave the later one.
-  const replace = () => prisma.mtmPlanogramReport.updateMany({ where: { ...key, organizationId: orgId, madeAt: { lte: input.madeAt } }, data })
+  const replace = () => prisma.mtmPlanogramReport.updateMany({ where: { ...key, organizationId: orgId, madeAt: { lte: madeAt } }, data })
   if (!(await replace()).count && !(await prisma.mtmPlanogramReport.count({ where: { ...key, organizationId: orgId } }))) {
     try {
       await prisma.mtmPlanogramReport.create({ data: { ...key, ...data, organizationId: orgId, agentId } })

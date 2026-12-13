@@ -417,7 +417,8 @@ pgDescribe("planograms on a real Postgres, under the tenant policy", () => {
     expect((await answer({}, new Date(later.getTime() - 60_000))).status).toBe(200)
     expect((await answer({ "9:9": { type: "MISSING", present: 0 } })).body.code).toBe("MTM_PLANOGRAM_REPORT_MARKS_INVALID")
     expect((await answer({}, later, { visitId: "visit-not-sent-yet" })).status).toBe(404)
-    expect((await answer({}, new Date(Date.now() - 86_400_000))).body.code).toBe("MTM_PLANOGRAM_REPORT_VISIT_OVER")
+    await visit("visit-last-week", { status: "CHECKED_OUT", checkInAt: new Date(Date.now() - 8 * 86_400_000), checkOutAt: new Date(Date.now() - 7 * 86_400_000) })
+    expect((await answer({}, later, { visitId: "visit-last-week" })).body.code).toBe("MTM_PLANOGRAM_REPORT_VISIT_OVER")
     asPhone(AYSEL)
     expect((await answer({})).status).toBe(404)
 
