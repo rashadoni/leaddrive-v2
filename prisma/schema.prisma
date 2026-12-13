@@ -1997,6 +1997,9 @@ model Lead {
   /// browser's user agent. Read by src/lib/ad-conversions/*; copied to the
   /// deal's metadata when the lead is converted.
   adAttribution          Json?
+  /// Values of the organisation's own fields, { fieldName: value }
+  /// (src/lib/custom-fields/own-fields.ts). Merged key by key, never written whole.
+  customFields           Json             @default("{}")
   lastScoredAt           DateTime?
   createdAt              DateTime         @default(now())
   updatedAt              DateTime         @updatedAt

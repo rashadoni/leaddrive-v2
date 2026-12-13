@@ -76,7 +76,7 @@ interface Props {
 }
 
 /** Where a field made here appears, in words; a deal is the plain one. */
-const CREATE_HINT: Partial<Record<OwnFieldEntity, string>> = { company: "createHintCompany", contact: "createHintContact" }
+const CREATE_HINT: Partial<Record<OwnFieldEntity, string>> = { company: "createHintCompany", contact: "createHintContact", lead: "createHintLead" }
 
 export function ColumnChooserPanel({ columns, onChange, catalog, standardLabel, ownFields, nameLabel, onClose, defineFor, onFieldCreated }: Props) {
   const t = useTranslations("listColumns")

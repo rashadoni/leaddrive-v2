@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 import type { ColumnFilter, ColumnFilterKind } from "@/lib/deals/list-filters"
 
 /** Which records a list holds: the counters name them. */
-export type ListNoun = "deals" | "companies" | "contacts"
+export type ListNoun = "deals" | "companies" | "contacts" | "leads"
 
 /** A value a column offers to filter by: the key the server reads, the words, how many records. */
 export interface FilterOption { key: string; label: string; count: number }

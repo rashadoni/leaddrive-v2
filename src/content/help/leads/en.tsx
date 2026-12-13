@@ -155,6 +155,27 @@ export default function leadsHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Step by step: your own columns, filters and groups">
+        <HelpStep n={1}>
+          <p>
+            In the table press <HelpKey>Columns</HelpKey>: <HelpKey>Add</HelpKey> puts in a standard column or a field of your company, the arrows move it, <HelpKey>Remove</HelpKey> takes it out. An administrator can create a new field right here.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Press a column&apos;s name to sort by it, press again for the other way; empty ones always stay last. The filter icon next to it picks values, and <HelpKey>Group by</HelpKey> gathers leads, for example by assignee or source. The table searches every lead and shows 50 per page.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            To keep the columns, the filter and the order, press <HelpKey>Save to this view</HelpKey> or <HelpKey>Save as a new view</HelpKey> in the yellow line.
+          </p>
+          <HelpCallout kind="see" label="What you will see">
+            Custom fields are edited right in the cell, in the lead form and on the lead card above the tabs. When a lead is converted, the value moves to the deal if the deal has a field of the same name and type.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Step by step: bulk actions (table only)">
         <HelpStep n={1}>
           <p>Tick the select boxes on the rows (or use the header box to select all).</p>
