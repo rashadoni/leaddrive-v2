@@ -108,6 +108,18 @@ describe("Workforce tenant retention guard", () => {
     expect(db.organization.delete).toHaveBeenCalledTimes(1)
   })
 
+  it.each([
+    "Workforce employment history is immutable",
+    "Workforce workday reopen facts are immutable",
+    "Workforce site assignments are append-only",
+    "Workforce immutable records cannot be DELETE",
+  ])("reads «%s» as a retention block, not as a raw database error", async (message) => {
+    db.organization.findUnique.mockResolvedValue({ id: "tenant-1", slug: "acme", name: "Acme" })
+    db.organization.delete.mockRejectedValue(new Error(`ConnectorError { code: "55000", message: "${message}" }`))
+
+    await expect(hardDeleteTenant("tenant-1")).rejects.toBeInstanceOf(WorkforceRetentionBlockedError)
+  })
+
   it("blocks a tenant when only a historical workday audit remains", async () => {
     db.organization.findUnique.mockResolvedValue({ id: "tenant-1", slug: "acme", name: "Acme" })
     db.mtmAuditLog.count.mockResolvedValue(1)
