@@ -62,6 +62,77 @@ export const WALL_MODULES: readonly WallModuleDef[] = [
   { id: "energy", block: "industry", groups: ["Energy & Utilities"] },
 ]
 
+export interface WallGroupDef {
+  /** Its name is `moduleWall.groups.<module>.<id>`. */
+  id: string
+  /** The pages one works in, by `tKey`, in the order of the work. */
+  work: readonly string[]
+  /** The pages where the same work is set up: they stand under it, not in a heap of their own. */
+  setup?: readonly string[]
+}
+
+/**
+ * The sections of a large module, gathered by what a person comes to do
+ * (owner 2026-12-13, on eleven sections of Sales in a row: «непонятно… надо было
+ * сгруппировать»; mock-up — «Давай»). Groups and sections go in the order of the
+ * work. A module of five sections or fewer needs no groups and has none.
+ *
+ * A new entry of a module listed here needs a place in one of its groups: until it
+ * has one it stands at the end of the last group, and `lib-module-wall.test.ts` is red.
+ */
+export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
+  crm: [
+    { id: "base", work: ["companies", "contacts", "identityMergeQueue"] },
+    { id: "overview", work: ["dashboard", "notifications", "customerInsights"] },
+  ],
+  sales: [
+    { id: "find", work: ["leads", "aiScoring"], setup: ["webToLead", "leadRules"] },
+    { id: "sell", work: ["deals", "sequences", "quotes", "pharmacyPhoneOrders", "products"], setup: ["pipelines", "dealNaming", "salesFields"] },
+    { id: "plan", work: ["forecast", "forecastSnapshots", "pipelineWaterfall", "dealVelocity"], setup: ["quotas", "territories", "salesForecastSettings"] },
+  ],
+  contracts: [
+    { id: "make", work: ["contracts", "contractRequestsNav", "counterpartiesNav"], setup: ["intakeFormsNav", "approvalRulesNav", "approvalDelegatesNav"] },
+    { id: "watch", work: ["contractMilestonesNav", "contractLifecycle", "contractAnalyticsNav"] },
+    { id: "texts", work: ["contractTemplatesNav", "ourRequisitesNav"] },
+  ],
+  omni: [
+    { id: "chat", work: ["inbox", "inboxCommentsNav", "inboxAnalyticsNav"], setup: ["snippets", "webChatNav"] },
+    { id: "auto", work: ["aiAgentNav", "chatbotRulesNav", "businessHoursNav"] },
+  ],
+  support: [
+    { id: "help", work: ["tickets", "agentDesktop", "complaints", "knowledgeBase"], setup: ["ticketCategoriesNav", "macros", "portalUsersNav"] },
+    { id: "share", work: ["skillRouting", "agentCalendar", "supportAiNav"] },
+    { id: "time", work: ["entitlements"], setup: ["slaPoliciesNav", "escalationRules", "entitlementTemplatesNav"] },
+  ],
+  social: [
+    { id: "read", work: ["socialMonitoringOverview", "socialMonitoringFindings", "socialMonitoringReplies", "socialMonitoringLegal"] },
+    { id: "watch", work: ["socialMonitoringClients", "socialMonitoringSubjects", "socialMonitoringSources", "socialMonitoringScenarios"], setup: ["socialMonitoringSettings"] },
+    { id: "tools", work: ["socialMonitoringReports", "socialMonitoringAgent", "socialMonitoringMedia"] },
+  ],
+  loyalty: [
+    { id: "daily", work: ["loyaltyProgram", "loyaltyPos"] },
+    { id: "rules", work: ["loyaltyBuilder", "loyaltyEarnRules", "loyaltyTiers", "loyaltyPromoCodes"] },
+  ],
+  finance: [
+    { id: "income", work: ["invoices", "subscriptionsOverview"], setup: ["invoiceSettingsNav"] },
+    { id: "state", work: ["finance", "profitability", "pricing"], setup: ["financeNotificationsNav"] },
+  ],
+  field: [
+    { id: "today", work: ["mtmDashboard", "mtmMap", "mtmRoutes", "mtmCalendar", "mtmVisits", "mtmTasks"] },
+    { id: "places", work: ["mtmCustomers", "mtmContacts", "mtmProducts", "mtmPromotions", "mtmPlanograms"] },
+    { id: "team", work: ["mtmAgents", "mtmOperations", "mtmAlerts", "mtmPhotos"], setup: ["mtmAccess", "mtmSettings"] },
+    { id: "results", work: ["mtmAnalytics", "mtmReports", "mtmLeaderboard", "mtmActivity"] },
+  ],
+  personnel: [
+    { id: "day", work: ["personnelToday", "personnelTimesheet", "personnelLeave", "personnelExplanations"] },
+    { id: "people", work: ["personnelPeople", "personnelReports"], setup: ["personnelSettings"] },
+  ],
+  hrm: [
+    { id: "day", work: ["workforceToday", "workforceRequests", "workforceCalendar", "workforceExceptions"], setup: ["workforceConfiguration"] },
+    { id: "results", work: ["workforceTimesheet", "workforceReports", "workforceSiteTransitions", "workforceEvidence"] },
+  ],
+}
+
 /** The organization's settings are not a module tile: they are the strip under the blocks. */
 export const WALL_SETTINGS_GROUP = "Settings"
 
@@ -77,12 +148,20 @@ export interface WallSection {
   setup: boolean
 }
 
+export interface WallGroup {
+  id: string
+  work: WallSection[]
+  setup: WallSection[]
+}
+
 export interface WallModule {
   id: string
   block: WallBlockId
   /** Set for a sidebar group no module claims: the tile is named by the group. */
   group?: string
   sections: WallSection[]
+  /** The same sections gathered by what one comes to do; empty for a module without groups (`WALL_GROUPS`). */
+  groups: WallGroup[]
   /** Where «open the module» leads: its first working section. */
   home: NavItem
 }
@@ -100,6 +179,22 @@ export interface ModuleWall {
 export function isSetupHref(href: string): boolean {
   const [path, query = ""] = href.split("?")
   return path.startsWith("/settings/") || path.endsWith("/settings") || /(?:^|&)view=settings(?:&|$)/.test(query)
+}
+
+/** Puts a module's sections into its groups; a group the person may open nothing of is not drawn. */
+function gather(defs: readonly WallGroupDef[], sections: readonly WallSection[]): WallGroup[] {
+  if (defs.length === 0) return []
+  const left = new Map(sections.map((section) => [section.item.tKey, section]))
+  const take = (keys: readonly string[] = [], setup: boolean) =>
+    keys.flatMap((key) => {
+      const section = left.get(key)
+      left.delete(key)
+      return section ? [{ ...section, setup }] : []
+    })
+  const groups: WallGroup[] = defs.map((def) => ({ id: def.id, work: take(def.work, false), setup: take(def.setup, true) }))
+  const last = groups[groups.length - 1]
+  for (const section of left.values()) (section.setup ? last.setup : last.work).push(section)
+  return groups.filter((g) => g.work.length + g.setup.length > 0)
 }
 
 /**
@@ -140,7 +235,11 @@ export function buildModuleWall(items: readonly NavItem[]): ModuleWall {
     }
     if (sections.length === 0) return null
     sections.sort((a, b) => Number(a.setup) - Number(b.setup))
-    return { id, block, group, sections, home: sections[0].item }
+    const groups = gather(WALL_GROUPS[id] ?? [], sections)
+    if (groups.length === 0) return { id, block, group, sections, groups, home: sections[0].item }
+    const work = groups.flatMap((g) => g.work)
+    const ordered = [...work, ...groups.flatMap((g) => g.setup)]
+    return { id, block, group, sections: ordered, groups, home: ordered[0].item }
   }
 
   const blocks: WallBlock[] = WALL_BLOCK_ORDER.map((id) => ({ id, modules: [] }))

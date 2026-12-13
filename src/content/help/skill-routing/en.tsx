@@ -138,7 +138,7 @@ export default function SkillRoutingHelpEn() {
       <HelpCallout kind="next">
         Once skills and queues are set up, incoming WhatsApp / web tickets
         auto-route to the right agent by category — watch the result in{" "}
-        <strong>Tickets</strong> and <strong>Agent Desktop</strong>.
+        <strong>Tickets</strong> and <strong>Operator workspace</strong>.
       </HelpCallout>
     </div>
   )

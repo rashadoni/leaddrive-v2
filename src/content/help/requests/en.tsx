@@ -46,7 +46,7 @@ export default function RequestsHelpEn() {
 
       <HelpCallout kind="warning">Nobody decides their own request. A person whose working days are kept in Personnel asks for leave there — the balance and the timesheet are there. An approval does not send money.</HelpCallout>
 
-      <HelpCallout kind="security">A request is seen only by its author, those who decide it and administrators. While you are away, choose a deputy under “Approval Delegates”.</HelpCallout>
+      <HelpCallout kind="security">A request is seen only by its author, those who decide it and administrators. While you are away, choose a deputy under “Who approves for me”.</HelpCallout>
     </div>
   )
 }

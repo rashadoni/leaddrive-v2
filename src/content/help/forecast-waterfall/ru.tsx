@@ -34,7 +34,7 @@ export default function forecastwaterfallHelpRu() {
 
       <HelpSection title="Что есть на странице">
         <p>
-          В заголовке — название <strong>Воронка движений</strong> со значком
+          В заголовке — название <strong>Что изменилось за период</strong> со значком
           процесса и краткое описание под ним. Справа стоит фильтр периода:{" "}
           <HelpKey>Последние 7 дней</HelpKey>,{" "}
           <HelpKey>Последние 30 дней</HelpKey>,{" "}
