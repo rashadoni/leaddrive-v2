@@ -105,6 +105,7 @@ export type HelpSlug =
   | "mtm-routes"
   | "mtm-promotions"
   | "mtm-tasks"
+  | "mtm-planograms"
   | "mtm-visits"
   | "mtm-customers"
   | "mtm-agents"
@@ -1506,6 +1507,19 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./mtm-promotions/en")),
       ru: lazy(() => import("./mtm-promotions/ru")),
       az: lazy(() => import("./mtm-promotions/az")),
+    },
+  },
+  "mtm-planograms": {
+    title: { en: "Planogram", ru: "Планограмма", az: "Planoqram" },
+    subtitle: {
+      en: "Lay a shelf out, send it to stores and check the photos beside it.",
+      ru: "Разложите полку, отправьте в магазины и проверьте фото рядом с ней.",
+      az: "Rəfi düzün, mağazalara göndərin və fotoları onunla yan-yana yoxlayın.",
+    },
+    content: {
+      en: lazy(() => import("./mtm-planograms/en")),
+      ru: lazy(() => import("./mtm-planograms/ru")),
+      az: lazy(() => import("./mtm-planograms/az")),
     },
   },
   "mtm-tasks": {

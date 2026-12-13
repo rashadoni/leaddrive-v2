@@ -114,7 +114,8 @@ export function useMtmOrgSettings(user: unknown): MtmNavOrgSettings {
  * Visibility of one switchable MTM feature for a page that shows its data.
  * `ready` is false until the organization switch is known, so a page can hold
  * a neutral placeholder instead of flashing the feature at a tenant that
- * turned it off. A failed read resolves to enabled — the historical behaviour.
+ * turned it off. A failed read keeps the switch at its unset state: enabled for
+ * the historical features, hidden for planograms and attendance.
  */
 export function useMtmFeature(user: unknown, feature: NavOrgSettingKey): { enabled: boolean; ready: boolean } {
   const { settings, ready } = useMtmOrgSettingsState(user)
@@ -134,12 +135,13 @@ export function useMtmPharmacyPromotions(user: unknown): { enabled: boolean; rea
 /** The nav gate context from the session plus the organization switches above. */
 export function useNavOrgContext(user: unknown): OrgNavContext {
   const base = useMemo(() => orgFromSession(user), [user])
-  const { fieldContactsEnabled, pharmacyPromotionsEnabled, attendanceEnabled } = useMtmOrgSettings(user)
+  const { fieldContactsEnabled, pharmacyPromotionsEnabled, attendanceEnabled, planogramsEnabled } = useMtmOrgSettings(user)
   return useMemo(() => {
     const orgSettings: MtmNavOrgSettings = {}
     if (fieldContactsEnabled !== undefined) orgSettings.fieldContactsEnabled = fieldContactsEnabled
     if (pharmacyPromotionsEnabled !== undefined) orgSettings.pharmacyPromotionsEnabled = pharmacyPromotionsEnabled
     if (attendanceEnabled !== undefined) orgSettings.attendanceEnabled = attendanceEnabled
+    if (planogramsEnabled !== undefined) orgSettings.planogramsEnabled = planogramsEnabled
     return Object.keys(orgSettings).length === 0 ? base : { ...base, orgSettings }
-  }, [base, fieldContactsEnabled, pharmacyPromotionsEnabled, attendanceEnabled])
+  }, [base, fieldContactsEnabled, pharmacyPromotionsEnabled, attendanceEnabled, planogramsEnabled])
 }

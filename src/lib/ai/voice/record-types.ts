@@ -122,6 +122,8 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   // A boards team (its people's tasks). A grouping of people, not a record the
   // assistant reads aloud; like the boards themselves, not registered for voice.
   "boards/team/[teamId]": "pending",
+  // The shelf editor: a drawing to work in, nothing in it to read aloud.
+  "mtm/planograms/[id]": "pending",
   "mtm/contacts/[id]": "pending",
   "mtm/customers/[id]": "pending",
   "mtm/promotions/[id]": "pending",

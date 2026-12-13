@@ -282,6 +282,12 @@ model Organization {
   mtmProducts                            MtmProduct[]
   mtmProductViewers                      MtmProductViewer[]
   mtmPresentationSessions                MtmPresentationSession[]
+  mtmShelfImages                         MtmShelfImage[]
+  mtmShelfProducts                       MtmShelfProduct[]
+  mtmPlanograms                          MtmPlanogram[]
+  mtmPlanogramVersions                   MtmPlanogramVersion[]
+  mtmPlanogramTargets                    MtmPlanogramTarget[]
+  mtmPlanogramChecks                     MtmPlanogramCheck[]
   mtmMediaObjects                     MtmMediaObject[]
   mtmHrmRequests                      MtmHrmRequest[]
   workforcePolicies                   WorkforcePolicy[]
@@ -7438,6 +7444,7 @@ model MtmAgent {
   productGroupMemberships              MtmProductGroupMember[]
   productViews                         MtmProductViewer[]
   presentationSessions                 MtmPresentationSession[]
+  planogramChecks                      MtmPlanogramCheck[]
 
   onboarding MtmOnboarding?
 
@@ -7614,6 +7621,8 @@ model MtmCustomer {
   coordinateVerifications  MtmCustomerCoordinateVerification[]
   documents                MtmDocument[]
   presentationSessions          MtmPresentationSession[]
+  planogramTargets              MtmPlanogramTarget[]
+  planogramChecks               MtmPlanogramCheck[]
 
   locationRequests       MtmCustomerLocationRequest[]
   hoursRequests          MtmCustomerHoursRequest[]
@@ -8840,6 +8849,7 @@ model MtmVisit {
   fieldPotentialEvidence MtmFieldPotentialEvidence[]
   pharmacyPromotionExecutions MtmPharmacyPromotionExecution[]
   presentationSessions        MtmPresentationSession[]
+  planogramChecks             MtmPlanogramCheck[]
 
   @@index([organizationId, locationRequestId])
   @@unique([organizationId, id])
@@ -9379,6 +9389,7 @@ model MtmTask {
 
   events    MtmTaskEvent[]
   documents MtmDocument[]
+  planogramChecks MtmPlanogramCheck[]
 
   @@index([organizationId])
   @@index([agentId])
@@ -9775,6 +9786,7 @@ model MtmDocument {
   assignments MtmDocumentAssignment[]
   products                  MtmProduct[]
   presentationSessions      MtmPresentationSession[]
+  planogramVersions         MtmPlanogramVersion[]
   messages    MtmMessage[]
   pharmacyPromotionEvidence MtmPharmacyPromotionEvidence[] @relation("MtmPharmacyEvidenceDocument")
 
@@ -9825,6 +9837,9 @@ model MtmProductGroup {
   description    String?
   sortOrder      Int               @default(0)
   isActive       Boolean           @default(true)
+  /// A group the product keeps itself ("planograms"): the phone shows it, the
+  /// presentations screen does not, and nobody edits it by hand.
+  systemKey      String?
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 
@@ -9833,6 +9848,7 @@ model MtmProductGroup {
 
   @@unique([organizationId, id])
   @@unique([organizationId, parentId, name])
+  @@unique([organizationId, systemKey])
   @@index([organizationId, parentId, isActive, sortOrder])
   @@map("mtm_product_groups")
 }
@@ -9885,6 +9901,8 @@ model MtmProduct {
 
   presentationSessions MtmPresentationSession[]
   viewers              MtmProductViewer[]
+  /// Set when the presentation is a published planogram (src/lib/mtm/planogram).
+  planogram            MtmPlanogram?
 
   @@unique([organizationId, id])
   @@index([organizationId, groupId, isActive, sortOrder])
@@ -9950,6 +9968,195 @@ model MtmPresentationSession {
   @@index([organizationId, productId, openedAt])
   @@index([organizationId, agentId, openedAt])
   @@map("mtm_presentation_sessions")
+}
+
+/// Planogram (Route & Field → «Planoqram»): how a shelf has to stand, and how far
+/// the photo an agent took is from it. src/lib/mtm/planogram, docs in CLAUDE.md.
+///
+/// A pack's picture, cut out and shrunk on upload (~10 KB). Content-addressed and
+/// never changed, so a published version keeps the picture it was published with.
+/// Kept in the table and not on disk: it is a product's pack, not a customer's file.
+model MtmShelfImage {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sha256         String
+  widthPx        Int
+  heightPx       Int
+  data           Bytes
+  createdAt      DateTime     @default(now())
+
+  products MtmShelfProduct[]
+
+  @@unique([organizationId, sha256])
+  @@map("mtm_shelf_images")
+}
+
+/// A product as it stands on a shelf: its width decides how many packs fit.
+/// Not MtmProduct (a presentation the agent shows) and not Product (what we sell).
+/// Its name is unique among the live ones (partial index in the migration).
+model MtmShelfProduct {
+  id              String         @id @default(cuid())
+  organizationId  String
+  organization    Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name            String
+  category        String?
+  barcode         String?
+  widthMm         Int
+  heightMm        Int
+  imageId         String?
+  image           MtmShelfImage? @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  /// Came with the example set an empty section offers.
+  isSample        Boolean        @default(false)
+  createdByUserId String?
+  archivedAt      DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@unique([organizationId, id])
+  @@index([organizationId, archivedAt])
+  @@map("mtm_shelf_products")
+}
+
+/// The planogram itself holds the draft on the editor's screen; what the field
+/// sees is its last MtmPlanogramVersion. The name is unique among the live ones
+/// (partial index in the migration).
+model MtmPlanogram {
+  id              String       @id @default(cuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name            String
+  widthMm         Int
+  /// Top shelf first: [{ items: [{ productId, facings }] }], left to right.
+  shelves         Json
+  /// Grows with every saved edit; a save or a publish from an older screen is refused.
+  revision        Int          @default(1)
+  /// Fingerprint of what was published (places, sizes, names, pictures); the
+  /// draft's own is computed when read — equal means nothing to publish.
+  publishedKey    String?
+  /// Number of the version the field works by; 0 = never published.
+  publishedNumber Int          @default(0)
+  publishedAt     DateTime?
+  /// The presentation today's field app shows this planogram as (group `planograms`).
+  productId       String?      @unique
+  product         MtmProduct?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+  isSample        Boolean      @default(false)
+  createdByUserId String?
+  archivedAt      DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  versions MtmPlanogramVersion[]
+  targets  MtmPlanogramTarget[]
+  checks   MtmPlanogramCheck[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, archivedAt])
+  @@map("mtm_planograms")
+}
+
+/// What was published, frozen: a trigger in the migration refuses to change it.
+/// A check of a photo is always against the version of its day.
+model MtmPlanogramVersion {
+  id                String       @id @default(cuid())
+  organizationId    String
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  planogramId       String
+  planogram         MtmPlanogram @relation(fields: [organizationId, planogramId], references: [organizationId, id], onDelete: Cascade)
+  number            Int
+  name              String
+  widthMm           Int
+  /// [{ items: [{ productId, name, barcode, widthMm, heightMm, imageId, facings }] }]
+  shelves           Json
+  facings           Int
+  productCount      Int
+  /// The PDF the field app opens.
+  documentId        String?
+  document          MtmDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  publishedByUserId String?
+  publishedAt       DateTime     @default(now())
+
+  checks MtmPlanogramCheck[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, planogramId, number])
+  @@index([documentId])
+  @@map("mtm_planogram_versions")
+}
+
+/// Which stores a planogram is for: one store, or every store of a type and
+/// category («Market, A»), so a store opened tomorrow gets it by itself.
+/// A CHECK in the migration keeps a row to exactly one of the two.
+model MtmPlanogramTarget {
+  id             String                 @id @default(cuid())
+  organizationId String
+  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  planogramId    String
+  planogram      MtmPlanogram           @relation(fields: [organizationId, planogramId], references: [organizationId, id], onDelete: Cascade)
+  customerId     String?
+  customer       MtmCustomer?           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  objectType     MtmCustomerObjectType?
+  category       MtmCustomerCategory?
+  createdAt      DateTime               @default(now())
+
+  @@unique([organizationId, planogramId, customerId])
+  @@unique([organizationId, planogramId, objectType, category])
+  @@index([customerId])
+  @@map("mtm_planogram_targets")
+}
+
+enum MtmPlanogramCheckStatus {
+  ACCEPTED
+  FIX_REQUESTED
+  /// This planogram's shelf is not on the visit's photos: nothing to say about it.
+  SKIPPED
+}
+
+/// One look at a visit's photo beside the planogram. Never edited: a second look
+/// is a second row, and the latest one of a store speaks for it.
+model MtmPlanogramCheck {
+  id              String                  @id @default(cuid())
+  organizationId  String
+  organization    Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  planogramId     String
+  planogram       MtmPlanogram            @relation(fields: [organizationId, planogramId], references: [organizationId, id], onDelete: Cascade)
+  versionId       String
+  version         MtmPlanogramVersion     @relation(fields: [organizationId, versionId], references: [organizationId, id], onDelete: Cascade)
+  customerId      String
+  customer        MtmCustomer             @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  visitId         String
+  visit           MtmVisit                @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  agentId         String
+  agent           MtmAgent                @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  photoId         String?
+  photo           MtmPhoto?               @relation(fields: [photoId], references: [id], onDelete: SetNull)
+  /// Where the shelf is on the photo, in shares of the picture:
+  /// { corners: [[x, y] × 4], lines: [share of the height…] }. Null = not laid.
+  frame           Json?
+  /// Only what differs: { "<shelf>:<place>": { type: MISSING | FEW | OTHER, present } }.
+  marks           Json
+  expectedFacings Int
+  presentFacings  Int
+  status          MtmPlanogramCheckStatus
+  /// False = the photo could not be judged (dark, the shelf cut off): its score says nothing.
+  scored          Boolean                 @default(true)
+  reasons         String[]                @default([])
+  note            String?
+  taskId          String?
+  task            MtmTask?                @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  /// Made by the screen once per check: a second press is the same row.
+  requestKey      String
+  checkedByUserId String?
+  checkedByName   String?
+  checkedAt       DateTime                @default(now())
+
+  @@unique([organizationId, requestKey])
+  @@index([organizationId, planogramId, customerId, checkedAt])
+  @@index([organizationId, checkedAt])
+  @@index([visitId])
+  @@index([photoId])
+  @@index([taskId])
+  @@map("mtm_planogram_checks")
 }
 
 model MtmMessage {
@@ -11253,6 +11460,7 @@ model MtmPhoto {
   promiseEvidenceFor MtmCommitment[]            @relation("MtmCommitmentPromiseEvidence")
   factEvidenceFor    MtmCommitmentFulfillment[] @relation("MtmCommitmentFactEvidence")
   pharmacyPromotionEvidence MtmPharmacyPromotionEvidence[] @relation("MtmPharmacyEvidencePhoto")
+  planogramChecks           MtmPlanogramCheck[]
 
   @@unique([organizationId, agentId, clientPhotoId])
   @@unique([organizationId, id])
