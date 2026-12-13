@@ -94,7 +94,7 @@ pgDescribe("hours on tasks on a real Postgres", () => {
     // The one-running-timer rule lives in its migration; this change's own migration must run over a table that has it all.
     prismaCli(["db", "execute", "--url", scratch!.url, "--stdin"], process.env,
       'CREATE UNIQUE INDEX "task_time_entries_one_running_timer" ON "task_time_entries"("userId") WHERE "endedAt" IS NULL;'
-      + readFileSync(path.join(ROOT, "prisma/migrations/20270209100000_task_time_reports/migration.sql"), "utf8"))
+      + readFileSync(path.join(ROOT, "prisma/migrations/20270212090000_task_time_reports/migration.sql"), "utf8"))
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-16T10:00:00Z") })
     prisma = (await import("@/lib/prisma")).prisma
     bypass = (await import("@/lib/rls-context")).runWithRlsBypass
