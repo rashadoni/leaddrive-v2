@@ -109,11 +109,36 @@ const EXTRACT_SYSTEM = `Ты читаешь переписку компании 
 
 export type ExtractedFact = { type: KnowledgeType; title: string; body: string; sameAs: string | null; messageIndex: number | null }
 
+/**
+ * The complete items of a list the model was cut off in the middle of (the token limit). What it had
+ * finished writing is as good as in a whole answer; the item it was writing is dropped.
+ */
+function finishedItems(raw: string): unknown[] | null {
+  const list = /"knowledge"\s*:\s*\[/.exec(raw)
+  if (!list) return null
+  const items: unknown[] = []
+  let depth = 0, start = -1, inString = false
+  for (let i = list.index + list[0].length; i < raw.length; i++) {
+    const c = raw[i]
+    if (inString) {
+      if (c === "\\") i++
+      else if (c === '"') inString = false
+    } else if (c === '"') inString = true
+    else if (c === "{") { if (depth++ === 0) start = i }
+    else if (c === "}") {
+      if (--depth !== 0) continue
+      try { items.push(JSON.parse(raw.slice(start, i + 1))) } catch { return null }
+    } else if (c === "]" && depth === 0) break
+  }
+  return items.length ? items : null
+}
+
 export function parseExtraction(raw: string, knownIds: ReadonlySet<string>): ExtractedFact[] | null {
-  const o = jsonObject(raw)
-  if (!o || !Array.isArray(o.knowledge)) return null
+  const whole = jsonObject(raw)
+  const list = Array.isArray(whole?.knowledge) ? whole.knowledge : finishedItems(raw)
+  if (!list) return null
   const facts: ExtractedFact[] = []
-  for (const item of o.knowledge.slice(0, 30)) {
+  for (const item of list.slice(0, 30)) {
     if (!item || typeof item !== "object") continue
     const r = item as Record<string, unknown>
     const type = (KNOWLEDGE_TYPES as readonly string[]).includes(r.type as string) ? (r.type as KnowledgeType) : "other"
@@ -129,14 +154,27 @@ export function parseExtraction(raw: string, knownIds: ReadonlySet<string>): Ext
   return facts
 }
 
+/**
+ * What came of reading a conversation:
+ *  - "unreadable": the model answered, and the answer is not the list that was asked for. At
+ *    temperature 0 the same conversation gets the same answer, so it is not asked again;
+ *  - "failed": no answer came (timeout, network, the provider) — worth another try later;
+ *  - "off": there is no key to ask with.
+ */
+export type Extraction = { facts: ExtractedFact[] } | "unreadable" | "failed" | "off"
+
+/** Room for thirty facts, and the time to write them. */
+const EXTRACT_MAX_TOKENS = 4000
+const EXTRACT_TIMEOUT_MS = 90_000
+
 export async function extractKnowledge(params: {
   organizationId: string
   /** The conversation, oldest first: who wrote it and what. */
   lines: Array<{ who: "customer" | "person" | "other"; text: string }>
   known: Array<{ id: string; type: string; title: string; body: string }>
   knownNames?: string[]
-}): Promise<ExtractedFact[] | null> {
-  if (!(await anthropicAvailable(params.organizationId))) return null
+}): Promise<Extraction> {
+  if (!(await anthropicAvailable(params.organizationId))) return "off"
   const pii = new PiiMasker()
   if (params.knownNames?.length) pii.addKnownNames(params.knownNames)
   const transcript = params.lines
@@ -147,18 +185,19 @@ export async function extractKnowledge(params: {
     .map((k) => `${k.id} | ${k.type} | ${k.title} | ${k.body.slice(0, 160)}`)
     .join("\n")
   try {
-    const client = await anthropicFor(params.organizationId, "inbox-learning", { timeout: TIMEOUT_MS, maxRetries: 0 })
+    const client = await anthropicFor(params.organizationId, "inbox-learning", { timeout: EXTRACT_TIMEOUT_MS, maxRetries: 0 })
     const res = await client.messages.create({
       model: LEARNING_MODEL,
-      max_tokens: 1200,
+      max_tokens: EXTRACT_MAX_TOKENS,
       temperature: 0,
       system: EXTRACT_SYSTEM,
       messages: [{ role: "user", content: `ИЗВЕСТНО:\n${known || "(пусто)"}\n\nПЕРЕПИСКА:\n${transcript}` }],
     })
-    return parseExtraction(text(res), new Set(params.known.map((k) => k.id)))
+    const facts = parseExtraction(text(res), new Set(params.known.map((k) => k.id)))
+    return facts ? { facts } : "unreadable"
   } catch (error) {
     console.error("[inbox-learning extract]", error instanceof Error ? error.message : error)
-    return null
+    return "failed"
   }
 }
 

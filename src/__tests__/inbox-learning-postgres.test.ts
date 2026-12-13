@@ -21,7 +21,7 @@ import { createRequire } from "node:module"
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 const adminUrl = process.env.INBOX_LEARNING_TEST_DATABASE_URL
 if (!adminUrl && process.env.INBOX_LEARNING_DB_GATE === "required") {
@@ -46,7 +46,7 @@ const scratch = vi.hoisted(() => {
 })
 
 /** Claude, by prompt: the live reply, the comparison, the knowledge, the character. */
-const claude = vi.hoisted(() => ({ calls: [] as string[], seen: [] as Array<{ kind: string; system: string; user: string; temperature?: number }> }))
+const claude = vi.hoisted(() => ({ calls: [] as string[], extract: null as null | (() => string), seen: [] as Array<{ kind: string; system: string; user: string; temperature?: number }> }))
 vi.mock("@/lib/ai/anthropic-client", () => ({
   getAnthropicClient: () => ({
     messages: {
@@ -66,7 +66,7 @@ vi.mock("@/lib/ai/anthropic-client", () => ({
             : '{"verdict":"same","reason":null,"topic":"Часы работы"}'
         } else if (system.startsWith("Ты читаешь переписку")) {
           claude.calls.push("extract")
-          text = JSON.stringify({ knowledge: [
+          text = claude.extract ? claude.extract() : JSON.stringify({ knowledge: [
             { type: "price", title: "Маникюр с гель-лаком", body: "25 ₼, снятие старого покрытия входит", same_as: null, message: 2 },
             { type: "place", title: "Адрес", body: "ул. Низами 54, 2 этаж", same_as: null, message: 4 },
             { type: "qa", title: "Запись", body: "Записала вас, [PERSON_1], на 16:30", same_as: null, message: 6 },
@@ -609,6 +609,52 @@ function schemaWithoutEmbeddings(): string {
       expect((await blocks.learnedPromptBlocks({ organizationId: OTHER, channelConfigId: CHANNEL })).answers).toBe("")
       expect(await service.saveApprovedAnswer({ organizationId: OTHER, channelConfigId: CHANNEL, userId: null, question: "x", answer: "y" }))
         .toEqual({ ok: false, status: 404, error: "channel_not_found" })
+    })
+  })
+
+  describe("a conversation the model cannot read", () => {
+    const unread = () => bypass(() => prisma.inboxLearningSample.updateMany({ where: { channelConfigId: CHANNEL }, data: { extractedAt: null } }))
+    const waiting = () => inOrg(() => prisma.inboxLearningSample.count({ where: { channelConfigId: CHANNEL, extractedAt: null } }))
+    const extracts = () => claude.calls.filter((c) => c === "extract").length
+    beforeEach(async () => { claude.calls = []; await unread() })
+    afterEach(() => { claude.extract = null })
+
+    // 27 November – 13 December 2026: an answer cut off at the token limit was «failed», the conversation
+    // stayed first in the queue and was paid for every five minutes — some 4,000 times.
+    it("keeps the finished facts of an answer cut off in the middle, and does not ask again", async () => {
+      claude.extract = () => '{"knowledge":[{"type":"hours","title":"Парковка","body":"Во дворе {бесплатно}","same_as":null,"message":4},{"type":"price","title":"Педик'
+      expect(await learning.runInboxLearning({ now: NOW })).toMatchObject({ extracted: 1, stopped: [] })
+      expect(await inOrg(() => prisma.inboxLearnedItem.count({ where: { title: "Парковка" } }))).toBe(1)
+      expect(await waiting()).toBe(0)
+      await learning.runInboxLearning({ now: NOW })
+      expect(extracts()).toBe(1)
+    })
+
+    it("asks once about an answer that is not the list at all", async () => {
+      claude.extract = () => "Извините, не могу помочь."
+      await learning.runInboxLearning({ now: NOW })
+      expect(await waiting()).toBe(0)
+      await learning.runInboxLearning({ now: NOW })
+      expect(extracts()).toBe(1)
+    })
+
+    it("tries three runs when no answer comes, then passes over it; an answer in between starts the count again", async () => {
+      const silent = () => { throw new Error("Request timed out.") }
+      claude.extract = silent
+      for (let run = 1; run <= 2; run++) {
+        expect((await learning.runInboxLearning({ now: NOW })).stopped).toEqual([`${CHANNEL}:extract_failed`])
+        expect(await waiting()).toBeGreaterThan(0)
+      }
+      claude.extract = null
+      await learning.runInboxLearning({ now: NOW })
+      expect(await waiting()).toBe(0)
+
+      await unread()
+      claude.calls = []
+      claude.extract = silent
+      for (let run = 1; run <= 5; run++) await learning.runInboxLearning({ now: NOW })
+      expect(await waiting()).toBe(0)
+      expect(extracts()).toBe(3)
     })
   })
 })
