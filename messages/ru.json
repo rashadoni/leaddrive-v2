@@ -37763,7 +37763,9 @@
       "sku": "Код (артикул)",
       "price": "Цена",
       "currency": "Валюта"
-    }
+    },
+    "ownFields": "Свои поля",
+    "errorOwn": "«{label}» — значение не подходит полю"
   },
   "ourRequisites": {
     "fromFile": "Из файла",

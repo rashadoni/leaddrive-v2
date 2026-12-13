@@ -6,6 +6,8 @@ import { orgHasModule } from "@/lib/api-auth"
 import type { ModuleId } from "@/lib/modules"
 import { readSpreadsheet, SpreadsheetError, MAX_IMPORT_BYTES } from "@/lib/imports/spreadsheet"
 import { IMPORT_ENTITIES, IMPORT_FIELDS, suggestMapping, type ImportEntity } from "@/lib/imports/entities"
+import { IMPORT_OWN_ENTITY, importOwnFields } from "@/lib/imports/own-fields"
+import { ownFieldsForReader } from "@/lib/custom-fields/own-fields-access"
 import { applyImport, validateMapping } from "@/lib/imports/apply"
 
 /**
@@ -24,7 +26,8 @@ import { applyImport, validateMapping } from "@/lib/imports/apply"
 const SCOPE: Record<ImportEntity, string> = { companies: "companies", contacts: "contacts", suppliers: "procurement", products: "offers" }
 const MODULE_OF: Record<ImportEntity, ModuleId | null> = { companies: null, contacts: null, suppliers: "procurement", products: "sales" }
 
-export const POST = withRlsAuth("companies", "read", async (req, { orgId, userId, role }) => {
+export const POST = withRlsAuth("companies", "read", async (req, auth) => {
+  const { orgId, userId, role } = auth
   if (Number(req.headers.get("content-length") ?? 0) > MAX_IMPORT_BYTES + 64 * 1024) {
     return NextResponse.json({ error: "The file is larger than 5 MB", code: "TOO_BIG" }, { status: 413 })
   }
@@ -51,10 +54,23 @@ export const POST = withRlsAuth("companies", "read", async (req, { orgId, userId
     if (failure instanceof SpreadsheetError) return NextResponse.json({ error: failure.message, code: failure.code }, { status: 400 })
     throw failure
   }
+  // Own fields this person may fill: none when the role does not edit the block.
+  const ownEntity = IMPORT_OWN_ENTITY[entity]
+  const access = ownEntity ? await ownFieldsForReader(orgId, auth, ownEntity) : null
+  const own = access?.editable ? importOwnFields(access.fields, access.mayChangeLocked) : []
   if (step === "read") {
     return NextResponse.json({
       success: true,
-      data: { headers: sheet.headers, sample: sheet.rows.slice(0, 10), total: sheet.rows.length, mapping: suggestMapping(sheet.headers, entity), fields: IMPORT_FIELDS[entity].map(({ key, required }) => ({ key, required: !!required })) },
+      data: {
+        headers: sheet.headers,
+        sample: sheet.rows.slice(0, 10),
+        total: sheet.rows.length,
+        mapping: suggestMapping(sheet.headers, entity, own),
+        fields: [
+          ...IMPORT_FIELDS[entity].map(({ key, required }) => ({ key, required: !!required })),
+          ...own.map(({ key, label }) => ({ key, label, required: false })),
+        ],
+      },
     })
   }
   let mapping: (string | null)[]
@@ -63,8 +79,8 @@ export const POST = withRlsAuth("companies", "read", async (req, { orgId, userId
   } catch {
     return NextResponse.json({ error: "Invalid mapping", code: "INVALID_MAPPING" }, { status: 400 })
   }
-  const mappingError = Array.isArray(mapping) ? validateMapping(entity, sheet.headers, mapping) : "Invalid mapping"
+  const mappingError = Array.isArray(mapping) ? validateMapping(entity, sheet.headers, mapping, own) : "Invalid mapping"
   if (mappingError) return NextResponse.json({ error: mappingError, code: "INVALID_MAPPING" }, { status: 400 })
-  const outcome = await applyImport({ orgId, userId, role, entity, sheet, mapping, dryRun: step !== "import" })
+  const outcome = await applyImport({ orgId, userId, role, entity, sheet, mapping, own, dryRun: step !== "import" })
   return NextResponse.json({ success: true, data: outcome })
 })
