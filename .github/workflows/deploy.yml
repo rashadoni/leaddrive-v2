@@ -1214,6 +1214,16 @@ jobs:
           INBOX_CUSTOMER_FEED_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           INBOX_CUSTOMER_FEED_DB_GATE: required
 
+      - name: Platform sign-in database gate
+        # The platform administration's own sign-in (src/lib/platform-admin): a finger and nothing that
+        # only looks like one, the letter and the paper codes used once however many come at once, a
+        # removed device cut off at once, the old password closed only when two devices are proven, a
+        # journal nobody can change, six tables no tenant can read. The migration itself, no BYPASSRLS.
+        run: npx vitest run src/__tests__/platform-admin-sign-in-postgres.test.ts
+        env:
+          PLATFORM_ADMIN_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          PLATFORM_ADMIN_DB_GATE: required
+
       - name: User handover inbox database gate
         # Same gate as in pr-checks: a deleted user's open inbox conversations and
         # website chats go to the administrator who deleted him, closed ones, the trash

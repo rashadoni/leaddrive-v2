@@ -36,6 +36,7 @@ import { applyVerifiedTwoFactorSessionUpdate } from "./two-factor-nonce"
 import { requiresTwoFactorSetup, resolveTwoFactorMethod } from "./two-factor-policy"
 import { checkRateLimit, hashForRateLimit, RATE_LIMIT_CONFIG } from "./rate-limit"
 import { REVIEWER_ROLE, reviewerAccessOpen } from "./reviewer-grant"
+import { crmSessionRole } from "./platform-admin/password-sign-in"
 
 const AUTH_SECRET = requireAuthSecret()
 
@@ -120,7 +121,7 @@ async function readSessionFacts(refreshWhere: { id: string }, identityCrmHint: u
   if (row.role !== "superadmin" && row.organization?.isActive !== true) return null
   const authority = await crmSessionAuthority(row, identityCrmHint)
   if (!authority) return null
-  const user = { ...row, role: authority.role }
+  const user = { ...row, role: await crmSessionRole(row.id, authority.role) }
   // A reviewer's session ends with their grant: at the end date, or the
   // moment an admin closes it, whichever comes first.
   const reviewerAccessUntil = await reviewerAccessUntilFor(user)
@@ -438,7 +439,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         if (hint !== undefined && account?.provider !== "credentials") return null
         const authority = await crmSessionAuthority(dbUser, hint)
         if (!authority) return null
-        dbUser = { ...dbUser, role: authority.role }
+        dbUser = { ...dbUser, role: await crmSessionRole(dbUser.id, authority.role) }
         if (authority.claims) token.identityCrm = authority.claims
         else delete token.identityCrm
         // An outside reviewer signs in only while their grant is open.

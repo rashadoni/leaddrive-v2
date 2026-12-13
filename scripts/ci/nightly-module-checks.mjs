@@ -15,6 +15,7 @@ export const NIGHTLY = {
   "identity-snapshot-contract.yml": {},
   "loyalty-e2e.yml": {},
   "mtm-attendance-e2e.yml": { head_sha: "sha" },
+  "platform-admin-e2e.yml": {},
   "social-monitoring-queue-e2e.yml": {},
   "workforce-bulk-assignment-evidence.yml": {},
   "workforce-calendar-browser-evidence.yml": {},
