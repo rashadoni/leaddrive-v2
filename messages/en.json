@@ -578,14 +578,14 @@
     "searchPlaceholder": "Search menu… ({shortcut})",
     "searchClear": "Clear search",
     "searchNoResults": "No menu items match",
-    "allApps": "All apps",
+    "allApps": "All modules",
     "searchApps": "Search apps…",
     "favorites": "Favorites",
     "recentlyUsed": "Recently used",
     "goTo": "Go to",
     "pinApp": "Pin",
     "unpinApp": "Unpin",
-    "quickAccessEmpty": "Browse apps",
+    "quickAccessEmpty": "Browse modules",
     "moduleNotEnabledTitle": "Module not enabled",
     "moduleNotEnabledBody": "This module isn't part of your organization's plan. Contact your administrator to enable it.",
     "moduleDisabled": {
@@ -7428,7 +7428,7 @@
   "tour": {
     "dashboard": {
       "launcherTitle": "Find Any Section Fast",
-      "launcherDesc": "Too many menus? Click here (or press ⌘⇧K) to open every app in one grid — search, pin your favorites, and jump anywhere.",
+      "launcherDesc": "Too many menus? Click here (or press ⌘⇧K) to see every module on one screen — press a module for its sections, search, pin your favorites, and jump anywhere.",
       "statsTitle": "Your Morning Check",
       "statsDesc": "Start here every day. If revenue is down — check deals. If tickets spike — check SLA. Click any card to jump to that section.",
       "pipelineTitle": "Where's the Money?",
@@ -28390,6 +28390,9 @@
     "priceCardTitle": "Price"
   },
   "quoteBlocks": {
+    "vatPerson": "Private person — no VAT",
+    "vatCompany": "Company — {pct}% VAT on top",
+    "vatWho": "Who for",
     "showTermTotalHint": "Unticked, the customer sees only the monthly and one-time amounts.",
     "showTermTotal": "Show the customer the total for the whole term",
     "lineName": "Line name",
@@ -28425,13 +28428,12 @@
     "totalsTitle": "Total for the customer",
     "totalsEmpty": "Add lines — the total will appear here.",
     "withVat": "VAT {pct}% included",
-    "withoutVat": "Prices are final, no VAT is added on top",
+    "withoutVat": "No VAT: the customer pays none",
     "termTitle": "Contract term",
     "termMonths": "{months} mo",
     "termNone": "No term",
     "forMonths": "For {months} months",
     "forFirstYear": "For the first 12 months",
-    "vatToggle": "Add VAT {pct}% on top",
     "trialToggle": "Free trial period",
     "trialDays": "Days of the trial period",
     "trialDaysUnit": "days",
@@ -30703,6 +30705,7 @@
       "booking_created": "New booking or meeting change",
       "booking_cancelled": "Meeting cancelled",
       "booking_replyLimitReached": "Booking bot stopped at its reply limit",
+      "booking_requestPending": "A WhatsApp client is waiting for a booking to be confirmed",
       "task_created": "Task created",
       "task_completed": "Task completed",
       "deal_created": "Deal created",
@@ -35309,6 +35312,9 @@
     "waBookingDesc": "The AI answers the client, offers free times from the schedule and books. It never makes a time up — it takes them only from the services and the masters’ schedules.",
     "waBookingOff": "Off",
     "waBookingOn": "Book right away",
+    "waBookingConfirm": "After I confirm",
+    "waConfirmEveryTitle": "You confirm every booking",
+    "waConfirmEveryText": "The AI offers the client free times and holds the one they pick, but does not book it. You get a notification, and the request waits on the Meetings page under “Waiting for your confirmation”.",
     "waBookingChannel": "Number",
     "waBookingAllNumbers": "All WhatsApp numbers",
     "waBookingNumber": "Number: {name}",
@@ -35421,6 +35427,7 @@
     "waReason_hours": "the hour of the meeting",
     "waReason_price": "the price",
     "waReason_new_client": "a new client",
+    "waReason_confirm_every": "every booking is confirmed by you",
     "waBookedVia": "Booked on WhatsApp, without the front desk",
     "phoneBookedVia": "Booked by the AI on a phone call, without the front desk",
     "waBookedWhy": "Message: «{asked}» → offered {offered} → chose {chosen}.",
@@ -35927,7 +35934,7 @@
     "historyPdfNotUtility": "As text: Meta has not approved the PDF template as a utility message yet.",
     "historyPdfFailed": "As text: the PDF did not go through ({reason}).",
     "downloadPdf": "Download PDF",
-    "pdfHint": "The same file the pharmacy gets in WhatsApp — to forward it by hand.",
+    "pdfHint": "The same file the pharmacy gets on WhatsApp once the order is confirmed — to forward it by hand.",
     "historyMetaPayment": "Meta did not deliver it: a payment problem on the WhatsApp Business account (Billing in Meta Business).",
     "historyPharmacyNoNumber": "The caller's number is not a phone number — nothing sent to the pharmacy",
     "historyPharmacyOff": "WhatsApp is not connected — nothing sent to the pharmacy",
@@ -35942,6 +35949,14 @@
     "kpiWrote": "Written",
     "historyWrote": "The pharmacy wrote in WhatsApp, the AI answered",
     "openChat": "Open the chat",
+    "transcriptTitle": "Call transcript",
+    "transcriptHint": "What the pharmacy and the AI operator said — to read instead of listening to the recording",
+    "transcriptPharmacy": "Pharmacy",
+    "transcriptAgent": "AI operator",
+    "transcriptShowAll": "Show the whole call ({count, plural, one {# turn} other {# turns}})",
+    "historyPharmacyAgreed": "The pharmacy read its list on WhatsApp and confirmed it",
+    "historyPharmacyCorrected": "The pharmacy sent corrections on WhatsApp — the list was updated ({count, plural, one {# time} other {# times}})",
+    "historyReceiptOldTemplate": "Without the invitation to send corrections: Meta has not approved the new message template yet.",
     "sourceWhatsApp": "WhatsApp",
     "sourcePhone": "Phone",
     "sourceAll": "All",
@@ -39013,5 +39028,146 @@
     "emptyCanCreate": "No quotes for this deal yet — press «New quote», the deal is chosen already.",
     "validUntil": "valid until {date}",
     "noValidUntil": "no expiry set"
+  },
+  "moduleWall": {
+    "title": "All modules",
+    "close": "Close",
+    "greeting": "Welcome, {name}",
+    "greetingNoName": "Welcome",
+    "hint": "Every module on one screen. Press a module and its sections open right there.",
+    "searchPlaceholder": "Type a module or section name — for example, “quote”",
+    "searchLabel": "Search modules and sections",
+    "clear": "Clear",
+    "recent": "Recently opened:",
+    "moduleCount": "{count, plural, one {# module} other {# modules}}",
+    "sectionCount": "{count, plural, one {# section} other {# sections}}",
+    "moduleWithSections": "Module · {count, plural, one {# section} other {# sections}}",
+    "open": "Open",
+    "openModule": "Open module",
+    "fold": "Hide",
+    "sections": "Sections · {count}",
+    "setup": "Setup · {count}",
+    "sectionsOf": "{name} — sections",
+    "found": "Found: {count}",
+    "nothingTitle": "Nothing found for “{query}”",
+    "nothingHint": "Try another word — for example, “contract”, “timesheet” or “WhatsApp”.",
+    "settings": "Settings",
+    "settingsDesc": "Company, users, channels and security",
+    "allSettings": "All settings · {count}",
+    "blocks": {
+      "sales": "Customers and sales",
+      "talk": "Talking to customers",
+      "marketing": "Marketing and loyalty",
+      "money": "Finance and procurement",
+      "team": "Team and work",
+      "insight": "Analytics and AI",
+      "industry": "Industry solutions"
+    },
+    "modules": {
+      "crm": {
+        "name": "Customer base",
+        "desc": "Companies, contacts, customer insights"
+      },
+      "sales": {
+        "name": "Sales",
+        "desc": "Leads, deals, quotes, forecast"
+      },
+      "contracts": {
+        "name": "Contracts",
+        "desc": "From template to signature and payment"
+      },
+      "meetings": {
+        "name": "Meetings",
+        "desc": "Schedule, online booking, WhatsApp bot"
+      },
+      "omni": {
+        "name": "Omni-Channel",
+        "desc": "WhatsApp, Instagram, Telegram in one inbox"
+      },
+      "support": {
+        "name": "Support",
+        "desc": "Tickets, complaints, SLA, knowledge base"
+      },
+      "calls": {
+        "name": "Calls",
+        "desc": "Call log and conversation insights"
+      },
+      "social": {
+        "name": "Social monitoring",
+        "desc": "What people write about your brand"
+      },
+      "marketing": {
+        "name": "Marketing",
+        "desc": "Campaigns, audience, automation"
+      },
+      "loyalty": {
+        "name": "Loyalty program",
+        "desc": "Bonus card, till, rewards"
+      },
+      "finance": {
+        "name": "Finance",
+        "desc": "Invoices, subscriptions, profitability"
+      },
+      "procurement": {
+        "name": "Procurement",
+        "desc": "Requests, orders, suppliers"
+      },
+      "boards": {
+        "name": "Boards",
+        "desc": "The team's tasks on one board"
+      },
+      "projects": {
+        "name": "Projects",
+        "desc": "Client projects and their stages"
+      },
+      "field": {
+        "name": "Route & Field",
+        "desc": "Agents, visits, live map"
+      },
+      "personnel": {
+        "name": "Personnel",
+        "desc": "Who came in, timesheet, leave"
+      },
+      "reports": {
+        "name": "Reports",
+        "desc": "Ready reports and the report builder"
+      },
+      "davinci": {
+        "name": "Da Vinci Center",
+        "desc": "AI assistant: ask and delegate"
+      },
+      "advisor": {
+        "name": "AI advisor",
+        "desc": "AI signals and next steps"
+      },
+      "kpi": {
+        "name": "KPI Arena",
+        "desc": "The team's results ranking"
+      },
+      "hrm": {
+        "name": "HR",
+        "desc": "Working time, timesheet and requests"
+      },
+      "health": {
+        "name": "Health Cloud",
+        "desc": "Patients, encounters, care plans"
+      },
+      "insurance": {
+        "name": "Insurance",
+        "desc": "Policies, claims, policyholders"
+      },
+      "publicSector": {
+        "name": "Public sector",
+        "desc": "Citizens, cases, licenses"
+      },
+      "media": {
+        "name": "Media",
+        "desc": "Subscribers, content, advertising"
+      },
+      "energy": {
+        "name": "Energy",
+        "desc": "Customers, metering, outages"
+      }
+    }
   }
 }

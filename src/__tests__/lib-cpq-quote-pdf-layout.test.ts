@@ -308,17 +308,17 @@ describe("quote PDF in blocks", () => {
     expect(once.y).toBeGreaterThan(optional.y)
   })
 
-  it("says whether the prices hold VAT: without it when VAT is added on top, with it when it is not (owner 2026-12-09)", () => {
+  it("says whether VAT is charged: added on top for a company, not charged for a private person (owner 2026-12-09, 2026-12-13)", () => {
     const words = (lang: string, q: QuotePdfInput["quote"]) => render(lang, q).map((r) => r.text).join(" ")
     const onTop = words("ru", offer())
     expect(onTop).toContain("Цены указаны без НДС. НДС 18% начислен отдельной строкой и входит в итог.")
-    expect(onTop).not.toContain("Цены указаны с НДС.")
+    expect(onTop).not.toContain("НДС не начисляется.")
     expect(words("az", offer())).toContain("Qiymətlər ƏDV-siz göstərilib. ƏDV 18% ayrıca sətirdə hesablanıb və cəmə daxildir.")
     const inside = words("ru", offer({ vatPct: "0" }))
-    expect(inside).toContain("Цены указаны с НДС.")
+    expect(inside).toContain("НДС не начисляется.")
     expect(inside).not.toContain("без НДС")
-    expect(words("az", offer({ vatPct: null }))).toContain("Qiymətlər ƏDV daxil olmaqla göstərilib.")
-    expect(words("en", offer({ vatPct: "0" }))).toContain("Prices include VAT.")
+    expect(words("az", offer({ vatPct: null }))).toContain("ƏDV tətbiq edilmir.")
+    expect(words("en", offer({ vatPct: "0" }))).toContain("VAT is not charged.")
   })
 
   it("names the unit in a column of its own and prints the price scale under a stepped line", () => {
