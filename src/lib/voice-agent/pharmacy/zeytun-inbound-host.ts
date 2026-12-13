@@ -562,18 +562,25 @@ export function createInboundPilotHost(options: {
         .map((item) => ({ externalId: item.externalId, name: item.name, nameAz: item.nameAz ?? null })))
       const lines = await read(transcript)
       if (!lines?.length) return { status: "nothing_read" }
-      const merged = recoveredOrderLines(order?.lines ?? [], lines,
+      // What the assistant found sold out is on the waiting list by the line's own words: it stays words.
+      const waiting = new Set(order ? (await runWithTenant(orgId, () => options.orders!.pharmacyWaitlistItem.findMany({
+        where: { organizationId: orgId, providerCallId }, select: { spokenText: true } }))).map((item) => item.spokenText) : [])
+      const orderCatalog = phoneOrderCatalog(catalog)
+      const held = (order?.lines ?? []).map((line) => ({ ...line, soldOut: waiting.has(line.spokenText) }))
+      const merged = recoveredOrderLines(held, lines.map((line) => ({ ...line,
+        externalId: line.externalId && orderCatalog.find(line.externalId) ? line.externalId : null })),
         (name) => catalog.search({ text: name }).candidates[0]?.externalId ?? null)
       if (!merged) return { status: "nothing_new" }
       const saved = await saveFromCall(config, call, { organizationId: orgId, providerCallId, callStartedAt: call.startedAt,
-        catalog: phoneOrderCatalog(catalog), lines: merged, afterCall: true })
+        catalog: orderCatalog, lines: merged, afterCall: true })
       if (saved.status !== "saved") return { status: saved.status }
       if (saved.changed && options.announceOrder) {
         void options.announceOrder(orgId, providerCallId)
           .catch((error: unknown) => console.warn("[zeytun-line] transcript order notice failed", error instanceof Error ? error.name : typeof error))
       }
       const added = merged.slice(order?.lines.length ?? 0)
-      return { status: "saved", added: added.length, resolved: added.filter((line) => line.externalId).length }
+      return { status: "saved", added: added.length, resolved: added.filter((line) => line.externalId).length,
+        filled: held.filter((line, index) => !line.externalId && merged[index].externalId).length }
     },
     /** Stamps the waiting list's products 1C has again (warmZeytunLine, after each catalog refresh). */
     async markWaitlistArrivals(config: InboundPilotConfig): Promise<number> {

@@ -189,20 +189,49 @@ export function transcriptRecoveryNeeded(order: { status: string; erpState: stri
   return !order || (order.status === "pending_review" && order.erpState === null && order.revision === order.stationRevision)
 }
 
-export type HeldLine = { spokenText: string; productName: string | null; externalId: string | null; quantity: number; unit: string }
+export type HeldLine = { spokenText: string; productName: string | null; externalId: string | null; quantity: number; unit: string
+  /** The assistant found the product sold out: the line waits as words, and no other product takes its place. */
+  soldOut?: boolean }
 
 /**
- * The order's lines as they are, then each line of the transcript the order
- * does not have: same 1C product (the reader's, else the catalog's first
+ * The reader's product for a line the voice model wrote without one, by the line's place in the order.
+ * Call bc4985f9 (TS-1017, 2026-12-13): eight products looked up, confirmed and read back, all eight saved as
+ * words; the reader had the 1C product of six, and the order "already had" each of them by its name. Only where
+ * nothing is left to guess: one such line of that brand in the order, one line of that brand read, and a product
+ * no other line holds. A line with its own product is never touched: that is zeytun-said-product.ts.
+ */
+export function readProductsForHeld(held: readonly HeldLine[], read: readonly { name: string; externalId?: string | null }[]): Map<number, string> {
+  const near = (left: string, right: string) => Boolean(left && right) && (left === right || spokenWordsApart(left, right) <= SAME_NAME)
+  const taken = new Set(held.flatMap((line) => line.externalId ? [line.externalId] : []))
+  const filled = new Map<number, string>()
+  held.forEach((line, index) => {
+    const word = brand(line.spokenText)
+    if (line.externalId || line.soldOut || !word) return
+    if (held.filter((other) => near(brand(other.spokenText), word)).length !== 1) return
+    const same = read.filter((other) => near(brand(other.name), word))
+    const id = same.length === 1 ? same[0].externalId : null
+    if (!id || taken.has(id)) return
+    taken.add(id)
+    filled.set(index, id)
+  })
+  return filled
+}
+
+/**
+ * The order's lines — one written as words with the product the reader settled on
+ * (readProductsForHeld) — then each line of the transcript the order does not have: same 1C product (the reader's, else the catalog's first
  * candidate for its name) or same brand word is "has it". A line the reader
  * settled on a product carries it; any other is words, for a person. Null:
- * nothing to add.
+ * nothing to add or to settle.
  */
 export function recoveredOrderLines(held: HeldLine[], read: (TranscriptOrderLine & { externalId?: string | null })[],
   firstCandidate: (name: string) => string | null): PhoneOrderLineInput[] | null {
-  const lines: PhoneOrderLineInput[] = held.map((line) => ({ spoken: line.spokenText.slice(0, 160), quantity: line.quantity, unit: line.unit,
-    ...(line.externalId ? { externalId: line.externalId } : {}) }))
-  const ids = new Set(held.flatMap((line) => line.externalId ? [line.externalId] : []))
+  const filled = readProductsForHeld(held, read)
+  const lines: PhoneOrderLineInput[] = held.map((line, index) => {
+    const externalId = line.externalId ?? filled.get(index)
+    return { spoken: line.spokenText.slice(0, 160), quantity: line.quantity, unit: line.unit, ...(externalId ? { externalId } : {}) }
+  })
+  const ids = new Set(lines.flatMap((line) => line.externalId ? [line.externalId] : []))
   const brands = new Set(held.flatMap((line) => [brand(line.spokenText), brand(line.productName ?? "")]).filter(Boolean))
   let added = 0
   for (const line of read) {
@@ -217,5 +246,5 @@ export function recoveredOrderLines(held: HeldLine[], read: (TranscriptOrderLine
     lines.push({ spoken, quantity: line.quantity, unit: line.unit, ...(line.externalId ? { externalId: line.externalId } : {}) })
     added++
   }
-  return added ? lines : null
+  return added || filled.size ? lines : null
 }

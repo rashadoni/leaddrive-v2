@@ -53,6 +53,28 @@ describe("zeytun transcript recovery", () => {
     expect(recoveredOrderLines([], [], first)).toBeNull()
   })
 
+  // Call bc4985f9 (TS-1017, 2026-12-13): eight products confirmed and read back, all saved as words; the reader had six.
+  it("gives a line written as words the product the reader settled on, and only where nothing is left to guess", () => {
+    const words = (spokenText: string, more: object = {}) => ({ spokenText, productName: null, externalId: null as string | null, quantity: 2, unit: "qutu", ...more })
+    const read = (name: string, externalId: string | null) => ({ name, quantity: 2, unit: "qutu", externalId })
+    const ids = (held: ReturnType<typeof words>[], lines: ReturnType<typeof read>[]) =>
+      recoveredOrderLines(held, lines, () => null)?.map((line) => line.externalId ?? null) ?? null
+    // The line stays the order's own: its words, its quantity, no reader's mark — the pharmacy confirmed it.
+    expect(recoveredOrderLines([words("Ketonal gel 2 qutu")], [{ ...read("Ketonal gel", KETONAL), quantity: 3 }], () => null))
+      .toEqual([{ spoken: "Ketonal gel 2 qutu", quantity: 2, unit: "qutu", externalId: KETONAL }])
+    // Another spelling of the brand is the same brand.
+    expect(ids([words("Mezim forte 2 qutu")], [read("Mezym forte", MEZIM)])).toEqual([MEZIM])
+    // The reader did not settle it either: nothing changes.
+    expect(ids([words("Ketonal gel 2 qutu")], [read("Ketonal gel", null)])).toBeNull()
+    // Two lines of one brand, in the order or as read: whose product it is would be a guess.
+    expect(ids([words("Ketonal gel 2 qutu"), words("Ketonal şam 2 qutu")], [read("Ketonal gel", KETONAL)])).toBeNull()
+    expect(ids([words("Ketonal 2 qutu")], [read("Ketonal gel", KETONAL), read("Ketonal şam", MEZIM)])).toBeNull()
+    // A product another line already holds, a line with its own product, and a sold-out one are left alone.
+    expect(ids([words("Ketonal 2 qutu", { externalId: KETONAL }), words("Artrum 2 qutu")], [read("Artrum", KETONAL)])).toBeNull()
+    expect(ids([words("Ketonal 2 qutu", { externalId: KETONAL })], [read("Ketonal", MEZIM)])).toBeNull()
+    expect(ids([words("Ketonal 2 qutu", { soldOut: true })], [read("Ketonal", MEZIM)])).toBeNull()
+  })
+
   // Owner 2026-12-03 (Vahid's call, Koroğlu 1): dictated fast, the finished order held 11 of 29; the transcript had them.
   it("adds to an order the call finished too, but never to one a manager or 1C has acted on", () => {
     const fresh = { status: "pending_review", erpState: null, revision: 3, stationRevision: 3 }

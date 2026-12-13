@@ -182,6 +182,22 @@ describe("the line keeps the order from the conversation", () => {
     expect(final).toMatchObject({ status: "saved", orderNumber: "TS-1009", notFound: [] })
   })
 
+  // Call bc4985f9 (TS-1017, 2026-12-13): the voice model saved confirmed products with no 1C id.
+  it("settles the final save's lines without a 1C product by the reader, and one whose id 1C does not have", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined)
+    const f = routeFixture({ answers: [LINES(["Adefa", 5], ["Noşpa", 2], ["Kreon", 3]), CHOICES(1, 1, 0)] })
+    const noId = { quantity: 5, unit: "qutu", spoken: "Adefa beş qutu" }
+    const unknown = { externalId: "11111111-1111-4111-8111-111111111111", quantity: 2, unit: "qutu", spoken: "Noşpa iki qutu" }
+    const open = { quantity: 3, unit: "qutu", spoken: "Kreon üç qutu" }
+    await f.send(listen(1, [["caller", "Adefa beş qutu, Noşpa iki qutu, Kreon üç qutu."], ["agent", "3 dərman qeyd etdim."]]))
+    const final = await (await f.send(order([noId, unknown, open], true))).json()
+    expect(f.saved[0].lines).toEqual([{ ...noId, externalId: ADEFA.externalId }, { ...unknown, externalId: NOSPA.externalId }, open])
+    // The agent still hears what nobody settled.
+    expect(final.notFound).toEqual(["Kreon üç qutu"])
+    const logged = log.mock.calls.map((call) => call.join(" ")).find((entry) => entry.includes("reader final"))
+    expect(logged).toContain('"added":0,"resolved":0,"noId":2,"unknownId":1,"filled":2')
+  })
+
   // Call b01eda41 (TS-1015, 2026-12-12): the pharmacy chose tablets, heard «Nurofen 200 mq № 10-u qeyd etdim» and
   // agreed; the voice model's save carried the suspension's id. The order is what was said.
   it("saves the product the assistant confirmed aloud when the voice model's id is another candidate of that lookup", async () => {

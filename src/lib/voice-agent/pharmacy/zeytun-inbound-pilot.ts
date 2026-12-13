@@ -370,7 +370,7 @@ export type InboundPilotDependencies = {
    * to the text model for the order's organization: the answer's text, or null.
    */
   recoverOrderFromTranscript?: (providerCallId: string, transcript: string,
-    generate: (request: { contents: unknown; generationConfig: Record<string, unknown> }, orgId: string) => Promise<string | null>) => Promise<{ status: string; added?: number; resolved?: number }>
+    generate: (request: { contents: unknown; generationConfig: Record<string, unknown> }, orgId: string) => Promise<string | null>) => Promise<{ status: string; added?: number; resolved?: number; filled?: number }>
   /**
    * Plan task 17, step 2: the second reader keeps the order while the call goes on (zeytun-live-reader.ts).
    * The station sends the conversation after each answer only when the session says so (listen); the final
@@ -1134,12 +1134,23 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         let lines = input.lines
         if (input.final && isLineGrant(config) && dependencies.liveReader && finalCall.endedAt === null) {
           const read = await dependencies.liveReader.lines(input.callId, FINAL_READ_WAIT_MS).catch(() => null)
-          const merged = read?.length ? recoveredOrderLines(input.lines.map((line) => ({ spokenText: line.spoken,
-            productName: line.externalId ? orderCatalog.find(line.externalId)?.name ?? null : null, externalId: line.externalId ?? null,
-            quantity: line.quantity, unit: line.unit })), read, (name) => catalog.search({ text: name }).candidates[0]?.externalId ?? null) : null
+          // A line whose id 1C does not have is a line without a product; a sold-out product keeps its own id.
+          const held = input.lines.map((line) => {
+            const item = line.externalId ? orderCatalog.find(line.externalId) : null
+            const gone = Boolean(line.externalId && !item && byId?.(line.externalId))
+            return { spokenText: line.spoken, productName: item?.name ?? null, externalId: item || gone ? line.externalId! : null,
+              quantity: line.quantity, unit: line.unit, soldOut: gone }
+          })
+          const merged = read?.length ? recoveredOrderLines(held, read.map((line) => ({ ...line,
+            externalId: line.externalId && orderCatalog.find(line.externalId) ? line.externalId : null })),
+            (name) => catalog.search({ text: name }).candidates[0]?.externalId ?? null) : null
           if (merged) lines = merged
+          // noId / unknownId: lines the voice model saved without a product, and with one 1C does not have; filled: of them, by the reader.
           console.log("[zeytun-line] reader final", JSON.stringify({ call: input.callId, read: read?.length ?? null,
-            added: lines.length - input.lines.length, resolved: lines.slice(input.lines.length).filter((line) => line.externalId).length }))
+            added: lines.length - input.lines.length, resolved: lines.slice(input.lines.length).filter((line) => line.externalId).length,
+            noId: input.lines.filter((line) => !line.externalId).length,
+            unknownId: input.lines.filter((line, index) => line.externalId && !held[index].externalId).length,
+            filled: held.filter((line, index) => !line.externalId && lines[index].externalId).length }))
         }
         // The order holds the product the assistant said it wrote (zeytun-said-product.ts): call b01eda41, TS-1015 —
         // «Nurofen 200 mq № 10-u qeyd etdim» was said and agreed to, and the saved id was the suspension's.

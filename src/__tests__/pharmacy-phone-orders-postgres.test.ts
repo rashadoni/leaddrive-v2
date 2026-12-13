@@ -338,6 +338,50 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
     expect(order.lines[1].lineTotal?.toFixed(2)).toBe("37.50")
   })
 
+  // Call bc4985f9 (TS-1017, 2026-12-13): products confirmed and read back, every line saved without its 1C product.
+  // The real reading after the call, on the order as the base holds it: prices come with the products, a sold-out
+  // product stays the pharmacy's words, and a second reading of the same call changes nothing.
+  it("gives the order's lines written as words the products its transcript settles, never in place of a sold-out one", async () => {
+    const { createInboundPilotHost } = await import("@/lib/voice-agent/pharmacy/zeytun-inbound-host")
+    const { recordCallWaitlist } = await import("@/lib/voice-agent/pharmacy/zeytun-waitlist")
+    const db = app as unknown as PrismaClient
+    const words = [{ quantity: 10, unit: "qutu", spoken: "No-şpa ampula 10 qutu" }, { quantity: 2, unit: "qutu", spoken: "Ketonal gel 2 qutu" },
+      { quantity: 3, unit: "qutu", spoken: "Nurofen 3 qutu" }]
+    await save(db, { organizationId: ZEYTUN, providerCallId: callId(62), callStartedAt: "2026-10-24T06:42:00.000Z",
+      callerPhoneE164: PHONE, identification: "phone_unique", catalog: CATALOG, lines: words, seq: 2, final: true })
+    await recordCallWaitlist(db, { organizationId: ZEYTUN, providerCallId: callId(62), catalogScopeKey: CATALOG.scopeKey,
+      lines: [{ externalId: "99999999-9999-4999-8999-999999999999", itemCode: "00000000001", productName: "Ketonal gel 2,5%", spokenText: words[1].spoken, quantity: 2, unit: "qutu" }] })
+    const items = [NOSPA, KETONAL].map(id => ({ ...CATALOG.find(id)!, manufacturer: null, kind: null,
+      priceAsReported: CATALOG.find(id)!.listPrice?.amount ?? null }))
+    const announced: string[] = []
+    const host = createInboundPilotHost({ configFile: "", snapshotDirectory: "", runtimeOrganizationId: "tenant-line", database: app as never, orders: db,
+      announceOrder: async (_orgId, id) => announced.push(id) })
+    const line = {
+      ...host,
+      loadConfig: async () => ({ version: 1, enabled: true, purpose: "zeytun_line", id: "dddddddd-1111-4111-8111-111111111111",
+        organizationId: "tenant-line", channelConfigId: "line-test", issuedAt: "2026-10-24T06:00:00.000Z", approvalReference: "owner",
+        approvedSource: { organizationId: "inspection-test", scopeKey: CATALOG.scopeKey }, orderOrganizationId: ZEYTUN }),
+      loadCall: async () => ({ id: "call-62", organizationId: "tenant-line", channelConfigId: "line-test", providerCallId: callId(62), provider: "asterisk",
+        direction: "inbound", callMode: "ai", status: "completed", wasAnswered: true, endedAt: "2026-10-24T06:45:00.000Z",
+        startedAt: "2026-10-24T06:42:00.000Z", fromNumber: PHONE, targetPhoneE164: PHONE }),
+      loadCatalog: async () => ({ organizationId: "inspection-test", scopeKey: CATALOG.scopeKey, version: CATALOG.version, observedAt: CATALOG.observedAt, source: "live",
+        search: (query: { text?: string; externalId?: string }) => {
+          const candidates = items.filter(item => query.externalId ? item.externalId === query.externalId
+            : /[sş]pa/iu.test(query.text ?? "") ? item.externalId === NOSPA : /ketonal/iu.test(query.text ?? "") ? item.externalId === KETONAL : false)
+          return { status: candidates.length ? "candidates_only" : "not_found_in_snapshot", candidateCount: candidates.length, candidates }
+        } }) as never,
+    }
+    const reader = async (request: { contents: unknown }) => JSON.stringify(JSON.stringify(request.contents).includes("Line 1:")
+      ? { choices: [{ line: 1, candidate: 1 }, { line: 2, candidate: 1 }, { line: 3, candidate: 0 }] }
+      : { lines: [{ name: "No-şpa ampula", quantity: 10, unit: "qutu" }, { name: "Ketonal gel", quantity: 2, unit: "qutu" }, { name: "Nurofen", quantity: 3, unit: "qutu" }] })
+    expect(await line.recoverOrderFromTranscript!(callId(62), "Müştəri: No-şpa, Ketonal, Nurofen", reader)).toMatchObject({ status: "saved", added: 0, filled: 1 })
+    const order = await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { providerCallId: callId(62) }, include: { lines: { orderBy: { position: "asc" } } } })
+    expect(order.lines.map(row => [row.spokenText, row.quantity, row.externalId, row.status])).toEqual([
+      [words[0].spoken, 10, NOSPA, "resolved"], [words[1].spoken, 2, null, "not_found"], [words[2].spoken, 3, null, "not_found"]])
+    expect([order.totalAmount.toFixed(2), order.finishedOnCallAt !== null, announced]).toEqual(["125.00", true, [callId(62)]])
+    expect(await line.recoverOrderFromTranscript!(callId(62), "Müştəri: No-şpa, Ketonal, Nurofen", reader)).toEqual({ status: "nothing_new" })
+  })
+
   it("numbers eight calls that end at once without a gap or a repeat", async () => {
     const results = await Promise.all(Array.from({ length: 8 }, (_, i) => saveCall(10 + i, [LIST[0]])))
     const numbers = results.map(result => result.number).sort()
