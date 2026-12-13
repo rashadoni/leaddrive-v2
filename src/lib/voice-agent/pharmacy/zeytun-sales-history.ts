@@ -613,9 +613,10 @@ export const QUIET_DAYS: ReadonlySet<string> = new Set(["2026-11-22"])
  * closed for good; another one needs his word again.
  */
 // Owner 2026-12-13: «сделай… чтоб не занимало больше часа», and on whether the 1C programmer agrees — «Согласен,
-// готовь». The pilot pharmacy 443 has no list yet. Tuesday 2026-12-15, 01:00-02:00 Baku.
+// готовь»; then «сейчас читай а не завтра»: the hour was used the same night, Monday 2026-12-14, 02:16-03:12 Baku,
+// by a one-off run of this job. It gave the pilot pharmacy 443 its first list. The Tuesday hour named before is gone.
 export const AGREED_HOURS: readonly { from: string; until: string }[] = [
-  { from: "2026-12-14T21:00:00Z", until: "2026-12-14T22:00:00Z" },
+  { from: "2026-12-13T22:16:00Z", until: "2026-12-13T23:12:00Z" },
 ]
 
 /** May the job ask 1C at this moment: on the Saturday night, in an agreed hour, or on a day the owner named. */

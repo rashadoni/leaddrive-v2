@@ -462,23 +462,23 @@ describe("a pharmacy's 1C sales history", () => {
       expect(run).toMatchObject({ outcome: "done", sales: 1 })
     })
 
-    // Owner 2026-12-13, with the 1C programmer's word: one hour on the night to Tuesday, the line's callers first.
+    // Owner 2026-12-13, with the 1C programmer's word: one hour, used the same night.
     it("also reads in the one agreed hour, and stops when the hour ends", async () => {
       for (const { from, until } of AGREED_HOURS) expect(Date.parse(until) - Date.parse(from)).toBeLessThanOrEqual(3_600_000)
-      expect(salesReadOpen(Date.parse("2026-12-14T20:59:59Z"))).toBe(false) // Tuesday 00:59:59 Baku
-      expect(salesReadOpen(Date.parse("2026-12-14T21:00:00Z"))).toBe(true) // 01:00
-      expect(salesReadOpen(Date.parse("2026-12-14T21:59:59Z"))).toBe(true)
-      expect(salesReadOpen(Date.parse("2026-12-14T22:00:00Z"))).toBe(false) // 02:00
-      expect(salesReadOpen(Date.parse("2026-12-15T21:30:00Z"))).toBe(false) // the next night: not agreed
+      expect(salesReadOpen(Date.parse("2026-12-13T22:15:59Z"))).toBe(false) // Monday 02:15:59 Baku
+      expect(salesReadOpen(Date.parse("2026-12-13T22:16:00Z"))).toBe(true) // 02:16
+      expect(salesReadOpen(Date.parse("2026-12-13T23:11:59Z"))).toBe(true)
+      expect(salesReadOpen(Date.parse("2026-12-13T23:12:00Z"))).toBe(false) // 03:12
+      expect(salesReadOpen(Date.parse("2026-12-14T21:30:00Z"))).toBe(false) // the next night, named first and not used: closed
 
       const env = { grantFile: grantFile(), cacheDir: root }
-      let clock = Date.parse("2026-12-14T21:59:54Z")
+      let clock = Date.parse("2026-12-13T23:11:54Z")
       listed = [["ZN000000001", "2026-12-10T10:00:00"], ["ZN000000002", "2026-12-11T10:00:00"]]
       const late = vi.fn<SalesFetch>(async (url, options) => { clock += 1_000; return download(url, options) })
       expect(await refreshZeytunSalesHistory({ sleep: async ms => { clock += ms }, db: db([PHARMACY]), env, now: () => clock, download: late }))
         .toMatchObject({ outcome: "done", sales: 1 })
-      expect(late).toHaveBeenCalledTimes(2) // the list and one sale; the next request would start after 02:00
-      expect(await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY]), env, now: () => Date.parse("2026-12-14T22:03:00Z"), download: late }))
+      expect(late).toHaveBeenCalledTimes(2) // the list and one sale; the next request would start after 03:12
+      expect(await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY]), env, now: () => Date.parse("2026-12-13T23:15:00Z"), download: late }))
         .toEqual({ outcome: "outside_hours" })
       expect(late).toHaveBeenCalledTimes(2)
     })
