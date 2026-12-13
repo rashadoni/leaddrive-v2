@@ -6,35 +6,37 @@
  * text and the client's name in it; a person presses send. The press is kept, so two colleagues do not
  * wish the same client twice. Nothing is drawn until somebody's birthday is known.
  */
-import { useState } from "react"
+import { lazy, Suspense, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { Cake, Check, MessageCircle, PencilLine } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { CrmSection } from "@/components/ui/crm-section"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { birthdayText } from "@/lib/contacts/birthday"
-import { GREETING_MAX, GREETING_NAME, birthdayGreeting, greetingLink } from "@/lib/booking/birthday-greeting"
+import { birthdayGreeting, greetingLink } from "@/lib/booking/birthday-greeting"
+import type { Locale } from "@/i18n/routing"
 import type { BookingBirthday } from "@/lib/booking/birthdays"
 import { avatarStyle, initials } from "./booking-client-face"
 
-interface Board {
+/** The text editor comes with it, and most people never open it. */
+const GreetingDialog = lazy(() => import("./booking-greeting-dialog").then((module) => ({ default: module.GreetingDialog })))
+
+export interface BirthdayBoard {
   items: BookingBirthday[]
   known: boolean
   text: string
+  textLocale: Locale
   textIsDefault: boolean
   mayEditText: boolean
 }
 
-const BOARD_URL = "/api/v1/bookings/clients/birthdays"
+export const BOARD_URL = "/api/v1/bookings/clients/birthdays"
 export const BIRTHDAYS_KEY = ["booking-birthdays"]
 const FIRST_SHOWN = 4
 
-async function boardOf(response: Response): Promise<Board> {
-  const body = await response.json().catch(() => null) as { data?: Board } | null
+export async function boardOf(response: Response): Promise<BirthdayBoard> {
+  const body = await response.json().catch(() => null) as { data?: BirthdayBoard } | null
   if (!response.ok || !body?.data) throw new Error(String(response.status))
   return body.data
 }
@@ -51,7 +53,7 @@ export function BookingBirthdays({ onOpen }: { onOpen: (client: { type: "contact
   const shown = all ? items : items.slice(0, FIRST_SHOWN)
 
   async function mark(item: BookingBirthday, greeted: boolean) {
-    const put = (greetedAt: string | null) => queryClient.setQueryData<Board>(BIRTHDAYS_KEY, (current) => current && { ...current, items: current.items.map((row) => row.id === item.id ? { ...row, greetedAt } : row) })
+    const put = (greetedAt: string | null) => queryClient.setQueryData<BirthdayBoard>(BIRTHDAYS_KEY, (current) => current && { ...current, items: current.items.map((row) => row.id === item.id ? { ...row, greetedAt } : row) })
     put(greeted ? new Date().toISOString() : null)
     const response = await fetch(`/api/v1/bookings/clients/contact/${encodeURIComponent(item.id)}/greet`, { method: greeted ? "POST" : "DELETE" }).catch(() => null)
     if (!response?.ok) { put(item.greetedAt); toast.error(t("birthdaysFailed")) }
@@ -92,69 +94,7 @@ export function BookingBirthdays({ onOpen }: { onOpen: (client: { type: "contact
         </ul>
       )}
       {items.length > FIRST_SHOWN && !all ? <div className="border-t border-border px-4 py-2"><Button variant="ghost" size="sm" onClick={() => setAll(true)}>{t("birthdaysAll", { count: items.length })}</Button></div> : null}
-      {editing ? <GreetingDialog board={board.data} onClose={() => setEditing(false)} onSaved={(next) => { queryClient.setQueryData(BIRTHDAYS_KEY, next); setEditing(false); toast.success(t("birthdaysTextSaved")) }} /> : null}
+      {editing ? <Suspense fallback={null}><GreetingDialog board={board.data} onClose={() => setEditing(false)} onSaved={(next) => { queryClient.setQueryData(BIRTHDAYS_KEY, next); setEditing(false); toast.success(t("birthdaysTextSaved")) }} /></Suspense> : null}
     </CrmSection>
-  )
-}
-
-function GreetingDialog({ board, onClose, onSaved }: { board: Board; onClose: () => void; onSaved: (next: Board) => void }) {
-  const t = useTranslations("booking")
-  // In the field the client's name is words in brackets, not the code it is stored as.
-  const nameMark = `[${t("birthdaysInsertName")}]`
-  const stored = (written: string) => written.split(nameMark).join(GREETING_NAME)
-  const [text, setText] = useState(() => board.text.split(GREETING_NAME).join(nameMark))
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
-
-  /** An unchanged standard text stays the standard one; an empty field brings it back. */
-  async function save(written: string) {
-    const value = stored(written).trim()
-    if (board.textIsDefault && value === board.text) { onClose(); return }
-    setBusy(true); setFailed(false)
-    try {
-      onSaved(await fetch(BOARD_URL, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: value }) }).then(boardOf))
-    } catch {
-      setFailed(true)
-    } finally {
-      setBusy(false)
-    }
-  }
-  function insertName() {
-    const field = document.getElementById("booking-greeting-text") as HTMLTextAreaElement | null
-    const at = field?.selectionStart ?? text.length, to = field?.selectionEnd ?? at
-    setText(`${text.slice(0, at)}${nameMark}${text.slice(to)}`)
-    field?.focus()
-  }
-
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
-      <form onSubmit={(event) => { event.preventDefault(); void save(text) }}>
-        <DialogHeader>
-          <DialogTitle>{t("birthdaysText")}</DialogTitle>
-          <DialogDescription>{t("birthdaysTextHint")}</DialogDescription>
-        </DialogHeader>
-        <DialogContent>
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label htmlFor="booking-greeting-text">{t("birthdaysTextLabel")}</Label>
-                <Button type="button" variant="outline" size="sm" onClick={insertName}>+ {t("birthdaysInsertName")}</Button>
-              </div>
-              <Textarea id="booking-greeting-text" rows={4} maxLength={GREETING_MAX - 60} value={text} onChange={(event) => setText(event.target.value)} />
-            </div>
-            <div>
-              <p className="mb-1.5 text-xs font-semibold text-muted-foreground">{t("birthdaysPreview")}</p>
-              <p data-testid="booking-greeting-preview" className="whitespace-pre-line break-words rounded-xl rounded-tl-sm bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-950 dark:bg-emerald-950/50 dark:text-emerald-100">{birthdayGreeting(stored(text), board.items[0]?.name ?? t("birthdaysSample")) || "—"}</p>
-            </div>
-            {failed ? <p role="alert" className="text-sm text-destructive">{t("birthdaysFailed")}</p> : null}
-          </div>
-        </DialogContent>
-        <DialogFooter>
-          {board.textIsDefault ? null : <Button type="button" variant="ghost" disabled={busy} onClick={() => void save("")}>{t("birthdaysTextReset")}</Button>}
-          <Button type="button" variant="outline" onClick={onClose}>{t("clientsCancel")}</Button>
-          <Button type="submit" disabled={busy}>{t("birthdaysTextSave")}</Button>
-        </DialogFooter>
-      </form>
-    </Dialog>
   )
 }

@@ -78,6 +78,8 @@ export async function bookingBirthdayBoard(access: BookingAccess, sight: ClientS
   /** Whether anybody's birthday is known at all — without one there is no block. */
   known: boolean
   text: string
+  /** The language of the text: the organisation's, not the reader's. */
+  textLocale: ReturnType<typeof organizationLocale>
   /** The text is ours, not the organisation's own. */
   textIsDefault: boolean
   mayEditText: boolean
@@ -96,6 +98,7 @@ export async function bookingBirthdayBoard(access: BookingAccess, sight: ClientS
     items,
     known: known?.known === true,
     text: own ?? defaultBirthdayGreeting(organizationLocale(organization?.settings), organization?.name),
+    textLocale: organizationLocale(organization?.settings),
     textIsDefault: own === null,
     mayEditText: access.administrator,
   }

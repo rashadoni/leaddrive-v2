@@ -8,6 +8,7 @@ import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { Editor } from "@tiptap/react"
 import az from "../../messages/az.json"
 
 const nav = vi.hoisted(() => ({ search: "", replaced: [] as string[], pushed: [] as string[], rerender: () => {} }))
@@ -58,7 +59,7 @@ let items: unknown[]
 let mayAdd: boolean
 let ownFields: Array<Record<string, unknown>>
 let mayDefine: boolean
-let birthdays: { items: Array<Record<string, unknown>>; known: boolean; text: string; textIsDefault: boolean; mayEditText: boolean }
+let birthdays: { items: Array<Record<string, unknown>>; known: boolean; text: string; textLocale: string; textIsDefault: boolean; mayEditText: boolean }
 let nigarDetails: Record<string, unknown>
 const own = (fieldLabel: string, more: Record<string, unknown> = {}) => ({ id: `f-${fieldLabel}`, fieldName: fieldLabel === "Saç tipi" ? "sach_tipi" : fieldLabel, fieldLabel, fieldType: "text", options: [], isRequired: false, isRecommended: false, adminOnly: false, defaultValue: null, sortOrder: 0, description: null, ...more })
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
@@ -69,7 +70,7 @@ beforeEach(() => {
   nav.search = ""; nav.replaced = []; nav.pushed = []; modules.on = new Set(); booking.props = null
   requests = []; items = [NIGAR, ANAR]; mayAdd = true
   ownFields = []; mayDefine = false; nigarDetails = NO_DETAILS
-  birthdays = { items: [], known: false, text: "{{name}}, ad gününüz mübarək!", textIsDefault: true, mayEditText: true }
+  birthdays = { items: [], known: false, text: "{{name}}, ad gününüz mübarək!", textLocale: "az", textIsDefault: true, mayEditText: true }
   answerWrite = () => json({ success: true, data: { client: { type: "contact", id: "c-new", name: "Səbinə" } } }, 201)
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
     const url = String(input), method = init?.method ?? "GET"
@@ -359,18 +360,39 @@ describe("«Ad günləri»", () => {
     expect(block()!.querySelector('a[href^="https://wa.me/"]')).toBeTruthy()
   })
 
-  it("lets the administrator write the text once, with a preview in the client's eyes", async () => {
+  // Owner, 2026-12-13, about the first version with «[Müştərinin adı]» typed into a plain field: «случайно
+  // если скобку заденет, то потом будет жаловаться, что не ушло».
+  it("keeps the client's name as one tag, says when it is gone and puts it back, and adds a gift by a press", async () => {
     birthdays = { ...birthdays, known: true, items: [GUNAY] }
     await open()
     await press(button(t.birthdaysText))
-    // The person reads words, not a code; what is stored is the code.
-    expect(document.querySelector<HTMLTextAreaElement>("#booking-greeting-text")?.value).toBe("[Müştərinin adı], ad gününüz mübarək!")
-    await type("booking-greeting-text", "[Müştərinin adı], təbriklər! Sizə -10%.")
-    expect(document.querySelector('[data-testid="booking-greeting-preview"]')?.textContent).toBe("Günay, təbriklər! Sizə -10%.")
+    await settle(60)
+    const field = () => document.querySelector<HTMLElement & { editor: Editor }>('[data-testid="booking-greeting-text"]')!
+    const preview = () => document.querySelector('[data-testid="booking-greeting-preview"]')?.textContent
+    const tag = () => field().querySelector("[data-client-name]")
+    expect(tag()?.textContent).toBe(t.birthdaysInsertName)
+    expect(tag()?.getAttribute("contenteditable")).toBe("false")
+    expect(preview()).toBe("Günay, ad gününüz mübarək!")
+
+    // One Backspace right after it takes the whole tag, never a letter of it.
+    await act(async () => { field().editor.commands.setTextSelection(2); field().editor.commands.deleteSelection(); field().editor.commands.setNodeSelection(1); field().editor.commands.deleteSelection() })
+    expect(tag()).toBeNull()
+    expect(document.querySelector('[data-testid="booking-greeting-nameless"]')?.textContent).toContain(t.birthdaysNameLost)
+    await press(button(t.birthdaysNameBack))
+    expect(tag()).toBeTruthy()
+    expect(preview()).toBe("Günay, ad gününüz mübarək!")
+    expect(document.querySelector('[data-testid="booking-greeting-nameless"]')).toBeNull()
+
+    await press(button(t.birthdaysGift_off10))
+    expect(preview()).toBe("Günay, ad gününüz mübarək!\nBu ay sizə 10% endirim edirik.")
+    await press(button(t.birthdaysGift_off20))
+    expect(button(t.birthdaysGift_off20)?.getAttribute("aria-pressed")).toBe("true")
+    await act(async () => { field().editor.commands.insertContentAt(field().editor.state.doc.content.size - 1, " Gözləyirik!") })
     await press(button(t.birthdaysTextSave))
-    expect(writes()).toEqual([{ url: "/api/v1/bookings/clients/birthdays", method: "PUT", body: { text: "{{name}}, təbriklər! Sizə -10%." } }])
+    const text = "{{name}}, ad gününüz mübarək!\nBu ay sizə 20% endirim edirik. Gözləyirik!"
+    expect(writes()).toEqual([{ url: "/api/v1/bookings/clients/birthdays", method: "PUT", body: { text } }])
     const link = block()!.querySelector<HTMLAnchorElement>('a[href^="https://wa.me/"]')!
-    expect(new URL(link.href).searchParams.get("text")).toBe("Günay, təbriklər! Sizə -10%.")
+    expect(new URL(link.href).searchParams.get("text")).toBe(text.replace("{{name}}", "Günay"))
     act(() => root.unmount()); root = createRoot(container); birthdays = { ...birthdays, mayEditText: false }
     await open()
     expect(button(t.birthdaysText)).toBeUndefined()

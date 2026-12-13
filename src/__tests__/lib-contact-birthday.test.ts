@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest"
 import { birthdayKeys, birthdayText, birthdayToIso, daysInMonth, monthNames, nextBirthday, readBirthday } from "@/lib/contacts/birthday"
-import { birthdayGreeting, defaultBirthdayGreeting, greetingLink, readBirthdayGreeting } from "@/lib/booking/birthday-greeting"
+import { GREETING_GIFTS, birthdayGreeting, defaultBirthdayGreeting, greetingGift, greetingLink, readBirthdayGreeting, withGreetingGift } from "@/lib/booking/birthday-greeting"
 import { bookingBirthdayNotificationText } from "@/lib/booking/birthday-notification"
 import { instagramHandle } from "@/lib/booking/client-details"
 
@@ -63,6 +63,29 @@ describe("the greeting", () => {
     expect(birthdayGreeting("{{name}}, ad gününüz mübarək!", "Günay Səfərova")).toBe("Günay, ad gününüz mübarək!")
     expect(birthdayGreeting("{{name}}, ad gününüz mübarək!", "WhatsApp +994501234567")).toBe("Ad gününüz mübarək!")
     expect(birthdayGreeting("Hörmətli {{name}}!", "Günay")).toBe("Hörmətli Günay!")
+  })
+
+  it("never starts a message with the comma a removed name left behind", () => {
+    expect(birthdayGreeting(", ad gününüz mübarək!", "Leyla Quliyeva")).toBe("Ad gününüz mübarək!")
+    expect(birthdayGreeting("Təbriklər, {{name}}!", "Leyla Quliyeva")).toBe("Təbriklər, Leyla!")
+  })
+
+  it("takes a gift by one press, before the signature, one at a time, and gives the text back as it was", () => {
+    for (const locale of ["az", "ru", "en"] as const) {
+      for (const text of [defaultBirthdayGreeting(locale, "Fanum Beauty"), "{{name}}, təbriklər!"]) {
+        for (const gift of GREETING_GIFTS) {
+          const given = withGreetingGift(text, locale, gift)
+          expect(greetingGift(given, locale)).toBe(gift)
+          if (text.includes("Fanum")) expect(given.trimEnd().endsWith("Fanum Beauty")).toBe(true)
+          expect(withGreetingGift(given, locale, null)).toBe(text)
+        }
+        expect(withGreetingGift(withGreetingGift(text, locale, "off10"), locale, "off20")).toBe(withGreetingGift(text, locale, "off20"))
+      }
+    }
+    // The percent somebody typed over is still that sentence: it is replaced, not promised twice.
+    const own = withGreetingGift("{{name}}, təbriklər!", "az", "off10").replace("10%", "15%")
+    expect(greetingGift(own, "az")).toBeNull()
+    expect(withGreetingGift(own, "az", "gift")).not.toContain("15%")
   })
 
   it("opens WhatsApp with the text, for a number written any way, and nowhere without a number", () => {

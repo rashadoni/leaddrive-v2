@@ -19,9 +19,52 @@ export const GREETING_NAME = "{{name}}"
 export const GREETING_MAX = 700
 
 const DEFAULT_TEXT: Record<Locale, (company: string) => string> = {
-  az: (company) => `${GREETING_NAME}, ad gününüz mübarək! Sizə can sağlığı, sevinc və uğurlar arzulayırıq.${company ? ` Hörmətlə, ${company}.` : ""}`,
-  ru: (company) => `${GREETING_NAME}, с днём рождения! Желаем вам здоровья, радости и удачи.${company ? ` С уважением, ${company}.` : ""}`,
-  en: (company) => `${GREETING_NAME}, happy birthday! We wish you health, joy and every success.${company ? ` Best wishes, ${company}.` : ""}`,
+  az: (company) => `${GREETING_NAME}, ad gününüz mübarək! Sizə can sağlığı, sevinc və uğurlar arzulayırıq.${company ? `\n\nHörmətlə, ${company}` : ""}`,
+  ru: (company) => `${GREETING_NAME}, с днём рождения! Желаем вам здоровья, радости и удачи.${company ? `\n\nС уважением, ${company}` : ""}`,
+  en: (company) => `${GREETING_NAME}, happy birthday! We wish you health, joy and every success.${company ? `\n\nBest wishes, ${company}` : ""}`,
+}
+
+/**
+ * What a business most often gives on a birthday, put into the text by one press instead of typed. The
+ * sentence is in the language of the text (the organisation's), whatever language the screen is in, and
+ * any percent somebody typed into it afterwards is still the same sentence.
+ */
+export const GREETING_GIFTS = ["off10", "off20", "gift"] as const
+export type GreetingGift = (typeof GREETING_GIFTS)[number]
+
+const OFF: Record<Locale, (percent: string) => string> = {
+  az: (percent) => `Bu ay sizə ${percent}% endirim edirik.`,
+  ru: (percent) => `В этом месяце дарим вам скидку ${percent}%.`,
+  en: (percent) => `This month you have ${percent}% off.`,
+}
+const PRESENT: Record<Locale, string> = {
+  az: "Növbəti vizitinizdə sizi kiçik hədiyyə gözləyir.",
+  ru: "На следующем визите вас ждёт небольшой подарок.",
+  en: "A small present is waiting for you at your next visit.",
+}
+
+function giftLine(locale: Locale, gift: GreetingGift): string {
+  return gift === "gift" ? PRESENT[locale] : OFF[locale](gift === "off10" ? "10" : "20")
+}
+
+/** Every ready gift of a language, with the line break it was put in by; the percent may have been retyped. */
+function anyGift(locale: Locale): RegExp {
+  const literal = (line: string) => line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  return new RegExp(`\\n?(?:${literal(OFF[locale]("#")).replace("#", "\\d{1,3}")}|${literal(PRESENT[locale])})`, "g")
+}
+
+/** Which of the ready gifts the text promises, if any. */
+export function greetingGift(text: string, locale: Locale): GreetingGift | null {
+  return GREETING_GIFTS.find((gift) => text.includes(giftLine(locale, gift))) ?? null
+}
+
+/** The text with this gift in it, on a line of its own before the signature — or with none. */
+export function withGreetingGift(text: string, locale: Locale, gift: GreetingGift | null): string {
+  const bare = text.replace(anyGift(locale), "")
+  if (!gift) return bare
+  const signature = bare.lastIndexOf("\n\n")
+  const at = signature > 0 ? signature : bare.length
+  return `${bare.slice(0, at)}\n${giftLine(locale, gift)}${bare.slice(at)}`
 }
 
 /** The organisation's own text, or null when it has not written one. */
@@ -41,8 +84,10 @@ export function defaultBirthdayGreeting(locale: string, company: string | null |
  */
 export function birthdayGreeting(template: string, clientName: string): string {
   const first = isNumberForName(clientName) ? "" : clientName.trim().split(/\s+/)[0] ?? ""
-  if (first) return template.split(GREETING_NAME).join(first)
-  const text = template.split(GREETING_NAME).map((part, index) => index === 0 ? part : part.replace(/^\s*[,!:—-]?\s*/, "")).join("").trim()
+  if (first && template.includes(GREETING_NAME)) return template.split(GREETING_NAME).join(first)
+  const text = template.split(GREETING_NAME).map((part, index) => index === 0 ? part : part.replace(/^\s*[,!:—-]?\s*/, "")).join("")
+    // The tag taken out of the text leaves its comma behind: a message never starts with one.
+    .replace(/^[\s,;:—-]+/, "").trimEnd()
   return text ? text[0].toLocaleUpperCase() + text.slice(1) : text
 }
 
