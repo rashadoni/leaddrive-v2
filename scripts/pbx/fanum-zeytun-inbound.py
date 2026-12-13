@@ -2087,6 +2087,9 @@ class ZeytunInboundBridge:
         # after the closing, the station decides whether the caller ordered more (adds_to_order).
         self.heard_log = collections.deque(maxlen=self.HEARD_LOG_SIZE)
         self.turn_done_at = None
+        # How many lookups of this call were answered pharmacy_first with no words of the caller to judge
+        # (lookup_answers_which_pharmacy).
+        self.pharmacy_unheard = 0
         # One save in flight to the CRM at a time: two first saves of a call sent side by side would
         # both create its order (the CRM's create is not a lock), and the second would fail.
         self.send_lock = threading.Lock()
@@ -2402,6 +2405,16 @@ class ZeytunInboundBridge:
                 if (isinstance(style, str) and 1 <= len(style.strip()) <= 400 and style.isprintable()
                         and not re.search(r"[<>\[\]{}]", style)):
                     self.tts_style = style.strip()
+            # The opening is the agent's first turn, and the station plays it itself: the model's turns are
+            # followed from the first answer on (note_content). What the caller answers first is an answer to it.
+            with self.lock:
+                if not self.last_agent_turn:
+                    self.last_agent_turn = " ".join(opening.lower().split())
+                # The CRM's reader reads the conversation from its first words: without the opening it does not
+                # see that the caller's first reply answers «which pharmacy?» (stand 2026-12-13, call u-new-1:
+                # it added «Mezim 15 ədəd» from that reply).
+                if self.listening and not self.dialog:
+                    self._dialog_add("agent", opening + " ")
             return {"prompt": prompt, "opening": opening, "maxSeconds": seconds, "closing": closing, "transfer": transfer,
                     "cancel": cancel}
         except Exception:
@@ -2450,7 +2463,7 @@ class ZeytunInboundBridge:
         # are sent with every turn of the call; how to talk is the CRM's
         # prompt, here only what each tool does and what its answers mean.
         return [{"functionDeclarations": [{"name": self.NAME,
-            "description": "Search Zeytun's catalog by exactly one key. Candidates are unverified; listPrice is for one unit (per).",
+            "description": "Search Zeytun's catalog by exactly one key. Candidates are unverified; listPrice is for one unit (per). pharmacy_first: the words you looked up were the caller's answer to which pharmacy, with no quantity: a pharmacy's name, not a product. Write nothing from them and never call them not found or unavailable; take the pharmacy as said (ask again only if unclear) and ask what to order.",
             "parameters": {"type": "OBJECT", "properties": {
                 key: {"type": "STRING", "description": description}
                 for key, description in {
@@ -2998,6 +3011,52 @@ class ZeytunInboundBridge:
     ASKED_WHAT_ELSE = re.compile(r"(?<!\w)((başqa|daha) nə|daha\?|əlavə edək|nə lazımdır|başqa bir şey|что ещё|что еще)")
     NOTHING_MORE = frozenset(("yox", "xeyr", "yoxdur", "нет", "ничего"))
     DROP_WORDS_WAIT_SECONDS = 0.3
+
+    # The answer to «which pharmacy?» is not a product (owner 2026-12-13: «почему по постфактум решаешь» — into
+    # code what a rule does not hold). Call 1e448913 (TS-1016, 2026-12-12): to the opening's «Hansı aptekdən zəng
+    # edirsiniz?» the caller said «Nəsimi 15-dən»; Live heard «Mezim 15», the model looked Mezim up, asked which
+    # one, and wrote «Mezim forte, 15 qutu» for a pharmacy that ordered nothing. The rule for exactly this is in
+    # the prompt («with no quantity in boxes it orders nothing… look nothing up from it») and did not hold. So
+    # the station decides, as with the final save: while the agent's last turn asked which pharmacy, a lookup
+    # made from an answer with no count of boxes in it is answered pharmacy_first, with no request to the CRM.
+    # An answer whose words Live did not give is not judged; the opening that names the pharmacy asks no «which».
+    ASKED_WHICH_PHARMACY = re.compile(r"hans[ıi]\s+aptek|hans[ıi]ndan\s+zəng|из какой аптеки")
+    COUNT_UNIT_WORDS = frozenset(("qutu", "qutusu", "qutudan", "ədəd", "eded", "dənə", "paket", "paçka", "pəçkə", "flakon",
+                                  "ampula", "упаковка", "упаковки", "упаковок", "коробка", "коробки", "коробок",
+                                  "пачка", "пачки", "пачек", "штук", "штуки"))
+
+    @classmethod
+    def answers_which_pharmacy(cls, said, asked):
+        """The agent asked which pharmacy (asked, lower case) and the caller's words order nothing; None said: not judged."""
+        if said is None or not cls.ASKED_WHICH_PHARMACY.search(asked or ""):
+            return False
+        return not (set(re.findall(r"\w+", said.lower())) & cls.COUNT_UNIT_WORDS)
+
+    # Live's words for the caller often come after the model's lookup of them (line stand 2026-12-13, call p-new-3:
+    # the lookup 1.3 s after the phrase, the words later still — not judged, and Mezim was offered again). On this
+    # one answer the station waits for them; without them it still answers pharmacy_first: asking what to order
+    # once more costs a sentence, a product nobody ordered costs the pharmacy's order. Without words — at most
+    # twice a call, so a call whose words Live never gives is not held at the question for ever. With words there
+    # is no limit (stand, call t-new-1: refused twice, the model looked the same word up a third time in one breath
+    # and offered Mezim's strengths): the lookup opens when the agent's next turn asks something else.
+    WHICH_PHARMACY_WAIT_SECONDS = 1.2
+    WHICH_PHARMACY_UNHEARD_MAX = 2
+
+    def lookup_answers_which_pharmacy(self):
+        """This lookup is made from the caller's answer to «which pharmacy?». The caller's words are waited for
+        only then: any other lookup starts at once."""
+        with self.lock:
+            asked = self.last_agent_turn
+            if not self.ASKED_WHICH_PHARMACY.search(asked or ""):
+                return False
+        said = self.caller_after_turn(wait=self.WHICH_PHARMACY_WAIT_SECONDS)
+        if said is not None:
+            return self.answers_which_pharmacy(said, asked)
+        with self.lock:
+            if self.pharmacy_unheard >= self.WHICH_PHARMACY_UNHEARD_MAX:
+                return False
+            self.pharmacy_unheard += 1
+        return True
 
     @classmethod
     def caller_ends_order(cls, said, asked):
@@ -3607,6 +3666,10 @@ class ZeytunInboundBridge:
                         result = self.cancel_order()
                     elif saving:
                         result = self.save_order(args)
+                    elif self.lookup_answers_which_pharmacy():
+                        self.log_event("zeytun_tool", status="pharmacy_first")
+                        # No candidate list at all: an empty one reads to the model as «not found».
+                        result = {"status": "pharmacy_first"}
                     else:
                         result = self.safe_result(self.request({"action": "search", "callId": self.call_id, "query": args}),
                                                   with_code=bool(set(args) & {"itemCode", "barcode"}))
