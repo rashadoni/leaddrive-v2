@@ -1066,7 +1066,7 @@ export default function DealDetailPage() {
       {/* ── Four numbers; each leads to where it is worked on. In a row where the page is wide enough —
              beside «Müzakirə» it is not, and they stand two by two instead of losing their ends. ── */}
       <div className="@container">
-      <div data-tour-id="deal-kpi-chips" className="grid grid-cols-2 gap-3 @[820px]:grid-cols-4 @[820px]:gap-4">
+      <div data-tour-id="deal-kpi-chips" className="grid grid-cols-2 gap-3 @[900px]:grid-cols-4 @[900px]:gap-4">
         <DealKpiTile
           testId="deal-tile-amount"
           label={td("tileAmount")}
