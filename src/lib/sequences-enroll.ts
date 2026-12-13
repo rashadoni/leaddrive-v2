@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { computeNextStepAt } from "@/lib/sequences"
+import { loadOrganizationZone } from "@/lib/ticketing/customer-locale"
 import { Prisma } from "@prisma/client"
 
 export type EnrollOutcome =
@@ -91,7 +92,7 @@ export async function enrollOne(opts: {
     }
   }
 
-  const nextStepAt = computeNextStepAt(new Date(), opts.firstStepDelayDays, { workdaysOnly: opts.workdaysOnly })
+  const nextStepAt = computeNextStepAt(new Date(), opts.firstStepDelayDays, { workdaysOnly: opts.workdaysOnly, timeZone: await loadOrganizationZone(orgId) })
 
   try {
     const enrollment = existing

@@ -364,8 +364,8 @@ CREATE POLICY tenant_isolation ON "${table}"
     const BOSS = "user-new-admin"
     const SELLER = "user-new-sales"
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const view = async (dealId: string): Promise<any> => (await call(forDeal.GET(req(`/api/v1/sequences/for-deal?dealId=${dealId}&tzOffset=-240`)))).body.data
-    const start = (body: Record<string, unknown>) => call(forDeal.POST(req("/api/v1/sequences/for-deal", "POST", body)))
+    const view = async (dealId: string, locale = "az"): Promise<any> => (await call(forDeal.GET(req(`/api/v1/sequences/for-deal?dealId=${dealId}&tzOffset=-240&locale=${locale}`)))).body.data
+    const start = (body: Record<string, unknown>) => call(forDeal.POST(req("/api/v1/sequences/for-deal", "POST", { locale: "az", ...body })))
     const press = (id: string, outcome: string) => call(complete.POST(req(`/api/v1/sequences/enrollments/${id}/complete-step`, "POST", { outcome }), { params: Promise.resolve({ enrollmentId: id }) }))
     const back = (id: string) => call(undo.POST(req(`/api/v1/sequences/enrollments/${id}/undo`, "POST", {}), { params: Promise.resolve({ enrollmentId: id }) }))
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -375,7 +375,7 @@ CREATE POLICY tenant_isolation ON "${table}"
 
     beforeAll(async () => {
       await bypass(async () => {
-        await prisma.organization.create({ data: { id: NEW, name: "Yeni şirkət", slug: NEW, modules: { crm: true }, settings: { language: "az", timezone: "Asia/Baku" } } })
+        await prisma.organization.create({ data: { id: NEW, name: "Yeni şirkət", slug: NEW, modules: { crm: true }, settings: { language: "ru", timezone: "Asia/Baku" } } })
         await prisma.user.create({ data: { id: BOSS, organizationId: NEW, email: "boss@new.test", name: "Rəşad", passwordHash: "x", role: "admin" } })
         await prisma.user.create({ data: { id: SELLER, organizationId: NEW, email: "seller@new.test", name: "Aysel", passwordHash: "x", role: "sales" } })
         await prisma.pipeline.create({ data: { id: "pl-new", organizationId: NEW, name: "Satış", isDefault: true } })
@@ -387,12 +387,14 @@ CREATE POLICY tenant_isolation ON "${table}"
       })
     })
 
-    it("offers four plans in the company's language, the one for the stage first", async () => {
+    it("offers four plans in the language of the screen — not the company's — the one for the stage first", async () => {
       as(BOSS, "admin", NEW)
       const fresh = await view("deal-new-1")
       expect(fresh.plans.map((p: { key: string }) => p.key)).toEqual(["website-lead", "after-quote", "cold-contact", "win-back"])
       expect(fresh.plans[0]).toMatchObject({ fits: true, sequenceId: null, workdaysOnly: true, autoStartOnQuote: false })
       expect(fresh.plans[0].steps[0].body).toMatch(/[əışçöğü]/i)
+      expect((await view("deal-new-1", "ru")).plans[0].steps[0].subject).toBe("Позвонить по заявке")
+      expect(fresh.timeZone).toBe("Asia/Baku")
       expect((await view("deal-new-2")).plans[0]).toMatchObject({ key: "after-quote", fits: true })
       // Reading creates nothing.
       expect(await companySequences()).toHaveLength(0)
@@ -410,12 +412,14 @@ CREATE POLICY tenant_isolation ON "${table}"
       expect(made).toHaveLength(1)
       expect(made[0]).toMatchObject({ templateKey: "after-quote", autoStartOnQuote: false, autoEnrollSources: [], workdaysOnly: true, isActive: true, createdBy: BOSS })
       expect(made[0].steps.length).toBeGreaterThan(1)
+      // Saved in the words the person read on the screen, in a company whose own language is another.
+      expect(made[0].name).toBe("Kommersiya təklifindən sonra")
       const rows = await bypass(() => prisma.sequenceEnrollment.findMany({ where: { organizationId: NEW } }))
       expect(rows.map((r: { ownerId: string }) => r.ownerId)).toEqual([SELLER, SELLER])
 
       expect(await start({ dealId: "deal-new-1", planKey: "after-quote" })).toMatchObject({ status: 409, body: { code: "ALREADY_IN_PLAN" } })
       // Where the company allows a person one sequence at a time, the refusal names the one they are in.
-      const settings = (over: Record<string, unknown>) => bypass(() => prisma.organization.update({ where: { id: NEW }, data: { settings: { language: "az", timezone: "Asia/Baku", ...over } } }))
+      const settings = (over: Record<string, unknown>) => bypass(() => prisma.organization.update({ where: { id: NEW }, data: { settings: { language: "ru", timezone: "Asia/Baku", ...over } } }))
       await settings({ sequenceSingleActiveEnrollment: true })
       expect(await start({ dealId: "deal-new-1", planKey: "win-back" })).toMatchObject({ status: 409, body: { code: "IN_ANOTHER_SEQUENCE", name: made[0].name } })
       await settings({})

@@ -88,3 +88,14 @@ export async function loadOrganizationLocale(organizationId: string): Promise<Lo
     return defaultLocale
   }
 }
+
+/** The organization's clock for planning its team's days; Baku when it has not set one. */
+export async function loadOrganizationZone(organizationId: string): Promise<string> {
+  try {
+    const organization = await prisma.organization.findUnique({ where: { id: organizationId }, select: { settings: true } })
+    return organizationTimezone(organization?.settings) ?? "Asia/Baku"
+  } catch (error) {
+    console.error("[customer-locale] falling back to Baku's time:", error)
+    return "Asia/Baku"
+  }
+}

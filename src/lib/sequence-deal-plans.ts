@@ -9,11 +9,14 @@
  * organization, so two managers pressing together, and the same plan on the next deal, use one sequence, with
  * the texts the company has edited since. A ready plan starts nothing by itself unless the person asks for it here:
  * `autoStartOnQuote` is off, and so is the enrolment of website leads.
+ *
+ * A ready plan is written in the language of whoever looks at it — the language of the screen, sent by the page —
+ * and is saved in it on the first start. The organization's own language showed Russian texts on an Azerbaijani
+ * screen (owner, 2026-12-14: «проблемы с переводом?»).
  */
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 import { canonicalDealStage } from "@/lib/deal-stage-normalization"
-import { loadOrganizationLocale } from "@/lib/ticketing/customer-locale"
 import { sequenceTemplates, type SequenceTemplate } from "@/lib/sequence-templates"
 import type { Locale } from "@/i18n/routing"
 
@@ -61,13 +64,12 @@ export function fittingPlan(stage: string, quoteWaits: boolean): PlanKey | null 
   return null
 }
 
-export async function readDealPlans(input: { orgId: string; dealId: string; stage: string }): Promise<DealPlan[]> {
-  const [rows, locale, waiting] = await Promise.all([
+export async function readDealPlans(input: { orgId: string; dealId: string; stage: string; locale: Locale }): Promise<DealPlan[]> {
+  const [rows, waiting] = await Promise.all([
     prisma.salesSequence.findMany({ where: { organizationId: input.orgId }, select: SELECT, orderBy: { createdAt: "asc" } }) as Promise<SequenceRow[]>,
-    loadOrganizationLocale(input.orgId),
     prisma.quote.findFirst({ where: { organizationId: input.orgId, dealId: input.dealId, status: { in: ["sent", "viewed"] } }, select: { id: true } }),
   ])
-  const templates = new Map(sequenceTemplates(locale).map((template) => [template.key, template]))
+  const templates = new Map(sequenceTemplates(input.locale).map((template) => [template.key, template]))
   const taken = new Set<string>()
   const ready = PLAN_KEYS.flatMap((key): DealPlan[] => {
     const own = ownFor(rows, key)
@@ -91,15 +93,14 @@ export async function readDealPlans(input: { orgId: string; dealId: string; stag
 }
 
 /** The company's sequence for a ready plan, made now if this is its first start. Null: the company switched it off. */
-export async function takeReadyPlan(input: { orgId: string; userId: string | null; key: PlanKey }): Promise<string | null> {
+export async function takeReadyPlan(input: { orgId: string; userId: string | null; key: PlanKey; locale: Locale }): Promise<string | null> {
   const find = async () => {
     const rows: SequenceRow[] = await prisma.salesSequence.findMany({ where: { organizationId: input.orgId }, select: SELECT, orderBy: { createdAt: "asc" } })
     return ownFor(rows, input.key)
   }
   const own = await find()
   if (own) return own.isActive && own.steps.length > 0 ? own.id : null
-  const locale = await loadOrganizationLocale(input.orgId)
-  const template: SequenceTemplate = sequenceTemplates(locale).find((row) => row.key === input.key)!
+  const template: SequenceTemplate = sequenceTemplates(input.locale).find((row) => row.key === input.key)!
   try {
     const made = await prisma.salesSequence.create({
       data: {

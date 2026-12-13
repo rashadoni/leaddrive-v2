@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { z } from "zod"
 import { computeNextStepAt } from "@/lib/sequences"
+import { loadOrganizationZone } from "@/lib/ticketing/customer-locale"
 import { suppressSequenceEmail } from "@/lib/sequence-unsubscribe"
 import { withRlsAuth } from "@/lib/with-rls"
 import type { Prisma } from "@prisma/client"
@@ -142,6 +143,7 @@ export const POST = withRlsAuth(undefined, undefined, async (req, auth, { params
   }
 
   const nextStep = outcome === "agreed" ? undefined : steps[enrollment.currentStep + 1]
+  const timeZone = await loadOrganizationZone(auth.orgId)
   // The timeline row's id goes into the step log, so that taking the press back removes the row with it.
   const activityId = randomUUID()
   const stepLog = withEntry(enrollment.stepLog, {
@@ -168,7 +170,7 @@ export const POST = withRlsAuth(undefined, undefined, async (req, auth, { params
       data: nextStep
         ? {
             currentStep: enrollment.currentStep + 1,
-            nextStepAt: computeNextStepAt(now, nextStep.delayDays, { workdaysOnly: enrollment.sequence.workdaysOnly }),
+            nextStepAt: computeNextStepAt(now, nextStep.delayDays, { workdaysOnly: enrollment.sequence.workdaysOnly, timeZone }),
             lastOutcome: outcome,
             stepLog,
           }

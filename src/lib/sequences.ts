@@ -9,18 +9,28 @@
  * @param base      Reference date (enrollment time or previous step executed at)
  * @param delayDays Days offset from base (1 day = 86 400 000 ms)
  * @param opts.workdaysOnly  If true, a due date landing on Sat/Sun rolls forward
- *                           to the next Monday (UTC day-of-week — good enough for
- *                           a v1; org-timezone weekends are a future refinement).
+ *                           to the next Monday.
+ * @param opts.timeZone      Whose Saturday it is: the organization's zone (`loadOrganizationZone`).
+ *                           Until 2026-12-14 it was UTC's: at 03:08 on a Monday in Baku a new
+ *                           enquiry's «call within an hour» was planned for Tuesday.
  */
-export function computeNextStepAt(base: Date, delayDays: number, opts?: { workdaysOnly?: boolean }): Date {
+export function computeNextStepAt(base: Date, delayDays: number, opts?: { workdaysOnly?: boolean; timeZone?: string }): Date {
   const d = new Date(base.getTime() + delayDays * 86_400_000)
   if (opts?.workdaysOnly) {
-    // getUTCDay: 0 = Sunday, 6 = Saturday → push to Monday.
-    const day = d.getUTCDay()
-    if (day === 6) d.setUTCDate(d.getUTCDate() + 2)
-    else if (day === 0) d.setUTCDate(d.getUTCDate() + 1)
+    const day = weekdayIn(d, opts.timeZone)
+    if (day === "Sat") d.setUTCDate(d.getUTCDate() + 2)
+    else if (day === "Sun") d.setUTCDate(d.getUTCDate() + 1)
   }
   return d
+}
+
+function weekdayIn(date: Date, timeZone = "UTC"): string {
+  const format = (zone: string) => new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "short" }).format(date)
+  try {
+    return format(timeZone)
+  } catch {
+    return format("UTC") // an unknown zone in the settings must not stop a sequence
+  }
 }
 
 /** Step types allowed in a sequence */

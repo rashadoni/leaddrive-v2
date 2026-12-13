@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { z } from "zod"
 import { sendEmail } from "@/lib/email"
 import { computeNextStepAt } from "@/lib/sequences"
+import { organizationTimezone } from "@/lib/ticketing/customer-locale"
 import {
   parseThreading,
   planThreadedSend,
@@ -185,7 +186,7 @@ export const POST = withRlsAuth(undefined, undefined, async (req, auth, { params
   await prisma.sequenceEnrollment.updateMany({
     where: { id: enrollment.id, organizationId: auth.orgId, status: "active", currentStep: enrollment.currentStep },
     data: nextStep
-      ? { currentStep: enrollment.currentStep + 1, nextStepAt: computeNextStepAt(now, nextStep.delayDays, { workdaysOnly: enrollment.sequence.workdaysOnly }), lastOutcome: "done", threading: plan.nextThreading, stepLog }
+      ? { currentStep: enrollment.currentStep + 1, nextStepAt: computeNextStepAt(now, nextStep.delayDays, { workdaysOnly: enrollment.sequence.workdaysOnly, timeZone: organizationTimezone(org?.settings) ?? "Asia/Baku" }), lastOutcome: "done", threading: plan.nextThreading, stepLog }
       : { currentStep: enrollment.currentStep + 1, status: "completed", completedAt: now, nextStepAt: null, lastOutcome: "done", threading: plan.nextThreading, stepLog },
   })
 
