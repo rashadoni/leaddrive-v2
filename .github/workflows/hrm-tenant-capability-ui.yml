@@ -8,7 +8,6 @@ on:
       - "scripts/hrm-tenant-capability-ui-browser-evidence.mjs"
       - "scripts/hrm-crm-withdrawal-browser-evidence.mjs"
       - "src/lib/crm-product-availability.ts"
-      - "src/proxy.ts"
       - "src/app/(dashboard)/workforce/layout.tsx"
       - "src/app/(dashboard)/settings/users/page.tsx"
       - "src/app/(dashboard)/settings/roles/page.tsx"
@@ -16,13 +15,9 @@ on:
       - "src/app/admin/tenants/**"
       - "src/app/api/v1/admin/tenants/**"
       - "src/lib/admin-sidebar-catalog.ts"
-      - "src/lib/tenant-capabilities.ts"
-      - "src/lib/modules.ts"
       - "src/lib/workforce/default-configuration-provisioning.ts"
       - "src/__tests__/hrm-tenant-capability-ui.test.ts"
       - "src/__tests__/api-admin-tenant-workforce-metadata.test.ts"
-      - "messages/*.json"
-      - "prisma/schema.prisma"
   workflow_dispatch:
     inputs:
       head_sha:

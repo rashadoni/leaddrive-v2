@@ -31,8 +31,6 @@ on:
       - 'src/lib/contract-lifecycle/**'
       - 'src/lib/portal-documents.ts'
       - 'src/lib/portal-auth.ts'
-      - 'prisma/schema.prisma'
-      - 'messages/*.json'
   workflow_dispatch:
 
 permissions:
