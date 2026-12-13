@@ -12,8 +12,8 @@ import { cm, planogramRequest, refusalKey, type PackProduct } from "@/components
 import { PLANOGRAM_LIMITS } from "@/lib/mtm/planogram/shelf"
 
 type Picture = { id: string; widthPx: number; heightPx: number }
-type Fields = { name: string; width: string; height: string; category: string; barcode: string }
-const EMPTY: Fields = { name: "", width: "", height: "", category: "", barcode: "" }
+type Fields = { name: string; width: string; height: string; depth: string; category: string; brand: string; barcode: string; isKey: boolean }
+const EMPTY: Fields = { name: "", width: "", height: "", depth: "", category: "", brand: "", barcode: "", isKey: false }
 
 /** «7,5» → 75 millimetres; anything that is not a size a pack can have → null. */
 function millimetres(value: string): number | null {
@@ -21,9 +21,10 @@ function millimetres(value: string): number | null {
   return Number.isFinite(mm) && mm >= PLANOGRAM_LIMITS.minPackMm && mm <= PLANOGRAM_LIMITS.maxPackMm ? mm : null
 }
 
-export function ProductDialog({ product, categories, onClose, onSaved, onDeleted }: {
+export function ProductDialog({ product, categories, brands, onClose, onSaved, onDeleted }: {
   product: PackProduct | "new" | null
   categories: string[]
+  brands: string[]
   onClose: () => void
   onSaved: (product: PackProduct) => void
   onDeleted: (id: string) => void
@@ -35,7 +36,7 @@ export function ProductDialog({ product, categories, onClose, onSaved, onDeleted
   const [picture, setPicture] = useState<{ imageId: string | null; ratio: number | null }>({ imageId: null, ratio: null })
   const [file, setFile] = useState<File | null>(null)
   const [keepBackground, setKeepBackground] = useState(false)
-  const [wrong, setWrong] = useState<Partial<Record<"name" | "width" | "height" | "photo" | "form", string>>>({})
+  const [wrong, setWrong] = useState<Partial<Record<"name" | "width" | "height" | "depth" | "photo" | "form", string>>>({})
   const [busy, setBusy] = useState<"" | "photo" | "save" | "delete">("")
   const input = useRef<HTMLInputElement>(null)
   const existing = product && product !== "new" ? product : null
@@ -46,7 +47,7 @@ export function ProductDialog({ product, categories, onClose, onSaved, onDeleted
     setKeepBackground(false)
     setWrong({})
     setPicture({ imageId: existing?.imageId ?? null, ratio: existing && existing.imageId ? existing.widthMm / existing.heightMm : null })
-    setFields(existing ? { name: existing.name, width: cm(existing.widthMm, locale), height: cm(existing.heightMm, locale), category: existing.category ?? "", barcode: existing.barcode ?? "" } : EMPTY)
+    setFields(existing ? { name: existing.name, width: cm(existing.widthMm, locale), height: cm(existing.heightMm, locale), depth: existing.depthMm ? cm(existing.depthMm, locale) : "", category: existing.category ?? "", brand: existing.brand ?? "", barcode: existing.barcode ?? "", isKey: existing.isKey } : EMPTY)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- filled once per opening, not while somebody types
   }, [product])
 
@@ -80,7 +81,9 @@ export function ProductDialog({ product, categories, onClose, onSaved, onDeleted
   }
   async function save() {
     const widthMm = millimetres(fields.width), heightMm = millimetres(fields.height)
-    const problems = { ...(fields.name.trim() ? {} : { name: t("productNameRequired") }), ...(widthMm ? {} : { width: t("sizeWrong") }), ...(heightMm ? {} : { height: t("sizeWrong") }) }
+    // Not known is an answer; a depth nobody can read is not.
+    const depthMm = fields.depth.trim() ? millimetres(fields.depth) : null
+    const problems = { ...(fields.name.trim() ? {} : { name: t("productNameRequired") }), ...(widthMm ? {} : { width: t("sizeWrong") }), ...(heightMm ? {} : { height: t("sizeWrong") }), ...(fields.depth.trim() && !depthMm ? { depth: t("sizeWrong") } : {}) }
     setWrong(problems)
     if (Object.keys(problems).length) {
       document.getElementById(`${uid}${Object.keys(problems)[0]}`)?.focus()
@@ -88,7 +91,7 @@ export function ProductDialog({ product, categories, onClose, onSaved, onDeleted
     }
     setBusy("save")
     const answer = await planogramRequest<PackProduct>(existing ? `/products/${existing.id}` : "/products", existing ? "PUT" : "POST", {
-      name: fields.name.trim(), widthMm, heightMm, category: fields.category.trim() || null, barcode: fields.barcode.trim() || null, imageId: picture.imageId,
+      name: fields.name.trim(), widthMm, heightMm, depthMm, category: fields.category.trim() || null, brand: fields.brand.trim() || null, isKey: fields.isKey, barcode: fields.barcode.trim() || null, imageId: picture.imageId,
     })
     setBusy("")
     if (!answer.ok) return setWrong(answer.code === "MTM_SHELF_PRODUCT_NAME_TAKEN" ? { name: t(refusalKey(answer)) } : { form: t(refusalKey(answer)) })
@@ -135,26 +138,36 @@ export function ProductDialog({ product, categories, onClose, onSaved, onDeleted
             <Input id={`${uid}name`} className="mt-1.5" value={fields.name} maxLength={160} placeholder={t("productNamePlaceholder")} aria-invalid={Boolean(wrong.name)} onChange={(event) => { setFields({ ...fields, name: event.target.value }); setWrong((now) => ({ ...now, name: undefined })) }} />
             {error("name")}
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            {(["width", "height"] as const).map((key) => (
+          <div className="grid grid-cols-3 gap-3 sm:gap-4">
+            {(["width", "height", "depth"] as const).map((key) => (
               <div key={key}>
-                <Label htmlFor={`${uid}${key}`}>{t(key === "width" ? "packWidth" : "packHeight")}</Label>
-                <Input id={`${uid}${key}`} className="mt-1.5" inputMode="decimal" value={fields[key]} aria-invalid={Boolean(wrong[key])} onChange={(event) => side(key, event.target.value)} />
+                <Label htmlFor={`${uid}${key}`}>{t(key === "width" ? "packWidth" : key === "height" ? "packHeight" : "packDepth")}</Label>
+                <Input id={`${uid}${key}`} className="mt-1.5" inputMode="decimal" value={fields[key]} aria-invalid={Boolean(wrong[key])} onChange={(event) => { if (key !== "depth") return side(key, event.target.value); setFields({ ...fields, depth: event.target.value }); setWrong((now) => ({ ...now, depth: undefined })) }} />
                 {error(key)}
               </div>
             ))}
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <p className="text-sm text-muted-foreground">{t("depthWhy")}</p>
+          <div className="grid gap-4 sm:grid-cols-3">
             <div>
               <Label htmlFor={`${uid}category`}>{t("productGroup")}</Label>
               <Input id={`${uid}category`} className="mt-1.5" value={fields.category} maxLength={60} list={`${uid}groups`} onChange={(event) => setFields({ ...fields, category: event.target.value })} />
               <datalist id={`${uid}groups`}>{categories.map((value) => <option key={value} value={value} />)}</datalist>
             </div>
             <div>
+              <Label htmlFor={`${uid}brand`}>{t("brand")}</Label>
+              <Input id={`${uid}brand`} className="mt-1.5" value={fields.brand} maxLength={60} list={`${uid}brands`} onChange={(event) => setFields({ ...fields, brand: event.target.value })} />
+              <datalist id={`${uid}brands`}>{brands.map((value) => <option key={value} value={value} />)}</datalist>
+            </div>
+            <div>
               <Label htmlFor={`${uid}barcode`}>{t("barcode")}</Label>
               <Input id={`${uid}barcode`} className="mt-1.5" inputMode="numeric" value={fields.barcode} maxLength={64} onChange={(event) => setFields({ ...fields, barcode: event.target.value })} />
             </div>
           </div>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-0.5 h-4 w-4" checked={fields.isKey} onChange={(event) => setFields({ ...fields, isKey: event.target.checked })} />
+            <span><span className="block font-medium">{t("keyProduct")}</span><span className="block text-muted-foreground">{t("keyProductHint")}</span></span>
+          </label>
           {error("form")}
           {existing ? <Button type="button" variant="ghost" disabled={busy !== ""} onClick={() => void remove()}>{t("deleteProduct")}</Button> : null}
         </DialogContent>

@@ -4,15 +4,19 @@ import { CHECK_REASONS } from "@/lib/mtm/planogram/checks"
 
 const id = z.string().trim().min(1).max(128)
 export const planogramName = z.string().trim().min(1).max(120)
+export const planogramSection = z.string().trim().max(60).nullish()
 
 export const ShelvesInput = z.array(z.object({
+  heightMm: z.number().int().min(L.minShelfHeightMm).max(L.maxShelfHeightMm).nullish(),
   items: z.array(z.object({ productId: id, facings: z.number().int().min(1).max(L.maxFacings) }).strict()).max(L.maxPlacesPerShelf),
 }).strict()).min(1).max(L.maxShelves)
 
 export const DraftInput = z.object({
   revision: z.number().int().min(1),
   name: planogramName.optional(),
+  section: planogramSection,
   widthMm: z.number().int().min(L.minWidthMm).max(L.maxWidthMm).optional(),
+  depthMm: z.number().int().min(L.minDepthMm).max(L.maxDepthMm).nullish(),
   shelves: ShelvesInput.optional(),
 }).strict()
 
@@ -22,6 +26,9 @@ export const ProductInput = z.object({
   barcode: z.string().trim().max(64).nullish(),
   widthMm: z.number().int().min(L.minPackMm).max(L.maxPackMm),
   heightMm: z.number().int().min(L.minPackMm).max(L.maxPackMm),
+  depthMm: z.number().int().min(L.minPackMm).max(L.maxPackMm).nullish(),
+  brand: z.string().trim().max(60).nullish(),
+  isKey: z.boolean().optional(),
   imageId: id.nullish(),
 }).strict()
 
@@ -43,6 +50,7 @@ export const CheckSaveInput = z.object({
   photoId: id,
   marks: z.record(z.string(), z.unknown()),
   frame: z.unknown().optional(),
+  share: z.object({ rival: z.number().int().min(0).max(2000), extraOwn: z.number().int().min(0).max(2000) }).strict().nullish(),
   action: z.enum(["ACCEPT", "FIX", "SKIP"]),
   reasons: z.array(z.enum(CHECK_REASONS)).max(CHECK_REASONS.length).default([]),
   note: z.string().max(1000).nullish(),

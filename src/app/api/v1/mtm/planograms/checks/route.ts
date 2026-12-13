@@ -15,7 +15,7 @@ const REFUSALS = { NOT_WAITING: 409, MARKS_INVALID: 400, FRAME_INVALID: 400, PHO
 export const POST = withRouteFieldWebRlsAuth("write", planogramDesk(async (req, ctx) => {
   const input = await readInput(req, CheckSaveInput)
   if (!input) return refuse(400, "MTM_PLANOGRAM_CHECK_INVALID")
-  const result = await saveCheck(ctx, { ...input, frame: input.frame ?? null, reasons: input.reasons ?? [], note: input.note ?? null })
+  const result = await saveCheck(ctx, { ...input, frame: input.frame ?? null, share: input.share ?? null, reasons: input.reasons ?? [], note: input.note ?? null })
   if (!result.ok) return refuse(REFUSALS[result.code], `MTM_PLANOGRAM_CHECK_${result.code}`)
   if (!result.repeated) {
     await writeMtmAudit({

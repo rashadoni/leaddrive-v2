@@ -71,6 +71,7 @@ vi.mock("@/lib/mtm/mobile-document", async (importOriginal) => ({
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const MIGRATION = readFileSync(path.join(ROOT, "prisma/migrations/20270208090000_mtm_planograms/migration.sql"), "utf8")
+const SPACE_MIGRATION = readFileSync(path.join(ROOT, "prisma/migrations/20270213100000_planogram_shelf_space/migration.sql"), "utf8")
 const TABLES = ["mtm_planogram_checks", "mtm_planogram_targets", "mtm_planogram_versions", "mtm_planograms", "mtm_shelf_products", "mtm_shelf_images"]
 const BASE = "http://localhost:3000/api/v1/mtm"
 const ORG = "org-planogram"
@@ -134,6 +135,7 @@ pgDescribe("planograms on a real Postgres, under the tenant policy", () => {
     cli(["db", "push", "--schema", schemaWithoutEmbeddings(), "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb })
     sql(scratch!.adminDb, `${TABLES.map((table) => `DROP TABLE "${table}" CASCADE;`).join("")} DROP TYPE "MtmPlanogramCheckStatus"; ALTER TABLE "mtm_product_groups" DROP COLUMN "systemKey";`)
     sql(scratch!.adminDb, MIGRATION)
+    sql(scratch!.adminDb, SPACE_MIGRATION)
     sql(scratch!.adminDb, OTHER_TABLES.map(tenantPolicy).join("\n"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
     prisma = (await import("@/lib/prisma")).prisma
@@ -251,6 +253,20 @@ pgDescribe("planograms on a real Postgres, under the tenant policy", () => {
     expect(refused.body).toMatchObject({ code: "MTM_PLANOGRAM_LAYOUT", problem: { code: "NO_ROOM", shelf: 0, missingMm: 40 } })
     expect((await call(route.one, "PUT", "", { revision: 3, shelves: layout() }, at)).body.data.revision).toBe(4)
     ids.revision = 4
+
+    // Lower than the soap: the draft keeps it, the stores do not get it. A save that does not speak of depth leaves it.
+    const low = layout().map((shelf, index) => ({ heightMm: index ? 300 : 150, ...shelf }))
+    expect((await call(route.one, "PUT", "", { revision: 4, shelves: low, section: "Baxım şöbəsi" }, at)).status).toBe(200)
+    expect((await call(route.publish, "POST", "", { revision: 5, ...groupA }, at)).body).toMatchObject({ code: "MTM_PLANOGRAM_LAYOUT", problem: { code: "TOO_TALL", shelf: 0, missingMm: 20, productId: ids.soap } })
+    expect((await call(route.one, "PUT", "", { revision: 5, depthMm: 50 }, at)).body.code).toBe("MTM_PLANOGRAM_INVALID")
+    expect((await call(route.one, "PUT", "", { revision: 5, shelves: layout().map((shelf) => ({ heightMm: 200, ...shelf })) }, at)).status).toBe(200)
+    const read = (await call(route.one, "GET", "", undefined, at)).body.data.planogram
+    expect(read).toMatchObject({ revision: 6, depthMm: 300, section: "Baxım şöbəsi", shelves: [{ heightMm: 200 }, { heightMm: 200 }] })
+    ids.revision = 6
+    const soap = { name: "Maye sabun 300 ml", widthMm: 60, heightMm: 170, category: "Baxım", imageId: read.shelves ? (await bypass(() => prisma.mtmShelfProduct.findUnique({ where: { id: ids.soap } })))!.imageId : null }
+    expect((await call(route.product, "PUT", "", { ...soap, depthMm: 70, brand: "Nümunə", isKey: true }, { id: ids.soap })).body.data).toMatchObject({ depthMm: 70, brand: "Nümunə", isKey: true })
+    // A tab opened before these fields existed saves the product without them: they stay.
+    expect((await call(route.product, "PUT", "", soap, { id: ids.soap })).body.data).toMatchObject({ depthMm: 70, brand: "Nümunə", isKey: true })
     asAdmin(OTHER)
     await bypass(() => prisma.mtmSetting.create({ data: { organizationId: OTHER, key: "planogramsEnabled", value: true } }))
     expect((await call(route.one, "GET", "", undefined, at)).status).toBe(404)
@@ -268,7 +284,9 @@ pgDescribe("planograms on a real Postgres, under the tenant policy", () => {
     await bypass(async () => {
       expect(await prisma.mtmPlanogramVersion.count({ where: { planogramId: ids.plan } })).toBe(1)
       expect((await prisma.mtmNotification.findMany({ where: { organizationId: ORG } })).map((row: { title: string }) => row.title)).toEqual(["Yeni planoqram: Baxım bloku", "Yeni planoqram: Baxım bloku"])
-      await expect(prisma.mtmPlanogramVersion.updateMany({ where: { planogramId: ids.plan }, data: { widthMm: 900 } })).rejects.toThrow()
+      for (const data of [{ widthMm: 900 }, { depthMm: 500 }]) await expect(prisma.mtmPlanogramVersion.updateMany({ where: { planogramId: ids.plan }, data })).rejects.toThrow()
+      const version = await prisma.mtmPlanogramVersion.findFirst({ where: { planogramId: ids.plan } })
+      expect(version).toMatchObject({ depthMm: 300, shelves: [{ heightMm: 200, items: [{ depthMm: 70, facings: 3 }] }, { heightMm: 200 }] })
     })
 
     asPhone(ELVIN)
@@ -367,14 +385,22 @@ pgDescribe("planograms on a real Postgres, under the tenant policy", () => {
       const item = (await call(route.item, "GET", `/planograms/checks/item?planogramId=${ids.plan}&customerId=${customerId}`)).body.data
       return call(route.checks, "POST", "", { planogramId: ids.plan, customerId, versionId: item.version.id, visitId: item.visitId, newestPhotoId: photoId, photoId, requestKey, marks: {}, action: "ACCEPT", ...over })
     }
-    expect((await look(STAR, "photo-star", "press-star-gap", { marks: { "1:0": { type: "MISSING", present: 0 } } })).body.data.percent).toBe(67)
+    expect((await look(STAR, "photo-star", "press-star-gap", { marks: { "1:0": { type: "MISSING", present: 0 } }, share: { rival: 4, extraOwn: 2 } })).body.data.percent).toBe(67)
     await photo("photo-corner", CORNER, ELVIN)
-    const dark = await look(CORNER, "photo-corner", "press-corner-dark", { action: "FIX", reasons: ["PHOTO_DARK"] })
+    const dark = await look(CORNER, "photo-corner", "press-corner-dark", { action: "FIX", reasons: ["PHOTO_DARK"], share: { rival: 9, extraOwn: 0 } })
     expect(dark.status).toBe(201)
 
     const week = (await call(route.results, "GET", "/planograms/results")).body.data
     expect(week.stores.map((store: Json) => [store.customerId, store.percent])).toEqual([[STAR, 67], [SUNNY, 100]])
     expect(week).toMatchObject({ percent: 84, previousPercent: null, checkedStores: 2, plannedStores: 3 })
+    // 4 of ours in place and 2 outside the plan against 4 of theirs; a store nobody counted has no share, not a full one.
+    expect(week.stores.map((store: Json) => store.share)).toEqual([60, null])
+    expect(week.share).toBe(60)
+    await bypass(async () => {
+      const rows: { requestKey: string; rivalFacings: number | null }[] = await prisma.mtmPlanogramCheck.findMany({ where: { organizationId: ORG } })
+      expect(rows.filter((row) => row.rivalFacings !== null).map((row) => row.requestKey)).toEqual(["press-star-gap"])
+      await expect(prisma.mtmPlanogramCheck.updateMany({ where: { requestKey: "press-star-gap" }, data: { extraOwnFacings: null } })).rejects.toThrow()
+    })
     expect(week.products).toMatchObject([{ productId: ids.cream, missing: 1, few: 0, tasked: false }])
 
     const before = await bypass(() => prisma.mtmTask.count({ where: { organizationId: ORG } }))

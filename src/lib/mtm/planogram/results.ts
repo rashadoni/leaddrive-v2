@@ -10,7 +10,7 @@ import { AGENT_LANGUAGE_SELECT, agentLanguage } from "@/lib/mtm/agent-language"
 import { dateInputValueInTimezone, localDateTimeToUtc } from "@/lib/timezone"
 import { writeMtmAudit } from "@/lib/mtm-audit"
 import type { PlanogramContext } from "@/lib/mtm/planogram/access"
-import { percentOf, readVersionShelves, type Marks, type VersionShelf } from "@/lib/mtm/planogram/shelf"
+import { ownShare, percentOf, readVersionShelves, type Marks, type VersionShelf } from "@/lib/mtm/planogram/shelf"
 import { targetStoresWhere, type Target } from "@/lib/mtm/planogram/stores"
 import { planogramLocale, planogramWords } from "@/lib/mtm/planogram/words"
 
@@ -30,6 +30,8 @@ type CheckRow = {
   marks: unknown
   expectedFacings: number
   presentFacings: number
+  rivalFacings: number | null
+  extraOwnFacings: number | null
   checkedAt: Date
   customer: { id: string; name: string }
   agent: { id: string; name: string }
@@ -37,18 +39,24 @@ type CheckRow = {
 export type CheckedShelf = CheckRow & { planogramName: string; shelves: VersionShelf[] }
 
 export type MissingProduct = { productId: string; name: string; imageId: string | null; missing: number; few: number; stores: { checkId: string; customerId: string; agentId: string; planogramName: string }[] }
-export type StoreResult = { customerId: string; name: string; agentName: string; percent: number; lacks: { productId: string; name: string; imageId: string | null }[] }
+export type StoreResult = { customerId: string; name: string; agentName: string; percent: number; share: number | null; lacks: { productId: string; name: string; imageId: string | null }[] }
 
 /** Pure: the week's last look at each shelf → stores, weakest first, and what is missing most. */
 export function summarizeWeek(checks: readonly CheckedShelf[]) {
   const last = new Map<string, CheckedShelf>()
   for (const check of [...checks].sort((a, b) => a.checkedAt.getTime() - b.checkedAt.getTime())) last.set(`${check.planogramId}:${check.customerId}`, check)
-  const stores = new Map<string, StoreResult & { expected: number; present: number; at: number }>()
+  const stores = new Map<string, StoreResult & { expected: number; present: number; at: number; own: number; rival: number; extraOwn: number; counted: boolean }>()
   const products = new Map<string, MissingProduct>()
   for (const check of last.values()) {
-    const store = stores.get(check.customerId) ?? { customerId: check.customerId, name: check.customer.name, agentName: check.agent.name, percent: 0, lacks: [], expected: 0, present: 0, at: 0 }
+    const store = stores.get(check.customerId) ?? { customerId: check.customerId, name: check.customer.name, agentName: check.agent.name, percent: 0, share: null, lacks: [], expected: 0, present: 0, at: 0, own: 0, rival: 0, extraOwn: 0, counted: false }
     store.expected += check.expectedFacings
     store.present += check.presentFacings
+    if (check.rivalFacings !== null) {
+      store.counted = true
+      store.own += check.presentFacings
+      store.rival += check.rivalFacings
+      store.extraOwn += check.extraOwnFacings ?? 0
+    }
     if (check.checkedAt.getTime() > store.at) Object.assign(store, { at: check.checkedAt.getTime(), agentName: check.agent.name })
     // One product may stand on two shelves: it is missing only where none of it stands.
     const perProduct = new Map<string, { name: string; imageId: string | null; planned: number; present: number }>()
@@ -72,9 +80,11 @@ export function summarizeWeek(checks: readonly CheckedShelf[]) {
     stores.set(check.customerId, store)
   }
   const rows: StoreResult[] = [...stores.values()]
-    .map(({ expected, present, at: _at, ...store }) => ({ ...store, percent: percentOf(present, expected) }))
+    .map(({ expected, present, at: _at, own, rival, extraOwn, counted, ...store }) => ({ ...store, percent: percentOf(present, expected), share: ownShare(own, counted ? { rival, extraOwn } : null) }))
     .sort((a, b) => a.percent - b.percent || a.name.localeCompare(b.name))
+  const shares = rows.flatMap((store) => (store.share === null ? [] : [store.share]))
   return {
+    share: shares.length ? Math.round(shares.reduce((sum, value) => sum + value, 0) / shares.length) : null,
     percent: rows.length ? Math.round(rows.reduce((sum, store) => sum + store.percent, 0) / rows.length) : null,
     stores: rows,
     products: [...products.values()].sort((a, b) => b.missing - a.missing || b.few - a.few || a.name.localeCompare(b.name)),
@@ -93,7 +103,7 @@ async function checkedShelves(ctx: Pick<PlanogramContext, "orgId" | "scope">, fr
     where: { organizationId: ctx.orgId, scored: true, checkedAt: { gte: from, lt: to }, ...fieldScopeAgentIdWhere(ctx.scope) },
     orderBy: { checkedAt: "asc" },
     select: {
-      id: true, planogramId: true, versionId: true, customerId: true, agentId: true, marks: true, expectedFacings: true, presentFacings: true, checkedAt: true,
+      id: true, planogramId: true, versionId: true, customerId: true, agentId: true, marks: true, expectedFacings: true, presentFacings: true, rivalFacings: true, extraOwnFacings: true, checkedAt: true,
       customer: { select: { id: true, name: true } }, agent: { select: { id: true, name: true } },
     },
   })
@@ -136,6 +146,7 @@ export async function weekResults(ctx: PlanogramContext, week: string | null, no
   return {
     week: { monday: range.monday, sunday: range.sunday, current: range.monday === weekStartKey(today) },
     percent: summary.percent,
+    share: summary.share,
     previousPercent: summarizeWeek(before).percent,
     checkedStores: summary.stores.length,
     plannedStores: Math.max(planned, summary.stores.length),

@@ -17,7 +17,7 @@ import { Stepper } from "@/components/mtm/planogram/stepper"
 import { useDayTime } from "@/components/mtm/planogram/use-day-time"
 import { mtmPhotoThumbnailUrl } from "@/lib/mtm/photo-thumbnail-url"
 import { START_CORNERS, type PhotoFrame } from "@/lib/mtm/planogram/photo-frame"
-import { MARK_TYPES, newMark, placeAt, scoreOf, type Mark, type Marks, type MarkType } from "@/lib/mtm/planogram/shelf"
+import { MARK_TYPES, newMark, ownShare, placeAt, scoreOf, type Mark, type Marks, type MarkType, type ShelfCount } from "@/lib/mtm/planogram/shelf"
 
 const MARK_TEXT: Record<MarkType, string> = { MISSING: "text-red-700 dark:text-red-400", FEW: "text-amber-700 dark:text-amber-400", OTHER: "text-blue-700 dark:text-blue-400" }
 const REASONS = ["PHOTO_DARK", "SHELF_CUT", "FILL_GAPS"] as const
@@ -109,6 +109,7 @@ function Check({ item, position, total, onNext, onDone, onGone }: { item: CheckI
   const [fixing, setFixing] = useState(false)
   const [reasons, setReasons] = useState<Reason[]>([])
   const [note, setNote] = useState("")
+  const [count, setCount] = useState<ShelfCount | null>(null)
   const [problem, setProblem] = useState("")
   const [missing, setMissing] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -120,6 +121,8 @@ function Check({ item, position, total, onNext, onDone, onGone }: { item: CheckI
   const photo = item.photos.find((row) => row.id === photoId) ?? item.photos[0]
   const products = useMemo(() => Object.fromEntries(shelves.flatMap((shelf) => shelf.items.map((place) => [place.productId, place]))), [shelves])
   const score = scoreOf(shelves, marks)
+  const share = ownShare(score.present, count)
+  const recount = (next: ShelfCount | null) => { requestKey.current = ""; setCount(next) }
   const place = selected ? placeAt(shelves, selected) : null
   const mark = selected ? marks[selected] : undefined
   const marked = Object.entries(marks)
@@ -151,7 +154,7 @@ function Check({ item, position, total, onNext, onDone, onGone }: { item: CheckI
     setBusy(true)
     const answer = await planogramRequest<{ percent: number; taskId: string | null }>("/checks", "POST", {
       requestKey: `${action}-${requestKey.current}`, planogramId: item.planogramId, customerId: item.customerId, versionId: item.version.id, visitId: item.visitId,
-      newestPhotoId: item.photoId, photoId: photo.id, marks, ...(frame ? { frame } : {}), action, reasons: action === "FIX" ? reasons : [], note: action === "FIX" ? note : null,
+      newestPhotoId: item.photoId, photoId: photo.id, marks, ...(frame ? { frame } : {}), ...(count ? { share: count } : {}), action, reasons: action === "FIX" ? reasons : [], note: action === "FIX" ? note : null,
     })
     setBusy(false)
     if (answer.ok) {
@@ -257,6 +260,23 @@ function Check({ item, position, total, onNext, onDone, onGone }: { item: CheckI
               ))}
             </ul>
           ) : !selected ? <p className="text-sm">{t("markHow")}</p> : null}
+
+          <div className="border-t border-border pt-4">
+            {count ? (
+              <div className="space-y-3">
+                <p className="flex items-baseline justify-between gap-3"><span className="text-sm font-medium">{t("share")}</span><span className="text-xl font-bold tabular-nums">{share === null ? "—" : `${share} %`}</span></p>
+                {(["rival", "extraOwn"] as const).map((key) => (
+                  <Stepper
+                    key={key} label={t(`count.${key}`)} value={count[key]} less={t("fewer")} more={t("more")} canLess={count[key] > 0} canMore={count[key] < 2000}
+                    onStep={(by) => recount({ ...count, [key]: count[key] + by })} onType={(value) => recount({ ...count, [key]: Math.min(2000, Math.round(value)) })}
+                  />
+                ))}
+                <Button variant="ghost" className="w-full" onClick={() => recount(null)}>{t("countNot")}</Button>
+              </div>
+            ) : (
+              <Button variant="outline" className="w-full" onClick={() => recount({ rival: 0, extraOwn: 0 })}>{t("countShare")}</Button>
+            )}
+          </div>
 
           {problem ? <p role="alert" className="border-l-4 border-red-600 pl-3 text-sm font-medium">{problem}</p> : null}
           {fixing ? (

@@ -10050,6 +10050,11 @@ model MtmShelfProduct {
   barcode         String?
   widthMm         Int
   heightMm        Int
+  /// From the front edge back; null = nobody measured it, and nothing is counted from it.
+  depthMm         Int?
+  brand           String?
+  /// «A main product»: the automatic layout gives it the eye level and twice the room.
+  isKey           Boolean      @default(false)
   imageId         String?
   image           MtmShelfImage? @relation(fields: [imageId], references: [id], onDelete: SetNull)
   /// Came with the example set an empty section offers.
@@ -10073,7 +10078,10 @@ model MtmPlanogram {
   organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   name            String
   widthMm         Int
-  /// Top shelf first: [{ items: [{ productId, facings }] }], left to right.
+  depthMm         Int?
+  /// Department or brand this shelf is for, as the agent picks it in a store.
+  section         String?
+  /// Top shelf first: [{ heightMm?, items: [{ productId, facings }] }], left to right.
   shelves         Json
   /// Grows with every saved edit; a save or a publish from an older screen is refused.
   revision        Int          @default(1)
@@ -10112,7 +10120,8 @@ model MtmPlanogramVersion {
   number            Int
   name              String
   widthMm           Int
-  /// [{ items: [{ productId, name, barcode, widthMm, heightMm, imageId, facings }] }]
+  depthMm           Int?
+  /// [{ heightMm?, items: [{ productId, name, barcode, widthMm, heightMm, depthMm, imageId, facings }] }]
   shelves           Json
   facings           Int
   productCount      Int
@@ -10183,6 +10192,10 @@ model MtmPlanogramCheck {
   marks           Json
   expectedFacings Int
   presentFacings  Int
+  /// Packs of competitors on the photo, and own packs standing there outside the
+  /// plan. Null = nobody counted; the migration keeps it to both or neither.
+  rivalFacings    Int?
+  extraOwnFacings Int?
   status          MtmPlanogramCheckStatus
   /// False = the photo could not be judged (dark, the shelf cut off): its score says nothing.
   scored          Boolean                 @default(true)

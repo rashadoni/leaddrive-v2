@@ -1,6 +1,8 @@
 import {
   PLANOGRAM_LIMITS as L,
   freeWidthMm,
+  packMisfit,
+  type PackMisfit,
   type Shelf,
   type Sizes,
 } from "@/lib/mtm/planogram/shelf"
@@ -11,7 +13,7 @@ import {
  * Pure — src/__tests__/lib-mtm-planogram-shelf.test.ts.
  */
 
-export type Draft = { widthMm: number; shelves: Shelf[] }
+export type Draft = { widthMm: number; depthMm?: number | null; shelves: Shelf[] }
 /** Shelf and place, both from 0. */
 export type Place = readonly [number, number]
 
@@ -20,15 +22,19 @@ export type StepProblem =
   | { code: "TOO_NARROW" }
   | { code: "SHELF_NOT_EMPTY"; shelf: number }
   | { code: "LIMIT" }
+  | (PackMisfit & { productId: string; shelf: number })
 
 export type Step = { ok: true; draft: Draft; selected: Place | null } | { ok: false; problem: StepProblem }
 
 const copy = (draft: Draft): Draft => ({
-  widthMm: draft.widthMm,
-  shelves: draft.shelves.map((shelf) => ({ items: shelf.items.map((item) => ({ ...item })) })),
+  ...draft,
+  shelves: draft.shelves.map((shelf) => ({ ...shelf, items: shelf.items.map((item) => ({ ...item })) })),
 })
 
 function done(draft: Draft, sizes: Sizes, shelf: number, selected: Place | null): Step {
+  const put = selected ? draft.shelves[selected[0]].items[selected[1]] : null
+  const misfit = put && packMisfit(sizes[put.productId], draft.shelves[shelf], draft.depthMm ?? null)
+  if (misfit) return { ok: false, problem: { ...misfit, productId: put.productId, shelf } }
   const free = freeWidthMm(draft.shelves[shelf], draft.widthMm, sizes)
   if (free < 0) return { ok: false, problem: { code: "NO_ROOM", missingMm: -free } }
   const items = draft.shelves[shelf].items
@@ -45,14 +51,21 @@ function done(draft: Draft, sizes: Sizes, shelf: number, selected: Place | null)
  */
 export function addPack(draft: Draft, sizes: Sizes, productId: string, at: Place | null, chosenShelf: number | null = null): Step {
   const width = sizes[productId]?.widthMm ?? 0
-  const room = (shelf: Shelf) => freeWidthMm(shelf, draft.widthMm, sizes) >= width
+  const misfit = (shelf: Shelf) => packMisfit(sizes[productId], shelf, draft.depthMm ?? null)
+  const room = (shelf: Shelf) => !misfit(shelf) && freeWidthMm(shelf, draft.widthMm, sizes) >= width
   let shelf = at?.[0] ?? -1
   if (!at) {
     shelf = draft.shelves.findIndex((row) => room(row) && row.items.some((item) => item.productId === productId))
     if (shelf < 0 && chosenShelf !== null && draft.shelves[chosenShelf] && room(draft.shelves[chosenShelf])) shelf = chosenShelf
     if (shelf < 0) shelf = draft.shelves.findIndex(room)
     if (shelf < 0) {
-      const best = Math.max(...draft.shelves.map((row) => freeWidthMm(row, draft.widthMm, sizes)))
+      const stands = draft.shelves.filter((row) => !misfit(row))
+      if (!stands.length) {
+        // The shelf that comes nearest: what is missing there is the least he has to change.
+        const nearest = draft.shelves.map((row, index) => ({ ...misfit(row)!, productId, shelf: index })).sort((a, b) => a.missingMm - b.missingMm)[0]
+        return { ok: false, problem: nearest }
+      }
+      const best = Math.max(...stands.map((row) => freeWidthMm(row, draft.widthMm, sizes)))
       return { ok: false, problem: { code: "NO_ROOM", missingMm: width - best } }
     }
   }
@@ -116,11 +129,35 @@ export function setWidth(draft: Draft, sizes: Sizes, widthMm: number): Step {
   return { ok: true, draft: { ...copy(draft), widthMm }, selected: null }
 }
 
+/** Depth of every shelf; one pack deeper than it would hang over the edge. */
+export function setDepth(draft: Draft, sizes: Sizes, depthMm: number): Step {
+  if (!Number.isInteger(depthMm) || depthMm < L.minDepthMm || depthMm > L.maxDepthMm) return { ok: false, problem: { code: "LIMIT" } }
+  return refit({ ...copy(draft), depthMm }, sizes, "TOO_DEEP")
+}
+
+/** Clear height over one shelf; null — as high as its packs ask. */
+export function setShelfHeight(draft: Draft, sizes: Sizes, shelf: number, heightMm: number | null): Step {
+  if (heightMm !== null && (!Number.isInteger(heightMm) || heightMm < L.minShelfHeightMm || heightMm > L.maxShelfHeightMm)) return { ok: false, problem: { code: "LIMIT" } }
+  const next = copy(draft)
+  next.shelves[shelf].heightMm = heightMm
+  return refit(next, sizes, "TOO_TALL")
+}
+
+function refit(next: Draft, sizes: Sizes, code: PackMisfit["code"]): Step {
+  for (const [shelf, row] of next.shelves.entries()) {
+    for (const { productId } of row.items) {
+      const misfit = packMisfit(sizes[productId], row, next.depthMm ?? null)
+      if (misfit?.code === code) return { ok: false, problem: { ...misfit, productId, shelf } }
+    }
+  }
+  return { ok: true, draft: next, selected: null }
+}
+
 /** Shelves are added and taken away at the bottom; one with packs on it stays. */
 export function setShelfCount(draft: Draft, count: number): Step {
   if (count < 1 || count > L.maxShelves) return { ok: false, problem: { code: "LIMIT" } }
   const next = copy(draft)
-  while (next.shelves.length < count) next.shelves.push({ items: [] })
+  while (next.shelves.length < count) next.shelves.push({ ...next.shelves.at(-1), items: [] })
   while (next.shelves.length > count) {
     if (next.shelves[next.shelves.length - 1].items.length) {
       return { ok: false, problem: { code: "SHELF_NOT_EMPTY", shelf: next.shelves.length - 1 } }

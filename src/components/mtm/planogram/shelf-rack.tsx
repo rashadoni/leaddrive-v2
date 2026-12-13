@@ -73,8 +73,10 @@ export const ShelfRack = forwardRef<SVGSVGElement, RackProps>(function ShelfRack
   // Read at any rack width: a two-metre rack is drawn in the same space as a narrow one.
   const font = Math.max(13, W / 40)
   const interactive = Boolean(onPlace)
+  // «× 6» is as large as a wide rack needs, which is more than the board is high: the last shelf gets room for it.
+  const below = counts ? Math.max(0, font * 1.3 - RACK.boardMm) : 0
   return (
-    <svg ref={ref} viewBox={`0 0 ${W} ${H}`} className={cn("block select-none", className)} {...(interactive ? { role: "group" } : { role: "img" })} aria-label={label}>
+    <svg ref={ref} viewBox={`0 0 ${W} ${H + below}`} className={cn("block select-none", className)} {...(interactive ? { role: "group" } : { role: "img" })} aria-label={label}>
       <defs>
         <linearGradient id={`${id}b`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#e4e8ee" /><stop offset="1" stopColor="#eff2f6" /></linearGradient>
         <linearGradient id={`${id}s`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#8d9bae" stopOpacity=".38" /><stop offset="1" stopColor="#8d9bae" stopOpacity="0" /></linearGradient>
