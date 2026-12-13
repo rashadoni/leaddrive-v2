@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requireMobileCapability } from "@/lib/mtm/mobile-capabilities"
+import { syncAgentPlanograms } from "@/lib/mtm/planogram/stores"
 import { mtmPhoneProductWhere } from "@/lib/mtm/product-visibility"
 import { withMobileRls } from "@/lib/with-mobile-rls"
 
@@ -9,6 +10,10 @@ export const GET = withMobileRls(async (_req, auth) => {
   if (forbidden) return forbidden
 
   try {
+    // A store given to him since the last publish brings its planogram along.
+    // The catalogue must open either way: without this he sees yesterday's list.
+    await syncAgentPlanograms(auth.orgId, auth.agentId)
+      .catch((error) => console.warn("[MTM/mobile/products GET] planogram sync failed", error))
     // Each presentation has its own list of who sees it (`mtmPhoneProductWhere`).
     const products = await prisma.mtmProduct.findMany({
       where: mtmPhoneProductWhere({ orgId: auth.orgId, agentId: auth.agentId }),

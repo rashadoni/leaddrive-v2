@@ -30,7 +30,7 @@ describe("MTM: one menu", () => {
       else parts.push([item.mtmSection ?? "", [item.href]])
     }
     expect(parts).toEqual([
-      ["daily", ["/mtm", "/mtm/routes", "/mtm/calendar", "/mtm/map", "/mtm/visits", "/mtm/tasks", "/mtm/promotions"]],
+      ["daily", ["/mtm", "/mtm/routes", "/mtm/calendar", "/mtm/map", "/mtm/visits", "/mtm/tasks", "/mtm/planograms", "/mtm/promotions"]],
       ["reference", ["/mtm/customers", "/mtm/contacts", "/mtm/agents", "/mtm/products"]],
       ["control", ["/mtm/alerts", "/mtm/photos", "/mtm/operations"]],
       ["results", ["/mtm/analytics", "/mtm/reports", "/mtm/leaderboard", "/mtm/activity"]],

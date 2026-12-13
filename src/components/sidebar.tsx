@@ -30,6 +30,7 @@ import { startVisibleInterval } from "@/lib/client/visible-interval"
 import { SIGNATURES_CHANGED } from "@/lib/sign-docs/signatures-changed"
 import { REQUESTS_CHANGED } from "@/lib/requests/requests-changed"
 import { SEQUENCE_TOUCHES_CHANGED } from "@/lib/client/sequence-touch-events"
+import { PLANOGRAM_QUEUE_CHANGED, planogramRequest } from "@/components/mtm/planogram/planogram-client"
 import { SidebarBoardTree } from "@/components/sidebar-board-tree"
 
 // Hoisted out of their own group and shown directly under /dashboard. Both are
@@ -137,6 +138,8 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
   const [sequenceTouches, setSequenceTouches] = useState({ due: 0, overdue: 0 })
   const [mySignatures, setMySignatures] = useState(0)
   const [myRequests, setMyRequests] = useState(0)
+  const planogramsEnabled = accessibleItems.some((item) => item.href === "/mtm/planograms")
+  const [planogramPhotos, setPlanogramPhotos] = useState(0)
   const prevUnread = useRef(0)
 
   // Sidebar menu search — flat fuzzy match over translated labels so users
@@ -322,6 +325,27 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
       window.removeEventListener(REQUESTS_CHANGED, onChanged)
     }
   }, [requestsEnabled])
+
+  // «Planoqram» badge — shelf photos waiting for a look. Read like the touches above: on load, every
+  // 5 minutes while the tab is on screen, and at once when one is checked in this tab.
+  useEffect(() => {
+    if (!planogramsEnabled) {
+      setPlanogramPhotos(0)
+      return
+    }
+    const read = async () => {
+      const answer = await planogramRequest<{ waiting: number }>("/checks/count")
+      if (mounted.current && answer.ok) setPlanogramPhotos(answer.data.waiting || 0)
+    }
+    void read()
+    const stop = startVisibleInterval(() => void read(), 5 * 60_000)
+    const onChanged = () => { void read() }
+    window.addEventListener(PLANOGRAM_QUEUE_CHANGED, onChanged)
+    return () => {
+      stop()
+      window.removeEventListener(PLANOGRAM_QUEUE_CHANGED, onChanged)
+    }
+  }, [planogramsEnabled])
 
   // Filter sidebar items by org modules/features/plan. The gate logic lives in
   // `accessibleNavItems` (@/lib/nav-items) so the sidebar, App Launcher, Cmd+K
@@ -577,6 +601,11 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
               className={cn("absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full text-white text-[10px] flex items-center justify-center font-bold px-1", sequenceTouches.overdue > 0 ? "bg-red-500" : "bg-primary")}
             >
               {sequenceTouches.due > 99 ? "99+" : sequenceTouches.due}
+            </span>
+          )}
+          {item.href === "/mtm/planograms" && planogramPhotos > 0 && (
+            <span data-planogram-badge="" title={t("planogramsBadge", { count: planogramPhotos })} className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-primary text-white text-[10px] flex items-center justify-center font-bold px-1">
+              {planogramPhotos > 99 ? "99+" : planogramPhotos}
             </span>
           )}
         </div>

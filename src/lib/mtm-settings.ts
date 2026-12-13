@@ -222,6 +222,11 @@ export const MTM_SETTING_DEFAULTS = {
   // `pharmacyPromotionPostingEnabled`, which governs submit/review/posting.
   // Default ON — no change for existing tenants.
   pharmacyPromotionsEnabled: true,
+  // Planograms (menu «Planoqram», /mtm/planograms, the planogram group among the
+  // agent's presentations). For companies that keep shelves in stores; default
+  // OFF, so nobody finds a section he did not ask for. OFF hides and refuses,
+  // it deletes nothing (src/lib/mtm/planogram).
+  planogramsEnabled: false,
 } as const
 
 type WidenSetting<T> = T extends boolean
