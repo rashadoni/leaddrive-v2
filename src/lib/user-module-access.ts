@@ -58,7 +58,7 @@ export type UserHideableId = GroupModuleId | typeof WORKFORCE_HIDEABLE_ID | type
 // two ever disagree, so a new group-module cannot be forgotten here.
 const HIDEABLE_GROUP_IDS = [
   "crm", "sales", "contracts", "marketing", "loyalty", "omnichannel", "social",
-  "voip", "support", "finance", "procurement",
+  "voip", "support", "finance", "procurement", "approvals",
   "analytics", "mtm", "health", "insurance", "public-sector", "media",
   "energy",
 ] as const satisfies readonly GroupModuleId[]

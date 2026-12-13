@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { CardSignatures } from "@/components/signatures/card-signatures"
 import { CompanyContracts, useCompanyContracts } from "@/components/contracts/company-contracts"
 import {
   ArrowLeft, Building2, Globe, Mail, Phone, MapPin, Users, Pencil,
@@ -325,6 +326,7 @@ export default function CompanyDetailPage() {
 
         {/* Overview */}
         <TabsContent value="overview" className="space-y-4">
+          <CardSignatures companyId={company.id} />
           <div className="grid md:grid-cols-2 gap-4">
             <Card className="border-none shadow-sm bg-card">
               <CardHeader className="pb-3">

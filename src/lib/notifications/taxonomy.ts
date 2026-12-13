@@ -101,6 +101,8 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // and the push gate refused it.
   purchase_order:   "procurement",
   purchase_request: "purchase-requests",
+  // A document sent for signature (src/lib/sign-docs/notify.ts) — «İmzalar».
+  sign_document:    "signatures",
   survey:         "campaigns",   // Survey response — gated by campaigns module (Marketing group)
   loyalty:        "loyalty",     // Loyalty tier/redeem — gated by loyalty module (Loyalty Program group)
   // Phase 2d — Industry Cloud emitters (one notable gated kind per vertical)
@@ -266,6 +268,11 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "procurement.order.overdue",          entityType: "purchase_order" },
     { kind: "procurement.order.cancelled",        entityType: "purchase_order" },
     { kind: "procurement.deal.changed",           entityType: "purchase_order" },
+    // «İmzalar»: my turn to sign, everybody signed, somebody refused, a code that did not go.
+    { kind: "signature.your_turn",   entityType: "sign_document" },
+    { kind: "signature.completed",   entityType: "sign_document" },
+    { kind: "signature.declined",    entityType: "sign_document" },
+    { kind: "signature.undelivered", entityType: "sign_document" },
     // Phase 2c — Marketing: survey response (gated by campaigns module)
     { kind: "survey.response",     entityType: "survey" },
     // Phase 2c — Loyalty Program: notable low-volume loyalty events only (NOT per-earn spam)

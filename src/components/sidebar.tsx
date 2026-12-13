@@ -27,6 +27,7 @@ import { useTranslations } from "next-intl"
 import { useTicketBadge } from "@/contexts/ticket-badge-context"
 import { useShellRefresh } from "@/components/shell-events-provider"
 import { startVisibleInterval } from "@/lib/client/visible-interval"
+import { SIGNATURES_CHANGED } from "@/lib/sign-docs/signatures-changed"
 import { SEQUENCE_TOUCHES_CHANGED } from "@/lib/client/sequence-touch-events"
 import { SidebarBoardTree } from "@/components/sidebar-board-tree"
 
@@ -130,7 +131,9 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
   const [webChatUnread, setWebChatUnread] = useState(0)
   const [inboxNotifCount, setInboxNotifCount] = useState(0)
   const sequencesEnabled = accessibleItems.some((item) => item.href === "/sequences")
+  const signaturesEnabled = accessibleItems.some((item) => item.href === "/signatures")
   const [sequenceTouches, setSequenceTouches] = useState({ due: 0, overdue: 0 })
+  const [mySignatures, setMySignatures] = useState(0)
   const prevUnread = useRef(0)
 
   // Sidebar menu search — flat fuzzy match over translated labels so users
@@ -267,6 +270,31 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
       window.removeEventListener(SEQUENCE_TOUCHES_CHANGED, onChanged)
     }
   }, [sequencesEnabled])
+
+  // «İmzalar» badge — documents waiting for this person's own signature (owner's mock, 2026-12-13).
+  // The bell says it at once; the number is read like the touches above, and again after any press here.
+  useEffect(() => {
+    if (!signaturesEnabled) {
+      setMySignatures(0)
+      return
+    }
+    const read = async () => {
+      try {
+        const res = await fetch("/api/v1/signatures/count")
+        if (!res.ok) return
+        const body = await res.json()
+        if (mounted.current && body?.success) setMySignatures(body.data.count || 0)
+      } catch {}
+    }
+    void read()
+    const stop = startVisibleInterval(() => void read(), 5 * 60_000)
+    const onChanged = () => { void read() }
+    window.addEventListener(SIGNATURES_CHANGED, onChanged)
+    return () => {
+      stop()
+      window.removeEventListener(SIGNATURES_CHANGED, onChanged)
+    }
+  }, [signaturesEnabled])
 
   // Filter sidebar items by org modules/features/plan. The gate logic lives in
   // `accessibleNavItems` (@/lib/nav-items) so the sidebar, App Launcher, Cmd+K
@@ -497,6 +525,15 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
               {inboxNotifCount > 99 ? "99+" : inboxNotifCount}
             </span>
           )}
+          {item.href === "/signatures" && mySignatures > 0 && (
+            <span
+              data-signatures-badge=""
+              title={t("signaturesBadge", { count: mySignatures })}
+              className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-primary text-white text-[10px] flex items-center justify-center font-bold px-1"
+            >
+              {mySignatures > 99 ? "99+" : mySignatures}
+            </span>
+          )}
           {item.href === "/sequences" && sequenceTouches.due > 0 && (
             <span
               data-sequence-touch-badge=""
@@ -643,6 +680,11 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
                       {item.href === "/inbox" && inboxNotifCount > 0 && (
                         <span className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-red-500 text-white text-[10px] flex items-center justify-center font-bold px-1">
                           {inboxNotifCount > 99 ? "99+" : inboxNotifCount}
+                        </span>
+                      )}
+                      {item.href === "/signatures" && mySignatures > 0 && (
+                        <span className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-primary text-white text-[10px] flex items-center justify-center font-bold px-1">
+                          {mySignatures > 99 ? "99+" : mySignatures}
                         </span>
                       )}
                       {item.href === "/sequences" && sequenceTouches.due > 0 && (

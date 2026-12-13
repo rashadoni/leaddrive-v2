@@ -23,6 +23,18 @@ import { prisma } from "@/lib/prisma"
 import { verifyToken } from "@/lib/esign/token-issuer"
 import { issueCopyToken } from "@/lib/esign/signed-copy"
 
+/** A PDF sent for signature (`sign_documents`): its stored name and hash stay on the server. */
+export interface SigningFile {
+  id: string
+  organizationId: string
+  title: string
+  fileKey: string
+  fileHash: string
+  pages: unknown
+  places: unknown
+  createdBy: string | null
+}
+
 /** What a refusal of the link itself says to the signing page (src/app/sign/[token]). */
 export type SigningLinkCode =
   | "LINK_EXPIRED"
@@ -176,7 +188,8 @@ export async function verifyAndLoad(rawToken: string): Promise<
       envelope: {
         id: string
         organizationId: string
-        contractId: string
+        /** Null for a document of «İmzalar» (`file`). */
+        contractId: string | null
         subject: string
         message: string | null
         status: string
@@ -198,7 +211,9 @@ export async function verifyAndLoad(rawToken: string): Promise<
         renderedBody: string | null
         status: string
         createdBy: string | null
-      }
+      } | null
+      /** The uploaded PDF this envelope signs («İmzalar», src/lib/sign-docs); null for a contract's. */
+      file: SigningFile | null
       /** The body the signer should see — from the bound version, or live contract (legacy). */
       signingBody: string
       /** The price protocol / acceptance act a document envelope signs; null for the contract's own. */
@@ -219,6 +234,7 @@ export async function verifyAndLoad(rawToken: string): Promise<
     contractVersionId?: string | null
     boundContentHash?: string | null
     documentId?: string | null
+    signDocument?: SigningFile | null
     document?: { id: string; kind: string; number: number; status: string; signedBody: string | null; contentHash: string | null } | null
   }) | null
 
@@ -245,10 +261,14 @@ export async function verifyAndLoad(rawToken: string): Promise<
         document: {
           select: { id: true, kind: true, number: true, status: true, signedBody: true, contentHash: true },
         },
+        // An uploaded PDF («İmzalar»): the envelope has no contract then.
+        signDocument: {
+          select: { id: true, organizationId: true, title: true, fileKey: true, fileHash: true, pages: true, places: true, createdBy: true },
+        },
       },
     }) as typeof envelope
 
-    if (!envelope || !envelope.contract) {
+    if (!envelope || (!envelope.contract && !envelope.signDocument)) {
       return linkInvalid()
     }
   } catch {
@@ -289,7 +309,15 @@ export async function verifyAndLoad(rawToken: string): Promise<
   //   (existing behaviour, preserved for backward-compat).
   let signingBody: string
 
-  if (envelope.documentId) {
+  if (envelope.signDocument) {
+    // ── FILE path: what is signed is the file, not a text. Its hash was bound at send; the bytes
+    // themselves are checked against it wherever they are read (src/lib/sign-docs/files.ts).
+    if (!envelope.boundContentHash || envelope.signDocument.fileHash !== envelope.boundContentHash) {
+      console.error(`[sign] File envelope ${envelope.id} is not bound to its document's file — failing closed`)
+      return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    }
+    signingBody = ""
+  } else if (envelope.documentId) {
     // ── DOCUMENT path: the document's text frozen at send, strict fail-closed ──
     // Never the contract's body: a document envelope signs only the document.
     // The frozen text must be there, hash to its stored contentHash, and that
@@ -385,7 +413,8 @@ export async function verifyAndLoad(rawToken: string): Promise<
       renderedBody: string | null
       status: string
       createdBy: string | null
-    },
+    } | null,
+    file: envelope.signDocument ?? null,
     signingBody,
   }
 }

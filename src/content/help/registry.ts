@@ -16,6 +16,7 @@ import type { Locale } from "@/i18n/routing"
 export type HelpLocale = Locale
 export type HelpSlug =
   | "quotes"
+  | "signatures"
   | "procurement-requests"
   | "procurement-orders"
   | "procurement-suppliers"
@@ -268,6 +269,23 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./inbox-automation/en")),
       ru: lazy(() => import("./inbox-automation/ru")),
       az: lazy(() => import("./inbox-automation/az")),
+    },
+  },
+  "signatures": {
+    title: {
+      en: "Signatures",
+      ru: "Подписи",
+      az: "İmzalar",
+    },
+    subtitle: {
+      en: "Any PDF sent for signature: places on the page, a code to the phone, the signed file for everybody.",
+      ru: "Любой PDF на подпись: места на странице, код в телефон, подписанный файл для всех.",
+      az: "İstənilən PDF imzaya: səhifədə imza yerləri, telefona kod, hamıya imzalı fayl.",
+    },
+    content: {
+      en: lazy(() => import("./signatures/en")),
+      ru: lazy(() => import("./signatures/ru")),
+      az: lazy(() => import("./signatures/az")),
     },
   },
   "procurement-requests": {

@@ -34,7 +34,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
         select: {
           status: true,
           organizationId: true,
-          envelope: { select: { id: true, contractId: true, documentId: true, status: true, organizationId: true } },
+          envelope: { select: { id: true, contractId: true, documentId: true, signDocumentId: true, status: true, organizationId: true } },
         },
       })
       // A copy belongs to somebody who signed; anything else is not found.

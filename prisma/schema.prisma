@@ -671,6 +671,7 @@ model Organization {
   callEvents                CallEvent[]
 
   workforceReconciliationState WorkforceReconciliationTenantState?
+  signDocuments SignDocument[]
 
   @@index([plan])
   @@map("organizations")
@@ -1636,6 +1637,7 @@ model Company {
   supplierQuotes SupplierQuote[]
   supplierPurchaseOrders PurchaseOrder[]
   suppliedProducts ProductCost[] @relation("ProductDefaultSupplier")
+  signDocuments SignDocument[]
 
   @@unique([organizationId, externalSource, externalId])
   @@index([organizationId])
@@ -1708,6 +1710,7 @@ model Contact {
 
   // T8 Cobrowse — sessions where this contact was the customer side.
   cobrowseSessions CobrowseSession[] @relation("CobrowseContact")
+  signDocuments SignDocument[]
 
   @@index([organizationId])
   @@index([organizationId, companyId])
@@ -1878,6 +1881,7 @@ model Deal {
   purchaseOrders PurchaseOrder[]
   files DealFile[]
   changeApprovals DealChangeApproval[]
+  signDocuments SignDocument[]
 
   @@index([organizationId])
   @@index([organizationId, stage])
@@ -16012,8 +16016,14 @@ model EsignEnvelope {
   id                 String               @id @default(cuid())
   organizationId     String
   organization       Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  contractId         String
-  contract           Contract             @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  /**
+   * What the envelope signs: a contract (or a document of its chain), or any
+   * PDF sent from «İmzalar» — `signDocumentId`. Exactly one (DB CHECK).
+   */
+  contractId         String?
+  contract           Contract?            @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  signDocumentId     String?
+  signDocument       SignDocument?        @relation(fields: [signDocumentId], references: [id], onDelete: Cascade)
   subject            String
   message            String?
   /**
@@ -16092,6 +16102,7 @@ model EsignEnvelope {
   @@index([contractVersionId])
   @@index([providerConfigId])
   @@index([documentId])
+  @@index([signDocumentId])
   @@map("esign_envelopes")
 }
 
@@ -16194,6 +16205,10 @@ model EsignSigner {
   emailSentAt         DateTime?
   /** «Напомнить» from the contract card; the cron keeps its own pair above. */
   manualRemindedAt    DateTime?
+  /** A colleague who signs: they also sign from the CRM («İmzala»). NULL — a person outside it. */
+  userId              String?
+  /** What the signer typed into the text places of a PDF: `{ placeId: text }`. */
+  placeValues         Json?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 
@@ -16203,7 +16218,54 @@ model EsignSigner {
   @@index([organizationId, envelopeId])
   @@index([email])
   @@index([whatsappMessageId])
+  @@index([organizationId, userId])
   @@map("esign_signers")
+}
+
+// «İmzalar» — any PDF sent for signature (docs/module-plans/sign-approvals.md,
+// owner 2026-12-13). The file is written once, sealed with the organization's
+// key, and never changes (DB trigger): another file is another document. Who
+// signs and where is a draft here until the document is sent; then the envelope
+// and its signers carry it. The finished file is the same PDF with the
+// signatures in their places and the signature sheet at the end.
+model SignDocument {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  title          String
+  fileName       String
+  /** `sign-documents/<orgId>/<hex>.pdf`, the sealed original. */
+  fileKey        String
+  fileSize       Int
+  /** SHA-256 of the original, checked before every signature. */
+  fileHash       String
+  /** `[{ width, height }]` in points, as a reader shows the page. */
+  pages          Json
+  /** `[{ id, signer, kind, page, x, y, w, h, label }]` — src/lib/sign-docs/places.ts. */
+  places         Json         @default("[]")
+  /** Who signs, who gets a copy, how long the link lives — until it is sent. */
+  draft          Json         @default("{}")
+  companyId      String?
+  company        Company?     @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  contactId      String?
+  contact        Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  dealId         String?
+  deal           Deal?        @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  /** The finished file, written once when the last signature lands. */
+  signedFileKey  String?
+  signedFileHash String?
+  signedAt       DateTime?
+  createdBy      String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  envelopes EsignEnvelope[]
+
+  @@index([organizationId, createdAt])
+  @@index([companyId])
+  @@index([contactId])
+  @@index([dealId])
+  @@map("sign_documents")
 }
 
 // Append-only audit trail. DB trigger blocks any UPDATE on this

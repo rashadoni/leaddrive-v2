@@ -26,6 +26,11 @@ export type Module =
   // not read. None of the three is a member of MODULES: a purchase order is
   // approved by a person, never by the organization's API key.
   | "procurement" | "purchase-requests" | "procurement-costs"
+  // «İmzalar» (docs/module-plans/sign-approvals.md): documents sent for
+  // signature. Not a member of MODULES either: a document goes out in the name
+  // of a person, never of the organization's API key. Which documents a person
+  // sees is narrower than the scope — src/lib/sign-docs/access.ts.
+  | "signatures"
   | "inbox" | "journeys" | "segments" | "voip"
   // Social Monitoring — its own scope since the 2026-08-01 module split. It
   // shares the `social` name with the group-module it bridges to (identity entry
@@ -277,6 +282,8 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     procurement: ["read", "write", "delete", "export"],
     "purchase-requests": ["read", "write", "delete"],
     "procurement-costs": ["read", "export"],
+    // Everybody who works in the CRM sends a document and signs their own.
+    signatures: ["read", "write"],
     projects: ["read", "write", "delete"],
     events: ["read", "write"],
     pricing: ["read"],
@@ -359,6 +366,7 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     // it does not see purchase prices or margins (procurement-costs).
     "purchase-requests": ["read", "write"],
     procurement: ["read"],
+    signatures: ["read", "write"],
     tickets: ["read"],
     kb: ["read"],
     campaigns: ["read"],
@@ -528,6 +536,7 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     procurement: [],
     "purchase-requests": [],
     "procurement-costs": [],
+    signatures: ["read", "write"],
     workforce: [],
     ai: ["read"],
     settings: [],
@@ -579,6 +588,7 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     procurement: [],
     "purchase-requests": [],
     "procurement-costs": [],
+    signatures: ["read", "write"],
     workforce: [],
     ai: ["read"],
     settings: [],
@@ -599,6 +609,7 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     procurement: ["read", "write", "delete", "export"],
     "purchase-requests": ["read", "write"],
     "procurement-costs": ["read", "export"],
+    signatures: ["read", "write"],
     reports: ["read", "export"],
     ai: ["read"],
   },
@@ -621,6 +632,7 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     procurement: ["read", "export"],
     "purchase-requests": ["read"],
     "procurement-costs": ["read", "export"],
+    signatures: ["read", "write"],
     reports: ["read", "export"],
     ai: ["read"],
   },
@@ -657,6 +669,7 @@ export const ROUTE_MODULE_MAP: Record<string, Module> = {
   "/api/v1/pharmacy-orders": "deals",
   "/api/v1/leads": "leads",
   "/api/v1/procurement": "procurement",
+  "/api/v1/signatures": "signatures",
   "/api/v1/tasks": "tasks",
   "/api/v1/bookings": "bookings",
   "/api/v1/booking-pages": "bookings",
@@ -1192,6 +1205,7 @@ export const ALL_MODULES: { id: Module; group: string }[] = [
   { id: "procurement", group: "Procurement" },
   { id: "purchase-requests", group: "Procurement" },
   { id: "procurement-costs", group: "Procurement" },
+  { id: "signatures", group: "Signatures & Requests" },
   { id: "revenue-recognition", group: "Finance" },
   { id: "education", group: "Industry" },
   { id: "financial-services", group: "Industry" },

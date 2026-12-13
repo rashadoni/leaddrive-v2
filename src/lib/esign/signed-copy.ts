@@ -29,6 +29,8 @@ import { buildContractPdfFile, buildDocumentPdfFile, type PdfFile } from "@/lib/
 import { buildAuditEvent } from "@/lib/esign/audit-event-builder"
 import { issueToken, verifyToken } from "@/lib/esign/token-issuer"
 import { sendSignedCopy, signingSender } from "@/lib/esign/whatsapp-delivery"
+import { buildCurrentPdf, ensureSignedFile, signFileName, STAMP_SIGNER_SELECT } from "@/lib/sign-docs/files"
+import type { StampSigner } from "@/lib/sign-docs/stamp"
 import type { WhatsAppConfig } from "@/lib/whatsapp"
 
 /** How long «download my copy» works after signing. */
@@ -60,13 +62,35 @@ export function verifyCopyToken(
  */
 export async function buildEnvelopeCopyPdf(
   orgId: string,
-  envelope: { id: string; contractId: string; documentId: string | null; status: string },
+  envelope: { id: string; contractId: string | null; documentId: string | null; signDocumentId?: string | null; status: string },
   opts: { lang?: string | null; tz?: string | null },
 ): Promise<PdfFile> {
   const completed = envelope.status === "completed"
   if (!completed && envelope.status !== "sent" && envelope.status !== "in_progress") {
     return { ok: false, status: 410, error: "This signing session is no longer active" }
   }
+  // A PDF from «İmzalar»: the same file with the signatures in their places — with the signature
+  // sheet once everybody has signed (src/lib/sign-docs/files.ts).
+  if (envelope.signDocumentId) {
+    try {
+      const organization = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } })
+      const suffix = organizationLocale(organization?.settings)
+      if (completed) {
+        const signed = await ensureSignedFile(orgId, envelope.signDocumentId)
+        return signed ? { ok: true, bytes: signed.bytes, filename: signFileName(signed.title, suffix) } : { ok: false, status: 404, error: "Not found" }
+      }
+      const [document, signers] = await Promise.all([
+        prisma.signDocument.findFirst({ where: { id: envelope.signDocumentId, organizationId: orgId } }),
+        prisma.esignSigner.findMany({ where: { envelopeId: envelope.id, organizationId: orgId }, orderBy: { order: "asc" }, select: STAMP_SIGNER_SELECT }),
+      ])
+      if (!document) return { ok: false, status: 404, error: "Not found" }
+      return { ok: true, bytes: await buildCurrentPdf(document, signers as StampSigner[]), filename: signFileName(document.title, suffix) }
+    } catch (error) {
+      console.error(`[esign] PDF of envelope ${envelope.id} not built:`, error instanceof Error ? error.message : typeof error)
+      return { ok: false, status: 503, error: "The document cannot be read" }
+    }
+  }
+  if (!envelope.contractId) return { ok: false, status: 404, error: "Not found" }
   if (envelope.documentId) {
     return buildDocumentPdfFile(orgId, envelope.contractId, envelope.documentId, {
       ...opts,
@@ -105,6 +129,7 @@ export async function sendSignedCopies(
           id: true,
           contractId: true,
           documentId: true,
+          signDocumentId: true,
           status: true,
           subject: true,
           signers: { orderBy: { order: "asc" }, select: { id: true, fullName: true, email: true, phone: true } },

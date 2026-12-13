@@ -22,6 +22,7 @@ import { InteractionTimeline } from "@/components/interaction-timeline"
 import { useFieldPermissions } from "@/hooks/use-field-permissions"
 import { ClickToCallButton } from "@/components/call-widget"
 import { ContactWebActivity } from "@/components/contacts/contact-web-activity"
+import { CardSignatures } from "@/components/signatures/card-signatures"
 import { PartyContracts, usePartyContracts } from "@/components/contracts/company-contracts"
 import { PersonDocumentPanel } from "@/components/contacts/person-document-panel"
 import { Textarea } from "@/components/ui/textarea"
@@ -573,6 +574,7 @@ export default function ContactDetailPage() {
         )}
 
         <TabsContent value="info" className="space-y-4">
+          <CardSignatures contactId={id} />
           {/* Without the contracts tab the person's document still has a place — only when there is one. */}
           {!contractsAvailable && <PersonDocumentPanel contactId={id} contactName={contact.fullName} hideWhenEmpty />}
           <Card>
