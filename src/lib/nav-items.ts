@@ -19,7 +19,7 @@ import { isMtmNavigationItemActive } from "@/lib/mtm/navigation"
 import { PlanogramIcon } from "@/components/mtm/planogram/planogram-icon"
 import {
   Megaphone,
-  CalendarCheck,
+  CalendarCheck, Palmtree,
   LayoutDashboard, Building2, Users, Handshake, UserPlus, BookUser,
   CheckSquare, FileText, FileSpreadsheet, Calculator, Brain,
   Ticket, BookOpen, BarChart3, Mail, MessageSquare, MessageCircle, Zap,
@@ -481,6 +481,8 @@ export const navItems: NavItem[] = [
   // former pages live as tabs of these four destinations.
   { tenantCapability: "personnel", href: "/mtm/attendance", icon: Clock, tKey: "personnelToday", group: "Personnel", orgSetting: "attendanceEnabled" },
   { tenantCapability: "personnel", href: "/mtm/attendance/timesheet", icon: FileSpreadsheet, tKey: "personnelTimesheet", group: "Personnel", orgSetting: "attendanceEnabled" },
+  // Leave: requests, the team's calendar, balances and orders (owner, 2026-12-13).
+  { tenantCapability: "personnel", href: "/mtm/attendance/leave", icon: Palmtree, tKey: "personnelLeave", group: "Personnel", orgSetting: "attendanceEnabled" },
   { tenantCapability: "personnel", href: "/mtm/attendance/people", icon: Users, tKey: "personnelPeople", group: "Personnel", orgSetting: "attendanceEnabled" },
   // Explanations for being late or absent, all in one place (owner, 2026-11-20).
   { tenantCapability: "personnel", href: "/mtm/attendance/explanations", icon: MessageSquareText, tKey: "personnelExplanations", group: "Personnel", orgSetting: "attendanceEnabled" },

@@ -1,6 +1,6 @@
-import { redirectToAttendanceTab, type AttendanceSearchParams } from "@/lib/mtm/attendance-legacy-redirect"
+import { redirect } from "next/navigation"
 
-/** Former page; now Personnel → settings → leave. */
-export default async function AttendanceLeaveBalancesRedirect({ searchParams }: { searchParams: AttendanceSearchParams }) {
-  return redirectToAttendanceTab("settings", "leave", searchParams)
+/** Former page; now Personnel → Leave → balances. */
+export default function AttendanceLeaveBalancesRedirect() {
+  redirect("/mtm/attendance/leave?tab=balances")
 }

@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Макет отпусков</title>
+<meta name="claude:search" content="Clickable mock-up of a leave (time off) section inside a CRM for HR: a team leave calendar, requests to approve with the remaining days, leave balances per work year, an employee card, a printable leave order and the employee's phone screen. Interface in Azerbaijani with short Russian notes. All names and figures are made up.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+:root{color-scheme:light;--bg:#f3f4f7;--card:#fff;--ink:#1a2332;--mut:#5f6b7a;--line:#e3e6eb;--soft:#f0f1f5;--or:#e8590c;--act:#171717;
+--ann:#0f7fb8;--sick:#c2410c;--trip:#0b8a62;--red:#be123c;--amb:#a65b00;--ok:#047857;--nav:#001e3c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 "Plus Jakarta Sans",Arial,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,p{margin:0}
+:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.mut{color:var(--mut)}.red{color:var(--red)}.amb{color:var(--amb)}.ok{color:var(--ok)}
+/* mock bar */
+#mock{background:#fff3e8;border-bottom:1px solid #f3d3b8;padding:10px 20px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+#mock b{font-size:14px}
+#steps{display:flex;flex-wrap:wrap;gap:6px}
+#steps button{border:1px solid #e5bd9b;background:#fff;border-radius:99px;min-height:38px;padding:0 14px;font-weight:600;font-size:13px}
+#steps button[aria-current=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+#note{flex:1 1 100%;font-size:14px;max-width:110ch}
+#reset{margin-left:auto;background:none;border:0;text-decoration:underline;font-size:13px;min-height:38px}
+/* crm shell */
+#crm{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+aside{background:var(--nav);color:#c9d4e2;padding:16px 10px}
+.logo{display:flex;align-items:center;gap:9px;color:#fff;font-weight:700;font-size:16px;padding:2px 8px 18px}
+.logo svg{width:34px;height:24px;flex:none}
+aside .g{font-size:13px;font-weight:600;color:#8fa3ba;padding:6px 10px}
+aside .i{display:flex;align-items:center;gap:11px;min-height:42px;padding:0 10px;border-radius:8px;width:100%;border:0;background:none;color:inherit;text-align:left}
+aside .i svg{width:18px;height:18px;flex:none}
+aside .i.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
+aside .i.on svg{color:#ff8a3d}
+main{padding:24px 30px 56px}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;background:none;min-height:42px;padding:0 12px;border-bottom:2px solid transparent;margin-bottom:-1px;color:var(--mut);white-space:nowrap}
+.tabs button.on{border-color:var(--or);color:var(--ink);font-weight:600}
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:24px 0 18px}
+.head h1{font-size:26px;line-height:1.15;letter-spacing:-.02em;font-weight:700}
+.head .r{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+.b{border:1px solid #d6dae1;background:#fff;border-radius:99px;min-height:40px;padding:0 16px;font-weight:600;font-size:13.5px;white-space:nowrap}
+.b:hover{background:var(--soft)}
+.b.p{background:var(--act);border-color:var(--act);color:#fff}.b.p:hover{background:#333}
+.b.s{min-height:36px;padding:0 13px;font-size:13px}
+.b:disabled{opacity:.45;cursor:default}
+section.card{overflow:hidden}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 3px rgba(16,24,40,.05)}
+.pad{padding:18px 20px}
+/* requests */
+#q{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px;margin-bottom:20px}
+.rq{display:flex;flex-direction:column;gap:12px}
+.who{display:flex;gap:12px;align-items:center}
+.av{width:40px;height:40px;border-radius:50%;background:#e4e9f0;display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
+.who h3{font-size:15.5px;line-height:1.3}
+.who .d{margin-left:auto;text-align:right;font-weight:700;font-size:15px;white-space:nowrap}
+.who .d small{display:block;font-weight:500;color:var(--mut);font-size:13px}
+.lnk{border:0;background:none;padding:0;font:inherit;text-align:left;font-weight:inherit;text-decoration:underline transparent;text-underline-offset:3px}
+.lnk:hover{text-decoration-color:currentColor}
+.eq{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+.eq b{font-size:30px;line-height:1;font-weight:800;letter-spacing:-.03em}
+.eq i{font-style:normal;color:var(--mut)}
+.say{display:flex;gap:9px;align-items:flex-start}
+.say svg{width:18px;height:18px;flex:none;margin-top:2px}
+.act{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:2px}
+.why{display:flex;gap:8px;flex-wrap:wrap}
+.why input{flex:1 1 180px}
+input,select{border:1px solid #cfd5dd;border-radius:9px;background:#fff;min-height:40px;padding:0 11px}
+.empty{grid-column:1/-1;display:flex;gap:10px;align-items:center;color:var(--mut)}
+/* calendar */
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line)}
+.bar h2{font-size:17px;min-width:178px;text-align:center}
+.ic{width:40px;height:40px;border-radius:50%;border:1px solid #d6dae1;background:#fff;display:grid;place-items:center}
+.ic svg{width:18px;height:18px}
+.seg{display:flex;border:1px solid #d6dae1;border-radius:99px;overflow:hidden}
+.seg button{border:0;background:#fff;min-height:38px;padding:0 14px;font-size:13px;color:var(--mut)}
+.seg button.on{font-weight:700;color:var(--ink);background:var(--soft)}
+.key{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut)}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.key i{width:20px;height:10px;border-radius:3px}
+.row{display:grid;grid-template-columns:232px minmax(0,1fr);border-bottom:1px solid #eef0f4}
+.row:last-child{border:0}
+.nm{padding:7px 10px 7px 20px;display:flex;align-items:center;gap:8px;min-height:44px}
+.nm button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.nm .n{margin-left:auto;font-weight:700;white-space:nowrap}
+.dep{background:#fafbfc}.dep .nm{min-height:34px;font-size:13px;color:var(--mut);font-weight:600}
+.tr{position:relative;background-repeat:no-repeat}
+.we{position:absolute;top:0;bottom:0;background:#f2f4f7}
+.ho{position:absolute;top:0;bottom:0;background:#fdeedd}
+.td{position:absolute;top:0;bottom:0;border-left:2px solid var(--or);z-index:3}
+.mo{position:absolute;top:0;bottom:0;border-left:1px solid #dfe3e9}
+.lv{position:absolute;top:8px;height:28px;border:0;border-radius:7px;color:#fff;font-weight:700;font-size:13px;padding:0 7px;overflow:hidden;white-space:nowrap;text-align:left;z-index:2;transition:filter .15s}
+.lv:hover{filter:brightness(.92)}
+.lv.wait{color:var(--ann);border:1.5px solid var(--ann);background:repeating-linear-gradient(135deg,#fff 0 5px,#cfe6f3 5px 10px)}
+.lv.wait span{background:#fff;border-radius:4px;padding:0 4px}
+.lv.new{animation:pop .5s ease-out}
+@keyframes pop{from{transform:scaleX(.2);opacity:.2;transform-origin:left}}
+.ov{position:absolute;top:8px;height:18px;border-radius:5px;background:#ffe1b8;color:#7a4300;font-size:13px;line-height:18px;font-weight:700;text-align:center;overflow:hidden;z-index:1}
+.hd .tr{height:100%;min-height:44px}.hd .tr .now{color:var(--or);font-weight:700;background:#fff;top:11px;padding:0 6px;z-index:4}
+.hd .tr span{position:absolute;top:10px;font-weight:600;font-size:13px;padding-left:7px;white-space:nowrap}
+.hd .tr .dd{padding:0;text-align:center;font-weight:500;color:var(--mut);top:11px}
+.hd .tr .dd.t{color:var(--or);font-weight:800}
+/* balances */
+table{width:100%;border-collapse:collapse}
+th{font-size:13px;font-weight:500;color:var(--mut);text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:bottom}
+td{padding:11px 10px;border-bottom:1px solid #eef0f4;vertical-align:middle}
+tr:last-child td{border:0}
+th:first-child,td:first-child{padding-left:20px}th:last-child,td:last-child{padding-right:20px;text-align:right}
+td:first-child .lnk,td .ny{white-space:nowrap}
+td b.big{font-size:19px;font-weight:800}
+.meter{display:flex;height:9px;border-radius:5px;background:#e4ecf1;overflow:hidden;min-width:120px}
+.meter i{background:#9aa6b5}.meter i+i{background:repeating-linear-gradient(135deg,#0f7fb8 0 4px,#7fbcdb 4px 8px)}
+.open{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.open input{width:76px}
+/* employee card */
+.two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.hero{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.hero .x{font-size:68px;line-height:.9;font-weight:800;letter-spacing:-.05em}
+.hero p{max-width:40ch}
+.wy{margin:22px 0 4px}
+.wy .meter{height:16px;border-radius:8px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:10px}
+.leg b{font-size:16px}
+.kv{display:grid;grid-template-columns:auto auto;gap:9px 16px;justify-content:space-between}
+.kv dt{color:var(--mut)}.kv dd{margin:0;font-weight:600;text-align:right}
+h2.t{font-size:16px;margin-bottom:14px;display:flex;align-items:center;gap:10px}
+h2.t .b{margin-left:auto}
+.frm{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.frm label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{display:flex;gap:12px;padding:11px 0;border-top:1px solid #eef0f4;align-items:center;flex-wrap:wrap}
+.hist li:first-child{border:0}.hist .b{margin-left:auto}
+/* order */
+.ord{display:grid;grid-template-columns:minmax(270px,340px) minmax(0,1fr);gap:20px;align-items:start}
+.ol button.o{display:grid;gap:1px;width:100%;text-align:left;border:0;background:none;padding:12px 18px;border-top:1px solid #eef0f4;min-height:60px}
+.ol button.o.on{background:var(--soft);font-weight:600}
+.ol h2{font-size:14px;padding:14px 18px 8px}
+.paper{background:#fff;border:1px solid #d9dde3;box-shadow:0 10px 30px rgba(16,24,40,.1);max-width:700px;margin:0 auto;padding:clamp(22px,5vw,56px);font-size:15px;line-height:1.6}
+.paper h2{text-align:center;font-size:20px;letter-spacing:.02em}
+.paper .c{text-align:center}
+.paper dl{display:grid;grid-template-columns:minmax(120px,220px) 1fr;margin:20px 0;border-top:1px solid #c9ced6}
+.paper dt,.paper dd{margin:0;padding:7px 0;border-bottom:1px solid #c9ced6}.paper dd{font-weight:600}
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:40px}
+.sg div{border-top:1px solid #333;padding-top:5px;font-size:13px}
+/* phone */
+#tel{display:none;grid-template-columns:minmax(0,390px) minmax(0,430px);gap:44px;justify-content:center;padding:30px 20px 60px;align-items:start}
+.ph{background:#f0f4f1;border-radius:38px;border:9px solid #1c211f;overflow:hidden;color:#162e28;min-height:760px;display:flex;flex-direction:column}
+.ph .st{display:flex;justify-content:space-between;padding:10px 24px 0;font-weight:700;font-size:13px}
+.ph .in{padding:12px 16px 20px;flex:1;display:flex;flex-direction:column;gap:12px}
+.ph small{color:#536d63;font-size:13px}
+.ph h1{font-size:25px;letter-spacing:-.02em;line-height:1.15}
+.pc{background:#fcfdfb;border-radius:20px;padding:16px;box-shadow:0 1px 4px rgba(22,46,40,.08)}
+.pg{background:#17674f;color:#f8fcf9}
+.pg small{color:#cfe6da}
+.pg .x{font-size:58px;font-weight:800;line-height:1;letter-spacing:-.04em}
+.pg .m{height:8px;border-radius:5px;background:rgba(255,255,255,.22);overflow:hidden;display:flex;margin:12px 0 8px}
+.pg .m i{background:#f8fcf9}.pg .m i+i{background:#f0cc7c}
+.pb{width:100%;min-height:52px;border-radius:16px;border:0;background:#17674f;color:#fff;font-weight:700;font-size:16px}
+.pb:disabled{background:#b7c8bf}
+.pb.w{background:#fcfdfb;color:#17674f;border:1px solid #cfddd4}
+.kd{display:flex;flex-wrap:wrap;gap:8px}
+.kd button{border:1px solid #cfddd4;background:#fcfdfb;border-radius:99px;min-height:44px;padding:0 14px;font-weight:600}
+.kd button.on{background:#e0f0e6;border-color:#17674f;color:#17674f}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);row-gap:3px}
+.cal span{text-align:center;font-size:13px;color:#536d63}
+.cal button{height:42px;border:0;background:none;font-weight:600;border-radius:0;padding:0}
+.cal .h{color:#a8313c}.cal button:disabled{opacity:.35}
+.cal .r{background:#d3ebde}.cal .r.h{background:#fbe8e9}
+.cal .e{background:#17674f!important;color:#fff!important}
+.cal .e.a{border-radius:14px 0 0 14px}.cal .e.z{border-radius:0 14px 14px 0}.cal .e.a.z{border-radius:14px}
+.ch{display:flex;align-items:center;justify-content:space-between}
+.ch button{width:44px;height:44px;border:0;background:none;font-size:22px;color:#17674f}
+.sum{display:flex;align-items:center;gap:12px}
+.sum b{font-size:28px;font-weight:800;line-height:1}
+.nb{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #cfddd4;background:#fcfdfb;padding:8px 4px 14px}
+.nb span{text-align:center;font-size:13px;color:#536d63}
+.nb .on{color:#17674f;font-weight:700}
+.nb svg{width:22px;height:22px;display:block;margin:0 auto 2px}
+#side h2{font-size:19px;margin-bottom:6px}
+#side>p{margin-bottom:16px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,90px);background:#171717;color:#fff;border-radius:12px;padding:11px 14px 11px 18px;display:flex;gap:14px;align-items:center;transition:transform .25s;z-index:20;max-width:calc(100vw - 32px);visibility:hidden}
+#toast.on{transform:translate(-50%,0);visibility:visible}
+#toast button{background:none;border:0;color:#ffb27a;font-weight:700;min-height:36px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:1180px){#crm{grid-template-columns:64px minmax(0,1fr)}aside .i span,aside .g,.logo span{display:none}aside{padding:14px 8px}aside .i{justify-content:center;padding:0}.logo{padding:0 4px 14px}main{padding:20px 18px 50px}
+.hb{display:none}.row{grid-template-columns:190px minmax(0,1fr)}.nm{padding-left:14px}}
+@media(max-width:900px){.two,.ord,#tel{grid-template-columns:minmax(0,1fr)}#tel{max-width:430px;margin:auto;gap:26px}.ol{order:2}}
+@media(max-width:640px){#mock{padding:10px 12px}main{padding:14px 12px 50px}.head h1{font-size:22px}.head .r{margin-left:0}.key{margin-left:0}
+.bar{padding:12px}.bar h2{min-width:0;flex:1;font-size:16px}.seg{display:none}
+.row{grid-template-columns:minmax(0,1fr)}.nm{min-height:30px;padding:8px 12px 0}.row .tr{height:40px;margin:0 8px}.dep .nm{padding-bottom:0}.dep .tr{height:30px}.lv{top:5px}.ov{top:5px}.hd .nm{display:none}.hd .tr{height:34px;min-height:34px}.hd .tr .now{display:none}#dep{flex:1 1 100%}.rest{padding:12px}
+.who{flex-wrap:wrap}.who .d{margin-left:52px;text-align:left}.pad{padding:15px 14px}
+thead{display:none}tr{display:grid;grid-template-columns:1fr auto;padding:12px 14px;border-bottom:1px solid #eef0f4;gap:4px 10px}td,td:first-child,td:last-child{border:0;padding:0;text-align:left}td.full{grid-column:1/-1}td[data-l]::before{content:attr(data-l)": ";color:var(--mut)}td:last-child{grid-column:1/-1}.open{justify-content:flex-start}
+.ph{border-width:6px}.paper dl{grid-template-columns:minmax(0,1fr)}.paper dt{border:0;padding-bottom:0;color:var(--mut)}.sg{grid-template-columns:1fr}.hist li{display:grid;grid-template-columns:10px 1fr}.hist li>*:nth-child(n+3){grid-column:2;margin:0;justify-self:start}}
+</style>
+</head>
+<body>
+<div id="mock"><b>Макет</b><nav id="steps" aria-label="Экраны макета"></nav><button id="reset">Начать заново</button><p id="note"></p></div>
+<div id="crm">
+<aside><div class="logo"><svg viewBox="-320 120 1120 780" aria-hidden="true"><path fill="#FF6D00" d="M-206 418.5H160L241 337.5H-125z"/><path fill="#FFA45C" d="M-256 552.5H26L107 471.5H-175z"/><path fill="#FFCFA8" d="M-305 686.5H-108L-27 605.5H-224z"/><path fill="#fff" fill-rule="evenodd" d="M370 160H420A352 352 0 0 1 420 864H220V440ZM420 292A220 220 0 0 1 420 732Z"/></svg><span>LeadDrive</span></div><div class="g">Kadr uçotu</div><div id="side-nav"></div></aside>
+<main id="main"></main>
+</div>
+<div id="tel"><div class="ph" id="ph"></div><div id="side"></div></div>
+<div id="toast" role="status"><span></span><button>Geri qaytar</button></div>
+<script>
+{
+const $=s=>document.querySelector(s),D=864e5,ts=s=>Date.UTC(...s.split('-').map((v,i)=>i==1?v-1:+v)),iso=t=>new Date(t).toISOString().slice(0,10);
+const M=['yanvar','fevral','mart','aprel','may','iyun','iyul','avqust','sentyabr','oktyabr','noyabr','dekabr'],MC=M.map(m=>(m[0]=='i'?'İ':m[0].toUpperCase())+m.slice(1));
+const TODAY='2026-12-14',HOL={'2026-12-31':'Azərbaycanlıların Həmrəyliyi Günü','2027-01-01':'Yeni il','2027-01-02':'Yeni il','2027-01-20':'Ümumxalq Hüzn Günü'};
+const dot=s=>s.split('-').reverse().join('.'),dm=s=>+s.slice(8)+' '+M[s.slice(5,7)-1],span=(a,b)=>a==b?dm(a):a.slice(0,7)==b.slice(0,7)?+a.slice(8)+'–'+dm(b):dm(a)+' – '+dm(b);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const days=(a,b)=>{let n=0,h=[];for(let t=ts(a);t<=ts(b);t+=D)HOL[iso(t)]?h.push(iso(t)):n++;return{n,h}};
+const add=(s,n)=>iso(ts(s)+n*D);
+const I=(p)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const IC={clock:I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),grid:I('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/>'),sun:I('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"/>'),ppl:I('<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3.5 3.5 0 0 1 0 6M18 14c2 1 3 3 3 6"/>'),msg:I('<path d="M4 5h16v11H9l-5 4z"/>'),bar:I('<path d="M5 20V10M12 20V4M19 20v-7"/>'),set:I('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>'),warn:I('<path d="M12 4 3 20h18zM12 10v4M12 17v.1"/>'),ok:I('<path d="m5 12 5 5 9-10"/>'),l:I('<path d="m15 5-7 7 7 7"/>'),r:I('<path d="m9 5 7 7-7 7"/>'),bell:I('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>')};
+const K={ann:['Məzuniyyət','var(--ann)'],sick:['Xəstəlik','var(--sick)'],trip:['Ezamiyyət','var(--trip)'],unp:['Öz hesabına','#6d5bb0'],edu:['Təhsil məzuniyyəti','#4b5563']};
+const P0=[['aysel','Aysel Məmmədova','Satış','Satış rəhbəri','2019-03-12',2,0,4],['elvin','Elvin Quliyev','Satış','Satış meneceri','2023-05-10',0,3,8],['gunay','Günay Həsənova','Satış','Satış meneceri','2021-09-01',2,0,6],['tural','Tural Əliyev','Satış','Satış meneceri','2024-06-15',0,0,7],
+['kamran','Kamran İsmayılov','Anbar','Anbar müdiri','2016-02-02',4,0,10],['nermin','Nərmin Babayeva','Anbar','Anbardar','2026-08-20',0,0,0],['orxan','Orxan Cəfərov','Anbar','Anbardar','2022-04-11',0,0,12],
+['sevinc','Sevinc Rzayeva','Mühasibat','Baş mühasib','2014-04-05',4,0,7],['leyla','Leyla Hüseynova','Mühasibat','Mühasib','2025-07-17',0,0,null],['murad','Murad Kərimov','Müştəri xidməti','Operator','2022-10-03',0,0,0],['zehra','Zəhra Nəbiyeva','Müştəri xidməti','Operator','2020-06-22',2,0,9]];
+const L0=[['kamran','ann','2026-12-07','2026-12-20',1,45],['sevinc','sick','2026-12-10','2026-12-13',1],['murad','trip','2026-12-16','2026-12-18',1],['elvin','ann','2026-12-28','2027-01-10',0],['gunay','ann','2027-01-04','2027-01-17',1,46],['orxan','ann','2027-01-18','2027-01-31',0],['zehra','ann','2027-01-25','2027-02-03',1],['aysel','ann','2027-02-01','2027-02-14',1],['sevinc','ann','2027-02-08','2027-02-21',1],['elvin','ann','2026-08-03','2026-08-10',2,31],['tural','ann','2026-07-06','2026-07-12',2,28],['gunay','ann','2026-09-14','2026-09-19',2,38]];
+let S,U=null,tt;
+const fresh=()=>({v:'cal',who:'elvin',P:P0.map(p=>({id:p[0],n:p[1],d:p[2],pos:p[3],h:p[4],base:21,x:p[5],c:p[6],u:p[7]})),L:L0.map((l,i)=>({id:i,p:l[0],k:l[1],a:l[2],b:l[3],s:l[4],no:l[5]})),m:0,three:1,rej:null,edit:0,ord:null,ph:'home',kd:'ann',pm:0,pa:null,pb:null,dep:''});
+const per=id=>S.P.find(p=>p.id==id),ini=n=>n.split(' ').map(w=>w[0]).join('');
+const plan=(id,wait,skip)=>S.L.filter(l=>l.p==id&&l.k=='ann'&&l.id!==skip&&(l.s==1||wait&&l.s==0)).reduce((s,l)=>s+days(l.a,l.b).n,0);
+const left=(id,skip)=>{const p=per(id);return p.u==null?null:p.base+p.x+p.c-p.u-plan(id,0,skip)};
+const year=(h,on=TODAY)=>{let y=+on.slice(0,4);if(on.slice(5)<h.slice(5))y--;return[y+h.slice(4),add(y+1+h.slice(4),-1)]};
+const clash=l=>S.L.filter(o=>o.id!==l.id&&o.s>=0&&per(o.p).d==per(l.p).d&&o.p!=l.p&&o.a<=l.b&&o.b>=l.a);
+const tone=n=>n<0?'red':n<=3?'amb':'';
+
+/* ---------- request card ---------- */
+const rq=l=>{const p=per(l.p),d=days(l.a,l.b),was=left(l.p),now=was-(l.k=='ann'?d.n:0),c=clash(l),size=S.P.filter(x=>x.d==p.d).length;
+return`<article class="card pad rq"><div class="who"><span class="av">${ini(p.n)}</span><div><h3><button class="lnk" data-emp="${p.id}">${p.n}</button></h3><span class="mut">${p.pos} · ${p.d}</span></div><div class="d">${span(l.a,l.b)}<small>${K[l.k][0]} · ${d.n} gün</small></div></div>
+${l.k=='ann'?`<div class="eq num"><i>Qalıq</i><b>${was}</b><i>→ təsdiqdən sonra</i><b class="${tone(now)}">${now}</b><i>gün</i></div>`:`<div class="eq"><i>Əmək məzuniyyəti qalığına təsir etmir</i></div>`}
+${now<0?`<div class="say red">${IC.warn}<span>${-now} gün çatmır. Razılaşdırılıbsa təsdiqləyə bilərsiniz — fərq növbəti iş ilindən tutulacaq.</span></div>`:''}
+${c.length?`<div class="say amb">${IC.ppl}<span>Bu günlərdə şöbədən yoxdur: ${c.map(o=>`<b>${per(o.p).n}</b>, ${span(o.a,o.b)}${o.s?'':' (baxılır)'}`).join('; ')}. Şöbədə ${size} nəfərdir.</span></div>`:`<div class="say ok">${IC.ok}<span>Bu günlərdə şöbədən başqa heç kim yoxluqda deyil.</span></div>`}
+${d.h.length?`<div class="mut">Bayram günləri sayılmır: ${d.h.map(dm).join(', ')}</div>`:''}
+${S.rej===l.id?`<div class="why"><input id="why" placeholder="Rədd səbəbi — əməkdaş görəcək"><button class="b s" data-no="${l.id}">Rədd et</button><button class="b s" data-rej="">Ləğv et</button></div>`:`<div class="act"><button class="b p" data-yes="${l.id}">Təsdiqlə</button><button class="b" data-rej="${l.id}">Rədd et</button></div>`}</article>`};
+const wait=()=>S.L.filter(l=>l.s==0);
+const queue=()=>`<section id="q" aria-label="Qərar gözləyir">${wait().map(rq).join('')||`<div class="card pad empty">${IC.ok.replace('<svg','<svg width="20"')}<span>Qərar gözləyən müraciət yoxdur.</span></div>`}</section>`;
+
+/* ---------- calendar ---------- */
+const range=()=>{const n=innerWidth<=640?1:S.three?3:1,a=Date.UTC(2026,11+S.m,1),b=Date.UTC(2026,11+S.m+n,0);return{a,b,n,t:(b-a)/D+1}};
+const cal=()=>{const R=range(),pc=t=>((t-R.a)/D/R.t*100).toFixed(3),w=(100/R.t).toFixed(3);let bg='';
+for(let t=R.a;t<=R.b;t+=D){const d=iso(t),wd=new Date(t).getUTCDay();if(HOL[d])bg+=`<i class="ho" title="${HOL[d]}" style="left:${pc(t)}%;width:${w}%"></i>`;else if(wd==0||wd==6)bg+=`<i class="we" style="left:${pc(t)}%;width:${w}%"></i>`;if(d.endsWith('-01')&&t>R.a)bg+=`<i class="mo" style="left:${pc(t)}%"></i>`}
+if(ts(TODAY)>=R.a&&ts(TODAY)<=R.b)bg+=`<i class="td" title="Bu gün" style="left:${pc(ts(TODAY)+D/2)}%"></i>`;
+let hd='';if(R.n==3)for(let i=0;i<3;i++){const t=Date.UTC(2026,11+S.m+i,1);hd+=`<span style="left:${pc(t)}%">${MC[new Date(t).getUTCMonth()]}</span>`}else for(let t=R.a;t<=R.b;t+=D){const n=new Date(t).getUTCDate();if(innerWidth>640||n%5==0||n==1)hd+=`<span class="dd ${iso(t)==TODAY?'t':''}" style="left:${pc(t)}%;width:${w}%;overflow:visible">${n}</span>`}
+if(R.n==3&&ts(TODAY)>=R.a&&ts(TODAY)<=R.b)hd+=`<span class="now" style="left:${pc(ts(TODAY)+D/2)}%;margin-left:6px">Bu gün, 14 dekabr</span>`;
+const sm=innerWidth<=640,has=id=>S.L.some(l=>l.p==id&&l.s>=0&&ts(l.b)>=R.a&&ts(l.a)<=R.b);let off=0;
+const deps=[...new Set(S.P.map(p=>p.d))].filter(d=>!S.dep||d==S.dep);
+const body=deps.map(d=>{const all=S.P.filter(p=>p.d==d),ps=sm?all.filter(p=>has(p.id)):all,ids=ps.map(p=>p.id),ls=S.L.filter(l=>l.s>=0&&ids.includes(l.p));let ov='',st=null,mx=0;off+=all.length-ps.length;if(!ps.length)return'';
+for(let t=R.a;t<=R.b+D;t+=D){const x=iso(t),c=t>R.b?0:new Set(ls.filter(l=>l.a<=x&&l.b>=x).map(l=>l.p)).size;if(c>=2){if(st==null)st=t;mx=Math.max(mx,c)}else if(st!=null){ov+=`<i class="ov" style="font-style:normal;left:${pc(st)}%;width:${((t-st)/D/R.t*100).toFixed(3)}%" title="${span(iso(st),iso(t-D))}: eyni vaxtda ${mx} nəfər yoxdur">${(t-st)/D/R.t>.06?mx+' nəfər':mx}</i>`;st=null;mx=0}}
+return`<div class="row dep"><div class="nm">${d} · ${all.length} nəfər</div><div class="tr">${bg}${ov}</div></div>`+ps.map(p=>{const n=left(p.id);return`<div class="row"><div class="nm"><button class="lnk" data-emp="${p.id}">${p.n}</button><span class="n num ${n==null?'amb':tone(n)}" title="Qalan məzuniyyət günləri">${n==null?'?':n}</span></div><div class="tr">${bg}${S.L.filter(l=>l.p==p.id&&l.s>=0&&ts(l.b)>=R.a&&ts(l.a)<=R.b).map(l=>{const a=Math.max(ts(l.a),R.a),b=Math.min(ts(l.b),R.b),f=(b-a+D)/D/R.t,n=days(l.a,l.b).n;return`<button class="lv ${l.s?'':'wait'} ${l.nw?'new':''}" data-lv="${l.id}" style="left:${pc(a)}%;width:${(f*100).toFixed(3)}%;${l.s?'background:'+K[l.k][1]:''}" title="${p.n}: ${K[l.k][0]}, ${span(l.a,l.b)}, ${n} gün${l.s?'':' — baxılır'}"><span>${f>.14?n+' gün':n}</span></button>`}).join('')}</div></div>`}).join('')}).join('');
+const e=new Date(R.b);return`<section class="card"><div class="bar"><button class="ic" data-m="-1" aria-label="Əvvəlki ay">${IC.l}</button><h2>${R.n==3?MC[new Date(R.a).getUTCMonth()]+' – '+M[e.getUTCMonth()]:MC[e.getUTCMonth()]} ${e.getUTCFullYear()}</h2><button class="ic" data-m="1" aria-label="Növbəti ay">${IC.r}</button><div class="seg"><button class="${S.three?'':'on'}" data-three="0">Ay</button><button class="${S.three?'on':''}" data-three="1">3 ay</button></div><select id="dep" aria-label="Şöbə"><option value="">Bütün şöbələr</option>${[...new Set(S.P.map(p=>p.d))].map(d=>`<option ${d==S.dep?'selected':''}>${d}</option>`).join('')}</select>
+<div class="key"><span><i style="background:var(--ann)"></i>Məzuniyyət</span><span><i class="lv wait" style="position:static;height:12px;padding:0"></i>Baxılır</span><span><i style="background:var(--sick)"></i>Xəstəlik</span><span><i style="background:var(--trip)"></i>Ezamiyyət</span><span><i style="background:#fdd9b0"></i>Bayram</span></div></div>
+<div class="row hd"><div class="nm mut" style="font-size:13px">Əməkdaş<span class="n" style="font-weight:500">Qalıq, gün</span></div><div class="tr">${bg.replace(/<i class="we".*?<\/i>/g,'')}${hd}</div></div>${body}${off?`<p class="rest mut">Qalan ${off} nəfər bu ay işdədir.</p>`:''}</section>`};
+
+/* ---------- balances ---------- */
+const bal=()=>`<section class="card"><table><thead><tr><th>Əməkdaş</th><th>İş ili</th><th>Hüquq</th><th class="hb"></th><th>İstifadə</th><th>Planda</th><th>Qalıq</th></tr></thead><tbody>${S.P.map(p=>{const[a,b]=year(p.h),t=p.base+p.x+p.c,pl=plan(p.id),n=left(p.id),half=add(p.h,184)>TODAY;
+return`<tr><td><button class="lnk" style="font-weight:600" data-emp="${p.id}">${p.n}</button><div class="mut" style="font-size:13px">${p.pos}</div></td><td class="num full">${dot(a)} – ${dot(b)}${half?`<div class="amb" style="font-size:13px">Məzuniyyət hüququ 20.02.2027-dən</div>`:''}</td><td class="num" data-l="Hüquq"><b>${t}</b> <span class="mut ny">${p.x||p.c?'= '+p.base+(p.x?' + '+p.x+' staj':'')+(p.c?' + '+p.c+' keçən il':''):''}</span></td><td class="hb"><div class="meter"><i style="width:${(p.u||0)/t*100}%"></i><i style="width:${pl/t*100}%"></i></div></td>
+${p.u==null?`<td colspan="3" class="full"><div class="open"><span class="amb">LeadDrive-dan əvvəl istifadə edib:</span><input id="op-${p.id}" type="number" min="0" max="60" aria-label="İstifadə edilmiş gün"><span>gün</span><button class="b s" data-open="${p.id}">Yadda saxla</button></div></td>`:`<td class="num" data-l="İstifadə">${p.u}</td><td class="num" data-l="Planda">${pl||'—'}</td><td class="num" data-l="Qalıq"><b class="big ${tone(n)}">${n}</b> <span class="mut">gün</span></td>`}</tr>`}).join('')}</tbody></table></section>
+<p class="mut" style="margin-top:12px;max-width:90ch">Qalıq işə qəbul tarixindən başlayan iş ili üzrə hesablanır. Hər yanvarda yenidən doldurmaq lazım deyil: yeni iş ili başlayanda norma özü əlavə olunur.</p>`;
+
+/* ---------- employee ---------- */
+const emp=()=>{const p=per(S.who),[a,b]=year(p.h),t=p.base+p.x+p.c,pl=plan(p.id),wt=plan(p.id,1)-pl,n=left(p.id),ls=S.L.filter(l=>l.p==p.id).sort((x,y)=>x.a<y.a?1:-1);
+return`<div class="head"><span class="av" style="width:52px;height:52px;font-size:17px">${ini(p.n)}</span><div><h1>${p.n}</h1><span class="mut">${p.pos} · ${p.d} · ${dot(p.h)} tarixindən işləyir</span></div><div class="r"><button class="b" data-v="cal">Təqvimə qayıt</button></div></div>
+<div class="two"><section class="card pad"><h2 class="t">Məzuniyyət</h2>${p.u==null?`<p class="amb" style="margin-bottom:10px">Başlanğıc qalıq daxil edilməyib.</p><button class="b" data-v="bal">Qalıqlar cədvəlində doldur</button>`:`<div class="hero"><span class="x num ${tone(n)}">${n}</span><p><b style="font-size:16px">gün qalıb</b><br><span class="mut">İş ili ${dot(a)} – ${dot(b)}${wt?`. Baxılan müraciət təsdiqlənsə, ${n-wt} gün qalacaq`:''}.</span></p></div>
+<div class="wy"><div class="meter"><i style="width:${p.u/t*100}%"></i><i style="width:${pl/t*100}%"></i></div><div class="leg num"><span><b>${t}</b> <span class="mut">hüquq</span></span><span><b>${p.u}</b> <span class="mut">istifadə edilib</span></span><span><b>${pl}</b> <span class="mut">təsdiqlənib, gələcək</span></span><span><b class="${tone(n)}">${n}</b> <span class="mut">sərbəst</span></span></div></div>`}</section>
+<section class="card pad"><h2 class="t">Hüquq necə yığılır<button class="b s" data-edit="${S.edit?0:1}">${S.edit?'Bağla':'Dəyişdir'}</button></h2><dl class="kv num" style="margin:0"><dt>Əsas məzuniyyət</dt><dd>${p.base} gün</dd><dt>Staja görə əlavə</dt><dd>${p.x?'+'+p.x+' gün':'—'}</dd><dt>Keçən iş ilindən</dt><dd>${p.c?'+'+p.c+' gün':'—'}</dd><dt>Cəmi</dt><dd style="font-size:17px">${t} gün</dd></dl>
+${S.edit?`<div class="frm"><label>Əsas, gün<input id="f-b" type="number" value="${p.base}"></label><label>Əlavə, gün<input id="f-x" type="number" value="${p.x}"></label><label style="grid-column:1/-1">Səbəb<input id="f-r" placeholder="Məsələn: 14 yaşadək iki uşaq"></label><button class="b p" data-save="${p.id}">Yadda saxla</button></div>`:''}</section>
+<section class="card pad" style="grid-column:1/-1"><h2 class="t">Tarixçə və əmrlər</h2><ul class="hist">${ls.map(l=>`<li><i style="width:10px;height:10px;border-radius:50%;background:${K[l.k][1]}"></i><span><b>${K[l.k][0]}</b>, ${span(l.a,l.b)} ${l.b.slice(0,4)} · ${days(l.a,l.b).n} gün</span><span class="${l.s==1?'ok':l.s==0?'amb':l.s==2?'mut':'red'}">${['Baxılır','Təsdiqlənib','İstifadə edilib'][l.s]||'Rədd edilib'}</span>${l.s>0&&l.k=='ann'?`<button class="b s" data-ord="${l.id}">${l.no?'Əmr № '+l.no+'-M':'Əmr hazırla'}</button>`:''}</li>`).join('')||'<li class="mut">Hələ məzuniyyət olmayıb.</li>'}</ul></section></div>`};
+
+/* ---------- orders ---------- */
+const ords=()=>{const ap=S.L.filter(l=>l.s>0&&l.k=='ann').sort((a,b)=>a.a<b.a?-1:1),no=ap.filter(l=>!l.no),yes=ap.filter(l=>l.no).sort((a,b)=>b.no-a.no);if(S.ord==null||!ap.some(l=>l.id==S.ord))S.ord=(no[0]||yes[0]).id;
+const l=S.L.find(x=>x.id==S.ord),p=per(l.p),d=days(l.a,l.b),[a,b]=year(p.h,l.a),nx=Math.max(...yes.map(x=>x.no))+1,late=(ts(l.a)-ts(TODAY))/D,it=x=>`<button class="o ${x.id==l.id?'on':''}" data-ord="${x.id}"><span>${per(x.p).n}</span><span class="mut" style="font-size:13px;font-weight:400">${x.no?'№ '+x.no+'-M · ':''}${span(x.a,x.b)} · ${days(x.a,x.b).n} gün</span></button>`;
+return`<div class="ord"><section class="card ol"><h2 class="${no.length?'amb':'ok'}">${no.length?'Əmr gözləyir: '+no.length:'Bütün məzuniyyətlərin əmri var'}</h2>${no.map(it).join('')}<h2 style="border-top:1px solid var(--line)">Əmrlər jurnalı, 2026</h2>${yes.map(it).join('')}</section>
+<div><div class="act" style="margin:0 0 14px;align-items:center">${l.no?`<button class="b p" data-file>PDF yüklə</button><span class="ok">№ ${l.no}-M əmri jurnaldadır</span>`:`<button class="b p" data-mk="${l.id}">№ ${nx}-M ilə təsdiqlə</button><span class="${late<5?'red':'mut'}">${late<5?'Əmr məzuniyyətdən ən azı 5 gün əvvəl verilməlidir':'Başlanmasına '+late+' gün var — müddətə uyğundur'}</span>`}</div>
+<article class="paper"><p class="c">«Nümunə Ticarət» MMC</p><h2>ƏMR № ${l.no||nx}-M</h2><p class="c">${l.no?'':'layihə · '}Bakı şəhəri, ${dot(TODAY)}</p><p style="margin-top:20px"><b>Əmək məzuniyyətinin verilməsi haqqında</b></p><p style="margin-top:8px">Əməkdaşın ərizəsi əsasında və Azərbaycan Respublikası Əmək Məcəlləsinin 138-ci maddəsinə uyğun olaraq əmək məzuniyyəti verilsin:</p>
+<dl class="num"><dt>Əməkdaş</dt><dd>${p.n}</dd><dt>Vəzifə, şöbə</dt><dd>${p.pos}, ${p.d}</dd><dt>Məzuniyyətin növü</dt><dd>Əsas əmək məzuniyyəti</dd><dt>İş ili</dt><dd>${dot(a)} – ${dot(b)}</dd><dt>Müddət</dt><dd>${d.n} təqvim günü</dd><dt>Başlayır – bitir</dt><dd>${dot(l.a)} – ${dot(l.b)}</dd>${d.h.length?`<dt>Sayılmayan bayramlar</dt><dd>${d.h.map(dot).join(', ')}</dd>`:''}<dt>İşə çıxır</dt><dd>${dot(add(l.b,1))}</dd></dl><p>Mühasibat məzuniyyət haqqını hesablayıb ödəsin.</p><div class="sg"><div>Direktor, imza</div><div>${p.n}, əmrlə tanış oldum</div></div></article></div></div>`};
+
+/* ---------- phone ---------- */
+const phone=()=>{const p=per('tural'),n=left('tural'),my=S.L.filter(l=>l.p=='tural').slice().reverse(),t=p.base+p.x+p.c,pl=plan('tural'),[a,b]=year(p.h);let h;
+if(S.ph=='home')h=`<div><small>LeadDrive Time</small><h1>Sorğular</h1></div><div class="pc pg"><small>Məzuniyyət qalığım</small><div class="sum"><span class="x num">${n}</span><span>gün qalıb<br><small>${t} gündən</small></span></div><div class="m"><i style="width:${p.u/t*100}%"></i><i style="width:${pl/t*100}%"></i></div><small class="num">İş ilim ${dot(a)} – ${dot(b)}</small></div><button class="pb" data-ph="new">Yeni müraciət</button><b style="margin-top:6px">Müraciətlərim</b>${my.map(l=>`<div class="pc" style="padding:14px 16px"><div class="ch"><b>${K[l.k][0]}</b><b style="color:${['#815300','#17674f','#536d63'][l.s]||'#a8313c'}">${['Baxılır','Təsdiqlənib','İstifadə edilib'][l.s]||'Rədd edilib'}</b></div><small class="num">${span(l.a,l.b)} · ${days(l.a,l.b).n} gün${l.no?' · əmr № '+l.no+'-M':''}${l.why?'<br>'+esc(l.why):''}</small></div>`).join('')||'<small>Hələ müraciət yoxdur.</small>'}`;
+else{const f=Date.UTC(2026,11+S.pm,1),dt=new Date(f),off=(dt.getUTCDay()+6)%7,len=new Date(Date.UTC(2026,12+S.pm,0)).getUTCDate(),d=S.pa?days(S.pa,S.pb||S.pa):null,after=d&&S.kd=='ann'?n-d.n:n;let c=['B.e','Ç.a','Ç','C.a','C','Ş','B'].map(x=>`<span>${x}</span>`).join('')+'<span></span>'.repeat(off);
+for(let i=0;i<len;i++){const s=iso(f+i*D),z=S.pb||S.pa,r=S.pa&&s>=S.pa&&s<=z;c+=`<button data-d="${s}" ${s<TODAY?'disabled':''} class="${HOL[s]?'h ':''}${r?'r ':''}${r&&s==S.pa?'e a ':''}${r&&s==z?'e z':''}" aria-label="${dm(s)}">${i+1}</button>`}
+h=`<div class="ch"><h1 style="font-size:21px">Yeni müraciət</h1><button data-ph="home" aria-label="Bağla">✕</button></div><div class="kd">${['ann','sick','unp','edu'].map(k=>`<button class="${S.kd==k?'on':''}" data-kd="${k}">${K[k][0]}</button>`).join('')}</div><div class="pc"><div class="ch"><button data-pm="-1" aria-label="Əvvəlki ay">‹</button><b>${MC[dt.getUTCMonth()]} ${dt.getUTCFullYear()}</b><button data-pm="1" aria-label="Növbəti ay">›</button></div><div class="cal num">${c}</div></div>
+<div class="pc">${d?`<b>${span(S.pa,S.pb||S.pa)} · ${d.n} gün</b>${d.h.length?`<br><small>Bayram sayılmır: ${d.h.map(dm).join(', ')}</small>`:''}${S.kd=='ann'?`<div class="sum num" style="margin-top:8px"><small>Qalıq</small><b>${n}</b><small>→</small><b style="${after<0?'color:#a8313c':''}">${after}</b><small>gün</small></div>${after<0?'<small style="color:#a8313c">Günlər çatmır. Göndərə bilərsiniz, qərarı rəhbər verəcək.</small>':''}`:'<br><small>Əmək məzuniyyəti qalığına təsir etmir.</small>'}`:'<small>İlk və son günü təqvimdə seçin.</small>'}</div><button class="pb" data-send ${d?'':'disabled'}>Müraciət göndər</button>`}
+$('#ph').innerHTML=`<div class="st"><span>09:41</span><span>5G ▮</span></div><div class="in">${h}</div><div class="nb"><span>${IC.clock}Gün</span><span class="on">${IC.sun}Sorğular</span><span>${IC.bell}Bildirişlər</span><span>${IC.ppl}Profil</span></div>`;
+const w=S.L.filter(l=>l.p=='tural'&&l.s==0);$('#side').innerHTML=`<h2>${w.length?'Rəhbər və HR dərhal bunu görür':'Rəhbərin ekranı'}</h2><p class="mut">${w.length?'Təsdiqləyin — telefondakı status və qalıq dəyişəcək.':'Telefonda müraciət göndərin: o, burada və təqvimdə görünəcək.'}</p>`+(w.map(rq).join('<br>')||`<div class="card pad empty"><span>Tural Əliyevdən yeni müraciət yoxdur.</span></div>`)};
+
+/* ---------- shell ---------- */
+const STEP=[['cal','Календарь и заявки','HR и руководитель видят заявку вместе с остатком «было → станет» и теми, кто в эти дни уже отсутствует. Нажмите «Təsdiqlə»: штриховка в календаре станет сплошной. Оранжевая полоса у отдела — дни, когда отсутствуют двое и больше.'],['bal','Остатки','Остаток считается по рабочему году сотрудника, от даты приёма. У новой компании один раз вводят, сколько дней уже использовано, — как у Leyla Hüseynova в таблице.'],['emp','Карточка сотрудника','Откуда взялись дни, что уже истрачено и все отпуска с приказами. «Dəyişdir» меняет норму, с причиной.'],['ord','Приказ','Приказ собирается сам из заявки и карточки, номер идёт по порядку. Текст — образец: до выпуска его должен проверить бухгалтер или кадровик.'],['tel','Телефон сотрудника','Сотрудник видит остаток до подачи. Нажмите «Yeni müraciət», выберите первый и последний день и отправьте — заявка появится рядом, у руководителя, и в календаре.']];
+const draw=()=>{const t=S.v=='tel';$('#steps').innerHTML=STEP.map(s=>`<button data-v="${s[0]}" aria-current="${s[0]==S.v}">${s[1]}</button>`).join('');$('#note').textContent=STEP.find(s=>s[0]==S.v)[2];$('#crm').style.display=t?'none':'';$('#tel').style.display=t?'grid':'none';
+if(t)return phone();const w=wait().length,nav=[['clock','Bu gün'],['grid','Tabel'],['sun','Məzuniyyətlər'],['ppl','Əməkdaşlar'],['msg','İzahatlar'],['bar','Hesabatlar'],['set','Parametrlər']],on=S.v=='emp'?3:2;
+$('#side-nav').innerHTML=nav.map((x,i)=>`<button class="i ${i==on?'on':''}" ${i==2?'data-v="cal"':'data-x'} aria-label="${x[1]}">${IC[x[0]]}<span>${x[1]}</span></button>`).join('');
+$('#main').innerHTML=`<nav class="tabs hb">${nav.map((x,i)=>`<button class="${i==on?'on':''}" ${i==2?'data-v="cal"':'data-x'}>${x[1]}</button>`).join('')}</nav>`+(S.v=='emp'?emp():`<div class="head"><h1>Məzuniyyətlər</h1><div class="r"><button class="b" data-hr>Əməkdaş üçün yaz</button><button class="b" data-file>Excel yüklə</button></div></div><div class="tabs" style="margin-bottom:18px">${[['cal','Təqvim'+(w?' · '+w:'')],['bal','Qalıqlar'],['ord','Əmrlər']].map(x=>`<button class="${S.v==x[0]?'on':''}" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`+(S.v=='cal'?queue()+cal():S.v=='bal'?bal():ords()));S.L.forEach(l=>l.nw=0)};
+const say=(m,undo)=>{const t=$('#toast');t.firstChild.textContent=m;t.lastChild.hidden=!undo;t.lastChild.style.display=undo?'':'none';U=undo||null;t.className='on';clearTimeout(tt);tt=setTimeout(()=>t.className='',6000)};
+const snap=()=>JSON.stringify(S),L=id=>S.L.find(l=>l.id==id),go=v=>{S.v=v;S.rej=null;try{history.replaceState(null,'','#'+v)}catch{}draw();scrollTo(0,0)};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,old=snap();
+if(b.id=='reset'){S=fresh();return go('cal')}
+if(b.parentNode.id=='toast'){if(U){S=JSON.parse(U);$('#toast').className='';draw()}return}
+if(d.v)return go(d.v);
+if('hr'in d)return say('Такая форма у HR уже есть в «Kadr uçotu» — кнопку ставим и сюда');
+if('x'in d)return say('В макете открывается только раздел отпусков');
+if('file'in d)return say('В макете файл не скачивается');
+if(d.emp){S.who=d.emp;S.edit=0;return go('emp')}
+if(d.m){S.m=Math.max(0,Math.min(6,S.m+ +d.m));return draw()}
+if(d.three){S.three=+d.three;return draw()}
+if('rej'in d){S.rej=d.rej===''?null:+d.rej;draw();$('#why')?.focus();return}
+if(d.yes){const l=L(d.yes);l.s=1;l.nw=1;draw();return say(per(l.p).n+': məzuniyyət təsdiqləndi',old)}
+if(d.no){const y=$('#why').value.trim();if(!y){$('#why').focus();return say('Səbəbi yazın')}const l=L(d.no);l.s=-1;l.why=y;S.rej=null;draw();return say(per(l.p).n+': müraciət rədd edildi',old)}
+if(d.lv){const l=L(d.lv);if(l.s>0&&l.k=='ann'){S.ord=l.id;return go('ord')}S.who=l.p;return go('emp')}
+if(d.open){const v=$('#op-'+d.open).value;if(v==='')return $('#op-'+d.open).focus();per(d.open).u=Math.max(0,+v);draw();return say('Başlanğıc qalıq yadda saxlanıldı',old)}
+if(d.edit){S.edit=+d.edit;return draw()}
+if(d.save){const p=per(d.save);if(!$('#f-r').value.trim()){$('#f-r').focus();return say('Səbəbi yazın')}p.base=+$('#f-b').value;p.x=+$('#f-x').value;S.edit=0;draw();return say('Norma dəyişdirildi',old)}
+if(d.ord){S.ord=+d.ord;return S.v=='ord'?draw():go('ord')}
+if(d.mk){const l=L(d.mk);l.no=Math.max(...S.L.map(x=>x.no||0))+1;draw();return say('№ '+l.no+'-M əmri jurnala yazıldı',old)}
+if(d.ph){S.ph=d.ph;S.pa=S.pb=null;S.pm=0;return draw()}
+if(d.kd){S.kd=d.kd;return draw()}
+if(d.pm){S.pm=Math.max(0,Math.min(6,S.pm+ +d.pm));return draw()}
+if(d.d){if(!S.pa||S.pb||d.d<S.pa){S.pa=d.d;S.pb=null}else S.pb=d.d;return draw()}
+if('send'in d){S.L.push({id:S.L.length,p:'tural',k:S.kd,a:S.pa,b:S.pb||S.pa,s:0,nw:1});S.ph='home';S.pa=S.pb=null;draw();return say('Müraciət göndərildi')}});
+document.addEventListener('change',e=>{if(e.target.id=='dep'){S.dep=e.target.value;draw()}});
+let lw=innerWidth;addEventListener('resize',()=>{if((lw<=640)!=(innerWidth<=640))draw();lw=innerWidth});
+S=fresh();const h0=location.hash.slice(1);if(STEP.some(s=>s[0]==h0))S.v=h0;draw();
+}
+</script>
+</body>
+</html>

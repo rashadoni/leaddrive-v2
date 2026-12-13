@@ -27,7 +27,7 @@ export const ATTENDANCE_REPORTS = {
   late: { kind: "table", period: "range", mode: "DAY", form: "LATE_EARLY", columns: ATTENDANCE_DAY_REPORT_COLUMNS },
   overtime: { kind: "table", period: "range", mode: "OVERTIME", form: "ALL", columns: DEFAULT_ATTENDANCE_VIEW_COLUMNS.OVERTIME },
   absenceKinds: { kind: "table", period: "range", mode: "ABSENCE_KINDS", form: "ALL", columns: DEFAULT_ATTENDANCE_VIEW_COLUMNS.ABSENCE_KINDS },
-  leaveBalances: { kind: "component" },
+  leaveBalances: { kind: "page", href: "/mtm/attendance/leave?tab=balances" },
   teams: { kind: "table", period: "range", mode: "TEAM", form: "ALL", columns: DEFAULT_ATTENDANCE_VIEW_COLUMNS.TEAM },
   journal: { kind: "table", period: "range", mode: "JOURNAL", form: "JOURNAL", columns: DEFAULT_ATTENDANCE_VIEW_COLUMNS.JOURNAL },
   decisions: { kind: "component" },
