@@ -20,8 +20,19 @@
  *  - a meeting booked on a contact carries it, files NO new lead, and its task
  *    lands on that contact;
  *  - a meeting booked on a lead reuses that lead instead of making a second;
- *  - a meeting booked for somebody new still files a lead, exactly as before;
  *  - a customer id from another organization is refused and books nothing.
+ *
+ * Since 2026-12-13 (owner: «Да, контактом») nobody has to pick the customer: the number finds the
+ * card, and a new client becomes a contact instead of one more lead. And «Müştərilər» lists them all
+ * (lib/booking/clients). Also proved here:
+ *  - a new client of a booking is one contact, however the second booking writes the number, and two
+ *    bookings made before the follow-up ran are still one person;
+ *  - at the plan's contact limit the client is written down as a lead, as before, not lost;
+ *  - the list, its tiles, filters and search count visits by what happened, whatever time zone the
+ *    database is set to, and show each person only the clients of the meetings they may see;
+ *  - «Yeni müştəri» refuses a number somebody already holds — two presses at once make one card —
+ *    and says who holds it only to a person who may see numbers;
+ *  - a salon with Meetings and no CRM finds its own clients in the staff form.
  *
  * Set BOOKING_CLIENT_LINK_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55503:5432 postgres:16
@@ -73,6 +84,8 @@ const ROOT = process.cwd()
 const ORG = "org-booking-link"
 const OTHER_ORG = "org-booking-link-other"
 const MASKED_ORG = "org-booking-link-masked"
+/** Meetings and nothing else: no CRM, no Sales. */
+const SALON = "org-booking-link-salon"
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 
 function prismaCli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
@@ -112,6 +125,9 @@ pgDescribe("booking a customer the CRM already has", () => {
   let bypass!: typeof import("@/lib/rls-context").runWithRlsBypass
   let clientsGet!: typeof import("@/app/api/v1/bookings/clients/route").GET
   let availabilityGet!: typeof import("@/app/api/v1/bookings/availability/route").GET
+  let clientsPost!: typeof import("@/app/api/v1/bookings/clients/route").POST
+  let cardGet!: typeof import("@/app/api/v1/bookings/clients/[type]/[id]/route").GET
+  let cardPatch!: typeof import("@/app/api/v1/bookings/clients/[type]/[id]/route").PATCH
   let bookingsPost!: typeof import("@/app/api/v1/bookings/route").POST
   let drainEffects!: typeof import("@/lib/booking/effect-worker").drainBookingEffects
   let tenant!: typeof import("@/lib/rls-context").runWithTenant
@@ -168,9 +184,14 @@ pgDescribe("booking a customer the CRM already has", () => {
     // its aggregate head with raw SQL that relies on it.
     prismaCli(["db", "execute", "--url", scratch!.url, "--stdin"], process.env,
       `ALTER TABLE "event_aggregate_heads" ALTER COLUMN "id" SET DEFAULT gen_random_uuid();`)
+    // Meetings are stored in UTC; what counts as «already been» must not depend on the server's zone.
+    prismaCli(["db", "execute", "--url", adminUrl!, "--stdin"], process.env, `ALTER DATABASE "${scratch!.name}" SET timezone TO 'America/New_York';`)
     prisma = (await import("@/lib/prisma")).prisma
     bypass = (await import("@/lib/rls-context")).runWithRlsBypass
     clientsGet = (await import("@/app/api/v1/bookings/clients/route")).GET
+    clientsPost = (await import("@/app/api/v1/bookings/clients/route")).POST
+    cardGet = (await import("@/app/api/v1/bookings/clients/[type]/[id]/route")).GET
+    cardPatch = (await import("@/app/api/v1/bookings/clients/[type]/[id]/route")).PATCH
     availabilityGet = (await import("@/app/api/v1/bookings/availability/route")).GET
     bookingsPost = (await import("@/app/api/v1/bookings/route")).POST
     drainEffects = (await import("@/lib/booking/effect-worker")).drainBookingEffects
@@ -181,8 +202,9 @@ pgDescribe("booking a customer the CRM already has", () => {
         [ORG, "booking-link", { timezone: "Asia/Baku" }],
         [OTHER_ORG, "booking-link-other", { timezone: "Asia/Baku" }],
         [MASKED_ORG, "booking-link-masked", { timezone: "Asia/Baku", hideCustomerPhoneForOperators: true }],
+        [SALON, "booking-link-salon", { timezone: "Asia/Baku" }],
       ] as const) {
-        await prisma.organization.create({ data: { id, name: slug, slug, modules: { crm: true, sales: true }, settings } })
+        await prisma.organization.create({ data: { id, name: slug, slug, modules: id === SALON ? { booking: true } : { crm: true, sales: true }, settings } })
         for (const role of ["admin", "sales", "support"]) {
           await prisma.user.create({ data: { id: `${role}-${id}`, organizationId: id, email: `${role}@${id}.test`, name: role, passwordHash: "-", role } })
         }
@@ -305,19 +327,65 @@ pgDescribe("booking a customer the CRM already has", () => {
       expect(await leadCount()).toBe(before)
     })
 
-    it("still files a lead for a customer nobody picked — a new caller is written down as before", async () => {
-      const before = await leadCount()
-      const slot = (await freeSlot(`page-${ORG}`, 3))[0]
-      const created = await book(`page-${ORG}`, slot.startsAt, { name: "Təzə Zəng", phone: "+994 55 000 11 22" })
-      expect(created.status, JSON.stringify(created.body)).toBe(201)
+    const contactsOf = (org: string) => bypass(() => prisma.contact.findMany({ where: { organizationId: org }, orderBy: { createdAt: "asc" } }))
+    const rowOf = (id: string) => bypass(() => prisma.booking.findFirstOrThrow({ where: { id } }))
+
+    it("writes a new client down as a contact, not as one more lead, and their next booking finds it", async () => {
+      const leadsBefore = await leadCount()
+      const contactsBefore = (await contactsOf(ORG)).length
+      const [first, second] = await freeSlot(`page-${ORG}`, 3)
+      const created = await book(`page-${ORG}`, first.startsAt, { name: "Təzə Zəng", phone: "0 55 000 11 22" })
+      // Booked before the follow-up of the first one ran, by another name and another spelling.
+      const again = await book(`page-${ORG}`, second.startsAt, { name: "Zəng T.", phone: "+994 (55) 000-11-22" })
+      expect([created.status, again.status], JSON.stringify([created.body, again.body])).toEqual([201, 201])
 
       await drain(ORG)
-      const row = await bypass(() => prisma.booking.findFirstOrThrow({ where: { id: created.body.data.id } }))
-      expect(row.leadId).not.toBeNull()
-      expect(row.contactId).toBeNull()
-      expect(await leadCount()).toBe(before + 1)
-      const lead = await bypass(() => prisma.lead.findFirstOrThrow({ where: { id: row.leadId! } }))
-      expect(lead.contactName).toBe("Təzə Zəng")
+      const row = await rowOf(created.body.data.id)
+      expect(row.leadId).toBeNull()
+      expect((await rowOf(again.body.data.id)).contactId).toBe(row.contactId)
+      expect(await leadCount()).toBe(leadsBefore)
+      const contacts = await contactsOf(ORG)
+      expect(contacts.length).toBe(contactsBefore + 1)
+      // Spelled the way the WhatsApp webhook and the contact form spell one.
+      expect(contacts.find((item) => item.id === row.contactId)).toMatchObject({ fullName: "Təzə Zəng", phone: "+994550001122", source: "booking" })
+      const task = await bypass(() => prisma.task.findFirstOrThrow({ where: { id: row.taskId! } }))
+      expect(task).toMatchObject({ relatedType: "contact", relatedId: row.contactId })
+    })
+
+    it("files a typed number on the card that already holds it — a contact's or a lead's", async () => {
+      const before = [await leadCount(), (await contactsOf(ORG)).length]
+      const slots = await freeSlot(`page-${ORG}`, 6)
+      const known = await book(`page-${ORG}`, slots[0].startsAt, { name: "Elvin", phone: "0501112233" })
+      const lead = await book(`page-${ORG}`, slots[1].startsAt, { name: "Günel", phone: "+994 55 440 18 02" })
+      await drain(ORG)
+      expect(await rowOf(known.body.data.id)).toMatchObject({ contactId: elvinContactId, leadId: null })
+      expect(await rowOf(lead.body.data.id)).toMatchObject({ contactId: null, leadId: gunelLeadId })
+      expect([await leadCount(), (await contactsOf(ORG)).length]).toEqual(before)
+      // The name on the card stays the one the company knows them by.
+      expect((await contactsOf(ORG)).find((item) => item.id === elvinContactId)?.fullName).toBe("Elvin Əliyev")
+    })
+
+    it("gives a WhatsApp sender known only by number the name they book under", async () => {
+      const sender = await bypass(() => prisma.contact.create({ data: { organizationId: ORG, fullName: "WhatsApp +994771010101", phone: "+994771010101", source: "whatsapp" } }))
+      const created = await book(`page-${ORG}`, (await freeSlot(`page-${ORG}`, 7))[0].startsAt, { name: "Aytən Rzayeva", phone: "077 101 01 01" })
+      await drain(ORG)
+      expect((await rowOf(created.body.data.id)).contactId).toBe(sender.id)
+      expect((await contactsOf(ORG)).find((item) => item.id === sender.id)?.fullName).toBe("Aytən Rzayeva")
+    })
+
+    it("writes the client down as a lead when the plan has no room for another contact", async () => {
+      const before = [await leadCount(), (await contactsOf(ORG)).length]
+      await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { maxContacts: 1 } }))
+      try {
+        const created = await book(`page-${ORG}`, (await freeSlot(`page-${ORG}`, 8))[0].startsAt, { name: "Yer Yoxdur", phone: "+994 70 900 80 70" })
+        await drain(ORG)
+        const row = await rowOf(created.body.data.id)
+        expect(row.contactId).toBeNull()
+        expect(await bypass(() => prisma.lead.findFirstOrThrow({ where: { id: row.leadId! } }))).toMatchObject({ contactName: "Yer Yoxdur" })
+        expect([await leadCount(), (await contactsOf(ORG)).length]).toEqual([before[0] + 1, before[1]])
+      } finally {
+        await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { maxContacts: -1 } }))
+      }
     })
 
     it("refuses to file the meeting on a record the booker may not read", async () => {
@@ -342,6 +410,172 @@ pgDescribe("booking a customer the CRM already has", () => {
       expect(created.status).toBe(404)
       expect(created.body.code).toBe("CLIENT_NOT_FOUND")
       expect(await bypass(() => prisma.booking.count({ where: { organizationId: ORG } }))).toBe(before)
+    })
+  })
+
+  describe("«Müştərilər»: everyone who booked, one card each", () => {
+    type Row = { type: "contact" | "lead"; id: string; name: string; phone: string | null; origin: string; visits: number; missed: number; lastVisit: string | null; nextVisit: string | null }
+    type Page = { items: Row[]; matching: number; stats: { total: number; fresh: number; upcoming: number; away: number }; nextOffset: number | null; mayAdd: boolean }
+    const DAY = 86_400_000
+    const ids: Record<string, string> = {}
+    let seq = 0
+
+    async function list(params: Record<string, string> = {}): Promise<Page> {
+      const res = await clientsGet(get(`/api/v1/bookings/clients?${new URLSearchParams({ view: "list", ...params })}`))
+      const body = await res.json()
+      expect(res.status, JSON.stringify(body)).toBe(200)
+      return body.data
+    }
+    const add = async (body: Record<string, unknown>) => {
+      const res = await clientsPost(post("/api/v1/bookings/clients", body))
+      return { status: res.status, body: await res.json() }
+    }
+    const at = (type: string, id: string) => ({ params: Promise.resolve({ type, id }) })
+    const card = async (type: string, id: string) => {
+      const res = await cardGet(get(`/api/v1/bookings/clients/${type}/${id}`), at(type, id))
+      return { status: res.status, body: await res.json() }
+    }
+    const edit = async (type: string, id: string, body: Record<string, unknown>) => {
+      const res = await cardPatch(new NextRequest(`http://localhost:3000/api/v1/bookings/clients/${type}/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), at(type, id))
+      return { status: res.status, body: await res.json() }
+    }
+    /** A meeting as it stands in the base, in the past or the future, whoever made it. */
+    const meeting = (org: string, client: { contactId?: string; leadId?: string }, data: { hours: number; status?: string; source?: string; host?: string; name?: string; made?: number }) => bypass(() => {
+      const startsAt = new Date(Date.now() + data.hours * 3_600_000)
+      seq += 1
+      return prisma.booking.create({ data: {
+        organizationId: org, bookingPageId: `page-${org}`, hostUserId: data.host ?? `admin-${org}`, startsAt, endsAt: new Date(startsAt.getTime() + 1_800_000),
+        name: data.name ?? "Müştəri", phone: "+994500000000", status: data.status ?? "confirmed", source: data.source ?? "public_link",
+        cancelTokenHash: `client-list-${seq}`, snapshot: { title: "Saç kəsimi" }, createdAt: new Date(Date.now() - (data.made ?? 0) * DAY), ...client,
+      } })
+    })
+
+    beforeAll(async () => {
+      await bypass(async () => {
+        const person = async (key: string, fullName: string, phone: string) => { ids[key] = (await prisma.contact.create({ data: { organizationId: SALON, fullName, phone, source: "whatsapp" } })).id }
+        await person("nigar", "Nigar Əliyeva", "+994 55 123 45 67")
+        await person("anar", "Anar Hüseynov", "0502223344")
+        await person("lale", "Lalə Kərimova", "+994519091011")
+        // Wrote in WhatsApp and never booked: a contact of the CRM, not a client of Meetings.
+        await person("writer", "Yalnız Yazan", "+994551231230")
+        ids.old = (await prisma.lead.create({ data: { organizationId: SALON, contactName: "Köhnə Lid", phone: "+994708887766", notes: "leyla ilə" } })).id
+      })
+      await meeting(SALON, { contactId: ids.nigar }, { hours: -24 * 10, source: "whatsapp", made: 12, status: "completed" })
+      // Began an hour ago and nobody pressed «completed»: the visit took place.
+      await meeting(SALON, { contactId: ids.nigar }, { hours: -1, source: "staff", made: 2, name: "Qızı Aylin" })
+      await meeting(SALON, { contactId: ids.nigar }, { hours: 1, source: "staff" })
+      await meeting(SALON, { contactId: ids.anar }, { hours: -48, status: "cancelled", host: `sales-${SALON}` })
+      await meeting(SALON, { contactId: ids.anar }, { hours: -72, status: "no_show", host: `sales-${SALON}` })
+      await meeting(SALON, { contactId: ids.lale }, { hours: -24 * 90, made: 95 })
+      await meeting(SALON, { leadId: ids.old }, { hours: -24 * 5, made: 40, host: `support-${SALON}` })
+    })
+    beforeEach(() => { signIn(SALON, "admin") })
+
+    it("counts what happened: visits, missed, the next booking, where the person came from first", async () => {
+      const page = await list()
+      const of = (id: string) => page.items.find((item) => item.id === id)
+      expect(of(ids.nigar)).toMatchObject({ type: "contact", origin: "whatsapp", visits: 2, missed: 0 })
+      expect(Date.parse(of(ids.nigar)!.nextVisit!)).toBeGreaterThan(Date.now())
+      expect(of(ids.anar)).toMatchObject({ origin: "link", visits: 0, missed: 2, lastVisit: null, nextVisit: null })
+      expect(of(ids.old)).toMatchObject({ type: "lead", name: "Köhnə Lid", visits: 1 })
+      expect(of(ids.writer)).toBeUndefined()
+      expect(page.stats).toEqual({ total: 4, fresh: 2, upcoming: 1, away: 1 })
+      expect((await list({ filter: "upcoming" })).items.map((item) => item.id)).toEqual([ids.nigar])
+      expect((await list({ filter: "away" })).items.map((item) => item.id)).toEqual([ids.lale])
+      expect((await list({ q: "055 123 45 67" })).items.map((item) => item.id)).toEqual([ids.nigar])
+      expect((await list({ q: "hüseyn" })).items.map((item) => item.id)).toEqual([ids.anar])
+      expect((await list({ q: "100%" })).matching).toBe(0)
+    })
+
+    it("opens the card with the visits, newest first, and says whom a visit was booked for", async () => {
+      const { status, body } = await card("contact", ids.nigar)
+      expect(status).toBe(200)
+      expect(body.data.visitsList.map((visit: { state: string }) => visit.state)).toEqual(["upcoming", "done", "done"])
+      expect(body.data.visitsList[1]).toMatchObject({ title: "Saç kəsimi", bookedAs: "Qızı Aylin" })
+      expect(body.data).toMatchObject({ canEdit: true, canLink: true, note: null })
+      expect((await card("contact", ids.writer)).status).toBe(404)
+      expect((await card("contact", elvinContactId)).status).toBe(404)
+    })
+
+    it("shows a member of staff the clients of their own meetings, and lets them change no other", async () => {
+      signIn(SALON, "sales")
+      expect((await list()).items.map((item) => item.id)).toEqual([ids.anar])
+      expect((await card("contact", ids.nigar)).status).toBe(404)
+      expect((await edit("contact", ids.nigar, { name: "Başqa" })).status).toBe(404)
+      expect((await edit("contact", ids.anar, { note: "gecikir" })).status).toBe(200)
+    })
+
+    it("shows support the client filed as a lead, without the lead's own notes or a link they may not make", async () => {
+      signIn(SALON, "support")
+      const { body } = await card("lead", ids.old)
+      expect(body.data).toMatchObject({ name: "Köhnə Lid", note: null, canLink: false, canEdit: false })
+      expect((await edit("lead", ids.old, { name: "X" })).status).toBe(403)
+      expect((await search("Köhnə Lid"))).toEqual([])
+    })
+
+    it("adds a client by hand once, however many times it is pressed, and everyone in Meetings sees them until they book", async () => {
+      const body = { name: " Səbinə Quliyeva ", phone: "070 333 22 11", email: "", note: "allergiya" }
+      const results = await Promise.all([add(body), add({ ...body, phone: "+994 70 333 22 11" }), add(body)])
+      expect(results.map((result) => result.status).sort()).toEqual([201, 409, 409])
+      const made = results.find((result) => result.status === 201)!.body.data.client
+      expect(results.filter((result) => result.status === 409).map((result) => result.body)).toEqual(
+        Array(2).fill({ error: "CLIENT_EXISTS", code: "CLIENT_EXISTS", existing: { type: "contact", id: made.id, name: "Səbinə Quliyeva" }, visible: true }))
+      expect(await bypass(() => prisma.contact.findFirstOrThrow({ where: { id: made.id } }))).toMatchObject({ phone: "+994703332211", source: "booking", organizationId: SALON })
+      expect((await card("contact", made.id)).body.data).toMatchObject({ note: "allergiya", origin: "manual", visits: 0 })
+      signIn(SALON, "sales")
+      expect((await list({ q: "Səbinə" })).items.map((item) => item.id)).toEqual([made.id])
+      await meeting(SALON, { contactId: made.id }, { hours: 30 })
+      expect((await list({ q: "Səbinə" })).items).toEqual([])
+    })
+
+    it("points at a contact the list does not show yet, so they can be booked instead of doubled", async () => {
+      const answer = await add({ name: "Kimsə", phone: "055 123 12 30" })
+      expect(answer.status).toBe(409)
+      expect(answer.body).toMatchObject({ existing: { id: ids.writer }, visible: false })
+    })
+
+    it("changes the name, the number and the note, clears the note, and leaves a colleague's CRM note alone", async () => {
+      await bypass(() => prisma.activity.create({ data: { organizationId: SALON, type: "note", contactId: ids.lale, description: "CRM qeydi" } }))
+      expect((await edit("contact", ids.lale, { name: "Lalə K.", phone: "051 909 10 12", note: "Leyla" })).status).toBe(200)
+      expect((await edit("contact", ids.lale, { note: "Leyla, səhər" })).status).toBe(200)
+      expect((await card("contact", ids.lale)).body.data).toMatchObject({ name: "Lalə K.", phone: "+994519091012", note: "Leyla, səhər" })
+      const notes = () => bypass(() => prisma.activity.findMany({ where: { contactId: ids.lale, type: "note" }, select: { description: true }, orderBy: { createdAt: "asc" } }))
+      expect((await notes()).map((note: { description: string | null }) => note.description)).toEqual(["CRM qeydi", "Leyla, səhər"])
+      expect((await edit("contact", ids.lale, { note: null })).status).toBe(200)
+      expect((await notes()).map((note: { description: string | null }) => note.description)).toEqual(["CRM qeydi"])
+      const taken = await edit("contact", ids.lale, { phone: "0502223344" })
+      expect(taken.status).toBe(409)
+      expect(taken.body.existing.id).toBe(ids.anar)
+      expect((await edit("contact", ids.lale, { name: "  " })).status).toBe(400)
+      expect((await edit("contact", ids.lale, { email: "not-an-email" })).status).toBe(400)
+    })
+
+    it("finds the salon's own clients in the staff form, without the CRM", async () => {
+      expect((await search("0551234567")).map((item) => item.id)).toEqual([ids.nigar])
+      expect((await names("Nigar"))).toEqual(["Nigar Əliyeva"])
+    })
+
+    it("refuses a new client at the plan's contact limit and writes nothing", async () => {
+      const before = await bypass(() => prisma.contact.count({ where: { organizationId: SALON } }))
+      await bypass(() => prisma.organization.update({ where: { id: SALON }, data: { maxContacts: 1 } }))
+      try {
+        const answer = await add({ name: "Artıq Adam", phone: "+994 99 100 10 10" })
+        expect([answer.status, answer.body.code]).toEqual([409, "CONTACT_LIMIT"])
+        expect(await bypass(() => prisma.contact.count({ where: { organizationId: SALON } }))).toBe(before)
+      } finally {
+        await bypass(() => prisma.organization.update({ where: { id: SALON }, data: { maxContacts: -1 } }))
+      }
+    })
+
+    it("tells a person who may not see numbers neither the number nor who holds it", async () => {
+      await meeting(MASKED_ORG, { contactId: maskedContactId }, { hours: -5, host: `sales-${MASKED_ORG}` })
+      signIn(MASKED_ORG, "sales")
+      const page = await list()
+      expect(page.items.map((item) => [item.id, item.phone])).toEqual([[maskedContactId, null]])
+      expect((await list({ q: "0501112233" })).items).toEqual([])
+      const answer = await add({ name: "Yoxlama", phone: "0501112233" })
+      expect(answer.status).toBe(409)
+      expect(answer.body).toMatchObject({ code: "CLIENT_EXISTS", existing: null, visible: false })
     })
   })
 })

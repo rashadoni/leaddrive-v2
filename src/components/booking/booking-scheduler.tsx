@@ -167,7 +167,10 @@ export function BookingScheduler({
   onStartChange?: (startsAt: string | null) => void
   /** Staff only: the customer the meeting is for, already known — the inbox conversation's
    *  contact (owner, 2026-11-15, «Görüş» in the inbox panel). The picker shows it linked. */
-  initialClient?: { link: BookingClientLink; phone: string; email?: string | null } | null
+  initialClient?: { link: BookingClientLink; phone: string; email?: string | null
+    /** False: only fill the form in. The card may not be read by this person, and a meeting filed on
+     *  it would be refused; the number finds the card by itself after the booking. */
+    linkable?: boolean } | null
 }) {
   const t = useTranslations("booking")
   const locale = useLocale()
@@ -182,7 +185,7 @@ export function BookingScheduler({
     ? { name: initialClient.link.name, phone: initialClient.phone, email: initialClient.email ?? "", note: "" }
     : { name: "", phone: "", email: "", note: "" })
   // Only a staff booking has one: the customer this meeting was pointed at.
-  const [client, setClient] = useState<BookingClientLink | null>(() => (staff && initialClient ? initialClient.link : null))
+  const [client, setClient] = useState<BookingClientLink | null>(() => (staff && initialClient && initialClient.linkable !== false ? initialClient.link : null))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [confirmed, setConfirmed] = useState<BookingConfirmation | null>(null)
