@@ -188,6 +188,42 @@ describe("the quote as the customer reads it", () => {
     expect(digits(q("quote-client-total"))).toBe(total)
   })
 
+  it("a private person pays no VAT: the total is the price itself, and the page says why (owner 2026-12-13)", async () => {
+    const offer = (vatPct: number | null) =>
+      buildClientQuoteView({
+        state: "open",
+        locale: "ru",
+        today: "2026-12-13",
+        quote: {
+          quoteNumber: "KP-2026-003",
+          version: 1,
+          currency: "AZN",
+          customerName: "Leyla Kərimova",
+          validUntil: null,
+          sentAt: null,
+          notes: null,
+          discountAmount: 0,
+          discountPct: null,
+          vatPct,
+          lineItems: [{ productName: "Saytın hazırlanması", description: null, quantity: 1, unitPrice: 2000, lineTotal: 2000, billingPeriod: "once" }],
+        },
+        organization: { name: "LeadDrive MMC", settings: {} },
+        manager: null,
+        answer: null,
+      })
+    const total = () => q("quote-client-total")!.textContent!.replace(/\s/g, "")
+    await open(offer(null))
+    expect(total()).toContain("2000,00")
+    expect(total()).not.toContain("сНДС")
+    expect(q("quote-client-no-vat")!.textContent).toBe("НДС не начисляется")
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    replies = {}
+    await open(offer(18))
+    expect(total()).toContain("2360,00")
+    expect(q("quote-client-no-vat")).toBeNull()
+  })
+
   it("reads in the customer's own language when they switch, and the PDF follows", async () => {
     await open(view())
     expect(container.firstElementChild!.getAttribute("lang")).toBe("ru")
