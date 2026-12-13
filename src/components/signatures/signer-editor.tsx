@@ -59,7 +59,7 @@ export function SignerEditor({ number, count, signer, me, places, selected, edit
       data-testid={`signer-${number}`}
       data-selected={selected}
     >
-      <div className="flex items-start gap-3">
+      <div className={cn("flex items-start gap-3", editing && "flex-wrap")}>
         {!each && <button
           type="button"
           onClick={onSelect}
@@ -70,7 +70,8 @@ export function SignerEditor({ number, count, signer, me, places, selected, edit
         >
           {number}
         </button>}
-        <div className="min-w-0 flex-1">
+        {/* while the person is typed in, the fields take the whole width of the card: beside the number and the buttons a name and a phone did not fit */}
+        <div className={cn("min-w-0", editing ? "order-last basis-full" : "flex-1")}>
           {editing ? (
             <div className="space-y-3">
               <div>
@@ -91,8 +92,8 @@ export function SignerEditor({ number, count, signer, me, places, selected, edit
                     {options.map((option) => (
                       <li key={option.key}>
                         <button type="button" className={OPTION} onClick={() => take(option.take)}>
-                          <span className="min-w-0 truncate font-medium">{option.name}</span>
-                          <span className="ml-auto shrink-0 truncate text-xs text-muted-foreground">{option.note}</span>
+                          <span className="shrink-0 font-medium">{option.name}</span>
+                          <span className="ml-auto min-w-0 truncate text-xs text-muted-foreground">{option.note}</span>
                         </button>
                       </li>
                     ))}
@@ -130,7 +131,7 @@ export function SignerEditor({ number, count, signer, me, places, selected, edit
           </div>}
           {!editing && (problems.name || problems.contact) && <div className="mt-1"><Problem text={(problems.name || problems.contact)!} /></div>}
         </div>
-        <div className={cn("flex shrink-0 items-center", !each && "flex-col")}>
+        <div className={cn("flex shrink-0 items-center", editing && "ml-auto", !each && !editing && "flex-col")}>
           {!editing && (
             <Hint text={t("editSigner")}><Button type="button" variant="ghost" size="icon" className="h-7 w-7" aria-label={t("editSigner")} onClick={() => onEdit(true)}><Pencil /></Button></Hint>
           )}
