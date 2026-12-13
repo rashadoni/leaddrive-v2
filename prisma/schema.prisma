@@ -1675,6 +1675,10 @@ model Contact {
   engagementScore   Int          @default(0)
   lastActivityAt    DateTime?
   preferredLanguage String? // "ru" | "en" | "az" — null = use org default
+  /// Values of the organisation's own fields (CustomField, entityType "contact"):
+  /// { fieldName: string | number | boolean }. Written only through
+  /// src/lib/custom-fields/own-fields.ts, as on a deal.
+  customFields      Json         @default("{}")
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
 

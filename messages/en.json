@@ -38491,7 +38491,9 @@
     "unsavedBack": "Go back",
     "unsavedDrop": "Don't save",
     "emptyTitleCompany": "A company has no custom fields yet",
-    "emptyAdminCompany": "Add what matters to your business — district, licence date, the number in your accounting system. The field appears on the card, in the form and in the list of companies."
+    "emptyAdminCompany": "Add what matters to your business — district, licence date, the number in your accounting system. The field appears on the card, in the form and in the list of companies.",
+    "emptyTitleContact": "A contact has no custom fields yet",
+    "emptyAdminContact": "Add what matters to your business — speciality, preferred way to reach them, a card number. The field appears on the card, in the form and in the list of contacts."
   },
   "campaignTabs": {
     "resultsTitle": "Campaign results",
@@ -38807,7 +38809,8 @@
     "viewMode": "How the list looks",
     "viewCards": "Cards",
     "viewTable": "Table",
-    "sortDeclined": "This list holds more than 20 000 records — narrow it with a filter to sort by a custom field. The usual order is shown now."
+    "sortDeclined": "This list holds more than 20 000 records — narrow it with a filter to sort by a custom field. The usual order is shown now.",
+    "createHintContact": "The field appears on the contact card and in its form, and becomes a column. Choice options, the required level and the lock are in Settings → Custom fields."
   },
   "dealNaming": {
     "title": "Deal code & name",
@@ -38989,7 +38992,8 @@
     "groupsCapped": "More than 20 000 deals match: the groups count the first 20 000. Narrow the list with a filter.",
     "sortBy": "Sort by «{column}»",
     "companiesCount": "{count, plural, one {# company} other {# companies}}",
-    "groupsCappedRecords": "More than 20 000 records match: the groups count the first 20 000. Narrow the list with a filter."
+    "groupsCappedRecords": "More than 20 000 records match: the groups count the first 20 000. Narrow the list with a filter.",
+    "contactsCount": "{count, plural, one {# contact} other {# contacts}}"
   },
   "dealQuotes": {
     "part": "Quotes",
