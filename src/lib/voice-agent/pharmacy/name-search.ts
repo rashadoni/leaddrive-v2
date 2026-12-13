@@ -1,5 +1,5 @@
 import { normalizePharmacyLabel } from "./contracts"
-import { createSpokenForms, formScore, itemStrengths, spokenStrengths, type SpokenForms } from "./spoken-forms"
+import { createSpokenForms, formScore, itemFormOfKind, itemStrengths, spokenStrengths, type SpokenForms } from "./spoken-forms"
 
 function trigrams(text: string): Set<string> {
   const characters = Array.from(`  ${text} `)
@@ -585,6 +585,22 @@ const SPOKEN = createSpokenForms((word) => foldSpelling(word).join(""))
 export function namesFormOrStrength(text: string): boolean {
   const words = text.match(/[\p{L}\p{M}]+|\d+/gu) ?? []
   return words.some((word) => /^\d+$/u.test(word) || SPOKEN.formOf(word) !== null)
+}
+
+/** The form a spoken word names ("həb" is a tablet), or null: the line's own vocabulary, for zeytun-said-product.ts. */
+export function spokenFormOf(word: string): string | null {
+  return SPOKEN.formOf(word)
+}
+
+/** The form a catalog label writes in brackets ("(Таблетки)", "(Şam)"), or null. */
+export function labelFormOf(label: string): string | null {
+  const lower = label.toLocaleLowerCase("az")
+  // 1C's own kind first («(Таблетки)», «(Пакет)»), then the Azerbaijani label's («(Həb)», «(Şam)»).
+  for (const [, group] of lower.matchAll(/\(([^()]*)\)/gu)) {
+    const form = itemFormOfKind(group)
+    if (form) return form
+  }
+  return SPOKEN.labelForm(lower)
 }
 
 /** Letter words of a normalized label, with hyphenated names also joined:

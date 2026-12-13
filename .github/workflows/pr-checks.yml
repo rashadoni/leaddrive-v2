@@ -921,7 +921,7 @@ jobs:
         # block is hidden from learns nothing, another organisation has none
         # of it — the real routes on a real Postgres under the tenant policy
         # and the migration's CHECK.
-        run: npx vitest run src/__tests__/deal-own-fields-postgres.test.ts src/__tests__/company-own-fields-postgres.test.ts
+        run: npx vitest run src/__tests__/deal-own-fields-postgres.test.ts src/__tests__/company-own-fields-postgres.test.ts src/__tests__/contact-own-fields-postgres.test.ts
         env:
           DEAL_OWN_FIELDS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           DEAL_OWN_FIELDS_DB_GATE: required

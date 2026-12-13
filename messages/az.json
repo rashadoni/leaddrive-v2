@@ -38589,7 +38589,9 @@
     "unsavedBack": "Geri qayıt",
     "unsavedDrop": "Saxlama",
     "emptyTitleCompany": "Şirkətin hələ xüsusi sahəsi yoxdur",
-    "emptyAdminCompany": "Biznesiniz üçün vacib olanı əlavə edin — rayon, lisenziya tarixi, uçot sistemindəki nömrə. Sahə hər şirkətin kartında, formasında və siyahısında görünəcək."
+    "emptyAdminCompany": "Biznesiniz üçün vacib olanı əlavə edin — rayon, lisenziya tarixi, uçot sistemindəki nömrə. Sahə hər şirkətin kartında, formasında və siyahısında görünəcək.",
+    "emptyTitleContact": "Kontaktın hələ xüsusi sahəsi yoxdur",
+    "emptyAdminContact": "Biznesiniz üçün vacib olanı əlavə edin — ixtisas, rahat əlaqə üsulu, kart nömrəsi. Sahə hər kontaktın kartında, formasında və siyahısında görünəcək."
   },
   "campaignTabs": {
     "resultsTitle": "Göndərişlərin nəticələri",
@@ -38905,7 +38907,8 @@
     "viewMode": "Siyahının görünüşü",
     "viewCards": "Kartlar",
     "viewTable": "Cədvəl",
-    "sortDeclined": "Bu siyahıda 20 000-dən çox yazı var — xüsusi sahə üzrə sıralamaq üçün onu filtrlə daraldın. İndi adi qaydadadır."
+    "sortDeclined": "Bu siyahıda 20 000-dən çox yazı var — xüsusi sahə üzrə sıralamaq üçün onu filtrlə daraldın. İndi adi qaydadadır.",
+    "createHintContact": "Sahə kontaktın kartında və formasında görünəcək, həm də sütun olacaq. Seçim variantları, məcburilik və kilid — «Ayarlar → Xüsusi sahələr» bölməsində."
   },
   "dealNaming": {
     "title": "Sövdələşmənin kodu və adı",
@@ -39087,7 +39090,8 @@
     "groupsCapped": "Filtrlərə 20 000-dən çox sövdələşmə uyğun gəlir: qruplar ilk 20 000-i sayır. Siyahını filtrlə daraldın.",
     "sortBy": "«{column}» üzrə sırala",
     "companiesCount": "{count} şirkət",
-    "groupsCappedRecords": "Filtrlərə 20 000-dən çox yazı uyğun gəlir: qruplar ilk 20 000-i sayır. Siyahını filtrlə daraldın."
+    "groupsCappedRecords": "Filtrlərə 20 000-dən çox yazı uyğun gəlir: qruplar ilk 20 000-i sayır. Siyahını filtrlə daraldın.",
+    "contactsCount": "{count} kontakt"
   },
   "dealQuotes": {
     "part": "Kommersiya təklifləri",
