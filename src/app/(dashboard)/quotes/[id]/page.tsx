@@ -40,7 +40,7 @@ import { HelpButton } from "@/components/help/help-button"
 import { QuoteCustomerPicker } from "@/components/cpq/quote-customer-picker"
 import { quoteAddressee, quoteBuyerName, quoteCustomerChoiceOf, quoteCustomerLinksOf, type QuoteCustomerChoice } from "@/lib/cpq/quote-customer"
 import { QuoteBlocksEditor } from "@/components/cpq/quote-blocks-editor"
-import { editorLineOf, editorLinesBody, editorTermsBody, editorTermsOf, type EditorLine, type EditorTerms } from "@/lib/cpq/editor"
+import { editorLineOf, editorLinesBody, editorTermsBody, editorTermsOf, vatForCustomer, type EditorLine, type EditorTerms } from "@/lib/cpq/editor"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 
 // Re-export under local alias to keep the rest of the file unchanged.
@@ -510,7 +510,17 @@ export default function QuoteDetailPage() {
       <div className="grid gap-4 rounded-xl border border-border bg-card p-4 md:grid-cols-3">
         <div className="min-w-0">
           <Label htmlFor="quote-customer">{t("customer")}</Label>
-          <QuoteCustomerPicker id="quote-customer" value={customer} onChange={setCustomer} disabled={isTerminal} />
+          <QuoteCustomerPicker
+            id="quote-customer"
+            value={customer}
+            onChange={(next) => {
+              setCustomer(next)
+              // A company pays VAT on top, a private person none (owner 2026-12-13); a deal leaves it as it is.
+              const vat = vatForCustomer(next)
+              if (vat !== null) setTerms((current) => ({ ...current, vatPct: vat }))
+            }}
+            disabled={isTerminal}
+          />
         </div>
         <div className="min-w-0">
           <Label htmlFor="quote-customer-name">{t("customerName")}</Label>

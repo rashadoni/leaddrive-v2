@@ -43,6 +43,8 @@ const WORDS: Record<ClientLocale, {
   /** Beside the optional block's discount: it has no sum of its own, the lines above already carry it. */
   inPrices: string
   vat: (pct: string) => string
+  /** A quote without VAT — a private person (2026-12-13). */
+  noVat: string
   /** What a block costs as paid, VAT included — never a sum over months (owner 2026-12-11: «годовая сумма пугает»). */
   blockTotal: (block: string, withVat: boolean) => string
   totalOver: (months: number, withVat: boolean) => string
@@ -111,6 +113,7 @@ const WORDS: Record<ClientLocale, {
     discount: "Endirim",
     inPrices: "qiymətlərdə nəzərə alınıb",
     vat: (pct) => `ƏDV ${pct} %`,
+    noVat: "ƏDV tətbiq edilmir",
     blockTotal: (block, withVat) => `${block}${withVat ? ", ƏDV ilə" : ""}`,
     totalOver: (months, withVat) => `${months} ay üçün cəmi${withVat ? ", ƏDV ilə" : ""}`,
     total: (withVat) => `Cəmi${withVat ? ", ƏDV ilə" : ""}`,
@@ -177,6 +180,7 @@ const WORDS: Record<ClientLocale, {
     discount: "Скидка",
     inPrices: "учтена в ценах",
     vat: (pct) => `НДС ${pct} %`,
+    noVat: "НДС не начисляется",
     blockTotal: (block, withVat) => `${block}${withVat ? ", с НДС" : ""}`,
     totalOver: (months, withVat) => `Всего за ${months} мес.${withVat ? ", с НДС" : ""}`,
     total: (withVat) => `Итого${withVat ? ", с НДС" : ""}`,
@@ -243,6 +247,7 @@ const WORDS: Record<ClientLocale, {
     discount: "Discount",
     inPrices: "included in the prices",
     vat: (pct) => `VAT ${pct}%`,
+    noVat: "VAT is not charged",
     blockTotal: (block, withVat) => `${block}${withVat ? ", VAT included" : ""}`,
     totalOver: (months, withVat) => `Total for ${months} months${withVat ? ", VAT included" : ""}`,
     total: (withVat) => `Total${withVat ? ", VAT included" : ""}`,
@@ -586,6 +591,9 @@ export function QuoteClientView({ token, initialLang = null }: { token: string; 
                     <span className="text-[13px] text-[#5F6B7A]">{w.totalOver(view.countedMonths, withVat)}</span>
                     <span className="text-xl font-bold leading-tight tabular-nums">{money(view.total, view.currency, locale)}</span>
                   </div>
+                )}
+                {!withVat && view.blocks.length > 0 && (
+                  <span className="text-[13px] text-[#5F6B7A]" data-testid="quote-client-no-vat">{w.noVat}</span>
                 )}
               </div>
 

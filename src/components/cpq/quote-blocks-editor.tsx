@@ -413,10 +413,18 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
           )}
 
           <div className="mt-4 space-y-3 border-t border-border pt-4">
-            <div className="flex items-start gap-2">
-              <input type="checkbox" id="quote-vat" className="mt-1 rounded" checked={vatOn} disabled={disabled} onChange={(e) => patchTerms({ vatPct: e.target.checked ? String(DEFAULT_VAT_PCT) : "" })} />
-              <Label htmlFor="quote-vat" className="font-normal">{t("vatToggle", { pct: vatOn ? plain(Number(terms.vatPct)) : DEFAULT_VAT_PCT })}</Label>
-            </div>
+            {/* Who the quote is for decides the VAT (owner 2026-12-13): a company pays 18 % on top, a private person none. */}
+            <fieldset className="space-y-1.5" data-testid="quote-vat-kind">
+              <legend className="mb-1 text-sm font-medium">{t("vatWho")}</legend>
+              <div className="flex items-start gap-2">
+                <input type="radio" name="quote-vat-kind" id="quote-vat" className="mt-1" checked={vatOn} disabled={disabled} onChange={() => patchTerms({ vatPct: String(DEFAULT_VAT_PCT) })} />
+                <Label htmlFor="quote-vat" className="font-normal">{t("vatCompany", { pct: vatOn ? plain(Number(terms.vatPct)) : DEFAULT_VAT_PCT })}</Label>
+              </div>
+              <div className="flex items-start gap-2">
+                <input type="radio" name="quote-vat-kind" id="quote-vat-person" className="mt-1" checked={!vatOn} disabled={disabled} onChange={() => patchTerms({ vatPct: "" })} />
+                <Label htmlFor="quote-vat-person" className="font-normal">{t("vatPerson")}</Label>
+              </div>
+            </fieldset>
             {blocks.hasRecurring && (
               <div className="flex flex-wrap items-center gap-2">
                 <input type="checkbox" id="quote-trial" className="rounded" checked={trialOn} disabled={disabled} onChange={(e) => patchTerms({ trialDays: e.target.checked ? String(DEFAULT_TRIAL_DAYS) : "" })} />
