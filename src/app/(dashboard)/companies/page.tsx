@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from "react"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { ExcelImportDialog } from "@/components/excel-import-dialog"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -14,7 +15,7 @@ import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { PageDescription } from "@/components/page-description"
 import { DidYouKnow } from "@/components/did-you-know"
 import { Select } from "@/components/ui/select"
-import { Building2, Plus, Search, Users, FileText, TrendingUp, ArrowUpDown, Pencil, Trash2, CheckSquare, Square, Upload } from "lucide-react"
+import { Building2, Plus, Search, Users, FileText, TrendingUp, ArrowUpDown, Pencil, Trash2, CheckSquare, Square, Upload, LayoutGrid, Table2 } from "lucide-react"
 import { MotionList, MotionItem } from "@/components/ui/motion"
 import { useTranslations } from "next-intl"
 import { InlineSelectCell } from "@/components/tasks/inline-tasks-table"
@@ -23,6 +24,14 @@ import { SavedViewBar, type SavedView } from "@/components/saved-view-bar"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
 import { useDebouncedValue } from "@/lib/client/use-debounced-value"
+import { useLocale } from "next-intl"
+import { formatDate } from "@/lib/format-date"
+import { checkPermission, type Role } from "@/lib/permissions"
+import { ColumnChooserButton, ColumnChooserPanel } from "@/components/list-columns/column-chooser"
+import { ListTable, ListTableControls, OwnFieldsLine, readSort, useListTableWords } from "@/components/list-columns/list-table"
+import { useListTable } from "@/components/list-columns/use-list-table"
+import { COMPANY_COLUMNS, COMPANY_COLUMN_SORTS, COMPANY_COLUMN_SPECS, companyDefaultColumns } from "@/lib/companies/list-columns"
+import { useOwnFieldProblemText } from "@/components/custom-fields/own-field-inputs"
 
 interface Company {
   id: string
@@ -33,6 +42,12 @@ interface Company {
   city: string | null
   country: string | null
   website: string | null
+  phone?: string | null
+  email?: string | null
+  voen?: string | null
+  createdAt?: string
+  /** Values of the organisation's own fields; absent when hidden from this role. */
+  customFields?: Record<string, unknown> | null
   leadStatus: string
   leadScore: number
   leadTemperature?: string
@@ -47,6 +62,17 @@ const PAGE_SIZE = 48
 const MAX_PAGE = 192
 /** The bulk endpoint takes at most this many ids per request. */
 const BULK_CHUNK = 100
+
+/** The orders the page has always offered by name. */
+const SORT_CHOICES = ["name_asc", "name_desc", "hot_cold", "cold_hot", "score", "contacts"]
+
+/** Right-aligned columns. */
+const NUMERIC_COLUMNS = ["contacts", "deals", "score"]
+
+/** Cards or a table of chosen columns; the last choice opens next time, a saved view brings its own. */
+type ListMode = "cards" | "table"
+const MODE_KEY = "companies-list-mode"
+const isListMode = (value: unknown): value is ListMode => value === "cards" || value === "table"
 
 // Inline status select — Roadmap #7. Matches the enum in
 // updateCompanySchema (api/v1/companies/[id]/route.ts:17).
@@ -84,6 +110,9 @@ export default function CompaniesPage() {
   const router = useRouter()
   const t = useTranslations("companies")
   const tc = useTranslations("common")
+  const tlc = useTranslations("listColumns")
+  const locale = useLocale()
+  const ownProblemText = useOwnFieldProblemText()
   useAutoTour("companies")
   const statusLabels: Record<string, string> = {
     active: t("statusActive"), prospect: t("statusProspect"), inactive: t("statusInactive"),
@@ -98,19 +127,21 @@ export default function CompaniesPage() {
   const [sortBy, setSortBy] = useState("name_asc")
   const [category, setCategory] = useState<CompanyCategory>("client")
   const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({})
-  // Roadmap #20 — saved-view integration.
-  const currentFiltersSnapshot = useMemo(
-    () => ({ activeFilter, search, sortBy, category }),
-    [activeFilter, search, sortBy, category],
-  )
-  const applySavedView = useCallback((view: SavedView) => {
-    const f = view.filters as Record<string, unknown>
-    if (typeof f.activeFilter === "string") setActiveFilter(f.activeFilter)
-    if (typeof f.search === "string") setSearch(f.search)
-    if (typeof f.sortBy === "string") setSortBy(f.sortBy)
-    // A view saved before the category choice is a view of clients.
-    setCategory(isCompanyCategory(f.category) ? f.category : "client")
+  // The order the applied view holds: the table says when it was changed.
+  const [savedSort, setSavedSort] = useState("name_asc")
+  const [sortDeclined, setSortDeclined] = useState(false)
+  const [mode, setMode] = useState<ListMode>("cards")
+  useEffect(() => {
+    try {
+      const last = window.localStorage.getItem(MODE_KEY)
+      if (isListMode(last)) setMode(last)
+    } catch { /* storage closed to us: cards */ }
   }, [])
+  const chooseMode = (next: ListMode) => {
+    setMode(next)
+    try { window.localStorage.setItem(MODE_KEY, next) } catch { /* not remembered */ }
+  }
+  const [columnsOpen, setColumnsOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleteItem, setDeleteItem] = useState<Company | null>(null)
   // Bulk selection (Roadmap #19 Phase D). Companies use a card grid (not
@@ -134,17 +165,67 @@ export default function CompaniesPage() {
 
   // Search, the status tab, sort and paging run on the server. The page used
   // to load 500 clients and search those, so the 501st could not be found.
-  const listUrl = useCallback((offset: number, limit: number) => {
-    const q = new URLSearchParams({ category, view: "list", sort: sortBy, offset: String(offset), limit: String(limit) })
+  const baseQuery = useMemo(() => {
+    const q = new URLSearchParams({ category, view: "list", sort: sortBy })
     if (activeFilter !== "all") q.set("status", activeFilter)
     if (debouncedSearch) q.set("search", debouncedSearch)
-    return `/api/v1/companies?${q.toString()}`
+    return q.toString()
   }, [activeFilter, category, debouncedSearch, sortBy])
 
   const orgHeaders = useCallback(
     (): Record<string, string> => (orgId ? { "x-organization-id": String(orgId) } : {}),
     [orgId],
   )
+
+  // The table: columns, filters by column, grouping (src/components/list-columns/use-list-table.ts).
+  const table = useListTable<Company>({
+    active: mode === "table", api: "/api/v1/companies", rowsKey: "companies", specs: COMPANY_COLUMN_SPECS,
+    standard: COMPANY_COLUMNS, defaults: companyDefaultColumns, baseQuery, headers: orgHeaders, pageSize: PAGE_SIZE,
+  })
+  const words = useListTableWords(table, {
+    standardLabel: (column) => {
+      switch (column) {
+        case "status": return tc("status")
+        case "industry": return tc("industry")
+        case "city": return tc("city")
+        case "phone": return tc("phone")
+        case "email": return tc("email")
+        case "voen": return t("colVoen")
+        case "contacts": return t("tabContacts")
+        case "deals": return t("colDeals")
+        case "score": return t("colScore")
+        case "createdAt": return t("colCreated")
+        default: return column
+      }
+    },
+    standardValue: (column, key) => (column === "status" ? statusLabels[key] ?? null : null),
+  })
+  const listUrl = useCallback(
+    (offset: number, limit: number) => `/api/v1/companies?${table.query}&offset=${offset}&limit=${limit}`,
+    [table.query],
+  )
+  const mayWrite = !role || checkPermission(role as Role, "companies", "write")
+
+  // Roadmap #20 — saved-view integration. The table's part is the table's own.
+  const { readView, pending: tablePending } = table
+  const currentFiltersSnapshot = { activeFilter, search, sortBy, category, mode, ...table.snapshot }
+  const applySavedView = useCallback((view: SavedView) => {
+    const f = (view.filters ?? {}) as Record<string, unknown>
+    if (typeof f.activeFilter === "string") setActiveFilter(f.activeFilter)
+    if (typeof f.search === "string") setSearch(f.search)
+    const sort = typeof f.sortBy === "string" ? f.sortBy : "name_asc"
+    setSortBy(sort)
+    setSavedSort(sort)
+    // A view saved before the category choice is a view of clients.
+    setCategory(isCompanyCategory(f.category) ? f.category : "client")
+    if (isListMode(f.mode)) setMode(f.mode)
+    readView(f, true)
+  }, [readView])
+  // Only the table has something a view remembers beyond the old filters, so only the table asks to save it.
+  const sortChanged = sortBy !== savedSort
+  const pendingView = mode === "table" && (tablePending || sortChanged)
+    ? { ...(tablePending ?? {}), ...(sortChanged ? { sortBy } : {}), mode }
+    : null
 
   // How many cards are on screen, so a refresh after an edit keeps them
   // (up to what one request may carry) instead of folding back to the first page.
@@ -173,6 +254,7 @@ export default function CompaniesPage() {
         setCompanies(json.data.companies)
         loadedRef.current = json.data.companies.length
         setTotal(json.data.total)
+        setSortDeclined(json.data.sortDeclined === true)
         applyCounts(json.data)
       }
     } catch (err) {
@@ -218,7 +300,13 @@ export default function CompaniesPage() {
 
   // Drop bulk selection on filter change — selected ids could point at
   // companies no longer in view (Phase D, mirrors deals/leads).
-  useEffect(() => { setSelectedCompanyIds(new Set()) }, [activeFilter, category, debouncedSearch])
+  useEffect(() => { setSelectedCompanyIds(new Set()) }, [activeFilter, category, debouncedSearch, table.query, table.groupBy, mode])
+
+  // After an edit: the list, and the groups with what is open in them.
+  const refreshList = () => {
+    void fetchCompanies()
+    if (table.grouped) table.refreshGroups()
+  }
 
   // Bulk-action dispatcher. Same shape as deals/leads handleBulkAction.
   const handleBulkAction = async (action: string, value?: string) => {
@@ -243,11 +331,11 @@ export default function CompaniesPage() {
         : "bulkCategoryToast"
       toast.success(t(labelKey, { count: selectedCompanyIds.size }))
       setSelectedCompanyIds(new Set())
-      fetchCompanies()
+      refreshList()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Bulk action failed")
       // Part of a chunked action may have gone through: show what is there now.
-      fetchCompanies()
+      refreshList()
     }
   }
 
@@ -272,18 +360,17 @@ export default function CompaniesPage() {
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        const msg = body?.error || `Update failed (${res.status})`
+        // A refusal about one of the organisation's own fields is said in the reader's language.
+        const msg = (body?.ownField ? ownProblemText(body.ownField) : "") || body?.error || `Update failed (${res.status})`
         toast.error(typeof msg === "string" ? msg : "Update failed")
         throw Object.assign(new Error("update-failed"), { handled: true })
       }
-      fetchCompanies()
+      refreshList()
     } catch (err: any) {
       if (!err?.handled) toast.error("Network error — change not saved")
       throw err
     }
   }
-
-  const filtered = companies
 
   // The list carries only what a card shows; the form needs the whole company.
   const openEdit = async (company: Company) => {
@@ -305,7 +392,7 @@ export default function CompaniesPage() {
       headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>,
     })
     if (!res.ok) throw new Error((await res.json()).error || tc("errorDeleteFailed"))
-    fetchCompanies()
+    refreshList()
   }
 
 
@@ -321,6 +408,126 @@ export default function CompaniesPage() {
         </div>
       </div>
     )
+  }
+
+  // One company as a card — the cards view, and a phone's row of the table.
+  const renderCard = (company: Company) => {
+    const isSelected = selectedCompanyIds.has(company.id)
+    return (
+      <Card
+        key={company.id}
+        className={cn(
+          "hover:shadow-md hover:-translate-y-0.5 transition-[shadow,transform] duration-200 cursor-pointer group/card relative",
+          isSelected && "ring-1 ring-primary/40 bg-primary/[0.04]",
+        )}
+        data-testid="company-card"
+        onClick={() => router.push(`/companies/${company.id}`)}
+      >
+        {/* Bulk-select checkbox — Roadmap #19 Phase D. Top-left
+            corner of the card, stopPropagation so card-click
+            (open the company's page) doesn't fire on checkbox click. */}
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); toggleCompanySelect(company.id) }}
+          aria-label={tc("selectRow")}
+          className="absolute top-2 left-2 p-1 rounded hover:bg-muted z-10"
+        >
+          {isSelected
+            ? <CheckSquare className="h-4 w-4 text-primary" />
+            : <Square className="h-4 w-4 text-muted-foreground/60 group-hover/card:text-muted-foreground" />}
+        </button>
+        <CardContent className="pt-4 pb-3 pl-9">
+          {/* Row 1: Avatar + Name + Score badge */}
+          <div className="flex items-center gap-2.5 mb-2">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary font-bold text-sm flex-shrink-0">
+              {company.name.charAt(0)}
+            </div>
+            <div className="min-w-0 flex-1">
+              <h3 className="font-semibold text-[15px] truncate leading-tight">{company.name}</h3>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                {/* Inline-editable status — stopPropagation so the card-click
+                    (which opens the company's page) doesn't fire on cell click */}
+                <span onClick={(e) => e.stopPropagation()}>
+                  <InlineSelectCell
+                    value={company.status}
+                    options={[...COMPANY_STATUS_OPTIONS]}
+                    labels={statusLabels}
+                    badgeClasses={COMPANY_STATUS_BADGE_CLASSES}
+                    onSave={(v) => v ? inlineUpdate(company.id, { status: v }) : Promise.resolve()}
+                  />
+                </span>
+                {(company.industry || company.city) && (
+                  <span className="text-[10px] text-muted-foreground truncate">
+                    {[company.industry, company.city].filter(Boolean).join(" · ")}
+                  </span>
+                )}
+              </div>
+            </div>
+            {/* Score pill */}
+            {company.leadScore > 0 && (() => {
+              const s = Math.min(100, company.leadScore)
+              const color = s >= 70 ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
+                : s >= 40 ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+                : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
+              const label = s >= 70 ? "HOT" : s >= 40 ? "WARM" : "COLD"
+              return (
+                <span className={`text-[10px] font-bold px-2 py-1 rounded-lg flex-shrink-0 ${color}`}>
+                  {label} {s}
+                </span>
+              )
+            })()}
+          </div>
+
+          {/* Row 2: Metrics (compact) */}
+          <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+            <span className="flex items-center gap-1">
+              <Users className="h-3 w-3" /> {company._count?.contacts || 0}
+            </span>
+            <span className="flex items-center gap-1">
+              <TrendingUp className="h-3 w-3" /> {company._count?.deals || 0}
+            </span>
+            {company.slaPolicy && (
+              <span className="text-[10px] text-primary font-medium">
+                SLA: {company.slaPolicy.name}
+              </span>
+            )}
+            {/* Edit/Delete — always 50%, full on hover/focus (touch-friendly) */}
+            <div className="ml-auto flex items-center gap-0.5 opacity-50 group-hover/card:opacity-100 focus-within:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
+              <button onClick={() => { void openEdit(company) }} className="p-1 rounded hover:bg-muted" title={t("edit")}>
+                <Pencil className="h-3 w-3 text-muted-foreground" />
+              </button>
+              <button onClick={() => { setDeleteItem(company); setDeleteOpen(true) }} className="p-1 rounded hover:bg-red-50 dark:hover:bg-red-900/20" title={t("delete")}>
+                <Trash2 className="h-3 w-3 text-muted-foreground hover:text-red-500" />
+              </button>
+            </div>
+          </div>
+          <OwnFieldsLine table={table} row={company} />
+        </CardContent>
+      </Card>
+    )
+  }
+
+  // A standard column's cell; the organisation's own fields are the table's.
+  const renderCell = (company: Company, column: string) => {
+    switch (column) {
+      case "status":
+        return mayWrite ? (
+          <InlineSelectCell
+            value={company.status}
+            options={[...COMPANY_STATUS_OPTIONS]}
+            labels={statusLabels}
+            badgeClasses={COMPANY_STATUS_BADGE_CLASSES}
+            onSave={(v) => v ? inlineUpdate(company.id, { status: v }) : Promise.resolve()}
+          />
+        ) : <span className={cn("rounded-full px-2 py-0.5 text-xs", COMPANY_STATUS_BADGE_CLASSES[company.status])}>{statusLabels[company.status] ?? company.status}</span>
+      case "contacts": return company._count?.contacts ?? 0
+      case "deals": return company._count?.deals ?? 0
+      case "score": return company.leadScore ?? "—"
+      case "createdAt": return <span className="whitespace-nowrap text-muted-foreground">{formatDate(company.createdAt, locale) || "—"}</span>
+      case "industry": case "city": case "phone": case "email": case "voen":
+        return <span className="text-muted-foreground">{company[column] || "—"}</span>
+      default: return null
+    }
   }
 
   return (
@@ -392,6 +599,11 @@ export default function CompaniesPage() {
           <option value="cold_hot">{t("sortColdHot")}</option>
           <option value="score">{t("sortScore")}</option>
           <option value="contacts">{t("sortContacts")}</option>
+          {/* An order chosen in the table's head that the list above does not name. */}
+          {!SORT_CHOICES.includes(sortBy) && (() => {
+            const by = readSort(sortBy, COMPANY_COLUMN_SORTS)
+            return <option value={sortBy}>{by ? `${words.columnLabel(by.column)} ${by.direction === "asc" ? "↑" : "↓"}` : sortBy}</option>
+          })()}
         </Select>
       </div>
 
@@ -459,114 +671,97 @@ export default function CompaniesPage() {
         currentFilters={currentFiltersSnapshot}
         onApply={applySavedView}
         onDefaultLoad={applySavedView}
+        pendingChange={pendingView}
+        onRevert={() => { table.revert(); setSortBy(savedSort) }}
+        onViewSaved={(view) => {
+          const f = (view.filters ?? {}) as Record<string, unknown>
+          readView(f, false)
+          setSavedSort(typeof f.sortBy === "string" ? f.sortBy : "name_asc")
+        }}
+        onCleared={() => { readView({}, false); setSavedSort("name_asc") }}
+        trailing={
+          <span className="flex flex-wrap items-center gap-2">
+            <span role="group" aria-label={tlc("viewMode")} className="inline-flex gap-1" data-list-mode={mode}>
+              <Button type="button" size="sm" variant={mode === "cards" ? "selected" : "outline"} aria-pressed={mode === "cards"} className="h-8 gap-1.5" onClick={() => chooseMode("cards")}>
+                <LayoutGrid className="h-4 w-4" />{tlc("viewCards")}
+              </Button>
+              <Button type="button" size="sm" variant={mode === "table" ? "selected" : "outline"} aria-pressed={mode === "table"} className="h-8 gap-1.5" onClick={() => chooseMode("table")}>
+                <Table2 className="h-4 w-4" />{tlc("viewTable")}
+              </Button>
+            </span>
+            {mode === "table" && (
+              <ColumnChooserButton count={table.shownColumns.length + 1} open={columnsOpen} onToggle={() => setColumnsOpen((open) => !open)} />
+            )}
+          </span>
+        }
       />
+      {mode === "table" && columnsOpen && (
+        <ColumnChooserPanel
+          columns={table.shownColumns}
+          onChange={table.setColumns}
+          catalog={table.catalog}
+          standardLabel={words.columnLabel}
+          ownFields={table.ownAccess.fields}
+          nameLabel={tc("name")}
+          onClose={() => setColumnsOpen(false)}
+          defineFor={table.ownAccess.mayDefine ? "company" : null}
+          onFieldCreated={table.reloadOwnFields}
+        />
+      )}
+      {mode === "table" && <ListTableControls table={table} words={words} noun="companies" total={total} />}
+      {sortDeclined && (
+        <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">{tlc("sortDeclined")}</p>
+      )}
 
-      {/* Company cards grid */}
-      <div data-tour-id="companies-list"><MotionList className="grid gap-4 md:grid-cols-2 lg:grid-cols-3" staggerDelay={0.05}>
-        {filtered.length === 0 ? (
-          <div className="col-span-3 text-center py-12 text-muted-foreground">
-            {t("noResults")}
-          </div>
+      {/* Cards, or the table of chosen columns */}
+      <div data-tour-id="companies-list">
+        {mode === "cards" ? (
+          <MotionList className="grid gap-4 md:grid-cols-2 lg:grid-cols-3" staggerDelay={0.05}>
+            {companies.length === 0 ? (
+              <div className="col-span-3 text-center py-12 text-muted-foreground">
+                {t("noResults")}
+              </div>
+            ) : companies.map(company => <MotionItem key={company.id}>{renderCard(company)}</MotionItem>)}
+          </MotionList>
         ) : (
-          filtered.map(company => {
-            const isSelected = selectedCompanyIds.has(company.id)
-            return (
-            <MotionItem key={company.id}>
-            <Card
-              className={cn(
-                "hover:shadow-md hover:-translate-y-0.5 transition-[shadow,transform] duration-200 cursor-pointer group/card relative",
-                isSelected && "ring-1 ring-primary/40 bg-primary/[0.04]",
-              )}
-              data-testid="company-card"
-              onClick={() => router.push(`/companies/${company.id}`)}
-            >
-              {/* Bulk-select checkbox — Roadmap #19 Phase D. Top-left
-                  corner of the card, stopPropagation so card-click
-                  (open the company's page) doesn't fire on checkbox click. */}
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); toggleCompanySelect(company.id) }}
-                aria-label={tc("selectRow")}
-                className="absolute top-2 left-2 p-1 rounded hover:bg-muted z-10"
-              >
-                {isSelected
-                  ? <CheckSquare className="h-4 w-4 text-primary" />
-                  : <Square className="h-4 w-4 text-muted-foreground/60 group-hover/card:text-muted-foreground" />}
-              </button>
-              <CardContent className="pt-4 pb-3 pl-9">
-                {/* Row 1: Avatar + Name + Score badge */}
-                <div className="flex items-center gap-2.5 mb-2">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary font-bold text-sm flex-shrink-0">
-                    {company.name.charAt(0)}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="font-semibold text-[15px] truncate leading-tight">{company.name}</h3>
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      {/* Inline-editable status — stopPropagation so the card-click
-                          (which opens the company's page) doesn't fire on cell click */}
-                      <span onClick={(e) => e.stopPropagation()}>
-                        <InlineSelectCell
-                          value={company.status}
-                          options={[...COMPANY_STATUS_OPTIONS]}
-                          labels={statusLabels}
-                          badgeClasses={COMPANY_STATUS_BADGE_CLASSES}
-                          onSave={(v) => v ? inlineUpdate(company.id, { status: v }) : Promise.resolve()}
-                        />
-                      </span>
-                      {(company.industry || company.city) && (
-                        <span className="text-[10px] text-muted-foreground truncate">
-                          {[company.industry, company.city].filter(Boolean).join(" · ")}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  {/* Score pill */}
-                  {company.leadScore > 0 && (() => {
-                    const s = Math.min(100, company.leadScore)
-                    const color = s >= 70 ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
-                      : s >= 40 ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-                      : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
-                    const label = s >= 70 ? "HOT" : s >= 40 ? "WARM" : "COLD"
-                    return (
-                      <span className={`text-[10px] font-bold px-2 py-1 rounded-lg flex-shrink-0 ${color}`}>
-                        {label} {s}
-                      </span>
-                    )
-                  })()}
-                </div>
-
-                {/* Row 2: Metrics (compact) */}
-                <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
-                  <span className="flex items-center gap-1">
-                    <Users className="h-3 w-3" /> {company._count?.contacts || 0}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <TrendingUp className="h-3 w-3" /> {company._count?.deals || 0}
-                  </span>
-                  {company.slaPolicy && (
-                    <span className="text-[10px] text-primary font-medium">
-                      SLA: {company.slaPolicy.name}
-                    </span>
-                  )}
-                  {/* Edit/Delete — always 50%, full on hover/focus (touch-friendly) */}
-                  <div className="ml-auto flex items-center gap-0.5 opacity-50 group-hover/card:opacity-100 focus-within:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
-                    <button onClick={() => { void openEdit(company) }} className="p-1 rounded hover:bg-muted" title={t("edit")}>
-                      <Pencil className="h-3 w-3 text-muted-foreground" />
-                    </button>
-                    <button onClick={() => { setDeleteItem(company); setDeleteOpen(true) }} className="p-1 rounded hover:bg-red-50 dark:hover:bg-red-900/20" title={t("delete")}>
-                      <Trash2 className="h-3 w-3 text-muted-foreground hover:text-red-500" />
-                    </button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-            </MotionItem>
-            )
-          })
+          <ListTable<Company>
+            table={table}
+            words={words}
+            noun="companies"
+            rows={companies}
+            nameLabel={tc("name")}
+            emptyText={t("noResults")}
+            numeric={NUMERIC_COLUMNS}
+            renderName={(company) => (
+              <Link href={`/companies/${company.id}`} className="font-medium text-foreground hover:underline">{company.name}</Link>
+            )}
+            renderCell={renderCell}
+            renderActions={mayWrite ? (company) => (
+              <div className="flex items-center justify-end gap-0.5 opacity-50 transition-opacity hover:opacity-100 focus-within:opacity-100">
+                <button type="button" onClick={() => { void openEdit(company) }} className="rounded-md p-1.5 hover:bg-muted" title={t("edit")} aria-label={t("edit")}>
+                  <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
+                </button>
+                <button type="button" onClick={() => { setDeleteItem(company); setDeleteOpen(true) }} className="rounded-md p-1.5 hover:bg-muted" title={t("delete")} aria-label={t("delete")}>
+                  <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
+                </button>
+              </div>
+            ) : undefined}
+            selected={selectedCompanyIds}
+            onSelect={(ids, on) => setSelectedCompanyIds(prev => {
+              const next = new Set(prev)
+              for (const id of ids) { if (on) next.add(id); else next.delete(id) }
+              return next
+            })}
+            sort={sortBy}
+            sorts={COMPANY_COLUMN_SORTS}
+            onSort={setSortBy}
+            onSaveOwn={mayWrite ? (company, field, value) => inlineUpdate(company.id, { customFields: { [field]: value } }) : undefined}
+            renderCard={renderCard}
+          />
         )}
-      </MotionList></div>
+      </div>
 
-      {companies.length < total && (
+      {!table.grouped && companies.length < total && (
         <div className="flex flex-col items-center gap-2">
           <span className="text-xs text-muted-foreground">{tc("shownOf", { shown: companies.length, total })}</span>
           <Button variant="outline" onClick={() => { void loadMore() }} disabled={loadingMore}>
@@ -575,7 +770,7 @@ export default function CompaniesPage() {
         </div>
       )}
 
-      <CompanyForm open={formOpen} onOpenChange={setFormOpen} onSaved={() => fetchCompanies()} initialData={editData} orgId={orgId} />
+      <CompanyForm open={formOpen} onOpenChange={setFormOpen} onSaved={refreshList} initialData={editData} orgId={orgId} />
 
       <DeleteConfirmDialog open={deleteOpen} onOpenChange={setDeleteOpen} onConfirm={confirmDelete} title={t("deleteCompany")} itemName={deleteItem?.name} />
 
@@ -591,7 +786,7 @@ export default function CompaniesPage() {
         itemName={t("bulkDeleteItemName", { count: selectedCompanyIds.size })}
       />
 
-      <ExcelImportDialog open={importOpen} onOpenChange={setImportOpen} entity="companies" onImported={() => { void fetchCompanies() }} />
+      <ExcelImportDialog open={importOpen} onOpenChange={setImportOpen} entity="companies" onImported={refreshList} />
     </div>
   )
 }

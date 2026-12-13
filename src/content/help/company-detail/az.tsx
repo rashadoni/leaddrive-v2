@@ -164,6 +164,9 @@ export default function CompanydetailHelpAz() {
       </HelpSection>
 
       <HelpSection title="Addım-addım: şirkət məlumatlarını redaktə et">
+        <p>
+          Şirkətinizin yaratdığı sahələr «İcmal» tabında birinci durur — <HelpKey>Xüsusi sahələr</HelpKey> kartı. Yerində dəyişmək üçün <HelpKey>Sahələri dəyiş</HelpKey> basın; şirkət formasında da onlar var.
+        </p>
         <HelpStep n={1}>
           <p>
             Sağ yuxarıdakı <HelpKey>Redaktə et</HelpKey> düyməsini (qələm ikonası) basın.

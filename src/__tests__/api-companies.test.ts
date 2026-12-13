@@ -13,6 +13,8 @@ vi.mock("@/lib/prisma", () => ({
       deleteMany: vi.fn(),
     },
     contact: { count: vi.fn() },
+    customField: { findMany: vi.fn().mockResolvedValue([]) },
+    $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn((await import("@/lib/prisma")).prisma)),
     task: { updateMany: vi.fn() },
   },
   logAudit: vi.fn(),
