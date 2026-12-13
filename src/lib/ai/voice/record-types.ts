@@ -123,6 +123,8 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "signatures/[id]": "pending",
   // A request and its decision: seen only by the author, the deciders and administrators.
   "requests/[id]": "pending",
+  // What a kind of request asks and who decides it — settings, not a record.
+  "requests/types/[key]": "config",
   // A boards team (its people's tasks). A grouping of people, not a record the
   // assistant reads aloud; like the boards themselves, not registered for voice.
   "boards/team/[teamId]": "pending",

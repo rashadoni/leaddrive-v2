@@ -64,6 +64,7 @@ const MAP = {
   procurement: "procurement", "purchase-requests": "procurement", "procurement-costs": "procurement",
   // «İmza və sorğular» (docs/module-plans/sign-approvals.md) — mirror only, as above.
   signatures: "approvals",
+  requests: "approvals",
   // analytics
   reports: "analytics",
   // settings
