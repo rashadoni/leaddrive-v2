@@ -21,8 +21,8 @@
  */
 import { spawnSync } from "node:child_process"
 import { createRequire } from "node:module"
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { homedir, tmpdir } from "node:os"
 import path from "node:path"
 import { NextRequest } from "next/server"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
@@ -140,6 +140,7 @@ const recipe = (over: { mdf?: number; people?: [string | null, string | null] } 
   let createdDb = false
   let createdRole = false
   let runtime = ""
+  let logs = ""
   let specId = ""
   let dealId = ""
   let lineId = ""
@@ -189,9 +190,11 @@ const recipe = (over: { mdf?: number; people?: [string | null, string | null] } 
   }
 
   beforeAll(async () => {
-    runtime = mkdtempSync(path.join(tmpdir(), "manufacturing-runtime-"))
+    // The runtime guard refuses /tmp, as it should in production.
+    runtime = mkdtempSync(path.join(homedir(), ".manufacturing-runtime-test-"))
+    logs = mkdtempSync(path.join(homedir(), ".manufacturing-logs-test-"))
     process.env.LEADDRIVE_RUNTIME_DIR = runtime
-    process.env.LEADDRIVE_LOG_DIR = mkdtempSync(path.join(tmpdir(), "manufacturing-log-"))
+    process.env.LEADDRIVE_LOG_DIR = logs
     sql(adminUrl!, `CREATE ROLE "${scratch!.role}" LOGIN PASSWORD 'manufacturing-fixture-only' NOSUPERUSER NOBYPASSRLS`)
     createdRole = true
     sql(adminUrl!, `CREATE DATABASE "${scratch!.name}"`)
@@ -257,6 +260,7 @@ const recipe = (over: { mdf?: number; people?: [string | null, string | null] } 
 
   afterAll(async () => {
     await prisma?.$disconnect()
+    for (const folder of [runtime, logs]) if (folder) rmSync(folder, { recursive: true, force: true })
     if (createdDb) sql(adminUrl!, `DROP DATABASE IF EXISTS "${scratch!.name}" WITH (FORCE)`)
     if (createdRole) sql(adminUrl!, `DROP ROLE IF EXISTS "${scratch!.role}"`)
   }, 60_000)
