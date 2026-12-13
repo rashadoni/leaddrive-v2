@@ -96,7 +96,8 @@ export default function LoyaltyBuilderPage() {
     } catch {
       if (read === reads.current) setError(tc("errorFetchFailed"))
     } finally {
-      setLoading(false)
+      // Only the newest read ends the wait: an older one has put nothing on the page to draw.
+      if (read === reads.current) setLoading(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

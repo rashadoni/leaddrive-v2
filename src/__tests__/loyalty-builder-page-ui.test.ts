@@ -5,7 +5,7 @@
  * launch list that still said «Edilməlidir» after a reward was added on the next tab. The real page in the real
  * catalogue; the server stands at `fetch`.
  */
-import { act, createElement, type ComponentProps } from "react"
+import { act, createElement, StrictMode, type ComponentProps } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { NextIntlClientProvider } from "next-intl"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -86,6 +86,29 @@ describe("the loyalty builder, in Azerbaijani", () => {
     rewards = [{ id: "w1", name: "Pulsuz çatdırılma", description: null, pointsCost: 150, isActive: true, stockLimit: null }]
     await open(t.tabOverview)
     expect(readiness()).toBeGreaterThan(before)
+  })
+
+  it("a page that asked twice waits for the newer answer instead of drawing nothing", async () => {
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    // The second read's tiers stay on the road while the first read is already answered.
+    const answer = vi.mocked(fetch).getMockImplementation()!
+    let reads = 0
+    let release = () => {}
+    const held = new Promise<void>((done) => { release = done })
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (String(input) === "/api/v1/loyalty-tiers" && ++reads === 2) await held
+      return answer(input, init)
+    })
+    const props = { locale: "az", messages: az, timeZone: "Asia/Baku", onError: () => {}, children: createElement(LoyaltyBuilderPage) }
+    const page = createElement(NextIntlClientProvider, props as unknown as ComponentProps<typeof NextIntlClientProvider>)
+    await act(async () => root.render(createElement(StrictMode, null, page)))
+    await settle()
+    expect(reads).toBe(2)
+    expect(container.textContent).not.toContain("Bürünc")
+    release()
+    await settle()
+    expect(container.textContent).toContain("Bürünc")
   })
 
   it("no Russian word is left on the overview, the tiers or the rules", async () => {
