@@ -3,7 +3,7 @@ import { z } from "zod"
 import { readJsonRequestWithinLimit } from "../../request-body-limit"
 import { zeytunBalanceQuerySchema } from "./zeytun-available-balances"
 import { searchResponse, searchRestrictions } from "./zeytun-search-boundary"
-import { openingForCandidates, ZEYTUN_SALES_DESK, type PharmacyCandidate } from "./zeytun-pharmacy-identity"
+import { openingForCandidates, salesDesk, ZEYTUN_SALES_DESK, type PharmacyCandidate } from "./zeytun-pharmacy-identity"
 import { PHONE_ORDER_MAX_LINES, phoneOrderLabel, phoneOrderLineInputSchema, type PhoneOrderCatalog,
   type PhoneOrderLineInput, type PhoneOrderSaveResult } from "./phone-orders"
 import { SUBSTITUTE_PREFIX } from "./zeytun-substitutes"
@@ -711,9 +711,24 @@ function promisingCallback(prompt: string) {
   return promised.length <= LINE_PROMPT_MAX_CHARS ? promised : prompt
 }
 
-/** The line's rules with the organization's own closing and notes; empty fields keep ZEYTUN_LINE_PROMPT as it is. */
+/**
+ * Whose line it is, in the rules. Owner, 2026-12-13: a second organization got
+ * a line, and the rules told its assistant it was Zeytun's. An organization
+ * that named itself (line speech, `company`) is named in every place the rules
+ * name the company; without a name the rules are ZEYTUN_LINE_PROMPT, byte for byte.
+ */
+const LINE_COMPANY = "Zeytun"
+/** In how many places the rules name the company: what a longer name costs the notes. */
+export const LINE_COMPANY_USES = ZEYTUN_LINE_PROMPT.split(LINE_COMPANY).length - 1
+/** How many characters of the notes budget a company name takes up. */
+export const lineCompanyCost = (company: string | undefined) =>
+  LINE_COMPANY_USES * Math.max(0, (company?.length ?? 0) - LINE_COMPANY.length)
+const rulesFor = (company: string | undefined) => company ? ZEYTUN_LINE_PROMPT.replaceAll(LINE_COMPANY, () => company) : ZEYTUN_LINE_PROMPT
+
+/** The line's rules with the organization's own name, closing and notes; empty fields keep ZEYTUN_LINE_PROMPT as it is. */
 export function composeLinePrompt(speech: LineSpeech) {
-  let prompt = speech.closing ? ZEYTUN_LINE_PROMPT.replace(LINE_CLOSING_QUOTED, () => `"${speech.closing}"`) : ZEYTUN_LINE_PROMPT
+  const rules = rulesFor(speech.company)
+  let prompt = speech.closing ? rules.replace(LINE_CLOSING_QUOTED, () => `"${speech.closing}"`) : rules
   if (speech.knowledge) prompt = prompt.replace(LINE_UNKNOWN_DELIVERY, () => LINE_KNOWN_DELIVERY)
   const notes = ([["Manner", speech.manner], ["Company information", speech.knowledge], ["Rules", speech.rules]] as const)
     .filter(([, text]) => text)
@@ -723,9 +738,9 @@ export function composeLinePrompt(speech: LineSpeech) {
 /** How many characters the three notes may take together: a full closing and all three notes still fit the station. */
 export const LINE_NOTES_MAX_CHARS = LINE_PROMPT_MAX_CHARS -
   composeLinePrompt({ greeting: "", closing: "x".repeat(120), manner: "m", knowledge: "k", rules: "r" }).length + 3
-/** The line's opening with the organization's greeting; the pharmacy question is always the code's. */
-export const lineOpening = (greeting: string, candidates: PharmacyCandidate[]) => {
-  const desk = greeting || ZEYTUN_SALES_DESK
+/** The line's opening with the organization's greeting (or its name in the code's one); the pharmacy question is always the code's. */
+export const lineOpening = (greeting: string, candidates: PharmacyCandidate[], company?: string) => {
+  const desk = greeting || salesDesk(company)
   return openingForCandidates(`${desk} ${LINE_OPENING_QUESTION}`, candidates, desk)
 }
 /** A read that does not answer in time is the code's text: the station allows the session 5 s. */
@@ -765,6 +780,8 @@ const LISTEN_BODY_MAX_BYTES = 49_152
 export const FINAL_READ_WAIT_MS = 1_000
 /** Every action but a phrase's audio stays this small. */
 const BODY_MAX_BYTES = 16_384, UTTERANCE_BODY_MAX_BYTES = Math.ceil(UTTERANCE_MAX_BYTES / 3) * 4 + 512
+/** The largest request of the station the handler reads at all: what a router in front of it may read to find the call. */
+export const LINE_REQUEST_MAX_BYTES = UTTERANCE_BODY_MAX_BYTES
 const denied = () => searchResponse({ enabled: false, status: "pilot_not_authorized", candidates: [], ...searchRestrictions }, 403)
 function active(config: InboundPilotConfig, now: number) {
   const start = Date.parse(config.issuedAt)
@@ -1075,12 +1092,12 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         // A callback about waited-for products (task 10): its own opening and facts; the arrivals note is the same news.
         const callback = line ? callbackOf(call) : null
         if (callback) {
-          const note = callbackNote(callback)
+          const note = callbackNote(callback, speech.company)
           if (prompt.length + note.length <= LINE_PROMPT_MAX_CHARS) prompt += note
           console.log("[zeytun-line] callback", JSON.stringify({ call: call.providerCallId, items: callback.items.length, test: callback.test }))
         }
-        const opening = !line ? ZEYTUN_INBOUND_OPENING : callback ? callbackOpening(callback)
-          : call.handoffState === "returned" ? ZEYTUN_LINE_RETURN_OPENING : lineOpening(speech.greeting, candidates)
+        const opening = !line ? ZEYTUN_INBOUND_OPENING : callback ? callbackOpening(callback, speech.company)
+          : call.handoffState === "returned" ? ZEYTUN_LINE_RETURN_OPENING : lineOpening(speech.greeting, candidates, speech.company)
         return searchResponse({ enabled: true, variant: "pharmacy_inbound_preview", prompt,
           opening, closing: line && speech.closing ? speech.closing : ZEYTUN_INBOUND_CLOSING, ...ZEYTUN_INBOUND_VOICE,
           speech: (request.headers.get("x-voice-agent-caps") ?? "").split(",").some((cap) => cap.trim() === LINE_FAST_SPEECH_CAPABILITY)

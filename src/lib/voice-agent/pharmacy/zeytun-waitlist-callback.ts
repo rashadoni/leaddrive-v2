@@ -65,15 +65,22 @@ export function callbackMarker(audit: unknown, providerCallId: string): Callback
 }
 
 /** What the pharmacy hears first: who calls, what it asked for is in stock, whether to order. */
-export function callbackOpening(marker: Pick<CallbackMarker, "pharmacyName" | "items">): string {
+/** "from X" in Azerbaijani: the suffix follows the name's last vowel (Zeytun-dan, Avromed-dən). */
+function fromCompany(company: string) {
+  const last = [...company.toLocaleLowerCase("az")].reverse().find(letter => "aıoueəiöü".includes(letter))
+  return `${company}-${last && "eəiöü".includes(last) ? "dən" : "dan"}`
+}
+
+/** `company`: the organization's own name for its assistant (line speech); without one, the code's. */
+export function callbackOpening(marker: Pick<CallbackMarker, "pharmacyName" | "items">, company?: string): string {
   const names = marker.items.map(item => item.name).join(", ")
-  return `Salam! Zeytun Pharmaceuticals-dan zəng edirəm${marker.pharmacyName ? `, ${marker.pharmacyName} apteki ilə danışıram?` : "."}`
+  return `Salam! ${company ? fromCompany(company) : "Zeytun Pharmaceuticals-dan"} zəng edirəm${marker.pharmacyName ? `, ${marker.pharmacyName} apteki ilə danışıram?` : "."}`
     + ` Siz soruşmuşdunuz: ${names} — artıq anbarımızdadır. Sifariş etmək istərdinizmi?`
 }
 
 /** For the line's prompt: the callback's facts, as data. */
-export function callbackNote(marker: CallbackMarker): string {
-  return `<callback>\nThis call is OUTBOUND: Zeytun calls the pharmacy back because products it asked for while they were sold out are in stock now: ${
+export function callbackNote(marker: CallbackMarker, company?: string): string {
+  return `<callback>\nThis call is OUTBOUND: ${company || "Zeytun"} calls the pharmacy back because products it asked for while they were sold out are in stock now: ${
     marker.items.map(item => item.name).join("; ")}. The opening already said so. If they want them, search each and take the order as usual; `
     + "if they do not, thank them and say the closing sentence. Never insist, never call back yourself.\n</callback>"
 }
