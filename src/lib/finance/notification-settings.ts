@@ -38,14 +38,23 @@ export interface FinanceTelegramTarget {
   chatId: string
 }
 
+export type FinanceNotifChannel = "inApp" | "email" | "telegram"
+
+/**
+ * What an organization that never opened the settings page has on. Telegram alone, as it was until 2026-12-14, meant
+ * nothing at all: it is silent until the organization brings its own bot. The bell needs nobody to set it up
+ * (owner 2026-12-14: «Да, включи»). What an organization saved is its own, with or without the bell.
+ */
+export const FINANCE_NOTIF_DEFAULT_CHANNELS: FinanceNotifChannel[] = ["inApp", "telegram"]
+
 export const FINANCE_NOTIF_DEFAULTS: FinanceNotifSettings = {
   recipientEmail: "",
   telegramBotToken: "",
   telegramChatId: "",
-  overdue: { enabled: true, channels: ["telegram"] },
-  advance: { enabled: true, channels: ["telegram"], daysBeforeDeadline: 7 },
-  paymentOrders: { enabled: true, channels: ["telegram"] },
-  billPayments: { enabled: true, channels: ["telegram"] },
+  overdue: { enabled: true, channels: FINANCE_NOTIF_DEFAULT_CHANNELS },
+  advance: { enabled: true, channels: FINANCE_NOTIF_DEFAULT_CHANNELS, daysBeforeDeadline: 7 },
+  paymentOrders: { enabled: true, channels: FINANCE_NOTIF_DEFAULT_CHANNELS },
+  billPayments: { enabled: true, channels: FINANCE_NOTIF_DEFAULT_CHANNELS },
 }
 
 /**

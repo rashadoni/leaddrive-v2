@@ -3,6 +3,7 @@ import { z } from "zod"
 import { withRlsAuth } from "@/lib/with-rls"
 import { logAudit, prisma } from "@/lib/prisma"
 import {
+  FINANCE_NOTIF_DEFAULT_CHANNELS,
   TELEGRAM_BOT_TOKEN_MASK,
   exposeFinanceNotifSettings,
   financeTelegramTarget,
@@ -12,7 +13,7 @@ import {
   type FinanceNotifSettings,
 } from "@/lib/finance/notification-settings"
 
-const channelSchema = z.array(z.enum(["inApp", "email", "telegram"])).default(["telegram"])
+const channelSchema = z.array(z.enum(["inApp", "email", "telegram"])).default(FINANCE_NOTIF_DEFAULT_CHANNELS)
 
 const notifSettingsSchema = z.object({
   recipientEmail: z.union([z.literal(""), z.string().email().max(200)]).default(""),
@@ -24,20 +25,20 @@ const notifSettingsSchema = z.object({
   overdue: z.object({
     enabled: z.boolean().default(true),
     channels: channelSchema,
-  }).default({ enabled: true, channels: ["telegram"] }),
+  }).default({ enabled: true, channels: FINANCE_NOTIF_DEFAULT_CHANNELS }),
   advance: z.object({
     enabled: z.boolean().default(true),
     channels: channelSchema,
     daysBeforeDeadline: z.number().min(1).max(30).default(7),
-  }).default({ enabled: true, channels: ["telegram"], daysBeforeDeadline: 7 }),
+  }).default({ enabled: true, channels: FINANCE_NOTIF_DEFAULT_CHANNELS, daysBeforeDeadline: 7 }),
   paymentOrders: z.object({
     enabled: z.boolean().default(true),
     channels: channelSchema,
-  }).default({ enabled: true, channels: ["telegram"] }),
+  }).default({ enabled: true, channels: FINANCE_NOTIF_DEFAULT_CHANNELS }),
   billPayments: z.object({
     enabled: z.boolean().default(true),
     channels: channelSchema,
-  }).default({ enabled: true, channels: ["telegram"] }),
+  }).default({ enabled: true, channels: FINANCE_NOTIF_DEFAULT_CHANNELS }),
 })
 
 // GET — fetch notification settings
