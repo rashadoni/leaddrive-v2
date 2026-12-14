@@ -6,7 +6,7 @@
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { NIGHTLY, verdict } from "../../scripts/ci/nightly-module-checks.mjs"
+import { NIGHTLY, nothingToDo, verdict } from "../../scripts/ci/nightly-module-checks.mjs"
 import { canNoLongerShip } from "../../scripts/ci/stop-superseded-deploys.mjs"
 
 const DIR = join(process.cwd(), ".github/workflows")
@@ -70,6 +70,34 @@ describe("which checks a pull request starts", () => {
     expect(verdict({ a: { conclusion: "success" }, b: { conclusion: "failure", html_url: "u" } }).red).toEqual([{ file: "b", conclusion: "failure", url: "u" }])
     expect(verdict({ a: null }).red).toEqual([{ file: "a", conclusion: "never started", url: null }])
     for (const conclusion of ["cancelled", "timed_out", "skipped"]) expect(verdict({ a: { conclusion } }).ok).toBe(false)
+  })
+})
+
+describe("when the night runs", () => {
+  const HOUR = 60 * 60 * 1000
+  const now = Date.parse("2026-12-14T17:00:00Z")
+  const fresh = { now, mainChangedAt: now - HOUR, startedByHandAt: null, scheduled: false }
+
+  it("the box's timer starts it, and GitHub's late schedule does not run it a second time by day", () => {
+    expect(nothingToDo({ ...fresh, event: "workflow_dispatch", scheduled: true })).toBeNull()
+    expect(nothingToDo({ ...fresh, event: "schedule", startedByHandAt: now - 15 * HOUR })).toMatch(/already run/)
+  })
+
+  it("GitHub's schedule stands in for a night the box missed", () => {
+    expect(nothingToDo({ ...fresh, event: "schedule" })).toBeNull()
+    expect(nothingToDo({ ...fresh, event: "schedule", startedByHandAt: now - 40 * HOUR })).toBeNull()
+  })
+
+  it("an unchanged main is skipped by the timer, never by a person", () => {
+    const quiet = { ...fresh, mainChangedAt: now - 30 * HOUR, event: "workflow_dispatch" }
+    expect(nothingToDo({ ...quiet, scheduled: true })).toMatch(/not changed/)
+    expect(nothingToDo(quiet)).toBeNull()
+  })
+
+  it("the timer starts this workflow with the input the script reads", () => {
+    const unit = readFileSync(join(process.cwd(), "ops/ci/ld-nightly-checks.service"), "utf8")
+    expect(unit).toContain("workflow run nightly-module-checks.yml --repo rashadoni/leaddrive-v2 --ref main -f scheduled=true")
+    expect(read("nightly-module-checks.yml")).toContain("NIGHT_SCHEDULED: ${{ inputs.scheduled }}")
   })
 })
 

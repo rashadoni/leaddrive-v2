@@ -30,7 +30,8 @@ repositories (GitHub Free; Pro — 40, Team — 60). On 2026-12-13, with about 1
 hours: required checks used 24 % of runner time, deploys 13 %, checks no merge waits for 63 % (the withdrawn HRM's
 alone 29 %), and a merge reached production in 157–201 minutes instead of 32–56. A module's check now starts from that
 module's files (`scripts/ci/shared-paths.json`), the whole set runs on `main` at night
-(`.github/workflows/nightly-module-checks.yml`), and a deploy whose build a newer push replaced is stopped
+(`.github/workflows/nightly-module-checks.yml`, six at a time; started by the dev box timer `ld-nightly-checks`, because
+GitHub's own schedule fires 8–16 hours late), and a deploy whose build a newer push replaced is stopped
 (`.github/workflows/deploy-superseded.yml`). Replayed on the 250 pull requests merged since 2026-11-29: 3.8 workflows
 per pull request instead of 12.1. If places run out again, GitHub Pro is the next step, not a weaker gate.
 

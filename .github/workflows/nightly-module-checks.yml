@@ -8,11 +8,20 @@ name: Nightly module checks
 #
 # One job starts them, waits and goes red with the names of those that failed.
 # A night with no new commit on main is skipped.
+#
+# The dev box starts it at 01:20 UTC (timer ld-nightly-checks,
+# scripts/ci/install-nightly-checks-timer.sh). GitHub's own schedule fires
+# 8–16 hours late here, so it only stands in when the box did not start one.
 
 on:
   schedule:
     - cron: "20 1 * * *"
   workflow_dispatch:
+    inputs:
+      scheduled:
+        description: "Started by the night timer: skip when main has not changed for a day"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,4 +43,5 @@ jobs:
       - name: Start the checks, wait, report
         env:
           GH_TOKEN: ${{ github.token }}
+          NIGHT_SCHEDULED: ${{ inputs.scheduled }}
         run: node scripts/ci/nightly-module-checks.mjs
