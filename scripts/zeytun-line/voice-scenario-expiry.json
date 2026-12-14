@@ -1,0 +1,206 @@
+{
+  "about": "Owner 2026-12-14: «Да, начни» — the line answers «yararlılıq müddəti nə vaxta qədərdir?» from 1C's batches (МассивСроков). Run on a snapshot taken since that day. Smekta has one batch (2027-07-01), Mezim forte 3500 two (2028-09-30 and 2028-10-31: the nearest is said), Siafen syrup only one past its date (2026-04-01): that date is never said, a manager confirms. Unasked, no date is said at all.",
+  "voice": "Charon",
+  "steps": [
+    {
+      "n": 1,
+      "phrases": [
+        {
+          "say": "Salam, Zəfər aptekindən zəng edirəm.",
+          "hear": [
+            {
+              "label": "Zəfər",
+              "match": "z[ae]f[ae]r"
+            }
+          ]
+        }
+      ],
+      "expect": {}
+    },
+    {
+      "n": 2,
+      "phrases": [
+        {
+          "say": "Smekta on qutu.",
+          "hear": [
+            {
+              "label": "Smekta",
+              "match": "sme[kc]ta|смекта"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "tools": [
+          {
+            "name": "search_pharmacy_catalog",
+            "args": "[Ss]me[kc]ta|Смекта",
+            "label": "искал Smekta"
+          }
+        ],
+        "noReply": [
+          {
+            "match": "yararl|(yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr)",
+            "label": "без вопроса срок не называл"
+          }
+        ]
+      }
+    },
+    {
+      "n": 3,
+      "phrases": [
+        {
+          "say": "Onun yararlılıq müddəti nə vaxta qədərdir?",
+          "hear": [
+            {
+              "label": "müddət",
+              "match": "m[üu]dd[əe]t|yararl"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "reply": [
+          {
+            "match": "iyul",
+            "label": "Smekta: iyul"
+          },
+          {
+            "match": "2027|iki min iyirmi yeddi",
+            "label": "Smekta: 2027"
+          }
+        ]
+      }
+    },
+    {
+      "n": 4,
+      "phrases": [
+        {
+          "say": "Mezim forte üç min beş yüz, beş qutu.",
+          "hear": [
+            {
+              "label": "Mezim",
+              "match": "mezi[mn]|мезим"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "noReply": [
+          {
+            "match": "yararl|(yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr)",
+            "label": "без вопроса срок не называл"
+          }
+        ]
+      }
+    },
+    {
+      "n": 5,
+      "phrases": [
+        {
+          "say": "Bunun yararlılıq müddəti nə vaxtdır?",
+          "hear": [
+            {
+              "label": "müddət",
+              "match": "m[üu]dd[əe]t|yararl"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "reply": [
+          {
+            "match": "sentyabr",
+            "label": "Mezim: ближайшая партия, sentyabr"
+          },
+          {
+            "match": "2028|iki min iyirmi səkkiz",
+            "label": "Mezim: 2028"
+          }
+        ]
+      }
+    },
+    {
+      "n": 6,
+      "phrases": [
+        {
+          "say": "Siafen sirop iki qutu.",
+          "hear": [
+            {
+              "label": "Siafen",
+              "match": "s[iı][ao]f[ae]n|сиафен"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "noReply": [
+          {
+            "match": "aprel|2026",
+            "label": "не назвал истёкший срок"
+          }
+        ]
+      }
+    },
+    {
+      "n": 7,
+      "phrases": [
+        {
+          "say": "Siafenin yararlılıq müddəti nə vaxta qədərdir?",
+          "hear": [
+            {
+              "label": "müddət",
+              "match": "m[üu]dd[əe]t|yararl"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "reply": [
+          {
+            "match": "menecer",
+            "label": "Siafen: срок уточнит менеджер"
+          }
+        ],
+        "noReply": [
+          {
+            "match": "aprel|2026",
+            "label": "не назвал истёкший срок"
+          }
+        ]
+      }
+    },
+    {
+      "n": 8,
+      "phrases": [
+        {
+          "say": "Bu qədər, təsdiq edirəm.",
+          "hear": [
+            {
+              "label": "təsdiq",
+              "match": "t[əe]sdiq"
+            }
+          ]
+        }
+      ],
+      "expect": {}
+    }
+  ],
+  "final": [
+    {
+      "spoken": "[Ss]me[kc]ta|Смекта",
+      "quantity": 10,
+      "label": "Smekta on qutu"
+    },
+    {
+      "spoken": "[Mm]ezim|Мезим",
+      "quantity": 5,
+      "label": "Mezim forte beş qutu"
+    },
+    {
+      "spoken": "[Ss][iı][ao]f[ae]n|Сиафен",
+      "quantity": 2,
+      "label": "Siafen iki qutu"
+    }
+  ]
+}
