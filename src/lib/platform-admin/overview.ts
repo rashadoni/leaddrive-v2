@@ -44,7 +44,7 @@ export async function readDevicesPage(userId: string) {
   }
 }
 
-const REASONS: Record<string, string> = { unknown_device: "устройства нет в списке", removed_device: "устройство отключено", refused: "отпечаток не подошёл" }
+const REASONS: Record<string, string> = { unknown_device: "устройства нет в списке", removed_device: "устройство отключено", refused: "отпечаток не подошёл", password: "пароль не подошёл" }
 
 /** The journal in words. `company` — the customer a change was about, when it was about one. */
 export function eventText(kind: string, detail: Record<string, unknown>, company: string | null): string {
