@@ -18,6 +18,7 @@ const ENTITY_TYPE_MODULE_MAP: Record<SavedViewEntityType, string> = {
   companies: "companies",
   projects: "projects",
   contracts: "contracts",
+  quotes: "offers",
 }
 
 function moduleForEntityType(entityType: string): string {
