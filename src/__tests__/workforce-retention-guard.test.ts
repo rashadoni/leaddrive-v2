@@ -19,6 +19,8 @@ vi.mock("@/lib/prisma", () => ({
     workforceAttendanceException: { count: vi.fn() },
     workforceTimeCorrection: { count: vi.fn() },
     workforceTimesheetApproval: { count: vi.fn() },
+    $queryRaw: vi.fn(),
+    workforceWorkdayReopen: { count: vi.fn() },
     contractFile: { findMany: vi.fn() },
     taskAttachment: { findMany: vi.fn() },
     dealFile: { findMany: vi.fn() },
@@ -55,6 +57,8 @@ type RetentionPrisma = {
   workforceAttendanceException: { count: ReturnType<typeof vi.fn> }
   workforceTimeCorrection: { count: ReturnType<typeof vi.fn> }
   workforceTimesheetApproval: { count: ReturnType<typeof vi.fn> }
+  $queryRaw: ReturnType<typeof vi.fn>
+  workforceWorkdayReopen: { count: ReturnType<typeof vi.fn> }
   contractFile: { findMany: ReturnType<typeof vi.fn> }
   taskAttachment: { findMany: ReturnType<typeof vi.fn> }
   dealFile: { findMany: ReturnType<typeof vi.fn> }
@@ -89,9 +93,11 @@ beforeEach(() => {
     db.workforceAttendanceException,
     db.workforceTimeCorrection,
     db.workforceTimesheetApproval,
+    db.workforceWorkdayReopen,
   ]) {
     model.count.mockResolvedValue(0)
   }
+  db.$queryRaw.mockResolvedValue([{ count: 0 }])
   db.contractFile.findMany.mockResolvedValue([])
   db.taskAttachment.findMany.mockResolvedValue([])
   db.dealFile.findMany.mockResolvedValue([])
@@ -124,6 +130,31 @@ describe("Workforce tenant retention guard", () => {
     db.organization.delete.mockRejectedValue(new Error(`ConnectorError { code: "55000", message: "${message}" }`))
 
     await expect(hardDeleteTenant("tenant-1")).rejects.toBeInstanceOf(WorkforceRetentionBlockedError)
+  })
+
+  it("declares the erasure of worked time to the database only when the administrator agreed to it", async () => {
+    db.organization.findUnique.mockResolvedValue({ id: "tenant-1", slug: "acme", name: "Acme" })
+    db.mtmAgentWorkday.count.mockResolvedValue(12)
+    db.organization.delete.mockResolvedValue({})
+
+    await expect(hardDeleteTenant("tenant-1")).rejects.toBeInstanceOf(WorkforceRetentionBlockedError)
+    expect(db.organization.delete).not.toHaveBeenCalled()
+    expect(db.$executeRawUnsafe).not.toHaveBeenCalled()
+
+    await hardDeleteTenant("tenant-1", { eraseWorkHistory: true })
+    expect(db.$executeRawUnsafe).toHaveBeenCalledWith("SET LOCAL app.work_history_purge = 'on'")
+    expect(db.organization.delete).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ["a date of employment", () => db.$queryRaw.mockResolvedValue([{ count: 1 }])],
+    ["a reopened day", () => db.workforceWorkdayReopen.count.mockResolvedValue(1)],
+  ])("asks about a tenant whose only history is %s", async (_name, arrange) => {
+    db.organization.findUnique.mockResolvedValue({ id: "tenant-1", slug: "acme", name: "Acme" })
+    arrange()
+
+    await expect(hardDeleteTenant("tenant-1")).rejects.toBeInstanceOf(WorkforceRetentionBlockedError)
+    expect(db.organization.delete).not.toHaveBeenCalled()
   })
 
   it("blocks a tenant when only a historical workday audit remains", async () => {

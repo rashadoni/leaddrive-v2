@@ -717,9 +717,14 @@ TCP-поток, и стандартный отправитель ядра (CUBIC
 - **Новый запрет на удаление строк организации пропускает каскад**, когда её самой уже нет: `TG_OP = 'DELETE' AND
   pg_trigger_depth() > 1 AND NOT EXISTS (… organizations …)`. Триггер, который при удалении пишет строку с
   `organizationId`, в этом случае не пишет ничего.
-- **Таблицы отработанного времени (`workforce_*`, события рабочего дня) по-прежнему отказывают** — намеренно: 409
-  `WORKFORCE_RETENTION_BLOCKED`, а не сырая ошибка базы. Снимать этот отказ — решение владельца.
-- Стережёт случай «deleting a whole tenant that has employees» в `mtm-contact-categories-postgres.test.ts` (настоящий
+- **История рабочего времени уходит вместе с клиентом только по отдельной галочке** (2026-12-14, владелец: «Да, разрешить»):
+  `hardDeleteTenant(id, { eraseWorkHistory: true })` объявляет это базе на одну транзакцию (`app.work_history_purge`), и каждый
+  из 33 запретов пропускает только каскад уже стёртой организации (`work_history_goes_with_tenant`). Без галочки — прежний 409
+  `WORKFORCE_RETENTION_BLOCKED`; действующий `workforce_legal_holds` отказывает и с ней. **Новый триггер, запрещающий удалять
+  рабочее время, пропускает ту же функцию; новая такая таблица — в `readTenantWorkHistory`**, иначе окно о ней промолчит.
+- **«Отметить к удалению» само ничего не удаляет**: `purge-tenants` не стоит ни в одном расписании, и копии данных перед
+  удалением сервер не сохраняет — окно так и говорит. Включать расписание — решение владельца.
+- Стерегут `tenant-delete-window-ui.test.ts` и случаи «deleting a whole tenant …» в `mtm-contact-categories-postgres.test.ts` (настоящий
   `hardDeleteTenant`; гейт в `static-checks` и в деплое).
 
 ## Загруженные файлы — шифрование на диске (`src/lib/crypto/tenant-file-encryption.ts`)
