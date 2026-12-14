@@ -12,10 +12,11 @@ import { Button } from "@/components/ui/button"
 import { ArrowLeft, ExternalLink, Users, Contact, Briefcase, Building2, Pencil } from "lucide-react"
 import Link from "next/link"
 import { TenantActions } from "./tenant-actions"
-import { TenantCapabilitiesPanel } from "./tenant-capabilities-panel"
 import { TenantProvisioningPanel } from "./tenant-provisioning-panel"
 import { TenantModulesCard } from "./tenant-modules-card"
+import { readTenantAi } from "@/lib/tenant-ai-access"
 import { readTenantModules } from "@/lib/tenant-module-access"
+import { openTenantRequests } from "@/lib/tenant-requests"
 import { TenantAdminPasswordReset } from "./tenant-admin-password-reset"
 import { getTranslations } from "next-intl/server"
 import { usesLegacyInboxScope, isLegacyInboxScope } from "@/lib/admin/api-key-scopes"
@@ -143,7 +144,13 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
       />
 
       {/* Read the way the client's own menu reads it, so a switch never says «on» over a module the client does not have. */}
-      <TenantModulesCard key={tenant.id} tenantId={tenant.id} tenantName={tenant.name} initial={readTenantModules(tenant)} />
+      <TenantModulesCard
+        key={tenant.id}
+        tenantId={tenant.id}
+        initial={readTenantModules(tenant)}
+        initialAi={readTenantAi(tenant)}
+        requests={openTenantRequests(tenant)}
+      />
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -293,9 +300,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
         </Card>
       </div>
 
-      {/* Setup steps and rights that are not modules: rarely needed, so under the client's own data. */}
-      <h2 className="pt-2 text-lg font-semibold">{t("modulesCard.rightsTitle")}</h2>
-      <TenantCapabilitiesPanel tenantId={tenant.id} />
+      {/* How the client was set up: rarely needed, so under the client's own data. */}
       <TenantProvisioningPanel tenantId={tenant.id} />
     </div>
   )

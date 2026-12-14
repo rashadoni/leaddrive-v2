@@ -8,7 +8,8 @@
  *   - ticked by hand (`field: null`) — «Позвонить ЛПР»; the deal remembers the
  *     tick (`Deal.stageStepTicks`, step id → when);
  *   - done by a field (`field` set) — «Указать срок поставки»: done while that
- *     field of the deal is filled, never by hand.
+ *     field of the deal is filled, never by hand. «quoteSent» is such a step
+ *     too: done once a quote of the deal has gone to the customer (2026-12-14).
  *
  * Steps advise, they do not stop: a deal moves on with steps left. What stops a
  * move stays the stage's validation rules.
@@ -20,7 +21,7 @@ export const STAGE_STEPS_MAX = 8
 export const STAGE_STEP_TEXT_MAX = 120
 
 /** Standard deal fields a step can wait for; own fields are `own:<fieldName>`. */
-export const STAGE_STEP_STANDARD_FIELDS = ["contactId", "companyId", "valueAmount", "expectedClose"] as const
+export const STAGE_STEP_STANDARD_FIELDS = ["contactId", "companyId", "valueAmount", "expectedClose", "quoteSent"] as const
 export type StageStepStandardField = (typeof STAGE_STEP_STANDARD_FIELDS)[number]
 export const STAGE_STEP_OWN_PREFIX = "own:"
 
@@ -104,6 +105,8 @@ export interface StepDealValues {
   valueAmount?: number | string | null
   expectedClose?: string | Date | null
   customFields?: Record<string, unknown> | null
+  /** A quote of this deal has gone to the customer. */
+  quoteSent?: boolean | null
 }
 
 function filled(value: unknown): boolean {

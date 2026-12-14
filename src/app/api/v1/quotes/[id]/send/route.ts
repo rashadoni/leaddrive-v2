@@ -14,8 +14,9 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { withRlsAuth } from "@/lib/with-rls"
-import { checkPermission } from "@/lib/permissions"
+import { checkPermission, type Role } from "@/lib/permissions"
 import { orgRoleAccess } from "@/lib/role-access-server"
+import { applyRecordFilter } from "@/lib/sharing-rules"
 import { clientLocaleOf, quoteSendForm, sendQuoteToClient } from "@/lib/cpq/client-link"
 
 const sendSchema = z.object({
@@ -26,7 +27,15 @@ const sendSchema = z.object({
   attachPdf: z.boolean().optional(),
   /** The letter's language, picked in the panel (owner 2026-12-11); without it, the organization's. */
   locale: z.enum(["az", "ru", "en"]).optional(),
+  /** A quote without a deal: the customer's open deal to tie it to (owner 2026-12-14). */
+  dealId: z.string().min(1).max(50).nullable().optional(),
 })
+
+/** The deals this person sees in the deals list; null — their role reads none. */
+async function dealScopeOf(orgId: string, userId: string | null | undefined, role: Role): Promise<Record<string, unknown> | null> {
+  if (!checkPermission(role, "deals", "read", orgRoleAccess(orgId))) return null
+  return applyRecordFilter(orgId, userId ?? "", role, "deal", { organizationId: orgId })
+}
 
 const STATUS_OF: Record<string, number> = {
   NOT_FOUND: 404,
@@ -34,16 +43,17 @@ const STATUS_OF: Record<string, number> = {
   QUOTE_EXPIRED: 409,
   QUOTE_SUPERSEDED: 409,
   QUOTE_EMPTY: 422,
+  DEAL_NOT_FOUND: 422,
   EMAIL_INVALID: 422,
   PHONE_INVALID: 422,
   EMAIL_FAILED: 502,
 }
 
-export const GET = withRlsAuth("offers", "read", async (req, { orgId, role }, { params }: { params: Promise<{ id: string }> }) => {
+export const GET = withRlsAuth("offers", "read", async (req, { orgId, userId, role }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
   try {
     const locale = clientLocaleOf(new URL(req.url).searchParams.get("lang"))
-    const form = await quoteSendForm({ orgId, quoteId: id, locale, mayReadContacts: checkPermission(role, "contacts", "read", orgRoleAccess(orgId)) })
+    const form = await quoteSendForm({ orgId, quoteId: id, locale, dealScope: await dealScopeOf(orgId, userId, role), mayReadContacts: checkPermission(role, "contacts", "read", orgRoleAccess(orgId)) })
     if (!form) return NextResponse.json({ error: "Quote not found" }, { status: 404 })
     return NextResponse.json({ success: true, data: form })
   } catch (error) {
@@ -52,16 +62,16 @@ export const GET = withRlsAuth("offers", "read", async (req, { orgId, role }, { 
   }
 })
 
-export const POST = withRlsAuth("offers", "write", async (req, { orgId, userId }, { params }: { params: Promise<{ id: string }> }) => {
+export const POST = withRlsAuth("offers", "write", async (req, { orgId, userId, role }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
   const parsed = sendSchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: "Validation failed", code: "VALIDATION" }, { status: 400 })
   // The letter says who it is from, and the history says who sent it: an API key is nobody.
   if (!userId) return NextResponse.json({ error: "A signed-in person sends a quote", code: "SENDER_REQUIRED" }, { status: 403 })
   try {
-    const result = await sendQuoteToClient({ orgId, userId, quoteId: id, ...parsed.data })
+    const result = await sendQuoteToClient({ orgId, userId, quoteId: id, ...parsed.data, dealScope: parsed.data.dealId ? await dealScopeOf(orgId, userId, role) : null })
     if (!result.ok) return NextResponse.json({ error: result.code, code: result.code, detail: result.detail }, { status: STATUS_OF[result.code] ?? 400 })
-    return NextResponse.json({ success: true, data: { link: result.link, whatsappUrl: result.whatsappUrl } })
+    return NextResponse.json({ success: true, data: { link: result.link, whatsappUrl: result.whatsappUrl, deal: result.deal } })
   } catch (error) {
     console.error("[quotes/:id/send] POST error:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

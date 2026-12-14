@@ -161,7 +161,7 @@ jobs:
         env:
           VITEST_MAX_WORKERS: "1"
         run: |
-          npx vitest run src/__tests__/hrm-tenant-capability-ui.test.ts src/__tests__/api-admin-tenant-workforce-metadata.test.ts src/__tests__/api-admin-tenant-capabilities.test.ts src/__tests__/api-admin.test.ts src/__tests__/admin-capability-catalog.test.ts src/__tests__/tenant-capabilities-panel.test.ts src/__tests__/tenant-capabilities.test.ts src/__tests__/crm-workforce-withdrawal.test.ts src/__tests__/workforce-withdrawal-access.test.ts
+          npx vitest run src/__tests__/hrm-tenant-capability-ui.test.ts src/__tests__/api-admin-tenant-workforce-metadata.test.ts src/__tests__/api-admin-tenant-capabilities.test.ts src/__tests__/api-admin.test.ts src/__tests__/admin-capability-catalog.test.ts src/__tests__/tenant-capabilities.test.ts src/__tests__/crm-workforce-withdrawal.test.ts src/__tests__/workforce-withdrawal-access.test.ts
           npm run i18n:check
           node scripts/ci/check-github-runner-policy.mjs
       - run: npx playwright install --with-deps chromium

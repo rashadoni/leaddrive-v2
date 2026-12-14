@@ -310,6 +310,7 @@
     "deals": "Hər satış hansı mərhələdədir",
     "leads": "Hələ müştəri olmayan müraciətlər",
     "boards": "Komandanız üçün Kanban lövhələri",
+    "boardsMyTime": "Öz iş saatlarım, həftə üzrə",
     "contracts": "Bütün müqavilələr və onların mərhələsi",
     "signatures": "İstənilən PDF-i imzaya göndərin",
     "contractLifecycle": "Nə bitir, nə razılaşdırmada qalıb",
@@ -569,6 +570,7 @@
       "expand": "{name} — aç",
       "collapse": "{name} — bağla",
       "myWork": "Mənim işlərim",
+      "myTime": "Vaxtım",
       "archive": "Arxiv"
     },
     "adConversions": "Reklam konversiyaları",
@@ -644,6 +646,8 @@
     "leads": "Lidlər",
     "tasks": "Tapşırıqlar",
     "boards": "Bütün lövhələr",
+    "boardsMyTime": "Vaxtım",
+    "boardsMyTimeSearch": "taymer, iş saatları, tabel",
     "contracts": "Müqavilələr",
     "signatures": "İmzalar",
     "signaturesBadge": "Sizin imzanızı gözləyir: {count}",
@@ -17212,41 +17216,148 @@
       "legacyInboxScope": "read:social lazımdır"
     },
     "modulesCard": {
-      "title": "Modullar: {tenant}",
-      "hint": "«Əlavə et» basın, modul dərhal müştərinin menyusuna keçəcək. Bölmələrinə baxmaq və ya çıxarmaq üçün menyuda modula basın.",
-      "pagesTitle": "İçində nə var",
-      "partsTitle": "Ayrıca aktiv edilir",
+      "title": "Müştəridə nə aktivdir",
+      "hint": "Basdınız və dərhal yadda saxlanıldı. Söndürülən modulu müştəri görmür, amma məlumatları qalır. Səhv etdiniz? Aşağıda «Geri qaytar» görünəcək.",
+      "tabs": {
+        "modules": "Modullar · {count}",
+        "ai": "AI özü nə edir · {count}"
+      },
+      "on": "Aktivdir",
+      "off": "Söndürülüb",
       "search": "Modul və ya bölmə axtar",
-      "menuTitle": "Müştərinin menyusu",
-      "count": "{count} modul",
-      "always": "həmişə var",
-      "new": "Yeni",
-      "shelfTitle": "Əlavə etmək olar",
-      "add": "Əlavə et",
-      "addLabel": "«{module}» əlavə et",
-      "remove": "Menyudan çıxar",
-      "added": "«{module}» artıq müştərinin menyusundadır. Səhifəni yeniləyəndən sonra görəcək.",
-      "removed": "«{module}» menyudan çıxarıldı. Müştərinin məlumatları qalır.",
+      "filters": {
+        "all": "Hamısı {count}",
+        "on": "Aktiv {count}",
+        "off": "Söndürülmüş {count}"
+      },
+      "inside": "İçində nə var",
+      "collapse": "Yığ",
+      "pagesTitle": "Müştəri bu bölmələri alacaq:",
+      "moduleFirst": "Əvvəlcə modulun özünü aktiv edin.",
+      "fieldTools": "Aksiyalar, əməliyyatlar və tənzimləmələr",
+      "brandOnly": "Yalnız başqa səhifələrin izlənməsi",
+      "brandOnlyHint": "Müştəri öz səhifələrini qoşmur və CRM-dən cavab vermir.",
+      "brandOnlyOn": "İndi müştəri yalnız başqa səhifələri izləyir.",
+      "brandOnlyOff": "Müştəri yenidən öz səhifələrini qoşa və cavab verə bilər.",
+      "requiredBy": "Söndürmək olmaz: «{modules}» üçün lazımdır.",
+      "added": "«{module}» aktiv edildi. Müştəri səhifəni yeniləyəndə görəcək.",
+      "removed": "«{module}» söndürüldü. Müştərinin məlumatları qalır.",
       "partOn": "«{page}» artıq müştəriyə görünür.",
       "partOff": "«{page}» müştəridən gizlədildi.",
       "undo": "Geri qaytar",
+      "undone": "Əvvəlki vəziyyətə qaytarıldı.",
       "close": "Bağla",
-      "requiredBy": "Çıxarmaq olmaz: «{modules}» üçün lazımdır.",
-      "fieldTools": "Aksiyalar, əməliyyatlar və tənzimləmələr",
-      "industry": "Sahə həlləri · {count}",
-      "addAll": "Hamısını əlavə et",
-      "addAllAsk": "Qalan bütün modullar ({count}) müştəriyə əlavə edilsin? Dərhal onun menyusunda görünəcək.",
-      "addedAll": "Bütün modullar artıq müştərinin menyusundadır.",
-      "allAdded": "Müştəridə artıq bütün modullar var.",
-      "alreadyInMenu": "Müştəridə artıq var, menyusuna baxın.",
-      "notInMenu": "Müştərinin menyusunda bu yoxdur.",
-      "nothing": "«{query}» üzrə heç nə tapılmadı.",
       "failed": "Saxlanılmadı. Səhifəni yeniləyib yenidən cəhd edin.",
-      "cancel": "Ləğv et",
-      "editorTitle": "Müştərinin modulları",
-      "editorHint": "Müştərinin səhifəsində əlavə edilir və çıxarılır, dərhal saxlanılır.",
-      "openModules": "Modulları aç",
-      "rightsTitle": "Əlavə hüquqlar və hazırlıq"
+      "request": "Müştəri «{module}» aktiv edilməsini xahiş edir",
+      "approve": "Aktiv et",
+      "reject": "İmtina et",
+      "requestApproved": "«{module}» aktiv edildi.",
+      "requestRejected": "«{module}» üzrə xahiş bağlandı.",
+      "requestNames": {
+        "da-vinci-ai": "Da Vinci köməkçisi",
+        "settings-core": "Parametrlər",
+        "ai-security-monitoring": "AI sorğularına nəzarət",
+        "slack-deal-notifier": "Sövdələşmələr haqqında Slack mesajları",
+        "lead-scoring-template": "Hazır lid qiymətləndirməsi"
+      },
+      "menuTitle": "Müştəri menyunu belə görür",
+      "count": "{count} modul və parametrlər",
+      "nothing": "«{query}» üzrə heç nə tapılmadı.",
+      "allOn": "Söndürülmüş modul yoxdur.",
+      "allOff": "Aktiv modul yoxdur.",
+      "editorTitle": "Müştəridə nə aktivdir",
+      "editorHint": "Modullar və AI müştərinin səhifəsində aktiv edilir və dərhal yadda saxlanılır.",
+      "openModules": "Aç"
+    },
+    "aiCard": {
+      "actionsTitle": "AI işdə nə edir",
+      "reportsTitle": "AI nə barədə yalnız məlumat verir",
+      "modes": {
+        "off": "Söndürülüb",
+        "suggest": "Təklif edir",
+        "auto": "Özü edir"
+      },
+      "modeHints": {
+        "off": "AI heç nə etmir.",
+        "suggest": "AI hazırlayır, qərarı əməkdaş verir.",
+        "auto": "AI heç kimdən soruşmadan dərhal edir."
+      },
+      "changed": "{title}: {state}.",
+      "moduleOff": "Müştəridə «{module}» modulu söndürülüb.",
+      "items": {
+        "assistant": {
+          "name": "Da Vinci köməkçisi",
+          "desc": "Əməkdaşların CRM-dəki işlə bağlı suallarını yazı və səslə cavablandırır."
+        },
+        "hotLead": {
+          "name": "Yeni isti lid",
+          "desc": "Lidi təcrübəli menecerə ötürür."
+        },
+        "stageAdvance": {
+          "name": "Sövdələşmə mərhələdə ilişib",
+          "desc": "Sövdələşməni növbəti mərhələyə keçirir."
+        },
+        "followup": {
+          "name": "Sövdələşmə bir həftədən çox unudulub",
+          "desc": "Menecerə müştəri ilə əlaqə saxlamaq tapşırığı verir."
+        },
+        "meetingRecap": {
+          "name": "Müştəri ilə görüş keçirilib",
+          "desc": "Söhbətin yazısına əsasən nəticəni və növbəti addımları yazır."
+        },
+        "renewal": {
+          "name": "Müqavilə tezliklə bitir",
+          "desc": "Müştəriyə müddətin uzadılması təklifini hazırlayır."
+        },
+        "duplicate": {
+          "name": "İki eyni kontakt",
+          "desc": "Onları birləşdirir."
+        },
+        "triage": {
+          "name": "Yeni müraciət",
+          "desc": "Kateqoriya, təcililik və teqlər qoyur."
+        },
+        "acknowledge": {
+          "name": "Müştəriyə cavab gecikir",
+          "desc": "Vaxt bitməmiş müştəriyə müraciətin qəbul olunduğunu yazır."
+        },
+        "sentiment": {
+          "name": "Müştəri narazıdır",
+          "desc": "Müraciəti təcrübəli əməkdaşa ötürür."
+        },
+        "kbClose": {
+          "name": "Cavab bilik bazasında var",
+          "desc": "Məqaləni göndərir və müraciəti bağlayır."
+        },
+        "payment": {
+          "name": "Fakturanın vaxtı keçib",
+          "desc": "Müştəriyə ödənişi xatırladır."
+        },
+        "creditLimit": {
+          "name": "Müştərinin kredit limiti bitmək üzrədir",
+          "desc": "Tapşırıq yaradır və rəhbərlərə xəbər verir."
+        },
+        "socialReply": {
+          "name": "Sosial şəbəkədə şirkətin adı çəkilib",
+          "desc": "Cavab mətni yazır."
+        },
+        "socialViral": {
+          "name": "Paylaşım sürətlə yayılır",
+          "desc": "Xəbərdarlıq edir və təcili tapşırıq yaradır."
+        },
+        "briefing": {
+          "name": "Səhər xülasəsi",
+          "desc": "Unudulmuş sövdələşmələr, gecikən cavablar, vaxtı keçmiş fakturalar."
+        },
+        "anomaly": {
+          "name": "Qeyri-adi dəyişikliklər",
+          "desc": "Müraciətlərin kəskin artması, çox böyük faktura, müştərilərin susması."
+        },
+        "leadScoring": {
+          "name": "Lidlərin qiymətləndirilməsi",
+          "desc": "Hansı lidin daha vacib olduğunu hesablayır."
+        }
+      }
     },
     "tenants": {
       "title": "Kirayəçilər",
@@ -17293,6 +17404,17 @@
       "maxUsersHint": "-1 = limitsiz",
       "aiPlatformKey": "Sİ bizim açarla",
       "aiPlatformKeyHint": "Müştəri öz Sİ açarını daxil etməyibsə, Sİ platformanın açarı ilə işləyir və biz ödəyirik. Söndürülüb: öz açarı olmadan müştəridə Sİ işləmir.",
+      "addonsTitle": "Ödənilmiş paketlər",
+      "addonsHint": "Ödənişin uçotu üçün qeyddir. Müştərinin menyusunu dəyişmir: modullar onun səhifəsində aktiv edilir.",
+      "addons": {
+        "ai": "Da Vinci AI",
+        "channels": "Əlaqə kanalları",
+        "finance": "Maliyyə",
+        "mtm": "Sahə komandaları",
+        "voip": "Telefoniya",
+        "marketing": "Marketinq",
+        "loyalty": "Loyallıq proqramı"
+      },
       "seedDemoData": "Sürətli başlanğıc — demo məlumatlar",
       "seedDemoDataDesc": "CRM-in bütün 60+ bölməsini real demo məlumatlarla doldurun (şirkətlər, kontaktlar, sövdələşmələr, fakturalar, biletlər, MTM, büdcə və s.). Müştəri demoları üçün idealdır.",
       "landingPage": "Girişdən sonra başlanğıc səhifə",
@@ -28308,6 +28430,8 @@
       "created": "Yaradılıb"
     },
     "dialog": {
+      "linesOtherCurrency": "Sövdələşmənin məhsulları {currency} valyutasındadır, ona görə təklifə əlavə olunmayacaq. Məhsulları təklifin öz səhifəsində əlavə edin.",
+      "linesFromDeal": "Sövdələşmədəki məhsullar ({count}) qiymətləri ilə təklifə əlavə olunacaq. Onları təklifin öz səhifəsində dəyişə bilərsiniz.",
       "linesNext": "Sətirləri növbəti ekranda əlavə edəcəksiniz — orada özləri «Hər ay» və «Bir dəfə» bloklarına düşür.",
       "title": "Yeni təklif",
       "quoteNumber": "Təklifin nömrəsi",
@@ -28523,6 +28647,13 @@
     "acceptedBanner": "Müştəri {date} razılaşıb.",
     "acceptedBannerBy": "Müştəri {date} razılaşıb — {who}.",
     "send": {
+      "error_DEAL_NOT_FOUND": "Bu sövdələşmə artıq açıq deyil. Başqasını seçin və ya sövdələşməsiz göndərin.",
+      "dealUpdated": "«{name}» sövdələşməsi yeniləndi",
+      "dealNoneHint": "Seçməsəniz, sövdələşmədə heç nə dəyişməyəcək.",
+      "dealHint": "Göndərəndə sövdələşmə özü yenilənəcək: məhsullar, məbləğ, son tarix və mərhələ bu təklifdən götürüləcək.",
+      "dealNone": "Sövdələşməsiz göndər",
+      "dealLabel": "Hansı sövdələşmənin təklifidir",
+      "dealFollows": "«{name}» sövdələşməsi də özü yenilənəcək: məhsullar, məbləğ, son tarix və mərhələ bu təklifdən götürüləcək.",
       "languageHint": "Məktub, PDF və müştərinin səhifəsi bu dildə olacaq.",
       "language_en": "EN",
       "language_ru": "RU",
@@ -38878,6 +39009,8 @@
     "note": "Qeyd"
   },
   "dealPage": {
+    "createQuoteHint": "Bu sövdələşmə üçün yeni təklif: müştəri və məhsullar sövdələşmədən götürülür.",
+    "createQuote": "Kommersiya təklifi yarat",
     "actionFailed": "Alınmadı. Yenidən cəhd edin.",
     "add": "Əlavə et",
     "addContact": "Kontakt əlavə et",
@@ -40338,6 +40471,11 @@
     "exampleResults": "Göndərişdən sonra kim açdı, keçid etdi və aldı — «Nəticələr» bölməsində."
   },
   "stageSteps": {
+    "kindQuoteSent": "Təklif müştəriyə göndəriləndə özü",
+    "quoteSentWaits": "— təklifin göndərilməsini gözləyir",
+    "quoteSentOpen": "Təklifləri aç",
+    "quoteSentDone": "— göndərilib",
+    "field_quoteSent": "Kommersiya təklifi göndərilib",
     "onStage": "«{stage}» mərhələsində",
     "doneOf": "{total} addımdan {done} edilib",
     "filled": "— doldurulub",

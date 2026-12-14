@@ -203,7 +203,7 @@ export function quoteCustomerLinksOf(choice: QuoteCustomerChoice | null): QuoteC
 export interface QuoteCustomerSearch {
   companies: Array<{ id: string; name: string }> | null
   people: Array<{ id: string; fullName: string; company: { id: string; name: string } | null }> | null
-  deals: Array<{ id: string; name: string; company: { name: string } | null }> | null
+  deals: Array<{ id: string; name: string; company: { id?: string; name: string } | null }> | null
 }
 
 /** The search's answer as the field's rows, group by group. */
@@ -211,6 +211,6 @@ export function quoteCustomerRows(found: QuoteCustomerSearch): Array<{ kind: Quo
   return [
     { kind: "company" as const, rows: (found.companies ?? []).map((company) => ({ kind: "company" as const, id: company.id, label: company.name, detail: null, companyId: company.id })) },
     { kind: "person" as const, rows: (found.people ?? []).map((person) => ({ kind: "person" as const, id: person.id, label: person.fullName, detail: person.company?.name ?? null, companyId: person.company?.id ?? null })) },
-    { kind: "deal" as const, rows: (found.deals ?? []).map((deal) => ({ kind: "deal" as const, id: deal.id, label: deal.company?.name ?? deal.name, detail: deal.name, companyId: null })) },
+    { kind: "deal" as const, rows: (found.deals ?? []).map((deal) => ({ kind: "deal" as const, id: deal.id, label: deal.company?.name ?? deal.name, detail: deal.name, companyId: deal.company?.id ?? null })) },
   ].filter((group) => group.rows.length > 0)
 }

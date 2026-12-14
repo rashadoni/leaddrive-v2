@@ -30,6 +30,9 @@ interface SendForm {
   message: string
   whatsappMessage: string
   refusal: string | null
+  /** The quote's deal, or — without one — this customer's open deals it can be tied to. */
+  deal?: { id: string; name: string } | null
+  deals?: { id: string; name: string }[]
 }
 
 const TABS: { id: QuoteSendChannel; icon: React.ElementType }[] = [
@@ -60,6 +63,8 @@ export function QuoteSendPanel({ quoteId, unsaved, onClose, onSent }: {
   const [message, setMessage] = useState("")
   const [whatsappMessage, setWhatsappMessage] = useState("")
   const [attachPdf, setAttachPdf] = useState(true)
+  // The deal that will follow this quote (owner 2026-12-14). One open deal of the customer is chosen at once.
+  const [dealId, setDealId] = useState("")
   const [sending, setSending] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
@@ -81,6 +86,7 @@ export function QuoteSendPanel({ quoteId, unsaved, onClose, onSent }: {
         setWhatsappMessage(data.whatsappMessage)
         if (firstRead.current) {
           firstRead.current = false
+          if (data.deals?.length === 1) setDealId(data.deals[0].id)
           setTo(data.person?.email ?? "")
           setPhone(data.person?.phone ?? "")
           // Nobody to write a letter to, but a number is known: start where the manager can send at once.
@@ -102,12 +108,14 @@ export function QuoteSendPanel({ quoteId, unsaved, onClose, onSent }: {
     setSending(true)
     setProblem(null)
     try {
-      const res = await fetch(`/api/v1/quotes/${quoteId}/send`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, locale: lang }) })
+      const res = await fetch(`/api/v1/quotes/${quoteId}/send`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, locale: lang, ...(dealId ? { dealId } : {}) }) })
       const data = await res.json().catch(() => null)
       if (!res.ok || !data?.data) {
         setProblem(problemText(data?.code))
         return null
       }
+      const deal = data.data.deal as { name: string } | null | undefined
+      if (deal) toast.success(t("dealUpdated", { name: deal.name }))
       return data.data as { link: string; whatsappUrl: string | null }
     } catch {
       setProblem(t("error_generic"))
@@ -215,6 +223,19 @@ export function QuoteSendPanel({ quoteId, unsaved, onClose, onSent }: {
             </div>
             <span className="text-xs text-muted-foreground">{t("languageHint")}</span>
           </div>
+
+          {form.deal ? (
+            <p className="text-sm text-muted-foreground" data-testid="quote-send-deal">{t("dealFollows", { name: form.deal.name })}</p>
+          ) : form.deals && form.deals.length > 0 ? (
+            <div data-testid="quote-send-deal">
+              <Label htmlFor="quote-send-deal-choice">{t("dealLabel")}</Label>
+              <select id="quote-send-deal-choice" className="h-10 w-full max-w-xl rounded-md border border-input bg-background px-3 text-sm" value={dealId} onChange={(e) => { setDealId(e.target.value); setProblem(null) }}>
+                <option value="">{t("dealNone")}</option>
+                {form.deals.map((deal) => <option key={deal.id} value={deal.id}>{deal.name}</option>)}
+              </select>
+              <p className="mt-1 text-xs text-muted-foreground">{dealId ? t("dealHint") : t("dealNoneHint")}</p>
+            </div>
+          ) : null}
 
           {blocked && (
             <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200" data-testid="quote-send-blocked">

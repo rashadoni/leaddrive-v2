@@ -24,12 +24,13 @@ export const DEFAULT_VAT_PCT = 18
 
 /**
  * The VAT a quote starts with for the customer just chosen (owner 2026-12-13: «физ лицо не платит 18%, у него это
- * число меняется»): a company — 18 % on top; a private person (no company of their own) — none. A deal tells
- * nothing by itself: null, leave the quote as it is.
+ * число меняется»): a company — 18 % on top; a private person (no company of their own) — none. A deal is
+ * its company's; a deal without one tells nothing: null, leave the quote as it is.
  */
 export function vatForCustomer(customer: Pick<QuoteCustomerChoice, "kind" | "companyId"> | null): string | null {
   if (!customer) return null
   if (customer.kind === "company") return String(DEFAULT_VAT_PCT)
+  if (customer.kind === "deal" && customer.companyId) return String(DEFAULT_VAT_PCT)
   if (customer.kind === "person") return customer.companyId ? String(DEFAULT_VAT_PCT) : ""
   return null
 }

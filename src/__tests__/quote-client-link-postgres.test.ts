@@ -101,7 +101,8 @@ const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js
 const MIGRATION = "20270124090000_quote_client_link"
 const CUSTOMER_MIGRATION = "20270127090000_quote_customer_company_person"
 const ANSWER_MIGRATION = "20270206090000_quote_question_answer"
-const RLS_TABLES = ["quotes", "quote_events", "contracts", "notifications", "audit_logs", "companies", "contacts", "deals"]
+const DEAL_LINE_MIGRATION = "20270216090000_deal_line_billing_period"
+const RLS_TABLES = ["quotes", "quote_events", "contracts", "notifications", "audit_logs", "companies", "contacts", "deals", "deal_line_items", "custom_fields"]
 
 const ORG = "org-quote-link"
 const OTHER = "org-quote-link-other"
@@ -162,7 +163,16 @@ function migrationChecks(): string[] {
     .map((statement) => statement.trim())
     .filter((statement) => /^ALTER TABLE "quote_events" (DROP|ADD) CONSTRAINT (IF EXISTS )?"quote_events_(kind|answer)_check"/.test(statement))
   if (answer.length !== 3) throw new Error(`expected the answer migration's three CHECK statements, found ${answer.length}`)
-  return [...statements, ...customer, ...answer]
+  // How a deal's line is paid, when a quote wrote it (the deal follows its quote).
+  const dealLine = readFileSync(path.join(ROOT, "prisma/migrations", DEAL_LINE_MIGRATION, "migration.sql"), "utf8")
+    .split("\n")
+    .filter((line) => !line.trim().startsWith("--"))
+    .join("\n")
+    .split(";")
+    .map((statement) => statement.trim())
+    .filter((statement) => /^ALTER TABLE "deal_line_items" ADD CONSTRAINT/.test(statement))
+  if (dealLine.length !== 1) throw new Error(`expected the deal line migration's one CHECK, found ${dealLine.length}`)
+  return [...statements, ...customer, ...answer, ...dealLine]
 }
 
 ;(scratch ? describe : describe.skip)("a quote goes to its customer as a link, on a real Postgres", () => {
@@ -357,7 +367,7 @@ function migrationChecks(): string[] {
     const sent = await sendIt(made.id, { channel: "email", to: "aynur@numune.test", message: "Salam, Aynur!\n<b>Təklif</b> əlavədədir.", attachPdf: true })
     expect(sent.status, JSON.stringify(sent.body)).toBe(200)
     const url = `https://crm.quote-link.test/q/${made.token}?lang=az`
-    expect(sent.body.data).toEqual({ link: url, whatsappUrl: null })
+    expect(sent.body.data).toEqual({ link: url, whatsappUrl: null, deal: { id: dealId, name: "Numune — kameralar" } })
     expect(mail.sent).toHaveLength(1)
     const letter = mail.sent[0]
     expect(letter.to).toBe("aynur@numune.test")
@@ -746,7 +756,7 @@ function migrationChecks(): string[] {
     expect(leyla.body.data.people).toEqual([{ id: leylaId, fullName: "Leyla Kərimova", company: null }])
 
     const deals = await find("numune")
-    expect(deals.body.data.deals).toEqual([{ id: dealId, name: "Numune — kameralar", company: { name: CUSTOMER } }])
+    expect(deals.body.data.deals).toEqual([{ id: dealId, name: "Numune — kameralar", company: { id: companyId, name: CUSTOMER } }])
 
     // Opened with nothing typed, the list is not empty — and holds only this organization's own.
     const everything = await find("")
@@ -915,5 +925,114 @@ function migrationChecks(): string[] {
     // A company and its person together are one customer.
     expect(await write({ contactId: azadId })).toBeNull()
     expect(await links(made.id)).toEqual([null, shopId, azadId])
+  })
+
+  describe("the deal follows its quote (owner 2026-12-14: «карточка должна сама изменяться везде, где есть данные»)", () => {
+    let pipelineId = ""
+    const day = (value: unknown) => (value instanceof Date ? value.toISOString().slice(0, 10) : null)
+    const LAST_DAY = new Date(Date.now() + 14 * DAY).toISOString().slice(0, 10)
+    const OFFER = {
+      validUntil: `${LAST_DAY}T00:00:00.000Z`,
+      customerName: undefined,
+      termMonths: undefined,
+      trialDays: undefined,
+      lineItems: [
+        { productName: "CRM", quantity: 20, unitPrice: 50, billingPeriod: "month" },
+        { productName: "Route & Field", quantity: 20, unitPrice: 50, billingPeriod: "month" },
+        { productName: "1C inteqrasiyası", quantity: 1, unitPrice: 5000, billingPeriod: "once", optional: true },
+      ],
+    }
+    const dealRow = (dealId: string) => bypass(() => prisma.deal.findUnique({ where: { id: dealId }, include: { lineItems: { orderBy: { sortOrder: "asc" } } } }))
+    async function newDeal(name: string, over: Record<string, unknown> = {}) {
+      return (await bypass(() => prisma.deal.create({
+        data: { organizationId: ORG, name, stage: "QUALIFIED", pipelineId, valueAmount: 1500, expectedClose: new Date("2026-12-28T00:00:00Z"), customFields: { product: "Visitor Analytics", branch_count: 30 }, assignedTo: SELLER, ...over },
+      }))).id as string
+    }
+
+    beforeAll(async () => {
+      await bypass(async () => {
+        const pipeline = await prisma.pipeline.create({ data: { organizationId: ORG, name: "Satış" } })
+        pipelineId = pipeline.id
+        for (const [index, [name, displayName]] of [["LEAD", "Lid"], ["QUALIFIED", "Kvalifikasiya"], ["PROPOSAL", "Təklif"], ["NEGOTIATION", "Danışıqlar"], ["WON", "Qazanıldı"], ["LOST", "İtirildi"]].entries()) {
+          await prisma.pipelineStage.create({ data: { organizationId: ORG, pipelineId, name, displayName, sortOrder: index, isWon: name === "WON", isLost: name === "LOST" } })
+        }
+        await prisma.customField.create({ data: { organizationId: ORG, entityType: "deal", fieldName: "product", fieldLabel: "Məhsul", fieldType: "select", options: ["Visitor Analytics", "CRM"] } })
+      })
+    })
+
+    it("sent to the customer, the quote writes the deal's products, amount, close date, product field and stage", async () => {
+      const deal = await newDeal("Özü yenilənən")
+      const made = await newQuote("KP-DEAL-1", { ...OFFER, dealId: deal })
+      expect(Number((await dealRow(deal)).valueAmount)).toBe(1500) // a draft changes nothing
+
+      const form = await sendForm(made.id)
+      expect(form.body.data.deal).toEqual({ id: deal, name: "Özü yenilənən" })
+      const sent = await sendIt(made.id, { channel: "link" })
+      expect(sent.status, JSON.stringify(sent.body)).toBe(200)
+      expect(sent.body.data.deal).toEqual({ id: deal, name: "Özü yenilənən" })
+
+      const row = await dealRow(deal)
+      expect(row.lineItems.map((l: Record<string, unknown>) => [l.name, Number(l.quantity), Number(l.unitPrice), l.billingPeriod])).toEqual([["CRM", 20, 50, "month"], ["Route & Field", 20, 50, "month"]])
+      expect(Number(row.valueAmount)).toBe(24_000) // 2 000 a month over 12 months, without VAT; the option is not sold
+      expect(day(row.expectedClose)).toBe(LAST_DAY)
+      expect(row.stage).toBe("PROPOSAL")
+      expect(row.customFields).toEqual({ product: "CRM", branch_count: 30 })
+    })
+
+    it("a quote made out to the deal's company is tied to its open deal by the sending; a closed or a stranger's deal is not offered", async () => {
+      const shop = (await bypass(() => prisma.company.create({ data: { organizationId: ORG, name: "GLOBAL Nümunə" } }))).id
+      const open = await newDeal("GLOBAL / CRM", { companyId: shop, stage: "NEGOTIATION" })
+      const won = await newDeal("GLOBAL / köhnə", { companyId: shop, stage: "WON" })
+      const made = await newQuote("KP-DEAL-2", { ...OFFER, dealId: undefined, companyId: shop })
+
+      const form = await sendForm(made.id)
+      expect([form.body.data.deal, form.body.data.deals]).toEqual([null, [{ id: open, name: "GLOBAL / CRM" }]])
+      const refused = await sendIt(made.id, { channel: "link", dealId: won })
+      expect([refused.status, refused.body.code]).toEqual([422, "DEAL_NOT_FOUND"])
+      expect((await stored(made.id)).status).toBe("draft")
+
+      const sent = await sendIt(made.id, { channel: "link", dealId: open })
+      expect(sent.status, JSON.stringify(sent.body)).toBe(200)
+      expect(await stored(made.id)).toMatchObject({ status: "sent", dealId: open, companyId: null, contactId: null })
+      const row = await dealRow(open)
+      expect(Number(row.valueAmount)).toBe(24_000)
+      expect(row.stage).toBe("NEGOTIATION") // never back
+      expect(Number((await dealRow(won)).valueAmount)).toBe(1500)
+    })
+
+    it("a sent quote tied to its deal afterwards, or re-priced, writes the deal again; a save of its notes does not undo a person's edit", async () => {
+      const shop = (await bypass(() => prisma.company.create({ data: { organizationId: ORG, name: "Sonradan bağlanan" } }))).id
+      const deal = await newDeal("Sonradan", { companyId: shop })
+      const made = await sentQuote("KP-DEAL-3", { ...OFFER, dealId: undefined, companyId: shop })
+      expect(Number((await dealRow(deal)).valueAmount)).toBe(1500)
+      const patch = async (body: unknown) => {
+        const res = await answer(await quote.PATCH(request(`/api/v1/quotes/${made.id}`, "PATCH", body), id(made.id)))
+        expect(res.status, JSON.stringify(res.body)).toBe(200)
+      }
+      await patch({ dealId: deal, companyId: null, contactId: null })
+      const first = await dealRow(deal)
+      expect(Number(first.valueAmount)).toBe(24_000)
+
+      await bypass(() => prisma.deal.update({ where: { id: deal }, data: { expectedClose: new Date("2027-03-01T00:00:00Z") } }))
+      await patch({ notes: "Yeni qeyd" })
+      expect(day((await dealRow(deal)).expectedClose)).toBe("2027-03-01")
+
+      await patch({ monthlyDiscountPct: 10 })
+      const second = await dealRow(deal)
+      expect(Number(second.valueAmount)).toBe(21_600)
+      expect(second.lineItems).toHaveLength(2)
+      // The same lines, re-priced: what was bought for them still points at them.
+      expect(second.lineItems.map((l: { id: string }) => l.id)).toEqual(first.lineItems.map((l: { id: string }) => l.id))
+    })
+
+    it("a closed deal stays as it was closed, and the database refuses a period nobody knows", async () => {
+      const deal = await newDeal("Bağlı", { stage: "WON" })
+      const made = await newQuote("KP-DEAL-4", { ...OFFER, dealId: deal })
+      const sent = await sendIt(made.id, { channel: "link" })
+      expect([sent.status, sent.body.data.deal]).toEqual([200, null])
+      const row = await dealRow(deal)
+      expect([Number(row.valueAmount), row.stage, row.lineItems.length]).toEqual([1500, "WON", 0])
+      await expect(bypass(() => prisma.dealLineItem.create({ data: { organizationId: ORG, dealId: deal, name: "x", billingPeriod: "week" } }))).rejects.toThrow()
+    })
   })
 })

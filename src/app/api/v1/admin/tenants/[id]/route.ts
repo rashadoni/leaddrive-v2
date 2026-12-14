@@ -18,7 +18,8 @@ import { runWithRlsBypass } from "@/lib/rls-context"
 import { reconcileModulesWithFeatures, withRequiredModules } from "@/lib/modules"
 import { featuresToStringArray } from "@/lib/tenant-capabilities"
 import { isTenantEditorCapabilityChanges, reconcileTenantEditorEntitlements } from "@/lib/tenant-editor-entitlements"
-import { applyTenantFlagChanges, isTenantFlagChanges } from "@/lib/tenant-module-access"
+import { changeTenantAi, readTenantAi, TENANT_AI_ASSISTANT } from "@/lib/tenant-ai-access"
+import { applyTenantFlagChanges, changeTenantModules, isTenantFlagChanges } from "@/lib/tenant-module-access"
 
 // GET /api/v1/admin/tenants/[id] — Tenant details
 export async function GET(
@@ -155,7 +156,24 @@ export async function PUT(
       const brandingObj = typeof body.branding === "string" ? JSON.parse(body.branding) : body.branding
       updateData.logo = brandingObj?.logo || null
     }
-    if (body.addons !== undefined) updateData.addons = body.addons
+    if (body.addons !== undefined) {
+      // A package is a billing mark, the module switches decide the menu. A tenant never saved by them has no
+      // decision for `hasModule` to find and would gain or lose a module with the mark, so the present
+      // state is written down first.
+      const listed = (value: unknown) => [...featuresToStringArray(value)].sort().join()
+      if (listed(body.addons) !== listed(existing.addons)) {
+        const before = { ...existing, ...updateData }
+        const pinned = changeTenantModules(before, [], true)
+        if (pinned.ok) {
+          Object.assign(updateData, changeTenantAi(
+            { ...before, features: pinned.features, modules: pinned.modules },
+            TENANT_AI_ASSISTANT,
+            readTenantAi(before).assistant ? "auto" : "off",
+          ))
+        }
+      }
+      updateData.addons = body.addons
+    }
     if (body.isActive !== undefined) updateData.isActive = body.isActive
     if (body.serverType !== undefined) updateData.serverType = body.serverType
     if (body.serverIp !== undefined) updateData.serverIp = body.serverIp

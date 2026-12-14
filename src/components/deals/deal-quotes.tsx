@@ -37,13 +37,14 @@ interface DealQuotesProps {
   dealId: string
   dealName: string
   companyName?: string | null
+  companyId?: string | null
   currency?: string | null
   orgId?: string | null
   canCreate: boolean
   onCountChange?: (count: number) => void
 }
 
-export function DealQuotes({ dealId, dealName, companyName, currency, orgId, canCreate, onCountChange }: DealQuotesProps) {
+export function DealQuotes({ dealId, dealName, companyName, companyId, currency, orgId, canCreate, onCountChange }: DealQuotesProps) {
   const t = useTranslations("dealQuotes")
   const tq = useTranslations("quotes")
   const locale = useLocale()
@@ -73,7 +74,7 @@ export function DealQuotes({ dealId, dealName, companyName, currency, orgId, can
   }, [dealId, orgId, onCountChange, reads])
 
   // The window opens on this deal; the field can still be changed there.
-  const thisDeal: QuoteCustomerChoice = { kind: "deal", id: dealId, label: companyName || dealName, detail: dealName, companyId: null }
+  const thisDeal: QuoteCustomerChoice = { kind: "deal", id: dealId, label: companyName || dealName, detail: dealName, companyId: companyId ?? null }
 
   return (
     <div className="space-y-3" data-testid="deal-quotes">
