@@ -6767,7 +6767,19 @@
     "toAgents": "to agents",
     "sessionsLast7Days": "Sessions (7 days)",
     "searchSessions": "Search sessions...",
-    "interactionLogs": "Interaction logs",
+    "interactionLogs": "AI journal",
+    "logKind": {
+      "customers": "With customers",
+      "staff": "Staff questions",
+      "system": "Automatic work"
+    },
+    "logKindHint": {
+      "customers": "What AI answered customers: WhatsApp, Instagram, website, portal.",
+      "staff": "What staff asked Da Vinci. Only the time and the cost are here: the words are seen by whoever asked.",
+      "system": "What AI did by itself: sorting, scoring, the daily summary."
+    },
+    "staffQuestion": "A question to Da Vinci",
+    "staffQuestionHidden": "The text is hidden: only the person who asked sees it.",
     "entriesCount": "{count} entries",
     "noLogs": "No logs",
     "sessionTrace": "Session trace #{num}",

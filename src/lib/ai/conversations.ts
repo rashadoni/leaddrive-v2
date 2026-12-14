@@ -15,7 +15,7 @@ export interface ConversationHead { id: string; title: string; lastAt: string }
 
 interface StoredAction { tool: string; input: unknown; status: string; pendingActionId?: string; riskLevel?: string; error?: string }
 /** What stood on the screen as the answer. */
-export interface StoredAnswer { reply: string; actions?: StoredAction[]; queryResult?: unknown; queryError?: string }
+export interface StoredAnswer { reply: string; actions?: StoredAction[]; queryResult?: unknown; queryError?: string; links?: Array<{ href: string; label: string }> }
 export interface ConversationTurn extends StoredAnswer { id: string; question: string; askedAt: string; answeredAt: string }
 
 export const CONVERSATIONS_PAGE = 40
@@ -41,9 +41,9 @@ export function conversationTitle(question: string): string {
 }
 
 function sealedAnswer(orgId: string, answer: StoredAnswer): string {
-  const { reply, actions, queryResult, queryError } = answer
-  let json = JSON.stringify({ reply, actions: actions?.length ? actions : undefined, queryResult, queryError })
-  if (json.length > ANSWER_MAX) json = JSON.stringify({ reply: reply.slice(0, ANSWER_MAX / 2), actions: actions?.length ? actions : undefined, queryError })
+  const { reply, actions, queryResult, queryError, links } = answer
+  let json = JSON.stringify({ reply, actions: actions?.length ? actions : undefined, queryResult, queryError, links })
+  if (json.length > ANSWER_MAX) json = JSON.stringify({ reply: reply.slice(0, ANSWER_MAX / 2), actions: actions?.length ? actions : undefined, queryError, links })
   return encryptForTenantBound(orgId, TURNS, "answer", json)
 }
 

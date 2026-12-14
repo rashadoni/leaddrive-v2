@@ -6767,7 +6767,19 @@
     "toAgents": "к агентам",
     "sessionsLast7Days": "Сессии за 7 дней",
     "searchSessions": "Поиск сессий...",
-    "interactionLogs": "Логи взаимодействий",
+    "interactionLogs": "Журнал ИИ",
+    "logKind": {
+      "customers": "С клиентами",
+      "staff": "Вопросы сотрудников",
+      "system": "Автоматические задачи"
+    },
+    "logKindHint": {
+      "customers": "Что ИИ отвечал клиентам: WhatsApp, Instagram, сайт, портал.",
+      "staff": "Что сотрудники спрашивали у Da Vinci. Здесь только время и стоимость: текст вопроса видит лишь тот, кто спросил.",
+      "system": "Что ИИ делал сам: разбор обращений, оценки, ежедневная сводка."
+    },
+    "staffQuestion": "Вопрос к Da Vinci",
+    "staffQuestionHidden": "Текст скрыт: его видит только сотрудник, который спросил.",
     "entriesCount": "{count} записей",
     "noLogs": "Нет логов",
     "sessionTrace": "Трассировка #{num}",

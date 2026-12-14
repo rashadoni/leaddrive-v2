@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { prisma } from "@/lib/prisma"
+import { readInteractionLog } from "@/lib/ai/interaction-log"
 import { withRls } from "@/lib/with-rls"
 
 /**
@@ -13,9 +13,7 @@ export const GET = withRls(async (_req, { orgId, session }, { params }: { params
     return NextResponse.json({ error: "Forbidden" }, { status: 403 })
   }
   const { id } = await params
-  const log = await prisma.aiInteractionLog.findFirst({
-    where: { id, organizationId: orgId },
-  })
+  const log = await readInteractionLog(orgId, id)
   if (!log) return NextResponse.json({ error: "Not found" }, { status: 404 })
   return NextResponse.json({ success: true, data: log })
 })
