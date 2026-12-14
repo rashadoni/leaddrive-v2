@@ -44,6 +44,9 @@ vi.mock("@/lib/voip/endpoint-guard", async (importOriginal) => ({
   validateVoipSettingsEndpoint: mocks.validateEndpoint,
 }));
 
+// Whose channel the order line stands on is its own suite (lib-order-line-of-channel).
+vi.mock("@/lib/voice-agent/pharmacy/order-line-of-channel", () => ({ orderLineOfChannel: vi.fn(async () => null) }));
+
 import { GET, PUT } from "@/app/api/v1/voip/config/route";
 
 const row = {

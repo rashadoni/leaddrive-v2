@@ -20,7 +20,7 @@ import { GET, PUT } from "@/app/api/v1/pharmacy-orders/line-speech/route"
 import { requireAuth } from "@/lib/api-auth"
 import { prisma } from "@/lib/prisma"
 import { phoneOrdersEnabled } from "@/lib/pharmacy-orders/orders"
-import { LINE_NOTES_MAX_CHARS, ZEYTUN_INBOUND_CLOSING, ZEYTUN_TRANSFER_PHRASE } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
+import { LINE_NOTES_MAX_CHARS, lineOpening, ZEYTUN_INBOUND_CLOSING, ZEYTUN_TRANSFER_PHRASE } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
 import { ZEYTUN_SALES_DESK } from "@/lib/voice-agent/pharmacy/zeytun-pharmacy-identity"
 import { readLineSpeech } from "@/lib/voice-agent/pharmacy/zeytun-line-speech"
 
@@ -44,6 +44,17 @@ describe("phone line speech settings", () => {
       notesMax: LINE_NOTES_MAX_CHARS, canEdit: false })
     as("admin")
     expect((await (await get()).json()).data.canEdit).toBe(true)
+  })
+
+  it("gives the whole first phrase around the greeting, exactly as the line builds it", async () => {
+    as("admin")
+    const { openings } = (await (await get()).json()).data as { openings: Record<"unknown" | "known" | "shared", string> }
+    const greeting = "Salam, buyurun!", pharmacy = (guid: string, name: string) => ({ guid, name, address: null })
+    const said = (kind: keyof typeof openings) => openings[kind].replace("{greeting}", greeting)
+    expect(said("unknown")).toBe(lineOpening(greeting, []))
+    expect(said("known")).toBe(lineOpening(greeting, [pharmacy("1", "92 Yasamal")]))
+    expect(said("shared")).toBe(lineOpening(greeting, [pharmacy("1", "92 Yasamal"), pharmacy("2", "15 Nəsimi")]))
+    expect(new Set(Object.values(openings)).size).toBe(3)
   })
 
   it("lets only the organization's admin change it", async () => {

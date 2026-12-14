@@ -16,7 +16,7 @@ import {
 } from "@/lib/demo-center/call-prompt"
 import { CALLBACK_FRESHNESS_MS } from "@/lib/voice-agent/callback-decision"
 import { inboundCallContext } from "@/lib/voip/inbound-answer"
-import { loadInboundAnswerPolicy } from "@/lib/voip/inbound-answer-config"
+import { loadInboundAnswerPolicy, loadOutboundGreeting } from "@/lib/voip/inbound-answer-config"
 import { withStationTiming } from "@/lib/station-timing"
 
 export const dynamic = "force-dynamic"
@@ -59,7 +59,9 @@ export const dynamic = "force-dynamic"
  * inbound greeting, spoken word for word instead of the outbound "I am calling
  * you") and `context` (the incoming-call scope and organisation's inbound rules).
  * Both are settings text, not customer data, so they add nothing to what a
- * stolen token can read.
+ * stolen token can read. A call the AI placed gets `opening` as well since
+ * 2026-12-14 (VoIP settings, «Что ИИ говорит первым, когда звонит сам»): the
+ * station's own text named one company on every organization's calls.
  *
  * A call the demo placed gets them too (2026-10-18): the approved LeadDrive
  * first sentence as `opening`, the demo's framing as `context` and the
@@ -177,6 +179,7 @@ async function handleGet(request: NextRequest) {
         leadId: true,
         callMode: true,
         direction: true,
+        channelConfigId: true,
         consentAudit: true,
       },
     })
@@ -213,7 +216,13 @@ async function handleGet(request: NextRequest) {
       ? await leadConversation({ organizationId, leadId: call.leadId, now })
       : null
     const continuation = await continuationFor(call, organizationId, now)
-    if (!inboundPolicy) return { continuation, conversation }
+    if (!inboundPolicy) {
+      // A call the AI placed opens with the organization's own words. A callback
+      // that carries on a cut conversation does not greet again; one whose
+      // conversation is no longer given is an ordinary call.
+      if (call.callMode !== "ai" || call.direction !== "outbound" || continuation) return { continuation, conversation }
+      return { continuation, conversation, opening: await loadOutboundGreeting(organizationId, call.channelConfigId) }
+    }
     const inboundContext = {
       continuation,
       conversation,

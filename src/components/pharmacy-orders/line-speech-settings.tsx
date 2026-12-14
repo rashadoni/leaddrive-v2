@@ -11,7 +11,8 @@ import { cn } from "@/lib/utils"
 import { PhoneOrdersViews } from "./phone-orders-views"
 
 type Speech = { company: string; greeting: string; closing: string; manner: string; knowledge: string; rules: string }
-type Data = { speech: Speech; defaults: { company: string; greeting: string; closing: string; greetingFor: string }
+const OPENINGS = ["unknown", "known", "shared"] as const
+type Data = { speech: Speech; openings?: Record<(typeof OPENINGS)[number], string>; defaults: { company: string; greeting: string; closing: string; greetingFor: string }
   notesMax: number; companyCost: { uses: number; free: number }; canEdit: boolean }
 type Field = keyof Speech
 
@@ -119,6 +120,21 @@ export function LineSpeechSettings() {
             {phrase("greeting", 200)}
             {phrase("closing", 120)}
           </div>
+          {data.openings ? (
+            <section className={CARD} data-testid="line-speech-openings">
+              <h2 className="font-semibold">{t("speechOpenings")}</h2>
+              <p className="text-xs text-muted-foreground">{t("speechOpeningsHint")}</p>
+              <dl className="grid gap-3 text-sm md:grid-cols-3">
+                {OPENINGS.map(kind => (
+                  <div key={kind} className="rounded-lg bg-muted/40 p-3">
+                    <dt className="mb-1 text-xs text-muted-foreground">{t(`speechOpening_${kind}`)}</dt>
+                    {/* The line's own sentence around the typed greeting; an emptied greeting is the default one. */}
+                    <dd lang="az">«{data.openings![kind].replace("{greeting}", () => draft.greeting.trim() || deskFor(draft.company))}»</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ) : null}
           {note("knowledge")}
           <div className="grid gap-4 md:grid-cols-2">
             {note("manner")}
