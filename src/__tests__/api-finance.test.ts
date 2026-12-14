@@ -37,7 +37,16 @@ vi.mock("@/lib/prisma", () => ({
     eventOutbox: {
       create: vi.fn(),
     },
-    cashFlowEntry: {
+    organization: {
+      findUnique: vi.fn(),
+    },
+    invoicePayment: {
+      findMany: vi.fn(),
+    },
+    billPayment: {
+      findMany: vi.fn(),
+    },
+    paymentRegistryEntry: {
       findMany: vi.fn(),
     },
     salesForecast: {
@@ -93,6 +102,12 @@ function makeParams(id: string) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: {} } as any)
+  // No payment recorded unless a test says so; what is counted from them is proved on a real Postgres
+  // (finance-open-items-postgres.test.ts).
+  vi.mocked(prisma.invoicePayment.findMany).mockResolvedValue([])
+  vi.mocked(prisma.billPayment.findMany).mockResolvedValue([])
+  vi.mocked(prisma.paymentRegistryEntry.findMany).mockResolvedValue([])
 })
 
 // ─── FINANCE DASHBOARD ──────────────────────────────────────────────
@@ -110,31 +125,26 @@ describe("GET /api/finance/dashboard", () => {
     vi.mocked(prisma.invoice.updateMany).mockResolvedValue({ count: 0 })
     // Revenue = collected invoices, expenses = paid bills, plan = sales forecast.
     vi.mocked(prisma.invoice.findMany).mockResolvedValue([
-      { id: "i1", invoiceNumber: "INV-1", totalAmount: 100000, balanceDue: 10000, dueDate: null, issueDate: new Date(Date.UTC(2026, 2, 15)), status: "partially_paid", companyId: null },
+      { id: "i1", invoiceNumber: "INV-1", totalAmount: 100000, balanceDue: 10000, dueDate: null, issueDate: new Date(Date.UTC(2026, 2, 15)), status: "partially_paid", payments: [] },
     ] as any)
     vi.mocked(prisma.bill.findMany).mockResolvedValue([
-      { id: "b1", totalAmount: 55000, balanceDue: 0, dueDate: null, issueDate: new Date(Date.UTC(2026, 2, 15)), status: "paid", category: "salaries", vendorName: "ACME" },
-    ] as any)
-    vi.mocked(prisma.cashFlowEntry.findMany).mockResolvedValue([
-      { month: 3, entryType: "inflow", amount: 80000 },
-      { month: 3, entryType: "outflow", amount: 50000 },
+      { id: "b1", totalAmount: 55000, balanceDue: 0, dueDate: null, issueDate: new Date(Date.UTC(2026, 2, 15)), status: "paid", category: "salaries", vendorName: "ACME", payments: [] },
     ] as any)
     vi.mocked(prisma.salesForecast.findMany).mockResolvedValue([
       { month: 3, amount: 100000 },
     ] as any)
-    vi.mocked(prisma.fund.findMany).mockResolvedValue([])
 
     const res = await GET_DASHBOARD(makeRequest("/api/finance/dashboard?year=2026"))
     const json = await res.json()
 
     expect(res.status).toBe(200)
     expect(json.data.kpis).toBeDefined()
-    expect(json.data.kpis.revenue.plan).toBe(100000)   // sales forecast
-    expect(json.data.kpis.revenue.fact).toBe(90000)    // 100000 invoiced − 10000 still due
-    expect(json.data.kpis.expenses.plan).toBeNull()    // no expense plan exists any more
-    expect(json.data.kpis.netProfit.fact).toBe(35000)  // 90000 − 55000
-    expect(json.data.kpis.cashBalance.current).toBe(30000) // 80000 - 50000
-    expect(json.data.revenueTrend).toHaveLength(12)
+    expect(json.data.kpis.received.plan).toBe(100000)   // sales forecast
+    expect(json.data.kpis.received.fact).toBe(90000)    // 100000 invoiced − 10000 still due
+    expect(json.data.kpis.net.fact).toBe(35000)         // 90000 − 55000
+    expect(json.data.undated.received).toEqual({ amount: 90000, count: 1 }) // nobody recorded the payment
+    expect(json.data.kpis).not.toHaveProperty("cashBalance")
+    expect(json.data.trend).toHaveLength(12)
     expect(json.data.year).toBe(2026)
   })
 
@@ -144,9 +154,7 @@ describe("GET /api/finance/dashboard", () => {
     vi.mocked(prisma.invoice.updateMany).mockResolvedValue({ count: 1 })
     vi.mocked(prisma.invoice.findMany).mockResolvedValue([])
     vi.mocked(prisma.bill.findMany).mockResolvedValue([])
-    vi.mocked(prisma.cashFlowEntry.findMany).mockResolvedValue([])
     vi.mocked(prisma.salesForecast.findMany).mockResolvedValue([])
-    vi.mocked(prisma.fund.findMany).mockResolvedValue([])
 
     await GET_DASHBOARD(makeRequest("/api/finance/dashboard"))
 
@@ -595,19 +603,15 @@ describe("GET /api/finance/dashboard — E-4 date range validation", () => {
     expect(json.error).toMatch(/calendar year/i)
   })
 
-  it("happy path: scopes revenue to the range + echoes dateFrom/dateTo in response", async () => {
+  it("happy path: asks for the payments of the range + echoes dateFrom/dateTo in response", async () => {
     vi.mocked(prisma.bill.updateMany).mockResolvedValue({ count: 0 })
     vi.mocked(prisma.invoice.updateMany).mockResolvedValue({ count: 0 })
-    // The DB query already filters by issueDate, but the route filters again in
-    // memory; feeding it an out-of-range row proves that guard still holds.
-    vi.mocked(prisma.invoice.findMany).mockResolvedValue([
-      { id: "in", invoiceNumber: "INV-IN", totalAmount: 40000, balanceDue: 0, dueDate: null, issueDate: new Date(Date.UTC(2026, 2, 15)), status: "paid", companyId: null },
-      { id: "out", invoiceNumber: "INV-OUT", totalAmount: 99000, balanceDue: 0, dueDate: null, issueDate: new Date(Date.UTC(2026, 1, 10)), status: "paid", companyId: null },
+    vi.mocked(prisma.invoicePayment.findMany).mockResolvedValue([
+      { amount: 40000, currency: "AZN", paymentDate: new Date(Date.UTC(2026, 2, 15)) },
     ] as any)
+    vi.mocked(prisma.invoice.findMany).mockResolvedValue([])
     vi.mocked(prisma.bill.findMany).mockResolvedValue([])
-    vi.mocked(prisma.cashFlowEntry.findMany).mockResolvedValue([])
     vi.mocked(prisma.salesForecast.findMany).mockResolvedValue([])
-    vi.mocked(prisma.fund.findMany).mockResolvedValue([])
 
     const res = await GET_DASHBOARD(
       makeRequest("/api/finance/dashboard?dateFrom=2026-03-01&dateTo=2026-03-31"),
@@ -615,11 +619,12 @@ describe("GET /api/finance/dashboard — E-4 date range validation", () => {
     const json = await res.json()
 
     expect(res.status).toBe(200)
-    // Only the March invoice should be counted — the February one is out of range
-    expect(json.data.kpis.revenue.fact).toBe(40000)
-    // revenueTrend should cover only months 3–3
-    expect(json.data.revenueTrend).toHaveLength(1)
-    expect(json.data.revenueTrend[0].month).toBe(3)
+    expect(json.data.kpis.received.fact).toBe(40000)
+    expect(vi.mocked(prisma.invoicePayment.findMany).mock.calls[0][0]?.where?.paymentDate).toEqual({
+      gte: new Date("2026-03-01T00:00:00.000Z"), lte: new Date("2026-03-31T23:59:59.999Z"),
+    })
+    // the months of the range alone
+    expect(json.data.trend.map((m: any) => m.month)).toEqual([3])
     // Response echoes dateFrom / dateTo
     expect(json.data.dateFrom).toBe("2026-03-01")
     expect(json.data.dateTo).toBe("2026-03-31")
@@ -642,14 +647,13 @@ describe("Decimal-normalization: GET /api/finance/dashboard A/R KPIs", () => {
         totalAmount: dec(10000),
         balanceDue: dec(7500),
         dueDate: overdueDate,
+        issueDate: overdueDate,
         status: "overdue",
-        companyId: "c1",
+        payments: [],
       },
     ] as any)
     vi.mocked(prisma.bill.findMany).mockResolvedValue([])
-    vi.mocked(prisma.cashFlowEntry.findMany).mockResolvedValue([])
     vi.mocked(prisma.salesForecast.findMany).mockResolvedValue([])
-    vi.mocked(prisma.fund.findMany).mockResolvedValue([])
 
     const res = await GET_DASHBOARD(makeRequest("/api/finance/dashboard?year=2026"))
     const json = await res.json()
@@ -835,7 +839,6 @@ describe("GET /api/finance/dashboard/export — E-4.5", () => {
   it("happy path: returns xlsx with correct Content-Type and filename (year mode)", async () => {
     vi.mocked(prisma.invoice.findMany).mockResolvedValue([])
     vi.mocked(prisma.bill.findMany).mockResolvedValue([])
-    vi.mocked(prisma.cashFlowEntry.findMany).mockResolvedValue([])
     vi.mocked(prisma.salesForecast.findMany).mockResolvedValue([])
 
     const res = await GET_EXPORT(makeRequest("/api/finance/dashboard/export?year=2026"))
@@ -847,7 +850,6 @@ describe("GET /api/finance/dashboard/export — E-4.5", () => {
   it("happy path: filename includes date range when dateFrom+dateTo provided", async () => {
     vi.mocked(prisma.invoice.findMany).mockResolvedValue([])
     vi.mocked(prisma.bill.findMany).mockResolvedValue([])
-    vi.mocked(prisma.cashFlowEntry.findMany).mockResolvedValue([])
     vi.mocked(prisma.salesForecast.findMany).mockResolvedValue([])
 
     const res = await GET_EXPORT(makeRequest("/api/finance/dashboard/export?dateFrom=2026-03-01&dateTo=2026-03-31"))

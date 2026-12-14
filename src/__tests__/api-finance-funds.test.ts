@@ -12,10 +12,10 @@ vi.mock("@/lib/prisma", () => ({
     eventCommandReceipt: { findUnique: vi.fn(), create: vi.fn() },
     domainEvent: { create: vi.fn() },
     eventOutbox: { create: vi.fn() },
-    cashFlowEntry: { findMany: vi.fn() },
     bill: { findFirst: vi.fn(), findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
     billPayment: { findMany: vi.fn(), create: vi.fn() },
-    paymentRegistryEntry: { findMany: vi.fn(), create: vi.fn(), count: vi.fn(), aggregate: vi.fn(), deleteMany: vi.fn() },
+    paymentRegistryEntry: { findMany: vi.fn(), create: vi.fn(), count: vi.fn(), groupBy: vi.fn(), deleteMany: vi.fn() },
+    organization: { findUnique: vi.fn(async () => ({ settings: {} })) },
     paymentOrder: { count: vi.fn() },
     $executeRawUnsafe: vi.fn(),
     $queryRawUnsafe: vi.fn(),
@@ -493,7 +493,6 @@ describe("POST /api/finance/funds/[id]/transactions", () => {
     vi.mocked(prisma.fund.findFirst).mockResolvedValue({
       id: "fund-1", currentBalance: 200, currency: "AZN", isActive: true,
     } as any)
-    vi.mocked(prisma.cashFlowEntry.findMany).mockResolvedValue([])
     vi.mocked(prisma.fundTransaction.create).mockResolvedValue({
       id: "tx-2",
       fundId: "fund-1",
@@ -635,7 +634,8 @@ describe("GET /api/finance/payables/stats", () => {
     expect(json.data).toHaveProperty("total")
     expect(json.data).toHaveProperty("aging")
     expect(json.data).toHaveProperty("topVendors")
-    expect(json.data.aging).toHaveLength(4)
+    // «not yet due» has a bucket of its own, as in receivables
+    expect(json.data.aging.map((b: any) => b.amount)).toEqual([0, 500, 0, 0, 0])
   })
 })
 
@@ -656,18 +656,22 @@ describe("GET /api/finance/registry", () => {
     const entries = [{ id: "re-1", direction: "outgoing", amount: 100 }]
     vi.mocked(prisma.paymentRegistryEntry.findMany).mockResolvedValue(entries as any)
     vi.mocked(prisma.paymentRegistryEntry.count).mockResolvedValue(1 as any)
-    vi.mocked(prisma.paymentRegistryEntry.aggregate)
-      .mockResolvedValueOnce({ _sum: { amount: 5000 } } as any)   // incoming
-      .mockResolvedValueOnce({ _sum: { amount: 3000 } } as any)   // outgoing
+    vi.mocked(prisma.paymentRegistryEntry.groupBy as any).mockResolvedValue([
+      { direction: "incoming", currency: "USD", _sum: { amount: 700 } },
+      { direction: "incoming", currency: "AZN", _sum: { amount: 5000 } },
+      { direction: "outgoing", currency: "AZN", _sum: { amount: 3000 } },
+    ])
     vi.mocked(prisma.paymentOrder.count).mockResolvedValue(2 as any)
 
     const res = await registryGet(makeReq("http://localhost/api/finance/registry?direction=outgoing"))
     expect(res.status).toBe(200)
     const json = await res.json()
     expect(json.data).toHaveLength(1)
-    expect(json.stats.totalIncoming).toBe(5000)
-    expect(json.stats.totalOutgoing).toBe(3000)
-    expect(json.stats.netFlow).toBe(2000)
+    // the organization's own currency first, and never one total of two
+    expect(json.stats.byCurrency).toEqual([
+      { currency: "AZN", incoming: 5000, outgoing: 3000, net: 2000 },
+      { currency: "USD", incoming: 700, outgoing: 0, net: 700 },
+    ])
     expect(json.stats.pendingOrdersCount).toBe(2)
     expect(json.total).toBe(1)
     expect(json.page).toBe(1)
