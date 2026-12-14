@@ -52,9 +52,10 @@ async function open(path: string, cookie?: string): Promise<Config & { setCookie
   Object.assign(req, { auth: null })
   const response = await (proxy as unknown as (req: NextRequest) => Promise<Response>)(req)
   expect(response.status).toBe(200)
-  request.headers = new Headers(
-    [...response.headers].filter(([name]) => name.startsWith(FORWARDED)).map(([name, value]) => [name.slice(FORWARDED.length), value]),
-  )
+  request.headers = new Headers()
+  response.headers.forEach((value, name) => {
+    if (name.startsWith(FORWARDED)) request.headers.set(name.slice(FORWARDED.length), value)
+  })
   const config = await (requestConfig as unknown as () => Promise<Config>)()
   return { ...config, setCookie: response.headers.get("set-cookie") }
 }
