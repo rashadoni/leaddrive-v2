@@ -5,6 +5,7 @@ import { prisma, logAudit } from "@/lib/prisma"
 import { requireSuperAdmin } from "@/lib/superadmin-guard"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { changeTenantModules, readTenantModules } from "@/lib/tenant-module-access"
+import { settingsWithAnsweredRequests } from "@/lib/tenant-requests"
 
 const patchSchema = z.object({
   ids: z.array(z.string().min(1).max(64)).min(1).max(64),
@@ -31,7 +32,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
       const tenant = await prisma.organization.findUnique({
         where: { id },
-        select: { id: true, name: true, plan: true, addons: true, features: true, modules: true, updatedAt: true },
+        select: { id: true, name: true, plan: true, addons: true, features: true, modules: true, settings: true, updatedAt: true },
       })
       if (!tenant) return NextResponse.json({ error: "Tenant not found", code: "NOT_FOUND" }, { status: 404 })
 
@@ -45,6 +46,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         }, { status: change.code === "MODULE_REQUIRED" ? 409 : 400 })
       }
 
+      const settings = enabled ? settingsWithAnsweredRequests(tenant.settings, ids) : null
       const saved = await prisma.organization.updateMany({
         where: {
           id,
@@ -52,7 +54,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
           features: { equals: tenant.features ?? Prisma.AnyNull },
           modules: { equals: tenant.modules ?? Prisma.AnyNull },
         },
-        data: { features: change.features, modules: change.modules },
+        data: {
+          features: change.features,
+          modules: change.modules,
+          ...(settings ? { settings: settings as Prisma.InputJsonValue } : {}),
+        },
       })
       if (saved.count === 0) continue
 
