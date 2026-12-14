@@ -113,10 +113,12 @@ describe("the boards in the sidebar", () => {
   })
 
   it("one's own tasks and hours are in the menu before there is a single board", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ success: true, data: { divisions: [] } }))))
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ success: true, data: { divisions: [], canManageTeams: true } }))))
     await render("/boards/my-time")
     const own = [...container.querySelectorAll("a")].map((a) => [a.getAttribute("href"), a.getAttribute("aria-current")])
     expect(own).toEqual([["/boards/mine", null], ["/boards/my-time", "page"]])
+    // No headings over nothing: an admin of an organization without boards saw «Teams» and «Boards» empty.
+    expect(container.querySelector('[data-testid="sidebar-teams"]')).toBeNull()
     // No board list, so the tabs above a board stay.
     expect(document.documentElement.dataset.boardTree).toBeUndefined()
   })
