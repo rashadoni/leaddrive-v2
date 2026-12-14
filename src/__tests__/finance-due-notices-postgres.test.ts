@@ -253,6 +253,15 @@ const morning = (value: string) => new Date(`${value}T05:05:00.000Z`)
     expect([named(A, "B-1"), named(A, "INV-1")]).toEqual([1, 1])
   })
 
+  it("an organization that never opened the settings finds the lists in the bell", async () => {
+    await bypass(() => prisma.organization.update({ where: { id: A.id }, data: { settings: { language: "ru" } } }))
+    await bill(A, "B-1", { amount: "1500", due: "2026-12-10" })
+    await invoice(A, "INV-1", { amount: "700", due: "2026-12-18" })
+    expect(await run(morning("2026-12-15"))).toMatchObject({ toldOverdue: 1, toldDueSoon: 1 })
+    expect(await bell(A)).toEqual(["Приближаются сроки оплаты: ждём оплаты: 1", "Просроченные платежи: Счетов: 1, на сумму 1 500 AZN"])
+    expect([telegram, letters()]).toEqual([[], []])
+  })
+
   it("the due day is still in time: late is the next morning", async () => {
     await bill(A, "B-1", { due: "2026-12-15" })
     await choose(A, { advance: { enabled: false, channels: ["telegram"], daysBeforeDeadline: 7 } })
@@ -322,9 +331,14 @@ const morning = (value: string) => new Date(`${value}T05:05:00.000Z`)
   })
 
   it("with nowhere to send, nothing is counted as told; a channel turned on later hears what is late by then", async () => {
-    await bypass(() => prisma.organization.update({ where: { id: A.id }, data: { settings: { language: "ru" } } }))
+    // Saved as Telegram alone, and no bot of its own.
+    const chatOnly = { enabled: true, channels: ["telegram"] }
+    await bypass(() => prisma.organization.update({
+      where: { id: A.id }, data: { settings: { language: "ru", financeNotifications: { overdue: chatOnly, advance: { ...chatOnly, daysBeforeDeadline: 7 } } } },
+    }))
     await bill(A, "B-1", { due: "2026-12-10" })
     expect(await run(morning("2026-12-15"))).toMatchObject({ overdueBills: 1, toldOverdue: 0 })
+    expect(await bell(A)).toEqual([])
     expect(await bypass(() => prisma.bill.findFirst({ select: { status: true, overdueToldFor: true } }))).toEqual({ status: "overdue", overdueToldFor: null })
 
     await choose(A, {})

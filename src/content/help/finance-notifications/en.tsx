@@ -66,6 +66,8 @@ export default function financenotificationsHelpEn() {
           <HelpDef term="Delivery channels">
             Where the notification goes: <strong>Telegram</strong>, <strong>In-app</strong> (notification
             center), or <strong>Email</strong>. A category can use more than one channel at once.
+            Until you change anything, <strong>In-app</strong> and <strong>Telegram</strong> are ticked: administrators
+            see the notices in the notification center right away, and Telegram starts working once you enter your own bot.
           </HelpDef>
           <HelpDef term="Days before deadline">
             Only for Advance warning — how many days ahead the notification fires: 1, 3, 7 or 14 days.

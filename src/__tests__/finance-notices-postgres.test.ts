@@ -365,6 +365,50 @@ const SENT: Record<Locale, Record<string, string>> = {
     })
   })
 
+  /** The organization's saved finance notification settings, replaced; undefined — it never opened the page. */
+  const saved = (language: Locale, financeNotifications?: Record<string, unknown>) => bypass(() => prisma.organization.update({
+    where: { id: orgId(language) }, data: { settings: { language, ...(financeNotifications ? { financeNotifications } : {}) } },
+  }))
+
+  it("an organization that never opened the settings hears it in the bell, and sees that ticked on the page", async () => {
+    await saved("az")
+    await submit("az")
+    await execute("az")
+    expect(said(await bell("az"))).toEqual([BELL.en.executed, BELL.en.pending])
+    expect([telegram, letters()]).toEqual([[], []])
+
+    const { GET } = await import("@/app/api/finance/payment-orders/notification-settings/route")
+    signIn("az")
+    const { data } = await (await GET(request("/api/finance/payment-orders/notification-settings"))).json()
+    for (const category of ["overdue", "advance", "paymentOrders", "billPayments"]) {
+      expect([category, data[category].enabled, data[category].channels]).toEqual([category, true, ["inApp", "telegram"]])
+    }
+  })
+
+  it("what an organization saved stays: Telegram alone rings no bell, and a category switched off is silent", async () => {
+    const { bot, chat } = ORGS[0]
+    const chatOnly = { enabled: true, channels: ["telegram"] }
+    await saved("az", { telegramBotToken: bot, telegramChatId: chat, paymentOrders: chatOnly })
+    await submit("az")
+    expect([await bell("az"), telegram.length]).toEqual([[], 1])
+
+    await saved("az", { telegramBotToken: bot, telegramChatId: chat, paymentOrders: { enabled: false, channels: ["inApp", "telegram"] } })
+    await execute("az")
+    expect([await bell("az"), telegram.length]).toEqual([[], 1])
+  })
+
+  it("settings that could not be read ring nobody: the organization may have switched the bell off", async () => {
+    const { notifyPaymentOrderPending } = await import("@/lib/finance/telegram-notify")
+    const order = { id: "po-az", orderNumber: "PO-1", counterpartyName: "Nur", amount: 1, currency: "AZN", purpose: "" }
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {})
+    const read = vi.spyOn(prisma.organization, "findUnique").mockRejectedValueOnce(new Error("connection lost"))
+    await bypass(() => notifyPaymentOrderPending(order, orgId("az")))
+    expect(read).toHaveBeenCalledTimes(1)
+    read.mockRestore()
+    logged.mockRestore()
+    expect([await bell("az"), telegram, letters()]).toEqual([[], [], []])
+  })
+
   it("a person switches one kind off, and the rest still come to their phone", async () => {
     const { GET, PUT } = await import("@/app/api/v1/users/me/notification-preferences/route")
     signIn("az")
