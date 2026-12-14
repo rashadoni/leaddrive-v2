@@ -9,6 +9,8 @@
 const MASK = "\\[[A-Z]+_\\d+\\]"
 /** Links whose name is one mask, a bracketed text with masks in it, or a text that opens with a mask. */
 const LINK = new RegExp(`(?:(${MASK})|\\[((?:${MASK}|[^\\][\\n])+)\\]|(${MASK}[^\\][\\n]*)\\])\\(([^()\\s]*)\\)`, "g")
+/** The mark put after a bold name instead of on it: `**Name** ([r2](r2))`, `**Name** (r2)`. */
+const MARK_AFTER_NAME = new RegExp(`\\*\\*((?:${MASK}|(?!\\(r\\d+\\))[^*\\][\\n])+)\\*\\*\\s*\\((?:\\[r\\d+\\]\\()?(r\\d+)\\)\\)?`, "g")
 export const INTERNAL_PATH = /^\/(?!\/)[A-Za-z0-9/_?=&%.-]+$/
 
 export class RecordLinks {
@@ -42,10 +44,12 @@ export class RecordLinks {
    */
   resolve(reply: string, reveal: (text: string) => string = (text) => text): string {
     const links: string[] = []
-    const held = reply.replace(LINK, (_whole, masked, bracketed, spared, target: string) => {
+    const held = reply.replace(MARK_AFTER_NAME, "**[$1]($2)**").replace(LINK, (_whole, masked, bracketed, spared, target: string) => {
       const name: string = masked ?? bracketed ?? spared
       const page = this.page(target)
       if (!page) return name
+      // The mark is the server's word, not the person's.
+      if (/^r\d+$/.test(name)) { links.push(`[↗](${page})`); return `\uE000${links.length - 1}\uE001` }
       links.push(`[${reveal(name).replace(/[\[\]\n]/g, " ").replace(/ {2,}/g, " ").trim()}](${page})`)
       return `\uE000${links.length - 1}\uE001`
     })
@@ -53,6 +57,7 @@ export class RecordLinks {
       .replace(/\[([^\][]+)\]\([^()\s]*\)/g, "$1")
       // A mark left without its name is nobody's to read.
       .replace(/(?<=\])\(r\d+\)/g, "")
+      .replace(/ ?\((r\d+)\)/g, (whole, mark: string) => (this.page(mark) ? "" : whole))
       .replace(/\uE000(\d+)\uE001/g, (_whole, n: string) => links[Number(n)])
   }
 }
