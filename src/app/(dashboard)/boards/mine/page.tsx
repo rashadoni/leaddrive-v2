@@ -9,6 +9,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react"
+import { usePathname, useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
 import { AlertCircle, Check, ChevronDown, ChevronRight, Loader2, MessageSquare, Paperclip, Plus, RotateCcw } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -45,11 +46,12 @@ interface MyTask extends CalendarTask {
   completedAt?: string | null
 }
 
+/** «Vaxtım» is the same screen at its own address, so the menu can offer it (owner, 2026-12-14). */
+const MY_TIME_PATH = "/boards/my-time"
 type View = "list" | "calendar" | "time"
-const readView = (): View => {
+const readView = (): Exclude<View, "time"> => {
   try {
-    const view = new URLSearchParams(window.location.search).get("view")
-    return view === "calendar" || view === "time" ? view : "list"
+    return new URLSearchParams(window.location.search).get("view") === "calendar" ? "calendar" : "list"
   } catch { return "list" }
 }
 
@@ -89,9 +91,18 @@ export default function MyWorkPage() {
     setTasks(tasksRef.current)
   }, [])
   // «Siyahı», «Təqvim» (Bordio's My work → Tasks / Calendar) or «Vaxtım» (2026-12-13), kept in the URL.
-  const [view, setViewState] = useState<View>("list")
-  useEffect(() => { setViewState(readView()) }, [])
+  const router = useRouter()
+  const onMyTime = usePathname() === MY_TIME_PATH
+  const [chosen, setViewState] = useState<Exclude<View, "time">>("list")
+  const view: View = onMyTime ? "time" : chosen
+  useEffect(() => {
+    setViewState(readView())
+    // Links written while «Vaxtım» was only a tab.
+    if (!onMyTime && new URLSearchParams(window.location.search).get("view") === "time") router.replace(MY_TIME_PATH)
+  }, [onMyTime, router])
   const setView = (next: View) => {
+    if (next === "time") { if (!onMyTime) router.push(MY_TIME_PATH); return }
+    if (onMyTime) { router.push(next === "calendar" ? "/boards/mine?view=calendar" : "/boards/mine"); return }
     setViewState(next)
     try {
       const url = new URL(window.location.href)
@@ -411,7 +422,7 @@ export default function MyWorkPage() {
   return (
     <div className={cn("mx-auto space-y-4", view === "list" && "max-w-5xl pb-16", view === "time" && "max-w-6xl")}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h1 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">{t("title")}</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">{t(view === "time" ? "views.time" : "title")}</h1>
         <div className="inline-flex rounded-lg bg-gray-200/70 p-0.5 dark:bg-gray-800" role="group" aria-label={t("title")}>
           {(["list", "calendar", "time"] as const).map((v) => (
             <button

@@ -35,7 +35,7 @@ const HELP_VIDEO_ENTRIES_RAW = [
   // a board's configuration, one board, the teams page with a team's own page, and «Mənim işlərim».
   { slug: "boards", routes: ["/boards"], helpSlugs: ["board-settings"] },
   { slug: "board-view", routes: ["/boards/*"] },
-  { slug: "boards-mine", routes: ["/boards/mine"] },
+  { slug: "boards-mine", routes: ["/boards/mine", "/boards/my-time"] },
   { slug: "boards-teams", routes: ["/boards/teams", "/boards/team/*"] },
   { slug: "products", routes: ["/products"] },
   { slug: "notifications", routes: ["/notifications"] },

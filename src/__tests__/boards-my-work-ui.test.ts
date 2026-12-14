@@ -12,6 +12,8 @@ import { readFileSync } from "node:fs"
 type Messages = { [key: string]: string | Messages }
 const ru = JSON.parse(readFileSync("messages/ru.json", "utf8")) as Messages
 // The page reads who is looking (the new task is theirs by default).
+const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => window.location.pathname }))
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { id: "u-me" } }, status: "authenticated" }) }))
 vi.mock("next-intl", async (importOriginal) => {
   const actual = await importOriginal<typeof import("next-intl")>()
@@ -106,6 +108,34 @@ const tick = async (id: string) => {
 const ticks = (id: string) => container.querySelector(`[data-task-id="${id}"] [data-testid="my-work-tick"]`)
 const pressed = (id: string) => ticks(id)?.getAttribute("aria-pressed")
 const open = (id: string) => container.querySelector(`[data-task-id="${id}"] button:not([data-testid])`) as HTMLButtonElement
+
+describe("«Vaxtım» at its own address (owner, 2026-12-14)", () => {
+  afterEach(() => { window.history.replaceState(null, "", "/"); router.push.mockClear(); router.replace.mockClear() })
+  const tab = (view: string) => container.querySelector<HTMLButtonElement>(`[data-testid="my-work-view-${view}"]`)!
+
+  it("/boards/my-time opens the hours under their own heading, and the other two views lead back to the tasks", async () => {
+    window.history.replaceState(null, "", "/boards/my-time")
+    await render()
+    expect(container.querySelector("h1")?.textContent).toBe(tab("time").textContent)
+    expect(tab("time").getAttribute("aria-pressed")).toBe("true")
+    expect(calls.some((c) => c.url.startsWith("/api/v1/tasks/time/mine"))).toBe(true)
+    await act(async () => { tab("list").click() })
+    await act(async () => { tab("calendar").click() })
+    expect(router.push.mock.calls).toEqual([["/boards/mine"], ["/boards/mine?view=calendar"]])
+  })
+
+  it("the tab leads there, and so does a link written while it was only a tab", async () => {
+    window.history.replaceState(null, "", "/boards/mine")
+    await render()
+    await act(async () => { tab("time").click() })
+    expect(router.push).toHaveBeenCalledWith("/boards/my-time")
+    act(() => root.unmount())
+    root = createRoot(container)
+    window.history.replaceState(null, "", "/boards/mine?view=time")
+    await render()
+    expect(router.replace).toHaveBeenCalledWith("/boards/my-time")
+  })
+})
 
 describe("Mənim işlərim", () => {
   it("reads only the person's open tasks and lays them out by due day, overdue first", async () => {

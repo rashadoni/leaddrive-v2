@@ -222,6 +222,9 @@ export const navItems: NavItem[] = [
   // (src/components/sidebar-board-tree.tsx), so switching boards needs no
   // trip back to the list.
   { module: "boards", href: "/boards", icon: Columns3, tKey: "boards", group: "Boards" },
+  // The person's own hours (owner, 2026-12-14: «где находятся часы»): an address of
+  // its own, so it is in the menu before there is a single board, and has its own video.
+  { module: "boards", href: "/boards/my-time", icon: Clock, tKey: "boardsMyTime", searchKeys: ["boardsMyTimeSearch"], group: "Boards" },
   // ── Booking ──────────────────────────────────────────────────────────────
   // Its own group and module since 2026-11-10: a salon buys the bookings and
   // nothing else, and each of the four screens is an address of its own, so
