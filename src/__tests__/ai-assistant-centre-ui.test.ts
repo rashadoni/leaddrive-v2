@@ -84,6 +84,20 @@ describe("Da Vinci's window", () => {
     expect(host.querySelectorAll('[data-testid="ai-question"]')).toHaveLength(1)
   })
 
+  it("opens a record named in the answer, and the section the answer came from, with the conversation kept aside", async () => {
+    turns = { [OLD]: [{ id: "t1", question: "Satışlar", reply: "Ən böyüyü [Nur Klinikası](/deals/d7), [sayt](https://evil.test).", links: [{ href: "/deals", label: "Bütün sövdələşmələr" }], askedAt: "2026-12-10T08:00:00Z", answeredAt: "2026-12-10T08:00:09Z" }] }
+    await act(async () => { window.dispatchEvent(new CustomEvent("davinci:open")) })
+    await flush()
+    await press("Gəlirə görə ən yaxşı müştərilər", shown()!)
+    const answer = host.querySelector('[data-testid="ai-answer"]')!
+    expect([...answer.querySelectorAll("a")].map((link) => link.getAttribute("href"))).toEqual(["/deals/d7"])
+    await act(async () => { answer.querySelector("a")!.click() })
+    expect(push).toHaveBeenLastCalledWith("/deals/d7")
+    expect(place()).toBe("side")
+    await press("Bütün sövdələşmələr", host.querySelector('[data-testid="ai-sections"]')!)
+    expect(push).toHaveBeenLastCalledWith("/deals")
+  })
+
   it("asks a ready question on one press, and closes by a click beside the window", async () => {
     await act(async () => { window.dispatchEvent(new CustomEvent("davinci:open")) })
     const ready = [...host.querySelectorAll("button")].find((button) => button.textContent === "Which deals are at risk?")!

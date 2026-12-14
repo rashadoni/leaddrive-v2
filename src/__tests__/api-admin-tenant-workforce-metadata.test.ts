@@ -16,7 +16,7 @@ vi.mock("@/lib/superadmin-guard", () => ({ requireSuperAdmin: vi.fn() }))
 vi.mock("@/lib/rls-context", () => ({ runWithRlsBypass: vi.fn() }))
 vi.mock("@/lib/tenant-provisioning", () => ({
   validateSlug: vi.fn(),
-  assertTenantWorkforceRetentionClear: vi.fn(),
+  readTenantWorkHistory: vi.fn(),
   deactivateTenant: vi.fn(),
   activateTenant: vi.fn(),
   scheduleTenantDeletion: vi.fn(),

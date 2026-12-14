@@ -12,7 +12,7 @@ export const GET = withRls(async (_req, { orgId }) => {
 
     // Get per-agent metrics from interaction logs
     const agentStats = await prisma.aiInteractionLog.groupBy({
-      by: ["agentConfigId", "agentType"],
+      by: ["agentConfigId"],
       where: { organizationId: orgId },
       _count: { id: true },
       _avg: { latencyMs: true, costUsd: true, qualityScore: true },
@@ -26,14 +26,15 @@ export const GET = withRls(async (_req, { orgId }) => {
       take: 20,
     })
 
-    // Get intent distribution (last 30 days)
+    // Which agents staff questions went to (last 30 days). The journal names the surface, not the agent's type,
+    // so the type is the agent's own.
     const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000)
     const intentLogs = await prisma.aiInteractionLog.groupBy({
-      by: ["agentType"],
+      by: ["agentConfigId"],
       where: {
         organizationId: orgId,
         createdAt: { gte: thirtyDaysAgo },
-        agentType: { not: null },
+        agentConfigId: { not: null },
       },
       _count: { id: true },
     })
@@ -57,7 +58,14 @@ export const GET = withRls(async (_req, { orgId }) => {
 
     // Enrich handoffs with agent names
     const agentMap = Object.fromEntries(agents.map((a: any) => [a.id, a.configName]))
-    const enrichedHandoffs = handoffs.map((h: any) => ({
+    const typeOf = new Map<string, string>(agents.map((a: any) => [a.id, a.agentType || "general"]))
+    const byType = new Map<string, number>()
+    for (const row of intentLogs as Array<{ agentConfigId: string | null; _count: { id: number } }>) {
+      const type = typeOf.get(row.agentConfigId ?? "")
+      if (type) byType.set(type, (byType.get(type) ?? 0) + row._count.id)
+    }
+    // `context` used to carry the last messages of a person's conversation: it stays on the server.
+    const enrichedHandoffs = handoffs.map(({ context: _context, ...h }: any) => ({
       ...h,
       fromAgentName: agentMap[h.fromAgentId] || h.fromAgentId,
       toAgentName: agentMap[h.toAgentId] || h.toAgentId,
@@ -68,10 +76,7 @@ export const GET = withRls(async (_req, { orgId }) => {
       data: {
         agents: agentMetrics,
         handoffs: enrichedHandoffs,
-        intentDistribution: intentLogs.map((l: any) => ({
-          agentType: l.agentType || "unknown",
-          count: l._count.id,
-        })),
+        intentDistribution: [...byType].map(([agentType, count]) => ({ agentType, count })),
       },
     })
   } catch (e) {

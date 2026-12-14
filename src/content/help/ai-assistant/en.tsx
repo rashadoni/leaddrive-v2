@@ -47,6 +47,7 @@ export default function AiAssistantHelpEn() {
         <dl className="rounded-md border p-3">
           <HelpDef term="Answer">A concise explanation or analysis based on the available context.</HelpDef>
           <HelpDef term="Results">A read-only table may appear for supported CRM searches. Open a row or the full list to continue in the CRM.</HelpDef>
+          <HelpDef term="Names and the section button">A record named in the answer is a link: press it and the record opens, with the conversation kept beside it. The button under the answer opens the whole section. Da Vinci names only the records you can open in the CRM.</HelpDef>
           <HelpDef term="Could not verify">Da Vinci did not obtain dependable CRM evidence. Refine the object, filters, or period instead of treating an estimate as fact.</HelpDef>
           <HelpDef term="Unavailable">The capability, module, configuration, or permission is not active for this request.</HelpDef>
         </dl>

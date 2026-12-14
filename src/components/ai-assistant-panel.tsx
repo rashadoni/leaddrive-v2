@@ -4,11 +4,12 @@ import { useCallback, useState, useRef, useEffect } from "react"
 import { isAiRefusalText } from "@/lib/ai/gateway/refusal-text"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { X, ArrowUp, Loader2, SquarePen, Brain, CheckCircle2, XCircle, Clock, PanelRight, Maximize2, History } from "lucide-react"
+import { X, ArrowUp, Loader2, SquarePen, Brain, CheckCircle2, XCircle, Clock, PanelRight, Maximize2, History, ArrowUpRight } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { QueryResultCard, type QueryResult, type SearchUiText } from "@/components/ai/query-result-card"
 import { ConversationList, conversationGroup, type ConversationHead } from "@/components/ai/conversation-list"
 import { formatDateTime } from "@/lib/format-date"
+import { withoutOpenLink } from "@/lib/ai/record-links"
 import { markdownToHtml } from "@/lib/simple-markdown"
 import { sanitizeRichHtml } from "@/lib/sanitize"
 import { HelpButton } from "@/components/help/help-button"
@@ -32,6 +33,8 @@ interface Message {
   actions?: AiAction[]
   queryResult?: QueryResult
   queryError?: string
+  /** Sections the answer came from: buttons under it. */
+  links?: Array<{ href: string; label: string }>
 }
 
 // Tool labels are locale-keyed inside UI_TEXT.toolLabels
@@ -165,6 +168,7 @@ const ANSWER_TEXT = [
   "min-w-0 break-words text-[15px] leading-relaxed text-foreground [&>*:first-child]:mt-0 [&_br]:hidden [&_hr]:my-4",
   "[&_p]:my-2 [&_strong]:font-semibold [&_h3]:mb-1 [&_h3]:mt-5 [&_h3]:text-base [&_h3]:font-semibold [&_h4]:mb-1 [&_h4]:mt-4 [&_h4]:text-[15px] [&_h4]:font-semibold",
   "[&_ul]:my-2 [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5 [&_li]:marker:text-muted-foreground",
+  "[&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:decoration-primary/40 [&_a]:underline-offset-4 hover:[&_a]:decoration-primary focus-visible:[&_a]:outline-2 [&_a]:rounded-sm",
   "[&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-sm",
   // A table wider than the column scrolls inside it instead of running over its edge.
   "[&_table]:my-3 [&_table]:block [&_table]:w-fit [&_table]:max-w-full [&_table]:overflow-x-auto [&_table]:border-collapse [&_table]:text-sm [&_table]:tabular-nums",
@@ -196,10 +200,10 @@ function displayAiError(raw: unknown, uiText: typeof UI_TEXT["ru"]) {
 }
 
 /** A conversation as the server kept it (src/lib/ai/conversations.ts). */
-interface KeptTurn { id: string; question: string; askedAt: string; answeredAt: string; reply: string; actions?: AiAction[]; queryResult?: QueryResult; queryError?: string }
+interface KeptTurn { id: string; question: string; askedAt: string; answeredAt: string; reply: string; actions?: AiAction[]; queryResult?: QueryResult; queryError?: string; links?: Message["links"] }
 const turnMessages = (turn: KeptTurn): Message[] => [
   { id: `${turn.id}-q`, role: "user", content: turn.question, timestamp: new Date(turn.askedAt) },
-  { id: turn.id, role: "assistant", content: turn.reply, timestamp: new Date(turn.answeredAt), actions: turn.actions, queryResult: turn.queryResult, queryError: turn.queryError },
+  { id: turn.id, role: "assistant", content: turn.reply, timestamp: new Date(turn.answeredAt), actions: turn.actions, queryResult: turn.queryResult, queryError: turn.queryError, links: turn.links },
 ]
 
 /** The list stands beside the conversation from this width on; below it they take turns. */
@@ -468,7 +472,7 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
       // The server streams the answer as it is written (src/lib/ai/chat-live-reply.ts)
       // and ends with the same JSON body it otherwise returns; a plain JSON
       // reply (an error, or a user whose phones are hidden) is read as before.
-      let json: { data?: { reply?: string; actions?: AiAction[]; queryResult?: QueryResult; queryError?: string; conversation?: ConversationHead }; error?: string }
+      let json: { data?: { reply?: string; actions?: AiAction[]; queryResult?: QueryResult; queryError?: string; links?: Message["links"]; conversation?: ConversationHead }; error?: string }
       if (res.body && res.headers.get("content-type")?.includes("text/event-stream")) {
         json = {}
         const reader = res.body.getReader()
@@ -512,6 +516,7 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
         actions: json.data?.actions,
         queryResult: json.data?.queryResult,
         queryError: json.data?.queryError,
+        links: json.data?.links,
       }
       flights.current.delete(chat)
       if (here()) setMessages(prev => [...prev.filter(m => m.id !== answerId), aiMsg])
@@ -561,6 +566,12 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
     return () => window.removeEventListener("davinci:open", onDaVinciOpen as EventListener)
   }, [])
 
+  // The record opens and the conversation goes on beside it; a phone has room for one of them.
+  const openPage = (href: string) => {
+    if (window.matchMedia("(min-width: 1024px)").matches) setDocked(true)
+    else setOpen(false)
+    router.push(href)
+  }
   const beside = wide && !docked
   const listShown = !beside && pastShown
   const list = (
@@ -695,7 +706,15 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
               <div key={msg.id} data-testid="ai-answer" className="mb-6 min-w-0 space-y-3">
                 <div
                   className={ANSWER_TEXT}
-                  dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(markdownToHtml(msg.content)) }}
+                  onClick={event => {
+                    const link = (event.target as Element).closest("a")
+                    const href = link?.getAttribute("href")
+                    // With Ctrl or Cmd the browser opens its own tab, as everywhere.
+                    if (!href?.startsWith("/") || event.metaKey || event.ctrlKey || event.shiftKey) return
+                    event.preventDefault()
+                    openPage(href)
+                  }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(markdownToHtml(msg.id === liveId ? withoutOpenLink(msg.content) : msg.content)) }}
                 />
                 {/* Smart AI Search — read-only result table (navigation only) */}
                 {msg.queryError && (
@@ -708,13 +727,18 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
                     result={msg.queryResult}
                     search={uiText.search}
                     locale={locale}
-                    onNavigate={(href) => {
-                      // The record opens and the conversation goes on beside it; a phone has room for one of them.
-                      if (window.matchMedia("(min-width: 1024px)").matches) setDocked(true)
-                      else setOpen(false)
-                      router.push(href)
-                    }}
+                    onNavigate={openPage}
                   />
+                )}
+                {msg.links && msg.links.length > 0 && (
+                  <div className="flex flex-wrap gap-2" data-testid="ai-sections">
+                    {msg.links.map(link => (
+                      <Button key={link.href} type="button" variant="outline" size="sm" className="h-11 gap-1.5 sm:h-9" onClick={() => openPage(link.href)}>
+                        {link.label}
+                        <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
+                      </Button>
+                    ))}
+                  </div>
                 )}
                 {/* Actions */}
                 {msg.actions && msg.actions.length > 0 && (

@@ -47,6 +47,7 @@ export default function AiAssistantHelpAz() {
         <dl className="rounded-md border p-3">
           <HelpDef term="Cavab">Mövcud kontekstə əsaslanan qısa izah və ya təhlil.</HelpDef>
           <HelpDef term="Nəticələr">Dəstəklənən CRM axtarışı üçün yalnız oxunan cədvəl görünə bilər. CRM-də davam etmək üçün sətri və ya tam siyahını açın.</HelpDef>
+          <HelpDef term="Adlar və bölmə düyməsi">Cavabda adı çəkilən qeyd linkdir: basdıqda qeyd açılır, söhbət yanında qalır. Cavabın altındakı düymə bütün bölməni açır. Da Vinci yalnız CRM-də sizə açıq olan qeydləri adla göstərir.</HelpDef>
           <HelpDef term="Yoxlanılmadı">Da Vinci CRM-dən etibarlı sübut əldə etməyib. Təxmini fakt saymaq əvəzinə obyekti, filtrləri və ya dövrü dəqiqləşdirin.</HelpDef>
           <HelpDef term="Əlçatan deyil">Sorğu üçün funksiya, modul, konfiqurasiya və ya lazımi icazə aktiv deyil.</HelpDef>
         </dl>

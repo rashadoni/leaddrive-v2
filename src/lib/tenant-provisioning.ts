@@ -519,28 +519,38 @@ type WorkforceRetentionClient = Pick<Prisma.TransactionClient,
   | "workforceAttendanceException"
   | "workforceTimeCorrection"
   | "workforceTimesheetApproval"
+  | "workforceWorkdayReopen"
+  | "$queryRaw"
 >
 
-/**
- * A permanent tenant removal must not silently use FK cascades to bypass the
- * Workforce time/decision retention contract. This is a preflight only: it
- * never mutates tenant or Workforce data.
- */
-export async function assertTenantWorkforceRetentionClear(
+/** What of a tenant's worked time a permanent deletion would take, in the words the window shows. */
+export type TenantWorkHistory = {
+  workdays: number
+  marks: number
+  requests: number
+  corrections: number
+  locations: number
+  /** Anything the database retains, the named counts included. */
+  any: boolean
+}
+
+export async function readTenantWorkHistory(
   orgId: string,
   client: WorkforceRetentionClient = prisma,
-): Promise<void> {
-  const counts = await Promise.all([
-    client.mtmAgentWorkday.count({ where: { organizationId: orgId } }),
-    client.mtmAgentWorkdayEvent.count({ where: { organizationId: orgId } }),
-    client.mtmAgentLocation.count({ where: { organizationId: orgId } }),
-    client.mtmHrmRequest.count({ where: { organizationId: orgId } }),
+): Promise<TenantWorkHistory> {
+  const where = { organizationId: orgId }
+  const [workdays, marks, locations, requests, corrections, ...rest] = await Promise.all([
+    client.mtmAgentWorkday.count({ where }),
+    client.mtmAgentWorkdayEvent.count({ where }),
+    client.mtmAgentLocation.count({ where }),
+    client.mtmHrmRequest.count({ where }),
+    client.workforceTimeCorrection.count({ where }),
     client.mtmWorkCalendarDay.count({
-      where: { organizationId: orgId, source: { in: ["HRM", "WORKFORCE_LEAVE", "WORKFORCE_ABSENCE"] } },
+      where: { ...where, source: { in: ["HRM", "WORKFORCE_LEAVE", "WORKFORCE_ABSENCE"] } },
     }),
     client.mtmAuditLog.count({
       where: {
-        organizationId: orgId,
+        ...where,
         OR: [
           { metadataKind: { in: ["workday_transition", "hrm_request_decision", "workforce_time_correction"] } },
           { action: { in: [
@@ -554,18 +564,35 @@ export async function assertTenantWorkforceRetentionClear(
         ],
       },
     }),
-    client.workforcePolicy.count({ where: { organizationId: orgId } }),
-    client.workforceShiftTemplate.count({ where: { organizationId: orgId } }),
-    client.workforceShiftAssignment.count({ where: { organizationId: orgId } }),
-    client.workforceShiftDefaultAssignment.count({ where: { organizationId: orgId } }),
-    client.workforcePolicySnapshot.count({ where: { organizationId: orgId } }),
-    client.workforceShiftSnapshot.count({ where: { organizationId: orgId } }),
-    client.workforceWorkdayScheduleSnapshot.count({ where: { organizationId: orgId } }),
-    client.workforceAttendanceException.count({ where: { organizationId: orgId } }),
-    client.workforceTimeCorrection.count({ where: { organizationId: orgId } }),
-    client.workforceTimesheetApproval.count({ where: { organizationId: orgId } }),
+    client.workforcePolicy.count({ where }),
+    client.workforceShiftTemplate.count({ where }),
+    client.workforceShiftAssignment.count({ where }),
+    client.workforceShiftDefaultAssignment.count({ where }),
+    client.workforcePolicySnapshot.count({ where }),
+    client.workforceShiftSnapshot.count({ where }),
+    client.workforceWorkdayScheduleSnapshot.count({ where }),
+    client.workforceAttendanceException.count({ where }),
+    client.workforceTimesheetApproval.count({ where }),
+    client.workforceWorkdayReopen.count({ where }),
+    // The model is @@ignore: the generated client has no delegate for it.
+    client.$queryRaw<{ count: number }[]>`
+      SELECT count(*)::int AS "count" FROM "workforce_employment_events" WHERE "organizationId" = ${orgId}
+    `.then((rows) => rows[0]?.count ?? 0),
   ])
-  if (counts.some((count) => count > 0)) throw new WorkforceRetentionBlockedError()
+  const any = [workdays, marks, locations, requests, corrections, ...rest].some((count) => count > 0)
+  return { workdays, marks, requests, corrections, locations, any }
+}
+
+/**
+ * A permanent tenant removal must not silently use FK cascades to bypass the
+ * Workforce time/decision retention contract. This is a preflight only: it
+ * never mutates tenant or Workforce data.
+ */
+export async function assertTenantWorkforceRetentionClear(
+  orgId: string,
+  client: WorkforceRetentionClient = prisma,
+): Promise<void> {
+  if ((await readTenantWorkHistory(orgId, client)).any) throw new WorkforceRetentionBlockedError()
 }
 
 function isWorkforceRetentionTriggerError(error: unknown): boolean {
@@ -575,12 +602,6 @@ function isWorkforceRetentionTriggerError(error: unknown): boolean {
   // the raw database error for the other two (employment events, reopened days).
   return /Workforce .*(?:cannot be (?:deleted|DELETE)|append-only|immutable)|published definition cannot be deleted/i.test(error.message)
 }
-
-/**
- * Permanently delete a tenant only after retention preflight clears. PostgreSQL
- * cascades still execute the deletion, but cannot become an undocumented
- * Workforce-history purge path.
- */
 
 /** Upload subdirectories a tenant's own files can live in. Deliberately a fixed
  *  list rather than "everything under uploads": avatars and shared assets are
@@ -644,7 +665,17 @@ async function deleteTenantFiles(fileNames: string[]): Promise<void> {
   console.log(`[TENANT] Removed ${removed} file(s) of ${fileNames.length} recorded name(s)`)
 }
 
-export async function hardDeleteTenant(orgId: string): Promise<void> {
+/**
+ * Permanently delete a tenant. One that has a history of worked time is refused
+ * unless the caller says the platform administrator agreed to erase that history
+ * too (owner, 2026-12-14). The scheduled purge never says so. The agreement is
+ * declared to PostgreSQL for this transaction only, and its guards still let
+ * nothing but the cascade of an organization already gone through.
+ */
+export async function hardDeleteTenant(
+  orgId: string,
+  { eraseWorkHistory = false }: { eraseWorkHistory?: boolean } = {},
+): Promise<void> {
   let org: { id: string; slug: string; name: string }
   let fileNames: string[] = []
 
@@ -661,7 +692,7 @@ export async function hardDeleteTenant(orgId: string): Promise<void> {
         })
         if (!existing) throw new Error("Organization not found")
 
-        await assertTenantWorkforceRetentionClear(orgId, tx)
+        if (!eraseWorkHistory) await assertTenantWorkforceRetentionClear(orgId, tx)
         // The parent lock prevents new child FKs while this complete manifest
         // is collected; the names stay available for byte deletion after commit.
         const lockedFileNames = await collectTenantFileNames(orgId, tx)
@@ -671,6 +702,7 @@ export async function hardDeleteTenant(orgId: string): Promise<void> {
         // trigger depth and that the parent Organization is being removed.
         await tx.$executeRawUnsafe(`SET LOCAL app.audit_log_purge = 'on'`)
         await tx.$executeRawUnsafe(`SET LOCAL app.event_history_purge = 'on'`)
+        if (eraseWorkHistory) await tx.$executeRawUnsafe(`SET LOCAL app.work_history_purge = 'on'`)
         await tx.organization.delete({ where: { id: orgId } })
         return { existing, lockedFileNames }
       },

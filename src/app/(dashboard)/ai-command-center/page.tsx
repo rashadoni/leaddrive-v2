@@ -108,8 +108,13 @@ interface InteractionLog {
   kbArticlesUsed: string[]
   qualityScore: number | null
   isCopilot: boolean
+  kind: LogKind
   createdAt: string
 }
+
+/** Parts of the AI journal (src/lib/ai/interaction-log.ts). */
+type LogKind = "customers" | "staff" | "system"
+const LOG_KINDS: LogKind[] = ["customers", "staff", "system"]
 
 interface Guardrail {
   id: string
@@ -166,7 +171,9 @@ export default function AICommandCenterPage() {
   const [alerts, setAlerts] = useState<AiAlert[]>([])
   const [unreadAlerts, setUnreadAlerts] = useState(0)
   const [logs, setLogs] = useState<InteractionLog[]>([])
-  const [logsTotal, setLogsTotal] = useState(0)
+  const [logKind, setLogKind] = useState<LogKind>("customers")
+  const [logCounts, setLogCounts] = useState<Record<LogKind, number>>({ customers: 0, staff: 0, system: 0 })
+  const logsTotal = logCounts[logKind]
   const [selectedLog, setSelectedLog] = useState<InteractionLog | null>(null)
   const [guardrails, setGuardrails] = useState<Guardrail[]>([])
   const [loading, setLoading] = useState(true)
@@ -205,7 +212,7 @@ export default function AICommandCenterPage() {
         fetch("/api/v1/ai-sessions", { headers: hdrs() }).then(r => r.json()).catch(() => ({ success: false })),
         fetch("/api/v1/ai-sessions/stats", { headers: hdrs() }).then(r => r.json()).catch(() => ({ success: false })),
         fetch("/api/v1/ai-alerts", { headers: hdrs() }).then(r => r.json()).catch(() => ({ success: false })),
-        fetch("/api/v1/ai-interaction-logs?limit=50", { headers: hdrs() }).then(r => r.json()).catch(() => ({ success: false })),
+        fetch(`/api/v1/ai-interaction-logs?limit=50&kind=${logKind}`, { headers: hdrs() }).then(r => r.json()).catch(() => ({ success: false })),
         fetch("/api/v1/ai-guardrails", { headers: hdrs() }).then(r => r.json()).catch(() => ({ success: false })),
       ])
       if (agentsRes.success) setAgents(agentsRes.data?.configs || [])
@@ -217,7 +224,7 @@ export default function AICommandCenterPage() {
       }
       if (logsRes.success) {
         setLogs(logsRes.data?.logs || [])
-        setLogsTotal(logsRes.data?.total || 0)
+        if (logsRes.data?.counts) setLogCounts(logsRes.data.counts)
       }
       if (guardrailsRes.success) setGuardrails(guardrailsRes.data?.guardrails || [])
 
@@ -237,6 +244,16 @@ export default function AICommandCenterPage() {
         })
         .catch(() => {})
     } catch (err) { console.error(err) } finally { setLoading(false) }
+  }
+
+  const openLogs = async (kind: LogKind) => {
+    setLogKind(kind)
+    setSelectedLog(null)
+    setLogs([])
+    const res = await fetch(`/api/v1/ai-interaction-logs?limit=50&kind=${kind}`, { headers: hdrs() }).then(r => r.json()).catch(() => null)
+    if (!res?.success) return
+    setLogs(res.data?.logs || [])
+    if (res.data?.counts) setLogCounts(res.data.counts)
   }
 
   useEffect(() => { fetchData() }, [session?.user?.id, session?.user?.organizationId])
@@ -443,7 +460,7 @@ export default function AICommandCenterPage() {
             sessionsServed={stats?.totalSessions || 0}
             successRate={deflectionRate}
             sessionDates={sessions.map(s => s.createdAt)}
-            latenciesMs={logs.map(l => l.latencyMs)}
+            latenciesMs={logs.filter(l => l.kind === "customers").map(l => l.latencyMs)}
             avgLatencyMs={stats?.avgLatency ? stats.avgLatency * 1000 : null}
           />
 
@@ -654,6 +671,17 @@ export default function AICommandCenterPage() {
                 <span className="text-xs text-muted-foreground font-normal">({t("entriesCount", { count: logsTotal })})</span>
               </h3>
             </div>
+            <div className="border-b px-5 py-3">
+              <div className="flex flex-wrap gap-2" role="tablist" aria-label={t("interactionLogs")}>
+                {LOG_KINDS.map(kind => (
+                  <Button key={kind} type="button" size="sm" role="tab" aria-selected={logKind === kind}
+                    variant={logKind === kind ? "default" : "outline"} onClick={() => void openLogs(kind)}>
+                    {t(`logKind.${kind}`)} <span className="ml-1.5 tabular-nums opacity-80">{logCounts[kind]}</span>
+                  </Button>
+                ))}
+              </div>
+              <p className="mt-2 text-sm text-muted-foreground">{t(`logKindHint.${logKind}`)}</p>
+            </div>
             <div className="divide-y max-h-[700px] overflow-y-auto">
               {logs.length > 0 ? logs.map((log, idx) => {
                 const totalTokens = (log.promptTokens ?? 0) + (log.completionTokens ?? 0)
@@ -671,7 +699,7 @@ export default function AICommandCenterPage() {
                     <div className="p-4 cursor-pointer flex items-center gap-4" onClick={() => setSelectedLog(isSelected ? null : log)}>
                       <span className="text-xs text-muted-foreground font-mono w-8 shrink-0">#{logsTotal - idx}</span>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm truncate">{log.userMessage.slice(0, 100)}</p>
+                        <p className={cn("text-sm truncate", log.kind === "staff" && "text-muted-foreground")}>{log.kind === "staff" ? t("staffQuestion") : log.userMessage.slice(0, 100)}</p>
                       </div>
                       <div className="flex items-center gap-3 shrink-0">
                         {log.model && <Badge variant="outline" className="text-[10px] font-mono">{log.model}</Badge>}
@@ -752,7 +780,7 @@ export default function AICommandCenterPage() {
                         <User className="h-4 w-4 text-primary" />
                         <span className="text-xs font-semibold text-primary uppercase">{t("userRequest")}</span>
                       </div>
-                      <p className="text-sm">{selectedLog.userMessage}</p>
+                      <p className="text-sm">{selectedLog.kind === "staff" ? t("staffQuestionHidden") : selectedLog.userMessage}</p>
                     </div>
 
                     {/* Processing cascade (timeline) */}
@@ -850,7 +878,7 @@ export default function AICommandCenterPage() {
                         <span className="text-xs font-semibold text-[hsl(var(--ai-from))] uppercase">{t("daVinciResponse")}</span>
                         {selectedLog.isCopilot && <Badge className="text-[9px] bg-[hsl(var(--ai-to))]/10 text-[hsl(var(--ai-to))]">Copilot</Badge>}
                       </div>
-                      <p className="text-sm whitespace-pre-wrap">{selectedLog.aiResponse}</p>
+                      <p className="text-sm whitespace-pre-wrap">{selectedLog.kind === "staff" ? t("staffQuestionHidden") : selectedLog.aiResponse}</p>
                     </div>
                   </div>
                 </div>

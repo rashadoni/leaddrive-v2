@@ -29,7 +29,7 @@
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { createRequire } from "node:module"
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { NextRequest } from "next/server"
@@ -3387,6 +3387,140 @@ pgDescribe("client categories on a real Postgres", () => {
       }))).toBe(1)
       await expect(bypass(() => prisma.$executeRaw`DELETE FROM "workforce_employee_team_memberships" WHERE "organizationId" = 'tenant-works'`))
         .rejects.toThrow(/immutable/i)
+    })
+  })
+
+  // Prod, 2026-12-14, owner's screenshot: «Tenant has Workforce history or
+  // configuration that must be retained» on a fictional test client. Asked
+  // whether a client may go together with its worked time: «Да, разрешить».
+  // Thirty-three guards stood in the way, each a trigger — so the real ones are
+  // lifted from the migrations, and the real migration opens them.
+  describe("deleting a whole tenant together with its history of worked time", () => {
+    const run = (sql: string) => prismaCli(["db", "execute", "--url", scratch!.url, "--stdin"], process.env, sql)
+    const MIGRATION = "20270218090000_tenant_delete_with_work_history"
+    const text = readFileSync(path.join(ROOT, "prisma/migrations", MIGRATION, "migration.sql"), "utf8")
+    const guards = [...text.matchAll(/^ {4}'(\w+)',?$/gm)].map((match) => match[1])
+
+    /** Every guard the migration names, and its triggers, in the last form earlier migrations gave them. */
+    function guardsBefore() {
+      const functions = new Map<string, string>()
+      const triggers = new Map<string, string>()
+      for (const name of readdirSync(path.join(ROOT, "prisma/migrations")).filter((entry) => /^\d/.test(entry) && entry < MIGRATION).sort()) {
+        const sql = readFileSync(path.join(ROOT, "prisma/migrations", name, "migration.sql"), "utf8")
+        for (const match of sql.matchAll(/CREATE (?:OR REPLACE )?FUNCTION\s+"?(?:public"?\."?)?(\w+)"?\s*\(\)[\s\S]*?AS\s+(\$\w*\$)[\s\S]*?\2[^;]*;/g)) {
+          if (guards.includes(match[1])) functions.set(match[1], match[0].replace(/^CREATE (?:OR REPLACE )?/, "CREATE OR REPLACE "))
+        }
+        for (const match of sql.matchAll(/CREATE TRIGGER\s+"?(\w+)"?\s[^;]*?\sON\s+"?(\w+)"?[^;]*?EXECUTE (?:FUNCTION|PROCEDURE)\s+"?(\w+)"?\s*\(\s*\)\s*;/g)) {
+          if (guards.includes(match[3])) triggers.set(`${match[2]}.${match[1]}`, `DROP TRIGGER IF EXISTS "${match[1]}" ON "${match[2]}";\n${match[0]}`)
+        }
+      }
+      expect([...functions.keys()].sort()).toEqual([...guards].sort())
+      return [...functions.values(), ...triggers.values()].join("\n")
+    }
+
+    /** A client whose employee worked a day, asked for a correction and got it, and whose day was reopened once. */
+    async function tenant(id: string) {
+      const organizationId = id
+      const at = (hour: number) => new Date(Date.UTC(2026, 9, 14, hour))
+      const day = new Date("2026-10-14T00:00:00.000Z")
+      await bypass(async () => {
+        await prisma.organization.create({ data: { id, name: id, slug: id } })
+        await prisma.user.create({ data: { id: `${id}-user`, organizationId, email: `${id}@example.invalid`, name: "Aynur", passwordHash: "x", role: "admin" } })
+        await prisma.mtmAgent.create({ data: { id: `${id}-agent`, organizationId, name: "Aynur", userId: `${id}-user` } })
+        await prisma.mtmAgentWorkday.create({ data: {
+          id: `${id}-day`, organizationId, agentId: `${id}-agent`, workDate: day, status: "COMPLETED", startedAt: at(5), completedAt: at(14),
+        } })
+        for (const [type, hour] of [["START", 5], ["FINISH", 14]] as const) {
+          await prisma.mtmAgentWorkdayEvent.create({ data: {
+            id: `${id}-${type}`, organizationId, agentId: `${id}-agent`, workdayId: `${id}-day`, type, occurredAt: at(hour),
+          } })
+        }
+        await prisma.mtmHrmRequest.create({ data: {
+          id: `${id}-request`, organizationId, agentId: `${id}-agent`, clientRequestId: `${id}-r`, type: "TIME_CORRECTION", status: "APPROVED",
+          startDate: day, endDate: day, reason: "Gec qeyd etmişəm", submittedAt: at(15), correctionWorkdayId: `${id}-day`, attendanceDetails: { version: 1 },
+        } })
+        await prisma.workforceTimeCorrection.create({ data: {
+          id: `${id}-correction`, organizationId, agentId: `${id}-agent`, workdayId: `${id}-day`, requestId: `${id}-request`,
+          source: "REQUEST_APPROVAL",
+          operationId: `${id}-op`, actorUserId: `${id}-user`, reason: "Düzəliş", beforeFacts: {}, afterFacts: {}, occurredAt: at(16),
+        } })
+        await prisma.workforceWorkdayReopen.create({ data: {
+          id: `${id}-reopen`, organizationId, agentId: `${id}-agent`, workdayId: `${id}-day`, eventId: `${id}-FINISH`,
+          operationId: `${id}-reop`, requestHash: "0".repeat(64), actorUserId: `${id}-user`, reason: "Səhvən bitirib", beforeFacts: {}, afterFacts: {}, occurredAt: at(15),
+        } })
+        await prisma.$executeRaw`
+          INSERT INTO "workforce_employment_events" ("id", "organizationId", "agentId", "kind", "effectiveAt", "source", "recordedByUserId")
+          VALUES (${`${id}-hire`}, ${id}, ${`${id}-agent`}, 'HIRE', ${at(1)}, 'TEST', ${`${id}-user`})`
+      })
+    }
+    const left = (id: string) => bypass(async () => {
+      const where = { organizationId: id }
+      return {
+        organizations: await prisma.organization.count({ where: { id } }),
+        users: await prisma.user.count({ where }),
+        workdays: await prisma.mtmAgentWorkday.count({ where }),
+        marks: await prisma.mtmAgentWorkdayEvent.count({ where }),
+        requests: await prisma.mtmHrmRequest.count({ where }),
+        corrections: await prisma.workforceTimeCorrection.count({ where }),
+        reopens: await prisma.workforceWorkdayReopen.count({ where }),
+        hired: (await prisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM "workforce_employment_events" WHERE "organizationId" = ${id}`)[0].n,
+      }
+    })
+    const ALL = { organizations: 1, users: 1, workdays: 1, marks: 2, requests: 1, corrections: 1, reopens: 1, hired: 1 }
+    const NOTHING = { organizations: 0, users: 0, workdays: 0, marks: 0, requests: 0, corrections: 0, reopens: 0, hired: 0 }
+    const erase = async (id: string, options?: { eraseWorkHistory: boolean }) => {
+      const { hardDeleteTenant } = await import("@/lib/tenant-provisioning")
+      return bypass(() => hardDeleteTenant(id, options))
+    }
+
+    beforeAll(async () => {
+      run(guardsBefore())
+      await tenant("history-goes")
+      await tenant("history-stays")
+      // The administrator's agreement alone is not enough: the database refused it too.
+      await expect(erase("history-goes", { eraseWorkHistory: true })).rejects.toThrow(/Workforce/)
+      run(text)
+      // A second run of the migration finds every guard already open and leaves it alone.
+      run(text)
+    }, 120_000)
+
+    it("names all of it before the button, and refuses without the administrator's tick", async () => {
+      const { readTenantWorkHistory } = await import("@/lib/tenant-provisioning")
+      expect(await bypass(() => readTenantWorkHistory("history-goes")))
+        .toEqual({ workdays: 1, marks: 2, requests: 1, corrections: 1, locations: 0, any: true })
+      await expect(erase("history-goes")).rejects.toMatchObject({ code: "WORKFORCE_RETENTION_BLOCKED" })
+      expect(await left("history-goes")).toEqual(ALL)
+    })
+
+    // «Скачать данные» asked for a column users never had and failed for every client;
+    // the window sends the administrator to that button before the deletion.
+    it("the copy to download can be made, and holds the worked time", async () => {
+      const { exportTenantData } = await import("@/lib/tenant-export")
+      const copy = JSON.parse(JSON.stringify((await bypass(() => exportTenantData("history-goes"))).data))
+      expect([copy.users, copy.workdays, copy.workdayMarks, copy.attendanceRequests, copy.timeCorrections].map((rows) => rows.length))
+        .toEqual([1, 1, 2, 1, 1])
+      expect(copy.users[0]).not.toHaveProperty("passwordHash")
+    })
+
+    it("erases the client with its worked time, and nothing of the client next to it", async () => {
+      await erase("history-goes", { eraseWorkHistory: true })
+      expect(await left("history-goes")).toEqual(NOTHING)
+      expect(await left("history-stays")).toEqual(ALL)
+    })
+
+    it("still keeps a living client's worked time, even in a transaction that declares the erasure", async () => {
+      for (const statement of [
+        `DELETE FROM "mtm_agent_workday_events" WHERE "organizationId" = 'history-stays'`,
+        `DELETE FROM "mtm_agent_workdays" WHERE "organizationId" = 'history-stays'`,
+        `DELETE FROM "workforce_time_corrections" WHERE "organizationId" = 'history-stays'`,
+        `DELETE FROM "mtm_agents" WHERE "organizationId" = 'history-stays'`,
+      ]) {
+        await expect(bypass(() => prisma.$transaction(async (tx) => {
+          await tx.$executeRawUnsafe(`SET LOCAL app.work_history_purge = 'on'`)
+          await tx.$executeRawUnsafe(statement)
+        }))).rejects.toThrow()
+      }
+      expect(await left("history-stays")).toEqual(ALL)
     })
   })
 })

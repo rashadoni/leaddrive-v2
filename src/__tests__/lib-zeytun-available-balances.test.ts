@@ -91,10 +91,29 @@ describe("Zeytun AvailableBalances import", () => {
       expect(stock(part(7), part(30))).toBe("30")
       for (const odd of [[], "x", [{ Количество: "5" }], [{ Количество: -1 }], [null]]) expect(stock(part(7, odd), part(30, odd)), JSON.stringify(odd)).toBe("30")
     })
+    // Owner, 2026-12-14: «Да, начни» — the line answers the expiry question. The pharmacy is shipped the nearest batch first.
+    it("has the nearest expiry that is still ahead, the same from whichever row", () => {
+      const live = { ...context, observedAt: "2026-12-14T16:30:00Z", source: "live" as const }
+      const expiry = (...dates: unknown[]) => {
+        const list = dates.map((СрокГодности, i) => ({ Количество: i + 1, СрокГодности }))
+        return readOne(new ZeytunAvailableBalances(payload(list.map((batch) => part(batch.Количество, list))), live)).expiryAsReported
+      }
+      expect(expiry("2028-10-31T00:00:00", "2028-09-30T00:00:00")).toBe("2028-09-30")
+      // Past its date, or without one: never said, and never hides a good batch.
+      expect(expiry("2026-04-01T00:00:00", "2028-03-01T00:00:00")).toBe("2028-03-01")
+      expect(expiry("2026-12-14T00:00:00", "", null, 20280301, "2029-01-01")).toBe("2029-01-01")
+      expect(expiry("2026-04-01T00:00:00")).toBeNull()
+      expect(expiry("")).toBeNull()
+      // Half past midnight in Baku is the next day there.
+      const last = [{ Количество: 1, СрокГодности: "2026-12-15T00:00:00" }]
+      const at = (observedAt: string) => readOne(new ZeytunAvailableBalances(payload([part(1, last)]), { ...live, observedAt })).expiryAsReported
+      expect(at("2026-12-14T19:30:00Z")).toBe("2026-12-15")
+      expect(at("2026-12-14T20:30:00Z")).toBeNull()
+    })
     it("finds it once, and gives the reader no batches", () => {
       const feed = new ZeytunAvailableBalances(payload([part(1, batches(1, 40)), part(40, batches(1, 40))]), context)
       expect(feed.search("tenant-test", { text: "Тестмедин" }).candidateCount).toBe(1)
-      expect(JSON.stringify(readOne(feed))).not.toContain("2028-02-01")
+      expect(JSON.stringify(readOne(feed))).not.toMatch(/МассивСроков|2029-02-01/)
     })
   })
   it("leaves out a product it cannot read or that has two prices, and refuses a feed with many of them", () => {

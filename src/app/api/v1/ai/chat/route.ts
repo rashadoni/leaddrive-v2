@@ -37,7 +37,12 @@ import {
   executeChatAnalyticsTool,
   loadChatAnalyticsTimezone,
 } from "@/lib/ai/chat-analytics-executor"
-import { renderChatAnalyticsEvidence } from "@/lib/ai/chat-analytics-renderer"
+import { localizedSectionTitle, renderChatAnalyticsEvidence } from "@/lib/ai/chat-analytics-renderer"
+import { STAFF_CHAT_LOG } from "@/lib/ai/interaction-log"
+import { RecordLinks } from "@/lib/ai/record-links"
+import { analyticsFamily, namedRecords, periodRecordLines, recordFamilies, sectionLinks, type RecordReader, type SectionKey, type SectionLink } from "@/lib/ai/chat-records"
+import { recordRoute } from "@/lib/ai/voice/record-types"
+import { VOICE_SECTIONS } from "@/lib/ai/voice/sections"
 import { replyLocale } from "@/lib/ai/reply-language"
 import { isConversationId, keepTurn, type StoredAnswer } from "@/lib/ai/conversations"
 import { ADVISORY_GROUNDING_RULES, advisoryGroundingTool } from "@/lib/ai/chat-advisory"
@@ -56,6 +61,8 @@ import {
 import { applyRecordFilter } from "@/lib/sharing-rules"
 
 const MAX_TOOL_ROUNDS = 5
+/** Room for an answer that names its records with links; only what is written is paid for. */
+const ANSWER_TOKENS = 2048
 
 function analyticsUnavailableReply(locale: unknown): string {
   if (locale === "az") return "CRM məlumatlarını təsdiqləyə bilmədim. Yoxlanmış rəqəm olmadan təxmin verməyəcəyəm."
@@ -303,7 +310,7 @@ export const POST = withRlsAuth("ai", "read", async (req, session) => {
             fromAgentId: previousAgentId,
             toAgentId: agentConfig.id,
             reason: `Intent: ${intent} (confidence: ${confidence})`,
-            context: { lastMessages: (history || []).slice(-3) },
+            context: {},
           },
         })
       } catch { /* ignore handoff logging errors */ }
@@ -415,12 +422,13 @@ Rules:
 - Be concise and actionable
 - Open with the answer itself in one or two sentences. Add short sections only when there is more to say: a bold heading line, then bullets like "- **Label:** value". Use a table only to compare three or more rows; say one or two rows in words. No emoji, no "---" separators, no title above the answer. When the data shows something stuck or overdue, end with what needs attention and the next step
 - Reference specific data when possible
-- If asked about specific records, explain that you see aggregate data
+- Name the records, not only the totals. Tools return rows with a "link" mark such as r3 (in "byName", in "rows", in "matches"): the answer names the three to six that matter most and says about each what a person needs to act - the client, the amount, who is responsible, what is wrong and for how long. An owner of null means nobody is responsible: say so. These rows are a selection - the totals come from the summary, never from counting them
+- Write the name of every record you mention as a link with its own mark and nothing else: [name](r3). Never write a mark any other way, never make one up, never write an address or an id
 - Format numbers with locale formatting
 - You have CRM tools available. Use them when the user asks to create tasks, log activities, update deals, etc.
 - For high-risk actions (sending emails, updating contacts), inform the user that approval will be required
 - Always confirm what you did after executing a tool
-- When the user asks to SEE / LIST / FIND / FILTER records (invoices, deals, tasks, tickets, contacts), call the matching list_* read tool with ONLY the supported filter fields. After it returns, give a SHORT summary (counts, notable items) — do NOT re-print every row; a results table is shown to the user separately
+- When the user asks to SEE / LIST / FIND / FILTER records (invoices, deals, tasks, tickets, contacts), call the matching list_* read tool with ONLY the supported filter fields. After it returns, give a SHORT summary (counts, the notable ones by name) — do NOT re-print every row; a results table is shown to the user separately
 - If a list_* tool returns "Invalid filter", do not invent field names — ask the user to clarify what they meant
 - For HOW MANY / REPORT / STATISTICS / TODAY / WEEK / MONTH / CUSTOM DATE questions, call get_crm_period_report. For WHO DID MOST/LEAST/TOP/BOTTOM, call get_crm_ranking or get_kpi_arena. For questions about a CRM section, call explain_crm_section
 - Period semantics are exact: "за неделю/last week period" = rolling last_7_days; "за месяц/last month period" = rolling last_30_days; "на этой неделе/this week" = this_week; "в этом месяце/this month" = this_month; custom dateFrom/dateTo are inclusive local calendar dates
@@ -464,6 +472,11 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
     // the model then read anything real decides if its prose may stand.
     let unrequestedAnalyticsRefused = false
     let readEvidenceObserved = false
+    // Records named in the answer, and the sections they come from (src/lib/ai/chat-records.ts).
+    const links = new RecordLinks(historyEntries.map((h) => (typeof h.content === "string" ? h.content : "")).join("\n"))
+    const reader: RecordReader = { orgId, userId, role: session.role, org: orgCtx, timezone: analyticsTimezone, now: requestNow, links }
+    const families: SectionKey[] = []
+    let guideLink: SectionLink | undefined
 
     // PII masking — load known names from CRM, mask messages + system prompt
     const piiMasker = new PiiMasker()
@@ -514,7 +527,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
     for (let round = 0; round < maxRounds; round++) {
       const roundParams: Anthropic.MessageCreateParamsNonStreaming = {
         model: resolveAiModel(agentConfig?.model),
-        max_tokens: agentConfig?.maxTokens || 1024,
+        max_tokens: Math.max(agentConfig?.maxTokens || 0, ANSWER_TOKENS),
         temperature: Math.min(1, Math.max(0, agentConfig?.temperature ?? 0.2)),
         system: maskedSystemPrompt,
         tools: tools.length > 0 ? tools : undefined,
@@ -646,7 +659,20 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
           }
           {
             const data = ((out.body ?? {}) as { data?: unknown }).data
-            if (data && !(typeof data === "object" && "error" in data)) readEvidenceObserved = true
+            if (data && !(typeof data === "object" && "error" in data)) {
+              readEvidenceObserved = true
+              const behind = recordFamilies(toolBlock.name, toolBlock.input)
+              const byName = behind.length > 0 ? await namedRecords(reader, behind) : null
+              families.push(...behind)
+              if (byName) out.body = { ...out.body, byName }
+              const search = data as { type?: string; matches?: Array<{ id: string }> }
+              if (toolBlock.name === "find_record" && Array.isArray(search.matches)) {
+                out.body = { ...out.body, data: { ...search, matches: search.matches.map((match) => {
+                  const route = recordRoute(String(search.type), match.id)
+                  return route ? { ...match, link: links.mark(route) } : match
+                }) } }
+              }
+            }
           }
           toolResults.push({
             type: "tool_result",
@@ -718,6 +744,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
             queryResult = result.data as ReadResultData
             queryError = undefined
             readEvidenceObserved = true
+            if (queryResult) families.push(queryResult.entityType)
             toolResults.push({
               type: "tool_result",
               tool_use_id: toolBlock.id,
@@ -727,7 +754,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
                   entityType: queryResult?.entityType,
                   total: queryResult?.total,
                   returned: queryResult?.returned,
-                  rows: queryResult?.rows,
+                  rows: queryResult?.rows.map(({ id, href, cells }) => ({ id, ...cells, ...(href ? { link: links.mark(href) } : {}) })),
                 }),
               ),
             })
@@ -819,6 +846,13 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
         analyticsEvidence = latestNumericEvidence
         const verifiedReply = renderChatAnalyticsEvidence(latestNumericEvidence, locale)
         textReply = verifiedReply || analyticsUnavailableReply(locale)
+        if (verifiedReply) {
+          const family = analyticsFamily(latestNumericEvidence)
+          if (family) families.push(family)
+          // The figure stands without the names when they cannot be read.
+          const named = await periodRecordLines(reader, latestNumericEvidence, locale).catch(() => "")
+          if (named) textReply += `\n\n${named}`
+        }
         queryError = verifiedReply
           ? undefined
           : "Verified CRM analytics are unavailable."
@@ -850,6 +884,8 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
               }
           textReply = verifiedReply
           queryError = undefined
+          const section = String(latestGuideEvidence.section ?? "")
+          if (VOICE_SECTIONS[section]) guideLink = { href: VOICE_SECTIONS[section], label: localizedSectionTitle(section, locale) }
         }
       } else {
         textReply = analyticsUnavailableReply(locale)
@@ -877,15 +913,18 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
     }
 
     // PII unmask — restore original values in AI response
-    textReply = piiMasker.unmask(textReply)
+    // A verified report is already the server's own text, its addresses included.
+    textReply = analyticsEvidence ? piiMasker.unmask(textReply) : links.resolve(textReply, (text) => piiMasker.unmask(text))
+    const sections = queryError ? [] : [...(guideLink ? [guideLink] : []), ...await sectionLinks(reader, families, locale)]
 
     // Log interaction
     try {
       await prisma.aiInteractionLog.create({
         data: {
           organizationId: orgId,
-          userMessage: message.slice(0, 500),
-          aiResponse: textReply.slice(0, 1000),
+          // No words: the question is its author's alone (src/lib/ai/interaction-log.ts).
+          userMessage: "",
+          aiResponse: "",
           model: resolveAiModel(agentConfig?.model),
           latencyMs: latency,
           // The whole prompt, cached or not, as before caching.
@@ -897,7 +936,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
           }),
           toolsCalled,
           agentConfigId: agentConfig?.id,
-          agentType: agentConfig?.agentType,
+          agentType: STAFF_CHAT_LOG,
         },
       })
     } catch (err) { console.error(err) }
@@ -909,6 +948,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
         actions: allActions.length > 0 ? allActions : undefined,
         queryResult,
         queryError,
+        links: sections.length > 0 ? sections : undefined,
         analyticsEvidence,
         agentId: agentConfig?.id,
         agentName: agentConfig?.configName,
