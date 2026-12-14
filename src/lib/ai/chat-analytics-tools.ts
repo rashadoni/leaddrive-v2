@@ -200,10 +200,19 @@ export function requiredChatAnalyticsTool(message: string): ChatAnalyticsToolNam
   const implicitSectionHelp = /(что\s+(?:это|такое)|расскажи\s+(?:про|о)|what\s+is|tell\s+me\s+about|nədir|haqqında\s+danış)/u.test(text)
   if ((sectionHelp && sectionWord) || (implicitSectionHelp && knownSection)) return "explain_crm_section"
 
-  const ranking = /((?:кто|who|which\s+(?:employee|manager|agent|person))[^.!?]{0,80}(?:больше|меньше|лучше|хуже|эффективн|результативн|наибольш|наименьш|максим|миним|\bmost\b|\bleast\b|\bfewest\b|\bfewer\b|\bmore\b|\bbest\b|\bworst\b|effective|productive|highest|lowest|maximum|minimum|rank(?:s|ed)?\s+(?:first|last))|у\s+кого|наибольш|наименьш|максим|миним|топ|лидер|аутсайдер|рейтинг|сам(?:ый|ая|ые)\s+(?:больш|мал|лучш|худш|эффективн|результативн)|\btop\b|\bbottom\b|\bmost\b|\bleast\b|\bfewest\b|\bfewer\b|\bbest\b|\bworst\b|effective|productive|highest|lowest|maximum|minimum|\branking\b|who\s+has|kimdə|kim\s+daha|reytinq|ən\s+(?:çox|az|yaxşı|pis|səmərəli|məhsuldar))/u.test(text)
+  const superlative = /(больше|меньше|лучше|хуже|эффективн|результативн|наибольш|наименьш|максим|миним|(?<!\p{L})топ|сам(?:ый|ая|ые|ое)\s|\btop\b|\bbottom\b|\bmost\b|\bleast\b|\bfewest\b|\bfewer\b|\bmore\b|\bbest\b|\bworst\b|\b(?:bigg|larg|old|long)est\b|effective|productive|highest|lowest|maximum|minimum|rank(?:s|ed)?\s+(?:first|last)|(?<!\p{L})(?:daha|ən)\s)/u.test(text)
+  // The ranking tool compares employees. «Самые большие сделки», «кто из клиентов больше должен» and a bare «у кого
+  // просрочены задачи» ask for records: forced onto it, they were refused as unverifiable (asked of the live model,
+  // 2026-12-14). Those go to the model, which reads the records by name.
+  const employees = /((?<!\p{L})(?:кто|у\s+кого|who|kim|kimdə|kimin)(?!\p{L})|менеджер|сотрудник|продав(?:ец|ц)|агент|оператор|employee|manager|\bagents?\b|\bperson\b|menecer|əməkdaş|satıcı|işçi)/u.test(text)
+    && !/(клиент|компани[ийяюе]|customer|client|compan(?:y|ies)|müştəri|şirkət)/u.test(text)
+  const ranking = /(рейтинг|лидер|аутсайдер|\branking\b|reytinq)/u.test(text) || (employees && superlative)
   const kpiArena = /(kpi\s*-?\s*(?:arena|арена|arenası)|leaderboard|рейтинг\s+kpi)/u.test(text)
   if (kpiArena && ranking) return "get_kpi_arena"
   if (ranking) return "get_crm_ranking"
+
+  // «Какая сделка больше всего…» is no report either: the «всего» is part of the superlative.
+  if (superlative && !messageCarriesExplicitPeriod(text.replace(/((?:боль|мень|луч|ху)(?:ш|ж)?е)\s+всего/gu, "$1"))) return null
 
   const crmEntity = /(лид|сдел(?:к|ок)|продаж|коммерческ|предложен|котиров|задач|тикет|обращен|lead|deal|opportunit|sale|quote|proposal|task|ticket|lid|sövdələş|satış|təklif|tapşır|bilet)/u.test(text)
   const monthName = "(?:январ\\p{L}*|феврал\\p{L}*|март\\p{L}*|апрел\\p{L}*|ма[йяе]|июн\\p{L}*|июл\\p{L}*|август\\p{L}*|сентябр\\p{L}*|октябр\\p{L}*|ноябр\\p{L}*|декабр\\p{L}*|january|february|march|april|may|june|july|august|september|october|november|december|yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr)"

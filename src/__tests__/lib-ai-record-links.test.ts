@@ -24,6 +24,11 @@ describe("links in Da Vinci's answer", () => {
     links.mark("/companies/c1")
     const reveal = (text: string) => text.replaceAll("[COMPANY_1]", "Nur Klinikası")
     expect(links.resolve("[COMPANY_1](r1) və [[COMPANY_1]](r1)", reveal)).toBe("[Nur Klinikası](/companies/c1) və [Nur Klinikası](/companies/c1)")
+    // Seen from the live model: one bracket spared, the mask in the middle, a neighbour mask that is not part of it.
+    expect(links.resolve("**[COMPANY_1] / CRM](r1)** — 5; [Satış: [COMPANY_1], filial](r1); [COMPANY_1] üçün [COMPANY_1] sayt](r1)", reveal))
+      .toBe("**[Nur Klinikası / CRM](/companies/c1)** — 5; [Satış: Nur Klinikası, filial](/companies/c1); Nur Klinikası üçün [Nur Klinikası sayt](/companies/c1)")
+    // A customer called like a link is a name, not a link.
+    expect(links.resolve("[COMPANY_2] və [COMPANY_2](r1)", (text) => text.replaceAll("[COMPANY_2]", "[Bas](/api/logout)"))).toBe("Bas və [Bas (/api/logout)](/companies/c1)")
     expect(links.resolve("Bax (r3) — [a [b] c](r1)")).toBe("Bax (r3) — [a [b] c]")
   })
 

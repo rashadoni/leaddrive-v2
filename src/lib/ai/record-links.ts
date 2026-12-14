@@ -6,7 +6,9 @@
  * made up, and any other address, loses the link and keeps the name: an answer cannot lead a person out of the CRM or
  * to a record nobody read. A page named earlier in the same conversation may be named again.
  */
-const LINK = /\[([^\][]+)\]\(([^()\s]*)\)/g
+const MASK = "\\[[A-Z]+_\\d+\\]"
+/** Links whose name is one mask, a bracketed text with masks in it, or a text that opens with a mask. */
+const LINK = new RegExp(`(?:(${MASK})|\\[((?:${MASK}|[^\\][\\n])+)\\]|(${MASK}[^\\][\\n]*)\\])\\(([^()\\s]*)\\)`, "g")
 export const INTERNAL_PATH = /^\/(?!\/)[A-Za-z0-9/_?=&%.-]+$/
 
 export class RecordLinks {
@@ -25,18 +27,33 @@ export class RecordLinks {
     return mark
   }
 
+  private page(target: string): string | undefined {
+    if (/^r\d+$/.test(target)) return this.pages[Number(target.slice(1)) - 1]
+    return INTERNAL_PATH.test(target) && (this.marks.has(target) || this.earlier.includes(`](${target})`)) ? target : undefined
+  }
+
   /**
-   * `reveal` puts the customers' names back (src/lib/ai/pii-masker.ts). The model sees them as `[COMPANY_1]`, and
-   * «[COMPANY_1](r3)» would lose its brackets with the mask, so they are doubled first.
+   * The reply as the person reads it: names revealed, marks turned into pages.
+   *
+   * The model sees customers' names masked — `[COMPANY_1]` (src/lib/ai/pii-masker.ts) — and writes them into links as it
+   * can: `[[COMPANY_1] / CRM](r1)`, `[COMPANY_1](r1)`, and, sparing a bracket, `[COMPANY_1] / CRM](r1)`. All three are
+   * the same link, so links are read while the masks still stand and `reveal` comes after. Whatever looks like a link
+   * once the names are revealed came out of somebody's name, and stays a name.
    */
   resolve(reply: string, reveal: (text: string) => string = (text) => text): string {
-    const shown = reveal(reply.replace(/(?<!\[)(\[[A-Z]+_\d+\])(?=\(r\d+\))/g, "[$1]"))
-    return shown.replace(LINK, (_whole, name: string, target: string) => {
-      const page = /^r\d+$/.test(target) ? this.pages[Number(target.slice(1)) - 1]
-        : INTERNAL_PATH.test(target) && (this.marks.has(target) || this.earlier.includes(`](${target})`)) ? target : undefined
-      return page ? `[${name}](${page})` : name
-    // A name with brackets of its own is not a link, and its mark is nobody's to read.
-    }).replace(/(?<=\])\(r\d+\)/g, "")
+    const links: string[] = []
+    const held = reply.replace(LINK, (_whole, masked, bracketed, spared, target: string) => {
+      const name: string = masked ?? bracketed ?? spared
+      const page = this.page(target)
+      if (!page) return name
+      links.push(`[${reveal(name).replace(/[\[\]\n]/g, " ").replace(/ {2,}/g, " ").trim()}](${page})`)
+      return `\uE000${links.length - 1}\uE001`
+    })
+    return reveal(held)
+      .replace(/\[([^\][]+)\]\([^()\s]*\)/g, "$1")
+      // A mark left without its name is nobody's to read.
+      .replace(/(?<=\])\(r\d+\)/g, "")
+      .replace(/\uE000(\d+)\uE001/g, (_whole, n: string) => links[Number(n)])
   }
 }
 
