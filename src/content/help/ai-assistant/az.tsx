@@ -24,7 +24,7 @@ export default function AiAssistantHelpAz() {
             <HelpKey>Shift + Enter</HelpKey> istifadə edin.
           </p>
           <HelpCallout kind="see" label="Nə görəcəksiniz">
-            Köməkçi sağda açılacaq və sizi CRM ekranından ayırmadan söhbətə başlayacaq.
+            Söhbət ekranın ortasında açılır. Da Vinci sualın yazıldığı dildə cavab verir, CRM başqa dildə olsa belə.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -51,8 +51,7 @@ export default function AiAssistantHelpAz() {
           <HelpDef term="Əlçatan deyil">Sorğu üçün funksiya, modul, konfiqurasiya və ya lazımi icazə aktiv deyil.</HelpDef>
         </dl>
         <p>
-          Panel cari səhifəni və son söhbəti kontekst kimi nəzərə ala bilər. Cədvəl və ya uzun cavab
-          üçün daha çox yer lazım olanda paneli genişləndirin.
+          Da Vinci cari səhifəni və son söhbəti nəzərə ala bilər. Cədvəldəki sətri açsanız, qeyd açılır, söhbət isə yanında davam edir.
         </p>
       </HelpSection>
 
@@ -83,9 +82,9 @@ export default function AiAssistantHelpAz() {
       <HelpSection title="Söhbəti idarə edin">
         <dl className="rounded-md border p-3">
           <HelpDef term="?">Bu təlimatı açmaq.</HelpDef>
-          <HelpDef term="Genişləndir">Uzun cavablar və cədvəllər üçün paneli böyütmək.</HelpDef>
-          <HelpDef term="Təmizlə">Görünən söhbəti paneldən silmək. CRM qeydləri silinmir.</HelpDef>
-          <HelpDef term="Bağla">Paneli gizlətmək. Təlimat açıq deyilsə, Escape düyməsini də basa bilərsiniz.</HelpDef>
+          <HelpDef term="Yana keçir">Söhbəti sağda saxlayıb CRM ilə işləmək. Eyni düymə onu yenidən mərkəzdə açır.</HelpDef>
+          <HelpDef term="Yeni söhbət">Görünən söhbəti silib yenisinə başlamaq. CRM qeydləri silinmir.</HelpDef>
+          <HelpDef term="Bağla">Pəncərəni gizlətmək. Escape düyməsi və ya pəncərədən kənara klik də onu bağlayır.</HelpDef>
         </dl>
       </HelpSection>
 

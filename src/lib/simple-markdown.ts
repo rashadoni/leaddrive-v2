@@ -2,7 +2,7 @@
  * Lightweight markdown → HTML for LLM/assistant text (Da Vinci replies, AI
  * observations, …). NOT a full markdown engine — handles exactly what our models
  * emit: `**bold**`, `` `code` ``, `### `/`## ` headings, `- `/`* ` bullet lists,
- * blank-line spacing.
+ * blank-line spacing, `---` rules.
  *
  * ALWAYS pass the result through `sanitizeRichHtml` before
  * `dangerouslySetInnerHTML` — the inline-text branches escape, but sanitize is
@@ -52,6 +52,9 @@ export function markdownToHtml(text: string): string {
       }
       html += "</tbody></table>"
       i-- // the for-loop's i++ re-lands on the first non-table line
+    } else if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+      closeList()
+      html += "<hr/>"
     } else if (trimmed.startsWith("### ")) {
       closeList()
       html += `<h4 class="font-semibold text-sm mt-3 mb-1">${escapeHtml(trimmed.slice(4))}</h4>`

@@ -24,8 +24,7 @@ export default function AiAssistantHelpEn() {
             for a new line.
           </p>
           <HelpCallout kind="see">
-            The assistant opens on the right and starts a conversation without leaving your CRM
-            screen.
+            The conversation opens in the centre of the screen. Da Vinci answers in the language of your question, even when the CRM is set to another one.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -52,8 +51,7 @@ export default function AiAssistantHelpEn() {
           <HelpDef term="Unavailable">The capability, module, configuration, or permission is not active for this request.</HelpDef>
         </dl>
         <p>
-          The panel can use the current page and recent conversation as context. Select the expand
-          control when a table or long answer needs more room.
+          Da Vinci can use the current page and recent conversation as context. Click a row in a result table: the record opens and the conversation goes on beside it.
         </p>
       </HelpSection>
 
@@ -84,9 +82,9 @@ export default function AiAssistantHelpEn() {
       <HelpSection title="Control the conversation">
         <dl className="rounded-md border p-3">
           <HelpDef term="?">Open this guide.</HelpDef>
-          <HelpDef term="Expand">Widen the panel for long answers and result tables.</HelpDef>
-          <HelpDef term="Clear">Remove the visible conversation from the panel. It does not delete CRM records.</HelpDef>
-          <HelpDef term="Close">Hide the panel. You can also press Escape when no guide is open.</HelpDef>
+          <HelpDef term="Move to the side">Keep the conversation on the right while you work in the CRM. The same button opens it in the centre again.</HelpDef>
+          <HelpDef term="New conversation">Remove the visible conversation and start a new one. It does not delete CRM records.</HelpDef>
+          <HelpDef term="Close">Hide the window. Escape or a click outside it closes it too.</HelpDef>
         </dl>
       </HelpSection>
 

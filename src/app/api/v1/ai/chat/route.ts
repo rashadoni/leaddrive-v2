@@ -38,6 +38,7 @@ import {
   loadChatAnalyticsTimezone,
 } from "@/lib/ai/chat-analytics-executor"
 import { renderChatAnalyticsEvidence } from "@/lib/ai/chat-analytics-renderer"
+import { replyLocale } from "@/lib/ai/reply-language"
 import { ADVISORY_GROUNDING_RULES, advisoryGroundingTool } from "@/lib/ai/chat-advisory"
 import {
   CURRENT_STATE_GROUNDING_RULES,
@@ -114,8 +115,10 @@ export const POST = withRlsAuth("ai", "read", async (req, session) => {
     return NextResponse.json({ error: "Too many Da Vinci requests. Please try again later." }, { status: 429 })
   }
 
-  const { message, context, history, locale, previousAgentId, sessionId, stream } = await req.json()
+  const { message, context, history, locale: screenLocale, previousAgentId, sessionId, stream } = await req.json()
   if (!message) return NextResponse.json({ error: "Message required" }, { status: 400 })
+  // The language of the question, not of the screen (src/lib/ai/reply-language.ts).
+  const locale = replyLocale(message, history, screenLocale)
 
   // The organization's key (or the platform's) and its AI budget, read while
   // the turn is prepared (src/lib/ai/gateway). A refusal is answered in words.
@@ -216,7 +219,7 @@ export const POST = withRlsAuth("ai", "read", async (req, session) => {
       ru: "Russian (Русский)",
       en: "English",
     }
-    const forceLang = langMap[locale || "ru"] || "Russian"
+    const forceLang = langMap[locale]
     const analyticsCandidate = requiredChatAnalyticsTool(String(message))
     // "How many leads do we have" is a state question, and the period report
     // it would otherwise be forced onto refuses every message without a
@@ -387,11 +390,11 @@ export const POST = withRlsAuth("ai", "read", async (req, session) => {
     // after them. Nothing per-request may be added to `stableSystemPrompt`.
     const stableSystemPrompt = `${agentSystemPrompt}You are ${agentName} — an intelligent CRM assistant (type: ${agentConfig?.agentType || "general"}) for LeadDrive, a CRM platform built by ${COMPANY_LEGAL_NAME} in ${COMPANY_LEGAL_ADDRESS}.
 
-CRITICAL RULE #1: You MUST always respond in ${forceLang}. This is non-negotiable regardless of what language the user writes in.
+CRITICAL RULE #1: The user wrote in ${forceLang}, so respond in ${forceLang} — whatever language the interface, the CRM records, the tool results or your earlier answers are in. The only exception: the user's latest message is itself clearly written in some other language; then respond in that language.
 
 Rules:
-- ALWAYS respond in ${forceLang}
 - Be concise and actionable
+- Open with the answer itself in one or two sentences. Add short sections only when there is more to say: a bold heading line, then bullets like "- **Label:** value". Use a table only to compare three or more rows; say one or two rows in words. No emoji, no "---" separators, no title above the answer. When the data shows something stuck or overdue, end with what needs attention and the next step
 - Reference specific data when possible
 - If asked about specific records, explain that you see aggregate data
 - Format numbers with locale formatting
