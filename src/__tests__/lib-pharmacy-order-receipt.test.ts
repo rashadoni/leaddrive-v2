@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { listTemplateBody, PHARMACY_LIST_TEMPLATE_LINES, receiptLines } from "@/lib/pharmacy-orders/manager-notice"
+import { receiptLines } from "@/lib/pharmacy-orders/manager-notice"
+import { listTemplateBody, PHARMACY_LIST_TEMPLATE_LINES } from "@/lib/pharmacy-orders/order-templates"
 import { correctedOrderText, orderLineText, orderListText, orderReceiptText } from "@/lib/pharmacy-orders/order-text"
 
 const money = (value: string) => ({ toFixed: (places: number) => Number(value).toFixed(places) })

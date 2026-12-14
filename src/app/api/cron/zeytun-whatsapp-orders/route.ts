@@ -11,17 +11,20 @@ import { announceCallOrder } from "@/lib/pharmacy-orders/manager-notice"
 import { CHAT_ORDER_QUIET_MS, runChatOrders, type ChatOrderAgentDeps, type ChatOrderHost } from "@/lib/pharmacy-orders/whatsapp-orders/agent"
 import { readChatOrderPhoto } from "@/lib/pharmacy-orders/whatsapp-orders/photo"
 import { geminiChatModel } from "@/lib/pharmacy-orders/whatsapp-orders/model"
-import { zeytunLineHost } from "@/lib/voice-agent/pharmacy/zeytun-line-host"
+import { lineHosts } from "@/lib/voice-agent/pharmacy/line-order-organizations"
+import { lineCompany } from "@/lib/voice-agent/pharmacy/zeytun-line-speech"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
 
 const db = prisma as unknown as PrismaClient
 
-function deps(): ChatOrderAgentDeps {
+function deps(host: ChatOrderHost): ChatOrderAgentDeps {
   return {
     db,
-    host: zeytunLineHost() as unknown as ChatOrderHost,
+    host,
+    company: async (organizationId) => lineCompany((await runWithTenant(organizationId, () => db.organization.findUnique({
+      where: { id: organizationId }, select: { settings: true } })))?.settings),
     // The order organization's Gemini key — its own or the platform's — and its journal.
     model: async (organizationId) => {
       const access = await aiKeyOrRefusal(organizationId, "gemini", "whatsapp-orders")
@@ -42,17 +45,27 @@ function deps(): ChatOrderAgentDeps {
   }
 }
 
+/**
+ * Every line's organization in turn. The webhook hands over a pharmacy's answer on any organization's number
+ * (review.ts); while only the first line's chats were read here, the second one's pharmacy wrote a correction
+ * and nobody answered it (found 2026-12-14, the demo organization's line).
+ */
 async function run() {
-  const result = await runChatOrders(deps()).catch((error: unknown) => {
-    console.error("[whatsapp-orders] run failed", error instanceof Error ? error.name : typeof error)
-    return { status: "failed" as const, turns: [] }
-  })
-  if (result.status !== "ran") console.warn("[whatsapp-orders] run", JSON.stringify({ status: result.status }))
-  return result
+  const results = []
+  for (const host of await lineHosts()) {
+    const result = await runChatOrders(deps(host as unknown as ChatOrderHost)).catch((error: unknown) => {
+      console.error("[whatsapp-orders] run failed", error instanceof Error ? error.name : typeof error)
+      return { status: "failed" as const, turns: [], waiting: 0 }
+    })
+    if (result.status !== "ran") console.warn("[whatsapp-orders] run", JSON.stringify({ status: result.status }))
+    results.push(result)
+  }
+  const worst = results.find((result) => result.status === "failed") ?? results.find((result) => result.status === "ran") ?? results[0]
+  return { status: worst.status, turns: results.flatMap((result) => result.turns), waiting: results.reduce((sum, result) => sum + result.waiting, 0) }
 }
 
 const quiet = () => new Promise((resolve) => setTimeout(resolve, CHAT_ORDER_QUIET_MS + 500))
-const stillWaiting = (result: Awaited<ReturnType<typeof run>>) => result.status === "ran" && result.waiting > 0
+const stillWaiting = (result: Awaited<ReturnType<typeof run>>) => result.waiting > 0
 
 /**
  * A message that came while its chat was being answered (owner's trial, 2026-11-29: three of them waited

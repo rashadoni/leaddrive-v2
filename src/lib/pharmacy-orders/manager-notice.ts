@@ -6,8 +6,12 @@ import { runWithTenant } from "@/lib/rls-context"
 import { decryptForTenantBound } from "@/lib/crypto/tenant-pii-encryption"
 import { phoneOrderPdf, type OrderPdfInput } from "@/lib/pharmacy-orders/order-pdf"
 import { orderLineText, orderListOneLine, orderReceiptText, type OrderTextLine } from "@/lib/pharmacy-orders/order-text"
+import { ensurePhoneOrderTemplates, GRAPH_API_BASE, listTemplateBody, PHARMACY_DECISION_TEMPLATES, PHARMACY_LIST_TEMPLATE_LINES,
+  PHARMACY_PDF_TEMPLATE, PHARMACY_RECEIPT_TEMPLATE, PHARMACY_REVIEW_TEMPLATE, pharmacyListTemplate, PHONE_ORDER_NOTICE_TEMPLATE, SEND_TIMEOUT_MS,
+  templateState, type PhoneOrderTemplateWords } from "@/lib/pharmacy-orders/order-templates"
 import { readableProductName } from "@/lib/pharmacy-orders/product-label"
 import { PHONE_ORDERS_TABLE, phoneOrderLabel } from "@/lib/voice-agent/pharmacy/phone-orders"
+import { lineCompany } from "@/lib/voice-agent/pharmacy/zeytun-line-speech"
 import { TRANSCRIPT_LINE_MARK } from "@/lib/voice-agent/pharmacy/zeytun-transcript-recovery"
 import { resolveWhatsAppConfig, type WhatsAppConfig } from "@/lib/whatsapp"
 
@@ -21,15 +25,12 @@ import { resolveWhatsAppConfig, type WhatsAppConfig } from "@/lib/whatsapp"
  * to the order's card). One message per order; the order card shows how it went.
  */
 
-export const PHONE_ORDER_NOTICE_TEMPLATE = "phone_order_new"
 /**
  * Owner, 2026-11-03 («Слать с пометкой»): the call broke off before the
  * pharmacy confirmed the order. The managers still hear of it, to call back,
  * with this after the order number — the template itself is Meta's to approve.
  */
 export const UNFINISHED_ORDER_MARK = "zəng yarımçıq qaldı, sifariş təsdiqlənməyib"
-const GRAPH_API_BASE = "https://graph.facebook.com/v21.0"
-const SEND_TIMEOUT_MS = 8_000
 const MAX_RECIPIENTS = 5
 
 const e164 = z.string().regex(/^\+[1-9]\d{7,14}$/u)
@@ -95,6 +96,25 @@ export async function phoneOrderSender(
   return resolveWhatsAppConfig(orgId, { channelConfigId: row.id })
 }
 
+/* ─── Whose words the messages are ─────────────────────────────────── */
+
+/** The company and its CRM address, as the templates say them: the order line's own «company name», the code's when there is none. */
+function templateWords(org: { slug: string; settings: unknown } | null): PhoneOrderTemplateWords {
+  const domain = (process.env.NEXT_PUBLIC_BASE_DOMAIN || "leaddrivecrm.org").replace(/^\./u, "")
+  return { company: lineCompany(org?.settings) || "Zeytun", crmOrigin: `https://${org?.slug || "app"}.${domain}` }
+}
+
+/** Ask Meta for the templates this organization's orders need and its number does not have yet; null — no number, or no answer. */
+export async function ensureOrganizationTemplates(db: PrismaClient, orgId: string,
+  deps: { fetch?: Fetch; sender?: (orgId: string) => Promise<WhatsAppConfig | null> } = {}): Promise<string[] | null> {
+  return runWithTenant(orgId, async () => {
+    const sender = await (deps.sender ?? ((id: string) => phoneOrderSender(id, db)))(orgId)
+    if (!sender) return null
+    const org = await db.organization.findUnique({ where: { id: orgId }, select: { slug: true, settings: true } })
+    return org ? ensurePhoneOrderTemplates(sender, templateWords(org), deps.fetch ?? fetch) : null
+  })
+}
+
 export type ManagerNotice =
   | { status: "sent"; at: string; sent: number; messageIds: string[] }
   | { status: "failed"; at: string; error: string; sent: number }
@@ -143,35 +163,6 @@ async function sendTemplate(sender: WhatsAppConfig, to: string,
  * UTILITY at send time, and otherwise the plain utility template goes out
  * as before. A PDF that cannot be built or uploaded falls back the same way.
  */
-export const PDF_TEMPLATES = { received: "phone_order_received_pdf", confirmed: "phone_order_confirmed_pdf" } as const
-const TEMPLATE_CHECK_MS = 10 * 60_000
-/** Meta's word on one of our templates: usable as a utility message, there but not that, or not there at all. */
-type TemplateState = "utility" | "other" | "missing"
-const templateChecks = new Map<string, { at: number; state: TemplateState }>()
-
-/** The Azerbaijani template of this name in the sender's account, as Meta holds it now; null — Meta could not be asked. */
-async function templateState(sender: WhatsAppConfig, name: string, doFetch: Fetch, now = Date.now()): Promise<TemplateState | null> {
-  if (!sender.businessAccountId) return null
-  const key = `${sender.businessAccountId}:${name}`
-  const cached = templateChecks.get(key)
-  if (cached && now - cached.at < TEMPLATE_CHECK_MS) return cached.state
-  try {
-    const response = await doFetch(`${GRAPH_API_BASE}/${sender.businessAccountId}/message_templates?name=${encodeURIComponent(name)}&fields=name,status,category,language&limit=20`,
-      { headers: { Authorization: `Bearer ${sender.accessToken}` }, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) })
-    const body = await response.json().catch(() => null) as { data?: Array<{ name?: string; status?: string; category?: string; language?: string }> } | null
-    // A failed look is not remembered: the next message asks again.
-    if (!response.ok || !body?.data) return null
-    const own = body.data.filter(t => t.name === name && t.language === "az")
-    const state: TemplateState = own.some(t => t.status === "APPROVED" && t.category === "UTILITY") ? "utility" : own.length ? "other" : "missing"
-    templateChecks.set(key, { at: now, state })
-    return state
-  } catch { return null }
-}
-
-export async function templateIsUtility(sender: WhatsAppConfig, name: string, doFetch: Fetch, now = Date.now()): Promise<boolean> {
-  return (await templateState(sender, name, doFetch, now)) === "utility"
-}
-
 async function uploadPdf(sender: WhatsAppConfig, bytes: Uint8Array<ArrayBuffer>, filename: string, doFetch: Fetch): Promise<string | null> {
   try {
     const form = new FormData()
@@ -189,10 +180,10 @@ async function uploadPdf(sender: WhatsAppConfig, bytes: Uint8Array<ArrayBuffer>,
 type DocumentLine = { status: string; productName: string | null; sourceName: string | null; spokenText: string; quantity: number; unit: string
   unitPrice: Prisma.Decimal | null; lineTotal: Prisma.Decimal | null }
 
-/** The order document as the pharmacy reads it: 1C's own name when the line is found, the caller's words when not. */
+/** The order document as the pharmacy reads it: 1C's own name when the line is found, the caller's words when not; `seller` — the line's company name. */
 export function orderDocument(order: { number: number; callStartedAt: Date; totalAmount: Prisma.Decimal; pharmacyName: string | null
-  company: { name: string } | null; lines: DocumentLine[] }, status: OrderPdfInput["status"]): OrderPdfInput {
-  return { company: "ZEYTUN PHARMACEUTICALS", label: phoneOrderLabel(order.number), takenAt: order.callStartedAt,
+  company: { name: string } | null; lines: DocumentLine[] }, status: OrderPdfInput["status"], seller: string): OrderPdfInput {
+  return { company: seller || "ZEYTUN PHARMACEUTICALS", label: phoneOrderLabel(order.number), takenAt: order.callStartedAt,
     pharmacy: order.company?.name ?? order.pharmacyName, status, total: order.totalAmount.toFixed(2),
     lines: order.lines.map(line => {
       const found = line.status === "resolved"
@@ -207,17 +198,21 @@ const DOCUMENT_SELECT = { number: true, status: true, callStartedAt: true, confi
   lines: { orderBy: { position: "asc" }, select: { status: true, productName: true, sourceName: true, spokenText: true, quantity: true,
     unit: true, unitPrice: true, lineTotal: true } } } satisfies Prisma.PharmacyPhoneOrderSelect
 
+const sellerOf = async (db: PrismaClient, orgId: string) =>
+  lineCompany((await db.organization.findUnique({ where: { id: orgId }, select: { settings: true } }))?.settings)
+
 /**
  * The same file the pharmacy gets, for the manager to download from the
  * order's card (owner, 2026-10-30: to forward it by hand, say when the
  * pharmacy called from a landline). The status line follows the order now.
  */
 export async function phoneOrderPdfFile(db: PrismaClient, orgId: string, orderId: string): Promise<{ filename: string; bytes: Uint8Array<ArrayBuffer> } | null> {
-  const order = await runWithTenant(orgId, () => db.pharmacyPhoneOrder.findFirst({ where: { id: orderId, organizationId: orgId }, select: DOCUMENT_SELECT }))
+  const [order, seller] = await runWithTenant(orgId, async () => [
+    await db.pharmacyPhoneOrder.findFirst({ where: { id: orderId, organizationId: orgId }, select: DOCUMENT_SELECT }), await sellerOf(db, orgId)] as const)
   if (!order) return null
   const status: OrderPdfInput["status"] = order.status === "confirmed" ? { kind: "confirmed", at: order.confirmedAt ?? order.callStartedAt }
     : order.status === "rejected" ? { kind: "rejected", at: order.rejectedAt ?? order.callStartedAt } : { kind: "received" }
-  const document = orderDocument(order, status)
+  const document = orderDocument(order, status, seller)
   return { filename: `Sifariş ${document.label}.pdf`, bytes: phoneOrderPdf(document) }
 }
 
@@ -228,7 +223,7 @@ export async function phoneOrderPdfFile(db: PrismaClient, orgId: string, orderId
  */
 async function sendOrderDocument(sender: WhatsAppConfig, phone: string, template: string, document: OrderPdfInput, doFetch: Fetch)
   : Promise<{ ok: true; id: string | null } | { ok: false; pdfSkipped: string }> {
-  if (!(await templateIsUtility(sender, template, doFetch))) return { ok: false, pdfSkipped: "not_utility" }
+  if ((await templateState(sender, template, doFetch)) !== "utility") return { ok: false, pdfSkipped: "not_utility" }
   const filename = `Sifariş ${document.label}.pdf`
   let bytes: Uint8Array<ArrayBuffer>
   try { bytes = phoneOrderPdf(document) } catch { return { ok: false, pdfSkipped: "build_failed" } }
@@ -315,34 +310,6 @@ export async function announceCallOrder(db: PrismaClient, orgId: string, provide
 
 /* ─── The pharmacy gets its list when the call is over ─────────────── */
 
-/**
- * Owner, 2026-10-27 («Да, подавай шаблон с составом заказа по этому тексту»):
- * the order number, every line on one line (a template parameter cannot hold
- * a line break) and the total, to the number that called.
- */
-export const PHARMACY_RECEIPT_TEMPLATE = "phone_order_received"
-/**
- * Owner, 2026-12-13: the pharmacy reads its order as text and writes back what to correct. The same three
- * values as the receipt's, and words that ask for the correction. Ours to submit to the sender's account
- * (below) and Meta's to approve; until it is approved as a utility message the older receipt goes.
- */
-export const PHARMACY_REVIEW_TEMPLATE = "phone_order_review"
-const REVIEW_TEMPLATE_BODY = "Sifarişiniz {{1}} qeydə alındı: {{2}}. Cəmi: {{3}} AZN. Düzəliş lazımdırsa, bu mesaja cavab yazın və ya səsli mesaj göndərin."
-const REVIEW_TEMPLATE_SAMPLE = ["TS-1012", "Ketonal 2 ml № 10 — 5 qutu × 8.00 = 40.00 AZN; No-şpa 40 mq № 25 — 10 qutu × 12.50 = 125.00 AZN", "165.00"]
-/**
- * Owner, 2026-12-13 (TS-1017: eight products in one run of text): «делай как список нумеруя». A template's
- * value holds no line break, so the rows are the template's own: one template per number of lines, the
- * order's lines its values. All of them are submitted together the first time one is missing; until Meta
- * approves the one an order needs, its lines go numbered on one line.
- */
-export const PHARMACY_LIST_TEMPLATE_LINES = 12
-export const pharmacyListTemplate = (lines: number) => `phone_order_list_${lines}`
-/** What a list template holds: the number, a row per line, the total, how to correct it. */
-export function listTemplateBody(lines: number) {
-  const rows = Array.from({ length: lines }, (_, index) => `${index + 1}. {{${index + 2}}}`)
-  return [`Salam! {{1}} nömrəli sifarişiniz qeydə alındı:`, "", ...rows, "", `Sifarişin ümumi məbləği: {{${lines + 2}}} AZN.`, "",
-    "Düzəliş lazımdırsa, bu mesaja cavab yazın və ya səsli mesaj göndərin. Hər şey düzdürsə, cavab yazmağa ehtiyac yoxdur: menecer sifarişi təsdiqləyəcək və sizə ayrıca bildiriş gələcək."].join("\n")
-}
 /** A list template's whole message stays inside Meta's 1024 characters; a longer order goes on one line. */
 const LIST_MESSAGE_MAX = 1024
 /** Room for the lines inside Meta's 1024-character body, next to the template's own words. */
@@ -409,55 +376,23 @@ const sendChatText: SendText = async (input) => {
 /** What marks a message of the pharmacy's chat as the order line's own (the order agent reads it as its own words). */
 const receiptMetadata = (orderId: string) => ({ pharmacyChatOrder: true, phoneOrderReceipt: orderId })
 
-/**
- * The review template is ours to put into the sender's account: asked for once when Meta holds none, and
- * used once Meta approved it. A refusal changes nothing — the older receipt goes meanwhile.
- */
-async function submitTemplate(sender: WhatsAppConfig, doFetch: Fetch, name: string, text: string, sample: string[]) {
-  if (!sender.businessAccountId) return
-  templateChecks.set(`${sender.businessAccountId}:${name}`, { at: Date.now(), state: "other" })
-  try {
-    const response = await doFetch(`${GRAPH_API_BASE}/${sender.businessAccountId}/message_templates`, { method: "POST",
-      headers: { Authorization: `Bearer ${sender.accessToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ name, language: "az", category: "UTILITY",
-        components: [{ type: "BODY", text, example: { body_text: [sample] } }] }),
-      signal: AbortSignal.timeout(SEND_TIMEOUT_MS) })
-    // Meta's own code when it refuses (too many values for the words around them, a name already there): never the text.
-    const refused = response.ok ? null : await response.json().catch(() => null) as { error?: { code?: number; error_subcode?: number } } | null
-    console.log(`[phone-order] template submitted ${JSON.stringify({ name, status: response.status,
-      ...(refused?.error ? { code: refused.error.code, subcode: refused.error.error_subcode } : {}) })}`)
-  } catch { /* asked again after the next look that finds none */ }
-}
-
-/** Every list template, one after another: an order of any length finds its own the next time. */
-async function submitListTemplates(sender: WhatsAppConfig, doFetch: Fetch) {
-  const samples = ["Ketonal 2 ml № 10 — 5 qutu × 8.00 = 40.00 AZN", "No-şpa 40 mq № 25 — 10 qutu × 12.50 = 125.00 AZN"]
-  const missing = Array.from({ length: PHARMACY_LIST_TEMPLATE_LINES }, (_, index) => index + 1)
-  // Remembered first: a second order ending meanwhile does not submit them again.
-  for (const lines of missing) templateChecks.set(`${sender.businessAccountId}:${pharmacyListTemplate(lines)}`, { at: Date.now(), state: "other" })
-  for (const lines of missing) {
-    await submitTemplate(sender, doFetch, pharmacyListTemplate(lines), listTemplateBody(lines),
-      ["TS-1012", ...Array.from({ length: lines }, (_, index) => samples[index % samples.length]), "165.00"])
-  }
-}
-
 type ReceiptMessage = { name: string; format: "list" | "review" | "received"; body: string[] }
 
 /** Which template carries the list now: a row a line, then the one that asks for corrections, each once Meta approved it. */
-async function receiptTemplate(sender: WhatsAppConfig, label: string, lines: ReceiptLine[], total: string, doFetch: Fetch): Promise<ReceiptMessage> {
+async function receiptTemplate(sender: WhatsAppConfig, label: string, lines: ReceiptLine[], total: string, doFetch: Fetch, askForMissing: () => void): Promise<ReceiptMessage> {
   const onOneLine = [label, receiptLines(lines), total]
   const rows = lines.map(line => oneLine(orderLineText({ ...line, unitPrice: line.unitPrice ?? null, lineTotal: line.lineTotal ?? null }), 300))
   if (rows.length >= 1 && rows.length <= PHARMACY_LIST_TEMPLATE_LINES) {
     const values = [label, ...rows, total]
     const state = await templateState(sender, pharmacyListTemplate(rows.length), doFetch)
-    if (state === "missing") void submitListTemplates(sender, doFetch)
+    if (state === "missing") askForMissing()
     if (state === "utility" && listTemplateBody(rows.length).length + values.join("").length <= LIST_MESSAGE_MAX) {
       return { name: pharmacyListTemplate(rows.length), format: "list", body: values }
     }
   }
   const state = await templateState(sender, PHARMACY_REVIEW_TEMPLATE, doFetch)
   if (state === "utility") return { name: PHARMACY_REVIEW_TEMPLATE, format: "review", body: onOneLine }
-  if (state === "missing") void submitTemplate(sender, doFetch, PHARMACY_REVIEW_TEMPLATE, REVIEW_TEMPLATE_BODY, REVIEW_TEMPLATE_SAMPLE)
+  if (state === "missing") askForMissing()
   return { name: PHARMACY_RECEIPT_TEMPLATE, format: "received", body: onOneLine }
 }
 
@@ -520,7 +455,9 @@ export async function sendPharmacyReceipt(db: PrismaClient, orgId: string, order
     }
     const total = order.totalAmount.toFixed(2)
     const template: ReceiptMessage = plainOnly ? { name: PHARMACY_RECEIPT_TEMPLATE, format: "received", body: [label, receiptLines(order.lines), total] }
-      : await receiptTemplate(sender, label, order.lines, total, doFetch)
+      : await receiptTemplate(sender, label, order.lines, total, doFetch,
+        // The tick asks before anybody calls (line-order-organizations.ts); a number connected since then is asked for here.
+        () => void ensureOrganizationTemplates(db, orgId, { fetch: doFetch, sender: async () => sender }).catch(() => undefined))
     const result = await sendTemplate(sender, phone, { name: template.name, body: template.body }, doFetch)
     if (!result.ok) return record({ status: "failed", at: at(), error: result.error, ...(pdfSkipped ? { pdfSkipped } : {}) })
     if (conversation) {
@@ -537,9 +474,6 @@ export async function sendPharmacyReceipt(db: PrismaClient, orgId: string, order
 }
 
 /* ─── The pharmacy hears the manager's decision ────────────────────── */
-
-/** Owner, 2026-10-27 («подходит»): confirmed or rejected, to the number that called. */
-export const PHARMACY_DECISION_TEMPLATES = { confirmed: "phone_order_confirmed", rejected: "phone_order_rejected" } as const
 
 export type PharmacyNotice =
   | { status: "sent"; kind: "confirmed" | "rejected"; at: string; messageId: string | null; format?: "pdf"; pdfSkipped?: string }
@@ -585,10 +519,10 @@ export async function notifyPharmacyOfDecision(db: PrismaClient, orgId: string, 
     let pdfSkipped: string | undefined
     if (kind === "confirmed") {
       const withPdf = deps.pdfFailed ? { ok: false as const, pdfSkipped: deps.pdfFailed }
-        : await sendOrderDocument(sender, phone, PDF_TEMPLATES.confirmed,
-          orderDocument(order, { kind: "confirmed", at: order.confirmedAt ?? now() }), deps.fetch ?? fetch)
+        : await sendOrderDocument(sender, phone, PHARMACY_PDF_TEMPLATE,
+          orderDocument(order, { kind: "confirmed", at: order.confirmedAt ?? now() }, await sellerOf(db, orgId)), deps.fetch ?? fetch)
       if (withPdf.ok) return record({ status: "sent", kind, at: at(), messageId: withPdf.id, format: "pdf" })
-      logPdfSkipped(orderId, PDF_TEMPLATES.confirmed, withPdf.pdfSkipped)
+      logPdfSkipped(orderId, PHARMACY_PDF_TEMPLATE, withPdf.pdfSkipped)
       pdfSkipped = withPdf.pdfSkipped
     }
     const result = await sendTemplate(sender, phone, {

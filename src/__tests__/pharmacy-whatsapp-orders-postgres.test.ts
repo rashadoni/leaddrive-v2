@@ -116,6 +116,16 @@ const GRANT = {
 type Round = (request: ChatModelRequest) => GeminiPart[] | null | Promise<GeminiPart[] | null>
 const call = (name: string, args: Record<string, unknown> = {}): GeminiPart[] => [{ functionCall: { name, args }, thoughtSignature: "sig" }]
 const said = (text: string): GeminiPart[] => [{ text }]
+
+/** What a person reads on the file's first page, by pdf.js itself. */
+async function readPdf(bytes: Uint8Array) {
+  const address = new URL("../../public/vendor/pdfjs/pdf.min.mjs", import.meta.url).href
+  const lib = (await import(/* @vite-ignore */ address)) as { GlobalWorkerOptions: { workerSrc: string }
+    getDocument: (options: unknown) => { promise: Promise<{ getPage(n: number): Promise<{ getTextContent(): Promise<{ items: Array<{ str: string }> }> }> }> } }
+  lib.GlobalWorkerOptions.workerSrc = address.replace("pdf.min.mjs", "pdf.worker.min.mjs")
+  const page = await (await lib.getDocument({ data: new Uint8Array(bytes), verbosity: 0 }).promise).getPage(1)
+  return (await page.getTextContent()).items.map((item) => item.str).join(" ")
+}
 const lastToolAnswer = (request: ChatModelRequest) => request.contents.at(-1)!.parts[0].functionResponse!.response as Record<string, unknown>
 
 describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under row-level security", () => {
@@ -322,6 +332,20 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
     expect(sent).toEqual(["phone_order_new"])
   })
 
+  it("speaks for the company the line names, and for the code's own when it names none", async () => {
+    await pharmacyWrites(conversation, "nospa 10 qutu")
+    rounds = draftRounds()
+    await quietly()
+    expect(requests[0].system).toContain("orders from pharmacies for Zeytun Pharmaceuticals in WhatsApp")
+    await pharmacyWrites(conversation, "salam")
+    rounds = [() => said("Salam!")]
+    requests = []
+    clock += 5_000
+    await agent.runChatOrders({ ...deps(), company: async (organizationId) => (organizationId === ZEYTUN ? "Avromed" : "") })
+    expect(requests[0].system).toContain("orders from pharmacies for Avromed in WhatsApp")
+    expect(requests[0].system).not.toMatch(/zeytun/iu)
+  })
+
   it("stays silent once a person has the chat", async () => {
     await pharmacyWrites(conversation, "nospa 10 qutu")
     await admin.socialConversation.update({ where: { id: conversation }, data: { assignedTo: "user-1" } })
@@ -509,6 +533,9 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
       { externalId: NOSPA, quantity: 10, unit: "qutu", spoken: "Noşpa on qutu" },
       { externalId: KETONAL, quantity: 5, unit: "qutu", spoken: "Ketonal beş qutu" },
     ]
+    /** What a number's account needs for phone orders. */
+    const EVERY_TEMPLATE = ["phone_order_received", "phone_order_confirmed", "phone_order_rejected", "phone_order_new", "phone_order_review",
+      "phone_order_confirmed_pdf", ...Array.from({ length: 12 }, (_, index) => `phone_order_list_${index + 1}`)]
     let review!: typeof import("@/lib/pharmacy-orders/whatsapp-orders/review")
     let wabas = 0
     beforeAll(async () => { review = await import("@/lib/pharmacy-orders/whatsapp-orders/review") })
@@ -525,7 +552,8 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
     /** Meta stood in for: the templates it holds for the number's account, and what it was asked to send or to create. */
     function meta(templates: Record<string, string>) {
       const sent: Array<{ to: string; template: { name: string; components: Array<{ type: string; parameters: Array<{ text?: string }> }> } }> = []
-      const created: Array<{ name: string; category: string; components: Array<{ text: string }> }> = []
+      const created: Array<{ name: string; language: string; category: string
+        components: Array<{ type: string; text?: string; example?: { body_text?: string[][]; header_handle?: string[] }; buttons?: Array<{ url: string }> }> }> = []
       const uploads: string[] = []
       const doFetch = (async (url: string, init?: { method?: string; body?: unknown }) => {
         if (url.includes("/message_templates") && init?.method === "POST") {
@@ -533,9 +561,15 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
           return new Response(JSON.stringify({ id: "tpl-1", status: "PENDING" }), { status: 200 })
         }
         if (url.includes("/message_templates")) {
-          const name = new URL(url).searchParams.get("name")!
-          return new Response(JSON.stringify({ data: templates[name] ? [{ name, language: "az", status: "APPROVED", category: templates[name] }] : [] }), { status: 200 })
+          // Meta's filter finds every name that holds these words, not only the exact one.
+          const words = new URL(url).searchParams.get("name")!
+          return new Response(JSON.stringify({ data: Object.entries(templates).filter(([name]) => name.includes(words))
+            .map(([name, category]) => ({ name, language: "az", status: "APPROVED", category })) }), { status: 200 })
         }
+        // The example of the file a template carries goes to the app the number's key belongs to.
+        if (url.endsWith("/app?fields=id")) return new Response(JSON.stringify({ id: "app-1" }), { status: 200 })
+        if (url.includes("/app-1/uploads?")) return new Response(JSON.stringify({ id: "upload:1" }), { status: 200 })
+        if (url.endsWith("/upload:1")) return new Response(JSON.stringify({ h: "handle-1" }), { status: 200 })
         if (url.endsWith("/media")) { uploads.push(url); return new Response(JSON.stringify({ id: "media-1" }), { status: 200 }) }
         sent.push(JSON.parse(String(init?.body)))
         return new Response(JSON.stringify({ messages: [{ id: `wamid.T${sent.length}` }] }), { status: 200 })
@@ -590,20 +624,65 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
       const whatsapp = meta({ phone_order_received: "UTILITY" })
       expect(await notice.sendPharmacyReceipt(app, ZEYTUN, orderId, whatsapp.deps)).toMatchObject({ status: "sent", format: "received" })
       expect(whatsapp.sent.map((message) => message.template.name)).toEqual(["phone_order_received"])
-      // The list's own templates too, a name per number of lines.
-      const names = [...Array.from({ length: 12 }, (_, index) => `phone_order_list_${index + 1}`), "phone_order_review"]
-      await vi.waitFor(() => expect(whatsapp.created).toHaveLength(13))
-      expect(whatsapp.created.map((template) => template.name).sort()).toEqual([...names].sort())
+      // Everything the account does not hold yet, and not the receipt, which it does.
+      await vi.waitFor(() => expect(whatsapp.created).toHaveLength(17))
+      expect(whatsapp.created.map((template) => template.name).sort()).toEqual(EVERY_TEMPLATE.filter((name) => name !== "phone_order_received").sort())
       for (const template of whatsapp.created) {
         expect(template).toMatchObject({ language: "az", category: "UTILITY" })
-        const { text, example } = template.components[0] as unknown as { text: string; example: { body_text: string[][] } }
-        expect(example.body_text[0]).toHaveLength(text.match(/\{\{\d+\}\}/gu)!.length)
+        const { text, example } = template.components.find((part) => part.type === "BODY")!
+        expect(example!.body_text![0]).toHaveLength(text!.match(/\{\{\d+\}\}/gu)!.length)
       }
       // The next order of the same account does not ask again while Meta reviews it.
       await admin.pharmacyPhoneOrder.update({ where: { id: orderId }, data: { pharmacyReceipt: Prisma.DbNull } })
       await notice.sendPharmacyReceipt(app, ZEYTUN, orderId, whatsapp.deps)
       await new Promise((resolve) => setTimeout(resolve, 20))
-      expect(whatsapp.created).toHaveLength(13)
+      expect(whatsapp.created).toHaveLength(17)
+    })
+
+    // 2026-12-14: the demo organization's first phone order. Its number had none of the templates, so the pharmacy
+    // heard nothing at all — neither its list nor the manager's decision.
+    it("puts every template into a new number's account before the first order, in the company's own words", async () => {
+      await admin.organization.update({ where: { id: OTHER }, data: { settings: { pharmacyPhoneOrders: { lineSpeech: {
+        company: "Avromed", greeting: "", closing: "", manner: "", knowledge: "", rules: "" } } } } })
+      const held: Record<string, string> = {}
+      const whatsapp = meta(held)
+      expect((await notice.ensureOrganizationTemplates(app, OTHER, whatsapp.deps))!.sort()).toEqual([...EVERY_TEMPLATE].sort())
+      expect(whatsapp.created.map((template) => template.name).sort()).toEqual([...EVERY_TEMPLATE].sort())
+      const wording = JSON.stringify(whatsapp.created)
+      expect(wording).not.toMatch(/zeytun/iu)
+      expect(wording).toContain("Təşəkkür edirik, Avromed.")
+      const button = whatsapp.created.find((template) => template.name === "phone_order_new")!.components.find((part) => part.type === "BUTTONS")!
+      expect(button.buttons![0].url).toBe("https://other.leaddrivecrm.org/orders/{{1}}")
+      expect(whatsapp.created.find((template) => template.name === "phone_order_confirmed_pdf")!.components[0].example!.header_handle).toEqual(["handle-1"])
+      // The next tick: Meta still lists nothing (a refusal, a slow review) — not asked again the same day.
+      expect(await notice.ensureOrganizationTemplates(app, OTHER, whatsapp.deps)).toEqual([])
+      // An account that holds them all is left as it is.
+      const ready = meta(Object.fromEntries(EVERY_TEMPLATE.map((name) => [name, "UTILITY"])))
+      expect(await notice.ensureOrganizationTemplates(app, ZEYTUN, ready.deps)).toEqual([])
+      expect(ready.created).toEqual([])
+      // Meta did not say what it holds: nothing is submitted blindly.
+      const silent = meta({})
+      const down = (async (url: string, init?: { method?: string }) => init?.method === "POST" ? silent.deps.fetch(url, init as RequestInit)
+        : new Response("{}", { status: 500 })) as unknown as typeof fetch
+      expect(await notice.ensureOrganizationTemplates(app, OTHER, { ...silent.deps, fetch: down })).toBeNull()
+      expect(silent.created).toEqual([])
+    })
+
+    it("prints the confirmed order under the line's own company name", async () => {
+      const orderId = await callOrder()
+      const order = { number: 1, callStartedAt: new Date(clock), totalAmount: new Prisma.Decimal(0), pharmacyName: null, company: null, lines: [] }
+      expect(notice.orderDocument(order, { kind: "received" }, "").company).toBe("ZEYTUN PHARMACEUTICALS")
+      expect(notice.orderDocument(order, { kind: "received" }, "Avromed").company).toBe("Avromed")
+      // The card's file reads the setting of the order's own organization.
+      const file = async () => readPdf((await notice.phoneOrderPdfFile(app, ZEYTUN, orderId))!.bytes)
+      expect(await file()).toContain("ZEYTUN PHARMACEUTICALS")
+      const before = await admin.organization.findUniqueOrThrow({ where: { id: ZEYTUN }, select: { settings: true } })
+      await admin.organization.update({ where: { id: ZEYTUN }, data: { settings: { pharmacyPhoneOrders: { lineSpeech: {
+        company: "Avromed", greeting: "", closing: "", manner: "", knowledge: "", rules: "" } } } } })
+      const renamed = await file()
+      await admin.organization.update({ where: { id: ZEYTUN }, data: { settings: before.settings as Prisma.InputJsonObject } })
+      expect(renamed).toContain("Avromed")
+      expect(renamed).not.toMatch(/zeytun/iu)
     })
 
     // Owner 2026-12-13 (TS-1017): «делай как список нумеруя».

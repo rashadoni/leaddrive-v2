@@ -19,6 +19,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: {} }))
 vi.mock("@/lib/api-auth", () => ({ getOrgModuleContext: vi.fn(async () => ({ plan: "enterprise", addons: [], modules: {} })) }))
 
 import { DEMO_CATALOG_FILE, demoCatalogPayload, refreshDemoCatalogs } from "@/lib/voice-agent/pharmacy/line-demo-catalog"
+import { ensureLineTemplates, lineHosts } from "@/lib/voice-agent/pharmacy/line-order-organizations"
 import { ZeytunAvailableBalances } from "@/lib/voice-agent/pharmacy/zeytun-available-balances"
 import { createLineRegistry, lineForStationRequest, stationTokenMatches } from "@/lib/voice-agent/pharmacy/zeytun-line-host"
 import { ZeytunSnapshotStore } from "@/lib/voice-agent/pharmacy/zeytun-snapshot-store"
@@ -133,6 +134,29 @@ describe("the installation's order lines", () => {
     for (const body of [{ action: "session" }, { action: "session", callId: "not-a-call" }, { action: "listen", callId: CALL, pad: "x".repeat(5000) }]) {
       expect(await lineForStationRequest(registry, stationRequest(body), TOKEN, 4096)).toBe(first)
     }
+  })
+})
+
+describe("what is done for a line's orders", () => {
+  it("is done for every line, the first one first", async () => {
+    const folder = await lineFolder("avromed", { "inbound-grant.json": grant("org-demo", DEMO) })
+    const { registry, first } = registryOf()
+    const hosts = await lineHosts(registry as never) as unknown as FakeHost[]
+    expect(hosts.map(host => host.name)).toEqual([first.name, join(folder, "inbound-grant.json")])
+  })
+
+  it("asks for the WhatsApp templates of each line's organization, and one's failure costs the others nothing", async () => {
+    await lineFolder("avromed", { "inbound-grant.json": grant("org-demo", DEMO) })
+    await lineFolder("broken", { "inbound-grant.json": { version: 1 } })
+    // A second line saving orders to the same organization asks once.
+    await lineFolder("twin", { "inbound-grant.json": { ...grant("org-twin", DEMO), orderOrganizationId: "org-demo" } })
+    const { registry } = registryOf()
+    const ensure = vi.fn(async (organizationId: string) => {
+      if (organizationId === "org-first") throw new Error("Meta is down")
+      return ["phone_order_received", "phone_order_new"]
+    })
+    expect(await ensureLineTemplates(registry as never, ensure)).toEqual([{ organizationId: "org-first", templates: 0 }, { organizationId: "org-demo", templates: 2 }])
+    expect(ensure.mock.calls).toEqual([["org-first"], ["org-demo"]])
   })
 })
 
