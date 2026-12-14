@@ -325,7 +325,7 @@ function renderKpi(evidence: Record<string, unknown>, locale: Locale): string {
   return `KPI Arena, группа ${group}, период ${applied}: ${list}. ${semantics}`.trim()
 }
 
-function localizedSectionTitle(section: string, locale: Locale): string {
+export function localizedSectionTitle(section: string, locale: Locale): string {
   const path = VOICE_SECTIONS[section]
   const item = path
     ? navItems.find((candidate) => navItemPathname(candidate.href) === navItemPathname(path))

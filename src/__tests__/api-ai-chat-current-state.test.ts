@@ -72,6 +72,8 @@ vi.mock("@/lib/ai/predictive", () => ({
 }))
 vi.mock("@/lib/ai/next-best-action", () => ({ generateNextBestActions: vi.fn().mockResolvedValue([]) }))
 vi.mock("@/lib/sharing-rules", () => ({ applyRecordFilter: vi.fn(async (_o, _u, _r, _e, where) => where) }))
+// Records by name are read from the base: davinci-conversations-postgres.test.ts.
+vi.mock("@/lib/ai/chat-records", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), namedRecords: async () => null }))
 vi.mock("@/lib/ai/agent-router", () => ({
   routeToAgent: vi.fn().mockResolvedValue({ agent: null, intent: "general", confidence: 0.9, isHandoff: false }),
 }))
