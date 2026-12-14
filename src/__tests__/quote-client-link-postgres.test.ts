@@ -791,6 +791,8 @@ function migrationChecks(): string[] {
     const list = await answer(await quotes.GET(request("/api/v1/quotes?limit=200", "GET"), undefined as never))
     const row = list.body.quotes.find((one: { id: string }) => one.id === made.id)
     expect([row.company, row.contact, row.deal]).toEqual([{ id: shopId, name: "Oyuncaq mağazası" }, null, null])
+    // …and the products in it (owner 2026-12-14: «какой продукт в каком КП»).
+    expect(row.lineItems.map((line: { productName: string }) => line.productName)).toHaveLength(row._count.lineItems)
 
     // The customer's own page and the PDF they download say who the offer is for.
     expect((await sendIt(made.id, { channel: "link" })).status).toBe(200)
