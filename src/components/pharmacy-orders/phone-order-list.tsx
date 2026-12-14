@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowDown, ArrowUp, ArrowUpDown, MessageCircle, Phone, Search, X } from "lucide-react"
+import { ArrowDown, ArrowUp, ArrowUpDown, MessageCircle, Phone, Search, Smartphone, X } from "lucide-react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import { useEffect, useState } from "react"
@@ -15,11 +15,17 @@ import { PhoneOrdersViews } from "./phone-orders-views"
 type Row = {
   id: string; label: string; status: PhoneOrderStatusValue; createdAt: string; callStartedAt: string
   pharmacyName: string | null; pharmacyIdentification: string; total: string; currency: string
-  lineCount: number; notFoundCount: number; source?: string
+  lineCount: number; notFoundCount: number; source?: string; agentName?: string | null
 }
 const FILTERS = ["", "pending_review", "confirmed", "rejected"] as const
-/** Where the pharmacy gave the order (owner 2026-11-29: one list, and «при желании отделять»). */
-const SOURCES = ["", "phone", "whatsapp"] as const
+/** Where the order was given (owner 2026-11-29: one list, and «при желании отделять»; 2026-12-14: the field agents'). */
+const SOURCES = ["", "phone", "whatsapp", "agent"] as const
+const SOURCE_LOOK = {
+  phone: { Icon: Phone, label: "sourcePhone", colour: "bg-sky-50 text-sky-600" },
+  whatsapp: { Icon: MessageCircle, label: "sourceWhatsApp", colour: "bg-emerald-50 text-emerald-600" },
+  agent: { Icon: Smartphone, label: "sourceAgent", colour: "bg-amber-50 text-amber-700" },
+} as const
+const sourceOf = (source: string | undefined): keyof typeof SOURCE_LOOK => source === "whatsapp" || source === "agent" ? source : "phone"
 /** Columns a click sorts by (owner 2026-12-03: «поиски … также сортировки»); the server sorts, so it holds past 200. */
 type SortColumn = "date" | "number" | "pharmacy" | "lines" | "total"
 type Sort = { column: SortColumn; direction: "asc" | "desc" }
@@ -28,14 +34,12 @@ const NEWEST: Sort = { column: "date", direction: "desc" }
 const FIRST_DIRECTION: Record<SortColumn, "asc" | "desc"> = { date: "desc", number: "desc", pharmacy: "asc", lines: "desc", total: "desc" }
 const SEARCH_PAUSE_MS = 300
 
-/** A phone or a WhatsApp mark before the order's number: where the pharmacy gave it. */
+/** A mark before the order's number: a call, WhatsApp or an agent in the field. */
 function OrderSource({ source, label }: { source: string | undefined; label: string }) {
-  const chat = source === "whatsapp"
-  const Icon = chat ? MessageCircle : Phone
+  const { Icon, colour } = SOURCE_LOOK[sourceOf(source)]
   return (
-    <span title={label} aria-label={label} data-testid={`order-source-${chat ? "whatsapp" : "phone"}`}
-      className={cn("mr-2 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full align-middle",
-        chat ? "bg-emerald-50 text-emerald-600" : "bg-sky-50 text-sky-600")}>
+    <span title={label} aria-label={label} data-testid={`order-source-${sourceOf(source)}`}
+      className={cn("mr-2 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full align-middle", colour)}>
       <Icon className="h-3.5 w-3.5" aria-hidden />
     </span>
   )
@@ -113,15 +117,16 @@ export function PhoneOrderList() {
           ))}
         </div>
         <div className="mb-2 inline-flex rounded-full border border-border bg-card p-0.5 text-xs" role="group" aria-label={t("sourceFilter")}>
-          {SOURCES.map(value => (
-            <button key={value || "all"} type="button" data-testid={`orders-source-${value || "all"}`} aria-pressed={source === value}
+          {SOURCES.map(value => {
+            const look = value ? SOURCE_LOOK[value] : null
+            return <button key={value || "all"} type="button" data-testid={`orders-source-${value || "all"}`} aria-pressed={source === value}
               onClick={() => { if (value !== source) { setRows(null); setSource(value) } }}
               className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-medium",
                 source === value ? "bg-muted text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
-              {value === "phone" ? <Phone className="h-3.5 w-3.5" aria-hidden /> : value === "whatsapp" ? <MessageCircle className="h-3.5 w-3.5" aria-hidden /> : null}
-              {value === "phone" ? t("sourcePhone") : value === "whatsapp" ? t("sourceWhatsApp") : t("sourceAll")}
+              {look ? <look.Icon className="h-3.5 w-3.5" aria-hidden /> : null}
+              {look ? t(look.label) : t("sourceAll")}
             </button>
-          ))}
+          })}
         </div>
       </div>
       <div className="relative max-w-md">
@@ -158,8 +163,9 @@ export function PhoneOrderList() {
                   {rows.map(row => (
                     <tr key={row.id} className="border-t border-border">
                       <td className="py-2.5 pl-4 font-semibold">
-                        <OrderSource source={row.source} label={row.source === "whatsapp" ? t("sourceWhatsApp") : t("sourcePhone")} />
-                        <Link href={`/orders/${row.id}`} className="hover:underline">{row.label}</Link></td>
+                        <OrderSource source={row.source} label={t(SOURCE_LOOK[sourceOf(row.source)].label)} />
+                        <Link href={`/orders/${row.id}`} className="hover:underline">{row.label}</Link>
+                        {row.agentName ? <span className="ml-2 font-normal text-muted-foreground">{row.agentName}</span> : null}</td>
                       <td className="whitespace-nowrap py-2.5 text-muted-foreground" title={new Date(row.callStartedAt).toLocaleString(locale)}>
                         {formatOrderDate(row.callStartedAt, locale)}</td>
                       <td className="py-2.5">{row.pharmacyName ?? <span className="text-muted-foreground">{t(`identification.${row.pharmacyIdentification}`)}</span>}</td>

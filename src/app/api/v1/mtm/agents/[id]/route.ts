@@ -52,6 +52,8 @@ const AGENT_RESPONSE_SELECT = {
   status: true,
   canPlanOwnRoutes: true,
   canSelfPublishRoutes: true,
+  canTakeOrders: true,
+  canUsePlanograms: true,
   avatar: true,
   teamId: true,
   managerId: true,
@@ -199,6 +201,8 @@ export const PUT = withRls(async (req, auth, { params }: { params: Promise<{ id:
         status: true,
         canPlanOwnRoutes: true,
         canSelfPublishRoutes: true,
+        canTakeOrders: true,
+        canUsePlanograms: true,
         managerId: true,
         userId: true,
         teamId: true,
@@ -276,6 +280,8 @@ export const PUT = withRls(async (req, auth, { params }: { params: Promise<{ id:
     if (body.status !== undefined) data.status = body.status
     if (body.canPlanOwnRoutes !== undefined) data.canPlanOwnRoutes = body.canPlanOwnRoutes
     if (body.canSelfPublishRoutes !== undefined) data.canSelfPublishRoutes = body.canSelfPublishRoutes
+    if (body.canTakeOrders !== undefined) data.canTakeOrders = body.canTakeOrders
+    if (body.canUsePlanograms !== undefined) data.canUsePlanograms = body.canUsePlanograms
     if (body.managerId !== undefined) data.managerId = body.managerId ?? null
     if (body.userId !== undefined) data.userId = body.userId ?? null
     // Whoever may edit this card may label and colour it: the scope checks

@@ -4,7 +4,7 @@ import { rackPicture } from "@/lib/mtm/planogram/pdf"
 import { RACK, placeKey, rackLayout, readMarks, readVersionShelves, scoreOf, versionSizes } from "@/lib/mtm/planogram/shelf"
 import { shelfImages } from "@/lib/mtm/planogram/publish"
 import { tooLate } from "@/lib/mtm/planogram/visit-photo"
-import { agentStores, planogramsOn, targetMatches, type Target } from "@/lib/mtm/planogram/stores"
+import { agentSeesPlanograms, agentStores, planogramsOn, targetMatches, type Target } from "@/lib/mtm/planogram/stores"
 
 /**
  * «Planoqram» inside a visit of the field app (owner, 2026-12-13): the shelves
@@ -17,7 +17,7 @@ import { agentStores, planogramsOn, targetMatches, type Target } from "@/lib/mtm
  */
 
 export async function phonePlanograms(orgId: string, agentId: string, now = new Date()) {
-  if (!(await planogramsOn(orgId))) return []
+  if (!(await agentSeesPlanograms(orgId, agentId))) return []
   const [planograms, stores] = await Promise.all([
     prisma.mtmPlanogram.findMany({
       where: { organizationId: orgId, archivedAt: null, publishedNumber: { gt: 0 } },
@@ -71,7 +71,7 @@ export type ReportInput = { visitId: string; planogramId: string; versionId: str
 export type ReportResult = { ok: true; percent: number } | { ok: false; code: "DISABLED" | "VISIT_NOT_FOUND" | "VISIT_OVER" | "GONE" | "MARKS_INVALID" }
 
 export async function saveReport(orgId: string, agentId: string, input: ReportInput, now = new Date()): Promise<ReportResult> {
-  if (!(await planogramsOn(orgId))) return { ok: false, code: "DISABLED" }
+  if (!(await agentSeesPlanograms(orgId, agentId))) return { ok: false, code: "DISABLED" }
   const visit = await prisma.mtmVisit.findFirst({
     where: { id: input.visitId, organizationId: orgId, agentId, deletedAt: null, status: { not: "CANCELLED" } },
     select: { checkOutAt: true },

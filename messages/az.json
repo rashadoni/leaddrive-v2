@@ -569,6 +569,7 @@
     "retry": "Yenidən cəhd et"
   },
   "nav": {
+    "pharmacyPhoneOrdersFormer": "Telefon sifarişləri",
     "requestsBadge": "Sizin qərarınızı gözləyir: {count}",
     "requests": "Sorğular",
     "sequenceTouchesBadge": "Bu gün toxunuş: {count}, gecikib: {overdue}",
@@ -782,7 +783,7 @@
     "mtmOperations": "Komanda ilə əlaqə",
     "mtmVisits": "Vizitlər",
     "mtmPromotions": "Aptek promoları",
-    "pharmacyPhoneOrders": "Telefon sifarişləri",
+    "pharmacyPhoneOrders": "Sifarişlər",
     "mtmTasks": "Tapşırıqlar",
     "mtmPlanograms": "Planoqram",
     "planogramsBadge": "{count} foto yoxlama gözləyir",
@@ -12373,7 +12374,7 @@
     "inboundConversationTitle": "Menecer əvəzinə AI ilə söhbət",
     "inboundConversationHint": "Yalnız daxil olan zənglər üçün: AI dərhal və ya menecer cavab vermədikdən sonra cavab verəndə. Gedən zənglər və yarımçıq söhbətin davamı əvvəlki qaydalarla işləyir.",
     "orderLineTitle": "Bu kanalda sifariş xətti işləyir. O, zəngə belə başlayır:",
-    "orderLineHint": "Bu xəttin salamlaması, sağollaşması, bilikləri və qaydaları «Telefon sifarişləri → Assistentin nitqi» bölməsində dəyişir. Dəyişikliklər növbəti zəngdən eşidilir.",
+    "orderLineHint": "Bu xəttin salamlaması, sağollaşması, bilikləri və qaydaları «Sifarişlər → Assistentin nitqi» bölməsində dəyişir. Dəyişikliklər növbəti zəngdən eşidilir.",
     "orderLineEdit": "Salamlamanı dəyiş",
     "outboundGreetingLabel": "AI özü zəng edəndə ilk nə deyir",
     "outboundGreetingHint": "Müştəri zəngi götürəndə olduğu kimi deyilir. Boş qoysanız, sahədə göstərilən cümlə deyilir. Dəyişikliklər növbəti zəngdən eşidilir. Yarımçıq qalan söhbətə görə təkrar zəng bu cümləsiz davam edir.",
@@ -12541,6 +12542,8 @@
     "domainHint": "Alt domen istifadə edin, məsələn landing.sirketiniz.com və ya pages.sirketiniz.com"
   },
   "mtmAccess": {
+    "perm_orderTake": "Müştəridən sifariş qəbul etmək",
+    "perm_orderTake_hint": "Agent sifarişi telefonunda yazır, o, «Sifarişlər» bölməsinə düşür və menecerin təsdiqini gözləyir.",
     "withoutAccessLink": "Girişi «Ayarlar → İstifadəçilər»də verin",
     "withoutAccess": "{count, plural, other {«Marşrut & Sahə»yə girişi olmayan daha # əməkdaş burada göstərilmir.}}",
     "perm_customerHoursRequest": "Qəbul saatlarının başqa olduğunu yerindən bildirmək",
@@ -16886,6 +16889,10 @@
     "previewChange": "Dəyişmək üçün basın"
   },
   "mtmForms": {
+    "usePlanograms": "Planoqram",
+    "usePlanogramsHint": "Ziyarətdə rəfi planoqramla yoxlayır və şəklini çəkir. İşarə yoxdursa, telefonunda bu düymə görünmür.",
+    "takeOrders": "Sifariş",
+    "takeOrdersHint": "Müştəridən sifariş qəbul edir: ziyarətdə və ya «Daha çox» bölməsində. Sifarişi menecer təsdiqləyir.",
     "selectAgent": "— Agent seçin —",
     "selectCustomer": "— Müştəri seçin —",
     "none": "— Yoxdur —",
@@ -20545,7 +20552,7 @@
     "hintAttendanceRejectOutsideBranch": "Standart olaraq söndürülüb: belə qeydlər xəbərdarlıqla qəbul edilir. Aktiv olduqda yalnız filialdan kənarda olduğu dəqiq müəyyən edilən qeydlər rədd edilir. Razılıq və ya GPS olmadıqda, məkan qeyri-dəqiq olduqda və tətbiqin köhnə versiyasında vaxt qəbul edilir.",
     "hintPharmacyPromotions": "Söndürüldükdə menyudan və agent tətbiqindən gizlədilir; məlumatlar silinmir.",
     "lblPlanograms": "Planoqram",
-    "hintPlanograms": "Yandırıldıqda menyuda «Planoqram» görünür, agent rəfin düzülüşünü təqdimatların içində açır; söndürüldükdə gizlədilir, məlumatlar silinmir.",
+    "hintPlanograms": "Yandırıldıqda menyuda «Planoqram» görünür, agent isə ziyarətdə rəfi yoxlayır. Kimə açıq olduğu agentin kartında seçilir. Söndürüldükdə gizlədilir, məlumatlar silinmir.",
     "groupLiveMap": "Agentlərin xəritəsi",
     "groupRoutePlanning": "Marşrutun qurulması",
     "groupAttendanceRisk": "İş günü qeydlərinin yoxlanması",
@@ -30987,6 +30994,7 @@
       "Settings": "Sistem konfiqurasiya hadisələri"
     },
     "kinds": {
+      "phone_order_from_agent": "Agentdən yeni sifariş",
       "request_answer": "Sualınıza cavab verildi",
       "request_question": "Sorğunuza sual verildi",
       "request_rejected": "Sorğunuza imtina edildi",
@@ -37048,8 +37056,20 @@
     "ga4MissingSecret": "Əvvəlcə API sirrini yapışdırın."
   },
   "pharmacyPhoneOrders": {
-    "title": "Telefon sifarişləri",
-    "subtitle": "AI-ın telefonla və ya WhatsApp-da qəbul etdiyi sifarişlər. Yoxlayın, 1C-yə daxil edin və təsdiqləyin.",
+    "sourceAgent": "Agent",
+    "metaAgent": "{date} · qəbul edib: {name}",
+    "kpiTaken": "Qəbul edilib",
+    "confirmOwn": "Təsdiqlə",
+    "confirmHintOwn": "Agentə bildiriş gələcək. Bundan sonra sifariş dəyişmir.",
+    "confirmHintErpAgent": "Sifariş 1C-yə gedəcək və orada dərhal keçiriləcək; 1C sənədi yazanda agentə bildiriş gələcək. Bundan sonra sifariş dəyişmir.",
+    "notFoundAgent": "Agent yazıb: {name}. Məhsul artıq kataloqda yoxdur",
+    "historyTitleAgent": "Tarixçə",
+    "historyAgent": "{name} sifarişi telefonunda yazdı",
+    "historyAgentVisit": "{name} sifarişi ziyarətdə yazdı: {store}",
+    "historyAgentSent": "Sifariş ofisə gəldi",
+    "historyAgentTold": "Agentə bildiriş göndərildi",
+    "title": "Sifarişlər",
+    "subtitle": "Telefonla, WhatsApp-da və agentlərin telefonunda qəbul edilən sifarişlər. Yoxlayın və təsdiqləyin.",
     "filterAll": "Hamısı",
     "status": {
       "pending_review": "Yoxlama gözləyir",
@@ -37057,6 +37077,7 @@
       "rejected": "Rədd edilib"
     },
     "identification": {
+      "agent_selected": "agent seçib",
       "test_call": "aptek müəyyən edilmir",
       "phone_unique": "nömrə ilə tanındı",
       "phone_shared": "nömrə və adı ilə tanındı",
@@ -37074,7 +37095,7 @@
     "linesShort": "{count} mövqe",
     "empty": "Hələ sifariş yoxdur. AI zəngdə və ya WhatsApp-da sifarişi qeyd edəndə burada görünəcək.",
     "open": "Aç",
-    "back": "Telefon sifarişləri",
+    "back": "Sifarişlər",
     "meta": "{date} · AI operator qəbul edib",
     "export": "Excel-ə yüklə",
     "call": "Aptekə zəng et",

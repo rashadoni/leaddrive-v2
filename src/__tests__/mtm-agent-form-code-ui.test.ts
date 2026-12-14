@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs"
 
 const ru = JSON.parse(readFileSync("messages/ru.json", "utf8")) as Record<string, Record<string, string>>
 const fill = (text: string, values?: Record<string, unknown>) => text.replace(/\{(\w+)\}/g, (_, name: string) => String(values?.[name] ?? `{${name}}`))
+vi.mock("@/hooks/use-agent-sections", () => ({ useAgentSections: () => ({ planograms: true, orders: true }) }))
 vi.mock("next-intl", () => ({
   useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) => fill(ru[namespace]?.[key] ?? key, values),
 }))

@@ -569,6 +569,7 @@
     "retry": "Retry"
   },
   "nav": {
+    "pharmacyPhoneOrdersFormer": "Phone orders",
     "requestsBadge": "Waiting for your decision: {count}",
     "requests": "Requests",
     "sequenceTouchesBadge": "Touches today: {count}, overdue: {overdue}",
@@ -782,7 +783,7 @@
     "mtmOperations": "Team messages",
     "mtmVisits": "Visits",
     "mtmPromotions": "Pharmacy Promotions",
-    "pharmacyPhoneOrders": "Phone Orders",
+    "pharmacyPhoneOrders": "Orders",
     "mtmTasks": "Field Tasks",
     "mtmPlanograms": "Planogram",
     "planogramsBadge": "{count, plural, one {# photo waits for a check} other {# photos wait for a check}}",
@@ -12377,7 +12378,7 @@
     "inboundConversationTitle": "Speaking to AI instead of a manager",
     "inboundConversationHint": "For incoming calls only: when AI answers immediately or after a manager does not answer. Outgoing calls and resumed conversations keep their existing rules.",
     "orderLineTitle": "The order line works on this channel. It starts a call like this:",
-    "orderLineHint": "This line’s greeting, goodbye, knowledge and rules are changed in “Phone orders → Assistant’s speech”. Changes are heard from the next call.",
+    "orderLineHint": "This line’s greeting, goodbye, knowledge and rules are changed in “Orders → Assistant’s speech”. Changes are heard from the next call.",
     "orderLineEdit": "Change the greeting",
     "outboundGreetingLabel": "What the AI says first when it makes the call",
     "outboundGreetingHint": "Spoken word for word once the customer picks up. Empty: the phrase shown in the field. Changes are heard from the next call. A callback after a dropped call carries on the conversation without it.",
@@ -12545,6 +12546,8 @@
     "domainHint": "Use a subdomain like landing.yourcompany.com or pages.yourcompany.com"
   },
   "mtmAccess": {
+    "perm_orderTake": "Take an order from a client",
+    "perm_orderTake_hint": "The agent writes the order on the phone; it lands in “Orders” and waits for a manager to confirm it.",
     "withoutAccessLink": "Give access in Settings → Users",
     "withoutAccess": "{count, plural, one {# more person Route & Field is not open to is not listed here.} other {# more people Route & Field is not open to are not listed here.}}",
     "perm_customerHoursRequest": "Report from the spot that the visiting hours are different",
@@ -16890,6 +16893,10 @@
     "previewChange": "Click to change"
   },
   "mtmForms": {
+    "usePlanograms": "Planogram",
+    "usePlanogramsHint": "Checks the shelf against the planogram during a visit and photographs it. Without the tick the button is not on their phone.",
+    "takeOrders": "Orders",
+    "takeOrdersHint": "Takes orders from clients: during a visit or from “More”. A manager confirms the order.",
     "selectAgent": "— Select agent —",
     "selectCustomer": "— Select customer —",
     "none": "— None —",
@@ -20549,7 +20556,7 @@
     "hintAttendanceRejectOutsideBranch": "Off by default: these marks are accepted and flagged. When enabled, only marks confirmed to be outside a branch are rejected. Time is accepted without consent or GPS, with an uncertain location, and from older app versions.",
     "hintPharmacyPromotions": "When off, hidden from the menu and the agent app; no data is deleted.",
     "lblPlanograms": "Planogram",
-    "hintPlanograms": "When on, Planogram appears in the menu and agents open the shelf layout among the presentations. When off it is hidden; no data is deleted.",
+    "hintPlanograms": "When on, “Planogram” is in the menu and the agent checks the shelf during a visit. Who has it is chosen on the agent's card. When off it is hidden; nothing is deleted.",
     "groupLiveMap": "Agent map",
     "groupRoutePlanning": "Building routes",
     "groupAttendanceRisk": "Attendance mark checks",
@@ -30991,6 +30998,7 @@
       "Settings": "System configuration events"
     },
     "kinds": {
+      "phone_order_from_agent": "New order from an agent",
       "request_answer": "Your question is answered",
       "request_question": "A question about your request",
       "request_rejected": "Your request is declined",
@@ -37052,8 +37060,20 @@
     "ga4MissingSecret": "Paste the API secret first."
   },
   "pharmacyPhoneOrders": {
-    "title": "Phone orders",
-    "subtitle": "Orders the AI took by phone or in WhatsApp. Check them, enter them in 1C and confirm.",
+    "sourceAgent": "Agent",
+    "metaAgent": "{date} · taken by {name}",
+    "kpiTaken": "Taken",
+    "confirmOwn": "Confirm",
+    "confirmHintOwn": "The agent gets a notification. The order cannot be changed after that.",
+    "confirmHintErpAgent": "The order goes to 1C and is posted there at once; when 1C writes the document, the agent gets a notification. The order cannot be changed after that.",
+    "notFoundAgent": "The agent wrote: {name}. The product is no longer in the catalog",
+    "historyTitleAgent": "History",
+    "historyAgent": "{name} wrote the order on their phone",
+    "historyAgentVisit": "{name} wrote the order during a visit to {store}",
+    "historyAgentSent": "The order reached the office",
+    "historyAgentTold": "The agent was notified",
+    "title": "Orders",
+    "subtitle": "Orders taken by phone, in WhatsApp and by agents on their phones. Check and confirm them.",
     "filterAll": "All",
     "status": {
       "pending_review": "Awaiting review",
@@ -37061,6 +37081,7 @@
       "rejected": "Rejected"
     },
     "identification": {
+      "agent_selected": "chosen by the agent",
       "test_call": "pharmacy not identified",
       "phone_unique": "recognised by number",
       "phone_shared": "recognised by number and name",
@@ -37078,7 +37099,7 @@
     "linesShort": "lines: {count}",
     "empty": "No orders yet. They appear here when the AI writes down an order on a call or in WhatsApp.",
     "open": "Open",
-    "back": "Phone orders",
+    "back": "Orders",
     "meta": "{date} · taken by the AI operator",
     "export": "Export to Excel",
     "call": "Call the pharmacy",

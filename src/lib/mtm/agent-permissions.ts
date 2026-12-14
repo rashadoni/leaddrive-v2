@@ -63,7 +63,13 @@ export const AGENT_PERMISSION_ADMIN_ONLY_KEYS = [
 ] as const satisfies readonly AgentPermissionSettingKey[]
 
 /** A grant that lives on the employee card (`MtmAgent`). */
-export type AgentCardFlag = "canPlanOwnRoutes" | "canSelfPublishRoutes"
+export const AGENT_CARD_FLAGS = ["canPlanOwnRoutes", "canSelfPublishRoutes", "canUsePlanograms", "canTakeOrders"] as const
+export type AgentCardFlag = typeof AGENT_CARD_FLAGS[number]
+export type AgentCardGrants = Partial<Record<AgentCardFlag, boolean | null>>
+/** Given to every agent until taken away; the others are off until given. */
+const ON_UNLESS_TAKEN: ReadonlySet<AgentCardFlag> = new Set(["canPlanOwnRoutes", "canUsePlanograms"])
+export const agentCardGrants = (card: AgentCardGrants, flag: AgentCardFlag): boolean =>
+  ON_UNLESS_TAKEN.has(flag) ? card[flag] !== false : card[flag] === true
 
 type RowBase = { id: string; group: AgentPermissionGroup }
 export type AgentPermissionRow = RowBase & (
@@ -123,9 +129,11 @@ export const AGENT_PERMISSION_ROWS = [
     surfaces: ["app"],
   },
   { id: "visitPhotos", group: "visits", kind: "always" },
-  // Only while the organization has the section on (`planogramsEnabled`): the
-  // whole section is switched there, not his part of it.
-  { id: "planogramOwnShelf", group: "visits", kind: "always" },
+  // «Planoqram» and «Sifariş» on the agent's card (owner, 2026-12-14: «активно
+  // выборочно, не для всех агентов»). Each also needs its section: the
+  // organization's `planogramsEnabled`, and the orders section it bought.
+  { id: "planogramOwnShelf", group: "visits", kind: "perAgent", cardFlag: "canUsePlanograms" },
+  { id: "orderTake", group: "visits", kind: "perAgent", cardFlag: "canTakeOrders" },
   { id: "presentations", group: "visits", kind: "always" },
   { id: "brandPotential", group: "visits", kind: "always" },
   { id: "doctorAssessment", group: "visits", kind: "never" },
@@ -222,13 +230,10 @@ export function agentPermissionDeniedBody(id: AgentSwitchId) {
 
 /** Active agent cards that hold a per-agent grant: "3 of 5 agents". */
 export function agentCardFlagCount(
-  cards: readonly { role: string; status: string; canPlanOwnRoutes?: boolean | null; canSelfPublishRoutes?: boolean | null }[],
+  cards: readonly (AgentCardGrants & { role: string; status: string })[],
   flag: AgentCardFlag,
 ): { granted: number; total: number } {
   const agents = cards.filter((card) => card.role === "AGENT" && card.status === "ACTIVE")
-  const granted = agents.filter((card) => (
-    // Planning is on unless taken away; self-publishing is off unless given.
-    flag === "canPlanOwnRoutes" ? card.canPlanOwnRoutes !== false : card.canSelfPublishRoutes === true
-  )).length
+  const granted = agents.filter((card) => agentCardGrants(card, flag)).length
   return { granted, total: agents.length }
 }

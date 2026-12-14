@@ -30,6 +30,12 @@ export async function planogramsOn(orgId: string): Promise<boolean> {
   return coerceMtmBooleanSetting(setting?.value, false)
 }
 
+/** The section is on and this agent's card has «Planoqram»: chosen agent by agent (owner, 2026-12-14). */
+export async function agentSeesPlanograms(orgId: string, agentId: string): Promise<boolean> {
+  if (!(await planogramsOn(orgId))) return false
+  return Boolean(await prisma.mtmAgent.findFirst({ where: { id: agentId, organizationId: orgId, canUsePlanograms: true }, select: { id: true } }))
+}
+
 const LIVE_STORE = { deletedAt: null, status: "ACTIVE" } as const
 
 export const targetMatches = (targets: readonly Target[], store: Store) =>
@@ -83,7 +89,7 @@ export async function syncAgentPlanograms(orgId: string, agentId: string, now = 
   })
   if (!planograms.length) return
   const [on, current, stores] = await Promise.all([
-    planogramsOn(orgId),
+    agentSeesPlanograms(orgId, agentId),
     prisma.mtmProductViewer.findMany({
       where: { organizationId: orgId, agentId, product: { planogram: { isNot: null } } },
       select: { productId: true },

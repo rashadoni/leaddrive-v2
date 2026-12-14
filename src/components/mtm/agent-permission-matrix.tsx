@@ -4,12 +4,14 @@ import { HintValue } from "@/components/hint"
 import { useCallback, useEffect, useState } from "react"
 import { useTranslations } from "next-intl"
 import { Check, Lock, X } from "lucide-react"
+import { useAgentSections } from "@/hooks/use-agent-sections"
 import { cn } from "@/lib/utils"
 import {
   AGENT_PERMISSION_GROUPS,
   AGENT_PERMISSION_ROWS,
   AGENT_SWITCH_ROWS,
   agentCardFlagCount,
+  agentCardGrants,
   type AgentCardFlag,
   type AgentPermissionRow,
   type AgentPermissionSettingKey,
@@ -40,6 +42,10 @@ export function MtmAgentPermissionMatrix({
   onCardsChanged?: () => Promise<void> | void
 }) {
   const t = useTranslations("mtmAccess")
+  const sections = useAgentSections()
+  // A row about a section the company does not have says nothing about its agents.
+  const shown = (row: AgentPermissionRow) => row.kind !== "perAgent"
+    || (row.cardFlag === "canUsePlanograms" ? sections.planograms : row.cardFlag === "canTakeOrders" ? sections.orders : true)
   const [settings, setSettings] = useState<MatrixSettings | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [busy, setBusy] = useState<AgentPermissionSettingKey | null>(null)
@@ -137,7 +143,7 @@ export function MtmAgentPermissionMatrix({
                 {t(`permGroup_${group}` as never)}
               </h3>
               <ul className="divide-y divide-border">
-                {AGENT_PERMISSION_ROWS.filter((row) => row.group === group && (!["attendanceRequests", "attendanceWorkday", "attendanceLocation", "attendanceInstallation", "attendanceBranchQr"].includes(row.id) || settings.attendanceEnabled === true)).map((row) => (
+                {AGENT_PERMISSION_ROWS.filter((row) => row.group === group && shown(row) && (!["attendanceRequests", "attendanceWorkday", "attendanceLocation", "attendanceInstallation", "attendanceBranchQr"].includes(row.id) || settings.attendanceEnabled === true)).map((row) => (
                   <MatrixRow
                     key={row.id}
                     row={row}
@@ -192,9 +198,7 @@ function MatrixRow({
   const count = cardFlag ? agentCardFlagCount(cards, cardFlag) : null
   // The same people the count is about: active agents, by name.
   const agents = cardFlag ? cards.filter((card) => card.role === "AGENT" && card.status === "ACTIVE") : []
-  const granted = (card: AccessCard) => (
-    cardFlag === "canPlanOwnRoutes" ? card.canPlanOwnRoutes !== false : card.canSelfPublishRoutes === true
-  )
+  const granted = (card: AccessCard) => cardFlag !== undefined && agentCardGrants(card, cardFlag)
 
   return (
     <li

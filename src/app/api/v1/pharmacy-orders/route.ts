@@ -4,11 +4,11 @@ import { PHONE_ORDER_SORTS, listPhoneOrders, phoneOrdersEnabled, type PhoneOrder
 import { withRlsAuth } from "@/lib/with-rls"
 
 const STATUSES = new Set(["pending_review", "confirmed", "rejected"])
-const SOURCES = new Set(["phone", "whatsapp"])
+const SOURCES = new Set(["phone", "whatsapp", "agent"])
 const SORTS = new Set<string>(PHONE_ORDER_SORTS)
 
 /**
- * Orders the AI took on a call or in WhatsApp, newest call first. `source` keeps one of the two, `q` searches
+ * Orders the AI took on a call or in WhatsApp and orders of the field agents, newest first. `source` keeps one of the three, `q` searches
  * (number, pharmacy, product), `sort` + `dir` order the list; `more` — the list stopped at its limit.
  */
 export const GET = withRlsAuth("deals", "read", async (req: NextRequest, auth) => {

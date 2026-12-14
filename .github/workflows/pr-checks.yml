@@ -1244,10 +1244,13 @@ jobs:
         # migration itself applied: two presses publish one version, the agents
         # of the chosen stores get the file and lose it with the store or the
         # switch, a photo is checked once, and the week's figures add up.
-        run: npx vitest run src/__tests__/mtm-planogram-postgres.test.ts
+        run: npx vitest run src/__tests__/mtm-planogram-postgres.test.ts src/__tests__/mtm-agent-orders-postgres.test.ts
         env:
           MTM_PLANOGRAM_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           MTM_PLANOGRAM_DB_GATE: required
+          # Orders an agent takes on his phone: one order for two sends, 1C's prices, the office and back.
+          MTM_AGENT_ORDERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          MTM_AGENT_ORDERS_DB_GATE: required
 
       - name: Tenant data keys database gate
         # PII encryption stage 2b (2026-10-22): each organization's own random

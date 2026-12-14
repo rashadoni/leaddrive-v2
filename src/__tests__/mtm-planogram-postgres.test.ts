@@ -389,6 +389,14 @@ pgDescribe("planograms on a real Postgres, under the tenant policy", () => {
     expect(shelf).toMatchObject({ id: ids.plan, section: "Baxım şöbəsi", shelves: [{ items: [{ key: "0:0", name: "Maye sabun 300 ml", facings: 3 }] }, { items: [{ key: "1:0" }, { key: "1:1" }] }] })
     // The store in his own app; another agent's store of the same category is not his to see.
     expect(shelf.stores).toEqual([SUNNY])
+    // «Planoqram» taken off his card (owner, 2026-12-14: not for every agent): neither the button nor the file; given back, both return.
+    const files = async () => ((await call(route.phone, "GET", "/mobile/products")).body.data.products ?? []).length
+    const before = await files()
+    await bypass(() => prisma.mtmAgent.update({ where: { id: ELVIN }, data: { canUsePlanograms: false } }))
+    expect((await call(route.phoneShelves, "GET", "/mobile/planograms")).body.data.planograms).toEqual([])
+    expect(await files()).toBe(before - 1)
+    await bypass(() => prisma.mtmAgent.update({ where: { id: ELVIN }, data: { canUsePlanograms: true } }))
+    expect(await files()).toBe(before)
     expect(shelf.shelves[1].top).toBeGreaterThanOrEqual(shelf.shelves[0].bottom)
     const picture = await raw(route.phonePicture, "GET", "", undefined, { versionId: shelf.versionId })
     const size = await sharp(Buffer.from(await picture.arrayBuffer())).metadata()
