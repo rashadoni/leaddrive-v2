@@ -618,6 +618,23 @@ async function resolveSendingConfig(organizationId: string, channelConfigId?: st
   return resolveWhatsAppConfig(organizationId)
 }
 
+/**
+ * Whether an ordinary message may go to this phone from the number that will send it.
+ *
+ * Meta counts the 24 hours for each business number on its own: a client who wrote today to the
+ * company's other number has opened nothing here. On 2026-12-14 a visit reminder of LeadDrive
+ * Inc. went out as plain text because the client had written the evening before — to another of
+ * its numbers — and Meta returned it undelivered («Re-engagement message»).
+ */
+export async function whatsAppWindowOpen(
+  organizationId: string,
+  toPhone: string,
+  channelConfigId?: string | null,
+): Promise<boolean> {
+  const sender = await resolveSendingConfig(organizationId, channelConfigId)
+  return sender ? insideSessionWindow(organizationId, toPhone, sender.id) : false
+}
+
 // ─── Free-form text send ─────────────────────────────────────────────
 //
 // Allowed ONLY when the tenant is inside the 24h customer service window

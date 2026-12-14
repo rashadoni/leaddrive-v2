@@ -21,7 +21,7 @@
  */
 import type { Prisma } from "@prisma/client"
 import { bookingDb as prisma } from "./db"
-import { sendWhatsAppButtons, sendWhatsAppTemplate, type WhatsAppReplyButton } from "@/lib/whatsapp"
+import { sendWhatsAppButtons, sendWhatsAppTemplate, whatsAppWindowOpen, type WhatsAppReplyButton } from "@/lib/whatsapp"
 import { orgContext } from "./book"
 import { servicePriceLabel } from "./service"
 import { clock, dayLabel, type ReplyLanguage } from "./whatsapp-format"
@@ -136,27 +136,6 @@ function languageOf(snapshot: Prisma.JsonValue | null): ReplyLanguage {
   return value?.locale === "ru" || value?.locale === "en" ? value.locale : "az"
 }
 
-/**
- * Is the client's last inbound message recent enough for an ordinary reply?
- * Meta allows free-form text for 24 hours after it; outside that only an
- * approved template may be sent.
- */
-async function windowOpen(orgId: string, phone: string, now: Date): Promise<boolean> {
-  const digits = phoneDigits(phone)
-  const since = new Date(now.getTime() - 24 * 3600_000)
-  const inbound = await prisma.channelMessage.findFirst({
-    where: {
-      organizationId: orgId, channelType: "whatsapp", direction: "inbound",
-      // Imported history opens no Cloud API window (lib/whatsapp-history-import).
-      historyImportedAt: null,
-      createdAt: { gt: since },
-      metadata: { path: ["waPhone"], equals: digits },
-    },
-    select: { id: true },
-  })
-  return Boolean(inbound)
-}
-
 export type ReminderOutcome = "sent" | "template_missing" | "failed"
 
 /**
@@ -168,9 +147,7 @@ export async function sendReminder(input: {
   organizationId: string
   booking: ReminderBooking
   kind: ReminderKind
-  now?: Date
 }): Promise<ReminderOutcome> {
-  const now = input.now ?? new Date()
   const organization = await prisma.organization.findUnique({ where: { id: input.organizationId }, select: { settings: true } })
   const setting = readWhatsAppBookingSetting(organization?.settings)
   const { timezone } = await orgContext(input.organizationId)
@@ -187,7 +164,7 @@ export async function sendReminder(input: {
   const buttons: WhatsAppReplyButton[] = (["confirm", "move", "cancel"] as const)
     .map((action) => ({ id: reminderButtonId(action, input.booking.id), title: words[action] }))
 
-  if (await windowOpen(input.organizationId, input.booking.phone, now)) {
+  if (await whatsAppWindowOpen(input.organizationId, input.booking.phone, setting.channelConfigId)) {
     const sent = await sendWhatsAppButtons({
       to: input.booking.phone, body: `${words[input.kind]}\n${when} — ${what}.`, footer: words.footer, buttons,
       organizationId: input.organizationId, channelConfigId: setting.channelConfigId,
