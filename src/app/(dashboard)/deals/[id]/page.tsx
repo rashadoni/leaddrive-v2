@@ -22,8 +22,9 @@ import { Badge } from "@/components/ui/badge"
 import { MotionPage } from "@/components/ui/motion"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import {
+  FileText,
   ArrowLeft, Pencil, Trash2, AlertCircle, Tag, X, Loader2, Layers3, Banknote, Wallet, UserRound, CalendarClock,
-  Building2, Megaphone, Phone, Plus, Sparkles, Package, History, Check, Contact, Copy, FileText,
+  Building2, Megaphone, Phone, Plus, Sparkles, Package, History, Check, Contact, Copy,
 } from "lucide-react"
 import { DealCustomerDetails } from "@/components/deals/deal-customer-details"
 import { DealForm } from "@/components/deal-form"
@@ -113,6 +114,8 @@ interface Deal {
   customFields?: unknown
   /** Steps of a stage ticked by hand (src/lib/deals/stage-steps.ts). */
   stageStepTicks?: unknown
+  /** A quote of this deal has gone to the customer (a stage step can wait for it). */
+  quoteSent?: boolean
   /** «Код и название сделки» (src/lib/deals/deal-naming.ts): the code, and the note that ends a name assembled by the rule. */
   code?: string | null
   nameNote?: string | null
@@ -405,7 +408,7 @@ export default function DealDetailPage() {
   const [offersCount, setOffersCount] = useState(0)
   // The deal's КП (`Quote`). `offersCount` counts the old offers (`Offer`), shown only on a deal that has them.
   const [quotesCount, setQuotesCount] = useState(0)
-  // The newest of them: `undefined` until read, `null` — the deal has none and the header offers to make one.
+  // The newest of them: `undefined` until read, `null` — the deal has none.
   const [latestQuote, setLatestQuote] = useState<QuoteLike | null | undefined>(undefined)
   const [quoteOpen, setQuoteOpen] = useState(false)
   const [invoices, setInvoices] = useState<InvoiceLike[]>([])
@@ -692,6 +695,7 @@ export default function DealDetailPage() {
         {
           contactId: deal.contactId, companyId: deal.company?.id ?? null, valueAmount: deal.valueAmount,
           expectedClose: deal.expectedClose, customFields: (deal.customFields ?? {}) as Record<string, unknown>,
+          quoteSent: deal.quoteSent,
         },
         readStepTicks(deal.stageStepTicks),
       )
@@ -719,6 +723,7 @@ export default function DealDetailPage() {
   const fillStepField = (field: string) => {
     if (ownStepField(field) !== null) openSection("sale", "ownFields")
     else if (field === "contactId") openForm("contact:set")
+    else if (field === "quoteSent") openSection("sale", "quotes")
     else setEditOpen(true)
   }
   const stageBadge = timing.closed
@@ -965,10 +970,11 @@ export default function DealDetailPage() {
           </div>
         </div>
         <div data-tour-id="deal-quick-actions" className="flex flex-wrap items-center gap-2 max-sm:w-full">
-          {latestQuote === null && kind === "open" && may("offers", "write") && (
-            <Hint text={td("makeQuoteHint")}>
-              <Button size="sm" className="h-9 gap-1.5 max-sm:w-full" onClick={() => setQuoteOpen(true)} data-testid="deal-make-quote">
-                <FileText className="h-4 w-4" /> {td("makeQuote")}
+          {/* The quote is what an open deal is for; it stood two presses below the fold (owner 2026-12-14). */}
+          {kind === "open" && may("offers", "write") && (
+            <Hint text={td("createQuoteHint")}>
+              <Button size="sm" data-testid="deal-create-quote" className="h-9 gap-1.5 max-sm:w-full" onClick={() => setQuoteOpen(true)}>
+                <FileText className="h-4 w-4" /> {td("createQuote")}
               </Button>
             </Hint>
           )}
@@ -1016,6 +1022,14 @@ export default function DealDetailPage() {
           )}
         </div>
       </div>
+
+      <QuoteCreateDialog
+        open={quoteOpen}
+        onOpenChange={setQuoteOpen}
+        initialCustomer={{ kind: "deal", id, label: deal.company?.name || deal.name, detail: deal.name, companyId: deal.company?.id ?? null }}
+        initialCurrency={deal.currency}
+        onCreated={quoteId => { setQuoteOpen(false); router.push(`/quotes/${quoteId}`) }}
+      />
 
       {/* ── Stages: one thin track, «lost» apart ── */}
       <div data-tour-id="deal-stage-progress">
@@ -1213,13 +1227,6 @@ export default function DealDetailPage() {
       </Sheet>
 
       {/* ── Modals ── */}
-      <QuoteCreateDialog
-        open={quoteOpen}
-        onOpenChange={setQuoteOpen}
-        initialCustomer={{ kind: "deal", id, label: deal.company?.name || deal.name, detail: deal.name, companyId: deal.company?.id ?? null }}
-        initialCurrency={deal.currency}
-        onCreated={(quoteId) => router.push(`/quotes/${quoteId}`)}
-      />
       <DealForm
         open={editOpen}
         onOpenChange={setEditOpen}

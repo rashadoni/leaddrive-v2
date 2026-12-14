@@ -323,6 +323,7 @@
     "deals": "What stage each sale is at",
     "leads": "Interested, not customers yet",
     "boards": "Kanban boards for your team",
+    "boardsMyTime": "My hours by task, week by week",
     "contracts": "Every contract and its stage",
     "signatures": "Any PDF sent for signature",
     "contractLifecycle": "What is ending and what is stuck in approval",
@@ -582,6 +583,7 @@
       "expand": "Expand {name}",
       "collapse": "Collapse {name}",
       "myWork": "My work",
+      "myTime": "My time",
       "archive": "Archive"
     },
     "adConversions": "Ad conversions",
@@ -657,6 +659,8 @@
     "leads": "Leads",
     "tasks": "Tasks",
     "boards": "All boards",
+    "boardsMyTime": "My time",
+    "boardsMyTimeSearch": "hours, timer, timesheet, time tracking",
     "contracts": "Contracts",
     "signatures": "Signatures",
     "signaturesBadge": "Waiting for your signature: {count}",
@@ -17233,41 +17237,148 @@
       "legacyInboxScope": "needs read:social"
     },
     "modulesCard": {
-      "title": "Modules: {tenant}",
-      "hint": "Press “Add” and the module joins the client's menu at once. Press a module in the menu to see its pages or remove it.",
-      "pagesTitle": "What is inside",
-      "partsTitle": "Switched separately",
+      "title": "What the client has",
+      "hint": "Each press saves at once. The client does not see what is off, and their data stays. Made a mistake? “Undo” appears at the bottom.",
+      "tabs": {
+        "modules": "Modules · {count}",
+        "ai": "What AI does itself · {count}"
+      },
+      "on": "On",
+      "off": "Off",
       "search": "Find a module or page",
-      "menuTitle": "Client's menu",
-      "count": "{count, plural, one {# module} other {# modules}}",
-      "always": "always there",
-      "new": "New",
-      "shelfTitle": "Can be added",
-      "add": "Add",
-      "addLabel": "Add {module}",
-      "remove": "Remove from menu",
-      "added": "{module} is now in the client's menu. They see it after reloading the page.",
-      "removed": "{module} left the menu. The client's data is kept.",
+      "filters": {
+        "all": "All {count}",
+        "on": "On {count}",
+        "off": "Off {count}"
+      },
+      "inside": "What is inside",
+      "collapse": "Collapse",
+      "pagesTitle": "The client gets these pages:",
+      "moduleFirst": "Switch the module itself on first.",
+      "fieldTools": "Promotions, operations and settings",
+      "brandOnly": "Only watch other people's pages",
+      "brandOnlyHint": "The client does not connect their own pages or reply from the CRM.",
+      "brandOnlyOn": "The client now only watches other people's pages.",
+      "brandOnlyOff": "The client can connect their own pages and reply again.",
+      "requiredBy": "Cannot be switched off: {modules} needs it.",
+      "added": "{module} is on. The client sees it after reloading the page.",
+      "removed": "{module} is off. The client's data is kept.",
       "partOn": "{page} is now visible to the client.",
       "partOff": "{page} is hidden from the client.",
       "undo": "Undo",
+      "undone": "Back as it was.",
       "close": "Close",
-      "requiredBy": "Cannot be removed: {modules} needs it.",
-      "fieldTools": "Promotions, operations and settings",
-      "industry": "Industry solutions · {count}",
-      "addAll": "Add all",
-      "addAllAsk": "Add every remaining module ({count})? They appear in the client's menu at once.",
-      "addedAll": "Every module is now in the client's menu.",
-      "allAdded": "The client already has every module.",
-      "alreadyInMenu": "The client already has it: look in the menu.",
-      "notInMenu": "Not in the client's menu.",
-      "nothing": "Nothing found for “{query}”.",
       "failed": "Not saved. Reload the page and try again.",
-      "cancel": "Cancel",
-      "editorTitle": "Client's modules",
-      "editorHint": "Added and removed on the client's page, saved at once.",
-      "openModules": "Open modules",
-      "rightsTitle": "Extra rights and setup"
+      "request": "The client asks to switch on {module}",
+      "approve": "Switch on",
+      "reject": "Decline",
+      "requestApproved": "{module} is on.",
+      "requestRejected": "The request for {module} is closed.",
+      "requestNames": {
+        "da-vinci-ai": "the Da Vinci assistant",
+        "settings-core": "Settings",
+        "ai-security-monitoring": "AI request control",
+        "slack-deal-notifier": "deal messages in Slack",
+        "lead-scoring-template": "ready lead scoring"
+      },
+      "menuTitle": "The menu the client sees",
+      "count": "{count, plural, one {# module} other {# modules}} and settings",
+      "nothing": "Nothing found for “{query}”.",
+      "allOn": "No module is off.",
+      "allOff": "No module is on.",
+      "editorTitle": "What the client has",
+      "editorHint": "Modules and AI are switched on the client's page and saved at once.",
+      "openModules": "Open"
+    },
+    "aiCard": {
+      "actionsTitle": "What AI does at work",
+      "reportsTitle": "What AI only reports",
+      "modes": {
+        "off": "Off",
+        "suggest": "Suggests",
+        "auto": "Does it itself"
+      },
+      "modeHints": {
+        "off": "AI does nothing.",
+        "suggest": "AI prepares, a person decides.",
+        "auto": "AI acts at once without asking anyone."
+      },
+      "changed": "{title}: {state}.",
+      "moduleOff": "The client's {module} module is off.",
+      "items": {
+        "assistant": {
+          "name": "Da Vinci assistant",
+          "desc": "Answers employees' questions about their CRM work, in text and by voice."
+        },
+        "hotLead": {
+          "name": "A new hot lead",
+          "desc": "Hands the lead to a senior manager."
+        },
+        "stageAdvance": {
+          "name": "A deal is stuck at a stage",
+          "desc": "Moves the deal to the next stage."
+        },
+        "followup": {
+          "name": "A deal forgotten for over a week",
+          "desc": "Gives the manager a task to contact the client."
+        },
+        "meetingRecap": {
+          "name": "A meeting with a client took place",
+          "desc": "Writes the summary and next steps from the recording."
+        },
+        "renewal": {
+          "name": "A contract is about to end",
+          "desc": "Prepares a renewal offer for the client."
+        },
+        "duplicate": {
+          "name": "Two identical contacts",
+          "desc": "Merges them into one."
+        },
+        "triage": {
+          "name": "A new support request",
+          "desc": "Sets its category, urgency and tags."
+        },
+        "acknowledge": {
+          "name": "A reply to a client is late",
+          "desc": "Tells the client the request is received before the time runs out."
+        },
+        "sentiment": {
+          "name": "A client is unhappy",
+          "desc": "Hands the request to a senior employee."
+        },
+        "kbClose": {
+          "name": "The answer is already in the knowledge base",
+          "desc": "Sends the article and closes the request."
+        },
+        "payment": {
+          "name": "An invoice is overdue",
+          "desc": "Reminds the client to pay."
+        },
+        "creditLimit": {
+          "name": "A client is close to the credit limit",
+          "desc": "Creates a task and warns the managers."
+        },
+        "socialReply": {
+          "name": "The company is mentioned on social media",
+          "desc": "Writes a reply to the mention."
+        },
+        "socialViral": {
+          "name": "A mention is spreading fast",
+          "desc": "Raises an alert and creates an urgent task."
+        },
+        "briefing": {
+          "name": "Morning summary",
+          "desc": "Forgotten deals, late replies, overdue invoices."
+        },
+        "anomaly": {
+          "name": "Unusual changes",
+          "desc": "A surge of requests, an unusually large invoice, clients gone quiet."
+        },
+        "leadScoring": {
+          "name": "Lead scoring",
+          "desc": "Works out which lead matters more."
+        }
+      }
     },
     "tenants": {
       "title": "Tenants",
@@ -17314,6 +17425,17 @@
       "maxUsersHint": "-1 = unlimited",
       "aiPlatformKey": "AI on our key",
       "aiPlatformKeyHint": "When the client has not entered its own AI key, AI works on the platform's key and we pay. Turned off: without its own key the client has no AI.",
+      "addonsTitle": "Paid packages",
+      "addonsHint": "A mark for billing. It does not change the client's menu: modules are switched on the client's page.",
+      "addons": {
+        "ai": "Da Vinci AI",
+        "channels": "Channels",
+        "finance": "Finance",
+        "mtm": "Field teams",
+        "voip": "Telephony",
+        "marketing": "Marketing",
+        "loyalty": "Loyalty programme"
+      },
       "seedDemoData": "Quickstart — Seed demo data",
       "seedDemoDataDesc": "Populate all 60+ CRM sections with realistic demo data (companies, contacts, deals, invoices, tickets, MTM, budgeting, etc.). Perfect for client demos and evaluation.",
       "landingPage": "Start page after login",
@@ -28329,7 +28451,8 @@
       "created": "Created"
     },
     "dialog": {
-      "takeDealLines": "{count, plural, one {Take # product from the deal} other {Take # products from the deal}}",
+      "linesOtherCurrency": "The deal’s products are priced in {currency}, so they will not be added. Add them on the quote’s own page.",
+      "linesFromDeal": "The deal’s products ({count}) will be added to the quote with their prices. You can change them on the quote’s own page.",
       "linesNext": "You add the lines on the next screen — there they go into the «Every month» and «Once» blocks by themselves.",
       "title": "New Quote",
       "quoteNumber": "Quote number",
@@ -28564,6 +28687,13 @@
     "acceptedBanner": "The customer agreed on {date}.",
     "acceptedBannerBy": "The customer agreed on {date} — {who}.",
     "send": {
+      "error_DEAL_NOT_FOUND": "This deal is no longer open. Choose another one or send without a deal.",
+      "dealUpdated": "The deal «{name}» was updated",
+      "dealNoneHint": "Without a choice nothing changes in your deals.",
+      "dealHint": "When you send it, the deal updates itself: products, amount, close date and stage are taken from this quote.",
+      "dealNone": "Send without a deal",
+      "dealLabel": "Which deal this quote is for",
+      "dealFollows": "The deal «{name}» will update itself: products, amount, close date and stage are taken from this quote.",
       "languageHint": "The letter, the PDF and the customer's page will be in this language.",
       "language_en": "EN",
       "language_ru": "RU",
@@ -38926,8 +39056,8 @@
     "stepQuoteSent": "Quote {number} has been sent to the customer",
     "stepQuoteDraftSub": "A draft: check the prices and send it to the customer",
     "stepQuoteDraft": "Quote {number} has not been sent yet",
-    "makeQuoteHint": "A new quote for this deal: the customer and the deal's products will already be in it",
-    "makeQuote": "Make a quote",
+    "createQuoteHint": "A new quote for this deal: the customer and the products come from the deal.",
+    "createQuote": "Create a quote",
     "actionFailed": "Could not do this. Try again.",
     "add": "Add",
     "addContact": "Add contact",
@@ -40388,6 +40518,11 @@
     "exampleResults": "Who opened, followed the link and bought after the campaign — on the «Results» tab."
   },
   "stageSteps": {
+    "kindQuoteSent": "By itself, when the quote goes to the customer",
+    "quoteSentWaits": "— waits for the quote to be sent",
+    "quoteSentOpen": "Open the quotes",
+    "quoteSentDone": "— sent",
+    "field_quoteSent": "Quote sent",
     "onStage": "On the stage «{stage}»",
     "doneOf": "done {done} of {total}",
     "filled": "— filled",

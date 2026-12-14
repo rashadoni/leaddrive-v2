@@ -440,7 +440,7 @@ describe("nav grouping", () => {
     expect(crmIdx).toBeGreaterThanOrEqual(0)
     expect(boardsIdx).toBe(crmIdx + 1)
     expect(navItems.filter((i) => i.module === "boards").map((i) => [i.href, i.group]))
-      .toEqual([["/boards", "Boards"], ["/settings/task-templates", "Boards"]])
+      .toEqual([["/boards", "Boards"], ["/boards/my-time", "Boards"], ["/settings/task-templates", "Boards"]])
     // Booking is its own section since 2026-11-10 and stands above Sales: a
     // salon lives in it, and reaching it past leads and deals is the wrong way
     // round for them.

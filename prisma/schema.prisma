@@ -26346,6 +26346,9 @@ model DealLineItem {
   /// Planned cost of one unit in the deal's currency — `procurement-costs`
   /// only. Taken from the product's purchase price when the line is added.
   plannedUnitCost Decimal?    @db.Decimal(18, 4)
+  /// once | month | year — how the line is paid, when it came from a quote
+  /// (src/lib/cpq/deal-from-quote.ts). Null: read from the catalog product.
+  billingPeriod  String?
   sortOrder      Int          @default(0)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt

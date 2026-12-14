@@ -76,7 +76,7 @@ describe("stage steps in the pipeline settings", () => {
     expect(rows()[0]).toContain(copy.kindTick)
     const options = [...container.querySelectorAll("select option")].map((o) => o.textContent)
     expect(options).toEqual(["Менеджер отмечает сам", "Сам, когда заполнено «Контакт»", "Сам, когда заполнено «Компания»",
-      "Сам, когда заполнено «Сумма сделки»", "Сам, когда заполнено «Дата закрытия»", "Сам, когда заполнено «Срок поставки»"])
+      "Сам, когда заполнено «Сумма сделки»", "Сам, когда заполнено «Дата закрытия»", "Сам, когда предложение ушло клиенту", "Сам, когда заполнено «Срок поставки»"])
 
     await setValue('input[id="stage-step-text-st-nego"]', "Указать срок поставки")
     await setValue('select[id="stage-step-field-st-nego"]', "own:delivery")

@@ -73,7 +73,7 @@ export const POST = withRlsAuth("deals", "write", async (req: NextRequest, auth,
         const sourceLines = await tx.dealLineItem.findMany({
           where: { organizationId: auth.orgId, dealId: source.id },
           orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-          select: { productId: true, name: true, sku: true, quantity: true, unitPrice: true, discountPct: true, plannedUnitCost: true, sortOrder: true },
+          select: { productId: true, name: true, sku: true, quantity: true, unitPrice: true, discountPct: true, plannedUnitCost: true, billingPeriod: true, sortOrder: true },
         })
         if (sourceLines.length > 0) {
           await tx.dealLineItem.createMany({

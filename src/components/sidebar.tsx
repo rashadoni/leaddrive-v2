@@ -859,7 +859,9 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
                         {renderSidebarItem(item)}
                         <SidebarBoardTree pathname={pathname} visible={boardTreeShown} />
                       </Fragment>
-                    ) : renderSidebarItem(item)
+                    // «Vaxtım» stands in the list under «all boards», beside «Mənim işlərim»;
+                    // folded to icons there is no such list, and it is an entry of its own.
+                    ) : item.href === "/boards/my-time" && boardTreeShown ? null : renderSidebarItem(item)
                   ))}
                 </div>
               </div>

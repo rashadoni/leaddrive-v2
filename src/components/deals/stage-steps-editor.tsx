@@ -102,7 +102,7 @@ export function StageStepsEditor({
               <span className="w-4 text-xs text-muted-foreground">{index + 1}.</span>
               <span className="min-w-0 flex-1 basis-[200px] text-xs font-medium">{step.text}</span>
               <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${step.field ? "bg-sky-50 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300" : "bg-muted text-muted-foreground"}`}>
-                {step.field ? t("kindField", { field: labelOf(step.field) }) : t("kindTick")}
+                {step.field === "quoteSent" ? t("kindQuoteSent") : step.field ? t("kindField", { field: labelOf(step.field) }) : t("kindTick")}
               </span>
               <span className="flex items-center gap-1">
                 <Button variant="ghost" size="icon" className="h-7 w-7" disabled={busy || index === 0} aria-label={t("moveUp")} onClick={() => move(index, -1)}><ArrowUp className="h-3.5 w-3.5" /></Button>
@@ -138,7 +138,7 @@ export function StageStepsEditor({
               className="h-8 w-full rounded-lg border border-input bg-background px-2 text-xs"
             >
               <option value="">{t("kindTickOption")}</option>
-              {fieldOptions.map((option) => <option key={option.value} value={option.value}>{t("kindFieldOption", { field: option.label })}</option>)}
+              {fieldOptions.map((option) => <option key={option.value} value={option.value}>{option.value === "quoteSent" ? t("kindQuoteSent") : t("kindFieldOption", { field: option.label })}</option>)}
             </select>
           </label>
           <Button variant="outline" size="sm" className="h-8 gap-1" disabled={busy || !text.trim()} onClick={() => void add()}>

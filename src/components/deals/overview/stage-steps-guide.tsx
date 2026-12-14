@@ -57,7 +57,7 @@ export function StageStepsGuide({
                   : <Circle className="h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-hidden />}
                 <span className={step.done ? "text-muted-foreground line-through" : ""}>{step.text}</span>
                 {step.done ? (
-                  <span className="text-[13px] text-muted-foreground">{t("filled")}</span>
+                  <span className="text-[13px] text-muted-foreground">{step.field === "quoteSent" ? t("quoteSentDone") : t("filled")}</span>
                 ) : canTick ? (
                   <button
                     type="button"
@@ -65,10 +65,10 @@ export function StageStepsGuide({
                     className="text-[13px] font-semibold text-primary underline underline-offset-2 hover:no-underline"
                     onClick={() => onFill(step.field as string)}
                   >
-                    {t("fill", { field: fieldLabel(step.field) })}
+                    {step.field === "quoteSent" ? t("quoteSentOpen") : t("fill", { field: fieldLabel(step.field) })}
                   </button>
                 ) : (
-                  <span className="text-[13px] text-muted-foreground">{t("waitsFor", { field: fieldLabel(step.field) })}</span>
+                  <span className="text-[13px] text-muted-foreground">{step.field === "quoteSent" ? t("quoteSentWaits") : t("waitsFor", { field: fieldLabel(step.field) })}</span>
                 )}
               </>
             )}

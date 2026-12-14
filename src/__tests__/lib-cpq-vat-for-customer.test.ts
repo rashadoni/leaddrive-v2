@@ -17,11 +17,10 @@ describe("vatForCustomer", () => {
   it("a private person, with no company of their own, pays none", () => {
     expect(vatForCustomer({ kind: "person", companyId: null })).toBe("")
   })
-  it("a deal of a company is that company's: VAT on top, as if the company had been chosen", () => {
-    const [deals] = quoteCustomerRows({ companies: null, people: null, deals: [{ id: "d1", name: "CRM", company: { id: "c1", name: "Acme" } }, { id: "d2", name: "Solo", company: null }] })
-    expect(deals.rows.map((row) => vatForCustomer(row))).toEqual(["18", null])
+  it("a deal of a company is that company's", () => {
+    expect(vatForCustomer({ kind: "deal", companyId: "c1" })).toBe("18")
   })
-  it("a deal with no company, or nobody chosen, changes nothing", () => {
+  it("a deal without a company, or nobody chosen, changes nothing", () => {
     expect(vatForCustomer({ kind: "deal", companyId: null })).toBeNull()
     expect(vatForCustomer(null)).toBeNull()
   })

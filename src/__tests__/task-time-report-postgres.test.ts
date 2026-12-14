@@ -199,6 +199,17 @@ pgDescribe("hours on tasks on a real Postgres", () => {
     expect(rows.map((row) => [row.minutes, row.endedAt?.toISOString()])).toEqual([[150, "2026-12-16T12:30:00.000Z"]])
   })
 
+  it("the rows of «Vaxtım» keep their places when an amount is corrected", async () => {
+    // Every hour written by hand for a past day stands at that day's noon, so the time alone does not order them.
+    const entries: Record<string, string> = {}
+    for (const task of ["site", "ads", "loose"]) entries[task] = (await log(task, 60, "2026-12-14")).body.data.entries[0].id
+    const rows = async () => (await week()).body.data.tasks.map((task: { id: string }) => task.id)
+    expect(await rows()).toEqual(["site", "ads", "loose"])
+    expect((await correct("site", { entryId: entries.site, minutes: 90 })).status).toBe(200)
+    expect((await correct("ads", { entryId: entries.ads, minutes: 45 })).status).toBe(200)
+    expect(await rows()).toEqual(["site", "ads", "loose"])
+  })
+
   it("«Vaxtım» is one's own week, Monday to Sunday, with the week before beside it", async () => {
     await log("site", 120, "2026-12-14")
     await log("site", 60, "2026-12-16")

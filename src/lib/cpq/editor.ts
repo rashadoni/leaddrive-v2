@@ -24,15 +24,15 @@ export const DEFAULT_VAT_PCT = 18
 
 /**
  * The VAT a quote starts with for the customer just chosen (owner 2026-12-13: «физ лицо не платит 18%, у него это
- * число меняется»): a company — 18 % on top; a private person (no company of their own) — none. A deal
- * of a company is that company's (lead → deal → quote, 2026-12-14: the quote of a company's deal used to start
- * without VAT); a deal with no company tells nothing: null, leave the quote as it is.
+ * число меняется»): a company — 18 % on top; a private person (no company of their own) — none. A deal is
+ * its company's; a deal without one tells nothing: null, leave the quote as it is.
  */
 export function vatForCustomer(customer: Pick<QuoteCustomerChoice, "kind" | "companyId"> | null): string | null {
   if (!customer) return null
   if (customer.kind === "company") return String(DEFAULT_VAT_PCT)
+  if (customer.kind === "deal" && customer.companyId) return String(DEFAULT_VAT_PCT)
   if (customer.kind === "person") return customer.companyId ? String(DEFAULT_VAT_PCT) : ""
-  return customer.companyId ? String(DEFAULT_VAT_PCT) : null
+  return null
 }
 export const DEFAULT_TRIAL_DAYS = 14
 export const TERM_CHOICES = [12, 24, 36] as const

@@ -6,7 +6,8 @@
  * Asks who the quote is for — a company, a person or a deal — and what it is called, and creates the draft. The lines are written on
  * the quote's own page, in blocks (src/components/cpq/quote-blocks-editor.tsx): the table this
  * window used to carry knew one price and one total, and a second line editor beside the real one
- * would have had to learn subscriptions, steps and «by agreement» all over again.
+ * would have had to learn subscriptions, steps and «by agreement» all over again. A quote of a deal
+ * starts with the deal's own products (owner 2026-12-14); they are changed on the quote's page.
  */
 import { useEffect, useState } from "react"
 import { useTranslations } from "next-intl"
@@ -21,7 +22,7 @@ import { toast } from "sonner"
 import { QuoteCustomerPicker } from "@/components/cpq/quote-customer-picker"
 import { quoteCustomerLinksOf, type QuoteCustomerChoice } from "@/lib/cpq/quote-customer"
 import { vatForCustomer } from "@/lib/cpq/editor"
-import { quoteLinesOfDeal, type DealLineForQuote } from "@/lib/cpq/deal-lines"
+import { quoteLinesFromDeal, type DealLineForQuote } from "@/lib/cpq/deal-from-quote"
 import { useCurrencyField } from "@/lib/use-org-default-currency"
 
 interface QuoteCreateDialogProps {
@@ -47,25 +48,24 @@ export function QuoteCreateDialog({ open, onOpenChange, onCreated, initialCustom
   const [validUntil, setValidUntil] = useState("")
   const [notes, setNotes] = useState("")
   const [saving, setSaving] = useState(false)
-  // The deal's products go into its quote unless the person says no (src/lib/cpq/deal-lines.ts).
-  const dealId = customer?.kind === "deal" ? customer.id : null
-  const [dealLines, setDealLines] = useState<{ dealId: string; currency: string; lines: DealLineForQuote[] } | null>(null)
-  const [takeLines, setTakeLines] = useState(true)
+  // The chosen deal's products: the quote starts with them, when they are priced in its currency.
+  const [deal, setDeal] = useState<{ id: string; currency: string; lines: DealLineForQuote[] } | null>(null)
+  const dealId = open && customer?.kind === "deal" ? customer.id : null
   useEffect(() => {
-    if (!open || !dealId) return
+    if (!dealId) return
     let live = true
+    const none = { id: dealId, currency: "", lines: [] }
     fetch(`/api/v1/deals/${encodeURIComponent(dealId)}/line-items`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (live) setDealLines(Array.isArray(json?.data?.lines) ? { dealId, currency: json.data.currency, lines: json.data.lines } : null)
-      })
-      .catch(() => { if (live) setDealLines(null) })
+      .then(async (res) => (res.ok ? (await res.json())?.data : null))
+      .then((data) => { if (live) setDeal(Array.isArray(data?.lines) ? { id: dealId, currency: String(data.currency ?? ""), lines: data.lines } : none) })
+      .catch(() => { if (live) setDeal(none) })
     return () => { live = false }
-  }, [open, dealId])
-  const products = dealLines && dealLines.dealId === dealId && dealLines.currency === currency.trim().toUpperCase() ? dealLines.lines : []
+  }, [dealId])
+  const dealRead = dealId === null || deal?.id === dealId
+  const dealLines = dealId !== null && deal?.id === dealId ? deal.lines : []
+  const sameCurrency = deal?.currency === currency.trim().toUpperCase()
 
   function reset() {
-    setTakeLines(true)
     setCustomer(undefined)
     setCustomerName("")
     setQuoteNumber("")
@@ -89,7 +89,7 @@ export function QuoteCreateDialog({ open, onOpenChange, onCreated, initialCustom
       // A company starts with 18 % VAT on top, a private person with none (owner 2026-12-13).
       const vat = vatForCustomer(customer)
       if (vat) body.vatPct = Number(vat)
-      if (takeLines && products.length > 0) body.lineItems = quoteLinesOfDeal(products)
+      if (dealLines.length > 0 && sameCurrency) body.lineItems = quoteLinesFromDeal(dealLines)
       if (customerName.trim()) body.customerName = customerName.trim()
       const res = await fetch("/api/v1/quotes", {
         method: "POST",
@@ -151,21 +151,16 @@ export function QuoteCreateDialog({ open, onOpenChange, onCreated, initialCustom
             <Input id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("dialog.notesPlaceholder")} />
           </div>
 
-          {products.length > 0 && (
-            <label className="flex items-center gap-2 text-sm" data-testid="quote-take-deal-lines">
-              <input type="checkbox" className="h-4 w-4" checked={takeLines} onChange={(event) => setTakeLines(event.target.checked)} />
-              {t("dialog.takeDealLines", { count: products.length })}
-            </label>
-          )}
-
-          <p className="text-sm text-muted-foreground">{t("dialog.linesNext")}</p>
+          <p className="text-sm text-muted-foreground" data-testid="quote-create-lines">
+            {dealLines.length === 0 ? t("dialog.linesNext") : sameCurrency ? t("dialog.linesFromDeal", { count: dealLines.length }) : t("dialog.linesOtherCurrency", { currency: deal?.currency ?? "" })}
+          </p>
         </div>
       </DialogContent>
       <DialogFooter>
         <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
           {t("dialog.cancel")}
         </Button>
-        <Button onClick={handleSubmit} disabled={saving}>
+        <Button onClick={handleSubmit} disabled={saving || !dealRead}>
           {saving ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin mr-2" />

@@ -438,6 +438,8 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   settings_macros: "config",
   "settings_portal-users": "config",
   "support_ai-settings": "config",
+  // One's own hours by task and day: the voice has no reader of time entries yet.
+  "boards_my-time": "pending",
   "settings_task-templates": "config",
   "settings_invoice-settings": "config",
   "settings_finance-notifications": "config",

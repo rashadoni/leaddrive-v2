@@ -63,7 +63,7 @@ for (const path of [
   ".github/workflows/hrm-tenant-capability-ui.yml", "scripts/hrm-tenant-capability-ui-browser-evidence.mjs",
   "scripts/ci/fixtures/hrm-tenant-capability-ui.sql", "prisma/schema.prisma",
   "src/app/admin/tenants/[id]/edit/page.tsx", "src/app/admin/tenants/[id]/workforce-capability-control.tsx",
-  "src/app/admin/tenants/[id]/tenant-capabilities-panel.tsx", "src/app/api/v1/admin/tenants/[id]/route.ts",
+  "src/app/admin/tenants/[id]/tenant-modules-card.tsx", "src/app/api/v1/admin/tenants/[id]/route.ts",
   "src/app/api/v1/admin/tenants/[id]/capabilities/route.ts", "src/lib/tenant-capabilities.ts",
   "src/lib/workforce/default-configuration-provisioning.ts", "src/lib/modules.ts",
   "messages/en.json", "messages/ru.json", "messages/az.json",

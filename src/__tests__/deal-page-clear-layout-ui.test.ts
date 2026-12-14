@@ -420,11 +420,11 @@ describe("the details open on demand", () => {
 })
 
 describe("from the deal to its quote and its contact (owner 2026-12-14)", () => {
-  it("an open deal with no quote offers to make one, in a window already on this deal", async () => {
+  it("the quote made from the deal carries its products and its company's VAT, and opens", async () => {
     world.deal.stage = "PROPOSAL"
     const push = vi.spyOn(stable.router, "push")
     await open()
-    await press(container.querySelector('[data-testid="deal-make-quote"]'))
+    await press(container.querySelector('[data-testid="deal-create-quote"]'))
     const make = [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === (ru as any).quotes.dialog.createDraft)
     await press(make)
     expect(sent.at(-1)).toMatchObject({
@@ -441,16 +441,10 @@ describe("from the deal to its quote and its contact (owner 2026-12-14)", () => 
     expect(push).toHaveBeenCalledWith("/quotes/q-new")
   })
 
-  it("a won deal, and a deal that has a quote, are not offered another from the header", async () => {
-    await open()
-    expect(container.querySelector('[data-testid="deal-make-quote"]')).toBeNull()
-  })
-
   it("a quote not sent yet is a thing to do; sent, it is done", async () => {
     world.deal.stage = "PROPOSAL"
     world.quotes = [{ id: "q-1", quoteNumber: "KP-2026-004", status: "draft" }]
     await open()
-    expect(container.querySelector('[data-testid="deal-make-quote"]')).toBeNull()
     const row = todo().querySelector('[data-step="quote"]')!
     expect(row.textContent).toContain("КП KP-2026-004 ещё не отправлено")
     const push = vi.spyOn(stable.router, "push")
@@ -480,6 +474,21 @@ describe("how long it stands, and a copy of it (the Dynamics 365 review, 2026-12
     expect(stage("PROPOSAL").querySelector("[data-stage-days]")?.textContent).toBe("9 дн.")
     expect(stage("LEAD").querySelector("[data-stage-days]")).toBeNull()
     expect(await readHint(stage("PROPOSAL"))).toBe("На этом этапе с 12.11.2026: 9 дн. Всего в работе: 249 дн.")
+  })
+
+  it("«Создать КП» stands at the top of an open deal and opens the window already on this deal; a closed one has no such button (owner 2026-12-14)", async () => {
+    world.deal.stage = "PROPOSAL"
+    await open()
+    const create = container.querySelector('[data-testid="deal-create-quote"]')
+    expect(create?.textContent?.trim()).toBe(copy.createQuote)
+    await press(create)
+    expect(document.querySelector('[data-testid="quote-customer-chosen"]'), "the window is open on the deal").not.toBeNull()
+
+    act(() => root.unmount())
+    root = createRoot(container)
+    world.deal.stage = "WON"
+    await open()
+    expect(container.querySelector('[data-testid="deal-create-quote"]')).toBeNull()
   })
 
   it("a won deal says how long it took", async () => {

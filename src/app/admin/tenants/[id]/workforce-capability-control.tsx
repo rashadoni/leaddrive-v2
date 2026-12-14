@@ -4,7 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
-import type { CapabilityRow } from "./tenant-capabilities-panel"
+
+/** The part of `…/capabilities` this control reads. */
+export interface CapabilityRow {
+  id: string
+  enabled: boolean
+}
 
 interface Props {
   tenantId: string
