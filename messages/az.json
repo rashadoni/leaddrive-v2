@@ -28308,6 +28308,8 @@
       "created": "Yaradılıb"
     },
     "dialog": {
+      "linesOtherCurrency": "Sövdələşmənin məhsulları {currency} valyutasındadır, ona görə təklifə əlavə olunmayacaq. Məhsulları təklifin öz səhifəsində əlavə edin.",
+      "linesFromDeal": "Sövdələşmədəki məhsullar ({count}) qiymətləri ilə təklifə əlavə olunacaq. Onları təklifin öz səhifəsində dəyişə bilərsiniz.",
       "linesNext": "Sətirləri növbəti ekranda əlavə edəcəksiniz — orada özləri «Hər ay» və «Bir dəfə» bloklarına düşür.",
       "title": "Yeni təklif",
       "quoteNumber": "Təklifin nömrəsi",
@@ -38885,6 +38887,8 @@
     "note": "Qeyd"
   },
   "dealPage": {
+    "createQuoteHint": "Bu sövdələşmə üçün yeni təklif: müştəri və məhsullar sövdələşmədən götürülür.",
+    "createQuote": "Kommersiya təklifi yarat",
     "actionFailed": "Alınmadı. Yenidən cəhd edin.",
     "add": "Əlavə et",
     "addContact": "Kontakt əlavə et",

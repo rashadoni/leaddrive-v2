@@ -22,6 +22,7 @@ import { Badge } from "@/components/ui/badge"
 import { MotionPage } from "@/components/ui/motion"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import {
+  FileText,
   ArrowLeft, Pencil, Trash2, AlertCircle, Tag, X, Loader2, Layers3, Banknote, Wallet, UserRound, CalendarClock,
   Building2, Megaphone, Phone, Plus, Sparkles, Package, History, Check, Contact, Copy,
 } from "lucide-react"
@@ -53,6 +54,7 @@ import { DealFiles } from "@/components/deals/deal-files"
 import { DealChangeApprovals } from "@/components/deals/deal-change-approvals"
 import { OffersTab } from "@/components/deals/offers-tab"
 import { DealQuotes } from "@/components/deals/deal-quotes"
+import { QuoteCreateDialog } from "@/components/cpq/quote-create-dialog"
 import { InvoicesTab } from "@/components/deals/invoices-tab"
 import { DealCompetitorsSection, DealContactRolesSection, DealTeamSection, type DealCompetitor } from "@/components/deals/deal-people"
 import { DealStageTrack, type TrackStage } from "@/components/deals/overview/deal-stage-track"
@@ -406,6 +408,7 @@ export default function DealDetailPage() {
   const [offersCount, setOffersCount] = useState(0)
   // The deal's КП (`Quote`). `offersCount` counts the old offers (`Offer`), shown only on a deal that has them.
   const [quotesCount, setQuotesCount] = useState(0)
+  const [quoteOpen, setQuoteOpen] = useState(false)
   const [invoices, setInvoices] = useState<InvoiceLike[]>([])
   const [tasks, setTasks] = useState<PlannedTask[]>([])
   const [completedTasks, setCompletedTasks] = useState(0)
@@ -809,6 +812,7 @@ export default function DealDetailPage() {
             dealId={id}
             dealName={deal.name}
             companyName={deal.company?.name}
+            companyId={deal.company?.id}
             currency={deal.currency}
             orgId={orgId}
             canCreate={may("offers", "write")}
@@ -963,6 +967,14 @@ export default function DealDetailPage() {
           </div>
         </div>
         <div data-tour-id="deal-quick-actions" className="flex flex-wrap items-center gap-2 max-sm:w-full">
+          {/* The quote is what an open deal is for; it stood two presses below the fold (owner 2026-12-14). */}
+          {kind === "open" && may("offers", "write") && (
+            <Hint text={td("createQuoteHint")}>
+              <Button size="sm" data-testid="deal-create-quote" className="h-9 gap-1.5 max-sm:w-full" onClick={() => setQuoteOpen(true)}>
+                <FileText className="h-4 w-4" /> {td("createQuote")}
+              </Button>
+            </Hint>
+          )}
           <RecordDiscussion record="deal" recordId={id} title={deal.name} className="max-sm:flex-1" />
           <Hint text={td("reachHint")}>
             <Button variant="outline" size="sm" className="h-9 gap-1.5 max-sm:flex-1" onClick={() => openInline(inline?.kind === "reach" ? null : { kind: "reach" })}>
@@ -1007,6 +1019,14 @@ export default function DealDetailPage() {
           )}
         </div>
       </div>
+
+      <QuoteCreateDialog
+        open={quoteOpen}
+        onOpenChange={setQuoteOpen}
+        initialCustomer={{ kind: "deal", id, label: deal.company?.name || deal.name, detail: deal.name, companyId: deal.company?.id ?? null }}
+        initialCurrency={deal.currency}
+        onCreated={quoteId => { setQuoteOpen(false); router.push(`/quotes/${quoteId}`) }}
+      />
 
       {/* ── Stages: one thin track, «lost» apart ── */}
       <div data-tour-id="deal-stage-progress">

@@ -411,6 +411,21 @@ describe("how long it stands, and a copy of it (the Dynamics 365 review, 2026-12
     expect(await readHint(stage("PROPOSAL"))).toBe("На этом этапе с 12.11.2026: 9 дн. Всего в работе: 249 дн.")
   })
 
+  it("«Создать КП» stands at the top of an open deal and opens the window already on this deal; a closed one has no such button (owner 2026-12-14)", async () => {
+    world.deal.stage = "PROPOSAL"
+    await open()
+    const create = container.querySelector('[data-testid="deal-create-quote"]')
+    expect(create?.textContent?.trim()).toBe(copy.createQuote)
+    await press(create)
+    expect(document.querySelector('[data-testid="quote-customer-chosen"]'), "the window is open on the deal").not.toBeNull()
+
+    act(() => root.unmount())
+    root = createRoot(container)
+    world.deal.stage = "WON"
+    await open()
+    expect(container.querySelector('[data-testid="deal-create-quote"]')).toBeNull()
+  })
+
   it("a won deal says how long it took", async () => {
     world.deal.stageChangedAt = new Date(2026, 5, 2, 12).toISOString()
     await open()

@@ -139,3 +139,35 @@ export function matchDealLines(
     return id ? { ...line, id } : line
   })
 }
+
+/** A deal's line as `GET /api/v1/deals/[id]/line-items` gives it. */
+export interface DealLineForQuote {
+  productId: string | null
+  name: string
+  sku: string | null
+  quantity: number
+  unitPrice: number | null
+  discountPct: number
+  billingPeriod: BillingPeriod | null
+  unit: string | null
+}
+
+/**
+ * The way back: what a new quote of a deal starts with (owner 2026-12-14: «создать КП на основании сделки») —
+ * the deal's products at the deal's prices. A line nobody has priced yet is «by agreement», never free.
+ */
+export function quoteLinesFromDeal(lines: readonly DealLineForQuote[]) {
+  return lines.map((line, index) => ({
+    productId: line.productId,
+    productName: line.name.slice(0, 200),
+    sku: line.sku?.slice(0, 64) || null,
+    // Only a service is sold in parts (src/lib/cpq/line-types.ts).
+    ...(Number.isInteger(line.quantity) ? {} : { productType: "service" as const }),
+    quantity: line.quantity,
+    unitPrice: line.unitPrice ?? 0,
+    ...(line.unitPrice === null ? { priceOnRequest: true } : line.discountPct > 0 ? { lineDiscountPct: line.discountPct } : {}),
+    billingPeriod: line.billingPeriod ?? ("once" as const),
+    unit: line.unit,
+    sortOrder: index,
+  }))
+}

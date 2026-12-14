@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { dealLinesFromQuote, matchDealLines, ownProductValues, saysTheSameToDeal, type QuoteForDeal, type QuoteForDealLine } from "@/lib/cpq/deal-from-quote"
+import { dealLinesFromQuote, matchDealLines, ownProductValues, quoteLinesFromDeal, saysTheSameToDeal, type QuoteForDeal, type QuoteForDealLine } from "@/lib/cpq/deal-from-quote"
+import { lineItemSchema, resolveQuoteLines } from "@/lib/cpq/line-input"
 import { dealAmount } from "@/lib/deals/line-items"
 
 /** «Если я отправляю КП, карточка должна сама изменяться везде, где есть данные» (owner 2026-12-14). */
@@ -64,5 +65,21 @@ describe("own fields that name the product", () => {
     expect(ownProductValues([product], { product: "CRM" }, lines)).toEqual({})
     expect(ownProductValues([{ ...product, adminOnly: true }], {}, lines)).toEqual({})
     expect(ownProductValues([{ ...product, options: ["Bakı", "Gəncə"] }, { ...product, fieldType: "text", options: [] }], {}, lines)).toEqual({})
+  })
+})
+
+describe("a new quote of a deal starts with the deal's products", () => {
+  it("their prices, percents and periods; a part of a service; a line without a price is «by agreement», not free", () => {
+    const base = { productId: null, sku: null, unit: null, discountPct: 0, billingPeriod: null }
+    const lines = quoteLinesFromDeal([
+      { ...base, productId: "p-crm", name: "CRM", quantity: 20, unitPrice: 50, discountPct: 10, billingPeriod: "month", unit: "istifadəçi" },
+      { ...base, name: "Təlim", quantity: 1.5, unitPrice: 200 },
+      { ...base, name: "1C inteqrasiyası", quantity: 1, unitPrice: null },
+    ])
+    for (const line of lines) expect(lineItemSchema.safeParse(line).success, line.productName).toBe(true)
+    const resolved = resolveQuoteLines(lines.map((line) => lineItemSchema.parse(line)))
+    expect(resolved.map((l) => [l.productName, l.billingPeriod, Number(l.lineTotal), l.optional])).toEqual([
+      ["CRM", "month", 900, false], ["Təlim", "once", 300, false], ["1C inteqrasiyası", "once", 0, true],
+    ])
   })
 })
