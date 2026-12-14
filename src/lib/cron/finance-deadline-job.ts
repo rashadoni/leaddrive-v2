@@ -3,7 +3,10 @@ import { runWithRlsBypass } from "@/lib/rls-context"
 import { withJobLease } from "@/lib/cron/job-lease"
 import { APP_URL } from "@/lib/domains"
 import { financeTelegramTarget, readFinanceNotifSettings } from "@/lib/finance/notification-settings"
+import { financeTelegramText } from "@/lib/finance/notice-letter"
 import { sendFinanceTelegram } from "@/lib/finance/telegram-send"
+import { contractsExpiredLetter, newlyOverdueLetter } from "@/lib/notifications/crm-notice-text"
+import { organizationLocale } from "@/lib/ticketing/customer-locale"
 import { expireEndedContracts } from "@/lib/contract-lifecycle/expire-ended"
 import { autoRenewEndedContracts } from "@/lib/contract-lifecycle/auto-renew-ended"
 import { terminateScheduledContracts } from "@/lib/contract-lifecycle/terminate-scheduled"
@@ -111,25 +114,27 @@ async function runOrganization(org: JobOrganization, now: Date, summary: Finance
   })
 
   // Each organization hears about its own items in its own chat, through its
-  // own bot, and only if it asked for overdue notices in Telegram. This loop
-  // used to post every organization's counts to one installation-wide chat.
+  // own bot, in its own language, and only if it asked for overdue notices in
+  // Telegram. This loop used to post every organization's counts to one
+  // installation-wide chat.
   const notif = readFinanceNotifSettings(org.settings)
   const telegram = notif.overdue.enabled && notif.overdue.channels.includes("telegram")
     ? financeTelegramTarget(notif)
     : null
   if (!telegram) return
+  const locale = organizationLocale(org.settings)
 
   if (bills.count > 0 || invoices.count > 0) {
     await sendFinanceTelegram(
       telegram,
-      `🔴 <b>[Auto-check] New overdue items</b>\n\nOverdue bills: ${bills.count}\nOverdue invoices: ${invoices.count}\n\n📎 <a href="${APP_URL}/finance">Open finance</a>`,
+      financeTelegramText(newlyOverdueLetter({ bills: bills.count, invoices: invoices.count })(locale), "🔴", `${APP_URL}/finance`),
     )
   }
 
   if (expiredContracts.count > 0) {
     await sendFinanceTelegram(
       telegram,
-      `📋 <b>[Contracts] Status auto-update</b>\n\nExpired: ${expiredContracts.count}\n\n📎 <a href="${APP_URL}/contracts">Open contracts</a>`,
+      financeTelegramText(contractsExpiredLetter({ count: expiredContracts.count })(locale), "📋", `${APP_URL}/contracts`),
     )
   }
 }

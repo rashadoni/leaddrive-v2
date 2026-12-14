@@ -10,7 +10,7 @@
 import { describe, expect, it } from "vitest"
 import { locales, type Locale } from "@/i18n/routing"
 import * as notices from "@/lib/notifications/crm-notice-text"
-import type { NoticeText } from "@/lib/notifications/crm-notice-text"
+import type { FinanceLetterText, FinanceLetterWords, NoticeText } from "@/lib/notifications/crm-notice-text"
 
 const milestone = { ticket: "T-1", name: null, type: "first_response" }
 
@@ -47,10 +47,10 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   invoicePaidNotice: [[notices.invoicePaidNotice({ number: "INV-1" }), ["INV-1"]]],
   invoiceOverdueNotice: [[notices.invoiceOverdueNotice({ number: "INV-1" }), ["INV-1"]]],
   quoteStatusNotice: (["sent", "accepted", "rejected"] as const).map((status) => [notices.quoteStatusNotice({ number: "Q-7", status }), ["Q-7"]]),
-  overduePaymentsNotice: (["bills", "invoices"] as const).map((of) => [notices.overduePaymentsNotice({ of, count: 2, total: "900 AZN" }), ["2", "900 AZN"]]),
+  overduePaymentsNotice: (["bills", "invoices"] as const).map((of) => [notices.overduePaymentsNotice({ of, count: 2, total: 900, currency: "AZN" }), ["2", "900 AZN"]]),
   upcomingDeadlinesNotice: [[notices.upcomingDeadlinesNotice({ toPay: 2, awaiting: 3 }), ["2", "3"]]],
-  paymentOrderNotice: (["executed", "pending"] as const).map((state) => [notices.paymentOrderNotice({ number: "PO-1", counterparty: "Nur", amount: "900 AZN", state }), ["PO-1", "Nur", "900 AZN"]]),
-  billPaymentNotice: [null, "70 AZN"].map((remaining) => [notices.billPaymentNotice({ number: "B-1", paid: "900 AZN", remaining }), ["B-1", "900 AZN", remaining ?? ""]]),
+  paymentOrderNotice: (["executed", "pending"] as const).map((state) => [notices.paymentOrderNotice({ number: "PO-1", counterparty: "Nur", amount: 900, currency: "AZN", state }), ["PO-1", "Nur", "900 AZN"]]),
+  billPaymentNotice: [0, 70].map((remaining) => [notices.billPaymentNotice({ number: "B-1", paid: 900, remaining, currency: "AZN" }), ["B-1", "900 AZN", remaining ? "70 AZN" : ""]]),
   campaignSentNotice: (["email", "sms", "telegram"] as const).map((channel) => [notices.campaignSentNotice({ name: "C-1", channel, sent: 7, total: 9 }), ["C-1", "7", "9"]]),
   scheduledCampaignNotSentNotice: [
     ...["SEGMENT_MISSING", "SOURCE_MISSING", "MAIL_NOT_CONNECTED", "LETTER_EMPTY", "NO_RECIPIENTS"].map((code): [NoticeText, string[]] => [notices.scheduledCampaignNotSentNotice({ name: "C-1", refusal: { code, error: "An English sentence" } }), ["C-1"]]),
@@ -89,6 +89,23 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   recordFiledNotice: (["claim", "patient", "outage", "subscriber", "publicCase"] as const).map((record) => [notices.recordFiledNotice(record), []]),
 }
 
+const due = { number: "B-1", party: "Nur", amount: 900, dueDate: "2026-12-05" }
+const order = { number: "PO-1", counterparty: "Nur", amount: 900, currency: "AZN", purpose: "AC-12" }
+
+/** What the organization's finance chat and its finance letter say (finance/telegram-notify, cron/finance-deadline-job). */
+const LETTERS: Record<string, Array<[FinanceLetterText, string[]]>> = {
+  overduePaymentsLetter: [
+    ...(["bills", "invoices"] as const).map((of): [FinanceLetterText, string[]] => [notices.overduePaymentsLetter({ of, rows: [due], currency: "AZN" }), ["B-1", "Nur", "900 AZN", "2026"]]),
+    [notices.overduePaymentsLetter({ of: "bills", rows: Array.from({ length: 13 }, () => due), currency: "AZN" }), ["13", "3"]],
+  ],
+  upcomingDeadlinesLetter: [[notices.upcomingDeadlinesLetter({ toPay: [due], awaiting: [{ ...due, number: "INV-1", amount: 70 }], days: 7, currency: "AZN" }), ["B-1", "INV-1", "900 AZN", "70 AZN", "7"]]],
+  paymentOrderLetter: (["executed", "pending"] as const).map((state) => [notices.paymentOrderLetter({ ...order, state }), ["PO-1", "Nur", "900 AZN", "AC-12"]]),
+  billPaymentLetter: [0, 70].map((remaining) => [notices.billPaymentLetter({ number: "B-1", vendor: "Nur", paid: 900, remaining, currency: "AZN" }), ["B-1", "Nur", "900 AZN", remaining ? "70 AZN" : ""]]),
+  newlyOverdueLetter: [[notices.newlyOverdueLetter({ bills: 2, invoices: 3 }), ["2", "3"]]],
+  contractsExpiredLetter: [[notices.contractsExpiredLetter({ count: 4 }), ["4"]]],
+  financeChatConnectedLetter: [[notices.financeChatConnectedLetter(), []]],
+}
+
 const CYRILLIC = /\p{Script=Cyrillic}/u
 const AZERBAIJANI = /[əğışçöüƏĞİŞÇÖÜ]/
 
@@ -96,6 +113,33 @@ describe("the CRM's notices in three languages", () => {
   it("a new notice is checked here too", () => {
     const written = Object.keys(notices).filter((name) => name.endsWith("Notice"))
     expect(Object.keys(SAMPLES).sort()).toEqual(written.sort())
+    expect(Object.keys(LETTERS).sort()).toEqual(Object.keys(notices).filter((name) => name.endsWith("Letter")).sort())
+  })
+
+  it.each(Object.entries(LETTERS))("%s", (_name, wordings) => {
+    for (const [text, about] of wordings) {
+      const said = Object.fromEntries(locales.map((locale) => [locale, text(locale)])) as Record<Locale, FinanceLetterWords>
+      const whole = (locale: Locale) => [
+        said[locale].subject, said[locale].title, said[locale].open,
+        ...said[locale].groups.flatMap((group) => [group.heading ?? "", ...group.lines.map((line) => `${line.text}${line.sum ?? ""}${line.note ?? ""}`)]),
+      ].join("\n")
+      for (const field of ["subject", "title", "open"] as const) expect(new Set(locales.map((locale) => said[locale][field])).size, JSON.stringify(said)).toBe(locales.length)
+      expect(whole("az"), "Cyrillic in an Azerbaijani letter").not.toMatch(CYRILLIC)
+      expect(whole("en"), "Cyrillic in an English letter").not.toMatch(CYRILLIC)
+      expect(whole("ru"), "no Russian in a Russian letter").toMatch(CYRILLIC)
+      expect(whole("ru") + whole("en"), "Azerbaijani in another language").not.toMatch(AZERBAIJANI)
+      for (const locale of locales) {
+        expect(whole(locale)).not.toMatch(/undefined|null|NaN/)
+        for (const fact of about) expect(whole(locale)).toContain(fact)
+      }
+    }
+  })
+
+  it("a sum is written as the reader writes it, with cents only when there are any", () => {
+    const paid = (locale: Locale, amount: number) => notices.billPaymentNotice({ number: "B-1", paid: amount, remaining: 0, currency: "AZN" })(locale).message
+    expect([paid("az", 12500), paid("ru", 1234567.5), paid("en", 12500.05)]).toEqual([
+      "B-1: 12 500 AZN. Tam ödənilib", "B-1: 1 234 567,50 AZN. Оплачен полностью", "B-1: 12,500.05 AZN. Fully paid",
+    ])
   })
 
   it.each(Object.entries(SAMPLES))("%s", (_name, wordings) => {

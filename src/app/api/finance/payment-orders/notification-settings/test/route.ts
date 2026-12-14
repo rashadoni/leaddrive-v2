@@ -2,7 +2,10 @@ import { NextResponse } from "next/server"
 import { withRlsAuth } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
 import { financeTelegramTarget, readFinanceNotifSettings } from "@/lib/finance/notification-settings"
+import { financeTelegramText } from "@/lib/finance/notice-letter"
 import { sendFinanceTelegram } from "@/lib/finance/telegram-send"
+import { financeChatConnectedLetter } from "@/lib/notifications/crm-notice-text"
+import { organizationLocale } from "@/lib/ticketing/customer-locale"
 
 // POST — send a test message through the organization's saved bot into its saved chat.
 // The notifier never reports a failure to anyone (a notice must not fail a
@@ -24,7 +27,7 @@ export const POST = withRlsAuth("finance", "write", async (_req, { orgId }) => {
 
   const result = await sendFinanceTelegram(
     target,
-    "✅ <b>LeadDrive</b>\n\nFinance notifications are connected to this chat.",
+    financeTelegramText(financeChatConnectedLetter()(organizationLocale(org?.settings)), "✅"),
   )
   if (!result.ok) {
     return NextResponse.json(

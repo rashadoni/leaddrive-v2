@@ -34,6 +34,12 @@ describe("ENTITY_TO_MODULE", () => {
     expect(ENTITY_TO_MODULE["budget_plan"]).toBeDefined()
   })
 
+  it("the treasury's notices follow the `finance` right — not `invoices`, which a sales rep holds", () => {
+    // Until 2026-12-13 none of the three was here: the rows were written and the bell showed them to nobody.
+    expect([ENTITY_TO_MODULE["bill"], ENTITY_TO_MODULE["payment_order"], ENTITY_TO_MODULE["finance"]]).toEqual(["finance", "finance", "finance"])
+    expect(deriveSection("payment_order")).toBe("Finance")
+  })
+
   // MC-T4 nav re-tag: navItems now carry GROUP module ids while ENTITY_TO_MODULE
   // deliberately keeps the legacy vocabulary (delivery-gate granularity — see
   // taxonomy.ts moduleToSection). The invariant is therefore RESOLUTION, not

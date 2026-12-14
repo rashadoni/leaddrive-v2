@@ -3,6 +3,7 @@ import { attendanceReminderWebFilter } from "@/lib/mtm/attendance-reminder-notif
 import { ATTENDANCE_REMINDER_ENTITY, ATTENDANCE_REMINDER_URL } from "@/lib/mtm/attendance-reminder-contract"
 import { MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY, MTM_ATTENDANCE_RISK_NOTIFICATION_URL } from "@/lib/mtm/attendance-risk-notification"
 import { MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY, MTM_ATTENDANCE_REQUEST_NOTIFICATION_URL } from "@/lib/mtm/attendance-request-notification"
+import { FINANCE_NOTICE_PATHS } from "@/lib/finance/notice-paths"
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getOrgModuleContext } from "@/lib/api-auth"
@@ -85,6 +86,7 @@ const notificationListUrls: Record<string, string> = {
   [MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY]: MTM_ATTENDANCE_REQUEST_NOTIFICATION_URL,
   [ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY]: ATTENDANCE_EXPLANATION_NOTIFICATION_URL,
   [SEQUENCE_DIGEST_ENTITY]: SEQUENCE_DIGEST_URL,
+  ...FINANCE_NOTICE_PATHS,
 }
 
 function getNotificationUrl(notification: NotificationTarget) {

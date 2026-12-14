@@ -29,9 +29,14 @@ import { AI_BUDGET_NOTIFICATION_ENTITY, AI_BUDGET_NOTIFICATION_URL } from "@/lib
 import { COMPANY_MAIL_NOTIFICATION_ENTITY, COMPANY_MAIL_NOTIFICATION_URL } from "@/lib/company-mail/notification"
 import { SEQUENCE_DIGEST_ENTITY, SEQUENCE_DIGEST_URL } from "@/lib/sequence-digest-contract"
 import { discussionNoticeUrl } from "@/lib/discussions/model"
+import { FINANCE_NOTICE_PATHS } from "@/lib/finance/notice-paths"
 
 /** Derive a click-through URL from the entity type + id. */
 function deriveNotificationUrl(entityType?: string, entityId?: string): string {
+  // A bill, a payment order and the coming deadlines open a tab of «Finance», with a record of their own or without.
+  if (entityType && Object.hasOwn(FINANCE_NOTICE_PATHS, entityType)) return FINANCE_NOTICE_PATHS[entityType as keyof typeof FINANCE_NOTICE_PATHS]
+  // «Overdue invoices: 3» is about no single one of them.
+  if (entityType === "invoice" && !entityId) return "/invoices"
   if (!entityType || !entityId) return "/notifications"
   const discussion = discussionNoticeUrl(entityType, entityId)
   if (discussion) return discussion
