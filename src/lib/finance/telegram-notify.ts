@@ -13,7 +13,7 @@
  */
 
 import { prisma } from "@/lib/prisma"
-import { defaultLocale, type Locale } from "@/i18n/routing"
+import type { Locale } from "@/i18n/routing"
 import { sendEmail } from "@/lib/email"
 import { APP_URL } from "@/lib/domains"
 import { organizationLocale } from "@/lib/ticketing/customer-locale"
@@ -32,7 +32,6 @@ import {
 } from "@/lib/notifications/crm-notice-text"
 import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 import {
-  FINANCE_NOTIF_DEFAULTS,
   financeTelegramTarget,
   readFinanceNotifSettings,
   type FinanceNotifCategory,
@@ -42,16 +41,20 @@ import { financeEmailHtml, financeTelegramText } from "@/lib/finance/notice-lett
 import { FINANCE_NOTICE_PATHS, type FinanceNoticeEntity } from "@/lib/finance/notice-paths"
 import { sendFinanceTelegram } from "@/lib/finance/telegram-send"
 
-/** Where the organization wants its finance notices, and the language its chat and its letter are written in. */
-async function readNoticeSettings(orgId: string): Promise<{ settings: FinanceNotifSettings; locale: Locale }> {
+/**
+ * Where the organization wants its finance notices, and the language its chat and its letter are written in. Null when
+ * that could not be read: the defaults ring the bell, and an organization may have switched it off.
+ */
+async function readNoticeSettings(orgId: string): Promise<{ settings: FinanceNotifSettings; locale: Locale } | null> {
   try {
     const org = await prisma.organization.findUnique({
       where: { id: orgId },
       select: { settings: true },
     })
     return { settings: readFinanceNotifSettings(org?.settings), locale: organizationLocale(org?.settings) }
-  } catch {
-    return { settings: FINANCE_NOTIF_DEFAULTS, locale: defaultLocale }
+  } catch (e) {
+    console.error("[Finance Notice] settings not read, nothing is sent:", e)
+    return null
   }
 }
 
@@ -74,7 +77,9 @@ type FinanceNotice = {
 
 /** Send a notice to every channel its category has on. Never throws: a notice must not fail the payment it tells of. */
 async function sendToChannels(orgId: string, notice: FinanceNotice): Promise<void> {
-  const { settings, locale } = await readNoticeSettings(orgId)
+  const read = await readNoticeSettings(orgId)
+  if (!read) return
+  const { settings, locale } = read
   const category = notice.category(settings)
   if (!category.enabled) return
 
