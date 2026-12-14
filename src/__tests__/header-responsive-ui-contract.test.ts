@@ -8,7 +8,9 @@ describe("global header responsive contract", () => {
   it("protects the labelled app launcher from utility-action collisions on tablets", () => {
     expect(header).toContain('data-testid="global-header"')
     expect(header).toContain('data-testid="global-header-actions"')
-    expect(header).toContain("hidden max-w-24 truncate text-sm font-semibold text-foreground sm:inline sm:max-w-32 xl:max-w-none")
+    expect(header).toContain("hidden max-w-24 truncate text-sm font-semibold text-foreground sm:inline sm:max-w-32 xl:hidden xl:max-w-none xl:@min-[52rem]/header:inline")
+    // Beside an open side panel the header is narrower than the window says: the name leaves instead of shrinking to «L.».
+    expect(header).toContain('className="@container/header ')
     expect(header).toContain('<span className="hidden sm:inline">{tNav("allApps")}</span>')
     expect(header).toContain('<span className="hidden xl:inline">{t("search")}</span>')
     expect(header).toContain('<button aria-label={t("search")} title={t("search")}')
