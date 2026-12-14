@@ -5,6 +5,8 @@
  *
  *  - The first device gets in only by a link made in the old administration plus the code from a letter;
  *    five wrong codes end it, and a second link is not given once a device is in.
+ *  - It also gets in from the sign-in page itself: the administrator's own password, whatever other
+ *    companies the same e-mail has accounts in, and the letter after it — never once a device is in.
  *  - A finger opens a session and the administration answers to it; the same answer sent twice, one made
  *    for another site, one without the finger and one from an unknown device open nothing.
  *  - A change is taken only from a page of the administration's own address, and leaves a journal line.
@@ -31,6 +33,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { NextRequest, type NextResponse } from "next/server"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import bcrypt from "bcryptjs"
 import { SoftAuthenticator } from "./fixtures/soft-authenticator"
 
 const adminUrl = process.env.PLATFORM_ADMIN_TEST_DATABASE_URL
@@ -128,7 +131,7 @@ const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 
   let rls!: typeof import("@/lib/rls-context")
   let secrets!: typeof import("@/lib/platform-admin/secrets")
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- route handlers of different shapes
-  const routes = {} as Record<"setup" | "finger" | "fingerCheck" | "letter" | "letterCheck" | "paper" | "devices" | "devicesCheck" | "device" | "paperCodes" | "password" | "alerts" | "signOut" | "touch" | "modules" | "visits" | "leave" | "users" | "user", Record<string, any>>
+  const routes = {} as Record<"setup" | "first" | "finger" | "fingerCheck" | "letter" | "letterCheck" | "paper" | "devices" | "devicesCheck" | "device" | "paperCodes" | "password" | "alerts" | "signOut" | "touch" | "modules" | "visits" | "leave" | "users" | "user", Record<string, any>>
   let createdDb = false
   let createdRole = false
 
@@ -190,6 +193,7 @@ const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 
     rls = await import("@/lib/rls-context")
     secrets = await import("@/lib/platform-admin/secrets")
     routes.setup = await import("@/app/api/v1/admin/platform-sign-in/route")
+    routes.first = await import("@/app/api/v1/platform/first-sign-in/route")
     routes.finger = await import("@/app/api/v1/platform/finger/route")
     routes.fingerCheck = await import("@/app/api/v1/platform/finger/check/route")
     routes.letter = await import("@/app/api/v1/platform/device-code/route")
@@ -262,6 +266,55 @@ const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 
     expect((await setupLink()).status).toBe(409)
     const second = mac()
     expect((await second.send(routes.letter.POST, "/api/v1/platform/device-code", "POST", { setup: link.token })).body).toEqual({ code: "EXPIRED" })
+  })
+
+  it("starts the first device from the sign-in page by the administrator's own password, not another company's", async () => {
+    const page = await import("@/lib/platform-admin/devices")
+    const setPassword = (id: string, password: string) => bypass(async () => prisma.user.update({ where: { id }, data: { passwordHash: await bcrypt.hash(password, 4) } }))
+    await setPassword(OWNER, "leaddrive-fixture")
+    await setPassword(OWNER_ELSEWHERE, "elsewhere-fixture")
+    await setPassword(STAFF, "staff-fixture")
+    const first = (browser: Browser, email: string, password: string) =>
+      browser.send(routes.first.POST, "/api/v1/platform/first-sign-in", "POST", { email, password })
+    expect(await page.firstSignInOpen()).toBe(true)
+
+    const browser = mac()
+    // The same e-mail's account in another company, and a colleague's: neither is the administrator's.
+    expect((await first(browser, "owner@example.test", "elsewhere-fixture")).body).toEqual({ code: "WRONG_PASSWORD" })
+    expect((await first(browser, "staff@example.test", "staff-fixture")).body).toEqual({ code: "WRONG_PASSWORD" })
+    expect(outside.letters).toHaveLength(0)
+
+    const started = await first(browser, " Owner@Example.test ", "leaddrive-fixture")
+    expect(started.status).toBe(200)
+    expect(outside.letters.at(-1)).toMatchObject({ to: "owner@example.test", oneTimeLink: true })
+    // The password alone opens nothing and adds nothing.
+    expect(await mayWork(browser)).toBe(false)
+    expect((await addDevice(browser)).body).toEqual({ code: "CODE_FIRST" })
+    expect((await browser.send(routes.letterCheck.POST, "/api/v1/platform/device-code/check", "POST", { code: lastCode() })).status).toBe(200)
+    expect((await addDevice(browser)).body).toMatchObject({ ok: true, first: true })
+    expect(await mayWork(browser)).toBe(true)
+
+    expect(await page.firstSignInOpen()).toBe(false)
+    expect((await first(mac(), "owner@example.test", "leaddrive-fixture")).body).toEqual({ code: "ALREADY_SET_UP" })
+    const refused = await bypass(() => prisma.platformEvent.count({ where: { kind: "sign_in_refused", detail: { path: ["reason"], equals: "password" } } }))
+    expect(refused).toBe(2)
+  })
+
+  it("stops the guessing of that password, and asks an account with a second factor to go the old way", async () => {
+    const first = (browser: Browser, password: string) =>
+      browser.send(routes.first.POST, "/api/v1/platform/first-sign-in", "POST", { email: "owner@example.test", password })
+    await bypass(async () => prisma.user.update({ where: { id: OWNER }, data: { passwordHash: await bcrypt.hash("leaddrive-fixture", 4), totpEnabled: true } }))
+    expect((await first(mac(), "leaddrive-fixture")).body).toEqual({ code: "SECOND_FACTOR" })
+    await bypass(() => prisma.user.update({ where: { id: OWNER }, data: { totpEnabled: false } }))
+
+    const guesser = mac()
+    const tries = await Promise.all(Array.from({ length: 8 }, (_, i) => first(guesser, `guess-${i}`)))
+    expect(tries.filter((answer) => answer.body.code === "WRONG_PASSWORD")).toHaveLength(5)
+    for (let i = 0; i < 20; i++) await first(mac(), `guess-${i}`) // each from its own address
+    expect((await first(mac(), "leaddrive-fixture")).body).toEqual({ code: "TOO_MANY" })
+
+    await bypass(() => prisma.platformAdmin.upsert({ where: { userId: OWNER }, create: { userId: OWNER, passwordSignInOffAt: new Date() }, update: { passwordSignInOffAt: new Date() } }))
+    expect((await first(mac(), "leaddrive-fixture")).body).toEqual({ code: "ALREADY_SET_UP" })
   })
 
   it("ends a letter after five wrong codes, however fast they come, and does not send letters without end", async () => {

@@ -4,13 +4,15 @@
  * A new device always needs the code from a letter first, and then one of two things: a finger on a
  * device that is already in, or a paper code. A paper code opens a session that can only add a device,
  * and adding it removes every earlier one — the paper is for the day they are all gone.
- * The very first device has nothing to stand on yet: it starts from a link made in the old
- * administration, plus the same letter.
+ * The very first device has nothing to stand on yet: it starts from the administrator's own password —
+ * asked on the sign-in page itself, or already given in the old administration — plus the same letter.
  */
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { sendEmail } from "@/lib/email"
+import { pickCandidateByPassword } from "@/lib/auth-credentials"
+import { resolveTwoFactorMethod } from "@/lib/two-factor-policy"
 import { hashMailCode, hashRecoveryCode, hashToken, newMailCode, newRecoveryCode, newToken, readRecoveryCode, RECOVERY_CODE_COUNT } from "./secrets"
 import { PLATFORM_ADMIN_ORIGIN, PLATFORM_SETUP_PATH } from "./host"
 import { openPlatformSession, type PlatformSessionView } from "./session"
@@ -35,8 +37,8 @@ async function administrator() {
   return admin?.user ?? null
 }
 
-/** From the old administration only, and only while no device is in. */
-export async function makeSetupLink(userId: string, origin: PlatformRequestOrigin): Promise<string | null> {
+/** Starts the first device, and only while none is in. The caller has checked the person. */
+async function makeSetupToken(userId: string, origin: PlatformRequestOrigin): Promise<string | null> {
   return runWithRlsBypass(async () => {
     const user = await prisma.user.findFirst({ where: { id: userId, role: "superadmin", isActive: true }, select: { id: true } })
     if (!user) return null
@@ -47,9 +49,47 @@ export async function makeSetupLink(userId: string, origin: PlatformRequestOrigi
     await prisma.platformSignInStep.create({
       data: { secretHash: hashToken(token), purpose: "setup", userId, ip: origin.ip, expiresAt: new Date(Date.now() + STEP_MS) },
     })
-    // After the «#»: the token never reaches a server log or a referrer.
-    return `${PLATFORM_ADMIN_ORIGIN}${PLATFORM_SETUP_PATH}#${token}`
+    return token
   })
+}
+
+/** From the old administration. After the «#»: the token never reaches a server log or a referrer. */
+export async function makeSetupLink(userId: string, origin: PlatformRequestOrigin): Promise<string | null> {
+  const token = await makeSetupToken(userId, origin)
+  return token && `${PLATFORM_ADMIN_ORIGIN}${PLATFORM_SETUP_PATH}#${token}`
+}
+
+const WRONG_PASSWORDS_PER_HOUR = 20
+
+/** Whether the sign-in page asks for the password: nobody has a device, nobody has closed the password. */
+export async function firstSignInOpen(): Promise<boolean> {
+  return runWithRlsBypass(async () =>
+    await prisma.platformPasskey.count({ where: { revokedAt: null } }) === 0
+    && await prisma.platformAdmin.count({ where: { passwordSignInOffAt: { not: null } } }) === 0)
+}
+
+export type FirstSignInResult = { ok: true; setupToken: string } | { ok: false; reason: "closed" | "wrong" | "too_many" | "second_factor" }
+
+/**
+ * The first device, from the sign-in page and from no company's CRM: the same e-mail may have accounts
+ * in several, and the shared sign-in picks one by the password (owner, 2026-12-14). Here only the
+ * administrator's own account is looked at. An account with a second factor goes the old way, which asks it.
+ */
+export async function startFirstDevice(email: string, password: string, origin: PlatformRequestOrigin): Promise<FirstSignInResult> {
+  if (!await firstSignInOpen()) return { ok: false, reason: "closed" }
+  const user = await runWithRlsBypass(async () => {
+    const wrong = await prisma.platformEvent.count({
+      where: { kind: "sign_in_refused", at: { gt: new Date(Date.now() - 3_600_000) }, detail: { path: ["reason"], equals: "password" } },
+    })
+    if (wrong >= WRONG_PASSWORDS_PER_HOUR) return "too_many" as const
+    const found = await prisma.user.findMany({ where: { role: "superadmin", isActive: true, email: { equals: email, mode: "insensitive" } } })
+    return pickCandidateByPassword<(typeof found)[number]>(found, password)
+  })
+  if (user === "too_many") return { ok: false, reason: "too_many" }
+  if (!user) return { ok: false, reason: "wrong" }
+  if (resolveTwoFactorMethod(user)) return { ok: false, reason: "second_factor" }
+  const setupToken = await makeSetupToken(user.id, origin)
+  return setupToken ? { ok: true, setupToken } : { ok: false, reason: "closed" }
 }
 
 async function liveStep(token: string | null | undefined) {

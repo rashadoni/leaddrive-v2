@@ -116,6 +116,20 @@ async function main() {
   }
 
   try {
+    // Nobody has a device yet: the address itself asks for the administrator's password, and for no company.
+    const newcomer = await device(browser)
+    await newcomer.page.goto(`${ADMIN}/`, WAIT)
+    await heading(newcomer.page, 'Первый вход в управление')
+    await shot(newcomer.page, 'first-sign-in')
+    await newcomer.page.getByLabel('Почта').fill(owner.email)
+    await newcomer.page.getByLabel('Пароль').fill(password)
+    await press(newcomer.page, 'Продолжить')
+    await typeMailCode(newcomer.page)
+    await heading(newcomer.page, 'Теперь палец')
+    assert.deepEqual(newcomer.errors, [])
+    await newcomer.context.close()
+    await minutePasses()
+
     // The old administration offers the new way; its link leads to the other address.
     const mac = await device(browser)
     await crmLogin(mac.context)
