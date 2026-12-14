@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
-import { checkPermission } from "@/lib/permissions"
+import { checkPermission, type Role } from "@/lib/permissions"
 import { orgRoleAccess } from "@/lib/role-access-server"
 import { applyRecordFilter } from "@/lib/sharing-rules"
 
@@ -14,7 +14,7 @@ import { applyRecordFilter } from "@/lib/sharing-rules"
  * open is named; a deleted one is nobody's link.
  */
 export async function readConvertedDeal(
-  actor: { organizationId: string; userId: string; role: string },
+  actor: { organizationId: string; userId: string; role: Role },
   lead: { id: string; status: string },
 ): Promise<{ id: string; name: string } | null> {
   const { organizationId, userId, role } = actor
