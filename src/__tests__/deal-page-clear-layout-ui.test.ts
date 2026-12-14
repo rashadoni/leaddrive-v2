@@ -104,6 +104,10 @@ let world: {
   /** «Шаги этапа» the administrator wrote for NEGOTIATION, and the deal's ticks. */
   steps: Array<{ id: string; text: string; field: string | null }>
   ticks: Record<string, string>
+  quotes: Array<{ id: string; quoteNumber: string; status: string }>
+  lines: Array<Record<string, unknown>>
+  /** What the contact search finds instead of the usual person. */
+  contacts: null | unknown[]
 }
 let sent: Array<{ method: string; url: string; body: Record<string, unknown> }>
 let container: HTMLDivElement
@@ -117,7 +121,10 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 10, 21, 15, 0, 0))
   Element.prototype.scrollIntoView = () => {}
   vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => { run(0); return 0 })
-  world = { deal: ownerDeal(), invoices: [ownerInvoice()], tasks: [], rules: {}, refuseStage: null, steps: [], ticks: {} }
+  world = { deal: ownerDeal(), invoices: [ownerInvoice()], tasks: [], rules: {}, refuseStage: null, steps: [], ticks: {}, quotes: [], contacts: null, lines: [
+    { id: "l1", productId: "p1", name: "Visitor Analytics", sku: null, quantity: 8, unitPrice: 20, discountPct: 5, billingPeriod: "month", unit: "камера", priceTiers: null },
+    { id: "l2", productId: null, name: "Интеграция", sku: null, quantity: 1, unitPrice: null, discountPct: 0, billingPeriod: null, unit: null, priceTiers: null },
+  ] }
   sent = []
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
     const url = String(input)
@@ -159,6 +166,11 @@ beforeEach(() => {
     }
     if (url.startsWith("/api/v1/tasks?")) return url.includes("status=completed") ? json({ tasks: [], total: 0 }) : json({ tasks: world.tasks, total: world.tasks.length })
     if (url.startsWith("/api/v1/users")) return json({ users: [{ id: "u-nazrin", name: "Nazrin Shirinova", email: "n@x.az" }, { id: "u-leyla", name: "Leyla", email: "l@x.az" }] })
+    if (url === "/api/v1/contacts" && method === "POST") return json({ id: "ct-new", fullName: body.fullName }, 201)
+    if (url.startsWith("/api/v1/quotes?")) return new Response(JSON.stringify({ quotes: world.quotes, total: world.quotes.length }), { status: 200 })
+    if (url === "/api/v1/quotes" && method === "POST") return new Response(JSON.stringify({ quote: { id: "q-new" } }), { status: 201 })
+    if (url === "/api/v1/deals/deal-1/line-items") return json({ currency: "AZN", total: 1824, lines: world.lines })
+    if (url.startsWith("/api/v1/contacts") && world.contacts) return json({ contacts: world.contacts })
     if (url.startsWith("/api/v1/contacts")) return json({ contacts: [{ id: "ct-aysel", fullName: "Aysel Mammadova", position: "Satınalma", companyId: "c-zeytun" }] })
     return json([])
   }))
@@ -186,6 +198,9 @@ const type = async (input: Element | null, value: string) => {
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
   await act(async () => { setter.call(input, value); input!.dispatchEvent(new Event("input", { bubbles: true })) })
 }
+/** The contact field waits 250 ms before it asks. */
+const settleSearch = async () => { await act(async () => { await new Promise((r) => setTimeout(r, 300)) }); await flush() }
+const pickDown = async (target: Element | null) => { expect(target, "the option is on the page").toBeTruthy(); await act(async () => { target!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true })) }); await flush() }
 const submit = async (form: Element | null) => { expect(form).toBeTruthy(); await act(async () => { form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })) }); await flush() }
 const todo = () => container.querySelector('[data-tour-id="deal-next-steps"]')!
 const stage = (name: string) => container.querySelector(`button[data-stage="${name}"]`) as HTMLButtonElement
@@ -388,7 +403,10 @@ describe("the details open on demand", () => {
     const panel = container.querySelector('[data-testid="deal-reach"]')!
     expect(panel.textContent).toContain(copy.reachNoContact)
     await press(button(copy.addContact, panel))
-    await press(button("AAysel MammadovaSatınalma", todo()))
+    // The field asks for the customer's own people first.
+    await settleSearch()
+    expect((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.map((call) => String(call[0])).filter((url) => url.startsWith("/api/v1/contacts"))).toEqual(["/api/v1/contacts?view=list&limit=8&companyId=c-zeytun"])
+    await pickDown(todo().querySelector('[data-testid="contact-picker-option"]'))
     expect(sent).toEqual([{ method: "PUT", url: "/api/v1/deals/deal-1", body: { contactId: "ct-aysel" } }])
 
     // With a contact who has a phone: a call, a letter, and WhatsApp opened with the reminder about this invoice.
@@ -398,6 +416,53 @@ describe("the details open on demand", () => {
     const link = reach.querySelector('a[href^="https://wa.me/"]') as HTMLAnchorElement
     expect(link.href.startsWith("https://wa.me/994501112233?text=")).toBe(true)
     expect(decodeURIComponent(link.href.split("?text=")[1])).toContain("INV-2026-00060 на 4,130 AZN")
+  })
+})
+
+describe("from the deal to its quote and its contact (owner 2026-12-14)", () => {
+  it("the quote made from the deal carries its products and its company's VAT, and opens", async () => {
+    world.deal.stage = "PROPOSAL"
+    const push = vi.spyOn(stable.router, "push")
+    await open()
+    await press(container.querySelector('[data-testid="deal-create-quote"]'))
+    const make = [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === (ru as any).quotes.dialog.createDraft)
+    await press(make)
+    expect(sent.at(-1)).toMatchObject({
+      method: "POST", url: "/api/v1/quotes",
+      // The company's VAT, and the deal's products: the one nobody priced goes «by agreement», not at zero.
+      body: {
+        dealId: "deal-1", currency: "AZN", vatPct: 18,
+        lineItems: [
+          { productName: "Visitor Analytics", quantity: 8, unitPrice: 20, billingPeriod: "month", lineDiscountPct: 5 },
+          { productName: "Интеграция", unitPrice: 0, priceOnRequest: true },
+        ],
+      },
+    })
+    expect(push).toHaveBeenCalledWith("/quotes/q-new")
+  })
+
+  it("a quote not sent yet is a thing to do; sent, it is done", async () => {
+    world.deal.stage = "PROPOSAL"
+    world.quotes = [{ id: "q-1", quoteNumber: "KP-2026-004", status: "draft" }]
+    await open()
+    const row = todo().querySelector('[data-step="quote"]')!
+    expect(row.textContent).toContain("КП KP-2026-004 ещё не отправлено")
+    const push = vi.spyOn(stable.router, "push")
+    await press(button(copy.finishQuote, row))
+    expect(push).toHaveBeenCalledWith("/quotes/q-1")
+  })
+
+  it("a person who is not in the CRM is made on the spot, in the deal's company, and becomes the deal's contact", async () => {
+    await open()
+    await press(button(copy.add, todo().querySelector('[data-step="contact"]')!))
+    await type(todo().querySelector('[data-step="contact"] input'), "Nazmiyə Mikayılova")
+    world.contacts = []
+    await settleSearch()
+    await pickDown(todo().querySelector('[data-testid="contact-picker-create"]'))
+    expect(sent).toEqual([
+      { method: "POST", url: "/api/v1/contacts", body: { fullName: "Nazmiyə Mikayılova", companyId: "c-zeytun" } },
+      { method: "PUT", url: "/api/v1/deals/deal-1", body: { contactId: "ct-new" } },
+    ])
   })
 })
 

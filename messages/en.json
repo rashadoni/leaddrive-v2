@@ -1,4 +1,17 @@
 {
+  "contactPicker": {
+    "placeholder": "Start typing a name",
+    "searching": "Searching…",
+    "noMatches": "No such contact yet.",
+    "nobody": "No contacts yet",
+    "change": "Choose another",
+    "create": "Create contact “{name}”",
+    "creating": "Creating…",
+    "createFailed": "Could not create the contact.",
+    "createForbidden": "You do not have the right to create contacts.",
+    "createHint": "Not in the list? Type the name — we will create the contact right here.",
+    "notChosen": "No contact chosen — pick one from the list or create it."
+  },
   "mtmTaskQuickAdd": {
     "title": "New task",
     "who": "To",
@@ -1344,6 +1357,8 @@
     "or": "or"
   },
   "leads": {
+    "openDeal": "Open the deal",
+    "leadCreated": "Lead “{name}” created",
     "title": "Leads",
     "newLead": "New Lead",
     "avgScore": "Avg score",
@@ -1806,6 +1821,7 @@
     "lateCallbacksNeverCalled": "never called"
   },
   "companyPicker": {
+    "createHint": "Not in the list? Type the name — we will create the company right here.",
     "create": "Create company “{name}”",
     "creating": "Creating…",
     "createFailed": "Could not create the company.",
@@ -9050,6 +9066,7 @@
     }
   },
   "forms": {
+    "newDealName": "new deal",
     "entityTask": "Task",
     "reporter": "Reporter",
     "sourceManaged": "Name, phone, city and address come from 1C and are edited there.",
@@ -28480,6 +28497,19 @@
     }
   },
   "productOffer": {
+    "quickCreate": {
+      "create": "Create a new product",
+      "createNamed": "Create product “{name}”",
+      "notFound": "“{name}” is not in the catalog.",
+      "catalogEmpty": "The catalog is empty so far.",
+      "askAdmin": "A new product is added by an administrator.",
+      "name": "Name",
+      "unitPlaceholder": "for example: branch",
+      "priceNeeded": "Enter the price.",
+      "save": "Create and add",
+      "cancel": "Cancel",
+      "failed": "Could not create the product. Try again."
+    },
     "formSubtitle": "Three questions: how the customer pays, what one price is for, and how much. On the right — the line as a quote will show it.",
     "billingTitle": "How the customer pays",
     "billing": {
@@ -28629,11 +28659,17 @@
     "crmContractGone": "The contract made from this quote has been deleted."
   },
   "quoteCustomer": {
+    "createForbidden": "You do not have the right to create customers.",
+    "createFailed": "Could not create. Try again.",
+    "create": {
+      "company": "Create company “{name}”",
+      "person": "Create person “{name}”"
+    },
     "placeholder": "Find a company, a person or a deal…",
     "hint": "Start typing a name — companies, people and deals are searched.",
     "clear": "Remove the customer",
     "privatePerson": "private person",
-    "nothingFound": "“{query}” was not found. Add them to Contacts or Companies first.",
+    "nothingFound": "“{query}” was not found — create it right here.",
     "nobodyYet": "No companies, people or deals yet.",
     "group": {
       "company": "Companies",
@@ -39013,6 +39049,13 @@
     "note": "Note"
   },
   "dealPage": {
+    "openQuote": "Open the quote",
+    "finishQuote": "Open and send",
+    "stepQuoteHint": "The latest quote of this deal",
+    "stepQuoteAccepted": "The customer agreed to quote {number}",
+    "stepQuoteSent": "Quote {number} has been sent to the customer",
+    "stepQuoteDraftSub": "A draft: check the prices and send it to the customer",
+    "stepQuoteDraft": "Quote {number} has not been sent yet",
     "createQuoteHint": "A new quote for this deal: the customer and the products come from the deal.",
     "createQuote": "Create a quote",
     "actionFailed": "Could not do this. Try again.",

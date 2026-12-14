@@ -101,6 +101,8 @@ interface Lead {
   pipelineId: string | null
   pipeline: { name: string } | null
   convertedAt: string | null
+  /** The deal it became (src/lib/leads/converted-deal.ts); null when there is none the reader may open. */
+  convertedDeal?: { id: string; name: string } | null
   lastScoredAt: string | null
   createdAt: string
   updatedAt: string
@@ -436,6 +438,8 @@ export default function LeadDetailPage() {
 
   const handleStatusChange = async (newStatus: string) => {
     if (!lead || lead.status === newStatus || updatingStatus) return
+    // «Converted» means the deal was made: the window that makes it opens, the status is not written bare.
+    if (newStatus === "converted") { setShowConvert(true); return }
     setUpdatingStatus(true)
     try {
       const res = await fetch(`/api/v1/leads/${id}`, {
@@ -829,6 +833,11 @@ export default function LeadDetailPage() {
               {/* Renders nothing until this organisation is in the rollout. */}
               <LeadBrowserCallAction leadId={lead.id} phone={lead.phone} />
             </>
+          )}
+          {lead.convertedDeal && (
+            <Button asChild className="gap-1.5" data-testid="lead-open-deal">
+              <Link href={`/deals/${lead.convertedDeal.id}`}><ArrowRight className="h-4 w-4" />{t("openDeal")}</Link>
+            </Button>
           )}
           {lead.status !== "converted" && (
             <Button
@@ -1790,9 +1799,10 @@ export default function LeadDetailPage() {
           onOpenChange={(open) => {
             if (!open) setShowConvert(false)
           }}
-          onConverted={() => {
+          onConverted={(deal) => {
             setShowConvert(false)
-            fetchLead()
+            if (deal) router.push(`/deals/${deal.id}`)
+            else fetchLead()
           }}
           lead={lead as any}
           orgId={orgId}

@@ -57,7 +57,7 @@ beforeEach(() => {
     vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method === "POST") {
         posted.push(JSON.parse(String(init.body)))
-        return { ok: true, status: 201, json: async () => ({ quote: { id: "q-new" } }) } as Response
+        return { ok: true, status: 201, json: async () => (url === "/api/v1/quotes" ? { quote: { id: "q-new" } } : { success: true, data: { id: "c-new" } }) } as Response
       }
       asked.push(url)
       return { ok: true, status: 200, json: async () => ({ success: true, data: found }) } as Response
@@ -169,13 +169,26 @@ describe("the quote's «Customer» field", () => {
     expect(q("quote-customer-clear")).toBeNull()
   })
 
-  it("nobody by that name: the field says so, and where to add them", async () => {
+  it("nobody by that name: the field says so and makes them here, as a company or as a person (owner 2026-12-14)", async () => {
     found = { companies: [], people: [], deals: [] }
     await show()
     await focus()
     expect(q("quote-customer-list")!.textContent).toBe("nobodyYet")
     await type("Qurban")
-    expect(q("quote-customer-list")!.textContent).toBe('nothingFound{"query":"Qurban"}')
+    expect(q("quote-customer-list")!.textContent).toContain('nothingFound{"query":"Qurban"}')
+    await click(q("quote-customer-create-company"))
+    expect(posted).toEqual([{ name: "Qurban" }])
+    expect(picked).toEqual([{ kind: "company", id: "c-new", label: "Qurban", detail: null, companyId: "c-new" }])
+  })
+
+  it("a company already called that is chosen, not made twice; a person of that name may still be made", async () => {
+    await show()
+    await focus()
+    await type("oyuncaq mağazası")
+    expect(q("quote-customer-create-company")).toBeNull()
+    await click(q("quote-customer-create-person"))
+    expect(posted).toEqual([{ fullName: "oyuncaq mağazası" }])
+    expect(picked).toEqual([{ kind: "person", id: "c-new", label: "oyuncaq mağazası", detail: null, companyId: null }])
   })
 
   it("a group the role may not read is not drawn", async () => {

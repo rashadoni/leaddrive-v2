@@ -47,6 +47,19 @@ describe("stages", () => {
   })
 })
 
+describe("the deal's quote among the things to do", () => {
+  const quoteStep = (status: string | null, kind: "open" | "won" = "open") => buildNextSteps({
+    deal: { assignedTo: "u", contactId: "c" }, kind, invoices: [], nextStageRules: [], completedTasks: 0, now: NOW,
+    quote: status ? { id: "q", quoteNumber: "KP-2026-004", status } : null,
+  })
+  it("a draft is to be sent; with the customer it is done; none, refused or expired asks for nothing", () => {
+    expect(quoteStep("draft").left).toBe(1)
+    for (const status of ["sent", "viewed", "accepted"]) expect(quoteStep(status).steps.find((s) => s.kind === "quote")?.done).toBe(true)
+    for (const status of [null, "rejected", "expired"]) expect(quoteStep(status).steps.some((s) => s.kind === "quote")).toBe(false)
+    expect(quoteStep("draft", "won").steps.some((s) => s.kind === "quote")).toBe(false)
+  })
+})
+
 describe("rules of a stage", () => {
   const rules: StageRule[] = [
     { fieldName: "contactId", ruleType: "required", errorMessage: "Нужен контакт" },

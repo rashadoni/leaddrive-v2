@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
+import { NO_AUTOFILL } from "@/lib/client/no-autofill"
 import { useCategoryLabel } from "@/lib/status-labels"
 import { OwnFieldsFormBlock, OwnFieldsWorthButtons, OwnFieldsWorthNotice, useOwnFieldsForm } from "@/components/custom-fields/own-fields-form"
 import { readOwnFieldsSave } from "@/components/custom-fields/own-fields-panel"
@@ -131,11 +132,11 @@ export function ContactForm({ open, onOpenChange, onSaved, initialData, orgId, l
           <div className="grid gap-4">
             <div>
               <Label htmlFor="fullName">{`${tc("fullName")} *`}</Label>
-              <Input id="fullName" value={form.fullName} onChange={e => update("fullName", e.target.value)} required />
+              <Input id="fullName" autoComplete={NO_AUTOFILL} value={form.fullName} onChange={e => update("fullName", e.target.value)} required />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div><Label htmlFor="email">{tc("email")}</Label><Input id="email" type="email" value={form.email} onChange={e => update("email", e.target.value)} /></div>
-              <div><Label htmlFor="phone">{tc("phone")}</Label><Input id="phone" value={form.phone} onChange={e => update("phone", e.target.value)} /></div>
+              <div><Label htmlFor="email">{tc("email")}</Label><Input id="email" autoComplete={NO_AUTOFILL} type="email" value={form.email} onChange={e => update("email", e.target.value)} /></div>
+              <div><Label htmlFor="phone">{tc("phone")}</Label><Input id="phone" autoComplete={NO_AUTOFILL} value={form.phone} onChange={e => update("phone", e.target.value)} /></div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div><Label htmlFor="position">{tc("position")}</Label><Input id="position" value={form.position} onChange={e => update("position", e.target.value)} /></div>

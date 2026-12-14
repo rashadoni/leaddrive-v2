@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useMemo, useCallback } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
-import { LeadForm } from "@/components/lead-form"
+import { LeadForm, type CreatedLead } from "@/components/lead-form"
 import { LeadConvertDialog } from "@/components/lead-convert-dialog"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import {
@@ -58,6 +58,7 @@ interface Lead {
   score: number
   scoreDetails: any
   estimatedValue: number | null
+  interest?: string | null
   notes: string | null
   pipelineId: string | null
   lastScoredAt: string | null
@@ -170,7 +171,7 @@ export default function LeadsPage() {
   const [sortBy, setSortBy] = useState(DEFAULT_LEAD_SORT)
   const [showForm, setShowForm] = useState(searchParams?.get("new") === "1")
   const [editData, setEditData] = useState<Lead | undefined>()
-  const [convertLead, setConvertLead] = useState<Lead | null>(null)
+  const [convertLead, setConvertLead] = useState<Lead | CreatedLead | null>(null)
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleteName, setDeleteName] = useState("")
   const [tab, setTab] = useState<"analytics" | "workspace">("workspace")
@@ -426,14 +427,15 @@ export default function LeadsPage() {
   // Kanban drag-and-drop — mirrors tasks/page.tsx handleKanbanDrop: move the
   // card optimistically first, revert + toast if the server rejects. No
   // refetch on success (would clobber other in-flight optimistic edits).
-  // Dropping onto "converted" does a plain status PATCH — same as the table
-  // view's inline status editor; the full convert flow (contact/deal
-  // creation) stays on the explicit arrow button.
+  // «Converted» is not a label to put on a lead: it means its deal was made. Dropped there (or picked in
+  // the table's status cell), the lead opens the convert window. Until 2026-12-14 the status was simply
+  // written — no deal, no contact, and the convert button gone with it.
   const [dragLeadId, setDragLeadId] = useState<string | null>(null)
   const handleKanbanDrop = async (leadId: string, newStatus: string) => {
     setDragLeadId(null)
     const lead = leads.find(l => l.id === leadId)
     if (!lead || lead.status === newStatus) return
+    if (newStatus === "converted") { setConvertLead(lead); return }
     const prev = leads
     setLeads(p => p.map(l => l.id === leadId ? { ...l, status: newStatus } : l))
     try {
@@ -650,7 +652,10 @@ export default function LeadsPage() {
           options={[...STATUS_OPTIONS]}
           labels={statusLabels}
           badgeClasses={STATUS_BADGE_CLASSES}
-          onSave={(v) => v ? inlineUpdate(lead.id, { status: v }) : Promise.resolve()}
+          onSave={async (v) => {
+            if (v === "converted") setConvertLead(lead)
+            else if (v) await inlineUpdate(lead.id, { status: v })
+          }}
         />
       )
       case "assignee": return plain(lead.assignedToName)
@@ -1399,7 +1404,14 @@ export default function LeadsPage() {
       <LeadForm
         open={showForm}
         onOpenChange={open => { setShowForm(open); if (!open) setEditData(undefined) }}
-        onSaved={() => {
+        onSaved={(created) => {
+          // The next step stands where the person is looking, not on a card they have to find.
+          if (created) {
+            toast.success(t("leadCreated", { name: created.contactName }), {
+              duration: 12_000,
+              action: { label: t("convertTooltip"), onClick: () => setConvertLead(created) },
+            })
+          }
           // A successful create should never appear to vanish behind a saved
           // view or stale local filter. Edits keep the user's current context.
           if (!editData) {
@@ -1420,7 +1432,10 @@ export default function LeadsPage() {
         <LeadConvertDialog
           open={!!convertLead}
           onOpenChange={open => { if (!open) setConvertLead(null) }}
-          onConverted={refreshLeads}
+          onConverted={(deal) => {
+            if (deal) router.push(`/deals/${deal.id}`)
+            else refreshLeads()
+          }}
           lead={convertLead as any}
           orgId={orgId}
         />

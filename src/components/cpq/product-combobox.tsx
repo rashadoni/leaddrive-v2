@@ -4,7 +4,9 @@ import Link from "next/link"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
 import { toast } from "sonner"
+import { Plus } from "lucide-react"
 import { Input } from "@/components/ui/input"
+import { ProductQuickCreate } from "@/components/products/product-quick-create"
 import { checkPermission, type Role } from "@/lib/permissions"
 import { productPriceText } from "@/lib/products/price-text"
 
@@ -39,6 +41,8 @@ interface ProductComboboxProps {
   disabled?: boolean
   placeholder?: string
   className?: string
+  /** The currency a product made here is priced in — the deal's or the quote's, or its price would not fit the line. */
+  currency: string
 }
 
 /** Free-text input + filtered catalog dropdown. Typing = ad-hoc line;
@@ -47,8 +51,11 @@ interface ProductComboboxProps {
  *  A product taken off sale is not picked as it is, but it is not hidden either (owner 2026-12-06: a new
  *  product created with «Satılır» unticked simply was not in the list, with no word why). It stands under
  *  the products on sale, greyed and named «not for sale»; someone who may change the catalog puts it on
- *  sale with one press and the line is added, anyone else is told who can. */
-export function ProductCombobox({ value, onNameChange, onSelect, disabled, placeholder, className }: ProductComboboxProps) {
+ *  sale with one press and the line is added, anyone else is told who can.
+ *
+ *  A product the catalog does not have is made right here (owner 2026-12-14: «если нет продукта, не могу
+ *  создать его») by whoever may change the catalog: name, price, how it is paid — and the line is added. */
+export function ProductCombobox({ value, onNameChange, onSelect, disabled, placeholder, className, currency }: ProductComboboxProps) {
   const to = useTranslations("productOffer")
   const locale = useLocale()
   const priceWords = { onRequest: to("onRequest"), perMonth: to("perMonth"), perYear: to("perYear") }
@@ -58,6 +65,9 @@ export function ProductCombobox({ value, onNameChange, onSelect, disabled, place
   const [products, setProducts] = useState<CatalogProduct[]>([])
   const [putting, setPutting] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+  // The short «new product» form, opened with the typed name.
+  const [creatingName, setCreatingName] = useState<string | null>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const seqRef = useRef(0)
 
@@ -74,6 +84,7 @@ export function ProductCombobox({ value, onNameChange, onSelect, disabled, place
         .then((j: { data?: CatalogProduct[] }) => {
           if (seq !== seqRef.current) return // stale — a newer query superseded this response
           setProducts(Array.isArray(j.data) ? j.data : [])
+          setLoaded(true)
         })
         .catch(() => {})
     }, 250)
@@ -82,6 +93,9 @@ export function ProductCombobox({ value, onNameChange, onSelect, disabled, place
 
   const onSale = products.filter((p) => p.isActive !== false)
   const offSale = products.filter((p) => p.isActive === false).slice(0, NOT_FOR_SALE_SHOWN)
+
+  const typed = value.trim()
+  const known = products.some((p) => p.name.trim().toLowerCase() === typed.toLowerCase())
 
   async function putOnSale(product: CatalogProduct) {
     setPutting(product.id)
@@ -122,7 +136,7 @@ export function ProductCombobox({ value, onNameChange, onSelect, disabled, place
         onChange={(e) => { onNameChange(e.target.value); setOpen(true) }}
         onFocus={() => setOpen(true)}
       />
-      {open && !disabled && (onSale.length > 0 || offSale.length > 0) && (
+      {open && !disabled && creatingName === null && loaded && (
         <ul className="absolute z-50 mt-1 w-full max-h-72 overflow-y-auto rounded-md border bg-popover text-popover-foreground shadow-md">
           {onSale.slice(0, 8).map((p) => (
             <li key={p.id}>
@@ -160,7 +174,33 @@ export function ProductCombobox({ value, onNameChange, onSelect, disabled, place
               )}
             </li>
           ))}
+          {products.length === 0 && (
+            <li className="px-3 py-2 text-xs text-muted-foreground">
+              {typed ? to("quickCreate.notFound", { name: typed }) : to("quickCreate.catalogEmpty")}{mayChangeCatalog ? "" : ` ${to("quickCreate.askAdmin")}`}
+            </li>
+          )}
+          {mayChangeCatalog && !(typed && known) && (
+            <li className="border-t">
+              <button
+                type="button"
+                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium text-primary hover:bg-muted"
+                data-testid="product-create"
+                onClick={() => { setCreatingName(typed); setOpen(false) }}
+              >
+                <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 break-words">{typed ? to("quickCreate.createNamed", { name: typed }) : to("quickCreate.create")}</span>
+              </button>
+            </li>
+          )}
         </ul>
+      )}
+      {creatingName !== null && !disabled && (
+        <ProductQuickCreate
+          name={creatingName}
+          currency={currency}
+          onCancel={() => setCreatingName(null)}
+          onCreated={(product) => { setCreatingName(null); onSelect(product) }}
+        />
       )}
     </div>
   )

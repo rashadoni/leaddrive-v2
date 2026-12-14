@@ -400,7 +400,9 @@ export function LeadItemModal({ open, onOpenChange, lead, orgId, onSaved, onConv
                   <div>
                     <p className="text-[10px] font-medium text-muted-foreground mb-1.5 uppercase tracking-wider">{t("modalStatus")}</p>
                     <div className="flex flex-wrap gap-1.5">
-                      {(["new", "contacted", "qualified", "converted", "lost"] as const).map(s => (
+                      {(["new", "contacted", "qualified", "converted", "lost"] as const)
+                        // «Converted» means a deal was made; here there is nothing to make one with.
+                        .filter(s => s !== "converted" || displayLead.status === "converted").map(s => (
                         <button
                           key={s}
                           onClick={() => changeStatus(s)}

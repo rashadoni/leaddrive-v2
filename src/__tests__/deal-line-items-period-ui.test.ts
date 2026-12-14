@@ -55,6 +55,43 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+describe("a product the catalog does not have (owner 2026-12-14)", () => {
+  it("is made from the search with its price and how it is paid, in the deal's currency, and becomes a line", async () => {
+    const sent: Array<Record<string, unknown>> = []
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        const body = JSON.parse(String(init.body))
+        sent.push({ url, ...body })
+        return new Response(JSON.stringify({ success: true, data: { id: "p-new", sku: null, productType: "subscription", isActive: true, ...body } }), { status: 201 })
+      }
+      return new Response(JSON.stringify({ success: true, data: [] }), { status: 200 })
+    }))
+    const press = async (element: Element | null | undefined) => {
+      expect(element, "the control is on the page").toBeTruthy()
+      await act(async () => { (element as HTMLElement).click() })
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    }
+    const button = (label: string) => [...container.querySelectorAll("button")].find((b) => tidy(b.textContent) === label)
+    await press(button(d.addProduct))
+    const search = container.querySelector<HTMLInputElement>(`input[placeholder="${d.searchProduct}"]`)!
+    await act(async () => search.focus())
+    await type(search, "Route and Field")
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)) })
+    await press(byTestId("product-create"))
+
+    const po = ru.productOffer
+    await press(byTestId("product-quick-save"))
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(po.quickCreate.priceNeeded)
+    await type(container.querySelector<HTMLInputElement>("#quick-product-price")!, "1 250,50")
+    await press(button(po.billing.month))
+    await press(byTestId("product-quick-save"))
+    expect(sent).toEqual([{ url: "/api/v1/products", name: "Route and Field", currency: "AZN", priceMode: "fixed", price: 1250.5, billingPeriod: "month", unit: null }])
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(3)
+    expect(inputsOfRow(2)[1].value).toBe("1250.5")
+    expect(byTestId("product-quick-create")).toBeNull()
+  })
+})
+
 describe("a deal's product lines paid every month", () => {
   it("the monthly line says so, and the amount is the subscription over twelve months plus the one-time part", () => {
     expect(tidy(byTestId("deal-line-period")?.textContent)).toBe(`${d.paidMonthly} · ${d.priceByQuantity}`)

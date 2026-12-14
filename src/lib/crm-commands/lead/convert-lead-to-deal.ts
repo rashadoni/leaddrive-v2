@@ -21,6 +21,7 @@ import {
 } from "../schemas/lead"
 import { dispatchDealCreatedEffects } from "../deal/effects"
 import { readLinkableCompany } from "@/lib/leads/lead-company"
+import { readOrgChosenCurrency } from "@/lib/org-default-currency"
 import { withDealEvents } from "@/lib/deals/deal-events"
 import { leadPhoneSpellings } from "@/lib/inbox/lead-contact"
 import { carriedOwnFields, newRecordOwnFields } from "@/lib/custom-fields/own-fields-store"
@@ -194,6 +195,10 @@ export async function convertLeadToDealCommand(
     organizationId: orgId,
   })
 
+  // The deal starts in the currency the organisation chose, as one made in the deal form does; an
+  // organisation that chose none keeps the column's default. Read before the transaction: it goes through the global client.
+  const currency = await readOrgChosenCurrency(orgId)
+
   const executeConversion = async (tx: Prisma.TransactionClient) => {
     const lead = await tx.lead.findFirst({ where: visibleWhere })
     if (!lead) throw notFoundError("Lead not found")
@@ -276,8 +281,11 @@ export async function convertLeadToDealCommand(
     // The lead's number in every spelling a contact may hold it under: a lead made from a
     // conversation already has its card in «Контакты», written «+994…» whatever the manager typed
     // (src/lib/inbox/lead-contact.ts), and a second card for the same person must not appear here.
-    const phoneSpellings = leadPhoneSpellings(lead.phone)
-    const existingContact = lead.email || lead.phone
+    // A lead may hold only its WhatsApp number: that is then the contact's phone, or the quote made next
+    // would have nobody's number to go to.
+    const contactPhone = lead.phone || lead.phoneWhatsApp
+    const phoneSpellings = leadPhoneSpellings(contactPhone)
+    const existingContact = lead.email || contactPhone
       ? await tx.contact.findFirst({
           where: {
             organizationId: orgId,
@@ -294,7 +302,7 @@ export async function convertLeadToDealCommand(
         organizationId: orgId,
         fullName: lead.contactName,
         email: lead.email || undefined,
-        phone: lead.phone || undefined,
+        phone: contactPhone || undefined,
         source: lead.source || undefined,
         companyId,
         customFields: await newRecordOwnFields(tx, orgId, "contact"),
@@ -315,6 +323,7 @@ export async function convertLeadToDealCommand(
           name: parsed.data.dealTitle,
           stage: conversionStage?.name || parsed.data.dealStage || "QUALIFIED",
           valueAmount: parsed.data.dealValue ?? lead.estimatedValue ?? 0,
+          ...(currency ? { currency } : {}),
           contactId: contact.id,
           companyId,
           pipelineId: pipeline?.id ?? null,

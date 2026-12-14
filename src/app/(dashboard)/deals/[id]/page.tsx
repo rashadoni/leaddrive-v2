@@ -74,7 +74,7 @@ import { readStageSteps, readStepTicks, stageStepStates, ownStepField } from "@/
 import { StageStepsGuide } from "@/components/deals/overview/stage-steps-guide"
 import {
   billedInvoices, buildNextSteps, daysUntil, nextStage, paymentSummary, splitStages, stageKind, stageTiming, unmetRules,
-  type InvoiceLike, type StageRule,
+  type InvoiceLike, type QuoteLike, type StageRule,
 } from "@/lib/deals/deal-overview"
 import { VOICE_RECORD_CHANGED_EVENT, type VoiceRecordChangedDetail } from "@/lib/ai/voice/voice-confirmation"
 
@@ -408,6 +408,8 @@ export default function DealDetailPage() {
   const [offersCount, setOffersCount] = useState(0)
   // The deal's КП (`Quote`). `offersCount` counts the old offers (`Offer`), shown only on a deal that has them.
   const [quotesCount, setQuotesCount] = useState(0)
+  // The newest of them: `undefined` until read, `null` — the deal has none.
+  const [latestQuote, setLatestQuote] = useState<QuoteLike | null | undefined>(undefined)
   const [quoteOpen, setQuoteOpen] = useState(false)
   const [invoices, setInvoices] = useState<InvoiceLike[]>([])
   const [tasks, setTasks] = useState<PlannedTask[]>([])
@@ -487,6 +489,7 @@ export default function DealDetailPage() {
     setOwnFields(readOwnFieldsAccess(ownFieldsJson))
     setOffersCount(Array.isArray(offersJson?.data) ? offersJson.data.length : offersJson?.data?.offers?.length || 0)
     setQuotesCount(typeof quotesJson?.total === "number" ? quotesJson.total : 0)
+    setLatestQuote(Array.isArray(quotesJson?.quotes) ? quotesJson.quotes[0] ?? null : undefined)
     setInvoices(invoicesJson?.data?.invoices || [])
     setTasks(tasksJson?.data?.tasks || [])
     setCompletedTasks(doneJson?.data?.total || 0)
@@ -731,7 +734,7 @@ export default function DealDetailPage() {
     : td("stageHintSince", { date: formatDate(timing.since, locale), days: timing.daysOnStage, total: timing.daysInWork })
   const steps = buildNextSteps({
     deal: deal as unknown as Record<string, unknown> & { assignedTo?: string | null; contactId?: string | null },
-    kind, invoices, nextStageRules: nextRules, completedTasks, now,
+    kind, invoices, nextStageRules: nextRules, completedTasks, quote: latestQuote, now,
   })
   const firstDebt = billedInvoices(invoices).find(invoice => invoice.balanceDue > 0)
   const nextTask = tasks.find(task => task.dueDate) ?? tasks[0]

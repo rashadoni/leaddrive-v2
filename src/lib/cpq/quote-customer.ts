@@ -175,7 +175,7 @@ export interface QuoteCustomerChoice {
   label: string
   /** Beside it: a person's company, a deal's name. */
   detail: string | null
-  /** A person's own company, as their card names it. */
+  /** The company itself, a person's own company, or a deal's: what the VAT of a new quote is decided by. */
   companyId: string | null
 }
 

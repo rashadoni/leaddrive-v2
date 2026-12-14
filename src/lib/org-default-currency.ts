@@ -20,6 +20,15 @@ import { DEFAULT_CURRENCY } from "@/lib/currency"
  * Reads tenant tables: call it inside the route's RLS context (`withRls`).
  */
 export async function resolveOrgDefaultCurrency(orgId: string): Promise<string> {
+  return (await readOrgChosenCurrency(orgId)) ?? currencyCode(DEFAULT_CURRENCY) ?? "USD"
+}
+
+/**
+ * The currency the organisation itself named (Invoice settings, else its base currency), or null. For a
+ * record a command makes with nobody at a currency field: an organisation that chose nothing keeps the
+ * column's own default rather than whatever the process environment says.
+ */
+export async function readOrgChosenCurrency(orgId: string): Promise<string | null> {
   const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } })
   const settings = (org?.settings ?? null) as Record<string, unknown> | null
   const invoice = (settings?.invoice ?? null) as Record<string, unknown> | null
@@ -30,7 +39,7 @@ export async function resolveOrgDefaultCurrency(orgId: string): Promise<string> 
     where: { organizationId: orgId, isBase: true, isActive: true },
     select: { code: true },
   })
-  return currencyCode(base?.code) ?? currencyCode(DEFAULT_CURRENCY) ?? "USD"
+  return currencyCode(base?.code)
 }
 
 /** An ISO-4217-shaped code, upper-cased, or null. */

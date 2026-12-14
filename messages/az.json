@@ -1,4 +1,17 @@
 {
+  "contactPicker": {
+    "placeholder": "Adını yazmağa başlayın",
+    "searching": "Axtarılır…",
+    "noMatches": "Belə kontakt hələ yoxdur.",
+    "nobody": "Hələ kontakt yoxdur",
+    "change": "Başqasını seç",
+    "create": "«{name}» kontaktını yarat",
+    "creating": "Yaradılır…",
+    "createFailed": "Kontaktı yaratmaq alınmadı.",
+    "createForbidden": "Kontakt yaratmaq hüququnuz yoxdur.",
+    "createHint": "Siyahıda yoxdur? Adını yazın — kontaktı elə burada yaradacağıq.",
+    "notChosen": "Kontakt seçilməyib — siyahıdan seçin və ya yaradın."
+  },
   "mtmTaskQuickAdd": {
     "title": "Yeni tapşırıq",
     "who": "Kimə",
@@ -1344,6 +1357,8 @@
     "or": "və ya"
   },
   "leads": {
+    "openDeal": "Sövdələşməni aç",
+    "leadCreated": "«{name}» lidi yaradıldı",
     "title": "Lidlər",
     "detailNotFound": "Lid tapılmadı",
     "newLead": "Yeni lid",
@@ -1806,6 +1821,7 @@
     "lateCallbacksNeverCalled": "zəng edilməyib"
   },
   "companyPicker": {
+    "createHint": "Siyahıda yoxdur? Adını yazın — şirkəti elə burada yaradacağıq.",
     "create": "«{name}» şirkətini yarat",
     "creating": "Yaradılır…",
     "createFailed": "Şirkəti yaratmaq alınmadı.",
@@ -9046,6 +9062,7 @@
     }
   },
   "forms": {
+    "newDealName": "yeni sövdələşmə",
     "entityTask": "Tapşırıq",
     "reporter": "Tapşırığı verən",
     "sourceManaged": "Ad, telefon, şəhər və ünvan 1C-dən gəlir və orada dəyişdirilir.",
@@ -28476,6 +28493,19 @@
     }
   },
   "productOffer": {
+    "quickCreate": {
+      "create": "Yeni məhsul yarat",
+      "createNamed": "«{name}» məhsulunu yarat",
+      "notFound": "«{name}» kataloqda yoxdur.",
+      "catalogEmpty": "Kataloq hələ boşdur.",
+      "askAdmin": "Yeni məhsulu administrator əlavə edir.",
+      "name": "Adı",
+      "unitPlaceholder": "məsələn: filial",
+      "priceNeeded": "Qiyməti yazın.",
+      "save": "Yarat və əlavə et",
+      "cancel": "Ləğv et",
+      "failed": "Məhsulu yaratmaq alınmadı. Yenidən cəhd edin."
+    },
     "formSubtitle": "Üç sual: müştəri necə ödəyir, qiymət nəyə görə hesablanır və nə qədər. Sağda — sətir təklifdə necə görünəcək.",
     "billingTitle": "Müştəri necə ödəyir",
     "billing": {
@@ -28625,11 +28655,17 @@
     "crmContractGone": "Bu təklifdən yaradılmış müqavilə silinib."
   },
   "quoteCustomer": {
+    "createForbidden": "Müştəri yaratmaq hüququnuz yoxdur.",
+    "createFailed": "Yaratmaq alınmadı. Yenidən cəhd edin.",
+    "create": {
+      "company": "«{name}» şirkətini yarat",
+      "person": "«{name}» şəxsini yarat"
+    },
     "placeholder": "Şirkət, şəxs və ya sövdələşmə axtarın…",
     "hint": "Adını yazın — şirkətlər, şəxslər və sövdələşmələr arasında axtarılır.",
     "clear": "Müştərini götür",
     "privatePerson": "fiziki şəxs",
-    "nothingFound": "«{query}» tapılmadı. Əvvəlcə onu «Kontaktlar»a və ya «Şirkətlər»ə əlavə edin.",
+    "nothingFound": "«{query}» tapılmadı — elə burada yaradın.",
     "nobodyYet": "Hələ nə şirkət, nə şəxs, nə də sövdələşmə var.",
     "group": {
       "company": "Şirkətlər",
@@ -39009,6 +39045,13 @@
     "note": "Qeyd"
   },
   "dealPage": {
+    "openQuote": "Təklifi aç",
+    "finishQuote": "Aç və göndər",
+    "stepQuoteHint": "Bu sövdələşmə üzrə son kommersiya təklifi",
+    "stepQuoteAccepted": "Müştəri {number} təklifi ilə razılaşıb",
+    "stepQuoteSent": "{number} təklifi müştəriyə göndərilib",
+    "stepQuoteDraftSub": "Qaralama: qiymətləri yoxlayıb müştəriyə göndərin",
+    "stepQuoteDraft": "{number} təklifi hələ göndərilməyib",
     "createQuoteHint": "Bu sövdələşmə üçün yeni təklif: müştəri və məhsullar sövdələşmədən götürülür.",
     "createQuote": "Kommersiya təklifi yarat",
     "actionFailed": "Alınmadı. Yenidən cəhd edin.",

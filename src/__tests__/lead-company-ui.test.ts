@@ -89,6 +89,7 @@ beforeEach(() => {
       ] }] })
     }
     if (url.startsWith("/api/v1/users/assignable")) return json({ success: true, data: [] })
+    if (url.endsWith("/convert")) return json({ success: true, data: { deal: { id: "deal-9" } } }, 201)
     return json({ success: true, data: { id: "lead-1" } })
   }))
 })
@@ -100,9 +101,11 @@ afterEach(async () => {
 })
 
 describe("the lead form's company", () => {
+  const onSaved = vi.fn()
+  beforeEach(() => onSaved.mockClear())
   const renderForm = async (initialData?: Record<string, unknown>) => {
     await act(async () => {
-      root.render(createElement(LeadForm, { open: true, onOpenChange: vi.fn(), onSaved: vi.fn(), initialData, orgId: "org-1" }))
+      root.render(createElement(LeadForm, { open: true, onOpenChange: vi.fn(), onSaved, initialData, orgId: "org-1" }))
     })
     await tick()
   }
@@ -120,12 +123,41 @@ describe("the lead form's company", () => {
     expect(lastTo(/^\/api\/v1\/leads$/, "POST")?.body).toMatchObject({ contactName: "Rauf", companyName: "Nur Ticarət MMC", companyId: "co-nur" })
   })
 
+  it("a company that is not there is made in the form and linked (owner 2026-12-14)", async () => {
+    await renderForm()
+    await act(async () => { document.querySelector<HTMLInputElement>("#lead-company")!.focus() })
+    await tick(300)
+    // Said before a letter is typed: the list alone looked like the only choice.
+    expect(byTestId("company-picker-create-hint")).toBeTruthy()
+    await type(document.querySelector<HTMLInputElement>("input[required]"), "Nazmiyə")
+    await search(document.querySelector<HTMLInputElement>("#lead-company"), "Brand New Ltd")
+    await press(byTestId("company-picker-create"))
+    await tick()
+    expect(lastTo(/^\/api\/v1\/companies$/, "POST")?.body).toEqual({ name: "Brand New Ltd" })
+    expect(byTestId("company-picker-selected")?.textContent).toContain("Brand New Ltd")
+    await click(buttonWith("create"))
+    await tick()
+    expect(lastTo(/^\/api\/v1\/leads$/, "POST")?.body).toMatchObject({ companyName: "Brand New Ltd", companyId: "co-new" })
+    expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ id: "lead-1", contactName: "Nazmiyə", company: { id: "co-new", name: "Brand New Ltd" } }))
+  })
+
+  it("Enter in the field answers the list: the company of that name is taken, the form is not saved", async () => {
+    await renderForm()
+    await search(document.querySelector<HTMLInputElement>("#lead-company"), "paşa holding")
+    const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })
+    await act(async () => { document.querySelector<HTMLInputElement>("#lead-company")!.dispatchEvent(event) })
+    expect(event.defaultPrevented).toBe(true)
+    expect(byTestId("company-picker-selected")?.textContent).toContain("Paşa Holding")
+  })
+
   it("a typed name with no card chosen is sent as text and says it is not linked", async () => {
     await renderForm()
     await type(document.querySelector<HTMLInputElement>("input[required]"), "Rauf")
     await search(document.querySelector<HTMLInputElement>("#lead-company"), "Brand New Ltd")
     await act(async () => { document.querySelector<HTMLInputElement>("#lead-company")!.dispatchEvent(new FocusEvent("focusout", { bubbles: true })) })
     expect(byTestId("company-picker-unlinked")?.textContent).toBe("notLinked")
+    // The field has been left; the offer to make the company has not gone with the list.
+    expect(byTestId("company-picker-create")?.tagName).toBe("BUTTON")
     await click(buttonWith("create"))
     await tick()
     const body = lastTo(/^\/api\/v1\/leads$/, "POST")?.body
@@ -150,12 +182,14 @@ describe("the lead form's company", () => {
 })
 
 describe("the convert dialog's company", () => {
+  const onConverted = vi.fn()
+  beforeEach(() => onConverted.mockClear())
   // The pages mount the dialog for one lead and drop it on close; so does each render here.
   const renderDialog = async (lead: Record<string, unknown>) => {
     await act(async () => { root.render(null) })
     await act(async () => {
       root.render(createElement(LeadConvertDialog, {
-        open: true, onOpenChange: vi.fn(), onConverted: vi.fn(), orgId: "org-1",
+        open: true, onOpenChange: vi.fn(), onConverted, orgId: "org-1",
         lead: { id: "lead-1", contactName: "Rauf", ...lead } as never,
       }))
     })
@@ -193,8 +227,18 @@ describe("the convert dialog's company", () => {
 
   it("a lead with no company converts with none unless one is chosen", async () => {
     await renderDialog({})
-    expect(document.querySelector("#convert-company")).toBeNull()
+    // The field is there to be filled: the quote made next is for somebody.
+    expect(document.querySelector("#convert-company")).toBeTruthy()
     expect(await convertBody()).toMatchObject({ createCompany: false })
+  })
+
+  it("names the deal after the customer and what they asked for, and hands the deal back to be opened", async () => {
+    await renderDialog({ companyName: "Oyuncaq mağazası", interest: "Visitor Analytics" })
+    expect(await convertBody()).toMatchObject({ dealTitle: "Oyuncaq mağazası — Visitor Analytics" })
+    expect(onConverted).toHaveBeenCalledWith({ id: "deal-9" })
+
+    await renderDialog({ interest: "Uzun izah\nikinci sətir" })
+    expect(await convertBody()).toMatchObject({ dealTitle: "Rauf — newDealName" })
   })
 })
 
