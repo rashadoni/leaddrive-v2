@@ -22,7 +22,7 @@ import { LIST_VIEW_MAX_LIMIT, containsInsensitive, isListView, listPaging, listS
 const LEAD_LIST_SELECT = {
   id: true, contactName: true, companyName: true, companyId: true, company: { select: { id: true, name: true } },
   email: true, phone: true, source: true, brand: true, category: true, status: true, priority: true,
-  score: true, scoreDetails: true, estimatedValue: true, pipelineId: true, assignedTo: true, createdAt: true, customFields: true,
+  score: true, scoreDetails: true, estimatedValue: true, interest: true, pipelineId: true, assignedTo: true, createdAt: true, customFields: true,
 } satisfies Prisma.LeadSelect
 
 const NEWEST: Prisma.LeadOrderByWithRelationInput = { createdAt: "desc" }

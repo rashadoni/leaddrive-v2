@@ -515,7 +515,7 @@ export default function QuoteDetailPage() {
             value={customer}
             onChange={(next) => {
               setCustomer(next)
-              // A company pays VAT on top, a private person none (owner 2026-12-13); a deal leaves it as it is.
+              // A company pays VAT on top, a private person none (owner 2026-12-13); a deal with no company leaves it as it is.
               const vat = vatForCustomer(next)
               if (vat !== null) setTerms((current) => ({ ...current, vatPct: vat }))
             }}

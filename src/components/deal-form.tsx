@@ -15,6 +15,7 @@ import { applyOwnFieldPatch, coerceOwnFieldValue, ownFieldDefaults, type OwnFiel
 import { composeDealName, ownFieldNameText, ownNamePart, readDealNamingView, type DealNamingView } from "@/lib/deals/deal-naming"
 import { Lock, TriangleAlert } from "lucide-react"
 import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
+import { ContactPicker, type PickedContact } from "@/components/contacts/contact-picker"
 import {
   OwnFieldInputs, emptyRecommendedFields, ownFieldDraft, ownFieldPatch, useOwnFieldProblemText, type OwnFieldDraft,
 } from "@/components/custom-fields/own-field-inputs"
@@ -57,6 +58,12 @@ function initialCompanyOf(initialData?: Record<string, any>): PickedCompany | nu
   return { id, name: initialData?.company?.name ?? initialData?.companyName ?? "…" }
 }
 
+/** The contact the deal opens with; an id alone is named by its card once it is read. */
+function initialContactOf(initialData?: Record<string, any>): PickedContact | null {
+  const id = initialData?.contactId ?? initialData?.contact?.id
+  return id ? { id, name: initialData?.contact?.fullName ?? "" } : null
+}
+
 export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipelineId, amountFromLines }: DealFormProps) {
   const t = useTranslations("forms")
   const tc = useTranslations("common")
@@ -86,7 +93,8 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
   // `form.companyId` stays the value the form tracks and sends, `company` carries its name.
   const [company, setCompany] = useState<PickedCompany | null>(initialCompanyOf(initialData))
   const [companyText, setCompanyText] = useState("")
-  const [contacts, setContacts] = useState<Array<{ id: string; name: string }>>([])
+  // The contact too is searched for or made here (src/components/contacts/contact-picker.tsx).
+  const [contact, setContact] = useState<PickedContact | null>(initialContactOf(initialData))
   const [campaigns, setCampaigns] = useState<Array<{ id: string; name: string }>>([])
   const [pipelines, setPipelines] = useState<DealPipeline[]>([])
   // Pipeline stages — derived from the category selected in this form.
@@ -159,6 +167,7 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
       resetCurrency(initialData?.currency)
       setCompany(initialCompanyOf(initialData))
       setCompanyText("")
+      setContact(initialContactOf(initialData))
       setNameNote(initialData?.nameNote || "")
       setError("")
       setEmptyWorth([])
@@ -173,11 +182,6 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
         headers: { "x-organization-id": orgId },
       }).then(r => r.json()).then(j => {
         if (j.success) setCampaigns(j.data.campaigns.map((c: any) => ({ id: c.id, name: c.name })))
-      }).catch(() => {})
-      fetch("/api/v1/contacts?limit=500", {
-        headers: { "x-organization-id": orgId },
-      }).then(r => r.json()).then(j => {
-        if (j.success) setContacts(j.data.contacts.map((c: any) => ({ id: c.id, name: c.fullName })))
       }).catch(() => {})
     }
   }, [open, orgId])
@@ -340,7 +344,7 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
         naming,
         values: {
           company: form.companyId ? company?.name ?? null : null,
-          contact: contacts.find(c => c.id === form.contactId)?.name ?? null,
+          contact: form.contactId ? contact?.name || null : null,
           owner: isEdit ? (initialData?.assignedToName ?? null) : naming.actorName,
           pipeline: pipelines.find(p => p.id === form.pipelineId)?.name ?? null,
           ...Object.fromEntries(ownFields.fields.map(def => {
@@ -536,10 +540,14 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
             </div>
             <div>
               <Label htmlFor="contactId">{tc("contact")}</Label>
-              <Select value={form.contactId} onChange={e => update("contactId", e.target.value)}>
-                <option value="">{tc("select")}</option>
-                {contacts.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </Select>
+              <ContactPicker
+                key={open ? "open" : "closed"}
+                id="contactId"
+                orgId={orgId}
+                companyId={company?.id}
+                selected={contact}
+                onSelect={(picked) => { setContact(picked); update("contactId", picked?.id ?? "") }}
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>

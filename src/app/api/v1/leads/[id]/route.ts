@@ -12,6 +12,7 @@ import { ownFieldProblemOf } from "@/lib/custom-fields/own-fields-store"
 import { ownFieldRefusal } from "@/lib/custom-fields/own-fields-response"
 import { updateLeadCommand } from "@/lib/crm-commands/lead/update-lead"
 import { withLeadCompanyVisibility } from "@/lib/leads/lead-company"
+import { readConvertedDeal } from "@/lib/leads/converted-deal"
 
 export const GET = withRlsAuth("leads", "read", async (_req, auth, { params }: { params: Promise<{ id: string }> }) => {
   const { orgId, role, userId } = auth
@@ -37,6 +38,7 @@ export const GET = withRlsAuth("leads", "read", async (_req, auth, { params }: {
     const filteredLead = {
       ...withLeadCompanyVisibility(filterEntityFields(lead, fieldPerms, role)),
       assignedToName: assignee?.name || assignee?.email || null,
+      convertedDeal: await readConvertedDeal({ organizationId: orgId, userId, role }, lead),
     }
     if (!Object.prototype.hasOwnProperty.call(filteredLead, "customerStage")) {
       delete filteredLead.salesCallOutcomes

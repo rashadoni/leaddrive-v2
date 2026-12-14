@@ -9,11 +9,16 @@
  * Under the field stands what was chosen, in words: a company, a person of a company, a private person,
  * a deal. Rules of who a quote may be for — src/lib/cpq/quote-customer.ts; the list —
  * `GET /api/v1/quotes/customers`.
+ *
+ * Somebody who is not in the CRM yet is made here by name, as a company or as a person (owner 2026-12-14:
+ * «чтоб предлагал создавать там же»): the field used to answer «add them in «Contacts» first». The rights
+ * are the server's own (`POST /api/v1/companies`, `POST /api/v1/contacts`).
  */
 import { useEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
-import { Building2, Handshake, User, X } from "lucide-react"
+import { Building2, Handshake, Plus, User, X } from "lucide-react"
 import { Input } from "@/components/ui/input"
+import { NO_AUTOFILL } from "@/lib/client/no-autofill"
 import { quoteCustomerRows, type QuoteCustomerChoice, type QuoteCustomerKind, type QuoteCustomerSearch } from "@/lib/cpq/quote-customer"
 
 interface QuoteCustomerPickerProps {
@@ -31,6 +36,8 @@ export function QuoteCustomerPicker({ value, onChange, disabled, id }: QuoteCust
   const [searched, setSearched] = useState(false)
   const [query, setQuery] = useState("")
   const [open, setOpen] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [createError, setCreateError] = useState("")
   const wrapRef = useRef<HTMLDivElement>(null)
   const seqRef = useRef(0)
 
@@ -59,7 +66,34 @@ export function QuoteCustomerPicker({ value, onChange, disabled, id }: QuoteCust
     return () => document.removeEventListener("mousedown", onDocument)
   }, [])
 
-  const openList = () => { setQuery(""); setSearched(false); setOpen(true) }
+  const openList = () => { setQuery(""); setSearched(false); setCreateError(""); setOpen(true) }
+
+  const typed = query.trim()
+  const create = async (kind: "company" | "person") => {
+    setCreating(true)
+    setCreateError("")
+    try {
+      const response = await fetch(kind === "company" ? "/api/v1/companies" : "/api/v1/contacts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(kind === "company" ? { name: typed } : { fullName: typed }),
+      })
+      const id = (await response.json().catch(() => null))?.data?.id
+      if (!response.ok || typeof id !== "string") {
+        setCreateError(t(response.status === 403 ? "createForbidden" : "createFailed"))
+        return
+      }
+      onChange({ kind, id, label: typed, detail: null, companyId: kind === "company" ? id : null })
+      setQuery("")
+      setOpen(false)
+    } catch {
+      setCreateError(t("createFailed"))
+    } finally {
+      setCreating(false)
+    }
+  }
+  // A company already called exactly that is chosen, not made twice; two people may share a name.
+  const companyExists = groups.some((group) => group.kind === "company" && group.rows.some((row) => row.label.trim().toLowerCase() === typed.toLowerCase()))
 
   const chosenWords = value
     ? value.kind === "company"
@@ -79,7 +113,7 @@ export function QuoteCustomerPicker({ value, onChange, disabled, id }: QuoteCust
           value={open ? query : value?.label ?? ""}
           disabled={disabled}
           placeholder={t("placeholder")}
-          autoComplete="off"
+          autoComplete={NO_AUTOFILL}
           className={value && !disabled ? "pr-9" : undefined}
           onChange={(event) => { setQuery(event.target.value); setOpen(true) }}
           onFocus={openList}
@@ -134,6 +168,24 @@ export function QuoteCustomerPicker({ value, onChange, disabled, id }: QuoteCust
               </div>
             )
           })}
+          {searched && typed && (
+            <div className="border-t py-1">
+              {(companyExists ? (["person"] as const) : (["company", "person"] as const)).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  disabled={creating}
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm font-medium text-primary hover:bg-muted"
+                  data-testid={`quote-customer-create-${kind}`}
+                  onClick={() => void create(kind)}
+                >
+                  <Plus className="h-3.5 w-3.5 shrink-0" />
+                  <span className="min-w-0 break-words">{t(`create.${kind}`, { name: typed })}</span>
+                </button>
+              ))}
+              {createError && <p className="px-3 py-1 text-xs text-destructive" role="alert">{createError}</p>}
+            </div>
+          )}
         </div>
       )}
     </div>

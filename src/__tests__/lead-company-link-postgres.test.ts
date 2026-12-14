@@ -211,6 +211,26 @@ pgDescribe("a lead linked to a company card on a real Postgres", () => {
     expect((await dealOf("Tural deal")).deal.companyId).toBeNull()
   })
 
+  it("the deal starts in the organization's currency, the WhatsApp number is the contact's, and the lead leads to its deal", async () => {
+    await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { settings: { invoice: { defaultCurrency: "EUR" } } } }))
+    const created = await create({ contactName: "Nazmiyə", phoneWhatsApp: "+994501112233", estimatedValue: 900 })
+    const id = created.body.data.id
+    expect((await read(id)).body.data.convertedDeal).toBeNull()
+    const converted = await convertLead(id, { dealTitle: "Nazmiyə deal" })
+    expect(converted.status, JSON.stringify(converted.body)).toBe(201)
+    const { deal, contact } = await dealOf("Nazmiyə deal")
+    expect(converted.body.data.deal.id).toBe(deal.id)
+    expect(deal.currency).toBe("EUR")
+    expect(contact.phone).toBe("+994501112233")
+
+    // The journal row is written after the answer.
+    await vi.waitFor(async () => {
+      expect((await read(id)).body.data.convertedDeal).toEqual({ id: deal.id, name: "Nazmiyə deal" })
+    })
+    await bypass(() => prisma.deal.delete({ where: { id: deal.id } }))
+    expect((await read(id)).body.data.convertedDeal).toBeNull()
+  })
+
   it("refuses another organization's company at conversion and converts nothing", async () => {
     const created = await create({ contactName: "Orxan", email: "orxan@x.az" })
     const refused = await convertLead(created.body.data.id, { dealTitle: "Orxan deal", companyId: theirsId })

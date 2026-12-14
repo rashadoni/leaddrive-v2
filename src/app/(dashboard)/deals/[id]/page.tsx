@@ -23,7 +23,7 @@ import { MotionPage } from "@/components/ui/motion"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import {
   ArrowLeft, Pencil, Trash2, AlertCircle, Tag, X, Loader2, Layers3, Banknote, Wallet, UserRound, CalendarClock,
-  Building2, Megaphone, Phone, Plus, Sparkles, Package, History, Check, Contact, Copy,
+  Building2, Megaphone, Phone, Plus, Sparkles, Package, History, Check, Contact, Copy, FileText,
 } from "lucide-react"
 import { DealCustomerDetails } from "@/components/deals/deal-customer-details"
 import { DealForm } from "@/components/deal-form"
@@ -53,6 +53,7 @@ import { DealFiles } from "@/components/deals/deal-files"
 import { DealChangeApprovals } from "@/components/deals/deal-change-approvals"
 import { OffersTab } from "@/components/deals/offers-tab"
 import { DealQuotes } from "@/components/deals/deal-quotes"
+import { QuoteCreateDialog } from "@/components/cpq/quote-create-dialog"
 import { InvoicesTab } from "@/components/deals/invoices-tab"
 import { DealCompetitorsSection, DealContactRolesSection, DealTeamSection, type DealCompetitor } from "@/components/deals/deal-people"
 import { DealStageTrack, type TrackStage } from "@/components/deals/overview/deal-stage-track"
@@ -72,7 +73,7 @@ import { readStageSteps, readStepTicks, stageStepStates, ownStepField } from "@/
 import { StageStepsGuide } from "@/components/deals/overview/stage-steps-guide"
 import {
   billedInvoices, buildNextSteps, daysUntil, nextStage, paymentSummary, splitStages, stageKind, stageTiming, unmetRules,
-  type InvoiceLike, type StageRule,
+  type InvoiceLike, type QuoteLike, type StageRule,
 } from "@/lib/deals/deal-overview"
 import { VOICE_RECORD_CHANGED_EVENT, type VoiceRecordChangedDetail } from "@/lib/ai/voice/voice-confirmation"
 
@@ -404,6 +405,9 @@ export default function DealDetailPage() {
   const [offersCount, setOffersCount] = useState(0)
   // The deal's КП (`Quote`). `offersCount` counts the old offers (`Offer`), shown only on a deal that has them.
   const [quotesCount, setQuotesCount] = useState(0)
+  // The newest of them: `undefined` until read, `null` — the deal has none and the header offers to make one.
+  const [latestQuote, setLatestQuote] = useState<QuoteLike | null | undefined>(undefined)
+  const [quoteOpen, setQuoteOpen] = useState(false)
   const [invoices, setInvoices] = useState<InvoiceLike[]>([])
   const [tasks, setTasks] = useState<PlannedTask[]>([])
   const [completedTasks, setCompletedTasks] = useState(0)
@@ -482,6 +486,7 @@ export default function DealDetailPage() {
     setOwnFields(readOwnFieldsAccess(ownFieldsJson))
     setOffersCount(Array.isArray(offersJson?.data) ? offersJson.data.length : offersJson?.data?.offers?.length || 0)
     setQuotesCount(typeof quotesJson?.total === "number" ? quotesJson.total : 0)
+    setLatestQuote(Array.isArray(quotesJson?.quotes) ? quotesJson.quotes[0] ?? null : undefined)
     setInvoices(invoicesJson?.data?.invoices || [])
     setTasks(tasksJson?.data?.tasks || [])
     setCompletedTasks(doneJson?.data?.total || 0)
@@ -724,7 +729,7 @@ export default function DealDetailPage() {
     : td("stageHintSince", { date: formatDate(timing.since, locale), days: timing.daysOnStage, total: timing.daysInWork })
   const steps = buildNextSteps({
     deal: deal as unknown as Record<string, unknown> & { assignedTo?: string | null; contactId?: string | null },
-    kind, invoices, nextStageRules: nextRules, completedTasks, now,
+    kind, invoices, nextStageRules: nextRules, completedTasks, quote: latestQuote, now,
   })
   const firstDebt = billedInvoices(invoices).find(invoice => invoice.balanceDue > 0)
   const nextTask = tasks.find(task => task.dueDate) ?? tasks[0]
@@ -805,6 +810,7 @@ export default function DealDetailPage() {
             dealId={id}
             dealName={deal.name}
             companyName={deal.company?.name}
+            companyId={deal.company?.id}
             currency={deal.currency}
             orgId={orgId}
             canCreate={may("offers", "write")}
@@ -959,6 +965,13 @@ export default function DealDetailPage() {
           </div>
         </div>
         <div data-tour-id="deal-quick-actions" className="flex flex-wrap items-center gap-2 max-sm:w-full">
+          {latestQuote === null && kind === "open" && may("offers", "write") && (
+            <Hint text={td("makeQuoteHint")}>
+              <Button size="sm" className="h-9 gap-1.5 max-sm:w-full" onClick={() => setQuoteOpen(true)} data-testid="deal-make-quote">
+                <FileText className="h-4 w-4" /> {td("makeQuote")}
+              </Button>
+            </Hint>
+          )}
           <RecordDiscussion record="deal" recordId={id} title={deal.name} className="max-sm:flex-1" />
           <Hint text={td("reachHint")}>
             <Button variant="outline" size="sm" className="h-9 gap-1.5 max-sm:flex-1" onClick={() => openInline(inline?.kind === "reach" ? null : { kind: "reach" })}>
@@ -1200,6 +1213,13 @@ export default function DealDetailPage() {
       </Sheet>
 
       {/* ── Modals ── */}
+      <QuoteCreateDialog
+        open={quoteOpen}
+        onOpenChange={setQuoteOpen}
+        initialCustomer={{ kind: "deal", id, label: deal.company?.name || deal.name, detail: deal.name, companyId: deal.company?.id ?? null }}
+        initialCurrency={deal.currency}
+        onCreated={(quoteId) => router.push(`/quotes/${quoteId}`)}
+      />
       <DealForm
         open={editOpen}
         onOpenChange={setEditOpen}
