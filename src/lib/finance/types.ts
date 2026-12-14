@@ -85,6 +85,7 @@ export interface Bill {
   notes?: string | null
   createdAt: string
   payments?: BillPayment[]
+  files?: BillFile[]
 }
 
 export interface BillPayment {
@@ -98,20 +99,30 @@ export interface BillPayment {
   notes?: string | null
 }
 
-export interface CreateBillInput {
-  billNumber: string
-  vendorName: string
-  vendorId?: string
-  title: string
-  totalAmount: number
-  currency?: string
-  issueDate?: string
-  dueDate?: string
-  category?: string
-  notes?: string
+/** The bill as the supplier sent it: `/api/finance/payables/<bill>/files/<id>`. */
+export interface BillFile {
+  id: string
+  fileName: string
+  fileSize: number
+  mimeType: string
 }
 
-export interface UpdateBillInput extends Partial<CreateBillInput> {
+/** What the form sends: everything for a new bill, only what was changed for one being corrected. */
+export interface BillInput {
+  billNumber: string
+  vendorName: string
+  vendorId: string | null
+  title: string
+  /** As a decimal number; the server keeps it exact. */
+  totalAmount: number
+  currency: string
+  issueDate: string
+  dueDate: string | null
+  category: string | null
+  notes: string | null
+}
+
+export interface UpdateBillInput extends Partial<BillInput> {
   status?: string
 }
 

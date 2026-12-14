@@ -95,6 +95,7 @@ export type HelpSlug =
   | "invoices"
   | "subscriptions"
   | "finance-overview"
+  | "finance-bills"
   | "profitability"
   | "pricing"
   | "forecast"
@@ -1379,6 +1380,19 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./subscriptions/en")),
       ru: lazy(() => import("./subscriptions/ru")),
       az: lazy(() => import("./subscriptions/az")),
+    },
+  },
+  "finance-bills": {
+    title: { en: "Supplier bills", ru: "Счета поставщиков", az: "Təchizatçı hesabları" },
+    subtitle: {
+      en: "Enter a bill, attach its file, correct a mistake and record the payment.",
+      ru: "Внесите счёт, приложите файл, исправьте ошибку и запишите оплату.",
+      az: "Hesabı daxil edin, faylını əlavə edin, səhvi düzəldin və ödənişi qeyd edin.",
+    },
+    content: {
+      en: lazy(() => import("./finance-bills/en")),
+      ru: lazy(() => import("./finance-bills/ru")),
+      az: lazy(() => import("./finance-bills/az")),
     },
   },
   "finance-overview": {

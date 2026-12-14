@@ -9,7 +9,8 @@ import type {
   PayablesStats,
   Bill,
   BillPayment,
-  CreateBillInput,
+  BillFile,
+  BillInput,
   UpdateBillInput,
   Fund,
   FundTransaction,
@@ -61,17 +62,25 @@ export function useFinanceAccess(): {
   }
 }
 
+/** A refused request, with the server's code: the screen says it in the reader's language. */
+export class FinanceApiError extends Error {
+  constructor(message: string, readonly code?: string) {
+    super(message)
+  }
+}
+
 async function apiFetch<T>(url: string, orgId: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...options,
     headers: {
-      "Content-Type": "application/json",
+      // A form with a file names its own type, with the boundary in it.
+      ...(options?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       "x-organization-id": orgId,
       ...options?.headers,
     },
   })
   const json = await res.json()
-  if (!res.ok) throw new Error(json.error || "API error")
+  if (!res.ok) throw new FinanceApiError(json.error || "API error", typeof json.code === "string" ? json.code : undefined)
   return json.data ?? json
 }
 
@@ -146,7 +155,7 @@ export function useCreateBill() {
   const orgId = useOrgId()
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (input: CreateBillInput) =>
+    mutationFn: (input: BillInput) =>
       apiFetch<Bill>("/api/finance/payables", orgId, {
         method: "POST",
         body: JSON.stringify(input),
@@ -173,6 +182,30 @@ export function useUpdateBill() {
       qc.invalidateQueries({ queryKey: ["finance", "payables-stats", orgId] })
       qc.invalidateQueries({ queryKey: ["finance", "dashboard"] })
     },
+  })
+}
+
+/** The bill itself, as the supplier sent it. */
+export function useAddBillFile() {
+  const orgId = useOrgId()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ billId, file }: { billId: string; file: File }) => {
+      const body = new FormData()
+      body.append("file", file)
+      return apiFetch<BillFile>(`/api/finance/payables/${billId}/files`, orgId, { method: "POST", body })
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["finance", "payables", orgId] }),
+  })
+}
+
+export function useRemoveBillFile() {
+  const orgId = useOrgId()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ billId, fileId }: { billId: string; fileId: string }) =>
+      apiFetch<void>(`/api/finance/payables/${billId}/files/${fileId}`, orgId, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["finance", "payables", orgId] }),
   })
 }
 
@@ -403,7 +436,7 @@ export function usePaymentRegistry(filters?: PaymentRegistryFilters, page = 1) {
         headers: { "Content-Type": "application/json", "x-organization-id": orgId },
       })
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error || "API error")
+      if (!res.ok) throw new FinanceApiError(json.error || "API error", typeof json.code === "string" ? json.code : undefined)
       return json as { data: PaymentRegistryEntry[]; stats: PaymentRegistryStats; total: number }
     },
     enabled: !!orgId,
@@ -646,7 +679,7 @@ export function useEQaimeInvoices(filters: Record<string, string | number | unde
     queryFn: async (): Promise<EQaimeList> => {
       const res = await fetch(`/api/finance/e-qaime?${query}`, { headers: { "x-organization-id": orgId } })
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error || "API error")
+      if (!res.ok) throw new FinanceApiError(json.error || "API error", typeof json.code === "string" ? json.code : undefined)
       return json as EQaimeList
     },
     enabled: !!orgId,

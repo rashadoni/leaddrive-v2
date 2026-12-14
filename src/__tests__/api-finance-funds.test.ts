@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 /*  Mocks                                                              */
 /* ------------------------------------------------------------------ */
 vi.mock("@/lib/prisma", () => ({
+  logAudit: vi.fn(),
   prisma: {
     fund: { create: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn(), updateMany: vi.fn(), delete: vi.fn() },
     fundRule: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(), deleteMany: vi.fn() },
@@ -14,9 +15,12 @@ vi.mock("@/lib/prisma", () => ({
     eventOutbox: { create: vi.fn() },
     bill: { findFirst: vi.fn(), findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
     billPayment: { findMany: vi.fn(), create: vi.fn() },
-    paymentRegistryEntry: { findMany: vi.fn(), create: vi.fn(), count: vi.fn(), groupBy: vi.fn(), deleteMany: vi.fn() },
+    paymentRegistryEntry: { findMany: vi.fn(), create: vi.fn(), count: vi.fn(), groupBy: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
     organization: { findUnique: vi.fn(async () => ({ settings: {} })) },
     paymentOrder: { count: vi.fn() },
+    billFile: { findMany: vi.fn(async () => []) },
+    $executeRaw: vi.fn(async () => 1),
+    $queryRaw: vi.fn(async () => []),
     $executeRawUnsafe: vi.fn(),
     $queryRawUnsafe: vi.fn(),
     $transaction: vi.fn(),
@@ -553,8 +557,12 @@ describe("PUT /api/finance/payables/[id]", () => {
     expect(res.status).toBe(404)
   })
 
+  // What a correction does to the money is proved on a real Postgres: finance-supplier-bills-postgres.test.ts.
   it("updates bill fields", async () => {
-    vi.mocked(prisma.bill.findFirst).mockResolvedValue({ id: "bill-1" } as any)
+    vi.mocked(prisma.bill.findFirst).mockResolvedValue({
+      id: "bill-1", billNumber: "B-1", vendorName: "AWS", vendorId: null, title: "Cloud", status: "pending", currency: "AZN",
+      totalAmount: 10, paidAmount: 0, balanceDue: 10, issueDate: new Date("2026-03-01"), dueDate: null, paidAt: null, category: null, notes: null,
+    } as any)
     vi.mocked(prisma.bill.update).mockResolvedValue({ id: "bill-1", vendorName: "GCP" } as any)
     const res = await billPut(makeReq("http://localhost/x", "PUT", { vendorName: "GCP" }), { params: params("bill-1") })
     expect(res.status).toBe(200)

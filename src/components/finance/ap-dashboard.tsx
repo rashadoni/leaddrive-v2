@@ -3,25 +3,19 @@
 import { useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { useTranslations, useLocale } from "next-intl"
+import { toast } from "sonner"
 import { formatDate } from "@/lib/format-date"
-import { usePayables, usePayablesStats, useCreateBill, useUpdateBill, useDeleteBill, useCreateBillPayment, useFinanceAccess } from "@/lib/finance/hooks"
+import { usePayables, usePayablesStats, useUpdateBill, useDeleteBill, useFinanceAccess } from "@/lib/finance/hooks"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Cell,
 } from "recharts"
-import { Plus, DollarSign, AlertTriangle, Clock, CreditCard, Trash2, ArrowRight, XCircle } from "lucide-react"
+import { Plus, DollarSign, AlertTriangle, Clock, CreditCard, Trash2, ArrowRight, XCircle, Paperclip, Pencil } from "lucide-react"
 import type { Bill } from "@/lib/finance/types"
+import { BillDialog, BillPaymentDialog, localDay } from "./bill-dialog"
 import { CurrencySwitch, fmt, money, useAgingLabel } from "./finance-shared"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
-
-type CreateBillMutation = ReturnType<typeof useCreateBill>
-type CreateBillPaymentMutation = ReturnType<typeof useCreateBillPayment>
 
 const STATUS_COLORS: Record<string, string> = {
   draft: "bg-muted text-foreground/70",
@@ -47,16 +41,15 @@ export function APDashboard() {
     hasCustomRange ? { dateFrom, dateTo } : undefined,
     asked,
   )
-  const createBill = useCreateBill()
   const updateBill = useUpdateBill()
   const deleteBill = useDeleteBill()
-  const createPayment = useCreateBillPayment()
   const { canWrite, canDelete } = useFinanceAccess()
   // Selecting rows is only a way into the bulk actions; with none available
   // there is nothing to select for.
   const canSelect = canWrite || canDelete
-  const [showCreate, setShowCreate] = useState(false)
-  const [showPayment, setShowPayment] = useState<string | null>(null)
+  /** The bill in the window: a new one or one of the list. */
+  const [opened, setOpened] = useState<"new" | string | null>(null)
+  const [paying, setPaying] = useState<string | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
 
   if (billsLoading || statsLoading) return <div className="p-8 text-center text-muted-foreground">{t("loading")}</div>
@@ -75,13 +68,14 @@ export function APDashboard() {
   }
   const clearSelection = () => setSelected(new Set())
 
+  const failed = { onError: () => toast.error(t("actionFailed")) }
   const bulkUpdateStatus = (status: string) => {
-    selected.forEach((id) => updateBill.mutate({ id, status }))
+    selected.forEach((id) => updateBill.mutate({ id, status }, failed))
     clearSelection()
   }
   const bulkDelete = () => {
     if (!confirm(t("confirmBulkDelete", { count: selected.size }))) return
-    selected.forEach((id) => deleteBill.mutate(id))
+    selected.forEach((id) => deleteBill.mutate(id, failed))
     clearSelection()
   }
 
@@ -96,8 +90,10 @@ export function APDashboard() {
   const AGING_COLORS = ["#3b82f6", "#22c55e", "#f59e0b", "#f97316", "#ef4444"]
   const agingData = (stats?.aging ?? []).map((bucket) => ({ ...bucket, label: agingLabel(bucket.label) }))
   // The due day itself is still in time, as on the server.
-  const now = new Date()
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
+  const today = localDay()
+  const openedBill = opened && opened !== "new" ? bills?.find((bill: Bill) => bill.id === opened) ?? null : null
+  const payingBill = paying ? bills?.find((bill: Bill) => bill.id === paying) ?? null : null
+  const categories = [...new Set((bills ?? []).flatMap((bill: Bill) => bill.category?.trim() || []))].sort((a, b) => a.localeCompare(b))
 
   return (
     <div className="space-y-6">
@@ -138,7 +134,7 @@ export function APDashboard() {
       <div className="flex justify-between items-center">
         <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">{t("billsTitle")}</h3>
         {canWrite && (
-          <Button size="sm" onClick={() => setShowCreate(true)}>
+          <Button size="sm" onClick={() => setOpened("new")}>
             <Plus className="w-4 h-4 mr-1" /> {t("newBill")}
           </Button>
         )}
@@ -229,7 +225,7 @@ export function APDashboard() {
       )}
 
       {/* Bills Table */}
-      <div className={`grid gap-4 ${focusedBill ? "xl:grid-cols-[minmax(0,1fr)_360px]" : ""}`}>
+      <div className={`grid grid-cols-[minmax(0,1fr)] gap-4 ${focusedBill ? "xl:grid-cols-[minmax(0,1fr)_360px]" : ""}`}>
         <Card>
           <CardContent className="pt-4">
             {bills && bills.length > 0 ? (
@@ -244,7 +240,6 @@ export function APDashboard() {
                     </th>
                     <th className="py-2 px-2 font-medium text-muted-foreground">{t("colBillNumber")}</th>
                     <th className="py-2 px-2 font-medium text-muted-foreground">{t("colVendor")}</th>
-                    <th className="py-2 px-2 font-medium text-muted-foreground">{t("colTitle")}</th>
                     <th className="py-2 px-2 font-medium text-muted-foreground">{t("colStatus")}</th>
                     <th className="py-2 px-2 font-medium text-muted-foreground text-right">{t("colAmount")}</th>
                     <th className="py-2 px-2 font-medium text-muted-foreground text-right">{t("colBalance")}</th>
@@ -263,9 +258,20 @@ export function APDashboard() {
                           <input type="checkbox" checked={selected.has(bill.id)} onChange={() => toggleSelect(bill.id)} className="rounded border-input" />
                         )}
                       </td>
-                      <td className="py-2 px-2 font-medium">{bill.billNumber}</td>
-                      <td className="py-2 px-2">{bill.vendorName}</td>
-                      <td className="py-2 px-2">{bill.title}</td>
+                      <td className="py-2 px-2 font-medium">
+                        <button type="button" className="inline-flex items-center gap-1.5 text-left hover:underline" onClick={() => setOpened(bill.id)}>
+                          {bill.billNumber}
+                          {(bill.files?.length ?? 0) > 0 && (
+                            <span className="inline-flex items-center gap-0.5 text-xs font-normal text-muted-foreground" title={t("filesCount", { count: bill.files!.length })}>
+                              <Paperclip className="h-3 w-3" /> {bill.files!.length}
+                            </span>
+                          )}
+                        </button>
+                      </td>
+                      <td className="py-2 px-2">
+                        {bill.vendorName}
+                        <span className="block text-xs text-muted-foreground">{bill.title}</span>
+                      </td>
                       <td className="py-2 px-2">
                         <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_COLORS[bill.status] || ""}`}>
                           {{ draft: t("statusDraft"), pending: t("statusPending"), partially_paid: t("statusPartial"), paid: t("statusPaid"), overdue: t("statusOverdue"), cancelled: t("statusCancelled") }[bill.status] || bill.status}
@@ -274,22 +280,27 @@ export function APDashboard() {
                       <td className="py-2 px-2 text-right tabular-nums whitespace-nowrap">{money(bill.totalAmount, bill.currency)}</td>
                       <td className="py-2 px-2 text-right tabular-nums font-bold whitespace-nowrap">{money(bill.balanceDue, bill.currency)}</td>
                       <td className="py-2 px-2 text-right text-xs text-muted-foreground">
-                        {bill.dueDate ? formatDate(bill.dueDate, locale) : "—"}
+                        {bill.dueDate ? formatDate(bill.dueDate, locale, { timeZone: "UTC" }) : "—"}
                       </td>
                       <td className="py-2 px-2 text-right">
                         <div className="flex gap-1 justify-end">
+                          {canWrite && (
+                            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setOpened(bill.id)}>
+                              <Pencil className="w-3 h-3 mr-1" /> {t("edit")}
+                            </Button>
+                          )}
                           {canWrite && bill.status === "draft" && (
-                            <Button size="sm" variant="outline" className="h-7 text-xs text-blue-700" onClick={() => updateBill.mutate({ id: bill.id, status: "pending" })}>
+                            <Button size="sm" variant="outline" className="h-7 text-xs text-blue-700" onClick={() => updateBill.mutate({ id: bill.id, status: "pending" }, failed)}>
                               <ArrowRight className="w-3 h-3 mr-1" /> {t("toWork")}
                             </Button>
                           )}
                           {canWrite && bill.status !== "paid" && bill.status !== "cancelled" && (
-                            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setShowPayment(bill.id)}>
+                            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setPaying(bill.id)}>
                               <DollarSign className="w-3 h-3 mr-1" /> {t("pay")}
                             </Button>
                           )}
                           {canDelete && (
-                            <Button size="sm" variant="ghost" className="h-7 text-xs text-red-500" onClick={() => { if (confirm(t("confirmDelete"))) deleteBill.mutate(bill.id) }}>
+                            <Button size="sm" variant="ghost" className="h-7 text-xs text-red-500" onClick={() => { if (confirm(t("confirmDelete"))) deleteBill.mutate(bill.id, failed) }}>
                               <Trash2 className="w-3 h-3" />
                             </Button>
                           )}
@@ -311,79 +322,10 @@ export function APDashboard() {
         ) : null}
       </div>
 
-      {/* Create Bill Dialog */}
-      <CreateBillDialog open={showCreate} onClose={() => setShowCreate(false)} onCreate={createBill} />
-
-      {/* Add Payment Dialog */}
-      {showPayment && (
-        <AddPaymentDialog billId={showPayment} onClose={() => setShowPayment(null)} onPay={createPayment} />
-      )}
+      {opened === "new" && <BillDialog bill={null} readOnly={false} mayRemoveFiles={canDelete} categories={categories} onClose={() => setOpened(null)} />}
+      {openedBill && <BillDialog key={openedBill.id} bill={openedBill} readOnly={!canWrite} mayRemoveFiles={canDelete} categories={categories} onClose={() => setOpened(null)} />}
+      {payingBill && <BillPaymentDialog bill={payingBill} onClose={() => setPaying(null)} />}
     </div>
-  )
-}
-
-function CreateBillDialog({ open, onClose, onCreate }: { open: boolean; onClose: () => void; onCreate: CreateBillMutation }) {
-  const t = useTranslations("finance.ap")
-  const [form, setForm] = useState({ billNumber: "", vendorName: "", title: "", totalAmount: "", dueDate: "", category: "" })
-
-  const handleSubmit = () => {
-    if (!form.billNumber || !form.vendorName || !form.title || !form.totalAmount) return
-    onCreate.mutate(
-      { ...form, totalAmount: parseFloat(form.totalAmount) },
-      { onSuccess: () => { onClose(); setForm({ billNumber: "", vendorName: "", title: "", totalAmount: "", dueDate: "", category: "" }) } }
-    )
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogHeader><DialogTitle>{t("newBillTitle")}</DialogTitle></DialogHeader>
-      <DialogContent>
-        <div className="grid gap-3">
-          <div><Label>{t("billNumber")} *</Label><Input value={form.billNumber} onChange={(e) => setForm({ ...form, billNumber: e.target.value })} placeholder="BILL-001" /></div>
-          <div><Label>{t("vendor")} *</Label><Input value={form.vendorName} onChange={(e) => setForm({ ...form, vendorName: e.target.value })} /></div>
-          <div><Label>{t("billTitle")} *</Label><Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
-          <div className="grid grid-cols-2 gap-3">
-            <div><Label>{t("amount")} *</Label><Input type="number" value={form.totalAmount} onChange={(e) => setForm({ ...form, totalAmount: e.target.value })} placeholder="5000" /></div>
-            <div><Label>{t("dueDate")}</Label><Input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} /></div>
-          </div>
-          <div><Label>{t("category")}</Label><Input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder={t("categoryPlaceholder")} /></div>
-        </div>
-      </DialogContent>
-      <DialogFooter>
-        <Button variant="outline" onClick={onClose}>{t("cancel")}</Button>
-        <Button onClick={handleSubmit} disabled={onCreate.isPending}>{onCreate.isPending ? t("creating") : t("createBill")}</Button>
-      </DialogFooter>
-    </Dialog>
-  )
-}
-
-function AddPaymentDialog({ billId, onClose, onPay }: { billId: string; onClose: () => void; onPay: CreateBillPaymentMutation }) {
-  const t = useTranslations("finance.ap")
-  const [amount, setAmount] = useState("")
-  const [ref, setRef] = useState("")
-
-  const handleSubmit = () => {
-    if (!amount) return
-    onPay.mutate(
-      { billId, amount: parseFloat(amount), reference: ref || undefined },
-      { onSuccess: () => { onClose(); setAmount(""); setRef("") } }
-    )
-  }
-
-  return (
-    <Dialog open onOpenChange={onClose}>
-      <DialogHeader><DialogTitle>{t("addPayment")}</DialogTitle></DialogHeader>
-      <DialogContent>
-        <div className="grid gap-3">
-          <div><Label>{t("paymentAmount")} *</Label><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="1000" /></div>
-          <div><Label>{t("paymentReference")}</Label><Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder={t("paymentRefPlaceholder")} /></div>
-        </div>
-      </DialogContent>
-      <DialogFooter>
-        <Button variant="outline" onClick={onClose}>{t("cancel")}</Button>
-        <Button onClick={handleSubmit} disabled={onPay.isPending}>{onPay.isPending ? t("paying") : t("recordPayment")}</Button>
-      </DialogFooter>
-    </Dialog>
   )
 }
 
