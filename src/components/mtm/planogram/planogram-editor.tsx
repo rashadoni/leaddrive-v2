@@ -482,6 +482,8 @@ function Editor({ planogram, products: firstProducts }: Loaded) {
                 >
                   <PackPicture imageId={tile.imageId} className="h-16 w-full" />
                   <span className="w-full break-words">{tile.name}</span>
+                  {/* Width × height: what decides whether it fits. The depth is in the card of the pack. */}
+                  <span className="mt-auto whitespace-nowrap text-muted-foreground">{cm(tile.widthMm, locale)}×{cm(tile.heightMm, locale)} {t("cm")}</span>
                 </button>
               ))}
             </div>
