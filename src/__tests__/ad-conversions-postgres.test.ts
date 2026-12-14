@@ -156,7 +156,7 @@ pgDescribe("ad conversions to Meta on a real Postgres", () => {
     convert = (await import("@/app/api/v1/leads/[id]/convert/route")).POST
     run = (await import("@/lib/ad-conversions/worker")).runAdConversions
     await bypass(async () => {
-      await prisma.organization.create({ data: { id: ORG, name: "Shop", slug: "shop-ads", settings: { invoice: { defaultCurrency: "AZN" } }, modules: { crm: true, sales: true, settings: true, marketing: true } } })
+      await prisma.organization.create({ data: { id: ORG, name: "Shop", slug: "shop-ads", modules: { crm: true, sales: true, settings: true, marketing: true } } })
       await prisma.user.create({ data: { id: "user-admin", organizationId: ORG, email: "admin@shop.test", name: "Admin", passwordHash: "-", role: "admin" } })
       const pipeline = await prisma.pipeline.create({ data: { organizationId: ORG, name: "Satış", isDefault: true } })
       await prisma.pipelineStage.createMany({

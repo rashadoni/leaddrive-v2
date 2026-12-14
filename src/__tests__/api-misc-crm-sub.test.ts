@@ -10,7 +10,7 @@ vi.mock("@/lib/deals/deal-naming-store", async (importOriginal) => ({
   namedDealData: async (_tx: unknown, _organizationId: string, data: unknown) => data,
 }))
 // The organisation's currency is read on Postgres too — lead-company-link-postgres.test.ts.
-vi.mock("@/lib/org-default-currency", () => ({ resolveOrgDefaultCurrency: async () => "AZN" }))
+vi.mock("@/lib/org-default-currency", () => ({ readOrgChosenCurrency: async () => null }))
 import { NextRequest } from "next/server"
 
 /* ── mocks ──────────────────────────────────────────────── */

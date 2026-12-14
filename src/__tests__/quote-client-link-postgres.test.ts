@@ -746,7 +746,7 @@ function migrationChecks(): string[] {
     expect(leyla.body.data.people).toEqual([{ id: leylaId, fullName: "Leyla Kərimova", company: null }])
 
     const deals = await find("numune")
-    expect(deals.body.data.deals).toEqual([{ id: dealId, name: "Numune — kameralar", company: { name: CUSTOMER } }])
+    expect(deals.body.data.deals).toEqual([{ id: dealId, name: "Numune — kameralar", company: { id: expect.any(String), name: CUSTOMER } }])
 
     // Opened with nothing typed, the list is not empty — and holds only this organization's own.
     const everything = await find("")

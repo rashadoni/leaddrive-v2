@@ -68,7 +68,7 @@ interface LeadConvertDialogProps {
     phone?: string
     estimatedValue?: number
     source?: string
-    /** What the person asked for: with the customer's name it makes the deal's name. */
+    /** What the person asked for: with the customer's name it makes the deal's name. The table's rows do not carry it. */
     interest?: string | null
     pipelineId?: string
   }

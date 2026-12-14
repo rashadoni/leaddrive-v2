@@ -21,7 +21,7 @@ import {
 } from "../schemas/lead"
 import { dispatchDealCreatedEffects } from "../deal/effects"
 import { readLinkableCompany } from "@/lib/leads/lead-company"
-import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
+import { readOrgChosenCurrency } from "@/lib/org-default-currency"
 import { withDealEvents } from "@/lib/deals/deal-events"
 import { leadPhoneSpellings } from "@/lib/inbox/lead-contact"
 import { carriedOwnFields, newRecordOwnFields } from "@/lib/custom-fields/own-fields-store"
@@ -195,9 +195,9 @@ export async function convertLeadToDealCommand(
     organizationId: orgId,
   })
 
-  // The deal starts in the organisation's currency, as one made in the deal form does; the column's own
-  // default is not a choice anybody made. Read before the transaction: it goes through the global client.
-  const currency = await resolveOrgDefaultCurrency(orgId)
+  // The deal starts in the currency the organisation chose, as one made in the deal form does; an
+  // organisation that chose none keeps the column's default. Read before the transaction: it goes through the global client.
+  const currency = await readOrgChosenCurrency(orgId)
 
   const executeConversion = async (tx: Prisma.TransactionClient) => {
     const lead = await tx.lead.findFirst({ where: visibleWhere })
@@ -323,7 +323,7 @@ export async function convertLeadToDealCommand(
           name: parsed.data.dealTitle,
           stage: conversionStage?.name || parsed.data.dealStage || "QUALIFIED",
           valueAmount: parsed.data.dealValue ?? lead.estimatedValue ?? 0,
-          currency,
+          ...(currency ? { currency } : {}),
           contactId: contact.id,
           companyId,
           pipelineId: pipeline?.id ?? null,
