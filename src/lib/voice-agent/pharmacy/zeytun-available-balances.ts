@@ -40,9 +40,9 @@ const rowSchema = z.object({
     МассивСроков: z.unknown().optional(),
   }),
   Количество: decimal(6), Цена: decimal(4), РеферентЦена: decimal(4).optional(),
-  // Owner's client, 2026-11-30: «когда спрашивают срок годности, чтоб отвечал ИИ». The export does not carry
-  // one yet (docs/zeytun-1c-expiry-request.md asks 1C's programmer for it); a feed without the field, or with
-  // 1C's empty date, is read exactly as before. Taken as it comes: a date written another way than asked
+  // Owner's client, 2026-11-30: «когда спрашивают срок годности, чтоб отвечал ИИ». Asked for as one field
+  // (docs/zeytun-1c-expiry-request.md); 1C sends the batches instead (nearestExpiry), and this stays for a feed
+  // without them. Taken as it comes: a date written another way than asked
   // must cost the line the date, never the catalog (a row that fails this schema refuses the whole feed).
   СрокГодности: z.unknown().optional(),
 })
@@ -91,9 +91,26 @@ function batchTotal(batches: unknown): number | null {
   return Math.min(STOCK_SHOWN_MAX, Number(total.toFixed(6)))
 }
 
+/** The calendar day, in Baku, of a moment. */
+const bakuDay = (moment: string) => new Date(Date.parse(moment) + 4 * 3_600_000).toISOString().slice(0, 10)
+/**
+ * The earliest expiry among the product's batches that is still ahead: the one a pharmacy is shipped first.
+ * A batch past its date is passed over (2026-12-14: six products have one beside good ones, «Сиафен» nothing
+ * else), and so is a batch without a date; with no other batch there is nothing to say, and a manager confirms.
+ */
+function nearestExpiry(batches: unknown, today: string): string | null {
+  if (!Array.isArray(batches)) return null
+  let nearest: string | null = null
+  for (const batch of batches) {
+    const { Количество: quantity, СрокГодности: written } = (batch ?? {}) as { Количество?: unknown; СрокГодности?: unknown }
+    const day = typeof written === "string" ? /^(\d{4}-\d{2}-\d{2})(?:T|$)/.exec(written)?.[1] : undefined
+    if (day && day > today && (typeof quantity !== "number" || quantity > 0) && (nearest === null || day < nearest)) nearest = day
+  }
+  return nearest
+}
 const more = (reported: string, other: number | string | null) =>
   other !== null && Number(other) > Number(reported) ? String(other) : reported
-function mapRow(row: WireRow) {
+function mapRow(row: WireRow, today: string) {
   const item = row.Номенклатура
   return {
     externalId: item.Guid, itemCode: item.Номер,
@@ -101,8 +118,8 @@ function mapRow(row: WireRow) {
     baseUnitAsReported: item.БазоваяЕдиницаИзмерения,
     packQuantityAsReported: item.КолУпак,
     quantityAsReported: more(row.Количество, batchTotal(item.МассивСроков)),
-    // The nearest expiry among the batches in stock, as 1C wrote it (catalogExpiry reads it); null — not reported.
-    expiryAsReported: typeof row.СрокГодности === "string" && row.СрокГодности.length <= 40 ? row.СрокГодности : null,
+    // The nearest expiry among the batches in stock (catalogExpiry reads it); null — not reported.
+    expiryAsReported: item.МассивСроков !== undefined ? nearestExpiry(item.МассивСроков, today) : typeof row.СрокГодности === "string" && row.СрокГодности.length <= 40 ? row.СрокГодности : null,
     priceAsReported: row.Цена,
     referencePriceAsReported: row.РеферентЦена ?? null,
     currency: null,
@@ -223,12 +240,12 @@ export class ZeytunAvailableBalances {
     const odd = () => {
       if (++this.leftOutRowCount > goods.length * LEFT_OUT_SHARE) throw new PharmacyOrderError("invalid_catalog")
     }
-    const disputed = new Set<string>()
+    const disputed = new Set<string>(), today = bakuDay(this.context.observedAt)
     for (const wire of goods) {
       const row = rowSchema.safeParse(wire)
       if (!row.success) odd()
       else {
-        const item = mapRow(row.data), known = this.items.get(item.externalId)
+        const item = mapRow(row.data, today), known = this.items.get(item.externalId)
         if (!known) this.items.set(item.externalId, item)
         // Another batch of the product: the larger figure, which is the batches' total when 1C lists them.
         else if (product(known) === product(item)) known.quantityAsReported = more(known.quantityAsReported, item.quantityAsReported)

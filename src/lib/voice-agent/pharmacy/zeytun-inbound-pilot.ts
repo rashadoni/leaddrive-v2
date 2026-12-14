@@ -581,9 +581,9 @@ export const ZEYTUN_LINE_PROMPT = [
     // Shorter 2026-12-03 to make room for the dictation rule; the meaning is the same.
     "A lookup cut off by the caller's speech is no failure: search again, never say the catalog is unavailable. If one fails, say you cannot verify that item and keep their wording; the line stays unresolved."],
   ["Never round or offer a discount; mention the price list date only if asked. Without listPrice, say you cannot confirm the price.",
-    // Owner's client, 2026-11-30: «когда спрашивают срок годности, чтоб отвечал ИИ». 1C's export has no date yet
-    // (docs/zeytun-1c-expiry-request.md): until it does every candidate is «without one».
-    "Never round or offer a discount. Without listPrice, say you cannot confirm the price. Expiry date, only if asked: the candidate's expiry (month, year), else the manager confirms it."],
+    // Owner's client, 2026-11-30: «когда спрашивают срок годности, чтоб отвечал ИИ». 1C sends the batches' dates
+    // since 2026-12-14; the candidate carries the nearest, and without one a manager confirms it.
+    "Never round or offer a discount. Without listPrice, say you cannot confirm the price. Expiry date, only if asked: the candidate's expiry (nearest; month, year), else the manager confirms it."],
   ["If it leaves lines out, name them and say why. ",
     "If it leaves lines out, name them. "],
   ["Asked about a product's forms, makers, stock or price, look it up and answer briefly from the candidates (price and stock as above). ",
