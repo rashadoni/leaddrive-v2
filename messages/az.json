@@ -17238,6 +17238,66 @@
       "revoked": "Ləğv edilib",
       "legacyInboxScope": "read:social lazımdır"
     },
+    "tenantActions": {
+      "marked": "Müştəri söndürülüb və silinmə üçün qeyd olunub ({date}). Özü silinməyəcək: qərar verəndə «Həmişəlik sil» düyməsini basın.",
+      "keep": "Müştərini saxla",
+      "download": "Məlumatları yüklə",
+      "cancel": "Ləğv et",
+      "close": "Bağla",
+      "typeToConfirm": "Təsdiq üçün <code>{slug}</code> yazın",
+      "off": {
+        "button": "Söndür",
+        "title": "{name} söndürülsün?",
+        "text": "Müştərinin əməkdaşları daxil ola bilməyəcək. Məlumatlar qalır."
+      },
+      "on": {
+        "button": "Aktiv et",
+        "title": "{name} aktiv edilsin?",
+        "text": "Müştərinin əməkdaşları yenidən daxil ola biləcək."
+      },
+      "mark": {
+        "button": "Silinmə üçün qeyd et",
+        "title": "{name} silinmə üçün qeyd edilsin?",
+        "text": "Giriş dərhal bağlanır, məlumatlar qalır. Müştərinin administratorlarına məktub gedəcək: 30 gündən sonra silinəcək. Fikrinizi dəyişsəniz, «Müştərini saxla» düyməsini basın.",
+        "confirm": "Qeyd et"
+      },
+      "erase": {
+        "button": "Həmişəlik sil",
+        "title": "{name} həmişəlik silinsin?",
+        "text": "Müştərinin bütün məlumatları silinəcək. Geri qaytarmaq mümkün deyil. Müştərinin administratorlarına silinmənin bitdiyi barədə məktub gedəcək.",
+        "copy": "Surət özü saxlanmır. Lazımdırsa, əvvəlcə bu pəncərəni bağlayıb «Məlumatları yüklə» düyməsini basın.",
+        "counting": "İş vaxtı tarixçəsi yoxlanılır…",
+        "countFailed": "İş vaxtı tarixçəsini yoxlamaq alınmadı.",
+        "countAgain": "Yenidən yoxla",
+        "historyTitle": "Müştəri ilə birlikdə iş vaxtı tarixçəsi də silinəcək:",
+        "history": {
+          "workdays": "{count} iş günü",
+          "marks": "{count} gəliş, gediş və fasilə qeydi",
+          "requests": "{count} əməkdaş sorğusu",
+          "corrections": "{count} vaxt düzəlişi",
+          "locations": "xəritədə {count} nöqtə"
+        },
+        "historyTick": "İş vaxtı tarixçəsini də sil",
+        "confirm": "Həmişəlik sil"
+      },
+      "clear": {
+        "button": "Məlumatları təmizlə",
+        "title": "{name} məlumatları təmizlənsin?",
+        "text": "Müştərinin bütün iş məlumatları silinəcək: şirkətlər, kontaktlar, sövdələşmələr, hesablar, müraciətlər və bölmələrin tənzimləmələri. Həqiqi qeydlərlə nümunə fərqləndirilmir, hər ikisi silinəcək.",
+        "kept": "Qalır: əməkdaşlar və giriş, dizayn, aktiv modullar, ödəniş, qoşulmalar və jurnal.",
+        "done": "Məlumatlar təmizləndi.",
+        "confirm": "Təmizlə"
+      },
+      "errors": {
+        "SLUG_MISMATCH": "Ad uyğun gəlmədi. Heç nə silinmədi.",
+        "WORKFORCE_RETENTION_BLOCKED": "Müştərinin iş vaxtı tarixçəsi var. Heç nə silinmədi: onu da silmək istəyirsinizsə, işarələyin.",
+        "download": "Məlumatları yükləmək alınmadı. Yenidən cəhd edin.",
+        "WORK_HISTORY_HELD": "Bu müştərinin iş vaxtı qeydlərini silmək qadağandır. Heç nə silinmədi.",
+        "failed": "Silmək alınmadı. Yenidən cəhd edin.",
+        "schedule": "Qeyd etmək alınmadı. Yenidən cəhd edin.",
+        "clear": "Təmizləmək alınmadı. Yenidən cəhd edin."
+      }
+    },
     "modulesCard": {
       "title": "Müştəridə nə aktivdir",
       "hint": "Basdınız və dərhal yadda saxlanıldı. Söndürülən modulu müştəri görmür, amma məlumatları qalır. Səhv etdiniz? Aşağıda «Geri qaytar» görünəcək.",
