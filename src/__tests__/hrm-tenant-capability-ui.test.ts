@@ -5,8 +5,7 @@ import { act, createElement, type ComponentProps, type FunctionComponent, type R
 import { createRoot, type Root } from "react-dom/client"
 import { NextIntlClientProvider } from "next-intl"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { TenantCapabilitiesPanel, type CapabilityRow } from "@/app/admin/tenants/[id]/tenant-capabilities-panel"
-import { WorkforceCapabilityControl } from "@/app/admin/tenants/[id]/workforce-capability-control"
+import { WorkforceCapabilityControl, type CapabilityRow } from "@/app/admin/tenants/[id]/workforce-capability-control"
 import TenantEditPage from "@/app/admin/tenants/[id]/edit/page"
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -19,9 +18,7 @@ vi.mock("@/components/admin/voice-callers-panel", () => ({ VoiceCallersPanel: ()
 const IntlProvider = NextIntlClientProvider as FunctionComponent<Omit<ComponentProps<typeof NextIntlClientProvider>, "children"> & { children?: ReactNode }>
 const messages = (locale = "en") => JSON.parse(readFileSync(`messages/${locale}.json`, "utf8"))
 const row = (enabled = false): CapabilityRow => ({
-  id: "workforce-hrm", label: "Workforce HRM", description: "Human resources",
-  kind: "capability", billing: "included", appSlug: null,
-  status: enabled ? "enabled" : "disabled", enabled, reason: "Tenant decision", actions: ["approve", "disable"], visibleInMenu: enabled, entitlementKeys: ["workforce-hrm"],
+  id: "workforce-hrm", enabled,
 })
 const response = (enabled = false) => new Response(JSON.stringify({ data: { capabilities: [row(enabled)] } }), { status: 200 })
 function deferred<T>() {
@@ -62,29 +59,6 @@ const control = (tenantId = "tenant-a", refreshRevision = 0) => createElement(Wo
 })
 
 describe("HRM tenant capability UI", () => {
-  it("keeps disabled HRM discoverable and requires an explicit Enable action", async () => {
-    fetchMock.mockResolvedValueOnce(response(false))
-    await render(createElement(TenantCapabilitiesPanel, { tenantId: "tenant-a" }))
-    const section = Array.from(container.querySelectorAll("section")).find(item => item.querySelector("h4")?.textContent === "Disabled")!
-    expect(section.textContent).toContain("Workforce HRM")
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    fetchMock.mockResolvedValueOnce(response(true))
-    await click(button("Enable"))
-    expect(fetchMock).toHaveBeenLastCalledWith("/api/v1/admin/tenants/tenant-a/capabilities", expect.objectContaining({ method: "PATCH", body: JSON.stringify({ capabilityId: "workforce-hrm", action: "approve" }) }))
-    expect(container.textContent).toContain("Workforce HRM approved")
-    expect(section.textContent).not.toContain("Workforce HRM")
-  })
-
-  it("catches a dropped panel response and never shows false approval", async () => {
-    fetchMock.mockResolvedValueOnce(response(false))
-    await render(createElement(TenantCapabilitiesPanel, { tenantId: "tenant-a" }))
-    fetchMock.mockRejectedValueOnce(new Error("offline"))
-    await click(button("Enable"))
-    expect(container.textContent).toContain("Refresh to confirm")
-    expect(container.textContent).not.toContain("Workforce HRM approved")
-    expect(button("Refresh").disabled).toBe(false)
-  })
-
   it.each(["en", "ru", "az"])("reads canonical access and localizes HRM status in %s without writing on load", async locale => {
     fetchMock.mockResolvedValueOnce(response(true))
     await render(control(), locale)
@@ -129,7 +103,7 @@ describe("HRM tenant capability UI", () => {
     expect(fetchMock).toHaveBeenLastCalledWith("/api/v1/admin/tenants/tenant-b/capabilities", expect.any(Object))
   })
 
-  it("ignores a delayed PATCH from a previous tenant in both controls", async () => {
+  it("ignores a delayed PATCH from a previous tenant", async () => {
     const pending = deferred<Response>()
     fetchMock.mockResolvedValueOnce(response(false)).mockReturnValueOnce(pending.promise).mockResolvedValueOnce(response(false))
     await render(control("tenant-a"))
@@ -138,15 +112,6 @@ describe("HRM tenant capability UI", () => {
     await act(async () => pending.resolve(response(true)))
     expect(container.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("false")
     expect(container.textContent).not.toContain("Saved")
-    fetchMock.mockResolvedValueOnce(response(false))
-    await render(createElement(TenantCapabilitiesPanel, { tenantId: "tenant-a" }))
-    const patch = deferred<Response>()
-    fetchMock.mockReturnValueOnce(patch.promise).mockResolvedValueOnce(response(false))
-    await click(button("Enable"))
-    await render(createElement(TenantCapabilitiesPanel, { tenantId: "tenant-b" }))
-    await act(async () => patch.resolve(response(true)))
-    expect(container.textContent).not.toContain("approved")
-    expect(button("Enable").disabled).toBe(false)
   })
 
   it("does not accept malformed success payloads", async () => {
@@ -173,8 +138,8 @@ describe("HRM tenant capability UI", () => {
     await click(saveButton)
     const save = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT")!
     expect(String(save[0])).toBe("/api/v1/admin/tenants/tenant-a")
-    // The save names only changed flags, so the stored HRM entitlement is not touched at all.
-    expect(JSON.parse(String(save[1]?.body))).toMatchObject({ flagChanges: {} })
+    // The save names no flags and no modules, so the stored HRM entitlement is not touched at all.
+    expect(JSON.parse(String(save[1]?.body))).not.toHaveProperty("flagChanges")
     expect(JSON.parse(String(save[1]?.body))).not.toHaveProperty("features")
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(0)
   })

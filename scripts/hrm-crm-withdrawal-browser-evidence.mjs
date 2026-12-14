@@ -63,7 +63,7 @@ for (const path of [
   ".github/workflows/hrm-tenant-capability-ui.yml", "scripts/hrm-crm-withdrawal-browser-evidence.mjs", "src/lib/crm-product-availability.ts", "src/proxy.ts",
   "scripts/ci/fixtures/hrm-tenant-capability-ui.sql", "prisma/schema.prisma",
   "src/app/admin/tenants/[id]/edit/page.tsx", "src/app/admin/tenants/[id]/workforce-capability-control.tsx",
-  "src/app/admin/tenants/[id]/tenant-capabilities-panel.tsx", "src/app/api/v1/admin/tenants/[id]/route.ts",
+  "src/app/admin/tenants/[id]/tenant-modules-card.tsx", "src/app/api/v1/admin/tenants/[id]/route.ts",
   "src/app/api/v1/admin/tenants/[id]/capabilities/route.ts", "src/lib/tenant-capabilities.ts",
   "src/lib/workforce/default-configuration-provisioning.ts", "src/lib/modules.ts",
   "src/lib/capabilities-overview.ts", "src/components/marketplace/capabilities-overview.tsx",
@@ -211,7 +211,7 @@ try {
   stage = "admin-overview-no-reactivation"
   await editor.goto(`/admin/tenants/${a.id}`, { waitUntil: "domcontentloaded", timeout: 120_000 })
   await editor.getByRole("heading", { name: a.name, exact: true }).waitFor({ timeout: 120_000 })
-  await editor.getByText("Route & Field", { exact: true }).waitFor({ timeout: 120_000 })
+  await editor.getByText("Route & Field", { exact: true }).first().waitFor({ timeout: 120_000 })
   assert.equal(await editor.getByText("Workforce HRM", { exact: true }).count(), 0)
   await editor.screenshot({ path: `${output}/overview-withdrawn.png` })
   for (const id of [a.id, b.id]) {
