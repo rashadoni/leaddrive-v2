@@ -83,6 +83,12 @@ describe("the shelf editor", () => {
     expect(puts()[1].body).toMatchObject({ revision: 6, shelves: [{ heightMm: 200, items: [{ productId: "soap", facings: 2 }, { productId: "cream", facings: 1 }] }, { items: [] }] })
   })
 
+  it("says the size of every product in the list, before it stands on the shelf", async () => {
+    await show(createElement(PlanogramEditor, { id: "p1" }))
+    expect(button("Rəfə qoy: Sabun").textContent).toContain("6×15 sm")
+    expect(button("Rəfə qoy: Krem").textContent).toContain("4,5×15 sm")
+  })
+
   it("says how much does not fit and changes nothing", async () => {
     await show(createElement(PlanogramEditor, { id: "p1" }))
     for (let index = 0; index < 3; index += 1) await press("Rəfə qoy: Sabun")
